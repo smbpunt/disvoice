@@ -43,6 +43,13 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T80.2** — Régler « messages gardés : 7 jours » dans le fichier de configuration d'un canal qui a de vieux messages : le plan annonce une suppression, refusée sans `allow_deletions`.
 - [ ] **T80.3** — Relire le fichier de configuration réécrit par le serveur : `keep_files`, `keep_messages` et `[storage]` y sont, lisibles.
 
+### T82 — banque de GIF (serveur)
+
+À faire après T84, depuis le client.
+
+- [ ] **T82.1** — Envoyer un GIF dans un canal ouvert : il apparaît dans l'onglet GIF, une seule fois même renvoyé. Dans un canal réservé : il n'y entre pas.
+- [ ] **T82.2** — Importer un gros GIF animé réel par un admin, le renommer, le retirer : les messages déjà envoyés l'affichent toujours.
+
 ### T81 — envoyer et télécharger (client)
 
 Rien de T81 n'a été vu à l'écran.

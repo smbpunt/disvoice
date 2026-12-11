@@ -48,7 +48,7 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : étape 52. T82 (serveur : banque de GIF) et T83 (client : miniatures, cartes, visionneuse), un agent chacun.
+**En cours** : T83 (client : miniatures, cartes, visionneuse) et T86 (bot et MCP), un agent chacun. T82 est faite. T84 et T85 partent après T83.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -239,12 +239,18 @@ T81 est faite (le collage d'un fichier copié est retiré de la V1.6, tranché p
 
 ### Étape 52 — Banque de GIF, affichage (2 agents)
 
-- [ ] **T82** — Serveur : banque de GIF. F248 à F254 (côté serveur).
-  - **Fichiers** : `crates/server/` : `gifs/` (nouveau : `source.rs`, banque, source de test), `hub/`, `rights.rs`, `net/http/` (routes `/gifs/`), `config/` (`gif_library`), `cleanup/` et `files/quota.rs` (ligne de la banque), migration `0011` ; `docs/PROTOCOL.md`.
-  - **Contenu** : trait `GifSource` et ses deux implémentations ; entrée automatique ; `fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library` ; compteur d'envois ; la banque dans `fetch_storage` et dans le quota total.
-  - **Tests** (vrai serveur) : GIF d'un canal ouvert : entre ; d'un canal réservé : n'entre pas ; même fichier deux fois : une entrée ; faux GIF (extension seule) ; GIF retiré puis renvoyé : ne rentre pas, importé : rentre ; ordre « les plus envoyés » ; recherche pliée, par début de mot ; pagination par curseur sur 60 GIF, curseur illisible ; `send_gif` : pièce jointe ordinaire, droits du canal, quota du membre ; GIF retiré : le message envoyé se télécharge toujours ; banque désactivée ; membre refusé ; les mêmes parcours contre la source de test, par le code appelant.
-  - **Refusé si** : le code appelant qui connaît SQLite, ou le trait qui connaît les droits ; un `GifId` qui laisse lire un `FileId`.
-  - **Dépend de** : T80.
+T82 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T84, T85 et T86 :
+
+- `fetch_gifs` répond un `gifs` après l'`ack`, par pages de 24. Le curseur se renvoie tel quel et ne vaut que pour sa liste (les plus envoyés, ou une recherche donnée) ; ailleurs, `malformed_message`. Rien n'est diffusé quand le contenu de la banque change : redemander une page à l'ouverture de l'onglet.
+- Miniature et contenu : `GET /gifs/<id>/thumbnail` et `GET /gifs/<id>`, avec le jeton de fichier ; `404` si le GIF est retiré ou la banque désactivée.
+- `send_gif` produit un `message_created` ordinaire, fichier nommé `<nom>.gif`. Refus possibles : `files_not_allowed`, `not_found`, `storage_quota_reached`, `gif_library_disabled`.
+- Import par un admin : `begin_upload` de cible `gif_library`, annoncé image au format `gif` avec miniature, les deux parties envoyées, puis `import_gif`. Un fichier qui n'est pas un GIF est refusé par `not_a_gif`.
+- Pour qu'un GIF envoyé comme fichier entre dans la banque, le client doit l'annoncer en image au format `gif`, avec sa miniature.
+- `gif_library` est dans `welcome` ; `gif_library_changed` est diffusé à tous, même si l'état ne change pas.
+- Banque désactivée : `fetch_gifs` est refusé à tous, admins compris (à trancher par Bastien, voir [v1.6/decisions.md](v1.6/decisions.md)).
+- `fetch_storage` : `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. Les deux lignes ne s'additionnent pas (T85).
+- La migration `0011` vide les envois en attente à la mise à jour.
+
 - [ ] **T83** — Client : miniatures, cartes, visionneuse. F240 à F244, F246, F247 (côté client), F193 (extrait).
   - **Fichiers** : `crates/client-core/` : `state/chat.rs`, `app/thread/`, `app/view/`, `files/` (miniatures chargées) ; `crates/client/` : `views/attachments.rs`, `views/image_viewer.rs`, `views/message.rs`, `views/replies.rs`, `views/pins.rs`, `views/search_results.rs`.
   - **Contenu** : cache retenu par T75 ; miniatures à place réservée, chargées près de la zone visible ; GIF selon T75 ; cartes et téléchargement ; visionneuse (flèches, Échap, « Enregistrer sous ») ; extraits des messages sans texte ; `history_reset`.

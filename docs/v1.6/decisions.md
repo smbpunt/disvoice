@@ -317,7 +317,23 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **« Joindre »** : caché hors ligne et pendant une modification.
 - **Réponse** : sa cible n'est pas rendue quand l'échec arrive alors qu'on a changé de canal.
 
+### T82 — banque de GIF (serveur)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Règle d'entrée** : un GIF entre s'il est annoncé comme image au format `gif` (miniature et dimensions comprises) et si ses 6 premiers octets sont `GIF87a` ou `GIF89a`. Un vrai GIF envoyé comme simple fichier, ou annoncé PNG, n'entre pas : le serveur ne décode rien.
+- **Nom** : le nom du fichier sans sa dernière extension ; « GIF » en secours.
+- **Compte d'envois** : un envoi par message et par GIF, dans un canal ouvert, banque activée, par fichier ou par `send_gif`. Un contenu nouveau commence à 1, un import à 0. Un GIF retiré ne compte plus ; réimporté, il reprend son `GifId` et son compte, avec le nouveau nom. Importer un GIF déjà présent ne change rien.
+- **Recherche** : triée comme les plus envoyés ; sans mot utilisable, page vide. Elle parcourt toute la banque à chaque requête.
+- **Pagination** : par position. Un GIF dont le compte monte entre deux pages peut être sauté. Le curseur n'est pas chiffré : il laisse lire un compte d'envois, jamais un `FileId`.
+- **`send_gif` et les quotas** : ni taille maximale ni limite d'envois en attente. Le quota total ne le refuse que si le disque le dépasse déjà (le fichier n'ajoute rien) ; le quota du membre compte sa taille.
+- **Ordre des refus** d'un import : `forbidden`, `gif_library_disabled`, `not_a_gif` à l'annonce, puis taille, envois en attente et quota total ; à `import_gif`, `not_a_gif` sur la signature, et l'envoi reste en attente.
+- **`set_gif_library`** diffuse `gif_library_changed` même si l'état ne change pas. Lire la banque ne demande aucun droit.
+- **Migration `0011`** : elle reconstruit `uploads`, ce qui vide les envois en attente à la mise à jour.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
 - **Capture d'écran sous Windows** : GPUI ne lit ni `CF_DIB` ni `CF_BITMAP`. Une capture par Impr. écran seule pourrait ne pas se coller ; l'Outil Capture est à essayer (essai T81).
+- **Banque de GIF hors du quota par membre (F253, T82)** : c'est la spec, et c'est fait ainsi. Conséquence : un membre envoie un gros fichier annoncé GIF (seuls 6 octets sont lus) dans un canal ouvert, puis supprime son message ; son usage revient à zéro, le contenu reste dans la banque, hors rétention et hors nettoyage, et il peut recommencer. Avec un quota total, il le remplit seul. Choix : laisser ainsi (un admin retire les GIF) ; plafonner la banque ; ou compter l'entrée automatique à son auteur.
+- **Banque désactivée (F252, T82)** : la spec dit qu'un admin « peut encore en retirer ». Le protocole refuse alors `fetch_gifs` à tous et `/gifs/` répond `404` : l'admin ne peut ni lister ni voir ce qu'il retirerait. Le code suit le protocole. Choix : laisser les admins lister une banque désactivée (changement de protocole) ; ou retirer cette phrase de F252.

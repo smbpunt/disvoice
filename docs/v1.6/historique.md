@@ -73,6 +73,16 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non vérifié** : tout ce qui est rendu à l'écran, un vrai dépôt, un vrai collage, le refus de taille ou de quota contre un vrai serveur (les réglages arrivent avec T80). Essais T81.1 à T81.8.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T81 », à valider par Bastien.
 
+### Étape 52 — Banque de GIF
+
+- [x] **T82** — Serveur : banque de GIF. F248 à F254 (côté serveur).
+  - **Fait le 11/12/2026** par un agent Opus : trait `GifSource` (vraie banque et source de test), migration `0011`, `GifId` tiré au hasard (32 hexadécimaux), entrée automatique d'un GIF envoyé dans un canal ouvert (reconnu par ses 6 premiers octets, sans décodage), les plus envoyés d'abord, recherche par début de mot, pages de 24 par curseur, `send_gif`, import, renommage et retrait par un admin, banque désactivable (clé `gif_library` du fichier de configuration), routes `/gifs/`, ligne de la banque dans `fetch_storage` et dans le quota total.
+  - **Relecture** par un sous-agent Fable : aucun défaut de sécurité bloquant. Un renvoi en correction : GIF inenvoyable quand sa miniature a les mêmes octets que lui, curseur forgé qui répondait `internal`, état de la banque relu dans la transaction de `send_gif`, un même GIF compté une fois par message, une condition morte retirée, tests ajoutés (forme du `GifId`, canal réservé, ordre `ack` puis `gifs`).
+  - **Vérification** par le chef d'orchestre, après correction : `cargo fmt --all --check`, les trois clippy, `cargo test --workspace --no-fail-fast` : 2 434 réussis, 0 échec, 1 ignoré ; aucun `unwrap()` hors tests, aucun `_ =>` ajouté, aucun fichier au-dessus de 400 lignes.
+  - **Écarts** : `config/describe.rs::describe` (57 → 58 lignes) et `server.rs::start` (51 → 52), déjà au-dessus de 50 avant la tâche.
+  - **Non vérifié** : rien n'a été vu dans un client (T84 n'existe pas encore) ; un gros GIF animé réel. Essais T82.1 et T82.2.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T82 », à valider par Bastien ; deux points à trancher.
+
 ### Étape 54 — Retours de la séance
 
 - [x] **T87** — Retours RS5 à RS7. F263 à F265. Client seul. Faite en avance, pendant l'étape 51.
