@@ -1,7 +1,8 @@
 //! Watched share in the call view (F185): the small avatars
 //! above, the title and state of the share ("Sans son", F122), its
 //! volume (F123), "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus
-//! regarder" (F154), then the place of the image. The image is not drawn
+//! regarder" (F154), reduced to their icon when room is short (F263), then
+//! the place of the image. The image is not drawn
 //! here: the empty place records its rectangle, and [`super::viewer`] paints
 //! the image over it, without redrawing this view on every frame. Everything is
 //! computed by `client-core`.
@@ -11,14 +12,16 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::{ViewerLabel, VoiceLabel};
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    App, ClickEvent, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
 };
 
 use super::controls::chip;
+use super::fit::{Fit, fit};
 use super::slider::slider;
-use super::widgets::{avatar, caption, speaking_ring};
+use super::widgets::{avatar, caption, clickable, speaking_ring};
 use super::{Ctx, participants};
+use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -93,12 +96,26 @@ fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
     speaking_ring(participant.speaking, t.size.border_thick, picture, t).p(t.space.hair)
 }
 
-/// Title and state of the share, volume, and its controls.
-fn controls(viewer: &ViewerView, ctx: &Ctx) -> Div {
+/// Title and state of the share, volume, and its commands: labelled, or
+/// reduced to their icon when room is short, the title then taking the
+/// room they free (F263).
+fn controls(viewer: &ViewerView, ctx: &Ctx) -> Fit {
+    let (labels, icons) = commands(viewer, ctx);
+    fit(
+        controls_row("share-controls-labels", viewer, labels, ctx),
+        controls_row("share-controls-icons", viewer, icons, ctx),
+        ctx.theme.viewer.title_min,
+    )
+}
+
+/// One version of the row; `id` tells the two apart. The title has no
+/// width of its own: the row's least width is that of the rest.
+fn controls_row(id: &'static str, viewer: &ViewerView, commands: Div, ctx: &Ctx) -> Stateful<Div> {
     let t = ctx.theme;
     div()
+        .id(id)
         .flex()
-        .flex_none()
+        .w_full()
         .items_center()
         .gap(t.space.x2l)
         .px(t.space.md)
@@ -107,7 +124,9 @@ fn controls(viewer: &ViewerView, ctx: &Ctx) -> Div {
                 .flex()
                 .flex_col()
                 .flex_1()
+                .flex_basis(t.viewer.title_basis)
                 .min_w_0()
+                .overflow_hidden()
                 .child(
                     div()
                         .text_size(t.text.sm)
@@ -123,38 +142,85 @@ fn controls(viewer: &ViewerView, ctx: &Ctx) -> Div {
             ctx.intents,
             t,
         )))
-        .child(commands(viewer, ctx, t))
+        .child(commands)
 }
 
-/// "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus regarder".
-fn commands(viewer: &ViewerView, ctx: &Ctx, t: &Theme) -> Div {
-    let share = |intent| ctx.intents.on_click(Intent::Share(intent));
-    div()
-        .flex()
-        .flex_none()
-        .gap(t.space.xs)
-        .child(chip(
-            "viewer-fullscreen",
-            viewer.fullscreen_button.clone(),
-            false,
-            Some(share(ShareIntent::ToggleFullscreen)),
-            t,
-        ))
-        .child(chip(
-            "viewer-window",
-            ViewerLabel::OpenInWindow.text(ctx.lang),
-            false,
+/// A command of the watched share: its label, its icon, its action (none:
+/// inactive).
+struct Command {
+    id: &'static str,
+    label: SharedString,
+    icon: &'static str,
+    intent: Option<ShareIntent>,
+}
+
+/// "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus regarder" (F154):
+/// labelled, then reduced to their icon with their label in the tooltip.
+fn commands(viewer: &ViewerView, ctx: &Ctx) -> (Div, Div) {
+    let fullscreen_icon = if viewer.place.fullscreen() {
+        icons::EXIT_FULLSCREEN
+    } else {
+        icons::FULLSCREEN
+    };
+    let list = [
+        Command {
+            id: "viewer-fullscreen",
+            label: viewer.fullscreen_button.clone().into(),
+            icon: fullscreen_icon,
+            intent: Some(ShareIntent::ToggleFullscreen),
+        },
+        Command {
+            id: "viewer-window",
+            label: ViewerLabel::OpenInWindow.text(ctx.lang).into(),
+            icon: icons::OPEN_WINDOW,
             // Inactive in full screen (F154).
-            viewer.window_button.then(|| share(ShareIntent::OpenWindow)),
-            t,
-        ))
-        .child(chip(
-            "viewer-stop",
-            ViewerLabel::StopWatching.text(ctx.lang),
-            false,
-            Some(share(ShareIntent::StopWatching)),
-            t,
-        ))
+            intent: viewer.window_button.then_some(ShareIntent::OpenWindow),
+        },
+        Command {
+            id: "viewer-stop",
+            label: ViewerLabel::StopWatching.text(ctx.lang).into(),
+            icon: icons::STOP_WATCHING,
+            intent: Some(ShareIntent::StopWatching),
+        },
+    ];
+    let t = ctx.theme;
+    let row = || div().flex().flex_none().items_center().gap(t.space.xs);
+    let labels = row().children(list.iter().map(|command| {
+        let on_click = command.intent.map(|intent| click(intent, ctx));
+        chip(command.id, command.label.clone(), false, on_click, t)
+    }));
+    let icons = row().children(list.iter().map(|command| icon_chip(command, ctx)));
+    (labels, icons)
+}
+
+/// A command reduced to its icon, the size of a chip; its label in the
+/// tooltip.
+fn icon_chip(command: &Command, ctx: &Ctx) -> Stateful<Div> {
+    let t = ctx.theme;
+    let base = div()
+        .id(command.id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(t.space.sm)
+        .py(t.space.hair)
+        .rounded(t.radius.sm)
+        .border(t.size.border)
+        .border_color(t.color.border_strong)
+        .bg(t.color.field)
+        .child(
+            svg()
+                .path(command.icon)
+                .size(t.size.icon_sm)
+                .text_color(t.color.text),
+        )
+        .tooltip(Tooltip::text(command.label.clone()));
+    let on_click = command.intent.map(|intent| click(intent, ctx));
+    clickable(base, on_click, t)
+}
+
+fn click(intent: ShareIntent, ctx: &Ctx) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    ctx.intents.on_click(Intent::Share(intent))
 }
 
 /// Place of the image: recorded to paint the image in it, full-screen

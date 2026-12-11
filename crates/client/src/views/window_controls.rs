@@ -6,9 +6,10 @@
 //!   them (except in full screen, where they disappear). A press on the
 //!   row starts the system's window move (`disvoice-platform`); a double
 //!   click does what the system setting says (zoom or minimise).
-//! - Windows: minimise, maximise or restore, and close, drawn on the right
-//!   of the row; the row is the system's drag area, which also handles the
-//!   double click (GPUI window control areas).
+//! - Windows: minimise, maximise or restore, and close, drawn at the top
+//!   right corner of the row, at the size of the system's (46 × 32 at
+//!   100 %, F264); the row is the system's drag area, which also handles
+//!   the double click (GPUI window control areas).
 //! - Other platforms: the native title bar stays.
 //!
 //! Each platform gives the same constant and four functions: `DRAWN` (the
@@ -89,7 +90,7 @@ mod platform {
     };
 
     use crate::icons;
-    use crate::theme::Theme;
+    use crate::theme::{CaptionButton, Theme, caption_hover};
 
     /// The client draws the title bar.
     pub(crate) const DRAWN: bool = true;
@@ -108,46 +109,70 @@ mod platform {
     }
 
     /// Minimise, maximise or restore, close, flush with the top right
-    /// corner.
+    /// corner, at the height of the system's (F264): under them, the
+    /// rest of the row still moves the window.
     pub(crate) fn buttons(window: &Window, t: &Theme) -> Option<Div> {
         let maximize = if window.is_maximized() {
-            icons::WINDOW_RESTORE
+            CaptionButton::Restore
         } else {
-            icons::WINDOW_MAXIMIZE
+            CaptionButton::Maximize
         };
         Some(
             div()
                 .flex()
                 .flex_none()
-                .child(button(WindowControlArea::Min, icons::WINDOW_MINIMIZE, t))
-                .child(button(WindowControlArea::Max, maximize, t))
-                .child(button(WindowControlArea::Close, icons::WINDOW_CLOSE, t)),
+                .items_start()
+                .child(button(CaptionButton::Minimize, t))
+                .child(button(maximize, t))
+                .child(button(CaptionButton::Close, t)),
         )
     }
 
     /// A window button: the system performs its action. It blocks the
     /// mouse, so that the row's drag area does not come before it; « close »
-    /// turns red on hover.
-    fn button(area: WindowControlArea, icon: &'static str, t: &Theme) -> Div {
-        let hover = match area {
-            WindowControlArea::Close => t.color.danger,
-            WindowControlArea::Min | WindowControlArea::Max | WindowControlArea::Drag => {
-                t.color.hover
-            }
+    /// turns red on hover, its cross white.
+    fn button(kind: CaptionButton, t: &Theme) -> Div {
+        let size = t.title_bar.caption_buttons;
+        let (background, ink) = caption_hover(kind, &t.color);
+        let (area, icon, group) = match kind {
+            CaptionButton::Minimize => (
+                WindowControlArea::Min,
+                icons::WINDOW_MINIMIZE,
+                "caption-minimize",
+            ),
+            CaptionButton::Maximize => (
+                WindowControlArea::Max,
+                icons::WINDOW_MAXIMIZE,
+                "caption-maximize",
+            ),
+            CaptionButton::Restore => (
+                WindowControlArea::Max,
+                icons::WINDOW_RESTORE,
+                "caption-maximize",
+            ),
+            CaptionButton::Close => (
+                WindowControlArea::Close,
+                icons::WINDOW_CLOSE,
+                "caption-close",
+            ),
         };
         div()
+            .group(group)
             .flex()
+            .flex_none()
             .items_center()
             .justify_center()
-            .w(t.title_bar.caption_button_width)
+            .w(size.width)
+            .h(size.height)
             .occlude()
             .window_control_area(area)
-            .hover(move |style| style.bg(hover))
+            .hover(move |style| style.bg(background))
             .child(
                 svg()
                     .path(icon)
-                    .size(t.size.icon_sm)
-                    .text_color(t.color.text),
+                    .size(kind.icon_side())
+                    .text_color(t.color.text)
+                    .group_hover(group, move |style| style.text_color(ink)),
             )
     }
 

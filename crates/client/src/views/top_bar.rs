@@ -30,8 +30,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> im
         TitleBarView::Search(_) => (div(), Some(search(ctx, cx))),
         TitleBarView::Blank => (div(), None),
     };
-    // The Windows buttons take the full height of the row, flush with the
-    // top right corner: the row has no padding, its content does.
+    // The Windows buttons are flush with the top right corner (F264): the
+    // row has no padding, its content does.
     let row = div()
         .id("title-bar")
         .relative()

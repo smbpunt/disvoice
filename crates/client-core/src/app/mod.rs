@@ -11,6 +11,7 @@
 mod about;
 mod audio_prefs;
 mod backdrop;
+mod buttons_fit;
 mod command;
 mod composer;
 mod debug_export;
@@ -48,6 +49,8 @@ pub use backdrop::{
     BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
     tile_spans,
 };
+/// Buttons reduced to their icon when room is short (F263).
+pub use buttons_fit::ButtonsFit;
 /// Toolbar buttons of the writing area (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
 /// Emojis and reactions (F203 to F210).

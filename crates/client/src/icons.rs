@@ -59,6 +59,16 @@ const QUOTE: &str = "icons/quote.svg";
 const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
+/// Commands of the watched share reduced to their icon (F263): "Plein
+/// écran".
+pub(crate) const FULLSCREEN: &str = "icons/maximize.svg";
+/// "Quitter le plein écran".
+pub(crate) const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
+/// "Ouvrir dans une fenêtre".
+pub(crate) const OPEN_WINDOW: &str = "icons/external-link.svg";
+/// "Ne plus regarder", the drawing of [`EYE_OFF`].
+pub(crate) const STOP_WATCHING: &str = EYE_OFF;
+
 /// Actions of a message: hover bar and menu (F226, F227). React and Pin
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
 /// drawing of [`WINDOW_RESTORE`], embedded once.
@@ -69,7 +79,7 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 34] = [
+const EMBEDDED: [(&str, &[u8]); 37] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
@@ -131,6 +141,15 @@ const EMBEDDED: [(&str, &[u8]); 34] = [
     (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
+    (FULLSCREEN, include_bytes!("../assets/icons/maximize.svg")),
+    (
+        EXIT_FULLSCREEN,
+        include_bytes!("../assets/icons/minimize.svg"),
+    ),
+    (
+        OPEN_WINDOW,
+        include_bytes!("../assets/icons/external-link.svg"),
+    ),
 ];
 
 /// Source of the interface files, given to GPUI at launch.
@@ -239,6 +258,7 @@ mod tests {
             .chain(library)
             .chain(FormatButton::ALL.map(format))
             .chain([REPLY, PENCIL, PIN_OFF, TRASH])
+            .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);
