@@ -53,3 +53,12 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Écarts** : `Files` et `Context` tiennent le disque concret, pas le trait (le passer en paramètre de type le ferait porter à tout le serveur) ; `layout/plan.rs::plan` fait 52 lignes (58 avant la tâche).
   - **Non vérifié** : un vrai réseau, un proxy devant le port, l'image Docker (essai T76.1), un navigateur qui reçoit un fichier.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T78 », à valider par Bastien.
+
+### Étape 54 — Retours de la séance
+
+- [x] **T87** — Retours RS5 à RS7. F263 à F265. Client seul. Faite en avance, pendant l'étape 51.
+  - **Fait le 11/12/2026** par un agent Opus. RS5 : la rangée du partage regardé passe aux icônes quand les libellés ne tiennent plus, et le titre reprend la place (règle pure `ButtonsFit::for_width` dans `client-core`, élément `views/fit.rs`). RS6 : boutons de la fenêtre sous Windows de 46 × 32 px collés en haut à droite, « fermer » rouge au survol. RS7 : la fenêtre du plein écran s'ouvre cachée puis est activée (mise devant, avec le clavier), et chaque étape est journalisée.
+  - **Relecture** par un sous-agent Fable, ligne à ligne contre les sources de GPUI 0.2.2 pour le code Windows : aucune erreur de compilation trouvée à la lecture. Un renvoi en correction : le correctif de RS7 passe par la même fonction de GPUI que l'ancien chemin, le titre ne reprenait pas la place libérée, une fenêtre restée cachée n'était pas signalée, dessins des boutons trop petits, tests de limite.
+  - **Vérification** par le chef d'orchestre, après correction : `cargo fmt --all --check`, les trois clippy, `cargo test --workspace --no-fail-fast` : 2 202 réussis, 0 échec, 1 ignoré, sur le Mac. Le code `#[cfg(windows)]` n'est compilé que par la CI.
+  - **Non vérifié** : tout le rendu sous Windows. **La cause de RS7 n'est pas trouvée** : la correction ne vaut que si la fenêtre s'ouvrait derrière la principale ou sans le clavier ; sinon, le journal du client dira où ça s'arrête (essai T87.6).
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T87 », à valider par Bastien.

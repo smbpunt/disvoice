@@ -248,6 +248,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T76.1 | Image Docker du serveur construite avec `hyper` : taille sous 50 Mo (non mesurée par le prototype). | |
 | T78.1, T78.2 | Fichier proche de 10 Mo envoyé puis téléchargé sur un vrai réseau ; serveur derrière un proxy ou un pare-feu. À faire après T81. | |
 | T79.1 à T79.3 | Photo de téléphone affichée droite et reçue sans EXIF ni GPS ; mémoire pendant la préparation d'une image de 8 000 px ; taille d'un WebP photo envoyé. À faire après T81 et T83. | |
+| T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées
 

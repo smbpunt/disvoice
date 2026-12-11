@@ -46,9 +46,11 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : étape 51, T80 (serveur : quotas, stockage, nettoyage, rétention) et T81 (client : envoyer et télécharger). T87 (RS5 à RS7) est lancée en avance, elle ne dépend de rien.
+**En cours** : étape 51. T80 (serveur : quotas, stockage, nettoyage, rétention) et T81 (client : envoyer et télécharger) sont toutes deux en correction après relecture, premier renvoi, dans les worktrees `.claude/worktrees/agent-a4ee7e51ef38e76e0` (T80) et `agent-a7729be7bb87c7083` (T81), sans commit. T87 (RS5 à RS7) est faite.
+
+**BLOQUÉ, à trancher par Bastien** : le collage d'un fichier copié (F235, morceau de T81). GPUI 0.2.2 ne le donne pas ; le lire demande du code système avec de l'`unsafe` dans `crates/platform`, hors de ce que `CLAUDE.md` permet. Détail dans [v1.6/decisions.md](v1.6/decisions.md), « À trancher ». Le reste de T81 continue.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -270,11 +272,7 @@ T79 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
   - **Contenu** : noms de fichiers dans le contexte du bot ; outils « stockage », « préparer un nettoyage », « appliquer un nettoyage » (`allow_deletions`) ; réglages de la V1.6 par la configuration.
   - **Tests** : contexte d'un message avec image et fichier ; nettoyage refusé sans `allow_deletions`, fait avec ; confirmation du bot avant un nettoyage ; identité non admin refusée ; aucun transfert de fichier dans l'arbre de dépendances du bot et du MCP.
   - **Dépend de** : T80.
-- [ ] **T87** — Retours RS5 à RS7. F263 à F265. Client seul.
-  - **Fichiers** : `crates/client/` (`views/call_share.rs`, `views/window_controls.rs`, `views/viewer.rs`, `views/viewer_window.rs`), `crates/platform/` si le plein écran sous Windows le demande.
-  - **Contenu** : boutons du partage réduits à leur icône quand la place manque ; boutons de la fenêtre sous Windows ; plein écran sous Windows.
-  - **Tests** : règle pure « texte ou icône selon la largeur » ; métriques des boutons Windows. Le reste est un essai à la main sous Windows ([v1.6/essais.md](v1.6/essais.md)) : non vérifiable sur le Mac.
-  - **Refusé si** : `crates/protocol` ou `crates/server` touchés ; RS2 ou l'écran d'administration touchés.
+T87 est faite, en avance (elle ne dépendait de rien) : voir [v1.6/historique.md](v1.6/historique.md). Rien n'en est vérifié sous Windows : essais T87.1 à T87.8.
 
 ### Étape 55 — Recette
 

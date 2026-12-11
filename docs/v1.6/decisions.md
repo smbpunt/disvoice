@@ -270,3 +270,18 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **Ramassage en échec** après une modification déjà enregistrée : journalisé, repris au ramassage suivant ou au démarrage ; le changement est diffusé quand même.
 - **Fichier de configuration** : `files` est toujours écrit, même à sa valeur par défaut.
 - **`BlobStore`** : le cycle de vie est générique sur le trait et testé en mémoire ; le contexte du serveur tient le disque concret.
+
+### T87 — retours RS5 à RS7
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **F264, hauteur des boutons** : F264 dit à la fois « sur toute la hauteur de la rangée » et « 46 × 32 px ». Retenu : 32 px, collés en haut à droite ; la rangée garde ses 60 px et sert à déplacer la fenêtre sous les boutons.
+- **F264, dessins** : chaque icône est agrandie pour que son trait visible fasse environ 10 px, comme sous Windows (réduire 17,1 px, agrandir 13,3 px, restaurer 12 px, fermer 20 px de côté d'icône). Rouge de « fermer » : `#C42B1C`, croix blanche.
+- **F263, règle** : les libellés restent tant qu'il reste au moins 160 px au titre du partage ; sinon les boutons ne gardent que leur icône, avec leur texte en infobulle. Icônes Lucide ajoutées : `maximize`, `minimize`, `external-link`.
+- **F265** : cause non trouvée. La fenêtre du plein écran s'ouvre cachée puis est activée, sous Windows seulement ; un fond noir opaque est ajouté sur toutes les plateformes. Étapes journalisées au niveau `info` (« full-screen window requested / opened / activated / placed »), refus au niveau `warn`.
+- **Fichiers hors de la liste de T87** : la règle « texte ou icône » est dans `client-core/src/app/buttons_fit.rs`, puisque `crates/client` ne contient que de l'interface.
+
+### À trancher par Bastien
+
+- **Collage d'un fichier copié (F235, spec § 2)** : non fait, BLOQUÉ. GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image (`ClipboardEntry`). Sous macOS, un fichier copié dans le Finder arrive comme son nom en texte ; sous Windows, GPUI rend les chemins collés bout à bout, et un Ctrl+V écrit aujourd'hui le chemin dans la saisie. Le lire nous-mêmes est possible sans crate nouvelle (`NSPasteboard` par `objc2`, `CF_HDROP` par le crate `windows` avec trois features de plus), mais c'est du code système avec de l'`unsafe` dans `crates/platform`, et `CLAUDE.md` n'y permet que « capture, vidéo, saisie ». Choix : étendre la règle au presse-papiers et le coder ; ou retirer « fichier copié » de F235 (le bouton « Joindre » et le glisser-déposer restent). Le collage d'une image (capture d'écran) est fait.
+- **Capture d'écran sous Windows** : GPUI ne lit ni `CF_DIB` ni `CF_BITMAP`. Une capture par Impr. écran seule pourrait ne pas se coller ; l'Outil Capture est à essayer (essai T81).

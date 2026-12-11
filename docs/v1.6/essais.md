@@ -36,3 +36,16 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 
 - [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
 - [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.
+
+### T87 — retours RS5 à RS7 (Windows)
+
+Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.
+
+- [ ] **T87.1** — RS5 : fenêtre de 1100 px, partage regardé dans la vue d'appel, colonne des membres ouverte : les trois boutons ne gardent que leur icône, le titre du partage occupe la place restante, rien ne passe sous la colonne.
+- [ ] **T87.2** — RS5 : en élargissant la fenêtre, les libellés reviennent ; en la rétrécissant, ils repartent. Le survol d'une icône donne son texte, et chaque icône fait son action.
+- [ ] **T87.3** — RS6 : réduire, agrandir et fermer sont collés au coin en haut à droite, en 46 × 32 px à 100 % (plus grands en proportion à 125 % et 150 %), avec un dessin d'environ 10 px ; « fermer » devient rouge avec une croix blanche au survol.
+- [ ] **T87.4** — RS6 : fenêtre agrandie, les boutons restent au coin et entiers ; « restaurer » s'affiche à la place d'« agrandir » ; au survol d'« agrandir », Windows 11 propose ses dispositions.
+- [ ] **T87.5** — RS6 : glisser la rangée sous les boutons déplace la fenêtre, le double-clic l'agrandit ; les boutons marchent aussi au-dessus d'une modale.
+- [ ] **T87.6** — RS7 : « Plein écran » depuis la vue d'appel : le partage occupe tout l'écran, devant la fenêtre principale ; Échap en sort. **Si rien ne se passe**, relever dans le journal du client les lignes « full-screen window » (requested, opened, activated, placed, refused, not shown) et les joindre.
+- [ ] **T87.7** — RS7 : « Plein écran » depuis la fenêtre à part posée sur un second écran : le plein écran se fait sur cet écran ; Échap et Alt+F4 ramènent au même endroit.
+- [ ] **T87.8** — macOS : le plein écran du partage regardé marche toujours, Échap en sort.
