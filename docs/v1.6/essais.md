@@ -37,6 +37,12 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
 - [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.
 
+### T80 — stockage (serveur)
+
+- [ ] **T80.1** — Poser un quota total petit, remplir à 80 % : la ligne d'alerte apparaît dans les journaux du serveur ; nettoyer : la ligne de levée apparaît. (Le bandeau du client vient avec T85.)
+- [ ] **T80.2** — Régler « messages gardés : 7 jours » dans le fichier de configuration d'un canal qui a de vieux messages : le plan annonce une suppression, refusée sans `allow_deletions`.
+- [ ] **T80.3** — Relire le fichier de configuration réécrit par le serveur : `keep_files`, `keep_messages` et `[storage]` y sont, lisibles.
+
 ### T81 — envoyer et télécharger (client)
 
 Rien de T81 n'a été vu à l'écran.

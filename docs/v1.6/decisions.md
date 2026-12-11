@@ -281,6 +281,26 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **F265** : cause non trouvée. La fenêtre du plein écran s'ouvre cachée puis est activée, sous Windows seulement ; un fond noir opaque est ajouté sur toutes les plateformes. Étapes journalisées au niveau `info` (« full-screen window requested / opened / activated / placed »), refus au niveau `warn`.
 - **Fichiers hors de la liste de T87** : la règle « texte ou icône » est dans `client-core/src/app/buttons_fit.rs`, puisque `crates/client` ne contient que de l'interface.
 
+### T80 — quotas, stockage, nettoyage, rétention
+
+**Dépendance** : `rustix` 1.1 (`fs`, `std`), déjà dans l'arbre par `tempfile`, déclarée pour le serveur sous `cfg(unix)` seulement : elle lit la place du disque (`statvfs`) sans `unsafe`. Aucune crate nouvelle.
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Plan périmé** : le protocole 6 n'a pas de garde. L'admin confirme « 312 fichiers » ; si des messages arrivent entre l'aperçu et la confirmation, ils partent aussi, et il ne l'apprend que par `cleanup_applied`. Option, si tu veux la garde : `apply_cleanup` porte le compte attendu et le serveur refuse s'il diverge (changement de protocole).
+- **Octets d'un plan** : la somme des pièces jointes visées, pas ce que le disque rendra (miniatures ignorées, un contenu partagé compté alors qu'il reste).
+- **Quota juste atteint** : un envoi qui remplit exactement le quota est accepté, un octet de plus est refusé.
+- **Ce que comptent les quotas** : le total compte fichiers et miniatures, envois en attente compris ; le quota par membre compte les fichiers de ses messages et ses envois en attente. Contrôles de `begin_upload` dans l'ordre : taille, envois en attente, quota total, quota par membre.
+- **Borne d'un quota** : 2^63 − 1 octets au plus (ce que la base porte) ; le type du protocole accepte davantage, le serveur refuse.
+- **`apply_cleanup` avec `deletions: "refuse"`** : toujours refusé, même si rien ne partirait.
+- **Sauvegarde** : seulement si « vider le canal » retire au moins un message ; une rétention raccourcie par le fichier de configuration passe par la sauvegarde de la configuration ; la passe horaire ne sauvegarde rien.
+- **Rétention** : la passe part juste après la réponse à un réglage, pas avant ; par pages de 1 000 messages ; une seule passe à la fois. Une horloge système qui saute en avant fait partir ce que la rétention vise, sans garde-fou.
+- **Diffusion** : `history_reset` par canal dès deux messages touchés, à tous ceux qui lisent le canal ; après un nettoyage validé, une diffusion en échec est journalisée et les autres partent.
+- **Alerte** : renvoyée à chaque changement de valeur (80 % puis 81 %) ; la ligne de journal seulement au franchissement du seuil ; part arrondie à l'entier inférieur.
+- **Place du disque hors Unix** : non lue (0), l'alerte n'a alors que la part du quota. Sans effet sur l'image Docker.
+- **Fichier de configuration** : `keep_files` et `keep_messages` toujours écrits ; `[storage]` toujours écrite, en Mio entiers ou décimaux exacts (`max_file_mb`, `total_quota_mb`, `member_quota_mb`). Texte du plan sans séparateur de milliers.
+- **Vue du stockage** : canaux triés par poids puis par nombre de messages.
+
 ### T81 — envoyer et télécharger
 
 Aucune crate nouvelle : `hyper` (`http1`, `client`), `hyper-util` et `http-body-util`, déjà dans le workspace, facultatives derrière la feature `files` de `client-core`.
