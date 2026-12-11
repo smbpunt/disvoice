@@ -22,7 +22,9 @@ use disvoice_protocol::{
     ServerMessage, UnreadCount, UserId,
 };
 
-pub(crate) use attachments::{AttachmentWriter, MessageChange, Uploads, searchable_text};
+pub(crate) use attachments::{
+    AttachmentWriter, Contents, MessageChange, MessageFiles, StoredGif, Uploads, searchable_text,
+};
 pub(crate) use pins::{PinReader, PinWriter};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]
@@ -51,6 +53,8 @@ impl From<ChatError> for ErrorCode {
             ChatError::PinLimitReached => ErrorCode::PinLimitReached,
             ChatError::UnknownUpload => ErrorCode::UnknownUpload,
             ChatError::UploadIncomplete => ErrorCode::UploadIncomplete,
+            ChatError::Limit(refusal) => refusal.into(),
+            ChatError::Library(refusal) => refusal.into(),
             ChatError::InvalidState => ErrorCode::InvalidState,
             ChatError::Store(error) => internal(error),
         }
@@ -173,23 +177,49 @@ pub(crate) async fn send(
     reply_to: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
     let uploads = content.attachments().as_slice().to_vec();
-    let uploads = (!uploads.is_empty()).then(|| Uploads {
-        session: caller.session(),
-        ids: uploads,
-        now: context.clock.now(),
-    });
+    let files = if uploads.is_empty() {
+        MessageFiles::Nothing
+    } else {
+        MessageFiles::Uploads(Uploads {
+            session: caller.session(),
+            ids: uploads,
+            now: context.clock.now(),
+        })
+    };
+    let body = content.body().cloned();
+    post(context, caller, (channel_id, body, reply_to), files).await
+}
+
+/// `send_gif`: a message without text whose file is this GIF of the library,
+/// stored then broadcast like any `message_created` (F250).
+pub(crate) async fn send_gif(
+    context: &Context,
+    caller: Caller,
+    channel_id: ChannelId,
+    gif: StoredGif,
+    reply_to: Option<MessageId>,
+) -> Result<(), ErrorCode> {
+    let message = (channel_id, None, reply_to);
+    post(context, caller, message, MessageFiles::Gif(gif)).await
+}
+
+/// Stores a message of `caller` in a channel, with its text, its target and
+/// its files, then broadcasts it.
+async fn post(
+    context: &Context,
+    caller: Caller,
+    (channel_id, body, reply_to): (ChannelId, Option<MessageBody>, Option<MessageId>),
+    files: MessageFiles,
+) -> Result<(), ErrorCode> {
     let draft = MessageDraft {
         channel_id,
         author_id: caller.user_id,
-        body: content.body().cloned(),
+        body,
         created_at: context.clock.now(),
         reply_to,
     };
     let viewer = viewer_of(context, caller).await?;
-    let message = run(context, move |db| {
-        store::send(db, viewer, &draft, uploads.as_ref())
-    })
-    .await?;
+    let message = run(context, move |db| store::send(db, viewer, &draft, &files)).await?;
     broadcast_chat(context, ChatEvent::Created, message).await
 }
 

@@ -56,6 +56,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
         | Change::SetStorageLimits { .. }
+        | Change::SetGifLibrary { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

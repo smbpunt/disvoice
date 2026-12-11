@@ -101,6 +101,25 @@ pub(crate) fn check(asked: Asked, limits: StorageLimits, usage: Usage) -> Result
     Ok(())
 }
 
+/// Accepts a file already on the disk, a GIF of the library sent by
+/// `send_gif` (F250), of `size` bytes: it adds nothing to the disk, so the
+/// total quota only refuses it when the disk is already beyond it; the
+/// member quota counts it like any file (F259).
+pub(crate) fn check_stored(
+    size: FileSize,
+    member_bound: bool,
+    limits: StorageLimits,
+    usage: Usage,
+) -> Result<(), LimitRefusal> {
+    if exceeds(usage.server, 0, limits.total_quota_bytes) {
+        return Err(LimitRefusal::Quota(QuotaScope::Server));
+    }
+    if member_bound && exceeds(usage.member, size.get(), limits.member_quota_bytes) {
+        return Err(LimitRefusal::Quota(QuotaScope::Member));
+    }
+    Ok(())
+}
+
 fn exceeds(used: u64, added: u64, quota: Option<QuotaBytes>) -> bool {
     quota.is_some_and(|quota| used.saturating_add(added) > quota.get())
 }
@@ -219,6 +238,25 @@ mod tests {
         // Admins are not bound by the member quota.
         assert_eq!(check(asked(41, 0, false), limits, member), Ok(()));
         assert_eq!(check(asked(41, 0, true), default_limits(), member), Ok(()));
+    }
+
+    /// F250, F259: a stored GIF adds nothing to the disk; the member quota
+    /// counts its size, exactly full accepted.
+    #[test]
+    fn a_stored_file_counts_for_the_member_only() {
+        let limits = quotas(Some(100), Some(50));
+        let size = FileSize::new(40).unwrap();
+        let usage = |server, member| Usage { server, member };
+        assert_eq!(check_stored(size, true, limits, usage(100, 10)), Ok(()));
+        assert_eq!(
+            check_stored(size, true, limits, usage(101, 10)),
+            Err(LimitRefusal::Quota(QuotaScope::Server))
+        );
+        assert_eq!(
+            check_stored(size, true, limits, usage(0, 11)),
+            Err(LimitRefusal::Quota(QuotaScope::Member))
+        );
+        assert_eq!(check_stored(size, false, limits, usage(0, 11)), Ok(()));
     }
 
     /// A quota is stored as a signed 64-bit integer: 2^63 - 1 bytes at

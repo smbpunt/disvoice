@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 use super::alert;
 use super::blob::{BlobHash, BlobStore, BlobWriter};
 use super::disk::DiskBlobs;
+use super::signature::Signature;
 use super::store::{self as files_store, BlobIndex, Part, UploadFilter, UploadWriter};
 use super::transfers::Transfers;
 use crate::net::{Context, internal};
@@ -87,8 +88,8 @@ pub(crate) async fn collect(context: &Context) {
     alert::refresh_alert(context).await;
 }
 
-/// A received part to put in place: which part, its content, its hash and
-/// its size.
+/// A received part to put in place: which part, its content, its hash, its
+/// size and its signature.
 pub(crate) struct Received<W> {
     /// Upload and part.
     pub(crate) part: (UploadId, Part),
@@ -98,6 +99,8 @@ pub(crate) struct Received<W> {
     pub(crate) hash: BlobHash,
     /// Size of the content.
     pub(crate) size: u64,
+    /// What its first bytes say of it (F249).
+    pub(crate) signature: Signature,
 }
 
 /// Why a received content could not be settled.
@@ -128,10 +131,11 @@ async fn settle<B: BlobStore>(
         writer,
         hash,
         size,
+        signature,
     } = received;
     writer.commit(&hash).await?;
     database
-        .call(move |store| store.record_part(id, part, &hash, size))
+        .call(move |store| store.record_part(id, part, (&hash, size), signature))
         .await??;
     Ok(sweep(database, blobs).await?)
 }

@@ -1,6 +1,7 @@
 //! Each scenario runs on both storages: memory and SQLite.
 
 mod anchors;
+mod gifs;
 mod mentions;
 mod message_rights;
 mod pins;
@@ -19,8 +20,10 @@ use crate::auth::login::{UserRecord, UserWriter};
 use crate::chat::{
     AttachmentWriter, MessageChange, PinReader, PinWriter, ReactionReader, ReactionWriter,
 };
-use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter};
+use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter, UsageReader};
+use crate::gifs::GifIntake;
 use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
@@ -39,6 +42,9 @@ trait Store:
     + FileReader
     + UploadReader
     + UploadWriter
+    + UsageReader
+    + SettingsStore
+    + GifIntake
     + BlobIndex
 {
 }
@@ -57,6 +63,9 @@ impl<S> Store for S where
         + FileReader
         + UploadReader
         + UploadWriter
+        + UsageReader
+        + SettingsStore
+        + GifIntake
         + BlobIndex
 {
 }
@@ -158,7 +167,7 @@ fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &s
         created_at: Timestamp(1_000),
         reply_to: None,
     };
-    send(store, author.viewer, &draft, None).unwrap()
+    send(store, author.viewer, &draft, &MessageFiles::Nothing).unwrap()
 }
 
 fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
@@ -194,7 +203,12 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
         created_at: Timestamp(0),
         reply_to: None,
     };
-    let unknown = send(&mut store, member(alice).viewer, &draft, None);
+    let unknown = send(
+        &mut store,
+        member(alice).viewer,
+        &draft,
+        &MessageFiles::Nothing,
+    );
     assert!(matches!(unknown, Err(ChatError::NotFound)));
 }
 

@@ -6,8 +6,8 @@ use std::hash::Hash;
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelKind, ChannelName, HistoryMode, PublicKey, Retention, ServerName, StorageLimits,
-    VideoBitrate,
+    ChannelKind, ChannelName, GifLibraryState, HistoryMode, PublicKey, Retention, ServerName,
+    StorageLimits, VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -28,6 +28,8 @@ pub(crate) struct ServerSettings {
     pub(crate) share_max_bitrate: VideoBitrate,
     /// Maximum size of a file and quotas, section `[storage]` (F259).
     pub(crate) storage: StorageLimits,
+    /// Is the GIF library enabled, section `[storage]` (F252)?
+    pub(crate) gif_library: GifLibraryState,
 }
 
 /// Ban of a public key.

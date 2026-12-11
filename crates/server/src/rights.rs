@@ -1,16 +1,16 @@
-//! Rights check: the only place that decides whether a role can
-//! perform an action (role table of the spec), including on
-//! messages depending on whether they are the caller's or another's, who sees a
-//! channel reserved to admins (F73, F74), which message a user can
-//! read according to the channel history (F54, F55), who moderates voice and who
-//! shares their screen (F108 to F111, F119, F124), who can mention
-//! everyone (F114), what a member invited into a reserved channel sees
-//! (F110), what a reader sees of the message quoted by a reply (F213),
-//! what a requester can search (F223, `search`), who sends files where and
-//! who reads or writes a file (F232, F236, `files`), who sets and sees the
-//! storage and who is bound by the member quota (F255 to F260, `storage`).
+//! Rights check: the only place that decides whether a role can perform an
+//! action (role table of the spec), including on messages depending on
+//! whether they are the caller's or another's, who sees a channel reserved to
+//! admins (F73, F74), which message a user can read according to the channel
+//! history (F54, F55), who moderates voice and who shares their screen (F108
+//! to F111, F119, F124), who can mention everyone (F114), what an invited
+//! member sees (F110), what a reader sees of a quoted message (F213), what a
+//! requester can search (F223, `search`), files (F232, F236, `files`), the
+//! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
+//! F251, `gifs`).
 
 mod files;
+mod gifs;
 mod search;
 mod storage;
 
@@ -20,6 +20,7 @@ use disvoice_protocol::{
 };
 
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
+pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 
@@ -154,6 +155,8 @@ pub(crate) enum Action {
     SendFiles(FilePolicy),
     /// See the storage, set the quotas and clean up (F255 to F259).
     ManageStorage,
+    /// Import, rename, remove GIFs of the library; enable it (F251, F252).
+    ManageGifs,
 }
 
 /// Action refused for this role.
@@ -186,7 +189,8 @@ impl From<Denied> for ErrorCode {
             | Action::MentionEveryone
             | Action::ClearReaction
             | Action::Pin
-            | Action::ManageStorage => ErrorCode::Forbidden,
+            | Action::ManageStorage
+            | Action::ManageGifs => ErrorCode::Forbidden,
             Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
@@ -357,7 +361,8 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::MentionEveryone
         | Action::ClearReaction
         | Action::Pin
-        | Action::ManageStorage => role == Role::Admin,
+        | Action::ManageStorage
+        | Action::ManageGifs => role == Role::Admin,
     }
 }
 

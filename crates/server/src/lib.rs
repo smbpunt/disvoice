@@ -14,6 +14,7 @@ mod cleanup;
 mod clock;
 mod config;
 mod files;
+mod gifs;
 mod hub;
 mod layout;
 mod mirror;

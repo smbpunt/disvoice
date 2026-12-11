@@ -1,8 +1,8 @@
 //! Admin keys, bans and settings modified by admins.
 
 use disvoice_protocol::{
-    BanExpiry, Bitrate, PublicKey, QuotaBytes, ServerMute, ServerName, StorageLimits, Timestamp,
-    UserId, VideoBitrate,
+    BanExpiry, Bitrate, GifLibraryState, PublicKey, QuotaBytes, ServerMute, ServerName,
+    StorageLimits, Timestamp, UserId, VideoBitrate,
 };
 use rusqlite::params;
 
@@ -185,6 +185,14 @@ impl LimitsWriter for SqliteStore {
                 quota(limits.total_quota_bytes)?,
                 quota(limits.member_quota_bytes)?
             ],
+        )?;
+        Ok(())
+    }
+
+    fn set_gif_library(&mut self, state: GifLibraryState) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET gif_library = ?1 WHERE id = 1",
+            [super::settings::gif_library_to_sql(state)],
         )?;
         Ok(())
     }

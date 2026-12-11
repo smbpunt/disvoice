@@ -8,15 +8,20 @@ use disvoice_protocol::{
     UnreadCount, UserId,
 };
 
-use super::attachments::{AttachmentWriter, MessageChange, Uploads, check_change, check_uploads};
+use super::attachments::{
+    AttachmentWriter, MessageChange, MessageFiles, attach_files, check_change, check_files,
+};
 use super::mentions::{Mentionable, resolve};
 use super::replies::require_target;
 use super::rules::advance_read;
-use crate::files::{FileReader, UploadReader};
+use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
+use crate::gifs::GifIntake;
+use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
 };
+use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
 /// Channel policy.
@@ -148,6 +153,12 @@ pub(crate) enum ChatError {
     /// Upload whose file or thumbnail is not received yet.
     #[error("upload incomplete")]
     UploadIncomplete,
+    /// A quota would be exceeded by a GIF of the library (F259).
+    #[error("limit reached: {0:?}")]
+    Limit(LimitRefusal),
+    /// The GIF library is disabled (F252).
+    #[error(transparent)]
+    Library(LibraryRefusal),
     /// The change would leave a message without text nor file (F238).
     #[error("message without text nor file")]
     InvalidState,
@@ -222,14 +233,14 @@ fn mentions_of<S: MentionDirectory>(
 }
 
 /// Stores a message (F30, F31), its target if it replies to a message
-/// (F211), its files (F233) and its mentions, in one transaction, and
-/// returns it as it is stored (quoted message included, to be filtered for
-/// each reader).
+/// (F211), its files (F233, F250), the GIFs they bring into the library
+/// (F249) and its mentions, in one transaction, and returns it as it is
+/// stored (quoted message included, to be filtered for each reader).
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
     draft: &MessageDraft,
-    uploads: Option<&Uploads>,
+    files: &MessageFiles,
 ) -> Result<ChatMessage, ChatError>
 where
     S: ChannelLookup
@@ -239,6 +250,9 @@ where
         + AttachmentWriter
         + FileReader
         + UploadReader
+        + UsageReader
+        + SettingsStore
+        + GifIntake
         + Atomic,
 {
     let policy = require_policy(store, draft.channel_id)?;
@@ -251,13 +265,10 @@ where
     }
     let author = (draft.author_id, viewer.role);
     store.atomically(|store| {
-        if let Some(uploads) = uploads {
-            check_uploads(store, viewer, (draft.channel_id, policy), uploads)?;
-        }
+        let sender = (draft.author_id, viewer);
+        let gifs = check_files(store, sender, (draft.channel_id, policy), files)?;
         let id = store.insert_message(draft)?;
-        if let Some(uploads) = uploads {
-            store.attach(id, &uploads.ids)?;
-        }
+        attach_files(store, (id, policy), files, &gifs)?;
         let mentions = mentions_of(store, author, draft.body.as_ref(), policy, id)?;
         store.set_mentions(id, &mentions)?;
         require_message(store, id)

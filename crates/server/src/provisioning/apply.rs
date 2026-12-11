@@ -68,6 +68,8 @@ pub(crate) struct Effects {
     pub(crate) share_max_bitrate: Option<VideoBitrate>,
     /// New maximum size of a file and quotas (F259).
     pub(crate) storage_limits: Option<StorageLimits>,
+    /// New state of the GIF library (F252).
+    pub(crate) gif_library: Option<disvoice_protocol::GifLibraryState>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -142,26 +144,12 @@ fn execute<S: ConfigWriter>(
     effects: &mut Effects,
 ) -> Result<(), ApplyError> {
     match change {
-        Change::RenameServer { to, .. } => {
-            store.set_server_name(to)?;
-            effects.server_name = Some(to.clone());
-        }
-        Change::SetMaxUsers { to, .. } => {
-            store.set_max_users(*to)?;
-            effects.max_users = Some(*to);
-        }
-        Change::SetDefaultBitrate { to, .. } => {
-            store.set_default_bitrate(*to)?;
-            effects.default_bitrate = Some(*to);
-        }
-        Change::SetShareMaxBitrate { to, .. } => {
-            store.set_share_max_bitrate(*to)?;
-            effects.share_max_bitrate = Some(*to);
-        }
-        Change::SetStorageLimits { to, .. } => {
-            store.set_storage_limits(*to)?;
-            effects.storage_limits = Some(*to);
-        }
+        Change::RenameServer { .. }
+        | Change::SetMaxUsers { .. }
+        | Change::SetDefaultBitrate { .. }
+        | Change::SetShareMaxBitrate { .. }
+        | Change::SetStorageLimits { .. }
+        | Change::SetGifLibrary { .. } => execute_setting(store, change, effects)?,
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -182,6 +170,55 @@ fn execute<S: ConfigWriter>(
         | Change::RenameChannel { .. }
         | Change::MoveChannel { .. }
         | Change::UpdateChannel { .. } => {}
+    }
+    Ok(())
+}
+
+/// Server settings.
+fn execute_setting<S: ConfigWriter>(
+    store: &mut S,
+    change: &Change,
+    effects: &mut Effects,
+) -> Result<(), ApplyError> {
+    match change {
+        Change::RenameServer { to, .. } => {
+            store.set_server_name(to)?;
+            effects.server_name = Some(to.clone());
+        }
+        Change::SetMaxUsers { to, .. } => {
+            store.set_max_users(*to)?;
+            effects.max_users = Some(*to);
+        }
+        Change::SetDefaultBitrate { to, .. } => {
+            store.set_default_bitrate(*to)?;
+            effects.default_bitrate = Some(*to);
+        }
+        Change::SetShareMaxBitrate { to, .. } => {
+            store.set_share_max_bitrate(*to)?;
+            effects.share_max_bitrate = Some(*to);
+        }
+        Change::SetStorageLimits { to, .. } => {
+            store.set_storage_limits(*to)?;
+            effects.storage_limits = Some(*to);
+        }
+        Change::SetGifLibrary { to, .. } => {
+            store.set_gif_library(*to)?;
+            effects.gif_library = Some(*to);
+        }
+        Change::SetNetwork(_)
+        | Change::AddAdmin(_)
+        | Change::RemoveAdmin(_)
+        | Change::Ban(_)
+        | Change::Unban(_)
+        | Change::CreateCategory { .. }
+        | Change::RenameCategory { .. }
+        | Change::MoveCategory { .. }
+        | Change::DeleteCategory { .. }
+        | Change::CreateChannel { .. }
+        | Change::RenameChannel { .. }
+        | Change::MoveChannel { .. }
+        | Change::UpdateChannel { .. }
+        | Change::DeleteChannel { .. } => {}
     }
     Ok(())
 }
@@ -219,6 +256,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
         | Change::SetStorageLimits { .. }
+        | Change::SetGifLibrary { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

@@ -1,13 +1,13 @@
-//! Requests of protocol 6 received on the WebSocket (F233, F236, F255 to
-//! F259). Those of T82 (GIF library) still answer `invalid_state`.
+//! Requests of protocol 6 received on the WebSocket (F233, F236, F250 to
+//! F259).
 
 use disvoice_protocol::{BeginUpload, ErrorCode, FileRequest, RequestId, ServerMessage};
 
 use super::lifecycle;
 use super::store;
-use crate::cleanup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
+use crate::{cleanup, gifs};
 
 /// Handles a request of protocol 6. Exhaustive and without wildcard: a new
 /// request forces a decision here.
@@ -45,13 +45,12 @@ pub(crate) async fn handle(
         FileRequest::ApplyCleanup(request) => {
             cleanup::apply_cleanup(context, caller, request_id, request).await
         }
-        // T82: GIF library.
-        FileRequest::FetchGifs(_)
-        | FileRequest::SendGif(_)
-        | FileRequest::ImportGif(_)
-        | FileRequest::RenameGif(_)
-        | FileRequest::RemoveGif { .. }
-        | FileRequest::SetGifLibrary { .. } => Err(ErrorCode::InvalidState),
+        FileRequest::FetchGifs(request) => gifs::fetch(context, caller, request_id, request).await,
+        FileRequest::SendGif(request) => gifs::send(context, caller, request).await,
+        FileRequest::ImportGif(request) => gifs::import(context, caller, request).await,
+        FileRequest::RenameGif(request) => gifs::rename(context, caller, request).await,
+        FileRequest::RemoveGif { gif_id } => gifs::remove(context, caller, gif_id).await,
+        FileRequest::SetGifLibrary { state } => gifs::set_state(context, caller, state).await,
     }
 }
 

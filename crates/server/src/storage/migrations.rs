@@ -41,6 +41,7 @@ const MIGRATIONS: &[Migration] = &[
     },
     script(include_str!("../../migrations/0009_files.sql")),
     script(include_str!("../../migrations/0010_storage.sql")),
+    script(include_str!("../../migrations/0011_gifs.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -96,6 +97,9 @@ mod tests_0009;
 
 #[cfg(test)]
 mod tests_0010;
+
+#[cfg(test)]
+mod tests_0011;
 
 #[cfg(test)]
 mod tests {

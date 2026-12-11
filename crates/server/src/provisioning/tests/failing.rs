@@ -132,6 +132,13 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.set_storage_limits(limits)
     }
+    fn set_gif_library(
+        &mut self,
+        state: disvoice_protocol::GifLibraryState,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_gif_library(state)
+    }
 }
 
 /// For each write of the complete plan, a failure at that point leaves the

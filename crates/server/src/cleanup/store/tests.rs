@@ -115,7 +115,7 @@ impl<S: Store> Fixture<S> {
             };
             let draft = UploadDraft {
                 owner,
-                channel: self.channels[channel],
+                destination: crate::files::Destination::Channel(self.channels[channel]),
                 spec,
                 expires_at: Timestamp(i64::MAX),
             };
@@ -123,7 +123,12 @@ impl<S: Store> Fixture<S> {
             self.next_blob += 1;
             let hash = BlobHash::finish(Sha256::new().chain_update([self.next_blob]));
             self.store
-                .record_part(upload, Part::File, &hash, *size)
+                .record_part(
+                    upload,
+                    Part::File,
+                    (&hash, *size),
+                    crate::files::Signature::Other,
+                )
                 .unwrap();
             uploads.push(upload);
         }

@@ -9,8 +9,8 @@ use super::NetworkConfig;
 use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
-    Style, admins_value, apply_ban_expiry, apply_network, apply_storage, ban_table, comments,
-    integer, renumber, set_field, storage_table,
+    Style, admins_value, apply_ban_expiry, apply_gif_library, apply_network, apply_storage,
+    ban_table, comments, integer, renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -74,6 +74,7 @@ fn apply<'a>(
             );
         }
         Change::SetStorageLimits { to, .. } => set_storage(root, to),
+        Change::SetGifLibrary { to, .. } => set_gif_library(root, *to),
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
         Change::RemoveAdmin(key) => remove_admin(root, *key),
@@ -113,6 +114,18 @@ fn set_storage(root: &mut Table, limits: &disvoice_protocol::StorageLimits) {
         .or_insert_with(|| Item::Table(storage_table(limits, Style::Commented)));
     if let Some(table) = section.as_table_mut() {
         apply_storage(table, limits, Style::Commented);
+    }
+}
+
+/// `gif_library` of the `[storage]` section, created after `[network]` if
+/// absent (with the default limits: the file had none).
+fn set_gif_library(root: &mut Table, state: disvoice_protocol::GifLibraryState) {
+    let defaults = crate::files::default_limits();
+    let section = root
+        .entry(word::STORAGE)
+        .or_insert_with(|| Item::Table(storage_table(&defaults, Style::Commented)));
+    if let Some(table) = section.as_table_mut() {
+        apply_gif_library(table, state, Style::Commented);
     }
 }
 

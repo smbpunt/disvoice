@@ -1,13 +1,14 @@
 //! `GET /files/<id>[/thumbnail]` (F232): the right to read the message of
 //! the file is read again at each request, then the file goes out in chunks
-//! of 64 KiB. A watcher cuts the connection when the session closes or when
+//! of 64 KiB. `GET /gifs/<id>[/thumbnail]` (F250): a GIF of the library,
+//! while the library is enabled, served the same way. A watcher cuts the connection when the session closes or when
 //! no chunk went out for the idle delay: hyper stops asking for chunks when
 //! the client does not read, so the body alone cannot notice either.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::FileId;
+use disvoice_protocol::{ErrorCode, FileId, GifId};
 use futures_util::{Stream, stream};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::Response;
@@ -18,7 +19,8 @@ use tokio::sync::{Notify, watch};
 use super::access::{Grant, session_closed};
 use super::response::{self, Body};
 use super::target::Refusal;
-use crate::files::{BlobStore, Part, readable_file};
+use crate::files::{BlobHash, BlobStore, Part, readable_file};
+use crate::gifs::{library_state, pick, require_enabled};
 use crate::net::Context;
 
 /// Size of a chunk read from the disk (T76).
@@ -43,6 +45,43 @@ pub(crate) async fn download(
     let Some(hash) = found else {
         return Ok(response::refused(Refusal::NotFound));
     };
+    serve(context, grant, hash, cut).await
+}
+
+/// Serves part `part` of GIF `id` of the library; `404` for an unknown or
+/// removed GIF, and for any GIF while the library is disabled (F252).
+pub(crate) async fn gif(
+    context: &Context,
+    grant: Grant,
+    (id, part): (GifId, Part),
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
+    let state = library_state(context)
+        .await
+        .map_err(|code| std::io::Error::other(format!("{code:?}")))?;
+    if require_enabled(state).is_err() {
+        return Ok(response::refused(Refusal::NotFound));
+    }
+    let content = match pick(&context.gifs, id).await {
+        Ok(content) => content,
+        Err(ErrorCode::NotFound) => return Ok(response::refused(Refusal::NotFound)),
+        Err(code) => return Err(std::io::Error::other(format!("{code:?}"))),
+    };
+    let hash = match part {
+        Part::File => content.file,
+        Part::Thumbnail => content.thumbnail,
+    };
+    serve(context, grant, hash, cut).await
+}
+
+/// Sends content `hash` to the session of `grant`, watched for its end and
+/// for a client that stops reading.
+async fn serve(
+    context: &Context,
+    grant: Grant,
+    hash: BlobHash,
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
     let (file, length) = match context.files.blobs.open(&hash).await {
         Ok(opened) => opened,
         Err(error) => {

@@ -6,8 +6,8 @@
 //! a creation not done yet: it is ignored.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, Position, PublicKey, ServerName,
-    StorageLimits, VideoBitrate,
+    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, GifLibraryState, Position,
+    PublicKey, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -44,6 +44,11 @@ pub(crate) enum Change {
     SetStorageLimits {
         from: StorageLimits,
         to: StorageLimits,
+    },
+    /// GIF library enabled or disabled (F252).
+    SetGifLibrary {
+        from: GifLibraryState,
+        to: GifLibraryState,
     },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
@@ -118,6 +123,7 @@ impl Change {
             | Change::SetDefaultBitrate { .. }
             | Change::SetShareMaxBitrate { .. }
             | Change::SetStorageLimits { .. }
+            | Change::SetGifLibrary { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -178,6 +184,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetStorageLimits {
             from: before.storage,
             to: after.storage,
+        });
+    }
+    if before.gif_library != after.gif_library {
+        changes.push(Change::SetGifLibrary {
+            from: before.gif_library,
+            to: after.gif_library,
         });
     }
     changes

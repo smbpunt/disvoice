@@ -26,6 +26,8 @@ pub(crate) struct ServerSettings {
     pub(crate) share_max_bitrate: VideoBitrate,
     /// Maximum size of a file and quotas (F259).
     pub(crate) limits: StorageLimits,
+    /// Is the GIF library enabled (F252)?
+    pub(crate) gif_library: GifLibraryState,
 }
 
 /// Categories and channels, sorted for display.
@@ -109,7 +111,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         file_limits: FileLimits {
             max_file_bytes: view.settings.limits.max_file_bytes,
         },
-        gif_library: GifLibraryState::default(),
+        gif_library: view.settings.gif_library,
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
     }
 }
@@ -154,6 +156,7 @@ mod tests {
                 default_bitrate: Bitrate::DEFAULT,
                 share_max_bitrate: VideoBitrate::DEFAULT,
                 limits: crate::files::default_limits(),
+                gif_library: GifLibraryState::Enabled,
             },
             layout: Layout {
                 categories: Vec::new(),

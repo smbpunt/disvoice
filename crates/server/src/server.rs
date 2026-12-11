@@ -339,6 +339,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         tls: prepared.tls.acceptor()?,
+        gifs: crate::gifs::Library::new(prepared.database.clone()),
         database: prepared.database,
         data_dir: options.data_dir,
         network,

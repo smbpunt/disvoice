@@ -3,8 +3,8 @@
 
 use disvoice_protocol::{
     BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, CleanupCount,
-    FilePolicy, HistoryMode, Position, PublicKey, QuotaBytes, Retention, SharePolicy,
-    StorageLimits,
+    FilePolicy, GifLibraryState, HistoryMode, Position, PublicKey, QuotaBytes, Retention,
+    SharePolicy, StorageLimits,
 };
 
 use super::datetime::from_timestamp;
@@ -27,6 +27,7 @@ pub(crate) fn describe(
             between(SHARE_BITRATE, from.kbps(), to.kbps(), KBPS)
         }
         Change::SetStorageLimits { from, to } => storage_text(from, to),
+        Change::SetGifLibrary { to, .. } => gif_library_text(*to).to_owned(),
         Change::SetNetwork(_) => NETWORK.to_owned(),
         Change::AddAdmin(key) => format!("ajoute l'admin {}", short_key(key)),
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),
@@ -158,6 +159,13 @@ fn quota_text(quota: Option<QuotaBytes>) -> String {
 }
 
 /// « modifie le stockage : taille maximale d'un fichier 10 Mio → 20 Mio ».
+fn gif_library_text(state: GifLibraryState) -> &'static str {
+    match state {
+        GifLibraryState::Enabled => "active la banque de GIF",
+        GifLibraryState::Disabled => "désactive la banque de GIF",
+    }
+}
+
 fn storage_text(from: &StorageLimits, to: &StorageLimits) -> String {
     let mut parts = Vec::new();
     if from.max_file_bytes != to.max_file_bytes {

@@ -1,23 +1,63 @@
-//! Files of the messages (F30, F233, F238, F245): uploads that become the
-//! files of a sent message, files removed by an edit, and the text a search
-//! sees of a message.
+//! Files of the messages (F30, F233, F238, F245, F250): uploads, or a GIF
+//! of the library, that become the files of a sent message, the GIFs they
+//! bring into the library (F249), files removed by an edit, and the text a
+//! search sees of a message.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, FileId, MessageBody, MessageContent, MessageId, Timestamp, UploadId,
+    ChannelId, ChatMessage, FileId, FileName, MessageBody, MessageContent, MessageId, Timestamp,
+    UploadId, UserId,
 };
 
 use super::store::ChatError;
-use crate::files::{FileReader, UploadReader, UploadUse, ready_upload};
+use crate::files::{
+    Destination, FileReader, UploadReader, UploadUse, Usage, UsageReader, check_stored,
+    ready_upload,
+};
+use crate::gifs::{GifEntry, GifIntake, admit_all, entry_of_upload, gif_name, require_enabled};
 use crate::rights::{self, ChannelPolicy, SessionKey, Viewer};
+use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
+
+/// Are the contents of a stored file still there?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Contents {
+    /// They are, and the file is attached.
+    Present,
+    /// One of them is gone: nothing is attached.
+    Gone,
+}
 
 /// Writing of the files of the messages.
 pub(crate) trait AttachmentWriter {
     /// Turns these uploads into the files of message `message`, in this
     /// order; the uploads disappear, their contents stay.
     fn attach(&mut self, message: MessageId, uploads: &[UploadId]) -> Result<(), StoreError>;
+    /// Makes a GIF of the library the file of message `message` (F250): an
+    /// ordinary file, with its own identifier, that references its contents.
+    /// `Gone` if the GIF left the library or its contents the disk.
+    fn attach_gif(&mut self, message: MessageId, gif: &StoredGif) -> Result<Contents, StoreError>;
     /// Removes these files from message `message`.
     fn detach(&mut self, message: MessageId, files: &[FileId]) -> Result<(), StoreError>;
+}
+
+/// A GIF of the library sent by `send_gif` (F250).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StoredGif {
+    /// Name of the file of the message.
+    pub(crate) name: FileName,
+    /// The GIF, its contents and its dimensions.
+    pub(crate) entry: GifEntry,
+}
+
+/// Files of a message being sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MessageFiles {
+    /// None: a text only.
+    Nothing,
+    /// Uploads of the sender (`send_message`).
+    Uploads(Uploads),
+    /// A GIF of the library (`send_gif`).
+    Gif(StoredGif),
 }
 
 /// Uploads attached by `send_message`, with the session that sends them.
@@ -52,25 +92,90 @@ impl MessageChange {
     }
 }
 
-/// Before sending: the file setting of the channel is read again for the
-/// sender (F236), and each upload must be complete, of this session and of
-/// this channel (F233).
-pub(super) fn check_uploads<S: FileReader + UploadReader>(
+/// Before sending: a GIF of the library needs the library enabled (F252);
+/// the file setting of the channel is read again for the sender (F236); each upload must be complete, of this session and of this
+/// channel (F233); a GIF of the library counts in the quotas like any file
+/// (F250, F259). Returns the GIFs among the files.
+pub(super) fn check_files<S>(
     store: &S,
-    viewer: Viewer,
+    (author, viewer): (UserId, Viewer),
     (channel, policy): (ChannelId, ChannelPolicy),
-    uploads: &Uploads,
-) -> Result<(), ChatError> {
-    let files = store.file_policy(channel)?.ok_or(ChatError::NotFound)?;
-    rights::authorize_files(viewer, channel, policy, files)?;
-    for id in &uploads.ids {
-        match ready_upload(store, (uploads.session, uploads.now), channel, *id)? {
-            Ok(_) => {}
-            Err(UploadUse::Unknown) => return Err(ChatError::UnknownUpload),
-            Err(UploadUse::Incomplete) => return Err(ChatError::UploadIncomplete),
+    files: &MessageFiles,
+) -> Result<Vec<GifEntry>, ChatError>
+where
+    S: FileReader + UploadReader + UsageReader + SettingsStore,
+{
+    let may_send = |store: &S| -> Result<(), ChatError> {
+        let setting = store.file_policy(channel)?.ok_or(ChatError::NotFound)?;
+        Ok(rights::authorize_files(viewer, channel, policy, setting)?)
+    };
+    match files {
+        MessageFiles::Nothing => Ok(Vec::new()),
+        MessageFiles::Uploads(uploads) => {
+            may_send(store)?;
+            check_uploads(store, channel, uploads)
+        }
+        MessageFiles::Gif(gif) => {
+            let settings = store.server_settings()?;
+            require_enabled(settings.gif_library).map_err(ChatError::Library)?;
+            may_send(store)?;
+            let limits = settings.limits;
+            let usage = Usage {
+                server: store.server_usage()?,
+                member: store.member_usage(author)?,
+            };
+            let bound = rights::bound_by_member_quota(viewer.role);
+            check_stored(gif.entry.size, bound, limits, usage).map_err(ChatError::Limit)?;
+            Ok(vec![gif.entry.clone()])
         }
     }
-    Ok(())
+}
+
+/// Attaches the files to the stored message `id`, then brings its GIFs into
+/// the library, or counts them as sent, if the channel feeds it (F249,
+/// F250). A GIF of the library whose contents left meanwhile: `not_found`.
+pub(super) fn attach_files<S>(
+    store: &mut S,
+    (id, policy): (MessageId, ChannelPolicy),
+    files: &MessageFiles,
+    gifs: &[GifEntry],
+) -> Result<(), ChatError>
+where
+    S: AttachmentWriter + GifIntake + SettingsStore,
+{
+    match files {
+        MessageFiles::Nothing => return Ok(()),
+        MessageFiles::Uploads(uploads) => store.attach(id, &uploads.ids)?,
+        MessageFiles::Gif(gif) => match store.attach_gif(id, gif)? {
+            Contents::Present => {}
+            Contents::Gone => return Err(ChatError::NotFound),
+        },
+    }
+    let state = store.server_settings()?.gif_library;
+    Ok(admit_all(store, (policy, state), gifs)?)
+}
+
+/// Each upload must be complete, of this session and of this channel; the
+/// GIFs among them.
+fn check_uploads<S: UploadReader>(
+    store: &S,
+    channel: ChannelId,
+    uploads: &Uploads,
+) -> Result<Vec<GifEntry>, ChatError> {
+    let mut gifs: Vec<GifEntry> = Vec::new();
+    for id in &uploads.ids {
+        let caller = (uploads.session, uploads.now);
+        let upload = match ready_upload(store, caller, Destination::Channel(channel), *id)? {
+            Ok(upload) => upload,
+            Err(UploadUse::Unknown) => return Err(ChatError::UnknownUpload),
+            Err(UploadUse::Incomplete) => return Err(ChatError::UploadIncomplete),
+        };
+        let entry = gif_name(&upload.spec.name).and_then(|name| entry_of_upload(&upload, name));
+        // A GIF counts once per message (F250).
+        let new = entry.filter(|entry| !gifs.iter().any(|gif| gif.file == entry.file));
+        gifs.extend(new);
+    }
+    Ok(gifs)
 }
 
 /// An edit only removes files of this message (`not_found` otherwise), and

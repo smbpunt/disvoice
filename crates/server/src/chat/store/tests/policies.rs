@@ -144,7 +144,7 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
     };
     let reader = member(bob);
     assert!(not_found(
-        send(&mut store, reader.viewer, &draft, None).unwrap_err()
+        send(&mut store, reader.viewer, &draft, &MessageFiles::Nothing).unwrap_err()
     ));
     assert!(not_found(
         history(&store, reader.viewer, reserved, None).unwrap_err()

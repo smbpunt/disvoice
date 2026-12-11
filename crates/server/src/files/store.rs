@@ -3,13 +3,15 @@
 //! may do what is decided by `rights`.
 
 use disvoice_protocol::{
-    BeginUpload, ChannelId, ErrorCode, FileId, FilePolicy, MessageId, Timestamp, UPLOAD_TTL_SECS,
-    UploadId, UploadSpec, UploadTarget, UserId,
+    BeginUpload, ChannelId, ErrorCode, FileId, FilePolicy, GifLibraryState, MessageId, Timestamp,
+    UPLOAD_TTL_SECS, UploadId, UploadSpec, UploadTarget, UserId,
 };
 
 use super::blob::BlobHash;
 use super::quota::{self, Asked, LimitRefusal, Usage};
+use super::signature::Signature;
 use crate::chat::ChannelLookup;
+use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
 use crate::rights::{self, Denied, SessionKey, Viewer};
 use crate::server_info::SettingsStore;
@@ -25,13 +27,22 @@ pub(crate) enum Part {
     Thumbnail,
 }
 
+/// Where an upload goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Destination {
+    /// A future message of this channel.
+    Channel(ChannelId),
+    /// The GIF library, by `import_gif` (F251).
+    GifLibrary,
+}
+
 /// Upload to record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UploadDraft {
     /// Session that asks for it.
     pub(crate) owner: SessionKey,
-    /// Channel of the future message.
-    pub(crate) channel: ChannelId,
+    /// Where it goes.
+    pub(crate) destination: Destination,
     /// Announced file.
     pub(crate) spec: UploadSpec,
     /// End of its life if it is attached to nothing (F233).
@@ -45,12 +56,14 @@ pub(crate) struct PendingUpload {
     pub(crate) id: UploadId,
     /// Session that asked for it.
     pub(crate) owner: SessionKey,
-    /// Channel of the future message.
-    pub(crate) channel: ChannelId,
+    /// Where it goes.
+    pub(crate) destination: Destination,
     /// Announced file.
     pub(crate) spec: UploadSpec,
     /// Content of the file, once received.
     pub(crate) file: Option<BlobHash>,
+    /// Signature of the file, once received (F249).
+    pub(crate) signature: Signature,
     /// Content of the thumbnail, once received.
     pub(crate) thumbnail: Option<BlobHash>,
     /// End of its life if it is attached to nothing (F233).
@@ -112,13 +125,14 @@ pub(crate) trait UploadWriter {
     /// Records an upload.
     fn insert_upload(&mut self, draft: &UploadDraft) -> Result<UploadId, StoreError>;
     /// Notes a received part: the content `hash` of `size` bytes is
-    /// recorded if new, then referenced by the upload if it still exists.
+    /// recorded if new, then referenced by the upload if it still exists,
+    /// with the signature of the file.
     fn record_part(
         &mut self,
         id: UploadId,
         part: Part,
-        hash: &BlobHash,
-        size: u64,
+        content: (&BlobHash, u64),
+        signature: Signature,
     ) -> Result<(), StoreError>;
     /// Removes uploads; returns those removed.
     fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError>;
@@ -172,9 +186,10 @@ pub(crate) enum BeginError {
     /// Unknown or invisible channel.
     #[error("channel not found")]
     NotFound,
-    /// Target not served yet (GIF library: T82).
-    #[error("target not served")]
-    InvalidState,
+    /// Upload for the library refused (rights, library disabled, not a
+    /// GIF).
+    #[error(transparent)]
+    Library(#[from] LibraryRefusal),
     /// Rights refusal (`files_not_allowed`, guest).
     #[error(transparent)]
     Denied(#[from] Denied),
@@ -190,7 +205,7 @@ impl From<BeginError> for ErrorCode {
     fn from(error: BeginError) -> Self {
         match error {
             BeginError::NotFound => ErrorCode::NotFound,
-            BeginError::InvalidState => ErrorCode::InvalidState,
+            BeginError::Library(refusal) => refusal.into(),
             BeginError::Denied(denied) => denied.into(),
             BeginError::Limit(refusal) => refusal.into(),
             BeginError::Store(error) => crate::net::internal(error),
@@ -198,11 +213,12 @@ impl From<BeginError> for ErrorCode {
     }
 }
 
-/// `begin_upload` (F233, F259): in one transaction, checks in this order the
-/// right to send files in the channel, the size, the number of uploads of
-/// the session and the quotas, then reserves the upload. The pending uploads
-/// count in the quotas: two uploads asked at once never both pass under a
-/// quota that accepts only one.
+/// `begin_upload` (F233, F251, F259): in one transaction, checks in this
+/// order the right to send files in the channel (or to import into the GIF
+/// library), the size, the number of uploads of the session and the quotas,
+/// then reserves the upload. The pending uploads count in the quotas: two
+/// uploads asked at once never both pass under a quota that accepts only
+/// one. An upload for the library is not in the member quota (F253).
 pub(crate) fn begin<S>(
     store: &mut S,
     (owner, viewer): (SessionKey, Viewer),
@@ -218,15 +234,9 @@ where
         + SettingsStore
         + Atomic,
 {
-    let channel = match request.target {
-        UploadTarget::Channel { channel_id } => channel_id,
-        UploadTarget::GifLibrary => return Err(BeginError::InvalidState),
-    };
     store.atomically(|store| {
-        let policy = store.channel_policy(channel)?.ok_or(BeginError::NotFound)?;
-        let files = store.file_policy(channel)?.ok_or(BeginError::NotFound)?;
-        rights::authorize_files(viewer, channel, policy, files)?;
-        let limits = store.server_settings()?.limits;
+        let settings = store.server_settings()?;
+        let destination = destination(store, viewer, &request, settings.gif_library)?;
         let asked = Asked {
             size: request.file.size,
             thumbnail: request.file.content.thumbnail_size().map_or(0, |t| t.get()),
@@ -237,16 +247,41 @@ where
             server: store.server_usage()?,
             member: store.member_usage(owner.user)?,
         };
-        quota::check(asked, limits, usage).map_err(BeginError::Limit)?;
+        quota::check(asked, settings.limits, usage).map_err(BeginError::Limit)?;
         let lifetime = i64::try_from(UPLOAD_TTL_SECS * 1000).unwrap_or(i64::MAX);
         let draft = UploadDraft {
             owner,
-            channel,
+            destination,
             spec: request.file,
             expires_at: Timestamp(now.0.saturating_add(lifetime)),
         };
         Ok(store.insert_upload(&draft)?)
     })
+}
+
+/// Where `viewer` may send the upload of `request`: a channel where they
+/// may send files (F236), or the library if they manage it, it is enabled
+/// and the file is announced as a GIF (F251).
+fn destination<S: ChannelLookup + FileReader>(
+    store: &S,
+    viewer: Viewer,
+    request: &BeginUpload,
+    library: GifLibraryState,
+) -> Result<Destination, BeginError> {
+    match request.target {
+        UploadTarget::Channel { channel_id } => {
+            let policy = store
+                .channel_policy(channel_id)?
+                .ok_or(BeginError::NotFound)?;
+            let files = store.file_policy(channel_id)?.ok_or(BeginError::NotFound)?;
+            rights::authorize_files(viewer, channel_id, policy, files)?;
+            Ok(Destination::Channel(channel_id))
+        }
+        UploadTarget::GifLibrary => {
+            crate::gifs::admit_import(viewer.role, library, &request.file.content)?;
+            Ok(Destination::GifLibrary)
+        }
+    }
 }
 
 /// Why a part cannot be received.
@@ -300,23 +335,25 @@ pub(crate) fn writable_part<S: UploadReader>(
 /// Why an upload cannot be attached to a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UploadUse {
-    /// Unknown, of another session, for another channel, or erased.
+    /// Unknown, of another session, for another channel or target, or
+    /// erased.
     Unknown,
     /// The file or its thumbnail is not received yet.
     Incomplete,
 }
 
-/// Upload `id` that `caller` may attach at `now` to a message of `channel`.
+/// Upload `id` that `caller` may use at `now` for `destination`: attach it
+/// to a message of a channel, or import it into the library.
 pub(crate) fn ready_upload<S: UploadReader>(
     store: &S,
     (caller, now): (SessionKey, Timestamp),
-    channel: ChannelId,
+    destination: Destination,
     id: UploadId,
 ) -> Result<Result<PendingUpload, UploadUse>, StoreError> {
     let Some(upload) = store.upload(id)? else {
         return Ok(Err(UploadUse::Unknown));
     };
-    if !upload.usable(caller, now) || upload.channel != channel {
+    if !upload.usable(caller, now) || upload.destination != destination {
         return Ok(Err(UploadUse::Unknown));
     }
     if !upload.is_complete() {

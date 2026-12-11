@@ -10,6 +10,7 @@ use super::parse::parse;
 use super::plan::MessageCounts;
 
 mod diff;
+mod gifs;
 mod patch;
 mod plan;
 mod roundtrip;

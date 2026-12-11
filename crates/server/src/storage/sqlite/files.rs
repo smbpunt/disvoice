@@ -8,10 +8,10 @@ use disvoice_protocol::{
 use rusqlite::{OptionalExtension, Row, params, params_from_iter};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
-use crate::chat::AttachmentWriter;
+use crate::chat::{AttachmentWriter, Contents, StoredGif};
 use crate::files::{
-    BlobHash, BlobIndex, FileReader, Part, PendingUpload, StoredBlob, UploadDraft, UploadFilter,
-    UploadReader, UploadWriter,
+    BlobHash, BlobIndex, Destination, FileReader, Part, PendingUpload, Signature, StoredBlob,
+    UploadDraft, UploadFilter, UploadReader, UploadWriter,
 };
 use crate::rights::SessionKey;
 use crate::storage::StoreError;
@@ -77,31 +77,48 @@ fn count_to_sql(value: u64) -> Result<i64, StoreError> {
     decode(i64::try_from(value))
 }
 
-const UPLOAD_COLUMNS: &str = "SELECT id, user_id, session, channel_id, expires_at, name, size,
-     format, width, height, thumbnail_size, file_hash, thumbnail_hash FROM uploads";
+const UPLOAD_COLUMNS: &str = "SELECT id, user_id, session, expires_at, channel_id, name, size,
+     format, width, height, thumbnail_size, file_hash, thumbnail_hash, file_gif FROM uploads";
 
-/// Upload row: identifiers and end of life, then the announced file, then
-/// the contents.
+/// Upload row: identifiers and end of life, then the destination and the
+/// announced file, then the contents and the signature.
 type UploadRow = (
-    [i64; 5],
-    (String, i64, Option<String>),
+    [i64; 4],
+    (Option<i64>, String, i64, Option<String>),
     [Option<i64>; 3],
-    [Option<String>; 2],
+    ([Option<String>; 2], bool),
 );
 
 fn read_upload(row: &Row<'_>) -> rusqlite::Result<UploadRow> {
     Ok((
-        [
-            row.get(0)?,
-            row.get(1)?,
-            row.get(2)?,
-            row.get(3)?,
-            row.get(4)?,
-        ],
-        (row.get(5)?, row.get(6)?, row.get(7)?),
+        [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?],
+        (row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?),
         [row.get(8)?, row.get(9)?, row.get(10)?],
-        [row.get(11)?, row.get(12)?],
+        ([row.get(11)?, row.get(12)?], row.get(13)?),
     ))
+}
+
+/// Destination of an upload as written in `uploads.channel_id`.
+fn destination_to_sql(destination: Destination) -> Result<Option<i64>, StoreError> {
+    match destination {
+        Destination::Channel(channel) => Ok(Some(id_to_sql(channel)?)),
+        Destination::GifLibrary => Ok(None),
+    }
+}
+
+fn destination_from_sql(channel: Option<i64>) -> Result<Destination, StoreError> {
+    match channel {
+        Some(channel) => Ok(Destination::Channel(id_from_sql(channel)?)),
+        None => Ok(Destination::GifLibrary),
+    }
+}
+
+fn signature_from_sql(gif: bool) -> Signature {
+    if gif {
+        Signature::Gif
+    } else {
+        Signature::Other
+    }
 }
 
 fn unsigned(value: i64) -> Result<u64, StoreError> {
@@ -126,10 +143,10 @@ fn content_from_sql(
 
 fn upload_from_row(row: UploadRow) -> Result<PendingUpload, StoreError> {
     let (
-        [id, user, session, channel, expires_at],
-        (name, size, format),
+        [id, user, session, expires_at],
+        (channel, name, size, format),
         dimensions,
-        [file, thumbnail],
+        ([file, thumbnail], gif),
     ) = row;
     Ok(PendingUpload {
         id: id_from_sql(id)?,
@@ -137,13 +154,14 @@ fn upload_from_row(row: UploadRow) -> Result<PendingUpload, StoreError> {
             user: id_from_sql(user)?,
             serial: unsigned(session)?,
         },
-        channel: id_from_sql(channel)?,
+        destination: destination_from_sql(channel)?,
         spec: UploadSpec {
             name: decode(FileName::new(name))?,
             size: decode(FileSize::new(unsigned(size)?))?,
             content: content_from_sql(format, dimensions)?,
         },
         file: optional_hash(file)?,
+        signature: signature_from_sql(gif),
         thumbnail: optional_hash(thumbnail)?,
         expires_at: Timestamp(expires_at),
     })
@@ -192,7 +210,7 @@ impl UploadWriter for SqliteStore {
             params![
                 id_to_sql(draft.owner.user)?,
                 count_to_sql(draft.owner.serial)?,
-                id_to_sql(draft.channel)?,
+                destination_to_sql(draft.destination)?,
                 draft.spec.name.as_str(),
                 count_to_sql(draft.spec.size.get())?,
                 format,
@@ -209,21 +227,26 @@ impl UploadWriter for SqliteStore {
         &mut self,
         id: UploadId,
         part: Part,
-        hash: &BlobHash,
-        size: u64,
+        (hash, size): (&BlobHash, u64),
+        signature: Signature,
     ) -> Result<(), StoreError> {
         let transaction = self.connection.savepoint()?;
         transaction.execute(
             "INSERT INTO blobs (hash, size) VALUES (?1, ?2) ON CONFLICT (hash) DO NOTHING",
             params![hash.as_str(), count_to_sql(size)?],
         )?;
-        let sql = match part {
-            Part::File => "UPDATE uploads SET file_hash = ?2 WHERE id = ?1 AND file_hash IS NULL",
-            Part::Thumbnail => {
-                "UPDATE uploads SET thumbnail_hash = ?2 WHERE id = ?1 AND thumbnail_hash IS NULL"
-            }
+        let id = id_to_sql(id)?;
+        match part {
+            Part::File => transaction.execute(
+                "UPDATE uploads SET file_hash = ?2, file_gif = ?3
+                 WHERE id = ?1 AND file_hash IS NULL",
+                params![id, hash.as_str(), signature == Signature::Gif],
+            )?,
+            Part::Thumbnail => transaction.execute(
+                "UPDATE uploads SET thumbnail_hash = ?2 WHERE id = ?1 AND thumbnail_hash IS NULL",
+                params![id, hash.as_str()],
+            )?,
         };
-        transaction.execute(sql, params![id_to_sql(id)?, hash.as_str()])?;
         transaction.commit()?;
         Ok(())
     }
@@ -316,6 +339,10 @@ impl AttachmentWriter for SqliteStore {
         search::refresh(&transaction, message)?;
         transaction.commit()?;
         Ok(())
+    }
+
+    fn attach_gif(&mut self, message: MessageId, gif: &StoredGif) -> Result<Contents, StoreError> {
+        self.insert_gif_file(message, gif)
     }
 
     fn detach(&mut self, message: MessageId, files: &[FileId]) -> Result<(), StoreError> {

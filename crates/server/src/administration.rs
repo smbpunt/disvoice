@@ -3,7 +3,8 @@
 //! new name in `hello` and must provide the new password.
 
 use disvoice_protocol::{
-    Bitrate, ErrorCode, ServerMessage, ServerName, ServerPassword, StorageLimits, VideoBitrate,
+    Bitrate, ErrorCode, GifLibraryState, ServerMessage, ServerName, ServerPassword, StorageLimits,
+    VideoBitrate,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -34,6 +35,8 @@ pub(crate) trait LimitsWriter {
     fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError>;
     /// Stores the maximum size of a file and the quotas (F259).
     fn set_storage_limits(&mut self, limits: StorageLimits) -> Result<(), StoreError>;
+    /// Enables or disables the GIF library (F252).
+    fn set_gif_library(&mut self, state: GifLibraryState) -> Result<(), StoreError>;
 }
 
 /// `set_server_name`: stores then broadcasts `server_renamed`.

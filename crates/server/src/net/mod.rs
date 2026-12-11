@@ -53,6 +53,8 @@ pub(crate) struct Context {
     pub(crate) files: Files,
     /// Asks the retention task for a pass (F258).
     pub(crate) retention: crate::cleanup::RetentionTrigger,
+    /// The source of the GIFs: the library of the server (F248).
+    pub(crate) gifs: crate::gifs::Library,
 }
 
 /// Login attempt event, addressed to the listening loop that

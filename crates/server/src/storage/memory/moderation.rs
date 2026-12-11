@@ -137,4 +137,12 @@ impl LimitsWriter for MemoryStore {
         self.settings_mut()?.limits = limits;
         Ok(())
     }
+
+    fn set_gif_library(
+        &mut self,
+        state: disvoice_protocol::GifLibraryState,
+    ) -> Result<(), StoreError> {
+        self.settings_mut()?.gif_library = state;
+        Ok(())
+    }
 }

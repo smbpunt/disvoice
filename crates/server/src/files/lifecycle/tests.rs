@@ -49,7 +49,7 @@ async fn database_with_upload(dir: &std::path::Path) -> (Database, UploadId) {
                     user: user.id,
                     serial: 1,
                 },
-                channel,
+                destination: crate::files::Destination::Channel(channel),
                 spec: UploadSpec {
                     name: FileName::new("a.txt").unwrap(),
                     size: FileSize::new(3).unwrap(),
@@ -102,6 +102,7 @@ async fn a_settled_part_is_recorded_or_erased() {
         writer,
         hash: hash.clone(),
         size: 3,
+        signature: Signature::Other,
     };
     let writer = written(&blobs, b"abc").await;
     settle_detached(
@@ -157,6 +158,7 @@ async fn a_dropped_request_still_records_its_part() {
         writer,
         hash: hash.clone(),
         size: 3,
+        signature: Signature::Other,
     };
     let request = tokio::spawn(settle_detached(
         database.clone(),

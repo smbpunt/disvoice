@@ -3,8 +3,9 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode,
-    Id, MaxFileSize, PublicKey, QuotaBytes, Retention, SharePolicy, TextRule, VideoBitrate,
+    Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType, FilePolicy,
+    GifLibraryState, HistoryMode, Id, MaxFileSize, PublicKey, QuotaBytes, Retention, SharePolicy,
+    TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -273,6 +274,12 @@ impl FromItem for FilePolicy {
             word::files_from,
             "\"everyone\", \"admins\" ou \"nobody\"",
         )
+    }
+}
+
+impl FromItem for GifLibraryState {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        word_of(item, word::gif_library_from, "\"enabled\" ou \"disabled\"")
     }
 }
 

@@ -29,6 +29,7 @@ pub(crate) async fn publish(
         default_bitrate,
         share_max_bitrate,
         storage_limits,
+        gif_library,
         roles,
         bans,
     } = effects;
@@ -49,6 +50,9 @@ pub(crate) async fn publish(
     }
     if let Some(limits) = storage_limits {
         publish_limits(context, limits).await?;
+    }
+    if let Some(state) = gif_library {
+        broadcast(context, ServerMessage::GifLibraryChanged { state }).await?;
     }
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;

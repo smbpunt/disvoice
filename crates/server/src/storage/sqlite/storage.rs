@@ -140,7 +140,8 @@ impl UsageReader for SqliteStore {
         let sum: i64 = self.connection.query_row(
             "SELECT (SELECT COALESCE(SUM(a.size), 0) FROM attachments a
                      JOIN messages m ON m.id = a.message_id WHERE m.author_id = ?1)
-                  + (SELECT COALESCE(SUM(size), 0) FROM uploads WHERE user_id = ?1)",
+                  + (SELECT COALESCE(SUM(size), 0) FROM uploads
+                     WHERE user_id = ?1 AND channel_id IS NOT NULL)",
             [id_to_sql(user)?],
             |row| row.get(0),
         )?;
@@ -221,6 +222,7 @@ impl StorageReader for SqliteStore {
         Ok(StorageUsage {
             database_bytes: bytes(database)?,
             files_bytes: self.stored_bytes()?,
+            gif_library_bytes: self.library_bytes()?,
             channels: self.heaviest_channels()?,
             largest: self.largest_files()?,
         })

@@ -3,8 +3,8 @@
 //! existing file.
 
 use disvoice_protocol::{
-    BanExpiry, CategoryId, CategoryName, ChannelKind, PublicKey, QuotaBytes, Retention,
-    StorageLimits,
+    BanExpiry, CategoryId, CategoryName, ChannelKind, GifLibraryState, PublicKey, QuotaBytes,
+    Retention, StorageLimits,
 };
 use toml_edit::{Array, Item, Key, Table, Value};
 
@@ -163,6 +163,18 @@ pub(crate) fn apply_storage(table: &mut Table, limits: &StorageLimits, style: St
             }
         }
     }
+}
+
+/// Writes the state of the GIF library (F252), always.
+pub(crate) fn apply_gif_library(table: &mut Table, state: GifLibraryState, style: Style) {
+    let value = Value::from(word::gif_library_word(state));
+    set_field(
+        table,
+        word::GIF_LIBRARY,
+        value,
+        comments::GIF_LIBRARY,
+        style,
+    );
 }
 
 /// Retention as written in the file: « forever » or a number of days.

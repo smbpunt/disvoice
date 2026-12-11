@@ -13,7 +13,7 @@ use super::access::Grant;
 use super::response::{self, Body};
 use super::target::Refusal;
 use crate::files::{
-    BlobHash, BlobStore, DiskBlobs, Part, PartRefusal, ReceiveError, Received, Transfer,
+    BlobHash, BlobStore, DiskBlobs, Part, PartRefusal, ReceiveError, Received, Signature, Transfer,
     complete_part, receive, writable_part,
 };
 use crate::net::Context;
@@ -42,7 +42,7 @@ async fn receive_part(
     request: Request<Incoming>,
     (grant, transfer): (&mut Grant, &mut Transfer),
     (id, expected): (UploadId, u64),
-) -> Result<(<DiskBlobs as BlobStore>::Writer, BlobHash), std::io::Error> {
+) -> Result<(<DiskBlobs as BlobStore>::Writer, BlobHash, Signature), std::io::Error> {
     let stop = async {
         tokio::select! {
             () = grant.closed() => {}
@@ -85,7 +85,7 @@ pub(crate) async fn upload(
     if length != expected {
         return Ok(response::refused(Refusal::PayloadTooLarge));
     }
-    let (writer, hash) = receive_part(
+    let (writer, hash, signature) = receive_part(
         context,
         request,
         (&mut grant, &mut transfer),
@@ -100,6 +100,7 @@ pub(crate) async fn upload(
             writer,
             hash,
             size,
+            signature,
         },
     )
     .await

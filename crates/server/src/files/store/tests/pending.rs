@@ -67,7 +67,7 @@ fn quotas_count_pending_uploads<S: Store>(mut store: S) {
     // Received: its content is counted once.
     let bytes = [7_u8; 30];
     store
-        .record_part(first, Part::File, &hash_of(&bytes), 30)
+        .record_part(first, Part::File, (&hash_of(&bytes), 30), Signature::Other)
         .unwrap();
     assert_eq!(store.server_usage().unwrap(), 50);
     assert_eq!(store.member_usage(alice.0.user).unwrap(), 50);

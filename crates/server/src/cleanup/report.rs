@@ -15,8 +15,12 @@ use crate::storage::StoreError;
 pub(crate) struct StorageUsage {
     /// Size of the database, in bytes.
     pub(crate) database_bytes: u64,
-    /// Bytes of the contents on the disk (files and thumbnails).
+    /// Bytes of the contents on the disk (files and thumbnails), those of
+    /// the GIF library included.
     pub(crate) files_bytes: u64,
+    /// Bytes of the contents held by the GIF library, each content once,
+    /// whether messages also carry it or not (F253).
+    pub(crate) gif_library_bytes: u64,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels, heaviest first.
     pub(crate) channels: Vec<ChannelStorage>,
     /// The `LARGEST_FILES` largest files, largest first.
@@ -48,8 +52,7 @@ pub(crate) async fn send(
         request_id,
         database_bytes: usage.database_bytes,
         files_bytes: usage.files_bytes,
-        // The GIF library arrives with T82.
-        gif_library_bytes: 0,
+        gif_library_bytes: usage.gif_library_bytes,
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,

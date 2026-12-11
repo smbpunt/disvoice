@@ -107,9 +107,14 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
         created_at: Timestamp(2_000),
         reply_to: Some(old),
     };
-    let answer = send(&mut store, member(alice).viewer, &draft, None)
-        .unwrap()
-        .id;
+    let answer = send(
+        &mut store,
+        member(alice).viewer,
+        &draft,
+        &MessageFiles::Nothing,
+    )
+    .unwrap()
+    .id;
     for id in [old, answer] {
         pin(&mut store, admin(bob), id).unwrap();
     }

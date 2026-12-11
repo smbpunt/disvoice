@@ -84,6 +84,9 @@ pub(crate) const TOTAL_QUOTA_MB: &str = "Place totale des fichiers sur le disque
 pub(crate) const MEMBER_QUOTA_MB: &str = "Taille totale des fichiers des messages de chaque membre ; les admins n'en ont\n\
      pas. Ligne absente : aucun quota.";
 
+pub(crate) const GIF_LIBRARY: &str = "Banque de GIF du serveur : « enabled » (activée) ou « disabled » (désactivée :\n\
+     rien n'y entre, son contenu est gardé).";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =

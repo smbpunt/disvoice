@@ -4,8 +4,9 @@
 use std::ops::Range;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FilePolicy, HistoryMode,
-    PublicKey, Retention, ServerName, SharePolicy, StorageLimits, VideoBitrate,
+    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FilePolicy,
+    GifLibraryState, HistoryMode, PublicKey, Retention, ServerName, SharePolicy, StorageLimits,
+    VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -183,6 +184,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
             .optional(word::SHARE_MAX_BITRATE, convert::<VideoBitrate>)?
             .unwrap_or_default(),
         storage: storage(root)?,
+        gif_library: gif_library(root)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -236,6 +238,18 @@ fn storage(root: &Fields) -> Result<StorageLimits, ParseError> {
         total_quota_bytes: fields.optional(word::TOTAL_QUOTA_MB, convert)?,
         member_quota_bytes: fields.optional(word::MEMBER_QUOTA_MB, convert)?,
     })
+}
+
+/// `gif_library` of the `[storage]` section, optional: enabled when absent
+/// (F252).
+fn gif_library(root: &Fields) -> Result<GifLibraryState, ParseError> {
+    let Some(table) = root.optional_table(word::STORAGE)? else {
+        return Ok(GifLibraryState::default());
+    };
+    let fields = Fields::new(root.text(), table, word::STORAGE_KEYS)?;
+    Ok(fields
+        .optional(word::GIF_LIBRARY, convert)?
+        .unwrap_or_default())
 }
 
 /// `[[bans]]` block; without `expires`, the ban is permanent.

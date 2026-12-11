@@ -2,8 +2,8 @@
 //! for parsing, rendering and patching.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode, Retention,
-    SharePolicy,
+    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, GifLibraryState, HistoryMode,
+    Retention, SharePolicy,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
@@ -22,6 +22,7 @@ pub(crate) const STORAGE: &str = "storage";
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
 pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
 pub(crate) const MEMBER_QUOTA_MB: &str = "member_quota_mb";
+pub(crate) const GIF_LIBRARY: &str = "gif_library";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -65,8 +66,9 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
     AUDIO_PORT,
     PUBLIC_AUDIO_ADDRESS,
 ];
-/// Fields allowed in `[storage]` (`gif_library` arrives with T82).
-pub(crate) const STORAGE_KEYS: &[&str] = &[MAX_FILE_MB, TOTAL_QUOTA_MB, MEMBER_QUOTA_MB];
+/// Fields allowed in `[storage]`.
+pub(crate) const STORAGE_KEYS: &[&str] =
+    &[MAX_FILE_MB, TOTAL_QUOTA_MB, MEMBER_QUOTA_MB, GIF_LIBRARY];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.
@@ -190,6 +192,23 @@ pub(crate) fn files_from(word: &str) -> Option<FilePolicy> {
     find_word(
         [FilePolicy::Everyone, FilePolicy::Admins, FilePolicy::Nobody],
         files_word,
+        word,
+    )
+}
+
+/// Word of the file for the state of the GIF library (F252).
+pub(crate) fn gif_library_word(state: GifLibraryState) -> &'static str {
+    match state {
+        GifLibraryState::Enabled => "enabled",
+        GifLibraryState::Disabled => "disabled",
+    }
+}
+
+/// State of the GIF library from its word.
+pub(crate) fn gif_library_from(word: &str) -> Option<GifLibraryState> {
+    find_word(
+        [GifLibraryState::Enabled, GifLibraryState::Disabled],
+        gif_library_word,
         word,
     )
 }

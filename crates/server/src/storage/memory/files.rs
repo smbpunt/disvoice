@@ -8,10 +8,10 @@ use disvoice_protocol::{
 };
 
 use super::MemoryStore;
-use crate::chat::AttachmentWriter;
+use crate::chat::{AttachmentWriter, Contents, StoredGif};
 use crate::files::{
-    BlobHash, BlobIndex, FileReader, Part, PendingUpload, StoredBlob, UploadDraft, UploadFilter,
-    UploadReader, UploadWriter,
+    BlobHash, BlobIndex, FileReader, Part, PendingUpload, Signature, StoredBlob, UploadDraft,
+    UploadFilter, UploadReader, UploadWriter,
 };
 use crate::rights::SessionKey;
 use crate::storage::StoreError;
@@ -32,6 +32,8 @@ pub(super) struct MemoryFiles {
     pub(super) files: Vec<StoredFile>,
     /// Known contents and their size.
     pub(super) blobs: BTreeMap<BlobHash, u64>,
+    /// GIFs of the library, removed ones included.
+    pub(super) gifs: Vec<super::gifs::MemoryGif>,
     /// Last identifiers given, never reused.
     last_upload: u64,
     last_file: u64,
@@ -65,7 +67,7 @@ impl MemoryStore {
             .files
             .iter()
             .any(|file| file.blob == *hash || file.thumbnail.as_ref() == Some(hash));
-        by_upload || by_file
+        by_upload || by_file || self.is_in_library(hash)
     }
 }
 
@@ -88,9 +90,10 @@ impl UploadWriter for MemoryStore {
         let upload = PendingUpload {
             id,
             owner: draft.owner,
-            channel: draft.channel,
+            destination: draft.destination,
             spec: draft.spec.clone(),
             file: None,
+            signature: Signature::Other,
             thumbnail: None,
             expires_at: draft.expires_at,
         };
@@ -102,17 +105,22 @@ impl UploadWriter for MemoryStore {
         &mut self,
         id: UploadId,
         part: Part,
-        hash: &BlobHash,
-        size: u64,
+        (hash, size): (&BlobHash, u64),
+        signature: Signature,
     ) -> Result<(), StoreError> {
         self.files.blobs.entry(hash.clone()).or_insert(size);
         let mut uploads = self.files.uploads.iter_mut();
         if let Some(upload) = uploads.find(|upload| upload.id == id) {
-            let slot = match part {
-                Part::File => &mut upload.file,
-                Part::Thumbnail => &mut upload.thumbnail,
-            };
-            slot.get_or_insert_with(|| hash.clone());
+            match part {
+                Part::File if upload.file.is_none() => {
+                    upload.file = Some(hash.clone());
+                    upload.signature = signature;
+                }
+                Part::Thumbnail if upload.thumbnail.is_none() => {
+                    upload.thumbnail = Some(hash.clone());
+                }
+                Part::File | Part::Thumbnail => {}
+            }
         }
         Ok(())
     }
@@ -204,6 +212,33 @@ impl AttachmentWriter for MemoryStore {
             self.files.uploads.retain(|pending| pending.id != *id);
         }
         Ok(())
+    }
+
+    fn attach_gif(&mut self, message: MessageId, gif: &StoredGif) -> Result<Contents, StoreError> {
+        let entry = &gif.entry;
+        let known = |hash: &BlobHash| self.files.blobs.contains_key(hash);
+        let present = known(&entry.file) && known(&entry.thumbnail);
+        if !present || !self.is_live_gif(&entry.file) {
+            return Ok(Contents::Gone);
+        }
+        let file = FileId::new(self.files.last_file + 1).map_err(corrupt)?;
+        self.files.last_file = file.get();
+        self.files.files.push(StoredFile {
+            message,
+            attachment: Attachment {
+                id: file,
+                name: gif.name.clone(),
+                size: entry.size,
+                kind: disvoice_protocol::FileKind::Image {
+                    format: disvoice_protocol::ImageFormat::Gif,
+                    width: entry.width,
+                    height: entry.height,
+                },
+            },
+            blob: entry.file.clone(),
+            thumbnail: Some(entry.thumbnail.clone()),
+        });
+        Ok(Contents::Present)
     }
 
     fn detach(&mut self, message: MessageId, files: &[FileId]) -> Result<(), StoreError> {

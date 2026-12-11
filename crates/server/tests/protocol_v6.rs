@@ -1,33 +1,18 @@
-//! Protocol 6 before its server tasks (T77), against a real server: a
-//! version 5 client is refused, `welcome` carries a file token and the
-//! default values of the new fields, and every new request answers
-//! `invalid_state` until T82 serves it (T78 and T80 serve theirs).
+//! Protocol 6 (T77), against a real server: a version 5 client is refused,
+//! and `welcome` carries a file token and the default values of the new
+//! fields. Its requests are tested by the `files_*`, `storage_*` and
+//! `gifs_*` tests.
 
 mod common;
-mod config_common;
-mod policy_common;
 mod raw_common;
 mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, FetchGifs, FileLimits, FilePolicy, FileRequest, FileToken,
-    GifId, GifLibraryState, GifName, ImportGif, PROTOCOL_VERSION, RenameGif, RequestId, Retention,
-    SendGif, ServerMessage, StorageAlert, UploadId,
+    ErrorCode, FileLimits, FilePolicy, FileToken, GifLibraryState, PROTOCOL_VERSION, RequestId,
+    Retention, ServerMessage, StorageAlert,
 };
 use raw_common::{Raw, Received};
-
-fn channel() -> ChannelId {
-    ChannelId::new(1).unwrap()
-}
-
-fn upload() -> UploadId {
-    UploadId::new(1).unwrap()
-}
-
-fn gif() -> GifId {
-    GifId::new("g1").unwrap()
-}
 
 /// Logs in raw and returns the token and the snapshot of `welcome`.
 async fn welcome(raw: &mut Raw, client: &Client, nickname: &str) -> (FileToken, ServerMessage) {
@@ -90,53 +75,4 @@ async fn welcome_carries_a_token_and_the_defaults() {
         assert_eq!(channel.keep_messages, Retention::Forever);
     }
     server.shutdown().await;
-}
-
-fn gif_requests() -> Vec<FileRequest> {
-    vec![
-        FileRequest::FetchGifs(FetchGifs {
-            query: None,
-            cursor: None,
-        }),
-        FileRequest::SendGif(SendGif {
-            channel_id: channel(),
-            gif_id: gif(),
-            reply_to: None,
-        }),
-        FileRequest::ImportGif(ImportGif {
-            upload_id: upload(),
-            name: GifName::new("chat").unwrap(),
-        }),
-        FileRequest::RenameGif(RenameGif {
-            gif_id: gif(),
-            name: GifName::new("chien").unwrap(),
-        }),
-        FileRequest::RemoveGif { gif_id: gif() },
-        FileRequest::SetGifLibrary {
-            state: GifLibraryState::Disabled,
-        },
-    ]
-}
-
-fn new_requests() -> Vec<ClientMessage> {
-    gif_requests()
-        .into_iter()
-        .map(ClientMessage::Files)
-        .collect()
-}
-
-/// Until their server task (T82), the requests of the GIF library answer
-/// `invalid_state`, even to an admin; the session stays usable. Those of T78
-/// are tested by the `files_*` tests, those of T80 by the `storage_*` tests.
-#[tokio::test]
-async fn new_requests_answer_invalid_state() {
-    let mut setup = config_common::setup().await;
-    for request in new_requests() {
-        let shown = format!("{request:?}");
-        let (result, _) = policy_common::ask(&mut setup.chief, request).await;
-        assert_eq!(result, Err(ErrorCode::InvalidState), "{shown}");
-    }
-    let (result, _) = policy_common::ask(&mut setup.chief, ClientMessage::GetConfig).await;
-    assert_eq!(result, Ok(()));
-    setup.server.shutdown().await;
 }

@@ -23,6 +23,12 @@ impl Database {
         Self::spawn(SqliteStore::open(path)?)
     }
 
+    /// In-memory database on its thread, for tests.
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> Result<Self, StoreError> {
+        Self::spawn(SqliteStore::open_in_memory()?)
+    }
+
     fn spawn(mut store: SqliteStore) -> Result<Self, StoreError> {
         let (jobs, receiver) = mpsc::channel::<Job>();
         std::thread::Builder::new()

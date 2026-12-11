@@ -2,6 +2,7 @@
 
 mod chat;
 mod files;
+mod gifs;
 mod layout;
 mod moderation;
 mod provisioning;
@@ -205,6 +206,7 @@ impl BootstrapStore for MemoryStore {
             default_bitrate: Bitrate::DEFAULT,
             share_max_bitrate: VideoBitrate::DEFAULT,
             limits: crate::files::default_limits(),
+            gif_library: disvoice_protocol::GifLibraryState::Enabled,
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

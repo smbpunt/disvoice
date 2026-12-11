@@ -105,7 +105,8 @@ impl UsageReader for MemoryStore {
             .files
             .uploads
             .iter()
-            .filter(|upload| upload.owner.user == user);
+            .filter(|upload| upload.owner.user == user)
+            .filter(|upload| upload.destination != crate::files::Destination::GifLibrary);
         Ok(sent + uploads.map(|upload| upload.spec.size.get()).sum::<u64>())
     }
 }
@@ -150,6 +151,7 @@ impl StorageReader for MemoryStore {
         Ok(StorageUsage {
             database_bytes: 0,
             files_bytes: self.stored_bytes()?,
+            gif_library_bytes: self.library_bytes(),
             channels,
             largest,
         })

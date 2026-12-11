@@ -181,13 +181,16 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
         request(open, 10 * 1024 * 1024 + 1, false),
     );
     assert!(matches!(refused(large), ErrorCode::FileTooLarge { .. }));
+    // The library: admins only, then a GIF image only (F251).
     let gifs = BeginUpload {
         target: UploadTarget::GifLibrary,
-        file: spec(1, false),
+        file: spec(1, true),
     };
+    let member_gif = begin_as(&mut store, member, gifs.clone());
+    assert_eq!(refused(member_gif), ErrorCode::Forbidden);
     assert_eq!(
         refused(begin_as(&mut store, admin, gifs)),
-        ErrorCode::InvalidState
+        ErrorCode::NotAGif
     );
     ten_uploads_wait_at_most(store, alice, open);
 }
@@ -232,34 +235,29 @@ fn parts_are_received_once_by_their_session<S: Store>(mut store: S) {
     );
     let foreign = writable_part(&store, (bob, Timestamp(0)), file, Part::File);
     assert!(matches!(foreign, Err(PartRefusal::NotFound)));
-    let ready = |store: &S, id| ready_upload(store, (alice, Timestamp(0)), open, id).unwrap();
+    let at = |store: &S, (caller, now), destination, id| {
+        ready_upload(store, (caller, Timestamp(now)), destination, id).unwrap()
+    };
+    let here = Destination::Channel(open);
+    let ready = |store: &S, id| at(store, (alice, 0), here, id);
     assert_eq!(ready(&store, image).err(), Some(UploadUse::Incomplete));
-    store
-        .record_part(image, Part::File, &hash_of(b"image"), 5)
-        .unwrap();
+    record(&mut store, image, Part::File, b"image");
     assert_eq!(ready(&store, image).err(), Some(UploadUse::Incomplete));
-    store
-        .record_part(image, Part::Thumbnail, &hash_of(b"min"), 3)
-        .unwrap();
+    record(&mut store, image, Part::Thumbnail, b"min");
     assert!(ready(&store, image).is_ok());
     let again = writable_part(&store, (alice, Timestamp(0)), image, Part::File);
     assert!(matches!(again, Err(PartRefusal::Conflict)));
-    // Of another session or another channel: unknown.
-    let elsewhere = ready_upload(
-        &store,
-        (alice, Timestamp(0)),
-        ChannelId::new(99).unwrap(),
-        image,
-    )
-    .unwrap();
-    assert_eq!(elsewhere.err(), Some(UploadUse::Unknown));
-    let stolen = ready_upload(&store, (bob, Timestamp(0)), open, image).unwrap();
-    assert_eq!(stolen.err(), Some(UploadUse::Unknown));
+    // Of another session, another channel or the library: unknown.
+    let elsewhere = Destination::Channel(ChannelId::new(99).unwrap());
+    let unknown = Some(UploadUse::Unknown);
+    assert_eq!(at(&store, (alice, 0), elsewhere, image).err(), unknown);
+    let library = at(&store, (alice, 0), Destination::GifLibrary, image);
+    assert_eq!(library.err(), unknown);
+    assert_eq!(at(&store, (bob, 0), here, image).err(), unknown);
     // F233: usable until its 10 minutes are over, sweep or not.
     let ttl = i64::try_from(disvoice_protocol::UPLOAD_TTL_SECS * 1000).unwrap();
-    let last = ready_upload(&store, (alice, Timestamp(ttl - 1)), open, image).unwrap();
-    assert!(last.is_ok());
-    let late = ready_upload(&store, (alice, Timestamp(ttl)), open, image).unwrap();
+    assert!(at(&store, (alice, ttl - 1), here, image).is_ok());
+    let late = at(&store, (alice, ttl), here, image);
     assert_eq!(late.err(), Some(UploadUse::Unknown));
     let late = writable_part(&store, (alice, Timestamp(ttl)), file, Part::File);
     assert!(matches!(late, Err(PartRefusal::NotFound)));
@@ -273,6 +271,15 @@ fn parts_are_received_once_by_their_session_on_both_stores() {
     );
 }
 
+/// Records part `part` of `upload` as received with `bytes`.
+fn record<S: Store>(store: &mut S, upload: UploadId, part: Part, bytes: &[u8]) {
+    let size = bytes.len() as u64;
+    let content = (&hash_of(bytes), size);
+    store
+        .record_part(upload, part, content, Signature::Other)
+        .unwrap();
+}
+
 fn post_file<S: Store>(
     store: &mut S,
     owner: SessionKey,
@@ -281,9 +288,7 @@ fn post_file<S: Store>(
 ) -> MessageId {
     let size = bytes.len() as u64;
     let upload = begin_as(store, (owner, Role::Admin), request(channel, size, false)).unwrap();
-    store
-        .record_part(upload, Part::File, &hash_of(bytes), size)
-        .unwrap();
+    record(store, upload, Part::File, bytes);
     let draft = MessageDraft {
         channel_id: channel,
         author_id: owner.user,
@@ -302,9 +307,7 @@ fn contents_leave_with_their_last_reference<S: Store>(mut store: S) {
     let first = post_file(&mut store, alice, open, b"same");
     let second = post_file(&mut store, alice, open, b"same");
     let cancelled = begin_as(&mut store, (alice, Role::Member), request(open, 4, false)).unwrap();
-    store
-        .record_part(cancelled, Part::File, &hash_of(b"gone"), 4)
-        .unwrap();
+    record(&mut store, cancelled, Part::File, b"gone");
     assert!(store.take_unreferenced().unwrap().is_empty());
     let bob = SessionKey { serial: 2, ..alice };
     assert!(cancel(&mut store, bob, cancelled).unwrap().is_empty());

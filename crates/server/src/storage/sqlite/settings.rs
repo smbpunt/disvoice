@@ -1,8 +1,8 @@
 //! Server settings, first start and admin token.
 
 use disvoice_protocol::{
-    AdminToken, Bitrate, MaxFileSize, QuotaBytes, ServerName, StorageLimits, Timestamp, UserId,
-    VideoBitrate,
+    AdminToken, Bitrate, GifLibraryState, MaxFileSize, QuotaBytes, ServerName, StorageLimits,
+    Timestamp, UserId, VideoBitrate,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -47,7 +47,25 @@ impl BootstrapStore for SqliteStore {
     }
 }
 
-type SettingsRow = (String, Option<String>, u32, u32, u32, [Option<i64>; 3]);
+type SettingsRow = ((String, Option<String>), [u32; 3], [Option<i64>; 3], String);
+
+/// State of the GIF library as written in `settings.gif_library` (F252).
+pub(super) fn gif_library_to_sql(state: GifLibraryState) -> &'static str {
+    match state {
+        GifLibraryState::Enabled => "enabled",
+        GifLibraryState::Disabled => "disabled",
+    }
+}
+
+fn gif_library_from_sql(text: &str) -> Result<GifLibraryState, StoreError> {
+    match text {
+        "enabled" => Ok(GifLibraryState::Enabled),
+        "disabled" => Ok(GifLibraryState::Disabled),
+        other => Err(StoreError::Corrupt(format!(
+            "unknown GIF library state: {other}"
+        ))),
+    }
+}
 
 /// Storage limits read from their columns (F259).
 fn limits_from_sql([max, total, member]: [Option<i64>; 3]) -> Result<StorageLimits, StoreError> {
@@ -72,22 +90,20 @@ impl SettingsStore for SqliteStore {
             .query_row(
                 "SELECT name, password_hash, max_users, default_bitrate_kbps,
                         share_max_bitrate_kbps, max_file_bytes, total_quota_bytes,
-                        member_quota_bytes
+                        member_quota_bytes, gif_library
                  FROM settings WHERE id = 1",
                 [],
                 |row| {
                     Ok((
-                        row.get(0)?,
-                        row.get(1)?,
-                        row.get(2)?,
-                        row.get(3)?,
-                        row.get(4)?,
+                        (row.get(0)?, row.get(1)?),
+                        [row.get(2)?, row.get(3)?, row.get(4)?],
                         [row.get(5)?, row.get(6)?, row.get(7)?],
+                        row.get(8)?,
                     ))
                 },
             )
             .optional()?;
-        let (name, password, max_users, default_bitrate, share_max_bitrate, limits) =
+        let ((name, password), [max_users, default_bitrate, share_max_bitrate], limits, gifs) =
             row.ok_or(StoreError::NotInitialized)?;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
@@ -99,6 +115,7 @@ impl SettingsStore for SqliteStore {
             default_bitrate: decode(Bitrate::from_kbps(default_bitrate))?,
             share_max_bitrate: decode(VideoBitrate::from_kbps(share_max_bitrate))?,
             limits: limits_from_sql(limits)?,
+            gif_library: gif_library_from_sql(&gifs)?,
         })
     }
 }

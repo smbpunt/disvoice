@@ -2,7 +2,7 @@
 //! pure logic. The identifiers come from the path, never a name: no disk path
 //! is built from what is received.
 
-use disvoice_protocol::{FileId, UploadId};
+use disvoice_protocol::{FileId, GifId, UploadId};
 
 use crate::files::Part;
 
@@ -47,12 +47,14 @@ impl Refusal {
 }
 
 /// Route of a file request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Target {
     /// `PUT /uploads/<id>[/thumbnail]`.
     Upload(UploadId, Part),
     /// `GET /files/<id>[/thumbnail]`.
     File(FileId, Part),
+    /// `GET /gifs/<id>[/thumbnail]` (F250).
+    Gif(GifId, Part),
 }
 
 /// Strictly positive identifier written in decimal digits, without sign nor
@@ -74,6 +76,17 @@ fn id_and_part(rest: &str) -> Option<(u64, Part)> {
     }
 }
 
+/// `<id>` or `<id>/thumbnail` of a GIF: an opaque identifier, whose
+/// alphabet holds no `/`, `.` nor `%`.
+fn gif_and_part(rest: &str) -> Option<(GifId, Part)> {
+    let (id, part) = match rest.split_once('/') {
+        None => (rest, Part::File),
+        Some((id, "thumbnail")) => (id, Part::Thumbnail),
+        Some(_) => return None,
+    };
+    Some((GifId::new(id).ok()?, part))
+}
+
 /// Reads the method and the path of a file request. The query string is
 /// not part of `path`.
 pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
@@ -93,6 +106,13 @@ pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
         let id = FileId::new(id).map_err(|_| Refusal::NotFound)?;
         return Ok(Target::File(id, part));
     }
+    if let Some(rest) = path.strip_prefix("/gifs/") {
+        let (id, part) = gif_and_part(rest).ok_or(Refusal::NotFound)?;
+        if method != "GET" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        return Ok(Target::Gif(id, part));
+    }
     Err(Refusal::NotFound)
 }
 
@@ -109,7 +129,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_four_routes_are_read() {
+    fn the_file_routes_are_read() {
         let upload = UploadId::new(12).unwrap();
         let file = FileId::new(7).unwrap();
         assert_eq!(
@@ -131,6 +151,31 @@ mod tests {
     }
 
     #[test]
+    fn gif_routes_take_an_opaque_identifier() {
+        let gif = GifId::new("a1_B-c").unwrap();
+        assert_eq!(
+            target("GET", "/gifs/a1_B-c"),
+            Ok(Target::Gif(gif.clone(), Part::File))
+        );
+        assert_eq!(
+            target("GET", "/gifs/a1_B-c/thumbnail"),
+            Ok(Target::Gif(gif, Part::Thumbnail))
+        );
+        for path in [
+            "/gifs/",
+            "/gifs/a.b",
+            "/gifs/a%2Fb",
+            "/gifs/a/other",
+            "/gifs/a/thumbnail/",
+        ] {
+            assert_eq!(target("GET", path), Err(Refusal::NotFound), "{path}");
+        }
+        let long = format!("/gifs/{}", "a".repeat(129));
+        assert_eq!(target("GET", &long), Err(Refusal::NotFound));
+        assert_eq!(target("PUT", "/gifs/a"), Err(Refusal::MethodNotAllowed));
+    }
+
+    #[test]
     fn unknown_paths_and_methods_are_refused() {
         for path in [
             "/",
@@ -143,7 +188,7 @@ mod tests {
             "/files/99999999999999999999",
             "/files/../1",
             "/uploads/a",
-            "/gifs/1",
+            "/gif/1",
         ] {
             assert_eq!(target("GET", path), Err(Refusal::NotFound), "{path}");
         }

@@ -2,6 +2,7 @@
 
 mod chat;
 mod files;
+mod gifs;
 mod layout;
 mod layout_edit;
 mod moderation;

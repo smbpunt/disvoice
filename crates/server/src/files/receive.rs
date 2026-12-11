@@ -1,6 +1,7 @@
 //! Reception of an upload while streaming (F233): each chunk goes to the
-//! store as it arrives, its SHA-256 computed on the way; nothing longer than
-//! announced is kept, and nothing is ever held whole in memory.
+//! store as it arrives, its SHA-256 computed on the way and its six first
+//! bytes kept for the GIF signature (F249); nothing longer than announced is
+//! kept, and nothing is ever held whole in memory.
 
 use std::future::Future;
 use std::time::Duration;
@@ -9,6 +10,7 @@ use futures_util::{Stream, StreamExt};
 use sha2::{Digest, Sha256};
 
 use super::blob::{BlobHash, BlobStore, BlobWriter};
+use super::signature::{Head, Signature};
 
 /// Why a reception stopped; what was written is erased with the writer.
 #[derive(Debug, thiserror::Error)]
@@ -35,14 +37,14 @@ pub(crate) enum ReceiveError {
 
 /// Receives exactly `size` bytes of `body` into a new content of `store`,
 /// each chunk awaited at most `delay`, until `stop` resolves. Returns the
-/// content, not yet committed, and its hash.
+/// content, not yet committed, its hash and its signature.
 pub(crate) async fn receive<B, S, D, E>(
     store: &B,
     mut body: S,
     size: u64,
     stop: impl Future<Output = ()>,
     delay: Duration,
-) -> Result<(B::Writer, BlobHash), ReceiveError>
+) -> Result<(B::Writer, BlobHash, Signature), ReceiveError>
 where
     B: BlobStore,
     S: Stream<Item = Result<D, E>> + Unpin,
@@ -51,6 +53,7 @@ where
 {
     let mut writer = store.create().await?;
     let mut hasher = Sha256::new();
+    let mut head = Head::default();
     let mut received: u64 = 0;
     tokio::pin!(stop);
     loop {
@@ -70,12 +73,13 @@ where
             return Err(ReceiveError::TooLong);
         }
         hasher.update(bytes);
+        head.take(bytes);
         writer.write(bytes).await?;
     }
     if received != size {
         return Err(ReceiveError::TooShort);
     }
-    Ok((writer, BlobHash::finish(hasher)))
+    Ok((writer, BlobHash::finish(hasher), head.signature()))
 }
 
 #[cfg(test)]
@@ -101,13 +105,24 @@ mod tests {
     async fn the_announced_size_is_received_and_hashed() {
         let blobs = MemoryBlobs::default();
         let body = chunks(&[b"bon", b"jour"]);
-        let (writer, hash) = receive(&blobs, body, 7, std::future::pending(), DELAY)
+        let (writer, hash, signature) = receive(&blobs, body, 7, std::future::pending(), DELAY)
             .await
             .unwrap();
         assert_eq!(hash, hash_of(b"bonjour"));
+        assert_eq!(signature, Signature::Other);
         assert!(blobs.contents().is_empty(), "nothing before the commit");
         writer.commit(&hash).await.unwrap();
         assert_eq!(blobs.contents().get(&hash).unwrap(), b"bonjour");
+    }
+
+    #[tokio::test]
+    async fn a_gif_is_recognized_by_its_six_first_bytes() {
+        let blobs = MemoryBlobs::default();
+        let body = chunks(&[b"GIF", b"89a", b"..."]);
+        let (_, _, signature) = receive(&blobs, body, 9, std::future::pending(), DELAY)
+            .await
+            .unwrap();
+        assert_eq!(signature, Signature::Gif);
     }
 
     /// One byte above or below the announced size: refused, nothing stored.
