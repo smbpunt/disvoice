@@ -46,11 +46,11 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T81 (envoyer et télécharger), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : étape 51. T80 (serveur : quotas, stockage, nettoyage, rétention) et T81 (client : envoyer et télécharger) sont toutes deux en correction après relecture, premier renvoi, dans les worktrees `.claude/worktrees/agent-a4ee7e51ef38e76e0` (T80) et `agent-a7729be7bb87c7083` (T81), sans commit. T87 (RS5 à RS7) est faite.
+**En cours** : étape 51 et 52. T81 est faite. T80 (serveur : quotas, stockage, nettoyage, rétention) est en correction après relecture, premier renvoi, dans le worktree `.claude/worktrees/agent-a4ee7e51ef38e76e0`, sans commit. T83 (client : miniatures, cartes, visionneuse) est lancée.
 
-**BLOQUÉ, à trancher par Bastien** : le collage d'un fichier copié (F235, morceau de T81). GPUI 0.2.2 ne le donne pas ; le lire demande du code système avec de l'`unsafe` dans `crates/platform`, hors de ce que `CLAUDE.md` permet. Détail dans [v1.6/decisions.md](v1.6/decisions.md), « À trancher ». Le reste de T81 continue.
+**BLOQUÉ, à trancher par Bastien** : le collage d'un fichier copié (F235, morceau de T81). GPUI 0.2.2 ne le donne pas ; le lire demande du code système avec de l'`unsafe` dans `crates/platform`, hors de ce que `CLAUDE.md` permet. Détail dans [v1.6/decisions.md](v1.6/decisions.md), « À trancher ». Le reste de T81 est fait.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -230,12 +230,12 @@ T79 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
   - **Tests** (vrai serveur, horloge de test) : quota total et quota par membre, juste au-dessous et juste au-dessus ; deux envois simultanés sous un quota qui n'en accepte qu'un ; admin hors quota par membre ; chaque cible de nettoyage : plan égal à ce qui part ; message sans texte qui perd son dernier fichier ; épinglé épargné par la rétention, pas par « vider » ; rétention de 7 jours à 6 jours 23 h et à 7 jours 1 h ; `history_reset` reçu par un lecteur et pas par un membre d'un canal réservé ; alerte à 79 % et à 80 %, levée ensuite ; `deletions: "refuse"` ; membre refusé partout ; champs du fichier relus et réécrits, plan d'une rétention raccourcie.
   - **Refusé si** : la règle de ce qui part écrite deux fois ; la place du disque lue dans la tâche de la base.
   - **Dépend de** : T78.
-- [ ] **T81** — Client : envoyer et télécharger. F235 à F238, F243 (côté client).
-  - **Fichiers** : `crates/client-core/` : `files/transfer/`, `servers/`, `state/`, `app/` ; `crates/client/` : `views/composer_files.rs`, `views/composer.rs`, `views/chat.rs` (dépôt), `views/appearance.rs` (dossier), `views/channels.rs` ou la fenêtre du canal (réglage « Fichiers ») ; `i18n/files.rs`.
-  - **Contenu** : piste retenue par T76 côté client ; `begin_upload` puis `PUT` avec progression et annulation, `send_message.attachments` ; retour du brouillon en cas d'échec ; « Joindre », dépôt, collage ; fichiers joints au-dessus de la saisie ; téléchargement vers le dossier choisi avec nom libre ; réglage du dossier ; réglage « Fichiers » du canal ; retrait d'un fichier en modifiant.
-  - **Tests** : contre un vrai serveur : envoi de 1 et 5 fichiers, image préparée reçue sans métadonnées, annulation à mi-envoi, serveur coupé pendant l'envoi (brouillon rendu), refus du serveur (taille, droit) avec son texte ; téléchargement, nom déjà pris, dossier absent ; transport de test pour les états d'un envoi. Modèle : bouton absent là où je ne peux pas envoyer, texte du dépôt refusé.
-  - **Refusé si** : un envoi qui bloque la tâche de l'interface ; un fichier lu en entier en mémoire pour l'envoyer ; une règle (droit, limite) recopiée dans `crates/client`.
-  - **Dépend de** : T78, T79.
+T81 est faite, sauf le collage d'un fichier copié (BLOQUÉ, à trancher par Bastien) : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T83, T84 et T85 :
+
+- Une carte de fichier lit `MessageFileView` (`ChatView.files` : message, fichier, nom, taille, `download: Option<DownloadView>`). T83 peut le déplacer dans `MessageView`.
+- « Télécharger » envoie `FilesIntent::Download(file)` ; pendant le téléchargement (`running`), « Annuler » envoie `FilesIntent::CancelDownload(file)` ; la barre lit `DownloadView.permille` et `detail`.
+- Les miniatures passent par le même `FileTransport` et la même file (4 transferts à la fois par serveur, envois et téléchargements confondus). Un `401` coupe tous les transferts jusqu'au `welcome` suivant : ne rien relancer avec l'ancien jeton.
+- `app/model/mod.rs` et `app/model/admin.rs` sont à 400 lignes : toute tâche qui y ajoute une ligne en sort d'abord quelque chose.
 
 ### Étape 52 — Banque de GIF, affichage (2 agents)
 

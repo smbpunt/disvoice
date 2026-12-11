@@ -54,6 +54,16 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non vérifié** : un vrai réseau, un proxy devant le port, l'image Docker (essai T76.1), un navigateur qui reçoit un fichier.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T78 », à valider par Bastien.
 
+### Étape 51 — Quotas et stockage, envoi et téléchargement
+
+- [x] **T81** — Client : envoyer et télécharger. F235 à F238, F243 (côté client). **Sauf le collage d'un fichier copié (F235) : BLOQUÉ, à trancher par Bastien.**
+  - **Fait le 11/12/2026** par un agent Opus : client `hyper` sur la connexion au certificat épinglé, derrière `FileTransport` ; file de transferts (4 à la fois), progression, annulation ; `begin_upload`, `PUT`, puis `send_message.attachments` ; texte, réponse et fichiers rendus au brouillon en cas d'échec ; bouton « Joindre », glisser-déposer, collage d'une image ; fichiers joints au-dessus de la saisie ; téléchargement vers le dossier choisi, nom sûr et nom libre, taille bornée par celle de la pièce jointe ; réglage du dossier ; réglage « Fichiers » du canal ; retrait d'un fichier en modifiant.
+  - **Relecture** par un sous-agent Fable. Un renvoi en correction : annulation jamais testée contre un vrai `PUT`, taille d'un téléchargement non bornée (un serveur pouvait remplir le disque), étapes HTTP sans délai et téléchargement sans annulation, un `401` qui n'arrêtait que son transfert, et sept points mineurs.
+  - **Vérification** par le chef d'orchestre, après correction : `cargo fmt --all --check`, clippy du workspace, de `disvoice-bot` et `disvoice-mcp`, de `client-core` sans features par défaut et avec `files` seule ; `cargo test --workspace --no-fail-fast` : 2 325 réussis dans le worktree, 2 331 sur `main` avec T87, 0 échec, 1 ignoré. Le transport n'entre ni dans le bot ni dans le MCP.
+  - **Non fait** : collage d'un fichier copié (voir [decisions.md](decisions.md), « À trancher ») ; la cible d'une réponse n'est pas rendue quand l'échec arrive alors qu'on est sur un autre canal (le texte et les fichiers le sont).
+  - **Non vérifié** : tout ce qui est rendu à l'écran, un vrai dépôt, un vrai collage, le refus de taille ou de quota contre un vrai serveur (les réglages arrivent avec T80). Essais T81.1 à T81.8.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T81 », à valider par Bastien.
+
 ### Étape 54 — Retours de la séance
 
 - [x] **T87** — Retours RS5 à RS7. F263 à F265. Client seul. Faite en avance, pendant l'étape 51.

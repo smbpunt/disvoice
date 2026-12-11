@@ -37,6 +37,19 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
 - [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.
 
+### T81 — envoyer et télécharger (client)
+
+Rien de T81 n'a été vu à l'écran.
+
+- [ ] **T81.1** — « Joindre » : choisir plusieurs fichiers ; ils s'affichent au-dessus de la saisie avec nom, taille, miniature pour une image, et « Retirer ».
+- [ ] **T81.2** — Glisser plusieurs fichiers depuis le Finder ou l'Explorateur sur le chat : ils sont joints. Un dossier est refusé avec son texte.
+- [ ] **T81.3** — Coller une capture d'écran (macOS : ⌘⇧⌃4 ; Windows : Win+Maj+S, puis Impr. écran seule) : elle est jointe. Sous Windows, noter si Impr. écran seule ne colle rien.
+- [ ] **T81.4** — Envoyer un gros fichier : barre de progression, la saisie reste utilisable ; « Annuler » rend le texte et les fichiers.
+- [ ] **T81.5** — Couper le serveur pendant un envoi : le texte et les fichiers reviennent, avec la raison.
+- [ ] **T81.6** — Réglage du dossier dans « Apparence » : « Choisir… » puis « Par défaut ».
+- [ ] **T81.7** — Canal réglé sur « Fichiers : personne » par un admin : « Joindre » disparaît chez un membre, un dépôt affiche le refus.
+- [ ] **T81.8** — Modifier un message : retirer un de ses fichiers ; retirer le dernier fichier d'un message sans texte affiche le refus.
+
 ### T87 — retours RS5 à RS7 (Windows)
 
 Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.

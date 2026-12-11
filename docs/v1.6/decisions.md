@@ -281,6 +281,22 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **F265** : cause non trouvée. La fenêtre du plein écran s'ouvre cachée puis est activée, sous Windows seulement ; un fond noir opaque est ajouté sur toutes les plateformes. Étapes journalisées au niveau `info` (« full-screen window requested / opened / activated / placed »), refus au niveau `warn`.
 - **Fichiers hors de la liste de T87** : la règle « texte ou icône » est dans `client-core/src/app/buttons_fit.rs`, puisque `crates/client` ne contient que de l'interface.
 
+### T81 — envoyer et télécharger
+
+Aucune crate nouvelle : `hyper` (`http1`, `client`), `hyper-util` et `http-body-util`, déjà dans le workspace, facultatives derrière la feature `files` de `client-core`.
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **4 transferts à la fois par serveur**, envois et téléchargements confondus. `begin_upload` n'est envoyé que lorsque le fichier obtient sa place.
+- **Dossier par défaut** : `<dossier personnel>/Downloads`, sans demander au système son dossier de téléchargements (déplacé sous Windows, traduit sous Linux : il faut alors en choisir un). Un dossier absent est refusé, jamais créé.
+- **Fichier en cours de téléchargement** : écrit sous son nom final, effacé en cas d'échec ou d'annulation. Si le client est quitté en plein téléchargement, un fichier incomplet peut rester (un nom provisoire puis un renommage risquerait d'écraser, ou échoue sur une clé USB).
+- **Délais** : 15 s pour se connecter, 60 s sans progression pour un envoi comme pour un téléchargement.
+- **Envoi** : bloqué tant qu'un fichier joint est en préparation ; « Annuler » disparaît une fois le message en cours d'envoi ; les fichiers rendus au brouillon passent devant, ceux au-delà de 5 sont retirés avec « 5 fichiers au plus » ; le texte rendu passe avant ce qui a été tapé entre-temps.
+- **Fichier changé depuis qu'il a été joint** : l'envoi échoue, « le fichier a changé depuis qu'il a été joint, joignez-le à nouveau ».
+- **Refus HTTP sans texte** : « refusé par le serveur (413) ».
+- **« Joindre »** : caché hors ligne et pendant une modification.
+- **Réponse** : sa cible n'est pas rendue quand l'échec arrive alors qu'on a changé de canal.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : non fait, BLOQUÉ. GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image (`ClipboardEntry`). Sous macOS, un fichier copié dans le Finder arrive comme son nom en texte ; sous Windows, GPUI rend les chemins collés bout à bout, et un Ctrl+V écrit aujourd'hui le chemin dans la saisie. Le lire nous-mêmes est possible sans crate nouvelle (`NSPasteboard` par `objc2`, `CF_HDROP` par le crate `windows` avec trois features de plus), mais c'est du code système avec de l'`unsafe` dans `crates/platform`, et `CLAUDE.md` n'y permet que « capture, vidéo, saisie ». Choix : étendre la règle au presse-papiers et le coder ; ou retirer « fichier copié » de F235 (le bouton « Joindre » et le glisser-déposer restent). Le collage d'une image (capture d'écran) est fait.
