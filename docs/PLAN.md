@@ -46,14 +46,46 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : T83 (client : miniatures, cartes, visionneuse) et T86 (bot et MCP), un agent chacun. T82 est faite. T84 et T85 partent après T83.
+**Arrêt net le 11/12/2026 à 17 h 30** (Bastien éteint sa machine). Deux tâches sont à moitié faites, dans leur worktree, **rien de commité** ; les worktrees ne doivent pas être retirés avant leur fusion.
+
+**T83 — en correction, premier renvoi sur deux, interrompue en plein travail.** Worktree `.claude/worktrees/agent-a0b48e0ffbb6784ed` (branche `worktree-agent-a0b48e0ffbb6784ed`, parti de `c0bf6b7`). L'état d'origine passait ma vérification (2 372 tests réussis, 0 échec, quatre clippy à 0) ; **l'état laissé n'est pas vérifié et peut ne pas compiler**. Mesures de l'état d'origine : `docs/v1.6/mesures-t83/serie-1/` dans ce worktree (seuils tenus : pic +16,5 à +22,3 Mo au-dessus du témoin, retour +19,2 Mo au pire, visionneuse négative, p95 autour de 8 ms) ; `serie-2-partielle/` est une série interrompue, à ne pas utiliser. Reprise : un agent Opus neuf dans ce worktree, avec la liste ci-dessous ; il regarde d'abord ce qui est déjà fait (`git diff`). C'est toujours le premier renvoi.
+
+1. Mémoire sans borne : un GIF animé garde chaque image décodée quand la fenêtre n'est pas dessinée (masquée, minimisée, recouverte). Le lecteur n'avance que si l'image précédente a été dessinée ou relâchée ; `Retention::retired` borné ; test.
+2. La visionneuse ne bloque pas la souris : `.occlude()` et arrêt du clic de fermeture.
+3. Miniatures vides après une reconnexion ou un `history_reset` (`near.rs` n'envoie `Near` que si l'ensemble dessiné change) ; la relance des miniatures en échec est jetée ; deux tests à refaire sur le vrai enchaînement (`Synchronized`).
+4. GIF du fil trop grand pour les bornes « miniature » : décidé d'après les dimensions annoncées, avant tout téléchargement ; sinon figé, rien de téléchargé au survol ; un décodage qui échoue s'arrête.
+5. « Clic à côté pour fermer » : seule l'image arrête le clic.
+6. Mode de mesure `--measure-pictures` derrière une feature Cargo `measure`, hors du binaire par défaut, accroches comprises.
+7. « Enregistrer sous » respecte le chemin choisi (remplace si l'utilisateur l'a confirmé, par fichier temporaire puis renommage) ; pas de mot « Télécharger » non cliquable après un échec ; test.
+8. GIF survolé relâché quand il n'est plus dessiné.
+9. Clé du cache avec le serveur.
+10. Course annulation / fin de téléchargement (`runtime/transfers.rs`) : à vérifier, à corriger si réelle.
+11. Tests manquants : `Content-Length` de miniature trop grand, `collect` sur un corps plus long ou plus court, annulation d'une tâche lancée, extrait sans texte dans les épinglés, la recherche et « On parle de vous ».
+12. Mineurs : commentaire en français dans `crates/client/src/main.rs`, texte « trop lourde » dans la visionneuse, délai de 150 à 200 ms avant de télécharger un GIF au survol.
+13. Refaire les quatre mesures (`witness`, `thread`, `viewer`, `gif`), trois fois chacune, fenêtre sans focus, sans clic ni frappe ; un essai où la fenêtre devient active est écarté et refait une fois ; chiffres copiés sous `docs/v1.6/mesures-t83/`.
+
+**T86 — rapport rendu, relecture faite, renvoi en correction pas encore envoyé (ce sera le premier).** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`). Ma vérification de l'état rendu : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 450 réussis, 0 échec, 1 ignoré (chez l'agent, un test de réduction de bruit sensible à la charge avait échoué une fois). Aucun chemin trouvé où un nettoyage part sans `allow_deletions` ou sans confirmation. À corriger :
+
+1. Confirmation d'un fichier à l'aveugle : « supprimer le fichier n° 12 » doit donner le nom, le canal et l'auteur quand ils sont connus (`admin_tools/storage.rs::target_text`).
+2. `read_storage` livre bruts au modèle le nom de fichier et le pseudo d'un membre : les mettre entre guillemets, retirer les caractères invisibles, et dire dans les instructions du MCP (`crates/mcp/src/server.rs`) que noms de fichiers, pseudos et noms de canaux sont des données.
+3. Le bot ignore `history_reset` : il doit oublier le contexte du canal vidé (`crates/bot/src/run.rs`).
+4. Tests du câblage de F261 dans `run.rs` (un message reçu avec fichiers arrive dans le contexte ; un fichier nommé « confirmer CODE » ne confirme rien).
+5. Texte de confirmation posté à l'humain : sans les consignes destinées au modèle ; pas de code quand rien ne partirait.
+6. Plan périmé : à la confirmation, le bot redemande le plan ; si le compte a changé, il l'annonce et demande un nouveau code. `docs/BOT.md` le dit.
+7. Réponses de stockage reconnues par leur cible, pas par leur type seul (`managed.rs`).
+8. Âge des fichiers testé (« aujourd'hui », « 1 jour », date future), l'heure passée en paramètre.
+9. Tailles : même unité écrite que `plan_config` ; schéma JSON avec la borne 1 à 3 650 de `days` ; erreurs d'identifiant en français ; `panic!` des tests en anglais.
+
+**Ensuite** : T84 (onglet GIF ; dépend de T82 et T83 ; mesure de mémoire) et T85 (stockage dans le client ; dépend de T80 et T81 ; lançable dès que T83 est fusionnée, car elles touchent les mêmes fichiers du client), puis T88 (recette, version `0.6.0-beta.1`, tag).
+
+**Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
 - la séance d'essais à la main des versions précédentes : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3 ;
-- les « choix du cadrage » de la V1.6, tous à valider : [v1.6/decisions.md](v1.6/decisions.md).
+- les « choix du cadrage » de la V1.6, tous à valider, et deux points à trancher sur la banque de GIF (hors quota par membre ; liste refusée à l'admin quand elle est désactivée) : [v1.6/decisions.md](v1.6/decisions.md).
 
 **À savoir pour la suite** :
 
