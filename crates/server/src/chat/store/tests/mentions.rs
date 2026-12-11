@@ -36,11 +36,25 @@ fn mentions_are_stored_counted_and_recomputed<S: Setup>(mut store: S) {
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
     assert_eq!(page[1].mentions, users(&[bob]));
     let body = MessageBody::new("finalement non").unwrap();
-    let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(5)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        sent.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(5),
+    )
+    .unwrap();
     assert_eq!(edited.mentions, MentionSet::none());
     assert_eq!(unread(&store, bob, channel), (2, 0, 0));
     let body = MessageBody::new("@BOB finalement oui").unwrap();
-    let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(6)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        sent.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(6),
+    )
+    .unwrap();
     assert_eq!(edited.mentions, users(&[bob]));
     mark_read(&mut store, member(bob), channel, edited.id).unwrap();
     assert_eq!(unread(&store, bob, channel), (1, 0, 0));
@@ -81,7 +95,14 @@ fn only_readers_are_mentioned<S: Setup + AdminKeys>(mut store: S) {
     let old = post(&mut store, member(alice), public, "avant carol");
     let carol = create_user(&mut store, 3, "carol");
     let body = MessageBody::new("@carol tu vois ça ?").unwrap();
-    let edited = edit(&mut store, member(alice), old.id, &body, Timestamp(9)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        old.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(9),
+    )
+    .unwrap();
     assert_eq!(edited.mentions, MentionSet::none());
     let recent = post(&mut store, member(bob), public, "@carol et maintenant ?");
     assert_eq!(recent.mentions, users(&[carol.id]));

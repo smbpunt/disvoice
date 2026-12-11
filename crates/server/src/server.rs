@@ -17,7 +17,8 @@ use crate::auth::password::PasswordError;
 use crate::bootstrap::{BootstrapStore, seed};
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
-use crate::hub::LayoutRevisions;
+use crate::files::{DiskBlobs, Files};
+use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::{self, BootContext, Booted, MirrorLink, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::{TlsError, TlsIdentity};
@@ -26,7 +27,7 @@ use crate::provisioning::{BACKUP_DIR, ProvisioningError, Stamp, apply_changes, r
 use crate::random::RandomError;
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::{Database, StoreError};
-use crate::voice::VoiceTask;
+use crate::voice::{VoiceHandle, VoiceTask};
 
 /// Name of the database file in the data folder.
 const DATABASE_FILE: &str = "disvoice.sqlite";
@@ -36,6 +37,8 @@ const ATTEMPT_QUEUE: usize = 1024;
 
 /// Default polling period of the mirror file.
 pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(2);
+/// Delay without progress after which a file transfer is cut.
+pub const DEFAULT_TRANSFER_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Startup error.
 #[derive(Debug, thiserror::Error)]
@@ -105,6 +108,8 @@ pub struct ServerOptions {
     pub public_audio_address: Option<PublicAudioAddress>,
     /// Polling period of the mirror file (short in tests).
     pub poll_interval: Duration,
+    /// Delay without progress after which a file transfer is cut.
+    pub transfer_idle_timeout: Duration,
 }
 
 impl ServerOptions {
@@ -126,6 +131,7 @@ impl ServerOptions {
             initial_password: None,
             public_audio_address: None,
             poll_interval: DEFAULT_POLL_INTERVAL,
+            transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
         }
     }
 }
@@ -177,6 +183,7 @@ impl RunningServer {
 struct Prepared {
     database: Database,
     tls: TlsIdentity,
+    blobs: DiskBlobs,
 }
 
 /// Blocking startup operations: folder, certificate, database.
@@ -184,7 +191,12 @@ fn prepare(data_dir: &Path) -> Result<Prepared, StartError> {
     std::fs::create_dir_all(data_dir)?;
     let tls = TlsIdentity::load_or_create(data_dir)?;
     let database = Database::open(&data_dir.join(DATABASE_FILE))?;
-    Ok(Prepared { database, tls })
+    let blobs = DiskBlobs::prepare(data_dir)?;
+    Ok(Prepared {
+        database,
+        tls,
+        blobs,
+    })
 }
 
 /// Configuration fixed by the code: an empty database is created and the
@@ -287,6 +299,17 @@ fn link_mirror(mirror: Option<(MirrorPaths, Booted)>) -> (MirrorLink, Option<Pen
     }
 }
 
+/// Starts the mirror of the configuration file, if there is one.
+fn spawn_mirror(
+    context: &Arc<Context>,
+    mirror: Option<PendingMirror>,
+    poll_interval: Duration,
+) -> Option<MirrorTask> {
+    mirror.map(|(paths, booted, signals)| {
+        mirror::spawn(Arc::clone(context), paths, booted, signals, poll_interval)
+    })
+}
+
 /// Opens the WebSocket port; also returns the effective address (port 0).
 async fn bind_websocket(
     network: &NetworkConfig,
@@ -307,6 +330,22 @@ async fn share_cap(database: &Database) -> Result<disvoice_protocol::VideoBitrat
     Ok(settings.share_max_bitrate)
 }
 
+/// Starts the registry of the sessions and the voice relay, from the layout,
+/// the muted users and the share ceiling read from the database.
+async fn spawn_voice(
+    database: &Database,
+    udp: UdpSocket,
+    announced: Announced,
+) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
+    let layout = database.call(|store| store.layout()).await??;
+    let muted = database.call(|store| store.muted_users()).await??;
+    let share_cap = share_cap(database).await?;
+    let hub = crate::hub::spawn(&layout);
+    let muted = muted.into_iter().collect();
+    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, share_cap)?;
+    Ok((hub, voice, task))
+}
+
 /// Starts the server: prepares data and certificate, prepares the database and
 /// the configuration file, then listens.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
@@ -317,18 +356,11 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let revisions = LayoutRevisions::default();
     let (network, mirror) = configure(&prepared.database, &options, &revisions).await?;
     let admin_token = pending_admin_token(&prepared.database).await?;
+    crate::files::start(&prepared.database, &prepared.blobs).await?;
     let fingerprint = prepared.tls.fingerprint();
     let (tcp, local_addr) = bind_websocket(&network, &fingerprint).await?;
     let (udp, announced) = bind_audio(&network).await?;
-    let layout = prepared.database.call(|store| store.layout()).await??;
-    let muted = prepared
-        .database
-        .call(|store| store.muted_users())
-        .await??;
-    let share_cap = share_cap(&prepared.database).await?;
-    let hub = crate::hub::spawn(&layout);
-    let muted = muted.into_iter().collect();
-    let (voice, voice_task) = crate::voice::spawn(udp, announced, hub.clone(), muted, share_cap)?;
+    let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (link, mirror) = link_mirror(mirror);
     let context = Arc::new(Context {
@@ -343,16 +375,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         clock: options.clock,
         attempts,
         mirror: link,
+        files: Files::new(prepared.blobs, options.transfer_idle_timeout),
     });
-    let mirror = mirror.map(|(paths, booted, signals)| {
-        mirror::spawn(
-            Arc::clone(&context),
-            paths,
-            booted,
-            signals,
-            options.poll_interval,
-        )
-    });
+    let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let (shutdown, shutdown_signal) = oneshot::channel();
     let limiter = AttemptLimiter::new(LimiterPolicy::DEFAULT);
     let task = tokio::spawn(listener::run(

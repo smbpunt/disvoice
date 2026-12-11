@@ -137,6 +137,8 @@ audio_port = 7444
 #   formatting   "enabled" : messages mis en forme (gras, code, spoiler…) ;
 #                "disabled" : texte brut, signes compris ; aucun message
 #                n'est modifié (absent : "enabled")
+#   files        qui peut envoyer des fichiers : "everyone" (tout le monde),
+#                "admins" ou "nobody" (absent : "everyone")
 
 # Canal hors catégorie : un canal texte d'accueil.
 [[channels]]

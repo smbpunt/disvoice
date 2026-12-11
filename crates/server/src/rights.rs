@@ -5,16 +5,19 @@
 //! read according to the channel history (F54, F55), who moderates voice and who
 //! shares their screen (F108 to F111, F119, F124), who can mention
 //! everyone (F114), what a member invited into a reserved channel sees
-//! (F110), what a reader sees of the message quoted by a reply (F213)
-//! and what a requester can search (F223, `search`).
+//! (F110), what a reader sees of the message quoted by a reply (F213),
+//! what a requester can search (F223, `search`), who sends files where and
+//! who reads or writes a file (F232, F236, `files`).
 
+mod files;
 mod search;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, HistoryMode, MessageId, Reply,
-    Role, SharePolicy, UserId,
+    ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, FilePolicy, HistoryMode,
+    MessageId, Reply, Role, SharePolicy, UserId,
 };
 
+pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 
 use crate::server_info::Layout;
@@ -144,6 +147,8 @@ pub(crate) enum Action {
     ClearReaction,
     /// Pin or unpin a message (F217).
     Pin,
+    /// Send files in a channel set up that way (F236).
+    SendFiles(FilePolicy),
 }
 
 /// Action refused for this role.
@@ -176,6 +181,7 @@ impl From<Denied> for ErrorCode {
             | Action::MentionEveryone
             | Action::ClearReaction
             | Action::Pin => ErrorCode::Forbidden,
+            Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
 }
@@ -327,6 +333,11 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
             SharePolicy::Everyone => true,
             SharePolicy::Admins => role == Role::Admin,
             SharePolicy::Nobody => false,
+        },
+        Action::SendFiles(policy) => match policy {
+            FilePolicy::Everyone => true,
+            FilePolicy::Admins => role == Role::Admin,
+            FilePolicy::Nobody => false,
         },
         Action::StopShare(Ownership::Own) => true,
         Action::ManageChannels

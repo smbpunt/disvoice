@@ -153,8 +153,8 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Writes type, bitrate, sharing right, history, access and
-/// formatting of a channel.
+/// Writes type, bitrate, sharing right, history, access, formatting and
+/// file setting of a channel.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
     let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
     set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
@@ -194,6 +194,8 @@ pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettin
         comments::CHANNEL_FORMATTING,
         style,
     );
+    let files = Value::from(word::files_word(settings.files));
+    set_field(table, word::FILES, files, comments::CHANNEL_FILES, style);
 }
 
 /// `[[categories]]` block, without its channels.

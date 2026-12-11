@@ -2,8 +2,8 @@
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, HistoryMode, Position,
-    PublicKey, SharePolicy,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FilePolicy,
+    HistoryMode, Position, PublicKey, SharePolicy,
 };
 
 use super::datetime::from_timestamp;
@@ -163,6 +163,13 @@ fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
             ChannelFormatting::Disabled => "mise en forme désactivée".to_owned(),
         });
     }
+    if from.files != to.files {
+        parts.push(match to.files {
+            FilePolicy::Everyone => "fichiers envoyés par tout le monde".to_owned(),
+            FilePolicy::Admins => "fichiers envoyés par les admins seulement".to_owned(),
+            FilePolicy::Nobody => "aucun fichier envoyé".to_owned(),
+        });
+    }
     parts
 }
 
@@ -226,5 +233,26 @@ mod tests {
         let changed = kind_delta(voice(SharePolicy::Everyone), voice(SharePolicy::Admins));
         assert_eq!(changed, ["partage d'écran réservé aux admins"]);
         assert!(kind_delta(voice(SharePolicy::Admins), voice(SharePolicy::Admins)).is_empty());
+    }
+
+    /// F236: the plan text states the new file setting of a channel.
+    #[test]
+    fn file_setting_is_spelled_out() {
+        let settings = |files| ChannelSettings {
+            kind: ChannelKind::Text,
+            history: HistoryMode::SinceJoin,
+            audience: ChannelAudience::Everyone,
+            formatting: ChannelFormatting::Enabled,
+            files,
+        };
+        let closed = settings_delta(
+            &settings(FilePolicy::Everyone),
+            &settings(FilePolicy::Nobody),
+        );
+        assert_eq!(closed, ["aucun fichier envoyé"]);
+        let admins = settings_delta(&settings(FilePolicy::Nobody), &settings(FilePolicy::Admins));
+        assert_eq!(admins, ["fichiers envoyés par les admins seulement"]);
+        let same = settings(FilePolicy::Admins);
+        assert!(settings_delta(&same, &same).is_empty());
     }
 }

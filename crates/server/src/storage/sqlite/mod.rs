@@ -1,6 +1,7 @@
 //! SQLite implementation of the storage traits.
 
 mod chat;
+mod files;
 mod layout;
 mod layout_edit;
 mod moderation;

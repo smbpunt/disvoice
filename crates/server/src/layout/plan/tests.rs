@@ -274,3 +274,21 @@ fn formatting_is_saved_on_the_channel() {
     };
     assert_eq!(run(unknown), Err(LayoutError::NotFound));
 }
+
+#[test]
+fn the_file_setting_is_saved_on_the_channel() {
+    let edit = LayoutEdit::SetChannelFiles {
+        channel_id: chan(3),
+        files: disvoice_protocol::FilePolicy::Nobody,
+    };
+    let closed = ChannelInfo {
+        files: disvoice_protocol::FilePolicy::Nobody,
+        ..channel(3, Some(1), 1)
+    };
+    assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![closed])]);
+    let unknown = LayoutEdit::SetChannelFiles {
+        channel_id: chan(9),
+        files: disvoice_protocol::FilePolicy::Admins,
+    };
+    assert_eq!(run(unknown), Err(LayoutError::NotFound));
+}

@@ -98,7 +98,7 @@ fn seeded<S: Store>(mut store: S) -> S {
         let draft = MessageDraft {
             channel_id: ChannelId::new(channel_id).unwrap(),
             author_id: author.id,
-            body: MessageBody::new("bonjour").unwrap(),
+            body: Some(MessageBody::new("bonjour").unwrap()),
             created_at: Timestamp(1),
             reply_to: None,
         };

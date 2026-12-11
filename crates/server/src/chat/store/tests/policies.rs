@@ -80,7 +80,14 @@ fn old_messages_do_not_exist_for_the_newcomer<S: Setup>(mut store: S) {
         user_id: carol.id,
         viewer: viewer(Role::Admin, carol.history_floor),
     };
-    let edit_error = edit(&mut store, carol_admin, old[0], &body, Timestamp(5)).unwrap_err();
+    let edit_error = edit(
+        &mut store,
+        carol_admin,
+        old[0],
+        &MessageChange::text(body.clone()),
+        Timestamp(5),
+    )
+    .unwrap_err();
     assert!(not_found(edit_error));
     assert!(not_found(
         delete(&mut store, carol_admin, old[0]).unwrap_err()
@@ -131,13 +138,13 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
     let draft = MessageDraft {
         channel_id: reserved,
         author_id: bob,
-        body: MessageBody::new("coucou").unwrap(),
+        body: Some(MessageBody::new("coucou").unwrap()),
         created_at: Timestamp(0),
         reply_to: None,
     };
     let reader = member(bob);
     assert!(not_found(
-        send(&mut store, reader.viewer, &draft).unwrap_err()
+        send(&mut store, reader.viewer, &draft, None).unwrap_err()
     ));
     assert!(not_found(
         history(&store, reader.viewer, reserved, None).unwrap_err()
@@ -148,7 +155,14 @@ fn reserved_channel_does_not_exist_for_members<S: Setup>(mut store: S) {
     assert!(not_found(delete(&mut store, reader, sent.id).unwrap_err()));
     let body = MessageBody::new("non").unwrap();
     assert!(not_found(
-        edit(&mut store, reader, sent.id, &body, Timestamp(1)).unwrap_err()
+        edit(
+            &mut store,
+            reader,
+            sent.id,
+            &MessageChange::text(body.clone()),
+            Timestamp(1)
+        )
+        .unwrap_err()
     ));
     let (page, _) = history(&store, admin(bob).viewer, reserved, None).unwrap();
     assert_eq!(ids(&page), [sent.id]);

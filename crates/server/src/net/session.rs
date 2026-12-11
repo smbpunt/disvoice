@@ -1,5 +1,5 @@
-//! Life of a connection: TLS, WebSocket, authentication, then exchange of
-//! messages until closing.
+//! Life of a connection: TLS, then either file requests or WebSocket,
+//! authentication and exchange of messages until closing.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -13,50 +13,65 @@ use tokio::net::TcpStream;
 use super::Context;
 use super::dispatch::{Caller, dispatch};
 use super::handshake::{self, Authenticated};
-use super::transport::{Incoming, Ws, receive, send, websocket_config};
+use super::http::{self, Admission, Routed};
+use super::transport::{Incoming, Ws, receive, send};
 use crate::throttle::{Throttle, ThrottlePolicy};
 
-/// Delay to establish TLS and WebSocket.
+/// Delay to establish TLS. The requests that follow have their own delays:
+/// a transfer may last longer.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Establishes TLS then WebSocket.
-pub(crate) async fn open(context: &Context, tcp: TcpStream) -> Option<Ws> {
-    let opening = async {
-        let tls = context.tls.accept(tcp).await.ok()?;
-        tokio_tungstenite::accept_async_with_config(tls, Some(websocket_config()))
-            .await
-            .ok()
-    };
-    tokio::time::timeout(OPEN_TIMEOUT, opening)
-        .await
-        .ok()
-        .flatten()
-}
-
-/// Handles a connection accepted by the listening loop.
-pub(crate) async fn handle(context: Arc<Context>, tcp: TcpStream, ip: IpAddr) {
-    let Some(mut ws) = open(&context, tcp).await else {
-        return;
-    };
-    if let Some(authenticated) = handshake::run(&context, &mut ws, ip).await {
-        serve(&context, &mut ws, authenticated).await;
+/// Establishes TLS, then serves file requests until the connection closes
+/// or upgrades to WebSocket (F229).
+async fn open(
+    context: &Arc<Context>,
+    tcp: TcpStream,
+    ip: IpAddr,
+    admission: Admission,
+) -> Option<Ws> {
+    let accepting = tokio::time::timeout(OPEN_TIMEOUT, context.tls.accept(tcp));
+    let tls = accepting.await.ok()?.ok()?;
+    match http::route(tls, Arc::clone(context), ip, admission).await {
+        Routed::WebSocket(ws) => Some(*ws),
+        Routed::Http => None,
     }
-    let _ = ws.close(None).await;
 }
 
-/// Refuses a connection from a blocked address, with a typed error.
-pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCode) {
-    let Some(mut ws) = open(&context, tcp).await else {
+/// Handles a connection accepted by the listening loop. A blocked address
+/// gets `refusal` on its WebSocket, `429` on a file request.
+pub(crate) async fn handle(
+    context: Arc<Context>,
+    tcp: TcpStream,
+    ip: IpAddr,
+    refusal: Option<ErrorCode>,
+) {
+    // Read on the TCP connection: the address through which the client
+    // reaches the server.
+    let local_ip = match tcp.local_addr() {
+        Ok(local) => local.ip(),
+        Err(_) => context.network.bind_address,
+    };
+    let admission = match refusal {
+        Some(_) => Admission::Blocked,
+        None => Admission::Open,
+    };
+    let Some(mut ws) = open(&context, tcp, ip, admission).await else {
         return;
     };
-    let _ = send(
-        &mut ws,
-        &ServerMessage::Error {
-            request_id: None,
-            error,
-        },
-    )
-    .await;
+    match refusal {
+        Some(error) => {
+            let message = ServerMessage::Error {
+                request_id: None,
+                error,
+            };
+            let _ = send(&mut ws, &message).await;
+        }
+        None => {
+            if let Some(authenticated) = handshake::run(&context, &mut ws, ip).await {
+                serve(&context, &mut ws, authenticated, local_ip).await;
+            }
+        }
+    }
     let _ = ws.close(None).await;
 }
 
@@ -65,7 +80,7 @@ pub(crate) async fn reject(context: Arc<Context>, tcp: TcpStream, error: ErrorCo
 async fn answer(context: &Context, caller: Caller, frame: ClientFrame) -> ServerMessage {
     let request_id = frame.request_id;
     let changes_config = touches_config(&frame.message);
-    match dispatch(context, caller, frame.message).await {
+    match dispatch(context, caller, request_id, frame.message).await {
         Ok(()) => {
             if changes_config {
                 context.mirror.notify();
@@ -165,11 +180,7 @@ fn file_request_touches_config(request: &FileRequest) -> bool {
 
 /// What the session knows about its user; the local address of the
 /// TCP connection is the one through which the client reaches the server.
-fn caller_of(context: &Context, ws: &Ws, session: &Authenticated) -> Caller {
-    let local_ip = match ws.get_ref().get_ref().0.local_addr() {
-        Ok(local) => local.ip(),
-        Err(_) => context.network.bind_address,
-    };
+fn caller_of(session: &Authenticated, local_ip: IpAddr) -> Caller {
     Caller {
         user_id: session.user.user_id,
         role: session.user.role,
@@ -189,9 +200,9 @@ async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
 }
 
 /// Loop of an authenticated session.
-async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated) {
+async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local_ip: IpAddr) {
     let user_id = session.user.user_id;
-    let mut caller = caller_of(context, ws, &session);
+    let mut caller = caller_of(&session, local_ip);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
     tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {
@@ -241,6 +252,10 @@ async fn end(context: &Context, caller: Caller, session: &Authenticated) {
         .await;
     let user_id = session.user.user_id;
     let _ = context.hub.leave(user_id, session.serial).await;
+    // After `leave`: its token is gone, no transfer can start again.
+    if let Err(error) = crate::files::end_session(context, caller.session()).await {
+        tracing::warn!("uploads of user {user_id} not erased: {error:?}");
+    }
     tracing::info!("{} disconnected (user {user_id})", session.user.nickname);
 }
 

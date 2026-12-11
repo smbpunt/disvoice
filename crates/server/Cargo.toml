@@ -22,6 +22,10 @@ ed25519-dalek.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true
+# HTTP file transfers on the WebSocket port (F229, T76 track A).
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
 rcgen.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
@@ -29,7 +33,8 @@ serde_json.workspace = true
 sha2.workspace = true
 str0m.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+# `fs`: uploads written and files read while streaming (F231).
+tokio = { workspace = true, features = ["fs"] }
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 toml_edit.workspace = true

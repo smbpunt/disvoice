@@ -2,7 +2,7 @@
 //! for parsing, rendering and patching.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, SharePolicy,
+    ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, HistoryMode, SharePolicy,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
@@ -32,6 +32,7 @@ pub(crate) const HISTORY: &str = "history";
 pub(crate) const AUDIENCE: &str = "audience";
 pub(crate) const SHARE: &str = "share";
 pub(crate) const FORMATTING: &str = "formatting";
+pub(crate) const FILES: &str = "files";
 
 /// Fields allowed at the root (`password` is handled separately).
 pub(crate) const ROOT_KEYS: &[&str] = &[
@@ -57,7 +58,7 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.
 pub(crate) const CHANNEL_KEYS: &[&str] = &[
-    ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE, FORMATTING,
+    ID, NAME, TYPE, BITRATE, HISTORY, AUDIENCE, SHARE, FORMATTING, FILES,
 ];
 /// Fields allowed in a `[[categories]]` block.
 pub(crate) const CATEGORY_KEYS: &[&str] = &[ID, NAME, CHANNELS];
@@ -148,6 +149,24 @@ pub(crate) fn formatting_from(word: &str) -> Option<ChannelFormatting> {
     find_word(
         [ChannelFormatting::Enabled, ChannelFormatting::Disabled],
         formatting_word,
+        word,
+    )
+}
+
+/// Word of the file for who sends files in a channel (F236).
+pub(crate) fn files_word(files: FilePolicy) -> &'static str {
+    match files {
+        FilePolicy::Everyone => "everyone",
+        FilePolicy::Admins => "admins",
+        FilePolicy::Nobody => "nobody",
+    }
+}
+
+/// File setting from its word.
+pub(crate) fn files_from(word: &str) -> Option<FilePolicy> {
+    find_word(
+        [FilePolicy::Everyone, FilePolicy::Admins, FilePolicy::Nobody],
+        files_word,
         word,
     )
 }

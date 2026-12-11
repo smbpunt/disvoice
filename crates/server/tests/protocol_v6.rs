@@ -1,7 +1,7 @@
 //! Protocol 6 before its server tasks (T77), against a real server: a
 //! version 5 client is refused, `welcome` carries a file token and the
 //! default values of the new fields, and every new request answers
-//! `invalid_state` until T78, T80 and T82 serve it.
+//! `invalid_state` until T80 and T82 serve it.
 
 mod common;
 mod config_common;
@@ -11,12 +11,10 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ApplyCleanup, BeginUpload, ChannelId, CleanupAction, CleanupTarget, ClientMessage, Days,
-    DeletionPolicy, ErrorCode, FetchGifs, FileId, FileIds, FileLimits, FileName, FilePolicy,
-    FileRequest, FileSize, FileToken, GifId, GifLibraryState, GifName, ImportGif, MessageBody,
-    MessageId, OutgoingContent, PROTOCOL_VERSION, RenameGif, RequestId, Retention, SendGif,
-    ServerMessage, StorageAlert, StorageLimits, UploadContent, UploadId, UploadIds, UploadSpec,
-    UploadTarget,
+    ApplyCleanup, ChannelId, CleanupAction, CleanupTarget, ClientMessage, Days, DeletionPolicy,
+    ErrorCode, FetchGifs, FileLimits, FilePolicy, FileRequest, FileToken, GifId, GifLibraryState,
+    GifName, ImportGif, PROTOCOL_VERSION, RenameGif, RequestId, Retention, SendGif, ServerMessage,
+    StorageAlert, StorageLimits, UploadId,
 };
 use raw_common::{Raw, Received};
 
@@ -95,49 +93,8 @@ async fn welcome_carries_a_token_and_the_defaults() {
     server.shutdown().await;
 }
 
-/// `send_message` and `edit_message` in their protocol 6 forms.
-fn chat_requests() -> Vec<ClientMessage> {
-    let uploads = UploadIds::new(vec![upload()]).unwrap();
-    let text = || MessageBody::new("texte").unwrap();
-    let removed = FileIds::new(vec![FileId::new(1).unwrap()]).unwrap();
+fn gif_requests() -> Vec<FileRequest> {
     vec![
-        ClientMessage::SendMessage {
-            channel_id: channel(),
-            content: OutgoingContent::new(None, uploads.clone()).unwrap(),
-            reply_to: None,
-        },
-        ClientMessage::SendMessage {
-            channel_id: channel(),
-            content: OutgoingContent::new(Some(text()), uploads).unwrap(),
-            reply_to: None,
-        },
-        ClientMessage::EditMessage {
-            message_id: MessageId::new(1).unwrap(),
-            body: None,
-            remove_attachments: FileIds::default(),
-        },
-        ClientMessage::EditMessage {
-            message_id: MessageId::new(1).unwrap(),
-            body: Some(text()),
-            remove_attachments: removed,
-        },
-    ]
-}
-
-fn upload_and_gif_requests() -> Vec<FileRequest> {
-    let spec = UploadSpec {
-        name: FileName::new("notes.pdf").unwrap(),
-        size: FileSize::new(10).unwrap(),
-        content: UploadContent::File,
-    };
-    let target = UploadTarget::Channel {
-        channel_id: channel(),
-    };
-    vec![
-        FileRequest::BeginUpload(BeginUpload { target, file: spec }),
-        FileRequest::CancelUpload {
-            upload_id: upload(),
-        },
         FileRequest::FetchGifs(FetchGifs {
             query: None,
             cursor: None,
@@ -156,15 +113,14 @@ fn upload_and_gif_requests() -> Vec<FileRequest> {
             name: GifName::new("chien").unwrap(),
         }),
         FileRequest::RemoveGif { gif_id: gif() },
+        FileRequest::SetGifLibrary {
+            state: GifLibraryState::Disabled,
+        },
     ]
 }
 
 fn storage_requests() -> Vec<FileRequest> {
     vec![
-        FileRequest::SetChannelFiles {
-            channel_id: channel(),
-            files: FilePolicy::Admins,
-        },
         FileRequest::SetChannelRetention {
             channel_id: channel(),
             keep_files: Retention::Days7,
@@ -175,9 +131,6 @@ fn storage_requests() -> Vec<FileRequest> {
             total_quota_bytes: None,
             member_quota_bytes: None,
         }),
-        FileRequest::SetGifLibrary {
-            state: GifLibraryState::Disabled,
-        },
         FileRequest::FetchStorage,
         FileRequest::PlanCleanup {
             target: CleanupTarget::ChannelFiles {
@@ -194,14 +147,17 @@ fn storage_requests() -> Vec<FileRequest> {
 }
 
 fn new_requests() -> Vec<ClientMessage> {
-    let files = [upload_and_gif_requests(), storage_requests()];
-    let files = files.into_iter().flatten().map(ClientMessage::Files);
-    chat_requests().into_iter().chain(files).collect()
+    let files = [gif_requests(), storage_requests()];
+    files
+        .into_iter()
+        .flatten()
+        .map(ClientMessage::Files)
+        .collect()
 }
 
-/// Until their server task, the new requests and the new forms of
-/// `send_message` and `edit_message` answer `invalid_state`, even to an
-/// admin; the session stays usable.
+/// Until their server task (T80, T82), the requests of the storage and of
+/// the GIF library answer `invalid_state`, even to an admin; the session
+/// stays usable. Those of T78 are tested by the `files_*` tests.
 #[tokio::test]
 async fn new_requests_answer_invalid_state() {
     let mut setup = config_common::setup().await;

@@ -5,14 +5,13 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelInfo, ChannelKind, ChannelName, ChannelType, ErrorCode, HistoryMode, Position,
-    SharePolicy,
+    ChannelInfo, ChannelKind, ChannelName, ChannelType, ErrorCode, FilePolicy, HistoryMode,
+    Position, SharePolicy,
 };
 
 use crate::server_info::Layout;
 
 mod kind;
-
 use kind::{new_channel_kind, with_bitrate, with_share};
 
 /// Layout change requested by an admin.
@@ -75,6 +74,11 @@ pub(crate) enum LayoutEdit {
     SetChannelFormatting {
         channel_id: ChannelId,
         formatting: ChannelFormatting,
+    },
+    /// Who sends files in a channel (F236).
+    SetChannelFiles {
+        channel_id: ChannelId,
+        files: FilePolicy,
     },
 }
 
@@ -162,25 +166,19 @@ pub(crate) fn plan(
         LayoutEdit::SetChannelHistory {
             channel_id,
             history,
-        } => update_channel(layout, channel_id, |channel| ChannelInfo {
-            history,
-            ..channel
-        }),
+        } => update_channel(layout, channel_id, |c| ChannelInfo { history, ..c }),
         LayoutEdit::SetChannelAudience {
             channel_id,
             audience,
-        } => update_channel(layout, channel_id, |channel| ChannelInfo {
-            audience,
-            ..channel
-        }),
+        } => update_channel(layout, channel_id, |c| ChannelInfo { audience, ..c }),
         LayoutEdit::SetChannelShare { channel_id, share } => set_share(layout, channel_id, share),
         LayoutEdit::SetChannelFormatting {
             channel_id,
             formatting,
-        } => update_channel(layout, channel_id, |channel| ChannelInfo {
-            formatting,
-            ..channel
-        }),
+        } => update_channel(layout, channel_id, |c| ChannelInfo { formatting, ..c }),
+        LayoutEdit::SetChannelFiles { channel_id, files } => {
+            update_channel(layout, channel_id, |c| ChannelInfo { files, ..c })
+        }
     }
 }
 

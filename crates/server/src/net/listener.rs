@@ -14,6 +14,9 @@ use crate::auth::limiter::AttemptLimiter;
 
 /// Pause after an accept error (e.g. too many open files).
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
+/// Period of the sweep of the abandoned uploads (F233); `begin_upload`
+/// sweeps them too.
+const EXPIRY_PERIOD: Duration = Duration::from_secs(60);
 
 /// Accepts connections until the shutdown signal.
 pub(crate) async fn run(
@@ -23,6 +26,8 @@ pub(crate) async fn run(
     mut attempts: mpsc::Receiver<AttemptEvent>,
     mut shutdown: oneshot::Receiver<()>,
 ) {
+    let start = tokio::time::Instant::now() + EXPIRY_PERIOD;
+    let mut expiry = tokio::time::interval_at(start, EXPIRY_PERIOD);
     loop {
         tokio::select! {
             // Attempts go before new connections: a
@@ -30,21 +35,27 @@ pub(crate) async fn run(
             biased;
             _ = &mut shutdown => break,
             Some(event) = attempts.recv() => record_attempt(&mut limiter, event, &context),
+            _ = expiry.tick() => {
+                let context = Arc::clone(&context);
+                tokio::spawn(async move {
+                    if let Err(error) = crate::files::expire(&context).await {
+                        tracing::warn!("abandoned uploads not erased: {error:?}");
+                    }
+                });
+            }
             accepted = listener.accept() => match accepted {
                 Ok((tcp, address)) => {
                     let ip = address.ip();
-                    match limiter.check(ip, context.clock.now()) {
-                        Ok(()) => {
-                            tokio::spawn(session::handle(Arc::clone(&context), tcp, ip));
-                        }
+                    let refusal = match limiter.check(ip, context.clock.now()) {
+                        Ok(()) => None,
                         Err(blocked) => {
                             tracing::warn!("connection refused for {ip}: too many attempts");
-                            let error = ErrorCode::TooManyAttempts {
+                            Some(ErrorCode::TooManyAttempts {
                                 retry_after_secs: blocked.retry_after_secs,
-                            };
-                            tokio::spawn(session::reject(Arc::clone(&context), tcp, error));
+                            })
                         }
-                    }
+                    };
+                    tokio::spawn(session::handle(Arc::clone(&context), tcp, ip, refusal));
                 }
                 Err(error) => {
                     tracing::warn!("accept failed: {error}");

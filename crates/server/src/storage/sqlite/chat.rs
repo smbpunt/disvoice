@@ -1,8 +1,10 @@
 //! Chat messages, their mentions, their pin and unread counts.
 
+mod content;
+
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageContent, MessageId,
-    Nickname, PinState, QuotedContent, Reply, Role, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply, Role,
+    Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -18,14 +20,22 @@ use crate::storage::StoreError;
 /// Columns of a message with the current nickname of its author, its
 /// mentions (`@tous`, then the identifiers separated by commas) and the
 /// message it quotes (`q`, absent if deleted), with the current
-/// nickname of its author, then its pin. A quoted message from another
+/// nickname of its author, then its pin, its files (a JSON list, `''`
+/// text for a message of files only) and the name of the first file of the
+/// quoted message. A quoted message from another
 /// channel (inconsistent database) is read as absent: it would not be judged
 /// with the policy of its own channel.
 pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname,
      m.body, m.created_at, m.edited_at, m.mentions_everyone,
      (SELECT group_concat(mm.user_id) FROM message_mentions mm WHERE mm.message_id = m.id),
      m.reply_to, q.author_id, qu.nickname, q.body,
-     EXISTS (SELECT 1 FROM pins p WHERE p.message_id = m.id)
+     EXISTS (SELECT 1 FROM pins p WHERE p.message_id = m.id),
+     (SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'size', a.size,
+         'kind', CASE WHEN a.format IS NULL THEN json_object('type', 'file')
+         ELSE json_object('type', 'image', 'format', a.format, 'width', a.width,
+                          'height', a.height) END) ORDER BY a.rank)
+         FROM attachments a WHERE a.message_id = m.id),
+     (SELECT a.name FROM attachments a WHERE a.message_id = q.id ORDER BY a.rank LIMIT 1)
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
@@ -44,13 +54,16 @@ pub(super) struct MessageRow {
     reply_to: Option<i64>,
     quoted: Option<QuotedRow>,
     pinned: bool,
+    attachments: String,
 }
 
-/// Quoted message read from the database: author, current nickname and text.
+/// Quoted message read from the database: author, current nickname, text
+/// and name of its first file.
 struct QuotedRow {
     author: i64,
     nickname: String,
     body: String,
+    attachment: Option<String>,
 }
 
 pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
@@ -70,25 +83,12 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
                 author,
                 nickname,
                 body,
+                attachment: row.get(15)?,
             }),
             _ => None,
         },
         pinned: row.get(13)?,
-    })
-}
-
-/// Mentions as in the database.
-fn mentions_from_sql(everyone: bool, mentioned: Option<String>) -> Result<MentionSet, StoreError> {
-    if everyone {
-        return Ok(MentionSet::Everyone);
-    }
-    let users = mentioned
-        .iter()
-        .flat_map(|list| list.split(','))
-        .map(|id| id_from_sql(decode(id.parse::<i64>())?))
-        .collect::<Result<Vec<UserId>, StoreError>>()?;
-    Ok(MentionSet::Users {
-        users: decode(MentionedUsers::new(users))?,
+        attachments: row.get(14)?,
     })
 }
 
@@ -112,7 +112,7 @@ fn reply_from_sql(
         message_id: id_from_sql(message_id)?,
         author_id: id_from_sql(quoted.author)?,
         author_nickname: decode(Nickname::new(quoted.nickname))?,
-        content: QuotedContent::text(decode(MessageBody::new(quoted.body))?),
+        content: content::quoted(quoted.body, quoted.attachment)?,
     }))
 }
 
@@ -122,10 +122,10 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         channel_id: id_from_sql(row.channel)?,
         author_id: id_from_sql(row.author)?,
         author_nickname: decode(Nickname::new(row.nickname))?,
-        content: MessageContent::text(decode(MessageBody::new(row.body))?),
+        content: content::message(row.body, &row.attachments)?,
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
-        mentions: mentions_from_sql(row.everyone, row.mentioned)?,
+        mentions: content::mentions(row.everyone, row.mentioned)?,
         reply: reply_from_sql(row.reply_to, row.quoted)?,
         pin: if row.pinned {
             PinState::Pinned
@@ -216,31 +216,32 @@ impl MessageWriter for SqliteStore {
             params![
                 id_to_sql(draft.channel_id)?,
                 id_to_sql(draft.author_id)?,
-                draft.body.as_str(),
+                content::body_to_sql(draft.body.as_ref()),
                 draft.created_at.0,
                 draft.reply_to.map(id_to_sql).transpose()?
             ],
         )?;
         let id = transaction.last_insert_rowid();
-        search::index(&transaction, id, draft.body.as_str())?;
+        search::index(&transaction, id, content::body_to_sql(draft.body.as_ref()))?;
         transaction.commit()?;
         id_from_sql(id)
     }
 
-    /// The text and its indexed words (F224) change together.
+    /// The text and its indexed words (F224), names of the files included
+    /// (F245), change together.
     fn update_message(
         &mut self,
         id: MessageId,
-        body: &MessageBody,
+        body: Option<&MessageBody>,
         edited_at: Timestamp,
     ) -> Result<(), StoreError> {
         let id = id_to_sql(id)?;
         let transaction = self.connection.savepoint()?;
         transaction.execute(
             "UPDATE messages SET body = ?2, edited_at = ?3 WHERE id = ?1",
-            params![id, body.as_str(), edited_at.0],
+            params![id, content::body_to_sql(body), edited_at.0],
         )?;
-        search::reindex(&transaction, id, body.as_str())?;
+        search::refresh(&transaction, id)?;
         transaction.commit()?;
         Ok(())
     }

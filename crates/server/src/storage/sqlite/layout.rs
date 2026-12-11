@@ -2,10 +2,11 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelInfo,
-    ChannelKind, ChannelName, FilePolicy, HistoryMode, Position, Retention, SharePolicy,
+    ChannelKind, ChannelName, HistoryMode, Position, Retention, SharePolicy,
 };
 use rusqlite::{Connection, params};
 
+use super::files::files_from_sql;
 use super::{SqliteStore, decode, id_from_sql};
 use crate::bootstrap::{InitialLayout, NewChannel};
 use crate::server_info::{Layout, LayoutStore};
@@ -124,10 +125,12 @@ type ChannelRow = (
     String,
     String,
     String,
+    String,
 );
 
 fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
-    let (id, category, name, kind, bitrate, position, history, audience, share, formatting) = row;
+    let (id, category, name, kind, bitrate, position, history, audience, share, formatting, files) =
+        row;
     Ok(ChannelInfo {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
@@ -137,7 +140,7 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
         formatting: formatting_from_sql(&formatting)?,
-        files: FilePolicy::default(),
+        files: files_from_sql(&files)?,
         keep_files: Retention::default(),
         keep_messages: Retention::default(),
     })
@@ -209,7 +212,7 @@ impl SqliteStore {
     fn channels(&self) -> Result<Vec<ChannelInfo>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
-                    c.history, c.audience, c.share, c.formatting
+                    c.history, c.audience, c.share, c.formatting, c.files
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
@@ -225,6 +228,7 @@ impl SqliteStore {
                 row.get(7)?,
                 row.get(8)?,
                 row.get(9)?,
+                row.get(10)?,
             ))
         })?;
         rows.map(|row| channel_from_row(row?)).collect()

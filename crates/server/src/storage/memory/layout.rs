@@ -80,7 +80,7 @@ impl ChannelWriter for MemoryStore {
             history: draft.history,
             audience: draft.audience,
             formatting: draft.formatting,
-            files: disvoice_protocol::FilePolicy::default(),
+            files: draft.files,
             keep_files: disvoice_protocol::Retention::default(),
             keep_messages: disvoice_protocol::Retention::default(),
         });

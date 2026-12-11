@@ -40,7 +40,8 @@ pub(crate) const HEADER: &str = "\
 #   \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
 #   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
 #   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
-#   \"enabled\").
+#   \"enabled\"), files (\"everyone\", \"admins\" ou \"nobody\" ; absent :
+#   \"everyone\").
 #
 # Syntaxe TOML : « # » commence un commentaire, un texte s'écrit entre
 # guillemets, un nombre sans guillemets, une liste entre crochets.
@@ -95,3 +96,5 @@ pub(crate) const CHANNEL_AUDIENCE: &str =
     "« everyone » : tout le monde ; « admins » : réservé aux admins, invisible aux membres.";
 pub(crate) const CHANNEL_FORMATTING: &str = "« enabled » : messages mis en forme (gras, code, spoiler…) ; « disabled » :\n\
      texte brut, signes compris. Aucun message n'est modifié.";
+pub(crate) const CHANNEL_FILES: &str = "Qui peut envoyer des fichiers dans ce canal : « everyone » (tout le monde),\n\
+     « admins » (admins seulement) ou « nobody » (personne).";

@@ -8,6 +8,11 @@ use disvoice_protocol::{
 };
 use tokio::sync::mpsc;
 
+mod files;
+
+use files::FileAccess;
+pub(crate) use files::FileSession;
+
 use super::chat::ChatEvent;
 use super::scope::{LayoutRevision, Policies, Scope};
 use crate::config::MaxUsers;
@@ -76,6 +81,8 @@ struct Entry {
     serial: u64,
     session: OnlineSession,
     outbox: Outbox,
+    /// File token, once given (F231).
+    files: Option<FileAccess>,
 }
 
 /// Online sessions, one per identity.
@@ -119,6 +126,7 @@ impl Roster {
             serial,
             session,
             outbox,
+            files: None,
         };
         let replaced = self.entries.insert(user_id, entry).map(|old| old.outbox);
         Ok(Joined { serial, replaced })

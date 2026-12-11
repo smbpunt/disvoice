@@ -8,7 +8,7 @@ mod roster;
 mod scope;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, DisconnectReason, OnlineUser, Role, ServerMessage, UserId,
+    ChannelId, ChatMessage, DisconnectReason, FileToken, OnlineUser, Role, ServerMessage, UserId,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -17,7 +17,7 @@ use crate::server_info::Layout;
 pub(crate) use chat::ChatEvent;
 use roster::GuestChange;
 use roster::Roster;
-pub(crate) use roster::{OnlineSession, Outbox, ServerFull};
+pub(crate) use roster::{FileSession, OnlineSession, Outbox, ServerFull};
 pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
 
 /// Capacity of the send queue of each session.
@@ -47,6 +47,7 @@ enum Command {
         user_id: UserId,
         serial: u64,
     },
+    Files(FileCommand),
     SetRole {
         user_id: UserId,
         role: Role,
@@ -81,6 +82,19 @@ enum Command {
         reply: oneshot::Sender<bool>,
     },
     Shutdown,
+}
+
+/// File tokens of the sessions (F231).
+enum FileCommand {
+    Open {
+        user_id: UserId,
+        serial: u64,
+        token: FileToken,
+    },
+    Find {
+        token: FileToken,
+        reply: oneshot::Sender<Option<FileSession>>,
+    },
 }
 
 /// The registry stopped.
@@ -118,6 +132,32 @@ impl HubHandle {
     /// Unregisters a session.
     pub(crate) async fn leave(&self, user_id: UserId, serial: u64) -> Result<(), HubClosed> {
         self.send(Command::Leave { user_id, serial }).await
+    }
+
+    /// Gives session `serial` its file token (F231), before `welcome`.
+    pub(crate) async fn open_files(
+        &self,
+        user_id: UserId,
+        serial: u64,
+        token: FileToken,
+    ) -> Result<(), HubClosed> {
+        let command = FileCommand::Open {
+            user_id,
+            serial,
+            token,
+        };
+        self.send(Command::Files(command)).await
+    }
+
+    /// Online session that holds this file token, if any.
+    pub(crate) async fn file_session(
+        &self,
+        token: FileToken,
+    ) -> Result<Option<FileSession>, HubClosed> {
+        let (reply, response) = oneshot::channel();
+        let command = FileCommand::Find { token, reply };
+        self.send(Command::Files(command)).await?;
+        response.await.map_err(|_| HubClosed)
     }
 
     /// Changes the role of an online user and broadcasts it to everyone.
@@ -266,6 +306,7 @@ fn handle(roster: &mut Roster, command: Command) {
                 roster.broadcast(Some(user_id), &message);
             }
         }
+        Command::Files(command) => handle_files(roster, command),
         Command::SetRole { user_id, role } => {
             if roster.set_role(user_id, role) {
                 roster.broadcast(None, &ServerMessage::RoleChanged { user_id, role });
@@ -296,6 +337,23 @@ fn handle(roster: &mut Roster, command: Command) {
             let reason = DisconnectReason::ServerShutdown;
             roster.broadcast(None, &ServerMessage::Disconnected { reason });
             roster.clear();
+        }
+    }
+}
+
+fn handle_files(roster: &mut Roster, command: FileCommand) {
+    match command {
+        FileCommand::Open {
+            user_id,
+            serial,
+            token,
+        } => {
+            // A session already gone has nothing to open.
+            let _ = roster.open_files(user_id, serial, token);
+        }
+        FileCommand::Find { token, reply } => {
+            // The requester may have given up.
+            let _ = reply.send(roster.file_session(&token));
         }
     }
 }

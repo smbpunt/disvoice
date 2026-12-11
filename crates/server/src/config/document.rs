@@ -47,6 +47,8 @@ pub(crate) struct ChannelSettings {
     pub(crate) audience: ChannelAudience,
     /// Formatted or raw text (F199).
     pub(crate) formatting: ChannelFormatting,
+    /// Who sends files (F236).
+    pub(crate) files: disvoice_protocol::FilePolicy,
 }
 
 /// Channel of the document.

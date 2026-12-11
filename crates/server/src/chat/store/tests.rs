@@ -16,7 +16,10 @@ use disvoice_protocol::{
 
 use super::*;
 use crate::auth::login::{UserRecord, UserWriter};
-use crate::chat::{PinReader, PinWriter, ReactionReader, ReactionWriter};
+use crate::chat::{
+    AttachmentWriter, MessageChange, PinReader, PinWriter, ReactionReader, ReactionWriter,
+};
+use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -32,6 +35,11 @@ trait Store:
     + ReactionWriter
     + PinReader
     + PinWriter
+    + AttachmentWriter
+    + FileReader
+    + UploadReader
+    + UploadWriter
+    + BlobIndex
 {
 }
 impl<S> Store for S where
@@ -45,6 +53,11 @@ impl<S> Store for S where
         + ReactionWriter
         + PinReader
         + PinWriter
+        + AttachmentWriter
+        + FileReader
+        + UploadReader
+        + UploadWriter
+        + BlobIndex
 {
 }
 
@@ -75,6 +88,7 @@ fn create_channel<S: Setup>(
         history,
         audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
     };
     store.insert_channel(&draft).unwrap()
 }
@@ -138,11 +152,11 @@ fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &s
     let draft = MessageDraft {
         channel_id: channel,
         author_id: author.user_id,
-        body: MessageBody::new(text).unwrap(),
+        body: Some(MessageBody::new(text).unwrap()),
         created_at: Timestamp(1_000),
         reply_to: None,
     };
-    send(store, author.viewer, &draft).unwrap()
+    send(store, author.viewer, &draft, None).unwrap()
 }
 
 fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
@@ -152,19 +166,33 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
     assert_eq!(sent.created_at, Timestamp(1_000));
     assert_eq!(sent.edited_at, None);
     let body = MessageBody::new("bonjour à tous").unwrap();
-    let error = edit(&mut store, admin(bob), sent.id, &body, Timestamp(2_000)).unwrap_err();
+    let error = edit(
+        &mut store,
+        admin(bob),
+        sent.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(2_000),
+    )
+    .unwrap_err();
     assert!(matches!(error, ChatError::Forbidden(_)));
-    let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(2_000)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        sent.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(2_000),
+    )
+    .unwrap();
     assert_eq!(edited.content.body(), Some(&body));
     assert_eq!(edited.edited_at, Some(Timestamp(2_000)));
     let draft = MessageDraft {
         channel_id: ChannelId::new(99).unwrap(),
         author_id: alice,
-        body,
+        body: Some(body),
         created_at: Timestamp(0),
         reply_to: None,
     };
-    let unknown = send(&mut store, member(alice).viewer, &draft);
+    let unknown = send(&mut store, member(alice).viewer, &draft, None);
     assert!(matches!(unknown, Err(ChatError::NotFound)));
 }
 
@@ -176,9 +204,10 @@ fn deletion_by_author_or_admin<S: Setup>(mut store: S) {
     assert!(matches!(error, ChatError::Forbidden(_)));
     assert_eq!(
         delete(&mut store, member(alice), first.id).unwrap(),
-        channel
+        (channel, Holding::Nothing)
     );
-    assert_eq!(delete(&mut store, admin(bob), second.id).unwrap(), channel);
+    let deleted = delete(&mut store, admin(bob), second.id).unwrap();
+    assert_eq!(deleted, (channel, Holding::Nothing));
     let error = delete(&mut store, admin(bob), second.id).unwrap_err();
     assert!(matches!(error, ChatError::NotFound));
     // A deleted identifier is never reused.

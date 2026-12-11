@@ -751,7 +751,14 @@ Règles :
 ### Ordre de livraison
 
 - **T77** (fait) : version 6 ; tous les types, messages et erreurs de cette section sont dans `crates/protocol`. Le serveur rend `file_token`, `file_limits`, `gif_library` (`enabled`), `storage_alert` (`none`), `attachments` (toujours vide) et les champs de `ChannelInfo` à leur valeur par défaut ; toutes les requêtes nouvelles répondent `invalid_state`, comme `send_message` avec des `attachments` et `edit_message` avec des `remove_attachments` ou un `body` à `null`. Les clients ignorent les nouveaux messages du serveur et n'envoient aucune requête nouvelle.
-- **T78** : transport HTTP, `begin_upload` (cible `channel`), `cancel_upload`, pièces jointes de `send_message` et `edit_message`, téléchargements, `set_channel_files`, taille maximale par défaut, noms de fichiers dans la recherche.
+- **T78** (fait) : transport HTTP, `begin_upload` (cible `channel`), `cancel_upload`, pièces jointes de `send_message` et `edit_message`, téléchargements, `set_channel_files` (avec le champ `files` du fichier), taille maximale par défaut (10 Mio, pas encore réglable), noms de fichiers dans la recherche, migration `0009`. La cible `gif_library` de `begin_upload` répond `invalid_state` jusqu'à T82, et la signature GIF n'est pas encore lue. Précisions :
+  - une adresse bloquée par la limite par IP reçoit `429` (corps vide) à une requête de fichier, et toujours `too_many_attempts` sur son WebSocket ;
+  - les 10 minutes d'un envoi comptent depuis son `begin_upload` et sont relues à l'usage : passé ce délai, l'envoi est inconnu (`unknown_upload`, `404` pour un `PUT`), qu'il ait été balayé ou non ; les envois expirés sont effacés à chaque `begin_upload` et toutes les minutes ; aucun envoi ne survit à un arrêt du serveur ;
+  - un corps coupé (connexion fermée, 30 s sans octet, `cancel_upload`, session fermée) ferme la connexion sans réponse ; ce qui a été reçu est effacé et la partie peut être renvoyée ;
+  - un téléchargement est coupé (connexion fermée) quand sa session se ferme ou quand le client ne prend aucun octet pendant 30 s ;
+  - un corps plus long que son `Content-Length` ne se voit pas comme tel : les octets en trop sont lus comme la requête suivante (`400` le plus souvent) ; la partie reçue garde exactement la taille annoncée ;
+  - `PUT` d'une partie en cours de réception par une autre connexion : `409`, comme une partie déjà reçue ; `PUT /uploads/<id>/thumbnail` d'un envoi qui n'est pas une image : `404` ;
+  - ordre des vérifications : chemin (`404`, `405`), jeton (`401`, compté comme un échec pour la limite par IP), place parmi les 4 transferts (`503`), puis pour un `PUT` : `Content-Length` (`411`), envoi de la session et non expiré (`404`), partie déjà reçue ou en cours (`409`), longueur annoncée (`413`).
 - **T80** : `set_channel_retention`, `set_storage_limits`, quotas, `fetch_storage`, nettoyages, rétention, alerte.
 - **T82** : banque de GIF (`fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library`, cible `gif_library`, routes `/gifs/`).
 

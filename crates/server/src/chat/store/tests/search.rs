@@ -142,7 +142,14 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "ancien texte").id;
     let body = MessageBody::new("nouveau texte").unwrap();
-    store::edit(&mut store, member(alice), id, &body, Timestamp(2)).unwrap();
+    store::edit(
+        &mut store,
+        member(alice),
+        id,
+        &MessageChange::text(body.clone()),
+        Timestamp(2),
+    )
+    .unwrap();
     let reader = member(alice).viewer;
     assert!(on_server(&store, reader, "ancien").messages.is_empty());
     let found = on_server(&store, reader, "nouv");

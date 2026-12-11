@@ -38,6 +38,8 @@ pub(crate) struct ChannelDraft {
     pub(crate) history: HistoryMode,
     /// Everyone, or reserved to admins.
     pub(crate) audience: ChannelAudience,
+    /// Who sends files (F236).
+    pub(crate) files: disvoice_protocol::FilePolicy,
     /// Formatted or raw text (F199).
     pub(crate) formatting: ChannelFormatting,
 }
@@ -111,6 +113,7 @@ fn execute<S: CategoryWriter + ChannelWriter>(store: &mut S, step: Step) -> Resu
                 history: HistoryMode::default(),
                 audience: ChannelAudience::default(),
                 formatting: ChannelFormatting::default(),
+                files: disvoice_protocol::FilePolicy::default(),
             };
             store.insert_channel(&draft).map(|_| ())
         }

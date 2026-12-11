@@ -19,14 +19,19 @@ use search_common::{SERVER, bodies, first_page};
 /// Database file in the data folder of the server.
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
-/// Brings the database back to version 7 (before the search index) and writes into it
+/// Brings the database back to version 7 (before the search index, and the
+/// files of migration 0009) and writes into it
 /// messages without going through the server, like a V1.5 database in
 /// use before T64.
 fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
     connection
         .execute_batch(
-            "DROP TRIGGER message_words_after_delete;
+            "DROP TABLE attachments;
+             DROP TABLE uploads;
+             DROP TABLE blobs;
+             ALTER TABLE channels DROP COLUMN files;
+             DROP TRIGGER message_words_after_delete;
              DROP TABLE message_words;
              PRAGMA user_version = 7;",
         )

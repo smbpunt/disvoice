@@ -5,17 +5,17 @@
 
 use std::net::IpAddr;
 
-use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, Role, UserId};
+use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, RequestId, Role, UserId};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
 use crate::chat::{pins, reactions, search};
 use crate::layout;
-use crate::rights::{HistoryFloor, Viewer};
+use crate::rights::{HistoryFloor, SessionKey, Viewer};
 use crate::voice::Participant;
 use crate::voice::requests as voice;
 use crate::voice::share_requests as share;
-use crate::{administration, chat, moderation, provisioning};
+use crate::{administration, chat, files, moderation, provisioning};
 
 /// What the session knows about its user.
 #[derive(Debug, Clone, Copy)]
@@ -40,6 +40,14 @@ impl Caller {
         Viewer::new(self.role, self.history_floor)
     }
 
+    /// Session of the caller, owner of its uploads (F233).
+    pub(crate) fn session(self) -> SessionKey {
+        SessionKey {
+            user: self.user_id,
+            serial: self.serial,
+        }
+    }
+
     /// Session of the caller, as seen by voice.
     pub(crate) fn participant(self) -> Participant {
         Participant {
@@ -54,6 +62,7 @@ impl Caller {
 pub(crate) async fn dispatch(
     context: &Context,
     caller: Caller,
+    request_id: RequestId,
     message: ClientMessage,
 ) -> Result<(), ErrorCode> {
     match message {
@@ -112,23 +121,12 @@ pub(crate) async fn dispatch(
             channel_id,
             content,
             reply_to,
-        } => match content.body() {
-            // Attachments come with T78: until then, only text is served.
-            Some(body) if content.attachments().is_empty() => {
-                chat::send(context, caller, channel_id, body.clone(), reply_to).await
-            }
-            Some(_) | None => Err(ErrorCode::InvalidState),
-        },
+        } => chat::send(context, caller, channel_id, content, reply_to).await,
         ClientMessage::EditMessage {
             message_id,
             body,
             remove_attachments,
-        } => match body {
-            Some(body) if remove_attachments.is_empty() => {
-                chat::edit(context, caller, message_id, body).await
-            }
-            Some(_) | None => Err(ErrorCode::InvalidState),
-        },
+        } => chat::edit(context, caller, message_id, body, remove_attachments).await,
         ClientMessage::DeleteMessage { message_id } => {
             chat::delete(context, caller, message_id).await
         }
@@ -189,8 +187,7 @@ pub(crate) async fn dispatch(
             base_revision,
             deletions,
         } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
-        // Protocol 6: served by T78 (files), T80 (storage) and T82 (GIFs).
-        ClientMessage::Files(_) => Err(ErrorCode::InvalidState),
+        ClientMessage::Files(request) => files::handle(context, caller, request_id, request).await,
     }
 }
 

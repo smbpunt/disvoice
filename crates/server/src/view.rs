@@ -5,7 +5,7 @@
 //! module assembles and notifies.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
+    ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
     ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
 };
 
@@ -162,12 +162,24 @@ pub(crate) async fn publish_layout(
         .publish_layout(after.clone(), revision)
         .await
         .map_err(internal)?;
-    evict_unseen(context, &after).await?;
-    stop_shares_against(context, &after).await?;
+    let cleared = clear_unseen(context, &after).await;
+    // A deleted channel took its messages, and their files, with it: they
+    // are erased even if freeing the seats failed.
+    let gone = |channel: &ChannelInfo| !after.channels.iter().any(|kept| kept.id == channel.id);
+    if before.channels.iter().any(gone) {
+        crate::files::collect(context).await;
+    }
+    cleared?;
     for user in gaining {
         refresh(context, user).await?;
     }
     Ok(())
+}
+
+/// Frees the seats and stops the shares that the new layout forbids.
+async fn clear_unseen(context: &Context, after: &Layout) -> Result<(), ErrorCode> {
+    evict_unseen(context, after).await?;
+    stop_shares_against(context, after).await
 }
 
 /// Voice seats to free: their channel no longer exists (`deleted`) or

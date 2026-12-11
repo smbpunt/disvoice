@@ -44,20 +44,7 @@ impl Raw {
     /// Opens TCP, TLS (certificate accepted without pinning: only the test
     /// server answers) and WebSocket, then reads `hello`.
     pub async fn open(server: SocketAddr) -> Self {
-        let tcp = TcpStream::connect(server).await.expect("TCP connection");
-        let provider = rustls::crypto::ring::default_provider();
-        let verifier = AnyCertificate(provider.signature_verification_algorithms);
-        let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
-            .with_safe_default_protocol_versions()
-            .expect("TLS versions")
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(verifier))
-            .with_no_client_auth();
-        let name = ServerName::try_from(server.ip().to_string()).expect("TLS name");
-        let tls = TlsConnector::from(Arc::new(config))
-            .connect(name, tcp)
-            .await
-            .expect("TLS handshake");
+        let tls = tls(server).await;
         let url = format!("wss://{server}/");
         let (ws, _) = tokio_tungstenite::client_async(url, tls)
             .await
@@ -157,6 +144,25 @@ impl Raw {
             }
         }
     }
+}
+
+/// Opens TCP and TLS to the test server, certificate accepted without
+/// pinning: only the test server answers.
+pub async fn tls(server: SocketAddr) -> TlsStream<TcpStream> {
+    let tcp = TcpStream::connect(server).await.expect("TCP connection");
+    let provider = rustls::crypto::ring::default_provider();
+    let verifier = AnyCertificate(provider.signature_verification_algorithms);
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .expect("TLS versions")
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(verifier))
+        .with_no_client_auth();
+    let name = ServerName::try_from(server.ip().to_string()).expect("TLS name");
+    TlsConnector::from(Arc::new(config))
+        .connect(name, tcp)
+        .await
+        .expect("TLS handshake")
 }
 
 /// Accepts any certificate; the handshake signatures stay

@@ -1,15 +1,15 @@
 //! Messages, mentions and unread counts in memory.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply,
-    Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MessageBody, MessageContent, MessageId, Nickname, PinState,
+    QuotedContent, Reply, Timestamp, UnreadCount, UserId,
 };
 use disvoice_text::Query;
 
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    Notice, ReadStateStore, SearchReader, is_unread, notice,
+    Notice, ReadStateStore, SearchReader, is_unread, notice, searchable_text,
 };
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
@@ -20,7 +20,7 @@ pub(super) struct StoredMessage {
     pub(super) id: MessageId,
     pub(super) channel_id: ChannelId,
     author_id: UserId,
-    body: MessageBody,
+    body: Option<MessageBody>,
     created_at: Timestamp,
     edited_at: Option<Timestamp>,
     mentions: MentionSet,
@@ -60,8 +60,14 @@ impl MemoryStore {
             message_id: quoted.id,
             author_id: quoted.author_id,
             author_nickname: self.nickname_of(quoted.author_id)?,
-            content: disvoice_protocol::QuotedContent::text(quoted.body.clone()),
+            content: QuotedContent::of(&self.content_of(quoted)?),
         })
+    }
+
+    fn content_of(&self, stored: &StoredMessage) -> Result<MessageContent, StoreError> {
+        let attachments = self.attachments_of(stored.id);
+        MessageContent::new(stored.body.clone(), attachments)
+            .map_err(|error| StoreError::Corrupt(error.to_string()))
     }
 
     fn display(&self, stored: &StoredMessage) -> Result<ChatMessage, StoreError> {
@@ -70,7 +76,7 @@ impl MemoryStore {
             channel_id: stored.channel_id,
             author_id: stored.author_id,
             author_nickname: self.nickname_of(stored.author_id)?,
-            content: disvoice_protocol::MessageContent::text(stored.body.clone()),
+            content: self.content_of(stored)?,
             created_at: stored.created_at,
             edited_at: stored.edited_at,
             mentions: stored.mentions.clone(),
@@ -164,11 +170,11 @@ impl MessageWriter for MemoryStore {
     fn update_message(
         &mut self,
         id: MessageId,
-        body: &MessageBody,
+        body: Option<&MessageBody>,
         edited_at: Timestamp,
     ) -> Result<(), StoreError> {
         if let Some(message) = self.messages.iter_mut().find(|message| message.id == id) {
-            message.body = body.clone();
+            message.body = body.cloned();
             message.edited_at = Some(edited_at);
         }
         Ok(())
@@ -203,9 +209,13 @@ impl SearchReader for MemoryStore {
             .rev()
             .filter(|message| before.is_none_or(|before| message.id < before))
             .filter(|message| within.admits(message.channel_id, message.id))
-            .filter(|message| query.matches(message.body.as_str()))
-            .take(limit)
             .map(|message| self.display(message))
+            .filter(|message| {
+                message.as_ref().map_or(true, |message| {
+                    query.matches(&searchable_text(&message.content))
+                })
+            })
+            .take(limit)
             .collect()
     }
 }

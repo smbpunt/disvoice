@@ -6,7 +6,7 @@ mod plan;
 mod request;
 mod store;
 
-use disvoice_protocol::{ClientMessage, ErrorCode};
+use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy};
 
 use plan::LayoutEdit;
 pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
@@ -27,6 +27,22 @@ pub(crate) async fn handle(
     let edit = LayoutEdit::from_message(message)
         .ok_or_else(|| internal("non-layout message routed to layout"))?;
     self::edit(context, caller, edit).await
+}
+
+/// `set_channel_files` (F236): admin only, applied live like the other
+/// settings of a channel.
+pub(crate) async fn set_files(
+    context: &Context,
+    caller: Caller,
+    channel_id: ChannelId,
+    files: FilePolicy,
+) -> Result<(), ErrorCode> {
+    self::edit(
+        context,
+        caller,
+        LayoutEdit::SetChannelFiles { channel_id, files },
+    )
+    .await
 }
 
 /// Applies a change requested by `caller` then broadcasts the

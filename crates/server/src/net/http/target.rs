@@ -1,0 +1,172 @@
+//! What a file request asks for, read from its method and path alone (F229);
+//! pure logic. The identifiers come from the path, never a name: no disk path
+//! is built from what is received.
+
+use disvoice_protocol::{FileId, UploadId};
+
+use crate::files::Part;
+
+/// Why a request is refused, and its status (`docs/PROTOCOL.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// Unreadable request.
+    BadRequest,
+    /// Token missing, unknown or of a closed session.
+    Unauthorized,
+    /// Unknown path, upload or file, or file the session may not read.
+    NotFound,
+    /// Known path, other method.
+    MethodNotAllowed,
+    /// Part already received or being received.
+    Conflict,
+    /// No `Content-Length` (`chunked` included).
+    LengthRequired,
+    /// Length different from the announced size.
+    PayloadTooLarge,
+    /// Address blocked by the per-IP limit.
+    TooManyRequests,
+    /// Too many transfers at once for this session.
+    Busy,
+}
+
+impl Refusal {
+    /// HTTP status of the refusal.
+    pub(crate) fn status(self) -> u16 {
+        match self {
+            Refusal::BadRequest => 400,
+            Refusal::Unauthorized => 401,
+            Refusal::NotFound => 404,
+            Refusal::MethodNotAllowed => 405,
+            Refusal::Conflict => 409,
+            Refusal::LengthRequired => 411,
+            Refusal::PayloadTooLarge => 413,
+            Refusal::TooManyRequests => 429,
+            Refusal::Busy => 503,
+        }
+    }
+}
+
+/// Route of a file request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// `PUT /uploads/<id>[/thumbnail]`.
+    Upload(UploadId, Part),
+    /// `GET /files/<id>[/thumbnail]`.
+    File(FileId, Part),
+}
+
+/// Strictly positive identifier written in decimal digits, without sign nor
+/// leading zero.
+fn number(text: &str) -> Option<u64> {
+    let digits = text.bytes().all(|byte| byte.is_ascii_digit());
+    if text.is_empty() || text.len() > 19 || !digits || text.starts_with('0') {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// `<id>` or `<id>/thumbnail`.
+fn id_and_part(rest: &str) -> Option<(u64, Part)> {
+    match rest.split_once('/') {
+        None => Some((number(rest)?, Part::File)),
+        Some((id, "thumbnail")) => Some((number(id)?, Part::Thumbnail)),
+        Some(_) => None,
+    }
+}
+
+/// Reads the method and the path of a file request. The query string is
+/// not part of `path`.
+pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
+    if let Some(rest) = path.strip_prefix("/uploads/") {
+        let (id, part) = id_and_part(rest).ok_or(Refusal::NotFound)?;
+        if method != "PUT" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        let id = UploadId::new(id).map_err(|_| Refusal::NotFound)?;
+        return Ok(Target::Upload(id, part));
+    }
+    if let Some(rest) = path.strip_prefix("/files/") {
+        let (id, part) = id_and_part(rest).ok_or(Refusal::NotFound)?;
+        if method != "GET" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        let id = FileId::new(id).map_err(|_| Refusal::NotFound)?;
+        return Ok(Target::File(id, part));
+    }
+    Err(Refusal::NotFound)
+}
+
+/// Token of an `Authorization: Bearer <token>` header.
+pub(crate) fn bearer(header: Option<&[u8]>) -> Option<disvoice_protocol::FileToken> {
+    let value = std::str::from_utf8(header?.strip_prefix(b"Bearer ")?).ok()?;
+    disvoice_protocol::FileToken::parse(value).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_protocol::FileToken;
+
+    use super::*;
+
+    #[test]
+    fn the_four_routes_are_read() {
+        let upload = UploadId::new(12).unwrap();
+        let file = FileId::new(7).unwrap();
+        assert_eq!(
+            target("PUT", "/uploads/12"),
+            Ok(Target::Upload(upload, Part::File))
+        );
+        assert_eq!(
+            target("PUT", "/uploads/12/thumbnail"),
+            Ok(Target::Upload(upload, Part::Thumbnail))
+        );
+        assert_eq!(
+            target("GET", "/files/7"),
+            Ok(Target::File(file, Part::File))
+        );
+        assert_eq!(
+            target("GET", "/files/7/thumbnail"),
+            Ok(Target::File(file, Part::Thumbnail))
+        );
+    }
+
+    #[test]
+    fn unknown_paths_and_methods_are_refused() {
+        for path in [
+            "/",
+            "/files/",
+            "/files/0",
+            "/files/07",
+            "/files/-1",
+            "/files/1/other",
+            "/files/1/thumbnail/x",
+            "/files/99999999999999999999",
+            "/files/../1",
+            "/uploads/a",
+            "/gifs/1",
+        ] {
+            assert_eq!(target("GET", path), Err(Refusal::NotFound), "{path}");
+        }
+        assert_eq!(target("DELETE", "/files/1"), Err(Refusal::MethodNotAllowed));
+        assert_eq!(target("GET", "/uploads/1"), Err(Refusal::MethodNotAllowed));
+        assert_eq!(target("PUT", "/files/1"), Err(Refusal::MethodNotAllowed));
+    }
+
+    #[test]
+    fn only_a_bearer_token_is_read() {
+        let token = FileToken::from_bytes([3; 32]);
+        let header = format!("Bearer {}", token.encode());
+        assert_eq!(bearer(Some(header.as_bytes())), Some(token));
+        assert_eq!(bearer(None), None);
+        assert_eq!(bearer(Some(token.encode().as_bytes())), None);
+        assert_eq!(bearer(Some(b"Bearer short")), None);
+        assert_eq!(bearer(Some(b"Basic abc")), None);
+    }
+
+    #[test]
+    fn each_refusal_has_its_status() {
+        assert_eq!(Refusal::LengthRequired.status(), 411);
+        assert_eq!(Refusal::TooManyRequests.status(), 429);
+        assert_eq!(Refusal::Busy.status(), 503);
+    }
+}

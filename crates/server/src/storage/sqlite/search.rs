@@ -9,7 +9,7 @@ use rusqlite::{Connection, params};
 
 use super::chat::{MESSAGE_COLUMNS, floor_to_sql, message_from_row, read_row};
 use super::{SqliteStore, decode, id_to_sql};
-use crate::chat::SearchReader;
+use crate::chat::{SearchReader, searchable_text};
 use crate::rights::Searchable;
 use crate::storage::StoreError;
 
@@ -32,6 +32,17 @@ pub(super) fn reindex(connection: &Connection, id: i64, body: &str) -> Result<()
         .prepare_cached("DELETE FROM message_words WHERE rowid = ?1")?
         .execute([id])?;
     index(connection, id, body)
+}
+
+/// Indexes again message `id` with its text and the names of its files
+/// (F245), as they are in the database: called after its files changed. The
+/// text is the one the search filters on (`searchable_text`), one source
+/// for both.
+pub(super) fn refresh(connection: &Connection, id: i64) -> Result<(), StoreError> {
+    let sql = format!("{MESSAGE_COLUMNS} WHERE m.id = ?1");
+    let row = connection.prepare_cached(&sql)?.query_row([id], read_row)?;
+    let message = message_from_row(row)?;
+    reindex(connection, id, &searchable_text(&message.content))
 }
 
 /// `MATCH` expression: each word quoted, as a prefix, all

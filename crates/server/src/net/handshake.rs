@@ -4,8 +4,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    Challenge, ClientMessage, ErrorCode, Nickname, OnlineUser, PROTOCOL_VERSION, PublicKey,
-    RequestId, ServerMessage, ServerPassword, Signature,
+    Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser, PROTOCOL_VERSION,
+    PublicKey, RequestId, ServerMessage, ServerPassword, Signature,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -170,11 +170,12 @@ async fn admit(
     verify_challenge(&request.public_key, challenge, &request.signature)
         .map_err(|_| ErrorCode::AuthenticationFailed)?;
     check_password(settings, request.password).await?;
-    // Drawn before registration, so a failure leaves nothing to undo. Not
-    // registered anywhere yet: the HTTP transport comes with T78.
+    // Drawn before registration, so a failure leaves nothing to undo; given
+    // to the registry before `welcome`, so that it is known when the client
+    // uses it (F231).
     let file_token = random::file_token().map_err(internal)?;
     let user = log_in(context, request.public_key, request.nickname).await?;
-    let (ticket, outbox) = register(context, &user, settings.max_users).await?;
+    let (ticket, outbox) = register(context, &user, settings.max_users, file_token).await?;
     let viewer = Viewer::new(user.role, user.history_floor);
     // Read after registration: a later change arrives through broadcast.
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
@@ -203,12 +204,14 @@ async fn admit(
     })
 }
 
-/// Registers the session in the registry; refuses if the server is full. The
-/// limit is the one read from the database for this connection: it changes live.
+/// Registers the session in the registry with its file token; refuses if the
+/// server is full. The limit is the one read from the database for this
+/// connection: it changes live.
 async fn register(
     context: &Context,
     user: &LoggedIn,
     max_users: MaxUsers,
+    file_token: FileToken,
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
     let user_info = OnlineUser {
@@ -223,6 +226,14 @@ async fn register(
         .await
         .map_err(internal)?
         .map_err(|_| ErrorCode::ServerFull)?;
+    let opened = context
+        .hub
+        .open_files(user.user_id, ticket.serial, file_token)
+        .await;
+    if let Err(error) = opened {
+        let _ = context.hub.leave(user.user_id, ticket.serial).await;
+        return Err(internal(error));
+    }
     Ok((ticket, receiver))
 }
 

@@ -8,9 +8,11 @@ use disvoice_protocol::{
     UnreadCount, UserId,
 };
 
+use super::attachments::{AttachmentWriter, MessageChange, Uploads, check_change, check_uploads};
 use super::mentions::{Mentionable, resolve};
 use super::replies::require_target;
 use super::rules::advance_read;
+use crate::files::{FileReader, UploadReader};
 use crate::provisioning::Atomic;
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
@@ -58,8 +60,8 @@ pub(crate) struct MessageDraft {
     pub(crate) channel_id: ChannelId,
     /// Author.
     pub(crate) author_id: UserId,
-    /// Text.
-    pub(crate) body: MessageBody,
+    /// Text; `None` for a message made of files only (F30).
+    pub(crate) body: Option<MessageBody>,
     /// Send date.
     pub(crate) created_at: Timestamp,
     /// Message it replies to (F211), verified by `send`.
@@ -70,11 +72,12 @@ pub(crate) struct MessageDraft {
 pub(crate) trait MessageWriter {
     /// Stores a message; its identifier grows with time.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError>;
-    /// Replaces the text and notes the modification date (F33).
+    /// Replaces the text (`None`: files only) and notes the modification
+    /// date (F33).
     fn update_message(
         &mut self,
         id: MessageId,
-        body: &MessageBody,
+        body: Option<&MessageBody>,
         edited_at: Timestamp,
     ) -> Result<(), StoreError>;
     /// Deletes a message (and its mentions).
@@ -139,6 +142,15 @@ pub(crate) enum ChatError {
     /// The channel already carries 50 pinned messages (F217).
     #[error("the channel already carries the maximum number of pinned messages")]
     PinLimitReached,
+    /// Upload unknown, of another session or channel, or erased (F233).
+    #[error("unknown upload")]
+    UnknownUpload,
+    /// Upload whose file or thumbnail is not received yet.
+    #[error("upload incomplete")]
+    UploadIncomplete,
+    /// The change would leave a message without text nor file (F238).
+    #[error("message without text nor file")]
+    InvalidState,
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -189,13 +201,13 @@ where
 fn mentions_of<S: MentionDirectory>(
     store: &S,
     (author, role): (UserId, Role),
-    body: &MessageBody,
+    body: Option<&MessageBody>,
     policy: ChannelPolicy,
     id: MessageId,
 ) -> Result<MentionSet, StoreError> {
-    if !body.as_str().contains('@') {
+    let Some(body) = body.filter(|body| body.as_str().contains('@')) else {
         return Ok(MentionSet::none());
-    }
+    };
     let profiles = store.mention_profiles()?;
     let known: Vec<Mentionable<'_>> = profiles
         .iter()
@@ -210,15 +222,24 @@ fn mentions_of<S: MentionDirectory>(
 }
 
 /// Stores a message (F30, F31), its target if it replies to a message
-/// (F211) and its mentions, in one transaction, and returns it as it is
-/// stored (quoted message included, to be filtered for each reader).
+/// (F211), its files (F233) and its mentions, in one transaction, and
+/// returns it as it is stored (quoted message included, to be filtered for
+/// each reader).
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
     draft: &MessageDraft,
+    uploads: Option<&Uploads>,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + Atomic,
+    S: ChannelLookup
+        + MessageReader
+        + MessageWriter
+        + MentionDirectory
+        + AttachmentWriter
+        + FileReader
+        + UploadReader
+        + Atomic,
 {
     let policy = require_policy(store, draft.channel_id)?;
     authorize(
@@ -230,25 +251,31 @@ where
     }
     let author = (draft.author_id, viewer.role);
     store.atomically(|store| {
+        if let Some(uploads) = uploads {
+            check_uploads(store, viewer, (draft.channel_id, policy), uploads)?;
+        }
         let id = store.insert_message(draft)?;
-        let mentions = mentions_of(store, author, &draft.body, policy, id)?;
+        if let Some(uploads) = uploads {
+            store.attach(id, &uploads.ids)?;
+        }
+        let mentions = mentions_of(store, author, draft.body.as_ref(), policy, id)?;
         store.set_mentions(id, &mentions)?;
         require_message(store, id)
     })
 }
 
-/// Edits the text of a message of `requester` (F33); its mentions are
-/// recomputed in the same transaction. A reply always replies to the
-/// same message (F211).
+/// Edits the text of a message of `requester` and removes files from it
+/// (F33, F238); its mentions are recomputed in the same transaction. A reply
+/// always replies to the same message (F211).
 pub(crate) fn edit<S>(
     store: &mut S,
     requester: Requester,
     id: MessageId,
-    body: &MessageBody,
+    change: &MessageChange,
     now: Timestamp,
 ) -> Result<ChatMessage, ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + Atomic,
+    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + AttachmentWriter + Atomic,
 {
     let message = require_readable(store, requester.viewer, id)?;
     authorize_on_message(
@@ -257,10 +284,13 @@ where
         message.author_id,
         Action::EditMessage,
     )?;
+    check_change(&message, change)?;
     let policy = require_policy(store, message.channel_id)?;
     let author = (requester.user_id, requester.viewer.role);
+    let body = change.body.as_ref();
     store.atomically(|store| {
         store.update_message(id, body, now)?;
+        store.detach(id, &change.remove)?;
         let mentions = mentions_of(store, author, body, policy, id)?;
         store.set_mentions(id, &mentions)?;
         require_message(store, id)
@@ -273,7 +303,7 @@ pub(crate) fn delete<S>(
     store: &mut S,
     requester: Requester,
     id: MessageId,
-) -> Result<ChannelId, ChatError>
+) -> Result<(ChannelId, Holding), ChatError>
 where
     S: ChannelLookup + MessageReader + MessageWriter,
 {
@@ -285,7 +315,21 @@ where
         Action::DeleteMessage,
     )?;
     store.delete_message(id)?;
-    Ok(message.channel_id)
+    let holding = match message.content.attachments().is_empty() {
+        true => Holding::Nothing,
+        false => Holding::Files,
+    };
+    Ok((message.channel_id, holding))
+}
+
+/// Did a change remove references to files? Only then are the contents
+/// collected, so that a change of text never waits for the disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holding {
+    /// No file was concerned.
+    Nothing,
+    /// Files lost a reference.
+    Files,
 }
 
 /// Marks the channel read up to `message`, which must belong to it and be

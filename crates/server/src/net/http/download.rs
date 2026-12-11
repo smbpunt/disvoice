@@ -1,0 +1,115 @@
+//! `GET /files/<id>[/thumbnail]` (F232): the right to read the message of
+//! the file is read again at each request, then the file goes out in chunks
+//! of 64 KiB. A watcher cuts the connection when the session closes or when
+//! no chunk went out for the idle delay: hyper stops asking for chunks when
+//! the client does not read, so the body alone cannot notice either.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use disvoice_protocol::FileId;
+use futures_util::{Stream, stream};
+use http_body_util::{BodyExt, StreamBody};
+use hyper::Response;
+use hyper::body::{Bytes, Frame};
+use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::sync::{Notify, watch};
+
+use super::access::{Grant, session_closed};
+use super::response::{self, Body};
+use super::target::Refusal;
+use crate::files::{BlobStore, Part, readable_file};
+use crate::net::Context;
+
+/// Size of a chunk read from the disk (T76).
+const CHUNK_BYTES: usize = 64 * 1024;
+
+/// Serves part `part` of file `id` to the session of `grant`; `404` for an
+/// unknown file as for a file the session may not read. `cut` closes the
+/// connection.
+pub(crate) async fn download(
+    context: &Context,
+    grant: Grant,
+    (id, part): (FileId, Part),
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
+    let viewer = grant.session.viewer;
+    let found = context
+        .database
+        .call(move |store| readable_file(store, viewer, id, part))
+        .await
+        .map_err(std::io::Error::other)?
+        .map_err(std::io::Error::other)?;
+    let Some(hash) = found else {
+        return Ok(response::refused(Refusal::NotFound));
+    };
+    let (file, length) = match context.files.blobs.open(&hash).await {
+        Ok(opened) => opened,
+        Err(error) => {
+            tracing::error!("file {} unreadable: {error}", hash.as_str());
+            return Ok(response::refused(Refusal::NotFound));
+        }
+    };
+    let (progress, watched) = watch::channel(());
+    let session = grant.session.closed.clone();
+    tokio::spawn(watch_download(
+        (watched, session),
+        cut,
+        context.files.idle_timeout,
+    ));
+    let body = StreamBody::new(chunks(file, grant, progress));
+    Ok(response::file(body.boxed_unsync(), length))
+}
+
+/// Chunks of `file`, each one noted in `progress`; the stream holds the
+/// transfer slot of `grant` until it ends. The end of the session is seen
+/// by the watcher, which cuts the connection.
+fn chunks<R>(
+    file: R,
+    grant: Grant,
+    progress: watch::Sender<()>,
+) -> impl Stream<Item = std::io::Result<Frame<Bytes>>> + Send + 'static
+where
+    R: AsyncRead + Send + Unpin + 'static,
+{
+    stream::unfold(
+        (file, grant, progress),
+        |(mut file, grant, progress)| async move {
+            let mut buffer = vec![0; CHUNK_BYTES];
+            match file.read(&mut buffer).await {
+                Ok(0) => None,
+                Ok(read) => {
+                    buffer.truncate(read);
+                    progress.send_replace(());
+                    Some((
+                        Ok(Frame::data(Bytes::from(buffer))),
+                        (file, grant, progress),
+                    ))
+                }
+                Err(error) => Some((Err(error), (file, grant, progress))),
+            }
+        },
+    )
+}
+
+/// Cuts the connection when the session closes or when no chunk went out
+/// for `idle`; stops quietly once the body is over.
+async fn watch_download(
+    (mut progress, mut session): (watch::Receiver<()>, watch::Receiver<()>),
+    cut: Arc<Notify>,
+    idle: Duration,
+) {
+    loop {
+        tokio::select! {
+            biased;
+            changed = progress.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+            }
+            () = session_closed(&mut session) => break,
+            () = tokio::time::sleep(idle) => break,
+        }
+    }
+    cut.notify_one();
+}

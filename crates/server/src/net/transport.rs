@@ -2,14 +2,14 @@
 
 use disvoice_protocol::{ClientFrame, MAX_FRAME_BYTES, ServerMessage};
 use futures_util::{SinkExt, StreamExt};
-use tokio::net::TcpStream;
-use tokio_rustls::server::TlsStream;
+use hyper::upgrade::Upgraded;
+use hyper_util::rt::TokioIo;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
-/// WebSocket of a client, over TLS.
-pub(crate) type Ws = WebSocketStream<TlsStream<TcpStream>>;
+/// WebSocket of a client, over TLS, upgraded from its first HTTP request.
+pub(crate) type Ws = WebSocketStream<TokioIo<Upgraded>>;
 
 /// Frame received from a client.
 #[derive(Debug)]

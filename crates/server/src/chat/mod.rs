@@ -6,6 +6,7 @@
 //! message (scope `Scope::Message`), each with the variant of the quoted
 //! message chosen for it.
 
+mod attachments;
 mod history;
 mod mentions;
 mod page;
@@ -17,9 +18,11 @@ pub(crate) mod search;
 mod store;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, HistoryAnchor, MessageBody, MessageId, ServerMessage, UnreadCount, UserId,
+    ChannelId, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageId, OutgoingContent,
+    ServerMessage, UnreadCount, UserId,
 };
 
+pub(crate) use attachments::{AttachmentWriter, MessageChange, Uploads, searchable_text};
 pub(crate) use pins::{PinReader, PinWriter};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]
@@ -46,6 +49,9 @@ impl From<ChatError> for ErrorCode {
             ChatError::Forbidden(denied) => denied.into(),
             ChatError::ReactionLimitReached => ErrorCode::ReactionLimitReached,
             ChatError::PinLimitReached => ErrorCode::PinLimitReached,
+            ChatError::UnknownUpload => ErrorCode::UnknownUpload,
+            ChatError::UploadIncomplete => ErrorCode::UploadIncomplete,
+            ChatError::InvalidState => ErrorCode::InvalidState,
             ChatError::Store(error) => internal(error),
         }
     }
@@ -132,7 +138,7 @@ fn requester(caller: Caller) -> Requester {
 /// What the caller sees according to the registry: current role (a demoted
 /// admin no longer writes `@tous`) and invitation in a reserved channel
 /// (F110), whose chat is refused to them (`forbidden`) rather than nonexistent.
-async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCode> {
+pub(crate) async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewer, ErrorCode> {
     let session = context
         .hub
         .session_of(caller.user_id)
@@ -157,51 +163,76 @@ fn current_viewer(known: Viewer, session: Option<&OnlineSession>) -> Viewer {
     session.map_or(known, OnlineSession::viewer)
 }
 
-/// `send_message`: stores with its target and its mentions then broadcasts
-/// `message_created` (F30, F31, F35, F112, F211).
+/// `send_message`: stores with its target, its files and its mentions then
+/// broadcasts `message_created` (F30, F31, F35, F112, F211, F233).
 pub(crate) async fn send(
     context: &Context,
     caller: Caller,
     channel_id: ChannelId,
-    body: MessageBody,
+    content: OutgoingContent,
     reply_to: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
+    let uploads = content.attachments().as_slice().to_vec();
+    let uploads = (!uploads.is_empty()).then(|| Uploads {
+        session: caller.session(),
+        ids: uploads,
+        now: context.clock.now(),
+    });
     let draft = MessageDraft {
         channel_id,
         author_id: caller.user_id,
-        body,
+        body: content.body().cloned(),
         created_at: context.clock.now(),
         reply_to,
     };
     let viewer = viewer_of(context, caller).await?;
-    let message = run(context, move |db| store::send(db, viewer, &draft)).await?;
+    let message = run(context, move |db| {
+        store::send(db, viewer, &draft, uploads.as_ref())
+    })
+    .await?;
     broadcast_chat(context, ChatEvent::Created, message).await
 }
 
-/// `edit_message`: edits their message, recomputes its mentions then
-/// broadcasts `message_edited` (F33, F112).
+/// `edit_message`: edits their message, removes the files asked, recomputes
+/// its mentions, erases the removed files from the disk, then broadcasts
+/// `message_edited` (F33, F112, F238).
 pub(crate) async fn edit(
     context: &Context,
     caller: Caller,
     message_id: MessageId,
-    body: MessageBody,
+    body: Option<MessageBody>,
+    remove: FileIds,
 ) -> Result<(), ErrorCode> {
     let (requester, now) = (requester(caller), context.clock.now());
+    let change = MessageChange {
+        body,
+        remove: remove.as_slice().to_vec(),
+    };
+    let removes_files = !change.remove.is_empty();
     let message = run(context, move |db| {
-        store::edit(db, requester, message_id, &body, now)
+        store::edit(db, requester, message_id, &change, now)
     })
     .await?;
+    if removes_files {
+        crate::files::collect(context).await;
+    }
     broadcast_chat(context, ChatEvent::Edited, message).await
 }
 
-/// `delete_message`: deletes then broadcasts `message_deleted` (F33, F34).
+/// `delete_message`: deletes, erases its files from the disk, then
+/// broadcasts `message_deleted` (F33, F34).
 pub(crate) async fn delete(
     context: &Context,
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
     let requester = requester(caller);
-    let channel_id = run(context, move |db| store::delete(db, requester, message_id)).await?;
+    let deleted = run(context, move |db| store::delete(db, requester, message_id)).await?;
+    let (channel_id, holding) = deleted;
+    match holding {
+        store::Holding::Files => crate::files::collect(context).await,
+        store::Holding::Nothing => {}
+    }
     let message = ServerMessage::MessageDeleted {
         channel_id,
         message_id,

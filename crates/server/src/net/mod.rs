@@ -2,6 +2,7 @@
 
 pub(crate) mod dispatch;
 pub(crate) mod handshake;
+mod http;
 pub(crate) mod listener;
 pub(crate) mod session;
 pub(crate) mod tls;
@@ -17,6 +18,7 @@ use tokio_rustls::TlsAcceptor;
 
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
+use crate::files::Files;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::MirrorLink;
 use crate::storage::Database;
@@ -47,6 +49,8 @@ pub(crate) struct Context {
     pub(crate) attempts: mpsc::Sender<AttemptEvent>,
     /// Signal to the mirror file after a configuration change.
     pub(crate) mirror: MirrorLink,
+    /// Files of the messages: contents on the disk, parts being received.
+    pub(crate) files: Files,
 }
 
 /// Login attempt event, addressed to the listening loop that

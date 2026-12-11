@@ -15,6 +15,7 @@ impl MemoryStore {
         let exists = |id: &MessageId| messages.iter().any(|message| message.id == *id);
         self.reactions.retain(|(id, _)| exists(id));
         self.pins.retain(exists);
+        self.forget_orphan_files();
     }
 
     fn channel_of(&self, id: MessageId) -> Option<ChannelId> {

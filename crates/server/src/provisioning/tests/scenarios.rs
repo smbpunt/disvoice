@@ -42,6 +42,7 @@ fn large_state_drops_comments<S: Store>(mut store: S) {
             history: HistoryMode::SinceJoin,
             audience: ChannelAudience::Everyone,
             formatting: disvoice_protocol::ChannelFormatting::Enabled,
+            files: disvoice_protocol::FilePolicy::default(),
         };
         store.insert_channel(&draft).unwrap();
     }

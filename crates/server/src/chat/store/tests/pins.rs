@@ -73,7 +73,14 @@ fn deleted_pins_disappear<S: Setup>(mut store: S) {
     let (page, _) = history(&store, member(alice).viewer, channel, None).unwrap();
     assert_eq!(page[0].pin, PinState::Pinned);
     let body = MessageBody::new("épinglé, corrigé").unwrap();
-    let edited = edit(&mut store, member(alice), id, &body, Timestamp(2_000)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        id,
+        &MessageChange::text(body.clone()),
+        Timestamp(2_000),
+    )
+    .unwrap();
     assert_eq!(edited.pin, PinState::Pinned);
     assert_eq!(ids(&list(&store, member(alice).viewer, channel)), [id]);
     delete(&mut store, member(alice), id).unwrap();
@@ -96,11 +103,13 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
     let draft = MessageDraft {
         channel_id: channel,
         author_id: alice,
-        body: MessageBody::new("réponse").unwrap(),
+        body: Some(MessageBody::new("réponse").unwrap()),
         created_at: Timestamp(2_000),
         reply_to: Some(old),
     };
-    let answer = send(&mut store, member(alice).viewer, &draft).unwrap().id;
+    let answer = send(&mut store, member(alice).viewer, &draft, None)
+        .unwrap()
+        .id;
     for id in [old, answer] {
         pin(&mut store, admin(bob), id).unwrap();
     }

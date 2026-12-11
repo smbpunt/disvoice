@@ -1,6 +1,7 @@
 //! In-memory storage, to test the logic without SQLite.
 
 mod chat;
+mod files;
 mod layout;
 mod moderation;
 mod provisioning;
@@ -41,6 +42,8 @@ pub(crate) struct MemoryStore {
     pins: BTreeSet<disvoice_protocol::MessageId>,
     /// Largest deleted message identifier, to never reuse it.
     highest_deleted_message_id: u64,
+    /// Uploads, contents and files of the messages.
+    files: files::MemoryFiles,
 }
 
 impl MemoryStore {

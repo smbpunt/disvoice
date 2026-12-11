@@ -61,6 +61,8 @@ history = "since_join"   # ou "full"
 audience = "everyone"    # ou "admins"
 # Sa mise en forme.
 formatting = "enabled"   # ou "disabled"
+# Ses fichiers.
+files = "everyone"       # ou "admins", "nobody"
 
 # La catégorie générale.
 [[categories]]

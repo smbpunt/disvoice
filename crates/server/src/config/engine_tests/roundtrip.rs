@@ -2,7 +2,7 @@
 //! stable revision.
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, HistoryMode, Timestamp,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, FilePolicy, HistoryMode, Timestamp,
 };
 
 use super::super::render::{canonical, render};
@@ -26,9 +26,11 @@ fn fixture_is_read_with_defaults_and_order() {
     assert_eq!(welcome.settings.history, HistoryMode::SinceJoin);
     assert_eq!(welcome.settings.audience, ChannelAudience::Everyone);
     assert_eq!(welcome.settings.formatting, ChannelFormatting::Enabled);
-    // When absent, formatting is enabled.
+    assert_eq!(welcome.settings.files, FilePolicy::Everyone);
+    // When absent, formatting is enabled and everyone sends files (F236).
     let general = &document.categories()[0].channels[0];
     assert_eq!(general.settings.formatting, ChannelFormatting::Enabled);
+    assert_eq!(general.settings.files, FilePolicy::Everyone);
     let names: Vec<&str> = document
         .categories()
         .iter()
@@ -69,6 +71,10 @@ fn round_trip_keeps_every_kind_of_value() {
         "formatting = \"disabled\"",
     )
     .replace(
+        "files = \"everyone\"       # ou \"admins\", \"nobody\"",
+        "files = \"nobody\"",
+    )
+    .replace(
         "audio_port = 7444",
         "audio_port = 7444\n# Publique.\npublic_audio_address = \"[2001:db8::1]:9000\"",
     )
@@ -80,6 +86,8 @@ fn round_trip_keeps_every_kind_of_value() {
     assert_eq!(doc(&render(&document)), document);
     let rendered = render(&document);
     assert!(rendered.contains("formatting = \"disabled\""));
+    assert!(rendered.contains("files = \"nobody\""));
+    assert_eq!(document.channels()[0].settings.files, FilePolicy::Nobody);
     assert_eq!(
         document.channels()[0].settings.formatting,
         ChannelFormatting::Disabled

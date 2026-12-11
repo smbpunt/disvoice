@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, FilePolicy, Position, PublicKey,
-    Retention, Role, ServerName, Timestamp, UserId, VideoBitrate,
+    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Retention,
+    Role, ServerName, Timestamp, UserId, VideoBitrate,
 };
 
 use crate::administration::{LimitsWriter, SettingsWriter};
@@ -246,6 +246,7 @@ fn create_channel<S: ConfigWriter>(
         history: channel.settings.history,
         audience: channel.settings.audience,
         formatting: channel.settings.formatting,
+        files: channel.settings.files,
     };
     let id = store.insert_channel(&draft)?;
     created.channels.insert((category_id, position), id);
@@ -300,7 +301,7 @@ fn push_channels(
             history: channel.settings.history,
             audience: channel.settings.audience,
             formatting: channel.settings.formatting,
-            files: FilePolicy::default(),
+            files: channel.settings.files,
             keep_files: Retention::default(),
             keep_messages: Retention::default(),
         });

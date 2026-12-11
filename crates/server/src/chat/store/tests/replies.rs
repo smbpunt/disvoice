@@ -16,11 +16,11 @@ fn reply<S: Store>(
     let draft = MessageDraft {
         channel_id: channel,
         author_id: author.user_id,
-        body: MessageBody::new(text).unwrap(),
+        body: Some(MessageBody::new(text).unwrap()),
         created_at: Timestamp(2_000),
         reply_to: Some(target),
     };
-    send(store, author.viewer, &draft)
+    send(store, author.viewer, &draft, None)
 }
 
 /// Available quoted message, as returned by the storage.
@@ -91,11 +91,25 @@ fn quotes_follow_the_quoted_message<S: Setup>(mut store: S) {
     let plain = post(&mut store, member(bob), channel, "sans réponse");
     assert_eq!(plain.reply, None);
     let body = MessageBody::new("question corrigée").unwrap();
-    let edited = edit(&mut store, member(alice), first.id, &body, Timestamp(3)).unwrap();
+    let edited = edit(
+        &mut store,
+        member(alice),
+        first.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(3),
+    )
+    .unwrap();
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
     assert_eq!(page[1].reply, Some(quoting(&edited)));
     let body = MessageBody::new("réponse modifiée").unwrap();
-    let changed = edit(&mut store, member(bob), answer.id, &body, Timestamp(4)).unwrap();
+    let changed = edit(
+        &mut store,
+        member(bob),
+        answer.id,
+        &MessageChange::text(body.clone()),
+        Timestamp(4),
+    )
+    .unwrap();
     assert_eq!(changed.reply, Some(quoting(&edited)));
     delete(&mut store, member(alice), first.id).unwrap();
     let (page, _) = history(&store, member(bob).viewer, channel, None).unwrap();
@@ -166,7 +180,7 @@ fn quotes_from_another_channel_are_unavailable<S: Setup>(mut store: S) {
     let draft = MessageDraft {
         channel_id: channel,
         author_id: bob,
-        body: MessageBody::new("réponse égarée").unwrap(),
+        body: Some(MessageBody::new("réponse égarée").unwrap()),
         created_at: Timestamp(3_000),
         reply_to: Some(elsewhere.id),
     };

@@ -48,6 +48,11 @@ getrandom = "0.4.3"
 # start the exe (TaskDialogIndirect not found). No effect outside Windows.
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders", "windows-manifest"] }
 hex = "0.4.3"
+# HTTP/1.1 file transfers on the WebSocket port (F229, track A of T76).
+# Features are chosen by each crate.
+http-body-util = "0.1.5"
+hyper = { version = "1.13.0", default-features = false }
+hyper-util = { version = "0.1.21", default-features = false }
 nnnoiseless = { version = "0.5.2", default-features = false }
 opus = "0.4.0"
 # HTTP client for the bot's LLM providers: rustls with the `ring` provider

@@ -39,6 +39,7 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0008_search_index.sql"),
         rust_step: Some(search_index::index_existing_messages),
     },
+    script(include_str!("../../migrations/0009_files.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -88,6 +89,9 @@ mod tests_0007;
 
 #[cfg(test)]
 mod tests_0008;
+
+#[cfg(test)]
+mod tests_0009;
 
 #[cfg(test)]
 mod tests {

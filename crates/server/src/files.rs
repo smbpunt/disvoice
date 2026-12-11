@@ -1,7 +1,33 @@
-//! Writing of sensitive files of the data folder.
+//! Files of the data folder: sensitive files (TLS key), and the files of the
+//! messages (F229 to F238): contents stored by SHA-256 (`blob`, `disk`),
+//! uploads received while streaming (`receive`), their limits (`quota`),
+//! their rules on the database thread (`store`), the WebSocket requests
+//! (`requests`) and the erasing of what nothing references (`lifecycle`).
+
+mod blob;
+mod disk;
+mod lifecycle;
+#[cfg(test)]
+mod memory;
+mod quota;
+mod receive;
+mod requests;
+mod store;
+mod transfers;
 
 use std::io::Write;
 use std::path::Path;
+
+pub(crate) use blob::{BlobHash, BlobStore};
+pub(crate) use disk::DiskBlobs;
+pub(crate) use lifecycle::{Files, Received, collect, complete_part, end_session, expire, start};
+pub(crate) use receive::{ReceiveError, receive};
+pub(crate) use requests::handle;
+pub(crate) use store::{
+    BlobIndex, FileReader, Part, PartRefusal, PendingUpload, StoredBlob, UploadDraft, UploadFilter,
+    UploadReader, UploadUse, UploadWriter, readable_file, ready_upload, writable_part,
+};
+pub(crate) use transfers::Transfer;
 
 /// Writes a file readable by its owner only (TLS private key).
 pub(crate) fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {

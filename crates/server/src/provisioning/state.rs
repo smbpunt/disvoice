@@ -88,6 +88,7 @@ fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
             history: channel.history,
             audience: channel.audience,
             formatting: channel.formatting,
+            files: channel.files,
         },
     }
 }
