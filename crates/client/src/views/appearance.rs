@@ -1,16 +1,23 @@
 //! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
 //! each as a row of exclusive choices, then the "Me prévenir
-//! quand on répond à mes messages" checkbox (F216). The texts and choices
+//! quand on répond à mes messages" checkbox (F216), then the download
+//! folder with a folder picker (F243). The texts and choices
 //! come from the view; the chosen theme applies to all windows
 //! as soon as clicked (T47).
 
-use disvoice_client_core::app::{AppearanceOption, AppearanceView};
-use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
+use disvoice_client_core::app::{
+    AppearanceOption, AppearanceView, DownloadFolderView, FilesIntent, Intent,
+};
+use gpui::{
+    App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
+    div,
+};
 
 use super::Ctx;
 use super::controls::{chip, toggle};
 use super::settings::section;
 use super::widgets::section_label;
+use crate::intents::Intents;
 
 /// Content of the tab.
 pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
@@ -29,6 +36,67 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             view.reply_notice.intent.clone(),
             ctx,
         ))
+        .child(download_folder(&view.downloads, ctx))
+}
+
+/// Download folder: where it is, "Choose…", "Default" (F243).
+fn download_folder(view: &DownloadFolderView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let reset = view.reset.as_ref().map(|label| {
+        let intent = Intent::Files(FilesIntent::SetDownloadFolder(None));
+        chip(
+            "download-folder-default",
+            label.clone(),
+            false,
+            Some(ctx.intents.on_click(intent)),
+            t,
+        )
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.sm)
+        .child(section_label(&view.title, t))
+        .child(
+            div()
+                .text_size(t.text.sm)
+                .text_color(t.color.secondary)
+                .child(SharedString::from(view.folder.clone())),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(t.space.md)
+                .child(chip(
+                    "download-folder-choose",
+                    view.choose.clone(),
+                    false,
+                    Some(pick_folder(ctx.intents.clone())),
+                    t,
+                ))
+                .children(reset),
+        )
+}
+
+/// Native picker of an existing folder.
+fn pick_folder(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    move |_, _, cx| {
+        let answer = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        });
+        let intents = intents.clone();
+        cx.spawn(async move |_| {
+            if let Ok(Ok(Some(paths))) = answer.await
+                && let Some(folder) = paths.into_iter().next()
+            {
+                intents.send(Intent::Files(FilesIntent::SetDownloadFolder(Some(folder))));
+            }
+        })
+        .detach();
+    }
 }
 
 /// Row of exclusive choices, under a title.

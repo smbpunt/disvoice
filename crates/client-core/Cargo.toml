@@ -27,9 +27,10 @@ audio = [
 # `.zip` (`zip`).
 share = ["audio", "files", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
 # Files attached to messages (F239): image preparation (`image`, PNG,
-# JPEG, WebP and GIF only). Pulled in by `share`, never by the MCP or the
-# bot.
-files = ["dep:image"]
+# JPEG, WebP and GIF only), and their transfers (F229, F237, F243): HTTP/1.1
+# client `hyper` over the pinned TLS connection, files read and written by
+# `tokio::fs`. Pulled in by `share`, never by the MCP or the bot.
+files = ["dep:image", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "tokio/fs"]
 # "Advanced" noise reduction (DeepFilterNet 3 through libDF, F126): the model
 # and `tract` add about 25 MB to the binary. Enabled by the graphical client
 # (default feature of `disvoice-client`); never by the MCP, the
@@ -49,6 +50,11 @@ ed25519-dalek.workspace = true
 # pinned in the workspace).
 emojis = { workspace = true, optional = true }
 futures-util.workspace = true
+# File transfers (F229), `files` feature: the HTTP/1.1 client retained by the
+# T76 prototype, on the connection pinned by `tls`.
+http-body-util = { workspace = true, optional = true }
+hyper = { workspace = true, optional = true, features = ["http1", "client"] }
+hyper-util = { workspace = true, optional = true, features = ["tokio"] }
 # Image preparation (F239), `files` feature: the version GPUI already pulls
 # in, with only the four formats the client shows.
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }

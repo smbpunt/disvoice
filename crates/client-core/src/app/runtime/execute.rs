@@ -103,6 +103,16 @@ impl Engine {
             Command::SaveVisit(prefs) => self.save_visit(prefs).await,
             Command::SaveLibrary(library) => self.save_library(*library).await,
             Command::PrepareFile(request) => self.preparations.start(*request),
+            Command::Upload(order) => self.upload(*order),
+            Command::CancelUploads {
+                server,
+                send,
+                uploads,
+            } => self.cancel_uploads(server, send, uploads),
+            Command::Download(order) => self.download(*order),
+            Command::CancelDownload { server, file } => {
+                self.transfers.cancel_download(server, file);
+            }
         }
         Vec::new()
     }

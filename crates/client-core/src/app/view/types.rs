@@ -233,6 +233,9 @@ pub struct ChatView {
     pub composer: ComposerView,
     /// Emoji picker open (F203, F206).
     pub picker: Option<EmojiPickerView>,
+    /// Files of the loaded messages, with their download (F243), for
+    /// the file cards.
+    pub files: Vec<super::MessageFileView>,
 }
 
 /// History above the loaded messages.
@@ -358,6 +361,7 @@ pub struct ComposerView {
     pub toolbar: Vec<ToolbarButtonView>,
     /// Emoji button (F203), formatting or not; absent offline.
     pub emoji: Option<ActionView>,
-    /// Files attached to the draft (F235).
-    pub files: Vec<super::DraftFileView>,
+    /// "Attach", files of the draft, sends in progress, files of the
+    /// message being edited (F235 to F238).
+    pub files: super::ComposerFilesView,
 }

@@ -52,6 +52,7 @@ fn state() -> ServerState {
             voice_states: Vec::new(),
             unread: Vec::new(),
         },
+        file_token: disvoice_protocol::FileToken::from_bytes([7; 32]),
     })
 }
 

@@ -67,6 +67,17 @@ pub(crate) enum Purpose {
     Pins(ChannelId, Option<MessageId>),
     /// Search results page (F222), by its request number.
     Search(u64),
+    /// Message whose files are all received (F237): its `ack` ends the
+    /// send, its refusal gives the message back to the composer.
+    SendFiles(super::model::transfers::outbox::SendId),
+    /// Edit that removes files (F238): a refusal says why. `last`: it
+    /// leaves a message without text nor file, which the server refuses.
+    RemoveFiles { last: bool },
+    /// "Files" setting of a channel (F236).
+    ChannelFiles,
+    /// `cancel_upload`: a failure has no consequence (the server erases
+    /// the upload after 10 minutes, or with the session).
+    CancelUpload,
 }
 
 impl Purpose {
@@ -74,7 +85,7 @@ impl Purpose {
     pub(crate) fn wants_ack(&self) -> bool {
         matches!(
             self,
-            Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
+            Self::Share(ShareRequest::Start | ShareRequest::Watch(_)) | Self::SendFiles(_)
         )
     }
 
@@ -213,4 +224,20 @@ pub(crate) enum Command {
     /// Read and prepare a file attached to a draft, outside the
     /// engine task (F239).
     PrepareFile(Box<super::model::attach::PrepareRequest>),
+    /// Send a file of a send: `begin_upload`, then its bytes (F237).
+    Upload(Box<super::model::transfers::sending::UploadOrder>),
+    /// Stop the uploads of a send, and cancel those the server granted
+    /// (F237).
+    CancelUploads {
+        server: ServerId,
+        send: super::model::transfers::outbox::SendId,
+        uploads: Vec<disvoice_protocol::UploadId>,
+    },
+    /// Download a file into the download folder (F243).
+    Download(Box<super::model::transfers::downloads::DownloadOrder>),
+    /// Stop a download, its partial file removed (F243).
+    CancelDownload {
+        server: ServerId,
+        file: disvoice_protocol::FileId,
+    },
 }

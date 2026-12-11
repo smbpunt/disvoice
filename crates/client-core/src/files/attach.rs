@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use super::encode::Conversion;
 use super::name::upload_name;
 use super::picture::{ImageRefusal, Prepared, Preview, prepare, sniff};
+use super::transfer::Content;
 
 /// Largest image file read to be prepared, in bytes; a larger one is
 /// refused, never sent with its metadata.
@@ -51,6 +52,23 @@ impl fmt::Debug for Attachable {
 }
 
 impl Attachable {
+    /// Image pasted from the clipboard, named `image.<extension>` after
+    /// its MIME type (`image/png` → `image.png`); `image` for another
+    /// type, which its preparation will judge.
+    pub fn pasted_image(mime_type: &str, bytes: Vec<u8>) -> Self {
+        let extension = match mime_type {
+            "image/png" => ".png",
+            "image/jpeg" | "image/jpg" => ".jpg",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            _ => "",
+        };
+        Self::Pasted {
+            name: format!("image{extension}"),
+            bytes,
+        }
+    }
+
     /// Name to send it under; `None` for a path without a file name.
     pub(crate) fn name(&self) -> Option<FileName> {
         match self {
@@ -66,6 +84,18 @@ impl Attachable {
             Self::Pasted { .. } => None,
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_pasted_image_is_named_after_its_type() {
+    let named = |mime| match Attachable::pasted_image(mime, vec![1]) {
+        Attachable::Pasted { name, .. } => name,
+        Attachable::Path(_) => String::new(),
+    };
+    assert_eq!(named("image/png"), "image.png");
+    assert_eq!(named("image/jpeg"), "image.jpg");
+    assert_eq!(named("image/tiff"), "image");
 }
 
 /// What makes two attached files the same: the same path on the disk, or
@@ -93,7 +123,7 @@ impl Payload {
     }
 
     /// The bytes.
-    #[cfg_attr(not(test), expect(dead_code, reason = "read by the upload (T81)"))]
+    #[cfg(test)]
     pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -114,6 +144,17 @@ impl Body {
         match self {
             Self::Disk { size, .. } => *size,
             Self::Memory(payload) => payload.size,
+        }
+    }
+
+    /// What the upload sends: read from the disk, or the bytes in memory.
+    pub(crate) fn content(&self) -> Content {
+        match self {
+            Self::Disk { path, size } => Content::Disk {
+                path: path.clone(),
+                size: size.get(),
+            },
+            Self::Memory(payload) => Content::Memory(Arc::clone(&payload.bytes)),
         }
     }
 }

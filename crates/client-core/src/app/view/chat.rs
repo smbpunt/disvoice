@@ -60,6 +60,7 @@ pub(super) fn view(
         pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
+        files: super::transfers::message_files(model, state, (slot.id, channel_id)),
     })
 }
 
@@ -187,7 +188,12 @@ fn composer_view(
             .unwrap_or_else(|| mentions::suggestions(composer.proposed(&candidates))),
         toolbar: toolbar(model, slot, formatting),
         emoji: reactions::emoji_button(model, slot),
-        files: super::draft_files::draft_files(model, (slot.id, channel_id)),
+        files: super::transfers::composer_files(
+            model,
+            slot.is_online(),
+            state,
+            (slot.id, channel_id),
+        ),
     }
 }
 

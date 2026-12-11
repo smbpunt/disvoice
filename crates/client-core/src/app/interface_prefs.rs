@@ -1,5 +1,6 @@
-//! Persisted interface settings (F161, F186, F216): chosen theme and language,
-//! "Notify me when my messages are replied to", and date of the
+//! Persisted interface settings (F161, F186, F216, F243): chosen theme and
+//! language, "Notify me when my messages are replied to", download folder,
+//! and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
 //! reading: an unknown value gives the default without losing
@@ -102,7 +103,7 @@ pub(crate) enum InterfacePrefsError {
 }
 
 /// The user's interface settings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct InterfacePrefs {
     /// Chosen theme; unreadable: "System".
@@ -119,6 +120,10 @@ pub(crate) struct InterfacePrefs {
     /// from before V1.5): checked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) reply_notice: ReplyNotice,
+    /// Download folder chosen (F243); absent: the system's Downloads
+    /// folder.
+    #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub(crate) download_dir: Option<std::path::PathBuf>,
 }
 
 impl InterfacePrefs {
@@ -206,6 +211,7 @@ mod tests {
             language: LanguageChoice::En,
             last_visit: Some(Timestamp(1_796_161_200_000)),
             reply_notice: ReplyNotice::Off,
+            download_dir: Some(dir.path().join("downloads")),
         };
         chosen.save(dir.path()).unwrap();
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);

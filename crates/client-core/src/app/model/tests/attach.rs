@@ -14,14 +14,14 @@ use crate::files::attach::{Body, LoadError, Loaded, SourceKey};
 use crate::files::encode::Conversion;
 use crate::files::picture::ImageRefusal;
 
-fn attach(names: &[&str]) -> Intent {
+pub(super) fn attach(names: &[&str]) -> Intent {
     let paths = names
         .iter()
         .map(|name| Attachable::Path(PathBuf::from(name)));
     Intent::Files(FilesIntent::Attach(paths.collect()))
 }
 
-fn requests(commands: &[Command]) -> Vec<PrepareRequest> {
+pub(super) fn requests(commands: &[Command]) -> Vec<PrepareRequest> {
     commands
         .iter()
         .filter_map(|command| {
@@ -35,7 +35,7 @@ fn requests(commands: &[Command]) -> Vec<PrepareRequest> {
 }
 
 /// What the engine returns once `request` is read: `size` bytes.
-fn prepared(harness: &mut Harness, request: &PrepareRequest, size: u64) {
+pub(super) fn prepared(harness: &mut Harness, request: &PrepareRequest, size: u64) {
     let Attachable::Path(path) = &request.source else {
         panic!("path expected");
     };
@@ -68,15 +68,15 @@ fn failed(
     harness.model.file_prepared(done, &harness.states);
 }
 
-fn files(harness: &Harness) -> Vec<DraftFileView> {
-    super::pins::chat(harness).composer.files
+pub(super) fn files(harness: &Harness) -> Vec<DraftFileView> {
+    super::pins::chat(harness).composer.files.draft
 }
 
-fn notice(harness: &Harness) -> Option<String> {
+pub(super) fn notice(harness: &Harness) -> Option<String> {
     harness.view().notice
 }
 
-fn set_files(harness: &mut Harness, policy: FilePolicy) {
+pub(super) fn set_files(harness: &mut Harness, policy: FilePolicy) {
     let mut layout = harness.states.servers[&SERVER].channels().to_vec();
     for info in &mut layout {
         info.files = policy;

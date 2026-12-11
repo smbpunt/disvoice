@@ -45,7 +45,7 @@ impl AppModel {
     /// Closing at instant `now`: it becomes the last visit.
     pub(crate) fn visit_recorded(&mut self, now: Timestamp) -> Vec<Command> {
         self.interface.last_visit = Some(now);
-        vec![Command::SaveVisit(self.interface)]
+        vec![Command::SaveVisit(self.interface.clone())]
     }
 
     /// Home card (F153): the server opens on its channel that has

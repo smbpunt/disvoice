@@ -39,6 +39,14 @@ impl Composer {
         }
     }
 
+    /// Target of a failed send given back with its draft: kept for after
+    /// the edit if one is under way; a strip already there stays.
+    pub(crate) fn give_back_reply(&mut self, target: ReplyTarget) {
+        if self.reply.is_none() {
+            self.reply = Some(target);
+        }
+    }
+
     /// Strip displayed: that of the draft, except during an edit.
     pub(crate) fn replying(&self) -> Option<&ReplyTarget> {
         self.reply.as_ref().filter(|_| self.editing.is_none())

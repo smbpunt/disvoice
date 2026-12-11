@@ -1,5 +1,5 @@
 //! Chat of the displayed channel: header, history (F32), messages (F31) and
-//! composer (F30). The chat of a voice channel can be read without
+//! composer (F30); files dropped on it are attached (F235). The chat of a voice channel can be read without
 //! joining it (F06, F11). The thread is a GPUI virtualized list (approach
 //! chosen by T56): only the visible messages are drawn.
 
@@ -8,13 +8,14 @@ use std::sync::Arc;
 use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, ServerView};
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::{
-    AnyElement, App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, list,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Styled as _, div, list,
 };
 
 use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::widgets::link;
-use super::{Ctx, composer, message, pins};
+use super::{Ctx, composer, composer_files, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
@@ -36,6 +37,7 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .flex_1()
         .min_w_0()
         .h_full()
+        .on_drop(composer_files::on_drop(ctx.intents.clone()))
         .child(header(chat, ctx))
         .child(messages(chat, ctx))
         .child(composer::render(chat, ctx, cx))

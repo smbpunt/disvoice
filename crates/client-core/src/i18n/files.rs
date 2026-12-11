@@ -1,8 +1,11 @@
 //! Files attached to a draft (F234, F235): refusals and sizes, in French
-//! and in English. Both languages live here so that the file tasks of the
-//! V1.6 only meet on `i18n/mod.rs`.
+//! and in English; their transfers in [`transfer`]. Both languages live
+//! here so that the file tasks of the V1.6 only meet on `i18n/mod.rs`.
+
+mod transfer;
 
 use super::Lang;
+pub use transfer::{TransferLabel, TransferText, TransferWhy, downloaded, progress};
 
 /// Label of the files attached to a draft.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

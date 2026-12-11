@@ -1,7 +1,9 @@
 //! Sorting of server messages for an established connection: end of
 //! session, response to a request, WebRTC signalling or event.
 
-use disvoice_protocol::{DisconnectReason, ErrorCode, MediaSession, RequestId, ServerMessage};
+use disvoice_protocol::{
+    DisconnectReason, ErrorCode, MediaSession, RequestId, ServerMessage, UploadId,
+};
 
 /// What a server message asks of the connection.
 pub(super) enum Route {
@@ -9,6 +11,8 @@ pub(super) enum Route {
     Disconnected(DisconnectReason),
     /// Response to a request (if it is ours).
     Answer(RequestId, Result<(), ErrorCode>),
+    /// Upload granted to a `begin_upload` (if it is ours).
+    UploadReady(RequestId, UploadId),
     /// WebRTC signalling, for the voice session.
     Signal,
     /// Server event, for the state and the manager (including the
@@ -31,6 +35,10 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             MediaSession::Screen => Route::Event,
         },
         ServerMessage::VoiceTrack { .. } => Route::Signal,
+        ServerMessage::UploadReady {
+            request_id,
+            upload_id,
+        } => Route::UploadReady(*request_id, *upload_id),
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -64,8 +72,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. }
-        // Protocol 6 (files, GIFs, storage): not followed yet.
-        | ServerMessage::UploadReady { .. }
+        // Protocol 6 (GIFs, storage): not followed yet.
         | ServerMessage::Gifs { .. }
         | ServerMessage::FileLimitsChanged { .. }
         | ServerMessage::GifLibraryChanged { .. }

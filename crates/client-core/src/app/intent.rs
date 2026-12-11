@@ -27,7 +27,7 @@ pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
-pub use files::{Attachable, DraftFileId, FilesIntent};
+pub use files::{Attachable, DraftFileId, FilesIntent, SendId};
 pub use library::{DropTarget, LibraryIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;

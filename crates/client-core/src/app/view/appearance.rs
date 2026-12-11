@@ -1,11 +1,12 @@
 //! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
 //! each with its choices, in the displayed language, then the "Notify
-//! me when someone replies to my messages" checkbox.
+//! me when someone replies to my messages" checkbox and the download
+//! folder (F243).
 
 use super::super::intent::{Intent, SettingsTab};
 use super::super::interface_prefs::ThemeChoice;
 use super::super::model::AppModel;
-use crate::i18n::{LanguageChoice, SettingsLabel};
+use crate::i18n::{LanguageChoice, SettingsLabel, TransferLabel};
 
 /// A choice of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,11 +35,28 @@ pub struct AppearanceView {
     /// "Notify me when someone replies to my messages" (F216), for lack
     /// of a notifications tab.
     pub reply_notice: super::ReplyNoticeView,
+    /// Download folder (F243).
+    pub downloads: DownloadFolderView,
+}
+
+/// Download folder setting (F243).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadFolderView {
+    /// "Download folder".
+    pub title: String,
+    /// Folder downloads go to, or "No folder".
+    pub folder: String,
+    /// "Choose…": opens a folder picker, then
+    /// `FilesIntent::SetDownloadFolder(Some(..))`.
+    pub choose: String,
+    /// "Default", back to the system's Downloads folder, when another
+    /// folder is chosen.
+    pub reset: Option<String>,
 }
 
 pub(super) fn view(model: &AppModel) -> AppearanceView {
     let lang = model.lang();
-    let chosen = model.interface;
+    let chosen = &model.interface;
     AppearanceView {
         title: SettingsTab::Appearance.text(lang).to_owned(),
         theme_title: SettingsLabel::ThemeTitle.text(lang).to_owned(),
@@ -60,5 +78,24 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             })
             .collect(),
         reply_notice: super::replies::notice(model),
+        downloads: download_folder(model),
+    }
+}
+
+fn download_folder(model: &AppModel) -> DownloadFolderView {
+    let lang = model.lang();
+    let folder = match model.download_folder() {
+        Some(folder) => folder.display().to_string(),
+        None => TransferLabel::FolderNone.text(lang).to_owned(),
+    };
+    DownloadFolderView {
+        title: TransferLabel::FolderTitle.text(lang).to_owned(),
+        folder,
+        choose: TransferLabel::FolderChoose.text(lang).to_owned(),
+        reset: model
+            .interface
+            .download_dir
+            .is_some()
+            .then(|| TransferLabel::FolderDefault.text(lang).to_owned()),
     }
 }

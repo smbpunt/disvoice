@@ -13,6 +13,7 @@ pub(crate) mod call_share;
 pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
+mod composer_files;
 pub(crate) mod controls;
 pub(crate) mod emoji_picker;
 mod fit;

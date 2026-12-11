@@ -248,7 +248,7 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
         .child(channel_settings(channel, ctx))
 }
 
-/// History (F57), access (F73), formatting (F199) and, for a voice
+/// History (F57), access (F73), formatting (F199), files (F236) and, for a voice
 /// channel, the right to share the screen (F119), changed with a click.
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
@@ -265,6 +265,7 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         .child(setting("history", &channel.history))
         .child(setting("audience", &channel.audience))
         .child(setting("formatting", &channel.formatting))
+        .child(setting("files", &channel.files))
         .children(channel.share.as_ref().map(|share| setting("share", share)))
 }
 

@@ -19,6 +19,8 @@ mod share_exec;
 mod start;
 #[cfg(test)]
 mod tests;
+mod transfer_tasks;
+mod transfers;
 mod visit;
 
 use std::path::PathBuf;
@@ -36,10 +38,9 @@ use super::model::AppModel;
 use super::time::TimeZoneChoice;
 use super::view::AppView;
 use crate::audio::{Devices, InputListener, system_devices};
-use crate::identity::{Identity, IdentityError};
-use crate::known_servers::KnownServersError;
+use crate::files::transfer::HttpTransport;
+use crate::identity::Identity;
 use crate::logs::LogTail;
-use crate::server_list::ServerListError;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
@@ -48,6 +49,9 @@ use logs::Exports;
 use prepare::Preparations;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
+pub use start::LaunchError;
+pub(crate) use start::launch_full;
+use transfers::Transfers;
 pub use visit::Closing;
 use visit::now;
 
@@ -56,6 +60,9 @@ const LEVEL_REFRESH: Duration = Duration::from_millis(50);
 
 /// Re-reading of the log file, log view open (F64).
 const LOG_REFRESH: Duration = Duration::from_millis(300);
+
+/// Refresh of the transfer bars (F237, F243).
+const TRANSFER_REFRESH: Duration = Duration::from_millis(200);
 
 /// Launch settings.
 pub struct AppConfig {
@@ -77,23 +84,6 @@ pub struct AppConfig {
     /// Light or dark system appearance, read before the window
     /// (F162): the first view already has the right theme, without a flash.
     pub appearance: Appearance,
-}
-
-/// Launch failure.
-#[derive(Debug, thiserror::Error)]
-pub enum LaunchError {
-    /// Unreadable local identity.
-    #[error(transparent)]
-    Identity(#[from] IdentityError),
-    /// Unreadable known servers file.
-    #[error(transparent)]
-    KnownServers(#[from] KnownServersError),
-    /// Unreadable server list.
-    #[error(transparent)]
-    ServerList(#[from] ServerListError),
-    /// The reading of the files was interrupted.
-    #[error("lecture des fichiers du client interrompue")]
-    Interrupted,
 }
 
 /// Interface access to the engine.
@@ -177,52 +167,7 @@ pub(crate) async fn launch_with(
     devices: Arc<Devices>,
     input: Option<Box<dyn InputListener>>,
 ) -> Result<AppHandle, LaunchError> {
-    let dir = config.data_dir.clone();
-    let loaded = tokio::task::spawn_blocking(move || files::load_files(&dir))
-        .await
-        .map_err(|_| LaunchError::Interrupted)??;
-    let identity = Arc::new(loaded.identity);
-    let (mut manager, voice) =
-        ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
-    manager.keep_passwords(loaded.passwords);
-    let mut model = start::initial_model(&config, loaded.saved, loaded.interface).await?;
-    model.set_library(loaded.library);
-    let key = identity.public_key().to_string();
-    model.loaded(loaded.prefs, loaded.prefs_error, key);
-    let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
-    let (intents, received) = mpsc::unbounded_channel();
-    let (answers, answered) = mpsc::unbounded_channel();
-    let (visits, visit_requests) = mpsc::unbounded_channel();
-    let input = InputDriver::new(input);
-    let (share, video) = ShareDriver::new(config.share);
-    #[cfg(test)]
-    let share_probe = share.inbox.clone();
-    let engine = Engine {
-        model,
-        manager,
-        identity,
-        options: config.manager,
-        audio: AudioDriver::new(devices, input.key()),
-        input,
-        bridge: VoiceBridge::new(voice),
-        data_dir: config.data_dir,
-        publish,
-        answers,
-        log_tail: None,
-        exports: Exports::new(),
-        preparations: Preparations::new(),
-        share,
-    };
-    let task = tokio::spawn(engine.run(received, answered, visit_requests));
-    Ok(AppHandle {
-        intents,
-        views,
-        video,
-        visits,
-        task,
-        #[cfg(test)]
-        share_probe,
-    })
+    launch_full(config, devices, input, Arc::new(HttpTransport::default())).await
 }
 
 /// Timer that skips the missed ticks.
@@ -255,6 +200,8 @@ struct Engine {
     exports: Exports,
     /// Attached files being prepared (F239).
     preparations: Preparations,
+    /// Files being sent or downloaded (F237, F243).
+    transfers: Transfers,
     /// Screen share (F117–F125).
     share: ShareDriver,
 }
@@ -271,6 +218,7 @@ impl Engine {
         self.execute(start).await;
         self.publish_view();
         let (mut level, mut logs) = (ticker(LEVEL_REFRESH), ticker(LOG_REFRESH));
+        let mut moved = ticker(TRANSFER_REFRESH);
         loop {
             let commands = tokio::select! {
                 intent = intents.recv() => match intent {
@@ -295,6 +243,15 @@ impl Engine {
                 }
                 Some(done) = self.preparations.next() => {
                     self.model.file_prepared(done, &self.manager);
+                    Vec::new()
+                }
+                Some(event) = self.transfers.next() => {
+                    let commands = self.model.transfer_event(event, &self.manager);
+                    self.start_waiting();
+                    commands
+                }
+                _ = moved.tick(), if self.transfers.active() => {
+                    self.model.transfers_progressed(&self.transfers.moved());
                     Vec::new()
                 }
                 wake = self.share.next_wake() => self.share_wake(wake).await,
@@ -326,6 +283,7 @@ impl Engine {
 
     /// Closes the share, the audio chain and the connections.
     async fn stop(mut self) {
+        self.transfers.stop();
         self.share.discard();
         self.share.close_screen().await;
         self.audio.stop(&mut self.bridge).await;

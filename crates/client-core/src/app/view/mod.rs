@@ -35,13 +35,14 @@ mod share;
 mod share_types;
 mod shortcuts;
 mod side;
+mod transfers;
 mod types;
 mod voice;
 mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
-pub use appearance::{AppearanceOption, AppearanceView};
+pub use appearance::{AppearanceOption, AppearanceView, DownloadFolderView};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
@@ -82,6 +83,9 @@ pub use share_types::{
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
+pub use transfers::{
+    ComposerFilesView, DownloadView, EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
+};
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
     MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView,

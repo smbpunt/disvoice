@@ -14,6 +14,11 @@
 mod backoff;
 mod chat;
 mod events;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "driven by the transfers of `app` (`share`)")
+)]
+pub(crate) mod files;
 mod link;
 mod options;
 mod passwords;
@@ -42,6 +47,8 @@ pub use events::{
     PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, VoiceIo,
     VoiceSender, VoiceStatus,
 };
+#[cfg_attr(not(feature = "share"), allow(unused_imports))]
+pub(crate) use files::{FileAccess, PendingUpload};
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use options::ManagerOptions;
@@ -73,6 +80,9 @@ struct Entry {
     link: LinkHandle,
     status: ConnectionStatus,
     state: Option<ServerState>,
+    /// Access to the files of the open session (F229); `None` between
+    /// two sessions.
+    files: Option<FileAccess>,
     /// Local address of the last established connection (`screen` session).
     #[cfg(feature = "share")]
     local_ip: Option<std::net::IpAddr>,
@@ -169,6 +179,7 @@ impl ServerManager {
             link,
             status: ConnectionStatus::Connecting,
             state: None,
+            files: None,
             #[cfg(feature = "share")]
             local_ip: None,
         };
@@ -312,6 +323,9 @@ impl ServerManager {
         let entry = self.servers.get_mut(&server)?;
         let kind = match event {
             LinkEvent::Status(status) => {
+                if status != ConnectionStatus::Connected {
+                    entry.files = None;
+                }
                 entry.status = status.clone();
                 if matches!(status, ConnectionStatus::Stopped(_)) {
                     self.voice.lost(server);
@@ -322,10 +336,17 @@ impl ServerManager {
             LinkEvent::Welcome {
                 welcome,
                 fingerprint,
+                life,
                 #[cfg(feature = "share")]
                 local_ip,
             } => {
                 entry.state = Some(ServerState::from_welcome(&welcome));
+                entry.files = Some(FileAccess {
+                    address: entry.address.clone(),
+                    fingerprint,
+                    token: welcome.file_token,
+                    life,
+                });
                 #[cfg(feature = "share")]
                 {
                     entry.local_ip = local_ip;

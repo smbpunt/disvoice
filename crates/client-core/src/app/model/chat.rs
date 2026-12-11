@@ -127,6 +127,12 @@ impl AppModel {
             self.notice = Some(Translated::new(|lang| ChatText::NotConnected.text(lang)));
             return Vec::new();
         }
+        if let Some(commands) = self
+            .send_files((server, channel), states)
+            .or_else(|| self.send_edit_with_files(server))
+        {
+            return commands;
+        }
         let (message, purpose) = match self.composer.take(&mut self.revisions) {
             None => return Vec::new(),
             Some(Outgoing::New(body)) => (
@@ -188,6 +194,7 @@ impl AppModel {
         if let Some(message) = own {
             self.composer
                 .start_edit(id, message.content.body_text(), &mut self.revisions);
+            self.edit_files_start(id, message.content.attachments());
         }
         Vec::new()
     }
@@ -335,6 +342,10 @@ impl AppModel {
                 ChatText::SendFailed
             }
             Purpose::Edit => ChatText::EditFailed,
+            files @ (Purpose::RemoveFiles { .. }
+            | Purpose::ChannelFiles
+            | Purpose::SendFiles(_)
+            | Purpose::CancelUpload) => return self.files_request_failed(&files, error),
             Purpose::Delete => ChatText::DeleteFailed,
             Purpose::History(channel) => {
                 self.history_failed(server, channel);

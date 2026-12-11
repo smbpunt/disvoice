@@ -75,7 +75,7 @@ impl AppModel {
             }
             ReplyIntent::ToggleNotice => {
                 self.interface.reply_notice = self.interface.reply_notice.toggled();
-                return vec![Command::SaveInterface(self.interface)];
+                return vec![Command::SaveInterface(self.interface.clone())];
             }
         }
         Vec::new()

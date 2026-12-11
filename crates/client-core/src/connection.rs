@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    AdminToken, ClientFrame, ClientMessage, ErrorCode, MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION,
-    RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot, UserId,
+    AdminToken, ClientFrame, ClientMessage, ErrorCode, FileToken, MAX_FRAME_BYTES, Nickname,
+    PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot, UserId,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::ServerName;
@@ -124,6 +124,9 @@ pub struct Welcome {
     pub role: Role,
     /// Server state.
     pub server: ServerSnapshot,
+    /// Token of this session for the file transfers (F230); its `Debug`
+    /// hides it.
+    pub file_token: FileToken,
 }
 
 /// Open WebSocket and request numbering.
@@ -270,12 +273,12 @@ async fn authenticate(
             user_id,
             role,
             server,
-            // File transfers come with T81.
-            file_token: _,
+            file_token,
         } => Ok(Welcome {
             user_id,
             role,
             server,
+            file_token,
         }),
         ServerMessage::Error { error, .. } => Err(ConnectError::Rejected(error)),
         // Only `welcome` or `error` can answer `auth`.

@@ -233,6 +233,8 @@ pub struct AdminChannelView {
     pub audience: ChannelSettingView,
     /// Chat formatting: enabled or disabled (F199).
     pub formatting: ChannelSettingView,
+    /// Who may send files: everyone, admins, nobody (F236).
+    pub files: ChannelSettingView,
     /// Right to share the screen of a voice channel (F119).
     pub share: Option<ChannelSettingView>,
     /// En cours de renommage.

@@ -53,6 +53,12 @@ pub(crate) enum LinkCommand {
         message: ClientMessage,
         reply: oneshot::Sender<Result<(), RequestError>>,
     },
+    /// Send a `begin_upload` and return the upload of its `upload_ready`.
+    #[cfg_attr(not(feature = "share"), allow(dead_code, reason = "sent by `app`"))]
+    BeginUpload {
+        message: ClientMessage,
+        reply: oneshot::Sender<Result<disvoice_protocol::UploadId, RequestError>>,
+    },
     /// Send an offer of the `screen` session and return the identifier of
     /// its request: its response (`ack`, `error`, `sdp_answer`) arrives as
     /// an event, for the share chain.
@@ -73,6 +79,8 @@ pub(crate) enum LinkEvent {
     Welcome {
         welcome: Box<Welcome>,
         fingerprint: Fingerprint,
+        /// Falls when this session ends (file transfers).
+        life: super::files::SessionLife,
         #[cfg(feature = "share")]
         local_ip: Option<std::net::IpAddr>,
     },
@@ -247,6 +255,9 @@ impl Link {
                 }
             }
             Some(LinkCommand::Request { reply, .. }) => {
+                let _ = reply.send(Err(RequestError::NotConnected));
+            }
+            Some(LinkCommand::BeginUpload { reply, .. }) => {
                 let _ = reply.send(Err(RequestError::NotConnected));
             }
             #[cfg(feature = "share")]

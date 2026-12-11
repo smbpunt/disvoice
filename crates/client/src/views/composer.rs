@@ -2,7 +2,7 @@
 //! (F197), counter out of 2,000, error, edit mode (F33),
 //! "Réponse à {pseudo}" strip (F211),
 //! proposed nicknames after `@` (F113) or emojis after `:` (F204), emoji
-//! button and its picker (F203).
+//! button and its picker (F203), files around it (F235 to F238).
 
 use disvoice_client_core::app::{
     ActionView, ChatView, ComposerView, Field, SuggestionView, ToolbarButtonView,
@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::widgets::{error_text, keep_focus, raised};
-use super::{Ctx, emoji_picker, replies};
+use super::{Ctx, composer_files, emoji_picker, replies};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -35,11 +35,13 @@ pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .flex_col()
         .gap(t.space.xs)
         .flex_shrink_0()
+        .capture_action(composer_files::on_paste(ctx.intents.clone()))
         .px(t.space.x2l)
         .pb(t.space.x2l)
         .children(suggestions(&composer.suggestions, ctx))
         .children(composer.editing.then(|| editing_hint(ctx)))
         .children(composer.reply.as_ref().map(|band| replies::band(band, ctx)))
+        .children(composer_files::render(&composer.files, ctx))
         .children(tools(composer, ctx, cx))
         .child(field)
         .child(footer(composer, ctx))

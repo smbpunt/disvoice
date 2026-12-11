@@ -1,0 +1,192 @@
+//! File transfers with the server (F229, F237, F243): HTTP/1.1 on the
+//! WebSocket's port, over a TLS connection pinned to the session's
+//! certificate, the session token in `Authorization` only. One connection
+//! per transfer. The bytes to send are read from the disk by pieces of
+//! 256 KiB (an image prepared in memory is sent from memory); received
+//! bytes are written as they come into the download folder, under a safe
+//! and free name.
+//!
+//! The network sits behind [`FileTransport`]: [`HttpTransport`] talks to
+//! the server, the test transport plays its answers.
+
+mod body;
+#[cfg(test)]
+pub(crate) mod fake;
+mod http;
+mod save;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use disvoice_protocol::{FileId, UploadId};
+use futures_util::future::BoxFuture;
+use futures_util::stream::BoxStream;
+use hyper::StatusCode;
+use hyper::body::Bytes;
+
+use crate::servers::FileAccess;
+pub(crate) use http::HttpTransport;
+pub(crate) use save::{Saved, save};
+
+/// Size of a read from the disk, and of a piece sent from memory.
+pub(crate) const PIECE_BYTES: usize = 256 * 1024;
+
+/// What an upload sends to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UploadPart {
+    /// `PUT /uploads/<id>`: the file.
+    File(UploadId),
+    /// `PUT /uploads/<id>/thumbnail`: the thumbnail of an image.
+    Thumbnail(UploadId),
+}
+
+impl UploadPart {
+    /// Path of the request: identifiers only, never the token.
+    pub(crate) fn path(self) -> String {
+        match self {
+            Self::File(id) => format!("/uploads/{}", id.get()),
+            Self::Thumbnail(id) => format!("/uploads/{}/thumbnail", id.get()),
+        }
+    }
+}
+
+/// The system's Downloads folder: `Downloads` in the user's folder
+/// (macOS, Windows, most Linux desktops); `None` without a user folder.
+pub(crate) fn system_downloads() -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join("Downloads"))
+}
+
+/// Path of the download of a file: `GET /files/<id>`.
+pub(crate) fn file_path(file: FileId) -> String {
+    format!("/files/{}", file.get())
+}
+
+/// Bytes to send.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Content {
+    /// The file on the disk, read by pieces: `size` bytes, as measured when
+    /// it was attached, are announced and sent; a file whose size changed
+    /// since fails the upload ([`TransferError::Changed`]).
+    Disk { path: PathBuf, size: u64 },
+    /// Bytes already in memory: an image prepared, a pasted image, a
+    /// thumbnail.
+    Memory(Arc<[u8]>),
+}
+
+impl Content {
+    /// Bytes announced in `Content-Length`.
+    pub(crate) fn len(&self) -> u64 {
+        match self {
+            Self::Disk { size, .. } => *size,
+            Self::Memory(bytes) => bytes.len() as u64,
+        }
+    }
+}
+
+impl std::fmt::Debug for Content {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Disk { path, size } => write!(f, "Disk({}, {size} bytes)", path.display()),
+            Self::Memory(bytes) => write!(f, "Memory({} bytes)", bytes.len()),
+        }
+    }
+}
+
+/// Bytes sent or received so far, read by the engine to draw the bars.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Progress(Arc<AtomicU64>);
+
+impl Progress {
+    /// Bytes counted.
+    pub(crate) fn get(&self) -> u64 {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn add(&self, bytes: u64) {
+        self.0.fetch_add(bytes, Ordering::Relaxed);
+    }
+}
+
+/// Body of a download, as it arrives.
+pub(crate) struct Incoming {
+    /// Expected length: the attachment's size, which `Content-Length` matched.
+    pub(crate) length: u64,
+    /// Pieces, in order.
+    pub(crate) pieces: BoxStream<'static, Result<Bytes, TransferError>>,
+}
+
+/// Why a transfer did not end.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum TransferError {
+    /// The server answered with this status (`401`, `404`, `413`, `429`,
+    /// `503`…).
+    #[error("server answered {0}")]
+    Refused(StatusCode),
+    /// Connection, TLS or HTTP failure, or a stalled transfer.
+    #[error("network: {0}")]
+    Network(String),
+    /// Reading or writing a file of this computer.
+    #[error("file: {0}")]
+    Disk(#[from] std::io::Error),
+    /// The download folder does not exist.
+    #[error("download folder missing")]
+    NoFolder,
+    /// No free name left in the folder ("name (9999)").
+    #[error("no free name in the download folder")]
+    NoFreeName,
+    /// Fewer or more bytes than expected (the size of the attachment).
+    #[error("received {received} bytes of {expected}")]
+    Length { received: u64, expected: u64 },
+    /// The file to send no longer has the size measured when attached.
+    #[error("file changed since it was attached")]
+    Changed,
+}
+
+impl TransferError {
+    pub(crate) fn network(error: impl std::fmt::Display) -> Self {
+        Self::Network(error.to_string())
+    }
+}
+
+/// The network of the transfers, seen from the engine. The futures end
+/// when the transfer is over; dropping one stops its transfer at once
+/// (request dropped, connection task interrupted).
+pub(crate) trait FileTransport: Send + Sync {
+    /// Sends `content` to `part`; `progress` counts the bytes handed to
+    /// the connection.
+    fn upload(
+        &self,
+        access: FileAccess,
+        part: UploadPart,
+        content: Content,
+        progress: Progress,
+    ) -> BoxFuture<'static, Result<(), TransferError>>;
+
+    /// Asks for `file`, of `size` bytes (its attachment's): any other
+    /// `Content-Length` is refused before anything is written; the pieces
+    /// follow in [`Incoming`].
+    fn download(
+        &self,
+        access: FileAccess,
+        file: FileId,
+        size: u64,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// No token in an address: paths carry identifiers only.
+    #[test]
+    fn paths_carry_identifiers_only() {
+        let upload = UploadId::new(12).expect("identifier");
+        assert_eq!(UploadPart::File(upload).path(), "/uploads/12");
+        assert_eq!(
+            UploadPart::Thumbnail(upload).path(),
+            "/uploads/12/thumbnail"
+        );
+        assert_eq!(file_path(FileId::new(3).expect("identifier")), "/files/3");
+    }
+}

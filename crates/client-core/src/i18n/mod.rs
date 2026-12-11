@@ -109,7 +109,10 @@ pub use search::{SearchLabel, SearchText};
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "files")]
-pub use files::{FilesLabel, FilesText, size as file_size};
+pub use files::{
+    FilesLabel, FilesText, TransferLabel, TransferText, TransferWhy, downloaded,
+    progress as file_progress, size as file_size,
+};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

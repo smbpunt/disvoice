@@ -27,6 +27,7 @@ mod mentions;
 mod message_menu;
 mod moderation;
 mod navigation;
+mod outbox;
 mod pin_events;
 mod pin_requests;
 mod pins;
@@ -52,6 +53,7 @@ mod share_watch;
 mod share_window;
 mod shortcuts;
 mod sliders;
+mod transfers;
 mod voice;
 mod voice_icons;
 
@@ -193,6 +195,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
                 replies: 0,
             }],
         },
+        file_token: disvoice_protocol::FileToken::from_bytes([7; 32]),
     }
 }
 

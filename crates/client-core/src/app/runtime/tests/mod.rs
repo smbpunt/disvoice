@@ -22,6 +22,9 @@ mod self_voice;
 mod share;
 mod share_faults;
 mod shortcuts;
+mod transfer_driver;
+mod transfer_stops;
+mod transfers;
 mod voice;
 
 use std::path::Path;
@@ -33,13 +36,14 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::watch;
 
-use super::{AppConfig, AppHandle, ShareBackend, launch_with};
+use super::{AppConfig, AppHandle, ShareBackend, launch_full};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::intent::{Field, Intent};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, ChannelItem, MainView, ServerView};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::{Devices, InputListener, NoiseReduction};
+use crate::files::transfer::FileTransport;
 use crate::servers::{ManagerOptions, ReconnectPolicy};
 
 const WAIT: Duration = Duration::from_secs(30);
@@ -103,9 +107,25 @@ impl Client {
     /// Launches a client on this data folder, already filled by the test.
     async fn launch_in(
         dir: TempDir,
-        mut prefs: AudioPrefs,
+        prefs: AudioPrefs,
         input: Option<Box<dyn InputListener>>,
         share: Option<ShareBackend>,
+    ) -> Self {
+        let transport = Arc::new(crate::files::transfer::HttpTransport::default());
+        Self::start(dir, prefs, (input, share), transport).await
+    }
+
+    /// Launches a client whose file transfers go through `transport`.
+    async fn launch_transport(transport: Arc<dyn FileTransport>) -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        Self::start(dir, AudioPrefs::default(), (None, None), transport).await
+    }
+
+    async fn start(
+        dir: TempDir,
+        mut prefs: AudioPrefs,
+        (input, share): (Option<Box<dyn InputListener>>, Option<ShareBackend>),
+        transport: Arc<dyn FileTransport>,
     ) -> Self {
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("test settings");
@@ -129,7 +149,7 @@ impl Client {
             locale: "fr-FR".into(),
             appearance: crate::app::interface_prefs::Appearance::Dark,
         };
-        let app = launch_with(config, devices, input)
+        let app = launch_full(config, devices, input, transport)
             .await
             .expect("application launch");
         let views = app.views();

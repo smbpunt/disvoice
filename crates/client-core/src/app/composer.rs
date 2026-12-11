@@ -48,6 +48,15 @@ pub(crate) enum Outgoing {
     Reply(MessageBody, ReplyTarget),
 }
 
+/// Draft of a message with files, its text possibly empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FilesDraft {
+    /// New message, replying or not (F211).
+    New(Option<MessageBody>, Option<ReplyTarget>),
+    /// New text of a message being edited.
+    Edit(MessageId, Option<MessageBody>),
+}
+
 /// Draft and mode of the writing area.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Composer {
@@ -267,6 +276,31 @@ impl Composer {
         Some(outgoing)
     }
 
+    /// Like [`Self::take`], for a message with files: the text may be
+    /// empty (F30, F238). `None` if the text is invalid (the error is
+    /// displayed and the draft kept).
+    pub(crate) fn take_with_files(&mut self, revisions: &mut Revisions) -> Option<FilesDraft> {
+        let text = self.draft.text();
+        let body = if text.trim().is_empty() {
+            None
+        } else {
+            match MessageBody::new(text) {
+                Ok(body) => Some(body),
+                Err(_) => {
+                    self.error = Some(invalid_reason(text));
+                    return None;
+                }
+            }
+        };
+        let taken = match self.editing.take() {
+            Some(id) => FilesDraft::Edit(id, body),
+            None => FilesDraft::New(body, self.reply.take()),
+        };
+        let saved = std::mem::take(&mut self.saved);
+        self.rewrite(&saved, revisions);
+        Some(taken)
+    }
+
     /// Starts editing a message: its text becomes the
     /// draft, the current draft is set aside.
     pub(crate) fn start_edit(&mut self, id: MessageId, body: &str, revisions: &mut Revisions) {
@@ -309,11 +343,32 @@ impl Composer {
         self.rewrite(text, revisions);
     }
 
+    /// Text of a send with files that did not go through (F237): back
+    /// before what was typed meanwhile; during an edit, into the draft
+    /// that comes back after it.
+    pub(crate) fn give_back(&mut self, body: &MessageBody, revisions: &mut Revisions) {
+        if self.editing.is_some() {
+            self.saved = before(body.as_str(), &self.saved);
+        } else {
+            let text = before(body.as_str(), self.draft.text());
+            self.rewrite(&text, revisions);
+        }
+    }
+
     /// Gives back to the draft the text of a failed send, if it stayed empty.
     pub(crate) fn restore(&mut self, body: &MessageBody, revisions: &mut Revisions) {
         if self.editing.is_none() && self.draft.text().is_empty() {
             self.rewrite(body.as_str(), revisions);
         }
+    }
+}
+
+/// A text given back, before what was typed meanwhile (nothing is lost).
+pub(crate) fn before(given_back: &str, typed: &str) -> String {
+    if typed.is_empty() {
+        given_back.to_owned()
+    } else {
+        format!("{given_back}\n{typed}")
     }
 }
 

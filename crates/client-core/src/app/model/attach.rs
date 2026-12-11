@@ -19,7 +19,9 @@ use crate::files::picture::ImageRefusal;
 use crate::i18n::{FilesText, Translated};
 use crate::servers::ServerId;
 use crate::state::ServerState;
-use crate::state::draft_files::{AttachRefusal, DraftFileId, DraftFiles, Unprepared};
+use crate::state::draft_files::{
+    AttachRefusal, DraftFile, DraftFileId, DraftFileStatus, DraftFiles, Unprepared,
+};
 
 /// Draft of a channel of a server.
 pub(crate) type Place = (ServerId, ChannelId);
@@ -52,6 +54,37 @@ impl Attached {
     pub(crate) fn forget_deleted(&mut self, server: ServerId, state: &ServerState) {
         self.lists
             .retain(|(id, channel), _| *id != server || state.channel(*channel).is_some());
+    }
+
+    /// Files of this draft, taken out to be sent if they are all ready;
+    /// none while one is still being prepared ([`Self::preparing`]).
+    pub(crate) fn take_ready(&mut self, place: Place) -> Vec<DraftFile> {
+        self.lists
+            .get_mut(&place)
+            .and_then(DraftFiles::take_ready)
+            .unwrap_or_default()
+    }
+
+    /// Does this draft have files?
+    pub(crate) fn has_files(&self, place: Place) -> bool {
+        self.lists
+            .get(&place)
+            .is_some_and(|list| !list.files().is_empty())
+    }
+
+    /// Is a file of this draft still being prepared?
+    pub(crate) fn preparing(&self, place: Place) -> bool {
+        self.lists.get(&place).is_some_and(|list| {
+            list.files()
+                .iter()
+                .any(|file| matches!(file.status, DraftFileStatus::Preparing(_)))
+        })
+    }
+
+    /// Files of a send that did not go through, back into their draft;
+    /// how many no longer fit (5 at most).
+    pub(crate) fn restore(&mut self, place: Place, files: Vec<DraftFile>) -> usize {
+        self.list_mut(place).restore(files)
     }
 
     fn list_mut(&mut self, place: Place) -> &mut DraftFiles {
@@ -133,6 +166,14 @@ impl AppModel {
                 }
                 Vec::new()
             }
+            FilesIntent::CancelSend(send) => self.cancel_send(send),
+            FilesIntent::RemoveFromMessage(file) => {
+                self.remove_from_message(file);
+                Vec::new()
+            }
+            FilesIntent::Download(file) => self.download(file, states),
+            FilesIntent::CancelDownload(file) => self.cancel_download(file),
+            FilesIntent::SetDownloadFolder(folder) => self.set_download_folder(folder),
         }
     }
 

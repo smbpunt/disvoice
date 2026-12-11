@@ -1,4 +1,4 @@
-//! Administration menu (F13, F26, F40–F41, F57, F73, F119): visible to admins only
+//! Administration menu (F13, F26, F40–F41, F57, F73, F119, F236): visible to admins only
 //! (decided here from the role), it translates the forms into requests.
 //! The server remains the only judge: its refusals are displayed in the menu.
 
@@ -16,7 +16,7 @@ use super::super::panels::admin::{
 };
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
-use super::AppModel;
+use super::{AppModel, transfers::channel_files};
 use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
 use crate::servers::RequestError;
 use crate::state::ServerState;
@@ -41,6 +41,9 @@ impl AppModel {
         };
         panel.error = None;
         let server = panel.server;
+        if let AdminIntent::SetChannelFiles(channel, files) = action {
+            return vec![channel_files::request(server, channel, files)];
+        }
         let form = Form {
             panel,
             revisions: &mut self.revisions,
@@ -106,7 +109,8 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
         | AdminIntent::Delete(_)
         | AdminIntent::Kick(_)
         | AdminIntent::StartBan(_)
-        | AdminIntent::SelectBan(_) => {
+        | AdminIntent::SelectBan(_)
+        | AdminIntent::SetChannelFiles(..) => {
             prepare(form.panel, action, state, form.revisions);
             None
         }
@@ -204,6 +208,7 @@ fn prepare(
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)
         | AdminIntent::SetChannelFormatting(..)
+        | AdminIntent::SetChannelFiles(..)
         | AdminIntent::ConfirmBan
         | AdminIntent::SetRole(..)
         | AdminIntent::RenameServer

@@ -19,6 +19,7 @@ use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_s
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
 use crate::servers::events::{ServerFrame, VoiceStatus};
+use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
 use crate::voice::VoiceSession;
 use pending::Pending;
@@ -33,6 +34,8 @@ struct Online<'a> {
     pending: HashMap<RequestId, Pending>,
     /// Consecutive attempts to reopen the voice session.
     voice_attempt: u32,
+    /// Dropped with the connection: the file transfers stop (F230).
+    session: SessionHold,
 }
 
 /// Keeps the connection alive; returns the cause of the cut, or `None` if
@@ -55,6 +58,7 @@ pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Inter
         seat: Seat::new(seat),
         pending: HashMap::new(),
         voice_attempt: 0,
+        session: SessionHold::new(),
     };
     let outcome = match online.synchronize(welcome).await {
         Ok(()) => online.serve().await,
@@ -88,6 +92,7 @@ impl Online<'_> {
         self.link.emit(LinkEvent::Welcome {
             welcome: Box::new(welcome),
             fingerprint,
+            life: self.session.life(),
             #[cfg(feature = "share")]
             local_ip,
         });
@@ -168,8 +173,11 @@ impl Online<'_> {
             Route::Answer(request_id, result) if self.pending.contains_key(&request_id) => {
                 self.answered(request_id, result).await.map_err(lost)
             }
+            Route::UploadReady(request_id, upload) if self.pending.contains_key(&request_id) => {
+                self.upload_ready(request_id, upload).await.map_err(lost)
+            }
             Route::Signal => self.signal(&message).await.map_err(lost),
-            Route::Answer(..) | Route::Event => {
+            Route::Answer(..) | Route::UploadReady(..) | Route::Event => {
                 self.track_seat(&message).await.map_err(lost)?;
                 if let ServerMessage::ServerAccessChanged { access } = &message {
                     self.link.follow_access(*access);
@@ -262,6 +270,10 @@ impl Online<'_> {
                 let pending = Pending::for_request(&message, reply);
                 let request_id = self.connection.send(message).await?;
                 self.pending.insert(request_id, pending);
+            }
+            LinkCommand::BeginUpload { message, reply } => {
+                let request_id = self.connection.send(message).await?;
+                self.pending.insert(request_id, Pending::Upload(reply));
             }
             #[cfg(feature = "share")]
             LinkCommand::Signal { message, sent } => {

@@ -12,7 +12,7 @@ use crate::files::picture::tests::{jpeg, with_exif};
 fn attached(view: &AppView) -> Vec<DraftFileView> {
     shown(view)
         .and_then(|server| server.chat())
-        .map(|chat| chat.composer.files.clone())
+        .map(|chat| chat.composer.files.draft.clone())
         .unwrap_or_default()
 }
 

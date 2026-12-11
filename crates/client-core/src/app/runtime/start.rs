@@ -1,11 +1,85 @@
 //! Starting model of the engine, drawn from the files read and the
 //! launch configuration.
 
-use super::{AppConfig, LaunchError, ShareBackend};
+use std::sync::Arc;
+
+use tokio::sync::{mpsc, watch};
+
+use super::audio::AudioDriver;
+use super::bridge::VoiceBridge;
+use super::input::InputDriver;
+use super::logs::Exports;
+use super::prepare::Preparations;
+use super::share::ShareDriver;
+use super::transfers::Transfers;
+use super::{AppConfig, AppHandle, Engine, ShareBackend, files};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::model::AppModel;
+use crate::audio::{Devices, InputListener};
+use crate::files::transfer::FileTransport;
+use crate::files::transfer::system_downloads;
+use crate::identity::IdentityError;
+use crate::known_servers::KnownServersError;
 use crate::media::ShareSupport;
 use crate::server_list::ServerList;
+use crate::server_list::ServerListError;
+use crate::servers::ServerManager;
+
+/// Launch on given audio devices, key listener and file transport.
+pub(crate) async fn launch_full(
+    config: AppConfig,
+    devices: Arc<Devices>,
+    input: Option<Box<dyn InputListener>>,
+    transport: Arc<dyn FileTransport>,
+) -> Result<AppHandle, LaunchError> {
+    let dir = config.data_dir.clone();
+    let loaded = tokio::task::spawn_blocking(move || files::load_files(&dir))
+        .await
+        .map_err(|_| LaunchError::Interrupted)??;
+    let identity = Arc::new(loaded.identity);
+    let (mut manager, voice) =
+        ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
+    manager.keep_passwords(loaded.passwords);
+    let mut model = initial_model(&config, loaded.saved, loaded.interface).await?;
+    model.set_library(loaded.library);
+    let key = identity.public_key().to_string();
+    model.loaded(loaded.prefs, loaded.prefs_error, key);
+    let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
+    let (intents, received) = mpsc::unbounded_channel();
+    let (answers, answered) = mpsc::unbounded_channel();
+    let (visits, visit_requests) = mpsc::unbounded_channel();
+    let input = InputDriver::new(input);
+    let (share, video) = ShareDriver::new(config.share);
+    #[cfg(test)]
+    let share_probe = share.inbox.clone();
+    let engine = Engine {
+        model,
+        manager,
+        identity,
+        options: config.manager,
+        audio: AudioDriver::new(devices, input.key()),
+        input,
+        bridge: VoiceBridge::new(voice),
+        data_dir: config.data_dir,
+        publish,
+        answers,
+        log_tail: None,
+        exports: Exports::new(),
+        preparations: Preparations::new(),
+        transfers: Transfers::new(transport),
+        share,
+    };
+    let task = tokio::spawn(engine.run(received, answered, visit_requests));
+    Ok(AppHandle {
+        intents,
+        views,
+        video,
+        visits,
+        task,
+        #[cfg(test)]
+        share_probe,
+    })
+}
 
 /// Starting model: saved servers, screen share, interface and
 /// about.
@@ -20,7 +94,25 @@ pub(super) async fn initial_model(
     }
     model.set_interface(interface, &config.locale, config.appearance);
     model.set_about(config.about.clone(), config.data_dir.clone());
+    model.files.system_downloads = system_downloads();
     Ok(model)
+}
+
+/// Launch failure.
+#[derive(Debug, thiserror::Error)]
+pub enum LaunchError {
+    /// Unreadable local identity.
+    #[error(transparent)]
+    Identity(#[from] IdentityError),
+    /// Unreadable known servers file.
+    #[error(transparent)]
+    KnownServers(#[from] KnownServersError),
+    /// Unreadable server list.
+    #[error(transparent)]
+    ServerList(#[from] ServerListError),
+    /// The reading of the files was interrupted.
+    #[error("lecture des fichiers du client interrompue")]
+    Interrupted,
 }
 
 /// F129: sharing depends on the system, read outside the Tokio tasks. Watching

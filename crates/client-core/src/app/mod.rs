@@ -76,7 +76,7 @@ pub use intent::{
     Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
-pub use intent::{Attachable, DraftFileId, FilesIntent};
+pub use intent::{Attachable, DraftFileId, FilesIntent, SendId};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
@@ -96,7 +96,6 @@ pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
-pub use view::DraftFileView;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,
@@ -121,6 +120,10 @@ pub use view::{
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
+};
+pub use view::{
+    ComposerFilesView, DownloadFolderView, DownloadView, DraftFileView, EditFileView,
+    MessageFileView, OutgoingFileView, OutgoingView,
 };
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};

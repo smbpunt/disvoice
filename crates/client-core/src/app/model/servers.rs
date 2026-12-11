@@ -313,14 +313,24 @@ impl AppModel {
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
         self.attached.forget_server(id);
+        self.files.downloads.forget_server(id);
+        let stops = self.files.outbox.drain(|send| send.place.0 != id);
         // The displayed server is removed: back to the home (F164).
         if self.selected() == Some(id) {
             self.open_home();
         }
-        let mut commands = vec![
+        let mut commands: Vec<Command> = stops
+            .into_iter()
+            .map(|send| Command::CancelUploads {
+                server: id,
+                send: send.id,
+                uploads: Vec::new(),
+            })
+            .collect();
+        commands.extend([
             Command::Remove(id),
             Command::SaveServers(self.saved.clone()),
-        ];
+        ]);
         // The removed server also disappears from the arrangement (F179).
         if self.shelf.library.forget(&slot.saved.address) {
             commands.push(self.save_library());

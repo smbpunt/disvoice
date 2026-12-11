@@ -39,7 +39,7 @@ impl AppModel {
             return Vec::new();
         }
         self.interface.theme = theme;
-        vec![Command::SaveInterface(self.interface)]
+        vec![Command::SaveInterface(self.interface.clone())]
     }
 
     pub(super) fn set_language(&mut self, language: LanguageChoice) -> Vec<Command> {
@@ -47,7 +47,7 @@ impl AppModel {
             return Vec::new();
         }
         self.interface.language = language;
-        vec![Command::SaveInterface(self.interface)]
+        vec![Command::SaveInterface(self.interface.clone())]
     }
 
     /// System language, as the system returns it (F186).

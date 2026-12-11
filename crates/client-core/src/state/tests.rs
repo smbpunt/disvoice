@@ -58,6 +58,7 @@ fn welcome() -> Welcome {
                 replies: 0,
             }],
         },
+        file_token: disvoice_protocol::FileToken::from_bytes([7; 32]),
     }
 }
 

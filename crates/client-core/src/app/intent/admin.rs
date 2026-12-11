@@ -94,6 +94,8 @@ pub enum AdminIntent {
     SetChannelShare(ChannelId, SharePolicy),
     /// Formatting of a channel's chat: enabled or disabled (F199).
     SetChannelFormatting(ChannelId, ChannelFormatting),
+    /// Who may send files in a channel: everyone, admins, nobody (F236).
+    SetChannelFiles(ChannelId, disvoice_protocol::FilePolicy),
     /// Kicks a user, after confirmation.
     Kick(UserId),
     /// Opens the choice of a user's ban duration.

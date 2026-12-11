@@ -95,7 +95,6 @@ impl ReadyFile {
     }
 
     /// Content announced by `begin_upload`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "read by the upload (T81)"))]
     pub(crate) fn content(&self) -> UploadContent {
         self.preview
             .as_ref()
@@ -112,6 +111,14 @@ pub(crate) struct DraftFile {
 }
 
 impl DraftFile {
+    /// Bytes to send: 0 until prepared.
+    pub(crate) fn size(&self) -> u64 {
+        match &self.status {
+            DraftFileStatus::Preparing(_) => 0,
+            DraftFileStatus::Ready(ready) => ready.size().get(),
+        }
+    }
+
     fn key(&self) -> Option<&SourceKey> {
         match &self.status {
             DraftFileStatus::Preparing(key) => key.as_ref(),
@@ -128,7 +135,9 @@ pub(crate) struct DraftFiles {
 }
 
 /// May someone of this role send files where this policy applies (F236)?
-fn may_attach(policy: FilePolicy, role: Role) -> bool {
+/// The server answers the same question on every upload and stays the
+/// judge; the client only uses it to show or hide "Attach".
+pub(crate) fn may_attach(policy: FilePolicy, role: Role) -> bool {
     match policy {
         FilePolicy::Everyone => true,
         FilePolicy::Admins => role == Role::Admin,
@@ -233,6 +242,32 @@ impl DraftFiles {
     /// Attached files, in order.
     pub(crate) fn files(&self) -> &[DraftFile] {
         &self.files
+    }
+
+    /// Takes every file out for a send, if they are all ready; `None`
+    /// while one is still being prepared (the draft is left as it is).
+    pub(crate) fn take_ready(&mut self) -> Option<Vec<DraftFile>> {
+        let ready = self
+            .files
+            .iter()
+            .all(|file| matches!(file.status, DraftFileStatus::Ready(_)));
+        ready.then(|| std::mem::take(&mut self.files))
+    }
+
+    /// Files of a send that did not go through come back first, before
+    /// those attached since; beyond 5, the last ones attached leave the
+    /// draft. Returns how many left.
+    pub(crate) fn restore(&mut self, files: Vec<DraftFile>) -> usize {
+        let since = std::mem::replace(&mut self.files, files);
+        for file in since {
+            let duplicate = file.key().is_some_and(|key| self.holds(key, file.id));
+            if !duplicate {
+                self.files.push(file);
+            }
+        }
+        let extra = self.files.len().saturating_sub(MAX_ATTACHMENTS);
+        self.files.truncate(MAX_ATTACHMENTS);
+        extra
     }
 }
 

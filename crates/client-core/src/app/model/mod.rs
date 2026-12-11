@@ -1,12 +1,10 @@
-//! Application model, without interface or network: added servers,
-//! displayed screen, server and channel, add form, blocking
-//! windows, composer, history pagination, voice, audio
-//! settings, identity and administration.
+//! Application model, without interface or network: added servers, displayed
+//! screen, server and channel, add form, blocking windows, composer, history
+//! pagination, voice, audio settings, identity, administration and files.
 //!
-//! It receives the user's actions and the servers' events,
-//! and returns the effects to execute ([`Command`]). The state of each server
-//! (channels, messages, unreads) stays the manager's, read through
-//! [`ServerStates`].
+//! It receives the user's actions and the servers' events, and returns the
+//! effects to execute ([`Command`]). The state of each server (channels,
+//! messages, unreads) stays the manager's, read through [`ServerStates`].
 
 mod about;
 mod admin;
@@ -38,6 +36,7 @@ pub(crate) mod share_viewer;
 mod shortcuts;
 mod side;
 mod slot;
+pub(crate) mod transfers;
 mod voice;
 
 #[cfg(test)]
@@ -164,6 +163,8 @@ pub(crate) struct AppModel {
     pub(crate) message_menu: message_menu::MessageMenu,
     /// Files attached to the drafts (F235).
     pub(crate) attached: attach::Attached,
+    /// Files sent, edited, downloaded (F237, F238, F243).
+    pub(crate) files: transfers::FilesState,
 }
 
 impl AppModel {
@@ -210,6 +211,7 @@ impl AppModel {
             side: side::SideColumn::default(),
             message_menu: message_menu::MessageMenu::default(),
             attached: attach::Attached::default(),
+            files: transfers::FilesState::default(),
         }
     }
 

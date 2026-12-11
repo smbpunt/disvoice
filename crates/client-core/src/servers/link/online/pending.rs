@@ -2,7 +2,9 @@
 //! requests (including `set_server_password`, F133), `join_voice`,
 //! `set_self_voice` (F140) and voice signalling.
 
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, RequestId, ServerPassword};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, ErrorCode, FileRequest, RequestId, ServerPassword, UploadId,
+};
 use tokio::sync::oneshot;
 
 use super::Online;
@@ -26,6 +28,9 @@ pub(super) enum Pending {
     /// `set_self_voice` (F140): a refusal (left voice in the meantime) has
     /// no consequence, the state starts again in the next `join_voice`.
     SelfVoice,
+    /// `begin_upload`: answered by `upload_ready` with its upload, or
+    /// refused; its `ack` alone settles nothing.
+    Upload(oneshot::Sender<Result<UploadId, RequestError>>),
 }
 
 impl Pending {
@@ -50,7 +55,11 @@ impl Pending {
     fn refusal_reopens_voice(&self) -> bool {
         match self {
             Self::Signal => true,
-            Self::SelfVoice | Self::Caller(_) | Self::PasswordSet { .. } | Self::Join(_) => false,
+            Self::SelfVoice
+            | Self::Caller(_)
+            | Self::PasswordSet { .. }
+            | Self::Join(_)
+            | Self::Upload(_) => false,
         }
     }
 }
@@ -76,6 +85,15 @@ impl Online<'_> {
                 Ok(())
             }
             (Some(Pending::Join(_)), Ok(())) => Ok(()),
+            (Some(Pending::Upload(reply)), Ok(())) => {
+                // `upload_ready` still to come.
+                self.pending.insert(request_id, Pending::Upload(reply));
+                Ok(())
+            }
+            (Some(Pending::Upload(reply)), Err(error)) => {
+                let _ = reply.send(Err(RequestError::Rejected(error)));
+                Ok(())
+            }
             (Some(Pending::Join(channel)), Err(error)) => {
                 self.join_refused(channel, error).await;
                 Ok(())
@@ -90,6 +108,32 @@ impl Online<'_> {
                 Ok(())
             }
         }
+    }
+}
+
+impl Online<'_> {
+    /// `upload_ready` of one of our `begin_upload`; a grant nobody awaits
+    /// any more (its send cancelled or stopped) is cancelled at once.
+    pub(super) async fn upload_ready(
+        &mut self,
+        request_id: RequestId,
+        upload: UploadId,
+    ) -> Result<(), ConnectionError> {
+        match self.pending.remove(&request_id) {
+            Some(Pending::Upload(reply)) => {
+                if reply.send(Ok(upload)).is_err() {
+                    let cancel = FileRequest::CancelUpload { upload_id: upload };
+                    // Its answer awaits no one.
+                    self.connection.send(ClientMessage::Files(cancel)).await?;
+                }
+            }
+            // Not a `begin_upload`: left where it was.
+            Some(other) => {
+                self.pending.insert(request_id, other);
+            }
+            None => {}
+        }
+        Ok(())
     }
 }
 

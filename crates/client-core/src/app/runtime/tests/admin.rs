@@ -226,7 +226,7 @@ async fn token_then_channel_bitrate_and_timed_ban() {
 }
 
 /// Row of a channel in the open admin menu.
-fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a AdminChannelView> {
+pub(super) fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a AdminChannelView> {
     admin_view(view)?
         .channels
         .iter()

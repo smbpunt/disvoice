@@ -1,13 +1,15 @@
 //! Administration menu on screen (F13, F26, F40, F41, F57, F73, F119,
-//! F199):
+//! F199, F236):
 //! categories and channels with what can be done with them, online members, server
 //! name and password.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, HistoryMode, Role, SharePolicy,
+    ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, FilePolicy, HistoryMode, Role,
+    SharePolicy,
 };
 
 use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
+use super::super::model::transfers::channel_files::next_policy;
 use super::super::panels::admin::{
     AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_formatting,
     other_history, step_bitrate,
@@ -18,7 +20,9 @@ use super::panel_types::{
     ChannelSettingView, ParentOption, RoleChange,
 };
 use super::{channels, field_view, voice};
-use crate::i18n::{AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, VoiceText};
+use crate::i18n::{
+    AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
+};
 use crate::state::ServerState;
 
 pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) -> Option<AdminView> {
@@ -144,6 +148,7 @@ fn channel_view(
         history: history_setting(channel, lang),
         audience: audience_setting(channel, lang),
         formatting: formatting_setting(channel, lang),
+        files: files_setting(channel, lang),
         share: share.map(|share| share_setting(channel, share, lang)),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
@@ -181,6 +186,15 @@ fn formatting_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
             .to_owned(),
         highlighted: channel.formatting != ChannelFormatting::default(),
         action: AdminIntent::SetChannelFormatting(channel.id, other_formatting(channel.formatting)),
+    }
+}
+
+/// Who may send files in a channel (F236).
+fn files_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
+    ChannelSettingView {
+        label: TransferLabel::Policy(channel.files).text(lang).to_owned(),
+        highlighted: channel.files != FilePolicy::default(),
+        action: AdminIntent::SetChannelFiles(channel.id, next_policy(channel.files)),
     }
 }
 

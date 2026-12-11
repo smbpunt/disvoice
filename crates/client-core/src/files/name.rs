@@ -27,7 +27,6 @@ const RESERVED: [&str; 32] = [
 /// or misleading character, no dot or space at either end, no reserved
 /// device name, 200 bytes at most with its extension kept, never empty.
 /// It is also a valid [`FileName`].
-#[cfg_attr(not(test), expect(dead_code, reason = "used by the download (T81)"))]
 pub(crate) fn safe_file_name(received: &str) -> String {
     let replaced: String = received.chars().map(replace_unsafe).collect();
     let mut name = shorten(trim_edges(&replaced)).to_owned();
@@ -89,7 +88,6 @@ fn replace_for_protocol(c: char) -> char {
 
 /// First name not `taken` among `name`, "stem (1).ext", "stem (2).ext"…
 /// up to 9,999; `None` beyond.
-#[cfg_attr(not(test), expect(dead_code, reason = "used by the download (T81)"))]
 pub(crate) fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
     if !taken(name) {
         return Some(name.to_owned());

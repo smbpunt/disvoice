@@ -29,7 +29,7 @@ fn open_appearance(harness: &mut Harness) {
 
 fn saved(commands: &[Command]) -> Option<InterfacePrefs> {
     match commands {
-        [Command::SaveInterface(prefs)] => Some(*prefs),
+        [Command::SaveInterface(prefs)] => Some(prefs.clone()),
         _ => None,
     }
 }
