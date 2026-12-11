@@ -187,6 +187,7 @@ fn composer_view(
             .unwrap_or_else(|| mentions::suggestions(composer.proposed(&candidates))),
         toolbar: toolbar(model, slot, formatting),
         emoji: reactions::emoji_button(model, slot),
+        files: super::draft_files::draft_files(model, (slot.id, channel_id)),
     }
 }
 

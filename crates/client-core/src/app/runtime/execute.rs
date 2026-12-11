@@ -102,6 +102,7 @@ impl Engine {
             Command::ExportLogs(request) => self.export_logs(*request),
             Command::SaveVisit(prefs) => self.save_visit(prefs).await,
             Command::SaveLibrary(library) => self.save_library(*library).await,
+            Command::PrepareFile(request) => self.preparations.start(*request),
         }
         Vec::new()
     }

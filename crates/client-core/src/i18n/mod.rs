@@ -106,6 +106,10 @@ pub use replies::{ReplyLabel, ReplyText};
 mod search;
 #[cfg(feature = "share")]
 pub use search::{SearchLabel, SearchText};
+#[cfg(feature = "files")]
+mod files;
+#[cfg(feature = "files")]
+pub use files::{FilesLabel, FilesText, size as file_size};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

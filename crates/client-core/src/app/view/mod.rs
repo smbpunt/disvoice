@@ -9,6 +9,7 @@ mod call;
 mod call_types;
 mod channels;
 mod chat;
+mod draft_files;
 mod excerpt;
 mod home;
 mod home_busy;
@@ -42,6 +43,7 @@ pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use appearance::{AppearanceOption, AppearanceView};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
+pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
 pub use home_types::{

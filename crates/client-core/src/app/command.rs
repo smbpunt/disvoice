@@ -210,4 +210,7 @@ pub(crate) enum Command {
     /// Save the arrangement of "Your servers", in the client
     /// folder only (F179).
     SaveLibrary(Box<Library>),
+    /// Read and prepare a file attached to a draft, outside the
+    /// engine task (F239).
+    PrepareFile(Box<super::model::attach::PrepareRequest>),
 }

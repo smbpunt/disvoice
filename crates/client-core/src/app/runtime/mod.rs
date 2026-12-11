@@ -13,6 +13,7 @@ mod execute;
 mod files;
 mod input;
 mod logs;
+mod prepare;
 mod share;
 mod share_exec;
 mod start;
@@ -44,6 +45,7 @@ use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
 use input::InputDriver;
 use logs::Exports;
+use prepare::Preparations;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
 pub use visit::Closing;
@@ -208,6 +210,7 @@ pub(crate) async fn launch_with(
         answers,
         log_tail: None,
         exports: Exports::new(),
+        preparations: Preparations::new(),
         share,
     };
     let task = tokio::spawn(engine.run(received, answered, visit_requests));
@@ -250,6 +253,8 @@ struct Engine {
     log_tail: Option<LogTail>,
     /// Log exports being written (F148).
     exports: Exports,
+    /// Attached files being prepared (F239).
+    preparations: Preparations,
     /// Screen share (F117–F125).
     share: ShareDriver,
 }
@@ -286,6 +291,10 @@ impl Engine {
                 }
                 Some(result) = self.exports.next() => {
                     self.model.logs_exported(result);
+                    Vec::new()
+                }
+                Some(done) = self.preparations.next() => {
+                    self.model.file_prepared(done, &self.manager);
                     Vec::new()
                 }
                 wake = self.share.next_wake() => self.share_wake(wake).await,

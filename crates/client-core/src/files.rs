@@ -1,4 +1,38 @@
-//! Atomic writes of local files.
+//! Atomic writes of local files; with the `files` feature, files
+//! attached to messages: loading, image preparation and safe names
+//! (F239, F243).
+
+// Without `share`, nothing reads them yet: the application model does.
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod attach;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod encode;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod name;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod picture;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+mod thumbnail;
 
 use std::io::Write;
 use std::path::Path;

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 mod admin;
 mod field;
+mod files;
 mod library;
 mod message_menu;
 mod pins;
@@ -26,6 +27,7 @@ pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
+pub use files::{Attachable, DraftFileId, FilesIntent};
 pub use library::{DropTarget, LibraryIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
@@ -321,4 +323,6 @@ pub enum Intent {
     Search(SearchIntent),
     /// Menu of a message (F226).
     MessageMenu(MessageMenuIntent),
+    /// Files attached to the draft (F234, F235).
+    Files(FilesIntent),
 }

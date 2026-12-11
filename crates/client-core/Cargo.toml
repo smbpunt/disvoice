@@ -25,7 +25,11 @@ audio = [
 # disvoice-text). The MCP and the bot do without it.
 # The application's debug export (F148) writes its archive here
 # `.zip` (`zip`).
-share = ["audio", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
+share = ["audio", "files", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
+# Files attached to messages (F239): image preparation (`image`, PNG,
+# JPEG, WebP and GIF only). Pulled in by `share`, never by the MCP or the
+# bot.
+files = ["dep:image"]
 # "Advanced" noise reduction (DeepFilterNet 3 through libDF, F126): the model
 # and `tract` add about 25 MB to the binary. Enabled by the graphical client
 # (default feature of `disvoice-client`); never by the MCP, the
@@ -45,6 +49,9 @@ ed25519-dalek.workspace = true
 # pinned in the workspace).
 emojis = { workspace = true, optional = true }
 futures-util.workspace = true
+# Image preparation (F239), `files` feature: the version GPUI already pulls
+# in, with only the four formats the client shows.
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }
 getrandom.workspace = true
 hex.workspace = true
 nnnoiseless = { workspace = true, optional = true }

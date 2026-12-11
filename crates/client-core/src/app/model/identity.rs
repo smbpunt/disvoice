@@ -98,6 +98,7 @@ impl AppModel {
         self.form = None;
         self.modals = Default::default();
         self.drafts.clear();
+        self.attached.clear();
         self.voice_links.clear();
         self.composer.park(&mut self.revisions);
         self.start()

@@ -219,6 +219,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         self.ensure_channel(server, states);
+        self.forget_deleted_files(server, states);
         if self.selected() == Some(server) {
             self.refresh_current(states)
         } else {

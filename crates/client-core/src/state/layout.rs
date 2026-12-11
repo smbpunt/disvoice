@@ -1,7 +1,9 @@
 //! Changes of what the session sees: whole view refreshed, or layout
-//! changed.
+//! changed; files settings of the server and its channels.
 
-use disvoice_protocol::{CategoryInfo, ChannelInfo, ServerSnapshot};
+use disvoice_protocol::{
+    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, ServerSnapshot,
+};
 
 use super::ServerState;
 
@@ -32,5 +34,16 @@ impl ServerState {
                 .iter()
                 .any(|channel| channel.id == share.channel_id)
         });
+    }
+
+    /// Limits of the files on this server (F234, F259).
+    pub fn file_limits(&self) -> FileLimits {
+        self.file_limits
+    }
+
+    /// Who may send files in a channel (F236); `None` for an unknown
+    /// channel.
+    pub fn channel_files(&self, channel_id: ChannelId) -> Option<FilePolicy> {
+        self.channel(channel_id).map(|channel| channel.files)
     }
 }

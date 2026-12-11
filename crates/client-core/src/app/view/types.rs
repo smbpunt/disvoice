@@ -358,4 +358,6 @@ pub struct ComposerView {
     pub toolbar: Vec<ToolbarButtonView>,
     /// Emoji button (F203), formatting or not; absent offline.
     pub emoji: Option<ActionView>,
+    /// Files attached to the draft (F235).
+    pub files: Vec<super::DraftFileView>,
 }

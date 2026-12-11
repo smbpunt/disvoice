@@ -1946,6 +1946,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "hex",
+ "image",
  "log",
  "nnnoiseless",
  "openh264",

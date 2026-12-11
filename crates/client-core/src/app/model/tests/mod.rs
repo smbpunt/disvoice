@@ -6,6 +6,7 @@ mod admin;
 mod alert_cues;
 mod alert_memory;
 mod alerts;
+mod attach;
 mod call;
 mod call_chat;
 mod call_follow;

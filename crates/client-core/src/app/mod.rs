@@ -72,6 +72,8 @@ pub use intent::{
     Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
     Slider, Step, TrackPoint,
 };
+/// Files attached to the draft (F234, F235).
+pub use intent::{Attachable, DraftFileId, FilesIntent};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
@@ -91,6 +93,7 @@ pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
+pub use view::DraftFileView;
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,

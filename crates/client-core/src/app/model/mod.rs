@@ -11,6 +11,7 @@
 mod about;
 mod admin;
 mod alerts;
+pub(crate) mod attach;
 pub(crate) mod bodies;
 mod chat;
 mod events;
@@ -161,6 +162,8 @@ pub(crate) struct AppModel {
     pub(crate) side: side::SideColumn,
     /// Menu of a message, open or not (F226).
     pub(crate) message_menu: message_menu::MessageMenu,
+    /// Files attached to the drafts (F235).
+    pub(crate) attached: attach::Attached,
 }
 
 impl AppModel {
@@ -206,6 +209,7 @@ impl AppModel {
             reacting: super::reactions::ReactUi::default(),
             side: side::SideColumn::default(),
             message_menu: message_menu::MessageMenu::default(),
+            attached: attach::Attached::default(),
         }
     }
 
@@ -366,6 +370,7 @@ impl AppModel {
             Intent::Reply(action) => self.reply_intent(action, states),
             Intent::Search(action) => self.search_intent(action, states),
             Intent::MessageMenu(action) => self.message_menu_intent(action, states),
+            Intent::Files(action) => self.files_intent(action, states),
         }
     }
 

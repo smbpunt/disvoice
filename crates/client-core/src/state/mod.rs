@@ -5,6 +5,12 @@
 //! Pure logic, no network.
 
 mod chat;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod draft_files;
 mod layout;
 #[cfg(feature = "share")]
 mod pins;
@@ -19,8 +25,8 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
+    FileLimits, HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess, ServerMessage,
+    ServerName, ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -48,6 +54,7 @@ pub struct ServerState {
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
     share_max_bitrate: VideoBitrate,
+    file_limits: FileLimits,
 }
 
 impl ServerState {
@@ -78,6 +85,7 @@ impl ServerState {
             voice: VoicePresence::new(&server.voice_states),
             shares: server.shares.clone(),
             share_max_bitrate: server.share_max_bitrate,
+            file_limits: server.file_limits,
         }
     }
 
@@ -133,7 +141,6 @@ impl ServerState {
             // Protocol 6 (files, GIFs, storage): not followed yet.
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
-            | ServerMessage::FileLimitsChanged { .. }
             | ServerMessage::GifLibraryChanged { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
@@ -163,6 +170,7 @@ impl ServerState {
             ServerMessage::ShareStopped { user_id, .. } => {
                 self.shares.retain(|share| share.user_id != *user_id);
             }
+            ServerMessage::FileLimitsChanged { limits } => self.file_limits = *limits,
             ServerMessage::ShareBitrateChanged { max_bitrate } => {
                 self.share_max_bitrate = *max_bitrate;
             }

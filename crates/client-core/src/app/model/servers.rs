@@ -312,6 +312,7 @@ impl AppModel {
         self.modals.forget(id);
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
+        self.attached.forget_server(id);
         // The displayed server is removed: back to the home (F164).
         if self.selected() == Some(id) {
             self.open_home();
