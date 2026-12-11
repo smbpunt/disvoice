@@ -19,6 +19,9 @@ fn channel(value: u64) -> ChannelInfo {
         history: HistoryMode::default(),
         audience: ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     }
 }
 
@@ -36,6 +39,9 @@ fn welcome() -> Welcome {
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            file_limits: disvoice_protocol::FileLimits::default(),
+            gif_library: disvoice_protocol::GifLibraryState::default(),
+            storage_alert: disvoice_protocol::StorageAlert::None,
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
@@ -62,7 +68,7 @@ fn message(value: u64, channel: u64, author: u64) -> ChatMessage {
         channel_id: id(channel),
         author_id: id(author),
         author_nickname: Nickname::new("auteur").unwrap(),
-        body: MessageBody::new("texte").unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
         pin: disvoice_protocol::PinState::Unpinned,

@@ -150,7 +150,7 @@ fn describe(message: &ChatMessage) -> String {
         message.id,
         format_utc(message.created_at),
         message.author_nickname,
-        message.body
+        message.content.body_text()
     )
 }
 

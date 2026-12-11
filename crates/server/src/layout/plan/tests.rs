@@ -19,6 +19,9 @@ fn channel(id: u64, category: Option<u64>, position: u32) -> ChannelInfo {
         history: HistoryMode::SinceJoin,
         audience: ChannelAudience::Everyone,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     }
 }
 
@@ -259,6 +262,9 @@ fn formatting_is_saved_on_the_channel() {
     };
     let plain = ChannelInfo {
         formatting: ChannelFormatting::Disabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
         ..channel(3, Some(1), 1)
     };
     assert_eq!(run(edit).unwrap(), [Step::SaveChannels(vec![plain])]);

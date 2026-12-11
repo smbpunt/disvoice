@@ -123,7 +123,17 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::Pins { .. }
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. } => Seen::Other,
+        | ServerMessage::ConfigApplied { .. }
+        // Protocol 6 (files, GIFs, storage): not followed yet.
+        | ServerMessage::UploadReady { .. }
+        | ServerMessage::Gifs { .. }
+        | ServerMessage::FileLimitsChanged { .. }
+        | ServerMessage::GifLibraryChanged { .. }
+        | ServerMessage::Storage { .. }
+        | ServerMessage::CleanupPlan { .. }
+        | ServerMessage::CleanupApplied { .. }
+        | ServerMessage::HistoryReset { .. }
+        | ServerMessage::StorageAlert { .. } => Seen::Other,
     }
 }
 
@@ -210,7 +220,12 @@ pub(crate) async fn edit(
     body: &str,
 ) -> Result<()> {
     let body = MessageBody::new(body)?;
-    exchange(connection, ClientMessage::EditMessage { message_id, body }).await?;
+    let edit = ClientMessage::EditMessage {
+        message_id,
+        body: Some(body),
+        remove_attachments: disvoice_protocol::FileIds::default(),
+    };
+    exchange(connection, edit).await?;
     Ok(())
 }
 
@@ -245,7 +260,7 @@ pub(crate) async fn send(
 ) -> Result<Duration> {
     let request = ClientMessage::SendMessage {
         channel_id,
-        body: MessageBody::new(body)?,
+        content: disvoice_protocol::OutgoingContent::text(MessageBody::new(body)?),
         reply_to: None,
     };
     let started = Instant::now();

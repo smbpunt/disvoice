@@ -71,7 +71,7 @@ pub async fn first_page(connection: &mut Connection, scope: SearchScope, text: &
 pub fn bodies(messages: &[ChatMessage]) -> Vec<&str> {
     messages
         .iter()
-        .map(|message| message.body.as_str())
+        .map(|message| message.content.body_text())
         .collect()
 }
 

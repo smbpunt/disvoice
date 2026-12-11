@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientFrame, ClientMessage, ErrorCode, ServerMessage, UserId, VoiceLeaveReason,
+    ClientFrame, ClientMessage, ErrorCode, FileRequest, ServerMessage, UserId, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -102,6 +102,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
         | ClientMessage::ApplyConfig { .. } => true,
+        ClientMessage::Files(request) => file_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
         // ban; mic mutes are not in the file
         // (ongoing moderation); the rest touches neither settings,
@@ -138,6 +139,27 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::UnpinMessage { .. }
         | ClientMessage::FetchPins { .. }
         | ClientMessage::SearchMessages { .. } => false,
+    }
+}
+
+/// Same question for the requests of protocol 6: their settings are in the
+/// file (F236, F252, F258, F259).
+fn file_request_touches_config(request: &FileRequest) -> bool {
+    match request {
+        FileRequest::SetChannelFiles { .. }
+        | FileRequest::SetChannelRetention { .. }
+        | FileRequest::SetStorageLimits(_)
+        | FileRequest::SetGifLibrary { .. } => true,
+        FileRequest::BeginUpload(_)
+        | FileRequest::CancelUpload { .. }
+        | FileRequest::FetchGifs(_)
+        | FileRequest::SendGif(_)
+        | FileRequest::ImportGif(_)
+        | FileRequest::RenameGif(_)
+        | FileRequest::RemoveGif { .. }
+        | FileRequest::FetchStorage
+        | FileRequest::PlanCleanup { .. }
+        | FileRequest::ApplyCleanup(_) => false,
     }
 }
 
@@ -260,7 +282,9 @@ mod tests {
             },
             ClientMessage::SendMessage {
                 channel_id,
-                body: MessageBody::new("bonjour").unwrap(),
+                content: disvoice_protocol::OutgoingContent::text(
+                    MessageBody::new("bonjour").unwrap(),
+                ),
                 reply_to: None,
             },
         ];

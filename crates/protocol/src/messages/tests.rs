@@ -29,7 +29,7 @@ fn chat_message() -> ChatMessage {
         channel_id: channel(2),
         author_id: user(1),
         author_nickname: Nickname::new("alice").unwrap(),
-        body: MessageBody::new("salut").unwrap(),
+        content: MessageContent::text(MessageBody::new("salut").unwrap()),
         created_at: Timestamp(1_764_250_000_000),
         edited_at: None,
         mentions: MentionSet::Users {
@@ -57,6 +57,9 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         history: HistoryMode::SinceJoin,
         audience: ChannelAudience::Admins,
         formatting: ChannelFormatting::Enabled,
+        files: FilePolicy::Admins,
+        keep_files: Retention::Days30,
+        keep_messages: Retention::Forever,
     }];
     (categories, channels)
 }
@@ -162,12 +165,13 @@ fn all_client_messages() -> Vec<ClientMessage> {
         UnwatchShare,
         SendMessage {
             channel_id: channel(2),
-            body: body(),
+            content: OutgoingContent::text(body()),
             reply_to: None,
         },
         EditMessage {
             message_id: message_id(9),
-            body: body(),
+            body: Some(body()),
+            remove_attachments: FileIds::default(),
         },
         DeleteMessage {
             message_id: message_id(9),
@@ -266,6 +270,9 @@ fn all_server_messages() -> Vec<ServerMessage> {
         }],
         shares: vec![share_info()],
         share_max_bitrate: VideoBitrate::DEFAULT,
+        file_limits: FileLimits::default(),
+        gif_library: GifLibraryState::Enabled,
+        storage_alert: crate::StorageAlert::None,
     };
     vec![
         Hello {
@@ -278,6 +285,7 @@ fn all_server_messages() -> Vec<ServerMessage> {
             user_id: user(1),
             role: Role::Admin,
             server: snapshot.clone(),
+            file_token: FileToken::from_bytes([3; 32]),
         },
         Ack {
             request_id: RequestId(7),

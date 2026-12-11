@@ -40,7 +40,7 @@ impl SearchExcerpts {
             let Some(formatting) = formatting(state, message) else {
                 continue;
             };
-            let body = message.body.as_str();
+            let body = message.content.body_text();
             let entry = match self.kept.remove(&message.id) {
                 Some(entry) if entry.body == body && entry.formatting == formatting => entry,
                 Some(_) | None => Kept {

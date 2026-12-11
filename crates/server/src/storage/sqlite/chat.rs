@@ -1,8 +1,8 @@
 //! Chat messages, their mentions, their pin and unread counts.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageId, Nickname, PinState,
-    Reply, Role, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MentionedUsers, MessageBody, MessageContent, MessageId,
+    Nickname, PinState, QuotedContent, Reply, Role, Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -112,7 +112,7 @@ fn reply_from_sql(
         message_id: id_from_sql(message_id)?,
         author_id: id_from_sql(quoted.author)?,
         author_nickname: decode(Nickname::new(quoted.nickname))?,
-        body: decode(MessageBody::new(quoted.body))?,
+        content: QuotedContent::text(decode(MessageBody::new(quoted.body))?),
     }))
 }
 
@@ -122,7 +122,7 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         channel_id: id_from_sql(row.channel)?,
         author_id: id_from_sql(row.author)?,
         author_nickname: decode(Nickname::new(row.nickname))?,
-        body: decode(MessageBody::new(row.body))?,
+        content: MessageContent::text(decode(MessageBody::new(row.body))?),
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
         mentions: mentions_from_sql(row.everyone, row.mentioned)?,

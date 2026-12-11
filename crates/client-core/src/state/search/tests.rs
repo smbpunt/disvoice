@@ -23,7 +23,7 @@ fn message(number: u64, body: &str) -> ChatMessage {
         channel_id: ChannelId::new(1).expect("canal"),
         author_id: UserId::new(2).expect("auteur"),
         author_nickname: Nickname::new("bob").expect("pseudo"),
-        body: MessageBody::new(body).expect("texte"),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new(body).expect("texte")),
         created_at: Timestamp(1_795_784_709_000),
         edited_at: None,
         mentions: MentionSet::none(),
@@ -115,7 +115,10 @@ fn an_edited_result_stays_only_if_it_still_matches() {
     let mut list = SearchList::default();
     list.page(None, &found(&[90, 70]), DONE);
     list.edited(&message(90, "Un ÉTÉ chaud"), &query);
-    let body = list.messages().next().map(|m| m.body.as_str().to_owned());
+    let body = list
+        .messages()
+        .next()
+        .map(|m| m.content.body_text().to_owned());
     assert_eq!(body.as_deref(), Some("Un ÉTÉ chaud"));
     list.edited(&message(70, "hiver"), &query);
     assert_eq!(listed(&list), [90]);

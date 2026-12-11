@@ -35,7 +35,7 @@ async fn confirmation_prompt(bench: &mut Bench, codes: usize) -> String {
     let seen = bench
         .bot_until(|text| codes_in(text).len() == codes && text.contains("attends"))
         .await;
-    seen.last().unwrap().1.body.as_str().to_owned()
+    seen.last().unwrap().1.content.body_text().to_owned()
 }
 
 /// Tool results of the last request received.
@@ -202,14 +202,14 @@ async fn wrong_or_expired_code_does_nothing() {
     let public = bench.public_channel;
     bob.send(ClientMessage::SendMessage {
         channel_id: public,
-        body,
+        content: disvoice_protocol::OutgoingContent::text(body),
         reply_to: None,
     })
     .await
     .unwrap();
     wait_for(&mut bench.admin, |message| match message {
         ServerMessage::MessageCreated { message } => {
-            (message.body.as_str() == "toujours là").then_some(())
+            (message.content.body_text() == "toujours là").then_some(())
         }
         _ => None,
     })

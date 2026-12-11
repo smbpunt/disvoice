@@ -71,7 +71,7 @@ fn sent(commands: &[Command]) -> bool {
 /// Message from bob in `channel_id` that mentions `mentions`.
 fn mentioning(id: u64, channel_id: u64, body: &str, mentions: MentionSet) -> ServerMessage {
     let mut message = message(id, channel_id, BOB);
-    message.body = MessageBody::new(body).unwrap();
+    message.content = disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap());
     message.mentions = mentions;
     ServerMessage::MessageCreated { message }
 }
@@ -304,7 +304,7 @@ fn the_mention_cue_follows_the_interface_sounds_setting() {
 fn editing_a_message_with_a_mention_saves_on_enter() {
     let mut harness = harness(Role::Member);
     let mut own = message(50, ANNONCES, ME);
-    own.body = MessageBody::new("salut @bob").unwrap();
+    own.content = disvoice_protocol::MessageContent::text(MessageBody::new("salut @bob").unwrap());
     harness.message(SERVER, ServerMessage::MessageCreated { message: own });
     harness.intent(Intent::StartEdit(super::message_id(50)));
     assert_eq!(composer(&harness).draft.text, "salut @bob");

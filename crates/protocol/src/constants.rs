@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -122,3 +122,58 @@ pub const H264_RTX_PAYLOAD_TYPE: u8 = 109;
 /// `profile-level-id` of the H.264 video: Constrained Baseline, level 3.1
 /// (`42e01f`), hence without B-frames.
 pub const H264_PROFILE_LEVEL_ID: u32 = 0x42_e0_1f;
+
+/// Maximum number of files attached to a message (F234).
+pub const MAX_ATTACHMENTS: usize = 5;
+
+/// Largest file the protocol can describe, in bytes (1 GiB): upper bound of
+/// a file size and of the maximum size set by an admin (F259).
+pub const MAX_FILE_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// Smallest maximum file size an admin can set, in bytes (1 MiB, F259).
+pub const MIN_MAX_FILE_BYTES: u64 = 1024 * 1024;
+
+/// Default maximum size of a file, in bytes (10 MiB, F234).
+pub const DEFAULT_MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
+
+/// Maximum size of a thumbnail, in bytes (256 KiB).
+pub const MAX_THUMBNAIL_BYTES: u64 = 256 * 1024;
+
+/// Maximum width or height of an image, in pixels.
+pub const MAX_PIXEL_SIZE: u64 = 32_767;
+
+/// Maximum length of a file name, in characters.
+pub const MAX_FILE_NAME_CHARS: usize = 255;
+
+/// Maximum number of pending uploads per session (F233).
+pub const MAX_PENDING_UPLOADS: usize = 10;
+
+/// Delay after which an upload attached to no message is erased, in
+/// seconds (F233).
+pub const UPLOAD_TTL_SECS: u64 = 600;
+
+/// Size of the file token of a session, in bytes (F230).
+pub const FILE_TOKEN_BYTES: usize = 32;
+
+/// Maximum length of a GIF identifier, in characters (F254).
+pub const MAX_GIF_ID_CHARS: usize = 128;
+
+/// Maximum length of a GIF page cursor, in characters.
+pub const MAX_GIF_CURSOR_CHARS: usize = 256;
+
+/// Number of GIFs per page of `gifs` (F250).
+pub const GIF_PAGE_SIZE: usize = 24;
+
+/// Number of files listed in `storage.largest` (F255).
+pub const LARGEST_FILES: usize = 20;
+
+/// Maximum number of channels listed in `storage.channels`, the heaviest
+/// first.
+pub const MAX_STORAGE_CHANNELS: usize = 200;
+
+/// Share of the total quota or of the disk from which admins are alerted,
+/// in percent (F260).
+pub const STORAGE_ALERT_PERCENT: u64 = 80;
+
+/// Largest age of a cleanup by age, in days (10 years).
+pub const MAX_CLEANUP_DAYS: u64 = 3_650;

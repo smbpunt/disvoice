@@ -56,6 +56,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::GetConfig
         | ClientMessage::PlanConfig { .. }
-        | ClientMessage::ApplyConfig { .. } => false,
+        | ClientMessage::ApplyConfig { .. }
+        | ClientMessage::Files(_) => false,
     }
 }

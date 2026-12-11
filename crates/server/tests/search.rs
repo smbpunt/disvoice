@@ -121,7 +121,7 @@ async fn edited_and_deleted_messages() {
     assert!(found(&mut alice, "brouillon").await.is_empty());
     let (messages, _) = first_page(&mut alice, SERVER, "finale").await;
     assert_eq!(ids(&messages), [id]);
-    assert_eq!(messages[0].body, body);
+    assert_eq!(messages[0].content.body(), Some(&body));
     assert!(messages[0].edited_at.is_some());
     assert_eq!(
         ids(&first_page(&mut alice, SERVER, "version").await.0),

@@ -189,7 +189,17 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::VoiceTrack { .. }
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. } => Alert::default(),
+        | ServerMessage::ConfigApplied { .. }
+        // Protocol 6 (files, GIFs, storage): not followed yet.
+        | ServerMessage::UploadReady { .. }
+        | ServerMessage::Gifs { .. }
+        | ServerMessage::FileLimitsChanged { .. }
+        | ServerMessage::GifLibraryChanged { .. }
+        | ServerMessage::Storage { .. }
+        | ServerMessage::CleanupPlan { .. }
+        | ServerMessage::CleanupApplied { .. }
+        | ServerMessage::HistoryReset { .. }
+        | ServerMessage::StorageAlert { .. } => Alert::default(),
     }
 }
 

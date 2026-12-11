@@ -108,7 +108,15 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
-        | ErrorCode::InvalidAdminToken => "Requête refusée par le serveur",
+        | ErrorCode::InvalidAdminToken
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif => "Requête refusée par le serveur",
     };
     text.to_owned()
 }

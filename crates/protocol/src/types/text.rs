@@ -29,6 +29,19 @@ pub enum Edges {
     Free,
 }
 
+/// Characters allowed, beyond the line and edge rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alphabet {
+    /// Any character.
+    Any,
+    /// Only `A-Z a-z 0-9 _ -`: opaque identifiers and cursors.
+    Opaque,
+    /// No path separator (`/`, `\`), no line separator (U+2028, U+2029)
+    /// nor bidirectional control (U+202A to U+202E, U+2066 to U+2069), and
+    /// neither `.` nor `..`: file names.
+    FileName,
+}
+
 /// Validation rule of a bounded text.
 pub trait TextRule {
     /// Name of the field, repeated in errors.
@@ -41,6 +54,8 @@ pub trait TextRule {
     const LINES: Lines;
     /// Whether edge whitespace is forbidden.
     const EDGES: Edges;
+    /// Characters allowed; any by default.
+    const ALPHABET: Alphabet = Alphabet::Any;
 }
 
 /// Text whose length and content comply with the rule `R`.
@@ -97,7 +112,41 @@ fn validate<R: TextRule>(value: &str) -> Result<(), ValidationError> {
     if blank_only || (R::EDGES == Edges::Trimmed && value.trim() != value) {
         return Err(ValidationError::Untrimmed { field });
     }
-    Ok(())
+    check_alphabet(R::ALPHABET, field, value)
+}
+
+fn check_alphabet(
+    alphabet: Alphabet,
+    field: &'static str,
+    value: &str,
+) -> Result<(), ValidationError> {
+    match alphabet {
+        Alphabet::Any => Ok(()),
+        Alphabet::Opaque => {
+            let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+            if value.chars().all(allowed) {
+                Ok(())
+            } else {
+                Err(ValidationError::ForbiddenCharacter { field })
+            }
+        }
+        Alphabet::FileName => {
+            if value.contains(['/', '\\']) || value.chars().any(misleading_in_file_name) {
+                Err(ValidationError::ForbiddenCharacter { field })
+            } else if matches!(value, "." | "..") {
+                Err(ValidationError::ReservedName { field })
+            } else {
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Line and paragraph separators (U+2028, U+2029) and bidirectional
+/// controls (U+202A to U+202E, U+2066 to U+2069): they can make a file
+/// name look like another one (`exe.txt` shown for `txt.exe`).
+fn misleading_in_file_name(c: char) -> bool {
+    matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 impl<R> Clone for BoundedText<R> {

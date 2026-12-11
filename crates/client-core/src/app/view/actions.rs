@@ -169,7 +169,9 @@ fn effect(action: MessageAction, message: &ChatMessage) -> ActionEffect {
         MessageAction::Edit => Intent::StartEdit(id),
         MessageAction::Pin => Intent::Pins(PinIntent::Pin(id)),
         MessageAction::Unpin => Intent::Pins(PinIntent::Unpin(id)),
-        MessageAction::CopyText => return ActionEffect::Copy(message.body.to_string()),
+        MessageAction::CopyText => {
+            return ActionEffect::Copy(message.content.body_text().to_owned());
+        }
         MessageAction::Delete => Intent::DeleteMessage(id),
     };
     ActionEffect::Send(intent)

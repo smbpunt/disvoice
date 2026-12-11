@@ -52,7 +52,7 @@ async fn find(bob: &mut Connection, channel: ChannelId, text: &str) -> MessageId
             .fetch_history(channel, before)
             .await
             .expect("historique");
-        if let Some(found) = page.messages.iter().find(|m| m.body.as_str() == text) {
+        if let Some(found) = page.messages.iter().find(|m| m.content.body_text() == text) {
             return found.id;
         }
         before = Some(page.next_before().expect("message present"));

@@ -96,6 +96,9 @@ impl MemoryStore {
                 history: HistoryMode::default(),
                 audience: ChannelAudience::default(),
                 formatting: disvoice_protocol::ChannelFormatting::Enabled,
+                files: disvoice_protocol::FilePolicy::default(),
+                keep_files: disvoice_protocol::Retention::default(),
+                keep_messages: disvoice_protocol::Retention::default(),
             });
         }
         Ok(())

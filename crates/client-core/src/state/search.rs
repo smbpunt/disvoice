@@ -109,7 +109,7 @@ impl SearchList {
         if !self.messages.contains_key(&message.id) {
             return;
         }
-        if query.matches(message.body.as_str()) {
+        if query.matches(message.content.body_text()) {
             self.messages.insert(message.id, message.clone());
         } else {
             self.removed(message.id);

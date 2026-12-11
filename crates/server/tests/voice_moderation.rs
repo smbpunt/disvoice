@@ -177,7 +177,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
         .member
         .request(ClientMessage::SendMessage {
             channel_id: reserved,
-            body: text.clone(),
+            content: disvoice_protocol::OutgoingContent::text(text.clone()),
             reply_to: None,
         })
         .await;
@@ -185,7 +185,7 @@ async fn member_moved_into_a_reserved_channel_is_a_guest_until_leaving() {
     boss.member
         .request(ClientMessage::SendMessage {
             channel_id: reserved,
-            body: text,
+            content: disvoice_protocol::OutgoingContent::text(text),
             reply_to: None,
         })
         .await

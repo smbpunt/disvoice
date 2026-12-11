@@ -16,9 +16,14 @@ mod types;
 pub use auth::{AUTH_DOMAIN, auth_payload};
 pub use constants::*;
 pub use error::{ErrorCode, ValidationError};
-pub use messages::client::{ClientFrame, ClientMessage};
+pub use messages::client::ClientMessage;
+pub use messages::file_requests::FileRequest;
+pub use messages::frame::ClientFrame;
+pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
 pub use messages::server::ServerMessage;
+pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
 pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature};
+pub use types::bounded::{BoundedInt, RangeRule};
 pub use types::chat::{
     HistoryAnchor, MessageReaction, OwnReaction, PinState, ReactionChange, ReactionCount, Reactor,
     Reply, SearchScope,
@@ -26,10 +31,19 @@ pub use types::chat::{
 pub use types::config::{
     ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
 };
+pub use types::content::{MessageContent, OutgoingContent, QuotedContent};
 pub use types::emoji::Emoji;
+pub use types::files::{
+    Attachment, FileKind, FileLimits, FileName, FileNameRule, FilePolicy, FileSize, FileSizeRule,
+    ImageFormat, MaxFileSize, MaxFileSizeRule, PixelSize, PixelSizeRule, ThumbnailSize,
+    ThumbnailSizeRule,
+};
+pub use types::gifs::{
+    GifCursor, GifCursorRule, GifId, GifIdRule, GifItem, GifLibraryState, GifName,
+};
 pub use types::ids::{
-    CategoryId, CategoryMarker, ChannelId, ChannelMarker, Id, MessageId, MessageMarker, UserId,
-    UserMarker,
+    CategoryId, CategoryMarker, ChannelId, ChannelMarker, FileId, FileMarker, Id, MessageId,
+    MessageMarker, UploadId, UploadMarker, UserId, UserMarker,
 };
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
@@ -40,11 +54,20 @@ pub use types::model::{
 pub use types::share::{
     ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
 };
+pub use types::storage::{
+    ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, Days, DaysRule, NearLimit, Percent,
+    PercentRule, QuotaBytes, QuotaRule, QuotaScope, Retention, StorageAlert, StorageLimits,
+    StoredFile,
+};
 pub use types::text::{
-    BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule, Lines,
-    MediaId, MediaIdRule, MessageBody, MessageBodyRule, NameRule, Nickname, NicknameKey,
+    Alphabet, BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule,
+    Lines, MediaId, MediaIdRule, MessageBody, MessageBodyRule, NameRule, Nickname, NicknameKey,
     NicknameRule, PasswordRule, SdpRule, SearchQuery, SearchQueryRule, ServerName, ServerPassword,
     SessionDescription, TextRule,
+};
+pub use types::token::FileToken;
+pub use types::upload::{
+    AttachmentIds, FileIds, UploadContent, UploadIds, UploadSpec, UploadTarget,
 };
 pub use types::values::{
     BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,

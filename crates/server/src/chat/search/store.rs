@@ -101,7 +101,7 @@ fn checked_page<S: SearchReader>(
         let total = read.len();
         let kept: Vec<ChatMessage> = read
             .into_iter()
-            .filter(|message| query.matches(message.body.as_str()))
+            .filter(|message| query.matches(message.content.body_text()))
             .filter(|message| within.admits(message.channel_id, message.id))
             .collect();
         if kept.len() < total {

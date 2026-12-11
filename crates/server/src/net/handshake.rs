@@ -170,6 +170,9 @@ async fn admit(
     verify_challenge(&request.public_key, challenge, &request.signature)
         .map_err(|_| ErrorCode::AuthenticationFailed)?;
     check_password(settings, request.password).await?;
+    // Drawn before registration, so a failure leaves nothing to undo. Not
+    // registered anywhere yet: the HTTP transport comes with T78.
+    let file_token = random::file_token().map_err(internal)?;
     let user = log_in(context, request.public_key, request.nickname).await?;
     let (ticket, outbox) = register(context, &user, settings.max_users).await?;
     let viewer = Viewer::new(user.role, user.history_floor);
@@ -187,6 +190,7 @@ async fn admit(
         user_id: user.user_id,
         role: user.role,
         server,
+        file_token,
     };
     if send(ws, &welcome).await.is_err() {
         let _ = context.hub.leave(user.user_id, ticket.serial).await;
@@ -289,6 +293,14 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ShareLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif
         | ErrorCode::Internal => false,
     }
 }

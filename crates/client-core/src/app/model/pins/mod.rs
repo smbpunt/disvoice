@@ -224,7 +224,7 @@ impl AppModel {
                 panel
                     .list
                     .messages()
-                    .map(|message| (message.id, message.body.as_str())),
+                    .map(|message| (message.id, message.content.body_text())),
             );
         }
     }

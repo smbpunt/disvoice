@@ -71,7 +71,15 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
         | ErrorCode::ReactionLimitReached
-        | ErrorCode::PinLimitReached => format!("refus inattendu du serveur ({code:?})."),
+        | ErrorCode::PinLimitReached
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif => format!("refus inattendu du serveur ({code:?})."),
     }
 }
 
@@ -179,6 +187,14 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::ShareLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

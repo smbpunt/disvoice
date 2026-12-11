@@ -1,8 +1,8 @@
 //! Chat requests (F30–F35).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, HistoryAnchor, HistoryState, MessageBody, MessageId,
-    ServerMessage,
+    ChannelId, ChatMessage, ClientMessage, FileIds, HistoryAnchor, HistoryState, MessageBody,
+    MessageId, OutgoingContent, ServerMessage,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -38,7 +38,7 @@ impl Connection {
     ) -> Result<(), ConnectionError> {
         self.request(ClientMessage::SendMessage {
             channel_id,
-            body,
+            content: OutgoingContent::text(body),
             reply_to: None,
         })
         .await
@@ -50,8 +50,12 @@ impl Connection {
         message_id: MessageId,
         body: MessageBody,
     ) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::EditMessage { message_id, body })
-            .await
+        self.request(ClientMessage::EditMessage {
+            message_id,
+            body: Some(body),
+            remove_attachments: FileIds::default(),
+        })
+        .await
     }
 
     /// Deletes a message: one's own, or any for an admin (F33, F34).

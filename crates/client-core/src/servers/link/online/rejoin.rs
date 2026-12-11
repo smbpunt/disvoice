@@ -68,7 +68,15 @@ impl Online<'_> {
             | ErrorCode::ConfigTooLarge
             | ErrorCode::ShareLimitReached
             | ErrorCode::ReactionLimitReached
-            | ErrorCode::PinLimitReached => {
+            | ErrorCode::PinLimitReached
+            | ErrorCode::FilesNotAllowed
+            | ErrorCode::FileTooLarge { .. }
+            | ErrorCode::StorageQuotaReached { .. }
+            | ErrorCode::TooManyUploads
+            | ErrorCode::UnknownUpload
+            | ErrorCode::UploadIncomplete
+            | ErrorCode::GifLibraryDisabled
+            | ErrorCode::NotAGif => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

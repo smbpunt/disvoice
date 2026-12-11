@@ -78,6 +78,16 @@ impl VoiceSignal {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
+            // Protocol 6 (files, GIFs, storage): not followed yet.
+            | ServerMessage::UploadReady { .. }
+            | ServerMessage::Gifs { .. }
+            | ServerMessage::FileLimitsChanged { .. }
+            | ServerMessage::GifLibraryChanged { .. }
+            | ServerMessage::Storage { .. }
+            | ServerMessage::CleanupPlan { .. }
+            | ServerMessage::CleanupApplied { .. }
+            | ServerMessage::HistoryReset { .. }
+            | ServerMessage::StorageAlert { .. }
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }

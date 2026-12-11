@@ -21,7 +21,9 @@ fn message(channel_id: u64, author: u64) -> ChatMessage {
         channel_id: channel(channel_id),
         author_id: user(author),
         author_nickname: Nickname::new("alice").unwrap(),
-        body: MessageBody::new("supprime #jeux").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new("supprime #jeux").unwrap(),
+        ),
         created_at: Timestamp(0),
         edited_at: None,
         pin: disvoice_protocol::PinState::Unpinned,

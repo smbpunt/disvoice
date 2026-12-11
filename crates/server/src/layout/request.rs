@@ -113,7 +113,8 @@ impl LayoutEdit {
             | ClientMessage::SetServerPassword { .. }
             | ClientMessage::GetConfig
             | ClientMessage::PlanConfig { .. }
-            | ClientMessage::ApplyConfig { .. } => return None,
+            | ClientMessage::ApplyConfig { .. }
+            | ClientMessage::Files(_) => return None,
         };
         Some(edit)
     }

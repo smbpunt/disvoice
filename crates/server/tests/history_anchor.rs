@@ -206,7 +206,7 @@ async fn quoted_text_counts_in_the_page_size() {
     for _ in 0..50 {
         let request = ClientMessage::SendMessage {
             channel_id: general,
-            body: policy_common::body(&long),
+            content: disvoice_protocol::OutgoingContent::text(policy_common::body(&long)),
             reply_to: Some(target),
         };
         assert_eq!(ask(&mut alice, request).await.0, Ok(()));

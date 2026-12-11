@@ -84,6 +84,12 @@ impl AppModel {
             M::ReactionChanged { .. } | M::ReactionCleared { .. } => Vec::new(),
             M::SearchResults { .. } | M::Config { .. } => Vec::new(),
             M::ConfigPlan { .. } | M::ConfigApplied { .. } => Vec::new(),
+            // Protocol 6 (files, GIFs, storage): not followed yet.
+            M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
+            M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
+            M::CleanupApplied { .. } | M::HistoryReset { .. } | M::StorageAlert { .. } => {
+                Vec::new()
+            }
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

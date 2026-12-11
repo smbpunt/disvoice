@@ -24,7 +24,7 @@ fn message(number: u64, body: &str, pin: PinState) -> ChatMessage {
         channel_id: channel(1),
         author_id: UserId::new(2).expect("auteur"),
         author_nickname: Nickname::new("bob").expect("pseudo"),
-        body: MessageBody::new(body).expect("texte"),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new(body).expect("texte")),
         created_at: Timestamp(1_795_784_709_000),
         edited_at: None,
         mentions: MentionSet::none(),
@@ -105,7 +105,9 @@ fn the_list_follows_unpins_deletions_and_edits() {
     assert_eq!(ids(&list), [40, 20]);
     list.edited(&message(40, "corrigé", PinState::Pinned));
     assert_eq!(
-        list.messages().next().map(|first| first.body.as_str()),
+        list.messages()
+            .next()
+            .map(|first| first.content.body_text()),
         Some("corrigé")
     );
     list.edited(&message(99, "inconnu", PinState::Pinned));

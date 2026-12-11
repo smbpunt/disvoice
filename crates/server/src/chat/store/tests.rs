@@ -155,7 +155,7 @@ fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {
     let error = edit(&mut store, admin(bob), sent.id, &body, Timestamp(2_000)).unwrap_err();
     assert!(matches!(error, ChatError::Forbidden(_)));
     let edited = edit(&mut store, member(alice), sent.id, &body, Timestamp(2_000)).unwrap();
-    assert_eq!(edited.body, body);
+    assert_eq!(edited.content.body(), Some(&body));
     assert_eq!(edited.edited_at, Some(Timestamp(2_000)));
     let draft = MessageDraft {
         channel_id: ChannelId::new(99).unwrap(),

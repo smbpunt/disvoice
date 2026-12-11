@@ -10,7 +10,7 @@ use crate::*;
 /// `message(body, reply)` of `tests_v5`, as hand-written JSON.
 fn message_json(body: &str, reply: Value) -> Value {
     json!({"id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-           "body": body, "created_at": 0, "edited_at": null,
+           "body": body, "attachments": [], "created_at": 0, "edited_at": null,
            "mentions": {"kind": "users", "users": []}, "reply": reply, "pin": "pinned"})
 }
 
@@ -137,12 +137,16 @@ fn channel_info_carries_formatting() {
         history: HistoryMode::SinceJoin,
         audience: ChannelAudience::Everyone,
         formatting: ChannelFormatting::Disabled,
+        files: FilePolicy::Everyone,
+        keep_files: Retention::Forever,
+        keep_messages: Retention::Days7,
     };
     assert_eq!(
         serde_json::to_value(&info).unwrap(),
         json!({"id": 2, "category_id": null, "name": "général", "kind": {"type": "text"},
                "position": 0, "history": "since_join", "audience": "everyone",
-               "formatting": "disabled"})
+               "formatting": "disabled", "files": "everyone", "keep_files": "forever",
+               "keep_messages": "days_7"})
     );
     let enabled = ChannelInfo {
         formatting: ChannelFormatting::Enabled,

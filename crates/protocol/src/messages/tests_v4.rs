@@ -121,9 +121,9 @@ fn unread_counts_both_mentions_apart() {
     );
 }
 
-/// Version 4 is superseded by version 5 (V1.5): client and server are
-/// updated together.
+/// Version 4 is superseded (by version 5 in V1.5, then 6 in V1.6): client
+/// and server are updated together.
 #[test]
 fn version_four_is_superseded() {
-    assert_eq!(PROTOCOL_VERSION, 5);
+    const { assert!(PROTOCOL_VERSION > 4) };
 }

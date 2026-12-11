@@ -4,13 +4,15 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::binary::ConfigRevision;
+use crate::types::files::MaxFileSize;
+use crate::types::storage::QuotaScope;
 use crate::types::values::BanExpiry;
 
 /// Value rejected when constructing a validated type.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValidationError {
     /// Text too short (in characters).
-    #[error("{field} : au moins {min} caractère(s) attendu(s), {actual} reçu(s)")]
+    #[error("{field}: at least {min} character(s) expected, {actual} received")]
     TooShort {
         /// Name of the field concerned.
         field: &'static str,
@@ -20,7 +22,7 @@ pub enum ValidationError {
         actual: usize,
     },
     /// Text too long (in characters).
-    #[error("{field} : au plus {max} caractère(s) attendu(s), {actual} reçu(s)")]
+    #[error("{field}: at most {max} character(s) expected, {actual} received")]
     TooLong {
         /// Name of the field concerned.
         field: &'static str,
@@ -30,19 +32,19 @@ pub enum ValidationError {
         actual: usize,
     },
     /// Forbidden control character (or line break in a single-line text).
-    #[error("{field} : caractère de contrôle interdit")]
+    #[error("{field}: control character not allowed")]
     ControlCharacter {
         /// Name of the field concerned.
         field: &'static str,
     },
     /// Whitespace at the start or end of the text, or whitespace-only text.
-    #[error("{field} : espaces superflus en début ou en fin")]
+    #[error("{field}: leading or trailing whitespace")]
     Untrimmed {
         /// Name of the field concerned.
         field: &'static str,
     },
     /// Number outside the allowed range.
-    #[error("{field} : {actual} hors de l'intervalle {min}..={max}")]
+    #[error("{field}: {actual} outside {min}..={max}")]
     OutOfRange {
         /// Name of the field concerned.
         field: &'static str,
@@ -54,13 +56,13 @@ pub enum ValidationError {
         actual: u64,
     },
     /// Element present twice in a list that does not allow duplicates.
-    #[error("{field} : doublon")]
+    #[error("{field}: duplicate")]
     Duplicate {
         /// Name of the field concerned.
         field: &'static str,
     },
     /// Invalid hexadecimal encoding or wrong length.
-    #[error("{field} : {expected_bytes} octets attendus en hexadécimal")]
+    #[error("{field}: {expected_bytes} bytes expected in hexadecimal")]
     InvalidHex {
         /// Name of the field concerned.
         field: &'static str,
@@ -68,10 +70,38 @@ pub enum ValidationError {
         expected_bytes: usize,
     },
     /// Text that is not an emoji of the table, in its exact form (F205).
-    #[error("{field} : emoji inconnu ou mal écrit")]
+    #[error("{field}: unknown or malformed emoji")]
     NotAnEmoji {
         /// Name of the field concerned.
         field: &'static str,
+    },
+    /// Character outside the alphabet of the field (path separator in a
+    /// file name, character outside `A-Z a-z 0-9 _ -` in an opaque text).
+    #[error("{field}: forbidden character")]
+    ForbiddenCharacter {
+        /// Name of the field concerned.
+        field: &'static str,
+    },
+    /// Reserved name (`.` or `..` as a file name).
+    #[error("{field}: reserved name")]
+    ReservedName {
+        /// Name of the field concerned.
+        field: &'static str,
+    },
+    /// Fields that contradict each other (message without text nor file,
+    /// thumbnail of a file that is not an image, alert below its threshold).
+    #[error("{field}: inconsistent fields")]
+    Inconsistent {
+        /// Name of the field concerned.
+        field: &'static str,
+    },
+    /// Invalid base64url encoding or wrong length.
+    #[error("{field}: {expected_bytes} bytes expected in base64url")]
+    InvalidBase64 {
+        /// Name of the field concerned.
+        field: &'static str,
+        /// Number of bytes expected.
+        expected_bytes: usize,
     },
 }
 
@@ -154,6 +184,29 @@ pub enum ErrorCode {
     ReactionLimitReached,
     /// The channel already carries 50 pinned messages (F217).
     PinLimitReached,
+    /// The channel accepts no file from this user (F236).
+    FilesNotAllowed,
+    /// File above the maximum size (F234).
+    FileTooLarge {
+        /// Current maximum size.
+        max_bytes: MaxFileSize,
+    },
+    /// Total quota or quota of the member reached (F259).
+    StorageQuotaReached {
+        /// Quota reached.
+        scope: QuotaScope,
+    },
+    /// The session already has `MAX_PENDING_UPLOADS` pending uploads.
+    TooManyUploads,
+    /// Upload unknown, of another session, of another target, or already
+    /// erased.
+    UnknownUpload,
+    /// The file or its thumbnail is not fully received yet.
+    UploadIncomplete,
+    /// The GIF library is disabled (F252).
+    GifLibraryDisabled,
+    /// The imported file is not a GIF (F251).
+    NotAGif,
     /// Internal server error.
     Internal,
 }

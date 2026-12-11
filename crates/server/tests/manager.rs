@@ -45,13 +45,13 @@ async fn stays_connected_to_two_servers_and_reads_both_chats() {
                     state
                         .messages(server.text)
                         .iter()
-                        .any(|msg| msg.body == body)
+                        .any(|msg| msg.content.body() == Some(&body))
                 })
             })
             .await;
         assert!(managed.saw(id, |event| matches!(
             &event.kind,
-            ServerEventKind::Message(ServerMessage::MessageCreated { message }) if message.body == body
+            ServerEventKind::Message(ServerMessage::MessageCreated { message }) if message.content.body() == Some(&body)
         )));
     }
     // Still connected to both, without active voice channel.

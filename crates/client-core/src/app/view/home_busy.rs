@@ -124,7 +124,7 @@ fn mention_entry(
         MentionMessageView {
             author: message.author_nickname.to_string(),
             time: model.zone.format_in(message.created_at, lang),
-            text: parts(&excerpt(message.body.as_str(), formatting)),
+            text: parts(&excerpt(message.content.body_text(), formatting)),
         }
     });
     let monogram = Monogram::of(message.as_ref().map_or(&server, |message| &message.author));

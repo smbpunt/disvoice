@@ -1,13 +1,23 @@
 //! Shared protocol types.
 
 pub(crate) mod binary;
+pub(crate) mod bounded;
 pub(crate) mod chat;
 pub(crate) mod config;
+pub(crate) mod content;
 pub(crate) mod emoji;
+pub(crate) mod files;
+pub(crate) mod gifs;
 pub(crate) mod ids;
 pub(crate) mod mention;
 pub(crate) mod model;
 pub(crate) mod share;
+pub(crate) mod storage;
 pub(crate) mod text;
+pub(crate) mod token;
+pub(crate) mod upload;
 pub(crate) mod values;
 pub(crate) mod voice;
+
+#[cfg(test)]
+mod tests_v6;

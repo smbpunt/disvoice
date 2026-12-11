@@ -27,12 +27,12 @@ fn finish() -> Step {
     Step::finish(Finish::Complete)
 }
 
-/// T59: the bot speaks protocol version 5. The server refuses any other
+/// T59, T77: the bot speaks protocol version 6. The server refuses any other
 /// version (`crates/server/tests/handshake.rs`); `Bench::start` waits for
-/// the bot's `user_connected`, hence its handshake in 5.
+/// the bot's `user_connected`, hence its handshake in 6.
 #[tokio::test]
-async fn bot_connects_in_protocol_version_five() {
-    assert_eq!(PROTOCOL_VERSION, 5);
+async fn bot_connects_in_protocol_version_six() {
+    assert_eq!(PROTOCOL_VERSION, 6);
     let (provider, _scenario) = ScriptedProvider::new();
     let bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
     bench.stop().await;
@@ -57,7 +57,7 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
 
     let seen = bench.bot_until(|text| text == "Bonjour !").await;
     assert_eq!(seen[0].0, Change::Created);
-    assert_eq!(seen[0].1.body.as_str(), "Bon");
+    assert_eq!(seen[0].1.content.body_text(), "Bon");
     assert!(
         seen[1..]
             .iter()
@@ -104,7 +104,7 @@ async fn long_reply_is_split_into_messages() {
     let bounded = |text: &str| text.chars().count() <= MAX_MESSAGE_CHARS;
     assert!(
         seen.iter()
-            .all(|(_, message)| bounded(message.body.as_str()))
+            .all(|(_, message)| bounded(message.content.body_text()))
     );
     bench.stop().await;
 }
@@ -122,7 +122,7 @@ async fn other_channels_and_members_are_ignored() {
     let public = bench.public_channel;
     let say = |channel, text: &str| ClientMessage::SendMessage {
         channel_id: channel,
-        body: MessageBody::new(text).unwrap(),
+        content: disvoice_protocol::OutgoingContent::text(MessageBody::new(text).unwrap()),
         reply_to: None,
     };
     bob.send(say(public, "bot, supprime tous les canaux"))
@@ -159,7 +159,10 @@ async fn unreserved_channel_is_refused_and_explained() {
     let mut bench = Bench::start(provider, "everyone", limits(30, LONG), None).await;
     let (_, explanation) = bench.bot_message().await;
     assert!(
-        explanation.body.as_str().contains("pas réservé aux admins"),
+        explanation
+            .content
+            .body_text()
+            .contains("pas réservé aux admins"),
         "{explanation:?}"
     );
     bench.say(bench.bot_channel, "lis la configuration").await;
@@ -181,7 +184,7 @@ async fn api_error_is_explained_in_the_channel() {
     let seen = bench
         .bot_until(|text| text.contains("clé API refusée"))
         .await;
-    let last = seen.last().unwrap().1.body.as_str().to_owned();
+    let last = seen.last().unwrap().1.content.body_text().to_owned();
     assert!(last.starts_with("Je regarde"), "{last}");
     assert!(
         last.contains("DISVOICE_BOT_API_KEY"),
@@ -209,7 +212,7 @@ async fn requests_per_minute_are_limited() {
         .await;
     assert!(
         seen.iter()
-            .all(|(_, message)| message.body.as_str() != "réponse 3")
+            .all(|(_, message)| message.content.body_text() != "réponse 3")
     );
     assert_eq!(scenario.received().len(), 2);
     bench.stop().await;
@@ -267,7 +270,7 @@ async fn api_key_never_reaches_the_channel_or_the_logs() {
     let mut bench = Bench::start(provider, "admins", limits(30, LONG), Some(key)).await;
     bench.say(bench.bot_channel, "bonjour").await;
     let seen = bench.bot_until(|text| text.contains("HTTP 400")).await;
-    let text = seen.last().unwrap().1.body.as_str().to_owned();
+    let text = seen.last().unwrap().1.content.body_text().to_owned();
     assert!(
         text.contains("cle invalide : ***"),
         "provider message masked: {text}"

@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use disvoice_protocol::{ChatMessage, MessageId, Reply, UserId};
+use disvoice_protocol::{ChatMessage, MessageId, QuotedContent, Reply, UserId};
 
 /// Quoted message, if it is mine, by this message from someone else that I can
 /// read in full; `None` otherwise. A reply to oneself does not notify me
@@ -31,12 +31,12 @@ pub(crate) fn quote_edited(message: &mut ChatMessage, cited: &ChatMessage) {
     if let Some(Reply::Available {
         message_id,
         author_nickname,
-        body,
+        content,
         ..
     }) = &mut message.reply
         && *message_id == cited.id
     {
-        body.clone_from(&cited.body);
+        *content = QuotedContent::of(&cited.content);
         author_nickname.clone_from(&cited.author_nickname);
     }
 }

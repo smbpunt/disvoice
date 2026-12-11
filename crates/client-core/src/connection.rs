@@ -270,6 +270,8 @@ async fn authenticate(
             user_id,
             role,
             server,
+            // File transfers come with T81.
+            file_token: _,
         } => Ok(Welcome {
             user_id,
             role,

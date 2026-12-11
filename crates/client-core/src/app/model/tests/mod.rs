@@ -113,7 +113,9 @@ pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
         channel_id: channel(channel_id),
         author_id: user(author),
         author_nickname: Nickname::new(if author == ME { "alice" } else { "bob" }).unwrap(),
-        body: MessageBody::new(format!("message {id}")).unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new(format!("message {id}")).unwrap(),
+        ),
         created_at: Timestamp(1_795_784_709_000),
         edited_at: None,
         pin: disvoice_protocol::PinState::Unpinned,
@@ -131,6 +133,9 @@ fn channel_info(id: u64, category: Option<u64>, name: &str, kind: ChannelKind) -
         history: disvoice_protocol::HistoryMode::default(),
         audience: disvoice_protocol::ChannelAudience::default(),
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     }
 }
 
@@ -159,6 +164,9 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         role,
         server: ServerSnapshot {
             share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            file_limits: disvoice_protocol::FileLimits::default(),
+            gif_library: disvoice_protocol::GifLibraryState::default(),
+            storage_alert: disvoice_protocol::StorageAlert::None,
             shares: Vec::new(),
             name: ServerName::new(name).unwrap(),
             access: ServerAccess::Public,

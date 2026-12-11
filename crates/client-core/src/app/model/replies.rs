@@ -47,8 +47,10 @@ pub(crate) fn last_unread_notice(
 pub(crate) fn cited(message: &ChatMessage) -> Option<(MessageId, &str)> {
     match message.reply.as_ref()? {
         Reply::Available {
-            message_id, body, ..
-        } => Some((*message_id, body.as_str())),
+            message_id,
+            content,
+            ..
+        } => Some((*message_id, content.body_text())),
         Reply::Unavailable => None,
     }
 }

@@ -110,12 +110,25 @@ pub(crate) async fn dispatch(
         ClientMessage::UnwatchShare => share::unwatch(context, caller).await,
         ClientMessage::SendMessage {
             channel_id,
-            body,
+            content,
             reply_to,
-        } => chat::send(context, caller, channel_id, body, reply_to).await,
-        ClientMessage::EditMessage { message_id, body } => {
-            chat::edit(context, caller, message_id, body).await
-        }
+        } => match content.body() {
+            // Attachments come with T78: until then, only text is served.
+            Some(body) if content.attachments().is_empty() => {
+                chat::send(context, caller, channel_id, body.clone(), reply_to).await
+            }
+            Some(_) | None => Err(ErrorCode::InvalidState),
+        },
+        ClientMessage::EditMessage {
+            message_id,
+            body,
+            remove_attachments,
+        } => match body {
+            Some(body) if remove_attachments.is_empty() => {
+                chat::edit(context, caller, message_id, body).await
+            }
+            Some(_) | None => Err(ErrorCode::InvalidState),
+        },
         ClientMessage::DeleteMessage { message_id } => {
             chat::delete(context, caller, message_id).await
         }
@@ -176,6 +189,8 @@ pub(crate) async fn dispatch(
             base_revision,
             deletions,
         } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
+        // Protocol 6: served by T78 (files), T80 (storage) and T82 (GIFs).
+        ClientMessage::Files(_) => Err(ErrorCode::InvalidState),
     }
 }
 

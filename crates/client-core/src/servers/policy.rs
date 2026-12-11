@@ -214,7 +214,15 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::ConfigTooLarge
         | ErrorCode::ShareLimitReached
         | ErrorCode::ReactionLimitReached
-        | ErrorCode::PinLimitReached => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::PinLimitReached
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

@@ -146,7 +146,7 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
     let reader = member(alice).viewer;
     assert!(on_server(&store, reader, "ancien").messages.is_empty());
     let found = on_server(&store, reader, "nouv");
-    assert_eq!(found.messages[0].body, body);
+    assert_eq!(found.messages[0].content.body(), Some(&body));
     assert_eq!(ids(&on_server(&store, reader, "texte")), [id]);
     store::delete(&mut store, member(alice), id).unwrap();
     assert!(on_server(&store, reader, "texte").messages.is_empty());

@@ -207,6 +207,9 @@ fn layout_is_filtered_by_role() {
         history: HistoryMode::SinceJoin,
         audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     };
     let layout = Layout {
         categories: Vec::new(),
@@ -250,6 +253,9 @@ fn categories_of_hidden_channels_are_hidden() {
         history: HistoryMode::SinceJoin,
         audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     };
     let layout = Layout {
         categories: vec![category(1), category(2), category(3)],
@@ -272,7 +278,9 @@ fn quoted(id: u64) -> Reply {
         message_id: MessageId::new(id).unwrap(),
         author_id: UserId::new(1).unwrap(),
         author_nickname: disvoice_protocol::Nickname::new("alice").unwrap(),
-        body: disvoice_protocol::MessageBody::new("**cité**").unwrap(),
+        content: disvoice_protocol::QuotedContent::text(
+            disvoice_protocol::MessageBody::new("**cité**").unwrap(),
+        ),
     }
 }
 

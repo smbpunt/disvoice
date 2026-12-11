@@ -155,7 +155,7 @@ fn plain_text_drafts_are_sent_up_to_2000_chars() {
         requests(&commands),
         [&ClientMessage::SendMessage {
             channel_id: channel(ANNONCES),
-            body: MessageBody::new("salut").unwrap(),
+            content: disvoice_protocol::OutgoingContent::text(MessageBody::new("salut").unwrap()),
             reply_to: None,
         }]
     );
@@ -201,11 +201,12 @@ fn authors_edit_their_messages_which_then_show_edited() {
         requests(&commands),
         [&ClientMessage::EditMessage {
             message_id: message_id(5),
-            body: MessageBody::new("corrigé").unwrap(),
+            body: Some(MessageBody::new("corrigé").unwrap()),
+            remove_attachments: disvoice_protocol::FileIds::default(),
         }]
     );
     let mut edited = message(5, ANNONCES, ME);
-    edited.body = MessageBody::new("corrigé").unwrap();
+    edited.content = disvoice_protocol::MessageContent::text(MessageBody::new("corrigé").unwrap());
     edited.edited_at = Some(Timestamp(1_795_784_800_000));
     harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
     let shown = &chat(&harness).messages[0];

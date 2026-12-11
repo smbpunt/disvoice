@@ -203,7 +203,7 @@ async fn voice_channel_chat_works_without_joining_voice() {
     };
     assert_eq!(message.channel_id, lobby);
     assert_eq!(message.author_id, alice.user_id);
-    assert_eq!(message.body, body);
+    assert_eq!(message.content.body(), Some(&body));
 
     let page = bob.connection.fetch_history(lobby, None).await.unwrap();
     assert_eq!(page.messages, vec![message]);

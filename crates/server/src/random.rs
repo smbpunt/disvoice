@@ -1,6 +1,8 @@
-//! Cryptographic random draws (challenges, admin token).
+//! Cryptographic random draws (challenges, admin token, file tokens).
 
-use disvoice_protocol::{ADMIN_TOKEN_BYTES, AdminToken, CHALLENGE_BYTES, Challenge};
+use disvoice_protocol::{
+    ADMIN_TOKEN_BYTES, AdminToken, CHALLENGE_BYTES, Challenge, FILE_TOKEN_BYTES, FileToken,
+};
 
 /// The system random generator is unavailable.
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +25,11 @@ pub(crate) fn admin_token() -> Result<AdminToken, RandomError> {
     random_bytes::<ADMIN_TOKEN_BYTES>().map(AdminToken::from_bytes)
 }
 
+/// New file token of a session (F230).
+pub(crate) fn file_token() -> Result<FileToken, RandomError> {
+    random_bytes::<FILE_TOKEN_BYTES>().map(FileToken::from_bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -31,5 +38,6 @@ mod tests {
     fn draws_differ() {
         assert_ne!(challenge().unwrap(), challenge().unwrap());
         assert_ne!(admin_token().unwrap(), admin_token().unwrap());
+        assert_ne!(file_token().unwrap(), file_token().unwrap());
     }
 }

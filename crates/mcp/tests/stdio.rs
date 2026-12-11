@@ -156,12 +156,12 @@ impl Mcp {
     }
 }
 
-/// T59: the MCP speaks protocol version 5. The server refuses any other
+/// T59, T77: the MCP speaks protocol version 6. The server refuses any other
 /// version (`unsupported_version`, `crates/server/tests/handshake.rs`):
-/// an admin session opened by the MCP proves the handshake in 5.
+/// an admin session opened by the MCP proves the handshake in 6.
 #[tokio::test]
-async fn serve_connects_in_protocol_version_five() {
-    assert_eq!(PROTOCOL_VERSION, 5);
+async fn serve_connects_in_protocol_version_six() {
+    assert_eq!(PROTOCOL_VERSION, 6);
     let dir = tempfile::tempdir().unwrap();
     let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
     let data = tempfile::tempdir().unwrap();

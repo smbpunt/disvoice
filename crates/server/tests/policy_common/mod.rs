@@ -34,7 +34,7 @@ pub async fn post(connection: &mut Connection, channel: ChannelId, text: &str) -
     connection.send_message(channel, body(text)).await.unwrap();
     let wanted = |message: &ServerMessage| {
         matches!(message, ServerMessage::MessageCreated { message }
-            if message.channel_id == channel && message.body.as_str() == text)
+            if message.channel_id == channel && message.content.body_text() == text)
     };
     match collect_until(connection, wanted).await.pop() {
         Some(ServerMessage::MessageCreated { message }) => message,
@@ -87,7 +87,7 @@ pub async fn ask(
 pub fn created_text(text: &'static str) -> impl Fn(&ServerMessage) -> bool {
     move |message| {
         matches!(message, ServerMessage::MessageCreated { message }
-            if message.body.as_str() == text)
+            if message.content.body_text() == text)
     }
 }
 
@@ -159,7 +159,17 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. } => false,
+        | ServerMessage::ConfigApplied { .. }
+        // Protocol 6 (files, GIFs, storage): not followed yet.
+        | ServerMessage::UploadReady { .. }
+        | ServerMessage::Gifs { .. }
+        | ServerMessage::FileLimitsChanged { .. }
+        | ServerMessage::GifLibraryChanged { .. }
+        | ServerMessage::Storage { .. }
+        | ServerMessage::CleanupPlan { .. }
+        | ServerMessage::CleanupApplied { .. }
+        | ServerMessage::HistoryReset { .. }
+        | ServerMessage::StorageAlert { .. } => false,
     }
 }
 

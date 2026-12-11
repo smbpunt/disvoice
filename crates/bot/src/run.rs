@@ -188,7 +188,7 @@ impl<P: LlmProvider> Bot<P> {
         match message {
             ServerMessage::MessageCreated { message } => self.on_created(&message).await,
             ServerMessage::MessageEdited { message } if message.channel_id == self.channel => {
-                self.conversation.edited(message.id, message.body.as_str());
+                self.conversation.edited(message.id, message.content.body_text());
             }
             ServerMessage::MessageDeleted {
                 channel_id,
@@ -231,6 +231,16 @@ impl<P: LlmProvider> Bot<P> {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
+            // Protocol 6 (files, GIFs, storage): not followed yet.
+            | ServerMessage::UploadReady { .. }
+            | ServerMessage::Gifs { .. }
+            | ServerMessage::FileLimitsChanged { .. }
+            | ServerMessage::GifLibraryChanged { .. }
+            | ServerMessage::Storage { .. }
+            | ServerMessage::CleanupPlan { .. }
+            | ServerMessage::CleanupApplied { .. }
+            | ServerMessage::HistoryReset { .. }
+            | ServerMessage::StorageAlert { .. }
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }
@@ -249,7 +259,7 @@ impl<P: LlmProvider> Bot<P> {
             .find(|user| user.user_id == message.author_id)
             .map(|user| user.role);
         let incoming = classify(message, self.channel, self.gate, state.user_id(), role);
-        let text = message.body.as_str();
+        let text = message.content.body_text();
         match incoming {
             Incoming::OtherChannel | Incoming::ChannelClosed => {}
             Incoming::NotAdmin => {

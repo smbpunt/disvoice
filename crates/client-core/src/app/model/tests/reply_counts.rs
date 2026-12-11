@@ -145,7 +145,9 @@ fn unchecked_replies_are_plain_messages_but_mentions_stay() {
         mentions: MentionSet::Users {
             users: MentionedUsers::new(vec![user(ME)]).unwrap(),
         },
-        body: MessageBody::new("@alice regarde").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new("@alice regarde").unwrap(),
+        ),
         ..reply(203, BOB, 201, ME, "message 201")
     };
     let both = created(&mut harness, mentioning);
@@ -193,7 +195,9 @@ fn the_home_mention_text_is_an_excerpt_with_hidden_spoilers() {
     created(&mut harness, message(201, ANNONCES, ME));
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     let secret = ChatMessage {
-        body: MessageBody::new("**fin** du film :\n||il meurt 😱||").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new("**fin** du film :\n||il meurt 😱||").unwrap(),
+        ),
         ..reply(202, BOB, 201, ME, "message 201")
     };
     created(&mut harness, secret);

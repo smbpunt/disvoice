@@ -179,7 +179,7 @@ fn copy_text_gives_the_text_as_written() {
     let mut harness = opened(Role::Member);
     let written = "**gras** _penché_ ||secret|| `code` <https://exemple.fr>";
     let formatted = ChatMessage {
-        body: MessageBody::new(written).unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new(written).unwrap()),
         ..message(201, ANNONCES, BOB)
     };
     created(&mut harness, formatted);

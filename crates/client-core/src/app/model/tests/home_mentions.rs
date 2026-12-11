@@ -73,7 +73,8 @@ fn a_live_mention_shows_its_text_and_opens_its_channel() {
     harness.connect(1, "Un", Role::Member);
     harness.connect(2, "Deux", Role::Member);
     let mut mention = message(50, DISCUSSION, BOB);
-    mention.body = MessageBody::new("@alice tu viens ?").unwrap();
+    mention.content =
+        disvoice_protocol::MessageContent::text(MessageBody::new("@alice tu viens ?").unwrap());
     mention.mentions = MentionSet::Users {
         users: MentionedUsers::new(vec![user(ME)]).unwrap(),
     };

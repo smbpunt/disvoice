@@ -42,7 +42,7 @@ fn message(id: u64, body: &str) -> ChatMessage {
         channel_id: ChannelId::new(1).unwrap(),
         author_id: UserId::new(1).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
-        body: MessageBody::new(body).unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
         mentions: MentionSet::none(),
@@ -100,7 +100,7 @@ fn a_refused_row_keeps_the_page_open() {
     let (rows, state) = checked_page(&store, &Query::new("chat"), &everything(), None).unwrap();
     assert_eq!(state, HistoryState::More);
     assert_eq!(rows.len(), SEARCH_PAGE_SIZE - 1);
-    assert!(rows.iter().all(|m| m.body.as_str() == "chat"));
+    assert!(rows.iter().all(|m| m.content.body_text() == "chat"));
 }
 
 #[test]

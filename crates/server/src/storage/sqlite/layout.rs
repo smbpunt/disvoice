@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, CategoryName, ChannelAudience, ChannelFormatting, ChannelInfo,
-    ChannelKind, ChannelName, HistoryMode, Position, SharePolicy,
+    ChannelKind, ChannelName, FilePolicy, HistoryMode, Position, Retention, SharePolicy,
 };
 use rusqlite::{Connection, params};
 
@@ -137,6 +137,9 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
         formatting: formatting_from_sql(&formatting)?,
+        files: FilePolicy::default(),
+        keep_files: Retention::default(),
+        keep_messages: Retention::default(),
     })
 }
 

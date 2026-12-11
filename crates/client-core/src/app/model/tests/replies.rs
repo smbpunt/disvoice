@@ -31,7 +31,7 @@ pub(super) fn reply(
             message_id: quoted.id,
             author_id: quoted.author_id,
             author_nickname: quoted.author_nickname,
-            body: MessageBody::new(cited_body).unwrap(),
+            content: disvoice_protocol::QuotedContent::text(MessageBody::new(cited_body).unwrap()),
         }),
         ..message(id, ANNONCES, author)
     }
@@ -296,7 +296,9 @@ fn the_quote_follows_an_edit_then_a_deletion() {
     created(&mut harness, reply(202, BOB, 201, ME, "message 201"));
     created(&mut harness, reply(203, BOB, 201, ME, "message 201"));
     let edited = ChatMessage {
-        body: MessageBody::new("texte modifié").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new("texte modifié").unwrap(),
+        ),
         ..message(201, ANNONCES, ME)
     };
     harness.message(SERVER, ServerMessage::MessageEdited { message: edited });

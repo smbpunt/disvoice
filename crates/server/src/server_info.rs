@@ -1,8 +1,9 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, OnlineUser, ServerName, ServerSnapshot,
-    ShareInfo, SharePolicy, UnreadCount, VideoBitrate, VoiceState,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, FileLimits, GifLibraryState, OnlineUser,
+    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, UnreadCount, VideoBitrate,
+    VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -101,6 +102,9 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         share_max_bitrate: view.settings.share_max_bitrate,
+        file_limits: FileLimits::default(),
+        gif_library: GifLibraryState::default(),
+        storage_alert: StorageAlert::None,
     }
 }
 
@@ -131,6 +135,9 @@ mod tests {
             history: HistoryMode::SinceJoin,
             audience,
             formatting: disvoice_protocol::ChannelFormatting::Enabled,
+            files: disvoice_protocol::FilePolicy::default(),
+            keep_files: disvoice_protocol::Retention::default(),
+            keep_messages: disvoice_protocol::Retention::default(),
         };
         let channels = [ChannelId::new(1).unwrap(), ChannelId::new(2).unwrap()];
         ServerView {

@@ -30,12 +30,18 @@ fn state() -> ServerState {
         history: HistoryMode::default(),
         audience: ChannelAudience::default(),
         formatting: ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     };
     ServerState::from_welcome(&Welcome {
         user_id: id(1),
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: VideoBitrate::DEFAULT,
+            file_limits: disvoice_protocol::FileLimits::default(),
+            gif_library: disvoice_protocol::GifLibraryState::default(),
+            storage_alert: disvoice_protocol::StorageAlert::None,
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
@@ -56,7 +62,7 @@ fn message(value: u64) -> ChatMessage {
         channel_id: id(1),
         author_id: id(2),
         author_nickname: Nickname::new("bob").unwrap(),
-        body: MessageBody::new("texte").unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
         pin: PinState::Unpinned,
@@ -211,7 +217,7 @@ fn a_deleted_or_unknown_message_has_no_chips() {
 fn an_edited_message_keeps_its_chips() {
     let mut state = loaded(vec![reaction(10, "👍", 2, Reacted)]);
     let mut edited = message(10);
-    edited.body = MessageBody::new("corrigé").unwrap();
+    edited.content = disvoice_protocol::MessageContent::text(MessageBody::new("corrigé").unwrap());
     edited.edited_at = Some(Timestamp(5));
     state.apply(&ServerMessage::MessageEdited { message: edited });
     assert_eq!(chips(&state, 10), [("👍", 2, true)]);

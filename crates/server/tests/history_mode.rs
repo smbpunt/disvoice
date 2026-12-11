@@ -184,7 +184,11 @@ async fn existing_channels_are_since_join_after_migration() {
         (general, HistoryMode::SinceJoin)
     );
     let page = connection.fetch_history(general, None).await.unwrap();
-    let bodies: Vec<&str> = page.messages.iter().map(|m| m.body.as_str()).collect();
+    let bodies: Vec<&str> = page
+        .messages
+        .iter()
+        .map(|m| m.content.body_text())
+        .collect();
     assert_eq!(bodies, ["après l'arrivée"]);
     let mut newcomer = Client::new()
         .connect(server.local_addr(), "nouveau", None)

@@ -31,6 +31,9 @@ fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
         history: HistoryMode::SinceJoin,
         audience,
         formatting: disvoice_protocol::ChannelFormatting::Enabled,
+        files: disvoice_protocol::FilePolicy::default(),
+        keep_files: disvoice_protocol::Retention::default(),
+        keep_messages: disvoice_protocol::Retention::default(),
     }
 }
 
@@ -254,14 +257,18 @@ fn chat_broadcasts_choose_the_quote_for_each_reader() {
         message_id: MessageId::new(4).unwrap(),
         author_id: user(1).user_id,
         author_nickname: user(1).nickname,
-        body: disvoice_protocol::MessageBody::new("cité").unwrap(),
+        content: disvoice_protocol::QuotedContent::text(
+            disvoice_protocol::MessageBody::new("cité").unwrap(),
+        ),
     };
     let reply = disvoice_protocol::ChatMessage {
         id: MessageId::new(8).unwrap(),
         channel_id: ChannelId::new(1).unwrap(),
         author_id: user(1).user_id,
         author_nickname: user(1).nickname,
-        body: disvoice_protocol::MessageBody::new("réponse").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            disvoice_protocol::MessageBody::new("réponse").unwrap(),
+        ),
         created_at: disvoice_protocol::Timestamp(0),
         edited_at: None,
         mentions: disvoice_protocol::MentionSet::none(),

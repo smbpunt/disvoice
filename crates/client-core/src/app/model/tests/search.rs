@@ -19,7 +19,7 @@ use crate::servers::RequestError;
 /// Message `id` from bob in `channel_id`, with text `body`.
 pub(super) fn written(id: u64, channel_id: u64, body: &str) -> ChatMessage {
     ChatMessage {
-        body: MessageBody::new(body).unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap()),
         ..message(id, channel_id, BOB)
     }
 }

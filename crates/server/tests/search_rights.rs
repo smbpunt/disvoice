@@ -122,7 +122,7 @@ async fn the_quoted_message_follows_the_reader_floor() {
     let mut bob = Client::new().connect(address, "bob", None).await.unwrap();
     let request = ClientMessage::SendMessage {
         channel_id: general,
-        body: policy_common::body("réponse claire"),
+        content: disvoice_protocol::OutgoingContent::text(policy_common::body("réponse claire")),
         reply_to: Some(question),
     };
     let (answer, _) = policy_common::ask(&mut alice, request).await;

@@ -124,7 +124,7 @@ async fn history_survives_restart_and_pages_by_fifty() {
     let bodies: Vec<String> = state
         .messages(channel)
         .iter()
-        .map(|m| m.body.as_str().to_owned())
+        .map(|m| m.content.body_text().to_owned())
         .collect();
     let expected: Vec<String> = (0..120).map(|i| format!("message {i}")).collect();
     assert_eq!(bodies, expected);
@@ -169,7 +169,7 @@ async fn edit_and_delete_follow_the_roles_table() {
     let ServerMessage::MessageEdited { message } = edited else {
         unreachable!()
     };
-    assert_eq!(message.body.as_str(), "premier, corrigé");
+    assert_eq!(message.content.body_text(), "premier, corrigé");
     assert!(message.edited_at.is_some());
 
     let forbidden = ErrorCode::Forbidden;

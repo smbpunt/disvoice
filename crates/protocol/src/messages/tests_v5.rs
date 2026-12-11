@@ -36,7 +36,7 @@ fn message(body: &str, reply: Option<Reply>) -> ChatMessage {
         channel_id: channel(2),
         author_id: user(1),
         author_nickname: Nickname::new("alice").unwrap(),
-        body: MessageBody::new(body).unwrap(),
+        content: MessageContent::text(MessageBody::new(body).unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
         mentions: MentionSet::none(),
@@ -50,13 +50,12 @@ fn available(body: &str) -> Reply {
         message_id: message_id(4),
         author_id: user(3),
         author_nickname: Nickname::new("bob").unwrap(),
-        body: MessageBody::new(body).unwrap(),
+        content: QuotedContent::text(MessageBody::new(body).unwrap()),
     }
 }
 
 #[test]
-fn version_is_five() {
-    assert_eq!(PROTOCOL_VERSION, 5);
+fn version_5_constants() {
     assert_eq!(MAX_PAGE_BYTES, 48 * 1024);
     assert_eq!(
         (MAX_REACTION_EMOJIS, MAX_PINS_PER_CHANNEL, SEARCH_PAGE_SIZE),
@@ -156,7 +155,7 @@ fn chat_message_carries_reply_and_pin() {
     assert_eq!(
         value["reply"],
         json!({"state": "available", "message_id": 4, "author_id": 3,
-               "author_nickname": "bob", "body": "question ?"})
+               "author_nickname": "bob", "body": "question ?", "attachment": null})
     );
     assert_eq!(value["pin"], json!("pinned"));
     let value = serde_json::to_value(message("oui", Some(Reply::Unavailable))).unwrap();
@@ -175,7 +174,7 @@ fn send_message_reply_to_may_be_omitted() {
     ));
     let reply = ClientMessage::SendMessage {
         channel_id: channel(2),
-        body: MessageBody::new("a").unwrap(),
+        content: OutgoingContent::text(MessageBody::new("a").unwrap()),
         reply_to: Some(message_id(4)),
     };
     assert_eq!(serde_json::to_value(&reply).unwrap()["reply_to"], json!(4));

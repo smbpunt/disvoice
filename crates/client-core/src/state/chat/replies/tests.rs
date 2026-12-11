@@ -22,7 +22,9 @@ fn message(message: u64, author: u64) -> ChatMessage {
         channel_id: ChannelId::new(1).unwrap(),
         author_id: user(author),
         author_nickname: Nickname::new(if author == ME { "alice" } else { "bob" }).unwrap(),
-        body: MessageBody::new(format!("message {message}")).unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new(format!("message {message}")).unwrap(),
+        ),
         created_at: Timestamp(0),
         edited_at: None,
         mentions: MentionSet::none(),
@@ -39,7 +41,7 @@ fn reply(message_id: u64, author: u64, cited: u64, cited_author: u64) -> ChatMes
         message_id: quoted.id,
         author_id: quoted.author_id,
         author_nickname: quoted.author_nickname,
-        body: quoted.body,
+        content: disvoice_protocol::QuotedContent::of(&quoted.content),
     });
     reply
 }
@@ -130,17 +132,18 @@ fn the_quote_follows_an_edit_of_the_cited_message() {
     chat.created(reply(21, BOB, 1, ME), user(ME));
     chat.created(reply(22, BOB, 3, ME), user(ME));
     let mut edited = message(1, ME);
-    edited.body = MessageBody::new("nouveau texte").unwrap();
+    edited.content =
+        disvoice_protocol::MessageContent::text(MessageBody::new("nouveau texte").unwrap());
     chat.edited(edited, user(ME));
     for reply in [20, 21] {
         assert!(matches!(
             quote(&chat, reply),
-            Some(Reply::Available { body, .. }) if body.as_str() == "nouveau texte"
+            Some(Reply::Available { content, .. }) if content.body_text() == "nouveau texte"
         ));
     }
     assert!(matches!(
         quote(&chat, 22),
-        Some(Reply::Available { body, .. }) if body.as_str() == "message 3"
+        Some(Reply::Available { content, .. }) if content.body_text() == "message 3"
     ));
     assert_eq!(
         chat.unread_replies(),

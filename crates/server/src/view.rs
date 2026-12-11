@@ -240,6 +240,9 @@ mod tests {
             history: HistoryMode::SinceJoin,
             audience,
             formatting: disvoice_protocol::ChannelFormatting::Enabled,
+            files: disvoice_protocol::FilePolicy::default(),
+            keep_files: disvoice_protocol::Retention::default(),
+            keep_messages: disvoice_protocol::Retention::default(),
         }
     }
 

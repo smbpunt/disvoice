@@ -3,9 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::content::QuotedContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{ChannelId, MessageId, UserId};
-use crate::types::text::{MessageBody, Nickname};
+use crate::types::text::Nickname;
 
 /// Message quoted by a reply, as seen by its recipient (F211 to F213). In
 /// JSON: `{"state":"available",…}` or `{"state":"unavailable"}`.
@@ -20,8 +21,11 @@ pub enum Reply {
         author_id: UserId,
         /// Current nickname of its author.
         author_nickname: Nickname,
-        /// Its whole text: the client derives the excerpt from it.
-        body: MessageBody,
+        /// Its whole text and the name of its first file: the client
+        /// derives the excerpt from them. In JSON, the fields `body` and
+        /// `attachment`.
+        #[serde(flatten)]
+        content: QuotedContent,
     },
     /// Quoted message deleted, or unreadable for the recipient (F55).
     Unavailable,

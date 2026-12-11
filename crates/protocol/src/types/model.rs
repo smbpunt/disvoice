@@ -3,10 +3,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::chat::{PinState, Reply};
+use crate::types::content::MessageContent;
+use crate::types::files::{FileLimits, FilePolicy};
+use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::mention::MentionSet;
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
-use crate::types::text::{CategoryName, ChannelName, MessageBody, Nickname, ServerName};
+use crate::types::storage::{Retention, StorageAlert};
+use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
 use crate::types::voice::{SelfVoice, ServerMute};
 
@@ -134,6 +138,12 @@ pub struct ChannelInfo {
     pub audience: ChannelAudience,
     /// Chat formatting, for a text channel as well as a voice one (F199).
     pub formatting: ChannelFormatting,
+    /// Who can send files there (F236).
+    pub files: FilePolicy,
+    /// How long the files of its messages are kept (F258).
+    pub keep_files: Retention,
+    /// How long its messages are kept (F258).
+    pub keep_messages: Retention,
 }
 
 /// User currently connected to the server.
@@ -202,6 +212,12 @@ pub struct ServerSnapshot {
     pub shares: Vec<ShareInfo>,
     /// Bitrate cap of a screen share (F125).
     pub share_max_bitrate: VideoBitrate,
+    /// Limits of the files (F234).
+    pub file_limits: FileLimits,
+    /// GIF library enabled or not (F252).
+    pub gif_library: GifLibraryState,
+    /// Storage alert (F260); always `none` for a member.
+    pub storage_alert: StorageAlert,
 }
 
 /// Chat message (F30, F31, F33).
@@ -215,8 +231,10 @@ pub struct ChatMessage {
     pub author_id: UserId,
     /// Nickname of the author at display time.
     pub author_nickname: Nickname,
-    /// Plain text.
-    pub body: MessageBody,
+    /// Plain text and files: in JSON, the fields `body` (text or `null`)
+    /// and `attachments` (F30, F234).
+    #[serde(flatten)]
+    pub content: MessageContent,
     /// Date and time of sending.
     pub created_at: Timestamp,
     /// Date of the last edit; `null` if never edited (F33).

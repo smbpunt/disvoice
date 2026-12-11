@@ -31,7 +31,7 @@ fn harness() -> Harness {
 /// Bob writes `body` (message `id`) in "annonces", the displayed channel.
 fn post(harness: &mut Harness, id: u64, body: &str) {
     let mut sent = message(id, ANNONCES, BOB);
-    sent.body = MessageBody::new(body).unwrap();
+    sent.content = disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap());
     harness.message(SERVER, ServerMessage::MessageCreated { message: sent });
 }
 
@@ -164,7 +164,8 @@ fn a_revealed_spoiler_is_forgotten() {
     harness.intent(Intent::RevealSpoiler(message_id(10), 0));
     assert_eq!(hidden(&shown(&harness, 10).text), 1);
     let mut edited = message(10, ANNONCES, BOB);
-    edited.body = MessageBody::new("||un|| et ||trois||").unwrap();
+    edited.content =
+        disvoice_protocol::MessageContent::text(MessageBody::new("||un|| et ||trois||").unwrap());
     edited.edited_at = Some(Timestamp(1_795_784_800_000));
     harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
     assert_eq!(hidden(&shown(&harness, 10).text), 2);
@@ -251,10 +252,13 @@ fn draft(harness: &Harness) -> (String, Option<usize>, Option<usize>, u64) {
 fn body_sent(commands: &[Command]) -> Option<&str> {
     commands.iter().find_map(|command| match command {
         Command::Request {
-            message:
-                ClientMessage::SendMessage { body, .. } | ClientMessage::EditMessage { body, .. },
+            message: ClientMessage::SendMessage { content, .. },
             ..
-        } => Some(body.as_str()),
+        } => content.body().map(|body| body.as_str()),
+        Command::Request {
+            message: ClientMessage::EditMessage { body, .. },
+            ..
+        } => body.as_ref().map(|body| body.as_str()),
         _ => None,
     })
 }
@@ -334,7 +338,7 @@ fn no_toolbar_nor_shortcut_without_formatting() {
 fn the_toolbar_works_while_editing_a_message() {
     let mut harness = harness();
     let mut own = message(10, ANNONCES, ME);
-    own.body = MessageBody::new("à revoir").unwrap();
+    own.content = disvoice_protocol::MessageContent::text(MessageBody::new("à revoir").unwrap());
     harness.message(SERVER, ServerMessage::MessageCreated { message: own });
     harness.intent(Intent::StartEdit(message_id(10)));
     let view = composer(&harness);

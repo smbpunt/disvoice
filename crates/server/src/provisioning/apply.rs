@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Role,
-    ServerName, Timestamp, UserId, VideoBitrate,
+    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, FilePolicy, Position, PublicKey,
+    Retention, Role, ServerName, Timestamp, UserId, VideoBitrate,
 };
 
 use crate::administration::{LimitsWriter, SettingsWriter};
@@ -300,6 +300,9 @@ fn push_channels(
             history: channel.settings.history,
             audience: channel.settings.audience,
             formatting: channel.settings.formatting,
+            files: FilePolicy::default(),
+            keep_files: Retention::default(),
+            keep_messages: Retention::default(),
         });
     }
     Ok(())

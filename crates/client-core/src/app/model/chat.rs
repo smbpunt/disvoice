@@ -6,7 +6,8 @@
 use std::ops::Range;
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ChannelKind, ClientMessage, HistoryAnchor, MessageId, Role,
+    ChannelFormatting, ChannelId, ChannelKind, ClientMessage, FileIds, HistoryAnchor, MessageId,
+    OutgoingContent, Role,
 };
 
 use super::super::command::{Command, Purpose};
@@ -131,7 +132,7 @@ impl AppModel {
             Some(Outgoing::New(body)) => (
                 ClientMessage::SendMessage {
                     channel_id: channel,
-                    body: body.clone(),
+                    content: OutgoingContent::text(body.clone()),
                     reply_to: None,
                 },
                 Purpose::Send(body),
@@ -139,7 +140,7 @@ impl AppModel {
             Some(Outgoing::Reply(body, target)) => (
                 ClientMessage::SendMessage {
                     channel_id: channel,
-                    body: body.clone(),
+                    content: OutgoingContent::text(body.clone()),
                     reply_to: Some(target.message),
                 },
                 Purpose::Reply(SentReply {
@@ -149,7 +150,11 @@ impl AppModel {
                 }),
             ),
             Some(Outgoing::Edit(message_id, body)) => (
-                ClientMessage::EditMessage { message_id, body },
+                ClientMessage::EditMessage {
+                    message_id,
+                    body: Some(body),
+                    remove_attachments: FileIds::default(),
+                },
                 Purpose::Edit,
             ),
         };
@@ -182,7 +187,7 @@ impl AppModel {
             .find(|message| message.id == id && message.author_id == state.user_id());
         if let Some(message) = own {
             self.composer
-                .start_edit(id, message.body.as_str(), &mut self.revisions);
+                .start_edit(id, message.content.body_text(), &mut self.revisions);
         }
         Vec::new()
     }
@@ -236,7 +241,7 @@ impl AppModel {
             (server, channel, info.formatting),
             messages
                 .iter()
-                .map(|message| (message.id, message.body.as_str())),
+                .map(|message| (message.id, message.content.body_text())),
         );
         self.bodies.quotes.sync(
             info.formatting,

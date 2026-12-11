@@ -109,7 +109,7 @@ fn message_view(
         id: message.id,
         author: message.author_nickname.to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
-        body: message.body.to_string(),
+        body: message.content.body_text().to_owned(),
         text: text(model, message, known, place),
         mentions_me: notifies_me(state, message, model.interface.reply_notice),
         quote: replies::quote(model, message),
@@ -134,7 +134,10 @@ fn text(
     known: &HashMap<UserId, &str>,
     place: Place,
 ) -> RichText {
-    let Some(kept) = model.bodies.shown(place, message.id, message.body.as_str()) else {
+    let Some(kept) = model
+        .bodies
+        .shown(place, message.id, message.content.body_text())
+    else {
         return RichText::default();
     };
     let names = mentions::mentioned_names(message, known);

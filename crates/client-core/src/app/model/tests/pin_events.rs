@@ -39,7 +39,7 @@ fn deleted(id: u64, channel_id: u64) -> ServerMessage {
 fn edited(message: ChatMessage, body: &str) -> ServerMessage {
     ServerMessage::MessageEdited {
         message: ChatMessage {
-            body: MessageBody::new(body).unwrap(),
+            content: disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap()),
             edited_at: Some(Timestamp(1_795_784_800_000)),
             ..message
         },

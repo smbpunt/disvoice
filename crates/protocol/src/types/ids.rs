@@ -28,6 +28,12 @@ pub enum CategoryMarker {}
 /// Marker of message identifiers.
 #[derive(Debug)]
 pub enum MessageMarker {}
+/// Marker of stored file identifiers.
+#[derive(Debug)]
+pub enum FileMarker {}
+/// Marker of pending upload identifiers.
+#[derive(Debug)]
+pub enum UploadMarker {}
 
 /// Identifier of a user (an identity known to the server).
 pub type UserId = Id<UserMarker>;
@@ -37,6 +43,12 @@ pub type ChannelId = Id<ChannelMarker>;
 pub type CategoryId = Id<CategoryMarker>;
 /// Identifier of a chat message.
 pub type MessageId = Id<MessageMarker>;
+/// Identifier of a file attached to a message (F231); never designates a
+/// GIF of the library (F254).
+pub type FileId = Id<FileMarker>;
+/// Identifier of a pending upload, specific to the session that began it
+/// (F233).
+pub type UploadId = Id<UploadMarker>;
 
 impl<M> Id<M> {
     /// Builds an identifier; rejects zero.

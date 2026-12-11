@@ -340,7 +340,9 @@ fn excerpts_hide_spoilers() {
     let mut harness = opened(Role::Member);
     toggle(&mut harness);
     let secret = ChatMessage {
-        body: MessageBody::new("voir **ça** ||la fin 😀||").unwrap(),
+        content: disvoice_protocol::MessageContent::text(
+            MessageBody::new("voir **ça** ||la fin 😀||").unwrap(),
+        ),
         ..pinned(160, ANNONCES)
     };
     harness.message(

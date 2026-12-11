@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **5** (`PROTOCOL_VERSION`, V1.5). Un client en version 4 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 5 ajoute la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **6** (`PROTOCOL_VERSION`, V1.6). Un client en version 5 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. Ce qu'ajoute la version 6 (fichiers, banque de GIF, stockage) est décrit dans « V1.6 — prévu (protocole 6) », jusqu'à sa fusion dans le corps du document (T88). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -582,8 +582,10 @@ Deux règles valent pour toute la version 6 :
 | --- | --- | --- |
 | `FileId`, `UploadId` | entier | strictement positif, attribué par le serveur |
 | `FileToken` | chaîne | 32 octets aléatoires, 43 caractères base64url sans remplissage ; propre à la session WebSocket (F230) |
-| `FileName` | chaîne | 1 à 255 caractères, une ligne, sans `/`, `\`, ni caractère de contrôle, sans espace au début ni à la fin, différent de `.` et `..` |
+| `FileName` | chaîne | 1 à 255 caractères, une ligne, sans `/`, `\`, ni caractère de contrôle, sans espace au début ni à la fin, différent de `.` et `..`. Les séparateurs de ligne (U+2028, U+2029) et les contrôles bidirectionnels (U+202A à U+202E, U+2066 à U+2069) sont aussi refusés : ils permettent un nom trompeur |
 | `FileSize` | entier | taille en octets, 1 à 1 073 741 824 (1 Gio) |
+| `MaxFileSize` | entier | taille maximale d'un fichier en octets, 1 048 576 (1 Mio) à 1 073 741 824 (1 Gio) (F259) |
+| `QuotaBytes` | entier | quota en octets, au moins 1 ; « aucun quota » s'écrit `null`, jamais 0 |
 | `ThumbnailSize` | entier | taille en octets, 1 à 262 144 (256 Kio) |
 | `PixelSize` | entier | 1 à 32 767 |
 | `ImageFormat` | chaîne | `"png"`, `"jpeg"`, `"webp"` ou `"gif"` (F239) |
@@ -601,12 +603,12 @@ Types composés :
 
 - **`FileKind`** : `{"type": "file"}` ou `{"type": "image", "format": <ImageFormat>, "width": <PixelSize>, "height": <PixelSize>}`. Déclaré par le client qui envoie ; le serveur le garde et le rend tel quel, sans ouvrir le fichier. Un client ne s'y fie que pour réserver la place d'une miniature.
 - **`Attachment`** : `{"id": <FileId>, "name": <FileName>, "size": <FileSize>, "kind": <FileKind>}`. Une image a toujours une miniature, un autre fichier jamais.
-- **`ChatMessage`** gagne `attachments: [<Attachment>…]` (0 à 5, dans l'ordre d'envoi), et `body` devient `<MessageBody>` ou `null` : `null` seulement s'il y a au moins un fichier (F30). Une trame qui porte un message sans texte ni fichier est invalide.
-- **`Reply`** (`available`) : `body` devient `<MessageBody>` ou `null`, et gagne `attachment: <FileName> | null`, le nom du premier fichier du message cité (F193).
+- **`ChatMessage`** gagne `attachments: [<Attachment>…]` (0 à 5, sans doublon, dans l'ordre d'envoi), et `body` devient `<MessageBody>` ou `null` : `null` seulement s'il y a au moins un fichier (F30). Une trame qui porte un message sans texte ni fichier est invalide.
+- **`Reply`** (`available`) : `body` devient `<MessageBody>` ou `null`, et gagne `attachment: <FileName> | null`, le nom du premier fichier du message cité (F193) ; au moins l'un des deux n'est pas `null`.
 - **`ChannelInfo`** gagne `files: <FilePolicy>`, `keep_files: <Retention>` et `keep_messages: <Retention>`.
 - **`UploadTarget`** : `{"kind": "channel", "channel_id"}` (pièce jointe d'un futur message de ce canal) ou `{"kind": "gif_library"}` (import par un admin, F251).
 - **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. `thumbnail_size` est donné si et seulement si `kind` est une image.
-- **`FileLimits`** : `{"max_file_bytes": <FileSize>}`.
+- **`FileLimits`** : `{"max_file_bytes": <MaxFileSize>}`.
 - **`GifItem`** : `{"id": <GifId>, "name": <GifName>, "size": <FileSize>, "width": <PixelSize>, "height": <PixelSize>}`.
 - **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null}` (au moins un des deux à 80 ou plus, F260).
 - **`ChannelStorage`** : `{"channel_id", "messages", "files", "bytes"}`.
@@ -617,7 +619,7 @@ Types composés :
 
 `welcome` gagne `file_token: <FileToken>`.
 
-Constantes : `MAX_ATTACHMENTS = 5` (F234), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `STORAGE_ALERT_PERCENT = 80` (F260), `MAX_STORAGE_CHANNELS = 200`.
+Constantes : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `STORAGE_ALERT_PERCENT = 80` (F260), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
 
 ### Transport HTTP (F229, F230)
 
@@ -649,7 +651,7 @@ Règles :
 | S → C | `upload_ready` | `request_id`, `upload_id` | réponse, juste après l'`ack` : le client peut envoyer les octets par HTTP |
 | C → S | `cancel_upload` | `upload_id` | abandonne un envoi ; ce qui a été reçu est effacé. Envoi inconnu : accepté sans effet |
 | C → S | `send_message` | gagne `attachments: [<UploadId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` s'il y en a | les envois deviennent les fichiers du message, dans cet ordre |
-| C → S | `edit_message` | gagne `remove_attachments: [<FileId>…]` (omis = aucun) ; `body` peut être `null` | retire des fichiers du message (F238) |
+| C → S | `edit_message` | gagne `remove_attachments: [<FileId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` | retire des fichiers du message (F238) |
 
 Règles :
 
@@ -669,7 +671,7 @@ Réservés aux admins (`forbidden` sinon).
 | --- | --- | --- | --- |
 | C → S | `set_channel_files` | `channel_id`, `files: <FilePolicy>` | `layout_changed` |
 | C → S | `set_channel_retention` | `channel_id`, `keep_files: <Retention>`, `keep_messages: <Retention>` | `layout_changed` ; la rétention s'applique aussitôt (voir « Nettoyage ») |
-| C → S | `set_storage_limits` | `max_file_bytes: <FileSize>`, `total_quota_bytes` (entier ≥ 1 ou `null`), `member_quota_bytes` (entier ≥ 1 ou `null`) | `file_limits_changed` diffusé à tous |
+| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null` | `file_limits_changed` diffusé à tous |
 | C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
 | S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
 | S → C | `gif_library_changed` | `state` | remplace `gif_library` du `welcome` |
@@ -738,7 +740,7 @@ Règles :
 | `code` | Champs | Sens |
 | --- | --- | --- |
 | `files_not_allowed` | | le canal n'accepte pas de fichier de cet utilisateur (F236) |
-| `file_too_large` | `max_bytes` | fichier au-dessus de la taille maximale (F234) |
+| `file_too_large` | `max_bytes: <MaxFileSize>` | fichier au-dessus de la taille maximale (F234) |
 | `storage_quota_reached` | `scope: <QuotaScope>` | quota total ou quota du membre atteint (F259) |
 | `too_many_uploads` | | 10 envois déjà en attente pour cette session |
 | `unknown_upload` | | envoi inconnu, d'une autre session, d'une autre cible, ou déjà effacé |
@@ -748,7 +750,7 @@ Règles :
 
 ### Ordre de livraison
 
-- **T77** : version 6 ; tous les types, messages et erreurs de cette section sont dans `crates/protocol`. Le serveur rend `file_token`, `file_limits`, `gif_library` (`enabled`), `storage_alert` (`none`), `attachments` (toujours vide) et les champs de `ChannelInfo` à leur valeur par défaut ; toutes les requêtes nouvelles répondent `invalid_state`. Les clients les ignorent.
+- **T77** (fait) : version 6 ; tous les types, messages et erreurs de cette section sont dans `crates/protocol`. Le serveur rend `file_token`, `file_limits`, `gif_library` (`enabled`), `storage_alert` (`none`), `attachments` (toujours vide) et les champs de `ChannelInfo` à leur valeur par défaut ; toutes les requêtes nouvelles répondent `invalid_state`, comme `send_message` avec des `attachments` et `edit_message` avec des `remove_attachments` ou un `body` à `null`. Les clients ignorent les nouveaux messages du serveur et n'envoient aucune requête nouvelle.
 - **T78** : transport HTTP, `begin_upload` (cible `channel`), `cancel_upload`, pièces jointes de `send_message` et `edit_message`, téléchargements, `set_channel_files`, taille maximale par défaut, noms de fichiers dans la recherche.
 - **T80** : `set_channel_retention`, `set_storage_limits`, quotas, `fetch_storage`, nettoyages, rétention, alerte.
 - **T82** : banque de GIF (`fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library`, cible `gif_library`, routes `/gifs/`).

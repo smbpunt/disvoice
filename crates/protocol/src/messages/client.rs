@@ -2,9 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::file_requests::FileRequest;
 use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::config::{ConfigText, DeletionPolicy};
+use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{
@@ -15,21 +17,9 @@ use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, SearchQuery, ServerName,
     ServerPassword, SessionDescription,
 };
-use crate::types::values::{BanDuration, Bitrate, Position, RequestId};
+use crate::types::upload::FileIds;
+use crate::types::values::{BanDuration, Bitrate, Position};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
-
-/// Frame sent by the client: a request number and the message.
-///
-/// In JSON, the message fields are flattened next to `request_id`:
-/// `{"request_id":1,"type":"leave_voice"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ClientFrame {
-    /// Number chosen by the client, returned in the error if any.
-    pub request_id: RequestId,
-    /// The message proper.
-    #[serde(flatten)]
-    pub message: ClientMessage,
-}
 
 /// Message from the client to the server, tagged by the `type` field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -233,22 +223,29 @@ pub enum ClientMessage {
     UnwatchShare,
 
     // --- Chat ---
-    /// Sends a message in a channel (F30).
+    /// Sends a message in a channel (F30, F234).
     SendMessage {
         /// Targeted channel.
         channel_id: ChannelId,
-        /// Text as written.
-        body: MessageBody,
+        /// Text as written and uploads that become its files: in JSON,
+        /// the fields `body` and `attachments`.
+        #[serde(flatten)]
+        content: OutgoingContent,
         /// Message it replies to (F211); `null` or absent: none.
         #[serde(default)]
         reply_to: Option<MessageId>,
     },
-    /// Edits one of one's messages (F33).
+    /// Edits one of one's messages (F33, F238).
     EditMessage {
         /// Targeted message.
         message_id: MessageId,
-        /// New text.
-        body: MessageBody,
+        /// New text; `null`: the message keeps only its files. The field
+        /// is required: an absent `body` is refused, not read as `null`.
+        #[serde(deserialize_with = "Option::deserialize")]
+        body: Option<MessageBody>,
+        /// Files removed from the message; absent: none.
+        #[serde(default)]
+        remove_attachments: FileIds,
     },
     /// Deletes a message: one's own, or any for an admin (F33, F34).
     DeleteMessage {
@@ -381,4 +378,10 @@ pub enum ClientMessage {
         /// Deletions accepted or not (F89).
         deletions: DeletionPolicy,
     },
+
+    // --- Protocol 6: files, GIF library, storage (F233 to F260) ---
+    /// Requests of protocol 6, in their own module; in JSON, tagged by
+    /// `type` like the others.
+    #[serde(untagged)]
+    Files(FileRequest),
 }

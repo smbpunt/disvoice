@@ -60,7 +60,7 @@ impl MemoryStore {
             message_id: quoted.id,
             author_id: quoted.author_id,
             author_nickname: self.nickname_of(quoted.author_id)?,
-            body: quoted.body.clone(),
+            content: disvoice_protocol::QuotedContent::text(quoted.body.clone()),
         })
     }
 
@@ -70,7 +70,7 @@ impl MemoryStore {
             channel_id: stored.channel_id,
             author_id: stored.author_id,
             author_nickname: self.nickname_of(stored.author_id)?,
-            body: stored.body.clone(),
+            content: disvoice_protocol::MessageContent::text(stored.body.clone()),
             created_at: stored.created_at,
             edited_at: stored.edited_at,
             mentions: stored.mentions.clone(),

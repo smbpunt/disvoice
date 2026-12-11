@@ -29,7 +29,7 @@ fn quoting(message: &ChatMessage) -> Reply {
         message_id: message.id,
         author_id: message.author_id,
         author_nickname: message.author_nickname.clone(),
-        body: message.body.clone(),
+        content: disvoice_protocol::QuotedContent::of(&message.content),
     }
 }
 

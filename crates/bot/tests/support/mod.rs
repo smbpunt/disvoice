@@ -188,7 +188,7 @@ impl Bench {
         self.admin
             .send(ClientMessage::SendMessage {
                 channel_id: channel,
-                body,
+                content: disvoice_protocol::OutgoingContent::text(body),
                 reply_to: None,
             })
             .await
@@ -215,7 +215,7 @@ impl Bench {
         let mut seen = Vec::new();
         loop {
             let (change, message) = self.bot_message().await;
-            let finished = done(message.body.as_str());
+            let finished = done(message.content.body_text());
             seen.push((change, message));
             if finished {
                 return seen;

@@ -7,7 +7,7 @@ fn message(id: u64, author: u64) -> ChatMessage {
         channel_id: ChannelId::new(1).unwrap(),
         author_id: UserId::new(author).unwrap(),
         author_nickname: Nickname::new("auteur").unwrap(),
-        body: MessageBody::new("texte").unwrap(),
+        content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
         mentions: disvoice_protocol::MentionSet::none(),
@@ -136,10 +136,10 @@ fn a_mention_received_while_detached_keeps_its_text() {
     chat.created(mention.clone(), me());
     assert_eq!(chat.window().get(mention.id), None);
     assert_eq!(chat.last_mention(), Some(&mention));
-    mention.body = MessageBody::new("corrigé").unwrap();
+    mention.content = disvoice_protocol::MessageContent::text(MessageBody::new("corrigé").unwrap());
     chat.edited(mention.clone(), me());
     assert_eq!(
-        chat.last_mention().map(|known| known.body.as_str()),
+        chat.last_mention().map(|known| known.content.body_text()),
         Some("corrigé")
     );
     let mut older = message(80, 2);

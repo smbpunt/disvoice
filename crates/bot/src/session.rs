@@ -12,7 +12,8 @@ use disvoice_client_core::{
     ServerState,
 };
 use disvoice_protocol::{
-    ChannelId, ClientMessage, MessageBody, MessageId, PublicKey, ServerMessage,
+    ChannelId, ClientMessage, FileIds, MessageBody, MessageId, OutgoingContent, PublicKey,
+    ServerMessage,
 };
 use serde_json::Value;
 use tokio::time::Instant;
@@ -83,7 +84,7 @@ impl Session {
         let body = self.body(text)?;
         let message = ClientMessage::SendMessage {
             channel_id: self.channel,
-            body: body.clone(),
+            content: OutgoingContent::text(body.clone()),
             reply_to: None,
         };
         // The echo may arrive before the `ack`: it is looked for in what is
@@ -105,8 +106,12 @@ impl Session {
     /// Replaces the text of a bot message.
     pub(crate) async fn edit(&mut self, message_id: MessageId, text: &str) {
         if let Some(body) = self.body(text) {
-            self.request(ClientMessage::EditMessage { message_id, body })
-                .await;
+            self.request(ClientMessage::EditMessage {
+                message_id,
+                body: Some(body),
+                remove_attachments: FileIds::default(),
+            })
+            .await;
         }
     }
 
@@ -186,7 +191,7 @@ impl Session {
                     ServerEventKind::Message(ServerMessage::MessageCreated { message })
                         if message.author_id == me
                             && message.channel_id == self.channel
-                            && message.body == *body =>
+                            && message.content.body() == Some(body) =>
                     {
                         Some(message.id)
                     }

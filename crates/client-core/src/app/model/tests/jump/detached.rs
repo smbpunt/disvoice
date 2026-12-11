@@ -155,7 +155,7 @@ fn sending_while_detached_returns_to_the_latest_messages() {
         Some((channel(ANNONCES), HistoryAnchor::Latest))
     );
     let mut own = message(201, ANNONCES, ME);
-    own.body = MessageBody::new("salut").unwrap();
+    own.content = disvoice_protocol::MessageContent::text(MessageBody::new("salut").unwrap());
     harness.message(
         SERVER,
         ServerMessage::MessageCreated {
@@ -278,7 +278,7 @@ fn the_next_page_after_a_deleted_message_is_kept() {
 fn edits_and_deletions_inside_a_detached_thread() {
     let mut harness = detached();
     let mut edited = message(40, ANNONCES, BOB);
-    edited.body = MessageBody::new("corrigé").unwrap();
+    edited.content = disvoice_protocol::MessageContent::text(MessageBody::new("corrigé").unwrap());
     edited.edited_at = Some(disvoice_protocol::Timestamp(1));
     harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
     let view = chat(&harness);

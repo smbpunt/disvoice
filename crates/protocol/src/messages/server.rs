@@ -3,17 +3,23 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
+use crate::messages::gifs::GifPage;
+use crate::messages::storage::{CleanupReport, StorageReport};
 use crate::types::binary::{Challenge, ConfigRevision};
 use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
 use crate::types::config::{ConfigChange, ConfigText};
 use crate::types::emoji::Emoji;
-use crate::types::ids::{ChannelId, MessageId, UserId};
+use crate::types::files::FileLimits;
+use crate::types::gifs::GifLibraryState;
+use crate::types::ids::{ChannelId, MessageId, UploadId, UserId};
 use crate::types::model::{
     CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
     ServerAccess, ServerSnapshot, SpeakingState,
 };
 use crate::types::share::{ShareInfo, ShareStopReason, VideoBitrate};
+use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
+use crate::types::token::FileToken;
 use crate::types::values::{Bitrate, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
@@ -41,6 +47,8 @@ pub enum ServerMessage {
         role: Role,
         /// State of the server.
         server: ServerSnapshot,
+        /// Token of the HTTP file requests of this session (F230).
+        file_token: FileToken,
     },
     /// Request succeeded. Sent for every request accepted after `welcome`;
     /// the events it triggers may arrive before or after.
@@ -324,6 +332,45 @@ pub enum ServerMessage {
         messages: Vec<ChatMessage>,
         /// Are there older results left?
         state: HistoryState,
+    },
+
+    // --- Files, GIF library and storage (F233 to F260) ---
+    /// The upload is accepted, right after the `ack` of `begin_upload`: the
+    /// client can send the bytes over HTTP.
+    UploadReady {
+        /// Answered request.
+        request_id: RequestId,
+        /// Upload.
+        upload_id: UploadId,
+    },
+    /// Page of GIFs, right after the `ack` of `fetch_gifs`.
+    Gifs(GifPage),
+    /// The limits of the files changed, sent to everyone.
+    FileLimitsChanged {
+        /// New limits.
+        limits: FileLimits,
+    },
+    /// The GIF library was enabled or disabled, sent to everyone.
+    GifLibraryChanged {
+        /// New state.
+        state: GifLibraryState,
+    },
+    /// View of the storage, right after the `ack` of `fetch_storage`.
+    Storage(StorageReport),
+    /// What a cleanup would remove, in answer to `plan_cleanup`.
+    CleanupPlan(CleanupReport),
+    /// What a cleanup removed, in answer to `apply_cleanup`.
+    CleanupApplied(CleanupReport),
+    /// Many messages or files of the channel were removed: the client
+    /// reloads what it shows of it, pinned and results included.
+    HistoryReset {
+        /// Channel.
+        channel_id: ChannelId,
+    },
+    /// The storage alert changed, sent to connected admins (F260).
+    StorageAlert {
+        /// New alert.
+        alert: StorageAlert,
     },
 
     // --- Configuration (to the requester only) ---
