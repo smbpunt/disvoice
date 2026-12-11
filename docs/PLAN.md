@@ -46,9 +46,9 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T79 (préparation des images), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`** : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**En cours** : étape 50. T79 est faite. T78 (serveur : transport et fichiers des messages) est en correction après relecture, premier renvoi, dans le worktree `.claude/worktrees/agent-a31d0f8280e15d55e`, sans commit.
+**En cours** : étape 51, T80 (serveur : quotas, stockage, nettoyage, rétention) et T81 (client : envoyer et télécharger). T87 (RS5 à RS7) est lancée en avance, elle ne dépend de rien.
 
 **Reste aussi à Bastien** (rien de cela ne bloque la V1.6) :
 
@@ -205,12 +205,14 @@ T77 est faite : voir [v1.6/historique.md](v1.6/historique.md).
 
 ### Étape 50 — Transport et fichiers des messages (2 agents)
 
-- [ ] **T78** — Serveur : transport HTTP et fichiers des messages. F229 à F234, F236, F238, F245 (côté serveur).
-  - **Fichiers** : `crates/server/` : `net/` (aiguillage, `net/http/`), `files/` (disque, envois, quota sans limites réglables), `chat/` (pièces jointes dans l'écriture, les pages, la suppression, l'index), `rights.rs`, `hub/`, `layout/` et `config/` (champ `files` du canal), migration `0009` ; `docs/PROTOCOL.md`.
-  - **Contenu** : piste retenue par T76 ; `begin_upload` (cible `channel`), `cancel_upload`, `PUT` et `GET` au fil de l'eau, jeton de session, envois effacés à 10 minutes et à la fermeture ; `send_message.attachments`, `edit_message.remove_attachments`, effacement du disque à la suppression d'un message ou d'un canal ; `attachments` dans toutes les pages (comptés dans `MAX_PAGE_BYTES`) ; `set_channel_files` et le champ du fichier ; taille maximale par défaut ; noms de fichiers cherchés.
-  - **Tests** (vrai serveur) : envoyer puis télécharger, contenu identique ; sans jeton, jeton d'une session fermée ; fichier d'un canal réservé demandé par un membre, d'un message sous le plancher, par un invité : `404` identique à un fichier inconnu ; taille juste au-dessous et juste au-dessus ; corps plus long et plus court qu'annoncé ; 5 fichiers acceptés, 6 refusés ; envoi d'une autre session, d'un autre canal, incomplet ; canal « admins » et « personne » ; fichier retiré par son auteur, par un autre, dernier fichier d'un message sans texte ; message supprimé : fichier absent du disque ; deux messages portant le même contenu, l'un supprimé : l'autre se télécharge toujours ; envoi abandonné effacé (horloge de test) ; 11ᵉ envoi en attente ; recherche par nom de fichier, droits compris ; en-tête trop long, méthode inconnue, corps muet ; WebSocket toujours servi sur le même port.
-  - **Refusé si** : un corps gardé en mémoire ; un `GET` qui ne relit pas les droits ; un chemin de disque construit depuis un nom reçu.
-  - **Dépend de** : T76, T77.
+T78 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T80, T81 et T82 :
+
+- Le délai sans progression d'un transfert (30 s) se règle en test par `ServerOptions::transfer_idle_timeout`.
+- `BlobStore` n'a pas encore de méthode « place libre » : T80 l'ajoute (vrai disque et version mémoire). `Files` et `Context` tiennent un `DiskBlobs` concret ; le cycle de vie (`sweep`, `settle`, `start`) est générique sur le trait.
+- Un `PUT` est refusé dans cet ordre : chemin, jeton (`401`), place (`503`), longueur absente (`411`), envoi inconnu ou expiré (`404`), partie reçue ou en cours (`409`), longueur différente (`413`).
+- Le ramassage des fichiers que plus rien ne référence passe par une seule porte (`files/lifecycle.rs`) : un nettoyage ou la rétention (T80) l'appellent, ils n'effacent pas eux-mêmes.
+- La signature GIF n'est pas lue (T82). La taille maximale n'est pas réglable (T80).
+
 T79 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T81 :
 
 - La préparation est dans `client-core/src/files/` (`picture.rs`, `encode.rs`, `thumbnail.rs`, `attach.rs`, `name.rs`), derrière la feature `files` de `client-core`, que `share` active : T81 y ajoute le transport.

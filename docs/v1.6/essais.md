@@ -31,3 +31,8 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T79.1** — Joindre une vraie photo de téléphone prise en portrait : elle s'affiche droite, et le fichier téléchargé de l'autre côté n'a plus ni EXIF ni position GPS (`exiftool`).
 - [ ] **T79.2** — Joindre une image de 8 000 px de côté : mémoire du client avant, pendant la préparation et 3 s après (Moniteur d'activité).
 - [ ] **T79.3** — Joindre un WebP photo de quelques Mo : taille et format du fichier envoyé.
+
+### T78 — transport des fichiers (serveur)
+
+- [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
+- [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.

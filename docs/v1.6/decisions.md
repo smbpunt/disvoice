@@ -253,3 +253,20 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **Fichier ajouté en modifiant un message** : refusé, « On ne peut pas ajouter de fichier en modifiant un message. »
 - **Textes nouveaux** : « Fichier vide : il n'est pas joint. », « Ce fichier est déjà joint. », « Impossible de lire « … ». », « Préparation… », « Retirer ». Tailles en unités de 1 024 (« 10 Mo », « 1,5 Ko »).
 - **Laissé tel quel** : une préparation n'est pas annulée quand son fichier est retiré (son résultat est jeté) ; les fichiers joints restent en mémoire tant que le brouillon existe, sans plafond global ; un décodeur qui panique donne « Impossible de lire ».
+
+### T78 — transport et fichiers des messages
+
+**Dépendances** de `disvoice-server`, celles de T76 : `hyper` 1.13 (`http1`, `server`, sans features par défaut), `hyper-util` 0.1 (`tokio`), `http-body-util` 0.1, et `fs` dans les features de `tokio`.
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Jeton refusé = tentative ratée** (déjà noté pour T76) : au 6ᵉ refus en une minute, l'adresse est bloquée 60 s, WebSocket compris. Cas gênant relevé à la relecture : une session tombe pendant que le client charge des miniatures ; cinq `GET` avec l'ancien jeton reçoivent `401`, et la reconnexion est refusée pendant 60 s, pour tous les clients derrière la même adresse. T81 et T83 doivent arrêter leurs transferts dès que la session tombe ; le choix lui-même reste à valider.
+- **Octets en trop d'un `PUT`** : `hyper` lit exactement la longueur annoncée, la suite est lue comme une requête suivante (le plus souvent `400`). Rien de trop n'est gardé. F233 dit « coupé ».
+- **Refus d'un `PUT`**, dans l'ordre : `401`, `503`, `411`, `404`, `409` (partie déjà reçue ou en cours), `413`. `404` pour la miniature d'un fichier qui n'en a pas. L'en-tête `Range` est ignoré.
+- **Transfert coupé** : session fermée, 30 s sans octet (envoi comme téléchargement), `cancel_upload`. La connexion est fermée sans réponse, ce qui était reçu est effacé.
+- **10 minutes d'un envoi** : comptées depuis `begin_upload`, relues à chaque usage ; balayage toutes les 60 s et à chaque `begin_upload`.
+- **Message sans texte** : stocké avec un texte vide, pour ne pas reconstruire la table des messages.
+- **Disque** : `fsync` du fichier avant le renommage, et du dossier après (Unix). Au démarrage, un fichier inconnu de la base est effacé, un fichier de la base absent du disque est journalisé.
+- **Ramassage en échec** après une modification déjà enregistrée : journalisé, repris au ramassage suivant ou au démarrage ; le changement est diffusé quand même.
+- **Fichier de configuration** : `files` est toujours écrit, même à sa valeur par défaut.
+- **`BlobStore`** : le cycle de vie est générique sur le trait et testé en mémoire ; le contexte du serveur tient le disque concret.
