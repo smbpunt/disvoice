@@ -361,8 +361,7 @@ Limites connues, bornées, laissées en l'état :
 - **Banque de GIF hors du quota par membre (F253, T82)** : c'est la spec, et c'est fait ainsi. Conséquence : un membre envoie un gros fichier annoncé GIF (seuls 6 octets sont lus) dans un canal ouvert, puis supprime son message ; son usage revient à zéro, le contenu reste dans la banque, hors rétention et hors nettoyage, et il peut recommencer. Avec un quota total, il le remplit seul. Choix : laisser ainsi (un admin retire les GIF) ; plafonner la banque ; ou compter l'entrée automatique à son auteur.
 - **Banque désactivée (F252, T82)** : la spec dit qu'un admin « peut encore en retirer ». Le protocole refuse alors `fetch_gifs` à tous et `/gifs/` répond `404` : l'admin ne peut ni lister ni voir ce qu'il retirerait. Le code suit le protocole. Choix : laisser les admins lister une banque désactivée (changement de protocole) ; ou retirer cette phrase de F252.
 
-## T86 — à trancher par Bastien (14/12/2026)
+## T86 — tranché par Bastien (14/12/2026)
 
-T86 est BLOQUÉE après deux renvois en correction. Un point attend une décision :
-
-- **Vider un canal par le bot** : le code de confirmation et le « confirmer CODE » sont eux-mêmes des messages du canal du bot, donc une recomparaison stricte du plan ne peut jamais aboutir. L'état laissé ne recompare plus rien pour « vider un canal (messages) » : tout ce qui s'y trouve à la confirmation part, et le résultat dit ce qui est parti. Des fichiers postés entre le code et la confirmation partent donc sans avoir été montrés. Autre règle possible : tolérer la hausse du nombre de messages, redemander un code si le nombre de fichiers ou d'octets a changé. Les nettoyages de fichiers (canal, plus de N jours, un fichier) restent recomparés strictement.
+- **Vider un canal par le bot** : pas de recomptage à la confirmation. Tout ce qui est dans le canal au moment où l'admin confirme part, et le résultat dit ce qui est parti. La garde est la durée de vie du code : **2 minutes par défaut** (`limits.confirmation_minutes`, 5 auparavant) ; passé ce délai, le code ne fait plus rien et il faut redemander l'action. Les nettoyages de fichiers (canal, plus de N jours, un fichier) restent recomparés strictement.
+- T86, BLOQUÉE après deux renvois en correction, est relancée sur cette décision.

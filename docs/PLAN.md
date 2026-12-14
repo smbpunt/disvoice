@@ -50,15 +50,9 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T83 fusionnée le 14/12/2026** (deux renvois en correction, voir [v1.6/historique.md](v1.6/historique.md)). T84 et T85 sont lançables.
 
-**T86 — BLOQUÉE le 14/12/2026 : refusée à la vérification après deux renvois en correction.** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), **rien de commité, à ne pas retirer**. T88 en dépend : BLOQUÉE aussi. État laissé, vérifié par le chef d'orchestre : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 473 réussis, 0 échec, 1 ignoré. Deux relectures indépendantes : aucun chemin où un nettoyage part sans `allow_deletions` (MCP) ou sans code de confirmation (bot). Les 9 points du premier renvoi et les points du second (canal du bot confirmable, étape de CI « pas de transfert de fichier dans le bot et le MCP », noms cités et nettoyés, textes sans consigne pour le modèle) sont faits. Il reste :
+**T86 — relancée le 14/12/2026 sur décision de Bastien** (elle était BLOQUÉE après deux renvois). Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), rien de commité, à ne pas retirer avant sa fusion. Tranché : pas de recomptage pour « vider un canal », code de confirmation valable 2 minutes par défaut ([v1.6/decisions.md](v1.6/decisions.md)). Reste à faire par un agent Opus neuf : défaut de `limits.confirmation_minutes` à 2 ; identifiant `null` lu comme absent (`admin_tools/arguments.rs`) avec son test ; phrase « le LLM ne voit pas le code » (`docs/BOT.md`, `SYSTEM_PROMPT`) ; renvoi de `docs/BOT.md` au bon fichier de test. Puis vérification, fusion, CI (l'étape de CI « pas de transfert de fichier dans le bot et le MCP » n'a jamais tourné).
 
-1. Régression : un identifiant `null` (`channel_id`, `file_id`) est refusé alors que le schéma publié dit `["integer", "null"]` (`crates/client-core/src/admin_tools/arguments.rs`, les `deserialize_with` passent par `Value::as_u64()`). À lire comme absent ; test avec `null`.
-2. **À trancher par Bastien** ([v1.6/decisions.md](v1.6/decisions.md)) : « vider un canal » par le bot n'est plus recomparé à la confirmation (`crates/bot/src/confirm.rs`). Des fichiers postés entre le code et la confirmation partent sans avoir été montrés. Règle plus étroite possible : tolérer la hausse du nombre de messages, redemander un code si le nombre de fichiers ou d'octets a changé.
-3. Mineurs : phrase « le LLM ne voit pas le code » fausse au tour suivant (`docs/BOT.md`, `SYSTEM_PROMPT`) ; `docs/BOT.md` renvoie au mauvais fichier de test ; `heard_event` fait 58 lignes (table exhaustive sans `_ =>`) ; `crates/client-core/tests/admin_tools.rs` modifié hors liste (assertions sur les pseudos cités, conséquence voulue) ; l'étape de CI ajoutée n'a jamais tourné en CI.
-
-Reprise de T86 : sur décision de Bastien seulement (un agent Opus neuf dans ce worktree, points 1 à 3), puis vérification, fusion, CI.
-
-**Ensuite** : T84 (onglet GIF ; mesure de mémoire) et T85 (stockage dans le client), en parallèle. T88 (recette, version `0.6.0-beta.1`, tag) attend T86.
+**Ensuite** : T84 (onglet GIF ; mesure de mémoire) et T85 (stockage dans le client), en parallèle. T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
