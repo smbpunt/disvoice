@@ -10,7 +10,7 @@ La V1.5 est dans [v1.5/plan.md](../v1.5/plan.md).
 
 ### Reprise — état au 14/12/2026
 
-**T74 à T88 sont faites.** Version `0.6.0-beta.1` dans `Cargo.toml` ; le tag `v0.6.0-beta.1` est posé par le chef d'orchestre après la CI verte de la fusion de T88. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
+**T74 à T88 sont faites.** Version `0.6.0-beta.1` dans `Cargo.toml` ; le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
 
 **Reste à Bastien** :
 
