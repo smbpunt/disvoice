@@ -16,7 +16,7 @@ use tokio_rustls::TlsAcceptor;
 
 use super::*;
 use crate::address::ServerAddress;
-use crate::files::transfer::{Content, Progress, UploadPart, save};
+use crate::files::transfer::{Content, Progress, Remote, UploadPart, save};
 use crate::fingerprint::Fingerprint;
 use crate::servers::FileAccess;
 use crate::servers::files::SessionHold;
@@ -116,7 +116,7 @@ async fn fetch(
     folder: &Path,
 ) -> Result<super::super::Saved, TransferError> {
     let incoming = transport()
-        .download(at, FileId::new(1).unwrap(), size)
+        .download(at, Remote::File(FileId::new(1).unwrap()), size)
         .await?;
     save(
         folder.to_path_buf(),
@@ -136,7 +136,7 @@ async fn a_certificate_other_than_the_pinned_one_is_refused() {
     let refused = transport()
         .download(
             access(server.local_addr(), other, &hold),
-            FileId::new(1).unwrap(),
+            Remote::File(FileId::new(1).unwrap()),
             1,
         )
         .await;
@@ -149,7 +149,7 @@ async fn a_certificate_other_than_the_pinned_one_is_refused() {
     let reached = transport()
         .download(
             access(server.local_addr(), fingerprint, &hold),
-            FileId::new(1).unwrap(),
+            Remote::File(FileId::new(1).unwrap()),
             1,
         )
         .await;
@@ -168,7 +168,7 @@ async fn a_silent_server_stalls_the_download_and_the_upload() {
     let silent = scripted(data.path(), Script::Silent).await;
     let hold = SessionHold::new();
     let at = access(silent, fingerprint, &hold);
-    let download = transport().download(at.clone(), FileId::new(1).unwrap(), 1);
+    let download = transport().download(at.clone(), Remote::File(FileId::new(1).unwrap()), 1);
     let failed = tokio::time::timeout(WAIT, download).await.unwrap();
     assert!(
         matches!(failed, Err(TransferError::Network(_))),
@@ -252,7 +252,10 @@ async fn a_thumbnail_announced_too_large_is_refused() {
     let large = scripted(data.path(), Script::Answer(announced, &[0; 16])).await;
     let hold = SessionHold::new();
     let error = transport()
-        .thumbnail(access(large, fingerprint, &hold), FileId::new(1).unwrap())
+        .thumbnail(
+            access(large, fingerprint, &hold),
+            Remote::File(FileId::new(1).unwrap()),
+        )
         .await
         .err()
         .unwrap();

@@ -9,7 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use disvoice_protocol::{FileName, FileSize};
+use disvoice_protocol::{FileName, FileSize, GifName, MAX_NAME_CHARS};
 use sha2::{Digest, Sha256};
 
 use super::encode::Conversion;
@@ -231,6 +231,21 @@ fn load_path(path: PathBuf, max: u64) -> Result<Loaded, LoadError> {
     let prepared = prepare(&bytes, max)?;
     drop(bytes);
     finish(prepared, || Ok(Body::Disk { path, size }), key)
+}
+
+/// Name of a GIF imported from `file`: its name without the last
+/// extension, cut to the length of a name (as the server names a GIF that
+/// enters by itself); "GIF" if nothing usable is left.
+#[cfg_attr(not(feature = "share"), allow(dead_code, reason = "imported by `app`"))]
+pub(crate) fn import_name(file: &str) -> Option<GifName> {
+    let stem = match file.rsplit_once('.') {
+        Some((stem, _)) if !stem.trim().is_empty() => stem,
+        Some(_) | None => file,
+    };
+    let cut: String = stem.trim().chars().take(MAX_NAME_CHARS).collect();
+    GifName::new(cut.trim())
+        .or_else(|_| GifName::new("GIF"))
+        .ok()
 }
 
 fn load_pasted(bytes: Vec<u8>, max: u64) -> Result<Loaded, LoadError> {

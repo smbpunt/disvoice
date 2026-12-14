@@ -26,8 +26,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
         Panel::Settings(settings) => Some(ModalView::Settings(Box::new(settings_view(
             model, settings,
         )))),
-        Panel::Admin(panel) => admin::view(panel, states, model.zone, model.lang())
-            .map(|view| ModalView::Admin(Box::new(view))),
+        Panel::Admin(panel) => {
+            admin::view(model, panel, states).map(|view| ModalView::Admin(Box::new(view)))
+        }
         Panel::Token(token) => Some(ModalView::AdminToken(token_view(token, model.lang()))),
         Panel::User(card) => user_view(model, *card, states).map(ModalView::User),
     }

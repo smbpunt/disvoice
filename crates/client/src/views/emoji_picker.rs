@@ -2,12 +2,13 @@
 //! search, the category tabs, then the grid of a single
 //! category or the bounded search results (fallback of T56), of which
 //! only the visible rows are drawn; or the text of the limit of
-//! 5 emojis per message (F209). A click outside the picker closes it.
+//! 5 emojis per message (F209); or the "GIF" tab (F250). A click outside
+//! the picker closes it.
 
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    CategoryTabView, EmojiCellView, EmojiPickerView, Field, Intent, PickerContent, ReactIntent,
+    EmojiCellView, EmojiPickerView, Field, GifTabView, Intent, PickerContent, ReactIntent,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -16,7 +17,8 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{floating_menu, keep_focus, raised};
+use super::gif_picker;
+use super::widgets::{error_text, floating_menu, keep_focus, raised};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -39,18 +41,24 @@ pub(crate) fn render(picker: &EmojiPickerView, ctx: &Ctx, cx: &App) -> impl Into
         // search.
         .on_mouse_down(MouseButton::Left, keep_focus)
         .child(ctx.input(Field::EmojiSearch, cx))
-        .child(tabs(&picker.tabs, ctx))
-        .child(content(&picker.content, t, ctx))
+        .child(tabs(picker, ctx))
+        .child(match &picker.gifs {
+            Some(gifs) => gif_picker::list(&gifs.list, ctx)
+                .children(error_text(gifs.error.as_ref(), t))
+                .into_any_element(),
+            None => content(&picker.content, t, ctx),
+        })
         .on_mouse_down_out(move |_, _, _| {
             intents.send(Intent::React(ReactIntent::ClosePicker));
         });
     floating_menu(body)
 }
 
-/// Tabs: the first emoji of each category, its name in a tooltip.
-fn tabs(list: &[CategoryTabView], ctx: &Ctx) -> Div {
+/// Tabs: the first emoji of each category, its name in a tooltip, then
+/// "GIF" where it is allowed (F250).
+fn tabs(picker: &EmojiPickerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let tabs = list.iter().map(|tab| {
+    let tabs = picker.tabs.iter().map(|tab| {
         let background = if tab.selected {
             t.color.selected
         } else {
@@ -88,6 +96,33 @@ fn tabs(list: &[CategoryTabView], ctx: &Ctx) -> Div {
         .border_color(t.color.divider)
         .pb(t.space.xs)
         .children(tabs)
+        .children(picker.gif_tab.as_ref().map(|tab| gif_tab(tab, ctx)))
+}
+
+/// "GIF" tab button.
+fn gif_tab(tab: &GifTabView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    let background = if tab.selected {
+        t.color.selected
+    } else {
+        t.color.transparent
+    };
+    div()
+        .id("emoji-tab-gif")
+        .flex()
+        .items_center()
+        .justify_center()
+        .h(t.emoji.cell)
+        .px(t.space.xs)
+        .rounded(t.radius.md)
+        .bg(background)
+        .text_size(t.text.sm)
+        .font_weight(t.weight.semibold)
+        .child(SharedString::from(tab.label.clone()))
+        .cursor_pointer()
+        .hover(|style| style.bg(t.color.hover))
+        .on_mouse_down(MouseButton::Left, keep_focus)
+        .on_click(ctx.intents.on_click_here(tab.intent.clone()))
 }
 
 fn content(content: &PickerContent, t: &Theme, ctx: &Ctx) -> AnyElement {

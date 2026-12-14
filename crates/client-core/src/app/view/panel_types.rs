@@ -344,6 +344,8 @@ pub struct AdminView {
     pub server_password: FieldView,
     /// Current access in full words.
     pub access: String,
+    /// "GIF" tab, when it is shown (F251, F252).
+    pub gifs: Option<super::gif_types::AdminGifsView>,
     /// "Storage" tab, when displayed (F255).
     pub storage: Option<super::StorageView>,
     /// Deletion shown before its confirmation (F256, F258).

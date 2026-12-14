@@ -4,13 +4,14 @@
 //! ones only). After each draw of the root, the model hears of them if
 //! they changed; it fetches the thumbnails it does not have. And the GIF under the pointer (F241),
 //! told to the model only once the pointer stayed on it a moment: a
-//! pointer passing over the thread fetches nothing.
+//! pointer passing over the thread fetches nothing. The GIFs of the
+//! library play the same way (F250).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use disvoice_client_core::app::{FileId, FilesIntent, Intent, PictureIntent};
+use disvoice_client_core::app::{FileId, FilesIntent, GifId, GifIntent, Intent, PictureIntent};
 use gpui::{App, Window};
 
 use crate::intents::Intents;
@@ -23,6 +24,12 @@ struct Seen {
     told: Vec<FileId>,
     /// GIF under the pointer, not yet told.
     pointed: Option<FileId>,
+    /// GIF of the library under the pointer, not yet told (F250).
+    pointed_gif: Option<GifId>,
+    /// GIFs of the library drawn by the current draw (picker or admin
+    /// list), and the last told.
+    drawn_gifs: Vec<GifId>,
+    told_gifs: Vec<GifId>,
 }
 
 /// How long the pointer stays on a GIF before it plays.
@@ -38,10 +45,18 @@ impl NearPictures {
         self.0.borrow_mut().drawn.push(file);
     }
 
+    /// The GIF list drew this GIF (F250).
+    pub(crate) fn saw_gif(&self, gif: &GifId) {
+        self.0.borrow_mut().drawn_gifs.push(gif.clone());
+    }
+
     /// Start of a draw of the root: once it is painted, the pictures it
     /// drew are told to the model if they changed.
     pub(crate) fn after_draw(&self, window: &mut Window, intents: &Intents) {
-        self.0.borrow_mut().drawn.clear();
+        let mut seen = self.0.borrow_mut();
+        seen.drawn.clear();
+        seen.drawn_gifs.clear();
+        drop(seen);
         let (seen, intents) = (self.clone(), intents.clone());
         window.on_next_frame(move |_, _| seen.tell(&intents));
     }
@@ -81,6 +96,34 @@ impl NearPictures {
         .detach();
     }
 
+    /// The pointer entered or left a GIF of the library: it plays once
+    /// the pointer stayed on it [`HOVER_DELAY`]; it stops when it leaves.
+    pub(crate) fn hover_gif(&self, gif: GifId, hovered: bool, intents: &Intents, cx: &mut App) {
+        if !hovered {
+            self.0
+                .borrow_mut()
+                .pointed_gif
+                .take_if(|pointed| *pointed == gif);
+            intents.send(Intent::Gifs(GifIntent::Unhover(gif)));
+            return;
+        }
+        self.0.borrow_mut().pointed_gif = Some(gif.clone());
+        let (seen, intents) = (self.clone(), intents.clone());
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(HOVER_DELAY).await;
+            let still = seen
+                .0
+                .borrow_mut()
+                .pointed_gif
+                .take_if(|pointed| *pointed == gif);
+            // The model plays it only if its list still shows it.
+            if still.is_some() {
+                intents.send(Intent::Gifs(GifIntent::Hover(gif)));
+            }
+        })
+        .detach();
+    }
+
     fn tell(&self, intents: &Intents) {
         let mut seen = self.0.borrow_mut();
         // Kept until the next draw: two callbacks of one frame agree.
@@ -90,6 +133,13 @@ impl NearPictures {
         if drawn != seen.told {
             seen.told = drawn.clone();
             send(intents, PictureIntent::Near(drawn));
+        }
+        let mut gifs = seen.drawn_gifs.clone();
+        gifs.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
+        gifs.dedup();
+        if gifs != seen.told_gifs {
+            seen.told_gifs = gifs.clone();
+            intents.send(Intent::Gifs(GifIntent::Near(gifs)));
         }
     }
 }

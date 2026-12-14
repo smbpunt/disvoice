@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{FileId, MAX_THUMBNAIL_BYTES};
+use disvoice_protocol::MAX_THUMBNAIL_BYTES;
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
 use http_body_util::BodyExt;
@@ -23,10 +23,7 @@ use tokio::task::JoinHandle;
 use tokio_rustls::TlsConnector;
 
 use super::body::{ChangedFile, UploadBody, upload_body};
-use super::{
-    Content, FileTransport, Incoming, Progress, TransferError, UploadPart, file_path,
-    thumbnail_path,
-};
+use super::{Content, FileTransport, Incoming, Progress, Remote, TransferError, UploadPart};
 use crate::servers::FileAccess;
 use crate::tls::client_config;
 
@@ -97,10 +94,10 @@ impl FileTransport for HttpTransport {
     fn download(
         &self,
         access: FileAccess,
-        file: FileId,
+        remote: Remote,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
-        get(access, file_path(file), self.stall, move |received| {
+        get(access, remote.path(), self.stall, move |received| {
             if received == size {
                 Ok(size)
             } else {
@@ -113,9 +110,9 @@ impl FileTransport for HttpTransport {
     fn thumbnail(
         &self,
         access: FileAccess,
-        file: FileId,
+        remote: Remote,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
-        get(access, thumbnail_path(file), self.stall, |received| {
+        get(access, remote.thumbnail_path(), self.stall, |received| {
             if received <= MAX_THUMBNAIL_BYTES {
                 Ok(received)
             } else {

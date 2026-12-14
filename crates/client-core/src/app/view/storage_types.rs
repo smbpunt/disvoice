@@ -64,7 +64,8 @@ impl StorageView {
             | Field::BanDuration
             | Field::FolderName
             | Field::EmojiSearch
-            | Field::Search => None,
+            | Field::Search
+            | Field::GifName => None,
         }
     }
 }

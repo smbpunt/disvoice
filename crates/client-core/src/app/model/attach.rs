@@ -104,11 +104,22 @@ impl Attached {
     }
 }
 
-/// File to read and prepare, for the draft of `place`.
+/// What a file is prepared for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrepareFor {
+    /// The draft of `place`, where it is file `id`.
+    Draft { place: Place, id: DraftFileId },
+    /// File `index` of an import into the GIF library (F251).
+    GifImport {
+        batch: crate::app::intent::SendId,
+        index: usize,
+    },
+}
+
+/// File to read and prepare.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PrepareRequest {
-    pub(crate) place: Place,
-    pub(crate) id: DraftFileId,
+    pub(crate) target: PrepareFor,
     pub(crate) source: Attachable,
     /// Server's limit at the time of the request, for the choice of the
     /// image's format.
@@ -130,7 +141,7 @@ pub(crate) enum PrepareFailure {
 }
 
 impl PrepareFailure {
-    fn unprepared(&self) -> Unprepared {
+    pub(crate) fn unprepared(&self) -> Unprepared {
         match self {
             Self::Load(LoadError::Empty) => Unprepared::Empty,
             Self::Load(LoadError::Oversized) => Unprepared::Oversized,
@@ -145,8 +156,7 @@ impl PrepareFailure {
 /// Outcome of a preparation, returned to the model.
 #[derive(Debug)]
 pub(crate) struct PreparedFile {
-    pub(crate) place: Place,
-    pub(crate) id: DraftFileId,
+    pub(crate) target: PrepareFor,
     /// Prepared file, or why not; the system's reason is logged, never
     /// shown.
     pub(crate) outcome: Result<Loaded, PrepareFailure>,
@@ -203,8 +213,7 @@ impl AppModel {
             };
             match begun {
                 Ok(()) => commands.push(Command::PrepareFile(Box::new(PrepareRequest {
-                    place,
-                    id,
+                    target: PrepareFor::Draft { place, id },
                     source,
                     max,
                 }))),
@@ -224,19 +233,31 @@ impl AppModel {
         }
     }
 
-    /// A file is prepared: ready in its draft, or out of it with the reason.
-    pub(crate) fn file_prepared(&mut self, done: PreparedFile, states: &dyn ServerStates) {
+    /// A file is prepared: ready in its draft, or out of it with the
+    /// reason; or a file of a GIF import goes on its way.
+    pub(crate) fn file_prepared(
+        &mut self,
+        done: PreparedFile,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let (place, id) = match done.target {
+            PrepareFor::Draft { place, id } => (place, id),
+            PrepareFor::GifImport { batch, index } => {
+                return self.import_prepared((batch, index), done.outcome);
+            }
+        };
         let limits = states
-            .state(done.place.0)
+            .state(place.0)
             .map(ServerState::file_limits)
             .unwrap_or_default();
-        let Some(list) = self.attached.lists.get_mut(&done.place) else {
-            return;
+        let Some(list) = self.attached.lists.get_mut(&place) else {
+            return Vec::new();
         };
         let outcome = done.outcome.map_err(|failure| failure.unprepared());
-        if let Err(refusal) = list.finish(done.id, outcome, limits) {
+        if let Err(refusal) = list.finish(id, outcome, limits) {
             self.refuse_file(&refusal);
         }
+        Vec::new()
     }
 
     fn refuse_file(&mut self, refusal: &AttachRefusal) {

@@ -15,6 +15,7 @@ pub(crate) mod bodies;
 mod chat;
 mod events;
 mod follow;
+pub(crate) mod gifs;
 mod home;
 mod identity;
 mod input;
@@ -55,8 +56,8 @@ use super::command::{Command, Origin};
 use super::composer::{Arrow, Composer};
 use super::field_text::Revisions;
 use super::focus::{Direction, FocusMove};
-use super::form::{AddServerForm, FormStage};
-use super::intent::Intent;
+use super::form::AddServerForm;
+use super::intent::{GifIntent, Intent};
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
@@ -257,6 +258,7 @@ impl AppModel {
                 | Intent::PlaceViewerWindow(_)
                 | Intent::SystemAppearance(_)
                 | Intent::ThreadScrolled(_)
+                | Intent::Gifs(GifIntent::Near(_))
         ) {
             self.server_menu = None;
             self.shelf.close_menu_unless(&intent);
@@ -378,6 +380,7 @@ impl AppModel {
             Intent::Search(action) => self.search_intent(action, states),
             Intent::MessageMenu(action) => self.message_menu_intent(action, states),
             Intent::Files(action) => self.files_intent(action, states),
+            Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),
         }
     }
@@ -386,13 +389,5 @@ impl AppModel {
     pub(crate) fn current(&self) -> Option<(ServerId, ChannelId)> {
         let slot = self.slot(self.selected()?)?;
         Some((slot.id, slot.channel?))
-    }
-
-    /// Server being added through the form.
-    fn form_server(&self) -> Option<ServerId> {
-        match &self.form.as_ref()?.stage {
-            FormStage::Connecting(server, _) => Some(*server),
-            FormStage::Editing | FormStage::Submitted => None,
-        }
     }
 }

@@ -354,6 +354,25 @@ Limites connues, bornées, laissées en l'état :
 - `PictureCache` (`crates/client`) n'a pas de test ; le code derrière la feature `measure` n'est vu ni par la CI ni par les tests.
 - **Mesure** : impossible pendant que Bastien utilise la machine (fenêtre recouverte non dessinée ; panneau flottant qui prend le clavier). À trancher : laisser la fenêtre visible le temps d'une mesure, ou s'en tenir aux essais à la main.
 
+### T84 — onglet GIF et gestion de la banque (client)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Envoi** : après l'accord du serveur, le sélecteur se ferme et la bande « Réponse à » est consommée ; le brouillon n'est pas touché. Refusé, tout reste.
+- **Recherche** : elle réutilise le champ du sélecteur (« Rechercher un GIF ») ; moins de deux caractères : rien n'est demandé. « Réessayer » repart de la première page.
+- **Onglet admin** : « Retirer » part sans confirmation ; pas de recherche ; pas d'animation au survol ; liste rechargée depuis la première page après un import, un renommage ou un retrait ; pas d'annulation d'un import en cours ; hauteur de liste fixe.
+- **Banque désactivée** : l'onglet admin ne montre que l'état et l'interrupteur (le serveur refuse `fetch_gifs` à tous, point déjà « à trancher » plus bas) ; un admin ne peut donc rien retirer.
+- **Import** : nom par défaut = nom du fichier sans extension, coupé à 64 caractères, « GIF » en secours ; un vrai GIF que le client ne sait pas préparer (trop lourd, trop de pixels) n'est pas envoyé et dit sa raison ; un fichier qui n'est pas une image part au serveur, qui répond `not_a_gif`.
+- **Miniatures** : les 24 premières sont demandées avec la page, puis seulement celles des GIF dessinés ; une miniature sortie de l'écran est rendue et redemandée à son retour.
+- **Hors ligne** : l'onglet reste ouvert sur « chargement ».
+
+Limites connues, laissées en l'état :
+
+- Une miniature en échec (même passager) reste « GIF indisponible » jusqu'à la reconnexion.
+- Pas de marge autour des lignes visibles : une ligne qui entre à l'écran est vide le temps d'un téléchargement ; à chaque frappe de recherche, 24 miniatures sont demandées puis une partie annulée.
+- Un `send_gif` en attente sur un serveur bloque l'envoi d'un GIF sur un autre ; si l'on change de canal avant l'accord, la bande « Réponse à » du canal d'origine reste.
+- Deux `match` gardent un « tout autre cas » (`i18n/gifs.rs` sur `TransferWhy`, `gifs/fetch.rs` sur `ServerMessage`), commentés.
+
 ### T85 — stockage, rétention, quotas, alerte (client)
 
 Choix faits là où la spec ne dit rien. **À valider par Bastien.**

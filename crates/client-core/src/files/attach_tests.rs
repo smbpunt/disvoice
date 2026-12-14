@@ -153,3 +153,20 @@ fn debug_shows_lengths_not_bytes() {
     let body = Body::Memory(Payload::new(vec![0xAB; 3]).unwrap_or_else(|error| panic!("{error}")));
     assert_eq!(format!("{body:?}"), "Memory(3 bytes)");
 }
+
+/// F251: a GIF imported takes the name of its file without the extension.
+#[test]
+fn an_imported_gif_is_named_after_its_file() {
+    let name = |file: &str| import_name(file).map(|name| name.as_str().to_owned());
+    assert_eq!(
+        name("chat qui danse.gif").as_deref(),
+        Some("chat qui danse")
+    );
+    assert_eq!(name(".gif").as_deref(), Some(".gif"));
+    assert_eq!(name("a.b.gif").as_deref(), Some("a.b"));
+    let long = format!("{}.gif", "x".repeat(100));
+    assert_eq!(
+        name(&long).map(|name| name.chars().count()),
+        Some(MAX_NAME_CHARS)
+    );
+}

@@ -22,6 +22,7 @@ mod share_exec;
 mod start;
 #[cfg(test)]
 mod tests;
+mod transfer_start;
 mod transfer_tasks;
 mod transfers;
 mod visit;
@@ -250,8 +251,7 @@ impl Engine {
                     Vec::new()
                 }
                 Some(done) = self.preparations.next() => {
-                    self.model.file_prepared(done, &self.manager);
-                    Vec::new()
+                    self.model.file_prepared(done, &self.manager)
                 }
                 Some(event) = self.transfers.next() => {
                     let commands = self.model.transfer_event(event, &self.manager);

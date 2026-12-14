@@ -44,6 +44,8 @@ pub enum Field {
     EmojiSearch,
     /// Chat header search bar (F220).
     Search,
+    /// Administration: new name of a GIF of the library (F251).
+    GifName,
     /// Storage: maximum size of a file typed (F259).
     StorageMaxFile,
     /// Storage: total quota of the server typed, empty for none (F259).
@@ -56,7 +58,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 21] = [
+    pub const ALL: [Field; 22] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -74,6 +76,7 @@ impl Field {
         Field::FolderName,
         Field::EmojiSearch,
         Field::Search,
+        Field::GifName,
         Field::StorageMaxFile,
         Field::StorageTotalQuota,
         Field::StorageMemberQuota,
@@ -89,9 +92,11 @@ impl Field {
             }
             Field::Composer => Some(MAX_MESSAGE_CHARS),
             Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
-            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
-                Some(MAX_NAME_CHARS)
-            }
+            Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::GifName => Some(MAX_NAME_CHARS),
             Field::BanDuration => Some(16),
             Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
@@ -124,6 +129,7 @@ impl Field {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
+            | Field::GifName
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
@@ -164,6 +170,7 @@ impl Field {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
+            | Field::GifName
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

@@ -33,6 +33,8 @@ pub(crate) struct Picker {
     pub(crate) place: (ServerId, ChannelId),
     pub(crate) target: PickerTarget,
     category: EmojiCategory,
+    /// "GIF" tab shown, in place of the emojis (F250).
+    gifs: bool,
     search: FieldText,
     /// Number of this opening: focus returns to the search at
     /// each opening, even on the same field.
@@ -51,6 +53,7 @@ impl Picker {
             place,
             target,
             category: EmojiCategory::Smileys,
+            gifs: false,
             opened: search.revision(),
             search,
         }
@@ -79,6 +82,28 @@ impl Picker {
     /// Tab chosen: the search is cleared.
     pub(crate) fn show(&mut self, category: EmojiCategory, revisions: &mut Revisions) {
         self.category = category;
+        self.gifs = false;
+        self.clear_search(revisions);
+    }
+
+    /// "GIF" tab chosen (F250): the search is cleared, and from now on
+    /// searches GIFs.
+    pub(crate) fn show_gifs(&mut self, revisions: &mut Revisions) {
+        self.gifs = true;
+        self.clear_search(revisions);
+    }
+
+    /// The "GIF" tab may no longer be shown: back to the emojis.
+    pub(crate) fn show_emojis(&mut self) {
+        self.gifs = false;
+    }
+
+    /// Is the "GIF" tab shown?
+    pub(crate) fn gifs(&self) -> bool {
+        self.gifs
+    }
+
+    fn clear_search(&mut self, revisions: &mut Revisions) {
         if !self.search.text().is_empty() {
             self.search.write("", revisions);
         }

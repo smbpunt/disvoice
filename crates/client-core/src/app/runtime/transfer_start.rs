@@ -1,0 +1,78 @@
+//! The engine's side of the transfers (F237, F243, F250): orders join the
+//! line, the waiting ones start where a server has a free place, and the
+//! uploads of a cancelled send are cancelled on the server too.
+
+use disvoice_protocol::{ClientMessage, FileRequest, UploadId};
+
+use super::transfers::Order;
+use crate::app::command::Purpose;
+use crate::app::model::gifs::pictures::GifFetchOrder;
+use crate::app::model::transfers::downloads::DownloadOrder;
+use crate::app::model::transfers::outbox::SendId;
+use crate::app::model::transfers::pictures::FetchOrder;
+use crate::app::model::transfers::sending::UploadOrder;
+use crate::servers::{RequestError, ServerId};
+
+impl super::Engine {
+    /// A file of a send joins the line (F237).
+    pub(super) fn upload(&mut self, order: UploadOrder) {
+        self.transfers.queue(Order::Upload(order));
+        self.start_waiting();
+    }
+
+    /// A file to download joins the line (F243).
+    pub(super) fn download(&mut self, order: DownloadOrder) {
+        self.transfers.queue(Order::Download(order));
+        self.start_waiting();
+    }
+
+    /// A picture to fetch joins the line (F240 to F242).
+    pub(super) fn fetch(&mut self, order: FetchOrder) {
+        self.transfers.queue(Order::Fetch(order));
+        self.start_waiting();
+    }
+
+    /// A picture of a GIF of the library joins the line (F250).
+    pub(super) fn fetch_gif(&mut self, order: GifFetchOrder) {
+        self.transfers.queue(Order::Gif(order));
+        self.start_waiting();
+    }
+
+    /// Starts the waiting transfers that have a place: an upload sends
+    /// its `begin_upload` only now, and only with a live file session
+    /// (otherwise it fails at once, nothing sent).
+    pub(super) fn start_waiting(&mut self) {
+        while let Some(order) = self.transfers.next_startable() {
+            let access = self.manager.file_access(order.server());
+            match order {
+                Order::Upload(order) => {
+                    let (server, target) = (order.server, order.target);
+                    let begun = match access {
+                        Some(_) => self
+                            .manager
+                            .begin_upload(server, target, order.spec.clone()),
+                        None => Err(RequestError::NotConnected),
+                    };
+                    self.transfers.start_upload(order, begun, access);
+                }
+                Order::Download(order) => self.transfers.start_download(order, access),
+                Order::Fetch(order) => self.transfers.start_fetch(order, access),
+                Order::Gif(order) => self.transfers.start_gif_fetch(order, access),
+            }
+        }
+    }
+
+    /// Stops the uploads of a send and cancels those the server granted.
+    pub(super) fn cancel_uploads(
+        &mut self,
+        server: ServerId,
+        send: SendId,
+        uploads: Vec<UploadId>,
+    ) {
+        self.transfers.cancel(send);
+        for upload_id in uploads {
+            let message = ClientMessage::Files(FileRequest::CancelUpload { upload_id });
+            self.request(server, message, Purpose::CancelUpload);
+        }
+    }
+}

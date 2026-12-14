@@ -35,8 +35,7 @@ impl Preparations {
         let turn = Arc::clone(&self.turn);
         tokio::spawn(async move {
             let PrepareRequest {
-                place,
-                id,
+                target,
                 source,
                 max,
             } = request;
@@ -45,7 +44,7 @@ impl Preparations {
                 tracing::info!("attached file not prepared: {error}");
             }
             // Engine stopped: nobody left to take it.
-            let _ = done.send(PreparedFile { place, id, outcome });
+            let _ = done.send(PreparedFile { target, outcome });
         });
     }
 

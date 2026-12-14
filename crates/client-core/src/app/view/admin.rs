@@ -15,7 +15,6 @@ use super::super::panels::admin::{
     other_history, step_bitrate,
 };
 use super::super::states::ServerStates;
-use super::super::time::TimeZoneChoice;
 use super::panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ChannelSettingView, ParentOption, RoleChange,
@@ -27,11 +26,11 @@ use crate::i18n::{
 use crate::state::ServerState;
 
 pub(super) fn view(
+    model: &super::super::model::AppModel,
     panel: &AdminPanel,
     states: &dyn ServerStates,
-    zone: TimeZoneChoice,
-    lang: Lang,
 ) -> Option<AdminView> {
+    let (zone, lang) = (model.zone, model.lang());
     let state = states.state(panel.server)?;
     let renaming = panel.rename.as_ref().map(|(target, _)| *target);
     Some(AdminView {
@@ -60,6 +59,7 @@ pub(super) fn view(
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
+        gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
         removal: storage::removal(panel, state, lang),
         retention: storage::retention_editor(panel, lang),

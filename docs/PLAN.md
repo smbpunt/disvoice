@@ -46,13 +46,13 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T85 (stockage dans le client), T86 (bot et MCP), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T84 (onglet GIF), T85 (stockage dans le client), T86 (bot et MCP), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
 **T83 fusionnée le 14/12/2026** (deux renvois en correction, voir [v1.6/historique.md](v1.6/historique.md)). T84 et T85 sont lançables.
 
 **T86 fusionnée le 14/12/2026** (bloquée après deux renvois, relancée sur décision de Bastien : code de confirmation valable 2 minutes, pas de recomptage pour vider un canal).
 
-**Ensuite** : T84 (onglet GIF, relue deux fois, à fusionner), puis T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
+**Ensuite** : T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
@@ -267,11 +267,8 @@ T83 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
 
 ### Étape 53 — GIF et stockage dans le client (2 agents)
 
-- [ ] **T84** — Client : onglet GIF et gestion de la banque. F250 à F252, F254 (côté client).
-  - **Fichiers** : `crates/client-core/` : `app/` (état de l'onglet), `servers/`, `i18n/gifs.rs` ; `crates/client/` : `views/gif_picker.rs`, `views/emoji_picker.rs`, `views/admin_gifs.rs`, `views/admin.rs`.
-  - **Contenu** : onglet « GIF » (plus envoyés, recherche, pages), envoi par un clic ; onglet admin « GIF » (import multiple, renommer, retirer, activer ou désactiver).
-  - **Tests** : contre un vrai serveur : page, recherche, envoi en réponse, import de 3 GIF dont un faux ; modèle : onglet absent (banque désactivée, canal sans droit), une demande à la fois rattachée par son `request_id`.
-  - **Dépend de** : T82, T83.
+T84 est faite : voir [v1.6/historique.md](v1.6/historique.md). Mémoire de l'onglet GIF non mesurée (essai T84.5).
+
 T85 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T88 :
 
 - Une demande dont on attend la réponse passe par `Command::Ask` (`servers/replies.rs`, `runtime/asks.rs`, `model/asked.rs`) : la réponse revient rattachée à son numéro. T84 s'en sert aussi.

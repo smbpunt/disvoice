@@ -12,6 +12,7 @@ mod call_chat;
 mod call_follow;
 mod chat;
 mod formatting;
+mod gifs;
 mod home;
 mod home_calm;
 mod home_clicks;

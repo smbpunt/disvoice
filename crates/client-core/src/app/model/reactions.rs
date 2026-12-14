@@ -41,7 +41,9 @@ impl AppModel {
             }
             ReactIntent::Pick(emoji) => self.pick_emoji(emoji, states),
             ReactIntent::PickFirst => {
-                let first = self.reacting.picker.as_ref().map(Picker::shown);
+                // Enter on the "GIF" tab picks nothing: a GIF goes with a click.
+                let picker = self.reacting.picker.as_ref().filter(|open| !open.gifs());
+                let first = picker.map(Picker::shown);
                 match first.and_then(|shown| shown.first().copied()) {
                     Some(entry) => self.pick_emoji(entry.emoji, states),
                     None => Vec::new(),

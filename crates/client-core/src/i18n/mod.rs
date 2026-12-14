@@ -114,6 +114,10 @@ pub use files::{
     position as picture_position, progress as file_progress, size as file_size,
 };
 #[cfg(feature = "share")]
+mod gifs;
+#[cfg(feature = "share")]
+pub use gifs::{GifLabel, GifText, ImportUnprepared};
+#[cfg(feature = "share")]
 mod storage;
 #[cfg(feature = "share")]
 pub(crate) use storage::typed_size;

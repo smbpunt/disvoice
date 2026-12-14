@@ -129,6 +129,7 @@ impl AddServerForm {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
+            | Field::GifName
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota

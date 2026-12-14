@@ -6,6 +6,7 @@ use std::path::PathBuf;
 mod admin;
 mod field;
 mod files;
+mod gifs;
 mod library;
 mod message_menu;
 mod pins;
@@ -29,6 +30,7 @@ use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
+pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
@@ -327,6 +329,8 @@ pub enum Intent {
     MessageMenu(MessageMenuIntent),
     /// Files attached to the draft (F234, F235).
     Files(FilesIntent),
+    /// GIF library: picker tab and admin menu (F250 to F252).
+    Gifs(GifIntent),
     /// Storage of the server, its cleanups and retention (F255 to F260).
     Storage(StorageIntent),
 }

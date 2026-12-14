@@ -66,11 +66,16 @@ pub use disvoice_protocol::Emoji;
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, UserId,
 };
+/// GIF of the library, by its opaque identifier (F250, F254), and the
+/// state of the library (F252).
+pub use disvoice_protocol::{GifId, GifLibraryState};
 /// Right to share a channel's screen (F119) and cut by an admin
 /// (F108), present in the actions.
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
+/// GIF library (F250 to F252).
+pub use intent::GifIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
 pub use intent::MessageMenuIntent;
 /// Pinned messages (F217, F218).
@@ -127,6 +132,10 @@ pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
+};
+/// GIF library (F250 to F252).
+pub use view::{
+    AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
 /// Pictures of the thread and the image viewer (F240 to F242).
 pub use view::{

@@ -4,7 +4,7 @@
 //! [`super::admin_lists`] and [`super::admin_members`].
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
-use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel, StorageLabel};
+use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel, GifLabel, StorageLabel};
 use gpui::{
     App, Div, InteractiveElement as _, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
@@ -14,7 +14,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, labeled};
 use super::widgets::{ButtonKind, button, caption, error_text};
-use super::{admin_lists, admin_members, admin_storage};
+use super::{admin_gifs, admin_lists, admin_members, admin_storage};
 
 /// Card of the administration menu.
 pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -23,6 +23,7 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         AdminTab::Channels => admin_lists::channels_tab(admin, ctx, cx),
         AdminTab::Members => admin_members::members_tab(admin, ctx, cx),
         AdminTab::Server => server_tab(admin, ctx, cx),
+        AdminTab::Gifs => admin_gifs::gifs_tab(admin, ctx, cx),
         AdminTab::Storage => match &admin.storage {
             Some(storage) => admin_storage::storage_tab(storage, ctx, cx),
             None => div(),
@@ -80,6 +81,14 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
                 AdminTab::Members,
             ))
             .child(item("tab-server", AdminLabel::ServerTab, AdminTab::Server))
+            .child(tab(
+                "tab-gifs",
+                GifLabel::Tab.text(ctx.lang),
+                current == AdminTab::Gifs,
+                ctx.intents
+                    .on_click(Intent::Admin(AdminIntent::ShowTab(AdminTab::Gifs))),
+                t,
+            ))
             .child(tab(
                 "tab-storage",
                 StorageLabel::Tab.text(ctx.lang),

@@ -78,9 +78,34 @@ pub(crate) enum Purpose {
     /// `cancel_upload`: a failure has no consequence (the server erases
     /// the upload after 10 minutes, or with the session).
     CancelUpload,
+    /// GIF library (F250, F251): its `ack` counts too.
+    Gif(GifRequest),
     /// Storage setting (retention, limits, F258, F259): a refusal is said
     /// in the admin menu.
     Storage(crate::i18n::StorageAction),
+}
+
+/// Request on the GIF library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GifRequest {
+    /// `send_gif` (F250) in `channel`, as a reply to `reply_to`: accepted,
+    /// the strip and the picker go; refused, they stay and the banner
+    /// says why.
+    Send {
+        channel: disvoice_protocol::ChannelId,
+        reply_to: Option<disvoice_protocol::MessageId>,
+    },
+    /// `import_gif` of file `index` of an import (F251).
+    Import {
+        batch: super::model::transfers::outbox::SendId,
+        index: usize,
+    },
+    /// `rename_gif`: accepted, the list is asked again.
+    Rename,
+    /// `remove_gif`: accepted, the list is asked again.
+    Remove,
+    /// `set_gif_library` (F252).
+    SetLibrary,
 }
 
 impl Purpose {
@@ -88,7 +113,9 @@ impl Purpose {
     pub(crate) fn wants_ack(&self) -> bool {
         matches!(
             self,
-            Self::Share(ShareRequest::Start | ShareRequest::Watch(_)) | Self::SendFiles(_)
+            Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
+                | Self::SendFiles(_)
+                | Self::Gif(_)
         )
     }
 
@@ -107,6 +134,8 @@ impl Purpose {
 /// ([`Command::Ask`]): its answer comes back with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Asked {
+    /// A page of GIFs (F250), by its ticket.
+    Gifs(u64),
     /// Storage figures, preview or cleanup (F255, F256, F258).
     Storage(super::model::storage::StorageAsk),
 }
@@ -265,6 +294,14 @@ pub(crate) enum Command {
     CancelFetch {
         server: ServerId,
         file: disvoice_protocol::FileId,
+        part: super::model::transfers::pictures::FetchPart,
+    },
+    /// Fetch a picture of a GIF of the library into memory (F250).
+    FetchGif(Box<super::model::gifs::pictures::GifFetchOrder>),
+    /// Stop fetching a picture of a GIF no longer shown.
+    CancelGifFetch {
+        server: ServerId,
+        gif: disvoice_protocol::GifId,
         part: super::model::transfers::pictures::FetchPart,
     },
 }
