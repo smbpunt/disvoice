@@ -139,3 +139,8 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Après le tag** : la CI d'un commit de docs (`5a68cb4`) a rougi sous Linux sur `a_download_written_before_its_cancel_is_still_told`. Le test attendait 100 ms et supposait le téléchargement fini ; sous charge il ne l'est pas, l'annulation le retire alors sans rien dire, comme prévu. Aucun défaut du client. Reproduit par un agent Opus (57 échecs sur 320 sous charge, 0 sur 320 après) ; le test attend maintenant le résultat lui-même. Le tag ne contient pas ce correctif, qui ne touche que le test.
   - **Non vérifié** : tout le client à l'écran, Windows hors compilation par la CI, l'image Docker x86_64.
 
+- [x] **Version `0.6.0-beta.2`** — Décidée par Bastien le 14/12/2026.
+  - La release de `beta.1` est restée incomplète : image du serveur publiée sur Docker Hub, clients Windows et macOS arm64 construits, mais le job macOS Intel a échoué dans Homebrew, donc ni `.dmg` universel ni release GitHub.
+  - `beta.2` = `beta.1` + le test de téléchargement corrigé (`6ed682b`, test seul) + le workflow Release réparé (`meson` et `ninja` installés par `pip` dans un venv sur les deux runners macOS, et non plus par Homebrew). Aucun changement du client ni du serveur.
+  - **Fichiers** : `.github/workflows/release.yml`, `Cargo.toml`, `Cargo.lock`, `README.md`, `docs/ESSAIS.md`, `docs/PLAN.md`, `docs/v1.6/plan.md`, `docs/v1.6/essais.md`.
+

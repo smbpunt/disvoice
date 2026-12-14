@@ -38,9 +38,9 @@ Décisions :
 
 ## Reprise — état au 14/12/2026
 
-T74 à T88 sont faites. Version `0.6.0-beta.1` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
+T74 à T88 sont faites. Version `0.6.0-beta.2` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
-**Release du tag incomplète, à trancher par Bastien.** Le workflow Release de `v0.6.0-beta.1` a publié l'image du serveur (`amd64`, `arm64`, Docker Hub) et construit les clients Windows et macOS arm64, mais le job « macOS client (x86_64) » a échoué deux fois (une relance) à l'étape `brew install meson ninja` : sur le runner Intel, Homebrew compile Python depuis les sources, `brew link` échoue ou le job dépasse ses 60 minutes. Le `.dmg` universel et la release GitHub n'existent donc pas. Ce n'est pas le code. Corriger demande de changer `.github/workflows/release.yml` (par exemple installer `meson` et `ninja` par `pip`, comme le job Windows), et un tag ne rejoue que le workflow de son commit : il faut alors une `0.6.0-beta.2`, ou accepter une beta sans client Intel. Rien n'a été modifié.
+**Version `0.6.0-beta.2`, décidée par Bastien le 14/12/2026.** La release de `beta.1` est restée incomplète : image du serveur publiée, mais le job macOS Intel a échoué dans Homebrew, donc ni `.dmg` universel ni release GitHub. `beta.2` = `beta.1` + le test de téléchargement corrigé + le workflow Release réparé (`meson` et `ninja` par `pip`), sans changement du client ni du serveur. Le tag `v0.6.0-beta.2` est posé par le chef d'orchestre après un passage vert du workflow Release lancé à la main et la CI verte.
 
 **Reste à Bastien** :
 

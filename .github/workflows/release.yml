@@ -206,9 +206,21 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
 
-      # cmake is already on the runner.
+      # webrtc-audio-processing "bundled" → meson and ninja; libopus → cmake
+      # (already on the runner). Installed by pip in a venv, not by Homebrew:
+      # on the Intel runner, `brew install meson` builds Python from source
+      # (no bottle) and fails or exceeds the job timeout.
       - name: System dependencies
-        run: brew install meson ninja
+        run: |
+          python3 -m venv "$RUNNER_TEMP/build-tools"
+          "$RUNNER_TEMP/build-tools/bin/python" -m pip install --disable-pip-version-check meson ninja
+          echo "$RUNNER_TEMP/build-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Tools found
+        run: |
+          command -v meson ninja cmake
+          meson --version
+          ninja --version
 
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
 

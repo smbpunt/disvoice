@@ -44,7 +44,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.6.0-beta.1
+    image: smbpunt/disvoice-server:0.6.0-beta.2
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -65,7 +65,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.6.0-beta.1. La 0.6 change le protocole (version 6) : un client 0.6 ne se connecte pas à un serveur 0.5, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.6.0-beta.2. La 0.6 change le protocole (version 6) : un client 0.6 ne se connecte pas à un serveur 0.5, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 

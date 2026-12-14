@@ -4,7 +4,7 @@ Partie V1.6 de [ESSAIS.md](../ESSAIS.md).
 
 ## 10. V1.6
 
-Une séance, à faire sur la V1.6 complète (`0.6.0-beta.1`). Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T87, ni par la recette (T88). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
+Une séance, à faire sur la V1.6 complète (`0.6.0-beta.2`). Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T87, ni par la recette (T88). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
 
 ### T74 — code en anglais
 
