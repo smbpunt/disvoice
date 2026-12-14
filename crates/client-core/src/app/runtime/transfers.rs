@@ -353,6 +353,12 @@ impl Transfers {
         }
     }
 
+    /// Has an outcome been sent and not yet read by [`Self::next`]?
+    #[cfg(test)]
+    pub(super) fn told(&self) -> bool {
+        !self.finished.is_empty()
+    }
+
     /// Are transfers running (their bars to refresh)?
     pub(super) fn active(&self) -> bool {
         !self.running.is_empty()

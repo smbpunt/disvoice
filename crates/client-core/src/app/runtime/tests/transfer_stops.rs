@@ -8,7 +8,7 @@ use disvoice_protocol::{FileId, Id};
 use hyper::StatusCode;
 
 use super::super::transfers::{Order, Transfers};
-use super::transfer_driver::{access, next, order, send_id, start, upload_id};
+use super::transfer_driver::{WAIT, access, next, order, send_id, start, upload_id};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::files::transfer::fake::{Answer, FakeTransport};
@@ -120,8 +120,16 @@ async fn a_download_written_before_its_cancel_is_still_told() {
     let order = download_order(3, folder.path());
     let file = order.file;
     start_download(&mut transfers, order, &hold);
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Waits for the outcome to be sent, not for a time: a download still
+    // writing when "Cancel" reaches it is removed and says nothing.
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while !transfers.told() {
+        assert!(tokio::time::Instant::now() < deadline, "never written");
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    assert!(transfers.active(), "its outcome not read yet");
     transfers.cancel_download(ServerId(1), file);
+    assert!(!transfers.active());
     let event = next(&mut transfers).await;
     let TransferEvent::Downloaded { saved, .. } = event else {
         panic!("{event:?}");
