@@ -16,7 +16,7 @@ use disvoice_protocol::{ChannelId, Emoji, MessageId};
 use super::emoji::{EmojiCategory, Entry, MAX_FOUND, find, in_category};
 use super::field_text::{FieldText, Revisions};
 use super::intent::{HoverSpot, PointerMove};
-use crate::servers::ServerId;
+use crate::servers::{ConnectionStatus, ServerId};
 
 /// Where the chosen emoji goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -264,6 +264,15 @@ impl ReactUi {
                 tip.answer = Answer::Asked { again: false };
                 true
             }
+        }
+    }
+
+    /// The link of this server changed status. "Connected" follows the
+    /// welcome, which already started the session afresh: a picker opened
+    /// since then stays; any other status forgets.
+    pub(crate) fn status_changed(&mut self, server: ServerId, status: &ConnectionStatus) {
+        if *status != ConnectionStatus::Connected {
+            self.forget_server(server);
         }
     }
 

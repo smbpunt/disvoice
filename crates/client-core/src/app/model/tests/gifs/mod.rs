@@ -18,7 +18,7 @@ use crate::app::command::{Asked, Command};
 use crate::app::intent::{Field, GifIntent, Intent, ReactIntent};
 use crate::app::model::transfers::pictures::FetchPart;
 use crate::app::view::{EmojiPickerView, GifListBody, GifListFooter};
-use crate::servers::{RequestError, ServerId};
+use crate::servers::{ConnectionStatus, RequestError, ServerEventKind, ServerId};
 
 pub(super) fn gif_id(id: &str) -> GifId {
     GifId::new(id).unwrap()
@@ -280,4 +280,16 @@ fn a_too_short_search_asks_nothing() {
     assert!(asked(&commands).is_empty());
     let body = picker(&harness).gifs.unwrap().list.body;
     assert!(matches!(body, GifListBody::Empty(_)));
+}
+
+/// The link says "connected" just after the session it synchronized: a
+/// picker opened in between (here on the "GIF" tab) stays open.
+#[test]
+fn the_connected_status_after_the_welcome_keeps_the_picker() {
+    let mut harness = opened(Role::Member);
+    harness.event(SERVER, ServerEventKind::Synchronized);
+    gif_tab(&mut harness);
+    let connected = ServerEventKind::Status(ConnectionStatus::Connected);
+    harness.event(SERVER, connected);
+    assert!(picker(&harness).gifs.is_some());
 }
