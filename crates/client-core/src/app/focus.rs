@@ -3,7 +3,10 @@
 //! Enter action in each field. The active field sends its name with
 //! Tab: the model does not know where the user clicked.
 
-use super::intent::{AdminIntent, Field, Intent, LibraryIntent, ReactIntent, SearchIntent};
+use super::intent::{
+    AdminIntent, CleanupChoice, Field, Intent, LibraryIntent, ReactIntent, SearchIntent,
+    StorageIntent,
+};
 
 /// Form displayed, as the keyboard walks through it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +25,8 @@ pub(crate) enum Form {
     AdminMembers(BanEntry),
     /// Administration, onglet « Serveur ».
     AdminServer,
+    /// Administration, "Storage" tab (F256, F259).
+    AdminStorage,
     /// "Your servers": name of a folder being renamed (F176).
     FolderName,
 }
@@ -78,6 +83,12 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
+        Form::AdminStorage => &[
+            Field::StorageMaxFile,
+            Field::StorageTotalQuota,
+            Field::StorageMemberQuota,
+            Field::CleanupDays,
+        ],
         Form::FolderName => &[Field::FolderName],
     }
 }
@@ -93,7 +104,8 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminChannels(Renaming::Nothing)
         | Form::AdminMembers(BanEntry::Hidden)
-        | Form::AdminServer => None,
+        | Form::AdminServer
+        | Form::AdminStorage => None,
     }
 }
 
@@ -144,6 +156,12 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::FolderName => Some(Intent::Library(LibraryIntent::ConfirmRename)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
+        Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
+            Some(Intent::Storage(StorageIntent::SaveLimits))
+        }
+        Field::CleanupDays => Some(Intent::Storage(StorageIntent::Plan(
+            CleanupChoice::OlderThan,
+        ))),
     }
 }
 
@@ -152,7 +170,7 @@ mod tests {
     use super::*;
 
     /// All the forms, in each of their states.
-    const FORMS: [Form; 11] = [
+    const FORMS: [Form; 12] = [
         Form::FolderName,
         Form::AddServer,
         Form::Password,
@@ -164,6 +182,7 @@ mod tests {
         Form::AdminMembers(BanEntry::Hidden),
         Form::AdminMembers(BanEntry::Shown),
         Form::AdminServer,
+        Form::AdminStorage,
     ];
 
     /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
@@ -305,6 +324,24 @@ mod tests {
                 Some(Intent::React(ReactIntent::PickFirst)),
             ),
             (Field::Search, Some(Intent::Search(SearchIntent::Launch))),
+            (
+                Field::StorageMaxFile,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::StorageTotalQuota,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::StorageMemberQuota,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::CleanupDays,
+                Some(Intent::Storage(StorageIntent::Plan(
+                    CleanupChoice::OlderThan,
+                ))),
+            ),
         ];
         assert_eq!(cases.len(), Field::ALL.len());
         for (field, intent) in cases {

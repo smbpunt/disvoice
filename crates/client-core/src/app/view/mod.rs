@@ -36,6 +36,8 @@ mod share;
 mod share_types;
 mod shortcuts;
 mod side;
+mod storage;
+mod storage_types;
 mod transfers;
 mod types;
 mod voice;
@@ -88,6 +90,10 @@ pub use share_types::{
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
+pub use storage_types::{
+    RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
+    StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
+};
 pub use transfers::{
     ComposerFilesView, DownloadStage, DownloadView, EditFileView, MessageFileView,
     OutgoingFileView, OutgoingView,
@@ -275,7 +281,11 @@ impl AppView {
                 | Field::BanDuration
                 | Field::FolderName
                 | Field::EmojiSearch
-                | Field::Search,
+                | Field::Search
+                | Field::StorageMaxFile
+                | Field::StorageTotalQuota
+                | Field::StorageMemberQuota
+                | Field::CleanupDays,
                 _,
                 _,
             ) => None,
@@ -292,6 +302,13 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         Field::ServerName => Some(&admin.server_name),
         Field::ServerPassword => Some(&admin.server_password),
         Field::BanDuration => admin.ban.as_ref().and_then(|ban| ban.custom.as_ref()),
+        Field::StorageMaxFile
+        | Field::StorageTotalQuota
+        | Field::StorageMemberQuota
+        | Field::CleanupDays => admin
+            .storage
+            .as_ref()
+            .and_then(|storage| storage.field(field)),
         Field::Host
         | Field::Port
         | Field::Nickname

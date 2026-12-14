@@ -68,6 +68,7 @@ pub(crate) async fn launch_full(
         preparations: Preparations::new(),
         transfers: Transfers::new(transport),
         share,
+        asks: super::asks::Asks::new(),
     };
     let task = tokio::spawn(engine.run(received, answered, visit_requests));
     Ok(AppHandle {

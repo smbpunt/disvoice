@@ -78,6 +78,9 @@ pub(crate) enum Purpose {
     /// `cancel_upload`: a failure has no consequence (the server erases
     /// the upload after 10 minutes, or with the session).
     CancelUpload,
+    /// Storage setting (retention, limits, F258, F259): a refusal is said
+    /// in the admin menu.
+    Storage(crate::i18n::StorageAction),
 }
 
 impl Purpose {
@@ -98,6 +101,14 @@ impl Purpose {
             }
         }
     }
+}
+
+/// What a request answered to its sender alone is for
+/// ([`Command::Ask`]): its answer comes back with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Asked {
+    /// Storage figures, preview or cleanup (F255, F256, F258).
+    Storage(super::model::storage::StorageAsk),
 }
 
 /// Screen share request.
@@ -159,6 +170,14 @@ pub(crate) enum Command {
         server: ServerId,
         message: ClientMessage,
         purpose: Purpose,
+    },
+    /// Send a request answered to its sender alone (`storage`,
+    /// `cleanup_plan`, `cleanup_applied`): the answer, or the refusal,
+    /// comes back to the model with `asked`.
+    Ask {
+        server: ServerId,
+        message: ClientMessage,
+        asked: Asked,
     },
     /// Request a history page placed by `anchor` (F32, F214):
     /// the channel window takes only that one.

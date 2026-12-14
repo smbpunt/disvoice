@@ -51,6 +51,14 @@ impl Engine {
                 message,
                 purpose,
             } => self.request(server, message, purpose),
+            Command::Ask {
+                server,
+                message,
+                asked,
+            } => {
+                let pending = self.manager.ask(server, message);
+                self.asks.wait(server, asked, pending);
+            }
             Command::FetchHistory {
                 server,
                 channel,

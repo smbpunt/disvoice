@@ -63,6 +63,8 @@ pub struct ServerView {
     /// Server invitation link (F104), as soon as its fingerprint is
     /// known.
     pub invite: Option<String>,
+    /// Storage almost full, for an admin (F260).
+    pub storage_alert: Option<super::StorageAlertView>,
 }
 
 impl ServerView {

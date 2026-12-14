@@ -12,6 +12,7 @@ mod about;
 mod audio_prefs;
 mod backdrop;
 mod buttons_fit;
+mod clock;
 mod command;
 mod composer;
 mod debug_export;
@@ -83,6 +84,8 @@ pub use intent::{
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
+/// Storage, cleanups, retention and alert (F255 to F260).
+pub use intent::{CleanupChoice, StorageIntent};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
@@ -146,6 +149,10 @@ pub use view::{
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
+pub use view::{
+    RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
+    StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
+};
 /// Search (F220 to F224).
 pub use view::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,

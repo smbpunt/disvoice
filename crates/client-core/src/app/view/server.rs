@@ -8,7 +8,7 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
-use super::{CenterView, ServerView, call, channels, chat, share, side, voice};
+use super::{CenterView, ServerView, call, channels, chat, share, side, storage, voice};
 use crate::i18n::{ConnectionText, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
@@ -65,6 +65,7 @@ impl AppModel {
             menu: (self.server_menu == Some(slot.id))
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,
+            storage_alert: storage::alert(state, lang),
         }
     }
 
