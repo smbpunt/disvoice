@@ -2,16 +2,18 @@
 //! protocol types before anything is sent to the server.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, ConfigRevision, ConfigText, DeletionPolicy, Id, MAX_CONFIG_BYTES,
-    PublicKey, UserId,
+    BanDuration, BanSeconds, CleanupAction, ConfigRevision, ConfigText, DeletionPolicy, Id,
+    MAX_CONFIG_BYTES, PublicKey, UserId,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::spec::{
-    ApplyArguments, BanArguments, NoArguments, PlanArguments, ToolName, UnbanArguments,
-    UserArguments,
+use super::arguments::{
+    ApplyArguments, ApplyCleanupArguments, BanArguments, NoArguments, PlanArguments,
+    PlanCleanupArguments, UnbanArguments, UserArguments,
 };
+use super::cleanup::{CleanupFields, cleanup_action, identifier_error};
+use super::spec::ToolName;
 
 /// Validated tool call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,14 +22,14 @@ pub enum ToolCall {
     ReadConfig,
     /// Say what `toml` would change.
     PlanConfig {
-        /// Configuration voulue.
+        /// Wanted configuration.
         toml: ConfigText,
         /// Revision read.
         base_revision: ConfigRevision,
     },
-    /// Appliquer `toml`.
+    /// Apply `toml`.
     ApplyConfig {
-        /// Configuration voulue.
+        /// Wanted configuration.
         toml: ConfigText,
         /// Revision read.
         base_revision: ConfigRevision,
@@ -36,14 +38,14 @@ pub enum ToolCall {
     },
     /// List connected users.
     ListUsers,
-    /// Expulser un utilisateur.
+    /// Kick a user.
     Kick {
         /// User kicked.
         user_id: UserId,
     },
-    /// Bannir un utilisateur.
+    /// Ban a user.
     Ban {
-        /// Utilisateur banni.
+        /// Banned user.
         user_id: UserId,
         /// Permanent or temporary.
         duration: BanDuration,
@@ -52,6 +54,20 @@ pub enum ToolCall {
     Unban {
         /// Public key of the identity.
         public_key: PublicKey,
+    },
+    /// Read the view of the storage.
+    ReadStorage,
+    /// Say what a cleanup would remove.
+    PlanCleanup {
+        /// Cleanup.
+        target: CleanupAction,
+    },
+    /// Perform a cleanup.
+    ApplyCleanup {
+        /// Cleanup.
+        target: CleanupAction,
+        /// Deletions accepted or refused.
+        deletions: DeletionPolicy,
     },
 }
 
@@ -93,6 +109,9 @@ impl ToolCall {
             ToolCall::Kick { .. } => ToolName::Kick,
             ToolCall::Ban { .. } => ToolName::Ban,
             ToolCall::Unban { .. } => ToolName::Unban,
+            ToolCall::ReadStorage => ToolName::ReadStorage,
+            ToolCall::PlanCleanup { .. } => ToolName::PlanCleanup,
+            ToolCall::ApplyCleanup { .. } => ToolName::ApplyCleanup,
         }
     }
 }
@@ -126,6 +145,20 @@ fn build(tool: ToolName, arguments: Value) -> Result<ToolCall, String> {
                 .map_err(|error| format!("public_key : {error}"))?;
             Ok(ToolCall::Unban { public_key })
         }
+        ToolName::ReadStorage => decode::<NoArguments>(arguments).map(|_| ToolCall::ReadStorage),
+        ToolName::PlanCleanup => {
+            let arguments: PlanCleanupArguments = decode(arguments)?;
+            let fields = CleanupFields {
+                kind: arguments.kind,
+                channel_id: arguments.channel_id,
+                days: arguments.days,
+                file_id: arguments.file_id,
+            };
+            Ok(ToolCall::PlanCleanup {
+                target: cleanup_action(fields)?,
+            })
+        }
+        ToolName::ApplyCleanup => apply_cleanup(decode(arguments)?),
     }
 }
 
@@ -134,16 +167,32 @@ fn decode<T: DeserializeOwned>(arguments: Value) -> Result<T, String> {
 }
 
 fn apply(arguments: ApplyArguments) -> Result<ToolCall, String> {
-    let deletions = if arguments.allow_deletions {
-        DeletionPolicy::Allow
-    } else {
-        DeletionPolicy::Refuse
-    };
     Ok(ToolCall::ApplyConfig {
         toml: config_text(arguments.toml)?,
         base_revision: revision(&arguments.base_revision)?,
-        deletions,
+        deletions: deletions(arguments.allow_deletions),
     })
+}
+
+fn apply_cleanup(arguments: ApplyCleanupArguments) -> Result<ToolCall, String> {
+    let fields = CleanupFields {
+        kind: arguments.kind,
+        channel_id: arguments.channel_id,
+        days: arguments.days,
+        file_id: arguments.file_id,
+    };
+    Ok(ToolCall::ApplyCleanup {
+        target: cleanup_action(fields)?,
+        deletions: deletions(arguments.allow_deletions),
+    })
+}
+
+fn deletions(allow: bool) -> DeletionPolicy {
+    if allow {
+        DeletionPolicy::Allow
+    } else {
+        DeletionPolicy::Refuse
+    }
 }
 
 fn ban(arguments: BanArguments) -> Result<ToolCall, String> {
@@ -172,7 +221,7 @@ fn revision(text: &str) -> Result<ConfigRevision, String> {
 }
 
 fn user(id: u64) -> Result<UserId, String> {
-    Id::new(id).map_err(|error| format!("user_id : {error}"))
+    Id::new(id).map_err(|_| identifier_error("user_id"))
 }
 
 #[cfg(test)]
@@ -195,7 +244,7 @@ mod tests {
         )
         .unwrap();
         let ToolCall::ApplyConfig { deletions, .. } = call else {
-            panic!("appel inattendu : {call:?}");
+            panic!("unexpected call: {call:?}");
         };
         assert_eq!(deletions, DeletionPolicy::Refuse, "refused by default");
         let call = ToolCall::parse("ban", json!({ "user_id": 4, "duration_seconds": 60 }));
@@ -210,10 +259,13 @@ mod tests {
         );
         let refused = |name: &str, arguments: Value| match ToolCall::parse(name, arguments) {
             Err(ToolError::InvalidArguments { reason, .. }) => reason,
-            other => panic!("refus attendu : {other:?}"),
+            other => panic!("refusal expected: {other:?}"),
         };
         assert!(refused("kick", json!({})).contains("user_id"));
-        assert!(refused("kick", json!({ "user_id": 0 })).contains("user_id"));
+        assert_eq!(
+            refused("kick", json!({ "user_id": 0 })),
+            "user_id : identifiant invalide, un entier à partir de 1 est attendu"
+        );
         assert!(refused("list_users", json!({ "all": true })).contains("all"));
         assert!(refused("unban", json!({ "public_key": "zz" })).contains("public_key"));
         let toml = json!({ "toml": "", "base_revision": REVISION });
@@ -222,5 +274,61 @@ mod tests {
         assert!(refused("plan_config", revision).contains("read_config"));
         let ban = json!({ "user_id": 2, "duration_seconds": 0 });
         assert!(refused("ban", ban).contains("duration_seconds"));
+        let cleanup = json!({ "kind": "channel_files" });
+        assert!(refused("plan_cleanup", cleanup).contains("channel_id"));
+        let expected = "identifiant invalide, un entier à partir de 1 est attendu";
+        for bad in [json!(-1), json!(2.5), json!("3")] {
+            let cleanup = json!({ "kind": "channel_files", "channel_id": bad });
+            assert_eq!(
+                refused("plan_cleanup", cleanup),
+                format!("channel_id : {expected}"),
+                "{bad}"
+            );
+            let file = json!({ "kind": "file", "file_id": bad, "allow_deletions": true });
+            assert_eq!(
+                refused("apply_cleanup", file),
+                format!("file_id : {expected}")
+            );
+            let kick = json!({ "user_id": bad });
+            assert_eq!(refused("kick", kick), format!("user_id : {expected}"));
+        }
+        let cleanup = json!({ "kind": "drop_all" });
+        assert!(refused("apply_cleanup", cleanup).contains("drop_all"));
+    }
+
+    /// The schema allows `null` for an optional identifier: it reads as
+    /// absent, while 0, -1, 2.5 and "3" stay refused.
+    #[test]
+    fn null_identifiers_read_as_absent() {
+        let days = disvoice_protocol::Days::new(30).unwrap();
+        let plan =
+            json!({ "kind": "files_older_than", "days": 30, "channel_id": null, "file_id": null });
+        assert_eq!(
+            ToolCall::parse("plan_cleanup", plan),
+            Ok(ToolCall::PlanCleanup {
+                target: CleanupAction::FilesOlderThan { days }
+            })
+        );
+        let apply = json!({ "kind": "files_older_than", "days": 30, "channel_id": null, "file_id": null, "allow_deletions": true });
+        assert_eq!(
+            ToolCall::parse("apply_cleanup", apply),
+            Ok(ToolCall::ApplyCleanup {
+                target: CleanupAction::FilesOlderThan { days },
+                deletions: DeletionPolicy::Allow,
+            })
+        );
+        let expected = "identifiant invalide, un entier à partir de 1 est attendu";
+        for bad in [json!(0), json!(-1), json!(2.5), json!("3")] {
+            let channel = json!({ "kind": "channel_messages", "channel_id": bad, "file_id": null });
+            let file = json!({ "kind": "file", "file_id": bad, "channel_id": null });
+            for (arguments, field) in [(channel, "channel_id"), (file, "file_id")] {
+                match ToolCall::parse("plan_cleanup", arguments) {
+                    Err(ToolError::InvalidArguments { reason, .. }) => {
+                        assert_eq!(reason, format!("{field} : {expected}"), "{bad}");
+                    }
+                    other => panic!("refusal expected for {bad}: {other:?}"),
+                }
+            }
+        }
     }
 }

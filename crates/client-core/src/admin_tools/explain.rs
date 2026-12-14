@@ -14,7 +14,7 @@ pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) 
         LinkError::Unavailable(status) => unavailable(status, public_key),
         LinkError::Interrupted => {
             "la connexion au serveur a été coupée avant la réponse ; l'action a pu être faite \
-             ou non : vérifier (read_config, list_users) avant de réessayer."
+             ou non : vérifier (read_config, list_users, read_storage) avant de réessayer."
                 .to_owned()
         }
         LinkError::NoResponse => {
@@ -30,13 +30,7 @@ pub(crate) fn failure(tool: ToolName, error: &LinkError, public_key: PublicKey) 
 fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String {
     match code {
         ErrorCode::Forbidden => not_admin(public_key),
-        ErrorCode::DeletionsNotAllowed => {
-            "ce TOML supprime des éléments (canal et son historique, catégorie, admin ou \
-             bannissement) et allow_deletions n'est pas à true. Rien n'a été appliqué. \
-             Montrer le plan (plan_config) à l'utilisateur ; s'il confirme ces suppressions, \
-             rappeler apply_config avec allow_deletions à true."
-                .to_owned()
-        }
+        ErrorCode::DeletionsNotAllowed => deletions_not_allowed(tool).to_owned(),
         ErrorCode::ConfigConflict { revision } => format!(
             "la configuration du serveur a changé depuis la révision donnée (révision \
              courante : {revision}). Rien n'a été modifié. Relire avec read_config et refaire \
@@ -83,6 +77,31 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
     }
 }
 
+fn deletions_not_allowed(tool: ToolName) -> &'static str {
+    match tool {
+        ToolName::ApplyCleanup => {
+            "un nettoyage supprime des messages ou des fichiers et allow_deletions n'est pas \
+             à true. Rien n'a été supprimé. Montrer ce qui partirait (plan_cleanup) à \
+             l'utilisateur ; s'il confirme, rappeler apply_cleanup avec allow_deletions à true."
+        }
+        ToolName::ReadConfig
+        | ToolName::PlanConfig
+        | ToolName::ApplyConfig
+        | ToolName::ListUsers
+        | ToolName::Kick
+        | ToolName::Ban
+        | ToolName::Unban
+        | ToolName::ReadStorage
+        | ToolName::PlanCleanup => {
+            "ce TOML supprime des éléments (canal et son historique, catégorie, admin, \
+             bannissement, ou messages et fichiers retirés par une rétention raccourcie) et \
+             allow_deletions n'est pas à true. Rien n'a été appliqué. Montrer le plan \
+             (plan_config) à l'utilisateur ; s'il confirme ces suppressions, rappeler \
+             apply_config avec allow_deletions à true."
+        }
+    }
+}
+
 fn not_admin(public_key: PublicKey) -> String {
     format!(
         "cette identité n'est pas admin du serveur, qui vérifie les droits de chaque requête. \
@@ -99,10 +118,16 @@ fn not_found(tool: ToolName) -> String {
         ToolName::Unban => {
             "cette clé n'est pas bannie (voir les blocs [[bans]] de read_config).".to_owned()
         }
+        ToolName::PlanCleanup | ToolName::ApplyCleanup => {
+            "canal ou fichier introuvable : le reprendre de read_storage (channel_id, \
+             file_id) ; un fichier déjà supprimé n'y est plus."
+                .to_owned()
+        }
         ToolName::ReadConfig
         | ToolName::PlanConfig
         | ToolName::ApplyConfig
-        | ToolName::ListUsers => "élément introuvable sur le serveur.".to_owned(),
+        | ToolName::ListUsers
+        | ToolName::ReadStorage => "élément introuvable sur le serveur.".to_owned(),
     }
 }
 

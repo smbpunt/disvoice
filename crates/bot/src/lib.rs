@@ -14,6 +14,7 @@
 
 pub mod config;
 pub mod confirm;
+mod confirming;
 mod conversation;
 pub mod errors;
 mod init;

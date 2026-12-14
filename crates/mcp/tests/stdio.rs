@@ -3,48 +3,15 @@
 //! pipes (`initialize`, `tools/list`, `tools/call`) and puts only
 //! JSON-RPC on its standard output (F85, F87, F89, F90).
 
-use std::path::Path;
-use std::process::{Output, Stdio};
-use std::time::Duration;
+mod support;
+
+use std::process::Stdio;
 
 use disvoice_client_core::{Identity, KnownServers, ServerAddress};
-use disvoice_protocol::{PROTOCOL_VERSION, PublicKey};
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
-use serde_json::{Value, json};
-use tempfile::TempDir;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-
-const WAIT: Duration = Duration::from_secs(20);
-
-const BINARY: &str = env!("CARGO_BIN_EXE_disvoice-mcp");
-
-/// Server with one text channel; `admin` is an admin if given.
-async fn server(data: &TempDir, admin: Option<PublicKey>) -> RunningServer {
-    let admins = admin.map_or(String::new(), |key| format!("admins = [\"{key}\"]\n"));
-    let config = Config::from_toml(&format!(
-        "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\
-         [[channels]]\nname = \"accueil\"\ntype = \"text\"\n\
-         [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
-    ))
-    .unwrap();
-    start(ServerOptions::new(config, data.path().to_path_buf()))
-        .await
-        .unwrap()
-}
-
-fn address(server: &RunningServer) -> String {
-    server.local_addr().to_string()
-}
-
-async fn init(dir: &Path, server: &RunningServer) -> Output {
-    let run = Command::new(BINARY)
-        .args(["init", &address(server), "--data-dir"])
-        .arg(dir)
-        .env_remove("DISVOICE_SERVER_PASSWORD")
-        .output();
-    tokio::time::timeout(WAIT, run).await.unwrap().unwrap()
-}
+use disvoice_protocol::PROTOCOL_VERSION;
+use serde_json::json;
+use support::{BINARY, Mcp, WAIT, init, server};
+use tokio::process::Command;
 
 /// F86: `init` creates the identity in its folder, pins the server
 /// certificate and prints the key and the `admins` line to add.
@@ -95,67 +62,6 @@ async fn serve_requires_init() {
     assert!(stderr.contains("disvoice-mcp init"), "{stderr}");
 }
 
-/// Minimal MCP client: one JSON-RPC request per line.
-struct Mcp {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: Lines<BufReader<ChildStdout>>,
-}
-
-impl Mcp {
-    fn spawn(dir: &Path, server: &RunningServer) -> Self {
-        let mut child = Command::new(BINARY)
-            .args(["serve", &address(server), "--data-dir"])
-            .arg(dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .unwrap();
-        let stdin = child.stdin.take().unwrap();
-        let stdout = BufReader::new(child.stdout.take().unwrap()).lines();
-        Self {
-            child,
-            stdin,
-            stdout,
-        }
-    }
-
-    async fn send(&mut self, message: Value) {
-        let line = format!("{message}\n");
-        self.stdin.write_all(line.as_bytes()).await.unwrap();
-        self.stdin.flush().await.unwrap();
-    }
-
-    /// Sends a request and returns its result; every line read must be
-    /// JSON-RPC.
-    async fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
-        let request = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        self.send(request).await;
-        loop {
-            let line = tokio::time::timeout(WAIT, self.stdout.next_line())
-                .await
-                .unwrap()
-                .unwrap()
-                .expect("expected a reply");
-            let message: Value = serde_json::from_str(&line).expect("JSON-RPC line");
-            assert_eq!(message["jsonrpc"], "2.0", "{line}");
-            if message["id"] == json!(id) {
-                assert!(message.get("error").is_none(), "{line}");
-                return message["result"].clone();
-            }
-        }
-    }
-
-    async fn call(&mut self, id: u64, name: &str, arguments: Value) -> (bool, String) {
-        let params = json!({ "name": name, "arguments": arguments });
-        let result = self.request(id, "tools/call", params).await;
-        let text = result["content"][0]["text"].as_str().unwrap().to_owned();
-        (result["isError"] == json!(true), text)
-    }
-}
-
 /// T59, T77: the MCP speaks protocol version 6. The server refuses any other
 /// version (`unsupported_version`, `crates/server/tests/handshake.rs`):
 /// an admin session opened by the MCP proves the handshake in 6.
@@ -177,7 +83,7 @@ async fn serve_connects_in_protocol_version_six() {
     let (refused, users) = mcp.call(2, "list_users", json!({})).await;
     assert!(!refused, "{users}");
     assert!(
-        users.contains("disvoice-mcp (admin, cette session)"),
+        users.contains("« disvoice-mcp » (admin, cette session)"),
         "{users}"
     );
     drop(mcp.stdin);
@@ -203,6 +109,11 @@ async fn serve_speaks_mcp_over_stdio() {
     let initialized = mcp.request(1, "initialize", params).await;
     assert_eq!(initialized["serverInfo"]["name"], "disvoice-mcp");
     assert!(initialized["capabilities"]["tools"].is_object());
+    let instructions = initialized["instructions"].as_str().unwrap_or_default();
+    assert!(
+        instructions.contains("noms de fichiers, les pseudos et les noms de canaux"),
+        "names chosen by members are data: {instructions}"
+    );
     mcp.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
         .await;
 
@@ -221,6 +132,9 @@ async fn serve_speaks_mcp_over_stdio() {
         "kick",
         "ban",
         "unban",
+        "read_storage",
+        "plan_cleanup",
+        "apply_cleanup",
     ];
     assert_eq!(names, expected);
     assert_eq!(listed["tools"][2]["inputSchema"]["type"], "object");
@@ -236,7 +150,7 @@ async fn serve_speaks_mcp_over_stdio() {
 
     let (_, users) = mcp.call(4, "list_users", json!({})).await;
     assert!(
-        users.contains("disvoice-mcp (admin, cette session)"),
+        users.contains("« disvoice-mcp » (admin, cette session)"),
         "{users}"
     );
 

@@ -1,0 +1,111 @@
+//! A refusal told to the admins, after they confirmed an action in the
+//! bot's channel (F94): what happened, in plain words, without the
+//! instructions meant for the LLM ([`explain`](super::explain)). Pure
+//! functions.
+
+use disvoice_protocol::ErrorCode;
+
+use super::link::LinkError;
+use crate::servers::ConnectionStatus;
+
+/// A request the server refused, told twice: to the LLM, with what to do
+/// next, and to the admins, without any instruction for the LLM.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    /// For the LLM: why, and what to do next.
+    pub for_llm: String,
+    /// For the admins: what happened.
+    pub for_admins: String,
+}
+
+/// Why a request failed, for the admins.
+pub(crate) fn for_admins(error: &LinkError) -> String {
+    match error {
+        LinkError::Rejected(code) => rejected(code),
+        LinkError::Unavailable(status) => match status {
+            ConnectionStatus::Connecting
+            | ConnectionStatus::Connected
+            | ConnectionStatus::Reconnecting { .. } => {
+                "le bot n'est pas connecté au serveur pour l'instant. Rien n'a été fait.".to_owned()
+            }
+            ConnectionStatus::Stopped(_) => {
+                "le bot n'est plus connecté au serveur. Rien n'a été fait.".to_owned()
+            }
+        },
+        LinkError::Interrupted => {
+            "la connexion au serveur a été coupée avant la réponse : l'action a pu être faite \
+             ou non."
+                .to_owned()
+        }
+        LinkError::NoResponse => {
+            "le serveur a accepté la demande sans envoyer sa réponse : l'action a pu être \
+             faite ou non."
+                .to_owned()
+        }
+    }
+}
+
+fn rejected(code: &ErrorCode) -> String {
+    let text = match code {
+        ErrorCode::Forbidden => "l'identité du bot n'est pas admin du serveur",
+        ErrorCode::DeletionsNotAllowed => "le serveur a refusé la suppression",
+        ErrorCode::ConfigConflict { .. } => "la configuration du serveur a changé depuis le plan",
+        ErrorCode::InvalidConfig { .. } => "le serveur juge cette configuration invalide",
+        ErrorCode::ConfigTooLarge => "la configuration est trop grande",
+        ErrorCode::NotFound => "élément introuvable (déjà supprimé, ou utilisateur parti)",
+        ErrorCode::InvalidState => "action impossible dans l'état actuel du serveur",
+        ErrorCode::Internal => "erreur interne du serveur",
+        ErrorCode::UnsupportedVersion { .. }
+        | ErrorCode::MalformedMessage
+        | ErrorCode::AuthRequired
+        | ErrorCode::AlreadyAuthenticated
+        | ErrorCode::AuthenticationFailed
+        | ErrorCode::WrongPassword
+        | ErrorCode::PasswordRequired
+        | ErrorCode::NicknameTaken
+        | ErrorCode::Banned { .. }
+        | ErrorCode::ServerFull
+        | ErrorCode::TooManyAttempts { .. }
+        | ErrorCode::HandshakeTimeout
+        | ErrorCode::InvalidAdminToken
+        | ErrorCode::ShareLimitReached
+        | ErrorCode::ReactionLimitReached
+        | ErrorCode::PinLimitReached
+        | ErrorCode::FilesNotAllowed
+        | ErrorCode::FileTooLarge { .. }
+        | ErrorCode::StorageQuotaReached { .. }
+        | ErrorCode::TooManyUploads
+        | ErrorCode::UnknownUpload
+        | ErrorCode::UploadIncomplete
+        | ErrorCode::GifLibraryDisabled
+        | ErrorCode::NotAGif => "refus inattendu du serveur",
+    };
+    format!("{text}. Rien n'a été fait.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// No instruction meant for the LLM reaches the admins.
+    #[test]
+    fn refusals_carry_no_instruction_for_the_llm() {
+        let errors = [
+            LinkError::Rejected(ErrorCode::DeletionsNotAllowed),
+            LinkError::Rejected(ErrorCode::Forbidden),
+            LinkError::Rejected(ErrorCode::NotFound),
+            LinkError::Interrupted,
+            LinkError::NoResponse,
+        ];
+        for error in errors {
+            let text = for_admins(&error);
+            for word in ["allow_deletions", "rappeler", "réessayer", "read_", "plan_"] {
+                assert!(!text.contains(word), "{error:?}: {text}");
+            }
+        }
+        assert_eq!(
+            for_admins(&LinkError::Rejected(ErrorCode::DeletionsNotAllowed)),
+            "le serveur a refusé la suppression. Rien n'a été fait."
+        );
+    }
+}

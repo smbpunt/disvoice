@@ -2,11 +2,12 @@
 //! prepared responses, or the same refusal to all.
 
 use disvoice_protocol::{
-    BanDuration, ConfigChange, ConfigRevision, ConfigText, DeletionPolicy, Nickname, OnlineUser,
-    PublicKey, Role, UserId,
+    BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupTarget, ConfigChange,
+    ConfigRevision, ConfigText, DeletionPolicy, Nickname, OnlineUser, PublicKey, Role,
+    StorageReport, UserId,
 };
 
-use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink};
+use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink, StorageLink};
 use crate::requests::{ConfigOutcome, ServerConfig};
 
 /// Request received by the fake link.
@@ -19,6 +20,9 @@ pub(super) enum Sent {
     Kick(UserId),
     Ban(UserId, BanDuration),
     Unban(PublicKey),
+    FetchStorage,
+    PlanCleanup(CleanupTarget),
+    ApplyCleanup(CleanupAction, DeletionPolicy),
 }
 
 pub(super) struct FakeLink {
@@ -29,6 +33,12 @@ pub(super) struct FakeLink {
     pub(super) changes: Vec<ConfigChange>,
     pub(super) config: ServerConfig,
     pub(super) presence: Presence,
+    /// Returned by `fetch_storage`.
+    pub(super) storage: StorageReport,
+    /// Returned by the plan and the application of a cleanup.
+    pub(super) cleanup: CleanupCount,
+    /// Channels this session sees, by identifier.
+    pub(super) channels: Vec<(ChannelId, ChannelName)>,
 }
 
 pub(super) fn user(id: u64, nickname: &str, role: Role) -> OnlineUser {
@@ -57,6 +67,12 @@ impl FakeLink {
                 me: UserId::new(2).unwrap(),
                 users: vec![user(1, "alice", Role::Admin), user(2, "mcp", Role::Admin)],
             },
+            storage: super::storage_tests::report(),
+            cleanup: CleanupCount::default(),
+            channels: vec![(
+                ChannelId::new(1).unwrap(),
+                ChannelName::new("général").unwrap(),
+            )],
         }
     }
 
@@ -124,5 +140,33 @@ impl PresenceLink for FakeLink {
     async fn presence(&mut self) -> Result<Presence, LinkError> {
         let presence = self.presence.clone();
         self.answer(Sent::Presence, presence)
+    }
+}
+
+impl StorageLink for FakeLink {
+    async fn fetch_storage(&mut self) -> Result<StorageReport, LinkError> {
+        let storage = self.storage.clone();
+        self.answer(Sent::FetchStorage, storage)
+    }
+
+    async fn plan_cleanup(&mut self, target: CleanupTarget) -> Result<CleanupCount, LinkError> {
+        let count = self.cleanup;
+        self.answer(Sent::PlanCleanup(target), count)
+    }
+
+    async fn apply_cleanup(
+        &mut self,
+        target: CleanupAction,
+        deletions: DeletionPolicy,
+    ) -> Result<CleanupCount, LinkError> {
+        let count = self.cleanup;
+        self.answer(Sent::ApplyCleanup(target, deletions), count)
+    }
+
+    fn channel_name(&self, channel_id: ChannelId) -> Option<ChannelName> {
+        self.channels
+            .iter()
+            .find(|(id, _)| *id == channel_id)
+            .map(|(_, name)| name.clone())
     }
 }

@@ -6,14 +6,17 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use disvoice_client_core::admin_tools::{ManagerLink, ToolCall, ToolReply, call_tool, execute};
+use disvoice_client_core::admin_tools::{
+    CleanupPreview, ConfigPreview, ManagerLink, Refusal, ToolCall, ToolReply, call_tool, execute,
+    execute_confirmed, preview_cleanup, preview_config,
+};
 use disvoice_client_core::{
     PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerId, ServerManager,
     ServerState,
 };
 use disvoice_protocol::{
-    ChannelId, ClientMessage, FileIds, MessageBody, MessageId, OutgoingContent, PublicKey,
-    ServerMessage,
+    ChannelId, CleanupAction, ClientMessage, ConfigRevision, ConfigText, FileIds, MessageBody,
+    MessageId, OutgoingContent, PublicKey, ServerMessage,
 };
 use serde_json::Value;
 use tokio::time::Instant;
@@ -121,6 +124,38 @@ impl Session {
         let reply = execute(&mut link, call).await;
         self.stash.extend(link.into_seen());
         reply
+    }
+
+    /// Plan of a configuration, told to the admins before a confirmation.
+    pub(crate) async fn preview_config(
+        &mut self,
+        toml: ConfigText,
+        base_revision: ConfigRevision,
+    ) -> Result<ConfigPreview, Refusal> {
+        let mut link = ManagerLink::new(&mut self.manager, self.server, self.key);
+        let preview = preview_config(&mut link, toml, base_revision).await;
+        self.stash.extend(link.into_seen());
+        preview
+    }
+
+    /// What a cleanup would remove, told to the admins before and at a
+    /// confirmation.
+    pub(crate) async fn preview_cleanup(
+        &mut self,
+        target: CleanupAction,
+    ) -> Result<CleanupPreview, Refusal> {
+        let mut link = ManagerLink::new(&mut self.manager, self.server, self.key);
+        let preview = preview_cleanup(&mut link, target).await;
+        self.stash.extend(link.into_seen());
+        preview
+    }
+
+    /// Executes a call an admin confirmed; a refusal is told to the admins.
+    pub(crate) async fn execute_confirmed(&mut self, call: ToolCall) -> Result<String, Refusal> {
+        let mut link = ManagerLink::new(&mut self.manager, self.server, self.key);
+        let result = execute_confirmed(&mut link, call).await;
+        self.stash.extend(link.into_seen());
+        result
     }
 
     /// Validates then executes a tool call received from the LLM.

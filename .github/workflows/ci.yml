@@ -159,6 +159,39 @@ jobs:
             exit 1
           fi
 
+      # Neither the MCP nor the bot transfers a file (F261, F262): the
+      # `files` feature of client-core (HTTP client `hyper`, `image`) stays
+      # off. The bot's `hyper` comes from `reqwest`, which talks to the LLM
+      # provider: it must not come through client-core. A failing
+      # `cargo tree` fails the step.
+      - name: No file transfer in the MCP and the bot
+        run: |
+          set -euo pipefail
+          for package in disvoice-mcp disvoice-bot; do
+            features=$(cargo tree -p "$package" -e features,normal,build --locked --prefix none -i disvoice-client-core)
+            if grep -E '^disvoice-client-core feature "(files|share)"' <<<"$features"; then
+              echo "$package enables the file transfers of client-core" >&2
+              exit 1
+            fi
+            tree=$(cargo tree -p "$package" -e normal,build --locked --prefix none)
+            if grep -E '^image ' <<<"$tree"; then
+              echo "$package pulls in image" >&2
+              exit 1
+            fi
+          done
+          tree=$(cargo tree -p disvoice-mcp -e normal,build --locked --prefix none)
+          if grep -E '^(hyper|hyper-util|http-body-util) ' <<<"$tree"; then
+            echo "disvoice-mcp pulls in an HTTP client" >&2
+            exit 1
+          fi
+          for crate in hyper hyper-util http-body-util; do
+            users=$(cargo tree -p disvoice-bot -e normal,build --locked --prefix none -i "$crate")
+            if grep -E '^disvoice-client-core ' <<<"$users"; then
+              echo "disvoice-bot gets $crate through client-core" >&2
+              exit 1
+            fi
+          done
+
       - name: Build
         run: cargo build -p disvoice-mcp -p disvoice-bot --locked
 

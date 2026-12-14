@@ -5,7 +5,8 @@
 use std::future::Future;
 
 use disvoice_protocol::{
-    BanDuration, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, OnlineUser, PublicKey,
+    BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupTarget,
+    ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, OnlineUser, PublicKey, StorageReport,
     UserId,
 };
 
@@ -32,7 +33,7 @@ pub enum LinkError {
 /// Connected users, as seen by this session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Presence {
-    /// Cette session.
+    /// This session.
     pub me: UserId,
     /// Connected users, by identifier.
     pub users: Vec<OnlineUser>,
@@ -64,7 +65,7 @@ pub trait ModerationLink {
     /// Kicks a connected user.
     fn kick(&mut self, user_id: UserId) -> impl Future<Output = Result<(), LinkError>> + Send;
 
-    /// Bannit un utilisateur.
+    /// Bans a user.
     fn ban(
         &mut self,
         user_id: UserId,
@@ -88,7 +89,30 @@ pub trait PresenceLink {
     fn presence(&mut self) -> impl Future<Output = Result<Presence, LinkError>> + Send;
 }
 
-/// Everything the administration tools need.
-pub trait AdminLink: ConfigLink + ModerationLink + PresenceLink {}
+/// Storage and cleanups (F255, F256, F262).
+pub trait StorageLink {
+    /// View of the storage.
+    fn fetch_storage(&mut self) -> impl Future<Output = Result<StorageReport, LinkError>> + Send;
 
-impl<T: ConfigLink + ModerationLink + PresenceLink> AdminLink for T {}
+    /// What `target` would remove, without removing anything.
+    fn plan_cleanup(
+        &mut self,
+        target: CleanupTarget,
+    ) -> impl Future<Output = Result<CleanupCount, LinkError>> + Send;
+
+    /// Performs the cleanup; returns what really left.
+    fn apply_cleanup(
+        &mut self,
+        target: CleanupAction,
+        deletions: DeletionPolicy,
+    ) -> impl Future<Output = Result<CleanupCount, LinkError>> + Send;
+
+    /// Name of a channel known to this session, to label the storage
+    /// figures; `None` if this session does not see it.
+    fn channel_name(&self, channel_id: ChannelId) -> Option<ChannelName>;
+}
+
+/// Everything the administration tools need.
+pub trait AdminLink: ConfigLink + ModerationLink + PresenceLink + StorageLink {}
+
+impl<T: ConfigLink + ModerationLink + PresenceLink + StorageLink> AdminLink for T {}

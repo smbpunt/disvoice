@@ -4,8 +4,12 @@
 //! drift from them.
 
 use schemars::JsonSchema;
-use serde::Deserialize;
 use serde_json::{Map, Value};
+
+use super::arguments::{
+    ApplyArguments, ApplyCleanupArguments, BanArguments, NoArguments, PlanArguments,
+    PlanCleanupArguments, UnbanArguments, UserArguments,
+};
 
 /// Administration tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -14,21 +18,28 @@ pub enum ToolName {
     ReadConfig,
     /// Say what a TOML would change, without modifying anything (F88).
     PlanConfig,
-    /// Appliquer un TOML (F89).
+    /// Apply a TOML (F89).
     ApplyConfig,
     /// List connected users (F90).
     ListUsers,
-    /// Expulser (F90).
+    /// Kick (F90).
     Kick,
-    /// Bannir (F90).
+    /// Ban (F90).
     Ban,
     /// Unban (F90).
     Unban,
+    /// Read the view of the storage (F255, F262).
+    ReadStorage,
+    /// Say what a cleanup would remove, without removing anything (F256,
+    /// F262).
+    PlanCleanup,
+    /// Perform a cleanup (F256, F262).
+    ApplyCleanup,
 }
 
 impl ToolName {
     /// All the tools, in presentation order.
-    pub const ALL: [ToolName; 7] = [
+    pub const ALL: [ToolName; 10] = [
         ToolName::ReadConfig,
         ToolName::PlanConfig,
         ToolName::ApplyConfig,
@@ -36,6 +47,9 @@ impl ToolName {
         ToolName::Kick,
         ToolName::Ban,
         ToolName::Unban,
+        ToolName::ReadStorage,
+        ToolName::PlanCleanup,
+        ToolName::ApplyCleanup,
     ];
 
     /// Name of the tool, as the LLM calls it.
@@ -48,6 +62,9 @@ impl ToolName {
             ToolName::Kick => "kick",
             ToolName::Ban => "ban",
             ToolName::Unban => "unban",
+            ToolName::ReadStorage => "read_storage",
+            ToolName::PlanCleanup => "plan_cleanup",
+            ToolName::ApplyCleanup => "apply_cleanup",
         }
     }
 
@@ -60,12 +77,16 @@ impl ToolName {
     pub fn spec(self) -> ToolSpec {
         let description = self.description();
         let input_schema = match self {
-            ToolName::ReadConfig | ToolName::ListUsers => schema::<NoArguments>(),
+            ToolName::ReadConfig | ToolName::ListUsers | ToolName::ReadStorage => {
+                schema::<NoArguments>()
+            }
             ToolName::PlanConfig => schema::<PlanArguments>(),
             ToolName::ApplyConfig => schema::<ApplyArguments>(),
             ToolName::Kick => schema::<UserArguments>(),
             ToolName::Ban => schema::<BanArguments>(),
             ToolName::Unban => schema::<UnbanArguments>(),
+            ToolName::PlanCleanup => schema::<PlanCleanupArguments>(),
+            ToolName::ApplyCleanup => schema::<ApplyCleanupArguments>(),
         };
         ToolSpec {
             name: self,
@@ -76,45 +97,74 @@ impl ToolName {
 
     fn description(self) -> &'static str {
         match self {
-            ToolName::ReadConfig => {
-                "Lit la configuration complète du serveur Disvoice : TOML commenté (même \
-                 texte que son fichier disvoice.toml) et révision. À lire avant tout plan : \
-                 le TOML voulu se construit en modifiant ce texte, et la révision se passe \
-                 à plan_config et apply_config."
-            }
-            ToolName::PlanConfig => {
-                "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
-                 suppressions avec le nombre de messages perdus), sans rien modifier. Le \
-                 TOML est la configuration complète voulue : un canal ou une catégorie \
-                 absent est supprimé. Refusé si la configuration a changé depuis la \
-                 révision lue."
-            }
-            ToolName::ApplyConfig => {
-                "Applique ce TOML (configuration complète voulue), en entier ou pas du \
-                 tout. Toute suppression (canal et son historique, catégorie, admin, \
-                 bannissement) est refusée sauf avec allow_deletions à true : ne le mettre \
-                 qu'après avoir montré le plan à l'utilisateur et obtenu son accord. \
-                 Refusé si la configuration a changé depuis la révision lue."
-            }
-            ToolName::ListUsers => {
-                "Liste les utilisateurs connectés au serveur : identifiant, pseudo et rôle."
-            }
-            ToolName::Kick => {
-                "Expulse un utilisateur connecté (identifiant donné par list_users) ; il \
-                 peut revenir aussitôt."
-            }
-            ToolName::Ban => {
-                "Bannit un utilisateur (identifiant donné par list_users), définitivement \
-                 ou pour une durée, et le déconnecte. Pour débannir : unban avec sa clé \
-                 publique, lue dans les blocs [[bans]] de read_config."
-            }
-            ToolName::Unban => {
-                "Lève le bannissement d'une identité, désignée par sa clé publique \
-                 (champ public_key d'un bloc [[bans]] de read_config)."
-            }
+            ToolName::ReadConfig => READ_CONFIG,
+            ToolName::PlanConfig => PLAN_CONFIG,
+            ToolName::ApplyConfig => APPLY_CONFIG,
+            ToolName::ListUsers => LIST_USERS,
+            ToolName::Kick => KICK,
+            ToolName::Ban => BAN,
+            ToolName::Unban => UNBAN,
+            ToolName::ReadStorage => READ_STORAGE,
+            ToolName::PlanCleanup => PLAN_CLEANUP,
+            ToolName::ApplyCleanup => APPLY_CLEANUP,
         }
     }
 }
+
+const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : TOML commenté (même \
+    texte que son fichier disvoice.toml) et révision. À lire avant tout plan : \
+    le TOML voulu se construit en modifiant ce texte, et la révision se passe \
+    à plan_config et apply_config. Il porte aussi, par canal, le droit \
+    d'envoyer des fichiers (files = \"everyone\", \"admins\" ou \"nobody\") et \
+    la rétention (keep_files, keep_messages = \"forever\", 7, 30, 90 ou 365 \
+    jours), et dans [storage] la taille maximale d'un fichier (max_file_mb), \
+    les quotas (total_quota_mb, member_quota_mb ; absents : aucun) et la \
+    banque de GIF (gif_library = \"enabled\" ou \"disabled\"). Le contenu de la \
+    banque de GIF ne se gère pas par ces outils.";
+
+const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
+    réglages, suppressions avec le nombre de messages perdus, rétention \
+    raccourcie avec ce qu'elle retirerait tout de suite), sans rien modifier. \
+    Le TOML est la configuration complète voulue : un canal ou une catégorie \
+    absent est supprimé. Refusé si la configuration a changé depuis la \
+    révision lue.";
+
+const APPLY_CONFIG: &str = "Applique ce TOML (configuration complète voulue), en entier ou pas du \
+    tout. Toute suppression (canal et son historique, catégorie, admin, \
+    bannissement, rétention raccourcie qui retire des messages ou des \
+    fichiers) est refusée sauf avec allow_deletions à true : ne le mettre \
+    qu'après avoir montré le plan à l'utilisateur et obtenu son accord. \
+    Refusé si la configuration a changé depuis la révision lue.";
+
+const LIST_USERS: &str =
+    "Liste les utilisateurs connectés au serveur : identifiant, pseudo et rôle.";
+
+const KICK: &str = "Expulse un utilisateur connecté (identifiant donné par list_users) ; il \
+    peut revenir aussitôt.";
+
+const BAN: &str = "Bannit un utilisateur (identifiant donné par list_users), définitivement \
+    ou pour une durée, et le déconnecte. Pour débannir : unban avec sa clé \
+    publique, lue dans les blocs [[bans]] de read_config.";
+
+const UNBAN: &str = "Lève le bannissement d'une identité, désignée par sa clé publique \
+    (champ public_key d'un bloc [[bans]] de read_config).";
+
+const READ_STORAGE: &str = "Lit le stockage du serveur : taille de la base, des fichiers, de la banque \
+    de GIF, place libre sur le disque, taille maximale d'un fichier et quotas ; \
+    par canal, nombre de messages, de fichiers et leur poids (channel_id) ; les \
+    20 plus gros fichiers (file_id). Ne modifie rien.";
+
+const PLAN_CLEANUP: &str = "Dit ce qu'un nettoyage retirerait (messages, fichiers, octets), sans rien \
+    supprimer : vider un canal (channel_messages, tous ses messages, épinglés \
+    compris, et leurs fichiers), supprimer les fichiers d'un canal \
+    (channel_files, les messages restent), les fichiers de plus de N jours sur \
+    tout le serveur (files_older_than) ou un fichier (file). À montrer à \
+    l'utilisateur avant apply_cleanup.";
+
+const APPLY_CLEANUP: &str = "Fait un nettoyage (mêmes arguments que plan_cleanup) et dit ce qui est \
+    réellement parti. Refusé sauf avec allow_deletions à true : ne le mettre \
+    qu'après avoir montré le plan (plan_cleanup) à l'utilisateur et obtenu son \
+    accord. Vider un canal sauvegarde d'abord la base du serveur.";
 
 /// Description of a tool, to declare to the LLM.
 #[derive(Debug, Clone, PartialEq)]
@@ -137,63 +187,6 @@ fn schema<T: JsonSchema>() -> Map<String, Value> {
     let mut schema = schemars::schema_for!(T);
     schema.remove("$schema");
     schema.ensure_object().clone()
-}
-
-/// Aucun argument.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct NoArguments {}
-
-/// Arguments de `plan_config`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PlanArguments {
-    /// Configuration complète voulue, en TOML (32 Kio au plus).
-    pub(crate) toml: String,
-    /// Révision rendue par read_config (64 caractères hexadécimaux).
-    pub(crate) base_revision: String,
-}
-
-/// Arguments de `apply_config`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct ApplyArguments {
-    /// Configuration complète voulue, en TOML (32 Kio au plus).
-    pub(crate) toml: String,
-    /// Révision rendue par read_config (64 caractères hexadécimaux).
-    pub(crate) base_revision: String,
-    /// Accepte les suppressions (canaux et leur historique, catégories,
-    /// admins, bannissements). Faux par défaut : seulement après accord
-    /// explicite de l'utilisateur sur le plan.
-    #[serde(default)]
-    pub(crate) allow_deletions: bool,
-}
-
-/// Arguments de `kick`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct UserArguments {
-    /// Identifiant de l'utilisateur, donné par list_users.
-    pub(crate) user_id: u64,
-}
-
-/// Arguments de `ban`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct BanArguments {
-    /// Identifiant de l'utilisateur, donné par list_users.
-    pub(crate) user_id: u64,
-    /// Durée du bannissement en secondes ; absent : définitif.
-    #[serde(default)]
-    pub(crate) duration_seconds: Option<u64>,
-}
-
-/// Arguments de `unban`.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct UnbanArguments {
-    /// Clé publique de l'identité bannie (64 caractères hexadécimaux).
-    pub(crate) public_key: String,
 }
 
 #[cfg(test)]
@@ -225,5 +218,73 @@ mod tests {
         assert!(apply["properties"]["allow_deletions"]["description"].is_string());
         let ban = ToolName::Ban.spec().input_schema;
         assert_eq!(ban["required"], serde_json::json!(["user_id"]));
+        let cleanup = ToolName::ApplyCleanup.spec().input_schema;
+        assert_eq!(cleanup["required"], serde_json::json!(["kind"]));
+        let kinds: Vec<&Value> = cleanup["properties"]["kind"]["oneOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|kind| &kind["const"])
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "channel_messages",
+                "channel_files",
+                "files_older_than",
+                "file"
+            ]
+        );
+        assert!(
+            !serde_json::to_string(&cleanup).unwrap().contains("$ref"),
+            "the kind is inlined: {cleanup:?}"
+        );
+    }
+
+    /// `days` is bounded in the schema; identifiers stay plain integers.
+    #[test]
+    fn cleanup_schemas_bound_the_days() {
+        for tool in [ToolName::PlanCleanup, ToolName::ApplyCleanup] {
+            let days = &tool.spec().input_schema["properties"]["days"];
+            assert_eq!(days["minimum"], 1, "{tool:?}: {days}");
+            assert_eq!(days["maximum"], 3650, "{tool:?}: {days}");
+            let schema = tool.spec().input_schema;
+            for id in ["channel_id", "file_id"] {
+                let field = &schema["properties"][id];
+                assert_eq!(
+                    field["type"],
+                    serde_json::json!(["integer", "null"]),
+                    "{field}"
+                );
+            }
+        }
+        let kick = ToolName::Kick.spec().input_schema;
+        assert_eq!(kick["properties"]["user_id"]["type"], "integer");
+    }
+
+    /// F262: the configuration tools name the settings of V1.6, and say
+    /// that the content of the GIF library is not theirs.
+    #[test]
+    fn configuration_tools_name_the_storage_settings() {
+        let read = ToolName::ReadConfig.spec().description;
+        for key in [
+            "files",
+            "keep_files",
+            "keep_messages",
+            "[storage]",
+            "max_file_mb",
+            "total_quota_mb",
+            "member_quota_mb",
+            "gif_library",
+        ] {
+            assert!(read.contains(key), "{key}");
+        }
+        assert!(read.contains("Le contenu de la banque de GIF ne se gère pas"));
+        assert!(
+            ToolName::ApplyConfig
+                .spec()
+                .description
+                .contains("rétention")
+        );
     }
 }

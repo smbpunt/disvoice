@@ -1,7 +1,8 @@
 //! Code confirmation against a real server (F94): deletion not done
 //! without confirmation then done after, kick and ban confirmed, wrong or
-//! expired code. The bot's code does the checking, the LLM never learns
-//! the code.
+//! expired code. The bot's code does the checking; the LLM is not given
+//! the code in the turn that creates it, and only an admin's message
+//! confirms.
 
 mod support;
 
@@ -12,7 +13,7 @@ use disvoice_bot::llm::{Finish, LlmMessage};
 use disvoice_client_core::{Connection, Identity};
 use disvoice_protocol::{ClientMessage, DisconnectReason, MessageBody, ServerMessage};
 use serde_json::json;
-use support::{Bench, codes_in, connect_as, limits, wait_for};
+use support::{Bench, codes_in, connect_as, limits, messages_in, wait_for};
 
 const LONG: Duration = Duration::from_secs(300);
 
@@ -84,7 +85,10 @@ async fn deletion_is_applied_only_after_confirmation() {
     assert_eq!(requests.len(), 2);
     let results = tool_results(&requests[1].messages);
     assert!(results.contains("NON exécutée"), "{results}");
-    assert!(!results.contains(&code), "the LLM does not learn the code");
+    assert!(
+        !results.contains(&code),
+        "the tool results do not carry the code"
+    );
 
     bench
         .say(bench.bot_channel, &format!("confirmer {code}"))
@@ -100,6 +104,65 @@ async fn deletion_is_applied_only_after_confirmation() {
     bench
         .bot_until(|text| text.starts_with("Confirmé et exécuté"))
         .await;
+    assert!(
+        scenario.received().is_empty(),
+        "the confirmation does not go through the LLM"
+    );
+    bench.stop().await;
+}
+
+/// F262: a cleanup is done only after an admin's "confirmer CODE"; what
+/// it would remove, computed by the server, is posted in the clear.
+#[tokio::test]
+async fn cleanup_is_applied_only_after_confirmation() {
+    let (provider, mut scenario) = ScriptedProvider::new();
+    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let public = bench.public_channel;
+    for text in ["un", "deux", "trois"] {
+        bench.say(public, text).await;
+    }
+    assert_eq!(messages_in(&mut bench, public).await, 3);
+    let cleanup = json!({
+        "kind": "channel_messages",
+        "channel_id": public.get(),
+        "allow_deletions": true,
+    });
+    scenario.push(vec![
+        Step::tool("c", "apply_cleanup", cleanup),
+        Step::finish(Finish::ToolUse),
+    ]);
+    scenario.push(vec![
+        Step::text("J'attends votre confirmation."),
+        Step::finish(Finish::Complete),
+    ]);
+    bench.say(bench.bot_channel, "vide #accueil").await;
+
+    let prompt = confirmation_prompt(&mut bench, 1).await;
+    assert!(prompt.contains("vider « #accueil »"), "{prompt}");
+    assert!(prompt.contains("3 messages"), "plan in the clear: {prompt}");
+    let code = codes_in(&prompt).remove(0);
+    assert_eq!(
+        messages_in(&mut bench, public).await,
+        3,
+        "nothing is removed before"
+    );
+    let requests = scenario.received();
+    let results = tool_results(&requests[1].messages);
+    assert!(results.contains("NON exécutée"), "{results}");
+    assert!(
+        !results.contains(&code),
+        "the tool results do not carry the code"
+    );
+
+    bench
+        .say(bench.bot_channel, &format!("confirmer {code}"))
+        .await;
+    let done = bench
+        .bot_until(|text| text.starts_with("Confirmé et exécuté"))
+        .await;
+    let done = done.last().unwrap().1.content.body_text().to_owned();
+    assert!(done.contains("Parti : 3 messages"), "{done}");
+    assert_eq!(messages_in(&mut bench, public).await, 0);
     assert!(
         scenario.received().is_empty(),
         "the confirmation does not go through the LLM"
@@ -147,8 +210,8 @@ async fn kick_and_ban_are_done_once_confirmed() {
         .say(bench.bot_channel, "expulse bob et bannis carol une heure")
         .await;
     let prompt = confirmation_prompt(&mut bench, 2).await;
-    assert!(prompt.contains("expulser bob"), "{prompt}");
-    assert!(prompt.contains("bannir carol"), "{prompt}");
+    assert!(prompt.contains("expulser « bob »"), "{prompt}");
+    assert!(prompt.contains("bannir « carol »"), "{prompt}");
     let codes = codes_in(&prompt);
 
     bench
@@ -219,5 +282,79 @@ async fn wrong_or_expired_code_does_nothing() {
         2,
         "the confirmations do not go through the LLM"
     );
+    bench.stop().await;
+}
+
+/// F94: an `apply_config` with `allow_deletions` on the configuration
+/// already in place removes nothing: no code, and the LLM learns why.
+#[tokio::test]
+async fn configuration_already_in_place_gets_no_code() {
+    let (provider, mut scenario) = ScriptedProvider::new();
+    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let config = bench.admin.get_config().await.unwrap();
+    let arguments = json!({
+        "toml": config.toml.as_str(),
+        "base_revision": config.revision.to_string(),
+        "allow_deletions": true,
+    });
+    scenario.push(vec![
+        Step::tool("a", "apply_config", arguments),
+        Step::finish(Finish::ToolUse),
+    ]);
+    scenario.push(vec![
+        Step::text("Rien à changer."),
+        Step::finish(Finish::Complete),
+    ]);
+    bench
+        .say(bench.bot_channel, "réapplique la configuration")
+        .await;
+    let seen = bench
+        .bot_until(|text| text.contains("Rien à changer"))
+        .await;
+    for (_, message) in &seen {
+        let text = message.content.body_text();
+        assert!(codes_in(text).is_empty(), "no code: {text}");
+    }
+    let requests = scenario.received();
+    let results = tool_results(&requests[1].messages);
+    assert!(results.contains("sans objet"), "{results}");
+    assert!(results.contains("Aucun changement"), "{results}");
+    bench.stop().await;
+}
+
+/// F94: a confirmed action that the server refuses is told to the admins
+/// without the instructions meant for the LLM.
+#[tokio::test]
+async fn a_refusal_after_confirmation_is_told_to_the_admins() {
+    let (provider, scenario) = ScriptedProvider::new();
+    let mut bench = Bench::start(provider, "admins", limits(30, LONG), None).await;
+    let (bob, bob_id) = member(&bench, "bob").await;
+    scenario.push(vec![
+        Step::tool("k", "kick", json!({ "user_id": bob_id })),
+        Step::finish(Finish::ToolUse),
+    ]);
+    scenario.push(vec![
+        Step::text("J'attends."),
+        Step::finish(Finish::Complete),
+    ]);
+    bench.say(bench.bot_channel, "expulse bob").await;
+    let code = codes_in(&confirmation_prompt(&mut bench, 1).await).remove(0);
+    drop(bob);
+    wait_for(&mut bench.admin, |message| match message {
+        ServerMessage::UserDisconnected { user_id } => (user_id.get() == bob_id).then_some(()),
+        _ => None,
+    })
+    .await;
+    bench
+        .say(bench.bot_channel, &format!("confirmer {code}"))
+        .await;
+    let seen = bench
+        .bot_until(|text| text.starts_with("Confirmé, mais refusé"))
+        .await;
+    let text = seen.last().unwrap().1.content.body_text().to_owned();
+    assert!(text.contains("introuvable"), "{text}");
+    for word in ["list_users", "réessayer", "rappeler"] {
+        assert!(!text.contains(word), "no instruction for the LLM: {text}");
+    }
     bench.stop().await;
 }

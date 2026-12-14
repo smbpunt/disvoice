@@ -269,7 +269,7 @@ impl Default for RawLimits {
             requests_per_minute: 10,
             context_messages: 40,
             context_chars: 24_000,
-            confirmation_minutes: 5,
+            confirmation_minutes: 2,
         }
     }
 }

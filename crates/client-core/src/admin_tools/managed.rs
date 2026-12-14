@@ -2,19 +2,21 @@
 //! the connection, reconnection and state (connected users) up to date.
 //!
 //! The `config`, `config_plan` and `config_applied` responses arrive as
-//! events, before the `ack` of their request: they are taken from the
-//! manager's stream. The other events read during a request
+//! events, before the `ack` of their request, and `storage`,
+//! `cleanup_plan` and `cleanup_applied` just after it: they are taken from
+//! the manager's stream. The other events read during a request
 //! are kept for the caller ([`ManagerLink::into_seen`]).
 
 use std::time::Duration;
 
 use disvoice_protocol::{
-    BanDuration, ClientMessage, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, PublicKey,
-    Role, ServerMessage, UserId,
+    ApplyCleanup, BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupReport,
+    CleanupTarget, ClientMessage, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode,
+    FileRequest, PublicKey, Role, ServerMessage, StorageReport, UserId,
 };
 use tokio::time::Instant;
 
-use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink};
+use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink, StorageLink};
 use crate::requests::{ConfigOutcome, ServerConfig};
 use crate::servers::{
     ConnectionStatus, PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerId,
@@ -97,16 +99,17 @@ impl<'a> ManagerLink<'a> {
         }
     }
 
-    /// Configuration request: `ack`, then its response, which arrived earlier.
-    async fn config_request<T>(
+    /// Request answered by a message of its own: `ack`, then its response,
+    /// which may have arrived earlier.
+    async fn answered_request<T>(
         &mut self,
         message: ClientMessage,
-        extract: fn(&ServerMessage) -> Option<T>,
+        extract: impl Fn(&ServerMessage) -> Option<T>,
     ) -> Result<T, LinkError> {
         self.request(message).await?;
         let deadline = Instant::now() + RESPONSE_WAIT;
         loop {
-            if let Some(found) = self.take_seen(extract) {
+            if let Some(found) = self.take_seen(&extract) {
                 return Ok(found);
             }
             match tokio::time::timeout_at(deadline, self.manager.next_event()).await {
@@ -119,7 +122,7 @@ impl<'a> ManagerLink<'a> {
 
     /// Removes from the events read the first message of this server that
     /// `extract` recognises.
-    fn take_seen<T>(&mut self, extract: fn(&ServerMessage) -> Option<T>) -> Option<T> {
+    fn take_seen<T>(&mut self, extract: &impl Fn(&ServerMessage) -> Option<T>) -> Option<T> {
         let server = self.server;
         let (index, found) =
             self.seen
@@ -162,7 +165,7 @@ impl<'a> ManagerLink<'a> {
 
 impl ConfigLink for ManagerLink<'_> {
     async fn get_config(&mut self) -> Result<ServerConfig, LinkError> {
-        self.config_request(ClientMessage::GetConfig, |message| {
+        self.answered_request(ClientMessage::GetConfig, |message| {
             if let ServerMessage::Config { toml, revision } = message {
                 Some(ServerConfig {
                     toml: toml.clone(),
@@ -184,7 +187,7 @@ impl ConfigLink for ManagerLink<'_> {
             toml,
             base_revision,
         };
-        self.config_request(message, |message| {
+        self.answered_request(message, |message| {
             if let ServerMessage::ConfigPlan { revision, changes } = message {
                 Some(ConfigOutcome {
                     revision: *revision,
@@ -208,7 +211,7 @@ impl ConfigLink for ManagerLink<'_> {
             base_revision,
             deletions,
         };
-        self.config_request(message, |message| {
+        self.answered_request(message, |message| {
             if let ServerMessage::ConfigApplied { revision, changes } = message {
                 Some(ConfigOutcome {
                     revision: *revision,
@@ -259,5 +262,98 @@ impl PresenceLink for ManagerLink<'_> {
             me: state.user_id(),
             users: state.users().to_vec(),
         })
+    }
+}
+
+impl StorageLink for ManagerLink<'_> {
+    async fn fetch_storage(&mut self) -> Result<StorageReport, LinkError> {
+        let message = ClientMessage::Files(FileRequest::FetchStorage);
+        self.answered_request(message, |message| {
+            if let ServerMessage::Storage(report) = message {
+                Some(report.clone())
+            } else {
+                None
+            }
+        })
+        .await
+    }
+
+    async fn plan_cleanup(&mut self, target: CleanupTarget) -> Result<CleanupCount, LinkError> {
+        let message = ClientMessage::Files(FileRequest::PlanCleanup { target });
+        self.answered_request(message, |message| {
+            if let ServerMessage::CleanupPlan(report) = message {
+                cleanup_count(report, target)
+            } else {
+                None
+            }
+        })
+        .await
+    }
+
+    async fn apply_cleanup(
+        &mut self,
+        target: CleanupAction,
+        deletions: DeletionPolicy,
+    ) -> Result<CleanupCount, LinkError> {
+        let message = ClientMessage::Files(FileRequest::ApplyCleanup(ApplyCleanup {
+            target,
+            deletions,
+        }));
+        let target = CleanupTarget::from(target);
+        self.answered_request(message, |message| {
+            if let ServerMessage::CleanupApplied(report) = message {
+                cleanup_count(report, target)
+            } else {
+                None
+            }
+        })
+        .await
+    }
+
+    fn channel_name(&self, channel_id: ChannelId) -> Option<ChannelName> {
+        let state = self.manager.state(self.server)?;
+        state
+            .channels()
+            .iter()
+            .find(|channel| channel.id == channel_id)
+            .map(|channel| channel.name.clone())
+    }
+}
+
+/// Count of a cleanup report, if it answers `target`: a report left over
+/// from an earlier request (answered after its wait ran out) is not
+/// taken for this one.
+fn cleanup_count(report: &CleanupReport, target: CleanupTarget) -> Option<CleanupCount> {
+    (report.target == target).then_some(report.count)
+}
+
+#[cfg(test)]
+mod tests {
+    use disvoice_protocol::{Id, RequestId};
+
+    use super::*;
+
+    /// A cleanup report is recognised by its target, not by its type alone.
+    #[test]
+    fn cleanup_reports_are_matched_by_target() {
+        let channel = |id| CleanupTarget::ChannelMessages {
+            channel_id: Id::new(id).unwrap(),
+        };
+        let count = CleanupCount {
+            messages: 3,
+            files: 0,
+            bytes: 0,
+        };
+        let report = CleanupReport {
+            request_id: RequestId(4),
+            target: channel(1),
+            count,
+        };
+        assert_eq!(cleanup_count(&report, channel(1)), Some(count));
+        assert_eq!(cleanup_count(&report, channel(2)), None);
+        let files = CleanupTarget::ChannelFiles {
+            channel_id: Id::new(1).unwrap(),
+        };
+        assert_eq!(cleanup_count(&report, files), None);
     }
 }

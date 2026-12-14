@@ -1,5 +1,5 @@
 //! Confirmation of destructive actions (F94): deletion through
-//! `apply_config`, kick, ban. The bot gives a code, an admin replies
+//! `apply_config`, cleanup (F262), kick, ban. The bot gives a code, an admin replies
 //! "confirmer CODE" in the channel, and this module checks the code and its
 //! expiry, never the LLM. Pure logic: randomness and time are passed as
 //! parameters.
@@ -7,7 +7,9 @@
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::admin_tools::ToolCall;
-use disvoice_protocol::{BanDuration, ConfigRevision, ConfigText, DeletionPolicy, UserId};
+use disvoice_protocol::{
+    BanDuration, CleanupAction, CleanupCount, ConfigRevision, ConfigText, DeletionPolicy, UserId,
+};
 
 use crate::config::ConfirmationDelay;
 
@@ -57,6 +59,9 @@ pub enum Destructive {
         /// Revision read.
         base_revision: ConfigRevision,
     },
+    /// `apply_cleanup` with `allow_deletions`: what it would remove,
+    /// computed by the server, is shown beforehand.
+    Cleanup(CleanupAction),
     /// Kick.
     Kick(UserId),
     /// Ban.
@@ -64,7 +69,7 @@ pub enum Destructive {
 }
 
 /// Does the call need a confirmation? The other tools destroy nothing:
-/// without `allow_deletions`, the server refuses any deletion.
+/// without `allow_deletions`, the server refuses any deletion or cleanup.
 pub fn destructive(call: &ToolCall) -> Option<Destructive> {
     match call {
         ToolCall::ApplyConfig {
@@ -78,12 +83,74 @@ pub fn destructive(call: &ToolCall) -> Option<Destructive> {
             }),
             DeletionPolicy::Refuse => None,
         },
+        ToolCall::ApplyCleanup { target, deletions } => match deletions {
+            DeletionPolicy::Allow => Some(Destructive::Cleanup(*target)),
+            DeletionPolicy::Refuse => None,
+        },
         ToolCall::Kick { user_id } => Some(Destructive::Kick(*user_id)),
         ToolCall::Ban { user_id, duration } => Some(Destructive::Ban(*user_id, *duration)),
         ToolCall::ReadConfig
         | ToolCall::PlanConfig { .. }
         | ToolCall::ListUsers
-        | ToolCall::Unban { .. } => None,
+        | ToolCall::Unban { .. }
+        | ToolCall::ReadStorage
+        | ToolCall::PlanCleanup { .. } => None,
+    }
+}
+
+/// Action put on hold until an admin confirms it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Proposal {
+    /// A cleanup and what its plan said would leave: planned again at the
+    /// confirmation, done only if that count did not change.
+    Cleanup {
+        /// Cleanup.
+        target: CleanupAction,
+        /// Count shown with the code.
+        planned: CleanupCount,
+    },
+    /// Any other action, executed as it is.
+    Call(ToolCall),
+}
+
+impl Proposal {
+    /// A cleanup put on hold. Emptying a channel removes whatever it holds
+    /// at the confirmation: messages written after the plan (in the bot's
+    /// own channel, the code and its confirmation) do not make it stale,
+    /// and the result tells what really left. A file cleanup is done only
+    /// if its count did not change.
+    pub fn cleanup(target: CleanupAction, planned: CleanupCount) -> Self {
+        match target {
+            CleanupAction::ChannelMessages { .. } => Proposal::Call(ToolCall::ApplyCleanup {
+                target,
+                deletions: DeletionPolicy::Allow,
+            }),
+            CleanupAction::ChannelFiles { .. }
+            | CleanupAction::FilesOlderThan { .. }
+            | CleanupAction::File { .. } => Proposal::Cleanup { target, planned },
+        }
+    }
+}
+
+/// A file cleanup planned again at its confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recheck {
+    /// Same count: it is done.
+    Unchanged,
+    /// Another count: nothing is done, a new code is given.
+    Changed,
+    /// Nothing would leave any more: nothing is done, no new code.
+    NothingLeft,
+}
+
+/// Compares what the plan said with what the server says now.
+pub fn recheck(planned: CleanupCount, current: CleanupCount) -> Recheck {
+    if current == planned {
+        Recheck::Unchanged
+    } else if current == CleanupCount::default() {
+        Recheck::NothingLeft
+    } else {
+        Recheck::Changed
     }
 }
 
@@ -92,8 +159,8 @@ pub fn destructive(call: &ToolCall) -> Option<Destructive> {
 pub enum Answer {
     /// Not a confirmation: ordinary message.
     NotACommand,
-    /// Valid code: the call to execute.
-    Confirmed(ToolCall),
+    /// Valid code: the action to execute.
+    Confirmed(Proposal),
     /// No pending code with that name.
     Unknown,
     /// Expired code: nothing is done.
@@ -103,7 +170,7 @@ pub enum Answer {
 #[derive(Debug)]
 struct Pending {
     code: ConfirmationCode,
-    call: ToolCall,
+    proposal: Proposal,
     expires: Instant,
 }
 
@@ -128,8 +195,8 @@ impl Confirmations {
         self.delay.get()
     }
 
-    /// Puts `call` on hold under `code`, valid from `now`.
-    pub fn propose(&mut self, code: ConfirmationCode, call: ToolCall, now: Instant) {
+    /// Puts `proposal` on hold under `code`, valid from `now`.
+    pub fn propose(&mut self, code: ConfirmationCode, proposal: Proposal, now: Instant) {
         self.pending.retain(|pending| {
             pending.code != code && now.saturating_duration_since(pending.expires) < EXPIRED_MEMORY
         });
@@ -138,7 +205,7 @@ impl Confirmations {
         }
         self.pending.push(Pending {
             code,
-            call,
+            proposal,
             expires: now + self.delay.get(),
         });
     }
@@ -160,7 +227,7 @@ impl Confirmations {
         if now >= pending.expires {
             Answer::Expired
         } else {
-            Answer::Confirmed(pending.call)
+            Answer::Confirmed(pending.proposal)
         }
     }
 }
@@ -188,89 +255,4 @@ pub fn prompt(action: &str, code: &ConfirmationCode, delay: Duration) -> String 
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_protocol::Id;
-
-    use super::*;
-
-    fn kick() -> ToolCall {
-        ToolCall::Kick {
-            user_id: Id::new(4).unwrap(),
-        }
-    }
-
-    fn confirmations() -> Confirmations {
-        Confirmations::new(ConfirmationDelay::new(Duration::from_secs(300)).unwrap())
-    }
-
-    #[test]
-    fn codes_use_the_readable_alphabet() {
-        let code = ConfirmationCode::from_random([0, 31, 32, 255, 7, 100]);
-        assert_eq!(code.as_str().len(), CODE_LENGTH);
-        assert!(
-            code.as_str()
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-        );
-        assert!(!code.as_str().contains(['0', 'O', '1', 'I', 'L']));
-    }
-
-    #[test]
-    fn only_destructive_calls_need_a_confirmation() {
-        assert_eq!(
-            destructive(&kick()),
-            Some(Destructive::Kick(Id::new(4).unwrap()))
-        );
-        assert_eq!(destructive(&ToolCall::ReadConfig), None);
-        assert_eq!(destructive(&ToolCall::ListUsers), None);
-    }
-
-    #[test]
-    fn right_code_in_time_confirms_once() {
-        let now = Instant::now();
-        let mut confirmations = confirmations();
-        let code = ConfirmationCode::from_random([1, 2, 3, 4, 5, 6]);
-        confirmations.propose(code.clone(), kick(), now);
-        assert_eq!(confirmations.answer("bonjour", now), Answer::NotACommand);
-        assert_eq!(
-            confirmations.answer("confirmer ZZZZZZ", now),
-            Answer::Unknown
-        );
-        let answer = format!("  Confirmer {} ", code.as_str().to_lowercase());
-        assert_eq!(
-            confirmations.answer(&answer, now + Duration::from_secs(10)),
-            Answer::Confirmed(kick())
-        );
-        let again = format!("confirmer {}", code.as_str());
-        assert_eq!(
-            confirmations.answer(&again, now),
-            Answer::Unknown,
-            "single use"
-        );
-    }
-
-    #[test]
-    fn expired_code_does_nothing() {
-        let now = Instant::now();
-        let mut confirmations = confirmations();
-        let code = ConfirmationCode::from_random([9; 6]);
-        confirmations.propose(code.clone(), kick(), now);
-        let answer = format!("confirmer {}", code.as_str());
-        assert_eq!(
-            confirmations.answer(&answer, now + Duration::from_secs(300)),
-            Answer::Expired
-        );
-    }
-
-    #[test]
-    fn pending_actions_are_bounded() {
-        let now = Instant::now();
-        let mut confirmations = confirmations();
-        for n in 0..=MAX_PENDING as u8 {
-            confirmations.propose(ConfirmationCode::from_random([n; 6]), kick(), now);
-        }
-        let first = ConfirmationCode::from_random([0; 6]);
-        let answer = format!("confirmer {}", first.as_str());
-        assert_eq!(confirmations.answer(&answer, now), Answer::Unknown);
-    }
-}
+mod tests;

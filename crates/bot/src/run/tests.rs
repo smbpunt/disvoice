@@ -1,10 +1,20 @@
-//! Channel and role filter (F92): full table.
+//! Channel and role filter (F92): full table. An admin's message heard:
+//! its files enter the context by their name, never as a confirmation
+//! (F261).
 
+use std::time::{Duration, Instant};
+
+use disvoice_client_core::admin_tools::ToolCall;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, Id, MessageBody, Nickname, Role, Timestamp, UserId,
+    Attachment, ChannelId, ChatMessage, FileKind, FileName, FileSize, Id, ImageFormat, MessageBody,
+    MessageContent, Nickname, PixelSize, Role, ServerMessage, Timestamp, UserId,
 };
 
-use super::{Gate, Incoming, classify};
+use super::{Gate, Heard, Incoming, classify, heard, heard_event};
+use crate::config::{ConfirmationDelay, ContextLimits};
+use crate::confirm::{Answer, ConfirmationCode, Confirmations, Proposal};
+use crate::conversation::Conversation;
+use crate::llm::LlmMessage;
 
 fn channel(id: u64) -> ChannelId {
     Id::new(id).unwrap()
@@ -82,4 +92,123 @@ fn channel_is_checked_before_anything_else() {
             "{gate:?}"
         );
     }
+}
+
+fn attachment(id: u64, name: &str, kind: FileKind) -> Attachment {
+    Attachment {
+        id: Id::new(id).unwrap(),
+        name: FileName::new(name).unwrap(),
+        size: FileSize::new(2048).unwrap(),
+        kind,
+    }
+}
+
+fn png() -> FileKind {
+    FileKind::Image {
+        format: ImageFormat::Png,
+        width: PixelSize::new(640).unwrap(),
+        height: PixelSize::new(480).unwrap(),
+    }
+}
+
+fn with_files(id: u64, body: Option<&str>, files: Vec<Attachment>) -> ChatMessage {
+    let body = body.map(|text| MessageBody::new(text).unwrap());
+    ChatMessage {
+        id: Id::new(id).unwrap(),
+        content: MessageContent::new(body, files).unwrap(),
+        ..message(OURS, 2)
+    }
+}
+
+fn memory() -> (Conversation, Confirmations) {
+    let delay = ConfirmationDelay::new(Duration::from_secs(300)).unwrap();
+    let limits = ContextLimits::new(10, 2_000).unwrap();
+    (Conversation::new(limits), Confirmations::new(delay))
+}
+
+/// F261: a message received with files reaches the LLM context with one
+/// line per file, read by its name.
+#[test]
+fn files_of_a_heard_message_enter_the_context() {
+    let (mut conversation, mut confirmations) = memory();
+    let files = vec![
+        attachment(1, "capture.png", png()),
+        attachment(2, "notes.pdf", FileKind::File),
+    ];
+    let message = with_files(11, Some("regarde"), files);
+    let answer = heard(
+        &mut conversation,
+        &mut confirmations,
+        &message,
+        "alice".into(),
+        Instant::now(),
+    );
+    assert_eq!(
+        answer,
+        Answer::NotACommand,
+        "an ordinary message asks a turn"
+    );
+    assert_eq!(
+        conversation.context(),
+        vec![LlmMessage::User(
+            "alice : regarde\n[image : capture.png]\n[fichier : notes.pdf]".into()
+        )]
+    );
+}
+
+/// F94, F261: a file named "confirmer CODE" confirms nothing; the code
+/// stays valid for a real confirmation.
+#[test]
+fn a_file_name_never_confirms() {
+    let (mut conversation, mut confirmations) = memory();
+    let now = Instant::now();
+    let code = ConfirmationCode::from_random([3, 1, 4, 1, 5, 9]);
+    let kick = Proposal::Call(ToolCall::Kick { user_id: user(4) });
+    confirmations.propose(code.clone(), kick.clone(), now);
+    let command = format!("confirmer {}", code.as_str());
+    let message = with_files(12, None, vec![attachment(3, &command, png())]);
+    let answer = heard(
+        &mut conversation,
+        &mut confirmations,
+        &message,
+        "alice".into(),
+        now,
+    );
+    assert_eq!(answer, Answer::NotACommand);
+    let context = format!("alice : [image : {command}]");
+    assert_eq!(conversation.context(), vec![LlmMessage::User(context)]);
+
+    let typed = with_files(13, Some(&command), Vec::new());
+    let answer = heard(
+        &mut conversation,
+        &mut confirmations,
+        &typed,
+        "alice".into(),
+        now,
+    );
+    assert_eq!(answer, Answer::Confirmed(kick), "the typed text confirms");
+}
+
+/// The server messages the conversation follows; the channel is checked
+/// by the caller.
+#[test]
+fn server_messages_are_sorted_for_the_conversation() {
+    let reset = ServerMessage::HistoryReset {
+        channel_id: channel(6),
+    };
+    assert_eq!(heard_event(reset), Heard::Reset(channel(6)));
+    let deleted = ServerMessage::MessageDeleted {
+        channel_id: channel(OURS),
+        message_id: Id::new(3).unwrap(),
+    };
+    assert_eq!(
+        heard_event(deleted),
+        Heard::Deleted(channel(OURS), Id::new(3).unwrap())
+    );
+    let created = ServerMessage::MessageCreated {
+        message: message(OURS, 2),
+    };
+    assert_eq!(heard_event(created), Heard::Created(message(OURS, 2)));
+    let left = ServerMessage::UserDisconnected { user_id: user(2) };
+    assert_eq!(heard_event(left), Heard::Ignored);
 }
