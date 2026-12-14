@@ -40,6 +40,8 @@ Décisions :
 
 T74 à T88 sont faites. Version `0.6.0-beta.1` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
+**Release du tag incomplète, à trancher par Bastien.** Le workflow Release de `v0.6.0-beta.1` a publié l'image du serveur (`amd64`, `arm64`, Docker Hub) et construit les clients Windows et macOS arm64, mais le job « macOS client (x86_64) » a échoué deux fois (une relance) à l'étape `brew install meson ninja` : sur le runner Intel, Homebrew compile Python depuis les sources, `brew link` échoue ou le job dépasse ses 60 minutes. Le `.dmg` universel et la release GitHub n'existent donc pas. Ce n'est pas le code. Corriger demande de changer `.github/workflows/release.yml` (par exemple installer `meson` et `ninja` par `pip`, comme le job Windows), et un tag ne rejoue que le workflow de son commit : il faut alors une `0.6.0-beta.2`, ou accepter une beta sans client Intel. Rien n'a été modifié.
+
 **Reste à Bastien** :
 
 - la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
