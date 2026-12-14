@@ -83,6 +83,16 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non vérifié** : rien n'a été vu dans un client (T84 n'existe pas encore) ; un gros GIF animé réel. Essais T82.1 et T82.2.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T82 », à valider par Bastien ; deux points à trancher.
 
+- [x] **T83** — Client : miniatures, cartes, visionneuse. F240 à F244, F246, F247 (côté client), F193 (extrait).
+  - **Fait le 14/12/2026** par deux agents Opus (le premier interrompu le 11/12). Miniatures à place réservée chargées près de la zone visible, cache maison (`PictureCache`) qui ne garde que les images dessinées, GIF figés dans le fil et animés au survol (180 ms) ou dans la visionneuse, décodés image par image dans `client-core` ; cartes de fichier ; visionneuse (flèches, Échap, clic à côté, « Enregistrer sous » par fichier temporaire puis renommage) ; extraits des messages sans texte (réponses, épinglés, recherche, mentions) ; rechargement sur `history_reset` et après une reconnexion.
+  - **Relecture** par un sous-agent Fable, deux fois. Deux renvois en correction. Premier (13 points) : mémoire d'un GIF quand la fenêtre n'est pas dessinée, souris sous la visionneuse, miniatures vides après reconnexion, GIF trop grand décidé avant téléchargement, mode de mesure derrière une feature, « Enregistrer sous », clé du cache par serveur, course annulation / fin de téléchargement (réelle, corrigée), tests manquants. Second : dimensions réelles d'une image hostile comparées avant décodage, survol et visionneuse sur le même transfert, « Enregistrer sous » résolu dans le fil où la boîte a été ouverte, file relancée après une annulation, Échap et flèches sous une modale.
+  - **Vérification** par le chef d'orchestre, sur `main` après fusion : `cargo fmt --all --check`, les trois clippy, clippy du client avec la feature `measure`, `cargo test --workspace --no-fail-fast` : 2 504 réussis, 0 échec, 1 ignoré.
+  - **Mesures** (`docs/v1.6/mesures-t83/serie-3/`, médianes de trois essais, client en release) : pic des images au-dessus du témoin 14,9 Mo (seuil 66) ; retour après avoir quitté le fil +13,5 Mo (seuil 20) ; visionneuse +1,0 Mo de la 2ᵉ à la 20ᵉ ouverture (seuil 5) ; GIF survolé rendu à +2,2 Mo ; p95 entre deux dessins 7,71 ms (seuil 16,7, écran à 144 Hz). Aucun seuil dépassé. Elles datent d'avant le second renvoi et n'ont pas été refaites.
+  - **Non mesuré** : « aucune miniature absente » (le banc sert les images depuis la mémoire et n'a regardé que 2 images sur 200, à l'arrêt) ; fenêtre de 900 × 860 et non 1440 × 900. Essai T83.9.
+  - **Non vérifié** : tout le rendu (rien n'a été vu à l'écran par un humain), Windows. Essais T83.1 à T83.12.
+  - **Incident** : la série 3 a été mesurée avec un panneau flottant qui a pris le clavier dans la moitié des essais ; des frappes de Bastien ont pu y arriver (sans effet : pas de serveur dans ce mode). Le panneau est retiré du code.
+  - **Choix faits en route et limites connues** : dans [decisions.md](decisions.md), « T83 », à valider par Bastien.
+
 ### Étape 54 — Retours de la séance
 
 - [x] **T87** — Retours RS5 à RS7. F263 à F265. Client seul. Faite en avance, pendant l'étape 51.

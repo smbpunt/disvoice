@@ -63,6 +63,23 @@ Rien de T81 n'a été vu à l'écran.
 - [ ] **T81.7** — Canal réglé sur « Fichiers : personne » par un admin : « Joindre » disparaît chez un membre, un dépôt affiche le refus.
 - [ ] **T81.8** — Modifier un message : retirer un de ses fichiers ; retirer le dernier fichier d'un message sans texte affiche le refus.
 
+### T83 — miniatures, cartes, visionneuse (client)
+
+Rien de T83 n'a été vu à l'écran.
+
+- [ ] **T83.1** — Fil avec images (PNG, JPEG, WebP) : miniatures à leur place sans saut du fil, nettes ; carte d'un autre fichier avec nom, taille, « Télécharger », progression, « Annuler ».
+- [ ] **T83.2** — GIF : figé dans le fil, animé après un court survol, arrêté à la sortie du pointeur et quand il sort de l'écran ; un seul animé à la fois ; un grand GIF (640 × 480) reste figé dans le fil.
+- [ ] **T83.3** — Visionneuse : clic sur une miniature, flèches ← → entre les images du message, Échap ; clic à côté ferme, clic sur l'image ne ferme pas ; molette et survol sans effet sur le fil dessous.
+- [ ] **T83.4** — Visionneuse avec une fenêtre modale par-dessus : Échap ferme la modale d'abord, les flèches ne changent pas d'image.
+- [ ] **T83.5** — « Enregistrer sous » : nouveau fichier, puis par-dessus un fichier existant ; en changeant de canal, puis de serveur, pendant que la boîte est ouverte : c'est bien l'image d'origine qui est écrite.
+- [ ] **T83.6** — GIF survolé, fenêtre minimisée ou recouverte une minute : la mémoire ne monte pas.
+- [ ] **T83.7** — Couper puis rétablir le réseau, et vider le canal par un admin : les miniatures reviennent, puis disparaissent avec les messages.
+- [ ] **T83.8** — Message sans texte avec fichier : son extrait dans une réponse, les épinglés, la recherche et « On parle de vous » ; canal sans mise en forme : les images s'affichent.
+- [ ] **T83.9** — Défiler vite un fil de nombreuses images sur un vrai serveur : aucune miniature ne reste vide à l'arrêt (non mesuré par le banc) ; revenir en arrière : pas de boîte vide durable.
+- [ ] **T83.10** — Image très grande (plus de 8 192 px ou de 32 Mo) : texte « Image trop grande… », « Enregistrer sous » marche.
+- [ ] **T83.11** — Mémoire dans le Moniteur d'activité : fil de 200 images parcouru puis quitté, visionneuse ouverte 20 fois (avec T75.1 à T75.6).
+- [ ] **T83.12** — Windows : tout ce qui précède, GIF et WebP compris.
+
 ### T87 — retours RS5 à RS7 (Windows)
 
 Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.

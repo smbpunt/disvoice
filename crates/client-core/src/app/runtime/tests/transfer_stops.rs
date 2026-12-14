@@ -24,6 +24,7 @@ fn download_order(file: u64, folder: &std::path::Path) -> DownloadOrder {
         name: "notes.txt".to_owned(),
         folder: folder.to_owned(),
         size: 5,
+        mode: crate::app::model::transfers::downloads::SaveMode::FreeName,
     }
 }
 
@@ -104,4 +105,27 @@ async fn a_cancelled_download_stops_and_leaves_its_place() {
         outcome.is_err(),
         "a cancelled download says nothing: {outcome:?}"
     );
+}
+
+/// "Cancel" that reaches a download already written (its outcome sent,
+/// not yet read): the file is on the disk, so the outcome is still told
+/// and the card says "Downloaded" rather than offering it again.
+#[tokio::test]
+async fn a_download_written_before_its_cancel_is_still_told() {
+    let fake = FakeTransport::held();
+    fake.serve(b"hello");
+    let mut transfers = Transfers::new(Arc::new(fake));
+    let hold = SessionHold::new();
+    let folder = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
+    let order = download_order(3, folder.path());
+    let file = order.file;
+    start_download(&mut transfers, order, &hold);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    transfers.cancel_download(ServerId(1), file);
+    let event = next(&mut transfers).await;
+    let TransferEvent::Downloaded { saved, .. } = event else {
+        panic!("{event:?}");
+    };
+    let written = std::fs::read(folder.path().join(&saved.name));
+    assert_eq!(written.ok().as_deref(), Some(&b"hello"[..]));
 }

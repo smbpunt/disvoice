@@ -122,14 +122,17 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
 /// Actions of `message` on screen, with their text and their effect: the
 /// bar always (the head of the permitted list), the whole list only while
 /// the menu is open. The menu alone offers "Copy text": only the
-/// message whose menu is open carries its text.
+/// message whose menu is open carries its text, and a message without
+/// text (files only) does not offer it.
 pub(super) fn views(
     message: &ChatMessage,
     standing: Standing,
     lang: Lang,
     menu_open: bool,
 ) -> (Vec<MessageActionView>, Option<Vec<MessageActionView>>) {
-    let permitted = permitted(standing);
+    let has_text = !message.content.body_text().is_empty();
+    let mut permitted = permitted(standing);
+    permitted.retain(|action| *action != MessageAction::CopyText || has_text);
     let view = |action| MessageActionView {
         action,
         label: label(action, lang),

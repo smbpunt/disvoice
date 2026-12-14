@@ -1,6 +1,7 @@
 //! One-line excerpt of a message (F193), ready to draw: nothing in it
 //! is clickable, a spoiler stays hidden. Drawn from `crates/text`.
 
+use disvoice_protocol::{ChatMessage, FileName};
 use disvoice_text::{Excerpt, SegmentKind};
 
 use super::rich::mask;
@@ -49,11 +50,36 @@ fn part(text: String, look: ExcerptLook) -> ExcerptPart {
     ExcerptPart { text, look }
 }
 
+/// Excerpt of a message without text: the name of its first file, as it
+/// is (T83); a message with text keeps the excerpt of its text.
+pub(super) fn or_file(
+    parts: Vec<ExcerptPart>,
+    body: &str,
+    file: Option<&FileName>,
+) -> Vec<ExcerptPart> {
+    match file {
+        Some(name) if body.trim().is_empty() => vec![part(name.to_string(), ExcerptLook::Text)],
+        Some(_) | None => parts,
+    }
+}
+
+/// First file of a message, named by the excerpts of a message without
+/// text.
+pub(super) fn first_file(message: &ChatMessage) -> Option<&FileName> {
+    message
+        .content
+        .attachments()
+        .first()
+        .map(|attachment| &attachment.name)
+}
+
 #[cfg(test)]
 mod tests {
     use disvoice_text::{Query, excerpt, parse, search_excerpt};
 
-    use super::{ExcerptLook, ExcerptPart, mask, parts};
+    use disvoice_protocol::FileName;
+
+    use super::{ExcerptLook, ExcerptPart, mask, or_file, parts};
 
     fn part(text: &str, look: ExcerptLook) -> ExcerptPart {
         ExcerptPart {
@@ -91,5 +117,19 @@ mod tests {
                 part("xxx x", ExcerptLook::Spoiler),
             ]
         );
+    }
+
+    /// T83: the excerpt of a message without text (quoted, pinned,
+    /// result, "Talking about you") names its first file, as it is.
+    #[test]
+    fn a_message_without_text_names_its_first_file() {
+        let name = FileName::new("plan_**v2**.pdf").unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(
+            or_file(Vec::new(), "  ", Some(&name)),
+            [part("plan_**v2**.pdf", ExcerptLook::Text)]
+        );
+        let text = parts(&excerpt(&parse("bonjour")));
+        assert_eq!(or_file(text.clone(), "bonjour", Some(&name)), text);
+        assert!(or_file(Vec::new(), "", None).is_empty());
     }
 }

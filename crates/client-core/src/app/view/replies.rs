@@ -7,7 +7,7 @@ use disvoice_protocol::{ChatMessage, Reply};
 use super::super::intent::{Intent, ReplyIntent};
 use super::super::interface_prefs::ReplyNotice;
 use super::super::model::AppModel;
-use super::excerpt::{ExcerptPart, parts};
+use super::excerpt::{ExcerptPart, or_file, parts};
 use crate::i18n::{CommonLabel, ReplyLabel, ReplyText};
 
 /// Quoted message line, above a reply (F212, F213).
@@ -56,15 +56,20 @@ pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView
         Reply::Available {
             message_id,
             author_nickname,
+            content,
             ..
         } => QuoteView::Available {
             author: author_nickname.to_string(),
-            excerpt: model
-                .bodies
-                .quotes
-                .get(*message_id)
-                .map(parts)
-                .unwrap_or_default(),
+            excerpt: or_file(
+                model
+                    .bodies
+                    .quotes
+                    .get(*message_id)
+                    .map(parts)
+                    .unwrap_or_default(),
+                content.body_text(),
+                content.attachment(),
+            ),
             jump: Intent::JumpToMessage(message.channel_id, *message_id),
         },
         Reply::Unavailable => QuoteView::Unavailable,

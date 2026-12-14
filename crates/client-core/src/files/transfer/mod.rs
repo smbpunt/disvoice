@@ -13,6 +13,7 @@ mod body;
 #[cfg(test)]
 pub(crate) mod fake;
 mod http;
+mod replace;
 mod save;
 
 use std::path::PathBuf;
@@ -27,6 +28,7 @@ use hyper::body::Bytes;
 
 use crate::servers::FileAccess;
 pub(crate) use http::HttpTransport;
+pub(crate) use replace::replace;
 pub(crate) use save::{Saved, save};
 
 /// Size of a read from the disk, and of a piece sent from memory.
@@ -60,6 +62,11 @@ pub(crate) fn system_downloads() -> Option<PathBuf> {
 /// Path of the download of a file: `GET /files/<id>`.
 pub(crate) fn file_path(file: FileId) -> String {
     format!("/files/{}", file.get())
+}
+
+/// Path of the thumbnail of an image: `GET /files/<id>/thumbnail`.
+pub(crate) fn thumbnail_path(file: FileId) -> String {
+    format!("/files/{}/thumbnail", file.get())
 }
 
 /// Bytes to send.
@@ -172,6 +179,14 @@ pub(crate) trait FileTransport: Send + Sync {
         file: FileId,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
+
+    /// Asks for the thumbnail of image `file` (F240): a `Content-Length`
+    /// above `MAX_THUMBNAIL_BYTES` is refused before anything is read.
+    fn thumbnail(
+        &self,
+        access: FileAccess,
+        file: FileId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
 }
 
 #[cfg(test)]
@@ -188,5 +203,9 @@ mod tests {
             "/uploads/12/thumbnail"
         );
         assert_eq!(file_path(FileId::new(3).expect("identifier")), "/files/3");
+        assert_eq!(
+            thumbnail_path(FileId::new(3).expect("identifier")),
+            "/files/3/thumbnail"
+        );
     }
 }

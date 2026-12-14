@@ -1,0 +1,33 @@
+   0.156545417s scenario=Witness load={ 4.52 5.93 8.87 }
+   3.832138708s moment=Start window_active=false front_app="Signal" ASN:0x0-0x1ce1ce: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+   3.832265125s moment=Start rss_mb=124.7
+   4.663255208s moment=ThreadShown rss_mb=127.6
+   4.686667583s moment=ThreadShown window_active=false front_app="Signal" ASN:0x0-0x1ce1ce: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+  13.488525625s steps=1216 pictures_drawn=200 gaps=1216 p50_ms=6.93 p95_ms=7.80 max_ms=34.08 p95_held=true
+  13.488637208s peak_mb=132.9 peak_above_start_mb=+8.2
+  14.725136125s cached_at_stop=0
+  16.275067667s moment=ThreadLeft1s rss_mb=130.5
+  18.375114458s moment=ThreadLeft3s rss_mb=130.5
+  18.375240208s back_1s_mb=+5.8 back_3s_mb=+5.8 back_held=true cached_after=0
+  18.394628208s moment=End window_active=true front_app="DisvoiceMesure" ASN:0x0-0x3f73f7: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+front avant="Signal" ASN:0x0-0x1ce1ce: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none  apres="Signal" ASN:0x0-0x1ce1ce: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none 

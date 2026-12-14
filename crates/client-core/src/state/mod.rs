@@ -145,8 +145,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
-            | ServerMessage::HistoryReset { .. }
             | ServerMessage::StorageAlert { .. } => {}
+            ServerMessage::HistoryReset { channel_id } => self.chat_mut(*channel_id).reset_window(),
             // The reason (F136) does not change the presence (sounds: T37).
             ServerMessage::VoiceJoined {
                 user_id,

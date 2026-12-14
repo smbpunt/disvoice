@@ -8,7 +8,7 @@ use super::super::intent::{Intent, SearchIntent, SearchScopeChoice};
 use super::super::model::AppModel;
 use super::super::model::search::{Fetch, Lookup, Running, SearchPanel};
 use super::channels::kind;
-use super::excerpt::{ExcerptPart, parts};
+use super::excerpt::{ExcerptPart, first_file, or_file, parts};
 use super::{ChannelKindView, FieldView, field_view};
 use crate::i18n::{ConnectionText, SearchLabel, SearchText};
 use crate::servers::RequestError;
@@ -197,11 +197,15 @@ fn item(
             .map(|info| info.name.to_string())
             .unwrap_or_default(),
         channel_kind: channel.map_or(ChannelKindView::Text, |info| kind(&info.kind)),
-        excerpt: running
-            .excerpts
-            .get(message.id)
-            .map(parts)
-            .unwrap_or_default(),
+        excerpt: or_file(
+            running
+                .excerpts
+                .get(message.id)
+                .map(parts)
+                .unwrap_or_default(),
+            message.content.body_text(),
+            first_file(message),
+        ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
     }
 }

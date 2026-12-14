@@ -42,29 +42,13 @@ Fichiers et stockage : images, pièces jointes, banque de GIF du serveur, vue et
 
 La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
-### Reprise — état au 11/12/2026
+### Reprise — état au 14/12/2026
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
-**Arrêt net le 11/12/2026 à 17 h 30** (Bastien éteint sa machine). Deux tâches sont à moitié faites, dans leur worktree, **rien de commité** ; les worktrees ne doivent pas être retirés avant leur fusion.
-
-**T83 — en correction, premier renvoi sur deux, interrompue en plein travail.** Worktree `.claude/worktrees/agent-a0b48e0ffbb6784ed` (branche `worktree-agent-a0b48e0ffbb6784ed`, parti de `c0bf6b7`). L'état d'origine passait ma vérification (2 372 tests réussis, 0 échec, quatre clippy à 0) ; **l'état laissé n'est pas vérifié et peut ne pas compiler**. Mesures de l'état d'origine : `docs/v1.6/mesures-t83/serie-1/` dans ce worktree (seuils tenus : pic +16,5 à +22,3 Mo au-dessus du témoin, retour +19,2 Mo au pire, visionneuse négative, p95 autour de 8 ms) ; `serie-2-partielle/` est une série interrompue, à ne pas utiliser. Reprise : un agent Opus neuf dans ce worktree, avec la liste ci-dessous ; il regarde d'abord ce qui est déjà fait (`git diff`). C'est toujours le premier renvoi.
-
-1. Mémoire sans borne : un GIF animé garde chaque image décodée quand la fenêtre n'est pas dessinée (masquée, minimisée, recouverte). Le lecteur n'avance que si l'image précédente a été dessinée ou relâchée ; `Retention::retired` borné ; test.
-2. La visionneuse ne bloque pas la souris : `.occlude()` et arrêt du clic de fermeture.
-3. Miniatures vides après une reconnexion ou un `history_reset` (`near.rs` n'envoie `Near` que si l'ensemble dessiné change) ; la relance des miniatures en échec est jetée ; deux tests à refaire sur le vrai enchaînement (`Synchronized`).
-4. GIF du fil trop grand pour les bornes « miniature » : décidé d'après les dimensions annoncées, avant tout téléchargement ; sinon figé, rien de téléchargé au survol ; un décodage qui échoue s'arrête.
-5. « Clic à côté pour fermer » : seule l'image arrête le clic.
-6. Mode de mesure `--measure-pictures` derrière une feature Cargo `measure`, hors du binaire par défaut, accroches comprises.
-7. « Enregistrer sous » respecte le chemin choisi (remplace si l'utilisateur l'a confirmé, par fichier temporaire puis renommage) ; pas de mot « Télécharger » non cliquable après un échec ; test.
-8. GIF survolé relâché quand il n'est plus dessiné.
-9. Clé du cache avec le serveur.
-10. Course annulation / fin de téléchargement (`runtime/transfers.rs`) : à vérifier, à corriger si réelle.
-11. Tests manquants : `Content-Length` de miniature trop grand, `collect` sur un corps plus long ou plus court, annulation d'une tâche lancée, extrait sans texte dans les épinglés, la recherche et « On parle de vous ».
-12. Mineurs : commentaire en français dans `crates/client/src/main.rs`, texte « trop lourde » dans la visionneuse, délai de 150 à 200 ms avant de télécharger un GIF au survol.
-13. Refaire les quatre mesures (`witness`, `thread`, `viewer`, `gif`), trois fois chacune, fenêtre sans focus, sans clic ni frappe ; un essai où la fenêtre devient active est écarté et refait une fois ; chiffres copiés sous `docs/v1.6/mesures-t83/`.
+**T83 fusionnée le 14/12/2026** (deux renvois en correction, voir [v1.6/historique.md](v1.6/historique.md)). T84 et T85 sont lançables.
 
 **T86 — BLOQUÉE le 14/12/2026 : refusée à la vérification après deux renvois en correction.** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), **rien de commité, à ne pas retirer**. T88 en dépend : BLOQUÉE aussi. État laissé, vérifié par le chef d'orchestre : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 473 réussis, 0 échec, 1 ignoré. Deux relectures indépendantes : aucun chemin où un nettoyage part sans `allow_deletions` (MCP) ou sans code de confirmation (bot). Les 9 points du premier renvoi et les points du second (canal du bot confirmable, étape de CI « pas de transfert de fichier dans le bot et le MCP », noms cités et nettoyés, textes sans consigne pour le modèle) sont faits. Il reste :
 
@@ -74,7 +58,7 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 Reprise de T86 : sur décision de Bastien seulement (un agent Opus neuf dans ce worktree, points 1 à 3), puis vérification, fusion, CI.
 
-**Ensuite** : T84 (onglet GIF ; dépend de T82 et T83 ; mesure de mémoire) et T85 (stockage dans le client ; dépend de T80 et T81 ; lançable dès que T83 est fusionnée, car elles touchent les mêmes fichiers du client), puis T88 (recette, version `0.6.0-beta.1`, tag).
+**Ensuite** : T84 (onglet GIF ; mesure de mémoire) et T85 (stockage dans le client), en parallèle. T88 (recette, version `0.6.0-beta.1`, tag) attend T86.
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
@@ -279,12 +263,13 @@ T82 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
 - `fetch_storage` : `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. Les deux lignes ne s'additionnent pas (T85).
 - La migration `0011` vide les envois en attente à la mise à jour.
 
-- [ ] **T83** — Client : miniatures, cartes, visionneuse. F240 à F244, F246, F247 (côté client), F193 (extrait).
-  - **Fichiers** : `crates/client-core/` : `state/chat.rs`, `app/thread/`, `app/view/`, `files/` (miniatures chargées) ; `crates/client/` : `views/attachments.rs`, `views/image_viewer.rs`, `views/message.rs`, `views/replies.rs`, `views/pins.rs`, `views/search_results.rs`.
-  - **Contenu** : cache retenu par T75 ; miniatures à place réservée, chargées près de la zone visible ; GIF selon T75 ; cartes et téléchargement ; visionneuse (flèches, Échap, « Enregistrer sous ») ; extraits des messages sans texte ; `history_reset`.
-  - **Tests** : modèle : place réservée d'après les dimensions (bornées), ordre des images de la visionneuse, extrait d'un message sans texte, fichier retiré par `message_edited`, rechargement sur `history_reset`, canal sans mise en forme. Mesure : celle de T75 (a) et (b) refaite dans le vrai client par un point d'entrée de test, sans clic simulé ; sinon « non mesuré » et un essai à la main.
-  - **Refusé si** : `img()` sans le cache retenu ; l'image en grand chargée hors de la visionneuse.
-  - **Dépend de** : T75, T81.
+T83 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T84 et T85 :
+
+- Le cache d'images est `PictureCache` (`crates/client/src/views/attachments/cache.rs`), balayé dans `Root::render` ; ce qui est dessiné passe par `near.rs`, qui envoie l'ensemble des images proches au modèle. Le décodage (image fixe, GIF image par image) et la règle de taille (`PictureUse`) sont dans `client-core/src/files/display/`. T84 réutilise tout cela pour l'onglet GIF : pas de second cache.
+- Un seul GIF animé à la fois, après 180 ms de survol ; aucun pendant que la visionneuse est ouverte.
+- La clé d'une image porte le serveur ; les `FileId` sont propres à chaque serveur : toute intention qui survit à un changement d'écran porte le serveur et le canal (comme `PictureIntent::SaveAs`).
+- Le mode de mesure (`--measure-pictures`) est derrière la feature `measure` de `disvoice-client` et de `client-core` ; seul `cargo clippy -p disvoice-client --features measure --all-targets -- -D warnings` le vérifie. **Aucune mesure ne peut tourner pendant que Bastien utilise la machine** : une fenêtre ordinaire recouverte n'est plus dessinée par macOS, et un panneau flottant prend le clavier. La mesure de T84 est donc « non mesuré », avec un essai à la main, sauf si Bastien laisse la fenêtre visible.
+- Le banc de mesure sert les images depuis la mémoire : il ne mesure ni la file de transferts ni le réseau.
 
 ### Étape 53 — GIF et stockage dans le client (2 agents)
 

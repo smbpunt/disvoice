@@ -46,7 +46,14 @@ impl AppModel {
     /// a jump, requests its latest messages again: reopened, it always displays
     /// them (F214). The displayed chat starts again at the bottom, without
     /// highlight.
+    /// The pictures of the thread follow it too (F240 to F242).
     pub(super) fn settle_thread(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = self.follow_shown_chat(states);
+        commands.extend(self.settle_pictures(states));
+        commands
+    }
+
+    fn follow_shown_chat(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.search_follows_server();
         let shown = self.chat_shown(states);
         if self.thread.channel() == shown {

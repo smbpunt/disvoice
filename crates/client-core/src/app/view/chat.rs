@@ -60,7 +60,7 @@ pub(super) fn view(
         pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, channel.name.as_str(), state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
-        files: super::transfers::message_files(model, state, (slot.id, channel_id)),
+        viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
     })
 }
 
@@ -122,6 +122,7 @@ fn message_view(
         focused: model.thread.focused() == Some(message.id),
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
         pin: super::pins::message_pin(model, state, place, message),
+        attachments: super::attachments::attachments(model, (place.0, place.1), message),
     }
 }
 

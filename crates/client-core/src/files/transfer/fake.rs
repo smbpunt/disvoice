@@ -27,6 +27,10 @@ struct Script {
     download: Vec<u8>,
     /// Requests made, finished or not.
     attempts: usize,
+    /// Thumbnails asked for, in order.
+    thumbnails: Vec<FileId>,
+    /// Thumbnails wait for [`FakeTransport::release`] too.
+    hold_thumbnails: bool,
 }
 
 /// Transport of the tests.
@@ -66,9 +70,19 @@ impl FakeTransport {
         self.with(|script| script.uploads.clone())
     }
 
+    /// Thumbnails from now on wait for [`Self::release`], like uploads.
+    pub(crate) fn hold_thumbnails(&self) {
+        self.with(|script| script.hold_thumbnails = true);
+    }
+
     /// Requests made, finished or not.
     pub(crate) fn attempts(&self) -> usize {
         self.with(|script| script.attempts)
+    }
+
+    /// Thumbnails asked for, in order.
+    pub(crate) fn thumbnails(&self) -> Vec<FileId> {
+        self.with(|script| script.thumbnails.clone())
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Script) -> T) -> T {
@@ -124,6 +138,34 @@ impl FileTransport for FakeTransport {
                 length: size,
                 pieces,
             })
+        }
+        .boxed()
+    }
+
+    fn thumbnail(
+        &self,
+        _access: FileAccess,
+        file: FileId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
+        let this = self.clone();
+        async move {
+            let held = this.with(|script| {
+                script.attempts += 1;
+                script.thumbnails.push(file);
+                script.hold_thumbnails
+            });
+            if held {
+                this.gate
+                    .acquire()
+                    .await
+                    .map_err(TransferError::network)?
+                    .forget();
+            }
+            this.outcome()?;
+            let bytes = this.with(|script| script.download.clone());
+            let length = bytes.len() as u64;
+            let pieces = stream::iter([Ok(Bytes::from(bytes))]).boxed();
+            Ok(Incoming { length, pieces })
         }
         .boxed()
     }

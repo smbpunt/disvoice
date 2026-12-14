@@ -240,4 +240,12 @@ pub(crate) enum Command {
         server: ServerId,
         file: disvoice_protocol::FileId,
     },
+    /// Fetch a picture of the thread into memory (F240 to F242).
+    Fetch(Box<super::model::transfers::pictures::FetchOrder>),
+    /// Stop fetching a picture no longer wanted.
+    CancelFetch {
+        server: ServerId,
+        file: disvoice_protocol::FileId,
+        part: super::model::transfers::pictures::FetchPart,
+    },
 }

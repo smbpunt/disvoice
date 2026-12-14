@@ -241,3 +241,28 @@ async fn a_body_longer_than_announced_is_cut_at_the_attachment_size() {
     assert_eq!(written, [1; 10]);
     server.shutdown().await;
 }
+
+/// A thumbnail announced beyond `MAX_THUMBNAIL_BYTES` is refused on its
+/// `Content-Length`, before its body is read.
+#[tokio::test]
+async fn a_thumbnail_announced_too_large_is_refused() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, fingerprint) = pinned(data.path()).await;
+    let announced = MAX_THUMBNAIL_BYTES + 1;
+    let large = scripted(data.path(), Script::Answer(announced, &[0; 16])).await;
+    let hold = SessionHold::new();
+    let error = transport()
+        .thumbnail(access(large, fingerprint, &hold), FileId::new(1).unwrap())
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(
+            error,
+            TransferError::Length { received, expected }
+                if received == announced && expected == MAX_THUMBNAIL_BYTES
+        ),
+        "{error}"
+    );
+    server.shutdown().await;
+}

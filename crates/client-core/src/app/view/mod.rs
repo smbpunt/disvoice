@@ -5,6 +5,7 @@ mod about;
 mod actions;
 mod admin;
 mod appearance;
+mod attachments;
 mod call;
 mod call_types;
 mod channels;
@@ -43,6 +44,10 @@ mod voice_types;
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use appearance::{AppearanceOption, AppearanceView, DownloadFolderView};
+pub use attachments::{
+    AttachmentsView, ImageViewerView, Motion as PictureMotion, PictureView, ThumbnailView,
+    WholeView,
+};
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
@@ -84,7 +89,8 @@ pub use share_types::{
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
 pub use transfers::{
-    ComposerFilesView, DownloadView, EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
+    ComposerFilesView, DownloadStage, DownloadView, EditFileView, MessageFileView,
+    OutgoingFileView, OutgoingView,
 };
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
@@ -198,10 +204,26 @@ impl AppView {
     }
 
     /// Something is painted over the main window: blocking window,
-    /// panel or source picker. The share's image is
+    /// panel, source picker or image viewer. The share's image is
     /// then removed from the call view (F185).
     pub fn covered(&self) -> bool {
-        covers(self.modal.as_ref(), self.share.picker.as_ref())
+        covers(self.modal.as_ref(), self.share.picker.as_ref()) || self.image_viewer().is_some()
+    }
+
+    /// Do ← and → go to the image viewer (F242)? Not while a window or
+    /// the source picker is drawn over it: they take the keys first.
+    pub fn viewer_takes_keys(&self) -> bool {
+        self.image_viewer().is_some() && !covers(self.modal.as_ref(), self.share.picker.as_ref())
+    }
+
+    /// The image viewer of the displayed chat, if open (F242).
+    pub fn image_viewer(&self) -> Option<&ImageViewerView> {
+        match &self.main {
+            MainView::Server(server) => server.chat()?.viewer.as_ref(),
+            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
+                None
+            }
+        }
     }
 
     /// Text of a displayed field, to synchronize the widget that edits it.
@@ -296,7 +318,8 @@ impl AppModel {
         let composer = match (modal, main) {
             (None, MainView::Server(server)) => server
                 .chat()
-                .filter(|chat| chat.composer.enabled)
+                // The image viewer takes the keys (← →, F242).
+                .filter(|chat| chat.composer.enabled && chat.viewer.is_none())
                 .map(|chat| match chat.picker {
                     Some(_) => Field::EmojiSearch,
                     None => Field::Composer,

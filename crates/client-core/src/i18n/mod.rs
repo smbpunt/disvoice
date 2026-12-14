@@ -110,8 +110,8 @@ pub use search::{SearchLabel, SearchText};
 mod files;
 #[cfg(feature = "files")]
 pub use files::{
-    FilesLabel, FilesText, TransferLabel, TransferText, TransferWhy, downloaded,
-    progress as file_progress, size as file_size,
+    FilesLabel, FilesText, PictureLabel, TransferLabel, TransferText, TransferWhy, downloaded,
+    position as picture_position, progress as file_progress, size as file_size,
 };
 
 /// Langue de l'interface.

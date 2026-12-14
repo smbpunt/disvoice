@@ -60,6 +60,15 @@ fn send_of(commands: &[Command]) -> crate::app::intent::SendId {
         .unwrap_or_else(|| panic!("no upload in {commands:?}"))
 }
 
+/// File cards of the displayed thread (F243).
+fn cards(harness: &Harness) -> Vec<crate::app::view::MessageFileView> {
+    chat(harness)
+        .messages
+        .iter()
+        .flat_map(|message| message.attachments.cards.clone())
+        .collect()
+}
+
 fn event(harness: &mut Harness, event: TransferEvent) -> Vec<Command> {
     harness.model.transfer_event(event, &harness.states)
 }
@@ -322,7 +331,7 @@ fn download_goes_to_the_chosen_folder_once_at_a_time() {
     let mut harness = opened(Role::Member);
     let mine = with_file(201, Some("pièce"));
     harness.message(SERVER, ServerMessage::MessageCreated { message: mine });
-    let shown = chat(&harness).files;
+    let shown = cards(&harness);
     assert_eq!((shown.len(), shown[0].name.as_str()), (1, "notes.pdf"));
     let folder = PathBuf::from("/tmp/chosen");
     let saved = harness.intent(Intent::Files(FilesIntent::SetDownloadFolder(Some(
@@ -345,15 +354,18 @@ fn download_goes_to_the_chosen_folder_once_at_a_time() {
             .intent(Intent::Files(FilesIntent::Download(file_id(201))))
             .is_empty()
     );
-    let download = chat(&harness).files[0].download.clone();
-    assert_eq!(download.map(|shown| shown.running), Some(true));
+    let download = cards(&harness)[0].download.clone();
+    assert_eq!(
+        download.map(|shown| shown.stage),
+        Some(crate::app::view::DownloadStage::Running)
+    );
     // Cancelled: stopped, "Download" offered again.
     let cancelled = harness.intent(Intent::Files(FilesIntent::CancelDownload(file_id(201))));
     assert!(matches!(
         cancelled.as_slice(),
         [Command::CancelDownload { server: SERVER, file }] if *file == file_id(201)
     ));
-    assert_eq!(chat(&harness).files[0].download, None);
+    assert_eq!(cards(&harness)[0].download, None);
     let again = harness.intent(Intent::Files(FilesIntent::Download(file_id(201))));
     assert_eq!(again.len(), 1);
     // A file of no loaded message: nothing.

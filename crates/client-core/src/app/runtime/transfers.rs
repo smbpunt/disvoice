@@ -16,12 +16,13 @@ use tokio::task::AbortHandle;
 use crate::app::command::Purpose;
 use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::app::model::transfers::outbox::SendId;
+use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
 use crate::app::model::transfers::{TransferEvent, TransferKey};
 use crate::files::transfer::{FileTransport, Progress};
 use crate::servers::{FileAccess, PendingUpload, RequestError, ServerId};
 
-use super::transfer_tasks::{UploadJob, download, upload};
+use super::transfer_tasks::{Reporter, UploadJob, download, fetch, upload};
 
 /// Transfers at once per server, as the server allows.
 const TRANSFERS_PER_SERVER: usize = 4;
@@ -31,6 +32,7 @@ const TRANSFERS_PER_SERVER: usize = 4;
 pub(super) enum Order {
     Upload(UploadOrder),
     Download(DownloadOrder),
+    Fetch(FetchOrder),
 }
 
 impl Order {
@@ -38,19 +40,31 @@ impl Order {
         match self {
             Self::Upload(order) => order.server,
             Self::Download(order) => order.server,
+            Self::Fetch(order) => order.place.0,
         }
     }
 
     fn is_of(&self, send: SendId) -> bool {
         match self {
             Self::Upload(order) => order.send == send,
-            Self::Download(_) => false,
+            Self::Download(_) | Self::Fetch(_) => false,
+        }
+    }
+
+    /// The key of the download or fetch it is, if it is one.
+    fn key(&self) -> Option<TransferKey> {
+        match self {
+            Self::Upload(_) => None,
+            Self::Download(order) => Some(TransferKey::Download(order.server, order.file)),
+            Self::Fetch(order) => Some(TransferKey::Fetch(order.place.0, order.file, order.part)),
         }
     }
 }
 
 /// A transfer running.
 struct Running {
+    /// Number of its task, which its outcome carries.
+    task_number: u64,
     server: ServerId,
     task: AbortHandle,
     progress: Progress,
@@ -61,15 +75,17 @@ struct Running {
 enum RunningKind {
     /// An upload stops once its grant, if any, has reached the model.
     Upload { stop: watch::Sender<bool> },
-    /// A download is aborted at once.
+    /// A download or a fetch is aborted at once.
     Download,
 }
 
 /// Transfers waiting and in progress.
 pub(super) struct Transfers {
     transport: Arc<dyn FileTransport>,
-    done: mpsc::UnboundedSender<TransferEvent>,
-    finished: mpsc::UnboundedReceiver<TransferEvent>,
+    done: mpsc::UnboundedSender<(u64, TransferEvent)>,
+    finished: mpsc::UnboundedReceiver<(u64, TransferEvent)>,
+    /// Number of the last task started.
+    started: u64,
     waiting: VecDeque<Order>,
     running: HashMap<TransferKey, Running>,
 }
@@ -81,6 +97,7 @@ impl Transfers {
             transport,
             done,
             finished,
+            started: 0,
             waiting: VecDeque::new(),
             running: HashMap::new(),
         }
@@ -123,20 +140,20 @@ impl Transfers {
             stop: stopped,
         };
         let progress = job.progress.clone();
-        let (transport, done) = (Arc::clone(&self.transport), self.done.clone());
+        let (transport, done) = (Arc::clone(&self.transport), self.reporter());
         let task = tokio::spawn(async move {
             let (send, index) = (job.order.send, job.order.index);
             let event = match upload(transport.as_ref(), job, &done).await {
                 Ok(()) => TransferEvent::Sent { send, index },
                 Err(why) => TransferEvent::UploadFailed { send, index, why },
             };
-            // Engine stopped: nobody left to tell.
-            let _ = done.send(event);
+            done.send(event);
         });
         let (task, kind) = (task.abort_handle(), RunningKind::Upload { stop });
         self.keep(
             key,
             Running {
+                task_number: self.started,
                 server,
                 task,
                 progress,
@@ -152,7 +169,7 @@ impl Transfers {
             order.server,
         );
         let progress = Progress::default();
-        let (transport, done) = (Arc::clone(&self.transport), self.done.clone());
+        let (transport, done) = (Arc::clone(&self.transport), self.reporter());
         let counted = progress.clone();
         let task = tokio::spawn(async move {
             let file = order.file;
@@ -164,18 +181,52 @@ impl Transfers {
                 },
                 Err(why) => TransferEvent::DownloadFailed { server, file, why },
             };
-            let _ = done.send(event);
+            done.send(event);
         });
         let (task, kind) = (task.abort_handle(), RunningKind::Download);
         self.keep(
             key,
             Running {
+                task_number: self.started,
                 server,
                 task,
                 progress,
                 kind,
             },
         );
+    }
+
+    /// Fetches a picture into memory.
+    pub(super) fn start_fetch(&mut self, order: FetchOrder, access: Option<FileAccess>) {
+        let (place, file, part) = (order.place, order.file, order.part);
+        let key = TransferKey::Fetch(place.0, file, part);
+        let progress = Progress::default();
+        let (transport, done) = (Arc::clone(&self.transport), self.reporter());
+        let task = tokio::spawn(async move {
+            let event = match fetch(transport.as_ref(), order, access).await {
+                Ok(bytes) => TransferEvent::Fetched {
+                    place,
+                    file,
+                    part,
+                    bytes,
+                },
+                Err(why) => TransferEvent::FetchFailed {
+                    place,
+                    file,
+                    part,
+                    why,
+                },
+            };
+            done.send(event);
+        });
+        let running = Running {
+            task_number: self.started,
+            server: place.0,
+            task: task.abort_handle(),
+            progress,
+            kind: RunningKind::Download,
+        };
+        self.keep(key, running);
     }
 
     /// Stops the uploads of a send: those waiting leave the line, those
@@ -188,7 +239,10 @@ impl Transfers {
                 (TransferKey::Upload(of, _), RunningKind::Upload { stop }) if *of == send => {
                     stop.send_replace(true);
                 }
-                (TransferKey::Upload(..) | TransferKey::Download(..), _) => {}
+                (
+                    TransferKey::Upload(..) | TransferKey::Download(..) | TransferKey::Fetch(..),
+                    _,
+                ) => {}
             }
         }
     }
@@ -196,33 +250,62 @@ impl Transfers {
     /// Stops a download at once (its partial file removed) or takes it
     /// out of the line.
     pub(super) fn cancel_download(&mut self, server: ServerId, file: FileId) {
-        self.waiting.retain(|order| match order {
-            Order::Download(order) => (order.server, order.file) != (server, file),
-            Order::Upload(_) => true,
-        });
-        if let Some(running) = self.running.remove(&TransferKey::Download(server, file)) {
+        self.stop_one(TransferKey::Download(server, file));
+    }
+
+    /// Stops fetching a picture, or takes it out of the line.
+    pub(super) fn cancel_fetch(&mut self, server: ServerId, file: FileId, part: FetchPart) {
+        self.stop_one(TransferKey::Fetch(server, file, part));
+    }
+
+    fn stop_one(&mut self, key: TransferKey) {
+        self.waiting.retain(|order| order.key() != Some(key));
+        if let Some(running) = self.running.remove(&key) {
             running.task.abort();
         }
     }
 
-    /// Next outcome of a transfer.
+    /// Next outcome of a transfer. That of a task cancelled or replaced
+    /// meanwhile (already sent when it was stopped) is dropped: it must
+    /// not end the task now running under the same key.
     pub(super) async fn next(&mut self) -> Option<TransferEvent> {
-        let event = self.finished.recv().await?;
-        let ended = match &event {
-            TransferEvent::Begun { .. } => None,
-            TransferEvent::Sent { send, index }
-            | TransferEvent::UploadFailed { send, index, .. } => {
-                Some(TransferKey::Upload(*send, *index))
+        loop {
+            let (task, event) = self.finished.recv().await?;
+            if self.ended(task, &event) {
+                return Some(event);
             }
-            TransferEvent::Downloaded { server, file, .. }
-            | TransferEvent::DownloadFailed { server, file, .. } => {
-                Some(TransferKey::Download(*server, *file))
-            }
-        };
-        if let Some(key) = ended {
-            self.running.remove(&key);
         }
-        Some(event)
+    }
+
+    /// The task `task` told `event`: is it still kept? It leaves the
+    /// running transfers if the event ends it. A download whose file was
+    /// complete before "Cancel" reached it (its outcome already sent) is
+    /// still told, unless another runs under its key: its file is on the
+    /// disk, the card says so rather than offering "Download" again.
+    fn ended(&mut self, task: u64, event: &TransferEvent) -> bool {
+        let ended = event.key();
+        let Some(key) = ended else {
+            return true;
+        };
+        let current = self
+            .running
+            .get(&key)
+            .is_some_and(|running| running.task_number == task);
+        if current {
+            self.running.remove(&key);
+            return true;
+        }
+        let written = matches!(event, TransferEvent::Downloaded { .. });
+        written && !self.running.contains_key(&key)
+    }
+
+    /// Where the next task tells its outcome.
+    fn reporter(&mut self) -> Reporter {
+        self.started += 1;
+        Reporter {
+            task: self.started,
+            done: self.done.clone(),
+        }
     }
 
     /// Are transfers running (their bars to refresh)?
@@ -266,6 +349,12 @@ impl super::Engine {
         self.start_waiting();
     }
 
+    /// A picture to fetch joins the line (F240 to F242).
+    pub(super) fn fetch(&mut self, order: FetchOrder) {
+        self.transfers.queue(Order::Fetch(order));
+        self.start_waiting();
+    }
+
     /// Starts the waiting transfers that have a place: an upload sends
     /// its `begin_upload` only now, and only with a live file session
     /// (otherwise it fails at once, nothing sent).
@@ -284,6 +373,7 @@ impl super::Engine {
                     self.transfers.start_upload(order, begun, access);
                 }
                 Order::Download(order) => self.transfers.start_download(order, access),
+                Order::Fetch(order) => self.transfers.start_fetch(order, access),
             }
         }
     }

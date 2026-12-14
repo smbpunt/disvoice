@@ -17,6 +17,7 @@ use crate::intents::Intents;
 use crate::keys::Cancel;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
+use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::viewer::VideoSlot;
 use crate::views::{self, Ctx};
 
@@ -37,12 +38,25 @@ pub(crate) struct Root {
     log_file: PathBuf,
     /// Place of the share image in the call view (F185).
     video_slot: VideoSlot,
+    /// Picture cache of the window: thumbnails, the GIF under the pointer,
+    /// the image of the viewer (F240 to F242).
+    pictures: Entity<PictureCache>,
+    /// Pictures the thread drew (F240).
+    near: NearPictures,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Root {
+    #[cfg(feature = "measure")]
+    /// What the picture measures drive and read (T83): the thread's
+    /// scroll, the picture cache, the pictures drawn.
+    pub(crate) fn measured(&self) -> (gpui::ListState, Entity<PictureCache>, NearPictures) {
+        let list = self.chat_list.state().clone();
+        (list, self.pictures.clone(), self.near.clone())
+    }
+
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
@@ -56,14 +70,7 @@ impl Root {
             .into_iter()
             .map(|field| cx.new(|cx| TextInput::new(field, cx)))
             .collect();
-        let mut subscriptions: Vec<Subscription> = inputs
-            .iter()
-            .map(|input| cx.subscribe(input, Self::input_event))
-            .collect();
-        // Full screen, maximised or restored window: the top row changes
-        // (room for the system buttons, « restore » icon, F228). The root
-        // is drawn cached, it redraws here.
-        subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
+        let subscriptions = Self::subscriptions(&inputs, window, cx);
         let mut views = engine.views();
         let first = views.borrow_and_update().clone();
         let stream = cx.spawn(async move |root, cx| {
@@ -76,6 +83,7 @@ impl Root {
         });
         let focus = cx.focus_handle();
         window.focus(&focus);
+        let pictures = PictureCache::new(cx.entity_id(), cx);
         let mut root = Self {
             view: Arc::clone(&first),
             intents,
@@ -85,12 +93,31 @@ impl Root {
             pending_focus: Some(first.focus),
             log_file,
             video_slot,
+            pictures,
+            near: NearPictures::default(),
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
         };
         root.show(first, cx);
         root
+    }
+
+    /// What the root listens to: its fields, and the window's bounds.
+    fn subscriptions(
+        inputs: &[Entity<TextInput>],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let mut subscriptions: Vec<Subscription> = inputs
+            .iter()
+            .map(|input| cx.subscribe(input, Self::input_event))
+            .collect();
+        // Full screen, maximised or restored window: the top row changes
+        // (room for the system buttons, « restore » icon, F228). The root
+        // is drawn cached, it redraws here.
+        subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
+        subscriptions
     }
 
     /// Passes to the engine what the user types.
@@ -142,6 +169,9 @@ impl Root {
             });
         }
         self.chat_list.follow(&view);
+        let sources = attachments::sources(&view);
+        self.pictures
+            .update(cx, |pictures, _| pictures.set_sources(sources));
         // Theme decided by the model (F161, F162), applied to all
         // windows.
         theme::apply(view.appearance, cx);
@@ -168,6 +198,9 @@ impl Render for Root {
             None => {}
         }
         self.chat_list.recheck_after_frame(window);
+        // The pictures the previous draw did not ask for leave (T75).
+        PictureCache::sweep(&self.pictures, window, cx);
+        self.near.after_draw(window, &self.intents);
         let view = Arc::clone(&self.view);
         let theme = theme::current(cx);
         // The call view will record the place of the image if it draws it.
@@ -180,7 +213,24 @@ impl Render for Root {
             chat_list: &self.chat_list,
             log_file: &self.log_file,
             video_slot: &self.video_slot,
+            pictures: &self.pictures,
+            near: &self.near,
         };
+        self.keys(&view, cx)
+            .relative()
+            .flex()
+            .size_full()
+            .font_family(theme.font.ui)
+            .text_color(theme.color.text)
+            .text_size(theme.text.md)
+            .children(screen(&view, &ctx, window, cx))
+    }
+}
+
+impl Root {
+    /// The root element and the keys it takes: Esc, the push-to-talk key
+    /// capture (F100), ← and → in the image viewer (F242).
+    fn keys(&self, view: &AppView, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         div()
             .id("root")
             .key_context("Root")
@@ -199,13 +249,9 @@ impl Render for Root {
                     },
                 ))
             })
-            .relative()
-            .flex()
-            .size_full()
-            .font_family(theme.font.ui)
-            .text_color(theme.color.text)
-            .text_size(theme.text.md)
-            .children(screen(&view, &ctx, window, cx))
+            .when(view.viewer_takes_keys(), |root| {
+                root.on_key_down(views::image_viewer::on_key(self.intents.clone()))
+            })
     }
 }
 
@@ -220,6 +266,9 @@ fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpu
     if !view.covered() {
         return vec![panels];
     }
+    let viewer = view
+        .image_viewer()
+        .map(|viewer| views::image_viewer::render(viewer, ctx));
     let modal = view
         .modal
         .as_ref()
@@ -231,7 +280,7 @@ fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpu
         .map(|picker| views::share_picker::render(picker, ctx));
     // Over them all, the window still moves and keeps its buttons (F228).
     let frame = views::top_bar::frame(window, ctx.theme);
-    [Some(panels), modal, picker, frame]
+    [Some(panels), viewer, modal, picker, frame]
         .into_iter()
         .flatten()
         .collect()

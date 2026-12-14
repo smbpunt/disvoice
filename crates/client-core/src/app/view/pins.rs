@@ -8,7 +8,7 @@ use super::super::intent::Intent;
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
-use super::excerpt::{ExcerptPart, parts};
+use super::excerpt::{ExcerptPart, first_file, or_file, parts};
 use crate::state::ServerState;
 
 /// Pin of a message of the thread.
@@ -109,11 +109,15 @@ fn item(model: &AppModel, panel: &PinsPanel, message: &ChatMessage) -> PinItemVi
     PinItemView {
         author: message.author_nickname.to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
-        excerpt: panel
-            .excerpts
-            .get(message.id)
-            .map(parts)
-            .unwrap_or_default(),
+        excerpt: or_file(
+            panel
+                .excerpts
+                .get(message.id)
+                .map(parts)
+                .unwrap_or_default(),
+            message.content.body_text(),
+            first_file(message),
+        ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
     }
 }

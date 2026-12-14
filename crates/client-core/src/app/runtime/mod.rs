@@ -13,6 +13,8 @@ mod execute;
 mod files;
 mod input;
 mod logs;
+#[cfg(feature = "measure")]
+pub(crate) mod measure;
 mod prepare;
 mod share;
 mod share_exec;

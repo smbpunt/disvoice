@@ -69,7 +69,8 @@ impl AppModel {
                 messages,
                 state,
             } => self.page_arrived(server, *channel_id, (messages, *state)),
-            M::ViewRefreshed { .. } => self.reload_pins(server, states),
+            // A reset (many messages or files removed) reloads it too.
+            M::ViewRefreshed { .. } | M::HistoryReset { .. } => self.reload_pins(server, states),
             M::LayoutChanged { .. } => self.history_mode_changed(server, states),
             M::Hello { .. } | M::Welcome { .. } | M::Ack { .. } | M::Error { .. } => Vec::new(),
             M::Disconnected { .. } | M::UserConnected { .. } => Vec::new(),
@@ -87,9 +88,7 @@ impl AppModel {
             // Protocol 6 (files, GIFs, storage): not followed yet.
             M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
             M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
-            M::CleanupApplied { .. } | M::HistoryReset { .. } | M::StorageAlert { .. } => {
-                Vec::new()
-            }
+            M::CleanupApplied { .. } | M::StorageAlert { .. } => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

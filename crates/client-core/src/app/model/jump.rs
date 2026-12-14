@@ -220,6 +220,21 @@ impl AppModel {
         }
     }
 
+    /// Many messages or files of a channel were removed
+    /// (`history_reset`): its window, emptied by the state, is requested
+    /// again if it is displayed; otherwise when it is opened.
+    pub(super) fn history_reset(&mut self, server: ServerId, channel: ChannelId) -> Vec<Command> {
+        if let Some(slot) = self.slot_mut(server) {
+            slot.fetched.remove(&channel);
+            slot.loading.remove(&channel);
+        }
+        if self.current() != Some((server, channel)) {
+            return Vec::new();
+        }
+        self.thread.back_to_latest();
+        self.refetch_latest(server, channel).into_iter().collect()
+    }
+
     /// The latest messages of a channel, in place of its window.
     pub(super) fn refetch_latest(
         &mut self,

@@ -60,7 +60,10 @@ impl AppModel {
                 Vec::new()
             }
             M::LayoutChanged { .. } => self.layout_moved(server, states),
-            M::ViewRefreshed { .. } => self.relaunch_search(server, states),
+            // A reset (many messages or files removed) reloads it too.
+            M::ViewRefreshed { .. } | M::HistoryReset { .. } => {
+                self.relaunch_search(server, states)
+            }
             M::Hello { .. } | M::Welcome { .. } | M::Ack { .. } | M::Error { .. } => Vec::new(),
             M::Disconnected { .. } | M::UserConnected { .. } => Vec::new(),
             M::UserDisconnected { .. } | M::RoleChanged { .. } => Vec::new(),
@@ -77,9 +80,7 @@ impl AppModel {
             // Protocol 6 (files, GIFs, storage): not followed yet.
             M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
             M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
-            M::CleanupApplied { .. } | M::HistoryReset { .. } | M::StorageAlert { .. } => {
-                Vec::new()
-            }
+            M::CleanupApplied { .. } | M::StorageAlert { .. } => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),

@@ -1,0 +1,14 @@
+   0.160545917s scenario=Thread load={ 3.03 6.16 14.05 }
+   3.701548000s moment=Start window_active=false front_app=Firefox
+   3.701623834s moment=Start rss_mb=126.1
+   4.033109917s moment=ThreadShown rss_mb=133.9
+   4.049729375s moment=ThreadShown window_active=false front_app=Firefox
+  13.014149375s steps=1216 pictures_drawn=200 gaps=1215 p50_ms=6.94 p95_ms=8.96 max_ms=15.88 p95_held=true
+  13.014212250s peak_mb=145.8 peak_above_start_mb=+19.7
+  14.250223750s missing_at_stop=0 drawn_at_stop=2 none_missing=true
+  14.250298375s cached_at_stop=2
+  15.315414542s moment=ThreadLeft1s rss_mb=140.5
+  17.414804584s moment=ThreadLeft3s rss_mb=140.5
+  17.415004834s back_1s_mb=+14.5 back_3s_mb=+14.5 back_held=true cached_after=0
+  17.427522125s moment=End window_active=false front_app=Firefox
+front_before="Firefox" front_after="Firefox"

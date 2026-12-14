@@ -251,6 +251,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T80.1 à T80.3 | Alerte de stockage à 80 % dans les journaux, rétention raccourcie par le fichier de configuration refusée sans `allow_deletions`, fichier de configuration réécrit lisible. | |
 | T82.1, T82.2 | GIF d'un canal ouvert qui entre dans la banque une seule fois, rien depuis un canal réservé ; import d'un gros GIF réel, renommage, retrait. À faire après T84. | |
 | T81.1 à T81.8 | Joindre, glisser-déposer, coller une capture (Windows : Impr. écran seule à essayer), progression et annulation d'un envoi, serveur coupé, dossier de téléchargement, canal sans fichiers, retrait d'un fichier en modifiant. | |
+| T83.1 à T83.12 | Miniatures et cartes, GIF au survol, visionneuse (flèches, Échap, clic à côté, modale par-dessus), « Enregistrer sous » (remplacement, changement de canal ou de serveur), mémoire fenêtre recouverte, reconnexion, extraits sans texte, miniatures absentes après un défilement rapide (non mesuré), image trop grande, Windows. | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées

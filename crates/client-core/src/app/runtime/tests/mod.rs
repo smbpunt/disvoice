@@ -8,6 +8,7 @@ mod alert_moderation;
 mod alerts;
 mod attach;
 mod call;
+mod fetches;
 mod formatting;
 mod home;
 mod interface;
@@ -17,7 +18,9 @@ mod mentions;
 mod moderation;
 #[cfg(feature = "deepfilter")]
 mod noise;
+mod pictures;
 mod push_to_talk;
+mod queue_restart;
 mod self_voice;
 mod share;
 mod share_faults;

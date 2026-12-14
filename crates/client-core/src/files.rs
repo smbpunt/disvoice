@@ -12,6 +12,12 @@ pub(crate) mod attach;
 #[cfg(feature = "files")]
 #[cfg_attr(
     not(feature = "share"),
+    allow(dead_code, unused_imports, reason = "shown by `app` (`share`)")
+)]
+pub(crate) mod display;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
 pub(crate) mod encode;
@@ -33,6 +39,12 @@ pub(crate) mod picture;
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
 mod thumbnail;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "held by `app` (`share`)")
+)]
+pub(crate) mod thumbnails;
 #[cfg(feature = "files")]
 #[cfg_attr(
     not(feature = "share"),

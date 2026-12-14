@@ -16,6 +16,9 @@ default = ["deepfilter"]
 # "Advanced" noise reduction (DeepFilterNet, F126). A client built
 # without it (`--no-default-features`) does not offer it (F128).
 deepfilter = ["disvoice-client-core/deepfilter"]
+# Picture memory measure of T83 (`--measure-pictures`): off by default,
+# never in the shipped binary.
+measure = ["disvoice-client-core/measure"]
 
 [dependencies]
 disvoice-client-core.workspace = true

@@ -1,13 +1,17 @@
 //! The tasks of the transfers: one upload, one download, each ending with
 //! its session.
 
+use std::sync::Arc;
+
+use futures_util::StreamExt as _;
 use tokio::sync::{mpsc, watch};
 
 use crate::app::model::transfers::TransferEvent;
-use crate::app::model::transfers::downloads::DownloadOrder;
+use crate::app::model::transfers::downloads::{DownloadOrder, SaveMode};
+use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::{UploadOrder, request_why};
 use crate::files::transfer::{
-    Content, FileTransport, Progress, Saved, TransferError, UploadPart, save,
+    Content, FileTransport, Incoming, Progress, Saved, TransferError, UploadPart, replace, save,
 };
 use crate::i18n::TransferWhy;
 use crate::servers::{FileAccess, PendingUpload, RequestError};
@@ -21,12 +25,28 @@ pub(super) struct UploadJob {
     pub(super) stop: watch::Receiver<bool>,
 }
 
+/// Where a task tells its outcome, marked with its number: the outcome of
+/// a task cancelled or replaced meanwhile is told under a number no
+/// longer kept, and dropped.
+#[derive(Clone)]
+pub(super) struct Reporter {
+    pub(super) task: u64,
+    pub(super) done: mpsc::UnboundedSender<(u64, TransferEvent)>,
+}
+
+impl Reporter {
+    /// Engine stopped: nobody left to tell.
+    pub(super) fn send(&self, event: TransferEvent) {
+        let _ = self.done.send((self.task, event));
+    }
+}
+
 /// `upload_ready`, then the bytes of the file and of its thumbnail; ends
 /// with the session.
 pub(super) async fn upload(
     transport: &dyn FileTransport,
     job: UploadJob,
-    done: &mpsc::UnboundedSender<TransferEvent>,
+    done: &Reporter,
 ) -> Result<(), TransferWhy> {
     let UploadJob {
         order,
@@ -43,7 +63,7 @@ pub(super) async fn upload(
         answer = pending => answer.map_err(|error| request_why(&error))?,
         () = &mut ended => return Err(TransferWhy::Lost),
     };
-    let _ = done.send(TransferEvent::Begun {
+    done.send(TransferEvent::Begun {
         server: order.server,
         send: order.send,
         index: order.index,
@@ -86,14 +106,70 @@ pub(super) async fn download(
     let receiving = async {
         let incoming = transport.download(access.clone(), order.file, order.size);
         let incoming = incoming.await.map_err(|error| why(error, &access))?;
-        save(order.folder, order.name, incoming, progress)
-            .await
-            .map_err(|error| why(error, &access))
+        let saved = match order.mode {
+            SaveMode::FreeName => save(order.folder, order.name, incoming, progress).await,
+            SaveMode::Replace => replace(order.folder, order.name, incoming, progress).await,
+        };
+        saved.map_err(|error| why(error, &access))
     };
     tokio::select! {
         outcome = receiving => outcome,
         () = ended => Err(TransferWhy::Lost),
     }
+}
+
+/// A picture's bytes, into memory; ends with the session. A picture is
+/// never fetched without a live session: nothing is sent with a token the
+/// server refused.
+pub(super) async fn fetch(
+    transport: &dyn FileTransport,
+    order: FetchOrder,
+    access: Option<FileAccess>,
+) -> Result<Arc<[u8]>, TransferWhy> {
+    let access = access.filter(|access| !access.life.is_over());
+    let access = access.ok_or(TransferWhy::Lost)?;
+    let ended = access.life.ended();
+    let receiving = async {
+        let incoming = match order.part {
+            FetchPart::Thumbnail => transport.thumbnail(access.clone(), order.file),
+            FetchPart::Whole => transport.download(access.clone(), order.file, order.size),
+        };
+        let incoming = incoming.await.map_err(|error| why(error, &access))?;
+        collect(incoming).await.map_err(|error| why(error, &access))
+    };
+    tokio::select! {
+        outcome = receiving => outcome,
+        () = ended => Err(TransferWhy::Lost),
+    }
+}
+
+/// The pieces of `incoming`, exactly its announced length.
+async fn collect(incoming: Incoming) -> Result<Arc<[u8]>, TransferError> {
+    let Incoming { length, mut pieces } = incoming;
+    let expected = usize::try_from(length).map_err(|_| TransferError::Length {
+        received: length,
+        expected: 0,
+    })?;
+    let mut bytes = Vec::with_capacity(expected);
+    while let Some(piece) = pieces.next().await {
+        let piece = piece?;
+        if bytes.len() + piece.len() > expected {
+            let received = (bytes.len() + piece.len()) as u64;
+            return Err(TransferError::Length {
+                received,
+                expected: length,
+            });
+        }
+        bytes.extend_from_slice(&piece);
+    }
+    if bytes.len() != expected {
+        let received = bytes.len() as u64;
+        return Err(TransferError::Length {
+            received,
+            expected: length,
+        });
+    }
+    Ok(bytes.into())
 }
 
 /// Why a transfer failed, in the user's words. A `401` means the token's
@@ -112,5 +188,62 @@ fn why(error: TransferError, access: &FileAccess) -> TransferWhy {
         TransferError::Disk(_) => TransferWhy::Disk,
         TransferError::NoFolder => TransferWhy::NoFolder,
         TransferError::NoFreeName => TransferWhy::NoFreeName,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::stream;
+    use hyper::body::Bytes;
+
+    use super::*;
+
+    fn incoming(pieces: &[&'static [u8]], length: u64) -> Incoming {
+        let pieces: Vec<Result<Bytes, TransferError>> = pieces
+            .iter()
+            .map(|piece| Ok(Bytes::from_static(piece)))
+            .collect();
+        Incoming {
+            length,
+            pieces: stream::iter(pieces).boxed(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_picture_is_collected_whole() {
+        let bytes = collect(incoming(&[b"pix", b"els"], 6)).await;
+        assert_eq!(bytes.ok().as_deref(), Some(&b"pixels"[..]));
+    }
+
+    /// A body longer than announced is refused as soon as it goes beyond,
+    /// never held whole.
+    #[tokio::test]
+    async fn a_longer_body_is_refused() {
+        let error = collect(incoming(&[b"pix", b"els", b"more"], 4)).await;
+        assert!(
+            matches!(
+                error,
+                Err(TransferError::Length {
+                    received: 6,
+                    expected: 4
+                })
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shorter_body_is_refused() {
+        let error = collect(incoming(&[b"pix"], 6)).await;
+        assert!(
+            matches!(
+                error,
+                Err(TransferError::Length {
+                    received: 3,
+                    expected: 6
+                })
+            ),
+            "{error:?}"
+        );
     }
 }

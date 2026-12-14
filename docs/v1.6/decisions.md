@@ -331,6 +331,29 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **`set_gif_library`** diffuse `gif_library_changed` même si l'état ne change pas. Lire la banque ne demande aucun droit.
 - **Migration `0011`** : elle reconstruit `uploads`, ce qui vide les envois en attente à la mise à jour.
 
+### T83 — miniatures, cartes, visionneuse
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Survol** : un GIF s'anime après 180 ms de survol ; aucun ne s'anime pendant que la visionneuse est ouverte ; un survol arrivé après que l'image a quitté l'écran est ignoré.
+- **GIF figé** : un GIF de plus de 262 144 px (512 × 512 ; par exemple 640 × 480) ne s'anime pas dans le fil, seulement dans la visionneuse. C'est une restriction de F241.
+- **Plafonds de la visionneuse** : 32 Mo de fichier, 8 192 px de côté, 64 Mo une fois décodée. Au-delà : « Image trop grande pour être affichée ici : « Enregistrer sous… » reste possible ».
+- **Miniatures gardées** : 8 Mo au plus au-delà de celles affichées.
+- **« Enregistrer sous »** remplace le fichier existant, puisque la boîte du système l'a déjà fait confirmer ; écriture dans un fichier temporaire du même dossier, puis renommage ; le nom temporaire garde 239 octets du nom choisi.
+- **Téléchargement fini avant que l'annulation l'atteigne** : affiché « Téléchargé ».
+- **Visionneuse** : pas de bouclage après la dernière image.
+- **Mémoire absolue** : la visionneuse culmine à 166–168 Mo et revient à environ 150 Mo une fois fermée (départ à 125 Mo). Conforme aux critères tranchés pour T75 (croissance, pas valeur absolue), mais au-dessus de 150 Mo en absolu.
+
+Limites connues, bornées, laissées en l'état :
+
+- Un PNG RGBA 16 bits de 4 096 × 4 096 passe la borne (comptée en RGBA 8 bits) et coûte environ 190 Mo en pointe dans la visionneuse, 64 Mo gardés. Correctif connu : refuser aussi sur `decoder.total_bytes()` (`files/display/still.rs`).
+- Un GIF dont les images dépassent le canevas coûte jusqu'à 64 Mo transitoires par image dans la visionneuse.
+- « Enregistrer sous » ne fait rien, sans message, si le message n'est plus chargé quand la boîte répond.
+- Une miniature refusée par un `429` reste indisponible jusqu'à la session suivante (plausible, non vérifié côté serveur).
+- Les miniatures demandées puis sorties de la zone ne sont pas retirées de la file ; un GIF continue de jouer après un défilement à la molette tant que la souris ne bouge pas.
+- `PictureCache` (`crates/client`) n'a pas de test ; le code derrière la feature `measure` n'est vu ni par la CI ni par les tests.
+- **Mesure** : impossible pendant que Bastien utilise la machine (fenêtre recouverte non dessinée ; panneau flottant qui prend le clavier). À trancher : laisser la fenêtre visible le temps d'une mesure, ou s'en tenir aux essais à la main.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
