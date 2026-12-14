@@ -41,6 +41,12 @@ mod view;
 mod viewer_window;
 mod voice_volume;
 
+/// Pictures decoded for the screen, as logic: a still frame, a GIF one
+/// frame at a time, the box of a thumbnail, what a picture cache keeps.
+pub use crate::files::display::{
+    DisplayError, GifFrames, GifStream, Offered, PictureUse, Playback, Retention, THUMBNAIL_BOX,
+    decode_still, fitted, frame_delay, thumbnail_box,
+};
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
 pub use audio_prefs::Disclosure;
@@ -57,7 +63,7 @@ pub use composer::{COMPOSER_LINES, FormatButton};
 pub use disvoice_protocol::Emoji;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, HistoryMode, MessageId, Role, UserId,
+    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, UserId,
 };
 /// Right to share a channel's screen (F119) and cut by an admin
 /// (F108), present in the actions.
@@ -76,7 +82,7 @@ pub use intent::{
     Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
-pub use intent::{Attachable, DraftFileId, FilesIntent, SendId};
+pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
@@ -89,6 +95,9 @@ pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use monogram::{Monogram, Tint};
+/// Measuring entry point of the pictures (T83).
+#[cfg(feature = "measure")]
+pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
     AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
 };
@@ -116,14 +125,18 @@ pub use view::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
 };
+/// Pictures of the thread and the image viewer (F240 to F242).
+pub use view::{
+    AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, WholeView,
+};
 /// Home (F167 to F171).
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
 };
 pub use view::{
-    ComposerFilesView, DownloadFolderView, DownloadView, DraftFileView, EditFileView,
-    MessageFileView, OutgoingFileView, OutgoingView,
+    ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView, DraftFileView,
+    EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
 };
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};

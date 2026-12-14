@@ -109,12 +109,20 @@ impl SearchList {
         if !self.messages.contains_key(&message.id) {
             return;
         }
-        if query.matches(message.content.body_text()) {
+        if query.matches(&searchable_text(&message.content)) {
             self.messages.insert(message.id, message.clone());
         } else {
             self.removed(message.id);
         }
     }
+}
+
+/// Text of a message as the search sees it (F245), as the server
+/// builds it: its text followed by the names of its files.
+fn searchable_text(content: &disvoice_protocol::MessageContent) -> String {
+    let names = content.attachments().iter().map(|file| file.name.as_str());
+    let body = content.body().map(disvoice_protocol::MessageBody::as_str);
+    body.into_iter().chain(names).collect::<Vec<_>>().join(" ")
 }
 
 /// A page request: the search it serves, its number and its

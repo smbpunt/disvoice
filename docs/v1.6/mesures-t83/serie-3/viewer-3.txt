@@ -1,0 +1,27 @@
+   0.205738167s scenario=Viewer load={ 3.03 5.02 12.46 }
+   3.867172667s moment=Start window_active=true front_app=Firefox
+   3.867226459s moment=Start rss_mb=123.5
+   5.737641792s moment=ViewerClosed rss_mb=132.2
+   7.085822792s opening=1 shown_ms=Some(38.0) closed_rss_mb=148.8
+   8.443284084s opening=2 shown_ms=Some(41.0) closed_rss_mb=149.0
+   9.803320209s opening=3 shown_ms=Some(45.0) closed_rss_mb=150.0
+  11.145558834s opening=4 shown_ms=Some(40.0) closed_rss_mb=150.0
+  12.505110625s opening=5 shown_ms=Some(45.0) closed_rss_mb=150.0
+  13.860730292s opening=6 shown_ms=Some(40.0) closed_rss_mb=150.0
+  15.216840709s opening=7 shown_ms=Some(40.0) closed_rss_mb=150.0
+  16.574155417s opening=8 shown_ms=Some(42.0) closed_rss_mb=150.0
+  17.917263292s opening=9 shown_ms=Some(33.0) closed_rss_mb=150.0
+  19.263636917s opening=10 shown_ms=Some(38.0) closed_rss_mb=150.0
+  20.619064250s opening=11 shown_ms=Some(40.0) closed_rss_mb=150.0
+  21.973194750s opening=12 shown_ms=Some(39.0) closed_rss_mb=150.0
+  23.331596459s opening=13 shown_ms=Some(43.0) closed_rss_mb=150.0
+  24.681528792s opening=14 shown_ms=Some(35.0) closed_rss_mb=150.1
+  26.048176667s opening=15 shown_ms=Some(50.0) closed_rss_mb=150.1
+  27.409199125s opening=16 shown_ms=Some(45.0) closed_rss_mb=150.1
+  28.768974000s opening=17 shown_ms=Some(45.0) closed_rss_mb=150.1
+  30.119933209s opening=18 shown_ms=Some(35.0) closed_rss_mb=150.1
+  31.477291542s opening=19 shown_ms=Some(43.0) closed_rss_mb=150.1
+  32.831978500s opening=20 shown_ms=Some(39.0) closed_rss_mb=150.1
+  32.832050125s second_rss_mb=149.0 last_rss_mb=150.1 growth_mb=+1.2 growth_held=true peak_mb=166.0
+  32.848478500s moment=End window_active=true front_app=Firefox
+front_before="Firefox" front_after="Firefox"

@@ -4,7 +4,9 @@
 
 use std::path::PathBuf;
 
-use disvoice_protocol::FileId;
+use disvoice_protocol::{ChannelId, FileId, MessageId};
+
+use crate::servers::ServerId;
 
 pub use crate::app::model::transfers::outbox::SendId;
 pub use crate::files::attach::Attachable;
@@ -33,4 +35,52 @@ pub enum FilesIntent {
     /// Download folder chosen in the settings (F243); `None`: the
     /// system's Downloads folder.
     SetDownloadFolder(Option<PathBuf>),
+    /// Pictures of the displayed thread (F240 to F242).
+    Pictures(PictureIntent),
+}
+
+/// User action on the pictures of the displayed thread.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum PictureIntent {
+    /// These images are near the visible zone of the thread: their
+    /// thumbnails are fetched if they are not yet (F240).
+    Near(Vec<FileId>),
+    /// The pointer entered this GIF of the thread: it is animated (F241).
+    Hover(FileId),
+    /// The pointer left this GIF: its animation stops, its memory is let
+    /// go.
+    Unhover(FileId),
+    /// Click on a thumbnail: the viewer opens on it (F242).
+    Open {
+        /// Message of the picture.
+        message: MessageId,
+        /// The picture clicked.
+        file: FileId,
+    },
+    /// Arrow of the viewer, or ← →: the other images of the message.
+    Step(ViewerStep),
+    /// Esc, the close button or a click beside the picture.
+    Close,
+    /// "Save as": the picture of the viewer goes to this path, chosen in
+    /// the system's save dialog (F242), even if the viewer closed or
+    /// another thread was opened meanwhile (the dialog is not modal).
+    SaveAs {
+        /// Server of the picture, when the dialog was opened.
+        server: ServerId,
+        /// Thread of the picture, when the dialog was opened.
+        channel: ChannelId,
+        /// The picture the dialog was opened for.
+        file: FileId,
+        /// The path chosen.
+        path: PathBuf,
+    },
+}
+
+/// Way the viewer moves through the images of its message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ViewerStep {
+    /// The image before, if any.
+    Previous,
+    /// The image after, if any.
+    Next,
 }

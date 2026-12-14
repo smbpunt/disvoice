@@ -11,6 +11,7 @@ use disvoice_protocol::{Attachment, FileId};
 use crate::app::command::Command;
 use crate::app::model::AppModel;
 use crate::app::states::ServerStates;
+use crate::files::thumbnails::Place;
 use crate::files::transfer::Saved;
 use crate::i18n::{TransferText, TransferWhy, Translated};
 use crate::servers::ServerId;
@@ -26,6 +27,18 @@ pub(crate) struct DownloadOrder {
     pub(crate) folder: PathBuf,
     /// Size of the attachment: exactly what may be received and written.
     pub(crate) size: u64,
+    /// Under a free name, or over the path the user chose.
+    pub(crate) mode: SaveMode,
+}
+
+/// How a download takes its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SaveMode {
+    /// The received name, made safe and free: never over another file.
+    FreeName,
+    /// "Save as" (F242): the name the user chose in the system's dialog,
+    /// an existing file replaced (the dialog asked).
+    Replace,
 }
 
 /// Where a download stands.
@@ -113,9 +126,47 @@ impl Downloads {
 impl AppModel {
     /// "Download" on a file of a message of the displayed channel.
     pub(crate) fn download(&mut self, file: FileId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some((server, channel)) = self.current() else {
+        let Some(folder) = self.download_folder() else {
+            self.notice = Some(Translated::new(|lang| TransferText::NoFolder.text(lang)));
             return Vec::new();
         };
+        let Some(place) = self.current() else {
+            return Vec::new();
+        };
+        self.download_to(place, file, folder, None, states)
+    }
+
+    /// "Save as" of the viewer (F242): the picture `file` goes to the path
+    /// chosen in the system's dialog, as it is (an existing file there is
+    /// replaced: the dialog asked). Found in the thread the dialog was
+    /// opened for (`place`), even if the viewer closed or another thread
+    /// was opened meanwhile: never a file of the same number elsewhere.
+    pub(crate) fn save_picture_as(
+        &mut self,
+        place: Place,
+        file: FileId,
+        path: PathBuf,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        let (Some(folder), Some(name)) = (path.parent().map(PathBuf::from), name) else {
+            return Vec::new();
+        };
+        self.download_to(place, file, folder, Some(name), states)
+    }
+
+    /// Downloads `file` of the thread `place` into `folder`: under the
+    /// name received (made safe and free when written), or over `chosen`.
+    fn download_to(
+        &mut self,
+        (server, channel): Place,
+        file: FileId,
+        folder: PathBuf,
+        chosen: Option<String>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
@@ -128,19 +179,20 @@ impl AppModel {
         let Some(attachment) = found else {
             return Vec::new();
         };
-        let Some(folder) = self.download_folder() else {
-            self.notice = Some(Translated::new(|lang| TransferText::NoFolder.text(lang)));
-            return Vec::new();
-        };
         if !self.files.downloads.start(server, &attachment) {
             return Vec::new();
         }
+        let (name, mode) = match chosen {
+            Some(name) => (name, SaveMode::Replace),
+            None => (attachment.name.to_string(), SaveMode::FreeName),
+        };
         vec![Command::Download(Box::new(DownloadOrder {
             server,
             file,
-            name: attachment.name.to_string(),
+            name,
             folder,
             size: attachment.size.get(),
+            mode,
         }))]
     }
 

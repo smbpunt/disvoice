@@ -21,6 +21,8 @@ mod fonts;
 mod icons;
 mod intents;
 mod keys;
+#[cfg(feature = "measure")]
+mod measure;
 mod root;
 mod shell;
 mod text_input;
@@ -58,19 +60,32 @@ use crate::shell::Shell;
 #[derive(Parser)]
 #[command(version)]
 struct Args {
-    /// Dossier du client (identité, serveurs, journaux) ; par défaut le dossier de
-    /// données de l'utilisateur.
+    /// Folder of the client (identity, servers, logs); by default the
+    /// user's data folder.
     #[arg(long, env = "DISVOICE_DATA_DIR")]
     data_dir: Option<PathBuf>,
-    /// Lien d'invitation `disvoice://…`, toujours après `--` : quoi qu'il
-    /// contienne, il n'est jamais lu comme une option.
+    /// Invitation link `disvoice://…`, always after `--`: whatever it
+    /// holds, it is never read as an option.
     #[arg(last = true)]
     link: Option<String>,
+    /// Picture memory measure (T83), without a server or any input; only
+    /// in a binary built with the `measure` feature.
+    #[cfg(feature = "measure")]
+    #[arg(long, hide = true, value_enum, requires = "measure_out")]
+    measure_pictures: Option<measure::Scenario>,
+    /// File the figures of `--measure-pictures` are written to.
+    #[cfg(feature = "measure")]
+    #[arg(long, hide = true)]
+    measure_out: Option<PathBuf>,
 }
 
 fn main() -> anyhow::Result<()> {
     let started = Instant::now();
     let args = Args::parse();
+    #[cfg(feature = "measure")]
+    if let (Some(scenario), Some(out)) = (args.measure_pictures, args.measure_out.clone()) {
+        return measure::run(scenario, out);
+    }
     let data_dir = match args.data_dir {
         Some(dir) => dir,
         None => dirs::data_dir()

@@ -63,7 +63,7 @@ pub(crate) async fn save(
 
 /// A download being written: removed if it is dropped before its end
 /// (transfer cancelled, session ended).
-struct Partial(Option<PathBuf>);
+pub(super) struct Partial(pub(super) Option<PathBuf>);
 
 impl Drop for Partial {
     fn drop(&mut self) {
@@ -131,7 +131,7 @@ fn inside(folder: &Path, name: &str) -> Result<PathBuf, TransferError> {
     }
 }
 
-async fn write(
+pub(super) async fn write(
     file: &mut tokio::fs::File,
     mut incoming: Incoming,
     progress: &Progress,

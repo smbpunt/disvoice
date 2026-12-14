@@ -31,6 +31,10 @@ share = ["audio", "files", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep
 # client `hyper` over the pinned TLS connection, files read and written by
 # `tokio::fs`. Pulled in by `share`, never by the MCP or the bot.
 files = ["dep:image", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "tokio/fs"]
+# Picture memory measure of T83 (`launch_measure`): a bench engine that
+# serves a generated thread from memory. Off by default: only a binary
+# built for the measure carries it, never the shipped client.
+measure = ["files"]
 # "Advanced" noise reduction (DeepFilterNet 3 through libDF, F126): the model
 # and `tract` add about 25 MB to the binary. Enabled by the graphical client
 # (default feature of `disvoice-client`); never by the MCP, the

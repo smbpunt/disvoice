@@ -20,6 +20,7 @@ fn message(id: u64, body: &str) -> MessageView {
         focused: false,
         reactions: disvoice_client_core::app::ReactionsView::default(),
         pin: MessagePinView::default(),
+        attachments: disvoice_client_core::app::AttachmentsView::default(),
     }
 }
 

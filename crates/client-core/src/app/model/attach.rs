@@ -174,6 +174,7 @@ impl AppModel {
             FilesIntent::Download(file) => self.download(file, states),
             FilesIntent::CancelDownload(file) => self.cancel_download(file),
             FilesIntent::SetDownloadFolder(folder) => self.set_download_folder(folder),
+            FilesIntent::Pictures(intent) => self.picture_intent(intent, states),
         }
     }
 

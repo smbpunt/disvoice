@@ -1,0 +1,9 @@
+   0.172091084s scenario=Gif load={ 2.54 4.50 11.72 }
+   3.840475334s moment=Start window_active=false front_app=Firefox
+   3.840538625s moment=Start rss_mb=115.2
+   5.731084375s moment=GifStill rss_mb=122.1
+   8.779111209s first_frame_ms=Some(12.0) draws_in_3s=74 peak_mb=125.4 peak_above_still_mb=+3.3
+  10.328278625s moment=GifLeft1s rss_mb=124.2
+  10.328351459s back_mb=+2.2 still_playing=false
+  10.343869917s moment=End window_active=false front_app=Firefox
+front_before="Firefox" front_after="Firefox"

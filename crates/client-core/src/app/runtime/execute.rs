@@ -110,8 +110,15 @@ impl Engine {
                 uploads,
             } => self.cancel_uploads(server, send, uploads),
             Command::Download(order) => self.download(*order),
+            // A cancelled transfer frees its place: the next one starts.
             Command::CancelDownload { server, file } => {
                 self.transfers.cancel_download(server, file);
+                self.start_waiting();
+            }
+            Command::Fetch(order) => self.fetch(*order),
+            Command::CancelFetch { server, file, part } => {
+                self.transfers.cancel_fetch(server, file, part);
+                self.start_waiting();
             }
         }
         Vec::new()

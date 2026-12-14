@@ -1,0 +1,31 @@
+Série 3 — 14/12/2026, macOS, écran à 144 Hz, client en release avec la
+feature `measure` (`cargo build -p disvoice-client --release --features
+measure`), lancé par `disvoice --measure-pictures <scénario> --measure-out
+<fichier>`, sans clic, sans frappe, sans fenêtre déplacée. Fenêtre de
+900 × 860 points, en (40, 40).
+
+Ce que le banc mesure, et ce qu'il ne mesure pas :
+- le banc (`client-core/src/app/runtime/measure.rs`) sert le fil et les
+  images depuis la mémoire, dans le même tour que la demande : ni file de
+  transferts, ni HTTP, ni TLS dans le processus mesuré. Les chiffres disent
+  ce que coûtent les vues, le cache d'images et le décodage, pas le réseau ;
+- « miniatures absentes » (`missing_at_stop`) n'a été regardé que sur les
+  images du dernier dessin, à l'arrêt (2 sur 200) ; `pictures_drawn` compte
+  les boîtes posées pendant le défilement, pas les images peintes. Le
+  critère « aucune miniature absente » est donc NON MESURÉ : essai à la main.
+
+Fenêtre de mesure de cette série : un panneau `WindowKind::PopUp` (au-dessus
+des autres fenêtres, sans activer l'application). Une fenêtre ordinaire
+recouverte n'est plus dessinée par macOS : le premier essai de cette série,
+avec une fenêtre ordinaire, est resté bloqué 10 minutes et a été arrêté
+(chiffres jetés). Le panneau est devenu fenêtre clé dans la moitié des
+essais, et a pu recevoir des frappes de Bastien : il est retiré du code. Le
+code actuel ouvre une fenêtre ordinaire, fermée d'office après 90 s ; une
+nouvelle série demande que la fenêtre reste visible.
+
+Essai écarté (`-ecarte.txt`) : fenêtre devenue active (`window_active=true`),
+refait une fois. gif-1 et viewer-3 : la reprise est aussi devenue active ;
+gardée telle quelle (une seule reprise permise).
+
+`front_before` / `front_after` : application au premier plan avant et après
+l'essai.

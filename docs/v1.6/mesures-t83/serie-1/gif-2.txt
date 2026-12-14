@@ -1,0 +1,25 @@
+   0.153262292s scenario=Gif load={ 10.15 9.08 9.63 }
+   3.828876250s moment=Start window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+   3.828974500s moment=Start rss_mb=113.4
+   5.726907334s moment=GifStill rss_mb=121.3
+   8.776831375s first_frame_ms=Some(12.0) draws_in_3s=74 peak_mb=124.2 peak_above_still_mb=+3.0
+  10.327400959s moment=GifLeft1s rss_mb=120.6
+  10.327559292s back_mb=-0.7 still_playing=false
+  10.352158042s moment=End window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+front avant="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none  apres="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none 

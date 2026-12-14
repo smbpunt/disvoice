@@ -1,0 +1,33 @@
+   0.145048708s scenario=Witness load={ 5.22 6.22 9.09 }
+   3.818414166s moment=Start window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+   3.818496458s moment=Start rss_mb=123.6
+   4.648239041s moment=ThreadShown rss_mb=126.4
+   4.675838833s moment=ThreadShown window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+  13.551160500s steps=1216 pictures_drawn=200 gaps=1215 p50_ms=6.95 p95_ms=8.50 max_ms=14.71 p95_held=true
+  13.551297333s peak_mb=127.1 peak_above_start_mb=+3.5
+  14.786895541s cached_at_stop=0
+  16.337648208s moment=ThreadLeft1s rss_mb=124.7
+  18.437587541s moment=ThreadLeft3s rss_mb=124.7
+  18.437772000s back_1s_mb=+1.1 back_3s_mb=+1.0 back_held=true cached_after=0
+  18.467786375s moment=End window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+front avant="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none  apres="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none 

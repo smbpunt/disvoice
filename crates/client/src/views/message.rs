@@ -1,8 +1,9 @@
 //! One message: author, date and time (F31), formatted text with its
 //! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
 //! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
-//! marks (F219), quoted message line (F212, F213), and its actions: hover
-//! bar, menu on a right click or on "…" (F226).
+//! marks (F219), quoted message line (F212, F213), its images and files
+//! (F240 to F243), and its actions: hover bar, menu on a right click or
+//! on "…" (F226).
 //! Drawn by the virtualised thread list, outside the context of the other
 //! views: it only gets what it draws.
 
@@ -10,10 +11,11 @@ use disvoice_client_core::app::MessageView;
 use disvoice_client_core::i18n::{ChatText, Lang};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, SharedString,
-    Styled as _, div,
+    Div, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    SharedString, Styled as _, div,
 };
 
+use super::attachments::{self, NearPictures, PictureCache};
 use super::message_actions::{self, MenuAnchor};
 use super::pins;
 use super::reactions;
@@ -29,16 +31,19 @@ pub(crate) struct Painter<'a> {
     pub(crate) intents: &'a Intents,
     /// Where the open menu of a message is drawn (F226).
     pub(crate) menu: &'a MenuAnchor,
+    /// Picture cache of the window (F240 to F242).
+    pub(crate) pictures: &'a Entity<PictureCache>,
+    /// Pictures drawn by the thread (F240).
+    pub(crate) near: &'a NearPictures,
 }
 
 /// Row of a message.
 pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
     let t = ctx.theme;
     let group = SharedString::from(format!("message-{}", message.id));
-    let hover = t.color.hover;
     // Font, size and color set here: the thread list lays out each
     // message separately, without inheriting from the root.
-    div()
+    lit(message, ctx)
         .group(group.clone())
         .relative()
         .w_full()
@@ -50,22 +55,6 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
         .px(t.space.md)
         .py(t.space.xs)
         .rounded(t.radius.md)
-        .hover(move |style| style.bg(hover))
-        .when(message.mentions_me, |row| {
-            row.bg(t.color.mentioned)
-                .border_l(t.size.border_thick)
-                .border_color(t.color.accent)
-        })
-        // Message targeted by a jump (F214): theme color, without
-        // animation or timer.
-        .when(message.focused, |row| {
-            row.bg(t.color.target)
-                .border_l(t.size.border_thick)
-                .border_color(t.color.mention_ink)
-        })
-        .when(message.editing, |row| row.bg(t.color.selected))
-        // Menu open: the message stays lit as under the pointer (F226).
-        .when(message.menu_open(), |row| row.bg(hover))
         .on_mouse_down(
             MouseButton::Right,
             ctx.menu.on_right_click(message.id, ctx.intents),
@@ -83,6 +72,9 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .whitespace_normal()
                 .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
         )
+        // Images and files under the text, also in a channel without
+        // formatting (F240, F246).
+        .children(attachments::render(&message.attachments, ctx))
         .children(reactions::chips(message.id, &message.reactions, ctx))
         .child(message_actions::bar(message, ctx, group))
         .children(
@@ -91,6 +83,30 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .as_deref()
                 .map(|menu| message_actions::menu(message.id, menu, ctx)),
         )
+}
+
+/// Background of the row: under the pointer, mentioning me (F115),
+/// targeted by a jump (F214), being edited, its menu open (F226).
+fn lit(message: &MessageView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    div()
+        .hover(move |style| style.bg(hover))
+        .when(message.mentions_me, |row| {
+            row.bg(t.color.mentioned)
+                .border_l(t.size.border_thick)
+                .border_color(t.color.accent)
+        })
+        // Message targeted by a jump (F214): theme color, without
+        // animation or timer.
+        .when(message.focused, |row| {
+            row.bg(t.color.target)
+                .border_l(t.size.border_thick)
+                .border_color(t.color.mention_ink)
+        })
+        .when(message.editing, |row| row.bg(t.color.selected))
+        // Menu open: the message stays lit as under the pointer (F226).
+        .when(message.menu_open(), |row| row.bg(hover))
 }
 
 fn heading(message: &MessageView, ctx: &Painter<'_>) -> Div {

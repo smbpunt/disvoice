@@ -8,17 +8,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_server::RunningServer;
-use image::{Rgb, RgbImage};
 
 use super::admin::{admin_channel, redeem};
 use super::{Client, channel, server, shown};
 use crate::app::intent::{AdminIntent, Attachable, Field, FilesIntent, Intent};
 use crate::app::view::{AppView, ChatView, ComposerFilesView, MessageFileView};
-use crate::files::picture::tests::{jpeg, with_exif};
 use crate::files::transfer::HttpTransport;
 use crate::i18n::{FilesLabel, Lang};
 
-fn chat(view: &AppView) -> Option<&ChatView> {
+pub(super) fn chat(view: &AppView) -> Option<&ChatView> {
     shown(view).and_then(|server| server.chat())
 }
 
@@ -30,7 +28,12 @@ fn composer_files(view: &AppView) -> ComposerFilesView {
 
 fn message_files(view: &AppView) -> Vec<MessageFileView> {
     chat(view)
-        .map(|chat| chat.files.clone())
+        .map(|chat| {
+            chat.messages
+                .iter()
+                .flat_map(|message| message.attachments.cards.clone())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -47,14 +50,14 @@ fn draft_ready(view: &AppView, count: usize) -> bool {
     files.len() == count && files.iter().all(|file| file.detail != preparing)
 }
 
-fn write(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
+pub(super) fn write(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
     let path = dir.join(name);
     std::fs::write(&path, bytes).expect("file written");
     path
 }
 
 /// Opens "accueil" and attaches these files, prepared.
-async fn attach(client: &mut Client, paths: Vec<PathBuf>) {
+pub(super) async fn attach(client: &mut Client, paths: Vec<PathBuf>) {
     let count = paths.len() + composer_files(&client.views.borrow()).draft.len();
     let files = paths.into_iter().map(Attachable::Path).collect();
     client.send(Intent::Files(FilesIntent::Attach(files)));
@@ -63,7 +66,7 @@ async fn attach(client: &mut Client, paths: Vec<PathBuf>) {
         .await;
 }
 
-async fn open_accueil(client: &mut Client) {
+pub(super) async fn open_accueil(client: &mut Client) {
     let view = client.views.borrow().clone();
     let accueil = channel(&view, "accueil").expect("accueil").id;
     client.send(Intent::SelectChannel(accueil));
@@ -155,43 +158,6 @@ async fn downloads_never_overwrite(alice: &mut Client, file: &MessageFileView) {
         })
         .await;
     assert!(!missing.exists(), "the folder is never created");
-}
-
-/// F239, F237: a photo leaves prepared; downloaded, it has no metadata.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_prepared_image_arrives_without_its_metadata() {
-    let data = tempfile::tempdir().expect("temporary folder");
-    let server = server(data.path()).await;
-    let mut alice = Client::launch().await;
-    alice.add_server(&server, "alice").await;
-    open_accueil(&mut alice).await;
-    let photo = with_exif(
-        &jpeg(&RgbImage::from_pixel(900, 600, Rgb([20, 90, 160]))),
-        6,
-    );
-    assert!(photo.windows(4).any(|window| window == b"Exif"));
-    let path = write(alice.dir.path(), "vacances.jpg", &photo);
-    attach(&mut alice, vec![path]).await;
-    alice.send(Intent::SendDraft);
-    let view = alice
-        .wait("photo received", |view| message_files(view).len() == 1)
-        .await;
-
-    let folder = tempfile::tempdir().expect("temporary folder");
-    let chosen = folder.path().to_path_buf();
-    alice.send(Intent::Files(FilesIntent::SetDownloadFolder(Some(chosen))));
-    let file = message_files(&view)[0].clone();
-    download(&mut alice, &file, "Téléchargé : vacances.jpg").await;
-    let received = std::fs::read(folder.path().join("vacances.jpg")).expect("downloaded");
-    assert!(!received.windows(4).any(|window| window == b"Exif"));
-    let image = image::load_from_memory(&received).expect("an image");
-    assert_eq!(
-        (image.width(), image.height()),
-        (600, 900),
-        "turned upright"
-    );
-    alice.shutdown().await;
-    server.shutdown().await;
 }
 
 /// Real transport, pausing before each piece of 256 KiB: an upload of

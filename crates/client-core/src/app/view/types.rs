@@ -233,9 +233,8 @@ pub struct ChatView {
     pub composer: ComposerView,
     /// Emoji picker open (F203, F206).
     pub picker: Option<EmojiPickerView>,
-    /// Files of the loaded messages, with their download (F243), for
-    /// the file cards.
-    pub files: Vec<super::MessageFileView>,
+    /// The image viewer, open on an image of the thread (F242).
+    pub viewer: Option<super::ImageViewerView>,
 }
 
 /// History above the loaded messages.
@@ -290,6 +289,8 @@ pub struct MessageView {
     pub reactions: ReactionsView,
     /// Pin mark and lines (F217, F219).
     pub pin: super::MessagePinView,
+    /// Its images and other files (F240 to F243).
+    pub attachments: super::AttachmentsView,
 }
 
 /// Nickname proposed under the composer (F113).

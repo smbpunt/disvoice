@@ -4,21 +4,28 @@
 //! tell the model: an upload granted, sent or failed, a download finished
 //! or failed, and the bytes moved so far.
 
+use std::sync::Arc;
+
 use disvoice_protocol::{FileId, UploadId};
 
 pub(crate) mod channel_files;
 pub(crate) mod downloads;
 pub(crate) mod edit_files;
 pub(crate) mod outbox;
+pub(crate) mod pictures;
 pub(crate) mod sending;
+pub(crate) mod viewer;
+mod viewing;
 
 use super::AppModel;
 use crate::app::command::{Command, Purpose};
 use crate::app::states::ServerStates;
+use crate::files::thumbnails::Place;
 use crate::files::transfer::Saved;
 use crate::i18n::TransferWhy;
 use crate::servers::{RequestError, ServerId};
 use outbox::SendId;
+use pictures::FetchPart;
 
 /// Outcome of a step of a transfer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +57,20 @@ pub(crate) enum TransferEvent {
         file: FileId,
         why: TransferWhy,
     },
+    /// A picture of the thread `place` is in memory.
+    Fetched {
+        place: Place,
+        file: FileId,
+        part: FetchPart,
+        bytes: Arc<[u8]>,
+    },
+    /// A picture could not be fetched.
+    FetchFailed {
+        place: Place,
+        file: FileId,
+        part: FetchPart,
+        why: TransferWhy,
+    },
 }
 
 /// A transfer whose bytes are counted.
@@ -59,6 +80,8 @@ pub(crate) enum TransferKey {
     Upload(SendId, usize),
     /// Download of a file of a server.
     Download(ServerId, FileId),
+    /// A picture fetched into memory.
+    Fetch(ServerId, FileId, FetchPart),
 }
 
 /// State of the files of the messages.
@@ -72,6 +95,29 @@ pub(crate) struct FilesState {
     pub(crate) downloads: downloads::Downloads,
     /// The system's Downloads folder, if found (F243).
     pub(crate) system_downloads: Option<std::path::PathBuf>,
+    /// Pictures of the displayed thread (F240 to F242).
+    pub(crate) pictures: pictures::Pictures,
+}
+
+impl TransferEvent {
+    /// The transfer this event ends, if it ends one.
+    pub(crate) fn key(&self) -> Option<TransferKey> {
+        match self {
+            Self::Begun { .. } => None,
+            Self::Sent { send, index } | Self::UploadFailed { send, index, .. } => {
+                Some(TransferKey::Upload(*send, *index))
+            }
+            Self::Downloaded { server, file, .. } | Self::DownloadFailed { server, file, .. } => {
+                Some(TransferKey::Download(*server, *file))
+            }
+            Self::Fetched {
+                place, file, part, ..
+            }
+            | Self::FetchFailed {
+                place, file, part, ..
+            } => Some(TransferKey::Fetch(place.0, *file, *part)),
+        }
+    }
 }
 
 impl AppModel {
@@ -102,6 +148,21 @@ impl AppModel {
             }
             TransferEvent::DownloadFailed { server, file, why } => {
                 self.download_failed(server, file, why);
+                Vec::new()
+            }
+            TransferEvent::Fetched {
+                place,
+                file,
+                part,
+                bytes,
+            } => {
+                self.picture_fetched(place, file, part, bytes);
+                Vec::new()
+            }
+            TransferEvent::FetchFailed {
+                place, file, part, ..
+            } => {
+                self.picture_failed(place, file, part);
                 Vec::new()
             }
         }
@@ -143,6 +204,8 @@ impl AppModel {
                 TransferKey::Download(server, file) => {
                     self.files.downloads.progressed(server, file, *bytes);
                 }
+                // A picture shows no progress.
+                TransferKey::Fetch(..) => {}
             }
         }
     }

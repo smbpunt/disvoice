@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::FileId;
+use disvoice_protocol::{FileId, MAX_THUMBNAIL_BYTES};
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
 use http_body_util::BodyExt;
@@ -23,7 +23,10 @@ use tokio::task::JoinHandle;
 use tokio_rustls::TlsConnector;
 
 use super::body::{ChangedFile, UploadBody, upload_body};
-use super::{Content, FileTransport, Incoming, Progress, TransferError, UploadPart, file_path};
+use super::{
+    Content, FileTransport, Incoming, Progress, TransferError, UploadPart, file_path,
+    thumbnail_path,
+};
 use crate::servers::FileAccess;
 use crate::tls::client_config;
 
@@ -97,31 +100,56 @@ impl FileTransport for HttpTransport {
         file: FileId,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
-        let stall = self.stall;
-        async move {
-            let request = request(&access, hyper::Method::GET, file_path(file))
-                .body(http_body_util::Empty::<Bytes>::new())
-                .map_err(TransferError::network)?;
-            let (mut sender, connection) = open(&access).await?;
-            let response = tokio::time::timeout(stall, sender.send_request(request))
-                .await
-                .map_err(|_| stalled())?
-                .map_err(TransferError::network)?;
-            expect(&response, StatusCode::OK)?;
-            let received = announced_length(&response)?;
-            if received != size {
-                return Err(TransferError::Length {
-                    received,
-                    expected: size,
-                });
+        get(access, file_path(file), self.stall, move |received| {
+            if received == size {
+                Ok(size)
+            } else {
+                Err(size)
             }
-            Ok(Incoming {
-                length: size,
-                pieces: pieces(response.into_body(), connection, stall),
-            })
-        }
+        })
         .boxed()
     }
+
+    fn thumbnail(
+        &self,
+        access: FileAccess,
+        file: FileId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
+        get(access, thumbnail_path(file), self.stall, |received| {
+            if received <= MAX_THUMBNAIL_BYTES {
+                Ok(received)
+            } else {
+                Err(MAX_THUMBNAIL_BYTES)
+            }
+        })
+        .boxed()
+    }
+}
+
+/// `GET path`: its `Content-Length`, which `accept` turns into the length
+/// to read or refuses (with the length expected), then its pieces.
+async fn get(
+    access: FileAccess,
+    path: String,
+    stall: Duration,
+    accept: impl FnOnce(u64) -> Result<u64, u64>,
+) -> Result<Incoming, TransferError> {
+    let request = request(&access, hyper::Method::GET, path)
+        .body(http_body_util::Empty::<Bytes>::new())
+        .map_err(TransferError::network)?;
+    let (mut sender, connection) = open(&access).await?;
+    let response = tokio::time::timeout(stall, sender.send_request(request))
+        .await
+        .map_err(|_| stalled())?
+        .map_err(TransferError::network)?;
+    expect(&response, StatusCode::OK)?;
+    let received = announced_length(&response)?;
+    let length =
+        accept(received).map_err(|expected| TransferError::Length { received, expected })?;
+    Ok(Incoming {
+        length,
+        pieces: pieces(response.into_body(), connection, stall),
+    })
 }
 
 /// Head of a request to the server of `access`: the token in

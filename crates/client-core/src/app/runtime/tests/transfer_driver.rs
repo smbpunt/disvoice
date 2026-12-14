@@ -368,6 +368,7 @@ async fn a_download_is_written_in_its_folder() {
         name: "notes.txt".to_owned(),
         folder: folder.path().to_owned(),
         size: 5,
+        mode: crate::app::model::transfers::downloads::SaveMode::FreeName,
     };
     transfers.queue(Order::Download(order));
     let Some(Order::Download(order)) = transfers.next_startable() else {

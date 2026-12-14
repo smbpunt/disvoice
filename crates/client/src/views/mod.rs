@@ -6,6 +6,7 @@ pub(crate) mod admin;
 pub(crate) mod admin_lists;
 pub(crate) mod admin_members;
 pub(crate) mod appearance;
+pub(crate) mod attachments;
 pub(crate) mod audio_settings;
 pub(crate) mod call;
 pub(crate) mod call_bar;
@@ -21,6 +22,7 @@ pub(crate) mod home;
 pub(crate) mod home_calm;
 pub(crate) mod home_cards;
 pub(crate) mod identity;
+pub(crate) mod image_viewer;
 pub(crate) mod logs;
 pub(crate) mod main_area;
 pub(crate) mod members;
@@ -79,6 +81,10 @@ pub(crate) struct Ctx<'a> {
     /// Place of the watched share image, recorded by the call view
     /// (F185) and painted over it by [`viewer::ShareViewer`].
     pub(crate) video_slot: &'a viewer::VideoSlot,
+    /// Picture cache of the window, owned by the root (F240 to F242).
+    pub(crate) pictures: &'a Entity<attachments::PictureCache>,
+    /// Pictures the thread drew in this draw (F240).
+    pub(crate) near: &'a attachments::NearPictures,
 }
 
 impl Ctx<'_> {

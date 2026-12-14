@@ -2,9 +2,11 @@
 //! and in English; their transfers in [`transfer`]. Both languages live
 //! here so that the file tasks of the V1.6 only meet on `i18n/mod.rs`.
 
+mod pictures;
 mod transfer;
 
 use super::Lang;
+pub use pictures::{PictureLabel, position};
 pub use transfer::{TransferLabel, TransferText, TransferWhy, downloaded, progress};
 
 /// Label of the files attached to a draft.

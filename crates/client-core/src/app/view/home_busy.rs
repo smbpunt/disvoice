@@ -10,7 +10,7 @@ use super::super::model::bodies::excerpts::excerpt;
 use super::super::model::replies::last_unread_notice;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
-use super::excerpt::parts;
+use super::excerpt::{first_file, or_file, parts};
 use super::home::{Online, voice_rooms};
 use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
@@ -124,7 +124,11 @@ fn mention_entry(
         MentionMessageView {
             author: message.author_nickname.to_string(),
             time: model.zone.format_in(message.created_at, lang),
-            text: parts(&excerpt(message.content.body_text(), formatting)),
+            text: or_file(
+                parts(&excerpt(message.content.body_text(), formatting)),
+                message.content.body_text(),
+                first_file(message),
+            ),
         }
     });
     let monogram = Monogram::of(message.as_ref().map_or(&server, |message| &message.author));

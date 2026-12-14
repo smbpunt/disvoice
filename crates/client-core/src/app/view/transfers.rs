@@ -63,7 +63,7 @@ pub struct EditFileView {
     pub remove: String,
 }
 
-/// A file of a loaded message, for its card (F243; drawn by T83).
+/// A file of a loaded message, for its card (F243).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageFileView {
     /// Message it belongs to.
@@ -86,8 +86,19 @@ pub struct DownloadView {
     pub detail: String,
     /// Share received, 0 to 1000 (‰); 1000 once written.
     pub permille: u16,
-    /// Being downloaded: "Download" is not offered.
-    pub running: bool,
+    /// Where it stands: what the card offers.
+    pub stage: DownloadStage,
+}
+
+/// Where a download of this launch stands, for its card (F243).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DownloadStage {
+    /// Being received: its bar and "Cancel".
+    Running,
+    /// Written: "Downloaded: name", nothing to click.
+    Done,
+    /// Not written: "Download" again.
+    Failed,
 }
 
 /// Files around the composer of the channel `place`.
@@ -164,53 +175,27 @@ fn edit_file(file: &Attachment, lang: Lang) -> EditFileView {
     }
 }
 
-/// Files of the loaded messages of the channel `place`, oldest first.
-pub(super) fn message_files(
-    model: &AppModel,
-    state: &ServerState,
-    (server, channel): Place,
-) -> Vec<MessageFileView> {
-    let lang = model.lang();
-    state
-        .messages(channel)
-        .into_iter()
-        .flat_map(|message| {
-            message
-                .content
-                .attachments()
-                .iter()
-                .map(move |file| (message.id, file))
-        })
-        .map(|(message, file)| MessageFileView {
-            message,
-            file: file.id,
-            name: file.name.to_string(),
-            size: file_size(file.size.get(), lang),
-            download: model
-                .files
-                .downloads
-                .of(server, file.id)
-                .map(|state| download(state, lang)),
-        })
-        .collect()
-}
-
-fn download(state: &DownloadState, lang: Lang) -> DownloadView {
-    let (detail, permille_done, running) = match state {
+/// A download of this launch, for a card or the viewer.
+pub(super) fn download_view(state: &DownloadState, lang: Lang) -> DownloadView {
+    let (detail, permille_done, stage) = match state {
         DownloadState::Running {
             received, total, ..
         } => (
             file_progress(*received, *total, lang),
             permille(*received, *total),
-            true,
+            DownloadStage::Running,
         ),
-        DownloadState::Done(saved) => (downloaded(&saved.name, lang), 1000, false),
-        DownloadState::Failed => (TransferLabel::Download.text(lang).to_owned(), 0, false),
+        DownloadState::Done(saved) => (downloaded(&saved.name, lang), 1000, DownloadStage::Done),
+        DownloadState::Failed => (
+            TransferLabel::Download.text(lang).to_owned(),
+            0,
+            DownloadStage::Failed,
+        ),
     };
     DownloadView {
         detail,
         permille: permille_done,
-        running,
+        stage,
     }
 }
 

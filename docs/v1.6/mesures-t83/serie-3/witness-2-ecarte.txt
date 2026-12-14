@@ -1,0 +1,13 @@
+   0.155869083s scenario=Witness load={ 4.01 7.39 15.32 }
+   3.812352708s moment=Start window_active=true front_app=Claude
+   3.814566292s moment=Start rss_mb=123.7
+   4.640022708s moment=ThreadShown rss_mb=126.9
+   4.650939208s moment=ThreadShown window_active=true front_app=Claude
+  13.503171833s steps=1216 pictures_drawn=200 gaps=1215 p50_ms=6.93 p95_ms=7.87 max_ms=14.13 p95_held=true
+  13.503230208s peak_mb=127.8 peak_above_start_mb=+4.1
+  14.738619458s cached_at_stop=0
+  16.287536958s moment=ThreadLeft1s rss_mb=127.9
+  18.387180792s moment=ThreadLeft3s rss_mb=130.0
+  18.387246875s back_1s_mb=+4.2 back_3s_mb=+6.3 back_held=true cached_after=0
+  18.397840958s moment=End window_active=false front_app=Firefox
+front_before="Claude" front_after="Firefox"

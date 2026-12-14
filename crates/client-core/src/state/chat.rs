@@ -226,6 +226,14 @@ impl ChannelChat {
         self.window.get(id).is_some().then_some(&mut self.reactions)
     }
 
+    /// The server removed many messages or files (`history_reset`): the
+    /// loaded messages are dropped, to be requested again; the unread
+    /// counts stay.
+    pub(crate) fn reset_window(&mut self) {
+        self.window = MessageWindow::default();
+        self.reactions = Reactions::default();
+    }
+
     /// Older page requested outside the manager: adds no unread
     /// message.
     pub(crate) fn add_page(&mut self, messages: &[ChatMessage], older: HistoryState) {

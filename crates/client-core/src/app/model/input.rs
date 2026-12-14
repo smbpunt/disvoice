@@ -162,7 +162,8 @@ impl AppModel {
     }
 
     /// Esc: share source picker, password or confirmation window,
-    /// form, panel (first what it has in progress),
+    /// form, panel (first what it has in progress), each drawn over the
+    /// image viewer, then the image viewer (F242),
     /// emoji picker (F203), then, displayed chat, edit of a
     /// message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
@@ -191,6 +192,9 @@ impl AppModel {
                 self.close_panel();
             }
             return Vec::new();
+        }
+        if self.viewer_open() {
+            return self.close_viewer();
         }
         if self.screen == Screen::Servers && self.shelf.cancel() {
             return Vec::new();

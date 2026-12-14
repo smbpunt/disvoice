@@ -1,0 +1,43 @@
+   0.141891416s scenario=Viewer load={ 16.61 9.89 9.94 }
+   3.820553541s moment=Start window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+   3.820636125s moment=Start rss_mb=124.3
+   5.209200250s moment=ViewerClosed rss_mb=132.1
+   6.567543916s opening=1 shown_ms=Some(44.0) closed_rss_mb=148.2
+   7.930834750s opening=2 shown_ms=Some(53.0) closed_rss_mb=148.3
+   9.300843375s opening=3 shown_ms=Some(55.0) closed_rss_mb=148.3
+  10.667522541s opening=4 shown_ms=Some(53.0) closed_rss_mb=145.7
+  12.030003541s opening=5 shown_ms=Some(49.0) closed_rss_mb=145.7
+  13.396687000s opening=6 shown_ms=Some(53.0) closed_rss_mb=145.7
+  14.763250000s opening=7 shown_ms=Some(50.0) closed_rss_mb=145.8
+  16.134143250s opening=8 shown_ms=Some(56.0) closed_rss_mb=145.8
+  17.494389125s opening=9 shown_ms=Some(41.0) closed_rss_mb=145.8
+  18.854976666s opening=10 shown_ms=Some(43.0) closed_rss_mb=145.8
+  20.222189083s opening=11 shown_ms=Some(50.0) closed_rss_mb=145.8
+  21.592452500s opening=12 shown_ms=Some(56.0) closed_rss_mb=145.8
+  22.969443541s opening=13 shown_ms=Some(60.0) closed_rss_mb=145.8
+  24.344190166s opening=14 shown_ms=Some(60.0) closed_rss_mb=145.8
+  25.717452541s opening=15 shown_ms=Some(59.0) closed_rss_mb=145.8
+  27.088262083s opening=16 shown_ms=Some(53.0) closed_rss_mb=145.8
+  28.463235000s opening=17 shown_ms=Some(57.0) closed_rss_mb=145.8
+  29.818710583s opening=18 shown_ms=Some(39.0) closed_rss_mb=145.8
+  31.177176583s opening=19 shown_ms=Some(43.0) closed_rss_mb=145.8
+  32.541480375s opening=20 shown_ms=Some(48.0) closed_rss_mb=145.8
+  32.541571666s second_rss_mb=148.3 last_rss_mb=145.8 growth_mb=-2.5 growth_held=true peak_mb=164.2
+  32.575000833s moment=End window_active=false front_app="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none
+front avant="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none  apres="Firefox" ASN:0x0-0x1ad1ad: (in front) 
+    bundleID=[ NULL ] 
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none 

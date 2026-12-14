@@ -169,7 +169,6 @@ impl AppModel {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
-            | ServerMessage::HistoryReset { .. }
             | ServerMessage::StorageAlert { .. }
             // Followed by the server state; the share chain reads the
             // ceiling itself.
@@ -197,6 +196,7 @@ impl AppModel {
             | ServerMessage::Pins { .. } => Vec::new(),
             // Recherche (T69) : suivie par `search_event`.
             ServerMessage::SearchResults { .. } => Vec::new(),
+            ServerMessage::HistoryReset { channel_id } => self.history_reset(server, *channel_id),
         }
     }
 

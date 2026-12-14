@@ -48,6 +48,12 @@ impl Shell {
             viewer,
         }
     }
+
+    #[cfg(feature = "measure")]
+    /// The application view, for the measures (T83).
+    pub(crate) fn root(&self) -> &Entity<Root> {
+        &self.root
+    }
 }
 
 impl Render for Shell {
