@@ -405,6 +405,10 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.** (La règle 
 
 Limites connues : l'horloge de `admin_tools/execute.rs` est lue en direct ; les rapports de nettoyage se rattachent par leur cible, pas par `request_id` ; `heard_event` (`crates/bot/src/run.rs`) fait 58 lignes (table exhaustive sans `_ =>`) ; un kick ou un ban d'un utilisateur absent reçoit quand même un code (antérieur à T86).
 
+### Après T88 — limite connue
+
+- « Enregistrer sous » (visionneuse) : une annulation qui tombe pendant le renommage final peut laisser le fichier remplacé sans que le client le signale. Fenêtre très étroite, trouvée à la lecture, non reproduite, laissée en l'état. **À valider par Bastien.**
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
