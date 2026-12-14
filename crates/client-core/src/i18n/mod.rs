@@ -117,6 +117,12 @@ pub use files::{
 mod gifs;
 #[cfg(feature = "share")]
 pub use gifs::{GifLabel, GifText, ImportUnprepared};
+#[cfg(feature = "share")]
+mod storage;
+#[cfg(feature = "share")]
+pub(crate) use storage::typed_size;
+#[cfg(feature = "share")]
+pub use storage::{Removed, StorageAction, StorageLabel, StorageText, amount as cleanup_amount};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

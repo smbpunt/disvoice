@@ -20,6 +20,8 @@ pub enum AdminTab {
     Server,
     /// GIF library: import, rename, remove, enable (F251, F252).
     Gifs,
+    /// Storage, cleanups and quotas (F255 to F259).
+    Storage,
 }
 
 /// Category or channel targeted by an admin action.

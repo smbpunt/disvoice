@@ -22,6 +22,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let shown = self.current();
+        self.storage_event(event);
         let mut commands = self.apply_event(event, states);
         commands.extend(self.follow_voice(states));
         self.remember_room(states);

@@ -17,6 +17,7 @@ impl AppModel {
     ) -> Vec<Command> {
         match asked {
             Asked::Gifs(ticket) => self.gifs_answered(server, ticket, result),
+            Asked::Storage(ask) => self.storage_reply(server, ask, result),
         }
     }
 }

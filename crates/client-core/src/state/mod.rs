@@ -26,7 +26,8 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
     FileLimits, GifLibraryState, HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess,
-    ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
+    ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, UserId,
+    VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -56,6 +57,7 @@ pub struct ServerState {
     share_max_bitrate: VideoBitrate,
     file_limits: FileLimits,
     gif_library: GifLibraryState,
+    storage_alert: StorageAlert,
 }
 
 impl ServerState {
@@ -88,6 +90,7 @@ impl ServerState {
             share_max_bitrate: server.share_max_bitrate,
             file_limits: server.file_limits,
             gif_library: server.gif_library,
+            storage_alert: server.storage_alert,
         }
     }
 
@@ -145,8 +148,8 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. }
-            | ServerMessage::StorageAlert { .. } => {}
+            | ServerMessage::CleanupApplied { .. } => {}
+            ServerMessage::StorageAlert { alert } => self.storage_alert = *alert,
             ServerMessage::HistoryReset { channel_id } => self.chat_mut(*channel_id).reset_window(),
             // The reason (F136) does not change the presence (sounds: T37).
             ServerMessage::VoiceJoined {

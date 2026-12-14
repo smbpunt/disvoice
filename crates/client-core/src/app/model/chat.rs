@@ -329,6 +329,7 @@ impl AppModel {
             // Search: passed through `search_refused`; GIFs: `gif_answered`.
             Purpose::Search(_) | Purpose::Gif(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
+            Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {

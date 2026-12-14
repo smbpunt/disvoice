@@ -90,7 +90,11 @@ impl AppModel {
             | Field::ServerName
             | Field::ServerPassword
             | Field::BanDuration
-            | Field::GifName => {
+            | Field::GifName
+            | Field::StorageMaxFile
+            | Field::StorageTotalQuota
+            | Field::StorageMemberQuota
+            | Field::CleanupDays => {
                 if let Some(Panel::Admin(panel)) = self.panel.as_mut()
                     && let Some(target) = panel.field_mut(field)
                 {

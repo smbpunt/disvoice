@@ -129,7 +129,11 @@ impl AddServerForm {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName => return false,
+            | Field::GifName
+            | Field::StorageMaxFile
+            | Field::StorageTotalQuota
+            | Field::StorageMemberQuota
+            | Field::CleanupDays => return false,
         };
         // The interface also sends back the text the model writes: only a
         // real address change forgets the link.

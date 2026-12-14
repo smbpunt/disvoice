@@ -46,19 +46,13 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T85 (stockage dans le client), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
 **T83 fusionnée le 14/12/2026** (deux renvois en correction, voir [v1.6/historique.md](v1.6/historique.md)). T84 et T85 sont lançables.
 
-**T86 — BLOQUÉE le 14/12/2026 : refusée à la vérification après deux renvois en correction.** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), **rien de commité, à ne pas retirer**. T88 en dépend : BLOQUÉE aussi. État laissé, vérifié par le chef d'orchestre : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 473 réussis, 0 échec, 1 ignoré. Deux relectures indépendantes : aucun chemin où un nettoyage part sans `allow_deletions` (MCP) ou sans code de confirmation (bot). Les 9 points du premier renvoi et les points du second (canal du bot confirmable, étape de CI « pas de transfert de fichier dans le bot et le MCP », noms cités et nettoyés, textes sans consigne pour le modèle) sont faits. Il reste :
+**T86 — relancée le 14/12/2026 sur décision de Bastien** (elle était BLOQUÉE après deux renvois). Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), rien de commité, à ne pas retirer avant sa fusion. Tranché : pas de recomptage pour « vider un canal », code de confirmation valable 2 minutes par défaut ([v1.6/decisions.md](v1.6/decisions.md)). Reste à faire par un agent Opus neuf : défaut de `limits.confirmation_minutes` à 2 ; identifiant `null` lu comme absent (`admin_tools/arguments.rs`) avec son test ; phrase « le LLM ne voit pas le code » (`docs/BOT.md`, `SYSTEM_PROMPT`) ; renvoi de `docs/BOT.md` au bon fichier de test. Puis vérification, fusion, CI (l'étape de CI « pas de transfert de fichier dans le bot et le MCP » n'a jamais tourné).
 
-1. Régression : un identifiant `null` (`channel_id`, `file_id`) est refusé alors que le schéma publié dit `["integer", "null"]` (`crates/client-core/src/admin_tools/arguments.rs`, les `deserialize_with` passent par `Value::as_u64()`). À lire comme absent ; test avec `null`.
-2. **À trancher par Bastien** ([v1.6/decisions.md](v1.6/decisions.md)) : « vider un canal » par le bot n'est plus recomparé à la confirmation (`crates/bot/src/confirm.rs`). Des fichiers postés entre le code et la confirmation partent sans avoir été montrés. Règle plus étroite possible : tolérer la hausse du nombre de messages, redemander un code si le nombre de fichiers ou d'octets a changé.
-3. Mineurs : phrase « le LLM ne voit pas le code » fausse au tour suivant (`docs/BOT.md`, `SYSTEM_PROMPT`) ; `docs/BOT.md` renvoie au mauvais fichier de test ; `heard_event` fait 58 lignes (table exhaustive sans `_ =>`) ; `crates/client-core/tests/admin_tools.rs` modifié hors liste (assertions sur les pseudos cités, conséquence voulue) ; l'étape de CI ajoutée n'a jamais tourné en CI.
-
-Reprise de T86 : sur décision de Bastien seulement (un agent Opus neuf dans ce worktree, points 1 à 3), puis vérification, fusion, CI.
-
-**Ensuite** : T84 (onglet GIF ; mesure de mémoire) et T85 (stockage dans le client), en parallèle. T88 (recette, version `0.6.0-beta.1`, tag) attend T86.
+**Ensuite** : T84 (onglet GIF, relue deux fois, à fusionner), T86, puis T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
@@ -278,11 +272,10 @@ T83 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
   - **Contenu** : onglet « GIF » (plus envoyés, recherche, pages), envoi par un clic ; onglet admin « GIF » (import multiple, renommer, retirer, activer ou désactiver).
   - **Tests** : contre un vrai serveur : page, recherche, envoi en réponse, import de 3 GIF dont un faux ; modèle : onglet absent (banque désactivée, canal sans droit), une demande à la fois rattachée par son `request_id`.
   - **Dépend de** : T82, T83.
-- [ ] **T85** — Client : stockage, rétention, quotas, alerte. F255 à F260 (côté client).
-  - **Fichiers** : `crates/client-core/` : `app/` (état de l'onglet, aperçu d'un nettoyage), `servers/`, `i18n/storage.rs` ; `crates/client/` : `views/admin_storage.rs`, `views/admin.rs`, la fenêtre du canal (rétention), bandeau d'alerte.
-  - **Contenu** : onglet « Stockage » ; quatre nettoyages avec aperçu et confirmation ; rétention par canal avec aperçu quand elle raccourcit ; quotas ; bandeau et son lien.
-  - **Tests** : contre un vrai serveur : chiffres lus, nettoyage confirmé, annulé ; modèle : tailles affichées (octets, Ko, Mo, Go, en français et en anglais), bandeau montré aux seuls admins, aperçu périmé redemandé.
-  - **Dépend de** : T80, T81.
+T85 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T88 :
+
+- Une demande dont on attend la réponse passe par `Command::Ask` (`servers/replies.rs`, `runtime/asks.rs`, `model/asked.rs`) : la réponse revient rattachée à son numéro. T84 s'en sert aussi.
+- L'horloge du modèle passe par `app/clock.rs` (`Clock`, `SystemClock`, `TestClock` en test).
 
 ### Étape 54 — Bot et MCP, retours de la séance (2 agents)
 

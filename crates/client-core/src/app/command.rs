@@ -80,6 +80,9 @@ pub(crate) enum Purpose {
     CancelUpload,
     /// GIF library (F250, F251): its `ack` counts too.
     Gif(GifRequest),
+    /// Storage setting (retention, limits, F258, F259): a refusal is said
+    /// in the admin menu.
+    Storage(crate::i18n::StorageAction),
 }
 
 /// Request on the GIF library.
@@ -133,6 +136,8 @@ impl Purpose {
 pub(crate) enum Asked {
     /// A page of GIFs (F250), by its ticket.
     Gifs(u64),
+    /// Storage figures, preview or cleanup (F255, F256, F258).
+    Storage(super::model::storage::StorageAsk),
 }
 
 /// Screen share request.
@@ -203,7 +208,6 @@ pub(crate) enum Command {
         message: ClientMessage,
         asked: Asked,
     },
-
     /// Request a history page placed by `anchor` (F32, F214):
     /// the channel window takes only that one.
     FetchHistory {

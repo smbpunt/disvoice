@@ -46,11 +46,19 @@ pub enum Field {
     Search,
     /// Administration: new name of a GIF of the library (F251).
     GifName,
+    /// Storage: maximum size of a file typed (F259).
+    StorageMaxFile,
+    /// Storage: total quota of the server typed, empty for none (F259).
+    StorageTotalQuota,
+    /// Storage: quota of each member typed, empty for none (F259).
+    StorageMemberQuota,
+    /// Storage: age in days of the files to remove (F256).
+    CleanupDays,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 18] = [
+    pub const ALL: [Field; 22] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -69,6 +77,10 @@ impl Field {
         Field::EmojiSearch,
         Field::Search,
         Field::GifName,
+        Field::StorageMaxFile,
+        Field::StorageTotalQuota,
+        Field::StorageMemberQuota,
+        Field::CleanupDays,
     ];
 
     /// Maximum number of characters that can be typed.
@@ -89,6 +101,10 @@ impl Field {
             Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
             Field::Search => Some(MAX_SEARCH_CHARS),
+            Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
+                Some(MAX_SIZE_CHARS)
+            }
+            Field::CleanupDays => Some(5),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -113,7 +129,11 @@ impl Field {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName => false,
+            | Field::GifName
+            | Field::StorageMaxFile
+            | Field::StorageTotalQuota
+            | Field::StorageMemberQuota
+            | Field::CleanupDays => false,
         }
     }
 
@@ -150,10 +170,17 @@ impl Field {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName => false,
+            | Field::GifName
+            | Field::StorageMaxFile
+            | Field::StorageTotalQuota
+            | Field::StorageMemberQuota
+            | Field::CleanupDays => false,
         }
     }
 }
+
+/// Characters at most of a size typed ("1,5 Go", "250 MB").
+const MAX_SIZE_CHARS: usize = 16;
 
 /// Characters at most of the emoji picker search: a GitHub short name
 /// never has that many.

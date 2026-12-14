@@ -354,6 +354,25 @@ Limites connues, bornées, laissées en l'état :
 - `PictureCache` (`crates/client`) n'a pas de test ; le code derrière la feature `measure` n'est vu ni par la CI ni par les tests.
 - **Mesure** : impossible pendant que Bastien utilise la machine (fenêtre recouverte non dessinée ; panneau flottant qui prend le clavier). À trancher : laisser la fenêtre visible le temps d'une mesure, ou s'en tenir aux essais à la main.
 
+### T85 — stockage, rétention, quotas, alerte (client)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Aperçu périmé** : un aperçu de plus de 30 s, ou rendu faux par un événement (resynchronisation, nouveau message dans le canal qu'on vide, nouveau fichier, message épinglé ou désépinglé pour une rétention), est recalculé au lieu d'être confirmé. Si le compte a changé, « Confirmer » n'est pris qu'après 1 s, pour qu'un double clic ne confirme pas un compte jamais lu.
+- **Suppression envoyée** : elle ne s'annule plus (pas de bouton « Annuler » pendant l'envoi) ; menu fermé, son résultat passe dans le bandeau de notification.
+- **Saisie des tailles** : virgule ou point, unités françaises ou anglaises (o, Ko, Mo, Go, To, Kio, Mio…), multiples de 1 024, Mo sans unité ; quota vide = aucun. Le formulaire des limites n'apparaît qu'une fois les valeurs du serveur lues.
+- **Rétention** : le choix s'ouvre sous la ligne du canal (onglet Canaux) et reste ouvert jusqu'à ce que le serveur montre les nouvelles valeurs ; une durée allongée s'applique sans aperçu.
+- **Bandeau** : son lien ferme le menu admin d'un autre serveur et ouvre celui du serveur affiché.
+- **Texte** : « Les messages avec du texte restent » (le serveur supprime un message qui n'avait que des fichiers).
+
+Limites connues, laissées en l'état :
+
+- Un nettoyage long lancé, le menu fermé puis rouvert, et un second nettoyage confirmé avant la réponse du premier : le résultat du premier n'est jamais affiché.
+- L'éditeur de rétention se ferme seul si un autre admin modifie un canal alors que le brouillon égale les valeurs du serveur.
+- Un clic sur « Confirmer » pendant la seconde de retenue ne fait rien, sans signe ; la retenue se contourne par un troisième clic si l'aperçu est recalculé deux fois avec le même compte.
+- « ,5 Go » est refusé à la saisie ; la notice d'un nettoyage fini menu fermé ne nomme ni le serveur ni la cible.
+- `answered` (`servers/link/online/pending.rs`) passe à 52 lignes ; trois `match` de `model/storage/replies.rs` attrapent « toute autre réponse » de `ServerMessage` (justifié en tête de fichier) ; la borne 2^63 − 1 d'un quota est recopiée côté client (le serveur revérifie).
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
@@ -361,8 +380,7 @@ Limites connues, bornées, laissées en l'état :
 - **Banque de GIF hors du quota par membre (F253, T82)** : c'est la spec, et c'est fait ainsi. Conséquence : un membre envoie un gros fichier annoncé GIF (seuls 6 octets sont lus) dans un canal ouvert, puis supprime son message ; son usage revient à zéro, le contenu reste dans la banque, hors rétention et hors nettoyage, et il peut recommencer. Avec un quota total, il le remplit seul. Choix : laisser ainsi (un admin retire les GIF) ; plafonner la banque ; ou compter l'entrée automatique à son auteur.
 - **Banque désactivée (F252, T82)** : la spec dit qu'un admin « peut encore en retirer ». Le protocole refuse alors `fetch_gifs` à tous et `/gifs/` répond `404` : l'admin ne peut ni lister ni voir ce qu'il retirerait. Le code suit le protocole. Choix : laisser les admins lister une banque désactivée (changement de protocole) ; ou retirer cette phrase de F252.
 
-## T86 — à trancher par Bastien (14/12/2026)
+## T86 — tranché par Bastien (14/12/2026)
 
-T86 est BLOQUÉE après deux renvois en correction. Un point attend une décision :
-
-- **Vider un canal par le bot** : le code de confirmation et le « confirmer CODE » sont eux-mêmes des messages du canal du bot, donc une recomparaison stricte du plan ne peut jamais aboutir. L'état laissé ne recompare plus rien pour « vider un canal (messages) » : tout ce qui s'y trouve à la confirmation part, et le résultat dit ce qui est parti. Des fichiers postés entre le code et la confirmation partent donc sans avoir été montrés. Autre règle possible : tolérer la hausse du nombre de messages, redemander un code si le nombre de fichiers ou d'octets a changé. Les nettoyages de fichiers (canal, plus de N jours, un fichier) restent recomparés strictement.
+- **Vider un canal par le bot** : pas de recomptage à la confirmation. Tout ce qui est dans le canal au moment où l'admin confirme part, et le résultat dit ce qui est parti. La garde est la durée de vie du code : **2 minutes par défaut** (`limits.confirmation_minutes`, 5 auparavant) ; passé ce délai, le code ne fait plus rien et il faut redemander l'action. Les nettoyages de fichiers (canal, plus de N jours, un fichier) restent recomparés strictement.
+- T86, BLOQUÉE après deux renvois en correction, est relancée sur cette décision.

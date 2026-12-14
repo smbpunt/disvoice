@@ -215,6 +215,7 @@ impl AppModel {
             | Purpose::Pins(..)
             | Purpose::Search(_)
             | Purpose::Admin(_)
+            | Purpose::Storage(_)
             | Purpose::Token
             | Purpose::React
             | Purpose::Reactors(..)

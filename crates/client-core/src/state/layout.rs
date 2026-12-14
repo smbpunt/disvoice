@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{
     CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, GifLibraryState, ServerSnapshot,
+    StorageAlert,
 };
 
 use super::ServerState;
@@ -44,6 +45,11 @@ impl ServerState {
     /// Is the GIF library of this server enabled (F252)?
     pub fn gif_library(&self) -> GifLibraryState {
         self.gif_library
+    }
+
+    /// Storage alert of the server (F260); always `none` for a member.
+    pub fn storage_alert(&self) -> StorageAlert {
+        self.storage_alert
     }
 
     /// Who may send files in a channel (F236); `None` for an unknown

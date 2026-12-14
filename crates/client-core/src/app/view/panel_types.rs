@@ -237,6 +237,8 @@ pub struct AdminChannelView {
     pub files: ChannelSettingView,
     /// Right to share the screen of a voice channel (F119).
     pub share: Option<ChannelSettingView>,
+    /// Files and messages kept (F258): opens their choice.
+    pub retention: super::RetentionOptionView,
     /// En cours de renommage.
     pub renaming: bool,
     /// Can move up in its category.
@@ -344,6 +346,12 @@ pub struct AdminView {
     pub access: String,
     /// "GIF" tab, when it is shown (F251, F252).
     pub gifs: Option<super::gif_types::AdminGifsView>,
+    /// "Storage" tab, when displayed (F255).
+    pub storage: Option<super::StorageView>,
+    /// Deletion shown before its confirmation (F256, F258).
+    pub removal: Option<super::RemovalView>,
+    /// Retention choice open for a channel (F258).
+    pub retention: Option<super::RetentionEditView>,
 }
 
 /// Identity export and import (F03).

@@ -93,6 +93,16 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Incident** : la série 3 a été mesurée avec un panneau flottant qui a pris le clavier dans la moitié des essais ; des frappes de Bastien ont pu y arriver (sans effet : pas de serveur dans ce mode). Le panneau est retiré du code.
   - **Choix faits en route et limites connues** : dans [decisions.md](decisions.md), « T83 », à valider par Bastien.
 
+### Étape 53 — GIF et stockage dans le client
+
+- [x] **T85** — Client : stockage, rétention, quotas, alerte. F255 à F260 (côté client).
+  - **Fait le 14/12/2026** par un agent Opus. Onglet admin « Stockage » (base, fichiers, banque de GIF non additionnée, place libre, poids par canal, plus gros fichiers) ; quatre nettoyages avec aperçu puis confirmation, résultat lu dans `cleanup_applied` et chiffres relus ; rétention par canal avec aperçu quand elle raccourcit ; quotas ; bandeau d'alerte à 80 % chez les seuls admins, avec son lien. Protocole inchangé, aucune dépendance ajoutée.
+  - **Relecture** par un sous-agent Fable, deux fois ; aucun chemin où une suppression part sans aperçu ni vers une autre cible. Un renvoi en correction : « Annuler » qui masquait une suppression déjà envoyée, aperçu périmé confirmable au double clic (retenue de 1 s quand le compte a changé), quotas effacés par un « Enregistrer » avant la lecture des limites, horloge lue en direct dans le modèle (trait `Clock`), numéros de demande, textes, tests contre un vrai serveur (canal vidé, rétention raccourcie, quotas).
+  - **Vérification** par le chef d'orchestre, sur `main` après fusion : `cargo fmt --all --check`, les trois clippy, clippy du client avec `measure`, clippy de `disvoice-platform --features share`, `cargo test --workspace --no-fail-fast` : 2 544 réussis, 0 échec, 1 ignoré.
+  - **Non fait** : consommation par membre (le protocole ne la donne pas).
+  - **Non vérifié** : tout le rendu, Windows. Essais T85.1 à T85.7.
+  - **Choix faits en route et limites connues** : dans [decisions.md](decisions.md), « T85 », à valider par Bastien.
+
 ### Étape 54 — Retours de la séance
 
 - [x] **T87** — Retours RS5 à RS7. F263 à F265. Client seul. Faite en avance, pendant l'étape 51.

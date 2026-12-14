@@ -38,6 +38,7 @@ pub(crate) mod share_viewer;
 mod shortcuts;
 mod side;
 mod slot;
+pub(crate) mod storage;
 pub(crate) mod transfers;
 mod voice;
 
@@ -97,6 +98,8 @@ pub(crate) struct AppModel {
     pub(crate) notice: Option<Translated>,
     pub(crate) zone: TimeZoneChoice,
     revisions: Revisions,
+    /// Storage requests numbered, cleanup awaited, clock (F255, F256).
+    pub(crate) storage: storage::StorageState,
     /// Open panel (settings, administration, identity...).
     pub(crate) panel: Option<Panel>,
     /// Persisted audio settings.
@@ -183,6 +186,7 @@ impl AppModel {
             notice: None,
             zone,
             revisions: Revisions::default(),
+            storage: storage::StorageState::default(),
             panel: None,
             prefs: AudioPrefs::default(),
             voice_links: HashMap::new(),
@@ -377,15 +381,8 @@ impl AppModel {
             Intent::MessageMenu(action) => self.message_menu_intent(action, states),
             Intent::Files(action) => self.files_intent(action, states),
             Intent::Gifs(action) => self.gifs_intent(action, states),
+            Intent::Storage(action) => self.storage_intent(action, states),
         }
-    }
-
-    pub(crate) fn slot(&self, id: ServerId) -> Option<&Slot> {
-        self.slots.iter().find(|slot| slot.id == id)
-    }
-
-    fn slot_mut(&mut self, id: ServerId) -> Option<&mut Slot> {
-        self.slots.iter_mut().find(|slot| slot.id == id)
     }
 
     /// Displayed server and its displayed channel.

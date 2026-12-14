@@ -45,6 +45,7 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .min_w_0()
         .children(view.notice.as_ref().map(|notice| notice_bar(notice, ctx)))
         .children(banner(view, t))
+        .children(storage_alert(view, ctx))
         .child(body.flex_1().min_h_0())
 }
 
@@ -164,6 +165,15 @@ fn banner(view: &AppView, t: &Theme) -> Option<Div> {
             .text_color(t.color.pending_ink)
             .child(SharedString::from(text.clone())),
     )
+}
+
+/// Storage almost full, for an admin of the displayed server (F260).
+fn storage_alert(view: &AppView, ctx: &Ctx) -> Option<Div> {
+    let MainView::Server(server) = &view.main else {
+        return None;
+    };
+    let alert = server.storage_alert.as_ref()?;
+    Some(super::admin_storage::alert_banner(alert, ctx))
 }
 
 fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {

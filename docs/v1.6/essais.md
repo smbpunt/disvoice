@@ -91,6 +91,18 @@ Rien de T84 n'a été vu à l'écran ; mémoire non mesurée (aucune fenêtre ou
 - [ ] **T84.5** — Mémoire dans le Moniteur d'activité : onglet GIF (sélecteur et administration) ouvert sur une centaine de GIF, défilés et survolés un à un : la mémoire reste bornée, puis redescend à la fermeture.
 - [ ] **T84.6** — Windows : tout ce qui précède.
 
+### T85 — stockage, rétention, quotas, alerte (client)
+
+Rien de T85 n'a été vu à l'écran.
+
+- [ ] **T85.1** — Onglet « Stockage », thèmes clair et sombre : chiffres lisibles, défilement avec beaucoup de canaux, plus gros fichiers.
+- [ ] **T85.2** — Chacun des quatre nettoyages : l'aperçu dit ce qui part, « Annuler » ne supprime rien, « Confirmer » affiche ce qui est parti et relit les chiffres ; pas de bouton « Annuler » pendant la suppression.
+- [ ] **T85.3** — Aperçu laissé plus de 30 s, ou un fichier posté entre-temps : « Confirmer » recalcule ; un double clic ne confirme pas un compte changé.
+- [ ] **T85.4** — Rétention d'un canal : raccourcir montre ce qui part tout de suite, allonger s'applique directement ; un message épinglé est épargné.
+- [ ] **T85.5** — Quotas : saisie « 20 Mo », « 1,5 Go », vide ; un envoi refusé au-delà, avec son texte.
+- [ ] **T85.6** — Bandeau d'alerte à 80 % : visible chez un admin, absent chez un membre ; son lien ouvre l'onglet.
+- [ ] **T85.7** — Le tout en anglais, puis sous Windows.
+
 ### T87 — retours RS5 à RS7 (Windows)
 
 Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.

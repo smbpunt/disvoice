@@ -15,6 +15,7 @@ mod reply;
 mod search;
 mod settings;
 mod share;
+mod storage;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
@@ -38,6 +39,7 @@ pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
 pub use settings::{LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
+pub use storage::{CleanupChoice, StorageIntent};
 
 /// Slider setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -329,4 +331,6 @@ pub enum Intent {
     Files(FilesIntent),
     /// GIF library: picker tab and admin menu (F250 to F252).
     Gifs(GifIntent),
+    /// Storage of the server, its cleanups and retention (F255 to F260).
+    Storage(StorageIntent),
 }

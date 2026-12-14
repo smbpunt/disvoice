@@ -4,7 +4,8 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, Field, GifIntent, Intent, LibraryIntent, ReactIntent, SearchIntent,
+    AdminIntent, CleanupChoice, Field, GifIntent, Intent, LibraryIntent, ReactIntent, SearchIntent,
+    StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -24,6 +25,8 @@ pub(crate) enum Form {
     AdminMembers(BanEntry),
     /// Administration, onglet « Serveur ».
     AdminServer,
+    /// Administration, "Storage" tab (F256, F259).
+    AdminStorage,
     /// "Your servers": name of a folder being renamed (F176).
     FolderName,
     /// Administration, "GIF" tab (F251).
@@ -89,6 +92,12 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
+        Form::AdminStorage => &[
+            Field::StorageMaxFile,
+            Field::StorageTotalQuota,
+            Field::StorageMemberQuota,
+            Field::CleanupDays,
+        ],
         Form::FolderName => &[Field::FolderName],
         Form::AdminGifs(GifRenaming::Hidden) => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
@@ -108,7 +117,8 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         Form::AdminGifs(GifRenaming::Hidden)
         | Form::AdminChannels(Renaming::Nothing)
         | Form::AdminMembers(BanEntry::Hidden)
-        | Form::AdminServer => None,
+        | Form::AdminServer
+        | Form::AdminStorage => None,
     }
 }
 
@@ -160,6 +170,12 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
         Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),
+        Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
+            Some(Intent::Storage(StorageIntent::SaveLimits))
+        }
+        Field::CleanupDays => Some(Intent::Storage(StorageIntent::Plan(
+            CleanupChoice::OlderThan,
+        ))),
     }
 }
 
@@ -168,7 +184,7 @@ mod tests {
     use super::*;
 
     /// All the forms, in each of their states.
-    const FORMS: [Form; 13] = [
+    const FORMS: [Form; 14] = [
         Form::FolderName,
         Form::AddServer,
         Form::Password,
@@ -182,6 +198,7 @@ mod tests {
         Form::AdminServer,
         Form::AdminGifs(GifRenaming::Hidden),
         Form::AdminGifs(GifRenaming::Shown),
+        Form::AdminStorage,
     ];
 
     /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
@@ -324,6 +341,24 @@ mod tests {
             ),
             (Field::Search, Some(Intent::Search(SearchIntent::Launch))),
             (Field::GifName, Some(Intent::Gifs(GifIntent::ConfirmRename))),
+            (
+                Field::StorageMaxFile,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::StorageTotalQuota,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::StorageMemberQuota,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::CleanupDays,
+                Some(Intent::Storage(StorageIntent::Plan(
+                    CleanupChoice::OlderThan,
+                ))),
+            ),
         ];
         assert_eq!(cases.len(), Field::ALL.len());
         for (field, intent) in cases {
