@@ -51,6 +51,14 @@ impl Engine {
                 message,
                 purpose,
             } => self.request(server, message, purpose),
+            Command::Ask {
+                server,
+                message,
+                asked,
+            } => {
+                let pending = self.manager.ask(server, message);
+                self.asks.wait(server, asked, pending);
+            }
             Command::FetchHistory {
                 server,
                 channel,
@@ -118,6 +126,11 @@ impl Engine {
             Command::Fetch(order) => self.fetch(*order),
             Command::CancelFetch { server, file, part } => {
                 self.transfers.cancel_fetch(server, file, part);
+                self.start_waiting();
+            }
+            Command::FetchGif(order) => self.fetch_gif(*order),
+            Command::CancelGifFetch { server, gif, part } => {
+                self.transfers.cancel_gif_fetch(server, gif, part);
                 self.start_waiting();
             }
         }

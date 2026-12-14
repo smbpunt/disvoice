@@ -80,6 +80,17 @@ Rien de T83 n'a été vu à l'écran.
 - [ ] **T83.11** — Mémoire dans le Moniteur d'activité : fil de 200 images parcouru puis quitté, visionneuse ouverte 20 fois (avec T75.1 à T75.6).
 - [ ] **T83.12** — Windows : tout ce qui précède, GIF et WebP compris.
 
+### T84 — onglet GIF et gestion de la banque (client)
+
+Rien de T84 n'a été vu à l'écran ; mémoire non mesurée (aucune fenêtre ouverte par l'agent).
+
+- [ ] **T84.1** — Onglet « GIF » du sélecteur : grille de miniatures figées à leur place, plus envoyés d'abord, « Voir plus » au-delà de 24, recherche par nom ; un clic envoie le GIF (aussi en réponse) et ferme le sélecteur une fois accepté ; refusé, le bandeau le dit et le sélecteur reste.
+- [ ] **T84.2** — Survol : un seul GIF animé à la fois après un court arrêt du pointeur, arrêté à la sortie, quand il sort de la liste en défilant et à la fermeture de l'onglet ; ouvrir l'onglet arrête le GIF animé du fil.
+- [ ] **T84.3** — Onglet absent quand la banque est désactivée et dans un canal où je ne peux pas envoyer de fichiers ; il disparaît s'il est ouvert au moment où un admin désactive la banque.
+- [ ] **T84.4** — Menu d'administration, onglet « GIF » : import de plusieurs fichiers dont un faux GIF (refusé « ce n'est pas un GIF », les autres entrent) et un GIF trop grand (« image trop grande pour être préparée », rien d'envoyé), liste longue qui défile sans à-coup, renommage (Entrée, Échap), retrait, désactivation puis réactivation.
+- [ ] **T84.5** — Mémoire dans le Moniteur d'activité : onglet GIF (sélecteur et administration) ouvert sur une centaine de GIF, défilés et survolés un à un : la mémoire reste bornée, puis redescend à la fermeture.
+- [ ] **T84.6** — Windows : tout ce qui précède.
+
 ### T87 — retours RS5 à RS7 (Windows)
 
 Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.

@@ -213,8 +213,10 @@ impl AppModel {
         state: &ServerState,
         file: Option<FileId>,
     ) -> Vec<Command> {
+        // Only one GIF plays, thread and "GIF" tab together.
+        let tab = self.files.gifs.picker_shown();
         let pictures = &mut self.files.pictures;
-        if file.is_some() && pictures.viewer.is_some() {
+        if file.is_some() && (pictures.viewer.is_some() || tab) {
             return Vec::new();
         }
         if pictures.hovered.as_ref().map(|(at, _)| *at) == file {
@@ -230,6 +232,18 @@ impl AppModel {
         if let Some((_, attachment)) = gif {
             let whole = start_whole(place, &attachment, PictureUse::Thumbnail, &mut commands);
             pictures.hovered = Some((attachment.id, whole));
+        }
+        commands
+    }
+
+    /// The GIF of the thread under the pointer stops: the "GIF" tab of the
+    /// picker is shown, and only one GIF plays.
+    pub(crate) fn stop_thread_gif(&mut self) -> Vec<Command> {
+        let mut commands = Vec::new();
+        if let Some(place) = self.current()
+            && let Some((left, whole)) = self.files.pictures.hovered.take()
+        {
+            drop_whole(place, left, &whole, &mut commands);
         }
         commands
     }

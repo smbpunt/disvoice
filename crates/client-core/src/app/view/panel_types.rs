@@ -342,6 +342,8 @@ pub struct AdminView {
     pub server_password: FieldView,
     /// Current access in full words.
     pub access: String,
+    /// "GIF" tab, when it is shown (F251, F252).
+    pub gifs: Option<super::gif_types::AdminGifsView>,
 }
 
 /// Identity export and import (F03).

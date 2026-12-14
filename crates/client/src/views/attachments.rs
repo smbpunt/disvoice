@@ -11,8 +11,9 @@ use std::collections::HashMap;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, AttachmentsView, DownloadStage, FileId, FilesIntent, ImageViewerView, Intent,
-    MainView, MessageFileView, PictureMotion, PictureUse, PictureView, ThumbnailView, WholeView,
+    AppView, AttachmentsView, DownloadStage, FileId, FilesIntent, GifId, GifListBody,
+    ImageViewerView, Intent, MainView, MessageFileView, ModalView, PictureMotion, PictureUse,
+    PictureView, ThumbnailView, WholeView,
 };
 use disvoice_client_core::i18n::TransferLabel;
 use gpui::prelude::FluentBuilder as _;
@@ -54,6 +55,16 @@ pub(crate) fn key(part: Part, server: ServerId, file: FileId) -> SharedString {
     SharedString::from(format!("disvoice-picture/{server}/{part}/{}", file.get()))
 }
 
+/// Key of a picture of a GIF of the library in the cache: identifiers are
+/// each server's own.
+pub(crate) fn gif_key(part: Part, server: ServerId, gif: &GifId) -> SharedString {
+    let part = match part {
+        Part::Thumbnail => "thumbnail",
+        Part::Animation | Part::Whole => "animation",
+    };
+    SharedString::from(format!("disvoice-gif/{server}/{part}/{}", gif.as_str()))
+}
+
 /// Image of the cache for `key`, fitted in its box as `fit` says.
 pub(crate) fn cached(
     key: SharedString,
@@ -71,6 +82,7 @@ pub(crate) fn cached(
 /// viewer.
 pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let mut sources = HashMap::new();
+    gif_sources(view, &mut sources);
     let MainView::Server(server) = &view.main else {
         return sources;
     };
@@ -112,6 +124,47 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
         sources.insert(key(Part::Whole, viewer.server, viewer.file), source);
     }
     sources
+}
+
+/// The GIFs shown by the picker or the admin menu (F250, F251): their
+/// fixed thumbnails, and the one playing under the pointer.
+fn gif_sources(view: &AppView, sources: &mut HashMap<SharedString, Source>) {
+    let picker = match &view.main {
+        MainView::Server(server) => server
+            .chat()
+            .and_then(|chat| chat.picker.as_ref())
+            .and_then(|picker| picker.gifs.as_ref())
+            .map(|gifs| &gifs.list),
+        _ => None,
+    };
+    let admin = match &view.modal {
+        Some(ModalView::Admin(admin)) => admin.gifs.as_ref().and_then(|gifs| gifs.list.as_ref()),
+        _ => None,
+    };
+    let cells = [picker, admin]
+        .into_iter()
+        .flatten()
+        .filter_map(|list| match &list.body {
+            GifListBody::Cells(cells) => Some(cells),
+            GifListBody::Empty(_) => None,
+        })
+        .flatten();
+    for cell in cells {
+        if let ThumbnailView::Ready(bytes) = &cell.thumbnail {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Still(PictureUse::Thumbnail),
+            };
+            sources.insert(gif_key(Part::Thumbnail, cell.server, &cell.gif), source);
+        }
+        if let Some(bytes) = &cell.animation {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Animated(PictureUse::Thumbnail),
+            };
+            sources.insert(gif_key(Part::Animation, cell.server, &cell.gif), source);
+        }
+    }
 }
 
 /// Key of the whole image of the viewer.

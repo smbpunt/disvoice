@@ -25,7 +25,12 @@ use crate::i18n::{
 };
 use crate::state::ServerState;
 
-pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) -> Option<AdminView> {
+pub(super) fn view(
+    model: &super::super::model::AppModel,
+    panel: &AdminPanel,
+    states: &dyn ServerStates,
+) -> Option<AdminView> {
+    let lang = model.lang();
     let state = states.state(panel.server)?;
     let renaming = panel.rename.as_ref().map(|(target, _)| *target);
     Some(AdminView {
@@ -54,6 +59,7 @@ pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) ->
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
+        gifs: super::gifs::admin_gifs(model, panel, state, lang),
     })
 }
 

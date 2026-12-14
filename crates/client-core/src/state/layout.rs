@@ -2,7 +2,7 @@
 //! changed; files settings of the server and its channels.
 
 use disvoice_protocol::{
-    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, ServerSnapshot,
+    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, GifLibraryState, ServerSnapshot,
 };
 
 use super::ServerState;
@@ -39,6 +39,11 @@ impl ServerState {
     /// Limits of the files on this server (F234, F259).
     pub fn file_limits(&self) -> FileLimits {
         self.file_limits
+    }
+
+    /// Is the GIF library of this server enabled (F252)?
+    pub fn gif_library(&self) -> GifLibraryState {
+        self.gif_library
     }
 
     /// Who may send files in a channel (F236); `None` for an unknown

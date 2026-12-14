@@ -79,6 +79,10 @@ pub struct EmojiPickerView {
     pub tabs: Vec<CategoryTabView>,
     /// What is shown under the search.
     pub content: PickerContent,
+    /// "GIF" tab button, where it is allowed (F250).
+    pub gif_tab: Option<super::GifTabView>,
+    /// The "GIF" tab, shown in place of the emojis.
+    pub gifs: Option<super::GifPickerView>,
 }
 
 /// Picker content under its search.
@@ -220,16 +224,23 @@ pub(super) fn picker(
             Some(CategoryTabView {
                 symbol: symbol(category)?,
                 label: ReactionText::Category(category).text(lang),
-                selected: !picker.searching() && picker.category() == category,
+                selected: !picker.gifs() && !picker.searching() && picker.category() == category,
                 intent: (!limit).then_some(Intent::React(ReactIntent::ShowCategory(category))),
             })
         })
         .collect();
+    let gifs = picker.gifs().then(|| super::gifs::picker_gifs(model));
+    let placeholder = match gifs {
+        Some(_) => crate::i18n::GifLabel::Search.text(lang).to_owned(),
+        None => ReactionText::Search.text(lang),
+    };
     Some(EmojiPickerView {
         search: field_view(picker.search()),
-        placeholder: ReactionText::Search.text(lang),
+        placeholder,
         tabs,
         content: content(model, picker, limit),
+        gif_tab: super::gifs::gif_tab(state, picker, lang),
+        gifs,
     })
 }
 

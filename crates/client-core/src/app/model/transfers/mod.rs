@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{FileId, UploadId};
+use disvoice_protocol::{FileId, GifId, UploadId};
 
 pub(crate) mod channel_files;
 pub(crate) mod downloads;
@@ -71,10 +71,23 @@ pub(crate) enum TransferEvent {
         part: FetchPart,
         why: TransferWhy,
     },
+    /// A picture of a GIF of the library is in memory (F250).
+    GifFetched {
+        server: ServerId,
+        gif: GifId,
+        part: FetchPart,
+        bytes: Arc<[u8]>,
+    },
+    /// A picture of a GIF could not be fetched.
+    GifFetchFailed {
+        server: ServerId,
+        gif: GifId,
+        part: FetchPart,
+    },
 }
 
 /// A transfer whose bytes are counted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum TransferKey {
     /// File `index` of a send.
     Upload(SendId, usize),
@@ -82,6 +95,9 @@ pub(crate) enum TransferKey {
     Download(ServerId, FileId),
     /// A picture fetched into memory.
     Fetch(ServerId, FileId, FetchPart),
+    /// A picture of a GIF of the library fetched into memory, by the text
+    /// of its opaque identifier.
+    Gif(ServerId, String, FetchPart),
 }
 
 /// State of the files of the messages.
@@ -97,6 +113,8 @@ pub(crate) struct FilesState {
     pub(crate) system_downloads: Option<std::path::PathBuf>,
     /// Pictures of the displayed thread (F240 to F242).
     pub(crate) pictures: pictures::Pictures,
+    /// GIF library: shown list, its pictures, imports (F250, F251).
+    pub(crate) gifs: crate::app::model::gifs::GifsState,
 }
 
 impl TransferEvent {
@@ -116,6 +134,12 @@ impl TransferEvent {
             | Self::FetchFailed {
                 place, file, part, ..
             } => Some(TransferKey::Fetch(place.0, *file, *part)),
+            Self::GifFetched {
+                server, gif, part, ..
+            }
+            | Self::GifFetchFailed { server, gif, part } => {
+                Some(TransferKey::Gif(*server, gif.as_str().to_owned(), *part))
+            }
         }
     }
 }
@@ -127,6 +151,10 @@ impl AppModel {
         event: TransferEvent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        let event = match self.import_transfer(event) {
+            Ok(commands) => return commands,
+            Err(event) => event,
+        };
         match event {
             TransferEvent::Begun {
                 server,
@@ -165,6 +193,8 @@ impl AppModel {
                 self.picture_failed(place, file, part);
                 Vec::new()
             }
+            // Passed through `import_transfer`.
+            TransferEvent::GifFetched { .. } | TransferEvent::GifFetchFailed { .. } => Vec::new(),
         }
     }
 
@@ -174,6 +204,8 @@ impl AppModel {
             Purpose::RemoveFiles { last } => self.removal_failed(*last, error),
             Purpose::ChannelFiles => self.channel_files_failed(error),
             Purpose::CancelUpload => tracing::debug!("upload not cancelled: {error}"),
+            // Passed through `gif_answered`.
+            Purpose::Gif(_) => {}
             // Passed through `files_posted`; no other purpose comes here.
             Purpose::SendFiles(_)
             | Purpose::Share(_)
@@ -197,7 +229,7 @@ impl AppModel {
     /// Bytes moved so far by the running transfers.
     pub(crate) fn transfers_progressed(&mut self, moved: &[(TransferKey, u64)]) {
         for (key, bytes) in moved {
-            match *key {
+            match key.clone() {
                 TransferKey::Upload(send, index) => {
                     self.files.outbox.progressed(send, index, *bytes)
                 }
@@ -205,7 +237,7 @@ impl AppModel {
                     self.files.downloads.progressed(server, file, *bytes);
                 }
                 // A picture shows no progress.
-                TransferKey::Fetch(..) => {}
+                TransferKey::Fetch(..) | TransferKey::Gif(..) => {}
             }
         }
     }

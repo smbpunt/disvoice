@@ -10,6 +10,7 @@ mod attach;
 mod call;
 mod fetches;
 mod formatting;
+mod gifs;
 mod home;
 mod interface;
 mod library;

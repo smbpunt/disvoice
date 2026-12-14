@@ -8,7 +8,7 @@ use super::pins::{SERVER, opened};
 use super::{ANNONCES, DISCUSSION, Harness, ME, channel, message, message_id};
 use crate::app::command::Command;
 use crate::app::intent::{Attachable, DraftFileId, FilesIntent, Intent};
-use crate::app::model::attach::{PrepareFailure, PrepareRequest, PreparedFile};
+use crate::app::model::attach::{PrepareFailure, PrepareFor, PrepareRequest, PreparedFile};
 use crate::app::view::DraftFileView;
 use crate::files::attach::{Body, LoadError, Loaded, SourceKey};
 use crate::files::encode::Conversion;
@@ -61,8 +61,7 @@ fn failed(
     outcome: Result<Loaded, PrepareFailure>,
 ) {
     let done = PreparedFile {
-        place: request.place,
-        id: request.id,
+        target: request.target,
         outcome,
     };
     harness.model.file_prepared(done, &harness.states);
@@ -100,7 +99,7 @@ fn files_are_prepared_outside_the_model_then_shown() {
     assert!(
         asked
             .iter()
-            .all(|request| request.place == (SERVER, channel(ANNONCES)))
+            .all(|request| matches!(request.target, PrepareFor::Draft { place, .. } if place == (SERVER, channel(ANNONCES))))
     );
     let shown = files(&harness);
     let names: Vec<_> = shown.iter().map(|file| file.name.as_str()).collect();
@@ -254,7 +253,9 @@ fn the_files_of_a_deleted_channel_are_forgotten() {
     let asked = requests(&harness.intent(attach(&["/a"])));
     prepared(&mut harness, &asked[0], 10);
     assert_eq!(files(&harness).len(), 1);
-    let place = asked[0].place;
+    let PrepareFor::Draft { place, .. } = asked[0].target else {
+        panic!("a draft file");
+    };
     assert!(harness.model.attached.of(place).is_some());
     let state = &harness.states.servers[&SERVER];
     let kept: Vec<_> = state

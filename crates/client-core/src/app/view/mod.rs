@@ -12,6 +12,8 @@ mod channels;
 mod chat;
 mod draft_files;
 mod excerpt;
+mod gif_types;
+mod gifs;
 mod home;
 mod home_busy;
 mod home_calm;
@@ -52,6 +54,10 @@ pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStag
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
+/// GIF library (F250 to F252).
+pub use gif_types::{
+    AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
+};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
@@ -275,7 +281,8 @@ impl AppView {
                 | Field::BanDuration
                 | Field::FolderName
                 | Field::EmojiSearch
-                | Field::Search,
+                | Field::Search
+                | Field::GifName,
                 _,
                 _,
             ) => None,
@@ -292,6 +299,7 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         Field::ServerName => Some(&admin.server_name),
         Field::ServerPassword => Some(&admin.server_password),
         Field::BanDuration => admin.ban.as_ref().and_then(|ban| ban.custom.as_ref()),
+        Field::GifName => admin.gifs.as_ref().and_then(|gifs| gifs.rename.as_ref()),
         Field::Host
         | Field::Port
         | Field::Nickname

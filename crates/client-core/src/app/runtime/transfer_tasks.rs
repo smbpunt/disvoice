@@ -11,7 +11,8 @@ use crate::app::model::transfers::downloads::{DownloadOrder, SaveMode};
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::{UploadOrder, request_why};
 use crate::files::transfer::{
-    Content, FileTransport, Incoming, Progress, Saved, TransferError, UploadPart, replace, save,
+    Content, FileTransport, Incoming, Progress, Remote, Saved, TransferError, UploadPart, replace,
+    save,
 };
 use crate::i18n::TransferWhy;
 use crate::servers::{FileAccess, PendingUpload, RequestError};
@@ -104,7 +105,8 @@ pub(super) async fn download(
     let access = access.ok_or(TransferWhy::Lost)?;
     let ended = access.life.ended();
     let receiving = async {
-        let incoming = transport.download(access.clone(), order.file, order.size);
+        let remote = Remote::File(order.file);
+        let incoming = transport.download(access.clone(), remote, order.size);
         let incoming = incoming.await.map_err(|error| why(error, &access))?;
         let saved = match order.mode {
             SaveMode::FreeName => save(order.folder, order.name, incoming, progress).await,
@@ -126,13 +128,24 @@ pub(super) async fn fetch(
     order: FetchOrder,
     access: Option<FileAccess>,
 ) -> Result<Arc<[u8]>, TransferWhy> {
+    let wanted = (Remote::File(order.file), order.part, order.size);
+    fetch_remote(transport, wanted, access).await
+}
+
+/// The bytes of `remote` (its thumbnail, or the whole of its `size`
+/// bytes), into memory; ends with the session.
+pub(super) async fn fetch_remote(
+    transport: &dyn FileTransport,
+    (remote, part, size): (Remote, FetchPart, u64),
+    access: Option<FileAccess>,
+) -> Result<Arc<[u8]>, TransferWhy> {
     let access = access.filter(|access| !access.life.is_over());
     let access = access.ok_or(TransferWhy::Lost)?;
     let ended = access.life.ended();
     let receiving = async {
-        let incoming = match order.part {
-            FetchPart::Thumbnail => transport.thumbnail(access.clone(), order.file),
-            FetchPart::Whole => transport.download(access.clone(), order.file, order.size),
+        let incoming = match part {
+            FetchPart::Thumbnail => transport.thumbnail(access.clone(), remote),
+            FetchPart::Whole => transport.download(access.clone(), remote, size),
         };
         let incoming = incoming.await.map_err(|error| why(error, &access))?;
         collect(incoming).await.map_err(|error| why(error, &access))

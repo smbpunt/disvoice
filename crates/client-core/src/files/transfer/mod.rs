@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{FileId, UploadId};
+use disvoice_protocol::{FileId, GifId, UploadId};
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use hyper::StatusCode;
@@ -59,14 +59,29 @@ pub(crate) fn system_downloads() -> Option<PathBuf> {
     std::env::home_dir().map(|home| home.join("Downloads"))
 }
 
-/// Path of the download of a file: `GET /files/<id>`.
-pub(crate) fn file_path(file: FileId) -> String {
-    format!("/files/{}", file.get())
+/// What a download or a thumbnail is asked for: a file of a message, or a
+/// GIF of the library by its opaque identifier (F254), never by a `FileId`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Remote {
+    /// `GET /files/<id>`.
+    File(FileId),
+    /// `GET /gifs/<id>`.
+    Gif(GifId),
 }
 
-/// Path of the thumbnail of an image: `GET /files/<id>/thumbnail`.
-pub(crate) fn thumbnail_path(file: FileId) -> String {
-    format!("/files/{}/thumbnail", file.get())
+impl Remote {
+    /// Path of its bytes: identifiers only, never the token.
+    pub(crate) fn path(&self) -> String {
+        match self {
+            Self::File(file) => format!("/files/{}", file.get()),
+            Self::Gif(gif) => format!("/gifs/{}", gif.as_str()),
+        }
+    }
+
+    /// Path of its thumbnail.
+    pub(crate) fn thumbnail_path(&self) -> String {
+        format!("{}/thumbnail", self.path())
+    }
 }
 
 /// Bytes to send.
@@ -170,22 +185,22 @@ pub(crate) trait FileTransport: Send + Sync {
         progress: Progress,
     ) -> BoxFuture<'static, Result<(), TransferError>>;
 
-    /// Asks for `file`, of `size` bytes (its attachment's): any other
+    /// Asks for `remote`, of `size` bytes (its announced size): any other
     /// `Content-Length` is refused before anything is written; the pieces
     /// follow in [`Incoming`].
     fn download(
         &self,
         access: FileAccess,
-        file: FileId,
+        remote: Remote,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
 
-    /// Asks for the thumbnail of image `file` (F240): a `Content-Length`
+    /// Asks for the thumbnail of picture `remote` (F240): a `Content-Length`
     /// above `MAX_THUMBNAIL_BYTES` is refused before anything is read.
     fn thumbnail(
         &self,
         access: FileAccess,
-        file: FileId,
+        remote: Remote,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
 }
 
@@ -202,10 +217,11 @@ mod tests {
             UploadPart::Thumbnail(upload).path(),
             "/uploads/12/thumbnail"
         );
-        assert_eq!(file_path(FileId::new(3).expect("identifier")), "/files/3");
-        assert_eq!(
-            thumbnail_path(FileId::new(3).expect("identifier")),
-            "/files/3/thumbnail"
-        );
+        let file = Remote::File(FileId::new(3).expect("identifier"));
+        assert_eq!(file.path(), "/files/3");
+        assert_eq!(file.thumbnail_path(), "/files/3/thumbnail");
+        let gif = Remote::Gif(GifId::new("a1b2".to_owned()).expect("identifier"));
+        assert_eq!(gif.path(), "/gifs/a1b2");
+        assert_eq!(gif.thumbnail_path(), "/gifs/a1b2/thumbnail");
     }
 }

@@ -6,6 +6,7 @@
 use disvoice_protocol::ChannelId;
 
 use super::super::command::Command;
+use super::super::form::FormStage;
 use super::super::states::ServerStates;
 use super::{AppModel, Slot};
 use crate::servers::{ServerId, VoiceStatus};
@@ -147,5 +148,15 @@ impl AppModel {
         let restored = after.and_then(|after| self.drafts.remove(&after));
         self.composer
             .unpark(restored.as_deref().unwrap_or_default(), &mut self.revisions);
+    }
+}
+
+impl AppModel {
+    /// Server being added through the form.
+    pub(super) fn form_server(&self) -> Option<ServerId> {
+        match &self.form.as_ref()?.stage {
+            FormStage::Connecting(server, _) => Some(*server),
+            FormStage::Editing | FormStage::Submitted => None,
+        }
     }
 }

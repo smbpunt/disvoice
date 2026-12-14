@@ -61,7 +61,10 @@ async fn a_thumbnail_and_a_whole_picture_come_into_memory() {
     };
     assert_eq!((file.get(), part), (7, FetchPart::Thumbnail));
     assert_eq!(&bytes[..], b"pixels");
-    assert_eq!(fake.thumbnails(), [file]);
+    assert_eq!(
+        fake.thumbnails(),
+        [crate::files::transfer::Remote::File(file)]
+    );
     start(&mut transfers, fetch_order(8, FetchPart::Whole, 6), &hold);
     let event = next(&mut transfers).await;
     assert!(

@@ -24,6 +24,8 @@ mod options;
 mod passwords;
 mod policy;
 mod recovery;
+#[cfg_attr(not(feature = "share"), allow(dead_code, reason = "asked by `app`"))]
+pub(crate) mod replies;
 mod reserved;
 #[cfg(feature = "share")]
 mod screen;
@@ -47,14 +49,14 @@ pub use events::{
     PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerFrame, ServerId, VoiceIo,
     VoiceSender, VoiceStatus,
 };
-#[cfg_attr(not(feature = "share"), allow(unused_imports))]
-pub(crate) use files::{FileAccess, PendingUpload};
 pub use link::Keepalive;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use options::ManagerOptions;
 pub use policy::{ConnectionStatus, RetryCause, StopReason, UnusableAddress};
 use reserved::is_reserved;
 use voice_target::VoiceTarget;
+#[cfg_attr(not(feature = "share"), allow(unused_imports))]
+pub(crate) use {files::FileAccess, files::PendingUpload, replies::PendingReply};
 
 /// Received voice frames waiting to be played (one second of five speakers).
 const INCOMING_FRAMES: usize = 256;

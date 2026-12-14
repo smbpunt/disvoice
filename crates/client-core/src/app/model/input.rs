@@ -89,7 +89,8 @@ impl AppModel {
             | Field::Rename
             | Field::ServerName
             | Field::ServerPassword
-            | Field::BanDuration => {
+            | Field::BanDuration
+            | Field::GifName => {
                 if let Some(Panel::Admin(panel)) = self.panel.as_mut()
                     && let Some(target) = panel.field_mut(field)
                 {

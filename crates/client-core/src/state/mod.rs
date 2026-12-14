@@ -25,8 +25,8 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    FileLimits, HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess, ServerMessage,
-    ServerName, ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
+    FileLimits, GifLibraryState, HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess,
+    ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -55,6 +55,7 @@ pub struct ServerState {
     shares: Vec<ShareInfo>,
     share_max_bitrate: VideoBitrate,
     file_limits: FileLimits,
+    gif_library: GifLibraryState,
 }
 
 impl ServerState {
@@ -86,6 +87,7 @@ impl ServerState {
             shares: server.shares.clone(),
             share_max_bitrate: server.share_max_bitrate,
             file_limits: server.file_limits,
+            gif_library: server.gif_library,
         }
     }
 
@@ -141,7 +143,6 @@ impl ServerState {
             // Protocol 6 (files, GIFs, storage): not followed yet.
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
-            | ServerMessage::GifLibraryChanged { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
@@ -171,6 +172,7 @@ impl ServerState {
                 self.shares.retain(|share| share.user_id != *user_id);
             }
             ServerMessage::FileLimitsChanged { limits } => self.file_limits = *limits,
+            ServerMessage::GifLibraryChanged { state } => self.gif_library = *state,
             ServerMessage::ShareBitrateChanged { max_bitrate } => {
                 self.share_max_bitrate = *max_bitrate;
             }

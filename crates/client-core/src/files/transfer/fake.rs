@@ -3,14 +3,13 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use disvoice_protocol::FileId;
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
 use hyper::StatusCode;
 use hyper::body::Bytes;
 use tokio::sync::Semaphore;
 
-use super::{Content, FileTransport, Incoming, Progress, TransferError, UploadPart};
+use super::{Content, FileTransport, Incoming, Progress, Remote, TransferError, UploadPart};
 use crate::servers::FileAccess;
 
 /// What the next transfers answer.
@@ -28,7 +27,7 @@ struct Script {
     /// Requests made, finished or not.
     attempts: usize,
     /// Thumbnails asked for, in order.
-    thumbnails: Vec<FileId>,
+    thumbnails: Vec<Remote>,
     /// Thumbnails wait for [`FakeTransport::release`] too.
     hold_thumbnails: bool,
 }
@@ -81,7 +80,7 @@ impl FakeTransport {
     }
 
     /// Thumbnails asked for, in order.
-    pub(crate) fn thumbnails(&self) -> Vec<FileId> {
+    pub(crate) fn thumbnails(&self) -> Vec<Remote> {
         self.with(|script| script.thumbnails.clone())
     }
 
@@ -125,7 +124,7 @@ impl FileTransport for FakeTransport {
     fn download(
         &self,
         _access: FileAccess,
-        _file: FileId,
+        _remote: Remote,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
         let this = self.clone();
@@ -145,13 +144,13 @@ impl FileTransport for FakeTransport {
     fn thumbnail(
         &self,
         _access: FileAccess,
-        file: FileId,
+        remote: Remote,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
         let this = self.clone();
         async move {
             let held = this.with(|script| {
                 script.attempts += 1;
-                script.thumbnails.push(file);
+                script.thumbnails.push(remote.clone());
                 script.hold_thumbnails
             });
             if held {

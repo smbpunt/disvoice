@@ -113,6 +113,10 @@ pub use files::{
     FilesLabel, FilesText, PictureLabel, TransferLabel, TransferText, TransferWhy, downloaded,
     position as picture_position, progress as file_progress, size as file_size,
 };
+#[cfg(feature = "share")]
+mod gifs;
+#[cfg(feature = "share")]
+pub use gifs::{GifLabel, GifText, ImportUnprepared};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

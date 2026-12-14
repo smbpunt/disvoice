@@ -87,6 +87,7 @@ impl Panel {
             ),
             Self::Admin(_) => match intent {
                 Intent::Edit(field, _) | Intent::Submit(field) => admin::owns(*field),
+                Intent::Gifs(action) => action.in_admin_menu(),
                 other => matches!(other, Intent::Admin(action) if *action != AdminIntent::Open),
             },
         }

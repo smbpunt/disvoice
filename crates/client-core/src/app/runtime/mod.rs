@@ -7,6 +7,7 @@
 //! The interface exchanges with it only by messages: it sends
 //! [`Intent`]s without ever waiting, and reads the last published [`AppView`].
 
+mod asks;
 mod audio;
 mod bridge;
 mod execute;
@@ -21,6 +22,7 @@ mod share_exec;
 mod start;
 #[cfg(test)]
 mod tests;
+mod transfer_start;
 mod transfer_tasks;
 mod transfers;
 mod visit;
@@ -206,6 +208,8 @@ struct Engine {
     transfers: Transfers,
     /// Screen share (F117–F125).
     share: ShareDriver,
+    /// Requests answered to their sender alone (storage, F255).
+    asks: asks::Asks,
 }
 
 impl Engine {
@@ -236,6 +240,9 @@ impl Engine {
                 Some((server, purpose, result)) = answered.recv() => {
                     self.model.request_answered(server, purpose, result, &self.manager)
                 }
+                Some((server, asked, result)) = self.asks.next() => {
+                    self.model.reply_arrived(server, asked, result)
+                }
                 Some(action) = self.input.next_hit() => {
                     self.model.shortcut_pressed(action, &self.manager)
                 }
@@ -244,8 +251,7 @@ impl Engine {
                     Vec::new()
                 }
                 Some(done) = self.preparations.next() => {
-                    self.model.file_prepared(done, &self.manager);
-                    Vec::new()
+                    self.model.file_prepared(done, &self.manager)
                 }
                 Some(event) = self.transfers.next() => {
                     let commands = self.model.transfer_event(event, &self.manager);

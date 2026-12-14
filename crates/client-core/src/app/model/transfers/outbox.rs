@@ -82,6 +82,13 @@ pub(crate) struct Outbox {
 }
 
 impl Outbox {
+    /// A send identifier no send of the outbox uses: an import of GIFs
+    /// (F251) runs its uploads under it.
+    pub(crate) fn reserve(&mut self) -> SendId {
+        self.next += 1;
+        SendId(self.next)
+    }
+
     /// A new send of these files; its identifier.
     pub(crate) fn start(
         &mut self,

@@ -18,6 +18,8 @@ pub enum AdminTab {
     Members,
     /// Server name and password.
     Server,
+    /// GIF library: import, rename, remove, enable (F251, F252).
+    Gifs,
 }
 
 /// Category or channel targeted by an admin action.

@@ -3,7 +3,9 @@
 //! Enter action in each field. The active field sends its name with
 //! Tab: the model does not know where the user clicked.
 
-use super::intent::{AdminIntent, Field, Intent, LibraryIntent, ReactIntent, SearchIntent};
+use super::intent::{
+    AdminIntent, Field, GifIntent, Intent, LibraryIntent, ReactIntent, SearchIntent,
+};
 
 /// Form displayed, as the keyboard walks through it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +26,15 @@ pub(crate) enum Form {
     AdminServer,
     /// "Your servers": name of a folder being renamed (F176).
     FolderName,
+    /// Administration, "GIF" tab (F251).
+    AdminGifs(GifRenaming),
+}
+
+/// Rename of a GIF in the "GIF" tab: its field is shown or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GifRenaming {
+    Hidden,
+    Shown,
 }
 
 /// Rename in progress in the "Channels" tab: the field is displayed in
@@ -79,6 +90,8 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
         Form::FolderName => &[Field::FolderName],
+        Form::AdminGifs(GifRenaming::Hidden) => &[],
+        Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
     }
 }
 
@@ -91,7 +104,9 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         }
         Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
-        Form::AdminChannels(Renaming::Nothing)
+        Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
+        Form::AdminGifs(GifRenaming::Hidden)
+        | Form::AdminChannels(Renaming::Nothing)
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer => None,
     }
@@ -144,6 +159,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::FolderName => Some(Intent::Library(LibraryIntent::ConfirmRename)),
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
+        Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),
     }
 }
 
@@ -152,7 +168,7 @@ mod tests {
     use super::*;
 
     /// All the forms, in each of their states.
-    const FORMS: [Form; 11] = [
+    const FORMS: [Form; 13] = [
         Form::FolderName,
         Form::AddServer,
         Form::Password,
@@ -164,6 +180,8 @@ mod tests {
         Form::AdminMembers(BanEntry::Hidden),
         Form::AdminMembers(BanEntry::Shown),
         Form::AdminServer,
+        Form::AdminGifs(GifRenaming::Hidden),
+        Form::AdminGifs(GifRenaming::Shown),
     ];
 
     /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
@@ -305,6 +323,7 @@ mod tests {
                 Some(Intent::React(ReactIntent::PickFirst)),
             ),
             (Field::Search, Some(Intent::Search(SearchIntent::Launch))),
+            (Field::GifName, Some(Intent::Gifs(GifIntent::ConfirmRename))),
         ];
         assert_eq!(cases.len(), Field::ALL.len());
         for (field, intent) in cases {

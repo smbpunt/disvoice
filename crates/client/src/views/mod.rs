@@ -3,6 +3,7 @@
 
 pub(crate) mod about;
 pub(crate) mod admin;
+mod admin_gifs;
 pub(crate) mod admin_lists;
 pub(crate) mod admin_members;
 pub(crate) mod appearance;
@@ -18,6 +19,7 @@ mod composer_files;
 pub(crate) mod controls;
 pub(crate) mod emoji_picker;
 mod fit;
+mod gif_picker;
 pub(crate) mod home;
 pub(crate) mod home_calm;
 pub(crate) mod home_cards;

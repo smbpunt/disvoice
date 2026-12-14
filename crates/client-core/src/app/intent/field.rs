@@ -44,11 +44,13 @@ pub enum Field {
     EmojiSearch,
     /// Chat header search bar (F220).
     Search,
+    /// Administration: new name of a GIF of the library (F251).
+    GifName,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 17] = [
+    pub const ALL: [Field; 18] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -66,6 +68,7 @@ impl Field {
         Field::FolderName,
         Field::EmojiSearch,
         Field::Search,
+        Field::GifName,
     ];
 
     /// Maximum number of characters that can be typed.
@@ -77,9 +80,11 @@ impl Field {
             }
             Field::Composer => Some(MAX_MESSAGE_CHARS),
             Field::AdminToken => Some(ADMIN_TOKEN_BYTES * 2),
-            Field::NewCategory | Field::NewChannel | Field::Rename | Field::ServerName => {
-                Some(MAX_NAME_CHARS)
-            }
+            Field::NewCategory
+            | Field::NewChannel
+            | Field::Rename
+            | Field::ServerName
+            | Field::GifName => Some(MAX_NAME_CHARS),
             Field::BanDuration => Some(16),
             Field::FolderName => Some(MAX_FOLDER_NAME_CHARS),
             Field::EmojiSearch => Some(MAX_EMOJI_SEARCH_CHARS),
@@ -107,7 +112,8 @@ impl Field {
             | Field::BanDuration
             | Field::FolderName
             | Field::EmojiSearch
-            | Field::Search => false,
+            | Field::Search
+            | Field::GifName => false,
         }
     }
 
@@ -143,7 +149,8 @@ impl Field {
             | Field::BanDuration
             | Field::FolderName
             | Field::EmojiSearch
-            | Field::Search => false,
+            | Field::Search
+            | Field::GifName => false,
         }
     }
 }

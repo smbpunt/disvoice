@@ -9,7 +9,7 @@ use disvoice_protocol::{
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
-use super::super::focus::{BanEntry, Form, Renaming};
+use super::super::focus::{BanEntry, Form, GifRenaming, Renaming};
 use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
 use super::super::view::ChannelKindView;
 use crate::i18n::{AdminLabel, Translated};
@@ -48,6 +48,8 @@ pub(crate) struct AdminPanel {
     pub(crate) server_password: FieldText,
     pub(crate) ban: Option<BanDraft>,
     pub(crate) pending: Option<Pending>,
+    /// GIF being renamed and the name typed (F251).
+    pub(crate) gif_rename: Option<(disvoice_protocol::GifId, FieldText)>,
     /// Last server refusal or input error, rendered in the displayed
     /// language.
     pub(crate) error: Option<Translated>,
@@ -61,7 +63,8 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::Rename
         | Field::ServerName
         | Field::ServerPassword
-        | Field::BanDuration => true,
+        | Field::BanDuration
+        | Field::GifName => true,
         Field::Host
         | Field::Port
         | Field::Nickname
@@ -90,6 +93,7 @@ impl AdminPanel {
             server_password: FieldText::written("", revisions),
             ban: None,
             pending: None,
+            gif_rename: None,
             error: None,
         }
     }
@@ -103,6 +107,7 @@ impl AdminPanel {
             Field::ServerName => Some(&mut self.server_name),
             Field::ServerPassword => Some(&mut self.server_password),
             Field::BanDuration => self.ban.as_mut().map(|ban| &mut ban.custom),
+            Field::GifName => self.gif_rename.as_mut().map(|(_, text)| text),
             Field::Host
             | Field::Port
             | Field::Nickname
@@ -124,7 +129,7 @@ impl AdminPanel {
         if self.pending.take().is_some() || self.ban.take().is_some() {
             return true;
         }
-        self.rename.take().is_some()
+        self.rename.take().is_some() || self.gif_rename.take().is_some()
     }
 
     /// Does the menu have an input in progress (F68): modified field, rename,
@@ -132,7 +137,10 @@ impl AdminPanel {
     /// next channel are not: they stay chosen after a
     /// creation, and are rechosen with a click.
     pub(crate) fn changes(&self) -> Changes {
-        let in_progress = self.rename.is_some() || self.ban.is_some() || self.pending.is_some();
+        let in_progress = self.rename.is_some()
+            || self.gif_rename.is_some()
+            || self.ban.is_some()
+            || self.pending.is_some();
         [
             &self.new_category,
             &self.new_channel,
@@ -158,6 +166,10 @@ impl AdminPanel {
                 Some(_) | None => BanEntry::Hidden,
             }),
             AdminTab::Server => Form::AdminServer,
+            AdminTab::Gifs => Form::AdminGifs(match self.gif_rename {
+                None => GifRenaming::Hidden,
+                Some(_) => GifRenaming::Shown,
+            }),
         }
     }
 

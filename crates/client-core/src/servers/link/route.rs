@@ -13,6 +13,9 @@ pub(super) enum Route {
     Answer(RequestId, Result<(), ErrorCode>),
     /// Upload granted to a `begin_upload` (if it is ours).
     UploadReady(RequestId, UploadId),
+    /// Answer to its sender alone, carrying the `request_id` of the
+    /// request (if it is ours).
+    Reply(RequestId),
     /// WebRTC signalling, for the voice session.
     Signal,
     /// Server event, for the state and the manager (including the
@@ -39,6 +42,11 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             request_id,
             upload_id,
         } => Route::UploadReady(*request_id, *upload_id),
+        ServerMessage::Storage(report) => Route::Reply(report.request_id),
+        ServerMessage::CleanupPlan(report) | ServerMessage::CleanupApplied(report) => {
+            Route::Reply(report.request_id)
+        }
+        ServerMessage::Gifs(page) => Route::Reply(page.request_id),
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -72,13 +80,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. }
-        // Protocol 6 (GIFs, storage): not followed yet.
-        | ServerMessage::Gifs { .. }
+        // Protocol 6 broadcasts.
         | ServerMessage::FileLimitsChanged { .. }
         | ServerMessage::GifLibraryChanged { .. }
-        | ServerMessage::Storage { .. }
-        | ServerMessage::CleanupPlan { .. }
-        | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
         | ServerMessage::ServerMuteChanged { .. }
