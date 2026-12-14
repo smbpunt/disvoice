@@ -142,5 +142,6 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
 - [x] **Version `0.6.0-beta.2`** — Décidée par Bastien le 14/12/2026.
   - La release de `beta.1` est restée incomplète : image du serveur publiée sur Docker Hub, clients Windows et macOS arm64 construits, mais le job macOS Intel a échoué dans Homebrew, donc ni `.dmg` universel ni release GitHub.
   - `beta.2` = `beta.1` + le test de téléchargement corrigé (`6ed682b`, test seul) + le workflow Release réparé (`meson` et `ninja` installés par `pip` dans un venv sur les deux runners macOS, et non plus par Homebrew). Aucun changement du client ni du serveur.
+  - **Vérification** par le chef d'orchestre : `fmt`, les trois clippy à 0 ; 2 614 tests réussis et 1 échec en local (délai de la chaîne vocale, machine chargée, 2 réussites sur 3 seul), CI Linux verte sur `bb1dbd4`. Workflow Release lancé à la main sur `main` avant le tag : clients macOS Intel et arm64 et `.dmg` universel construits. Tag `v0.6.0-beta.2` posé sur `bb1dbd4` ; release complète après une relance (job du `.dmg` annulé une fois par GitHub, faute de runner macOS).
   - **Fichiers** : `.github/workflows/release.yml`, `Cargo.toml`, `Cargo.lock`, `README.md`, `docs/ESSAIS.md`, `docs/PLAN.md`, `docs/v1.6/plan.md`, `docs/v1.6/essais.md`.
 

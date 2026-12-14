@@ -10,7 +10,7 @@ La V1.5 est dans [v1.5/plan.md](../v1.5/plan.md).
 
 ### Reprise — état au 14/12/2026
 
-**T74 à T88 sont faites.** Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026 ; sa release est restée incomplète (job macOS Intel en échec dans Homebrew : ni `.dmg` universel ni release GitHub). Version `0.6.0-beta.2` dans `Cargo.toml`, décidée par Bastien le 14/12/2026 : `beta.1` + le test de téléchargement corrigé + le workflow Release réparé, sans changement du client ni du serveur (voir [historique.md](historique.md)). Le tag `v0.6.0-beta.2` est posé par le chef d'orchestre après un passage vert du workflow Release lancé à la main et la CI verte. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
+**T74 à T88 sont faites.** Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026 ; sa release est restée incomplète (job macOS Intel en échec dans Homebrew : ni `.dmg` universel ni release GitHub). Version `0.6.0-beta.2` dans `Cargo.toml`, décidée par Bastien le 14/12/2026 : `beta.1` + le test de téléchargement corrigé + le workflow Release réparé, sans changement du client ni du serveur (voir [historique.md](historique.md)). Le tag `v0.6.0-beta.2` est posé sur `bb1dbd4` (CI verte) et poussé le 14/12/2026 ; sa release est complète : image du serveur (`amd64`, `arm64`) sur Docker Hub, `.dmg` universel et `.zip` Windows sur la release GitHub. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
 
 **Reste à Bastien** :
 
