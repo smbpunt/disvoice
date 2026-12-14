@@ -66,17 +66,13 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 12. Mineurs : commentaire en français dans `crates/client/src/main.rs`, texte « trop lourde » dans la visionneuse, délai de 150 à 200 ms avant de télécharger un GIF au survol.
 13. Refaire les quatre mesures (`witness`, `thread`, `viewer`, `gif`), trois fois chacune, fenêtre sans focus, sans clic ni frappe ; un essai où la fenêtre devient active est écarté et refait une fois ; chiffres copiés sous `docs/v1.6/mesures-t83/`.
 
-**T86 — rapport rendu, relecture faite, renvoi en correction pas encore envoyé (ce sera le premier).** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`). Ma vérification de l'état rendu : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 450 réussis, 0 échec, 1 ignoré (chez l'agent, un test de réduction de bruit sensible à la charge avait échoué une fois). Aucun chemin trouvé où un nettoyage part sans `allow_deletions` ou sans confirmation. À corriger :
+**T86 — BLOQUÉE le 14/12/2026 : refusée à la vérification après deux renvois en correction.** Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), **rien de commité, à ne pas retirer**. T88 en dépend : BLOQUÉE aussi. État laissé, vérifié par le chef d'orchestre : `fmt` et les trois clippy passent, `cargo test --workspace --no-fail-fast` : 2 473 réussis, 0 échec, 1 ignoré. Deux relectures indépendantes : aucun chemin où un nettoyage part sans `allow_deletions` (MCP) ou sans code de confirmation (bot). Les 9 points du premier renvoi et les points du second (canal du bot confirmable, étape de CI « pas de transfert de fichier dans le bot et le MCP », noms cités et nettoyés, textes sans consigne pour le modèle) sont faits. Il reste :
 
-1. Confirmation d'un fichier à l'aveugle : « supprimer le fichier n° 12 » doit donner le nom, le canal et l'auteur quand ils sont connus (`admin_tools/storage.rs::target_text`).
-2. `read_storage` livre bruts au modèle le nom de fichier et le pseudo d'un membre : les mettre entre guillemets, retirer les caractères invisibles, et dire dans les instructions du MCP (`crates/mcp/src/server.rs`) que noms de fichiers, pseudos et noms de canaux sont des données.
-3. Le bot ignore `history_reset` : il doit oublier le contexte du canal vidé (`crates/bot/src/run.rs`).
-4. Tests du câblage de F261 dans `run.rs` (un message reçu avec fichiers arrive dans le contexte ; un fichier nommé « confirmer CODE » ne confirme rien).
-5. Texte de confirmation posté à l'humain : sans les consignes destinées au modèle ; pas de code quand rien ne partirait.
-6. Plan périmé : à la confirmation, le bot redemande le plan ; si le compte a changé, il l'annonce et demande un nouveau code. `docs/BOT.md` le dit.
-7. Réponses de stockage reconnues par leur cible, pas par leur type seul (`managed.rs`).
-8. Âge des fichiers testé (« aujourd'hui », « 1 jour », date future), l'heure passée en paramètre.
-9. Tailles : même unité écrite que `plan_config` ; schéma JSON avec la borne 1 à 3 650 de `days` ; erreurs d'identifiant en français ; `panic!` des tests en anglais.
+1. Régression : un identifiant `null` (`channel_id`, `file_id`) est refusé alors que le schéma publié dit `["integer", "null"]` (`crates/client-core/src/admin_tools/arguments.rs`, les `deserialize_with` passent par `Value::as_u64()`). À lire comme absent ; test avec `null`.
+2. **À trancher par Bastien** ([v1.6/decisions.md](v1.6/decisions.md)) : « vider un canal » par le bot n'est plus recomparé à la confirmation (`crates/bot/src/confirm.rs`). Des fichiers postés entre le code et la confirmation partent sans avoir été montrés. Règle plus étroite possible : tolérer la hausse du nombre de messages, redemander un code si le nombre de fichiers ou d'octets a changé.
+3. Mineurs : phrase « le LLM ne voit pas le code » fausse au tour suivant (`docs/BOT.md`, `SYSTEM_PROMPT`) ; `docs/BOT.md` renvoie au mauvais fichier de test ; `heard_event` fait 58 lignes (table exhaustive sans `_ =>`) ; `crates/client-core/tests/admin_tools.rs` modifié hors liste (assertions sur les pseudos cités, conséquence voulue) ; l'étape de CI ajoutée n'a jamais tourné en CI.
+
+Reprise de T86 : sur décision de Bastien seulement (un agent Opus neuf dans ce worktree, points 1 à 3), puis vérification, fusion, CI.
 
 **Ensuite** : T84 (onglet GIF ; dépend de T82 et T83 ; mesure de mémoire) et T85 (stockage dans le client ; dépend de T80 et T81 ; lançable dès que T83 est fusionnée, car elles touchent les mêmes fichiers du client), puis T88 (recette, version `0.6.0-beta.1`, tag).
 
