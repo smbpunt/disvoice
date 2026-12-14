@@ -38,7 +38,7 @@ Décisions :
 
 ## Reprise — état au 14/12/2026
 
-T74 à T88 sont faites. Version `0.6.0-beta.1` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé par le chef d'orchestre après la CI verte de la fusion de T88. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
+T74 à T88 sont faites. Version `0.6.0-beta.1` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
 **Reste à Bastien** :
 
