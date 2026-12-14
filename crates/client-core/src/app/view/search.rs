@@ -8,7 +8,7 @@ use super::super::intent::{Intent, SearchIntent, SearchScopeChoice};
 use super::super::model::AppModel;
 use super::super::model::search::{Fetch, Lookup, Running, SearchPanel};
 use super::channels::kind;
-use super::excerpt::{ExcerptPart, first_file, or_file, parts};
+use super::excerpt::{ExcerptPart, parts, result_parts};
 use super::{ChannelKindView, FieldView, field_view};
 use crate::i18n::{ConnectionText, SearchLabel, SearchText};
 use crate::servers::RequestError;
@@ -96,7 +96,8 @@ pub struct SearchItemView {
     pub channel: String,
     /// Text or voice, for the sign before the name.
     pub channel_kind: ChannelKindView,
-    /// Excerpt, found words highlighted, spoilers hidden (F193, F222).
+    /// Excerpt, found words highlighted, spoilers hidden (F193, F222),
+    /// followed by the name of a file found by its name (F245).
     pub excerpt: Vec<ExcerptPart>,
     /// Click action: jump to the message, opening its channel (F214).
     pub jump: Intent,
@@ -197,14 +198,14 @@ fn item(
             .map(|info| info.name.to_string())
             .unwrap_or_default(),
         channel_kind: channel.map_or(ChannelKindView::Text, |info| kind(&info.kind)),
-        excerpt: or_file(
+        excerpt: result_parts(
             running
                 .excerpts
                 .get(message.id)
                 .map(parts)
                 .unwrap_or_default(),
-            message.content.body_text(),
-            first_file(message),
+            message,
+            &running.words,
         ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
     }

@@ -8,6 +8,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.3](v1.3/recette.md)
 - [V1.4](v1.4/recette.md)
 - [V1.5](v1.5/recette.md)
+- [V1.6](v1.6/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -44,3 +45,12 @@ V1.2, à tester à la main (essais de [v1.2/essais.md](v1.2/essais.md) entre par
 - Le débit sortant d'un vrai serveur sur une connexion domestique, avec plusieurs spectateurs par Internet (M7, R5).
 - La lecture du flux H.264 par un vrai navigateur (client web V2) : non vérifiée en V1.2, sans essai prévu.
 - Le rendu GPUI des nouveaux écrans : sélecteur, vidéo, autocomplétion, menu de modération, pastilles (T28, T29, T30, T31).
+
+V1.6, à tester à la main (essais de [v1.6/essais.md](v1.6/essais.md) entre parenthèses) :
+
+- Le rendu de tout le client de la V1.6 : fichiers joints, miniatures, cartes, visionneuse, onglet GIF, onglets « GIF » et « Stockage » de l'administration, bandeau d'alerte (T81, T83, T84, T85).
+- Un vrai glisser-déposer, un vrai collage d'une capture, la boîte « Enregistrer sous » du système, un vrai survol de GIF (T81.2, T81.3, T83.2, T83.5).
+- La mémoire du client dans un vrai usage : fil d'images sur un vrai serveur, visionneuse, onglet GIF (T83.11, T84.5, T79.2).
+- Les fichiers sur un vrai réseau et derrière un proxy (T78.1, T78.2) ; l'alerte sur un vrai disque presque plein (T80.1).
+- Le bot avec un vrai LLM devant des noms de fichiers (T86.1).
+- Le code Windows de RS5 à RS7, compilé par la CI seulement (T87).

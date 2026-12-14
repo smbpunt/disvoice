@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.5.0-beta.2`), triée le 10/12/2026 à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.1`), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md).
 
@@ -8,7 +8,7 @@ Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la 
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.5.0-beta.2`) :
+**Binaires** (commit de `main`, version `0.6.0-beta.1`) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -237,7 +237,9 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T35 point 3, T35 point 4 | Mot de passe changé : « incorrect », saisie, puis plus de demande ; serveur retiré : plus d'entrée dans `passwords.json`. | |
 | R7 (V1.2) | Facultatif : MCP dans un vrai Claude Code ([MCP.md](MCP.md)), bot avec un vrai fournisseur ([BOT.md](BOT.md)). | |
 
-## 11 bis. V1.6 (en cours, la liste grandit avec les tâches)
+## 11 bis. Fichiers et stockage V1.6 (alice et bob)
+
+Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/essais.md).
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
@@ -245,7 +247,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T74.2 | Windows : le client démarre et affiche un partage regardé (code traduit compilé par la CI seulement). | |
 | T75.1 à T75.3 | Windows : mémoire du fil de 200 miniatures, GIF et WebP affichés, visionneuse ouverte 20 fois. À faire dans le vrai client, après T83. | |
 | T75.4 à T75.6 | macOS : netteté des miniatures sur Retina, GIF animé au vrai survol, mesure sur un écran à l'échelle 1. | |
-| T76.1 | Image Docker du serveur construite avec `hyper` : taille sous 50 Mo (non mesurée par le prototype). | |
+| T76.1 | Image Docker du serveur construite avec `hyper` : taille sous 50 Mo. | Mesurée par T88 le 14/12 sur le Mac : 20 055 119 octets (arm64) ; x86_64 à refaire si voulu |
 | T78.1, T78.2 | Fichier proche de 10 Mo envoyé puis téléchargé sur un vrai réseau ; serveur derrière un proxy ou un pare-feu. À faire après T81. | |
 | T79.1 à T79.3 | Photo de téléphone affichée droite et reçue sans EXIF ni GPS ; mémoire pendant la préparation d'une image de 8 000 px ; taille d'un WebP photo envoyé. À faire après T81 et T83. | |
 | T80.1 à T80.3 | Alerte de stockage à 80 % dans les journaux, rétention raccourcie par le fichier de configuration refusée sans `allow_deletions`, fichier de configuration réécrit lisible. | |
@@ -255,6 +257,8 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T84.1 à T84.6 | Onglet GIF (pages, recherche, envoi en réponse, survol), onglet absent (banque désactivée, canal sans droit), import de plusieurs GIF dont un faux, renommage, retrait, mémoire (non mesurée), Windows. | |
 | T85.1 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, rétention d'un canal, quotas, bandeau d'alerte, anglais, Windows. | |
 | T86.1 à T86.4 | Bot avec un vrai LLM : noms des fichiers joints, canal du bot vidé en une confirmation, code expiré après 2 minutes, fichier nommé à la confirmation ; MCP : nettoyage refusé sans `allow_deletions`, nom de fichier qui contient une consigne. | |
+| T88.1 à T88.3 | Écarts de la recette, corrigés : miniature d'une image jointe au-dessus de la saisie (F235), nom du fichier trouvé dans un résultat de recherche (F245), texte des refus de quota (F259) ; regarder le rendu. | |
+| T88.4 | Mémoire du serveur pendant 5 envois de 100 Mo à la fois : moins de 32 Mo ajoutés, moins de 256 Mo au total (seul le prototype T76 l'a mesurée). | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées
@@ -284,6 +288,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.3 : 53 choix, [« Choix à valider (V1.3) »](v1.3/essais.md#choix-à-valider-v13).
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
+- V1.6 : 132 choix (X1 à X5, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V8, H1 à H7, C1 à C6, B1 à B6, W1 à W5), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les deux points à trancher sur la banque de GIF (X1, X2).
 
 ## Annexe — essais retirés
 

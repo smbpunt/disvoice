@@ -150,7 +150,7 @@ Fenêtre du prototype : environ 30 minutes à l'écran sur 89 lancements, sans c
 1. **Pic** : jugé sur le coût des images au-dessus d'un fil témoin sans image, moins de 66 Mo.
 2. **Retour après avoir quitté le fil** : jugé sur la RSS, moins de 20 Mo au-dessus du départ.
 3. **Mémoire gardée par `malloc`** : acceptée, car bornée. Le critère (b) devient « pas de croissance d'une ouverture à l'autre » : moins de 5 Mo de la 2ᵉ à la 20ᵉ. Allocateur du système, pas d'`unsafe`.
-4. **Miniatures en 400 px. GIF figés dans le fil, animés au survol et dans la visionneuse, décodés image par image, jamais par `img()`.** Les pièges de GPUI relevés plus haut deviennent des consignes pour T79, T83 et T84 ([PLAN.md](../PLAN.md), « Résultat de T75 »).
+4. **Miniatures en 400 px. GIF figés dans le fil, animés au survol et dans la visionneuse, décodés image par image, jamais par `img()`.** Les pièges de GPUI relevés plus haut deviennent des consignes pour T79, T83 et T84 ([plan.md](plan.md#résultat-de-t75--consignes-pour-t79-t83-et-t84), « Résultat de T75 »).
 
 Les mesures du prototype relues avec ces critères (allocateur du système) :
 

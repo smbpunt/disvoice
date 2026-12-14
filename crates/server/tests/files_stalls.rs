@@ -104,7 +104,7 @@ async fn a_download_without_progress_is_cut() {
     server.shutdown().await;
 }
 
-/// F231: a kicked or banned member's token is refused at once (`401`).
+/// F230: a kicked or banned member's token is refused at once (`401`).
 #[tokio::test]
 async fn moderation_revokes_the_token() {
     let data = tempfile::tempdir().unwrap();

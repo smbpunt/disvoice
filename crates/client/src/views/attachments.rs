@@ -11,9 +11,9 @@ use std::collections::HashMap;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, AttachmentsView, DownloadStage, FileId, FilesIntent, GifId, GifListBody,
-    ImageViewerView, Intent, MainView, MessageFileView, ModalView, PictureMotion, PictureUse,
-    PictureView, ThumbnailView, WholeView,
+    AppView, AttachmentsView, ChatView, DownloadStage, DraftFileId, FileId, FilesIntent, GifId,
+    GifListBody, ImageViewerView, Intent, MainView, MessageFileView, ModalView, PictureMotion,
+    PictureUse, PictureView, ThumbnailView, WholeView,
 };
 use disvoice_client_core::i18n::TransferLabel;
 use gpui::prelude::FluentBuilder as _;
@@ -65,6 +65,12 @@ pub(crate) fn gif_key(part: Part, server: ServerId, gif: &GifId) -> SharedString
     SharedString::from(format!("disvoice-gif/{server}/{part}/{}", gif.as_str()))
 }
 
+/// Key of the thumbnail of a draft file in the cache: draft identifiers
+/// are unique across servers and channels.
+pub(crate) fn draft_key(file: DraftFileId) -> SharedString {
+    SharedString::from(format!("disvoice-draft/{file:?}"))
+}
+
 /// Image of the cache for `key`, fitted in its box as `fit` says.
 pub(crate) fn cached(
     key: SharedString,
@@ -78,8 +84,8 @@ pub(crate) fn cached(
 }
 
 /// The bytes of the pictures of a screen, offered to the cache: the
-/// thumbnails received, the GIF under the pointer, the image of the
-/// viewer.
+/// thumbnails received or of the draft, the GIF under the pointer, the
+/// image of the viewer.
 pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let mut sources = HashMap::new();
     gif_sources(view, &mut sources);
@@ -89,6 +95,7 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let Some(chat) = server.chat() else {
         return sources;
     };
+    draft_sources(chat, &mut sources);
     let pictures = chat
         .messages
         .iter()
@@ -124,6 +131,19 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
         sources.insert(key(Part::Whole, viewer.server, viewer.file), source);
     }
     sources
+}
+
+/// The thumbnails of the draft's images (F235), drawn above the composer.
+fn draft_sources(chat: &ChatView, sources: &mut HashMap<SharedString, Source>) {
+    for file in &chat.composer.files.draft {
+        if let Some(bytes) = &file.thumbnail {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Still(PictureUse::Thumbnail),
+            };
+            sources.insert(draft_key(file.id), source);
+        }
+    }
 }
 
 /// The GIFs shown by the picker or the admin menu (F250, F251): their
