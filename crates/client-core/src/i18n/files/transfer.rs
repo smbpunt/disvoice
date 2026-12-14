@@ -349,6 +349,16 @@ mod tests {
             "« notes.pdf » n'est pas parti : Vous avez atteint votre quota de fichiers \
              sur ce serveur. Le message est revenu dans la saisie."
         );
+        assert_eq!(
+            refused(QuotaScope::Server).text(Lang::En),
+            "“notes.pdf” was not sent: The server has no more room for files. \
+             The message is back in the composer."
+        );
+        assert_eq!(
+            refused(QuotaScope::Member).text(Lang::En),
+            "“notes.pdf” was not sent: You have reached your file quota on this server. \
+             The message is back in the composer."
+        );
         let member = TransferWhy::Refused(ErrorCode::StorageQuotaReached {
             scope: QuotaScope::Member,
         });

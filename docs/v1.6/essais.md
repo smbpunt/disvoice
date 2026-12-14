@@ -133,6 +133,8 @@ Relevés par la relecture de la spec ([recette.md](recette.md), « Écarts et li
 - [ ] **T88.2** — Envoyer « voici les journaux » avec `capture-ecran.png`, puis chercher « capture » : le résultat montre « voici les journaux · capture-ecran.png » (F245). Le séparateur « · » et la place du nom conviennent-ils ?
 - [ ] **T88.3** — Avec un quota atteint (onglet « Stockage »), envoyer un fichier : le refus dit « Le serveur n'a plus de place pour les fichiers. » ou « Vous avez atteint votre quota de fichiers sur ce serveur. » (F259), en français comme en anglais.
 
+- [ ] **T88.4** — Mémoire du serveur livré pendant des envois : envoyer 5 fichiers de 100 Mo à la fois (`max_file_mb` de la section `[storage]` relevé à 100), en suivant la mémoire du processus `disvoice-server` (`ps -o rss` ou `docker stats`). Cibles de `SPEC.md` : moins de 32 Mo ajoutés, moins de 256 Mo au total. Seul le prototype T76 l'a mesurée.
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.

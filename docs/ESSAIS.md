@@ -258,6 +258,7 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T85.1 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, rétention d'un canal, quotas, bandeau d'alerte, anglais, Windows. | |
 | T86.1 à T86.4 | Bot avec un vrai LLM : noms des fichiers joints, canal du bot vidé en une confirmation, code expiré après 2 minutes, fichier nommé à la confirmation ; MCP : nettoyage refusé sans `allow_deletions`, nom de fichier qui contient une consigne. | |
 | T88.1 à T88.3 | Écarts de la recette, corrigés : miniature d'une image jointe au-dessus de la saisie (F235), nom du fichier trouvé dans un résultat de recherche (F245), texte des refus de quota (F259) ; regarder le rendu. | |
+| T88.4 | Mémoire du serveur pendant 5 envois de 100 Mo à la fois : moins de 32 Mo ajoutés, moins de 256 Mo au total (seul le prototype T76 l'a mesurée). | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées

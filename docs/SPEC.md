@@ -587,7 +587,7 @@ Celles de la V1.4 ne changent pas : ports, image Docker, mémoire du serveur et 
 
 ## Spécifications fonctionnelles V1.6
 
-La V1.6 s'ajoute à la V1.5 et porte sur les fichiers et le stockage : images, pièces jointes, banque de GIF du serveur, vue et nettoyage du stockage, rétention, quotas. Les choix fonctionnels viennent de `docs/v1.6/spec.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md), les changements de protocole (version 6) dans [PROTOCOL.md](PROTOCOL.md). L'audio, la vidéo et le partage d'écran ne changent pas, à part les trois retours RS5 à RS7 (F263 à F265). Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `docs/v1.6/spec.md` ne dit rien sont notés « à valider par Bastien » dans [v1.6/decisions.md](v1.6/decisions.md), section « V1.6 — choix du cadrage ».
+La V1.6 s'ajoute à la V1.5 et porte sur les fichiers et le stockage : images, pièces jointes, banque de GIF du serveur, vue et nettoyage du stockage, rétention, quotas. Les choix fonctionnels viennent de `docs/v1.6/spec.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [v1.6/plan.md](v1.6/plan.md), les changements de protocole (version 6) dans [PROTOCOL.md](PROTOCOL.md). L'audio, la vidéo et le partage d'écran ne changent pas, à part les trois retours RS5 à RS7 (F263 à F265). Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187). Les choix faits là où `docs/v1.6/spec.md` ne dit rien sont notés « à valider par Bastien » dans [v1.6/decisions.md](v1.6/decisions.md), section « V1.6 — choix du cadrage ».
 
 Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : aucune exigence F, le comportement ne change pas.
 
@@ -682,21 +682,21 @@ Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : au
 
 | Brique | Choix V1.6 |
 | --- | --- |
-| Transport des fichiers | HTTP/1.1 sur le port TLS du WebSocket, corps envoyé et reçu au fil de l'eau (sous réserve du prototype T76) |
+| Transport des fichiers | HTTP/1.1 sur le port TLS du WebSocket, corps envoyé et reçu au fil de l'eau, par `hyper` 1.x côté serveur et côté client (piste A, retenue après le prototype T76) |
 | Stockage | Un fichier sur le disque par contenu (nommé par son SHA-256), partagé par les messages et la banque qui le portent ; informations dans SQLite |
 | Images côté client | Crate `image` : lecture, orientation, réduction, miniature. Le serveur ne lit que les six premiers octets d'un fichier, pour reconnaître un GIF |
-| Affichage | `img()` de GPUI avec un cache d'images attaché au fil (sous réserve du prototype T75) |
+| Affichage | Notre cache d'images (T83), posé sur chaque image et jamais autour du fil, qui ne garde que les images demandées par le dernier dessin ; miniatures de 400 px ; GIF décodés image par image, jamais par `img()` seul (retenu après le prototype T75, tranché par Bastien le 11/12/2026) |
 | Banque de GIF | Derrière un trait « source de GIF » du serveur ; identifiants et curseurs opaques dans le protocole |
 
 ### Exigences non fonctionnelles V1.6
 
-Celles de la V1.5 ne changent pas. Les cibles marquées « prototype » sont vérifiées par T75 et T76 de [PLAN.md](PLAN.md), qui donnent aussi le repli.
+Celles de la V1.5 ne changent pas. Les cibles marquées « prototype » ont été vérifiées par T75 et T76 de [v1.6/plan.md](v1.6/plan.md) ; les critères de mémoire du client sont ceux tranchés par Bastien le 11/12/2026 après T75 (voir F244).
 
 | Exigence | Cible V1.6 |
 | --- | --- |
 | Ports ouverts | inchangé : 1 TCP + 1 UDP |
-| Mémoire du client, fil de 200 images parcouru | < 150 Mo (prototype) |
-| Mémoire du client, fil quitté ou visionneuse fermée | revient à moins de 10 Mo du niveau de départ (prototype) |
+| Mémoire du client, fil de 200 images parcouru | coût des images au-dessus d'un fil témoin sans image : < 66 Mo (tranché le 11/12/2026, après le prototype) |
+| Mémoire du client, fil quitté ou visionneuse fermée | fil quitté : revient à moins de 20 Mo au-dessus du départ ; visionneuse : moins de 5 Mo de croissance de la 2ᵉ à la 20ᵉ ouverture (tranché le 11/12/2026, après le prototype) |
 | Fil avec images, défilement | intervalle p95 entre deux dessins < 16,7 ms (prototype) |
 | Mémoire du serveur pendant 5 envois de 100 Mo à la fois | moins de 32 Mo ajoutés (prototype) ; < 256 Mo au total |
 | Réponse du WebSocket pendant ces envois | p95 < 50 ms (prototype) |

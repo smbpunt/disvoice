@@ -38,12 +38,12 @@ Décisions :
 
 ## Reprise — état au 14/12/2026
 
-**La V1.6 est terminée le 14/12/2026** : T74 à T88 sont faits et sur `main`, version `0.6.0-beta.1` dans `Cargo.toml`. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Aucune tâche en cours. Les versions passées sont dans `docs/v1.x/plan.md`, la dernière étant [v1.6/plan.md](v1.6/plan.md).
+T74 à T88 sont faites. Version `0.6.0-beta.1` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé par le chef d'orchestre après la CI verte de la fusion de T88. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
-**Reste à Bastien** (rien de cela n'est en cours de code) :
+**Reste à Bastien** :
 
 - la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
-- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md), dont deux points à trancher sur la banque de GIF, et le rendu des trois écarts de la recette corrigés par T88 (essais T88.1 à T88.3) ;
+- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md), dont deux points à trancher sur la banque de GIF, et le rendu des trois écarts de la recette corrigés par T88 (essais T88.1 à T88.3, plus T88.4 pour la mémoire du serveur) ;
 - les choix à valider des versions précédentes ([ESSAIS.md](ESSAIS.md), « Choix à valider »).
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.

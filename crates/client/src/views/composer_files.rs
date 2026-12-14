@@ -11,9 +11,6 @@ use disvoice_client_core::app::{
     Attachable, ComposerFilesView, DraftFileView, EditFileView, FilesIntent, Intent,
     OutgoingFileView, OutgoingView,
 };
-use std::collections::HashMap;
-
-use disvoice_client_core::app::{ChatView, PictureUse};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, ClipboardEntry, Div, ExternalPaths, IntoElement, ObjectFit,
@@ -21,8 +18,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::attachments::cache::{Source, SourceKind};
-use super::attachments::cached;
+use super::attachments::{cached, draft_key};
 use super::controls::chip;
 use crate::intents::Intents;
 use crate::keys::Paste;
@@ -34,25 +30,6 @@ const BAR_HEIGHT: f32 = 4.0;
 const TILE_MAX_WIDTH: f32 = 320.0;
 /// Side of the box of a draft image's thumbnail, which fits inside it.
 const THUMBNAIL_SIDE: f32 = 48.0;
-
-/// Key of the thumbnail of a draft file in the cache: draft identifiers
-/// are unique across servers and channels.
-fn thumbnail_key(file: &DraftFileView) -> SharedString {
-    SharedString::from(format!("disvoice-draft/{:?}", file.id))
-}
-
-/// The thumbnails of the draft's images, offered to the picture cache.
-pub(crate) fn sources(chat: &ChatView, sources: &mut HashMap<SharedString, Source>) {
-    for file in &chat.composer.files.draft {
-        if let Some(bytes) = &file.thumbnail {
-            let source = Source {
-                bytes: bytes.clone(),
-                kind: SourceKind::Still(PictureUse::Thumbnail),
-            };
-            sources.insert(thumbnail_key(file), source);
-        }
-    }
-}
 
 /// "Attach" and the files around the composer; nothing when there are
 /// none and no right to attach.
@@ -158,11 +135,7 @@ fn draft(file: &DraftFileView, ctx: &Ctx) -> impl IntoElement {
             .overflow_hidden()
             .rounded(t.radius.sm)
             .bg(t.color.field)
-            .child(cached(
-                thumbnail_key(file),
-                ctx.pictures,
-                ObjectFit::Contain,
-            ))
+            .child(cached(draft_key(file.id), ctx.pictures, ObjectFit::Contain))
     });
     tile(t)
         .children(thumbnail)

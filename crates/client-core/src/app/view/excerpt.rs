@@ -18,7 +18,7 @@ pub struct ExcerptPart {
 /// How to display a piece of an excerpt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExcerptLook {
-    /// Texte ordinaire.
+    /// Plain text.
     Text,
     /// Spoiler, always hidden (F193): its text is already replaced by
     /// the thread's mask (one `x` per character, blanks kept).
@@ -64,25 +64,31 @@ pub(super) fn or_file(
 }
 
 /// Excerpt of a search result (F245): the first file whose name holds a
-/// searched word is named, alone for a message without text, after the
-/// excerpt of its text otherwise. Without such a file, the excerpt is
-/// that of the other excerpts (`or_file`).
+/// searched word is named (`with_found`). Without such a file, the
+/// excerpt is that of the other excerpts (`or_file`).
 pub(super) fn result_parts(
     parts: Vec<ExcerptPart>,
     message: &ChatMessage,
     words: &Query,
 ) -> Vec<ExcerptPart> {
-    let body = message.content.body_text();
     match found_file(message, words) {
-        Some(name) if body.trim().is_empty() => vec![part(name.to_string(), ExcerptLook::Text)],
-        Some(name) => {
-            let mut parts = parts;
-            parts.push(part(" · ".to_owned(), ExcerptLook::Text));
-            parts.push(part(name.to_string(), ExcerptLook::Text));
-            parts
-        }
-        None => or_file(parts, body, first_file(message)),
+        Some(name) => with_found(parts, name),
+        None => or_file(parts, message.content.body_text(), first_file(message)),
     }
+}
+
+/// The name of a found file after the excerpt, separated by " · "; alone
+/// when the excerpt shows nothing (no text, or no excerpt drawn), so a
+/// result never starts with the separator.
+fn with_found(parts: Vec<ExcerptPart>, name: &FileName) -> Vec<ExcerptPart> {
+    let named = part(name.to_string(), ExcerptLook::Text);
+    if parts.iter().all(|piece| piece.text.trim().is_empty()) {
+        return vec![named];
+    }
+    let mut parts = parts;
+    parts.push(part(" · ".to_owned(), ExcerptLook::Text));
+    parts.push(named);
+    parts
 }
 
 /// First file of a message whose name a searched word finds, by the rule
@@ -117,7 +123,7 @@ mod tests {
 
     use disvoice_protocol::FileName;
 
-    use super::{ExcerptLook, ExcerptPart, mask, or_file, parts};
+    use super::{ExcerptLook, ExcerptPart, mask, or_file, parts, with_found};
 
     fn part(text: &str, look: ExcerptLook) -> ExcerptPart {
         ExcerptPart {
@@ -169,5 +175,28 @@ mod tests {
         let text = parts(&excerpt(&parse("bonjour")));
         assert_eq!(or_file(text.clone(), "bonjour", Some(&name)), text);
         assert!(or_file(Vec::new(), "", None).is_empty());
+    }
+
+    /// F245: a found file follows the excerpt; without an excerpt (no
+    /// text, or text with no excerpt drawn), its name stands alone and
+    /// never after the separator.
+    #[test]
+    fn a_found_file_never_starts_with_the_separator() {
+        let name = FileName::new("capture.png").unwrap_or_else(|error| panic!("{error}"));
+        let text = parts(&excerpt(&parse("voici")));
+        assert_eq!(
+            with_found(text, &name),
+            [
+                part("voici", ExcerptLook::Text),
+                part(" · ", ExcerptLook::Text),
+                part("capture.png", ExcerptLook::Text),
+            ]
+        );
+        let alone = [part("capture.png", ExcerptLook::Text)];
+        assert_eq!(with_found(Vec::new(), &name), alone);
+        assert_eq!(
+            with_found(vec![part("  ", ExcerptLook::Text)], &name),
+            alone
+        );
     }
 }

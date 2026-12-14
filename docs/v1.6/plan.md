@@ -10,12 +10,12 @@ La V1.5 est dans [v1.5/plan.md](../v1.5/plan.md).
 
 ### Reprise — état au 14/12/2026
 
-**La V1.6 est codée : T74 à T88 sont faits et sur `main`**, version `0.6.0-beta.1` dans `Cargo.toml`. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
+**T74 à T88 sont faites.** Version `0.6.0-beta.1` dans `Cargo.toml` ; le tag `v0.6.0-beta.1` est posé par le chef d'orchestre après la CI verte de la fusion de T88. Recette : [v1.6/recette.md](recette.md). Code des deux prototypes : branche `proto/v1.6`, non fusionnée, à garder pour mémoire.
 
 **Reste à Bastien** :
 
 - la séance d'essais à la main : [ESSAIS.md](../ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6 ; rien de la V1.6 n'a été vu à l'écran par un humain ;
-- les « Choix à valider (V1.6) », à la fin de [v1.6/essais.md](essais.md), dont deux points à trancher sur la banque de GIF (hors quota par membre ; liste refusée à l'admin quand elle est désactivée) et le rendu des trois écarts de la recette corrigés par T88 (essais T88.1 à T88.3).
+- les « Choix à valider (V1.6) », à la fin de [v1.6/essais.md](essais.md), dont deux points à trancher sur la banque de GIF (hors quota par membre ; liste refusée à l'admin quand elle est désactivée) et le rendu des trois écarts de la recette corrigés par T88 (essais T88.1 à T88.3) et la mémoire du serveur pendant des envois (T88.4).
 
 **À savoir pour la suite** :
 
