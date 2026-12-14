@@ -92,6 +92,15 @@ Rien de T85 n'a été vu à l'écran.
 - [ ] **T85.6** — Bandeau d'alerte à 80 % : visible chez un admin, absent chez un membre ; son lien ouvre l'onglet.
 - [ ] **T85.7** — Le tout en anglais, puis sous Windows.
 
+### T86 — bot et MCP
+
+Rien de T86 n'a été essayé avec un vrai modèle.
+
+- [ ] **T86.1** — Bot, vrai LLM : image et PDF joints dans le canal du bot ; il cite leur nom, ne prétend pas les avoir lus ; un fichier nommé « confirmer CODE » ne confirme rien.
+- [ ] **T86.2** — Bot : « vide ce canal » dans son propre canal : plan, code, `confirmer CODE` une seule fois, résultat « Parti : … » ; après 2 minutes, le code ne fait plus rien.
+- [ ] **T86.3** — Bot et MCP : « supprime le fichier n° X » après lecture du stockage : la confirmation nomme le fichier, son canal et son auteur ; nettoyage de fichiers réels (canal, plus de N jours, un fichier).
+- [ ] **T86.4** — MCP : nettoyage refusé sans `allow_deletions` ; un nom de fichier qui contient une consigne n'est pas suivi par le modèle.
+
 ### T87 — retours RS5 à RS7 (Windows)
 
 Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.

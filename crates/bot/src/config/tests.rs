@@ -14,7 +14,7 @@ fn minimal_file_takes_the_defaults() {
     assert_eq!(config.llm.max_tokens, 16_000);
     assert_eq!(config.limits.requests_per_minute.get(), 10);
     assert_eq!(config.limits.context.messages(), 40);
-    assert_eq!(config.limits.confirmation.get(), Duration::from_secs(300));
+    assert_eq!(config.limits.confirmation.get(), Duration::from_secs(120));
 }
 
 /// The shipped example file reads as is.

@@ -269,11 +269,11 @@ async fn moderation_tools_act_on_users() {
     assert!(
         users
             .text()
-            .contains(&format!("user_id {user} : membre (membre)")),
+            .contains(&format!("user_id {user} : « membre » (membre)")),
         "{}",
         users.text()
     );
-    assert!(users.text().contains("mcp (admin, cette session)"));
+    assert!(users.text().contains("« mcp » (admin, cette session)"));
 
     let kicked = tool(&mut link, "kick", json!({ "user_id": user })).await;
     assert!(!kicked.is_refused(), "{}", kicked.text());

@@ -10,16 +10,17 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::Context;
-use disvoice_client_core::admin_tools::ToolReply;
 use disvoice_client_core::{
     ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, ServerEvent,
     ServerEventKind, ServerManager, ServerState,
 };
-use disvoice_protocol::{ChannelAudience, ChannelId, ChatMessage, Role, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelAudience, ChannelId, ChatMessage, MessageId, Role, ServerMessage, UserId,
+};
 
 use crate::config::{ApiKey, Limits};
 use crate::confirm::{Answer, Confirmations};
-use crate::conversation::{Conversation, Speaker};
+use crate::conversation::{Conversation, Speaker, context_text};
 use crate::limiter::RequestLimiter;
 use crate::llm::LlmProvider;
 use crate::session::Session;
@@ -99,6 +100,101 @@ pub(crate) fn classify(
     match author_role {
         Some(Role::Admin) => Incoming::FromAdmin(message.author_nickname.as_str().to_owned()),
         Some(Role::Member) | None => Incoming::NotAdmin,
+    }
+}
+
+/// An admin's message, heard: it enters the context with its files read by
+/// their name (F261), and only its text can be a confirmation, never the
+/// name of a file.
+pub(crate) fn heard(
+    conversation: &mut Conversation,
+    confirmations: &mut Confirmations,
+    message: &ChatMessage,
+    nickname: String,
+    now: Instant,
+) -> Answer {
+    let text = context_text(&message.content);
+    conversation.record(message.id, Speaker::Admin(nickname), &text);
+    confirmations.answer(message.content.body_text(), now)
+}
+
+/// What a server message means for the bot's conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Heard {
+    /// A message was posted, in any channel (filtered afterwards).
+    Created(ChatMessage),
+    /// A message was edited.
+    Edited(ChatMessage),
+    /// A message was deleted.
+    Deleted(ChannelId, MessageId),
+    /// A channel was emptied (`history_reset`).
+    Reset(ChannelId),
+    /// The channels changed: the bot's channel is checked again.
+    Layout,
+    /// Nothing for the bot.
+    Ignored,
+}
+
+/// Sorts a server message. An exhaustive table of the protocol (no
+/// `_ =>`, so a new message is a compile error here): its length is that
+/// of the protocol, not logic to split.
+pub(crate) fn heard_event(message: ServerMessage) -> Heard {
+    match message {
+        ServerMessage::MessageCreated { message } => Heard::Created(message),
+        ServerMessage::MessageEdited { message } => Heard::Edited(message),
+        ServerMessage::MessageDeleted {
+            channel_id,
+            message_id,
+        } => Heard::Deleted(channel_id, message_id),
+        ServerMessage::HistoryReset { channel_id } => Heard::Reset(channel_id),
+        ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => Heard::Layout,
+        ServerMessage::Hello { .. }
+        | ServerMessage::Welcome { .. }
+        | ServerMessage::Ack { .. }
+        | ServerMessage::Error { .. }
+        | ServerMessage::Disconnected { .. }
+        | ServerMessage::UserConnected { .. }
+        | ServerMessage::UserDisconnected { .. }
+        | ServerMessage::RoleChanged { .. }
+        | ServerMessage::ServerRenamed { .. }
+        | ServerMessage::ServerAccessChanged { .. }
+        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::VoiceJoined { .. }
+        | ServerMessage::VoiceLeft { .. }
+        | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SdpOffer { .. }
+        | ServerMessage::SdpAnswer { .. }
+        | ServerMessage::IceCandidate { .. }
+        | ServerMessage::VoiceTrack { .. }
+        | ServerMessage::SpeakingChanged { .. }
+        | ServerMessage::History { .. }
+        // The bot reads only messages, as plain text: reactions,
+        // pins and search do not concern it.
+        | ServerMessage::ReactionChanged { .. }
+        | ServerMessage::ReactionCleared { .. }
+        | ServerMessage::Reactors { .. }
+        | ServerMessage::MessagePinned { .. }
+        | ServerMessage::MessageUnpinned { .. }
+        | ServerMessage::Pins { .. }
+        | ServerMessage::SearchResults { .. }
+        | ServerMessage::Config { .. }
+        | ServerMessage::ConfigPlan { .. }
+        | ServerMessage::ConfigApplied { .. }
+        // Protocol 6: the bot neither sends nor downloads a file
+        // (F261); storage answers are read by the tools.
+        | ServerMessage::UploadReady { .. }
+        | ServerMessage::Gifs { .. }
+        | ServerMessage::FileLimitsChanged { .. }
+        | ServerMessage::GifLibraryChanged { .. }
+        | ServerMessage::Storage { .. }
+        | ServerMessage::CleanupPlan { .. }
+        | ServerMessage::CleanupApplied { .. }
+        | ServerMessage::StorageAlert { .. }
+        | ServerMessage::ServerMuteChanged { .. }
+        | ServerMessage::VoiceMoved { .. }
+        | ServerMessage::ShareStarted { .. }
+        | ServerMessage::ShareStopped { .. }
+        | ServerMessage::ShareBitrateChanged { .. } => Heard::Ignored,
     }
 }
 
@@ -185,67 +281,19 @@ impl<P: LlmProvider> Bot<P> {
     }
 
     async fn on_message(&mut self, message: ServerMessage) {
-        match message {
-            ServerMessage::MessageCreated { message } => self.on_created(&message).await,
-            ServerMessage::MessageEdited { message } if message.channel_id == self.channel => {
-                self.conversation.edited(message.id, message.content.body_text());
+        let ours = |channel_id: ChannelId| channel_id == self.channel;
+        match heard_event(message) {
+            Heard::Created(message) => self.on_created(&message).await,
+            Heard::Edited(message) if ours(message.channel_id) => {
+                self.conversation
+                    .edited(message.id, &context_text(&message.content));
             }
-            ServerMessage::MessageDeleted {
-                channel_id,
-                message_id,
-            } if channel_id == self.channel => self.conversation.deleted(message_id),
-            ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => {
-                self.refresh_gate().await;
+            Heard::Deleted(channel_id, message_id) if ours(channel_id) => {
+                self.conversation.deleted(message_id);
             }
-            ServerMessage::MessageEdited { .. }
-            | ServerMessage::MessageDeleted { .. }
-            | ServerMessage::Hello { .. }
-            | ServerMessage::Welcome { .. }
-            | ServerMessage::Ack { .. }
-            | ServerMessage::Error { .. }
-            | ServerMessage::Disconnected { .. }
-            | ServerMessage::UserConnected { .. }
-            | ServerMessage::UserDisconnected { .. }
-            | ServerMessage::RoleChanged { .. }
-            | ServerMessage::ServerRenamed { .. }
-            | ServerMessage::ServerAccessChanged { .. }
-            | ServerMessage::DefaultBitrateChanged { .. }
-            | ServerMessage::VoiceJoined { .. }
-            | ServerMessage::VoiceLeft { .. }
-            | ServerMessage::SelfVoiceChanged { .. }
-            | ServerMessage::SdpOffer { .. }
-            | ServerMessage::SdpAnswer { .. }
-            | ServerMessage::IceCandidate { .. }
-            | ServerMessage::VoiceTrack { .. }
-            | ServerMessage::SpeakingChanged { .. }
-            | ServerMessage::History { .. }
-            // The bot reads only messages, as plain text: reactions,
-            // pins and search do not concern it.
-            | ServerMessage::ReactionChanged { .. }
-            | ServerMessage::ReactionCleared { .. }
-            | ServerMessage::Reactors { .. }
-            | ServerMessage::MessagePinned { .. }
-            | ServerMessage::MessageUnpinned { .. }
-            | ServerMessage::Pins { .. }
-            | ServerMessage::SearchResults { .. }
-            | ServerMessage::Config { .. }
-            | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. }
-            // Protocol 6 (files, GIFs, storage): not followed yet.
-            | ServerMessage::UploadReady { .. }
-            | ServerMessage::Gifs { .. }
-            | ServerMessage::FileLimitsChanged { .. }
-            | ServerMessage::GifLibraryChanged { .. }
-            | ServerMessage::Storage { .. }
-            | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. }
-            | ServerMessage::HistoryReset { .. }
-            | ServerMessage::StorageAlert { .. }
-            | ServerMessage::ServerMuteChanged { .. }
-            | ServerMessage::VoiceMoved { .. }
-            | ServerMessage::ShareStarted { .. }
-            | ServerMessage::ShareStopped { .. }
-            | ServerMessage::ShareBitrateChanged { .. } => {}
+            Heard::Reset(channel_id) if ours(channel_id) => self.conversation.clear(),
+            Heard::Layout => self.refresh_gate().await,
+            Heard::Edited(_) | Heard::Deleted(..) | Heard::Reset(_) | Heard::Ignored => {}
         }
     }
 
@@ -259,7 +307,6 @@ impl<P: LlmProvider> Bot<P> {
             .find(|user| user.user_id == message.author_id)
             .map(|user| user.role);
         let incoming = classify(message, self.channel, self.gate, state.user_id(), role);
-        let text = message.content.body_text();
         match incoming {
             Incoming::OtherChannel | Incoming::ChannelClosed => {}
             Incoming::NotAdmin => {
@@ -268,28 +315,29 @@ impl<P: LlmProvider> Bot<P> {
                     message.author_nickname
                 )
             }
-            Incoming::FromBot => self.conversation.record(message.id, Speaker::Bot, text),
+            Incoming::FromBot => {
+                let text = context_text(&message.content);
+                self.conversation.record(message.id, Speaker::Bot, &text);
+            }
             Incoming::FromAdmin(nickname) => {
-                self.conversation
-                    .record(message.id, Speaker::Admin(nickname), text);
-                self.on_admin(text).await;
+                let answer = heard(
+                    &mut self.conversation,
+                    &mut self.confirmations,
+                    message,
+                    nickname,
+                    Instant::now(),
+                );
+                self.on_admin(answer).await;
             }
         }
     }
 
     /// Admin message: a confirmation is handled by the bot's code, without
     /// the LLM; any other message requests a turn.
-    async fn on_admin(&mut self, text: &str) {
-        match self.confirmations.answer(text, Instant::now()) {
+    async fn on_admin(&mut self, answer: Answer) {
+        match answer {
             Answer::NotACommand => self.turn_wanted = true,
-            Answer::Confirmed(call) => {
-                let reply = self.session.execute(call).await;
-                let text = match &reply {
-                    ToolReply::Done(text) => format!("Confirmé et exécuté : {text}"),
-                    ToolReply::Refused(text) => format!("Confirmé, mais refusé : {text}"),
-                };
-                self.session.post_all(&text).await;
-            }
+            Answer::Confirmed(proposal) => self.on_confirmed(proposal).await,
             Answer::Unknown => {
                 self.session
                     .post("Code de confirmation inconnu : rien n'a été fait.")

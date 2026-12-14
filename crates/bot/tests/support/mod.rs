@@ -15,7 +15,8 @@ use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect,
 };
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, MessageBody, Nickname, PublicKey, ServerMessage,
+    ChannelId, ChatMessage, ClientMessage, FileRequest, MessageBody, Nickname, PublicKey,
+    ServerMessage,
 };
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
@@ -273,4 +274,18 @@ pub fn codes_in(text: &str) -> Vec<String> {
         })
         .map(str::to_owned)
         .collect()
+}
+
+/// Messages of `channel`, read in the storage view by the human admin.
+pub async fn messages_in(bench: &mut Bench, channel: ChannelId) -> u64 {
+    let fetch = ClientMessage::Files(FileRequest::FetchStorage);
+    bench.admin.send(fetch).await.unwrap();
+    wait_for(&mut bench.admin, |message| {
+        let ServerMessage::Storage(report) = message else {
+            return None;
+        };
+        let found = report.channels.iter().find(|row| row.channel_id == channel);
+        Some(found.map_or(0, |row| row.messages))
+    })
+    .await
 }

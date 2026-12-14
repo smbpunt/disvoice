@@ -46,13 +46,13 @@ La V1.5 est dans [v1.5/plan.md](v1.5/plan.md).
 
 **T75 tranchée par Bastien le 11/12/2026** : « Résultat de T75 » sous l'étape 48. La V1.6 reprend.
 
-**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T85 (stockage dans le client), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
+**Fait et sur `main`**, CI verte (`e17d3ef`) : T74, T75 (prototype, décisions), T76, T77 (protocole 6), T78 (transport et fichiers des messages), T79 (préparation des images), T80 (quotas, stockage, nettoyage, rétention), T81 (envoyer et télécharger), T82 (banque de GIF, serveur), T83 (miniatures, cartes, visionneuse), T85 (stockage dans le client), T86 (bot et MCP), T87 (RS5 à RS7), les exigences F229 à F265, le protocole 6 (« prévu »), ce plan. Version dans `Cargo.toml` : toujours `0.5.0-beta.2`. Code des deux prototypes : branche `proto/v1.6`, non fusionnée.
 
 **T83 fusionnée le 14/12/2026** (deux renvois en correction, voir [v1.6/historique.md](v1.6/historique.md)). T84 et T85 sont lançables.
 
-**T86 — relancée le 14/12/2026 sur décision de Bastien** (elle était BLOQUÉE après deux renvois). Worktree `.claude/worktrees/agent-a11f0a74b520d0d09` (parti de `e17d3ef`), rien de commité, à ne pas retirer avant sa fusion. Tranché : pas de recomptage pour « vider un canal », code de confirmation valable 2 minutes par défaut ([v1.6/decisions.md](v1.6/decisions.md)). Reste à faire par un agent Opus neuf : défaut de `limits.confirmation_minutes` à 2 ; identifiant `null` lu comme absent (`admin_tools/arguments.rs`) avec son test ; phrase « le LLM ne voit pas le code » (`docs/BOT.md`, `SYSTEM_PROMPT`) ; renvoi de `docs/BOT.md` au bon fichier de test. Puis vérification, fusion, CI (l'étape de CI « pas de transfert de fichier dans le bot et le MCP » n'a jamais tourné).
+**T86 fusionnée le 14/12/2026** (bloquée après deux renvois, relancée sur décision de Bastien : code de confirmation valable 2 minutes, pas de recomptage pour vider un canal).
 
-**Ensuite** : T84 (onglet GIF, relue deux fois, à fusionner), T86, puis T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
+**Ensuite** : T84 (onglet GIF, relue deux fois, à fusionner), puis T88 (recette, version `0.6.0-beta.1`, tag) après T84, T85 et T86.
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
@@ -279,11 +279,8 @@ T85 est faite : voir [v1.6/historique.md](v1.6/historique.md). À savoir pour T8
 
 ### Étape 54 — Bot et MCP, retours de la séance (2 agents)
 
-- [ ] **T86** — Bot et MCP. F261, F262.
-  - **Fichiers** : `crates/bot/`, `crates/mcp/`, `crates/client-core/src/admin_tools/` ; `docs/MCP.md`, `docs/BOT.md`.
-  - **Contenu** : noms de fichiers dans le contexte du bot ; outils « stockage », « préparer un nettoyage », « appliquer un nettoyage » (`allow_deletions`) ; réglages de la V1.6 par la configuration.
-  - **Tests** : contexte d'un message avec image et fichier ; nettoyage refusé sans `allow_deletions`, fait avec ; confirmation du bot avant un nettoyage ; identité non admin refusée ; aucun transfert de fichier dans l'arbre de dépendances du bot et du MCP.
-  - **Dépend de** : T80.
+T86 est faite : voir [v1.6/historique.md](v1.6/historique.md).
+
 T87 est faite, en avance (elle ne dépendait de rien) : voir [v1.6/historique.md](v1.6/historique.md). Rien n'en est vérifié sous Windows : essais T87.1 à T87.8.
 
 ### Étape 55 — Recette

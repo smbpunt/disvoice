@@ -253,6 +253,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 | T81.1 à T81.8 | Joindre, glisser-déposer, coller une capture (Windows : Impr. écran seule à essayer), progression et annulation d'un envoi, serveur coupé, dossier de téléchargement, canal sans fichiers, retrait d'un fichier en modifiant. | |
 | T83.1 à T83.12 | Miniatures et cartes, GIF au survol, visionneuse (flèches, Échap, clic à côté, modale par-dessus), « Enregistrer sous » (remplacement, changement de canal ou de serveur), mémoire fenêtre recouverte, reconnexion, extraits sans texte, miniatures absentes après un défilement rapide (non mesuré), image trop grande, Windows. | |
 | T85.1 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, rétention d'un canal, quotas, bandeau d'alerte, anglais, Windows. | |
+| T86.1 à T86.4 | Bot avec un vrai LLM : noms des fichiers joints, canal du bot vidé en une confirmation, code expiré après 2 minutes, fichier nommé à la confirmation ; MCP : nettoyage refusé sans `allow_deletions`, nom de fichier qui contient une consigne. | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées

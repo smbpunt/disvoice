@@ -7,13 +7,14 @@ use disvoice_protocol::{BanDuration, ChangeAction, ConfigChange, PublicKey, Role
 
 use super::call::ToolError;
 use super::link::Presence;
+use super::quote::quoted;
 use super::spec::ToolName;
 use crate::requests::{ConfigOutcome, ServerConfig};
 
 /// A tool's reply to the LLM.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ToolReply {
-    /// L'outil a abouti.
+    /// The tool succeeded.
     Done(String),
     /// The tool did nothing: why, and what to do.
     Refused(String),
@@ -52,11 +53,7 @@ pub(crate) fn plan(plan: &ConfigOutcome) -> String {
             plan.revision
         );
     }
-    let mut text = format!(
-        "Plan sur la révision {}, rien n'est encore modifié :\n",
-        plan.revision
-    );
-    push_changes(&mut text, &plan.changes);
+    let mut text = plan_lines(plan);
     if plan
         .changes
         .iter()
@@ -67,6 +64,16 @@ pub(crate) fn plan(plan: &ConfigOutcome) -> String {
              à true. Montrer ces suppressions à l'utilisateur et obtenir son accord avant.",
         );
     }
+    text
+}
+
+/// The changes of a plan, for a human as for the LLM: no instruction.
+pub(crate) fn plan_lines(plan: &ConfigOutcome) -> String {
+    let mut text = format!(
+        "Plan sur la révision {}, rien n'est encore modifié :\n",
+        plan.revision
+    );
+    push_changes(&mut text, &plan.changes);
     text
 }
 
@@ -115,7 +122,8 @@ pub(crate) fn users(presence: &Presence) -> String {
         let _ = writeln!(
             text,
             "- user_id {} : {} ({role}{me})",
-            user.user_id, user.nickname
+            user.user_id,
+            quoted(user.nickname.as_str())
         );
     }
     text

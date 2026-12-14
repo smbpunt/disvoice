@@ -2,13 +2,13 @@
 //! returned to the LLM for each response or refusal.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, ChangeAction, ChangeSummary, ConfigChange, ConfigRevision,
+    BanDuration, BanSeconds, ChangeAction, ChangeSummary, ConfigChange, ConfigRevision, ConfigText,
     DeletionPolicy, ErrorCode, UserId,
 };
 use serde_json::{Value, json};
 
 use super::fake::{FakeLink, Sent, key};
-use super::{LinkError, ToolReply, call_tool};
+use super::{ConfigPreview, LinkError, ToolReply, call_tool, preview_config};
 use crate::servers::{ConnectionStatus, StopReason};
 
 const REVISION: &str = "0707070707070707070707070707070707070707070707070707070707070707";
@@ -65,13 +65,35 @@ async fn plan_is_told_in_clear_words() {
     assert!(text.contains("- [suppression] supprime #général et ses 340 messages"));
     assert!(text.contains("allow_deletions"));
     let Sent::Plan(_, base) = &link.sent[0] else {
-        panic!("plan attendu : {:?}", link.sent);
+        panic!("plan expected: {:?}", link.sent);
     };
     assert_eq!(*base, ConfigRevision::from_bytes([7; 32]));
 
     link.changes.clear();
     let reply = run(&mut link, "plan_config", toml_arguments(None)).await;
     assert!(reply.text().starts_with("Aucun changement"));
+}
+
+/// F94: the plan shown to a human lists the changes without the
+/// instructions meant for the LLM; an empty plan says so.
+#[tokio::test]
+async fn config_preview_carries_no_instruction_for_the_llm() {
+    let mut link = FakeLink::new();
+    link.changes = vec![change(ChangeAction::Delete, "supprime #général")];
+    let toml = || ConfigText::new("config_version = 2\n").unwrap();
+    let revision = ConfigRevision::from_bytes([7; 32]);
+    let preview = preview_config(&mut link, toml(), revision).await.unwrap();
+    let ConfigPreview::Changes(text) = preview else {
+        panic!("changes expected: {preview:?}");
+    };
+    assert!(text.contains("- [suppression] supprime #général"), "{text}");
+    assert!(!text.contains("allow_deletions"), "{text}");
+    link.changes.clear();
+    let preview = preview_config(&mut link, toml(), revision).await.unwrap();
+    assert!(
+        matches!(preview, ConfigPreview::Unchanged(_)),
+        "{preview:?}"
+    );
 }
 
 /// F89: without `allow_deletions`, deletions are refused; the server's
@@ -86,7 +108,7 @@ async fn deletions_need_explicit_permission() {
     assert!(reply.text().contains("Rien n'a été appliqué"));
     let deletions = |sent: &Sent| match sent {
         Sent::Apply(_, _, deletions) => *deletions,
-        other => panic!("application attendue : {other:?}"),
+        other => panic!("apply expected: {other:?}"),
     };
     assert_eq!(deletions(&link.sent[0]), DeletionPolicy::Refuse);
 
@@ -131,8 +153,8 @@ async fn users_are_listed() {
     let reply = run(&mut link, "list_users", json!({})).await;
     let text = reply.text();
     assert!(text.starts_with("2 utilisateur(s)"));
-    assert!(text.contains("- user_id 1 : alice (admin)"));
-    assert!(text.contains("- user_id 2 : mcp (admin, cette session)"));
+    assert!(text.contains("- user_id 1 : « alice » (admin)"));
+    assert!(text.contains("- user_id 2 : « mcp » (admin, cette session)"));
 }
 
 /// F90: kick, ban and unban send the right request.

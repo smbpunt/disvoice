@@ -1,17 +1,34 @@
 //! Execution of a tool call on an [`AdminLink`]: one request to the
 //! server, then its response or refusal turned into text for the LLM.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use disvoice_protocol::{CleanupAction, CleanupTarget, DeletionPolicy, Timestamp};
 use serde_json::Value;
 
 use super::call::ToolCall;
 use super::describe::{self, ToolReply};
 use super::explain;
-use super::link::AdminLink;
+use super::link::{AdminLink, LinkError, StorageLink};
+use super::preview::cleanup_what;
+use super::storage;
 
 /// Executes a validated call.
 pub async fn execute<L: AdminLink>(link: &mut L, call: ToolCall) -> ToolReply {
     let tool = call.tool();
-    let result = match call {
+    match outcome(link, call).await {
+        Ok(text) => ToolReply::Done(text),
+        Err(error) => ToolReply::Refused(explain::failure(tool, &error, link.public_key())),
+    }
+}
+
+/// One request to the server and its response in words; the error is
+/// left to the caller to explain.
+pub(crate) async fn outcome<L: AdminLink>(
+    link: &mut L,
+    call: ToolCall,
+) -> Result<String, LinkError> {
+    match call {
         ToolCall::ReadConfig => link
             .get_config()
             .await
@@ -44,11 +61,52 @@ pub async fn execute<L: AdminLink>(link: &mut L, call: ToolCall) -> ToolReply {
             .unban(public_key)
             .await
             .map(|()| describe::unbanned(public_key)),
-    };
-    match result {
-        Ok(text) => ToolReply::Done(text),
-        Err(error) => ToolReply::Refused(explain::failure(tool, &error, link.public_key())),
+        ToolCall::ReadStorage => read_storage(link).await,
+        ToolCall::PlanCleanup { target } => plan_cleanup(link, target).await,
+        ToolCall::ApplyCleanup { target, deletions } => {
+            apply_cleanup(link, target, deletions).await
+        }
     }
+}
+
+// The storage figures are labelled with the channel names this session
+// knows.
+
+async fn read_storage<L: StorageLink>(link: &mut L) -> Result<String, LinkError> {
+    let report = link.fetch_storage().await?;
+    Ok(storage::storage(
+        &report,
+        &|id| link.channel_name(id),
+        now(),
+    ))
+}
+
+async fn plan_cleanup<L: StorageLink>(
+    link: &mut L,
+    target: CleanupAction,
+) -> Result<String, LinkError> {
+    let what = cleanup_what(link, target).await;
+    let count = link.plan_cleanup(CleanupTarget::from(target)).await?;
+    Ok(storage::planned(&what, count))
+}
+
+/// The file is looked up before it is deleted: afterwards, it is gone.
+async fn apply_cleanup<L: StorageLink>(
+    link: &mut L,
+    target: CleanupAction,
+    deletions: DeletionPolicy,
+) -> Result<String, LinkError> {
+    let what = cleanup_what(link, target).await;
+    let count = link.apply_cleanup(target, deletions).await?;
+    Ok(storage::cleaned(&what, count))
+}
+
+/// Current time, to give the age of the largest files.
+fn now() -> Timestamp {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis());
+    Timestamp(i64::try_from(millis).unwrap_or(i64::MAX))
 }
 
 /// Validates then executes the call of tool `name` with the JSON

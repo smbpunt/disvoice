@@ -34,4 +34,4 @@ requests_per_minute = 10
 context_messages = 40
 context_chars = 24000
 # Validité d'un code « confirmer CODE », en minutes (1 à 60).
-confirmation_minutes = 5
+confirmation_minutes = 2

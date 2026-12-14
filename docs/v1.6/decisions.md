@@ -373,6 +373,19 @@ Limites connues, laissées en l'état :
 - « ,5 Go » est refusé à la saisie ; la notice d'un nettoyage fini menu fermé ne nomme ni le serveur ni la cible.
 - `answered` (`servers/link/online/pending.rs`) passe à 52 lignes ; trois `match` de `model/storage/replies.rs` attrapent « toute autre réponse » de `ServerMessage` (justifié en tête de fichier) ; la borne 2^63 − 1 d'un quota est recopiée côté client (le serveur revérifie).
 
+### T86 — bot et MCP
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.** (La règle de confirmation est tranchée : voir « T86 — tranché par Bastien » en fin de fichier.)
+
+- **Fichier nommé à la confirmation** : nom, taille, canal et auteur ne sont connus que si le fichier est parmi les 20 plus gros de `fetch_storage` ; sinon le texte le dit.
+- **Noms cités** : guillemets « » ; un guillemet dans un nom devient ‹ ou › ; noms de canaux écrits « #nom » ; dans le contexte du bot, les crochets d'un nom de fichier deviennent ［ ］. Caractères retirés : contrôles, bidi, largeur nulle, caractères « tag », remplissages hangul, sélecteurs de variation (certains émojis changent d'aspect dans un nom cité).
+- **Nettoyages de fichiers** (canal, plus de N jours, un fichier) : recomptés à la confirmation sur le compte seul (messages, fichiers, octets) ; compte changé : rien n'est fait, nouveau code ; plus rien à retirer : pas de code.
+- **Configuration** : pas de code quand le plan est vide ; un plan sans suppression garde la confirmation.
+- **Âge d'un fichier** : une date future s'affiche « aujourd'hui ».
+- **Identifiants** : `null` se lit comme absent ; négatif, décimal, texte ou zéro sont refusés en français.
+
+Limites connues : l'horloge de `admin_tools/execute.rs` est lue en direct ; les rapports de nettoyage se rattachent par leur cible, pas par `request_id` ; `heard_event` (`crates/bot/src/run.rs`) fait 58 lignes (table exhaustive sans `_ =>`) ; un kick ou un ban d'un utilisateur absent reçoit quand même un code (antérieur à T86).
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
