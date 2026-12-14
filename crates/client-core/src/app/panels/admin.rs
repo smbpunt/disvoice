@@ -12,6 +12,7 @@ use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::{BanEntry, Form, Renaming};
 use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
 use super::super::view::ChannelKindView;
+use super::storage::StoragePanel;
 use crate::i18n::{AdminLabel, Translated};
 use crate::servers::ServerId;
 
@@ -51,6 +52,8 @@ pub(crate) struct AdminPanel {
     /// Last server refusal or input error, rendered in the displayed
     /// language.
     pub(crate) error: Option<Translated>,
+    /// "Storage" tab, cleanups and retention (F255 to F259).
+    pub(crate) storage: StoragePanel,
 }
 
 /// Fields of the admin menu.
@@ -61,7 +64,11 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::Rename
         | Field::ServerName
         | Field::ServerPassword
-        | Field::BanDuration => true,
+        | Field::BanDuration
+        | Field::StorageMaxFile
+        | Field::StorageTotalQuota
+        | Field::StorageMemberQuota
+        | Field::CleanupDays => true,
         Field::Host
         | Field::Port
         | Field::Nickname
@@ -91,6 +98,7 @@ impl AdminPanel {
             ban: None,
             pending: None,
             error: None,
+            storage: StoragePanel::new(revisions),
         }
     }
 
@@ -103,6 +111,10 @@ impl AdminPanel {
             Field::ServerName => Some(&mut self.server_name),
             Field::ServerPassword => Some(&mut self.server_password),
             Field::BanDuration => self.ban.as_mut().map(|ban| &mut ban.custom),
+            Field::StorageMaxFile => Some(&mut self.storage.max_file),
+            Field::StorageTotalQuota => Some(&mut self.storage.total_quota),
+            Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
+            Field::CleanupDays => Some(&mut self.storage.days),
             Field::Host
             | Field::Port
             | Field::Nickname
@@ -121,7 +133,7 @@ impl AdminPanel {
     /// progress; `false` if there was nothing (the menu then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         self.error = None;
-        if self.pending.take().is_some() || self.ban.take().is_some() {
+        if self.pending.take().is_some() || self.ban.take().is_some() || self.storage.cancel() {
             return true;
         }
         self.rename.take().is_some()
@@ -143,6 +155,7 @@ impl AdminPanel {
         .fold(Changes::when(in_progress), |changes, field| {
             changes.or(field.changes())
         })
+        .or(self.storage.changes())
     }
 
     /// Form of the displayed tab, for the keyboard (F71).
@@ -158,6 +171,7 @@ impl AdminPanel {
                 Some(_) | None => BanEntry::Hidden,
             }),
             AdminTab::Server => Form::AdminServer,
+            AdminTab::Storage => Form::AdminStorage,
         }
     }
 

@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use disvoice_protocol::ChannelId;
 
+use super::AppModel;
 use super::navigation::Pane;
 use crate::server_list::SavedServer;
 use crate::servers::{ConnectionStatus, ServerId};
@@ -42,5 +43,15 @@ impl Slot {
             fetched: HashSet::new(),
             loading: HashSet::new(),
         }
+    }
+}
+
+impl AppModel {
+    pub(crate) fn slot(&self, id: ServerId) -> Option<&Slot> {
+        self.slots.iter().find(|slot| slot.id == id)
+    }
+
+    pub(super) fn slot_mut(&mut self, id: ServerId) -> Option<&mut Slot> {
+        self.slots.iter_mut().find(|slot| slot.id == id)
     }
 }

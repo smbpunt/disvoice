@@ -8,24 +8,30 @@ use disvoice_protocol::{
     SharePolicy,
 };
 
-use super::super::intent::{AdminIntent, AdminTarget, BanChoice, Step};
+use super::super::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Step};
 use super::super::model::transfers::channel_files::next_policy;
 use super::super::panels::admin::{
     AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_formatting,
     other_history, step_bitrate,
 };
 use super::super::states::ServerStates;
+use super::super::time::TimeZoneChoice;
 use super::panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ChannelSettingView, ParentOption, RoleChange,
 };
-use super::{channels, field_view, voice};
+use super::{channels, field_view, storage, voice};
 use crate::i18n::{
     AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
 };
 use crate::state::ServerState;
 
-pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) -> Option<AdminView> {
+pub(super) fn view(
+    panel: &AdminPanel,
+    states: &dyn ServerStates,
+    zone: TimeZoneChoice,
+    lang: Lang,
+) -> Option<AdminView> {
     let state = states.state(panel.server)?;
     let renaming = panel.rename.as_ref().map(|(target, _)| *target);
     Some(AdminView {
@@ -54,6 +60,9 @@ pub(super) fn view(panel: &AdminPanel, states: &dyn ServerStates, lang: Lang) ->
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
+        storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
+        removal: storage::removal(panel, state, lang),
+        retention: storage::retention_editor(panel, lang),
     })
 }
 
@@ -150,6 +159,7 @@ fn channel_view(
         formatting: formatting_setting(channel, lang),
         files: files_setting(channel, lang),
         share: share.map(|share| share_setting(channel, share, lang)),
+        retention: storage::retention_setting(channel, lang),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
         can_down: moved(index, siblings.len(), Step::Up).is_some(),

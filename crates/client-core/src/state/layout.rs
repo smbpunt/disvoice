@@ -2,7 +2,7 @@
 //! changed; files settings of the server and its channels.
 
 use disvoice_protocol::{
-    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, ServerSnapshot,
+    CategoryInfo, ChannelId, ChannelInfo, FileLimits, FilePolicy, ServerSnapshot, StorageAlert,
 };
 
 use super::ServerState;
@@ -39,6 +39,11 @@ impl ServerState {
     /// Limits of the files on this server (F234, F259).
     pub fn file_limits(&self) -> FileLimits {
         self.file_limits
+    }
+
+    /// Storage alert of the server (F260); always `none` for a member.
+    pub fn storage_alert(&self) -> StorageAlert {
+        self.storage_alert
     }
 
     /// Who may send files in a channel (F236); `None` for an unknown

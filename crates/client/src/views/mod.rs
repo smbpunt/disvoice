@@ -5,6 +5,7 @@ pub(crate) mod about;
 pub(crate) mod admin;
 pub(crate) mod admin_lists;
 pub(crate) mod admin_members;
+pub(crate) mod admin_storage;
 pub(crate) mod appearance;
 pub(crate) mod attachments;
 pub(crate) mod audio_settings;

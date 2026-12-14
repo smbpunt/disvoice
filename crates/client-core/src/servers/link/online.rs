@@ -176,8 +176,12 @@ impl Online<'_> {
             Route::UploadReady(request_id, upload) if self.pending.contains_key(&request_id) => {
                 self.upload_ready(request_id, upload).await.map_err(lost)
             }
+            Route::Reply(request_id) if self.pending.contains_key(&request_id) => {
+                self.replied(request_id, message);
+                Ok(())
+            }
             Route::Signal => self.signal(&message).await.map_err(lost),
-            Route::Answer(..) | Route::UploadReady(..) | Route::Event => {
+            Route::Answer(..) | Route::UploadReady(..) | Route::Reply(_) | Route::Event => {
                 self.track_seat(&message).await.map_err(lost)?;
                 if let ServerMessage::ServerAccessChanged { access } = &message {
                     self.link.follow_access(*access);
@@ -274,6 +278,10 @@ impl Online<'_> {
             LinkCommand::BeginUpload { message, reply } => {
                 let request_id = self.connection.send(message).await?;
                 self.pending.insert(request_id, Pending::Upload(reply));
+            }
+            LinkCommand::Ask { message, reply } => {
+                let request_id = self.connection.send(message).await?;
+                self.pending.insert(request_id, Pending::Reply(reply));
             }
             #[cfg(feature = "share")]
             LinkCommand::Signal { message, sent } => {

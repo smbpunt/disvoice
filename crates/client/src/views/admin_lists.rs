@@ -100,11 +100,14 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         )
         .child(caption(AdminLabel::Channels.text(ctx.lang), t).mt(t.space.md))
         .child(new_channel(view, ctx, cx))
-        .children(
-            view.channels
-                .iter()
-                .map(|channel| channel_row(channel, ctx, cx)),
-        )
+        .children(view.channels.iter().map(|channel| {
+            let editor = view
+                .retention
+                .as_ref()
+                .filter(|editor| editor.channel == channel.id)
+                .map(|editor| super::admin_storage::retention_editor(editor, ctx));
+            channel_row(channel, ctx, cx).children(editor)
+        }))
 }
 
 fn category_row(category: &AdminCategoryView, ctx: &Ctx, cx: &App) -> Div {
@@ -248,8 +251,9 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
         .child(channel_settings(channel, ctx))
 }
 
-/// History (F57), access (F73), formatting (F199), files (F236) and, for a voice
-/// channel, the right to share the screen (F119), changed with a click.
+/// History (F57), access (F73), formatting (F199), files (F236), for a voice
+/// channel the right to share the screen (F119), changed with a click; and
+/// retention (F258), which opens its choice.
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
         chip(
@@ -267,6 +271,11 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         .child(setting("formatting", &channel.formatting))
         .child(setting("files", &channel.files))
         .children(channel.share.as_ref().map(|share| setting("share", share)))
+        .child(super::admin_storage::retention_chip(
+            channel.id,
+            &channel.retention,
+            ctx,
+        ))
 }
 
 fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {

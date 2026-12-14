@@ -18,6 +18,8 @@ pub enum AdminTab {
     Members,
     /// Server name and password.
     Server,
+    /// Storage, cleanups and quotas (F255 to F259).
+    Storage,
 }
 
 /// Category or channel targeted by an admin action.

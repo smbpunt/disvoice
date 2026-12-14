@@ -25,6 +25,8 @@ mod self_voice;
 mod share;
 mod share_faults;
 mod shortcuts;
+mod storage;
+mod storage_settings;
 mod transfer_driver;
 mod transfer_stops;
 mod transfers;

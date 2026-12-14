@@ -59,6 +59,13 @@ pub(crate) enum LinkCommand {
         message: ClientMessage,
         reply: oneshot::Sender<Result<disvoice_protocol::UploadId, RequestError>>,
     },
+    /// Send a request answered to its sender alone (`storage`,
+    /// `cleanup_plan`, `cleanup_applied`, `gifs`) and return that answer.
+    #[cfg_attr(not(feature = "share"), allow(dead_code, reason = "sent by `app`"))]
+    Ask {
+        message: ClientMessage,
+        reply: oneshot::Sender<Result<ServerMessage, RequestError>>,
+    },
     /// Send an offer of the `screen` session and return the identifier of
     /// its request: its response (`ack`, `error`, `sdp_answer`) arrives as
     /// an event, for the share chain.
@@ -258,6 +265,9 @@ impl Link {
                 let _ = reply.send(Err(RequestError::NotConnected));
             }
             Some(LinkCommand::BeginUpload { reply, .. }) => {
+                let _ = reply.send(Err(RequestError::NotConnected));
+            }
+            Some(LinkCommand::Ask { reply, .. }) => {
                 let _ = reply.send(Err(RequestError::NotConnected));
             }
             #[cfg(feature = "share")]

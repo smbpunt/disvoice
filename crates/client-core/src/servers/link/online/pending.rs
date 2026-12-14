@@ -3,7 +3,8 @@
 //! `set_self_voice` (F140) and voice signalling.
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, FileRequest, RequestId, ServerPassword, UploadId,
+    ChannelId, ClientMessage, ErrorCode, FileRequest, RequestId, ServerMessage, ServerPassword,
+    UploadId,
 };
 use tokio::sync::oneshot;
 
@@ -31,6 +32,10 @@ pub(super) enum Pending {
     /// `begin_upload`: answered by `upload_ready` with its upload, or
     /// refused; its `ack` alone settles nothing.
     Upload(oneshot::Sender<Result<UploadId, RequestError>>),
+    /// Request answered to its sender alone (`storage`, `cleanup_plan`,
+    /// `cleanup_applied`, `gifs`): settled by that answer or by a refusal,
+    /// whichever of the answer and the `ack` comes first.
+    Reply(oneshot::Sender<Result<ServerMessage, RequestError>>),
 }
 
 impl Pending {
@@ -59,7 +64,8 @@ impl Pending {
             | Self::Caller(_)
             | Self::PasswordSet { .. }
             | Self::Join(_)
-            | Self::Upload(_) => false,
+            | Self::Upload(_)
+            | Self::Reply(_) => false,
         }
     }
 }
@@ -91,6 +97,15 @@ impl Online<'_> {
                 Ok(())
             }
             (Some(Pending::Upload(reply)), Err(error)) => {
+                let _ = reply.send(Err(RequestError::Rejected(error)));
+                Ok(())
+            }
+            (Some(Pending::Reply(reply)), Ok(())) => {
+                // Its answer still to come.
+                self.pending.insert(request_id, Pending::Reply(reply));
+                Ok(())
+            }
+            (Some(Pending::Reply(reply)), Err(error)) => {
                 let _ = reply.send(Err(RequestError::Rejected(error)));
                 Ok(())
             }
@@ -134,6 +149,23 @@ impl Online<'_> {
             None => {}
         }
         Ok(())
+    }
+}
+
+impl Online<'_> {
+    /// Answer to one of our requests answered to their sender alone; an
+    /// answer nobody awaits any more is dropped.
+    pub(super) fn replied(&mut self, request_id: RequestId, message: ServerMessage) {
+        match self.pending.remove(&request_id) {
+            Some(Pending::Reply(reply)) => {
+                let _ = reply.send(Ok(message));
+            }
+            // Not a request of that kind: left where it was.
+            Some(other) => {
+                self.pending.insert(request_id, other);
+            }
+            None => {}
+        }
     }
 }
 

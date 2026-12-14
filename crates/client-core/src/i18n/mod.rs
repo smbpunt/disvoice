@@ -113,6 +113,12 @@ pub use files::{
     FilesLabel, FilesText, PictureLabel, TransferLabel, TransferText, TransferWhy, downloaded,
     position as picture_position, progress as file_progress, size as file_size,
 };
+#[cfg(feature = "share")]
+mod storage;
+#[cfg(feature = "share")]
+pub(crate) use storage::typed_size;
+#[cfg(feature = "share")]
+pub use storage::{Removed, StorageAction, StorageLabel, StorageText, amount as cleanup_amount};
 
 /// Langue de l'interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
