@@ -50,7 +50,7 @@ impl AppModel {
                 // ban read at connection is not an action (F134).
                 let live = self.slot(server).is_some_and(Slot::is_online);
                 self.status_changed(server, status);
-                self.reacting.forget_server(server);
+                self.reacting.status_changed(server, status);
                 match status {
                     ConnectionStatus::Stopped(reason) => {
                         self.voice_links.remove(&server);
