@@ -76,7 +76,7 @@ fn bar(harness: &Harness) -> SearchBarView {
 /// Results open in the right column.
 pub(super) fn shown(harness: &Harness) -> SearchView {
     match harness.server_view().side {
-        SideView::Search(search) => search,
+        SideView::Search(search) => *search,
         other => panic!("results expected, got {other:?}"),
     }
 }

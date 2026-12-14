@@ -10,12 +10,13 @@ use crate::state::ServerState;
 /// What the right column shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SideView {
-    /// Les membres en ligne, [`ServerView::members`](super::ServerView::members).
+    /// The online members, [`ServerView::members`](super::ServerView::members).
     Members,
     /// The list of pinned messages of the displayed chat.
     Pins(PinsView),
-    /// The results of a search in this server.
-    Search(SearchView),
+    /// The results of a search in this server. Boxed: much larger than
+    /// the other variants.
+    Search(Box<SearchView>),
 }
 
 /// Right column of the displayed server: the pinned list if it
@@ -30,7 +31,7 @@ pub(super) fn view(model: &AppModel, slot: &Slot, state: &ServerState) -> SideVi
     }
     match model.side.shown.search() {
         Some(panel) if panel.server() == slot.id => {
-            SideView::Search(search::list(model, panel, state))
+            SideView::Search(Box::new(search::list(model, panel, state)))
         }
         Some(_) | None => SideView::Members,
     }
