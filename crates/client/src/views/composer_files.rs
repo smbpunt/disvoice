@@ -3,18 +3,26 @@
 //! file and "Cancel", the files of the message being edited with
 //! "Remove". A paste of an image (F235) is caught here before the field.
 //! Every rule (right, count, size) lives in `client-core` and the server.
+//! The thumbnail of an image of the draft goes through the window's
+//! picture cache, like those of the thread: it leaves the cache once the
+//! file is removed or sent, as no draw asks for it any more.
 
 use disvoice_client_core::app::{
     Attachable, ComposerFilesView, DraftFileView, EditFileView, FilesIntent, Intent,
     OutgoingFileView, OutgoingView,
 };
+use std::collections::HashMap;
+
+use disvoice_client_core::app::{ChatView, PictureUse};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, ClickEvent, ClipboardEntry, Div, ExternalPaths, IntoElement, ParentElement as _,
-    PathPromptOptions, SharedString, Styled as _, Window, div, px, relative,
+    App, ClickEvent, ClipboardEntry, Div, ExternalPaths, IntoElement, ObjectFit,
+    ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window, div, px, relative,
 };
 
 use super::Ctx;
+use super::attachments::cache::{Source, SourceKind};
+use super::attachments::cached;
 use super::controls::chip;
 use crate::intents::Intents;
 use crate::keys::Paste;
@@ -24,6 +32,27 @@ use crate::theme::Theme;
 const BAR_HEIGHT: f32 = 4.0;
 /// Widest a file tile gets, its name truncated beyond.
 const TILE_MAX_WIDTH: f32 = 320.0;
+/// Side of the box of a draft image's thumbnail, which fits inside it.
+const THUMBNAIL_SIDE: f32 = 48.0;
+
+/// Key of the thumbnail of a draft file in the cache: draft identifiers
+/// are unique across servers and channels.
+fn thumbnail_key(file: &DraftFileView) -> SharedString {
+    SharedString::from(format!("disvoice-draft/{:?}", file.id))
+}
+
+/// The thumbnails of the draft's images, offered to the picture cache.
+pub(crate) fn sources(chat: &ChatView, sources: &mut HashMap<SharedString, Source>) {
+    for file in &chat.composer.files.draft {
+        if let Some(bytes) = &file.thumbnail {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Still(PictureUse::Thumbnail),
+            };
+            sources.insert(thumbnail_key(file), source);
+        }
+    }
+}
 
 /// "Attach" and the files around the composer; nothing when there are
 /// none and no right to attach.
@@ -117,11 +146,26 @@ pub(crate) fn on_paste(intents: Intents) -> impl Fn(&Paste, &mut Window, &mut Ap
     }
 }
 
-/// A file of the draft: name, size or "Preparing…", "Remove".
+/// A file of the draft: thumbnail of an image (F235), name, size or
+/// "Preparing…", "Remove".
 fn draft(file: &DraftFileView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let remove = Intent::Files(FilesIntent::Remove(file.id));
+    let thumbnail = file.thumbnail.as_ref().map(|_| {
+        div()
+            .size(px(THUMBNAIL_SIDE))
+            .flex_none()
+            .overflow_hidden()
+            .rounded(t.radius.sm)
+            .bg(t.color.field)
+            .child(cached(
+                thumbnail_key(file),
+                ctx.pictures,
+                ObjectFit::Contain,
+            ))
+    });
     tile(t)
+        .children(thumbnail)
         .child(label(&file.name, &file.detail, t))
         .child(chip(
             SharedString::from(format!("draft-file-{:?}", file.id)),

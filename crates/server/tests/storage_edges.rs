@@ -22,7 +22,7 @@ use storage_common::{
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n";
 
-/// F238: the same content carried by two messages stays on the disk when
+/// F256: the same content carried by two messages stays on the disk when
 /// one of them is cleaned; the other is still downloaded.
 #[tokio::test]
 async fn a_shared_content_stays_for_the_other_message() {

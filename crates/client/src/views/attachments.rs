@@ -78,8 +78,8 @@ pub(crate) fn cached(
 }
 
 /// The bytes of the pictures of a screen, offered to the cache: the
-/// thumbnails received, the GIF under the pointer, the image of the
-/// viewer.
+/// thumbnails received or of the draft, the GIF under the pointer, the
+/// image of the viewer.
 pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let mut sources = HashMap::new();
     gif_sources(view, &mut sources);
@@ -89,6 +89,7 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let Some(chat) = server.chat() else {
         return sources;
     };
+    super::composer_files::sources(chat, &mut sources);
     let pictures = chat
         .messages
         .iter()

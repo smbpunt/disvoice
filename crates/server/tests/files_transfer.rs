@@ -104,7 +104,7 @@ async fn an_image_needs_its_thumbnail() {
     server.shutdown().await;
 }
 
-/// F231: without a token, with an unknown one or with the token of a closed
+/// F230: without a token, with an unknown one or with the token of a closed
 /// session: `401`.
 #[tokio::test]
 async fn a_request_needs_the_token_of_an_open_session() {

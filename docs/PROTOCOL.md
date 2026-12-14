@@ -2,12 +2,13 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **6** (`PROTOCOL_VERSION`, V1.6). Un client en version 5 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. Ce qu'ajoute la version 6 (fichiers, banque de GIF, stockage) est décrit dans « V1.6 — prévu (protocole 6) », jusqu'à sa fusion dans le corps du document (T88). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **6** (`PROTOCOL_VERSION`, V1.6). Un client en version 5 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
 - **Signalisation et chat** : un WebSocket sur TLS, sur le port TCP du serveur (7443 par défaut). URL `wss://hôte:port/` ; le chemin est ignoré.
 - **Audio** : WebRTC (Opus 48 kHz, trames de 20 ms) sur le port UDP du serveur (7444 par défaut). La négociation SDP passe par le WebSocket (voir « Vocal »). Chaque participant a jusqu'à deux sessions WebRTC sur ce même port : la session `voice` et la session `screen` des partages d'écran (voir « Partage d'écran »).
+- **Fichiers** : en HTTPS sur ce même port TCP et la même connexion TLS, jamais dans le WebSocket (voir « Fichiers »). Aucun port n'est ajouté (F229).
 - **TLS** : certificat auto-signé généré au premier démarrage du serveur. Le client ne vérifie pas d'autorité de certification : il épingle l'empreinte SHA-256 du certificat (64 caractères hexadécimaux, affichée dans les logs du serveur) à la première connexion et refuse toute connexion si elle change, comme SSH. Les signatures de la poignée de main TLS restent vérifiées.
 - **Trames** : uniquement des trames texte contenant un objet JSON. Taille maximale d'un message WebSocket : 64 Kio (`MAX_FRAME_BYTES`) ; au-delà, la connexion est fermée. Une trame binaire ou illisible reçoit l'erreur `malformed_message`.
 - **Cadence** (anti-inondation) : après `welcome`, une session peut envoyer 40 trames d'affilée, puis 10 par seconde. Au-delà, le serveur traite ses trames en retard, sans erreur ; chaque requête reçoit toujours sa réponse, et les diffusions destinées à cette session attendent pendant ce temps. Côté audio, le serveur relaie au plus 60 trames par seconde d'un participant (rafale de 50) et ignore le surplus.
@@ -78,6 +79,24 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `OwnReaction` | chaîne | `"reacted"` ou `"none"` : le demandeur a-t-il mis cet emoji (F206) |
 | `ReactionChange` | chaîne | `"added"` ou `"removed"` |
 | `ReactionCount` | entier | 0 à 2³²−1 : nombre de personnes sous un emoji. 0 ne se voit que dans `reaction_changed` (la pastille disparaît) et dans `reactors.total` |
+| `FileId`, `UploadId` | entier | strictement positif, attribué par le serveur |
+| `FileToken` | chaîne | 32 octets aléatoires, 43 caractères base64url sans remplissage ; propre à la session WebSocket (F230) |
+| `FileName` | chaîne | 1 à 255 caractères, une ligne, sans `/`, `\`, ni caractère de contrôle, sans espace au début ni à la fin, différent de `.` et `..`. Les séparateurs de ligne (U+2028, U+2029) et les contrôles bidirectionnels (U+202A à U+202E, U+2066 à U+2069) sont aussi refusés : ils permettent un nom trompeur |
+| `FileSize` | entier | taille en octets, 1 à 1 073 741 824 (1 Gio) |
+| `MaxFileSize` | entier | taille maximale d'un fichier en octets, 1 048 576 (1 Mio) à 1 073 741 824 (1 Gio) (F259) |
+| `QuotaBytes` | entier | quota en octets, au moins 1 ; « aucun quota » s'écrit `null`, jamais 0 |
+| `ThumbnailSize` | entier | taille en octets, 1 à 262 144 (256 Kio) |
+| `PixelSize` | entier | 1 à 32 767 |
+| `ImageFormat` | chaîne | `"png"`, `"jpeg"`, `"webp"` ou `"gif"` (F239) |
+| `FilePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F236) |
+| `Retention` | chaîne | `"forever"` (par défaut), `"days_7"`, `"days_30"`, `"days_90"` ou `"days_365"` (F258) |
+| `GifLibraryState` | chaîne | `"enabled"` (par défaut) ou `"disabled"` (F252) |
+| `GifId` | chaîne | identifiant opaque d'un GIF proposé, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -`, propre à sa source ; jamais un `FileId` (F254) |
+| `GifCursor` | chaîne | curseur opaque de pagination, 1 à 256 caractères parmi `A-Z a-z 0-9 _ -` |
+| `GifName` | chaîne | 1 à 64 caractères, une ligne, sans espace au début ni à la fin |
+| `QuotaScope` | chaîne | `"server"` ou `"member"` (F259) |
+| `Days` | entier | 1 à 3 650 |
+| `Percent` | entier | 0 à 100 |
 
 Types composés :
 
@@ -86,22 +105,33 @@ Types composés :
 - **`BanExpiry`** : `{"kind": "permanent"}` ou `{"kind": "until", "at": <Timestamp>}`.
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
 - **`CategoryInfo`** : `{"id", "name", "position"}`.
-- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>, "formatting": <ChannelFormatting>}`. `formatting` vaut pour un canal texte comme pour le chat d'un canal vocal.
+- **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>, "formatting": <ChannelFormatting>, "files": <FilePolicy>, "keep_files": <Retention>, "keep_messages": <Retention>}`. `formatting`, `files` et la rétention valent pour un canal texte comme pour le chat d'un canal vocal.
 - **`OnlineUser`** : `{"user_id", "nickname", "role"}`.
 - **`VoiceState`** : `{"user_id", "channel_id", "server_mute": <ServerMute>, "self_voice": <SelfVoice>}` (F12, F109, F140).
 - **`UnreadCount`** : `{"channel_id", "count", "mentions", "everyone_mentions", "replies"}` (F35). Parmi les non-lus, `mentions` compte ceux qui mentionnent la session par `@pseudo` (F115), `everyone_mentions` ceux qui portent `@tous` (F116, F152) et `replies` ceux qui répondent à un message de la session sans la mentionner (F215). Un message compte dans un seul des trois, dans cet ordre de priorité.
 - **`MentionSet`** : `{"kind": "users", "users": [<UserId>…]}` (0 à 50 utilisateurs, sans doublon, par identifiant croissant) ou `{"kind": "everyone"}` (F112, F114).
-- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>, "reply" (null = pas une réponse, sinon <Reply>), "pin": <PinState>}` (F31, F33, F112, F211, F219). `mentions` et `reply` sont calculés par le serveur. Il ne porte pas les réactions.
-- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody>}` ou `{"state": "unavailable"}`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
+- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>, "reply" (null = pas une réponse, sinon <Reply>), "pin": <PinState>, "attachments": [<Attachment>…]}` (F31, F33, F112, F211, F219). `body` est un `MessageBody`, ou `null` seulement s'il y a au moins un fichier (F30) ; `attachments` en porte 0 à 5, sans doublon, dans l'ordre d'envoi. Une trame qui porte un message sans texte ni fichier est invalide. `mentions` et `reply` sont calculés par le serveur. Il ne porte pas les réactions.
+- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody> | null, "attachment": <FileName> | null}` ou `{"state": "unavailable"}`. `attachment` est le nom du premier fichier du message cité (F193) ; au moins l'un des deux n'est pas `null`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
 - **`MessageReaction`** : `{"message_id", "emoji": <Emoji>, "count": <ReactionCount>, "own": <OwnReaction>}`, `count` d'au moins 1. Propre au demandeur : n'existe que dans `history`.
 - **`Reactor`** : `{"user_id", "nickname"}`.
 - **`HistoryAnchor`** (F214) : `{"kind": "latest"}`, `{"kind": "before", "message_id"}`, `{"kind": "after", "message_id"}` ou `{"kind": "around", "message_id"}`.
 - **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`.
 - **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}` (F120).
 - **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
-- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>}`. Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
+- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>, "file_limits": <FileLimits>, "gif_library": <GifLibraryState>, "storage_alert": <StorageAlert>}` (`storage_alert` vaut `none` pour un membre). Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
+- **`FileKind`** : `{"type": "file"}` ou `{"type": "image", "format": <ImageFormat>, "width": <PixelSize>, "height": <PixelSize>}`. Déclaré par le client qui envoie ; le serveur le garde et le rend tel quel, sans ouvrir le fichier. Un client ne s'y fie que pour réserver la place d'une miniature.
+- **`Attachment`** : `{"id": <FileId>, "name": <FileName>, "size": <FileSize>, "kind": <FileKind>}`. Une image a toujours une miniature, un autre fichier jamais.
+- **`UploadTarget`** : `{"kind": "channel", "channel_id"}` (pièce jointe d'un futur message de ce canal) ou `{"kind": "gif_library"}` (import par un admin, F251).
+- **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. `thumbnail_size` est donné si et seulement si `kind` est une image.
+- **`FileLimits`** : `{"max_file_bytes": <MaxFileSize>}`.
+- **`GifItem`** : `{"id": <GifId>, "name": <GifName>, "size": <FileSize>, "width": <PixelSize>, "height": <PixelSize>}`.
+- **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null}` (au moins un des deux à 80 ou plus, F260).
+- **`ChannelStorage`** : `{"channel_id", "messages", "files", "bytes"}`.
+- **`StoredFile`** : `{"file_id", "channel_id", "message_id", "name", "size", "author_nickname", "created_at"}`.
+- **`CleanupTarget`** (F256, F258) : `{"kind": "channel_messages", "channel_id"}`, `{"kind": "channel_files", "channel_id"}`, `{"kind": "files_older_than", "days": <Days>}`, `{"kind": "file", "file_id"}` ou `{"kind": "retention", "channel_id", "keep_files": <Retention>, "keep_messages": <Retention>}` (ce que ces réglages retireraient tout de suite ; seulement pour `plan_cleanup`).
+- **`CleanupCount`** : `{"messages", "files", "bytes"}`.
 
-Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »).
+Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »). Version 6 : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `STORAGE_ALERT_PERCENT = 80` (F260), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
 
 ## Connexion et authentification
 
@@ -129,7 +159,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 5,
+{"request_id": 1, "type": "auth", "protocol_version": 6,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02"}
 ```
@@ -139,11 +169,14 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 5, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 6, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
-{"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>}
+{"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>,
+ "file_token": "q3Vh…Xw8"}
 ```
+
+`file_token` (`FileToken`) est le jeton des requêtes de fichier de cette session (F230, voir « Fichiers »).
 
 ## Jeton admin du premier démarrage (F42)
 
@@ -184,6 +217,13 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Épingler, désépingler | non | oui |
 | Chercher dans ce qu'on peut lire | oui | oui |
 | Régler la mise en forme d'un canal | non | oui |
+| Envoyer un fichier ou un GIF dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
+| Télécharger le fichier d'un message qu'on peut lire | oui | oui |
+| Retirer un fichier de son message / du message d'un autre | oui / non | oui / non (il supprime le message, ou nettoie) |
+| Lire la banque de GIF | oui | oui |
+| Importer, renommer, retirer un GIF ; activer la banque | non | oui |
+| Régler fichiers, rétention, quotas | non | oui |
+| Voir le stockage, nettoyer | non | oui |
 
 Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit.
 
@@ -221,7 +261,7 @@ Canaux à plat, rangés dans des catégories ou hors catégorie ; pas de sous-ca
 | `create_channel` | `category_id` (null = hors catégorie), `name`, `channel_type` | canal ajouté en dernière position ; un canal vocal prend le débit par défaut du serveur |
 | `rename_channel` | `channel_id`, `name` | |
 | `move_channel` | `channel_id`, `category_id`, `position` | déplacement éventuel vers une autre catégorie |
-| `delete_channel` | `channel_id` | supprime aussi son historique ; les présents dans un canal vocal supprimé le quittent (`voice_left`, `deleted`) |
+| `delete_channel` | `channel_id` | supprime aussi son historique et ses fichiers ; les présents dans un canal vocal supprimé le quittent (`voice_left`, `deleted`) |
 | `set_channel_bitrate` | `channel_id`, `bitrate` | canal vocal seulement (sinon `invalid_state`), F26 |
 | `set_channel_history` | `channel_id`, `history` | historique complet ou depuis l'arrivée (F53, F57) |
 | `set_channel_audience` | `channel_id`, `audience` | réserve le canal aux admins ou le rend à tous (F73) ; voir « Canal réservé aux admins » |
@@ -289,9 +329,9 @@ Canaux vocaux et texte ont chacun leur chat. Messages de 2000 caractères au plu
 
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
-| C → S | `send_message` | `channel_id`, `body`, `reply_to` (`MessageId` ou `null`, omis = `null`) | envoie un message, en réponse à `reply_to` s'il est donné (F211) |
-| C → S | `edit_message` | `message_id`, `body` | modifie son message (F33) ; message d'un autre : `forbidden`. Une réponse modifiée répond toujours au même message |
-| C → S | `delete_message` | `message_id` | supprime son message, ou n'importe lequel pour un admin (F33, F34) ; ses réactions et son épingle partent avec lui |
+| C → S | `send_message` | `channel_id`, `body` (`null` ou omis s'il y a des fichiers), `reply_to` (`MessageId` ou `null`, omis = `null`), `attachments` (`[<UploadId>…]`, omis = aucun) | envoie un message, en réponse à `reply_to` s'il est donné (F211), avec les fichiers déjà envoyés (voir « Fichiers ») |
+| C → S | `edit_message` | `message_id`, `body` (obligatoire, `null` compris), `remove_attachments` (`[<FileId>…]`, omis = aucun) | modifie son message (F33) et peut en retirer des fichiers (F238) ; message d'un autre : `forbidden`. Une réponse modifiée répond toujours au même message |
+| C → S | `delete_message` | `message_id` | supprime son message, ou n'importe lequel pour un admin (F33, F34) ; ses réactions, son épingle et ses fichiers partent avec lui |
 | C → S | `fetch_history` | `channel_id`, `anchor: HistoryAnchor` | demande une page de 50 messages au plus, placée par son ancre (F32, F214, voir « Historique autour d'un message ») |
 | C → S | `mark_read` | `channel_id`, `message_id` | dernier message lu, pour les non-lus (F35) |
 | S → C | `message_created` | `message: ChatMessage` | diffusé à ceux qui peuvent le lire, auteur compris (F35) |
@@ -417,6 +457,147 @@ Règles :
 - **Suite** : `before` prend l'identifiant du plus ancien message reçu ; il n'est qu'une borne et n'a pas besoin d'exister. Rien n'est gardé côté serveur entre deux pages : les droits sont relus à chaque page.
 - La recherche ne diffuse rien et ne marque rien comme lu.
 
+## Fichiers (F229 à F247)
+
+Deux règles valent pour tous les fichiers :
+
+- les octets d'un fichier ne passent jamais par le WebSocket : il porte les demandes, typées et vérifiées comme les autres, et le HTTP ne porte que des octets ;
+- toute réponse de la version 6 faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
+
+### Transport HTTP (F229, F230)
+
+Sur le port TCP du serveur, après la poignée de main TLS, le serveur lit chaque requête de la connexion : une demande de passage en WebSocket ouvre la session décrite plus haut, toute autre requête est une requête de fichier. Une connexion peut porter plusieurs requêtes de fichier ; un refus la ferme (`Connection: close`) ; sans requête pendant 10 s, elle est fermée. HTTP/1.1 seulement.
+
+| Requête | Corps | Réponse |
+| --- | --- | --- |
+| `PUT /uploads/<UploadId>` | les octets du fichier, `Content-Length` obligatoire et égal à la taille annoncée | `204` |
+| `PUT /uploads/<UploadId>/thumbnail` | les octets de la miniature, `Content-Length` égal à `thumbnail_size` | `204` |
+| `GET /files/<FileId>` | | `200`, les octets du fichier |
+| `GET /files/<FileId>/thumbnail` | | `200`, les octets de la miniature |
+| `GET /gifs/<GifId>` | | `200`, les octets du GIF |
+| `GET /gifs/<GifId>/thumbnail` | | `200`, les octets de sa miniature |
+
+Règles :
+
+- **Jeton** : chaque requête porte `Authorization: Bearer <FileToken>`. Jeton absent, inconnu ou d'une session fermée : `401`. Le jeton ne se met jamais dans l'adresse. Une requête au jeton refusé compte comme un échec dans la limite par IP.
+- **Droits** : relus à chaque requête, par `rights`, pour l'utilisateur de la session. `GET /files/…` : `404` pour un fichier inconnu comme pour le fichier d'un message que la session ne peut pas lire (F232). `PUT /uploads/…` : `404` si l'envoi n'est pas celui de cette session. `GET /gifs/…` : `404` si la banque est désactivée ou le GIF inconnu.
+- **Réponses** : `Content-Length`, `Content-Type: application/octet-stream`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, quel que soit le fichier : un navigateur ne l'afficherait pas. Pas de requêtes partielles (`Range` ignoré).
+- **Refus** : `400` requête illisible, ou demande de passage en WebSocket qui n'est pas un `GET`, sans `Sec-WebSocket-Key` ou sans version 13 ; `404` chemin inconnu ; `405` autre méthode ; `409` partie déjà reçue ; `411` sans `Content-Length` ; `413` longueur différente de la taille annoncée ; `429` adresse bloquée par la limite par IP ; `431` en-tête de plus de 8 Kio ou de plus de 32 lignes ; `503` trop de transferts à la fois pour cette session (4). Le corps d'un refus est vide, et un refus ferme la connexion : la raison d'un refus d'envoyer a déjà été donnée sur le WebSocket par `begin_upload`.
+- **Délais** : 10 s pour l'en-tête, 30 s sans un octet de corps ; au-delà la connexion est fermée et un envoi en cours est abandonné (ce qui a été reçu est effacé, la partie peut être renvoyée).
+- **Au fil de l'eau** : le serveur écrit le corps sur le disque à mesure qu'il arrive, en calculant son SHA-256, et ne garde jamais un fichier entier en mémoire. Les six premiers octets servent à reconnaître un GIF (`GIF87a`, `GIF89a`) ; rien d'autre n'est lu.
+
+Précisions :
+
+- une adresse bloquée par la limite par IP reçoit `429` (corps vide) à une requête de fichier, et toujours `too_many_attempts` sur son WebSocket ;
+- un corps coupé (connexion fermée, 30 s sans octet, `cancel_upload`, session fermée) ferme la connexion sans réponse ; ce qui a été reçu est effacé et la partie peut être renvoyée ;
+- un téléchargement est coupé (connexion fermée) quand sa session se ferme ou quand le client ne prend aucun octet pendant 30 s ;
+- un corps plus long que son `Content-Length` ne se voit pas comme tel : les octets en trop sont lus comme la requête suivante (`400` le plus souvent) ; la partie reçue garde exactement la taille annoncée ;
+- `PUT` d'une partie en cours de réception par une autre connexion : `409`, comme une partie déjà reçue ; `PUT /uploads/<id>/thumbnail` d'un envoi qui n'est pas une image : `404` ;
+- ordre des vérifications : passage en WebSocket (servi même pour une adresse bloquée, qui reçoit alors `too_many_attempts`), adresse bloquée (`429`), chemin (`404`, `405`), jeton (`401`, compté comme un échec pour la limite par IP), place parmi les 4 transferts (`503`), puis pour un `PUT` : `Content-Length` (`411`), envoi de la session et non expiré (`404`), partie déjà reçue ou en cours (`409`), longueur annoncée (`413`).
+
+### Envoi d'un fichier (F233 à F239)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `begin_upload` | `target: <UploadTarget>`, `file: <UploadSpec>` | demande à envoyer un fichier |
+| S → C | `upload_ready` | `request_id`, `upload_id` | réponse, juste après l'`ack` : le client peut envoyer les octets par HTTP |
+| C → S | `cancel_upload` | `upload_id` | abandonne un envoi ; ce qui a été reçu est effacé. Envoi inconnu : accepté sans effet |
+| C → S | `send_message` | `attachments: [<UploadId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` s'il y en a | les envois deviennent les fichiers du message, dans cet ordre (voir « Chat ») |
+| C → S | `edit_message` | `remove_attachments: [<FileId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` | retire des fichiers du message (F238) |
+
+Règles :
+
+- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; invité du vocal d'un canal réservé, qui ne lit pas son chat, `forbidden` ; `FilePolicy` et rôle, sinon `files_not_allowed` ; `gif_library` : admin, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif`), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
+- **Un envoi est complet** quand le fichier, et sa miniature s'il en a une, sont reçus à la bonne longueur. Il est effacé s'il n'est joint à rien dans les 10 minutes, si la session se ferme, ou par `cancel_upload`. Les 10 minutes comptent depuis son `begin_upload` et sont relues à l'usage : passé ce délai, l'envoi est inconnu (`unknown_upload`, `404` pour un `PUT`), qu'il ait été balayé ou non ; les envois expirés sont effacés à chaque `begin_upload` et toutes les minutes ; aucun envoi ne survit à un arrêt du serveur.
+- **`send_message`** avec `attachments` vérifie dans l'ordre le canal et le message cité (`not_found`), le droit d'envoyer des fichiers, relu (`files_not_allowed`), puis chaque envoi : complet, de cette session et de ce canal (`unknown_upload`, `upload_incomplete`). Le message et ses fichiers sont écrits dans une seule transaction. Un message sans texte ni fichier : `malformed_message`. Dans `send_message`, `body` omis vaut `null` ; dans `edit_message`, le champ `body` est obligatoire, même à `null`.
+- **`edit_message`** : un fichier qui n'est pas de ce message : `not_found`. Retirer tous les fichiers d'un message dont le texte est ou devient `null` : `invalid_state`. Les fichiers retirés sont effacés du disque avant la réponse. `message_edited` porte les fichiers restants.
+- **GIF** (F249) : un envoi annoncé comme une image `gif` et dont le fichier commence par la signature d'un GIF, joint à un message d'un canal en `audience: "everyone"`, entre dans la banque si elle est activée, s'il n'y est pas déjà et s'il n'en a pas été retiré (voir « Banque de GIF »).
+- **Recherche** (F245) : les noms des fichiers d'un message sont indexés avec son texte ; `text::matches` s'applique au texte suivi des noms.
+- `message_created`, `message_edited`, `history`, `pins` et `search_results` portent `attachments`. `message_deleted` vaut pour les fichiers du message.
+- Un fichier connu de la base mais absent du disque répond `404`, avec une ligne d'erreur dans les journaux du serveur.
+
+### Réglages des fichiers et du stockage (F236, F252, F258, F259)
+
+Réservés aux admins (`forbidden` sinon).
+
+| Sens | Message | Champs | Effet |
+| --- | --- | --- | --- |
+| C → S | `set_channel_files` | `channel_id`, `files: <FilePolicy>` | `layout_changed` |
+| C → S | `set_channel_retention` | `channel_id`, `keep_files: <Retention>`, `keep_messages: <Retention>` | `layout_changed` ; la rétention s'applique aussitôt (voir « Stockage et nettoyage ») |
+| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null` | `file_limits_changed` diffusé à tous |
+| C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
+| S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
+| S → C | `gif_library_changed` | `state` | remplace `gif_library` du `welcome` |
+
+`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas ne sont envoyés qu'aux admins, dans `storage`. Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
+
+Fichier de configuration (`config_version` reste à 2, tous ces champs sont facultatifs) : par canal, `files = "everyone" | "admins" | "nobody"`, `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` ; une section `[storage]` avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
+
+## Banque de GIF (F248 à F254)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `fetch_gifs` | `query: <SearchQuery> | null`, `cursor: <GifCursor> | null` | une page de GIF : les plus envoyés si `query` est `null`, sinon ceux dont le nom correspond (règle de `text::matches`) |
+| S → C | `gifs` | `request_id`, `items: [<GifItem>…]`, `next: <GifCursor> | null` | réponse, juste après l'`ack` : 24 GIF au plus ; `next` à `null` quand il n'y en a plus |
+| C → S | `send_gif` | `channel_id`, `gif_id`, `reply_to` (`MessageId` ou `null`) | envoie ce GIF dans le canal : un message sans texte, dont le GIF est la pièce jointe (F250) |
+| C → S | `import_gif` | `upload_id`, `name: <GifName>` | admin : fait entrer dans la banque un envoi complet de cible `gif_library` (F251) |
+| C → S | `rename_gif` | `gif_id`, `name` | admin |
+| C → S | `remove_gif` | `gif_id` | admin ; les messages déjà envoyés gardent leur fichier |
+
+Règles :
+
+- Banque désactivée : `fetch_gifs`, `send_gif` et `import_gif` répondent `gif_library_disabled` ; `rename_gif` et `remove_gif` restent permis.
+- `send_gif` suit `send_message` : mêmes droits (`files_not_allowed`), mêmes quotas (le GIF compte dans le quota du membre), même `message_created`. GIF inconnu : `not_found`. Le message porte un `Attachment` ordinaire, avec son propre `FileId` : rien n'y dit qu'il vient de la banque. Chaque envoi d'un GIF de la banque dans un canal ouvert à tous compte pour « les plus envoyés ».
+- `GifId` et `GifCursor` sont opaques : le client les renvoie tels quels et n'en déduit rien. Un curseur périmé ou illisible : `malformed_message`.
+- `import_gif` d'un fichier déjà dans la banque : accepté, le GIF existant garde son nom. Un GIF importé après avoir été retiré y rentre.
+- Rien n'est diffusé quand le contenu de la banque change : le client redemande une page à l'ouverture de l'onglet.
+
+Précisions :
+
+- un fichier entre seul dans la banque quand il est envoyé dans un canal ouvert à tous, banque activée, annoncé comme une image `gif` (miniature et dimensions comprises) et que ses six premiers octets sont `GIF87a` ou `GIF89a` ; le serveur ne lit rien d'autre du fichier. Un vrai GIF annoncé comme `file` ou comme une autre image n'entre pas ; un faux GIF annoncé `gif` est accepté dans le message mais n'entre pas. Son nom est celui du fichier sans la dernière extension (`.gif` seul reste `.gif`), coupé à la longueur d'un nom ;
+- « les plus envoyés » : chaque GIF envoyé dans un canal ouvert à tous, banque activée, compte un envoi, qu'il vienne d'un envoi de fichier ou de `send_gif` ; un même GIF plusieurs fois dans un message compte une fois ; rien de ce qui part dans un canal réservé ne compte ; le premier envoi d'un contenu nouveau compte 1, un import compte 0. Un GIF retiré ne compte plus et ne rentre pas seul ; réimporté, il reprend son identifiant et son compte, avec le nouveau nom. Les recherches sont triées de la même façon. Égalité : ordre de l'identifiant ;
+- les pages se suivent par la place du dernier GIF rendu : un GIF ajouté ou retiré entre deux pages ne fait ni doublon ni trou ; un GIF dont le compte monte entre deux pages peut être sauté. Le curseur d'une liste (les plus envoyés, ou une recherche donnée) ne vaut que pour elle : ailleurs, `malformed_message`, comme un curseur forgé dont le compte dépasse 2^63 − 1. Une recherche sans mot utilisable rend une page vide ;
+- `GifId` : 32 caractères hexadécimaux tirés au hasard à l'entrée du GIF ; rien n'y dépend du contenu, de son `FileId` ni de son rang ;
+- `send_gif` : banque activée (`gif_library_disabled`), puis GIF de la banque (`not_found`), puis les vérifications de `send_message` (canal, droit de fichiers, réponse) ; l'état de la banque et la présence du GIF sont relus dans la transaction de l'envoi : un `send_gif` qui suit un `set_gif_library` ou un `remove_gif` validé est refusé. Le fichier est déjà sur le disque : ni taille maximale ni envois en attente ; le quota total ne le refuse que si le disque le dépasse déjà, le quota par membre compte sa taille. La pièce jointe s'appelle `<nom>.gif` ;
+- `begin_upload` de cible `gif_library` : droits (`forbidden`), banque activée (`gif_library_disabled`), image annoncée `gif` (`not_a_gif`), puis taille, envois en attente et quota total ; il ne compte pas dans le quota par membre. Il n'est utilisable que par `import_gif`, qui vérifie dans l'ordre droits, banque activée, envoi (`unknown_upload`, `upload_incomplete`), puis signature (`not_a_gif`, l'envoi reste en attente) ;
+- `rename_gif` et `remove_gif` d'un GIF inconnu ou retiré : `not_found`. `set_gif_library` (admin) diffuse `gif_library_changed` à tous, même sans changement ;
+- routes `/gifs/` : mêmes règles que `/files/` (jeton, limite par IP, 4 transferts, coupure) ; `404` pour un GIF inconnu, retiré, ou toute la banque quand elle est désactivée.
+
+## Stockage et nettoyage (F255 à F260)
+
+Réservé aux admins (`forbidden` sinon).
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `fetch_storage` | | demande la vue du stockage |
+| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
+| C → S | `plan_cleanup` | `target: <CleanupTarget>` | demande ce que ce nettoyage retirerait, sans rien toucher |
+| S → C | `cleanup_plan` | `request_id`, `target`, `count: <CleanupCount>` | réponse |
+| C → S | `apply_cleanup` | `target`, `deletions: <DeletionPolicy>` | fait le nettoyage ; `deletions: "refuse"` : `deletions_not_allowed` ; cible `retention` : `malformed_message` |
+| S → C | `cleanup_applied` | `request_id`, `target`, `count` | réponse : ce qui est réellement parti |
+| S → C | `history_reset` | `channel_id` | à ceux qui voient le canal : des messages ou des fichiers en ont été retirés en nombre ; le client recharge ce qu'il affiche du canal, épinglés et résultats compris |
+| S → C | `storage_alert` | `alert: <StorageAlert>` | aux admins connectés, quand l'alerte change (F260) |
+
+Règles :
+
+- **Ce qui part** : `channel_messages` retire tous les messages du canal, épinglés compris, et leurs fichiers, après une sauvegarde de la base (F257). `channel_files`, `files_older_than` et `file` retirent des fichiers et laissent les messages, sauf un message sans texte qui perd son dernier fichier (F247). L'âge d'un fichier est celui de son message.
+- **Diffusion** : un seul message touché donne `message_edited` (sans changer `edited_at`) ou `message_deleted` ; plusieurs dans un canal donnent un `history_reset` pour ce canal. Les non-lus sont recalculés et envoyés par `view_refreshed` à ceux dont le compte change.
+- **Rétention** (F258) : au démarrage, puis toutes les heures, et aussitôt après un changement de réglage, le serveur retire d'un canal les messages plus vieux que `keep_messages` et les fichiers des messages plus vieux que `keep_files`. Un message épinglé et ses fichiers sont épargnés. Mêmes diffusions qu'un nettoyage. Une ligne dans les journaux par passe qui retire quelque chose.
+- **Quotas** (F259) : `storage_quota_reached` porte `scope`. Le quota total compte les octets sur le disque (fichiers, miniatures, banque) ; le quota par membre compte la taille des fichiers de ses messages, que le disque les partage ou non. Un admin n'a pas de quota par membre.
+- **Alerte** (F260) : calculée après chaque écriture ou suppression de fichier, après un `set_storage_limits` et à chaque passe de rétention. `disk` est la part occupée du disque qui porte le dossier de données.
+- Le contenu de la banque de GIF n'est touché par aucun nettoyage (F253).
+
+Précisions :
+
+- ordre des vérifications d'un `begin_upload` : taille maximale (`file_too_large`), envois en attente (`too_many_uploads`), quota total (`scope: "server"`, fichier et miniature), quota par membre (`scope: "member"`, fichier seul) ; une limite atteinte exactement est acceptée. Les envois en attente comptent : pour le quota total, ce qui n'en est pas encore reçu ; pour le quota par membre, leur taille annoncée. Le contrôle se fait dans la transaction qui réserve l'envoi : deux envois simultanés ne dépassent pas un quota ;
+- `apply_cleanup` : droits (`forbidden`), puis `deletions: "refuse"` (`deletions_not_allowed`, quel que soit ce que la cible retirerait), puis existence de la cible (`not_found`). Le serveur recalcule ce qui part au moment de l'appliquer : `cleanup_applied` dit ce qui est réellement parti, qui peut différer d'un `cleanup_plan` plus ancien (le protocole n'a pas de jeton de plan) ;
+- la sauvegarde de la base n'est faite que si `channel_messages` retire réellement au moins un message ; une rétention raccourcie par le fichier qui retire des messages ou des fichiers est une suppression du plan (`deletions_not_allowed` sans `allow`) et passe par la même sauvegarde ;
+- un message retiré par un nettoyage (rétention comprise) ne laisse pas de `view_refreshed` aux sessions dont le compte de non-lus ne change pas ;
+- `storage_alert` part aux admins connectés à chaque changement de sa valeur (une part qui passe de 80 à 81 % compte ; la ligne des journaux, elle, n'est écrite que quand le seuil est franchi, dans un sens ou dans l'autre), et dans `welcome` (`none` pour un membre). La part est arrondie à l'entier inférieur et plafonnée à 100. Sur un système où la place du disque ne se lit pas, `disk_free_bytes` et `disk_total_bytes` valent `0` et `disk` est absent de l'alerte ;
+- `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. Un contenu partagé par la banque et des messages ne quitte le disque qu'avec sa dernière référence ;
+- les passes de rétention tournent une à la fois dans une seule tâche ; `set_channel_retention` et une configuration qui change une rétention demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 1000 messages, une transaction chacune ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
+- une diffusion qui échoue après le nettoyage est journalisée, les autres partent, et `cleanup_applied` dit ce qui est parti.
+
 ## Modération vocale (F108–F111)
 
 Réservé aux admins (`forbidden` sinon). Personne ne se vise soi-même (`forbidden`) : une cible coupée ne lève pas sa coupure, même admin.
@@ -525,7 +706,7 @@ Règles :
 - **Révision** : `base_revision` est la révision reçue dans `config`. Si l'état a changé depuis, `plan_config` et `apply_config` répondent `config_conflict` avec la révision courante, avant toute écriture.
 - **TOML refusé** (`invalid_config`, avec la ligne quand elle est connue) : syntaxe, champ inconnu, valeur hors bornes, `config_version` absent ou différent de 2, champ `password`, identifiant inconnu ou en double, type d'un canal existant changé, dernier admin retiré, section `[network]` différente de celle du serveur (elle ne se change que dans le fichier sur le serveur, au redémarrage).
 - **Suppressions** (F89) : avec `deletions: "refuse"`, un plan dont un changement est `delete` (canal et son historique, catégorie, admin, bannissement) répond `deletions_not_allowed` et rien n'est appliqué.
-- **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
+- **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique et ses fichiers. La sauvegarde de F84 copie la base, pas les fichiers. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
 - **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
 - **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
 - **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
@@ -563,182 +744,6 @@ Règles :
 | `share_limit_reached` | | le canal porte déjà 3 partages d'écran (F118) |
 | `reaction_limit_reached` | | le message porte déjà 5 emojis différents (F209) |
 | `pin_limit_reached` | | le canal porte déjà 50 messages épinglés (F217) |
-| `internal` | | erreur interne du serveur (détails dans ses logs) |
-
-Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
-
-## V1.6 — prévu (protocole 6)
-
-Version **6** (`PROTOCOL_VERSION`, V1.6, F229 à F262). Un client en version 5 reçoit `unsupported_version`. Cette section décrit ce que la version 6 ajoute ; elle sera fondue dans le corps du document par la recette (T88). Tant que la tâche du serveur qui sert un message n'est pas livrée, il répond `invalid_state` (voir « Ordre de livraison »).
-
-Deux règles valent pour toute la version 6 :
-
-- les octets d'un fichier ne passent jamais par le WebSocket : il porte les demandes, typées et vérifiées comme les autres, et le HTTP ne porte que des octets ;
-- toute réponse nouvelle faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
-
-### Types ajoutés
-
-| Type | JSON | Règle |
-| --- | --- | --- |
-| `FileId`, `UploadId` | entier | strictement positif, attribué par le serveur |
-| `FileToken` | chaîne | 32 octets aléatoires, 43 caractères base64url sans remplissage ; propre à la session WebSocket (F230) |
-| `FileName` | chaîne | 1 à 255 caractères, une ligne, sans `/`, `\`, ni caractère de contrôle, sans espace au début ni à la fin, différent de `.` et `..`. Les séparateurs de ligne (U+2028, U+2029) et les contrôles bidirectionnels (U+202A à U+202E, U+2066 à U+2069) sont aussi refusés : ils permettent un nom trompeur |
-| `FileSize` | entier | taille en octets, 1 à 1 073 741 824 (1 Gio) |
-| `MaxFileSize` | entier | taille maximale d'un fichier en octets, 1 048 576 (1 Mio) à 1 073 741 824 (1 Gio) (F259) |
-| `QuotaBytes` | entier | quota en octets, au moins 1 ; « aucun quota » s'écrit `null`, jamais 0 |
-| `ThumbnailSize` | entier | taille en octets, 1 à 262 144 (256 Kio) |
-| `PixelSize` | entier | 1 à 32 767 |
-| `ImageFormat` | chaîne | `"png"`, `"jpeg"`, `"webp"` ou `"gif"` (F239) |
-| `FilePolicy` | chaîne | `"everyone"` (par défaut), `"admins"` ou `"nobody"` (F236) |
-| `Retention` | chaîne | `"forever"` (par défaut), `"days_7"`, `"days_30"`, `"days_90"` ou `"days_365"` (F258) |
-| `GifLibraryState` | chaîne | `"enabled"` (par défaut) ou `"disabled"` (F252) |
-| `GifId` | chaîne | identifiant opaque d'un GIF proposé, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -`, propre à sa source ; jamais un `FileId` (F254) |
-| `GifCursor` | chaîne | curseur opaque de pagination, 1 à 256 caractères parmi `A-Z a-z 0-9 _ -` |
-| `GifName` | chaîne | 1 à 64 caractères, une ligne, sans espace au début ni à la fin |
-| `QuotaScope` | chaîne | `"server"` ou `"member"` (F259) |
-| `Days` | entier | 1 à 3 650 |
-| `Percent` | entier | 0 à 100 |
-
-Types composés :
-
-- **`FileKind`** : `{"type": "file"}` ou `{"type": "image", "format": <ImageFormat>, "width": <PixelSize>, "height": <PixelSize>}`. Déclaré par le client qui envoie ; le serveur le garde et le rend tel quel, sans ouvrir le fichier. Un client ne s'y fie que pour réserver la place d'une miniature.
-- **`Attachment`** : `{"id": <FileId>, "name": <FileName>, "size": <FileSize>, "kind": <FileKind>}`. Une image a toujours une miniature, un autre fichier jamais.
-- **`ChatMessage`** gagne `attachments: [<Attachment>…]` (0 à 5, sans doublon, dans l'ordre d'envoi), et `body` devient `<MessageBody>` ou `null` : `null` seulement s'il y a au moins un fichier (F30). Une trame qui porte un message sans texte ni fichier est invalide.
-- **`Reply`** (`available`) : `body` devient `<MessageBody>` ou `null`, et gagne `attachment: <FileName> | null`, le nom du premier fichier du message cité (F193) ; au moins l'un des deux n'est pas `null`.
-- **`ChannelInfo`** gagne `files: <FilePolicy>`, `keep_files: <Retention>` et `keep_messages: <Retention>`.
-- **`UploadTarget`** : `{"kind": "channel", "channel_id"}` (pièce jointe d'un futur message de ce canal) ou `{"kind": "gif_library"}` (import par un admin, F251).
-- **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. `thumbnail_size` est donné si et seulement si `kind` est une image.
-- **`FileLimits`** : `{"max_file_bytes": <MaxFileSize>}`.
-- **`GifItem`** : `{"id": <GifId>, "name": <GifName>, "size": <FileSize>, "width": <PixelSize>, "height": <PixelSize>}`.
-- **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null}` (au moins un des deux à 80 ou plus, F260).
-- **`ChannelStorage`** : `{"channel_id", "messages", "files", "bytes"}`.
-- **`StoredFile`** : `{"file_id", "channel_id", "message_id", "name", "size", "author_nickname", "created_at"}`.
-- **`CleanupTarget`** (F256, F258) : `{"kind": "channel_messages", "channel_id"}`, `{"kind": "channel_files", "channel_id"}`, `{"kind": "files_older_than", "days": <Days>}`, `{"kind": "file", "file_id"}` ou `{"kind": "retention", "channel_id", "keep_files": <Retention>, "keep_messages": <Retention>}` (ce que ces réglages retireraient tout de suite ; seulement pour `plan_cleanup`).
-- **`CleanupCount`** : `{"messages", "files", "bytes"}`.
-- **`ServerSnapshot`** gagne `file_limits: <FileLimits>`, `gif_library: <GifLibraryState>` et `storage_alert: <StorageAlert>` (`none` pour un membre).
-
-`welcome` gagne `file_token: <FileToken>`.
-
-Constantes : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `STORAGE_ALERT_PERCENT = 80` (F260), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
-
-### Transport HTTP (F229, F230)
-
-Sur le port TCP du serveur, après la poignée de main TLS, le serveur lit l'en-tête de la première requête : une demande de passage en WebSocket ouvre la session décrite plus haut, toute autre requête est une requête de fichier. HTTP/1.1 seulement.
-
-| Requête | Corps | Réponse |
-| --- | --- | --- |
-| `PUT /uploads/<UploadId>` | les octets du fichier, `Content-Length` obligatoire et égal à la taille annoncée | `204` |
-| `PUT /uploads/<UploadId>/thumbnail` | les octets de la miniature, `Content-Length` égal à `thumbnail_size` | `204` |
-| `GET /files/<FileId>` | | `200`, les octets du fichier |
-| `GET /files/<FileId>/thumbnail` | | `200`, les octets de la miniature |
-| `GET /gifs/<GifId>` | | `200`, les octets du GIF |
-| `GET /gifs/<GifId>/thumbnail` | | `200`, les octets de sa miniature |
-
-Règles :
-
-- **Jeton** : chaque requête porte `Authorization: Bearer <FileToken>`. Jeton absent, inconnu ou d'une session fermée : `401`. Le jeton ne se met jamais dans l'adresse. Une requête au jeton refusé compte comme un échec dans la limite par IP.
-- **Droits** : relus à chaque requête, par `rights`, pour l'utilisateur de la session. `GET /files/…` : `404` pour un fichier inconnu comme pour le fichier d'un message que la session ne peut pas lire (F232). `PUT /uploads/…` : `404` si l'envoi n'est pas celui de cette session. `GET /gifs/…` : `404` si la banque est désactivée ou le GIF inconnu.
-- **Réponses** : `Content-Length`, `Content-Type: application/octet-stream`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, quel que soit le fichier : un navigateur ne l'afficherait pas. Pas de requêtes partielles (`Range` ignoré).
-- **Refus** : `400` requête illisible, `404` chemin inconnu, `405` autre méthode, `409` partie déjà reçue, `411` sans `Content-Length`, `413` longueur différente de la taille annoncée, `431` en-tête de plus de 8 Kio, `503` trop de transferts à la fois pour cette session (4). Le corps d'un refus est vide : la raison d'un refus d'envoyer a déjà été donnée sur le WebSocket par `begin_upload`.
-- **Délais** : 10 s pour l'en-tête, 30 s sans un octet de corps ; au-delà la connexion est fermée et un envoi en cours est abandonné (ce qui a été reçu est effacé, la partie peut être renvoyée).
-- **Au fil de l'eau** : le serveur écrit le corps sur le disque à mesure qu'il arrive, en calculant son SHA-256, et ne garde jamais un fichier entier en mémoire. Les six premiers octets servent à reconnaître un GIF (`GIF87a`, `GIF89a`) ; rien d'autre n'est lu.
-
-### Envoi d'un fichier (F233 à F239)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `begin_upload` | `target: <UploadTarget>`, `file: <UploadSpec>` | demande à envoyer un fichier |
-| S → C | `upload_ready` | `request_id`, `upload_id` | réponse, juste après l'`ack` : le client peut envoyer les octets par HTTP |
-| C → S | `cancel_upload` | `upload_id` | abandonne un envoi ; ce qui a été reçu est effacé. Envoi inconnu : accepté sans effet |
-| C → S | `send_message` | gagne `attachments: [<UploadId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` s'il y en a | les envois deviennent les fichiers du message, dans cet ordre |
-| C → S | `edit_message` | gagne `remove_attachments: [<FileId>…]` (0 à 5, sans doublon, omis = aucun) ; `body` peut être `null` | retire des fichiers du message (F238) |
-
-Règles :
-
-- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; `FilePolicy` et rôle, sinon `files_not_allowed` ; `gif_library` : admin, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif`), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
-- **Un envoi est complet** quand le fichier, et sa miniature s'il en a une, sont reçus à la bonne longueur. Il est effacé s'il n'est joint à rien dans les 10 minutes, si la session se ferme, ou par `cancel_upload`.
-- **`send_message`** avec `attachments` : chaque envoi doit être complet, de cette session et de ce canal (`unknown_upload`, `upload_incomplete`). Le droit d'envoyer des fichiers est relu (`files_not_allowed`). Le message et ses fichiers sont écrits dans une seule transaction. Un message sans texte ni fichier : `malformed_message`.
-- **`edit_message`** : un fichier qui n'est pas de ce message : `not_found`. Retirer tous les fichiers d'un message dont le texte est ou devient `null` : `invalid_state`. Les fichiers retirés sont effacés du disque avant la réponse. `message_edited` porte les fichiers restants.
-- **GIF** (F249) : un envoi dont le fichier commence par la signature d'un GIF, joint à un message d'un canal en `audience: "everyone"`, entre dans la banque si elle est activée, s'il n'y est pas déjà et s'il n'en a pas été retiré.
-- **Recherche** (F245) : les noms des fichiers d'un message sont indexés avec son texte ; `text::matches` s'applique au texte suivi des noms.
-- `message_created`, `message_edited`, `history`, `pins` et `search_results` portent `attachments`. `message_deleted` vaut pour les fichiers du message.
-
-### Réglages (F236, F252, F258, F259)
-
-Réservés aux admins (`forbidden` sinon).
-
-| Sens | Message | Champs | Effet |
-| --- | --- | --- | --- |
-| C → S | `set_channel_files` | `channel_id`, `files: <FilePolicy>` | `layout_changed` |
-| C → S | `set_channel_retention` | `channel_id`, `keep_files: <Retention>`, `keep_messages: <Retention>` | `layout_changed` ; la rétention s'applique aussitôt (voir « Nettoyage ») |
-| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null` | `file_limits_changed` diffusé à tous |
-| C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
-| S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
-| S → C | `gif_library_changed` | `state` | remplace `gif_library` du `welcome` |
-
-`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas ne sont envoyés qu'aux admins, dans `storage`.
-
-Fichier de configuration (`config_version` reste à 2, tous ces champs sont facultatifs) : par canal, `files = "everyone" | "admins" | "nobody"`, `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` ; une section `[storage]` avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun), `gif_library = "enabled" | "disabled"`. Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
-
-### Banque de GIF (F248 à F254)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `fetch_gifs` | `query: <SearchQuery> | null`, `cursor: <GifCursor> | null` | une page de GIF : les plus envoyés si `query` est `null`, sinon ceux dont le nom correspond (règle de `text::matches`) |
-| S → C | `gifs` | `request_id`, `items: [<GifItem>…]`, `next: <GifCursor> | null` | réponse, juste après l'`ack` : 24 GIF au plus ; `next` à `null` quand il n'y en a plus |
-| C → S | `send_gif` | `channel_id`, `gif_id`, `reply_to` (`MessageId` ou `null`) | envoie ce GIF dans le canal : un message sans texte, dont le GIF est la pièce jointe (F250) |
-| C → S | `import_gif` | `upload_id`, `name: <GifName>` | admin : fait entrer dans la banque un envoi complet de cible `gif_library` (F251) |
-| C → S | `rename_gif` | `gif_id`, `name` | admin |
-| C → S | `remove_gif` | `gif_id` | admin ; les messages déjà envoyés gardent leur fichier |
-
-Règles :
-
-- Banque désactivée : `fetch_gifs`, `send_gif` et `import_gif` répondent `gif_library_disabled` ; `rename_gif` et `remove_gif` restent permis.
-- `send_gif` suit `send_message` : mêmes droits (`files_not_allowed`), mêmes quotas (le GIF compte dans le quota du membre), même `message_created`. GIF inconnu : `not_found`. Le message porte un `Attachment` ordinaire, avec son propre `FileId` : rien n'y dit qu'il vient de la banque. Chaque envoi d'un GIF de la banque dans un canal ouvert à tous compte pour « les plus envoyés ».
-- `GifId` et `GifCursor` sont opaques : le client les renvoie tels quels et n'en déduit rien. Un curseur périmé ou illisible : `malformed_message`.
-- `import_gif` d'un fichier déjà dans la banque : accepté, le GIF existant garde son nom. Un GIF importé après avoir été retiré y rentre.
-- Rien n'est diffusé quand le contenu de la banque change : le client redemande une page à l'ouverture de l'onglet.
-
-### Stockage et nettoyage (F255 à F260)
-
-Réservé aux admins (`forbidden` sinon).
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `fetch_storage` | | demande la vue du stockage |
-| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
-| C → S | `plan_cleanup` | `target: <CleanupTarget>` | demande ce que ce nettoyage retirerait, sans rien toucher |
-| S → C | `cleanup_plan` | `request_id`, `target`, `count: <CleanupCount>` | réponse |
-| C → S | `apply_cleanup` | `target`, `deletions: <DeletionPolicy>` | fait le nettoyage ; `deletions: "refuse"` : `deletions_not_allowed` ; cible `retention` : `malformed_message` |
-| S → C | `cleanup_applied` | `request_id`, `target`, `count` | réponse : ce qui est réellement parti |
-| S → C | `history_reset` | `channel_id` | à ceux qui voient le canal : des messages ou des fichiers en ont été retirés en nombre ; le client recharge ce qu'il affiche du canal, épinglés et résultats compris |
-| S → C | `storage_alert` | `alert: <StorageAlert>` | aux admins connectés, quand l'alerte change (F260) |
-
-Règles :
-
-- **Ce qui part** : `channel_messages` retire tous les messages du canal, épinglés compris, et leurs fichiers, après une sauvegarde de la base (F257). `channel_files`, `files_older_than` et `file` retirent des fichiers et laissent les messages, sauf un message sans texte qui perd son dernier fichier (F247). L'âge d'un fichier est celui de son message.
-- **Diffusion** : un seul message touché donne `message_edited` (sans changer `edited_at`) ou `message_deleted` ; plusieurs dans un canal donnent un `history_reset` pour ce canal. Les non-lus sont recalculés et envoyés par `view_refreshed` à ceux dont le compte change.
-- **Rétention** (F258) : au démarrage, puis toutes les heures, et aussitôt après un changement de réglage, le serveur retire d'un canal les messages plus vieux que `keep_messages` et les fichiers des messages plus vieux que `keep_files`. Un message épinglé et ses fichiers sont épargnés. Mêmes diffusions qu'un nettoyage. Une ligne dans les journaux par passe qui retire quelque chose.
-- **Quotas** (F259) : `storage_quota_reached` porte `scope`. Le quota total compte les octets sur le disque (fichiers, miniatures, banque) ; le quota par membre compte la taille des fichiers de ses messages, que le disque les partage ou non. Un admin n'a pas de quota par membre.
-- **Alerte** (F260) : calculée après chaque écriture ou suppression de fichier et à chaque passe de rétention. `disk` est la part occupée du disque qui porte le dossier de données.
-- Le contenu de la banque de GIF n'est touché par aucun nettoyage (F253).
-
-### Droits ajoutés
-
-| Action | Membre | Admin |
-| --- | --- | --- |
-| Envoyer un fichier ou un GIF dans un canal « tout le monde » / « admins » / « personne » | oui / non / non | oui / oui / non |
-| Télécharger le fichier d'un message qu'on peut lire | oui | oui |
-| Retirer un fichier de son message / du message d'un autre | oui / non | oui / non (il supprime le message, ou nettoie) |
-| Lire la banque de GIF | oui | oui |
-| Importer, renommer, retirer un GIF ; activer la banque | non | oui |
-| Régler fichiers, rétention, quotas | non | oui |
-| Voir le stockage, nettoyer | non | oui |
-
-### Erreurs ajoutées
-
-| `code` | Champs | Sens |
-| --- | --- | --- |
 | `files_not_allowed` | | le canal n'accepte pas de fichier de cet utilisateur (F236) |
 | `file_too_large` | `max_bytes: <MaxFileSize>` | fichier au-dessus de la taille maximale (F234) |
 | `storage_quota_reached` | `scope: <QuotaScope>` | quota total ou quota du membre atteint (F259) |
@@ -747,44 +752,15 @@ Règles :
 | `upload_incomplete` | | le fichier ou sa miniature n'est pas encore reçu en entier |
 | `gif_library_disabled` | | la banque de GIF est désactivée (F252) |
 | `not_a_gif` | | le fichier importé n'est pas un GIF (F251) |
+| `internal` | | erreur interne du serveur (détails dans ses logs) |
 
-### Ordre de livraison
-
-- **T77** (fait) : version 6 ; tous les types, messages et erreurs de cette section sont dans `crates/protocol`. Le serveur rend `file_token`, `file_limits`, `gif_library` (`enabled`), `storage_alert` (`none`), `attachments` (toujours vide) et les champs de `ChannelInfo` à leur valeur par défaut ; toutes les requêtes nouvelles répondent `invalid_state`, comme `send_message` avec des `attachments` et `edit_message` avec des `remove_attachments` ou un `body` à `null`. Les clients ignorent les nouveaux messages du serveur et n'envoient aucune requête nouvelle.
-- **T78** (fait) : transport HTTP, `begin_upload` (cible `channel`), `cancel_upload`, pièces jointes de `send_message` et `edit_message`, téléchargements, `set_channel_files` (avec le champ `files` du fichier), taille maximale par défaut (10 Mio, pas encore réglable), noms de fichiers dans la recherche, migration `0009`. La cible `gif_library` de `begin_upload` répond `invalid_state` jusqu'à T82, et la signature GIF n'est pas encore lue. Précisions :
-  - une adresse bloquée par la limite par IP reçoit `429` (corps vide) à une requête de fichier, et toujours `too_many_attempts` sur son WebSocket ;
-  - les 10 minutes d'un envoi comptent depuis son `begin_upload` et sont relues à l'usage : passé ce délai, l'envoi est inconnu (`unknown_upload`, `404` pour un `PUT`), qu'il ait été balayé ou non ; les envois expirés sont effacés à chaque `begin_upload` et toutes les minutes ; aucun envoi ne survit à un arrêt du serveur ;
-  - un corps coupé (connexion fermée, 30 s sans octet, `cancel_upload`, session fermée) ferme la connexion sans réponse ; ce qui a été reçu est effacé et la partie peut être renvoyée ;
-  - un téléchargement est coupé (connexion fermée) quand sa session se ferme ou quand le client ne prend aucun octet pendant 30 s ;
-  - un corps plus long que son `Content-Length` ne se voit pas comme tel : les octets en trop sont lus comme la requête suivante (`400` le plus souvent) ; la partie reçue garde exactement la taille annoncée ;
-  - `PUT` d'une partie en cours de réception par une autre connexion : `409`, comme une partie déjà reçue ; `PUT /uploads/<id>/thumbnail` d'un envoi qui n'est pas une image : `404` ;
-  - ordre des vérifications : chemin (`404`, `405`), jeton (`401`, compté comme un échec pour la limite par IP), place parmi les 4 transferts (`503`), puis pour un `PUT` : `Content-Length` (`411`), envoi de la session et non expiré (`404`), partie déjà reçue ou en cours (`409`), longueur annoncée (`413`).
-- **T80** (fait) : `set_channel_retention`, `set_storage_limits`, quotas, `fetch_storage`, nettoyages, rétention, alerte, migration `0010`, champs `keep_files` et `keep_messages` des canaux et section `[storage]` du fichier (`max_file_mb`, `total_quota_mb`, `member_quota_mb`, en Mio, entiers ou décimaux exacts). Précisions :
-  - ordre des vérifications d'un `begin_upload` : taille maximale (`file_too_large`), envois en attente (`too_many_uploads`), quota total (`scope: "server"`, fichier et miniature), quota par membre (`scope: "member"`, fichier seul) ; une limite atteinte exactement est acceptée. Les envois en attente comptent : pour le quota total, ce qui n'en est pas encore reçu ; pour le quota par membre, leur taille annoncée. Le contrôle se fait dans la transaction qui réserve l'envoi : deux envois simultanés ne dépassent pas un quota ;
-  - `apply_cleanup` : droits (`forbidden`), puis `deletions: "refuse"` (`deletions_not_allowed`, quel que soit ce que la cible retirerait), puis existence de la cible (`not_found`). Le serveur recalcule ce qui part au moment de l'appliquer : `cleanup_applied` dit ce qui est réellement parti, qui peut différer d'un `cleanup_plan` plus ancien (le protocole n'a pas de jeton de plan) ;
-  - la sauvegarde de la base n'est faite que si `channel_messages` retire réellement au moins un message ; une rétention raccourcie par le fichier qui retire des messages ou des fichiers est une suppression du plan (`deletions_not_allowed` sans `allow`) et passe par la même sauvegarde ;
-  - un message retiré par un nettoyage (rétention comprise) ne laisse pas de `view_refreshed` aux sessions dont le compte de non-lus ne change pas ;
-  - `storage_alert` part aux admins connectés à chaque changement de sa valeur (une part qui passe de 80 à 81 % compte ; la ligne des journaux, elle, n'est écrite que quand le seuil est franchi, dans un sens ou dans l'autre), et dans `welcome` (`none` pour un membre). La part est arrondie à l'entier inférieur et plafonnée à 100. Sur un système où la place du disque ne se lit pas, `disk_free_bytes` et `disk_total_bytes` valent `0` et `disk` est absent de l'alerte ;
-  - `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` vaut `0` jusqu'à T82.
-  - un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus) ;
-  - les passes de rétention tournent une à la fois dans une seule tâche ; `set_channel_retention` et une configuration qui change une rétention demandent une passe, qui suit l'`ack` (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 1000 messages, une transaction chacune ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
-  - une diffusion qui échoue après le nettoyage est journalisée, les autres partent, et `cleanup_applied` dit ce qui est parti.
-- **T82** (fait) : banque de GIF (`fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library`, cible `gif_library` de `begin_upload`, routes `/gifs/`, `gif_library_bytes` de `storage`, clé `gif_library` de `[storage]`), migration `0011`. Précisions :
-  - un fichier entre seul dans la banque quand il est envoyé dans un canal ouvert à tous, banque activée, annoncé comme une image `gif` (miniature et dimensions comprises) et que ses six premiers octets sont `GIF87a` ou `GIF89a` ; le serveur ne lit rien d'autre du fichier. Un vrai GIF annoncé comme `file` ou comme une autre image n'entre pas ; un faux GIF annoncé `gif` est accepté dans le message mais n'entre pas. Son nom est celui du fichier sans la dernière extension (`.gif` seul reste `.gif`), coupé à la longueur d'un nom ;
-  - « les plus envoyés » : chaque GIF envoyé dans un canal ouvert à tous, banque activée, compte un envoi, qu'il vienne d'un envoi de fichier ou de `send_gif` ; un même GIF plusieurs fois dans un message compte une fois ; rien de ce qui part dans un canal réservé ne compte ; le premier envoi d'un contenu nouveau compte 1, un import compte 0. Un GIF retiré ne compte plus et ne rentre pas seul ; réimporté, il reprend son identifiant et son compte, avec le nouveau nom. Les recherches sont triées de la même façon. Égalité : ordre de l'identifiant ;
-  - les pages se suivent par la place du dernier GIF rendu : un GIF ajouté ou retiré entre deux pages ne fait ni doublon ni trou ; un GIF dont le compte monte entre deux pages peut être sauté. Le curseur d'une liste (les plus envoyés, ou une recherche donnée) ne vaut que pour elle : ailleurs, `malformed_message`, comme un curseur forgé dont le compte dépasse 2^63 − 1. Une recherche sans mot utilisable rend une page vide ;
-  - `GifId` : 32 caractères hexadécimaux tirés au hasard à l'entrée du GIF ; rien n'y dépend du contenu, de son `FileId` ni de son rang ;
-  - `send_gif` : banque activée (`gif_library_disabled`), puis GIF de la banque (`not_found`), puis les vérifications de `send_message` (canal, droit de fichiers, réponse) ; l'état de la banque et la présence du GIF sont relus dans la transaction de l'envoi : un `send_gif` qui suit un `set_gif_library` ou un `remove_gif` validé est refusé. Le fichier est déjà sur le disque : ni taille maximale ni envois en attente ; le quota total ne le refuse que si le disque le dépasse déjà, le quota par membre compte sa taille. La pièce jointe s'appelle `<nom>.gif` ;
-  - `begin_upload` de cible `gif_library` : droits (`forbidden`), banque activée (`gif_library_disabled`), image annoncée `gif` (`not_a_gif`), puis taille, envois en attente et quota total ; il ne compte pas dans le quota par membre. Il n'est utilisable que par `import_gif`, qui vérifie dans l'ordre droits, banque activée, envoi (`unknown_upload`, `upload_incomplete`), puis signature (`not_a_gif`, l'envoi reste en attente) ;
-  - `rename_gif` et `remove_gif` d'un GIF inconnu ou retiré : `not_found`. `set_gif_library` (admin) diffuse `gif_library_changed` à tous, même sans changement ; le fichier de configuration l'écrit (`gif_library`, toujours présent dans un fichier rendu) ;
-  - routes `/gifs/` : mêmes règles que `/files/` (jeton, limite par IP, 4 transferts, coupure) ; `404` pour un GIF inconnu, retiré, ou toute la banque quand elle est désactivée ;
-  - `storage` : `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. Un contenu partagé par la banque et des messages ne quitte le disque qu'avec sa dernière référence.
+Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 5, V1.5) est implémenté par le serveur : connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche.
+Le protocole ci-dessus (version 6, V1.6) est implémenté par le serveur : fichiers (transport HTTP, envois, pièces jointes, téléchargements), banque de GIF, stockage, nettoyages, rétention, quotas et alerte (migrations `0009` à `0011`) ; connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. En V1.6, `client-core` envoie toutes les requêtes du protocole 6 et suit tous ses messages (T81, T83 à T85), et ses transferts de fichiers sont derrière sa feature `files`. Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche ; ils ne transfèrent aucun fichier. Le MCP et le bot envoient `fetch_storage`, `plan_cleanup` et `apply_cleanup` (T86) ; le bot lit les noms des fichiers d'un message.
 
-Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3 et V1.5 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole).
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3, V1.5 et V1.6 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole). Pour la version 6, ce qui n'a pas de test contre un vrai serveur est listé dans la recette V1.6.
 
 Historique des versions :
 
@@ -805,6 +781,12 @@ Historique des versions :
 - **V1.5, T68** : `client-core` envoie `send_message.reply_to`, suit `ChatMessage.reply` (la ligne du message cité suit `message_edited` et `message_deleted` du message cité pour les messages chargés ; au rechargement, la variante envoyée par le serveur fait foi) et `UnreadCount.replies` ; le bot, le MCP et la ligne de commande envoient toujours `reply_to` à `null`.
 - **V1.5, T69** : `client-core` envoie `search_messages` (une seule à la fois, `search_results` ne portant pas de numéro de demande) et suit `search_results` ; le bot, le MCP et la ligne de commande n'envoient toujours pas de recherche.
 - **V1.5, T70** : la section « V1.5 — prévu (protocole 5) » est fondue dans le corps du document, sans changement de sens ; ses limites connues sont dans « Limites connues (V1.5) ».
+- **V1.6, T77** : version 6 ; tous les types, messages et erreurs des fichiers, de la banque de GIF et du stockage sont dans `crates/protocol`. Le serveur rend `file_token`, `file_limits`, `gif_library` (`enabled`), `storage_alert` (`none`), `attachments` (toujours vide) et les champs de `ChannelInfo` à leur valeur par défaut ; toutes les requêtes nouvelles répondent `invalid_state`. À ce stade, les clients ignorent les nouveaux messages du serveur et n'envoient aucune requête nouvelle.
+- **V1.6, T78** : transport HTTP, `begin_upload` (cible `channel`), `cancel_upload`, pièces jointes de `send_message` et `edit_message`, téléchargements, `set_channel_files` (avec le champ `files` du fichier), taille maximale par défaut (10 Mio, pas encore réglable), noms de fichiers dans la recherche, migration `0009`.
+- **V1.6, T80** : `set_channel_retention`, `set_storage_limits`, quotas, `fetch_storage`, nettoyages, rétention, alerte, migration `0010`, champs `keep_files` et `keep_messages` des canaux et section `[storage]` du fichier.
+- **V1.6, T82** : banque de GIF (`fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library`, cible `gif_library` de `begin_upload`, routes `/gifs/`, `gif_library_bytes` de `storage`, clé `gif_library` de `[storage]`), migration `0011`. Plus aucune requête ne répond `invalid_state` en attendant sa tâche.
+- **V1.6, T81, T83 à T86** : `client-core` envoie et suit tout le protocole 6 (T81 envois et téléchargements, T83 miniatures et visionneuse, T84 banque de GIF, T85 stockage) ; le MCP et le bot, le stockage et les nettoyages (T86).
+- **V1.6, T88** : la section « V1.6 — prévu (protocole 6) » est fondue dans le corps du document ; corrections faites à cette occasion d'après le code (exemples en version 6, lecture de chaque requête d'une connexion, refus `429` et `431`, ordre des vérifications HTTP et de `send_message`, refus de l'invité par `begin_upload`, entrée d'un GIF annoncé `gif`, alerte recalculée après `set_storage_limits`, passe de rétention lancée avant l'`ack`) ; ses limites connues sont dans « Limites connues (V1.6) ».
 
 Limites connues de la V1 :
 
@@ -853,3 +835,11 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - **Réponses comptées à la connexion** (T60, T68) : le client ne sait pas lesquelles des réponses comptées dans `welcome` visaient un message supprimé ensuite ; sa pastille peut rester trop haute jusqu'à ce qu'il lise le canal ou se reconnecte.
 - **`pins` et `search_results` sans numéro de demande** (T67, T69) : une page ne dit pas à quelle demande elle répond (seulement son canal pour `pins`). Le client n'a donc qu'une recherche en route à la fois et tient ses demandes d'épinglés en file ; une page mal rattachée peut être montrée un instant avant d'être redemandée. Un identifiant de demande lèverait la contrainte : changement de protocole, non fait.
 - **Durée de la recherche** (T57, T64) : la recherche tourne sur le fil unique de la base. Un mot très fréquent qui n'existe que dans des canaux que le demandeur ne lit pas est le pire cas : toutes ses correspondances sont lues puis écartées par les droits (environ 23 ms par page sur un million de messages, contre 2 à 3 ms pour un mot rare, aller-retour compris ; mesures de T70). Ce temps de réponse laisse deviner qu'un mot est très employé dans des canaux illisibles, sans rien dire de leurs messages.
+
+## Limites connues (V1.6)
+
+- **Plan de nettoyage périmé** (T80) : `apply_cleanup` ne porte pas le compte attendu. Ce qui arrive entre `cleanup_plan` et `apply_cleanup` part aussi ; l'admin ne l'apprend que par `cleanup_applied`.
+- **Pages de la banque de GIF** (T82) : un GIF dont le compte d'envois monte entre deux pages peut être sauté. Le curseur n'est pas chiffré : il laisse lire un compte d'envois, jamais un `FileId`.
+- **Banque désactivée** (T82) : `fetch_gifs` est refusé à tous, admins compris, et `/gifs/` répond `404` : un admin ne peut ni lister ni voir ce qu'il retirerait (à trancher par Bastien, [v1.6/decisions.md](v1.6/decisions.md)).
+- **Jeton refusé = tentative ratée** (T78) : au 6ᵉ jeton refusé en une minute, l'adresse est bloquée 60 s, WebSocket compris. Un client doit arrêter ses transferts dès que sa session tombe.
+- **Dimensions et format d'une image** : annoncés par le client qui envoie, jamais vérifiés par le serveur, qui ne décode rien.

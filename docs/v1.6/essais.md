@@ -4,16 +4,12 @@ Partie V1.6 de [ESSAIS.md](../ESSAIS.md).
 
 ## 10. V1.6
 
-Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remplit tâche après tâche.
+Une séance, à faire sur la V1.6 complète (`0.6.0-beta.1`). Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T87, ni par la recette (T88). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
 
 ### T74 — code en anglais
 
 - [ ] **T74.1** — Lancer le serveur sur un dossier de données vide : le jeton admin s'affiche dans les journaux, maintenant en anglais (« one-time admin token: … »), et il marche dans le client.
 - [ ] **T74.2** — Sous Windows, lancer le client : il démarre, et un partage d'écran regardé s'affiche (le code Windows traduit n'a été compilé que par la CI).
-
-### T76 — transport des fichiers
-
-- [ ] **T76.1** — Construire l'image Docker du serveur avec la dépendance `hyper` (`docker build -t disvoice .` puis `docker image inspect disvoice --format '{{.Size}}'`) : elle reste sous 50 Mo. À faire une fois T78 fusionnée.
 
 ### T75 — mémoire des images (prototype)
 
@@ -24,6 +20,15 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T75.5** — macOS : un vrai survol anime le GIF, et l'animation s'arrête quand la souris sort.
 - [ ] **T75.6** — macOS : mesure (a) refaite sur un écran externe à l'échelle 1 et à 60 Hz.
 
+### T76 — transport des fichiers
+
+- [ ] **T76.1** — Construire l'image Docker du serveur avec la dépendance `hyper` (`docker build -t disvoice .` puis `docker image inspect disvoice --format '{{.Size}}'`) : elle reste sous 50 Mo. À faire une fois T78 fusionnée. **Mesuré par T88 le 14/12/2026 sur le Mac (image arm64)** : 20 055 119 octets ; reste à refaire sur une machine x86_64 si tu veux le chiffre de l'image publiée.
+
+### T78 — transport des fichiers (serveur)
+
+- [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
+- [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.
+
 ### T79 — préparation des images
 
 À faire une fois T81 et T83 fusionnées (il faut l'envoi et l'affichage).
@@ -32,23 +37,11 @@ Rien ici n'est vérifié. Les cases « Revu » sont à Bastien. La liste se remp
 - [ ] **T79.2** — Joindre une image de 8 000 px de côté : mémoire du client avant, pendant la préparation et 3 s après (Moniteur d'activité).
 - [ ] **T79.3** — Joindre un WebP photo de quelques Mo : taille et format du fichier envoyé.
 
-### T78 — transport des fichiers (serveur)
-
-- [ ] **T78.1** — Envoyer puis télécharger un fichier proche de 10 Mo entre deux machines, sur un vrai réseau (à faire avec le client, après T81) : contenu identique, pas de coupure.
-- [ ] **T78.2** — Serveur derrière un proxy ou un pare-feu (si tu en utilises un) : le WebSocket et les fichiers passent tous deux par le même port.
-
 ### T80 — stockage (serveur)
 
 - [ ] **T80.1** — Poser un quota total petit, remplir à 80 % : la ligne d'alerte apparaît dans les journaux du serveur ; nettoyer : la ligne de levée apparaît. (Le bandeau du client vient avec T85.)
 - [ ] **T80.2** — Régler « messages gardés : 7 jours » dans le fichier de configuration d'un canal qui a de vieux messages : le plan annonce une suppression, refusée sans `allow_deletions`.
 - [ ] **T80.3** — Relire le fichier de configuration réécrit par le serveur : `keep_files`, `keep_messages` et `[storage]` y sont, lisibles.
-
-### T82 — banque de GIF (serveur)
-
-À faire après T84, depuis le client.
-
-- [ ] **T82.1** — Envoyer un GIF dans un canal ouvert : il apparaît dans l'onglet GIF, une seule fois même renvoyé. Dans un canal réservé : il n'y entre pas.
-- [ ] **T82.2** — Importer un gros GIF animé réel par un admin, le renommer, le retirer : les messages déjà envoyés l'affichent toujours.
 
 ### T81 — envoyer et télécharger (client)
 
@@ -62,6 +55,13 @@ Rien de T81 n'a été vu à l'écran.
 - [ ] **T81.6** — Réglage du dossier dans « Apparence » : « Choisir… » puis « Par défaut ».
 - [ ] **T81.7** — Canal réglé sur « Fichiers : personne » par un admin : « Joindre » disparaît chez un membre, un dépôt affiche le refus.
 - [ ] **T81.8** — Modifier un message : retirer un de ses fichiers ; retirer le dernier fichier d'un message sans texte affiche le refus.
+
+### T82 — banque de GIF (serveur)
+
+À faire après T84, depuis le client.
+
+- [ ] **T82.1** — Envoyer un GIF dans un canal ouvert : il apparaît dans l'onglet GIF, une seule fois même renvoyé. Dans un canal réservé : il n'y entre pas.
+- [ ] **T82.2** — Importer un gros GIF animé réel par un admin, le renommer, le retirer : les messages déjà envoyés l'affichent toujours.
 
 ### T83 — miniatures, cartes, visionneuse (client)
 
@@ -124,3 +124,217 @@ Rien de T87 n'a été vu à l'écran : le Mac ne compile pas ce code.
 - [ ] **T87.6** — RS7 : « Plein écran » depuis la vue d'appel : le partage occupe tout l'écran, devant la fenêtre principale ; Échap en sort. **Si rien ne se passe**, relever dans le journal du client les lignes « full-screen window » (requested, opened, activated, placed, refused, not shown) et les joindre.
 - [ ] **T87.7** — RS7 : « Plein écran » depuis la fenêtre à part posée sur un second écran : le plein écran se fait sur cet écran ; Échap et Alt+F4 ramènent au même endroit.
 - [ ] **T87.8** — macOS : le plein écran du partage regardé marche toujours, Échap en sort.
+
+### T88 — écarts trouvés par la recette, corrigés
+
+Relevés par la relecture de la spec ([recette.md](recette.md), « Écarts et limites connus ») et corrigés dans T88. La logique est testée ; le rendu ne l'est pas.
+
+- [ ] **T88.1** — Joindre une image (bouton, dépôt ou collage) : sa miniature s'affiche dans sa case au-dessus de la saisie, à gauche du nom (F235). La retirer, ou envoyer le message : la case et la miniature disparaissent.
+- [ ] **T88.2** — Envoyer « voici les journaux » avec `capture-ecran.png`, puis chercher « capture » : le résultat montre « voici les journaux · capture-ecran.png » (F245). Le séparateur « · » et la place du nom conviennent-ils ?
+- [ ] **T88.3** — Avec un quota atteint (onglet « Stockage »), envoyer un fichier : le refus dit « Le serveur n'a plus de place pour les fichiers. » ou « Vous avez atteint votre quota de fichiers sur ce serveur. » (F259), en français comme en anglais.
+
+### Choix à valider (V1.6)
+
+Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.
+
+À trancher d'abord :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| X1 | **Banque de GIF hors du quota par membre** (F253, T82) : un membre peut remplir la banque avec de gros fichiers annoncés GIF. Laisser, plafonner la banque, ou compter l'entrée à son auteur. | |
+| X2 | **Banque désactivée** (F252, T82, T84) : l'admin ne peut ni lister ni voir ce qu'il retirerait. Laisser les admins lister (changement de protocole), ou retirer la phrase de F252. | |
+| X3 | **Capture d'écran sous Windows** (T81) : GPUI ne lit ni `CF_DIB` ni `CF_BITMAP` ; Impr. écran seule pourrait ne rien coller (essai T81.3). | |
+| X4 | **Mesures du client** (T83, T84) : laisser la fenêtre visible le temps d'une mesure, ou s'en tenir aux essais à la main. | |
+| X5 | **Écarts de la recette, corrigés par T88** : nom du fichier trouvé après l'extrait d'un résultat, séparé par « · » (F245) ; miniature de 48 px dans la case d'un fichier joint (F235). | |
+
+Choix du cadrage (F229 à F265) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| K1 | Message sans texte : son extrait est le nom de son premier fichier (F30). | |
+| K2 | Fichier vide refusé (F234). | |
+| K3 | Fichiers joints au-dessus de la saisie, propres au canal, image avec sa miniature (F235). | |
+| K4 | Pendant l'envoi : une barre par fichier, « Annuler » et un échec rendent texte et fichiers, saisie utilisable (F237). | |
+| K5 | Retirer le dernier fichier d'un message sans texte est refusé (F238). | |
+| K6 | Images reconnues par leur début ; orientation appliquée avant de retirer les métadonnées ; image illisible envoyée comme fichier ; GIF à miniature fixe (F239). | |
+| K7 | Dimensions annoncées par le client, pour réserver la place seulement. | |
+| K8 | Images d'un message en rangée ; miniature chargée près de la zone visible (F240). | |
+| K9 | Visionneuse : clic à côté ferme ; ← et → doublent les flèches (F242). | |
+| K10 | Téléchargement : « notes (1).pdf », progression puis « Téléchargé », réglage du dossier dans « Apparence » (F243). | |
+| K11 | Fichier retiré par un nettoyage : disparaît sans marque ; message sans texte supprimé avec lui (F247). | |
+| K12 | Jeton dans `welcome`, envoyé dans un en-tête ; fichier illisible et inconnu : même `404` (F230). | |
+| K13 | Envoi non joint effacé après 10 minutes ou à la fin de la session ; 10 en attente au plus (F233). | |
+| K14 | Entrée dans la banque : six premiers octets, nom sans extension, « ouvert » = non réservé aux admins ; un GIF retiré ne rentre que par un import (F249). | |
+| K15 | « Les plus envoyés » : chaque envoi dans un canal ouvert compte (F250). | |
+| K16 | Clic sur un GIF : message à part tout de suite, en réponse si la bande est affichée ; compte dans le quota du membre (F250). | |
+| K17 | Gestion de la banque dans un onglet « GIF » du menu admin (F251). | |
+| K18 | Banque désactivée : contenu gardé, un admin peut encore retirer (F252 ; voir X2). | |
+| K19 | Vue du stockage : 20 plus gros fichiers, bouton « Actualiser » (F255). | |
+| K20 | « Vider un canal » emporte les épinglés ; « plus de N jours » vaut pour tout le serveur (F256). | |
+| K21 | Base sauvegardée avant de vider un canal ; fichiers jamais ; passe horaire sans sauvegarde (F257). | |
+| K22 | Rétention au démarrage puis toutes les heures, aperçu quand elle raccourcit, suppression par le fichier (F258). | |
+| K23 | Taille maximale de 1 Mo à 1 Go ; quota total = fichiers et banque, pas la base ; textes des refus (F259). | |
+| K24 | Bandeau d'alerte sans bouton pour le fermer (F260). | |
+| K25 | MCP et bot : trois outils ; confirmation habituelle du bot (F262). | |
+| K26 | RS5 : boutons du partage réduits à leur icône (F263). | |
+| K27 | RS6 : boutons de 46 × 32 px, « fermer » rouge (F264). | |
+| K28 | Ordre des tâches : RS5 à RS7 à l'étape 54. | |
+
+T74 et prototypes :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| A1 | T74 : textes lus par une personne hors des catalogues laissés en français (aides des outils, textes du bot et du MCP, plan de configuration, scripts). | |
+| A2 | T74 : erreurs qui remontent à l'écran (`MediaError`, `ShareError`…, validation du protocole, `invalid_config`) laissées en français. | |
+| A3 | T74 : données de test en français. | |
+| A4 | T74 : `description` des `Cargo.toml` et fichiers d'exemple en français. | |
+| A5 | T76 : une adresse bloquée reçoit `429`, même avec un bon jeton ; chaque jeton refusé compte. | |
+| A6 | T76 : `Connection: close` après un refus ; connexion gardée 10 s après un succès. | |
+| A7 | T76 : morceaux de 64 Kio ; 4 transferts par session, le 5ᵉ reçoit `503`. | |
+| A8 | T76 : une requête HTTP/1.0 reçoit la réponse de `hyper` (`401`). | |
+
+T77 — protocole 6 :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| P1 | Types `MaxFileSize` (1 Mo à 1 Go) et `QuotaBytes` (jamais 0). | |
+| P2 | Pas de doublon dans `attachments` et `remove_attachments` ; message cité avec texte ou fichier. | |
+| P3 | `edit_message.body` obligatoire, `null` compris. | |
+| P4 | `apply_cleanup` refuse la cible `retention` à la lecture. | |
+| P5 | `FileName` refuse aussi U+2028, U+2029 et les contrôles de sens d'écriture. | |
+| P6 | Requêtes nouvelles dans un `enum` à part, `FileRequest`. | |
+| P7 | Listes de `GifPage` et `StorageReport` non bornées par leur type. | |
+
+T78 — transport et fichiers des messages :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| S1 | Jeton refusé = tentative ratée : une reconnexion peut être bloquée 60 s pour toute l'adresse. | |
+| S2 | Octets en trop d'un `PUT` lus comme la requête suivante. | |
+| S3 | Ordre des refus d'un `PUT` ; `404` pour la miniature d'un fichier qui n'en a pas ; `Range` ignoré. | |
+| S4 | Transfert coupé sans réponse ; ce qui était reçu est effacé. | |
+| S5 | 10 minutes depuis `begin_upload`, balayage toutes les 60 s. | |
+| S6 | Message sans texte stocké avec un texte vide. | |
+| S7 | `fsync` avant renommage ; au démarrage, fichier inconnu effacé, fichier absent journalisé. | |
+| S8 | Ramassage en échec journalisé et repris plus tard. | |
+| S9 | `files` toujours écrit dans le fichier de configuration ; `BlobStore` générique, disque concret dans le contexte. | |
+
+T79 — préparation des images :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| I1 | Jusqu'à 256 Mio décodés pendant la préparation (au-dessus des 150 Mo du client) ; au-delà, refusée. | |
+| I2 | Une image lisible qui ne peut pas être préparée est refusée, jamais envoyée brute. | |
+| I3 | Réécriture : JPEG qualité 90, PNG, WebP sans perte ; profil de couleur perdu. | |
+| I4 | Image opaque qui grossit : retentée en JPEG, nom en `.jpg`. | |
+| I5 | WebP animé et APNG envoyés figés. | |
+| I6 | Miniature PNG si transparence, sinon JPEG 80, puis 60 et 40 au-dessus de 256 Kio. | |
+| I7 | GIF de plus de 32 767 px refusé. | |
+| I8 | Taille jugée sur l'image préparée. | |
+| I9 | Nom à l'envoi : celui d'origine, changé seulement pour être valide. | |
+| I10 | Nom sûr à la réception : 200 octets, noms réservés de Windows, `file` par défaut, jusqu'à 9 999. | |
+| I11 | Doublon : même chemin ou mêmes octets collés. | |
+| I12 | Fichier ajouté en modifiant : refusé avec son texte. | |
+| I13 | Textes nouveaux et tailles en unités de 1 024 ; préparation non annulée, fichiers joints sans plafond global. | |
+
+T80 — quotas, stockage, nettoyage, rétention :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| Q1 | Plan périmé : pas de garde dans le protocole (option : compte attendu dans `apply_cleanup`). | |
+| Q2 | Octets d'un plan = pièces jointes, pas ce que le disque rendra. | |
+| Q3 | Quota juste atteint accepté, un octet de plus refusé. | |
+| Q4 | Ce que comptent les quotas, envois en attente compris ; ordre des contrôles. | |
+| Q5 | Quota de 2^63 − 1 octets au plus. | |
+| Q6 | `apply_cleanup` avec `refuse` toujours refusé. | |
+| Q7 | Sauvegarde seulement si un message part ; rien pour la passe horaire. | |
+| Q8 | Rétention après la réponse, par pages de 1 000, une passe à la fois ; pas de garde contre une horloge qui saute. | |
+| Q9 | `history_reset` dès deux messages ; diffusion en échec journalisée. | |
+| Q10 | Alerte renvoyée à chaque changement, journal au franchissement, arrondi vers le bas. | |
+| Q11 | Place du disque non lue hors Unix. | |
+| Q12 | Champs du fichier toujours écrits, en Mio ; canaux triés par poids. | |
+
+T81 — envoyer et télécharger :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| E1 | 4 transferts à la fois par serveur ; `begin_upload` quand le fichier a sa place. | |
+| E2 | Dossier par défaut `<dossier personnel>/Downloads` ; dossier absent refusé. | |
+| E3 | Téléchargement écrit sous son nom final ; un fichier incomplet peut rester si le client est quitté. | |
+| E4 | Délais : 15 s pour se connecter, 60 s sans progression. | |
+| E5 | Envoi bloqué pendant une préparation ; « Annuler » disparaît une fois le message en route ; fichiers rendus en tête. | |
+| E6 | Fichier changé depuis qu'il a été joint : l'envoi échoue. | |
+| E7 | Refus HTTP sans texte : « refusé par le serveur (413) ». | |
+| E8 | « Joindre » caché hors ligne et pendant une modification. | |
+| E9 | Cible d'une réponse non rendue si l'on a changé de canal. | |
+
+T82 — banque de GIF (serveur) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| G1 | Entrée seulement si annoncé image `gif` et signature `GIF87a`/`GIF89a`. | |
+| G2 | Nom sans la dernière extension, « GIF » en secours. | |
+| G3 | Compte d'envois : un par message et par GIF ; import à 0 ; réimport garde l'identifiant et le compte. | |
+| G4 | Recherche triée comme les plus envoyés, toute la banque parcourue. | |
+| G5 | Pagination par position, curseur non chiffré. | |
+| G6 | `send_gif` sans taille maximale ni limite d'envois en attente. | |
+| G7 | Ordre des refus d'un import. | |
+| G8 | `gif_library_changed` diffusé même sans changement ; lire la banque ne demande aucun droit. | |
+| G9 | Migration `0011` qui vide les envois en attente. | |
+
+T83 — miniatures, cartes, visionneuse :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| V1 | GIF animé après 180 ms de survol, aucun pendant la visionneuse. | |
+| V2 | GIF de plus de 512 × 512 figé dans le fil (restriction de F241). | |
+| V3 | Plafonds de la visionneuse : 32 Mo, 8 192 px, 64 Mo décodés. | |
+| V4 | 8 Mo de miniatures gardées au-delà de celles affichées. | |
+| V5 | « Enregistrer sous » remplace le fichier existant, par fichier temporaire puis renommage. | |
+| V6 | Téléchargement fini avant l'annulation : « Téléchargé ». | |
+| V7 | Pas de bouclage dans la visionneuse. | |
+| V8 | Visionneuse à 166–168 Mo en absolu (critères tranchés jugés sur la croissance). | |
+
+T84 — onglet GIF et gestion de la banque :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| H1 | Envoi : sélecteur fermé et bande « Réponse à » consommée après l'accord du serveur. | |
+| H2 | Recherche dans le champ du sélecteur, deux caractères au moins ; « Réessayer » repart de la première page. | |
+| H3 | Onglet admin : « Retirer » sans confirmation, pas de recherche, pas d'animation, pas d'annulation d'import. | |
+| H4 | Banque désactivée : l'onglet admin ne montre que l'état et l'interrupteur. | |
+| H5 | Import : nom par défaut, GIF impossible à préparer non envoyé, fichier non image laissé au serveur. | |
+| H6 | Miniatures : 24 avec la page, puis celles des GIF dessinés. | |
+| H7 | Hors ligne : l'onglet reste sur « chargement ». | |
+
+T85 — stockage, rétention, quotas, alerte (client) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| C1 | Aperçu de plus de 30 s ou rendu faux : recalculé ; retenue de 1 s si le compte a changé. | |
+| C2 | Suppression envoyée : plus d'annulation, résultat dans le bandeau. | |
+| C3 | Saisie des tailles : unités françaises ou anglaises, multiples de 1 024, vide = aucun quota. | |
+| C4 | Rétention : choix sous la ligne du canal ; durée allongée sans aperçu. | |
+| C5 | Lien du bandeau qui ouvre le menu admin du serveur affiché. | |
+| C6 | Texte « Les messages avec du texte restent ». | |
+
+T86 — bot et MCP :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| B1 | Fichier nommé à la confirmation seulement s'il est parmi les 20 plus gros. | |
+| B2 | Noms cités entre « », caractères invisibles retirés. | |
+| B3 | Nettoyages de fichiers recomptés à la confirmation (compte changé : nouveau code). | |
+| B4 | Pas de code pour un plan de configuration vide. | |
+| B5 | Date future affichée « aujourd'hui ». | |
+| B6 | Identifiants : `null` lu comme absent ; négatif, décimal, texte ou zéro refusés. | |
+
+T87 — retours RS5 à RS7 :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| W1 | F264 : boutons de 32 px de haut, collés en haut à droite, rangée de 60 px. | |
+| W2 | F264 : dessins d'environ 10 px ; rouge `#C42B1C`. | |
+| W3 | F263 : libellés tant qu'il reste 160 px au titre ; icônes `maximize`, `minimize`, `external-link`. | |
+| W4 | F265 : fenêtre du plein écran ouverte cachée puis activée (Windows), fond noir, étapes journalisées. | |
+| W5 | Règle « texte ou icône » dans `client-core`. | |

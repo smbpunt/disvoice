@@ -2,7 +2,7 @@
 //! is clickable, a spoiler stays hidden. Drawn from `crates/text`.
 
 use disvoice_protocol::{ChatMessage, FileName};
-use disvoice_text::{Excerpt, SegmentKind};
+use disvoice_text::{Excerpt, Query, SegmentKind};
 
 use super::rich::mask;
 
@@ -61,6 +61,44 @@ pub(super) fn or_file(
         Some(name) if body.trim().is_empty() => vec![part(name.to_string(), ExcerptLook::Text)],
         Some(_) | None => parts,
     }
+}
+
+/// Excerpt of a search result (F245): the first file whose name holds a
+/// searched word is named, alone for a message without text, after the
+/// excerpt of its text otherwise. Without such a file, the excerpt is
+/// that of the other excerpts (`or_file`).
+pub(super) fn result_parts(
+    parts: Vec<ExcerptPart>,
+    message: &ChatMessage,
+    words: &Query,
+) -> Vec<ExcerptPart> {
+    let body = message.content.body_text();
+    match found_file(message, words) {
+        Some(name) if body.trim().is_empty() => vec![part(name.to_string(), ExcerptLook::Text)],
+        Some(name) => {
+            let mut parts = parts;
+            parts.push(part(" · ".to_owned(), ExcerptLook::Text));
+            parts.push(part(name.to_string(), ExcerptLook::Text));
+            parts
+        }
+        None => or_file(parts, body, first_file(message)),
+    }
+}
+
+/// First file of a message whose name a searched word finds, by the rule
+/// of F221 (the start of a word, case and accents ignored).
+fn found_file<'a>(message: &'a ChatMessage, words: &Query) -> Option<&'a FileName> {
+    message
+        .content
+        .attachments()
+        .iter()
+        .map(|attachment| &attachment.name)
+        .find(|name| {
+            words
+                .words()
+                .iter()
+                .any(|word| disvoice_text::matches(word, name.as_str()))
+        })
 }
 
 /// First file of a message, named by the excerpts of a message without

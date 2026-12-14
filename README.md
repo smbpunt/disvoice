@@ -23,12 +23,15 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Emojis (sélecteur, complétion `:nom`) et réactions sous les messages, 5 emojis différents au plus par message.
 - Réponses à un message, avec le message cité ; son auteur est prévenu.
 - Messages épinglés par les admins (50 par canal), recherche dans un canal ou dans tout le serveur, saut à un message ancien.
+- Fichiers et images dans le chat : 5 par message, 10 Mo chacun par défaut ; images en miniature, visionneuse, métadonnées (EXIF, GPS) retirées avant l'envoi ; fichiers transmis sur le port du serveur, lisibles seulement par ceux qui lisent le message.
+- Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ; onglet « GIF » du sélecteur d'emojis. Aucun site extérieur n'est contacté.
+- Stockage vu et nettoyé par les admins (par canal, plus gros fichiers), rétention automatique par canal, quotas (taille d'un fichier, total, par membre) et alerte à 80 %.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
 | Programme | Rôle |
 | --- | --- |
-| `disvoice-server` | Serveur : image Docker de 19 Mo, SQLite, aucune dépendance externe |
+| `disvoice-server` | Serveur : image Docker de 20 Mo, SQLite, aucune dépendance externe |
 | `disvoice` | Client natif (GPUI) pour macOS et Windows, plusieurs serveurs à la fois |
 | `disvoice-cli` | Client en ligne de commande : chat, administration, test de charge |
 | `disvoice-mcp` | Serveur MCP d'administration |
@@ -41,7 +44,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.5.0-beta.2
+    image: smbpunt/disvoice-server:0.6.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -62,7 +65,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.5.0-beta.2. La 0.5 change le protocole (version 5) : un client 0.5 ne se connecte pas à un serveur 0.4, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au premier démarrage, le serveur 0.5 indexe l'historique pour la recherche, une fois (environ 6 s pour un million de messages).
+L'image et les téléchargements sont en 0.6.0-beta.1. La 0.6 change le protocole (version 6) : un client 0.6 ne se connecte pas à un serveur 0.5, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -95,6 +98,8 @@ docker compose up -d --build
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
 - `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal.
 - `formatting = "enabled" | "disabled"` active ou non la mise en forme des messages d'un canal (activée par défaut).
+- `files = "everyone" | "admins" | "nobody"` règle qui peut envoyer des fichiers dans un canal ; `keep_files` et `keep_messages` (`"forever"`, 7, 30, 90 ou 365 jours) règlent sa rétention. Raccourcir une rétention dans le fichier est une suppression : elle n'est appliquée que si le plan l'autorise.
+- La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF.
 
 ### Débit sortant pour le partage d'écran
 
@@ -136,6 +141,9 @@ cargo run --release -p disvoice-client
 - **Au survol d'un message** : « Réagir » (5 emojis différents au plus par message ; un clic sur une pastille ajoute ou retire la sienne), « Répondre » (Échap annule), et « Épingler » pour un admin.
 - **Épinglés** : bouton de l'en-tête du chat ; la liste remplace les membres, un clic saute au message.
 - **Recherche** : barre de l'en-tête du chat, « Ce canal » ou « Tout le serveur », Entrée lance ; un clic sur un résultat saute au message, « Revenir aux derniers messages » ramène en bas.
+- **Fichiers** : « Joindre », glisser-déposer sur le chat, ou coller une capture d'écran ; 5 fichiers au plus par message. Un clic sur une miniature ouvre la visionneuse (flèches, « Enregistrer sous », Échap). « Télécharger » écrit dans le dossier Téléchargements, ou celui choisi dans Réglages › Apparence ; le client n'ouvre jamais un fichier lui-même. Les GIF restent figés dans le fil et s'animent au survol.
+- **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Un admin importe, renomme ou retire des GIF dans Administration › GIF.
+- **Stockage** (admins) : Administration › Stockage pour les chiffres, les nettoyages (chaque suppression est montrée puis confirmée) et les quotas ; rétention d'un canal dans Administration › Canaux.
 - **Réponses** : on est prévenu quand quelqu'un répond à un de ses messages ; décocher « Me prévenir quand on répond à mes messages » dans Réglages › Apparence pour ne plus l'être.
 
 ### Systèmes
@@ -200,7 +208,7 @@ Les deux programmes se connectent comme un client, avec leur propre identité, �
 
 ### MCP
 
-`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration, lister les connectés, expulser, bannir, débannir.
+`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration, lister les connectés, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage (refusé sans `allow_deletions`).
 
 ```bash
 cargo build --release -p disvoice-mcp
@@ -238,14 +246,14 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
-- Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) n'ont jamais été affichés : seul leur comportement est testé, sans fenêtre. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte) n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
-- La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant.
-- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, fichiers et images, avatars, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
+- La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
+- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, avatars, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
 

@@ -269,7 +269,7 @@ async fn deleting_a_message_erases_its_files() {
     server.shutdown().await;
 }
 
-/// F33: deleting a channel erases the files of its messages.
+/// F83: deleting a channel erases the files of its messages.
 #[tokio::test]
 async fn deleting_a_channel_erases_its_files() {
     let data = tempfile::tempdir().unwrap();
