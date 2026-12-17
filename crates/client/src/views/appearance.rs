@@ -1,7 +1,8 @@
 //! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
 //! each as a row of exclusive choices, then the "Me prévenir
 //! quand on répond à mes messages" checkbox (F216), then the download
-//! folder with a folder picker (F243). The texts and choices
+//! folder with a folder picker (F243), then the "Animer les GIF
+//! automatiquement" checkbox (F273). The texts and choices
 //! come from the view; the chosen theme applies to all windows
 //! as soon as clicked (T47).
 
@@ -37,6 +38,13 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             ctx,
         ))
         .child(download_folder(&view.downloads, ctx))
+        .child(toggle(
+            "gif-autoplay",
+            &view.gif_autoplay.label,
+            view.gif_autoplay.on,
+            view.gif_autoplay.intent.clone(),
+            ctx,
+        ))
 }
 
 /// Download folder: where it is, "Choose…", "Default" (F243).

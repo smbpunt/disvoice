@@ -32,9 +32,15 @@ pub enum FilesIntent {
     /// Stops this download of the displayed server; its partial file is
     /// removed (F243).
     CancelDownload(FileId),
+    /// Shows this downloaded file of the displayed server in the system's
+    /// file browser, otherwise its folder (F269). Never opens it.
+    Reveal(FileId),
     /// Download folder chosen in the settings (F243); `None`: the
     /// system's Downloads folder.
     SetDownloadFolder(Option<PathBuf>),
+    /// "Play GIFs automatically" ticked or unticked in the settings
+    /// (F273).
+    ToggleGifAutoplay,
     /// Pictures of the displayed thread (F240 to F242).
     Pictures(PictureIntent),
 }

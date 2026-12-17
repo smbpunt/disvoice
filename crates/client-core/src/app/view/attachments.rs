@@ -10,13 +10,14 @@ use disvoice_protocol::{Attachment, ChannelId, ChatMessage, FileId, FileKind, Me
 
 use super::super::intent::{FilesIntent, Intent, PictureIntent, ViewerStep};
 use super::super::model::AppModel;
+use super::super::model::transfers::downloads::DownloadState;
 use super::super::model::transfers::pictures::{is_gif, plays_in_thread};
 use super::super::model::transfers::viewer::{Viewer, Whole};
 use super::transfers::{DownloadStage, DownloadView, MessageFileView, download_view};
 use crate::files::display::thumbnail_box;
 use crate::files::name::safe_file_name;
 use crate::files::thumbnails::{Loaded, Place};
-use crate::i18n::{Lang, PictureLabel, file_size, picture_position};
+use crate::i18n::{Lang, PictureLabel, TransferLabel, file_size, picture_position};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -163,10 +164,13 @@ fn picture(
         Loaded::Ready(bytes) => ThumbnailView::Ready(Arc::clone(bytes)),
         Loaded::Missing => ThumbnailView::Missing(PictureLabel::Unavailable.text(lang).to_owned()),
     };
-    let animation = match &pictures.hovered {
-        Some((file, Whole::Ready(bytes))) if *file == attachment.id => Some(Arc::clone(bytes)),
-        Some(_) | None => None,
-    };
+    let animation = pictures
+        .playing
+        .iter()
+        .find_map(|(file, whole)| match whole {
+            Whole::Ready(bytes) if *file == attachment.id => Some(Arc::clone(bytes)),
+            Whole::Ready(_) | Whole::Loading | Whole::Failed | Whole::TooLarge => None,
+        });
     PictureView {
         server,
         file: attachment.id,
@@ -207,16 +211,17 @@ fn card(
     attachment: &Attachment,
 ) -> MessageFileView {
     let lang = model.lang();
+    let download = model.files.downloads.of(server, attachment.id);
     MessageFileView {
         message,
         file: attachment.id,
         name: attachment.name.to_string(),
         size: file_size(attachment.size.get(), lang),
-        download: model
-            .files
-            .downloads
-            .of(server, attachment.id)
-            .map(|state| download_view(state, lang)),
+        download: download.map(|state| download_view(state, lang)),
+        reveal: match download {
+            Some(DownloadState::Done(_)) => Some(TransferLabel::Reveal.text(lang).to_owned()),
+            Some(DownloadState::Running { .. } | DownloadState::Failed) | None => None,
+        },
     }
 }
 

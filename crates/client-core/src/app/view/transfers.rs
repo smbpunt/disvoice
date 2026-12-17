@@ -76,6 +76,9 @@ pub struct MessageFileView {
     pub size: String,
     /// Its download of this launch, if any.
     pub download: Option<DownloadView>,
+    /// Tooltip of the arrow that shows the written file in the system's
+    /// file browser (`FilesIntent::Reveal`), once downloaded (F269).
+    pub reveal: Option<String>,
 }
 
 /// A download of this launch.

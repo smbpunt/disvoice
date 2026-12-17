@@ -183,7 +183,12 @@ impl AppModel {
             }
             FilesIntent::Download(file) => self.download(file, states),
             FilesIntent::CancelDownload(file) => self.cancel_download(file),
+            FilesIntent::Reveal(file) => self.reveal(file),
             FilesIntent::SetDownloadFolder(folder) => self.set_download_folder(folder),
+            FilesIntent::ToggleGifAutoplay => {
+                self.interface.gif_autoplay = self.interface.gif_autoplay.toggled();
+                vec![Command::SaveInterface(self.interface.clone())]
+            }
             FilesIntent::Pictures(intent) => self.picture_intent(intent, states),
         }
     }

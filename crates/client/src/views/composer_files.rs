@@ -1,7 +1,9 @@
-//! Files above the composer (F235 to F238): "Attach" (system picker), the
-//! files of the draft with "Remove", the sends in progress with a bar per
-//! file and "Cancel", the files of the message being edited with
-//! "Remove". A paste of an image (F235) is caught here before the field.
+//! Files above the composer (F235 to F238): the files of the draft with
+//! "Remove", the sends in progress with a bar per file and "Cancel", the
+//! files of the message being edited with "Remove"; and the "+" button
+//! (F266), drawn by the composer beside the emoji button, that opens the
+//! system picker. A paste of an image (F235) is caught here before the
+//! field.
 //! Every rule (right, count, size) lives in `client-core` and the server.
 //! The thumbnail of an image of the draft goes through the window's
 //! picture cache, like those of the thread: it leaves the cache once the
@@ -14,12 +16,14 @@ use disvoice_client_core::app::{
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, ClipboardEntry, Div, ExternalPaths, IntoElement, ObjectFit,
-    ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window, div, px, relative,
+    ParentElement as _, PathPromptOptions, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, div, px, relative,
 };
 
 use super::Ctx;
 use super::attachments::{cached, draft_key};
-use super::controls::chip;
+use super::controls::{chip, tool_button};
+use crate::icons;
 use crate::intents::Intents;
 use crate::keys::Paste;
 use crate::theme::Theme;
@@ -31,11 +35,9 @@ const TILE_MAX_WIDTH: f32 = 320.0;
 /// Side of the box of a draft image's thumbnail, which fits inside it.
 const THUMBNAIL_SIDE: f32 = 48.0;
 
-/// "Attach" and the files around the composer; nothing when there are
-/// none and no right to attach.
+/// The files around the composer; nothing when there are none.
 pub(crate) fn render(files: &ComposerFilesView, ctx: &Ctx) -> Option<Div> {
-    let empty = files.draft.is_empty() && files.sending.is_empty() && files.editing.is_empty();
-    if empty && files.attach.is_none() {
+    if files.draft.is_empty() && files.sending.is_empty() && files.editing.is_empty() {
         return None;
     }
     let t = ctx.theme;
@@ -52,25 +54,21 @@ pub(crate) fn render(files: &ComposerFilesView, ctx: &Ctx) -> Option<Div> {
                     .flex_wrap()
                     .items_center()
                     .gap(t.space.sm)
-                    .children(files.draft.iter().map(|file| draft(file, ctx)))
-                    .children(files.attach.as_ref().map(|label| attach(label, ctx))),
+                    .children(files.draft.iter().map(|file| draft(file, ctx))),
             ),
     )
 }
 
-/// "Attach": system picker, several files at once.
-fn attach(label: &str, ctx: &Ctx) -> impl IntoElement {
-    chip(
-        "composer-attach",
-        label.to_owned(),
-        false,
-        Some(pick_files(ctx.intents.clone())),
-        ctx.theme,
-    )
+/// "+" (F266): the system picker, several files at once; "Attach" in its
+/// tooltip. Only where I may send files (the model says so).
+pub(crate) fn attach_button(label: &str, ctx: &Ctx) -> impl IntoElement {
+    tool_button("composer-attach", icons::PLUS, label, ctx.theme)
+        .on_click(pick_files(ctx.intents.clone()))
 }
 
 fn pick_files(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
+        cx.stop_propagation();
         let answer = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,

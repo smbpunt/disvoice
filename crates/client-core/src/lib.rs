@@ -31,6 +31,12 @@ pub mod app;
 #[cfg(feature = "audio")]
 mod audio;
 mod connection;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+mod desktop;
 mod files;
 mod fingerprint;
 pub mod i18n;

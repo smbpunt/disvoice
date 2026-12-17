@@ -39,9 +39,12 @@ mod text_field;
 mod thread;
 mod time;
 mod view;
+mod viewer_frame;
 mod viewer_window;
 mod voice_volume;
 
+/// The desktop system, for the rules that differ (F268, F269).
+pub use crate::desktop::DesktopSystem;
 /// Pictures decoded for the screen, as logic: a still frame, a GIF one
 /// frame at a time, the box of a thumbnail, what a picture cache keeps.
 pub use crate::files::display::{
@@ -148,7 +151,7 @@ pub use view::{
 };
 pub use view::{
     ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView, DraftFileView,
-    EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
+    EditFileView, GifAutoplayView, MessageFileView, OutgoingFileView, OutgoingView,
 };
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
@@ -167,4 +170,6 @@ pub use view::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
 };
+/// Where the image viewer puts its bar and image (F268).
+pub use viewer_frame::{ViewerInsets, viewer_insets};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

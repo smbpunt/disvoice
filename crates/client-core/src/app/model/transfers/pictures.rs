@@ -1,7 +1,7 @@
-//! Pictures of the displayed thread (F240 to F242, F244): thumbnails
-//! fetched when their message nears the visible zone, the whole GIF under
-//! the pointer (one at a time, dropped when the pointer leaves), the
-//! whole image of the viewer (dropped when it closes). Everything goes
+//! Pictures of the displayed thread (F240 to F242, F244, F273): thumbnails
+//! fetched when their message nears the visible zone, the whole GIFs that
+//! play (`thread_gifs`), the whole image of the viewer (dropped when it
+//! closes). Everything goes
 //! through the transfers of the engine (4 at once per server), and nothing
 //! is fetched without a live file session.
 
@@ -43,8 +43,11 @@ pub(crate) struct FetchOrder {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Pictures {
     pub(crate) thumbnails: Thumbnails,
-    /// The GIF animated in the thread, under the pointer (F241).
-    pub(crate) hovered: Option<(FileId, Whole)>,
+    /// The GIF under the pointer, told once the pointer stayed on it.
+    pub(crate) hovered: Option<FileId>,
+    /// The GIFs animated in the thread, with their whole bytes (F241,
+    /// F273).
+    pub(crate) playing: Vec<(FileId, Whole)>,
     pub(crate) viewer: Option<Viewer>,
     /// Was the server of the thread online at the last settle?
     online: bool,
@@ -178,8 +181,8 @@ impl AppModel {
         };
         match intent {
             PictureIntent::Near(files) => self.near(place, &files),
-            PictureIntent::Hover(file) => self.hover(place, state, Some(file)),
-            PictureIntent::Unhover(file) => self.unhover(place, file),
+            PictureIntent::Hover(file) => self.hover(file),
+            PictureIntent::Unhover(file) => self.unhover(file),
             PictureIntent::Open { message, file } => self.open_viewer(place, state, message, file),
             PictureIntent::Step(step) => self.step_viewer(place, state, step),
             PictureIntent::Close => self.close_viewer(),
@@ -189,74 +192,14 @@ impl AppModel {
     }
 
     /// Pictures near the visible zone (F240): their thumbnails are
-    /// fetched by the next settle. The animated GIF stops once the thread
-    /// no longer draws it (scrolled away, F241).
+    /// fetched by the next settle, and the GIFs among them may play. The
+    /// GIF under the pointer stops once the thread no longer draws it
+    /// (scrolled away, F241).
     fn near(&mut self, place: Place, files: &[FileId]) -> Vec<Command> {
         let pictures = &mut self.files.pictures;
         pictures.thumbnails.near(place, files);
-        let mut commands = Vec::new();
-        if let Some((left, whole)) = pictures.hovered.take_if(|(at, _)| !files.contains(at)) {
-            drop_whole(place, left, &whole, &mut commands);
-        }
-        commands
-    }
-
-    /// The pointer enters a GIF of the thread, or leaves it: only one is
-    /// animated, its bytes dropped when the pointer leaves (F241). A GIF
-    /// too large to play in the thread stays still. Nothing plays under
-    /// the viewer: a hover told late (its delay ran while the viewer
-    /// opened) would fetch the viewer's file under the same transfer, and
-    /// its leave would cancel the viewer's.
-    pub(super) fn hover(
-        &mut self,
-        place: Place,
-        state: &ServerState,
-        file: Option<FileId>,
-    ) -> Vec<Command> {
-        // Only one GIF plays, thread and "GIF" tab together.
-        let tab = self.files.gifs.picker_shown();
-        let pictures = &mut self.files.pictures;
-        if file.is_some() && (pictures.viewer.is_some() || tab) {
-            return Vec::new();
-        }
-        if pictures.hovered.as_ref().map(|(at, _)| *at) == file {
-            return Vec::new();
-        }
-        let mut commands = Vec::new();
-        if let Some((left, whole)) = pictures.hovered.take() {
-            drop_whole(place, left, &whole, &mut commands);
-        }
-        let gif = file
-            .and_then(|file| find_image(state, place, file))
-            .filter(|(_, attachment)| plays_in_thread(attachment));
-        if let Some((_, attachment)) = gif {
-            let whole = start_whole(place, &attachment, PictureUse::Thumbnail, &mut commands);
-            pictures.hovered = Some((attachment.id, whole));
-        }
-        commands
-    }
-
-    /// The GIF of the thread under the pointer stops: the "GIF" tab of the
-    /// picker is shown, and only one GIF plays.
-    pub(crate) fn stop_thread_gif(&mut self) -> Vec<Command> {
-        let mut commands = Vec::new();
-        if let Some(place) = self.current()
-            && let Some((left, whole)) = self.files.pictures.hovered.take()
-        {
-            drop_whole(place, left, &whole, &mut commands);
-        }
-        commands
-    }
-
-    /// The pointer left `file`: if it is the animated GIF, it stops (a
-    /// late leave of another GIF changes nothing).
-    fn unhover(&mut self, place: Place, file: FileId) -> Vec<Command> {
-        let mut commands = Vec::new();
-        let hovered = &mut self.files.pictures.hovered;
-        if let Some((left, whole)) = hovered.take_if(|(at, _)| *at == file) {
-            drop_whole(place, left, &whole, &mut commands);
-        }
-        commands
+        pictures.hovered.take_if(|at| !files.contains(at));
+        Vec::new()
     }
 
     /// The bytes of a picture arrived.
@@ -291,16 +234,10 @@ impl AppModel {
         if !current {
             return;
         }
-        let awaiting = |whole: &Whole| *whole == Whole::Loading;
-        if let Some((at, whole)) = pictures.hovered.as_mut()
-            && *at == file
-            && awaiting(whole)
-        {
-            *whole = outcome.clone();
-        }
+        pictures.playing_outcome(file, &outcome);
         if let Some(viewer) = pictures.viewer.as_mut()
             && viewer.current() == file
-            && awaiting(&viewer.whole)
+            && viewer.whole == Whole::Loading
         {
             viewer.whole = outcome;
         }
@@ -325,9 +262,7 @@ impl AppModel {
                     .into_iter()
                     .map(|file| cancel(former, file, FetchPart::Thumbnail)),
             );
-            if let Some((file, whole)) = pictures.hovered.take() {
-                drop_whole(former, file, &whole, &mut commands);
-            }
+            pictures.stop_playing(former, &mut commands);
             if let Some(viewer) = pictures.viewer.take() {
                 drop_whole(former, viewer.current(), &viewer.whole, &mut commands);
             }
@@ -345,6 +280,8 @@ impl AppModel {
             return commands;
         };
         pictures.follow_thread(place, state, &mut commands);
+        self.settle_playing(place, state, online, &mut commands);
+        let pictures = &mut self.files.pictures;
         if online {
             let present = |file| find_image(state, place, file).is_some();
             let fetched = pictures.thumbnails.refresh(place, present);
@@ -359,10 +296,10 @@ impl AppModel {
 }
 
 impl Pictures {
-    /// Files removed from the thread leave the thumbnails, the hovered GIF
-    /// and the viewer.
+    /// Files removed from the thread leave the thumbnails and the viewer
+    /// (the GIFs that play follow in `settle_playing`).
     fn follow_thread(&mut self, place: Place, state: &ServerState, commands: &mut Vec<Command>) {
-        if self.thumbnails.is_empty() && self.hovered.is_none() && self.viewer.is_none() {
+        if self.thumbnails.is_empty() && self.viewer.is_none() {
             return;
         }
         let messages = state.messages(place.1);
@@ -376,9 +313,6 @@ impl Pictures {
             gone.into_iter()
                 .map(|file| cancel(place, file, FetchPart::Thumbnail)),
         );
-        if let Some((file, whole)) = self.hovered.take_if(|(file, _)| !present(*file)) {
-            drop_whole(place, file, &whole, commands);
-        }
         let Some(viewer) = self.viewer.as_mut() else {
             return;
         };

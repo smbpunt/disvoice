@@ -208,6 +208,19 @@ impl AppModel {
         vec![Command::CancelDownload { server, file }]
     }
 
+    /// The arrow of a downloaded file's card (F269): the file the client
+    /// wrote is shown in the system's file browser. Nothing for a file
+    /// not downloaded in this launch.
+    pub(crate) fn reveal(&mut self, file: FileId) -> Vec<Command> {
+        let Some((server, _)) = self.current() else {
+            return Vec::new();
+        };
+        match self.files.downloads.of(server, file) {
+            Some(DownloadState::Done(saved)) => vec![Command::Reveal(saved.path.clone())],
+            Some(DownloadState::Running { .. } | DownloadState::Failed) | None => Vec::new(),
+        }
+    }
+
     /// The folder downloads go to: chosen, otherwise the system's.
     pub(crate) fn download_folder(&self) -> Option<PathBuf> {
         self.interface

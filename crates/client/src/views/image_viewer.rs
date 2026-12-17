@@ -1,16 +1,18 @@
-//! Image viewer (F242): the image large in the window, at its size or
-//! reduced to fit, over the screen; its name, "2 / 3", "Save as…" (the
-//! system's save dialog) and a close button on top; arrows to the other
-//! images of the message; Esc or a click beside it closes. No zoom. The
-//! whole image comes through the picture cache, released on close.
+//! Image viewer (F242, F268): the image large in the window, at its size
+//! or reduced to fit, centred; its name, "2 / 3", "Save as…" (the
+//! system's save dialog) and a close button in a bar under the strip that
+//! stands for the title bar (where a press moves the window and the
+//! system's buttons sit: `viewer_insets`); arrows to the other images of
+//! the message; Esc or a click beside it closes. No zoom. The whole image
+//! comes through the picture cache, released on close.
 
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    DownloadStage, DownloadView, FilesIntent, ImageViewerView, Intent, PictureIntent, ViewerStep,
-    WholeView, fitted,
+    DesktopSystem, DownloadStage, DownloadView, FilesIntent, ImageViewerView, Intent,
+    PictureIntent, ViewerStep, WholeView, fitted, viewer_insets,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -20,8 +22,9 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::attachments::{bar, cached, whole_key};
+use super::attachments::{bar as progress_bar, cached, whole_key};
 use super::controls::{chip, square_button};
+use super::top_bar;
 use crate::icons;
 use crate::intents::Intents;
 
@@ -43,11 +46,17 @@ pub(crate) fn on_key(intents: Intents) -> impl Fn(&KeyDownEvent, &mut Window, &m
     }
 }
 
-/// The viewer over the whole window.
+/// The viewer over the whole window: its bar under the title strip, the
+/// image centred in the window with as much room below as above.
 pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
     let close = picture(PictureIntent::Close);
     let intents = ctx.intents.clone();
+    let insets = viewer_insets(
+        DesktopSystem::current(),
+        f32::from(top_bar::height(t)),
+        f32::from(t.pictures.viewer_bar),
+    );
     div()
         .id("image-viewer")
         .absolute()
@@ -64,25 +73,33 @@ pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
             cx.stop_propagation();
             intents.send(close.clone());
         })
-        .child(top_bar(viewer, ctx))
         .child(
             div()
-                .flex_1()
-                .min_h_0()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(insets.stage_inset))
+                .bottom(px(insets.stage_inset))
                 .flex()
                 .items_center()
                 .gap(t.space.md)
                 .px(t.space.md)
-                .pb(t.pictures.viewer_margin)
                 .child(arrow(viewer.previous.clone(), Side::Previous, viewer, ctx))
                 .child(stage(viewer, ctx))
                 .child(arrow(viewer.next.clone(), Side::Next, viewer, ctx)),
+        )
+        .child(
+            bar(viewer, ctx)
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(insets.bar_top)),
         )
         .into_any_element()
 }
 
 /// Name, position, "Save as…" and its progress, close button.
-fn top_bar(viewer: &ImageViewerView, ctx: &Ctx) -> Div {
+fn bar(viewer: &ImageViewerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .h(t.pictures.viewer_bar)
@@ -143,7 +160,7 @@ fn saving_line(saving: &DownloadView, ctx: &Ctx) -> Div {
         .text_color(t.color.on_video)
         .child(SharedString::from(saving.detail.clone()))
         .when(saving.stage == DownloadStage::Running, |column| {
-            column.child(bar(saving.permille, t))
+            column.child(progress_bar(saving.permille, t))
         })
 }
 

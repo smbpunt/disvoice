@@ -30,6 +30,33 @@ fn buttons_without_action_send_nothing() {
     assert!(!slider.contains("\"−\""));
 }
 
+/// R3 (F268): the viewer's bar is placed by `viewer_insets`, under the
+/// strip that stands for the title bar (a press there moves the window,
+/// so "Save as" never got its click), not at the top of the window.
+#[test]
+fn the_viewer_bar_stays_below_the_title_strip() {
+    let viewer = include_str!("image_viewer.rs");
+    let render = section(viewer, "pub(crate) fn render", "\n}");
+    assert!(render.contains("viewer_insets("));
+    // The strip of `top_bar::frame` is `top_bar::height` high.
+    assert!(render.contains("top_bar::height(t)"));
+    assert!(include_str!("top_bar.rs").contains(".h(height(t))"));
+    assert!(render.contains(".top(px(insets.bar_top))"));
+    assert!(render.contains(".top(px(insets.stage_inset))"));
+    assert!(render.contains(".bottom(px(insets.stage_inset))"));
+}
+
+/// R1 (F266): "Attach" is no longer a chip among the draft's files; it is
+/// the "+" beside the emoji button.
+#[test]
+fn attach_is_a_plus_beside_the_emoji_button() {
+    let files = include_str!("composer_files.rs");
+    assert!(!files.contains("files.attach"));
+    let composer = include_str!("composer.rs");
+    let tools = section(composer, "fn tools", "\n}");
+    assert!(tools.contains("attach_button") && tools.contains("emoji_button"));
+}
+
 /// Text of `source` from `start` up to the first `end` that follows.
 fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let from = source.find(start).expect("start");

@@ -15,7 +15,8 @@ use crate::files::thumbnails::Place;
 use crate::state::ServerState;
 
 impl AppModel {
-    /// Click on a thumbnail: the viewer opens on it; the hovered GIF stops.
+    /// Click on a thumbnail: the viewer opens on it; the GIFs of the
+    /// thread stop first (the viewer may fetch the same file).
     pub(super) fn open_viewer(
         &mut self,
         place: Place,
@@ -24,7 +25,7 @@ impl AppModel {
         file: FileId,
     ) -> Vec<Command> {
         let mut commands = self.close_viewer();
-        commands.extend(self.hover(place, state, None));
+        self.files.pictures.stop_playing(place, &mut commands);
         let found = state
             .messages(place.1)
             .into_iter()

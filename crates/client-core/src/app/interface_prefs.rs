@@ -1,6 +1,6 @@
-//! Persisted interface settings (F161, F186, F216, F243): chosen theme and
-//! language, "Notify me when my messages are replied to", download folder,
-//! and date of the
+//! Persisted interface settings (F161, F186, F216, F243, F273): chosen
+//! theme and language, "Notify me when my messages are replied to",
+//! download folder, "Play GIFs automatically", and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
 //! reading: an unknown value gives the default without losing
@@ -91,6 +91,28 @@ impl ReplyNotice {
     }
 }
 
+/// "Play GIFs automatically" (F273), ticked by default: the GIFs of the
+/// thread play by themselves. Unticked, one plays only under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum GifAutoplay {
+    /// The GIFs of the thread play by themselves. Default.
+    #[default]
+    On,
+    /// A GIF plays only under the pointer.
+    Off,
+}
+
+impl GifAutoplay {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::On => Self::Off,
+            Self::Off => Self::On,
+        }
+    }
+}
+
 /// Error reading or writing the interface settings.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InterfacePrefsError {
@@ -124,6 +146,10 @@ pub(crate) struct InterfacePrefs {
     /// folder.
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     pub(crate) download_dir: Option<std::path::PathBuf>,
+    /// Play GIFs automatically (F273); unreadable or absent (file from
+    /// before V1.6 beta 3): ticked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) gif_autoplay: GifAutoplay,
 }
 
 impl InterfacePrefs {
@@ -188,6 +214,30 @@ mod tests {
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), off);
     }
 
+    /// F273: a file from before the setting, or with an unknown value,
+    /// plays the GIFs; unticked, it is kept from one launch to the next.
+    #[test]
+    fn gifs_play_automatically_unless_saved_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(INTERFACE_FILE);
+        std::fs::write(&path, r#"{"theme":"dark","reply_notice":"off"}"#).unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(read.gif_autoplay, GifAutoplay::On);
+        let off = InterfacePrefs {
+            gif_autoplay: GifAutoplay::On.toggled(),
+            ..read
+        };
+        off.save(dir.path()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(r#""gif_autoplay": "off""#), "{text}");
+        assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), off);
+        std::fs::write(&path, r#"{"gif_autoplay":"parfois"}"#).unwrap();
+        assert_eq!(
+            InterfacePrefs::load(dir.path()).unwrap().gif_autoplay,
+            GifAutoplay::On
+        );
+    }
+
     #[test]
     fn the_theme_follows_the_choice_then_the_system() {
         use Appearance::{Dark, Light};
@@ -212,6 +262,7 @@ mod tests {
             last_visit: Some(Timestamp(1_796_161_200_000)),
             reply_notice: ReplyNotice::Off,
             download_dir: Some(dir.path().join("downloads")),
+            gif_autoplay: GifAutoplay::Off,
         };
         chosen.save(dir.path()).unwrap();
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);

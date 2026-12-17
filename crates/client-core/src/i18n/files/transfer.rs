@@ -21,6 +21,8 @@ pub enum TransferLabel {
     Posting,
     /// Download button (F243).
     Download,
+    /// Arrow of a downloaded file's card (F269).
+    Reveal,
     /// Title of the download folder setting (F243).
     FolderTitle,
     /// Button choosing another folder.
@@ -50,6 +52,7 @@ impl TransferLabel {
             Self::Sent => "Envoyé",
             Self::Posting => "Envoi du message…",
             Self::Download => "Télécharger",
+            Self::Reveal => "Afficher dans le dossier",
             Self::FolderTitle => "Dossier de téléchargement",
             Self::FolderChoose => "Choisir…",
             Self::FolderDefault => "Par défaut",
@@ -68,6 +71,7 @@ impl TransferLabel {
             Self::Sent => "Sent",
             Self::Posting => "Posting the message…",
             Self::Download => "Download",
+            Self::Reveal => "Show in folder",
             Self::FolderTitle => "Download folder",
             Self::FolderChoose => "Choose…",
             Self::FolderDefault => "Default",

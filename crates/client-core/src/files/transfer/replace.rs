@@ -53,7 +53,7 @@ pub(crate) async fn replace(
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    Ok(Saved { name })
+    Ok(Saved { name, path: target })
 }
 
 /// Longest file name most systems take, in bytes (`NAME_MAX`).
@@ -130,6 +130,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(saved.name, "photo.png");
+        assert_eq!(saved.path, dir.path().join("photo.png"));
         assert_eq!(
             std::fs::read(dir.path().join("photo.png")).unwrap(),
             b"new photo"

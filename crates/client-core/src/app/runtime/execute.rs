@@ -118,6 +118,12 @@ impl Engine {
                 uploads,
             } => self.cancel_uploads(server, send, uploads),
             Command::Download(order) => self.download(*order),
+            // Looks at the disk and waits for the file browser's command.
+            Command::Reveal(path) => {
+                drop(tokio::task::spawn_blocking(move || {
+                    crate::files::reveal::show(path);
+                }));
+            }
             // A cancelled transfer frees its place: the next one starts.
             Command::CancelDownload { server, file } => {
                 self.transfers.cancel_download(server, file);

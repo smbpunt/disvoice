@@ -1,38 +1,36 @@
 //! Files of a message (F240 to F243, F246): its images in a row that
 //! wraps, each in the box the model reserved, then its other files as
-//! cards with "Download", the progress and "Cancel". A GIF shows its fixed
-//! thumbnail and plays only under the pointer (F241). Every image goes
-//! through the window's picture cache; nothing here decodes.
+//! cards (`card`). A GIF plays over its fixed thumbnail when the model
+//! gives its animation: by itself, or only under the pointer (F241,
+//! F273). Every image goes through the window's picture cache; nothing
+//! here decodes.
 
 pub(crate) mod cache;
+mod card;
 mod near;
 
 use std::collections::HashMap;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, AttachmentsView, ChatView, DownloadStage, DraftFileId, FileId, FilesIntent, GifId,
-    GifListBody, ImageViewerView, Intent, MainView, MessageFileView, ModalView, PictureMotion,
-    PictureUse, PictureView, ThumbnailView, WholeView,
+    AppView, AttachmentsView, ChatView, DraftFileId, FileId, GifId, GifListBody, ImageViewerView,
+    MainView, ModalView, PictureMotion, PictureUse, PictureView, ThumbnailView, WholeView,
 };
-use disvoice_client_core::i18n::TransferLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Div, ImageSource, InteractiveElement as _, IntoElement, ObjectFit,
     ParentElement as _, Resource, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, div, img, px, relative,
+    StyledImage as _, div, img, px,
 };
 
 pub(crate) use cache::PictureCache;
 use cache::{Source, SourceKind};
+pub(crate) use card::bar;
+use card::card;
 pub(crate) use near::NearPictures;
 
-use super::controls::chip;
 use super::message::Painter;
 use crate::theme::Theme;
-
-/// Height of a download's progress bar.
-const BAR_HEIGHT: f32 = 4.0;
 
 /// Which picture of a file a cache key stands for.
 #[derive(Debug, Clone, Copy)]
@@ -289,101 +287,4 @@ fn unavailable(name: &str, label: &str, t: &Theme) -> AnyElement {
                 .child(SharedString::from(label.to_owned())),
         )
         .into_any_element()
-}
-
-/// Card of a file (F243): name and size, then "Download", its progress
-/// and "Cancel", or "Downloaded: name".
-fn card(file: &MessageFileView, ctx: &Painter<'_>) -> impl IntoElement {
-    let t = ctx.theme;
-    let stage = file.download.as_ref().map(|download| download.stage);
-    let detail = match &file.download {
-        Some(download) => match download.stage {
-            DownloadStage::Running | DownloadStage::Done => download.detail.clone(),
-            DownloadStage::Failed => file.size.clone(),
-        },
-        None => file.size.clone(),
-    };
-    let bar = file
-        .download
-        .as_ref()
-        .filter(|download| download.stage == DownloadStage::Running)
-        .map(|download| bar(download.permille, t));
-    div()
-        .w(t.pictures.card_width)
-        .max_w_full()
-        .flex()
-        .items_center()
-        .gap(t.space.md)
-        .px(t.space.md)
-        .py(t.space.sm)
-        .rounded(t.radius.md)
-        .border(t.size.border)
-        .border_color(t.color.divider)
-        .bg(t.color.card)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(t.space.hair)
-                .text_size(t.text.sm)
-                .child(line(&file.name, t.color.text))
-                .child(line(&detail, t.color.muted))
-                .children(bar),
-        )
-        .children(card_action(file.file, stage, ctx))
-}
-
-fn line(text: &str, color: gpui::Hsla) -> Div {
-    div()
-        .truncate()
-        .text_color(color)
-        .child(SharedString::from(text.to_owned()))
-}
-
-/// "Cancel" while it comes, nothing once written, otherwise "Download".
-fn card_action(
-    file: FileId,
-    stage: Option<DownloadStage>,
-    ctx: &Painter<'_>,
-) -> Option<gpui::Stateful<Div>> {
-    let id = file.get();
-    let (name, label, intent) = match stage {
-        Some(DownloadStage::Running) => (
-            format!("cancel-download-{id}"),
-            TransferLabel::Cancel,
-            FilesIntent::CancelDownload(file),
-        ),
-        Some(DownloadStage::Done) => return None,
-        Some(DownloadStage::Failed) | None => (
-            format!("download-{id}"),
-            TransferLabel::Download,
-            FilesIntent::Download(file),
-        ),
-    };
-    let click = ctx.intents.on_click_here(Intent::Files(intent));
-    Some(chip(
-        SharedString::from(name),
-        label.text(ctx.lang),
-        false,
-        Some(click),
-        ctx.theme,
-    ))
-}
-
-/// Progress bar of a download, `permille` filled.
-pub(crate) fn bar(permille: u16, t: &Theme) -> Div {
-    div()
-        .h(px(BAR_HEIGHT))
-        .w_full()
-        .rounded(t.radius.sm)
-        .bg(t.color.field)
-        .child(
-            div()
-                .h_full()
-                .w(relative(f32::from(permille) / 1000.0))
-                .rounded(t.radius.sm)
-                .bg(t.color.solid),
-        )
 }

@@ -25,6 +25,9 @@ const CREATE_ATTEMPTS: usize = 3;
 pub(crate) struct Saved {
     /// Name of the file written in the folder.
     pub(crate) name: String,
+    /// Where the client wrote it: the only path "Show in folder" (F269)
+    /// ever shows, never one made from a received name.
+    pub(crate) path: PathBuf,
 }
 
 /// Writes `incoming` into `folder` under the safe and free form of
@@ -44,14 +47,15 @@ pub(crate) async fn save(
         file,
         mut partial,
         name,
+        path,
     } = created;
     let mut file = tokio::fs::File::from_std(file);
     let written = write(&mut file, incoming, &progress).await;
     drop(file);
     match (written, partial.0.take()) {
-        (Ok(()), _) => Ok(Saved { name }),
-        (Err(error), path) => {
-            if let Some(path) = path
+        (Ok(()), _) => Ok(Saved { name, path }),
+        (Err(error), left) => {
+            if let Some(path) = left
                 && let Err(removal) = tokio::fs::remove_file(&path).await
             {
                 tracing::warn!("partial download not removed: {removal}");
@@ -88,6 +92,7 @@ struct Created {
     file: File,
     partial: Partial,
     name: String,
+    path: PathBuf,
 }
 
 /// Creates the new file. Blocking.
@@ -103,11 +108,12 @@ fn create(folder: &Path, received: &str) -> Result<Created, TransferError> {
         let path = inside(folder, &name)?;
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(file) => {
-                let partial = Partial(Some(path));
+                let partial = Partial(Some(path.clone()));
                 return Ok(Created {
                     file,
                     partial,
                     name,
+                    path,
                 });
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -191,6 +197,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(saved.name, "notes (1).pdf");
+        assert_eq!(saved.path, dir.path().join("notes (1).pdf"));
         assert_eq!(
             std::fs::read(dir.path().join("notes (1).pdf")).unwrap(),
             b"new notes"

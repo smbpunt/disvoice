@@ -1,12 +1,12 @@
 //! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
 //! each with its choices, in the displayed language, then the "Notify
-//! me when someone replies to my messages" checkbox and the download
-//! folder (F243).
+//! me when someone replies to my messages" checkbox, the download
+//! folder (F243) and "Play GIFs automatically" (F273).
 
-use super::super::intent::{Intent, SettingsTab};
-use super::super::interface_prefs::ThemeChoice;
+use super::super::intent::{FilesIntent, Intent, SettingsTab};
+use super::super::interface_prefs::{GifAutoplay, ThemeChoice};
 use super::super::model::AppModel;
-use crate::i18n::{LanguageChoice, SettingsLabel, TransferLabel};
+use crate::i18n::{LanguageChoice, PictureLabel, SettingsLabel, TransferLabel};
 
 /// A choice of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,19 @@ pub struct AppearanceView {
     pub reply_notice: super::ReplyNoticeView,
     /// Download folder (F243).
     pub downloads: DownloadFolderView,
+    /// "Play GIFs automatically" (F273).
+    pub gif_autoplay: GifAutoplayView,
+}
+
+/// "Play GIFs automatically" checkbox (F273).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GifAutoplayView {
+    /// Checkbox label.
+    pub label: String,
+    /// Ticked: the GIFs of the thread play by themselves.
+    pub on: bool,
+    /// Click action.
+    pub intent: Intent,
 }
 
 /// Download folder setting (F243).
@@ -79,6 +92,11 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             .collect(),
         reply_notice: super::replies::notice(model),
         downloads: download_folder(model),
+        gif_autoplay: GifAutoplayView {
+            label: PictureLabel::Autoplay.text(lang).to_owned(),
+            on: chosen.gif_autoplay == GifAutoplay::On,
+            intent: Intent::Files(FilesIntent::ToggleGifAutoplay),
+        },
     }
 }
 

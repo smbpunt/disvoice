@@ -17,6 +17,31 @@ use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
+/// Small borderless icon button of the composer and the file cards
+/// (emoji, "+", "Show in folder"): the hint in its tooltip; the caller
+/// adds its click.
+pub(crate) fn tool_button(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    hint: &str,
+    t: &Theme,
+) -> Stateful<Div> {
+    div()
+        .id(id.into())
+        .flex_none()
+        .p(t.space.xs)
+        .rounded(t.radius.md)
+        .cursor_pointer()
+        .hover(|style| style.bg(t.color.hover))
+        .child(
+            svg()
+                .path(icon)
+                .size(t.size.icon_sm)
+                .text_color(t.color.secondary),
+        )
+        .tooltip(Tooltip::text(hint.to_owned()))
+}
+
 /// Chip: small button; `active` highlights it (solid button);
 /// inactive without a handler.
 pub(crate) fn chip(

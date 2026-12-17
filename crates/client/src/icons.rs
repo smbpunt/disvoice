@@ -38,6 +38,10 @@ pub(crate) const PHONE: &str = "icons/phone.svg";
 pub(crate) const SETTINGS: &str = "icons/settings.svg";
 /// Emoji button of the composer (F203).
 pub(crate) const SMILE: &str = "icons/smile.svg";
+/// "+" of the composer, which attaches files (F266).
+pub(crate) const PLUS: &str = "icons/plus.svg";
+/// Arrow of a downloaded file's card: shows it in its folder (F269).
+pub(crate) const REVEAL: &str = "icons/arrow-up-right.svg";
 /// Pinned: button of the chat header, mark and pin line
 /// of the thread (F218, F219).
 pub(crate) const PIN: &str = "icons/pin.svg";
@@ -79,9 +83,11 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 37] = [
+const EMBEDDED: [(&str, &[u8]); 39] = [
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
+    (PLUS, include_bytes!("../assets/icons/plus.svg")),
+    (REVEAL, include_bytes!("../assets/icons/arrow-up-right.svg")),
     (MIC_OFF, include_bytes!("../assets/icons/mic-off.svg")),
     (HEADPHONES, include_bytes!("../assets/icons/headphones.svg")),
     (
@@ -259,6 +265,7 @@ mod tests {
             .chain(FormatButton::ALL.map(format))
             .chain([REPLY, PENCIL, PIN_OFF, TRASH])
             .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
+            .chain([PLUS, REVEAL])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);

@@ -20,6 +20,8 @@ pub enum PictureLabel {
     Next,
     /// Closes the viewer.
     Close,
+    /// Setting of the "Appearance" tab (F273).
+    Autoplay,
 }
 
 impl PictureLabel {
@@ -44,6 +46,8 @@ impl PictureLabel {
             (Self::Next, Lang::En) => "Next picture",
             (Self::Close, Lang::Fr) => "Fermer",
             (Self::Close, Lang::En) => "Close",
+            (Self::Autoplay, Lang::Fr) => "Animer les GIF automatiquement",
+            (Self::Autoplay, Lang::En) => "Play GIFs automatically",
         }
     }
 }
@@ -67,6 +71,7 @@ mod tests {
             PictureLabel::Previous,
             PictureLabel::Next,
             PictureLabel::Close,
+            PictureLabel::Autoplay,
         ];
         for label in all {
             assert!(!label.text(Lang::Fr).is_empty());

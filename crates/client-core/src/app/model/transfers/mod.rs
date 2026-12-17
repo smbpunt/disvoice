@@ -14,6 +14,7 @@ pub(crate) mod edit_files;
 pub(crate) mod outbox;
 pub(crate) mod pictures;
 pub(crate) mod sending;
+mod thread_gifs;
 pub(crate) mod viewer;
 mod viewing;
 

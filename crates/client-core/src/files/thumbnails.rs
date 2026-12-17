@@ -186,6 +186,12 @@ impl Thumbnails {
         }
     }
 
+    /// Pictures near the visible zone, as the thread last said (possibly
+    /// of a former thread: check they are in the loaded messages).
+    pub(crate) fn near_files(&self) -> &[FileId] {
+        &self.near
+    }
+
     /// Thread these thumbnails belong to.
     pub(crate) fn place(&self) -> Option<Place> {
         self.place

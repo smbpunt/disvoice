@@ -283,6 +283,10 @@ pub(crate) enum Command {
     },
     /// Download a file into the download folder (F243).
     Download(Box<super::model::transfers::downloads::DownloadOrder>),
+    /// Show a downloaded file in the system's file browser, otherwise its
+    /// folder (F269); the path is the one the client wrote. The file is
+    /// never opened.
+    Reveal(std::path::PathBuf),
     /// Stop a download, its partial file removed (F243).
     CancelDownload {
         server: ServerId,

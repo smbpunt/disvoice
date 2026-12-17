@@ -2,7 +2,8 @@
 //! (F197), counter out of 2,000, error, edit mode (F33),
 //! "Réponse à {pseudo}" strip (F211),
 //! proposed nicknames after `@` (F113) or emojis after `:` (F204), emoji
-//! button and its picker (F203), files around it (F235 to F238).
+//! button and its picker (F203), "+" to attach files (F266), files around
+//! it (F235 to F238).
 
 use disvoice_client_core::app::{
     ActionView, ChatView, ComposerView, Field, SuggestionView, ToolbarButtonView,
@@ -14,6 +15,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
+use super::controls::tool_button;
 use super::widgets::{error_text, keep_focus, raised};
 use super::{Ctx, composer_files, emoji_picker, replies};
 use crate::icons;
@@ -82,15 +84,21 @@ fn footer(composer: &ComposerView, ctx: &Ctx) -> Div {
         )
 }
 
-/// Formatting toolbar and emoji button, above the field;
-/// the emoji button stays in a channel without formatting (F200).
+/// Formatting toolbar on the left, "+" (F266) and the emoji button (its
+/// picker holds the "GIF" tab) on the right, above the field; they stay
+/// in a channel without formatting (F200).
 fn tools(composer: &ComposerView, ctx: &Ctx, cx: &App) -> Option<Div> {
     let toolbar = toolbar(&composer.toolbar, ctx, cx);
+    let attach = composer
+        .files
+        .attach
+        .as_ref()
+        .map(|label| composer_files::attach_button(label, ctx));
     let emoji = composer
         .emoji
         .as_ref()
         .map(|emoji| emoji_button(emoji, ctx));
-    if toolbar.is_none() && emoji.is_none() {
+    if toolbar.is_none() && attach.is_none() && emoji.is_none() {
         return None;
     }
     Some(
@@ -99,27 +107,21 @@ fn tools(composer: &ComposerView, ctx: &Ctx, cx: &App) -> Option<Div> {
             .items_center()
             .justify_between()
             .child(div().children(toolbar))
-            .children(emoji),
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(ctx.theme.space.xs)
+                    .children(attach)
+                    .children(emoji),
+            ),
     )
 }
 
 /// Emoji button: opens the picker (a second click does not close it, the
 /// click outside the picker having already closed it).
 fn emoji_button(emoji: &ActionView, ctx: &Ctx) -> impl IntoElement {
-    let t = ctx.theme;
-    div()
-        .id("composer-emoji")
-        .p(t.space.xs)
-        .rounded(t.radius.md)
-        .cursor_pointer()
-        .hover(|style| style.bg(t.color.hover))
-        .child(
-            svg()
-                .path(icons::SMILE)
-                .size(t.size.icon_sm)
-                .text_color(t.color.secondary),
-        )
-        .tooltip(Tooltip::text(emoji.label.clone()))
+    tool_button("composer-emoji", icons::SMILE, &emoji.label, ctx.theme)
         .on_click(ctx.intents.on_click_here(emoji.intent.clone()))
 }
 

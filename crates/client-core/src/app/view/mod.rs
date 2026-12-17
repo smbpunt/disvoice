@@ -47,7 +47,7 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
-pub use appearance::{AppearanceOption, AppearanceView, DownloadFolderView};
+pub use appearance::{AppearanceOption, AppearanceView, DownloadFolderView, GifAutoplayView};
 pub use attachments::{
     AttachmentsView, ImageViewerView, Motion as PictureMotion, PictureView, ThumbnailView,
     WholeView,
