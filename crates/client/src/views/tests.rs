@@ -63,3 +63,33 @@ fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let rest = &source[from..];
     &rest[..rest.find(end).expect("end")]
 }
+
+/// F272: the confirmations, the result of a cleanup and the rows of a
+/// channel wrap or end with an ellipsis instead of leaving their frame.
+#[test]
+fn admin_texts_wrap_instead_of_overflowing() {
+    let modals = include_str!("modals.rs");
+    let confirmation = section(modals, "fn confirmation", "\n}");
+    for style in [
+        ".flex_wrap()",
+        ".min_w(t.size.admin_text_min)",
+        ".whitespace_normal()",
+        ".flex_shrink_0()",
+    ] {
+        assert!(confirmation.contains(style), "{style}");
+    }
+    let admin = include_str!("admin.rs");
+    assert!(section(admin, "fn confirm(", "\n}").contains("confirmation("));
+    let storage = include_str!("admin_storage.rs");
+    assert!(section(storage, "fn removal", "\n}").contains("confirmation("));
+    let outcome = section(storage, "fn outcome_row", "\n}");
+    assert!(outcome.contains(".min_w_0()") && outcome.contains(".flex_shrink_0()"));
+    assert!(section(storage, "fn text_line", "\n}").contains(".whitespace_normal()"));
+    let lists = include_str!("admin_lists.rs");
+    assert!(section(lists, "fn channel_settings", "\n}").contains(".flex_wrap()"));
+    let actions = section(lists, "fn channel_actions", "\n}");
+    assert!(actions.contains(".flex_wrap()") && actions.contains(".truncate()"));
+    let name = section(lists, "fn name_or_rename", "\n}");
+    assert!(name.contains(".min_w(ctx.theme.size.admin_text_min / 2.)"));
+    assert!(name.contains(".truncate()"));
+}

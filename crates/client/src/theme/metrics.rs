@@ -135,6 +135,8 @@ pub(crate) struct Sizes {
     pub(crate) indent: Pixels,
     /// Indent of a channel's settings in the administration.
     pub(crate) admin_indent: Pixels,
+    /// Least width of a name or text to confirm in the admin menu (F272).
+    pub(crate) admin_text_min: Pixels,
     /// Reading width of the home.
     pub(crate) page: Pixels,
     /// Reading width of the settings.
@@ -170,8 +172,7 @@ pub(crate) struct Sizes {
     /// rooms and members columns, the call bar fits on two
     /// lines without its buttons overflowing.
     pub(crate) window_min: (Pixels, Pixels),
-    /// Avatar of the author of a mention, tile of a server badge
-    /// (home).
+    /// Avatar of the author of a mention, tile of a server badge (home).
     pub(crate) avatar_md: Pixels,
     /// Avatar of a "En direct" card of the calm home.
     pub(crate) avatar_lg: Pixels,
@@ -330,6 +331,7 @@ impl Sizes {
             channel_mark: px(14.),
             indent: px(26.),
             admin_indent: px(22.),
+            admin_text_min: px(160.),
             page: px(720.),
             settings_page: px(760.),
             dialog_list: px(320.),

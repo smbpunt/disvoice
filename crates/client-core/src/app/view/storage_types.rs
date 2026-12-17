@@ -27,17 +27,34 @@ pub struct StorageView {
     pub older_than: Intent,
 }
 
-/// Limits of the server, starting from its current values (F259).
+/// Limits of the server, starting from its current values (F259, F267,
+/// F271).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageLimitsView {
     /// Maximum size of a file typed.
     pub max_file: FieldView,
-    /// Total quota typed.
-    pub total_quota: FieldView,
+    /// Total quota, typed or set by the environment of the server.
+    pub total_quota: TotalQuotaView,
     /// Quota of each member typed.
     pub member_quota: FieldView,
+    /// Threshold of the alert typed, in percent.
+    pub alert_percent: FieldView,
     /// "Save".
     pub save: Intent,
+}
+
+/// Total quota of the server in the limits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TotalQuotaView {
+    /// Typed by the admin (F259).
+    Typed(FieldView),
+    /// Set by the environment of the server, shown without a field (F271).
+    Locked {
+        /// The quota as a size, or "none".
+        value: String,
+        /// Says it is set by the environment of the server.
+        note: String,
+    },
 }
 
 impl StorageView {
@@ -45,8 +62,12 @@ impl StorageView {
     pub fn field(&self, field: Field) -> Option<&FieldView> {
         match field {
             Field::StorageMaxFile => self.limits.as_ref().map(|limits| &limits.max_file),
-            Field::StorageTotalQuota => self.limits.as_ref().map(|limits| &limits.total_quota),
+            Field::StorageTotalQuota => match &self.limits.as_ref()?.total_quota {
+                TotalQuotaView::Typed(field) => Some(field),
+                TotalQuotaView::Locked { .. } => None,
+            },
             Field::StorageMemberQuota => self.limits.as_ref().map(|limits| &limits.member_quota),
+            Field::StorageAlertPercent => self.limits.as_ref().map(|limits| &limits.alert_percent),
             Field::CleanupDays => Some(&self.days),
             Field::Host
             | Field::Port
@@ -140,6 +161,8 @@ pub struct RetentionEditView {
     pub files: Vec<RetentionOptionView>,
     /// Messages kept: the choices.
     pub messages: Vec<RetentionOptionView>,
+    /// "Forever" for both means no automatic cleanup (F270).
+    pub hint: String,
     /// "Apply".
     pub apply: Intent,
 }
@@ -155,7 +178,7 @@ pub struct RetentionOptionView {
     pub action: Intent,
 }
 
-/// Storage alert banner, admins only (F260).
+/// Storage alert banner, admins only (F260), that they can close (F267).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageAlertView {
     /// « Le stockage du serveur est presque plein. »
@@ -164,4 +187,7 @@ pub struct StorageAlertView {
     pub link: String,
     /// Click on the link.
     pub action: Intent,
+    /// "Close": hidden 7 days on this client unless the threshold
+    /// changes (F267).
+    pub close: Intent,
 }

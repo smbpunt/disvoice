@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     AlertPercent, ChannelId, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize,
-    QuotaBytes, Retention, StorageLimits, StorageReport,
+    QuotaBytes, QuotaSource, Retention, StorageLimits, StorageReport,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
+use super::super::focus::TotalQuotaEntry;
 use crate::i18n::{Lang, StorageLabel, Translated, typed_size};
 
 /// Age beyond which a preview is asked again rather than confirmed: the
@@ -132,6 +133,7 @@ pub(crate) struct StoragePanel {
     pub(crate) max_file: FieldText,
     pub(crate) total_quota: FieldText,
     pub(crate) member_quota: FieldText,
+    pub(crate) alert_percent: FieldText,
     pub(crate) days: FieldText,
 }
 
@@ -146,6 +148,7 @@ impl StoragePanel {
             max_file: FieldText::written("", revisions),
             total_quota: FieldText::written("", revisions),
             member_quota: FieldText::written("", revisions),
+            alert_percent: FieldText::written("", revisions),
             days: FieldText::written("30", revisions),
         }
     }
@@ -179,7 +182,7 @@ impl StoragePanel {
     /// a limit typed.
     pub(crate) fn changes(&self) -> Changes {
         let busy = self.removing.is_some() || self.retention.is_some();
-        [&self.max_file, &self.total_quota, &self.member_quota]
+        self.limit_fields()
             .into_iter()
             .fold(Changes::when(busy), |changes, field| {
                 changes.or(field.changes())
@@ -210,7 +213,54 @@ impl StoragePanel {
             quota(limits.member_quota_bytes).unwrap_or_default(),
             revisions,
         );
+        rewrite(
+            &mut self.alert_percent,
+            limits.alert_percent.get().to_string(),
+            revisions,
+        );
         self.report = Some(Box::new(report));
+    }
+
+    /// The fields of the limits, in screen order.
+    pub(crate) fn limit_fields(&self) -> [&FieldText; 4] {
+        [
+            &self.max_file,
+            &self.total_quota,
+            &self.member_quota,
+            &self.alert_percent,
+        ]
+    }
+
+    /// Total quota typed, or set by the environment of the server and
+    /// shown without a field (F271); typed before the figures are read.
+    pub(crate) fn total_quota_entry(&self) -> TotalQuotaEntry {
+        match self
+            .report
+            .as_deref()
+            .map(|report| report.total_quota_source)
+        {
+            Some(QuotaSource::Environment) => TotalQuotaEntry::Locked,
+            Some(QuotaSource::Settings) | None => TotalQuotaEntry::Typed,
+        }
+    }
+
+    /// Limits typed, checked as the protocol types them, from the figures
+    /// `report` read: a total quota set by the environment is sent back
+    /// as the server has it, whatever its field says (F271).
+    pub(crate) fn typed_limits(
+        &self,
+        report: &StorageReport,
+    ) -> Result<StorageLimits, StorageLabel> {
+        let (total, kept) = match self.total_quota_entry() {
+            TotalQuotaEntry::Typed => (self.total_quota.text(), None),
+            TotalQuotaEntry::Locked => ("", Some(report.limits.total_quota_bytes)),
+        };
+        let limits = parse_limits(self.max_file.text(), total, self.member_quota.text())?;
+        Ok(StorageLimits {
+            total_quota_bytes: kept.unwrap_or(limits.total_quota_bytes),
+            alert_percent: parse_alert_percent(self.alert_percent.text())?,
+            ..limits
+        })
     }
 }
 
@@ -282,9 +332,10 @@ fn thousandths(number: &str) -> Option<u128> {
     whole.checked_mul(1000)?.checked_add(fraction)
 }
 
-/// Limits typed, checked as the protocol types them; an empty quota is
+/// Sizes typed, checked as the protocol types them; an empty quota is
 /// "none". The alert threshold is not typed here: the default, replaced by
-/// the current one before sending. The server checks them again.
+/// the one typed ([`StoragePanel::typed_limits`]). The server checks them
+/// again.
 pub(crate) fn parse_limits(
     max_file: &str,
     total: &str,
@@ -309,6 +360,18 @@ pub(crate) fn parse_limits(
         member_quota_bytes: quota(member)?,
         alert_percent: AlertPercent::DEFAULT,
     })
+}
+
+/// Alert threshold typed, 1 to 100, with or without "%" (F267). The
+/// server checks it again.
+pub(crate) fn parse_alert_percent(text: &str) -> Result<AlertPercent, StorageLabel> {
+    let text = text.trim();
+    let number = text.strip_suffix('%').unwrap_or(text).trim_end();
+    number
+        .parse()
+        .ok()
+        .and_then(|percent| AlertPercent::new(percent).ok())
+        .ok_or(StorageLabel::AlertRule)
 }
 
 /// Age typed for "files older than N days" (1 to 3,650).

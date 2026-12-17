@@ -1,11 +1,11 @@
-//! "Storage" tab of the admin menu (F255, F256, F259), deletion shown
-//! before its confirmation (F256, F258), retention choice of a channel
-//! (F258) and storage alert banner (F260). Everything comes ready from the
+//! "Storage" tab of the admin menu (F255, F256, F259, F267, F271),
+//! deletion shown before its confirmation (F256, F258, F272) and storage
+//! alert banner (F260, F267). Everything comes ready from the
 //! view: labels, figures and actions.
 
 use disvoice_client_core::app::{
-    Field, Intent, RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView,
-    StorageChannelView, StorageFiguresView, StorageLimitsView, StorageView, StoredFileView,
+    Field, Intent, RemovalView, StorageAlertView, StorageChannelView, StorageFiguresView,
+    StorageLimitsView, StorageView, StoredFileView, TotalQuotaView,
 };
 use disvoice_client_core::i18n::{CommonLabel, StorageLabel};
 use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
@@ -13,38 +13,18 @@ use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 use super::Ctx;
 use super::admin_lists::row;
 use super::controls::{chip, danger_chip};
-use super::modals::{buttons, labeled};
+use super::modals::{buttons, confirmation, labeled};
 use super::widgets::{ButtonKind, LinkGround, button, caption, link_on};
 use crate::theme::Theme;
 
 /// "Storage" tab.
 pub(crate) fn storage_tab(view: &StorageView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let refresh_label = if view.reading {
-        StorageLabel::Reading
-    } else {
-        StorageLabel::Refresh
-    };
     div()
         .flex()
         .flex_col()
         .gap(t.space.md)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(t.space.md)
-                .children(view.outcome.as_ref().map(|text| text_line(text, t)))
-                .child(div().flex_1())
-                .child(chip(
-                    "storage-refresh",
-                    refresh_label.text(ctx.lang),
-                    false,
-                    (!view.reading).then(|| ctx.intents.on_click(view.refresh.clone())),
-                    t,
-                )),
-        )
+        .child(outcome_row(view, ctx))
         .children(view.figures.as_ref().map(|figures| summary(figures, t)))
         .children(
             view.limits
@@ -54,6 +34,34 @@ pub(crate) fn storage_tab(view: &StorageView, ctx: &Ctx, cx: &App) -> Div {
         .child(older_than(view, ctx, cx))
         .children(view.figures.as_ref().map(|figures| channels(figures, ctx)))
         .children(view.figures.as_ref().map(|figures| largest(figures, ctx)))
+}
+
+/// What the last cleanup removed, then "Refresh", which never shrinks:
+/// a long result wraps beside it (F272).
+fn outcome_row(view: &StorageView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let refresh_label = if view.reading {
+        StorageLabel::Reading
+    } else {
+        StorageLabel::Refresh
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .children(view.outcome.as_ref().map(|text| text_line(text, t))),
+        )
+        .child(div().flex_shrink_0().child(chip(
+            "storage-refresh",
+            refresh_label.text(ctx.lang),
+            false,
+            (!view.reading).then(|| ctx.intents.on_click(view.refresh.clone())),
+            t,
+        )))
 }
 
 fn text_line(text: &str, t: &Theme) -> Div {
@@ -84,11 +92,17 @@ fn summary(figures: &StorageFiguresView, t: &Theme) -> Div {
         }))
 }
 
-/// Maximum size of a file and quotas (F259), once read.
+/// Maximum size of a file, quotas and alert threshold (F259, F267), once
+/// read; a total quota set by the environment is shown without a field
+/// (F271).
 fn limits_form(view: &StorageLimitsView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let field = |label: StorageLabel, field: Field| {
         labeled(label.text(ctx.lang), ctx.input(field, cx), None, t)
+    };
+    let total = match &view.total_quota {
+        TotalQuotaView::Typed(_) => field(StorageLabel::TotalQuota, Field::StorageTotalQuota),
+        TotalQuotaView::Locked { value, note } => locked(value, note, ctx),
     };
     div()
         .flex()
@@ -96,9 +110,13 @@ fn limits_form(view: &StorageLimitsView, ctx: &Ctx, cx: &App) -> Div {
         .gap(t.space.md)
         .child(caption(StorageLabel::Limits.text(ctx.lang), t).mt(t.space.md))
         .child(field(StorageLabel::MaxFile, Field::StorageMaxFile))
-        .child(field(StorageLabel::TotalQuota, Field::StorageTotalQuota))
+        .child(total)
         .child(field(StorageLabel::MemberQuota, Field::StorageMemberQuota))
         .child(caption(StorageLabel::QuotaHint.text(ctx.lang), t))
+        .child(field(
+            StorageLabel::AlertPercent,
+            Field::StorageAlertPercent,
+        ))
         .child(buttons(t).child(button(
             "storage-save",
             StorageLabel::Save.text(ctx.lang),
@@ -106,6 +124,26 @@ fn limits_form(view: &StorageLimitsView, ctx: &Ctx, cx: &App) -> Div {
             Some(ctx.intents.on_click(view.save.clone())),
             t,
         )))
+}
+
+/// Total quota set by the environment of the server: its value and why
+/// it cannot be changed here (F271).
+fn locked(value: &str, note: &str, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xs)
+        .child(
+            caption(StorageLabel::TotalQuota.text(ctx.lang).to_uppercase(), t)
+                .font_weight(t.weight.semibold),
+        )
+        .child(
+            div()
+                .text_size(t.text.sm)
+                .child(SharedString::from(value.to_owned())),
+        )
+        .child(caption(note.to_owned(), t))
 }
 
 /// Files older than N days, on the whole server (F256).
@@ -118,6 +156,7 @@ fn older_than(view: &StorageView, ctx: &Ctx, cx: &App) -> Div {
         .child(caption(StorageLabel::Cleanups.text(ctx.lang), t).mt(t.space.md))
         .child(
             row(ctx)
+                .flex_wrap()
                 .child(caption(StorageLabel::OlderThan.text(ctx.lang), t))
                 .child(
                     div()
@@ -222,131 +261,42 @@ fn file_row(file: &StoredFileView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// What a deletion removes, then "Confirm" once it is known.
+/// What a deletion removes, then "Confirm" once it is known; the buttons
+/// go under a text too long to leave them room (F272).
 pub(crate) fn removal(view: &RemovalView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(t.space.md)
-        .p(t.space.lg)
-        .rounded(t.radius.lg)
-        .border(t.size.border)
-        .border_color(t.color.border_strong)
-        .bg(t.color.field)
-        .child(text_line(&view.text, t).flex_1())
-        .child(
-            div()
-                .flex()
-                .gap(t.space.xs)
-                .children(view.cancel.then(|| {
-                    chip(
-                        "cancel-removal",
-                        CommonLabel::Cancel.text(ctx.lang),
-                        false,
-                        Some(ctx.intents.on_click(Intent::Cancel)),
-                        t,
-                    )
-                }))
-                .children(view.confirm.clone().map(|action| {
-                    danger_chip(
-                        "confirm-removal",
-                        CommonLabel::Confirm.text(ctx.lang),
-                        ctx.intents.on_click(action),
-                        t,
-                    )
-                })),
-        )
-}
-
-/// Retention button of a channel (F258).
-pub(crate) fn retention_chip(
-    channel: impl std::fmt::Display,
-    view: &RetentionOptionView,
-    ctx: &Ctx,
-) -> impl gpui::IntoElement {
-    chip(
-        SharedString::from(format!("channel-retention-{channel}")),
-        view.label.clone(),
-        view.selected,
-        Some(ctx.intents.on_click(view.action.clone())),
-        ctx.theme,
-    )
-}
-
-/// Files and messages kept by a channel, chosen then applied (F258).
-pub(crate) fn retention_editor(view: &RetentionEditView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    div()
-        .flex()
-        .flex_col()
-        .gap(t.space.xs)
-        .pl(t.size.admin_indent)
-        .child(retention_options(
-            "files",
-            StorageLabel::KeepFiles,
-            &view.files,
-            ctx,
-        ))
-        .child(retention_options(
-            "messages",
-            StorageLabel::KeepMessages,
-            &view.messages,
-            ctx,
-        ))
-        .child(
-            div()
-                .flex()
-                .gap(t.space.xs)
-                .child(chip(
-                    "retention-cancel",
+    confirmation(
+        &view.text,
+        div()
+            .children(view.cancel.then(|| {
+                chip(
+                    "cancel-removal",
                     CommonLabel::Cancel.text(ctx.lang),
                     false,
                     Some(ctx.intents.on_click(Intent::Cancel)),
                     t,
-                ))
-                .child(chip(
-                    "retention-apply",
-                    StorageLabel::Apply.text(ctx.lang),
-                    true,
-                    Some(ctx.intents.on_click(view.apply.clone())),
+                )
+            }))
+            .children(view.confirm.clone().map(|action| {
+                danger_chip(
+                    "confirm-removal",
+                    CommonLabel::Confirm.text(ctx.lang),
+                    ctx.intents.on_click(action),
                     t,
-                )),
-        )
+                )
+            })),
+        t,
+    )
 }
 
-/// "Files kept" or "Messages kept", then the durations to choose from.
-fn retention_options(
-    what: &str,
-    label: StorageLabel,
-    options: &[RetentionOptionView],
-    ctx: &Ctx,
-) -> Div {
-    let t = ctx.theme;
-    div()
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap(t.space.xs)
-        .child(caption(label.text(ctx.lang), t))
-        .children(options.iter().enumerate().map(|(index, option)| {
-            chip(
-                SharedString::from(format!("retention-{what}-{index}")),
-                option.label.clone(),
-                option.selected,
-                Some(ctx.intents.on_click(option.action.clone())),
-                t,
-            )
-        }))
-}
-
-/// "The server storage is almost full." with its link to the tab (F260).
+/// "The server storage is almost full." with its link to the tab (F260)
+/// and "Close" (F267).
 pub(crate) fn alert_banner(alert: &StorageAlertView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .flex()
         .flex_none()
+        .flex_wrap()
         .items_center()
         .gap(t.space.md)
         .px(t.space.x2l)
@@ -361,6 +311,14 @@ pub(crate) fn alert_banner(alert: &StorageAlertView, ctx: &Ctx) -> Div {
             "storage-alert-link",
             alert.link.clone(),
             ctx.intents.on_click(alert.action.clone()),
+            LinkGround::Danger,
+            t,
+        ))
+        .child(div().flex_1())
+        .child(link_on(
+            "storage-alert-close",
+            CommonLabel::Close.text(ctx.lang),
+            ctx.intents.on_click(alert.close.clone()),
             LinkGround::Danger,
             t,
         ))

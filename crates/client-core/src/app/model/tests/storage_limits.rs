@@ -1,17 +1,19 @@
-//! Limits and alert seen by an admin (F259, F260): limits typed only from
-//! the current ones, checked then sent; banner shown to the admins of the
-//! server near its limit only.
+//! Limits and alert seen by an admin (F259, F260, F267, F271): limits
+//! typed only from the current ones, checked then sent, alert threshold
+//! typed, total quota read-only when the environment sets it; banner shown
+//! to the admins of the server near its limit only.
 
 use disvoice_protocol::{
-    ClientMessage, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes, Role, ServerMessage,
-    StorageAlert, StorageLimits,
+    ClientMessage, FileRequest, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaSource, Role,
+    ServerMessage, StorageAlert, StorageLimits, StorageReport,
 };
 
 use super::Harness;
-use super::storage::{A, asked, panel, read_tab, sent, storage, storage_tab};
+use super::storage::{A, GIB, asked, figures, panel, read_tab, reply, sent, storage, storage_tab};
 use crate::app::intent::{Field, Intent, StorageIntent};
 use crate::app::model::storage::StorageAsk;
-use crate::i18n::{Lang, StorageLabel};
+use crate::app::view::TotalQuotaView;
+use crate::i18n::{Lang, LanguageChoice, StorageLabel};
 use crate::servers::ServerId;
 
 /// F259: before the current limits are read there is no form and
@@ -55,7 +57,7 @@ fn limits_are_checked_then_sent() {
         max_file_bytes: MaxFileSize::new(25 << 20).unwrap(),
         total_quota_bytes: Some(QuotaBytes::new(10 << 30).unwrap()),
         member_quota_bytes: Some(QuotaBytes::new(3 << 29).unwrap()),
-        // The threshold of the figures is kept (F267).
+        // The threshold as read, untouched (F267).
         alert_percent: disvoice_protocol::AlertPercent::new(90).unwrap(),
     };
     assert_eq!(
@@ -66,6 +68,95 @@ fn limits_are_checked_then_sent() {
         asked(&commands),
         Some((_, StorageAsk::Figures(_)))
     ));
+}
+
+/// Limits sent by a save, after `typed` is typed in `field`.
+fn saved(harness: &mut Harness, field: Field, typed: &str) -> Option<StorageLimits> {
+    harness.intent(Intent::Edit(field, typed.into()));
+    match sent(&harness.intent(Intent::Submit(field))) {
+        Some(ClientMessage::Files(FileRequest::SetStorageLimits(limits))) => Some(limits),
+        _ => None,
+    }
+}
+
+/// F267: the alert threshold is shown as read and sent as typed, from 1 to
+/// 100 %; just outside, it is refused in the menu.
+#[test]
+fn the_alert_threshold_is_typed_from_1_to_100() {
+    let mut harness = read_tab();
+    let tab = panel(&harness).storage.unwrap();
+    assert_eq!(tab.limits.unwrap().alert_percent.text, "90");
+    for refused in ["0", "101", "quatre-vingts", ""] {
+        assert_eq!(
+            saved(&mut harness, Field::StorageAlertPercent, refused),
+            None
+        );
+        assert_eq!(
+            panel(&harness).error.as_deref(),
+            Some(StorageLabel::AlertRule.text(Lang::Fr)),
+            "{refused:?}"
+        );
+    }
+    for (typed, percent) in [("1", 1), ("100 %", 100), ("75%", 75)] {
+        let limits = saved(&mut harness, Field::StorageAlertPercent, typed).expect(typed);
+        assert_eq!(limits.alert_percent.get(), percent);
+    }
+}
+
+/// Figures of a server whose total quota is set by its environment.
+fn locked_figures() -> ServerMessage {
+    match figures(GIB) {
+        ServerMessage::Storage(report) => ServerMessage::Storage(StorageReport {
+            total_quota_source: QuotaSource::Environment,
+            ..report
+        }),
+        other => other,
+    }
+}
+
+/// F271: a total quota set by the environment is shown without a field,
+/// left out of the keyboard order, and sent back unchanged with the other
+/// limits.
+#[test]
+fn a_total_quota_set_by_the_environment_is_read_only() {
+    let (mut harness, number) = storage_tab();
+    reply(&mut harness, StorageAsk::Figures(number), locked_figures());
+    let tab = panel(&harness).storage.unwrap();
+    assert_eq!(
+        tab.limits.as_ref().unwrap().total_quota,
+        TotalQuotaView::Locked {
+            value: "10 Go".into(),
+            note: "défini par l'environnement du serveur".into(),
+        }
+    );
+    assert_eq!(tab.field(Field::StorageTotalQuota), None);
+    harness.model.interface.language = LanguageChoice::En;
+    assert_eq!(
+        panel(&harness).storage.unwrap().limits.unwrap().total_quota,
+        TotalQuotaView::Locked {
+            value: "10 GB".into(),
+            note: "set by the server environment".into(),
+        }
+    );
+    harness.intent(Intent::Edit(Field::StorageTotalQuota, "1 Go".into()));
+    let limits = saved(&mut harness, Field::StorageMemberQuota, "2 Go").expect("sent");
+    assert_eq!(limits.total_quota_bytes, QuotaBytes::new(10 * GIB).ok());
+    assert_eq!(limits.member_quota_bytes, QuotaBytes::new(2 * GIB).ok());
+    let form = harness.model.keyboard_form().expect("storage form");
+    assert!(!crate::app::focus::fields(form).contains(&Field::StorageTotalQuota));
+}
+
+/// F271: a total quota set by the admins keeps its field.
+#[test]
+fn a_total_quota_set_by_the_admins_is_typed() {
+    let mut harness = read_tab();
+    let tab = panel(&harness).storage.unwrap();
+    assert!(matches!(
+        tab.limits.unwrap().total_quota,
+        TotalQuotaView::Typed(_)
+    ));
+    let limits = saved(&mut harness, Field::StorageTotalQuota, "").expect("sent");
+    assert_eq!(limits.total_quota_bytes, None);
 }
 
 fn near_limit() -> ServerMessage {

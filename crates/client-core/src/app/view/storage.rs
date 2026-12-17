@@ -3,17 +3,20 @@
 //! channel, alert banner shown to admins only.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, CleanupAction, Retention, Role, StorageAlert, StorageReport,
+    ChannelId, ChannelInfo, CleanupAction, Retention, Role, StorageReport, Timestamp,
 };
 
+use super::super::focus::TotalQuotaEntry;
 use super::super::intent::{CleanupChoice, Intent, StorageIntent};
 use super::super::panels::admin::AdminPanel;
-use super::super::panels::storage::{RETENTIONS, Removal, Removing, Stage};
+use super::super::panels::storage::{RETENTIONS, Removal, Removing, Stage, StoragePanel};
+use super::super::storage_alert::{AlertClosed, banner_shown};
 use super::super::time::TimeZoneChoice;
 use super::field_view;
 use super::storage_types::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
     StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
+    TotalQuotaView,
 };
 use crate::i18n::{Lang, Removed, StorageLabel, StorageText, file_size};
 use crate::state::ServerState;
@@ -37,15 +40,28 @@ pub(super) fn tab(
             .as_deref()
             .map(|report| figures(report, state, zone, lang)),
         outcome: tab.outcome.as_ref().map(|text| text.text(lang).to_owned()),
-        limits: tab.report.is_some().then(|| StorageLimitsView {
+        limits: tab.report.as_deref().map(|report| StorageLimitsView {
             max_file: field_view(&tab.max_file),
-            total_quota: field_view(&tab.total_quota),
+            total_quota: total_quota(tab, report, lang),
             member_quota: field_view(&tab.member_quota),
+            alert_percent: field_view(&tab.alert_percent),
             save: storage(StorageIntent::SaveLimits),
         }),
         days: field_view(&tab.days),
         refresh: storage(StorageIntent::Refresh),
         older_than: storage(StorageIntent::Plan(CleanupChoice::OlderThan)),
+    }
+}
+
+/// Total quota: its field, or its value when the environment of the
+/// server sets it (F271).
+fn total_quota(tab: &StoragePanel, report: &StorageReport, lang: Lang) -> TotalQuotaView {
+    match tab.total_quota_entry() {
+        TotalQuotaEntry::Typed => TotalQuotaView::Typed(field_view(&tab.total_quota)),
+        TotalQuotaEntry::Locked => TotalQuotaView::Locked {
+            value: StorageText::Quota(report.limits.total_quota_bytes.map(|q| q.get())).text(lang),
+            note: StorageLabel::QuotaLocked.text(lang).to_owned(),
+        },
     }
 }
 
@@ -144,7 +160,7 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
         ),
         line(
             StorageLabel::MemberQuota,
-            StorageText::MemberQuota(limits.member_quota_bytes.map(|quota| quota.get())).text(lang),
+            StorageText::Quota(limits.member_quota_bytes.map(|quota| quota.get())).text(lang),
         ),
     ]
 }
@@ -227,6 +243,7 @@ pub(super) fn retention_editor(panel: &AdminPanel, lang: Lang) -> Option<Retenti
         channel: draft.channel,
         files: options(draft.keep_files, StorageIntent::KeepFiles),
         messages: options(draft.keep_messages, StorageIntent::KeepMessages),
+        hint: StorageLabel::NoCleanupHint.text(lang).to_owned(),
         apply: storage(StorageIntent::ApplyRetention),
     })
 }
@@ -247,12 +264,20 @@ pub(super) fn retention_setting(channel: &ChannelInfo, lang: Lang) -> RetentionO
 }
 
 /// Alert banner (F260): only to an admin of the displayed server, while
-/// the server says the storage is near its limit.
-pub(super) fn alert(state: &ServerState, lang: Lang) -> Option<StorageAlertView> {
-    let near = matches!(state.storage_alert(), StorageAlert::NearLimit(_));
-    (near && state.role() == Role::Admin).then(|| StorageAlertView {
+/// the server says the storage is near its limit and the admin did not
+/// close it on this client in the last 7 days under the same threshold
+/// (F267).
+pub(super) fn alert(
+    state: &ServerState,
+    closed: Option<AlertClosed>,
+    now: Timestamp,
+    lang: Lang,
+) -> Option<StorageAlertView> {
+    let shown = banner_shown(state.storage_alert(), closed, now);
+    (shown && state.role() == Role::Admin).then(|| StorageAlertView {
         text: StorageLabel::Alert.text(lang).to_owned(),
         link: StorageLabel::ViewStorage.text(lang).to_owned(),
         action: storage(StorageIntent::OpenFromAlert),
+        close: storage(StorageIntent::CloseAlert),
     })
 }

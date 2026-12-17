@@ -45,4 +45,7 @@ pub enum StorageIntent {
     /// "View storage" of the alert banner (F260): opens the tab on the
     /// displayed server.
     OpenFromAlert,
+    /// Closes the alert banner of the displayed server: hidden 7 days
+    /// unless the threshold changes (F267).
+    CloseAlert,
 }

@@ -94,6 +94,7 @@ impl AppModel {
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
+            | Field::StorageAlertPercent
             | Field::CleanupDays => {
                 if let Some(Panel::Admin(panel)) = self.panel.as_mut()
                     && let Some(target) = panel.field_mut(field)

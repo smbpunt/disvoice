@@ -7,9 +7,9 @@ use disvoice_server::RunningServer;
 use super::admin::{admin_channel, admin_view, redeem};
 use super::storage::{accueil, removal_text, send_two_files};
 use super::{Client, channel, server};
-use crate::app::StorageLimitsView;
 use crate::app::intent::{AdminIntent, Field, Intent, StorageIntent};
 use crate::app::view::AppView;
+use crate::app::{StorageLimitsView, TotalQuotaView};
 use disvoice_protocol::Retention;
 
 /// Admin with one message of two files in "accueil", the "Storage" tab
@@ -118,7 +118,11 @@ async fn limits_are_set_then_read_back() {
         .await;
     let read = limits(&view).expect("limits");
     assert_eq!(read.max_file.text, "25 Mo");
-    assert_eq!(read.total_quota.text, "5 Go");
+    assert!(
+        matches!(&read.total_quota, TotalQuotaView::Typed(field) if field.text == "5 Go"),
+        "{:?}",
+        read.total_quota
+    );
     assert_eq!(read.member_quota.text, "");
     alice.shutdown().await;
     server.shutdown().await;

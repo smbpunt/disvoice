@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::{
     ChannelStorage, CleanupAction, CleanupCount, CleanupReport, CleanupTarget, ClientMessage,
     DeletionPolicy, ErrorCode, FileRequest, MaxFileSize, QuotaBytes, RequestId, Role,
-    ServerMessage, StorageLimits, StorageReport,
+    ServerMessage, StorageLimits, StorageReport, Timestamp,
 };
 
 use super::{DISCUSSION, Harness, channel};
@@ -16,26 +16,47 @@ use crate::app::clock::Clock;
 use crate::app::command::{Asked, Command, Purpose};
 use crate::app::intent::{AdminIntent, CleanupChoice, Intent, StorageIntent};
 use crate::app::model::storage::StorageAsk;
-use crate::app::view::{AdminView, ModalView};
+use crate::app::view::{AdminView, ModalView, TotalQuotaView};
 use crate::servers::{RequestError, ServerId};
 
 pub(super) const A: ServerId = ServerId(1);
-const GIB: u64 = 1 << 30;
+pub(super) const GIB: u64 = 1 << 30;
 
-/// Clock stopped at an instant; [`advance`] moves it.
+/// Clock stopped at an instant and a date; [`advance`] moves both.
 #[derive(Debug)]
-struct TestClock(Instant);
+pub(super) struct TestClock {
+    now: Instant,
+    date: Timestamp,
+}
+
+impl TestClock {
+    /// Clock stopped now, on a fixed date.
+    pub(super) fn stopped() -> Self {
+        Self {
+            now: Instant::now(),
+            date: Timestamp(1_800_000_000_000),
+        }
+    }
+}
 
 impl Clock for TestClock {
     fn now(&self) -> Instant {
-        self.0
+        self.now
+    }
+
+    fn date(&self) -> Timestamp {
+        self.date
     }
 }
 
 /// Moves the model's clock forward.
 pub(super) fn advance(harness: &mut Harness, by: Duration) {
-    let now = harness.model.storage.clock.now() + by;
-    harness.model.storage.clock = Arc::new(TestClock(now));
+    let clock = &harness.model.storage.clock;
+    let millis = i64::try_from(by.as_millis()).unwrap();
+    harness.model.storage.clock = Arc::new(TestClock {
+        now: clock.now() + by,
+        date: Timestamp(clock.date().0 + millis),
+    });
 }
 
 pub(super) fn storage(action: StorageIntent) -> Intent {
@@ -46,7 +67,7 @@ pub(super) fn storage(action: StorageIntent) -> Intent {
 /// stopped; the number of the figures asked.
 pub(super) fn storage_tab() -> (Harness, u64) {
     let mut harness = Harness::new();
-    harness.model.storage.clock = Arc::new(TestClock(Instant::now()));
+    harness.model.storage.clock = Arc::new(TestClock::stopped());
     harness.connect(1, "Alpha", Role::Admin);
     harness.intent(Intent::Admin(AdminIntent::Open));
     let commands = harness.intent(storage(StorageIntent::Open));
@@ -224,8 +245,9 @@ fn figures_are_shown_with_the_limits() {
     );
     let limits = view.limits.unwrap();
     assert_eq!(limits.max_file.text, "10 Mo");
-    assert_eq!(limits.total_quota.text, "10 Go");
+    assert!(matches!(limits.total_quota, TotalQuotaView::Typed(field) if field.text == "10 Go"));
     assert_eq!(limits.member_quota.text, "");
+    assert_eq!(limits.alert_percent.text, "90");
 }
 
 /// Each answer is tied to its request: an older `storage`, an answer of

@@ -74,8 +74,9 @@ pub enum StorageText {
         /// Quota, in bytes.
         quota: Option<u64>,
     },
-    /// Quota of each member; `None`: no quota.
-    MemberQuota(Option<u64>),
+    /// A quota alone (of each member, or set by the environment);
+    /// `None`: no quota.
+    Quota(Option<u64>),
     /// Weight of a channel.
     Channel {
         /// Messages.
@@ -112,7 +113,8 @@ pub enum StorageText {
         /// Why.
         reason: String,
     },
-    /// Retention of a channel, on its button.
+    /// Retention of a channel, on its button; "forever" for both reads
+    /// "no automatic cleanup" (F270).
     RetentionSetting {
         /// Files kept.
         files: Retention,
@@ -140,7 +142,7 @@ impl StorageText {
             Self::Disk { free, total } => {
                 format!("{} libres sur {}", size(*free, fr), size(*total, fr))
             }
-            Self::QuotaUse { quota: None, .. } | Self::MemberQuota(None) => "aucun".to_owned(),
+            Self::QuotaUse { quota: None, .. } | Self::Quota(None) => "aucun".to_owned(),
             Self::QuotaUse {
                 used,
                 quota: Some(quota),
@@ -150,7 +152,7 @@ impl StorageText {
                 size(*quota, fr),
                 share(*used, *quota)
             ),
-            Self::MemberQuota(Some(quota)) => size(*quota, fr),
+            Self::Quota(Some(quota)) => size(*quota, fr),
             Self::Channel {
                 messages,
                 files,
@@ -173,6 +175,10 @@ impl StorageText {
             Self::Unknown { reason } => {
                 format!("Résultat de la suppression inconnu : {reason}. Les chiffres sont relus.")
             }
+            Self::RetentionSetting {
+                files: Retention::Forever,
+                messages: Retention::Forever,
+            } => "Rétention : aucun nettoyage automatique".to_owned(),
             Self::RetentionSetting { files, messages } => format!(
                 "Rétention : fichiers {}, messages {}",
                 french_retention(*files),
@@ -191,7 +197,7 @@ impl StorageText {
             Self::Disk { free, total } => {
                 format!("{} free of {}", size(*free, en), size(*total, en))
             }
-            Self::QuotaUse { quota: None, .. } | Self::MemberQuota(None) => "none".to_owned(),
+            Self::QuotaUse { quota: None, .. } | Self::Quota(None) => "none".to_owned(),
             Self::QuotaUse {
                 used,
                 quota: Some(quota),
@@ -201,7 +207,7 @@ impl StorageText {
                 size(*quota, en),
                 share(*used, *quota)
             ),
-            Self::MemberQuota(Some(quota)) => size(*quota, en),
+            Self::Quota(Some(quota)) => size(*quota, en),
             Self::Channel {
                 messages,
                 files,
@@ -224,6 +230,10 @@ impl StorageText {
             Self::Unknown { reason } => {
                 format!("Result of the deletion unknown: {reason}. The figures are read again.")
             }
+            Self::RetentionSetting {
+                files: Retention::Forever,
+                messages: Retention::Forever,
+            } => "Retention: no automatic cleanup".to_owned(),
             Self::RetentionSetting { files, messages } => format!(
                 "Retention: files {}, messages {}",
                 english_retention(*files),

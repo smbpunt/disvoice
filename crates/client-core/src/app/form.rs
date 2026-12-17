@@ -133,6 +133,7 @@ impl AddServerForm {
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
+            | Field::StorageAlertPercent
             | Field::CleanupDays => return false,
         };
         // The interface also sends back the text the model writes: only a

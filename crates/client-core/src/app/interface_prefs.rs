@@ -1,6 +1,7 @@
-//! Persisted interface settings (F161, F186, F216, F243, F273): chosen
+//! Persisted interface settings (F161, F186, F216, F243, F267, F273): chosen
 //! theme and language, "Notify me when my messages are replied to",
-//! download folder, "Play GIFs automatically", and date of the
+//! download folder, "Play GIFs automatically", storage alert banners
+//! closed by server, and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
 //! reading: an unknown value gives the default without losing
@@ -9,12 +10,14 @@
 //! system by pure functions ([`ThemeChoice::resolve`],
 //! [`LanguageChoice::resolve`](crate::i18n::LanguageChoice::resolve)).
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use disvoice_protocol::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::audio_prefs::lenient;
+use super::storage_alert::AlertClosings;
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::LanguageChoice;
 
@@ -150,6 +153,13 @@ pub(crate) struct InterfacePrefs {
     /// before V1.6 beta 3): ticked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) gif_autoplay: GifAutoplay,
+    /// Storage alert banners closed (F267), by server address;
+    /// unreadable or absent: none closed.
+    #[serde(
+        deserialize_with = "lenient",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub(crate) storage_alerts: AlertClosings,
 }
 
 impl InterfacePrefs {
@@ -263,9 +273,35 @@ mod tests {
             reply_notice: ReplyNotice::Off,
             download_dir: Some(dir.path().join("downloads")),
             gif_autoplay: GifAutoplay::Off,
+            storage_alerts: AlertClosings::new(),
         };
         chosen.save(dir.path()).unwrap();
         assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), chosen);
+    }
+
+    /// F267: a closed storage alert banner is kept by server from one
+    /// launch to the next; unreadable, no banner is closed and the other
+    /// settings stay.
+    #[test]
+    fn closed_alert_banners_survive_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut prefs = InterfacePrefs::default();
+        crate::app::storage_alert::close(
+            &mut prefs.storage_alerts,
+            "alpha.example:7000".into(),
+            disvoice_protocol::AlertPercent::new(75).unwrap(),
+            Timestamp(1_796_161_200_000),
+        );
+        prefs.save(dir.path()).unwrap();
+        assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), prefs);
+        std::fs::write(
+            dir.path().join(INTERFACE_FILE),
+            r#"{"theme":"dark","storage_alerts":{"alpha.example:7000":{"at":1,"threshold":0}}}"#,
+        )
+        .unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert!(read.storage_alerts.is_empty());
+        assert_eq!(read.theme, ThemeChoice::Dark);
     }
 
     /// An unknown value loses only that setting; a damaged

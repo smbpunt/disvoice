@@ -66,8 +66,11 @@ fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement
             .child(ctx.input(Field::Rename, cx))
             .into_any_element()
     } else {
+        // Never squeezed under half the least width of a name: it keeps
+        // room before the category beside it (F272).
         div()
             .flex_1()
+            .min_w(ctx.theme.size.admin_text_min / 2.)
             .truncate()
             .child(SharedString::from(name.to_owned()))
             .into_any_element()
@@ -105,7 +108,7 @@ pub(crate) fn channels_tab(view: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                 .retention
                 .as_ref()
                 .filter(|editor| editor.channel == channel.id)
-                .map(|editor| super::admin_storage::retention_editor(editor, ctx));
+                .map(|editor| super::admin_retention::retention_editor(editor, ctx));
             channel_row(channel, ctx, cx).children(editor)
         }))
 }
@@ -253,7 +256,8 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
 
 /// History (F57), access (F73), formatting (F199), files (F236), for a voice
 /// channel the right to share the screen (F119), changed with a click; and
-/// retention (F258), which opens its choice.
+/// retention (F258, F270), which opens its choice. The settings wrap
+/// onto as many lines as needed: all stay visible (F272).
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
         chip(
@@ -265,33 +269,58 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         )
     };
     line(ctx)
+        .flex_wrap()
         .pl(ctx.theme.size.admin_indent)
         .child(setting("history", &channel.history))
         .child(setting("audience", &channel.audience))
         .child(setting("formatting", &channel.formatting))
         .child(setting("files", &channel.files))
         .children(channel.share.as_ref().map(|share| setting("share", share)))
-        .child(super::admin_storage::retention_chip(
+        .child(super::admin_retention::retention_chip(
             channel.id,
             &channel.retention,
             ctx,
         ))
 }
 
+/// Name and category, then the actions: beside them while the name keeps
+/// its least width, under them otherwise; a long name or category ends
+/// with an ellipsis, the name keeping room before the category (F272).
 fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    let icon = super::widgets::channel_sign(channel.kind);
+    line(ctx)
+        .flex_wrap()
+        .child(
+            line(ctx)
+                .flex_1()
+                .min_w(t.size.admin_text_min)
+                .child(
+                    div()
+                        .flex_none()
+                        .w(t.size.channel_mark)
+                        .text_color(t.color.faint)
+                        .child(icon),
+                )
+                .child(name_or_rename(&channel.name, channel.renaming, ctx, cx))
+                .child(
+                    caption(channel.category.clone(), t)
+                        .max_w(t.size.admin_text_min / 2.)
+                        .truncate(),
+                ),
+        )
+        .child(channel_buttons(channel, ctx))
+}
+
+/// Bitrate, moves, rename and delete of a channel, kept together.
+fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let target = AdminTarget::Channel(channel.id);
     let id = |what: &str| format!("channel-{what}-{}", channel.id);
-    let icon = super::widgets::channel_sign(channel.kind);
     line(ctx)
-        .child(
-            div()
-                .w(t.size.channel_mark)
-                .text_color(t.color.faint)
-                .child(icon),
-        )
-        .child(name_or_rename(&channel.name, channel.renaming, ctx, cx))
-        .child(caption(channel.category.clone(), t))
+        .flex_wrap()
+        .justify_end()
+        .ml_auto()
         .children(bitrate(channel, ctx))
         .child(step_chip(
             id("up"),

@@ -4,6 +4,7 @@
 //! never cancelled and its result is always said. The server remains the
 //! sole judge of rights, quotas and what really leaves.
 
+mod alert;
 mod events;
 mod intents;
 mod replies;

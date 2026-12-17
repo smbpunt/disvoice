@@ -6,13 +6,13 @@
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
 use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel, GifLabel, StorageLabel};
 use gpui::{
-    App, Div, InteractiveElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    App, Div, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
+    Styled as _, div,
 };
 
 use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
-use super::modals::{buttons, card, labeled};
+use super::modals::{buttons, card, confirmation, labeled};
 use super::widgets::{ButtonKind, button, caption, error_text};
 use super::{admin_gifs, admin_lists, admin_members, admin_storage};
 
@@ -102,40 +102,24 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
 /// Confirmation before a deletion or a kick.
 fn confirm(text: &str, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(t.space.md)
-        .p(t.space.lg)
-        .rounded(t.radius.lg)
-        .border(t.size.border)
-        .border_color(t.color.border_strong)
-        .bg(t.color.field)
-        .child(
-            div()
-                .text_size(t.text.sm)
-                .whitespace_normal()
-                .child(SharedString::from(text.to_owned())),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(t.space.xs)
-                .child(chip(
-                    "cancel-pending",
-                    CommonLabel::Cancel.text(ctx.lang),
-                    false,
-                    Some(ctx.intents.on_click(Intent::Cancel)),
-                    t,
-                ))
-                .child(danger_chip(
-                    "confirm-pending",
-                    CommonLabel::Confirm.text(ctx.lang),
-                    ctx.intents.on_click(Intent::Admin(AdminIntent::Confirm)),
-                    t,
-                )),
-        )
+    confirmation(
+        text,
+        div()
+            .child(chip(
+                "cancel-pending",
+                CommonLabel::Cancel.text(ctx.lang),
+                false,
+                Some(ctx.intents.on_click(Intent::Cancel)),
+                t,
+            ))
+            .child(danger_chip(
+                "confirm-pending",
+                CommonLabel::Confirm.text(ctx.lang),
+                ctx.intents.on_click(Intent::Admin(AdminIntent::Confirm)),
+                t,
+            )),
+        t,
+    )
 }
 
 /// Server name and password.

@@ -83,6 +83,32 @@ pub(crate) fn labeled(label: &str, input: AnyElement, error: Option<&String>, t:
         .children(error_text(error, t))
 }
 
+/// Text to confirm and its buttons, framed: the buttons stay beside the
+/// text while it keeps its least width there, and go under it otherwise;
+/// the text wraps, even inside a long name, and never leaves the frame
+/// (F272).
+pub(crate) fn confirmation(text: &str, actions: Div, t: &Theme) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(t.space.md)
+        .p(t.space.lg)
+        .rounded(t.radius.lg)
+        .border(t.size.border)
+        .border_color(t.color.border_strong)
+        .bg(t.color.field)
+        .child(
+            div()
+                .flex_grow()
+                .min_w(t.size.admin_text_min)
+                .text_size(t.text.sm)
+                .whitespace_normal()
+                .child(SharedString::from(text.to_owned())),
+        )
+        .child(actions.flex().flex_shrink_0().ml_auto().gap(t.space.xs))
+}
+
 /// Row of buttons, on the right.
 pub(crate) fn buttons(t: &Theme) -> Div {
     div().flex().justify_end().gap(t.space.md).mt(t.space.md)

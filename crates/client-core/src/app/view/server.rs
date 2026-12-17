@@ -8,8 +8,10 @@ use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
-use super::{CenterView, ServerView, call, channels, chat, share, side, storage, voice};
-use crate::i18n::{ConnectionText, ServersLabel, WelcomeText};
+use super::{
+    CenterView, ServerView, StorageAlertView, call, channels, chat, share, side, storage, voice,
+};
+use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
 use crate::state::ServerState;
 
@@ -65,8 +67,23 @@ impl AppModel {
             menu: (self.server_menu == Some(slot.id))
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,
-            storage_alert: storage::alert(state, lang),
+            storage_alert: self.storage_alert(slot, state, lang),
         }
+    }
+
+    /// Storage alert banner, unless closed on this client (F260, F267).
+    fn storage_alert(
+        &self,
+        slot: &Slot,
+        state: &ServerState,
+        lang: Lang,
+    ) -> Option<StorageAlertView> {
+        let closed = self
+            .interface
+            .storage_alerts
+            .get(&slot.saved.address.to_string())
+            .copied();
+        storage::alert(state, closed, self.storage.clock.date(), lang)
     }
 
     /// Centre: the call view when the displayed room is the voice room one

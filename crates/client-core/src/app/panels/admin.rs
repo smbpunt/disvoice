@@ -71,6 +71,7 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota
+        | Field::StorageAlertPercent
         | Field::CleanupDays => true,
         Field::Host
         | Field::Port
@@ -119,6 +120,7 @@ impl AdminPanel {
             Field::StorageMaxFile => Some(&mut self.storage.max_file),
             Field::StorageTotalQuota => Some(&mut self.storage.total_quota),
             Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
+            Field::StorageAlertPercent => Some(&mut self.storage.alert_percent),
             Field::CleanupDays => Some(&mut self.storage.days),
             Field::Host
             | Field::Port
@@ -183,7 +185,7 @@ impl AdminPanel {
                 None => GifRenaming::Hidden,
                 Some(_) => GifRenaming::Shown,
             }),
-            AdminTab::Storage => Form::AdminStorage,
+            AdminTab::Storage => Form::AdminStorage(self.storage.total_quota_entry()),
         }
     }
 

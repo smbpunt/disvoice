@@ -99,6 +99,7 @@ pub use side::SideView;
 pub use storage_types::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
     StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
+    TotalQuotaView,
 };
 pub use transfers::{
     ComposerFilesView, DownloadStage, DownloadView, EditFileView, MessageFileView,
@@ -292,6 +293,7 @@ impl AppView {
                 | Field::StorageMaxFile
                 | Field::StorageTotalQuota
                 | Field::StorageMemberQuota
+                | Field::StorageAlertPercent
                 | Field::CleanupDays,
                 _,
                 _,
@@ -313,6 +315,7 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         Field::StorageMaxFile
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota
+        | Field::StorageAlertPercent
         | Field::CleanupDays => admin
             .storage
             .as_ref()

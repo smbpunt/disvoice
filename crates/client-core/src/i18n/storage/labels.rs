@@ -33,6 +33,10 @@ pub enum StorageLabel {
     MemberQuota,
     /// An empty quota is none.
     QuotaHint,
+    /// Threshold of the alert, in percent (F267).
+    AlertPercent,
+    /// Total quota set by the environment of the server (F271).
+    QuotaLocked,
     /// Button saving the limits.
     Save,
     /// Title of the cleanups, in capitals.
@@ -63,6 +67,8 @@ pub enum StorageLabel {
     QuotaRule,
     /// Days typed outside their bounds.
     DaysRule,
+    /// Alert threshold typed outside its bounds (F267).
+    AlertRule,
     /// Banner of the alert (F260).
     Alert,
     /// Link of the banner to the tab (F260).
@@ -75,6 +81,8 @@ pub enum StorageLabel {
     KeepMessages,
     /// Button applying a retention.
     Apply,
+    /// "Forever" twice means no automatic cleanup (F270).
+    NoCleanupHint,
     /// One retention choice.
     Retention(Retention),
 }
@@ -105,6 +113,8 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::TotalQuota => "Quota total du serveur",
         L::MemberQuota => "Quota par membre",
         L::QuotaHint => "Vide : aucun quota. Exemples : 500 Mo, 2 Go.",
+        L::AlertPercent => "Seuil d'alerte (%)",
+        L::QuotaLocked => "défini par l'environnement du serveur",
         L::Save => "Enregistrer",
         L::Cleanups => "Nettoyage",
         L::OlderThan => "Fichiers de plus de",
@@ -120,12 +130,16 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::MaxFileRule => "La taille maximale d'un fichier va de 1 Mo à 1 Go.",
         L::QuotaRule => "Un quota s'écrit comme « 2 Go », ou reste vide pour aucun.",
         L::DaysRule => "Le nombre de jours va de 1 à 3650.",
+        L::AlertRule => "Le seuil d'alerte va de 1 à 100 %.",
         L::Alert => "Le stockage du serveur est presque plein.",
         L::ViewStorage => "Voir le stockage",
         L::Unexpected => "réponse inattendue du serveur",
         L::KeepFiles => "Fichiers gardés",
         L::KeepMessages => "Messages gardés",
         L::Apply => "Appliquer",
+        L::NoCleanupHint => {
+            "« toujours » pour les fichiers et pour les messages : aucun nettoyage automatique."
+        }
         L::Retention(retention) => french_retention(retention),
     }
 }
@@ -156,6 +170,8 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::TotalQuota => "Total quota of the server",
         L::MemberQuota => "Quota per member",
         L::QuotaHint => "Empty: no quota. Examples: 500 MB, 2 GB.",
+        L::AlertPercent => "Alert threshold (%)",
+        L::QuotaLocked => "set by the server environment",
         L::Save => "Save",
         L::Cleanups => "Cleanup",
         L::OlderThan => "Files older than",
@@ -171,12 +187,14 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::MaxFileRule => "The maximum size of a file goes from 1 MB to 1 GB.",
         L::QuotaRule => "A quota is written like “2 GB”, or left empty for none.",
         L::DaysRule => "The number of days goes from 1 to 3650.",
+        L::AlertRule => "The alert threshold goes from 1 to 100%.",
         L::Alert => "The server storage is almost full.",
         L::ViewStorage => "View storage",
         L::Unexpected => "unexpected answer from the server",
         L::KeepFiles => "Files kept",
         L::KeepMessages => "Messages kept",
         L::Apply => "Apply",
+        L::NoCleanupHint => "“forever” for both files and messages: no automatic cleanup.",
         L::Retention(retention) => english_retention(retention),
     }
 }

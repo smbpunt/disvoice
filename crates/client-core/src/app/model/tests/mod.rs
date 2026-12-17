@@ -61,6 +61,7 @@ mod share_window;
 mod shortcuts;
 mod sliders;
 mod storage;
+mod storage_alert;
 mod storage_cleanup;
 mod storage_limits;
 mod storage_settings;

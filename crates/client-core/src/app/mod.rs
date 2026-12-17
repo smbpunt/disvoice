@@ -35,6 +35,7 @@ mod reactions;
 mod runtime;
 mod sliders;
 mod states;
+mod storage_alert;
 mod text_field;
 mod thread;
 mod time;
@@ -164,6 +165,7 @@ pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
     StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
+    TotalQuotaView,
 };
 /// Search (F220 to F224).
 pub use view::{

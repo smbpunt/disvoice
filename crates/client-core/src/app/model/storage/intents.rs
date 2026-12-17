@@ -3,7 +3,6 @@
 
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, CleanupAction, ClientMessage, DeletionPolicy, FileRequest,
-    StorageLimits,
 };
 
 use super::super::super::command::{Asked, Command, Purpose};
@@ -11,7 +10,7 @@ use super::super::super::intent::{AdminIntent, AdminTab, CleanupChoice, StorageI
 use super::super::super::panels::Panel;
 use super::super::super::panels::admin::AdminPanel;
 use super::super::super::panels::storage::{
-    Removal, Removing, RetentionDraft, Stage, parse_days, parse_limits, rule, shortens,
+    Removal, Removing, RetentionDraft, Stage, parse_days, rule, shortens,
 };
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
@@ -24,8 +23,12 @@ impl AppModel {
         action: StorageIntent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        // The banner's actions work without the admin menu open.
         if action == StorageIntent::OpenFromAlert {
             return self.open_storage_from_alert(states);
+        }
+        if action == StorageIntent::CloseAlert {
+            return self.close_storage_alert(states);
         }
         let storage = &mut self.storage;
         let Some(panel) = admin_panel(&mut self.panel) else {
@@ -34,6 +37,8 @@ impl AppModel {
         panel.error = None;
         match action {
             StorageIntent::Open | StorageIntent::OpenFromAlert => show_tab(panel, storage),
+            // Handled above, without the menu.
+            StorageIntent::CloseAlert => Vec::new(),
             StorageIntent::Refresh => read(panel, storage),
             StorageIntent::Plan(choice) => plan(panel, storage, choice),
             StorageIntent::Confirm => confirm(panel, storage),
@@ -219,28 +224,18 @@ fn set_retention(panel: &AdminPanel, draft: RetentionDraft) -> Command {
     }
 }
 
-/// `set_storage_limits` with the sizes typed, then the figures read again
-/// (F259). Nothing before the current limits are read: an empty field
-/// would otherwise remove a quota the admin never saw.
+/// `set_storage_limits` with the sizes and the alert threshold typed, then
+/// the figures read again (F259, F267); a total quota set by the
+/// environment goes back unchanged (F271). Nothing before the current
+/// limits are read: an empty field would otherwise remove a quota the
+/// admin never saw.
 fn save_limits(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
-    if panel.storage.report.is_none() {
-        return Vec::new();
-    }
     let tab = &mut panel.storage;
-    let limits = parse_limits(
-        tab.max_file.text(),
-        tab.total_quota.text(),
-        tab.member_quota.text(),
-    );
-    let limits = match limits {
-        // The threshold of the alert is kept as the server has it.
-        Ok(limits) => StorageLimits {
-            alert_percent: tab
-                .report
-                .as_ref()
-                .map_or(limits.alert_percent, |report| report.limits.alert_percent),
-            ..limits
-        },
+    let Some(report) = tab.report.as_deref() else {
+        return Vec::new();
+    };
+    let limits = match tab.typed_limits(report) {
+        Ok(limits) => limits,
         Err(label) => {
             panel.error = Some(rule(label));
             return Vec::new();
@@ -250,6 +245,7 @@ fn save_limits(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Comman
         &mut tab.max_file,
         &mut tab.total_quota,
         &mut tab.member_quota,
+        &mut tab.alert_percent,
     ] {
         field.accept();
     }

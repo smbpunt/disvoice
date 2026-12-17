@@ -52,13 +52,15 @@ pub enum Field {
     StorageTotalQuota,
     /// Storage: quota of each member typed, empty for none (F259).
     StorageMemberQuota,
+    /// Storage: threshold of the alert typed, 1 to 100 % (F267).
+    StorageAlertPercent,
     /// Storage: age in days of the files to remove (F256).
     CleanupDays,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 22] = [
+    pub const ALL: [Field; 23] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -80,6 +82,7 @@ impl Field {
         Field::StorageMaxFile,
         Field::StorageTotalQuota,
         Field::StorageMemberQuota,
+        Field::StorageAlertPercent,
         Field::CleanupDays,
     ];
 
@@ -105,6 +108,7 @@ impl Field {
                 Some(MAX_SIZE_CHARS)
             }
             Field::CleanupDays => Some(5),
+            Field::StorageAlertPercent => Some(5),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -133,6 +137,7 @@ impl Field {
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
+            | Field::StorageAlertPercent
             | Field::CleanupDays => false,
         }
     }
@@ -174,6 +179,7 @@ impl Field {
             | Field::StorageMaxFile
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
+            | Field::StorageAlertPercent
             | Field::CleanupDays => false,
         }
     }

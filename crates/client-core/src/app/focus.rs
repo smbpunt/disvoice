@@ -25,8 +25,8 @@ pub(crate) enum Form {
     AdminMembers(BanEntry),
     /// Administration, onglet « Serveur ».
     AdminServer,
-    /// Administration, "Storage" tab (F256, F259).
-    AdminStorage,
+    /// Administration, "Storage" tab (F256, F259, F267, F271).
+    AdminStorage(TotalQuotaEntry),
     /// "Your servers": name of a folder being renamed (F176).
     FolderName,
     /// Administration, "GIF" tab (F251).
@@ -38,6 +38,14 @@ pub(crate) enum Form {
 pub(crate) enum GifRenaming {
     Hidden,
     Shown,
+}
+
+/// Total quota of the "Storage" tab: typed, or set by the environment of
+/// the server and shown without a field (F271).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TotalQuotaEntry {
+    Typed,
+    Locked,
 }
 
 /// Rename in progress in the "Channels" tab: the field is displayed in
@@ -92,10 +100,17 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::AdminMembers(BanEntry::Hidden) => &[],
         Form::AdminMembers(BanEntry::Shown) => &[Field::BanDuration],
         Form::AdminServer => &[Field::ServerName, Field::ServerPassword],
-        Form::AdminStorage => &[
+        Form::AdminStorage(TotalQuotaEntry::Typed) => &[
             Field::StorageMaxFile,
             Field::StorageTotalQuota,
             Field::StorageMemberQuota,
+            Field::StorageAlertPercent,
+            Field::CleanupDays,
+        ],
+        Form::AdminStorage(TotalQuotaEntry::Locked) => &[
+            Field::StorageMaxFile,
+            Field::StorageMemberQuota,
+            Field::StorageAlertPercent,
             Field::CleanupDays,
         ],
         Form::FolderName => &[Field::FolderName],
@@ -118,7 +133,7 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::AdminChannels(Renaming::Nothing)
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer
-        | Form::AdminStorage => None,
+        | Form::AdminStorage(_) => None,
     }
 }
 
@@ -170,9 +185,10 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::EmojiSearch => Some(Intent::React(ReactIntent::PickFirst)),
         Field::Search => Some(Intent::Search(SearchIntent::Launch)),
         Field::GifName => Some(Intent::Gifs(GifIntent::ConfirmRename)),
-        Field::StorageMaxFile | Field::StorageTotalQuota | Field::StorageMemberQuota => {
-            Some(Intent::Storage(StorageIntent::SaveLimits))
-        }
+        Field::StorageMaxFile
+        | Field::StorageTotalQuota
+        | Field::StorageMemberQuota
+        | Field::StorageAlertPercent => Some(Intent::Storage(StorageIntent::SaveLimits)),
         Field::CleanupDays => Some(Intent::Storage(StorageIntent::Plan(
             CleanupChoice::OlderThan,
         ))),
@@ -184,7 +200,7 @@ mod tests {
     use super::*;
 
     /// All the forms, in each of their states.
-    const FORMS: [Form; 14] = [
+    const FORMS: [Form; 15] = [
         Form::FolderName,
         Form::AddServer,
         Form::Password,
@@ -198,7 +214,8 @@ mod tests {
         Form::AdminServer,
         Form::AdminGifs(GifRenaming::Hidden),
         Form::AdminGifs(GifRenaming::Shown),
-        Form::AdminStorage,
+        Form::AdminStorage(TotalQuotaEntry::Typed),
+        Form::AdminStorage(TotalQuotaEntry::Locked),
     ];
 
     /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
@@ -351,6 +368,10 @@ mod tests {
             ),
             (
                 Field::StorageMemberQuota,
+                Some(Intent::Storage(StorageIntent::SaveLimits)),
+            ),
+            (
+                Field::StorageAlertPercent,
                 Some(Intent::Storage(StorageIntent::SaveLimits)),
             ),
             (

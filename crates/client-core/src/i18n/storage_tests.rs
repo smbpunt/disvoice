@@ -94,3 +94,24 @@ fn the_alert_keeps_the_specification_words() {
     assert_eq!(StorageLabel::ViewStorage.text(Lang::Fr), "Voir le stockage");
     assert_eq!(StorageLabel::Tab.text(Lang::Fr), "Stockage");
 }
+
+/// F270: "forever" for both files and messages reads as no automatic
+/// cleanup, in French and in English; any other choice names both.
+#[test]
+fn forever_twice_reads_as_no_automatic_cleanup() {
+    let setting = |files, messages| StorageText::RetentionSetting { files, messages };
+    let never = setting(Retention::Forever, Retention::Forever);
+    assert_eq!(
+        never.text(Lang::Fr),
+        "Rétention : aucun nettoyage automatique"
+    );
+    assert_eq!(never.text(Lang::En), "Retention: no automatic cleanup");
+    assert_eq!(
+        setting(Retention::Forever, Retention::Days7).text(Lang::Fr),
+        "Rétention : fichiers toujours, messages 7 jours"
+    );
+    assert_eq!(
+        setting(Retention::Days30, Retention::Forever).text(Lang::En),
+        "Retention: files 30 days, messages forever"
+    );
+}
