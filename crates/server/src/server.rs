@@ -2,6 +2,7 @@
 
 mod environment;
 mod error;
+mod tasks;
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -21,9 +22,9 @@ use crate::cleanup::RetentionTask;
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
 use crate::files::{DiskBlobs, Files};
-use crate::gifs::{DROP_FOLDER, DepositTask, RunningDeposit};
+use crate::gifs::{DROP_FOLDER, RunningDeposit};
 use crate::hub::{HubHandle, LayoutRevisions};
-use crate::mirror::{self, BootContext, Booted, MirrorLink, MirrorPaths, MirrorTask};
+use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
@@ -32,6 +33,7 @@ use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
 use crate::voice::{VoiceHandle, VoiceTask};
 pub use error::StartError;
+use tasks::{link_mirror, spawn_gif_drop, spawn_mirror};
 
 /// Name of the database file in the data folder.
 const DATABASE_FILE: &str = "disvoice.sqlite";
@@ -276,31 +278,6 @@ async fn configure(
     Ok((network, mirror))
 }
 
-/// Mirror ready to run.
-type PendingMirror = (MirrorPaths, Booted, mpsc::Receiver<()>);
-
-/// Link through which sessions notify the mirror, if there is one.
-fn link_mirror(mirror: Option<(MirrorPaths, Booted)>) -> (MirrorLink, Option<PendingMirror>) {
-    match mirror {
-        Some((paths, booted)) => {
-            let (link, signals) = MirrorLink::channel();
-            (link, Some((paths, booted, signals)))
-        }
-        None => (MirrorLink::Off, None),
-    }
-}
-
-/// Starts the mirror of the configuration file, if there is one.
-fn spawn_mirror(
-    context: &Arc<Context>,
-    mirror: Option<PendingMirror>,
-    poll_interval: Duration,
-) -> Option<MirrorTask> {
-    mirror.map(|(paths, booted, signals)| {
-        mirror::spawn(Arc::clone(context), paths, booted, signals, poll_interval)
-    })
-}
-
 /// Opens the WebSocket port; also returns the effective address (port 0).
 async fn bind_websocket(
     network: &NetworkConfig,
@@ -394,9 +371,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
     });
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
-    let drop_folder = options.data_dir.join(DROP_FOLDER);
-    let gif_drop =
-        DepositTask::new(drop_folder, options.gif_drop_interval).spawn(Arc::clone(&context));
+    let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
         local_addr,
