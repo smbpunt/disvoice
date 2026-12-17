@@ -152,6 +152,21 @@ Rien n'est vérifié à la main. La logique est testée sur un vrai serveur de t
 - [ ] **T90.3** — Retirer un GIF déposé depuis le client (admin) : il ne revient pas, même après un redémarrage, tant que le fichier reste dans le dossier.
 - [ ] **T90.4** — Banque désactivée, déposer un GIF : rien n'entre, une ligne dans les journaux par balayage ; la réactiver : il entre. Même essai avec un quota total atteint, puis relevé. Sous Docker : le dossier `gifs` du volume `/data`.
 
+### T91 — bandeau, seuil, quota verrouillé, débordements (client)
+
+Rien n'est vérifié à l'écran.
+
+- [ ] **T91.1** — Bandeau d'alerte : « Fermer » le fait disparaître ; il reste absent après un redémarrage du client.
+- [ ] **T91.2** — Bandeau fermé, un admin change le seuil (autre client ou MCP) : le bandeau revient.
+- [ ] **T91.3** — Deux serveurs en alerte : fermer le bandeau de l'un laisse celui de l'autre.
+- [ ] **T91.4** — Onglet « Stockage » : le champ du seuil est prérempli ; 0 et 101 donnent une erreur ; 75 est enregistré puis relu.
+- [ ] **T91.5** — Serveur lancé avec `DISVOICE_TOTAL_QUOTA_MB` : le quota total s'affiche sans champ, avec « défini par l'environnement du serveur » ; enregistrer les autres limites passe.
+- [ ] **T91.6** — Nettoyage d'un canal au nom très long, sans espace : le texte de la confirmation se replie dans son cadre, les boutons passent dessous. Confirmation courte (un fichier) : les boutons restent à droite.
+- [ ] **T91.7** — Onglet « Canaux », canal vocal au nom très long et catégorie longue : ellipse, boutons sous le nom, tous les réglages visibles, rétention comprise.
+- [ ] **T91.8** — Canal dont fichiers et messages sont gardés « toujours » : le bouton dit « Rétention : aucun nettoyage automatique » ; est-ce assez clair sans réglage à part ?
+- [ ] **T91.9** — Suppression d'un canal et expulsion d'un membre au long pseudo : rien ne déborde.
+- [ ] **T91.10** — Les mêmes écrans en anglais et sous Windows.
+
 ### T92 — bouton « + », visionneuse, dossier, GIF animés (client)
 
 Rien n'est vérifié à l'écran, ni sous macOS ni sous Windows. La mémoire des GIF animés n'est pas mesurée (T93).

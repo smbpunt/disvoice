@@ -440,6 +440,20 @@ Choix de la spec (R9) appliqués tels quels, et choix faits là où elle ne dit 
 - **Pas de migration** : la table `gifs` garde déjà les GIF retirés.
 - **Ajout à l'API du serveur** : `ServerOptions.gif_drop_interval` et `RunningServer::gif_drop_sweeps()`, pour les tests.
 
+### T91 — bandeau, seuil, quota verrouillé, débordements (R2, R5, R6, R7)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Alerte disparue puis revenue** dans les 7 jours, au même seuil : le bandeau reste masqué.
+- **Aller-retour du seuil** : bandeau fermé à 80 %, seuil passé à 90 (plus d'alerte), puis remis à 80 dans les 7 jours : le bandeau reste masqué, alors que le seuil a changé deux fois. Le client ne compare que le seuil de la fermeture à celui de l'alerte en cours.
+- **Horloge reculée** avant la date de fermeture : le bandeau se réaffiche. **Au bout de 7 jours** : il revient au prochain rafraîchissement de l'écran, pas à la seconde près.
+- **Par serveur = par adresse** : les fermetures sont gardées par adresse de serveur dans `interface.json`. Deux serveurs à la même adresse partagent la fermeture ; un serveur qui change d'adresse la perd.
+- **Saisie du seuil** : « 80 » ou « 80 % » ; champ vide refusé.
+- **R5** : pas de contrôle « aucun nettoyage automatique » ; on choisit « toujours » deux fois dans l'éditeur existant. Aide affichée en permanence dans l'éditeur de rétention.
+- **Quota verrouillé** : mention en minuscules sous la valeur ; le champ sort de l'ordre de tabulation.
+- **Débordements** : le passage des boutons sous le texte est laissé au retour à la ligne de GPUI, avec une largeur minimale du texte de 160 px ; pas de règle pure. Nom d'un canal : 80 px au moins ; catégorie : 80 px au plus, avec une ellipse.
+- **Hors R7, même défaut** : les confirmations de suppression et d'expulsion du menu admin passent par le même cadre.
+
 ### T92 — bouton « + », visionneuse, dossier, GIF animés (R1, R3, R4, R8)
 
 Choix faits là où la spec ne dit rien. **À valider par Bastien.**

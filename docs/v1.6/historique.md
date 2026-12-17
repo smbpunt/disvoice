@@ -162,6 +162,17 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non vérifié** : un vrai dossier rempli à la main sur un serveur lancé, Docker (volume), Windows ; durée d'un balayage d'un gros dossier, non mesurée. Essais T90.1 à T90.4.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T90 », à valider par Bastien. En premier : la miniature grise fixe.
 
+- [x] **T91** — Client, onglets « Stockage » et « Canaux » : R2, R5, R6, R7. F267, F270, F271, F272.
+  - **Fait le 17/12/2026** par un agent Opus.
+    - R2 : lien « Fermer » sur le bandeau d'alerte ; règle pure `banner_shown` (`client-core/src/app/storage_alert.rs`) : masqué de la fermeture à 7 jours exclus, tant que le seuil n'a pas changé ; fermetures gardées par adresse de serveur dans `interface.json` ; `Clock::date()`. Champ « Seuil d'alerte (%) » dans l'onglet « Stockage », 1 à 100, envoyé par `set_storage_limits`.
+    - R6 : quota total affiché sans champ, avec « défini par l'environnement du serveur », quand le serveur le dit verrouillé ; la valeur du serveur est renvoyée telle quelle avec les autres limites.
+    - R5 : aucun contrôle ajouté ; le bouton de rétention d'un canal dit « Rétention : aucun nettoyage automatique » quand fichiers et messages valent « toujours », et l'éditeur l'explique.
+    - R7 : cadre commun `modals::confirmation` (texte qui se replie, boutons qui passent dessous), utilisé aussi par les confirmations de suppression et d'expulsion ; ligne de réglages d'un canal sur plusieurs lignes, nom et catégorie coupés par une ellipse ; ligne de résultat de l'onglet « Stockage ».
+  - **Relecture** par un sous-agent Fable (lecture seule, mise en page relue contre les sources de GPUI 0.2.2) : rien de bloquant. Un renvoi en correction : F272 sans test, catégorie longue qui écrasait le nom du canal, ligne de résultat qui pouvait déborder, texte anglais de R6 non testé, une phrase de `PROTOCOL.md`.
+  - **Vérification** par le chef d'orchestre, sur `main` après fusion (un conflit avec T92 résolu, `interface_prefs.rs`) : `cargo fmt --all --check`, les trois clippy : code 0 ; `cargo test --workspace --no-fail-fast` : 2 687 réussis, 0 échec, 1 ignoré.
+  - **Non vérifié** : tout le rendu. Le test de F272 lit le texte source (présence du retour à la ligne et des largeurs minimales) : il ne prouve pas qu'à l'écran rien ne déborde. Essais T91.1 à T91.10.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T91 », à valider par Bastien.
+
 - [x] **T92** — Client : R1, R3, R4, R8. F266, F268, F269, F273.
   - **Fait le 17/12/2026** par un agent Opus.
     - R1 : « Joindre » est un « + » à gauche de l'émoticône (le GIF est un onglet du sélecteur d'emojis).
