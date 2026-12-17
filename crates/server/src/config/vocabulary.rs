@@ -22,6 +22,7 @@ pub(crate) const STORAGE: &str = "storage";
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
 pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
 pub(crate) const MEMBER_QUOTA_MB: &str = "member_quota_mb";
+pub(crate) const ALERT_PERCENT: &str = "alert_percent";
 pub(crate) const GIF_LIBRARY: &str = "gif_library";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
@@ -67,8 +68,13 @@ pub(crate) const NETWORK_KEYS: &[&str] = &[
     PUBLIC_AUDIO_ADDRESS,
 ];
 /// Fields allowed in `[storage]`.
-pub(crate) const STORAGE_KEYS: &[&str] =
-    &[MAX_FILE_MB, TOTAL_QUOTA_MB, MEMBER_QUOTA_MB, GIF_LIBRARY];
+pub(crate) const STORAGE_KEYS: &[&str] = &[
+    MAX_FILE_MB,
+    TOTAL_QUOTA_MB,
+    MEMBER_QUOTA_MB,
+    ALERT_PERCENT,
+    GIF_LIBRARY,
+];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.

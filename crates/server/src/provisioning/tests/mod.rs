@@ -136,6 +136,7 @@ fn request(text: String, base: WireRevision, deletions: DeletionPolicy) -> Apply
         text,
         base,
         deletions,
+        total_quota: crate::files::TotalQuota::Settings,
         stamp: Stamp {
             now: Timestamp(1_796_493_600_000),
             author: None,

@@ -109,7 +109,9 @@ pub(super) fn figures(files_bytes: u64) -> ServerMessage {
             max_file_bytes: MaxFileSize::new(10 << 20).unwrap(),
             total_quota_bytes: Some(QuotaBytes::new(10 * GIB).unwrap()),
             member_quota_bytes: None,
+            alert_percent: disvoice_protocol::AlertPercent::new(90).unwrap(),
         },
+        total_quota_source: disvoice_protocol::QuotaSource::Settings,
         channels: vec![ChannelStorage {
             channel_id: channel(DISCUSSION),
             messages: 1240,

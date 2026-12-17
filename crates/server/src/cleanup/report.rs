@@ -56,6 +56,7 @@ pub(crate) async fn send(
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,
+        total_quota_source: context.total_quota.source(),
         channels: usage.channels,
         largest: usage.largest,
     };

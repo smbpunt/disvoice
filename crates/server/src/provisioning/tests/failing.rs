@@ -149,7 +149,7 @@ fn all_or_nothing<S: Store>(mut store: S) {
     let base = revision(&store);
     let planned = plan_text(
         &store,
-        &network(),
+        (&network(), crate::files::TotalQuota::Settings),
         &super::scenarios::full_target(),
         base,
         Timestamp(0),

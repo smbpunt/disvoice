@@ -156,6 +156,12 @@ impl Runner {
             );
         }
         let has_changes = !change.changes.is_empty();
+        let total_quota = self.context.total_quota;
+        if let Err(error) = crate::provisioning::check_total_quota(&change.changes, total_quota) {
+            tracing::error!("{path} not applied (the file is not modified): {error}");
+            self.mirror.reject();
+            return;
+        }
         let now = self.context.clock.now();
         let revisions = self.context.layout_revisions.clone();
         let database = self.context.database.clone();

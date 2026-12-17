@@ -34,9 +34,10 @@ pub(crate) async fn plan_config(
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageConfig)?;
     let (network, now) = (context.network.clone(), context.clock.now());
+    let total_quota = context.total_quota;
     let planned = context
         .database
-        .call(move |store| plan_text(store, &network, toml.as_str(), base, now))
+        .call(move |store| plan_text(store, (&network, total_quota), toml.as_str(), base, now))
         .await
         .map_err(internal)??;
     let message = ServerMessage::ConfigPlan {
@@ -61,6 +62,7 @@ pub(crate) async fn apply_config(
         text: toml.into_inner(),
         base,
         deletions,
+        total_quota: context.total_quota,
         stamp: Stamp {
             now: context.clock.now(),
             author: Some(caller.user_id),

@@ -207,6 +207,9 @@ pub enum ErrorCode {
     GifLibraryDisabled,
     /// The imported file is not a GIF (F251).
     NotAGif,
+    /// The total quota is set by an environment variable of the server:
+    /// `set_storage_limits` cannot change it (F271).
+    TotalQuotaLocked,
     /// Internal server error.
     Internal,
 }

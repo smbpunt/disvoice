@@ -75,13 +75,16 @@ pub(crate) async fn apply_cleanup(
 }
 
 /// `set_storage_limits`: stores, broadcasts `file_limits_changed` to
-/// everyone, then computes the alert again (the total quota changed).
+/// everyone, then computes the alert again (the total quota or the
+/// threshold changed, F267). A total quota set by the environment only
+/// accepts its own value (F271).
 pub(crate) async fn set_storage_limits(
     context: &Context,
     caller: Caller,
     limits: StorageLimits,
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageStorage)?;
+    context.total_quota.allows(limits.total_quota_bytes)?;
     // Beyond what the database holds: refused like an invalid value.
     if !crate::files::storable_limits(&limits) {
         return Err(ErrorCode::MalformedMessage);

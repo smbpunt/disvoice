@@ -83,6 +83,8 @@ pub(crate) const TOTAL_QUOTA_MB: &str = "Place totale des fichiers sur le disque
      envois sont refusés. Ligne absente : aucun quota.";
 pub(crate) const MEMBER_QUOTA_MB: &str = "Taille totale des fichiers des messages de chaque membre ; les admins n'en ont\n\
      pas. Ligne absente : aucun quota.";
+pub(crate) const ALERT_PERCENT: &str = "Seuil de l'alerte de stockage chez les admins, en pourcentage du quota total ou\n\
+     du disque, de 1 à 100.";
 
 pub(crate) const GIF_LIBRARY: &str = "Banque de GIF du serveur : « enabled » (activée) ou « disabled » (désactivée :\n\
      rien n'y entre, son contenu est gardé).";

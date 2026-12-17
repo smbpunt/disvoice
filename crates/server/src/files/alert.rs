@@ -1,5 +1,6 @@
-//! Storage alert (F260): computed again after each write or erasure of a
-//! content and at each retention pass; when it changes, the connected admins
+//! Storage alert (F260, F267): computed again after each write or erasure
+//! of a content, after a change of the limits (threshold included) and at
+//! each retention pass; when it changes, the connected admins
 //! receive `storage_alert`, and a line goes to the logs when the threshold
 //! is crossed.
 //!
@@ -73,14 +74,14 @@ pub(crate) async fn refresh_alert(context: &Context) {
     let read = context
         .database
         .call(move |store| {
-            let total = store.server_settings()?.limits.total_quota_bytes;
+            let limits = store.server_settings()?.limits;
             let used = store.stored_bytes()?;
             // Numbered on the database thread: in the order of the readings.
             let number = readings.fetch_add(1, Ordering::Relaxed) + 1;
-            Ok::<_, StoreError>((number, used, total))
+            Ok::<_, StoreError>((number, used, limits))
         })
         .await;
-    let (number, used, total) = match read {
+    let (number, used, limits) = match read {
         Ok(Ok(read)) => read,
         Ok(Err(error)) | Err(error) => {
             tracing::warn!("storage alert not computed: {error}");
@@ -88,7 +89,7 @@ pub(crate) async fn refresh_alert(context: &Context) {
         }
     };
     let disk = context.files.blobs.space().await.ok();
-    let alert = quota::alert(used, total, disk);
+    let alert = quota::alert(used, limits, disk);
     let Some(previous) = context.files.alert.keep(Reading { number, alert }) else {
         return;
     };
@@ -121,13 +122,13 @@ fn log(alert: StorageAlert) {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::NearLimit;
+    use disvoice_protocol::{AlertPercent, NearLimit};
 
     use super::*;
 
     fn near() -> StorageAlert {
         let share = Percent::new(85).ok();
-        StorageAlert::NearLimit(NearLimit::new(share, None).unwrap())
+        StorageAlert::NearLimit(NearLimit::new(share, None, AlertPercent::DEFAULT).unwrap())
     }
 
     /// An older reading arriving late does not replace a newer one.

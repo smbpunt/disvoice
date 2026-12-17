@@ -55,6 +55,8 @@ pub(crate) struct Context {
     pub(crate) retention: crate::cleanup::RetentionTrigger,
     /// The source of the GIFs: the library of the server (F248).
     pub(crate) gifs: crate::gifs::Library,
+    /// Who sets the total quota: the admins or the environment (F271).
+    pub(crate) total_quota: crate::files::TotalQuota,
 }
 
 /// Login attempt event, addressed to the listening loop that

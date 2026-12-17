@@ -189,6 +189,10 @@ fn storage_text(from: &StorageLimits, to: &StorageLimits) -> String {
             parts.push(format!("{what} {} → {}", quota_text(old), quota_text(new)));
         }
     }
+    if from.alert_percent != to.alert_percent {
+        let (old, new) = (from.alert_percent.get(), to.alert_percent.get());
+        parts.push(format!("seuil d'alerte {old} % → {new} %"));
+    }
     format!("modifie le stockage : {}", parts.join(", "))
 }
 
@@ -378,6 +382,14 @@ mod tests {
         assert_eq!(
             storage_text(&limits, &quota),
             "modifie le stockage : quota total aucun → 512 Mio, quota par membre aucun → 1.5 Mio"
+        );
+        let threshold = StorageLimits {
+            alert_percent: disvoice_protocol::AlertPercent::new(90).unwrap(),
+            ..limits
+        };
+        assert_eq!(
+            storage_text(&limits, &threshold),
+            "modifie le stockage : seuil d'alerte 80 % → 90 %"
         );
     }
 }

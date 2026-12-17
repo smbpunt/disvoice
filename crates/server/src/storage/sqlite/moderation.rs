@@ -179,11 +179,12 @@ impl LimitsWriter for SqliteStore {
         let quota = |value: Option<QuotaBytes>| value.map(|q| bytes(q.get())).transpose();
         self.connection.execute(
             "UPDATE settings SET max_file_bytes = ?1, total_quota_bytes = ?2,
-             member_quota_bytes = ?3 WHERE id = 1",
+             member_quota_bytes = ?3, storage_alert_percent = ?4 WHERE id = 1",
             params![
                 bytes(limits.max_file_bytes.get())?,
                 quota(limits.total_quota_bytes)?,
-                quota(limits.member_quota_bytes)?
+                quota(limits.member_quota_bytes)?,
+                decode(i64::try_from(limits.alert_percent.get()))?
             ],
         )?;
         Ok(())

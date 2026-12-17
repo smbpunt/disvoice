@@ -28,8 +28,8 @@ pub(crate) use lifecycle::{
     Files, Received, SettleError, collect, complete_part, end_session, expire, place, start,
 };
 pub(crate) use quota::{
-    LimitRefusal, MAX_STORED_QUOTA, Usage, check_library, check_stored, default_limits, storable,
-    storable_limits,
+    LimitRefusal, MAX_STORED_QUOTA, TotalQuota, Usage, check_library, check_stored, default_limits,
+    storable, storable_limits,
 };
 pub(crate) use receive::{ReceiveError, receive};
 pub(crate) use requests::handle;

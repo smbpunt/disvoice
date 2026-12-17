@@ -139,15 +139,16 @@ fn with_storage_settings(identity: &Identity) -> String {
          admins = [\"{}\"]\n\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [storage]\nmax_file_mb = 20\ntotal_quota_mb = 500\nmember_quota_mb = 50\n\
-         gif_library = \"disabled\"\n\
+         alert_percent = 95\ngif_library = \"disabled\"\n\
          [[channels]]\nid = 1\nname = \"accueil\"\ntype = \"text\"\nfiles = \"admins\"\n\
          keep_files = 30\nkeep_messages = 365\n",
         identity.public_key()
     )
 }
 
-/// F76, F262: files per channel, retention, quotas and the GIF library
-/// are read, planned and set through the configuration tools.
+/// F76, F262, F267, F270: files per channel, retention, quotas, the alert
+/// threshold and the GIF library are read, planned and set through the
+/// configuration tools.
 #[tokio::test]
 async fn storage_settings_go_through_the_configuration() {
     let (dir, _data, server, identity) = bench(true).await;
@@ -156,6 +157,8 @@ async fn storage_settings_go_through_the_configuration() {
     let (_, config) = mcp.call(2, "read_config", json!({})).await;
     assert!(config.contains("[storage]"), "{config}");
     assert!(config.contains("gif_library = \"enabled\""), "{config}");
+    assert!(config.contains("alert_percent = 80"), "{config}");
+    assert!(config.contains("keep_files = \"forever\""), "{config}");
     let revision = config.lines().next().unwrap();
     let revision = revision.trim_start_matches("Révision : ").to_owned();
     let arguments = json!({ "toml": with_storage_settings(&identity), "base_revision": revision });
@@ -164,6 +167,7 @@ async fn storage_settings_go_through_the_configuration() {
     assert!(!refused, "{plan}");
     assert!(plan.contains("[modification]"), "{plan}");
     assert!(plan.contains("500 Mio"), "{plan}");
+    assert!(plan.contains("seuil d'alerte 80 % → 95 %"), "{plan}");
     let (_, unchanged) = mcp.call(4, "read_config", json!({})).await;
     assert!(unchanged.contains(&revision), "the plan changes nothing");
 
@@ -178,6 +182,7 @@ async fn storage_settings_go_through_the_configuration() {
         "max_file_mb = 20",
         "total_quota_mb = 500",
         "member_quota_mb = 50",
+        "alert_percent = 95",
         "gif_library = \"disabled\"",
     ] {
         assert!(config.contains(line), "{line} in {config}");

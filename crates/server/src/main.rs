@@ -5,8 +5,10 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::Parser;
-use disvoice_protocol::ServerPassword;
-use disvoice_server::{PublicAudioAddress, ServerOptions};
+use disvoice_protocol::{QuotaBytes, ServerPassword};
+use disvoice_server::{
+    PublicAudioAddress, ServerOptions, TOTAL_QUOTA_VARIABLE, parse_total_quota_mb,
+};
 
 /// Serveur vocal Disvoice.
 #[derive(Debug, Parser)]
@@ -25,6 +27,16 @@ struct Args {
     /// `public_audio_address` du fichier de configuration.
     #[arg(long, env = "DISVOICE_PUBLIC_AUDIO_ADDRESS")]
     public_audio_address: Option<PublicAudioAddress>,
+    /// Quota total des fichiers, en Mio (entier ou décimal), imposé par
+    /// l'environnement : l'emporte sur le fichier et la base, et ne se change
+    /// plus ni depuis un client ni par le fichier. Valeur invalide : le
+    /// serveur ne démarre pas.
+    #[arg(
+        long = "total-quota-mb",
+        env = TOTAL_QUOTA_VARIABLE,
+        value_parser = parse_total_quota_mb
+    )]
+    total_quota: Option<QuotaBytes>,
 }
 
 /// Variable holding the password of a new server (F78).
@@ -42,6 +54,7 @@ fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let mut options = ServerOptions::mirrored(args.config, args.data_dir);
     options.public_audio_address = args.public_audio_address;
+    options.total_quota = args.total_quota;
     // Used by the server only if the database is empty.
     options.initial_password = initial_password()?;
     let runtime = tokio::runtime::Runtime::new().context("starting the runtime")?;

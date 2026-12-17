@@ -58,6 +58,7 @@ pub fn quotas(total: Option<u64>, member: Option<u64>) -> StorageLimits {
         max_file_bytes: MaxFileSize::new(disvoice_protocol::DEFAULT_MAX_FILE_BYTES).unwrap(),
         total_quota_bytes: total.map(|bytes| QuotaBytes::new(bytes).unwrap()),
         member_quota_bytes: member.map(|bytes| QuotaBytes::new(bytes).unwrap()),
+        alert_percent: disvoice_protocol::AlertPercent::DEFAULT,
     }
 }
 

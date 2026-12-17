@@ -78,7 +78,8 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::UnknownUpload
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
-        | ErrorCode::NotAGif => "refus inattendu du serveur",
+        | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked => "refus inattendu du serveur",
     };
     format!("{text}. Rien n'a été fait.")
 }

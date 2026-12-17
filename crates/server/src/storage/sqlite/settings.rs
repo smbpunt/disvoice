@@ -1,8 +1,8 @@
 //! Server settings, first start and admin token.
 
 use disvoice_protocol::{
-    AdminToken, Bitrate, GifLibraryState, MaxFileSize, QuotaBytes, ServerName, StorageLimits,
-    Timestamp, UserId, VideoBitrate,
+    AdminToken, AlertPercent, Bitrate, GifLibraryState, MaxFileSize, QuotaBytes, ServerName,
+    StorageLimits, Timestamp, UserId, VideoBitrate,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -47,7 +47,7 @@ impl BootstrapStore for SqliteStore {
     }
 }
 
-type SettingsRow = ((String, Option<String>), [u32; 3], [Option<i64>; 3], String);
+type SettingsRow = ((String, Option<String>), [u32; 3], [Option<i64>; 4], String);
 
 /// State of the GIF library as written in `settings.gif_library` (F252).
 pub(super) fn gif_library_to_sql(state: GifLibraryState) -> &'static str {
@@ -68,7 +68,9 @@ fn gif_library_from_sql(text: &str) -> Result<GifLibraryState, StoreError> {
 }
 
 /// Storage limits read from their columns (F259).
-fn limits_from_sql([max, total, member]: [Option<i64>; 3]) -> Result<StorageLimits, StoreError> {
+fn limits_from_sql(
+    [max, total, member, alert]: [Option<i64>; 4],
+) -> Result<StorageLimits, StoreError> {
     let bytes = |value: i64| decode(u64::try_from(value));
     let quota = |value: Option<i64>| {
         value
@@ -76,10 +78,12 @@ fn limits_from_sql([max, total, member]: [Option<i64>; 3]) -> Result<StorageLimi
             .transpose()
     };
     let max = max.ok_or_else(|| StoreError::Corrupt("max_file_bytes missing".into()))?;
+    let alert = alert.ok_or_else(|| StoreError::Corrupt("storage_alert_percent missing".into()))?;
     Ok(StorageLimits {
         max_file_bytes: decode(MaxFileSize::new(bytes(max)?))?,
         total_quota_bytes: quota(total)?,
         member_quota_bytes: quota(member)?,
+        alert_percent: decode(AlertPercent::new(decode(u64::try_from(alert))?))?,
     })
 }
 
@@ -90,15 +94,15 @@ impl SettingsStore for SqliteStore {
             .query_row(
                 "SELECT name, password_hash, max_users, default_bitrate_kbps,
                         share_max_bitrate_kbps, max_file_bytes, total_quota_bytes,
-                        member_quota_bytes, gif_library
+                        member_quota_bytes, storage_alert_percent, gif_library
                  FROM settings WHERE id = 1",
                 [],
                 |row| {
                     Ok((
                         (row.get(0)?, row.get(1)?),
                         [row.get(2)?, row.get(3)?, row.get(4)?],
-                        [row.get(5)?, row.get(6)?, row.get(7)?],
-                        row.get(8)?,
+                        [row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?],
+                        row.get(9)?,
                     ))
                 },
             )

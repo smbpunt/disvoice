@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -171,9 +171,9 @@ pub const LARGEST_FILES: usize = 20;
 /// first.
 pub const MAX_STORAGE_CHANNELS: usize = 200;
 
-/// Share of the total quota or of the disk from which admins are alerted,
-/// in percent (F260).
-pub const STORAGE_ALERT_PERCENT: u64 = 80;
+/// Default share of the total quota or of the disk from which admins are
+/// alerted, in percent (F260); admins change it (F267).
+pub const DEFAULT_STORAGE_ALERT_PERCENT: u64 = 80;
 
 /// Largest age of a cleanup by age, in days (10 years).
 pub const MAX_CLEANUP_DAYS: u64 = 3_650;

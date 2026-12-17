@@ -76,7 +76,8 @@ impl Online<'_> {
             | ErrorCode::UnknownUpload
             | ErrorCode::UploadIncomplete
             | ErrorCode::GifLibraryDisabled
-            | ErrorCode::NotAGif => {
+            | ErrorCode::NotAGif
+            | ErrorCode::TotalQuotaLocked => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;
                 self.emit_voice(VoiceStatus::Refused(channel, error));

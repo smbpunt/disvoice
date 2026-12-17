@@ -1,5 +1,6 @@
 //! Server startup and shutdown.
 
+mod environment;
 mod error;
 
 use std::net::SocketAddr;
@@ -7,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{AdminToken, ServerPassword};
+use disvoice_protocol::{AdminToken, QuotaBytes, ServerPassword};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -74,6 +75,10 @@ pub struct ServerOptions {
     /// Imposed public audio address (`DISVOICE_PUBLIC_AUDIO_ADDRESS`):
     /// takes precedence over that of the file, without being written to it.
     pub public_audio_address: Option<PublicAudioAddress>,
+    /// Imposed total quota (`DISVOICE_TOTAL_QUOTA_MB`, F271): written in
+    /// the settings at startup, over the file and the database; neither
+    /// the protocol nor the file can change it then.
+    pub total_quota: Option<QuotaBytes>,
     /// Polling period of the mirror file (short in tests).
     pub poll_interval: Duration,
     /// Delay without progress after which a file transfer is cut.
@@ -104,6 +109,7 @@ impl ServerOptions {
             clock: Arc::new(SystemClock),
             initial_password: None,
             public_audio_address: None,
+            total_quota: None,
             poll_interval: DEFAULT_POLL_INTERVAL,
             transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
             retention_interval: DEFAULT_RETENTION_INTERVAL,
@@ -331,6 +337,25 @@ async fn spawn_voice(
     Ok((hub, voice, task))
 }
 
+/// Starts the listening loop; returns its shutdown signal and its task.
+fn spawn_listener(
+    tcp: TcpListener,
+    context: Arc<Context>,
+    attempt_queue: mpsc::Receiver<crate::net::AttemptEvent>,
+    retention: RetentionTask,
+) -> (oneshot::Sender<()>, JoinHandle<()>) {
+    let (shutdown, shutdown_signal) = oneshot::channel();
+    let task = tokio::spawn(listener::run(
+        tcp,
+        context,
+        AttemptLimiter::new(LimiterPolicy::DEFAULT),
+        attempt_queue,
+        retention,
+        shutdown_signal,
+    ));
+    (shutdown, task)
+}
+
 /// Starts the server: prepares data and certificate, prepares the database and
 /// the configuration file, then listens.
 pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> {
@@ -340,6 +365,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     };
     let revisions = LayoutRevisions::default();
     let (network, mirror) = configure(&prepared.database, &options, &revisions).await?;
+    let quota = environment::impose_total_quota(&prepared.database, options.total_quota).await?;
     let admin_token = pending_admin_token(&prepared.database).await?;
     crate::files::start(&prepared.database, &prepared.blobs).await?;
     let fingerprint = prepared.tls.fingerprint();
@@ -349,6 +375,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
+    quota.notify(&link);
     let context = Arc::new(Context {
         hub,
         voice,
@@ -364,20 +391,13 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         mirror: link,
         files: Files::new(prepared.blobs, options.transfer_idle_timeout),
         retention: trigger,
+        total_quota: quota.total,
     });
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let drop_folder = options.data_dir.join(DROP_FOLDER);
     let gif_drop =
         DepositTask::new(drop_folder, options.gif_drop_interval).spawn(Arc::clone(&context));
-    let (shutdown, shutdown_signal) = oneshot::channel();
-    let task = tokio::spawn(listener::run(
-        tcp,
-        context,
-        AttemptLimiter::new(LimiterPolicy::DEFAULT),
-        attempt_queue,
-        retention,
-        shutdown_signal,
-    ));
+    let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
         local_addr,
         fingerprint,

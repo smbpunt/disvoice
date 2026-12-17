@@ -139,7 +139,8 @@ fn mebibytes(bytes: u64) -> Value {
     }
 }
 
-/// Writes the maximum size and the quotas; no quota: no line.
+/// Writes the maximum size, the quotas and the alert threshold; no quota:
+/// no line.
 pub(crate) fn apply_storage(table: &mut Table, limits: &StorageLimits, style: Style) {
     let max = mebibytes(limits.max_file_bytes.get());
     set_field(table, word::MAX_FILE_MB, max, comments::MAX_FILE_MB, style);
@@ -163,6 +164,14 @@ pub(crate) fn apply_storage(table: &mut Table, limits: &StorageLimits, style: St
             }
         }
     }
+    let alert = integer(limits.alert_percent.get());
+    set_field(
+        table,
+        word::ALERT_PERCENT,
+        alert,
+        comments::ALERT_PERCENT,
+        style,
+    );
 }
 
 /// Writes the state of the GIF library (F252), always.

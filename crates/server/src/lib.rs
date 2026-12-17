@@ -33,7 +33,7 @@ mod voice;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use config::{
     Config, ConfigError, DEFAULT_CONFIG, MaxUsers, NetworkConfig, PublicAddressError,
-    PublicAudioAddress,
+    PublicAudioAddress, TOTAL_QUOTA_VARIABLE, TotalQuotaError, parse_total_quota_mb,
 };
 pub use net::tls::TlsError;
 pub use random::RandomError;

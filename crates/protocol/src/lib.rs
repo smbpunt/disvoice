@@ -55,9 +55,9 @@ pub use types::share::{
     ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
 };
 pub use types::storage::{
-    ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, Days, DaysRule, NearLimit, Percent,
-    PercentRule, QuotaBytes, QuotaRule, QuotaScope, Retention, StorageAlert, StorageLimits,
-    StoredFile,
+    AlertPercent, AlertPercentRule, ChannelStorage, CleanupAction, CleanupCount, CleanupTarget,
+    Days, DaysRule, NearLimit, Percent, PercentRule, QuotaBytes, QuotaRule, QuotaScope,
+    QuotaSource, Retention, StorageAlert, StorageLimits, StoredFile,
 };
 pub use types::text::{
     Alphabet, BoundedText, CategoryName, ChannelName, Edges, IceCandidateLine, IceCandidateRule,

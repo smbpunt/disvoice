@@ -26,20 +26,22 @@ async fn welcome(raw: &mut Raw, client: &Client, nickname: &str) -> (FileToken, 
     }
 }
 
-/// A client speaking version 5 receives `unsupported_version` with version
-/// 6, then the connection closes.
+/// A client speaking version 5 or 6 (0.6.0-beta.1 and beta.2) receives
+/// `unsupported_version` with version 7, then the connection closes.
 #[tokio::test]
-async fn a_version_5_client_is_refused() {
+async fn older_clients_are_refused() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(""), data.path()).await;
-    let mut raw = Raw::open(server.local_addr()).await;
-    raw.auth(&Client::new().identity, "ancien", 5).await;
-    let ServerMessage::Error { request_id, error } = raw.error().await else {
-        unreachable!()
-    };
-    assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 6 });
-    assert!(matches!(raw.receive().await, Received::Closed));
+    for version in [5, 6] {
+        let mut raw = Raw::open(server.local_addr()).await;
+        raw.auth(&Client::new().identity, "ancien", version).await;
+        let ServerMessage::Error { request_id, error } = raw.error().await else {
+            unreachable!()
+        };
+        assert_eq!(request_id, Some(RequestId(1)));
+        assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 7 });
+        assert!(matches!(raw.receive().await, Received::Closed));
+    }
     server.shutdown().await;
 }
 

@@ -312,6 +312,7 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked
         | ErrorCode::Internal => false,
     }
 }

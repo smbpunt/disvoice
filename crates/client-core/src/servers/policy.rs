@@ -222,7 +222,8 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::UnknownUpload
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
-        | ErrorCode::NotAGif => Decision::Stop(StopReason::Refused(code.clone())),
+        | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }
 

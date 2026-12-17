@@ -10,6 +10,21 @@ use disvoice_protocol::ValidationError;
 pub(crate) use public_address::{HostName, PublicHost};
 pub use public_address::{PublicAddressError, PublicAudioAddress};
 
+/// Variable of the environment that sets the total quota, in MiB (F271).
+pub const TOTAL_QUOTA_VARIABLE: &str = "DISVOICE_TOTAL_QUOTA_MB";
+
+/// Total quota of the environment unreadable (F271).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{TOTAL_QUOTA_VARIABLE} : {0}")]
+pub struct TotalQuotaError(String);
+
+/// Reads the total quota set by the environment (F271), in MiB, whole or
+/// decimal, like `total_quota_mb` in the file. An invalid value is refused:
+/// the server does not start.
+pub fn parse_total_quota_mb(text: &str) -> Result<disvoice_protocol::QuotaBytes, TotalQuotaError> {
+    parse::quota_from_mb(text).map_err(TotalQuotaError)
+}
+
 mod datetime;
 mod describe;
 mod diff;
@@ -140,6 +155,25 @@ mod tests {
     use disvoice_protocol::{Bitrate, ChannelKind, ChannelName};
 
     use super::*;
+
+    /// F271: the total quota of the environment is read in MiB, whole or
+    /// decimal, like `total_quota_mb`; 0, a negative number, a text or a
+    /// fraction of a byte are refused.
+    #[test]
+    fn total_quota_of_the_environment() {
+        let bytes = |text| parse_total_quota_mb(text).map(|quota| quota.get());
+        assert_eq!(bytes("512"), Ok(512 * 1024 * 1024));
+        assert_eq!(bytes(" 1.5 "), Ok(3 * 512 * 1024));
+        assert!(bytes("0").is_err());
+        assert!(bytes("-1").is_err());
+        assert!(bytes("beaucoup").is_err());
+        assert!(bytes("512 Mo").is_err());
+        assert!(bytes("0.0000001").is_err());
+        let most = crate::files::MAX_STORED_QUOTA / parse::MIB;
+        let (at, above) = (most.to_string(), (most + 1).to_string());
+        assert!(bytes(&at).is_ok());
+        assert!(bytes(&above).is_err());
+    }
 
     #[test]
     fn default_file_parses_with_expected_values() {

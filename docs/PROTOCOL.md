@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **6** (`PROTOCOL_VERSION`, V1.6). Un client en version 5 reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **7** (`PROTOCOL_VERSION`, V1.6). Un client en version 6 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -97,6 +97,8 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `QuotaScope` | chaîne | `"server"` ou `"member"` (F259) |
 | `Days` | entier | 1 à 3 650 |
 | `Percent` | entier | 0 à 100 |
+| `AlertPercent` | entier | seuil de l'alerte de stockage, 1 à 100 ; 80 par défaut (F267) |
+| `QuotaSource` | chaîne | `"settings"` (réglé par les admins) ou `"environment"` (fixé par la variable d'environnement `DISVOICE_TOTAL_QUOTA_MB` du serveur, F271) |
 
 Types composés :
 
@@ -125,13 +127,13 @@ Types composés :
 - **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. `thumbnail_size` est donné si et seulement si `kind` est une image.
 - **`FileLimits`** : `{"max_file_bytes": <MaxFileSize>}`.
 - **`GifItem`** : `{"id": <GifId>, "name": <GifName>, "size": <FileSize>, "width": <PixelSize>, "height": <PixelSize>}`.
-- **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null}` (au moins un des deux à 80 ou plus, F260).
+- **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null, "threshold": <AlertPercent>}` (au moins un des deux à `threshold` ou plus, F260 ; `threshold` est le seuil en vigueur, F267).
 - **`ChannelStorage`** : `{"channel_id", "messages", "files", "bytes"}`.
 - **`StoredFile`** : `{"file_id", "channel_id", "message_id", "name", "size", "author_nickname", "created_at"}`.
 - **`CleanupTarget`** (F256, F258) : `{"kind": "channel_messages", "channel_id"}`, `{"kind": "channel_files", "channel_id"}`, `{"kind": "files_older_than", "days": <Days>}`, `{"kind": "file", "file_id"}` ou `{"kind": "retention", "channel_id", "keep_files": <Retention>, "keep_messages": <Retention>}` (ce que ces réglages retireraient tout de suite ; seulement pour `plan_cleanup`).
 - **`CleanupCount`** : `{"messages", "files", "bytes"}`.
 
-Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »). Version 6 : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `STORAGE_ALERT_PERCENT = 80` (F260), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
+Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »). Version 6 : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `DEFAULT_STORAGE_ALERT_PERCENT = 80` (F260, F267 : seuil par défaut, réglable), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
 
 ## Connexion et authentification
 
@@ -159,7 +161,7 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 6,
+{"request_id": 1, "type": "auth", "protocol_version": 7,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
  "signature": "9a1f…0b02"}
 ```
@@ -169,7 +171,7 @@ Client → serveur :
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 6, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 7, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
 {"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>,
@@ -462,7 +464,7 @@ Règles :
 Deux règles valent pour tous les fichiers :
 
 - les octets d'un fichier ne passent jamais par le WebSocket : il porte les demandes, typées et vérifiées comme les autres, et le HTTP ne porte que des octets ;
-- toute réponse de la version 6 faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
+- toute réponse des versions 6 et 7 faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
 
 ### Transport HTTP (F229, F230)
 
@@ -516,7 +518,7 @@ Règles :
 - `message_created`, `message_edited`, `history`, `pins` et `search_results` portent `attachments`. `message_deleted` vaut pour les fichiers du message.
 - Un fichier connu de la base mais absent du disque répond `404`, avec une ligne d'erreur dans les journaux du serveur.
 
-### Réglages des fichiers et du stockage (F236, F252, F258, F259)
+### Réglages des fichiers et du stockage (F236, F252, F258, F259, F267, F270, F271)
 
 Réservés aux admins (`forbidden` sinon).
 
@@ -524,14 +526,16 @@ Réservés aux admins (`forbidden` sinon).
 | --- | --- | --- | --- |
 | C → S | `set_channel_files` | `channel_id`, `files: <FilePolicy>` | `layout_changed` |
 | C → S | `set_channel_retention` | `channel_id`, `keep_files: <Retention>`, `keep_messages: <Retention>` | `layout_changed` ; la rétention s'applique aussitôt (voir « Stockage et nettoyage ») |
-| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null` | `file_limits_changed` diffusé à tous |
+| C → S | `set_storage_limits` | `max_file_bytes: <MaxFileSize>`, `total_quota_bytes: <QuotaBytes> | null`, `member_quota_bytes: <QuotaBytes> | null`, `alert_percent: <AlertPercent>` | `file_limits_changed` diffusé à tous |
 | C → S | `set_gif_library` | `state: <GifLibraryState>` | `gif_library_changed` diffusé à tous |
 | S → C | `file_limits_changed` | `limits: <FileLimits>` | remplace `file_limits` du `welcome` |
 | S → C | `gif_library_changed` | `state` | remplace `gif_library` du `welcome` |
 
-`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas ne sont envoyés qu'aux admins, dans `storage`. Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
+`max_file_bytes` va de 1 Mio à 1 Gio. Les quotas et le seuil d'alerte ne sont envoyés qu'aux admins, dans `storage`. Quand le quota total est fixé par l'environnement (`total_quota_source: "environment"` dans `storage`), `set_storage_limits` répond `total_quota_locked` si `total_quota_bytes` diffère de sa valeur (`null` compris) ; avec la même valeur, les autres champs s'appliquent (F271). L'ordre des vérifications : droits (`forbidden`), quota verrouillé (`total_quota_locked`), puis valeurs que la base porte (`malformed_message`). Un quota au-delà de 2^63 − 1 octets (ce que la base porte) est refusé : `set_storage_limits` répond `malformed_message`, le fichier une erreur de validation sur `total_quota_mb` ou `member_quota_mb` (8 796 093 022 207 Mio au plus).
 
-Fichier de configuration (`config_version` reste à 2, tous ces champs sont facultatifs) : par canal, `files = "everyone" | "admins" | "nobody"`, `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` ; une section `[storage]` avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
+Fichier de configuration (`config_version` reste à 2, tous ces champs sont facultatifs) : par canal, `files = "everyone" | "admins" | "nobody"`, `keep_files` et `keep_messages = "forever" | 7 | 30 | 90 | 365` ; une section `[storage]` avec `max_file_mb` (10 par défaut), `total_quota_mb` et `member_quota_mb` (absents = aucun ; en Mio, entiers ou décimaux exacts), `alert_percent` (seuil de l'alerte, entier de 1 à 100, 80 par défaut, toujours présent dans un fichier rendu, F267), `gif_library = "enabled" | "disabled"` (toujours présent dans un fichier rendu). Un canal dont `keep_files` et `keep_messages` valent tous deux `"forever"` n'est jamais nettoyé automatiquement (F270) : c'est le réglage « aucun nettoyage automatique », par défaut ; il n'y a pas d'autre réglage pour cela. Dans un plan, une rétention raccourcie qui retirerait quelque chose tout de suite est un `ConfigChange` `delete` (« garde les messages de #général 30 jours : supprime 1 240 messages et 85 fichiers ») : `apply_config` la refuse avec `deletions: "refuse"`.
+
+Quota total fixé par l'environnement (F271) : si la variable `DISVOICE_TOTAL_QUOTA_MB` (ou l'option `--total-quota-mb`) est définie au démarrage, en Mio comme `total_quota_mb` (entier ou décimal exact), sa valeur est écrite dans les réglages du serveur et dans le fichier miroir, à la place de ce qu'ils avaient ; une valeur invalide (texte, 0, négatif, fraction d'octet, au-delà de 2^63 − 1 octets) empêche le serveur de démarrer, avec le nom de la variable dans l'erreur. Tant qu'elle est définie, une configuration (`plan_config`, `apply_config`, fichier miroir modifié à chaud) qui change `total_quota_mb` est refusée (`invalid_config`, qui nomme la variable ; un fichier refusé n'est pas appliqué), les autres réglages se changent normalement. Un fichier modifié pendant l'arrêt du serveur est appliqué au démarrage, puis la valeur de l'environnement remplace son `total_quota_mb` et le fichier est réécrit. Variable retirée : le quota garde sa dernière valeur, de nouveau réglable.
 
 ## Banque de GIF (F248 à F254)
 
@@ -571,7 +575,7 @@ Réservé aux admins (`forbidden` sinon).
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
 | C → S | `fetch_storage` | | demande la vue du stockage |
-| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
+| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `alert_percent: <AlertPercent>`, `total_quota_source: <QuotaSource>`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
 | C → S | `plan_cleanup` | `target: <CleanupTarget>` | demande ce que ce nettoyage retirerait, sans rien toucher |
 | S → C | `cleanup_plan` | `request_id`, `target`, `count: <CleanupCount>` | réponse |
 | C → S | `apply_cleanup` | `target`, `deletions: <DeletionPolicy>` | fait le nettoyage ; `deletions: "refuse"` : `deletions_not_allowed` ; cible `retention` : `malformed_message` |
@@ -585,7 +589,7 @@ Règles :
 - **Diffusion** : un seul message touché donne `message_edited` (sans changer `edited_at`) ou `message_deleted` ; plusieurs dans un canal donnent un `history_reset` pour ce canal. Les non-lus sont recalculés et envoyés par `view_refreshed` à ceux dont le compte change.
 - **Rétention** (F258) : au démarrage, puis toutes les heures, et aussitôt après un changement de réglage, le serveur retire d'un canal les messages plus vieux que `keep_messages` et les fichiers des messages plus vieux que `keep_files`. Un message épinglé et ses fichiers sont épargnés. Mêmes diffusions qu'un nettoyage. Une ligne dans les journaux par passe qui retire quelque chose.
 - **Quotas** (F259) : `storage_quota_reached` porte `scope`. Le quota total compte les octets sur le disque (fichiers, miniatures, banque) ; le quota par membre compte la taille des fichiers de ses messages, que le disque les partage ou non. Un admin n'a pas de quota par membre.
-- **Alerte** (F260) : calculée après chaque écriture ou suppression de fichier, après un `set_storage_limits` et à chaque passe de rétention. `disk` est la part occupée du disque qui porte le dossier de données.
+- **Alerte** (F260, F267) : à partir du seuil `alert_percent` (80 % par défaut) du quota total ou du disque. Calculée après chaque écriture ou suppression de fichier, après un `set_storage_limits` ou une configuration qui change les limites, et à chaque passe de rétention. `disk` est la part occupée du disque qui porte le dossier de données. L'alerte porte le seuil en vigueur : un changement de seuil pendant une alerte la diffuse de nouveau.
 - Le contenu de la banque de GIF n'est touché par aucun nettoyage (F253).
 
 Précisions :
@@ -753,13 +757,14 @@ Règles :
 | `upload_incomplete` | | le fichier ou sa miniature n'est pas encore reçu en entier |
 | `gif_library_disabled` | | la banque de GIF est désactivée (F252) |
 | `not_a_gif` | | le fichier importé n'est pas un GIF (F251) |
+| `total_quota_locked` | | le quota total est fixé par l'environnement du serveur : `set_storage_limits` ne peut pas le changer (F271) |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
 ## État d'implémentation
 
-Le protocole ci-dessus (version 6, V1.6) est implémenté par le serveur : fichiers (transport HTTP, envois, pièces jointes, téléchargements), banque de GIF, stockage, nettoyages, rétention, quotas et alerte (migrations `0009` à `0011`) ; connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. En V1.6, `client-core` envoie toutes les requêtes du protocole 6 et suit tous ses messages (T81, T83 à T85), et ses transferts de fichiers sont derrière sa feature `files`. Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche ; ils ne transfèrent aucun fichier. Le MCP et le bot envoient `fetch_storage`, `plan_cleanup` et `apply_cleanup` (T86) ; le bot lit les noms des fichiers d'un message.
+Le protocole ci-dessus (version 7, V1.6) est implémenté par le serveur : fichiers (transport HTTP, envois, pièces jointes, téléchargements), banque de GIF, stockage, nettoyages, rétention, quotas et alerte (migrations `0009` à `0012`) ; connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. En V1.6, `client-core` envoie toutes les requêtes du protocole 6 et suit tous ses messages (T81, T83 à T85), et ses transferts de fichiers sont derrière sa feature `files`. Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche ; ils ne transfèrent aucun fichier. Le MCP et le bot envoient `fetch_storage`, `plan_cleanup` et `apply_cleanup` (T86) ; le bot lit les noms des fichiers d'un message.
 
 Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3, V1.5 et V1.6 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole). Pour la version 6, ce qui n'a pas de test contre un vrai serveur est listé dans la recette V1.6.
 
@@ -788,6 +793,7 @@ Historique des versions :
 - **V1.6, T82** : banque de GIF (`fetch_gifs`, `send_gif`, `import_gif`, `rename_gif`, `remove_gif`, `set_gif_library`, cible `gif_library` de `begin_upload`, routes `/gifs/`, `gif_library_bytes` de `storage`, clé `gif_library` de `[storage]`), migration `0011`. Plus aucune requête ne répond `invalid_state` en attendant sa tâche.
 - **V1.6, T81, T83 à T86** : `client-core` envoie et suit tout le protocole 6 (T81 envois et téléchargements, T83 miniatures et visionneuse, T84 banque de GIF, T85 stockage) ; le MCP et le bot, le stockage et les nettoyages (T86).
 - **V1.6, T88** : la section « V1.6 — prévu (protocole 6) » est fondue dans le corps du document ; corrections faites à cette occasion d'après le code (exemples en version 6, lecture de chaque requête d'une connexion, refus `429` et `431`, ordre des vérifications HTTP et de `send_message`, refus de l'invité par `begin_upload`, entrée d'un GIF annoncé `gif`, alerte recalculée après `set_storage_limits`, passe de rétention lancée avant l'`ack`) ; ses limites connues sont dans « Limites connues (V1.6) ».
+- **V1.6, T89** (retours du 15/12/2026) : version 7 ; seuil d'alerte réglable (`alert_percent` de `set_storage_limits`, de `storage` et de `[storage]`, `threshold` de `StorageAlert`, migration `0012`), quota total fixé par l'environnement (`DISVOICE_TOTAL_QUOTA_MB`, `total_quota_source` de `storage`, erreur `total_quota_locked`). `client-core` garde le seuil reçu dans `storage` quand il envoie `set_storage_limits` ; il ne l'affiche ni ne le règle encore (T91).
 
 Limites connues de la V1 :
 

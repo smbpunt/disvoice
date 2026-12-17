@@ -216,16 +216,45 @@ fn upload_spec_thumbnail_iff_image() {
 #[test]
 fn near_limit_needs_a_share_at_the_threshold() {
     let percent = |p: u64| Some(Percent::new(p).unwrap());
-    assert!(NearLimit::new(percent(79), None).is_err());
-    assert!(NearLimit::new(percent(80), None).is_ok());
-    assert!(NearLimit::new(None, percent(80)).is_ok());
-    assert!(NearLimit::new(percent(10), percent(95)).is_ok());
-    assert!(NearLimit::new(percent(79), percent(79)).is_err());
-    assert!(NearLimit::new(None, None).is_err());
-    let alert = |quota, disk| json!({"kind": "near_limit", "quota": quota, "disk": disk});
+    let at = AlertPercent::DEFAULT;
+    assert!(NearLimit::new(percent(79), None, at).is_err());
+    assert!(NearLimit::new(percent(80), None, at).is_ok());
+    assert!(NearLimit::new(None, percent(80), at).is_ok());
+    assert!(NearLimit::new(percent(10), percent(95), at).is_ok());
+    assert!(NearLimit::new(percent(79), percent(79), at).is_err());
+    assert!(NearLimit::new(None, None, at).is_err());
+    let alert =
+        |quota, disk| json!({"kind": "near_limit", "quota": quota, "disk": disk, "threshold": 80});
     assert!(rejects::<StorageAlert>(alert(json!(79), json!(null))));
     assert!(rejects::<StorageAlert>(alert(json!(101), json!(null))));
     assert!(serde_json::from_value::<StorageAlert>(alert(json!(null), json!(80))).is_ok());
+    let without = json!({"kind": "near_limit", "quota": 85, "disk": null});
+    assert!(rejects::<StorageAlert>(without));
+}
+
+/// F267: the threshold of the alert goes from 1 to 100 %; the alert is
+/// valid from the threshold in force, just below it is not.
+#[test]
+fn alert_threshold_bounds() {
+    assert!(AlertPercent::new(0).is_err());
+    assert!(AlertPercent::new(1).is_ok());
+    assert!(AlertPercent::new(100).is_ok());
+    assert!(AlertPercent::new(101).is_err());
+    let percent = |p: u64| Some(Percent::new(p).unwrap());
+    let fifty = AlertPercent::new(50).unwrap();
+    assert!(NearLimit::new(percent(49), None, fifty).is_err());
+    let near = NearLimit::new(percent(50), None, fifty).unwrap();
+    assert_eq!(near.threshold(), fifty);
+    let alert = |threshold| json!({"kind": "near_limit", "quota": 50, "disk": null, "threshold": threshold});
+    assert!(serde_json::from_value::<StorageAlert>(alert(json!(50))).is_ok());
+    assert!(rejects::<StorageAlert>(alert(json!(51))));
+    assert!(rejects::<StorageAlert>(alert(json!(0))));
+    let full = NearLimit::new(percent(100), percent(100), AlertPercent::new(100).unwrap());
+    let full = full.unwrap();
+    assert_eq!(full.quota().map(Percent::get), Some(100));
+    assert_eq!(full.disk().map(Percent::get), Some(100));
+    // Carried by every `welcome`: kept small.
+    assert!(std::mem::size_of::<StorageAlert>() <= 8);
 }
 
 /// Line separators and bidirectional controls make a misleading name: only

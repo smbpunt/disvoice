@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::config::DeletionPolicy;
 use crate::types::storage::{
-    ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, StorageLimits, StoredFile,
+    ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, QuotaSource, StorageLimits,
+    StoredFile,
 };
 use crate::types::upload::{UploadSpec, UploadTarget};
 use crate::types::values::RequestId;
@@ -57,9 +58,11 @@ pub struct StorageReport {
     pub disk_free_bytes: u64,
     /// Total space of this disk, in bytes.
     pub disk_total_bytes: u64,
-    /// Current settings: in JSON, their three fields.
+    /// Current settings: in JSON, their four fields.
     #[serde(flatten)]
     pub limits: StorageLimits,
+    /// Where `total_quota_bytes` comes from (F271).
+    pub total_quota_source: QuotaSource,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels at most.
     pub channels: Vec<ChannelStorage>,
     /// The `LARGEST_FILES` largest files.

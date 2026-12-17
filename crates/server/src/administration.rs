@@ -139,6 +139,7 @@ mod tests {
             max_file_bytes: disvoice_protocol::MaxFileSize::new(1 << 20).unwrap(),
             total_quota_bytes: disvoice_protocol::QuotaBytes::new(7).ok(),
             member_quota_bytes: None,
+            alert_percent: disvoice_protocol::AlertPercent::new(55).unwrap(),
         };
         store.set_storage_limits(limits).unwrap();
         assert_eq!(store.server_settings().unwrap().limits, limits);

@@ -12,6 +12,7 @@ mod apply;
 mod backup;
 mod describe;
 mod effects;
+mod quota_lock;
 mod requests;
 mod seed;
 mod state;
@@ -27,6 +28,7 @@ use disvoice_protocol::{
 pub(crate) use apply::{Atomic, ConfigWriter, Effects, Stamp};
 pub(crate) use backup::{BackupError, Snapshot, back_up};
 pub(crate) use effects::publish;
+pub(crate) use quota_lock::check_total_quota;
 pub(crate) use requests::{apply_config, get_config, plan_config};
 pub(crate) use seed::seed_and_apply;
 pub(crate) use state::{ConfigStateStore, read_state};
@@ -35,6 +37,7 @@ use crate::config::{
     Change, ConfigDocument, ConfigRevision, Element, MessageCounts, NetworkConfig, ParseError,
     Plan, PlanError, locate, parse, rebase, render,
 };
+use crate::files::TotalQuota;
 use crate::net::internal;
 use crate::storage::StoreError;
 use apply::ApplyError;
@@ -146,6 +149,8 @@ pub(crate) struct ApplyRequest {
     pub(crate) base: WireRevision,
     /// Deletions accepted or not (F89).
     pub(crate) deletions: DeletionPolicy,
+    /// Who sets the total quota (F271).
+    pub(crate) total_quota: TotalQuota,
     /// Date and author.
     pub(crate) stamp: Stamp,
     /// Folder of the backups.
@@ -195,11 +200,11 @@ pub(crate) fn plan_for(
 }
 
 /// Plan leading the current state to `text` at `now`, without modifying
-/// anything. Refused if the state changed since `base` or if the TOML
-/// touches `[network]`.
+/// anything. Refused if the state changed since `base`, if the TOML
+/// touches `[network]` or the total quota set by the environment (F271).
 pub(crate) fn plan_text<S: ConfigStateStore>(
     store: &S,
-    network: &NetworkConfig,
+    (network, total_quota): (&NetworkConfig, TotalQuota),
     text: &str,
     base: WireRevision,
     now: Timestamp,
@@ -212,6 +217,7 @@ pub(crate) fn plan_text<S: ConfigStateStore>(
     }
     let counts = ChannelCounts::read(store, (&current, &target), now)?;
     let plan = plan_for(&current, &target, text, &counts)?;
+    check_total_quota(plan.changes(), total_quota)?;
     let changes = describe(&plan, &current)?;
     if changes
         .iter()
@@ -245,7 +251,13 @@ where
     S: ConfigStateStore + ConfigWriter + Atomic + Snapshot,
 {
     let now = request.stamp.now;
-    let planned = plan_text(store, network, &request.text, request.base, now)?;
+    let planned = plan_text(
+        store,
+        (network, request.total_quota),
+        &request.text,
+        request.base,
+        now,
+    )?;
     let deletes = |change: &ConfigChange| change.action == ChangeAction::Delete;
     match request.deletions {
         DeletionPolicy::Refuse if planned.changes.iter().any(deletes) => {

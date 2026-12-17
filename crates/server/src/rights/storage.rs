@@ -41,7 +41,12 @@ mod tests {
 
     #[test]
     fn only_admins_see_the_alert() {
-        let near = NearLimit::new(Some(Percent::new(80).unwrap()), None).unwrap();
+        let near = NearLimit::new(
+            Some(Percent::new(80).unwrap()),
+            None,
+            disvoice_protocol::AlertPercent::DEFAULT,
+        )
+        .unwrap();
         let alert = StorageAlert::NearLimit(near);
         assert_eq!(storage_alert_for(Role::Admin, alert), alert);
         assert_eq!(storage_alert_for(Role::Member, alert), StorageAlert::None);

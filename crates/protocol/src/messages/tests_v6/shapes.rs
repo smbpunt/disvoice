@@ -215,11 +215,23 @@ fn settings_shapes() {
     assert_frame(
         limits,
         json!({"request_id": 1, "type": "set_storage_limits", "max_file_bytes": 20_971_520,
-               "total_quota_bytes": 1_073_741_824_u64, "member_quota_bytes": null}),
+               "total_quota_bytes": 1_073_741_824_u64, "member_quota_bytes": null,
+               "alert_percent": 90}),
     );
     let zero = json!({"request_id": 1, "type": "set_storage_limits", "max_file_bytes": 20_971_520,
-                      "total_quota_bytes": 0, "member_quota_bytes": null});
+                      "total_quota_bytes": 0, "member_quota_bytes": null,
+                      "alert_percent": 80});
     assert!(serde_json::from_value::<ClientFrame>(zero).is_err());
+    // F267: the threshold goes from 1 to 100 %, and is required.
+    let threshold = |percent: Value| {
+        json!({"request_id": 1, "type": "set_storage_limits", "max_file_bytes": 20_971_520,
+               "total_quota_bytes": null, "member_quota_bytes": null, "alert_percent": percent})
+    };
+    for (percent, accepted) in [(0, false), (1, true), (100, true), (101, false)] {
+        let parsed = serde_json::from_value::<ClientFrame>(threshold(json!(percent)));
+        assert_eq!(parsed.is_ok(), accepted, "{percent}");
+    }
+    assert!(serde_json::from_value::<ClientFrame>(threshold(Value::Null)).is_err());
     let files = ClientMessage::Files(FileRequest::SetChannelFiles {
         channel_id: channel(2),
         files: FilePolicy::Admins,
@@ -238,6 +250,11 @@ fn settings_shapes() {
     assert_eq!(FilePolicy::default(), FilePolicy::Everyone);
     assert_eq!(Retention::default(), Retention::Forever);
     assert_eq!(GifLibraryState::default(), GifLibraryState::Enabled);
+    assert_eq!(QuotaSource::default(), QuotaSource::Settings);
+    assert_eq!(
+        serde_json::to_value(QuotaSource::Settings).unwrap(),
+        json!("settings")
+    );
 }
 
 #[test]
@@ -252,6 +269,7 @@ fn server_messages_shapes() {
                "gif_library_bytes": 3, "disk_free_bytes": u64::MAX,
                "disk_total_bytes": u64::MAX, "max_file_bytes": 20_971_520,
                "total_quota_bytes": 1_073_741_824_u64, "member_quota_bytes": null,
+               "alert_percent": 90, "total_quota_source": "environment",
                "channels": [
                    {"channel_id": 1, "messages": u64::MAX, "files": u64::MAX, "bytes": u64::MAX},
                    {"channel_id": 2, "messages": u64::MAX, "files": u64::MAX, "bytes": u64::MAX}],
@@ -265,7 +283,7 @@ fn server_messages_shapes() {
                "count": {"messages": 1, "files": 2, "bytes": 3}}),
         json!({"type": "history_reset", "channel_id": 2}),
         json!({"type": "storage_alert",
-               "alert": {"kind": "near_limit", "quota": 85, "disk": null}}),
+               "alert": {"kind": "near_limit", "quota": 85, "disk": null, "threshold": 80}}),
     ];
     for (message, expected) in new_server_messages().iter().zip(shapes) {
         assert_eq!(server(message), expected);
@@ -309,6 +327,10 @@ fn error_codes_shapes() {
             json!({"code": "gif_library_disabled"}),
         ),
         (ErrorCode::NotAGif, json!({"code": "not_a_gif"})),
+        (
+            ErrorCode::TotalQuotaLocked,
+            json!({"code": "total_quota_locked"}),
+        ),
     ];
     for (error, expected) in errors {
         assert_eq!(serde_json::to_value(error).unwrap(), expected);

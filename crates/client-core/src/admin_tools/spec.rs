@@ -118,7 +118,9 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     d'envoyer des fichiers (files = \"everyone\", \"admins\" ou \"nobody\") et \
     la rétention (keep_files, keep_messages = \"forever\", 7, 30, 90 ou 365 \
     jours), et dans [storage] la taille maximale d'un fichier (max_file_mb), \
-    les quotas (total_quota_mb, member_quota_mb ; absents : aucun) et la \
+    les quotas (total_quota_mb, member_quota_mb ; absents : aucun ; \
+    total_quota_mb refusé s'il est fixé par la variable DISVOICE_TOTAL_QUOTA_MB \
+    du serveur), le seuil de l'alerte de stockage (alert_percent, de 1 à 100) et la \
     banque de GIF (gif_library = \"enabled\" ou \"disabled\"). Le contenu de la \
     banque de GIF ne se gère pas par ces outils.";
 

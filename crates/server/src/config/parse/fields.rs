@@ -3,9 +3,9 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType, FilePolicy,
-    GifLibraryState, HistoryMode, Id, MaxFileSize, PublicKey, QuotaBytes, Retention, SharePolicy,
-    TextRule, VideoBitrate,
+    AlertPercent, Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType,
+    FilePolicy, GifLibraryState, HistoryMode, Id, MaxFileSize, PublicKey, QuotaBytes, Retention,
+    SharePolicy, TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -336,6 +336,17 @@ impl FromItem for MaxFileSize {
     }
 }
 
+impl FromItem for AlertPercent {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        const EXPECTED: &str = "un nombre entier de 1 à 100 (pourcentage) attendu";
+        let percent = item.as_integer().ok_or(EXPECTED)?;
+        u64::try_from(percent)
+            .ok()
+            .and_then(|percent| AlertPercent::new(percent).ok())
+            .ok_or_else(|| EXPECTED.to_owned())
+    }
+}
+
 impl FromItem for QuotaBytes {
     fn from_item(item: &Item) -> Result<Self, String> {
         let quota = QuotaBytes::new(mebibytes(item)?)
@@ -346,4 +357,15 @@ impl FromItem for QuotaBytes {
         }
         Ok(quota)
     }
+}
+
+/// Total quota written in mebibytes outside the file, by the environment
+/// variable `DISVOICE_TOTAL_QUOTA_MB` (F271): the rules of
+/// `total_quota_mb`.
+pub(crate) fn quota_from_mb(text: &str) -> Result<QuotaBytes, String> {
+    let value: toml_edit::Value = text
+        .trim()
+        .parse()
+        .map_err(|_| format!("« {text} » n'est pas un nombre de Mio"))?;
+    QuotaBytes::from_item(&Item::Value(value))
 }

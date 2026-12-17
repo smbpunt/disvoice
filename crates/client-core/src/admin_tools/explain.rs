@@ -73,7 +73,8 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::UnknownUpload
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
-        | ErrorCode::NotAGif => format!("refus inattendu du serveur ({code:?})."),
+        | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
     }
 }
 
@@ -220,6 +221,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

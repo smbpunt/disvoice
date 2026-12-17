@@ -3,6 +3,7 @@
 
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, CleanupAction, ClientMessage, DeletionPolicy, FileRequest,
+    StorageLimits,
 };
 
 use super::super::super::command::{Asked, Command, Purpose};
@@ -232,7 +233,14 @@ fn save_limits(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Comman
         tab.member_quota.text(),
     );
     let limits = match limits {
-        Ok(limits) => limits,
+        // The threshold of the alert is kept as the server has it.
+        Ok(limits) => StorageLimits {
+            alert_percent: tab
+                .report
+                .as_ref()
+                .map_or(limits.alert_percent, |report| report.limits.alert_percent),
+            ..limits
+        },
         Err(label) => {
             panel.error = Some(rule(label));
             return Vec::new();

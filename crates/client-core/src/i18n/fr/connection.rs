@@ -100,6 +100,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
             "La configuration a changé depuis sa lecture : la relire"
         }
         ErrorCode::DeletionsNotAllowed => "Le plan supprime des éléments : suppressions refusées",
+        ErrorCode::TotalQuotaLocked => "Le quota total est fixé par l'environnement du serveur",
         ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
         ErrorCode::ShareLimitReached => "Trois partages d'écran sont déjà en cours dans ce canal",
         // Textes de F209 et F217.

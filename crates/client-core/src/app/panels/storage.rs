@@ -7,8 +7,8 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ChannelId, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize, QuotaBytes,
-    Retention, StorageLimits, StorageReport,
+    AlertPercent, ChannelId, CleanupAction, CleanupCount, CleanupTarget, Days, MaxFileSize,
+    QuotaBytes, Retention, StorageLimits, StorageReport,
 };
 
 use super::super::field_text::{Changes, FieldText, Revisions};
@@ -283,7 +283,8 @@ fn thousandths(number: &str) -> Option<u128> {
 }
 
 /// Limits typed, checked as the protocol types them; an empty quota is
-/// "none". The server checks them again.
+/// "none". The alert threshold is not typed here: the default, replaced by
+/// the current one before sending. The server checks them again.
 pub(crate) fn parse_limits(
     max_file: &str,
     total: &str,
@@ -306,6 +307,7 @@ pub(crate) fn parse_limits(
         max_file_bytes,
         total_quota_bytes: quota(total)?,
         member_quota_bytes: quota(member)?,
+        alert_percent: AlertPercent::DEFAULT,
     })
 }
 

@@ -99,6 +99,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
             "The configuration changed since it was read: read it again"
         }
         ErrorCode::DeletionsNotAllowed => "The plan deletes items: deletions refused",
+        ErrorCode::TotalQuotaLocked => "The total quota is set by the server environment",
         ErrorCode::ConfigTooLarge => "Configuration too large to send",
         ErrorCode::ShareLimitReached => "Three screen shares are already running in this channel",
         ErrorCode::ReactionLimitReached => "This message already has 5 different reactions.",

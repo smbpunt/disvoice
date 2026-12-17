@@ -27,7 +27,9 @@ pub(super) fn report() -> StorageReport {
             max_file_bytes: MaxFileSize::new(10 * MIB).unwrap(),
             total_quota_bytes: Some(QuotaBytes::new(2048 * MIB).unwrap()),
             member_quota_bytes: None,
+            alert_percent: disvoice_protocol::AlertPercent::DEFAULT,
         },
+        total_quota_source: disvoice_protocol::QuotaSource::Settings,
         channels: vec![
             ChannelStorage {
                 channel_id: Id::new(1).unwrap(),

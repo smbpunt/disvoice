@@ -82,7 +82,14 @@ fn plan_changes_nothing<S: Store>(store: S) {
         "[[categories.channels]]\nid = 3\nname = \"discussion\"\ntype = \"text\"\n",
         "",
     );
-    let planned = plan_text(&store, &network(), &text, before, Timestamp(0)).unwrap();
+    let planned = plan_text(
+        &store,
+        (&network(), crate::files::TotalQuota::Settings),
+        &text,
+        before,
+        Timestamp(0),
+    )
+    .unwrap();
     assert_eq!(WireRevision::from(planned.revision), before);
     assert_eq!(planned.changes.len(), 1);
     assert_eq!(planned.changes[0].action, ChangeAction::Delete);

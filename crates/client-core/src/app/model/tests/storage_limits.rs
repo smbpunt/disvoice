@@ -55,6 +55,8 @@ fn limits_are_checked_then_sent() {
         max_file_bytes: MaxFileSize::new(25 << 20).unwrap(),
         total_quota_bytes: Some(QuotaBytes::new(10 << 30).unwrap()),
         member_quota_bytes: Some(QuotaBytes::new(3 << 29).unwrap()),
+        // The threshold of the figures is kept (F267).
+        alert_percent: disvoice_protocol::AlertPercent::new(90).unwrap(),
     };
     assert_eq!(
         sent(&commands),
@@ -69,7 +71,12 @@ fn limits_are_checked_then_sent() {
 fn near_limit() -> ServerMessage {
     ServerMessage::StorageAlert {
         alert: StorageAlert::NearLimit(
-            NearLimit::new(Some(Percent::new(85).unwrap()), None).unwrap(),
+            NearLimit::new(
+                Some(Percent::new(85).unwrap()),
+                None,
+                disvoice_protocol::AlertPercent::DEFAULT,
+            )
+            .unwrap(),
         ),
     }
 }

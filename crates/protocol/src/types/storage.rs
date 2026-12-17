@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{MAX_CLEANUP_DAYS, STORAGE_ALERT_PERCENT};
+use crate::constants::{DEFAULT_STORAGE_ALERT_PERCENT, MAX_CLEANUP_DAYS};
 use crate::error::ValidationError;
 use crate::types::bounded::{BoundedInt, RangeRule};
 use crate::types::files::{FileName, FileSize, MaxFileSize};
@@ -79,7 +79,31 @@ impl RangeRule for QuotaRule {
 /// Quota, in bytes.
 pub type QuotaBytes = BoundedInt<QuotaRule>;
 
-/// Storage settings of the server (F259).
+/// Rule for the alert threshold: 1 to 100 percent (F267).
+#[derive(Debug)]
+pub enum AlertPercentRule {}
+impl RangeRule for AlertPercentRule {
+    const FIELD: &'static str = "alert_percent";
+    const MIN: u64 = 1;
+    const MAX: u64 = 100;
+}
+
+/// Share of the total quota or of the disk from which admins are alerted
+/// (F260, F267).
+pub type AlertPercent = BoundedInt<AlertPercentRule>;
+
+impl BoundedInt<AlertPercentRule> {
+    /// Threshold of a server never set: `DEFAULT_STORAGE_ALERT_PERCENT`.
+    pub const DEFAULT: Self = Self::constant(DEFAULT_STORAGE_ALERT_PERCENT);
+}
+
+impl Default for AlertPercent {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// Storage settings of the server (F259, F267).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StorageLimits {
     /// Maximum size of a file.
@@ -88,72 +112,113 @@ pub struct StorageLimits {
     pub total_quota_bytes: Option<QuotaBytes>,
     /// Quota of each member, admins excepted; `null`: none.
     pub member_quota_bytes: Option<QuotaBytes>,
+    /// Threshold of the storage alert.
+    pub alert_percent: AlertPercent,
+}
+
+/// Where the total quota comes from (F271). In JSON: `"settings"` or
+/// `"environment"`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuotaSource {
+    /// Set by admins (client, configuration file, MCP).
+    #[default]
+    Settings,
+    /// Set by an environment variable of the server: not modifiable by
+    /// the protocol nor by the configuration file.
+    Environment,
 }
 
 /// Storage alert shown to admins (F260).
 ///
 /// In JSON: `{"kind":"none"}` or
-/// `{"kind":"near_limit","quota":85,"disk":null}`.
+/// `{"kind":"near_limit","quota":85,"disk":null,"threshold":80}`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StorageAlert {
     /// Below the threshold; always the value sent to a member.
     #[default]
     None,
-    /// Total quota or disk at `STORAGE_ALERT_PERCENT` or more.
+    /// Total quota or disk at the threshold or more.
     NearLimit(NearLimit),
 }
 
 /// Shares of the total quota and of the disk used, at least one of them at
-/// `STORAGE_ALERT_PERCENT` or more.
+/// `threshold` or more, and the threshold in force (F267).
+///
+/// Kept as bytes (all three are at most 100): a `welcome` carries it, and
+/// typed fields would make every server message bigger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawNearLimit", into = "RawNearLimit")]
 pub struct NearLimit {
-    quota: Option<Percent>,
-    disk: Option<Percent>,
+    quota: Option<u8>,
+    disk: Option<u8>,
+    threshold: u8,
 }
 
 #[derive(Serialize, Deserialize)]
 struct RawNearLimit {
     quota: Option<Percent>,
     disk: Option<Percent>,
+    threshold: AlertPercent,
+}
+
+/// A share or a threshold as a byte: both are at most 100.
+fn byte(value: u64) -> u8 {
+    u8::try_from(value).unwrap_or(u8::MAX)
 }
 
 impl NearLimit {
     /// Validates and builds the alert.
-    pub fn new(quota: Option<Percent>, disk: Option<Percent>) -> Result<Self, ValidationError> {
-        let reached =
-            |share: Option<Percent>| share.is_some_and(|p| p.get() >= STORAGE_ALERT_PERCENT);
+    pub fn new(
+        quota: Option<Percent>,
+        disk: Option<Percent>,
+        threshold: AlertPercent,
+    ) -> Result<Self, ValidationError> {
+        let reached = |share: Option<Percent>| share.is_some_and(|p| p.get() >= threshold.get());
         if reached(quota) || reached(disk) {
-            Ok(Self { quota, disk })
+            Ok(Self {
+                quota: quota.map(|share| byte(share.get())),
+                disk: disk.map(|share| byte(share.get())),
+                threshold: byte(threshold.get()),
+            })
         } else {
             Err(ValidationError::Inconsistent { field: "alert" })
         }
     }
 
+    // The three fields come from validated values (`new`): rebuilding them
+    // cannot fail.
+
+    /// Threshold in force when the alert was computed.
+    pub fn threshold(self) -> AlertPercent {
+        AlertPercent::constant(u64::from(self.threshold))
+    }
+
     /// Share of the total quota used; `None` without a total quota.
     pub fn quota(self) -> Option<Percent> {
-        self.quota
+        self.quota.map(|share| Percent::constant(u64::from(share)))
     }
 
     /// Share of the disk of the data folder used; `None` if unknown.
     pub fn disk(self) -> Option<Percent> {
-        self.disk
+        self.disk.map(|share| Percent::constant(u64::from(share)))
     }
 }
 
 impl TryFrom<RawNearLimit> for NearLimit {
     type Error = ValidationError;
     fn try_from(raw: RawNearLimit) -> Result<Self, Self::Error> {
-        Self::new(raw.quota, raw.disk)
+        Self::new(raw.quota, raw.disk, raw.threshold)
     }
 }
 
 impl From<NearLimit> for RawNearLimit {
     fn from(alert: NearLimit) -> Self {
         Self {
-            quota: alert.quota,
-            disk: alert.disk,
+            quota: alert.quota(),
+            disk: alert.disk(),
+            threshold: alert.threshold(),
         }
     }
 }

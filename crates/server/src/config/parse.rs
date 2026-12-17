@@ -22,7 +22,7 @@ mod fields;
 mod legacy;
 mod locate;
 
-pub(crate) use fields::MIB;
+pub(crate) use fields::{MIB, quota_from_mb};
 pub(crate) use legacy::{LegacyFile, legacy};
 pub(crate) use locate::{Element, locate};
 
@@ -223,8 +223,8 @@ fn network(fields: &Fields) -> Result<NetworkConfig, ParseError> {
     })
 }
 
-/// `[storage]` section, optional: 10 MiB per file and no quota when absent
-/// (F259).
+/// `[storage]` section, optional: 10 MiB per file, no quota and an alert at
+/// 80 % when absent (F259, F267).
 fn storage(root: &Fields) -> Result<StorageLimits, ParseError> {
     let defaults = crate::files::default_limits();
     let Some(table) = root.optional_table(word::STORAGE)? else {
@@ -237,6 +237,9 @@ fn storage(root: &Fields) -> Result<StorageLimits, ParseError> {
             .unwrap_or(defaults.max_file_bytes),
         total_quota_bytes: fields.optional(word::TOTAL_QUOTA_MB, convert)?,
         member_quota_bytes: fields.optional(word::MEMBER_QUOTA_MB, convert)?,
+        alert_percent: fields
+            .optional(word::ALERT_PERCENT, convert)?
+            .unwrap_or(defaults.alert_percent),
     })
 }
 

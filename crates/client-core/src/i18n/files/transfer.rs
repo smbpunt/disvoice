@@ -175,6 +175,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
+        | ErrorCode::TotalQuotaLocked
         | ErrorCode::Internal => {
             return match lang {
                 Lang::Fr => format!("refusé par le serveur ({})", code_name(code)),

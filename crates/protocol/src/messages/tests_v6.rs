@@ -66,6 +66,7 @@ fn limits() -> StorageLimits {
         max_file_bytes: MaxFileSize::new(20 * 1024 * 1024).unwrap(),
         total_quota_bytes: Some(QuotaBytes::new(1 << 30).unwrap()),
         member_quota_bytes: None,
+        alert_percent: AlertPercent::new(90).unwrap(),
     }
 }
 
@@ -90,6 +91,7 @@ fn storage_report(channels: usize, largest: Vec<StoredFile>) -> StorageReport {
         disk_free_bytes: u64::MAX,
         disk_total_bytes: u64::MAX,
         limits: limits(),
+        total_quota_source: QuotaSource::Environment,
         channels: (1..=channels as u64)
             .map(|id| ChannelStorage {
                 channel_id: channel(id),
@@ -255,7 +257,8 @@ fn new_server_messages() -> Vec<ServerMessage> {
         },
         StorageAlert {
             alert: crate::StorageAlert::NearLimit(
-                NearLimit::new(Some(Percent::new(85).unwrap()), None).unwrap(),
+                NearLimit::new(Some(Percent::new(85).unwrap()), None, AlertPercent::DEFAULT)
+                    .unwrap(),
             ),
         },
     ]
@@ -275,12 +278,15 @@ fn new_error_codes() -> Vec<ErrorCode> {
         ErrorCode::UploadIncomplete,
         ErrorCode::GifLibraryDisabled,
         ErrorCode::NotAGif,
+        ErrorCode::TotalQuotaLocked,
     ]
 }
 
+/// Version 6 is superseded by version 7 (T89: alert threshold, total
+/// quota of the environment).
 #[test]
-fn version_is_six() {
-    assert_eq!(PROTOCOL_VERSION, 6);
+fn version_is_seven() {
+    assert_eq!(PROTOCOL_VERSION, 7);
     assert_eq!((MAX_ATTACHMENTS, MAX_PENDING_UPLOADS), (5, 10));
     assert_eq!(DEFAULT_MAX_FILE_BYTES, 10 * 1024 * 1024);
     assert_eq!(UPLOAD_TTL_SECS, 600);
@@ -288,7 +294,8 @@ fn version_is_six() {
         (GIF_PAGE_SIZE, LARGEST_FILES, MAX_STORAGE_CHANNELS),
         (24, 20, 200)
     );
-    assert_eq!(STORAGE_ALERT_PERCENT, 80);
+    assert_eq!(DEFAULT_STORAGE_ALERT_PERCENT, 80);
+    assert_eq!(AlertPercent::default().get(), 80);
 }
 
 #[test]
