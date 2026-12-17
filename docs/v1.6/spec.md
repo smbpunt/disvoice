@@ -74,6 +74,27 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 - Un membre : envoie des fichiers et des GIF de la banque là où le canal le permet, télécharge ce qu'il peut lire, retire les fichiers de ses messages.
 - Un admin : tout cela, plus régler les fichiers d'un canal, la rétention et les quotas, gérer la banque de GIF (importer, renommer, retirer, désactiver), voir le stockage et nettoyer.
 
+## 8. Retours d'essais du 15/12/2026
+
+Retours de Bastien après l'essai de `0.6.0-beta.2`. Ils font foi comme le reste de ce fichier ; exigences F266 à F276 de [SPEC.md](../SPEC.md).
+
+- **R1 — Bouton « + »** : « Joindre » quitte sa place actuelle. C'est un petit bouton « + » à côté de l'émoticône et du GIF, dans la saisie.
+- **R2 — Alerte de stockage** : l'admin peut fermer le bandeau ; fermé, il reste masqué 7 jours (état gardé par le client, par serveur) et revient avant si le seuil change. Le seuil (80 % jusqu'ici) est réglé par les admins, dans le client, le fichier de configuration et le MCP.
+- **R3 — Visionneuse** : image centrée (verticalement et horizontalement). « Enregistrer sous » et « Fermer » restent hors de la barre du haut de la fenêtre : boutons de fenêtre à droite sous Windows, pastilles à gauche sous macOS (zone de sécurité par système). « Enregistrer sous » ne faisait rien : corrigé.
+- **R4 — Afficher dans le dossier** : une fois un fichier téléchargé, sa carte montre un petit bouton à flèche qui l'affiche dans l'explorateur du système (Finder, Explorateur Windows) avec le fichier sélectionné, sinon ouvre son dossier. Le client n'ouvre toujours jamais le fichier lui-même.
+- **R5 — Nettoyage automatique par canal** : on peut le désactiver sur un canal (« aucun nettoyage automatique »), dans le client, le fichier de configuration et le MCP. La ligne de réglages d'un canal débordait de sa carte (R7), ce qui cachait peut-être la rétention : corriger d'abord l'affichage, n'ajouter un réglage que s'il manque encore.
+- **R6 — Quota total par variable d'environnement** : si la variable est définie, elle l'emporte ; le serveur refuse de le modifier par le protocole, et le client affiche la valeur sans champ éditable, avec « défini par l'environnement du serveur ». Le nom suit la convention des variables du serveur.
+- **R7 — Débordements** : la confirmation d'un nettoyage dans l'onglet « Stockage » (texte long et boutons) et la ligne de réglages d'un canal dans l'onglet « Canaux » ne dépassent plus de leur cadre, même avec un nom très long ou une fenêtre étroite.
+- **R8 — GIF animés par défaut** : les GIF s'animent seuls dans le fil. Un réglage client « Animer les GIF automatiquement » (activé par défaut) ; désactivé, ils ne s'animent qu'au survol. Cela renverse le choix de T75 (GIF figés dans le fil) : la mémoire est remesurée par T93, avec ses replis.
+- **R9 — Dossier de dépôt de GIF** : le serveur lit `<données>/gifs/` (créé au démarrage) et y importe les GIF dans la banque, sans le client.
+  - Le fichier reste dans le dossier après l'import ; le serveur retient ce qu'il a importé (par contenu) pour ne pas recommencer.
+  - Un GIF retiré de la banque par un admin ne revient pas : le retrait est mémorisé (par contenu).
+  - Les sous-dossiers sont lus aussi. Nom dans la banque : nom du fichier sans extension, précédé du nom du sous-dossier pour la recherche (« memes/chat-qui-danse »).
+  - Quota total atteint ou banque désactivée : rien n'entre, une ligne de journal de synthèse par balayage ; les fichiers entrent dès que la place revient ou que la banque est réactivée.
+  - À valider par Bastien (choix de l'agent, à noter dans `decisions.md`) : signature GIF vérifiée (six octets), taille limite = taille maximale d'un fichier, un même contenu n'entre qu'une fois, fichier invalide ignoré avec une ligne de journal, l'import compte dans le quota total et pas dans celui des membres, balayage périodique (environ 30 s) plutôt qu'observateur de fichiers, liens symboliques non suivis.
+- **R10 — Curseur de saisie** : dans un champ de texte, la barre du curseur clignote (elle reste fixe aujourd'hui). Pas lié à la V1.6, corrigé avec elle. Tous les champs de texte du client, sous macOS et sous Windows ; le clignotement s'arrête pendant la frappe puis reprend, et ne tourne pas quand le champ n'a pas le focus ni quand la fenêtre est en arrière-plan.
+- **R11 — Tab présélectionne** : quand Tab ou Maj+Tab (F71) arrive dans un champ qui a déjà une valeur, toute la valeur est sélectionnée, comme dans un formulaire de navigateur ; taper la remplace. Un clic dans le champ place le curseur sans tout sélectionner. Champ vide : rien ne change.
+
 ## Hors V1.6
 
 Spoiler sur une image, zoom dans la visionneuse, réduction des GIF, lecture des images par le bot, lien public vers un fichier, banque de GIF publique (Klipy, GIPHY…), favoris de GIF par membre, sauvegarde et restauration, et tout ce que la feuille de route place après la 1.6.

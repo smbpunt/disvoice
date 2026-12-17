@@ -42,6 +42,8 @@ T74 à T88 sont faites. Version `0.6.0-beta.2` dans `Cargo.toml`. Le tag `v0.6.0
 
 **Version `0.6.0-beta.2`, décidée par Bastien le 14/12/2026.** La release de `beta.1` est restée incomplète : image du serveur publiée, mais le job macOS Intel a échoué dans Homebrew, donc ni `.dmg` universel ni release GitHub. `beta.2` = `beta.1` + le test de téléchargement corrigé + le workflow Release réparé (`meson` et `ninja` par `pip`), sans changement du client ni du serveur. Le tag `v0.6.0-beta.2` est posé sur `bb1dbd4` (CI verte) et poussé le 14/12/2026 ; sa release est complète : image du serveur (`amd64`, `arm64`) sur Docker Hub, `.dmg` universel et `.zip` Windows sur la release GitHub.
 
+**Retours d'essais du 15/12/2026** : [v1.6/spec.md § 8](v1.6/spec.md#8-retours-dessais-du-15122026) (R1 à R9), tâches T89 à T94 dans [v1.6/plan.md](v1.6/plan.md#étape-56--retours-dessais-du-15122026).
+
 **Reste à Bastien** :
 
 - la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;

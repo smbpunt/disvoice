@@ -663,6 +663,22 @@ Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : au
 - **F264** — Sous Windows, les boutons de la fenêtre (réduire, agrandir, fermer) sont collés au coin en haut à droite, sans marge, sur toute la hauteur de la rangée, à la taille des boutons de Windows (46 × 32 px à 100 %), « fermer » en rouge au survol (RS6, précise F228).
 - **F265** — Sous Windows, « Plein écran » met le partage regardé en plein écran, et Échap en sort (RS7).
 
+### Retours d'essais du 15/12/2026 (R1 à R11)
+
+Choix dans [v1.6/spec.md](v1.6/spec.md#8-retours-dessais-du-15122026).
+
+- **F266** — « Joindre » est un petit bouton « + » à côté de l'émoticône et du GIF (R1).
+- **F267** — Le bandeau d'alerte du stockage se ferme et reste masqué 7 jours, sauf si le seuil change ; le seuil est réglé par les admins (client, fichier de configuration, MCP) (R2).
+- **F268** — Dans la visionneuse, l'image est centrée ; « Enregistrer sous » et « Fermer » ne passent pas sous la barre de la fenêtre (Windows, macOS) ; « Enregistrer sous » enregistre le fichier (R3).
+- **F269** — Une carte de fichier téléchargé propose d'afficher le fichier dans l'explorateur du système, sinon son dossier ; le client n'ouvre jamais le fichier (R4).
+- **F270** — Un canal peut être exclu du nettoyage automatique, et les réglages de rétention d'un canal sont toujours visibles (R5).
+- **F271** — Le quota total peut être fixé par une variable d'environnement ; il est alors non modifiable par le protocole et affiché en lecture seule (R6).
+- **F272** — Les confirmations de nettoyage et la ligne de réglages d'un canal ne débordent pas de leur cadre (R7).
+- **F273** — Les GIF s'animent par défaut dans le fil ; un réglage du client les limite au survol (R8).
+- **F274** — Le serveur importe dans la banque les GIF déposés dans `<données>/gifs/` (sous-dossiers compris), selon les règles de R9.
+- **F275** — Le curseur d'un champ de texte clignote quand le champ a le focus et que la fenêtre est active (R10).
+- **F276** — Tab et Maj+Tab (F71) sélectionnent toute la valeur du champ où ils arrivent quand il n'est pas vide ; un clic place le curseur sans rien sélectionner (R11).
+
 ### Rôles (ajouts V1.6)
 
 | Action | Membre | Admin |

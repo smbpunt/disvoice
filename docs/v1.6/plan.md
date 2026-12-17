@@ -240,3 +240,24 @@ T87 est faite, en avance (elle ne dépendait de rien) : voir [v1.6/historique.md
 
 - [x] **T88** — Recette V1.6 et version `0.6.0-beta.1`. Faite : voir [v1.6/historique.md](historique.md).
   - **Contenu** : [v1.6/recette.md](recette.md) (traçabilité exigence → test, messages du protocole 6 → test, mesures, relecture de la spec contre le code, écarts) ; section « prévu » de `PROTOCOL.md` fondue dans le corps ; image Docker mesurée ; essais à la main rangés dans [v1.6/essais.md](essais.md) et [ESSAIS.md](../ESSAIS.md), avec les « Choix à valider (V1.6) » ; `README.md` ; version et tag.
+
+### Étape 56 — Retours d'essais du 15/12/2026
+
+Retours R1 à R11 : [v1.6/spec.md § 8](spec.md#8-retours-dessais-du-15122026), exigences F266 à F276. Version `0.6.0-beta.3` à la fin, sans tag.
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 56 | T89 — protocole et serveur : R2, R5, R6 | T90 — serveur : R9 (dossier de GIF) |
+| 57 | T91 — client, onglets « Stockage » et « Canaux » : R2, R5, R6, R7 | T92 — client, saisie, visionneuse, cartes, GIF : R1, R3, R4, R8 |
+| 57 bis | T95 — client : curseur clignotant (R10) et Tab qui présélectionne (R11), après T92 | — |
+| 58 | T93 — mesure de la mémoire des GIF animés (R8) : lancée à part, par son propre `/goal`, machine libre | — |
+| 59 | T94 — recette et version | — |
+
+- [ ] **T89** — Protocole : seuil d'alerte, quota total verrouillé par l'environnement, nettoyage automatique désactivable par canal (si absent) ; fichier de configuration miroir et MCP ; `PROTOCOL.md`. Fichiers : `crates/protocol`, `crates/server`, `crates/mcp`. F267, F270, F271.
+- [ ] **T90** — Serveur : balayage de `<données>/gifs/`, import par le chemin de l'import admin (sans le dupliquer), mémoire des retraits, logique pure testable. Fichiers : `crates/server/src/gifs/`. F274.
+- [ ] **T91** — Client : bandeau fermable 7 jours, réglage du seuil, quota en lecture seule, nettoyage par canal visible, aucun débordement. Fichiers : `views/admin_storage.rs`, `views/admin.rs`. Après T89. F267, F270, F271, F272.
+- [ ] **T92** — Client : bouton « + », visionneuse (centrage, zone de sécurité, « Enregistrer sous »), « afficher dans le dossier » (logique pure dans `client-core/files/`), réglage « Animer les GIF automatiquement ». Fichiers : `views/composer_files.rs`, `views/image_viewer.rs`, `views/attachments.rs`, `client-core/files/`, réglages. F266, F268, F269, F273.
+- [ ] **T93** — Mesure : mêmes critères et protocole que T75 et T83 (`docs/v1.6/mesures-t83/`), GIF animés par défaut, puis réglage désactivé. Replis dans l'ordre : GIF visibles seulement animés ; nombre d'animations plafonné ; « au survol » par défaut en gardant le réglage (à dire à Bastien). Sans clic ni fenêtre déplacée ; Bastien n'utilise pas la machine pendant la mesure.
+- [ ] **T95** — Client : le curseur des champs de texte clignote (R10) ; Tab et Maj+Tab sélectionnent la valeur du champ d'arrivée (R11, au-dessus de F71, ordre des champs dans le modèle : `v1.1/decisions.md`). Chercher d'abord la cause (focus, minuterie de clignotement ou redessin absent), corriger au composant commun de champ plutôt que champ par champ, test de la logique de clignotement (fonction pure sur l'horloge). Après T92 (même zone, la saisie). F275, F276.
+- [ ] **T94** — Recette (T93 faite à part ; sa ligne de recette est complétée quand elle est faite) : traçabilité F266 à F276, essais à la main dans `essais.md` et `ESSAIS.md`, version `0.6.0-beta.3` (pas de tag).
+
