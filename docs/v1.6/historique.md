@@ -203,3 +203,9 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Écart de document relevé par T94, corrigé par le chef d'orchestre** : `docs/SPEC.md` F235, F241 et F260 renvoient maintenant à F266, F273 et F267 qui les modifient.
   - **Non vérifié** : tout le rendu des retours, Windows hors compilation par la CI, la mémoire des GIF animés (T93, non faite).
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T94 », à valider par Bastien (image `0.6.0-beta.3` du README, qui n'existe qu'au tag).
+
+- [x] **Tag `v0.6.0-beta.3`** — Demandé par Bastien le 17/12/2026, sans attendre T93.
+  - CI verte sur `2e4f814` (six jobs, dont le clippy Windows corrigé par `adc30a7`), puis tag posé sur ce commit et poussé.
+  - Release complète du premier coup : image du serveur (`amd64`, `arm64`) sur Docker Hub, `Disvoice-0.6.0-beta.3-macos-universal.dmg` et `Disvoice-0.6.0-beta.3-windows-x86_64.zip` sur la release GitHub (pre-release).
+  - **Non vérifié** : aucun des fichiers publiés n'a été lancé. La mémoire des GIF animés par défaut n'est pas mesurée (T93, non faite).
+  - **Après le tag** : la CI ne se lance plus pour un push de documentation seule (`paths-ignore` de `ci.yml`), et la boucle de travail pousse une fois par tâche.
