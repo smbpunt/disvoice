@@ -51,7 +51,7 @@ pub struct AppView {
     /// How the focus reached `focus`: by Tab, the interface selects the
     /// field's value (F276).
     pub focus_arrival: FocusArrival,
-    /// Canal vocal actif, tous serveurs confondus (F07).
+    /// Active voice channel, across all servers (F07).
     pub voice: Option<VoiceBarView>,
     /// Call bar at the bottom of the screen, as long as one is in voice, settings
     /// excluded (F166, F182).
@@ -87,9 +87,9 @@ pub enum VoiceLinkView {
 pub struct VoiceBarView {
     /// Server of the channel.
     pub server: ServerId,
-    /// Canal.
+    /// Channel.
     pub channel: ChannelId,
-    /// « salon / Chez nous ».
+    /// "salon / Chez nous".
     pub place: String,
     /// Link state.
     pub link: VoiceLinkView,
@@ -149,7 +149,7 @@ pub enum ConnectionBadge {
     Connecting,
     /// Connected.
     Online,
-    /// Reconnexion en cours.
+    /// Reconnection in progress.
     Reconnecting,
     /// Stopped.
     Offline,
@@ -159,7 +159,7 @@ pub enum ConnectionBadge {
 /// [`LibraryCard`](super::LibraryCard).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerItem {
-    /// Serveur.
+    /// Server.
     pub id: ServerId,
     /// Initials and tint of the server tile (F160), drawn from its
     /// name (from its address before the first connection).
@@ -183,9 +183,9 @@ pub struct ServerItem {
 pub enum MainView {
     /// Home without a server: invite to add one (F150).
     Empty,
-    /// Accueil (F150, F151, F153).
+    /// Home (F150, F151, F153).
     Home(super::HomeView),
-    /// Onglet « Vos serveurs » : favoris, dossiers, « Sans dossier » (F173).
+    /// "Your servers" tab: favourites, folders, "No folder" (F173).
     Servers(Box<super::LibraryView>),
     /// Server not (yet) synchronized, or stopped.
     Offline(OfflineView),
@@ -196,7 +196,7 @@ pub enum MainView {
 /// Server without a state to display.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfflineView {
-    /// Serveur.
+    /// Server.
     pub server: ServerId,
     /// Name or address.
     pub title: String,
@@ -209,7 +209,7 @@ pub struct OfflineView {
 /// Chat of a channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatView {
-    /// Canal.
+    /// Channel.
     pub id: ChannelId,
     /// Channel name.
     pub title: String,
@@ -244,7 +244,7 @@ pub struct ChatView {
 /// History above the loaded messages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HistoryView {
-    /// Page en cours de chargement.
+    /// Page being loaded.
     Loading,
     /// Des messages plus anciens existent.
     More,
@@ -300,7 +300,7 @@ pub struct MessageView {
 /// Nickname proposed under the composer (F113).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SuggestionView {
-    /// « @pseudo ».
+    /// "@nickname".
     pub label: String,
     /// Chosen with the arrows: Enter or Tab confirms it.
     pub selected: bool,
@@ -313,7 +313,7 @@ pub struct SuggestionView {
 /// already applied.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldView {
-    /// Texte.
+    /// Text.
     pub text: String,
     /// Revision.
     pub revision: u64,
@@ -353,7 +353,7 @@ pub struct ComposerView {
     /// "Reply to {nickname}" band, if the draft replies to a message;
     /// hidden during an edit (F211).
     pub reply: Option<super::ReplyBandView>,
-    /// Erreur de validation.
+    /// Validation error.
     pub error: Option<String>,
     /// Writing possible (server connected).
     pub enabled: bool,

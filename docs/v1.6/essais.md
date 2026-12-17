@@ -4,7 +4,7 @@ Partie V1.6 de [ESSAIS.md](../ESSAIS.md).
 
 ## 10. V1.6
 
-Une séance, à faire sur la V1.6 complète (`0.6.0-beta.2`). Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T87, ni par la recette (T88). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
+Une séance, à faire sur la V1.6 complète, avec les retours du 15/12/2026 (`0.6.0-beta.3`). Client et serveur en `beta.3` tous les deux : le protocole passe en version 7, un client `beta.2` est refusé par un serveur `beta.3`. Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T95, ni par les recettes (T88, T94). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
 
 ### T74 — code en anglais
 
@@ -196,14 +196,25 @@ Rien n'est vérifié à l'écran. À faire sous macOS et sous Windows.
 - [ ] **T95.9** — Tab dans une fenêtre à un seul champ (mot de passe du serveur) : la sélection ne change pas. Champ masqué atteint par Tab : tout est sélectionné.
 - [ ] **T95.10** — Client laissé ouvert au premier plan sur un salon, sans rien faire : la consommation du processeur convient-elle (la fenêtre se redessine 2 fois par seconde, non mesuré) ?
 
+### T94 — retours du 15/12/2026 rejoués tels que décrits
+
+Ajoutés par la recette T94 pour que chaque retour R1 à R11 ait au moins un essai qui le rejoue. Rien n'est vérifié.
+
+- [ ] **T94.1** — R2 : bandeau d'alerte fermé, avancer l'horloge du système de 8 jours (ou attendre) et relancer le client : le bandeau revient. Avant 7 jours, il reste masqué.
+- [ ] **T94.2** — R5 : sur un canal qui avait une rétention de 30 jours, remettre « toujours » pour les fichiers et pour les messages, une fois par le fichier de configuration (`keep_files = "forever"`, `keep_messages = "forever"`), une fois par le MCP (`plan_config`, `apply_config`) : dans l'onglet « Canaux », la ligne du canal dit « Rétention : aucun nettoyage automatique », et rien ne part à la passe suivante.
+- [ ] **T94.3** — R7 : fenêtre réduite à sa largeur minimale, onglet « Stockage », confirmation d'un nettoyage d'un canal au nom très long, puis onglet « Canaux », ligne de ce canal : rien ne dépasse de son cadre, les boutons restent cliquables.
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.
 
-À trancher d'abord :
+À trancher d'abord (en tête, les trois points des retours du 15/12/2026) :
 
 | N° | Choix | Revu |
 | --- | --- | --- |
+| X6 | **Protocole en version 7** (T89) : trois champs obligatoires ajoutés (`alert_percent`, `threshold`, `total_quota_source`) ; un client `beta.2` est refusé par un serveur `beta.3`, et inversement. Client et serveur se mettent à jour ensemble. | |
+| X7 | **Miniature grise des GIF du dossier de dépôt** (T90, F274) : le serveur ne décode rien, chaque GIF déposé a la même miniature grise de 240 × 240 ; un grand GIF déposé peut rester un carré gris dans le fil (essai T90.2). Laisser, lire la taille dans les octets 6 à 9 du fichier, ou faire fabriquer la miniature par un client admin (changement de protocole). | |
+| X8 | **Redessin deux fois par seconde** (T95, F275) : fenêtre active et champ en focus, toute la fenêtre se redessine 2 fois par seconde pour le curseur ; consommation non mesurée (essai T95.10). | |
 | X1 | **Banque de GIF hors du quota par membre** (F253, T82) : un membre peut remplir la banque avec de gros fichiers annoncés GIF. Laisser, plafonner la banque, ou compter l'entrée à son auteur. | |
 | X2 | **Banque désactivée** (F252, T82, T84) : l'admin ne peut ni lister ni voir ce qu'il retirerait. Laisser les admins lister (changement de protocole), ou retirer la phrase de F252. | |
 | X3 | **Capture d'écran sous Windows** (T81) : GPUI ne lit ni `CF_DIB` ni `CF_BITMAP` ; Impr. écran seule pourrait ne rien coller (essai T81.3). | |
@@ -357,6 +368,7 @@ T83 — miniatures, cartes, visionneuse :
 | V6 | Téléchargement fini avant l'annulation : « Téléchargé ». | |
 | V7 | Pas de bouclage dans la visionneuse. | |
 | V8 | Visionneuse à 166–168 Mo en absolu (critères tranchés jugés sur la croissance). | |
+| V9 | Après T88 : une annulation pendant le renommage final d'« Enregistrer sous » peut laisser le fichier remplacé sans que le client le dise (non reproduit, laissé en l'état). | |
 
 T84 — onglet GIF et gestion de la banque :
 
@@ -401,3 +413,77 @@ T87 — retours RS5 à RS7 :
 | W3 | F263 : libellés tant qu'il reste 160 px au titre ; icônes `maximize`, `minimize`, `external-link`. | |
 | W4 | F265 : fenêtre du plein écran ouverte cachée puis activée (Windows), fond noir, étapes journalisées. | |
 | W5 | Règle « texte ou icône » dans `client-core`. | |
+
+T89 — seuil d'alerte, quota de l'environnement (en premier : X6) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| N1 | Seuil : entier de 1 à 100 %, 80 par défaut, envoyé avec `set_storage_limits` ; un changement pendant une alerte la rediffuse. | |
+| N2 | Variable `DISVOICE_TOTAL_QUOTA_MB`, en Mio, et option `--total-quota-mb` ; vide = absente ; invalide = le serveur ne démarre pas. | |
+| N3 | Variable retirée : le quota garde la valeur écrite au démarrage et redevient réglable. | |
+| N4 | Quota verrouillé : même valeur acceptée avec d'autres limites, toute autre refusée (`total_quota_locked`) ; fichier et `apply_config` refusés en entier ; fichier modifié pendant l'arrêt appliqué, puis la variable l'emporte. | |
+| N5 | R5 : aucun réglage ajouté, « toujours » + « toujours » vaut « aucun nettoyage automatique ». | |
+| N6 | Message du verrou dans `invalid_config` en français. | |
+| N7 | MCP : `read_storage` ne dit ni le seuil ni le verrou (lus par `read_config` et par le refus). | |
+
+T90 — dossier de dépôt de GIF (en premier : X7) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| D1 | Choix de R9 appliqués : signature `GIF87a`/`GIF89a`, taille maximale d'un fichier, un contenu une fois, fichier invalide ignoré, quota total seul, balayage de 30 s, liens symboliques non suivis. | |
+| D2 | Un fichier n'entre qu'au balayage suivant, s'il n'a pas changé (environ 30 s d'attente). | |
+| D3 | Fichiers cachés (`.DS_Store`…) ignorés sans journal. | |
+| D4 | Fichier invalide : une ligne de journal par version du fichier, de nouveau après un redémarrage ; fichier trop gros réexaminé si la taille maximale change. | |
+| D5 | Erreur du serveur (base, disque plein) : retentée au balayage suivant, une ligne à chaque fois. | |
+| D6 | Ligne de synthèse toutes les 30 s tant que des fichiers attendent ; banque désactivée : tous les fichiers comptés, rien n'est lu. | |
+| D7 | Quota : fichier et miniature comptés pour chaque GIF, même miniature partagée. | |
+| D8 | GIF d'un sous-dossier envoyé sous le nom de son fichier (`chat.gif`) ; nom dans la banque coupé à 64 caractères. | |
+| D9 | Mémoire des imports par contenu ; après un redémarrage, chaque fichier relu une fois pour son hash. | |
+| D10 | Arrêt du serveur : balayage arrêté entre deux fichiers, copie en cours terminée (durée non mesurée). | |
+| D11 | Pas de migration : la table `gifs` garde déjà les GIF retirés. | |
+| D12 | API du serveur : `ServerOptions.gif_drop_interval` et `RunningServer::gif_drop_sweeps()`, pour les tests. | |
+
+T91 — bandeau, seuil, quota verrouillé, débordements (client) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| L1 | Alerte disparue puis revenue dans les 7 jours, au même seuil : bandeau masqué. | |
+| L2 | Seuil changé puis remis à sa valeur de la fermeture dans les 7 jours : bandeau masqué. | |
+| L3 | Horloge reculée avant la fermeture : bandeau réaffiché ; au bout de 7 jours, il revient au prochain rafraîchissement. | |
+| L4 | Fermetures gardées par adresse de serveur : deux serveurs à la même adresse la partagent, un changement d'adresse la perd. | |
+| L5 | Saisie du seuil : « 80 » ou « 80 % », champ vide refusé. | |
+| L6 | R5 : pas de contrôle à part, aide affichée en permanence dans l'éditeur de rétention. | |
+| L7 | Quota verrouillé : mention sous la valeur, hors de l'ordre de Tab. | |
+| L8 | Débordements laissés au retour à la ligne de GPUI (texte de 160 px au moins) ; nom d'un canal 80 px au moins, catégorie 80 px au plus avec ellipse. | |
+| L9 | Confirmations de suppression et d'expulsion passées par le même cadre (hors R7). | |
+
+T92 — bouton « + », visionneuse, dossier, GIF animés (client) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| M1 | R8 : GIF animés par défaut sans mesure de mémoire ; mesure par T93, avec ses replis. | |
+| M2 | « + » à gauche de l'émoticône, pas de bouton GIF à part ; absent (et non grisé) sans droit de fichiers. | |
+| M3 | Barre de la visionneuse sous la rangée du haut (60 px), sur toute la largeur. | |
+| M4 | Flèche « Afficher dans le dossier » seulement pour un fichier téléchargé depuis le lancement du client ; icône `arrow-up-right`. | |
+| M5 | Repli sous macOS : dossier montré sélectionné dans son parent (`open -R`), pas ouvert. | |
+| M6 | Linux : dossier ouvert sans sélection ; Windows : code de retour de l'Explorateur ignoré, repli si l'Explorateur ne démarre pas ou si le chemin contient un guillemet. | |
+| M7 | Fichier et dossier disparus : rien, une ligne de journal, pas de bandeau. | |
+| M8 | `open` et `xdg-open` trouvés par le `PATH` du client. | |
+| M9 | GIF du fil arrêtés sous la visionneuse, l'onglet GIF et hors ligne ; retéléchargés après la visionneuse. | |
+| M10 | Valeur inconnue du réglage dans `interface.json` lue comme « activé ». | |
+
+T95 — curseur clignotant, Tab qui présélectionne (en premier : X8) :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| U1 | 500 ms allumé, 500 ms éteint ; plein une phase après une frappe ; ne s'arrête pas de lui-même. | |
+| U2 | Pas de curseur ni de minuterie pendant une sélection. | |
+| U3 | Sous le sélecteur de source de partage, la saisie du chat garde le focus et son curseur clignote. | |
+| U4 | Tab qui ne change pas de champ : rien de sélectionné. | |
+| U5 | Champ masqué (mot de passe) atteint par Tab : tout sélectionné. | |
+
+T94 — recette :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| Y1 | `README.md` montre l'image `smbpunt/disvoice-server:0.6.0-beta.3`, qui n'existera qu'au tag `v0.6.0-beta.3`. | |

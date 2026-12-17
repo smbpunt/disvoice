@@ -54,3 +54,9 @@ V1.6, à tester à la main (essais de [v1.6/essais.md](v1.6/essais.md) entre par
 - Les fichiers sur un vrai réseau et derrière un proxy (T78.1, T78.2) ; l'alerte sur un vrai disque presque plein (T80.1).
 - Le bot avec un vrai LLM devant des noms de fichiers (T86.1).
 - Le code Windows de RS5 à RS7, compilé par la CI seulement (T87).
+
+V1.6, retours du 15/12/2026 (`0.6.0-beta.3`, recette T94 dans [v1.6/recette.md](v1.6/recette.md#recette-des-retours-du-15122026-r1-à-r11)) :
+
+- Le rendu des retours R1 à R11 : bouton « + », visionneuse (image centrée, barre sous la bande du haut), flèche « afficher dans le dossier », bandeau fermé, seuil et quota verrouillé de l'onglet « Stockage », lignes sans débordement, GIF animés, curseur qui clignote, Tab qui sélectionne (T91.1 à T91.10, T92.1 à T92.9, T94.1 à T94.3, T95.1 à T95.9). Les tests de F266, F268 (clic) et F272 ne lisent que le texte source.
+- La mémoire des GIF animés par défaut (T93, non faite) et la consommation du curseur (T95.10), non mesurées.
+- Un vrai dossier `gifs/` et `DISVOICE_TOTAL_QUOTA_MB` sur le serveur livré, sous Docker (T89.1, T90.1 à T90.4).

@@ -480,6 +480,11 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **Tab qui ne change pas de champ** (formulaire à un seul champ) : rien n'est sélectionné.
 - **Champ masqué** (mot de passe) atteint par Tab : tout est sélectionné, taper remplace.
 
+### T94 — recette des retours et version `0.6.0-beta.3`
+
+- **Image du README** : `README.md` montre `smbpunt/disvoice-server:0.6.0-beta.3`, la version du code. Cette image n'existera qu'au push du tag `v0.6.0-beta.3`, que T94 ne pose pas ; d'ici là, l'exemple de `compose.yaml` ne se télécharge pas. Même choix que T88 pour `beta.1`. **À valider par Bastien** (Y1).
+- **Choix à valider** : la limite « Après T88 » (« Enregistrer sous » annulé pendant le renommage) n'était pas dans la liste de [essais.md](essais.md) ; ajoutée en V9.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.

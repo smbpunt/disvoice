@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.2`), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.3`), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md).
 
@@ -8,7 +8,7 @@ Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la 
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.6.0-beta.2`) :
+**Binaires** (commit de `main`, version `0.6.0-beta.3` ; client et serveur dans la même version, protocole 7) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -264,6 +264,7 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T91.1 à T91.10 | Bandeau d'alerte fermé (redémarrage, seuil changé, deux serveurs), champ du seuil, quota total « défini par l'environnement du serveur », confirmations et ligne d'un canal sans débordement (noms très longs), « aucun nettoyage automatique », anglais, Windows. | |
 | T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | |
 | T95.1 à T95.10 | macOS et Windows : curseur qui clignote dans tous les champs, plein pendant la frappe, absent sans focus ou fenêtre en arrière-plan ; Tab et Maj+Tab qui sélectionnent la valeur du champ d'arrivée, clic qui ne sélectionne rien ; consommation au repos (non mesurée). | |
+| T94.1 à T94.3 | Retours du 15/12 rejoués tels que décrits : bandeau qui revient après 7 jours (R2), « aucun nettoyage automatique » réglé par le fichier et le MCP (R5), fenêtre étroite sans débordement (R7). | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées
@@ -293,7 +294,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.3 : 53 choix, [« Choix à valider (V1.3) »](v1.3/essais.md#choix-à-valider-v13).
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
-- V1.6 : 132 choix (X1 à X5, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V8, H1 à H7, C1 à C6, B1 à B6, W1 à W5), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les deux points à trancher sur la banque de GIF (X1, X2).
+- V1.6 : 180 choix (X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
 
 ## Annexe — essais retirés
 

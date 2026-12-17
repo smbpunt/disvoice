@@ -36,18 +36,19 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 14/12/2026
+## Reprise — état au 17/12/2026
 
-T74 à T88 sont faites. Version `0.6.0-beta.2` dans `Cargo.toml`. Le tag `v0.6.0-beta.1` est posé sur `191037c` (fusion de T88, CI verte) et poussé le 14/12/2026. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
+T74 à T92, T94 et T95 sont faites. Version `0.6.0-beta.3` dans `Cargo.toml`, sans tag ; protocole 7 (un client `beta.2` est refusé par un serveur `beta.3`). Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
-**Version `0.6.0-beta.2`, décidée par Bastien le 14/12/2026.** La release de `beta.1` est restée incomplète : image du serveur publiée, mais le job macOS Intel a échoué dans Homebrew, donc ni `.dmg` universel ni release GitHub. `beta.2` = `beta.1` + le test de téléchargement corrigé + le workflow Release réparé (`meson` et `ninja` par `pip`), sans changement du client ni du serveur. Le tag `v0.6.0-beta.2` est posé sur `bb1dbd4` (CI verte) et poussé le 14/12/2026 ; sa release est complète : image du serveur (`amd64`, `arm64`) sur Docker Hub, `.dmg` universel et `.zip` Windows sur la release GitHub.
+**Tags posés** : `v0.6.0-beta.1` sur `191037c` (release incomplète : ni `.dmg` universel ni release GitHub) et `v0.6.0-beta.2` sur `bb1dbd4` (`beta.1` + test et workflow Release corrigés ; release complète : image du serveur `amd64` et `arm64`, `.dmg` universel, `.zip` Windows).
 
-**Retours d'essais du 15/12/2026** : [v1.6/spec.md § 8](v1.6/spec.md#8-retours-dessais-du-15122026) (R1 à R9), tâches T89 à T94 dans [v1.6/plan.md](v1.6/plan.md#étape-56--retours-dessais-du-15122026).
+**Retours d'essais du 15/12/2026** : [v1.6/spec.md § 8](v1.6/spec.md#8-retours-dessais-du-15122026) (R1 à R11), tâches T89 à T95 dans [v1.6/plan.md](v1.6/plan.md#étape-56--retours-dessais-du-15122026). Reste **T93** (mesure de la mémoire des GIF animés par défaut, R8) : lancée à part, par son propre `/goal`, machine libre ; sa ligne de la recette est à compléter.
 
 **Reste à Bastien** :
 
-- la séance d'essais à la main : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
-- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md), dont deux points à trancher sur la banque de GIF, et le rendu des trois écarts de la recette corrigés par T88 (essais T88.1 à T88.3, plus T88.4 pour la mémoire du serveur) ;
+- la séance d'essais à la main sur `0.6.0-beta.3` : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6 (jusqu'à T95 et T94.1 à T94.3). Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
+- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md) ; d'abord les trois points des retours (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde du curseur), puis les deux points sur la banque de GIF (X1, X2) ;
+- décider du tag `v0.6.0-beta.3` : après T93, ou avant ;
 - les choix à valider des versions précédentes ([ESSAIS.md](ESSAIS.md), « Choix à valider »).
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.

@@ -19,11 +19,11 @@ pub(crate) enum Form {
     AdminToken,
     /// "Identity" tab of the settings page (F63).
     Identity,
-    /// Administration, onglet « Canaux ».
+    /// Administration, "Channels" tab.
     AdminChannels(Renaming),
-    /// Administration, onglet « Membres ».
+    /// Administration, "Members" tab.
     AdminMembers(BanEntry),
-    /// Administration, onglet « Serveur ».
+    /// Administration, "Server" tab.
     AdminServer,
     /// Administration, "Storage" tab (F256, F259, F267, F271).
     AdminStorage(TotalQuotaEntry),
@@ -71,7 +71,7 @@ pub(crate) enum BanEntry {
 pub(crate) enum Direction {
     /// Tab.
     Next,
-    /// Maj+Tab.
+    /// Shift+Tab.
     Previous,
 }
 
