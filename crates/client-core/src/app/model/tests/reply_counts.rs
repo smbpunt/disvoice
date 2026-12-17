@@ -56,7 +56,7 @@ fn toggle_notice(harness: &mut Harness) -> ReplyNotice {
 fn appearance_tab(harness: &Harness) -> AppearanceView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
-            SettingsView::Appearance(view) => view,
+            SettingsView::Appearance(view) => *view,
             other => panic!("appearance tab expected, got {other:?}"),
         },
         other => panic!("settings page expected, got {other:?}"),

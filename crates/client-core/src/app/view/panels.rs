@@ -40,7 +40,7 @@ fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
         SettingsPage::Shortcuts(shortcuts) => {
             SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
         }
-        SettingsPage::Appearance => SettingsView::Appearance(appearance::view(model)),
+        SettingsPage::Appearance => SettingsView::Appearance(Box::new(appearance::view(model))),
         SettingsPage::Identity(identity) => SettingsView::Identity(identity_view(model, identity)),
         SettingsPage::About => SettingsView::About(Box::new(about::view(model, panel))),
     }

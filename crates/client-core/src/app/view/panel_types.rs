@@ -164,7 +164,7 @@ pub enum SettingsView {
     /// Raccourcis (F142).
     Shortcuts(ShortcutsView),
     /// Theme and language (F161, F186).
-    Appearance(AppearanceView),
+    Appearance(Box<AppearanceView>),
     /// Identity export and import (F63).
     Identity(IdentityView),
     /// About (F147 to F149).
