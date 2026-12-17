@@ -12,6 +12,7 @@ mod about;
 mod audio_prefs;
 mod backdrop;
 mod buttons_fit;
+mod caret_blink;
 mod clock;
 mod command;
 mod composer;
@@ -62,6 +63,8 @@ pub use backdrop::{
 };
 /// Buttons reduced to their icon when room is short (F263).
 pub use buttons_fit::ButtonsFit;
+/// Blinking of the caret of a text field (F275).
+pub use caret_blink::{CaretBlink, CaretFrame, CaretScene};
 /// Toolbar buttons of the writing area (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
 /// Emojis and reactions (F203 to F210).
@@ -78,6 +81,8 @@ pub use disvoice_protocol::{GifId, GifLibraryState};
 pub use disvoice_protocol::{ServerMute, SharePolicy};
 pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
+/// How the focus reached a field (F276).
+pub use focus::FocusArrival;
 /// GIF library (F250 to F252).
 pub use intent::GifIntent;
 /// Actions of a message: hover bar and menu (F226, F227).

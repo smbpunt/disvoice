@@ -138,7 +138,8 @@ impl Element for LinesElement {
             cx,
         );
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            self.paint_content(prepared, focus.is_focused(window), window, cx);
+            let caret_shown = self.input.read(cx).caret_shown;
+            self.paint_content(prepared, caret_shown, window, cx);
         });
         let laid = std::mem::take(&mut prepared.laid);
         let shaping = prepared.shaping.clone();
@@ -155,8 +156,9 @@ impl Element for LinesElement {
 }
 
 impl LinesElement {
-    /// Selection, text, then caret if there is no selection.
-    fn paint_content(&self, prepared: &Prepared, focused: bool, window: &mut Window, cx: &mut App) {
+    /// Selection, text, then caret if it is shown (F275) and there is no
+    /// selection.
+    fn paint_content(&self, prepared: &Prepared, caret: bool, window: &mut Window, cx: &mut App) {
         let t = theme::current(cx);
         let selection = self.input.read(cx).state.selection();
         let (origin, line_height) = (prepared.origin, prepared.shaping.line_height);
@@ -172,7 +174,7 @@ impl LinesElement {
             }
             y += line.size(line_height).height;
         }
-        if focused && selection.is_empty() {
+        if caret && selection.is_empty() {
             let caret = Bounds::new(origin + prepared.caret, size(t.size.caret, line_height));
             window.paint_quad(fill(caret, t.color.text));
         }

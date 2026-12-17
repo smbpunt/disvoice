@@ -1,5 +1,6 @@
 //! Tests of field editing.
 
+mod arrival;
 mod clicks;
 mod history;
 mod motion;

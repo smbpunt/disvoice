@@ -17,6 +17,7 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::field_text::Rewrite;
+use super::focus::FocusArrival;
 use super::view::FieldView;
 pub(crate) use cleaning::multiline;
 use history::{Caret, Edit, EditKind, History};
@@ -164,6 +165,16 @@ impl TextField {
     /// Selected text.
     pub fn selected_text(&self) -> &str {
         &self.text[self.selection.clone()]
+    }
+
+    /// The focus reaches the field: by Tab, its whole value is selected,
+    /// so that typing replaces it (F276); placed by the application or
+    /// empty, the field is left as it is.
+    pub fn arrive(&mut self, arrival: FocusArrival) {
+        match arrival {
+            FocusArrival::Tab if !self.text.is_empty() => self.select_all(),
+            FocusArrival::Tab | FocusArrival::Placed => {}
+        }
     }
 
     /// Replaces a UTF-16 range (failing that the composed text, failing

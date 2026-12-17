@@ -121,7 +121,7 @@ impl Element for TextElement {
         if let Err(error) = prepared.line.paint(bounds.origin, line_height, window, cx) {
             tracing::warn!("input field drawing: {error}");
         }
-        if focus.is_focused(window)
+        if self.input.read(cx).caret_shown
             && let Some(cursor) = prepared.cursor.take()
         {
             window.paint_quad(cursor);

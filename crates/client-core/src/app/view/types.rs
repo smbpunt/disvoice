@@ -7,6 +7,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 
 use super::super::composer::FormatButton;
 use super::super::field_text::Rewrite;
+use super::super::focus::FocusArrival;
 use super::super::intent::{Field, Intent};
 use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
@@ -47,6 +48,9 @@ pub struct AppView {
     /// Number of the last Tab move (F71): the interface gives
     /// focus when `focus` or this number changes, even towards the same field.
     pub focus_revision: u64,
+    /// How the focus reached `focus`: by Tab, the interface selects the
+    /// field's value (F276).
+    pub focus_arrival: FocusArrival,
     /// Canal vocal actif, tous serveurs confondus (F07).
     pub voice: Option<VoiceBarView>,
     /// Call bar at the bottom of the screen, as long as one is in voice, settings

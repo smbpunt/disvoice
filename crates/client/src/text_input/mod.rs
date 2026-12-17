@@ -4,6 +4,7 @@
 //! in `client-core`; this widget translates keys and clicks, draws the
 //! result and signals every change to the root view.
 
+mod blink;
 mod editing;
 mod element;
 mod ime;
@@ -13,12 +14,14 @@ mod rows;
 
 use std::ops::Range;
 
-use disvoice_client_core::app::{Field, FieldView, FormatButton, TextField};
+use disvoice_client_core::app::{
+    CaretBlink, Field, FieldView, FocusArrival, FormatButton, TextField,
+};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement as _, Pixels, Point, Render, ShapedLine, SharedString, Styled as _,
-    Window, div,
+    Task, Window, div,
 };
 
 use crate::keys::{
@@ -72,6 +75,11 @@ pub(crate) struct TextInput {
     /// go to it instead of moving the caret.
     list_open: bool,
     selecting: bool,
+    /// Blinking of the caret (F275), whether it is drawn at this frame,
+    /// and the timer of its next change.
+    blink: CaretBlink,
+    caret_shown: bool,
+    blink_timer: Option<Task<()>>,
 }
 
 impl EventEmitter<InputEvent> for TextInput {}
@@ -92,6 +100,9 @@ impl TextInput {
             lines: Lines::default(),
             list_open: false,
             selecting: false,
+            blink: CaretBlink::new(cx.background_executor().now()),
+            caret_shown: false,
+            blink_timer: None,
         }
     }
 
@@ -108,8 +119,14 @@ impl TextInput {
             self.applied = view.revision;
             self.state.sync(view);
             self.lines.changed();
+            self.touch_caret(cx);
             cx.notify();
         }
+    }
+
+    /// The focus reached the field (F276): by Tab, its value is selected.
+    pub(crate) fn arrive(&mut self, arrival: FocusArrival, cx: &mut Context<Self>) {
+        self.change(cx, |state| state.arrive(arrival));
     }
 
     /// Placeholder text displayed when the field is empty.
@@ -139,6 +156,7 @@ impl TextInput {
         let cursor = self.state.cursor();
         edit(&mut self.state);
         self.lines.changed();
+        self.touch_caret(cx);
         let changed = self.state.text() != before;
         if changed {
             cx.emit(InputEvent::Changed(self.state.text().to_owned()));
@@ -272,7 +290,8 @@ impl TextInput {
 }
 
 impl Render for TextInput {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.blink_caret(window, cx);
         let base = div().w_full();
         let base = if self.state.is_multiline() {
             self.multiline_actions(base.key_context(MULTILINE_INPUT), cx)

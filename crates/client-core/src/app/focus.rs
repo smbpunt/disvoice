@@ -75,12 +75,26 @@ pub(crate) enum Direction {
     Previous,
 }
 
+/// How the focus reached the active field.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FocusArrival {
+    /// Placed by the application (form opened, picker shown), or Tab that
+    /// stays in the only field of its form: the caret stays where the
+    /// field has it.
+    #[default]
+    Placed,
+    /// Tab or Shift+Tab came from another field (F71): the whole value is
+    /// selected, as in a browser form (F276).
+    Tab,
+}
+
 /// Field where Tab led, in which form, and number of the move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FocusMove {
     pub(crate) form: Form,
     pub(crate) field: Field,
     pub(crate) revision: u64,
+    pub(crate) arrival: FocusArrival,
 }
 
 /// Fields of the form, in screen order.
@@ -316,6 +330,7 @@ mod tests {
             form: Form::AddServer,
             field: Field::Nickname,
             revision: 7,
+            arrival: FocusArrival::Tab,
         };
         assert_eq!(
             current(Form::AddServer, Some(moved)),

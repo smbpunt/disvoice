@@ -139,6 +139,7 @@ impl AppModel {
             title_bar,
             focus,
             focus_revision,
+            focus_arrival: self.focus_arrival(focus, focus_revision),
             main,
             modal,
             notice: self

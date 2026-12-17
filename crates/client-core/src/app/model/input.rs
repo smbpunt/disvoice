@@ -3,7 +3,7 @@
 
 use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
-use super::super::focus::{self, Direction, FocusMove, Form};
+use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{Field, Intent};
 use super::super::modal::Modal;
@@ -143,6 +143,15 @@ impl AppModel {
         }
     }
 
+    /// How the focus reached `focus`, active field of move `revision`:
+    /// by Tab only if that move is the one the form shows (F276).
+    pub(crate) fn focus_arrival(&self, focus: Option<Field>, revision: u64) -> FocusArrival {
+        self.keyboard_form()
+            .and(self.focus_moved)
+            .filter(|moved| Some(moved.field) == focus && moved.revision == revision)
+            .map_or(FocusArrival::Placed, |moved| moved.arrival)
+    }
+
     /// Tab or Shift+Tab from `from` (F71).
     pub(super) fn move_focus(&mut self, from: Field, direction: Direction) -> Vec<Command> {
         if let Some(form) = self.keyboard_form()
@@ -152,6 +161,7 @@ impl AppModel {
                 form,
                 field,
                 revision: self.revisions.next(),
+                arrival: tab_arrival(from, field),
             });
         }
         Vec::new()
@@ -242,6 +252,16 @@ fn same_rights_as(intent: &Intent) -> Option<Intent> {
         return Some(Intent::Submit(Field::Composer));
     }
     None
+}
+
+/// Tab from `from` that led to `to`: it arrives from another field, or
+/// stays in the only field of the form, which then changes nothing (F276).
+fn tab_arrival(from: Field, to: Field) -> FocusArrival {
+    if from == to {
+        FocusArrival::Placed
+    } else {
+        FocusArrival::Tab
+    }
 }
 
 /// Only the actions of the open popup go through.

@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppHandle, AppView, Field, Intent, MainView, TitleBarView};
+use disvoice_client_core::app::{
+    AppHandle, AppView, Field, FocusArrival, Intent, MainView, TitleBarView,
+};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
@@ -32,8 +34,8 @@ pub(crate) struct Root {
     /// Focus to give at the next draw: a field, or the window
     /// itself when the screen has no field to activate (keystrokes must not
     /// go to a hidden field). The model decides it, Tab
-    /// included (F71).
-    pending_focus: Option<Option<Field>>,
+    /// included (F71), and how it arrives there (F276).
+    pending_focus: Option<(Option<Field>, FocusArrival)>,
     /// Client log file.
     log_file: PathBuf,
     /// Place of the share image in the call view (F185).
@@ -90,7 +92,7 @@ impl Root {
             inputs,
             focus,
             chat_list,
-            pending_focus: Some(first.focus),
+            pending_focus: Some((first.focus, first.focus_arrival)),
             log_file,
             video_slot,
             pictures,
@@ -144,7 +146,7 @@ impl Root {
     /// New screen published by the engine.
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
-            self.pending_focus = Some(view.focus);
+            self.pending_focus = Some((view.focus, view.focus_arrival));
         }
         for input in &self.inputs {
             input.update(cx, |input, cx| {
@@ -189,12 +191,13 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.pending_focus.take() {
-            Some(Some(field)) => {
-                if let Some(input) = self.input(field, cx) {
+            Some((Some(field), arrival)) => {
+                if let Some(input) = self.input(field, cx).cloned() {
                     window.focus(&input.focus_handle(cx));
+                    input.update(cx, |input, cx| input.arrive(arrival, cx));
                 }
             }
-            Some(None) => window.focus(&self.focus),
+            Some((None, _)) => window.focus(&self.focus),
             None => {}
         }
         self.chat_list.recheck_after_frame(window);
