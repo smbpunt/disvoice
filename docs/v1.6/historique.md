@@ -145,3 +145,12 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Vérification** par le chef d'orchestre : `fmt`, les trois clippy à 0 ; 2 614 tests réussis et 1 échec en local (délai de la chaîne vocale, machine chargée, 2 réussites sur 3 seul), CI Linux verte sur `bb1dbd4`. Workflow Release lancé à la main sur `main` avant le tag : clients macOS Intel et arm64 et `.dmg` universel construits. Tag `v0.6.0-beta.2` posé sur `bb1dbd4` ; release complète après une relance (job du `.dmg` annulé une fois par GitHub, faute de runner macOS).
   - **Fichiers** : `.github/workflows/release.yml`, `Cargo.toml`, `Cargo.lock`, `README.md`, `docs/ESSAIS.md`, `docs/PLAN.md`, `docs/v1.6/plan.md`, `docs/v1.6/essais.md`.
 
+
+### Étape 56 — Retours d'essais du 15/12/2026
+
+- [x] **T90** — Dossier de dépôt de GIF (R9). F274. Serveur seul.
+  - **Fait le 17/12/2026** par un agent Opus. Le serveur crée `<données>/gifs/` au démarrage et le balaie toutes les 30 s (`crates/server/src/gifs/deposit/`) : signature sur six octets, taille maximale d'un fichier, quota total, banque activée, sous-dossiers lus, liens symboliques jamais suivis (`O_NOFOLLOW` sous Unix), fichiers cachés ignorés. L'import passe par celui de l'admin (`LibraryAdmin::import_gif`, mode `Removed::StaysOut`) et par `files::check_library` dans `quota.rs`. Un GIF retiré par un admin ne revient pas (ligne `removed = 1`, par contenu). Aucune migration, rien dans le protocole. Règles pures dans `deposit/rules.rs`.
+  - **Relecture** par un sous-agent Fable (lecture seule) : rien de bloquant. Un renvoi en correction : arrêt du serveur retardé par le balayage (le balayage s'arrête maintenant entre deux fichiers, l'écoute est coupée d'abord), fichier bloqué par le quota relu à chaque balayage (son hash est retenu), `match` exhaustif sur `ReceiveError`, ligne de synthèse « banque désactivée » reformulée, tests (recherche par sous-dossier, taille maximale sur un vrai serveur, assertions négatives liées au compteur de balayages), `PROTOCOL.md`.
+  - **Vérification** par le chef d'orchestre, dans le worktree après correction : `cargo fmt --all --check`, les trois clippy : code 0 ; `cargo test --workspace --no-fail-fast` : 2 634 réussis, 0 échec, 1 ignoré.
+  - **Non vérifié** : un vrai dossier rempli à la main sur un serveur lancé, Docker (volume), Windows ; durée d'un balayage d'un gros dossier, non mesurée. Essais T90.1 à T90.4.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T90 », à valider par Bastien. En premier : la miniature grise fixe.

@@ -135,6 +135,15 @@ Relevés par la relecture de la spec ([recette.md](recette.md), « Écarts et li
 
 - [ ] **T88.4** — Mémoire du serveur livré pendant des envois : envoyer 5 fichiers de 100 Mo à la fois (`max_file_mb` de la section `[storage]` relevé à 100), en suivant la mémoire du processus `disvoice-server` (`ps -o rss` ou `docker stats`). Cibles de `SPEC.md` : moins de 32 Mo ajoutés, moins de 256 Mo au total. Seul le prototype T76 l'a mesurée.
 
+### T90 — dossier de dépôt de GIF (serveur)
+
+Rien n'est vérifié à la main. La logique est testée sur un vrai serveur de test.
+
+- [ ] **T90.1** — Déposer deux GIF dans `<données>/gifs/` et un dans `<données>/gifs/memes/` : en une minute environ, ils sont dans l'onglet GIF ; chercher « memes » trouve le troisième. Les fichiers sont toujours dans le dossier. Redémarrer le serveur : aucun doublon.
+- [ ] **T90.2** — Regarder ces GIF dans l'onglet GIF et dans le fil : leur miniature est un carré gris (choix à valider, [decisions.md](decisions.md), « T90 »). Envoyer un grand GIF déposé (800 × 600 par exemple) : dit-on assez clairement ce que c'est ? S'anime-t-il ?
+- [ ] **T90.3** — Retirer un GIF déposé depuis le client (admin) : il ne revient pas, même après un redémarrage, tant que le fichier reste dans le dossier.
+- [ ] **T90.4** — Banque désactivée, déposer un GIF : rien n'entre, une ligne dans les journaux par balayage ; la réactiver : il entre. Même essai avec un quota total atteint, puis relevé. Sous Docker : le dossier `gifs` du volume `/data`.
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.

@@ -409,6 +409,24 @@ Limites connues : l'horloge de `admin_tools/execute.rs` est lue en direct ; les 
 
 - « Enregistrer sous » (visionneuse) : une annulation qui tombe pendant le renommage final peut laisser le fichier remplacé sans que le client le signale. Fenêtre très étroite, trouvée à la lecture, non reproduite, laissée en l'état. **À valider par Bastien.**
 
+### T90 — dossier de dépôt de GIF (R9)
+
+Choix de la spec (R9) appliqués tels quels, et choix faits là où elle ne dit rien. **À valider par Bastien.**
+
+- **Miniature grise fixe, à regarder en premier** : le serveur ne décode aucune image et ne lit que six octets, donc il ne peut ni fabriquer une miniature ni connaître la taille d'un GIF déposé. Chaque GIF du dossier reçoit la même miniature (un carré PNG gris de 240 × 240, 520 octets, embarqué dans le serveur) et des dimensions annoncées de 240 × 240. Conséquences, relevées à la lecture, non vues à l'écran : dans l'onglet GIF, tous les GIF du dossier sont des carrés gris tant qu'on ne les survole pas ; dans le fil, le client croit le GIF petit, le télécharge en entier, et s'il dépasse la limite d'animation dans le fil (F241), il reste un carré gris, visible seulement dans la visionneuse. Autres choix possibles : lire aussi la largeur et la hauteur (octets 6 à 9 du fichier, aujourd'hui interdit par « Refus à la relecture ») ; ou faire fabriquer la miniature par le premier client admin qui voit le GIF (changement de protocole).
+- **Choix de R9 appliqués** : signature `GIF87a` ou `GIF89a` vérifiée ; taille limite = taille maximale d'un fichier ; un même contenu n'entre qu'une fois ; fichier invalide ignoré ; l'import compte dans le quota total, pas dans celui des membres ; balayage toutes les 30 s, sans observateur de fichiers ; liens symboliques non suivis.
+- **Attente d'un balayage** : un fichier n'entre qu'au balayage qui suit celui où il a été vu, s'il n'a pas changé entre-temps, pour ne pas prendre une copie en cours. Délai : un intervalle, environ 30 s.
+- **Fichiers cachés** (nom qui commence par « . », comme `.DS_Store`) : ignorés, sans ligne de journal.
+- **Journal d'un fichier invalide** (pas un GIF, illisible, trop gros) : une ligne par version du fichier tant que le serveur tourne ; elle revient après un redémarrage. Un fichier trop gros est réexaminé si la taille maximale change.
+- **Erreur du serveur** (base, disque plein) : retentée au balayage suivant, une ligne de journal à chaque fois.
+- **Ligne de synthèse** (banque désactivée, quota plein) : une par balayage, donc toutes les 30 s tant que des fichiers attendent. Banque désactivée, elle compte tous les fichiers du dossier (« not looked at »), car rien n'est lu.
+- **Quota** : le fichier et la miniature comptent à chaque GIF, même si la miniature n'est stockée qu'une fois. Même calcul que pour un envoi.
+- **Nom envoyé** : un GIF d'un sous-dossier part dans un message sous le nom de son fichier (`memes/chat` → `chat.gif`), car un nom de fichier ne contient pas de `/`. Nom dans la banque coupé à 64 caractères.
+- **Mémoire des imports** : par contenu, dans la banque. Après un redémarrage, chaque fichier du dossier est relu une fois pour son hash, pas recopié.
+- **Arrêt du serveur** : le balayage s'arrête entre deux fichiers ; la copie d'un fichier en cours se termine. Durée non mesurée.
+- **Pas de migration** : la table `gifs` garde déjà les GIF retirés.
+- **Ajout à l'API du serveur** : `ServerOptions.gif_drop_interval` et `RunningServer::gif_drop_sweeps()`, pour les tests.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.
