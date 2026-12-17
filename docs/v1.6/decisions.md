@@ -469,6 +469,17 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 - **GIF du fil arrêtés** pendant que la visionneuse ou l'onglet GIF est ouvert, et hors ligne. Après la fermeture de la visionneuse, un GIF du fil est retéléchargé.
 - **Réglage** : valeur inconnue dans `interface.json` lue comme « activé ».
 
+### T95 — curseur clignotant, Tab qui présélectionne (R10, R11)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Redessin deux fois par seconde** : avec GPUI 0.2.2, chaque bascule du curseur redessine toute la vue racine. Fenêtre active et champ en focus (le cas courant : la saisie du chat a le focus dès qu'un salon est affiché), la fenêtre se redessine donc 2 fois par seconde. C'est une exception assumée au refus de la V1.4 « rien ne se redessine en continu fenêtre au repos » ; la relecture n'a pas trouvé de redessin plus local qui soit simple. Fenêtre en arrière-plan ou sans champ en focus : aucune minuterie, aucun redessin. Consommation non mesurée.
+- **Durée** : 500 ms allumé, 500 ms éteint ; après une frappe, le curseur reste plein une phase puis reprend. Le clignotement ne s'arrête pas de lui-même.
+- **Pas de curseur pendant une sélection** (comme avant), donc pas de minuterie non plus.
+- **Sous le sélecteur de source de partage**, la saisie du chat garde le focus (comportement d'avant) : son curseur clignote sous le calque.
+- **Tab qui ne change pas de champ** (formulaire à un seul champ) : rien n'est sélectionné.
+- **Champ masqué** (mot de passe) atteint par Tab : tout est sélectionné, taper remplace.
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.

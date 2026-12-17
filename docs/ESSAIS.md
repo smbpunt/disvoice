@@ -263,6 +263,7 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T90.1 à T90.4 | Dossier `<données>/gifs/` : GIF déposés qui entrent dans la banque (sous-dossier compris), miniature grise des GIF déposés à regarder, GIF retiré qui ne revient pas, banque désactivée et quota atteint, Docker. | |
 | T91.1 à T91.10 | Bandeau d'alerte fermé (redémarrage, seuil changé, deux serveurs), champ du seuil, quota total « défini par l'environnement du serveur », confirmations et ligne d'un canal sans débordement (noms très longs), « aucun nettoyage automatique », anglais, Windows. | |
 | T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | |
+| T95.1 à T95.10 | macOS et Windows : curseur qui clignote dans tous les champs, plein pendant la frappe, absent sans focus ou fenêtre en arrière-plan ; Tab et Maj+Tab qui sélectionnent la valeur du champ d'arrivée, clic qui ne sélectionne rien ; consommation au repos (non mesurée). | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées

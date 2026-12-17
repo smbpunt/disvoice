@@ -181,6 +181,21 @@ Rien n'est vérifié à l'écran, ni sous macOS ni sous Windows. La mémoire des
 - [ ] **T92.8** — Windows : même essai.
 - [ ] **T92.9** — Réglages, « Apparence », dossier de téléchargement : « Choisir… » prend effet, « Par défaut » aussi (les deux systèmes).
 
+### T95 — curseur clignotant, Tab qui présélectionne (client)
+
+Rien n'est vérifié à l'écran. À faire sous macOS et sous Windows.
+
+- [ ] **T95.1** — Un champ qui a le focus clignote, environ 0,5 s allumé et 0,5 s éteint : saisie du chat, ajout d'un serveur, un champ du menu admin.
+- [ ] **T95.2** — Pendant la frappe, le curseur reste plein ; il reprend environ 0,5 s après la dernière touche.
+- [ ] **T95.3** — Fenêtre passée en arrière-plan : plus de curseur. Retour au premier plan : il revient allumé.
+- [ ] **T95.4** — Clic hors du champ : le curseur disparaît.
+- [ ] **T95.5** — Avec du texte sélectionné : pas de curseur, seule la sélection est dessinée.
+- [ ] **T95.6** — Formulaire d'ajout de serveur rempli : Tab et Maj+Tab sélectionnent toute la valeur du champ d'arrivée ; taper la remplace.
+- [ ] **T95.7** — Tab vers un champ vide : rien de sélectionné, le curseur clignote.
+- [ ] **T95.8** — Clic dans un champ rempli : le curseur se place au clic, rien n'est sélectionné.
+- [ ] **T95.9** — Tab dans une fenêtre à un seul champ (mot de passe du serveur) : la sélection ne change pas. Champ masqué atteint par Tab : tout est sélectionné.
+- [ ] **T95.10** — Client laissé ouvert au premier plan sur un salon, sans rien faire : la consommation du processeur convient-elle (la fenêtre se redessine 2 fois par seconde, non mesuré) ?
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.
