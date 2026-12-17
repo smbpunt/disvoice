@@ -409,6 +409,19 @@ Limites connues : l'horloge de `admin_tools/execute.rs` est lue en direct ; les 
 
 - « Enregistrer sous » (visionneuse) : une annulation qui tombe pendant le renommage final peut laisser le fichier remplacé sans que le client le signale. Fenêtre très étroite, trouvée à la lecture, non reproduite, laissée en l'état. **À valider par Bastien.**
 
+### T89 — seuil d'alerte, quota de l'environnement (R2, R5, R6)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Protocole en version 7, à regarder en premier** : T89 ajoute trois champs obligatoires (`alert_percent`, `threshold`, `total_quota_source`). La version 6 est publiée (`0.6.0-beta.1`, `beta.2`) : la garder aurait donné des échecs sans explication entre un client `beta.3` et un serveur `beta.2`. Avec la version 7, un client `beta.2` est refusé par un serveur `beta.3` avec `unsupported_version`, et inversement. Client et serveur se mettent à jour ensemble, comme pour les versions 3 et 4.
+- **Seuil** : entier de 1 à 100 %, 80 par défaut. Il est rangé dans `StorageLimits`, donc envoyé avec `set_storage_limits` ; pas de message à part. Un changement de seuil pendant une alerte la rediffuse aux admins connectés ; hors alerte, le seuil se lit dans `storage`.
+- **Variable** : `DISVOICE_TOTAL_QUOTA_MB`, en Mio, mêmes règles que `total_quota_mb` du fichier. Une option `--total-quota-mb` existe aussi, comme pour l'adresse audio publique. Vide : comme absente. Invalide : le serveur ne démarre pas, l'erreur nomme la variable.
+- **Variable retirée** : la valeur est écrite en base et dans le fichier miroir au démarrage ; une fois la variable retirée, le quota garde cette valeur et redevient réglable.
+- **Quota verrouillé** : `set_storage_limits` accepte la même valeur de quota total (pour changer les autres limites) et refuse toute autre, `null` compris, par `total_quota_locked`. Le fichier de configuration et `apply_config` sont refusés en entier s'ils changent `total_quota_mb`. Un fichier modifié pendant l'arrêt est appliqué au démarrage, puis la variable l'emporte (une ligne de journal).
+- **R5** : aucun réglage ajouté. « Toujours » + « toujours » est le défaut d'un canal et vaut « aucun nettoyage automatique » ; T91 le rend lisible dans le client.
+- **Message du verrou** dans `invalid_config` : en français, comme les autres messages de configuration du serveur.
+- **MCP** : `read_storage` ne dit ni le seuil ni le verrou ; ils se lisent par `read_config` et par le refus.
+
 ### T90 — dossier de dépôt de GIF (R9)
 
 Choix de la spec (R9) appliqués tels quels, et choix faits là où elle ne dit rien. **À valider par Bastien.**

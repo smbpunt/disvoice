@@ -253,7 +253,7 @@ Retours R1 à R11 : [v1.6/spec.md § 8](spec.md#8-retours-dessais-du-15122026), 
 | 58 | T93 — mesure de la mémoire des GIF animés (R8) : lancée à part, par son propre `/goal`, machine libre | — |
 | 59 | T94 — recette et version | — |
 
-- [ ] **T89** — Protocole : seuil d'alerte, quota total verrouillé par l'environnement, nettoyage automatique désactivable par canal (si absent) ; fichier de configuration miroir et MCP ; `PROTOCOL.md`. Fichiers : `crates/protocol`, `crates/server`, `crates/mcp`. F267, F270, F271.
+- [x] **T89** — Protocole 7 et serveur : seuil d'alerte, quota total verrouillé par l'environnement (R2, R5, R6 ; F267, F270, F271). Faite : voir [v1.6/historique.md](historique.md).
 - [x] **T90** — Dossier de dépôt de GIF (R9, F274). Faite : voir [v1.6/historique.md](historique.md).
 - [ ] **T91** — Client : bandeau fermable 7 jours, réglage du seuil, quota en lecture seule, nettoyage par canal visible, aucun débordement. Fichiers : `views/admin_storage.rs`, `views/admin.rs`. Après T89. F267, F270, F271, F272.
 - [ ] **T92** — Client : bouton « + », visionneuse (centrage, zone de sécurité, « Enregistrer sous »), « afficher dans le dossier » (logique pure dans `client-core/files/`), réglage « Animer les GIF automatiquement ». Fichiers : `views/composer_files.rs`, `views/image_viewer.rs`, `views/attachments.rs`, `client-core/files/`, réglages. F266, F268, F269, F273.

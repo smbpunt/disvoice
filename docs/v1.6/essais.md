@@ -135,6 +135,14 @@ Relevés par la relecture de la spec ([recette.md](recette.md), « Écarts et li
 
 - [ ] **T88.4** — Mémoire du serveur livré pendant des envois : envoyer 5 fichiers de 100 Mo à la fois (`max_file_mb` de la section `[storage]` relevé à 100), en suivant la mémoire du processus `disvoice-server` (`ps -o rss` ou `docker stats`). Cibles de `SPEC.md` : moins de 32 Mo ajoutés, moins de 256 Mo au total. Seul le prototype T76 l'a mesurée.
 
+### T89 — seuil d'alerte, quota de l'environnement (serveur)
+
+Rien n'est vérifié à la main. La partie client est dans T91.
+
+- [ ] **T89.1** — Lancer le serveur avec `DISVOICE_TOTAL_QUOTA_MB=200` (Docker : `-e`) : le quota total vaut 200 Mio, et le fichier de configuration réécrit le montre. Avec une valeur invalide (« beaucoup ») : le serveur ne démarre pas et l'erreur nomme la variable.
+- [ ] **T89.2** — Variable définie, changer `total_quota_mb` dans le fichier de configuration : refusé, avec un message qui nomme la variable. Retirer la variable et redémarrer : le quota garde sa valeur et se règle de nouveau.
+- [ ] **T89.3** — `[storage] alert_percent = 50` dans le fichier de configuration, puis par le MCP (`read_config`, `plan_config`, `apply_config`) : l'alerte part à 50 %. Un client `0.6.0-beta.2` sur ce serveur : refus clair (version du protocole).
+
 ### T90 — dossier de dépôt de GIF (serveur)
 
 Rien n'est vérifié à la main. La logique est testée sur un vrai serveur de test.
