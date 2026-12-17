@@ -261,6 +261,7 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T88.4 | Mémoire du serveur pendant 5 envois de 100 Mo à la fois : moins de 32 Mo ajoutés, moins de 256 Mo au total (seul le prototype T76 l'a mesurée). | |
 | T89.1 à T89.3 | Quota total par `DISVOICE_TOTAL_QUOTA_MB` (valeur invalide, fichier refusé, variable retirée), seuil d'alerte par le fichier et le MCP, client `beta.2` refusé (protocole 7). | |
 | T90.1 à T90.4 | Dossier `<données>/gifs/` : GIF déposés qui entrent dans la banque (sous-dossier compris), miniature grise des GIF déposés à regarder, GIF retiré qui ne revient pas, banque désactivée et quota atteint, Docker. | |
+| T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées

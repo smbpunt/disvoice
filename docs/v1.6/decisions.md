@@ -440,6 +440,21 @@ Choix de la spec (R9) appliqués tels quels, et choix faits là où elle ne dit 
 - **Pas de migration** : la table `gifs` garde déjà les GIF retirés.
 - **Ajout à l'API du serveur** : `ServerOptions.gif_drop_interval` et `RunningServer::gif_drop_sweeps()`, pour les tests.
 
+### T92 — bouton « + », visionneuse, dossier, GIF animés (R1, R3, R4, R8)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **R8, mémoire non mesurée** : les GIF s'animent par défaut dans le fil, ce qui renverse le choix de T75. Rien n'a été mesuré par T92. **La mesure est faite par T93**, avec ses replis (GIF visibles seulement, nombre d'animations plafonné, « au survol » par défaut). À savoir pour T93 : tous les GIF des lignes dessinées jouent, y compris celles dessinées juste hors de l'écran pendant un défilement, sans plafond ; un GIF qui sort de la zone lâche ses octets et les redemande au serveur quand il y revient ; les GIF entiers passent avant les miniatures dans la file des transferts (4 à la fois par serveur).
+- **Bouton « + »** : à gauche de l'émoticône ; pas de bouton GIF à part (le GIF est un onglet du sélecteur). Là où le canal n'autorise pas les fichiers, le « + » est absent plutôt que grisé, comme « Joindre » avant lui.
+- **Visionneuse** : la barre (« Enregistrer sous », « Fermer ») est placée sous la rangée du haut dessinée par le client (60 px), sur toute la largeur, plutôt que dans cette rangée avec des marges de côté : toute la rangée sert à déplacer la fenêtre.
+- **Flèche « Afficher dans le dossier »** : elle n'existe que pour un fichier téléchargé depuis le lancement du client ; après un redémarrage, la carte ne la montre plus. Icône Lucide `arrow-up-right`.
+- **Repli sous macOS** : `open -R <dossier>`, donc le dossier est montré sélectionné dans son parent, pas ouvert : `open` sur un dossier qui serait une application la lancerait. Écart voulu à « sinon ouvre son dossier ».
+- **Linux** : pas de sélection du fichier, `xdg-open` sur le dossier. **Windows** : le code de retour de l'Explorateur est ignoré (il rend 1 même en cas de succès) ; le repli sur le dossier ne joue que si l'Explorateur ne démarre pas, ou si le chemin contient un guillemet.
+- **Fichier et dossier disparus** : rien ne se passe, une ligne de journal, pas de bandeau.
+- **`open` et `xdg-open`** sont trouvés par le `PATH` du client, pas par un chemin absolu.
+- **GIF du fil arrêtés** pendant que la visionneuse ou l'onglet GIF est ouvert, et hors ligne. Après la fermeture de la visionneuse, un GIF du fil est retéléchargé.
+- **Réglage** : valeur inconnue dans `interface.json` lue comme « activé ».
+
 ### À trancher par Bastien
 
 - **Collage d'un fichier copié (F235, spec § 2)** : **tranché par Bastien le 11/12/2026, retiré de la V1.6.** Un fichier se joint par le bouton « Joindre » ou le glisser-déposer ; le collage d'une image (capture d'écran) reste. Raison : GPUI 0.2.2 ne donne du presse-papiers qu'un texte ou une image, et le lire nous-mêmes demandait du code système avec de l'`unsafe`, hors de ce que `CLAUDE.md` permet. Reste connu : sous Windows, un Ctrl+V d'un fichier copié écrit son chemin dans la saisie, comme du texte.

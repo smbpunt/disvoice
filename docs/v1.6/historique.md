@@ -161,3 +161,15 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Vérification** par le chef d'orchestre, dans le worktree après correction : `cargo fmt --all --check`, les trois clippy : code 0 ; `cargo test --workspace --no-fail-fast` : 2 634 réussis, 0 échec, 1 ignoré.
   - **Non vérifié** : un vrai dossier rempli à la main sur un serveur lancé, Docker (volume), Windows ; durée d'un balayage d'un gros dossier, non mesurée. Essais T90.1 à T90.4.
   - **Choix faits en route** : dans [decisions.md](decisions.md), « T90 », à valider par Bastien. En premier : la miniature grise fixe.
+
+- [x] **T92** — Client : R1, R3, R4, R8. F266, F268, F269, F273.
+  - **Fait le 17/12/2026** par un agent Opus.
+    - R1 : « Joindre » est un « + » à gauche de l'émoticône (le GIF est un onglet du sélecteur d'emojis).
+    - R3 : **cause de « Enregistrer sous » trouvée** : la bande transparente de la barre de titre (`views::top_bar::frame`, 60 px, peinte par-dessus tout ce qui couvre la fenêtre) recouvrait la barre de la visionneuse (48 px) et captait la souris ; ni « Enregistrer sous » ni « Fermer » ne recevaient le clic. La barre passe sous cette bande sous macOS et Windows (règle pure `viewer_insets`, `client-core/src/app/viewer_frame.rs`) ; image centrée. L'écriture du fichier n'a pas changé.
+    - R4 : flèche sur la carte d'un fichier téléchargé (`client-core/src/files/reveal.rs`) : `open -R` sous macOS, `explorer.exe /select,` sous Windows, `xdg-open` sur le dossier ailleurs ; chemin absolu écrit par le client, aucun shell, le fichier n'est jamais ouvert.
+    - R8 : réglage « Animer les GIF automatiquement » (onglet « Apparence », activé par défaut, gardé dans `interface.json`) ; décision pure `thread_gifs::plays_now` ; garde de taille de F241 et cache d'images inchangés.
+    - Hors tâche, corrigé : « Choisir… » du dossier de téléchargement, dans les réglages, ne faisait rien (F243, intention refusée par le panneau des réglages).
+  - **Relecture** par un sous-agent Fable (lecture seule) : rien de bloquant, aucun renvoi. Cause de R3 confirmée dans le code (ordre de peinture de `root.rs`), aucun chemin qui ouvre ou exécute un fichier. Relevé pour T93 : rien ne plafonne le nombre de GIF animés, et les GIF entiers passent avant les miniatures dans la file des transferts.
+  - **Vérification** par le chef d'orchestre, sur `main` après fusion : `cargo fmt --all --check`, les trois clippy : code 0 ; `cargo test --workspace --no-fail-fast` : 2 670 réussis, 0 échec, 1 ignoré.
+  - **Non vérifié** : tout le rendu, sur les deux systèmes ; le clic réel sur « Enregistrer sous » (les tests du client lisent le texte source, pas un clic) ; `reveal.rs` sous Windows (`raw_arg`, compilé par la CI seule) ; la mémoire des GIF animés, **non mesurée** (T93). Essais T92.1 à T92.9.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T92 », à valider par Bastien.

@@ -152,6 +152,20 @@ Rien n'est vérifié à la main. La logique est testée sur un vrai serveur de t
 - [ ] **T90.3** — Retirer un GIF déposé depuis le client (admin) : il ne revient pas, même après un redémarrage, tant que le fichier reste dans le dossier.
 - [ ] **T90.4** — Banque désactivée, déposer un GIF : rien n'entre, une ligne dans les journaux par balayage ; la réactiver : il entre. Même essai avec un quota total atteint, puis relevé. Sous Docker : le dossier `gifs` du volume `/data`.
 
+### T92 — bouton « + », visionneuse, dossier, GIF animés (client)
+
+Rien n'est vérifié à l'écran, ni sous macOS ni sous Windows. La mémoire des GIF animés n'est pas mesurée (T93).
+
+- [ ] **T92.1** — macOS : le « + » à côté de l'émoticône ouvre le choix de fichiers ; infobulle « Joindre » ; absent dans un canal sans droit de fichiers.
+- [ ] **T92.2** — Windows : même essai.
+- [ ] **T92.3** — macOS : dans la visionneuse, l'image est centrée ; « Enregistrer sous… » ouvre la fenêtre du système et écrit le fichier ; « Fermer » ferme ; rien ne passe sous les pastilles de la fenêtre.
+- [ ] **T92.4** — Windows : même essai, rien sous les boutons de la fenêtre.
+- [ ] **T92.5** — macOS : fichier téléchargé, flèche sur sa carte : le Finder s'ouvre avec le fichier sélectionné. Fichier supprimé avant : le dossier est montré. Le fichier ne s'ouvre jamais.
+- [ ] **T92.6** — Windows : même essai avec l'Explorateur, et un nom avec une virgule et des espaces (« a, b c.txt »).
+- [ ] **T92.7** — macOS : les GIF s'animent seuls dans le fil ; réglage « Animer les GIF automatiquement » décoché (Réglages, « Apparence ») : au survol seulement ; un grand GIF reste figé ; le réglage tient après un redémarrage.
+- [ ] **T92.8** — Windows : même essai.
+- [ ] **T92.9** — Réglages, « Apparence », dossier de téléchargement : « Choisir… » prend effet, « Par défaut » aussi (les deux systèmes).
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.
