@@ -120,6 +120,24 @@ pub(crate) fn check_stored(
     Ok(())
 }
 
+/// Accepts a file imported into the GIF library without a sender (the
+/// drop folder, F274): `size` bytes and a thumbnail of `thumbnail` bytes,
+/// the maximum size and the total quota as for an upload; no member quota
+/// (F253), nothing pending.
+pub(crate) fn check_library(
+    (size, thumbnail): (FileSize, u64),
+    limits: StorageLimits,
+    server: u64,
+) -> Result<(), LimitRefusal> {
+    let asked = Asked {
+        size,
+        thumbnail,
+        pending: 0,
+        member_bound: false,
+    };
+    check(asked, limits, Usage { server, member: 0 })
+}
+
 fn exceeds(used: u64, added: u64, quota: Option<QuotaBytes>) -> bool {
     quota.is_some_and(|quota| used.saturating_add(added) > quota.get())
 }
@@ -257,6 +275,24 @@ mod tests {
             Err(LimitRefusal::Quota(QuotaScope::Member))
         );
         assert_eq!(check_stored(size, false, limits, usage(0, 11)), Ok(()));
+    }
+
+    /// F274: an import of the drop folder counts its file and thumbnail in
+    /// the total quota, exactly full accepted; never the member quota.
+    #[test]
+    fn a_library_import_counts_in_the_total_quota_only() {
+        let limits = quotas(Some(100), Some(1));
+        let size = FileSize::new(40).unwrap();
+        assert_eq!(check_library((size, 10), limits, 50), Ok(()));
+        assert_eq!(
+            check_library((size, 10), limits, 51),
+            Err(LimitRefusal::Quota(QuotaScope::Server))
+        );
+        let large = FileSize::new(DEFAULT_MAX_FILE_BYTES + 1).unwrap();
+        assert!(matches!(
+            check_library((large, 0), default_limits(), 0),
+            Err(LimitRefusal::TooLarge(_))
+        ));
     }
 
     /// A quota is stored as a signed 64-bit integer: 2^63 - 1 bytes at

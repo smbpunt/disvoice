@@ -20,7 +20,7 @@ use super::store::{self as files_store, BlobIndex, Part, UploadFilter, UploadWri
 use super::transfers::Transfers;
 use crate::net::{Context, internal};
 use crate::rights::SessionKey;
-use crate::storage::{Database, StoreError};
+use crate::storage::{Database, SqliteStore, StoreError};
 
 /// Files of the server: the contents on the disk and the parts being
 /// received.
@@ -117,6 +117,29 @@ pub(crate) enum SettleError {
     Stopped,
 }
 
+/// Puts contents in place, runs `record` on the database, then erases what
+/// nothing references (a content `record` did not keep), all under the
+/// gate.
+async fn put_in_place<B, R, F>(
+    (database, blobs): (&Database, &B),
+    gate: &Mutex<()>,
+    contents: Vec<(B::Writer, BlobHash)>,
+    record: F,
+) -> Result<R, SettleError>
+where
+    B: BlobStore,
+    R: Send + 'static,
+    F: FnOnce(&mut SqliteStore) -> Result<R, StoreError> + Send + 'static,
+{
+    let _gate = gate.lock().await;
+    for (writer, hash) in contents {
+        writer.commit(&hash).await?;
+    }
+    let recorded = database.call(record).await??;
+    sweep(database, blobs).await?;
+    Ok(recorded)
+}
+
 /// Puts a received content in place, records it, then erases it again if
 /// nothing references it (upload gone meanwhile), all under the gate.
 async fn settle<B: BlobStore>(
@@ -125,7 +148,6 @@ async fn settle<B: BlobStore>(
     gate: &Mutex<()>,
     received: Received<B::Writer>,
 ) -> Result<(), SettleError> {
-    let _gate = gate.lock().await;
     let Received {
         part: (id, part),
         writer,
@@ -133,11 +155,29 @@ async fn settle<B: BlobStore>(
         size,
         signature,
     } = received;
-    writer.commit(&hash).await?;
-    database
-        .call(move |store| store.record_part(id, part, (&hash, size), signature))
-        .await??;
-    Ok(sweep(database, blobs).await?)
+    let contents = vec![(writer, hash.clone())];
+    put_in_place((database, blobs), gate, contents, move |store| {
+        store.record_part(id, part, (&hash, size), signature)
+    })
+    .await
+}
+
+/// Contents written outside an upload (a GIF of the drop folder, F274): put
+/// in place, recorded by `record`, then erased if nothing references them,
+/// under the gate shared with the uploads. The storage alert follows.
+pub(crate) async fn place<R, F>(
+    context: &Context,
+    contents: Vec<(<DiskBlobs as BlobStore>::Writer, BlobHash)>,
+    record: F,
+) -> Result<R, SettleError>
+where
+    R: Send + 'static,
+    F: FnOnce(&mut SqliteStore) -> Result<R, StoreError> + Send + 'static,
+{
+    let (database, blobs) = (&context.database, &context.files.blobs);
+    let recorded = put_in_place((database, blobs), &context.files.gate, contents, record).await;
+    alert::refresh_alert(context).await;
+    recorded
 }
 
 /// Runs `settle` in a task of its own, which goes to the end even if the

@@ -81,23 +81,37 @@ pub(crate) fn entry_of_upload(upload: &PendingUpload, name: GifName) -> Option<G
 /// the extension, cut to the length of a name (F249). `None` never happens:
 /// the fallback name is valid.
 pub(crate) fn gif_name(file: &FileName) -> Option<GifName> {
-    let full = file.as_str();
-    let stem = match full.rsplit_once('.') {
+    named(stem(file.as_str()))
+}
+
+/// `full` without its last extension, unless nothing would be left.
+pub(crate) fn stem(full: &str) -> &str {
+    match full.rsplit_once('.') {
         Some((stem, _)) if !stem.trim().is_empty() => stem,
         Some(_) | None => full,
-    };
-    let cut: String = stem.chars().take(MAX_NAME_CHARS).collect();
+    }
+}
+
+/// `text` cut to the length of a name and trimmed, or the fallback name.
+/// `None` never happens: the fallback name is valid.
+pub(crate) fn named(text: &str) -> Option<GifName> {
+    let cut: String = text.chars().take(MAX_NAME_CHARS).collect();
     GifName::new(cut.trim())
         .or_else(|_| GifName::new(FALLBACK_NAME))
         .ok()
 }
 
-/// Name of the file of a GIF sent from the library (F250). `None` never
-/// happens: the fallback name is valid.
+/// Name of the file of a GIF sent from the library (F250): its name, or
+/// its last part after a `/` (a GIF of a sub-folder of the drop folder,
+/// F274), then `.gif`. `None` never happens: the fallback name is valid.
 pub(crate) fn file_name(name: &GifName) -> Option<FileName> {
-    FileName::new(format!("{}.gif", name.as_str()))
-        .or_else(|_| FileName::new(format!("{FALLBACK_NAME}.gif")))
-        .ok()
+    let full = name.as_str();
+    let last = full.rsplit('/').next().unwrap_or(full).trim();
+    [full, last]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .find_map(|text| FileName::new(format!("{text}.gif")).ok())
+        .or_else(|| FileName::new(format!("{FALLBACK_NAME}.gif")).ok())
 }
 
 /// Do the GIFs of a message of a channel set by `policy` enter the library,

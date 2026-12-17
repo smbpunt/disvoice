@@ -13,7 +13,7 @@ use crate::administration::LimitsWriter;
 use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::StoredGif;
 use crate::files::{Destination, Part, Signature, UploadDraft};
-use crate::gifs::{GifEntry, LibraryAdmin, LibraryRefusal};
+use crate::gifs::{GifEntry, LibraryAdmin, LibraryRefusal, Removed};
 use crate::rights::SessionKey;
 
 fn hash_of(bytes: &[u8]) -> crate::files::BlobHash {
@@ -59,7 +59,7 @@ fn imported<S: Setup + LibraryAdmin>(store: &mut S, owner: UserId) -> GifEntry {
         width: PixelSize::new(4).unwrap(),
         height: PixelSize::new(3).unwrap(),
     };
-    store.import_gif(&entry).unwrap();
+    store.import_gif(&entry, Removed::Revive).unwrap();
     entry
 }
 

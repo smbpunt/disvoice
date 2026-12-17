@@ -6,7 +6,7 @@ use disvoice_protocol::{GifId, GifName};
 
 use super::MemoryStore;
 use crate::files::BlobHash;
-use crate::gifs::{GifEntry, GifIntake, LibraryAdmin, Presence};
+use crate::gifs::{DepositStore, GifEntry, GifIntake, LibraryAdmin, Presence, Removed};
 use crate::storage::StoreError;
 
 /// GIF of the library.
@@ -90,9 +90,9 @@ impl GifIntake for MemoryStore {
 }
 
 impl LibraryAdmin for MemoryStore {
-    fn import_gif(&mut self, entry: &GifEntry) -> Result<(), StoreError> {
+    fn import_gif(&mut self, entry: &GifEntry, removed: Removed) -> Result<(), StoreError> {
         match self.same_content(entry) {
-            Some(gif) if gif.removed => {
+            Some(gif) if gif.removed && removed == Removed::Revive => {
                 gif.entry = entry.clone();
                 gif.removed = false;
             }
@@ -120,5 +120,16 @@ impl LibraryAdmin for MemoryStore {
             }
             None => Presence::Missing,
         })
+    }
+}
+
+impl DepositStore for MemoryStore {
+    fn knows_gif(&self, file: &BlobHash) -> Result<bool, StoreError> {
+        Ok(self.files.gifs.iter().any(|gif| gif.entry.file == *file))
+    }
+
+    fn record_blob(&mut self, hash: &BlobHash, size: u64) -> Result<(), StoreError> {
+        self.files.blobs.entry(hash.clone()).or_insert(size);
+        Ok(())
     }
 }

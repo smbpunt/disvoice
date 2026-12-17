@@ -20,6 +20,7 @@ use crate::cleanup::RetentionTask;
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
 use crate::files::{DiskBlobs, Files};
+use crate::gifs::{DROP_FOLDER, DepositTask, RunningDeposit};
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::{self, BootContext, Booted, MirrorLink, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
@@ -43,6 +44,8 @@ pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(2);
 pub const DEFAULT_TRANSFER_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Period of the retention passes (F258).
 pub const DEFAULT_RETENTION_INTERVAL: Duration = Duration::from_secs(60 * 60);
+/// Period of the sweeps of the GIF drop folder (F274).
+pub const DEFAULT_GIF_DROP_INTERVAL: Duration = Duration::from_secs(30);
 
 /// Where the configuration comes from.
 #[derive(Debug, Clone)]
@@ -78,6 +81,9 @@ pub struct ServerOptions {
     /// Period of the retention passes, the first one at startup (F258);
     /// zero: only the startup pass and those a setting change asks for.
     pub retention_interval: Duration,
+    /// Period of the sweeps of `<data>/gifs/`, the first one at startup
+    /// (F274); zero: only the startup sweep.
+    pub gif_drop_interval: Duration,
 }
 
 impl ServerOptions {
@@ -101,6 +107,7 @@ impl ServerOptions {
             poll_interval: DEFAULT_POLL_INTERVAL,
             transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
             retention_interval: DEFAULT_RETENTION_INTERVAL,
+            gif_drop_interval: DEFAULT_GIF_DROP_INTERVAL,
         }
     }
 }
@@ -114,6 +121,7 @@ pub struct RunningServer {
     task: JoinHandle<()>,
     voice: VoiceTask,
     mirror: Option<MirrorTask>,
+    gif_drop: RunningDeposit,
 }
 
 impl RunningServer {
@@ -125,6 +133,11 @@ impl RunningServer {
     /// SHA-256 fingerprint (hex) of the TLS certificate.
     pub fn certificate_fingerprint(&self) -> &str {
         &self.fingerprint
+    }
+
+    /// Number of sweeps of the GIF drop folder done since startup (F274).
+    pub fn gif_drop_sweeps(&self) -> u64 {
+        self.gif_drop.sweeps()
     }
 
     /// Admin token still valid at startup, as displayed in the logs (F42).
@@ -141,6 +154,8 @@ impl RunningServer {
         if let Err(error) = self.task.await {
             tracing::warn!("listening loop stopped: {error}");
         }
+        // Listening is over: the sweep stops between two files.
+        self.gif_drop.stop().await;
         if let Some(mirror) = self.mirror {
             mirror.stop().await;
         }
@@ -155,9 +170,10 @@ struct Prepared {
     blobs: DiskBlobs,
 }
 
-/// Blocking startup operations: folder, certificate, database.
+/// Blocking startup operations: folders, certificate, database.
 fn prepare(data_dir: &Path) -> Result<Prepared, StartError> {
     std::fs::create_dir_all(data_dir)?;
+    std::fs::create_dir_all(data_dir.join(DROP_FOLDER))?;
     let tls = TlsIdentity::load_or_create(data_dir)?;
     let database = Database::open(&data_dir.join(DATABASE_FILE))?;
     let blobs = DiskBlobs::prepare(data_dir)?;
@@ -341,7 +357,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         tls: prepared.tls.acceptor()?,
         gifs: crate::gifs::Library::new(prepared.database.clone()),
         database: prepared.database,
-        data_dir: options.data_dir,
+        data_dir: options.data_dir.clone(),
         network,
         clock: options.clock,
         attempts,
@@ -350,6 +366,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         retention: trigger,
     });
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
+    let drop_folder = options.data_dir.join(DROP_FOLDER);
+    let gif_drop =
+        DepositTask::new(drop_folder, options.gif_drop_interval).spawn(Arc::clone(&context));
     let (shutdown, shutdown_signal) = oneshot::channel();
     let task = tokio::spawn(listener::run(
         tcp,
@@ -367,5 +386,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         task,
         voice: voice_task,
         mirror,
+        gif_drop,
     })
 }

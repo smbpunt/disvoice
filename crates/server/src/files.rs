@@ -22,15 +22,18 @@ use std::io::Write;
 use std::path::Path;
 
 pub(crate) use alert::{current_alert, refresh_alert};
-pub(crate) use blob::{BlobHash, BlobStore};
+pub(crate) use blob::{BlobHash, BlobStore, BlobWriter};
 pub(crate) use disk::DiskBlobs;
-pub(crate) use lifecycle::{Files, Received, collect, complete_part, end_session, expire, start};
+pub(crate) use lifecycle::{
+    Files, Received, SettleError, collect, complete_part, end_session, expire, place, start,
+};
 pub(crate) use quota::{
-    LimitRefusal, MAX_STORED_QUOTA, Usage, check_stored, default_limits, storable, storable_limits,
+    LimitRefusal, MAX_STORED_QUOTA, Usage, check_library, check_stored, default_limits, storable,
+    storable_limits,
 };
 pub(crate) use receive::{ReceiveError, receive};
 pub(crate) use requests::handle;
-pub(crate) use signature::Signature;
+pub(crate) use signature::{SIGNATURE_BYTES, Signature};
 pub(crate) use store::{
     BlobIndex, Destination, FileReader, Part, PartRefusal, PendingUpload, StoredBlob, UploadDraft,
     UploadFilter, UploadReader, UploadUse, UploadWriter, UsageReader, readable_file, ready_upload,

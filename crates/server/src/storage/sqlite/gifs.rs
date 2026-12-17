@@ -11,7 +11,10 @@ use super::files::format_to_sql;
 use super::{SqliteStore, decode, id_to_sql, search};
 use crate::chat::{Contents, StoredGif};
 use crate::files::BlobHash;
-use crate::gifs::{GifContent, GifEntry, GifIntake, LibraryAdmin, Position, Presence, Ranked};
+use crate::gifs::{
+    DepositStore, GifContent, GifEntry, GifIntake, LibraryAdmin, Position, Presence, Ranked,
+    Removed,
+};
 use crate::storage::StoreError;
 
 /// A new identifier of the library: 32 random hexadecimal characters.
@@ -209,15 +212,17 @@ impl GifIntake for SqliteStore {
 }
 
 impl LibraryAdmin for SqliteStore {
-    fn import_gif(&mut self, entry: &GifEntry) -> Result<(), StoreError> {
-        self.upsert_gif(
-            entry,
-            0,
-            "UPDATE SET name = excluded.name, thumbnail = excluded.thumbnail,
+    fn import_gif(&mut self, entry: &GifEntry, removed: Removed) -> Result<(), StoreError> {
+        let on_conflict = match removed {
+            Removed::Revive => {
+                "UPDATE SET name = excluded.name, thumbnail = excluded.thumbnail,
                     size = excluded.size, width = excluded.width, height = excluded.height,
                     removed = 0
-             WHERE removed = 1",
-        )
+                 WHERE removed = 1"
+            }
+            Removed::StaysOut => "NOTHING",
+        };
+        self.upsert_gif(entry, 0, on_conflict)
     }
 
     fn rename_gif(&mut self, id: &GifId, name: &GifName) -> Result<Presence, StoreError> {
@@ -234,5 +239,27 @@ impl LibraryAdmin for SqliteStore {
             [id.as_str()],
         )?;
         Ok(presence(changed))
+    }
+}
+
+impl DepositStore for SqliteStore {
+    fn knows_gif(&self, file: &BlobHash) -> Result<bool, StoreError> {
+        let known = self
+            .connection
+            .query_row(
+                "SELECT 1 FROM gifs WHERE hash = ?1",
+                [file.as_str()],
+                |_| Ok(()),
+            )
+            .optional()?;
+        Ok(known.is_some())
+    }
+
+    fn record_blob(&mut self, hash: &BlobHash, size: u64) -> Result<(), StoreError> {
+        self.connection.execute(
+            "INSERT INTO blobs (hash, size) VALUES (?1, ?2) ON CONFLICT (hash) DO NOTHING",
+            params![hash.as_str(), count(size)?],
+        )?;
+        Ok(())
     }
 }

@@ -58,7 +58,8 @@ END;
 -- A GIF in the library references its file and its thumbnail (`refs` of
 -- `blobs`, by the triggers below) as long as it is not removed: its contents
 -- outlive the messages that brought them (F253). The kind (dimensions) is
--- the one declared by the sender, never read in the file.
+-- the one declared by the sender, never read in the file (a GIF of the drop
+-- folder, F274: a fixed thumbnail and 240 x 240).
 CREATE TABLE gifs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id   TEXT NOT NULL UNIQUE CHECK (length(public_id) = 32),

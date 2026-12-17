@@ -25,12 +25,21 @@ pub(crate) enum Presence {
     Missing,
 }
 
+/// What an import does to a GIF of the same content removed by an admin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Removed {
+    /// It comes back with the new name: an admin imports it (F251).
+    Revive,
+    /// It stays out: a file of the drop folder (F274).
+    StaysOut,
+}
+
 /// Writing of the library by its admins.
 pub(crate) trait LibraryAdmin {
     /// Brings a GIF into the library: a new content enters it, a removed
-    /// one comes back with this name; one already there stays as it is,
-    /// name included.
-    fn import_gif(&mut self, entry: &GifEntry) -> Result<(), StoreError>;
+    /// one comes back with this name or stays out, by `removed`; one
+    /// already there stays as it is, name included.
+    fn import_gif(&mut self, entry: &GifEntry, removed: Removed) -> Result<(), StoreError>;
     /// Renames a GIF of the library.
     fn rename_gif(&mut self, id: &GifId, name: &GifName) -> Result<Presence, StoreError>;
     /// Removes a GIF from the library; its contents lose its references.
@@ -95,7 +104,7 @@ where
             Err(UploadUse::Incomplete) => return Err(ImportError::Incomplete),
         };
         let entry = entry_of_upload(&upload, request.name.clone()).ok_or(ImportError::NotAGif)?;
-        store.import_gif(&entry)?;
+        store.import_gif(&entry, Removed::Revive)?;
         store.remove_uploads(UploadFilter::One(upload.id))?;
         Ok(())
     })

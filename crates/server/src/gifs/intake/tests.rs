@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 use crate::files::Destination;
-use crate::gifs::{LibraryAdmin, Presence};
+use crate::gifs::{LibraryAdmin, Presence, Removed};
 use crate::rights::SessionKey;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -30,6 +30,16 @@ fn a_gif_is_named_after_its_file_without_the_extension() {
     assert_eq!(name(&long).unwrap().chars().count(), MAX_NAME_CHARS);
     let sent = file_name(&GifName::new("chat").unwrap()).unwrap();
     assert_eq!(sent.as_str(), "chat.gif");
+}
+
+/// F274: a GIF of a sub-folder of the drop folder is sent under the name of
+/// its file, the sub-folder left out (a file name holds no `/`).
+#[test]
+fn a_gif_of_a_sub_folder_is_sent_under_its_file_name() {
+    let sent = |text: &str| file_name(&GifName::new(text).unwrap()).unwrap();
+    assert_eq!(sent("memes/chat-qui-danse").as_str(), "chat-qui-danse.gif");
+    assert_eq!(sent("a/b/c").as_str(), "c.gif");
+    assert_eq!(sent("memes/").as_str(), "GIF.gif");
 }
 
 fn hash_of(text: &str) -> BlobHash {
@@ -138,7 +148,8 @@ fn names_and_sends<S: Counts>(store: &S) -> Vec<(String, u64)> {
 }
 
 /// Sent twice under two names: one entry, first name, two sends. Removed
-/// then sent: stays out. Imported: back, its count kept.
+/// then sent, or dropped in the folder: stays out. Imported: back, its
+/// count kept.
 fn one_entry_per_content<S: Counts>(mut store: S) {
     store.admit_gif(&entry("chat", "a")).unwrap();
     store.admit_gif(&entry("autre nom", "a")).unwrap();
@@ -151,11 +162,21 @@ fn one_entry_per_content<S: Counts>(mut store: S) {
         store.counts().is_empty(),
         "a removed GIF does not come back alone"
     );
-    store.import_gif(&entry("revenu", "a")).unwrap();
+    store
+        .import_gif(&entry("déposé", "a"), Removed::StaysOut)
+        .unwrap();
+    assert!(store.counts().is_empty(), "nor from the drop folder (F274)");
+    store
+        .import_gif(&entry("revenu", "a"), Removed::Revive)
+        .unwrap();
     assert_eq!(names_and_sends(&store), [("revenu".to_owned(), 2)]);
-    store.import_gif(&entry("ignoré", "a")).unwrap();
+    store
+        .import_gif(&entry("ignoré", "a"), Removed::Revive)
+        .unwrap();
     assert_eq!(names_and_sends(&store), [("revenu".to_owned(), 2)]);
-    store.import_gif(&entry("importé", "b")).unwrap();
+    store
+        .import_gif(&entry("importé", "b"), Removed::Revive)
+        .unwrap();
     let renamed = GifName::new("renommé").unwrap();
     let new = store.counts()[1].1.clone();
     assert_eq!(store.rename_gif(&new, &renamed).unwrap(), Presence::Found);
