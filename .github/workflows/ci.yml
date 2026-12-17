@@ -1,12 +1,16 @@
 # Continuous integration: formatting, clippy and tests on every push to `main`
-# and on every pull request. Also called by `release.yml` before any
-# publication (`workflow_call`), so that a tag never publishes a commit
-# that fails the tests.
+# that changes something other than documentation, and on every pull request.
+# Also called by `release.yml` before any publication (`workflow_call`), so
+# that a tag never publishes a commit that fails the tests.
 name: CI
 
 on:
   push:
     branches: [main]
+    # A push of documentation alone builds nothing: no run.
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   pull_request:
   workflow_call:
 
