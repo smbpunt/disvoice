@@ -10,7 +10,7 @@ mod support;
 use common::{Client, config, start_server};
 use disvoice_protocol::{
     ErrorCode, FileLimits, FilePolicy, FileToken, GifLibraryState, PROTOCOL_VERSION, RequestId,
-    Retention, ServerMessage, StorageAlert,
+    Retention, ServerMessage, StorageAlert, Welcome,
 };
 use raw_common::{Raw, Received};
 
@@ -21,13 +21,14 @@ async fn welcome(raw: &mut Raw, client: &Client, nickname: &str) -> (FileToken, 
         panic!("welcome expected, connection closed");
     };
     match *message {
-        ServerMessage::Welcome { file_token, .. } => (file_token, *message),
+        ServerMessage::Welcome(welcome) => (welcome.file_token, ServerMessage::Welcome(welcome)),
         other => panic!("welcome expected, got {other:?}"),
     }
 }
 
 /// A client speaking version 5 or 6 (0.6.0-beta.1 and beta.2) receives
-/// `unsupported_version` with version 7, then the connection closes.
+/// `unsupported_version` with the version of the server, then the
+/// connection closes.
 #[tokio::test]
 async fn older_clients_are_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -39,7 +40,8 @@ async fn older_clients_are_refused() {
             unreachable!()
         };
         assert_eq!(request_id, Some(RequestId(1)));
-        assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 7 });
+        let server_version = PROTOCOL_VERSION;
+        assert_eq!(error, ErrorCode::UnsupportedVersion { server_version });
         assert!(matches!(raw.receive().await, Received::Closed));
     }
     server.shutdown().await;
@@ -61,9 +63,9 @@ async fn welcome_carries_a_token_and_the_defaults() {
     let mut second = Raw::open(server.local_addr()).await;
     let (token_b, _) = welcome(&mut second, &bob, "bob").await;
     assert_ne!(token_a, token_b);
-    let ServerMessage::Welcome {
+    let ServerMessage::Welcome(Welcome {
         server: snapshot, ..
-    } = message
+    }) = message
     else {
         unreachable!()
     };

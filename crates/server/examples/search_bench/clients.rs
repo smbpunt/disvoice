@@ -133,7 +133,8 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::CleanupPlan { .. }
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
-        | ServerMessage::StorageAlert { .. } => Seen::Other,
+        | ServerMessage::StorageAlert { .. }
+        | ServerMessage::Profile(_) => Seen::Other,
     }
 }
 

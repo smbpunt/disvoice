@@ -14,9 +14,10 @@ use std::sync::Arc;
 use disvoice_protocol::{
     Attachment, Bitrate, ChannelAudience, ChannelFormatting, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, FileId, FileKind, FileLimits, FileName, FilePolicy, FileSize,
-    FileToken, GifLibraryState, HistoryMode, HistoryState, ImageFormat, MentionSet, MessageContent,
-    MessageId, Nickname, OnlineUser, PinState, PixelSize, Position, Retention, Role, ServerAccess,
-    ServerMessage, ServerName, ServerSnapshot, StorageAlert, Timestamp, UserId, VideoBitrate,
+    FileToken, GifLibraryState, HistoryMode, HistoryState, ImageFormat, MemberCount, MentionSet,
+    MessageContent, MessageId, Nickname, OnlineUser, PinState, PixelSize, Position,
+    ProfileFeatures, Retention, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    Status, StorageAlert, Timestamp, UserId, VideoBitrate,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -248,6 +249,7 @@ fn message(channel: ChannelId, index: u64, file: FileId, gif: bool) -> Option<Ch
         channel_id: channel,
         author_id: UserId::new(2).ok()?,
         author_nickname: Nickname::new("bob").ok()?,
+        author_avatar: None,
         content: MessageContent::new(None, vec![attachment]).ok()?,
         created_at: Timestamp(1_795_784_709_000 + i64::try_from(index).ok()? * 60_000),
         edited_at: None,
@@ -280,6 +282,8 @@ fn welcome() -> Option<Welcome> {
             file_limits: FileLimits::default(),
             gif_library: GifLibraryState::default(),
             storage_alert: StorageAlert::None,
+            member_count: MemberCount::new(1).ok()?,
+            profile_features: ProfileFeatures::default(),
             shares: Vec::new(),
             name: ServerName::new("mesure").ok()?,
             access: ServerAccess::Public,
@@ -290,6 +294,8 @@ fn welcome() -> Option<Welcome> {
                 user_id: me,
                 nickname: Nickname::new("alice").ok()?,
                 role: Role::Member,
+                status: Status::Online,
+                avatar: None,
             }],
             voice_states: Vec::new(),
             unread: Vec::new(),

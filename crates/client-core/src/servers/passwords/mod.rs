@@ -37,7 +37,7 @@ fn password_event<'a>(
         )
         .then_some(PasswordEvent::Refused),
         LinkEvent::Message(message) => {
-            if let ServerMessage::ServerAccessChanged { access } = message {
+            if let ServerMessage::ServerAccessChanged { access } = &**message {
                 Some(PasswordEvent::AccessChanged(*access))
             } else {
                 None

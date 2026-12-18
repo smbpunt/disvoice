@@ -115,7 +115,10 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::UnknownUpload
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
-        | ErrorCode::NotAGif => "Request refused by the server",
+        | ErrorCode::NotAGif
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage => "Request refused by the server",
     };
     text.to_owned()
 }
@@ -127,7 +130,7 @@ fn request_error(error: &RequestError, zone: TimeZoneChoice) -> String {
             "Not connected to the server".to_owned()
         }
         RequestError::Interrupted => "Connection lost before the answer".to_owned(),
-        RequestError::Reserved => "Not available here".to_owned(),
+        RequestError::Reserved | RequestError::Inconsistent => "Not available here".to_owned(),
         RequestError::Rejected(code) => refusal(code, zone),
     }
 }

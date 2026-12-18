@@ -11,7 +11,7 @@ use std::time::Duration;
 use disvoice_client_core::Identity;
 use disvoice_protocol::{
     Challenge, ClientFrame, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage,
-    Signature,
+    Signature, Status,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -99,6 +99,7 @@ impl Raw {
             nickname: Nickname::new(nickname).expect("valid nickname"),
             password: None,
             signature,
+            status: Status::Online,
         };
         self.send(1, message).await;
     }

@@ -331,6 +331,8 @@ fn the_voice_volume_holds_without_the_voice_roster() {
                 user_id: dave,
                 nickname: Nickname::new("Dave").expect("pseudo"),
                 role: Role::Member,
+                status: disvoice_protocol::Status::Online,
+                avatar: None,
             },
         },
     );

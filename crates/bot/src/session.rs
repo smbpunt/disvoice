@@ -223,15 +223,16 @@ impl Session {
                 .iter()
                 .skip(seen)
                 .find_map(|event| match &event.kind {
-                    ServerEventKind::Message(ServerMessage::MessageCreated { message })
-                        if message.author_id == me
+                    ServerEventKind::Message(message) => {
+                        let ServerMessage::MessageCreated { message } = &**message else {
+                            return None;
+                        };
+                        let echo = message.author_id == me
                             && message.channel_id == self.channel
-                            && message.content.body() == Some(body) =>
-                    {
-                        Some(message.id)
+                            && message.content.body() == Some(body);
+                        echo.then_some(message.id)
                     }
-                    ServerEventKind::Message(_)
-                    | ServerEventKind::Status(_)
+                    ServerEventKind::Status(_)
                     | ServerEventKind::Synchronized
                     | ServerEventKind::Voice(_) => None,
                 });

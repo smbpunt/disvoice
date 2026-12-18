@@ -21,6 +21,7 @@ pub(super) fn report() -> StorageReport {
         database_bytes: 3 * MIB,
         files_bytes: 1_503_238_554,
         gif_library_bytes: 20 * MIB,
+        avatars_bytes: 0,
         disk_free_bytes: 10 * 1024 * MIB,
         disk_total_bytes: 100 * 1024 * MIB,
         limits: StorageLimits {

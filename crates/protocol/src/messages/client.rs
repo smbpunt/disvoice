@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::messages::file_requests::FileRequest;
+use crate::messages::profile_requests::ProfileRequest;
 use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::config::{ConfigText, DeletionPolicy};
@@ -12,6 +13,7 @@ use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{
     ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Role, SpeakingState,
 };
+use crate::types::profile::Status;
 use crate::types::share::{ShareAudio, SharePolicy, ShareSource};
 use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, SearchQuery, ServerName,
@@ -33,13 +35,16 @@ pub enum ClientMessage {
         protocol_version: u32,
         /// Public key of the identity (F02).
         public_key: PublicKey,
-        /// Requested nickname (unique on the server, F04).
+        /// Requested nickname (unique on the server, F04): only used at
+        /// the first connection of the identity (F279).
         nickname: Nickname,
         /// Server password; `null` or absent for a public server.
         #[serde(default)]
         password: Option<ServerPassword>,
         /// Ed25519 signature of `auth_payload(challenge)`.
         signature: Signature,
+        /// Status of the session from its opening (F287).
+        status: Status,
     },
     /// Entry of the first-start admin token (F42).
     RedeemAdminToken {
@@ -384,4 +389,10 @@ pub enum ClientMessage {
     /// `type` like the others.
     #[serde(untagged)]
     Files(FileRequest),
+
+    // --- Protocol 8: nickname, status, profile (F277 to F309) ---
+    /// Requests of protocol 8, in their own module; in JSON, tagged by
+    /// `type` like the others.
+    #[serde(untagged)]
+    Profile(ProfileRequest),
 }

@@ -148,7 +148,8 @@ impl ServerManager {
         file: UploadSpec,
     ) -> Result<PendingUpload, RequestError> {
         let entry = self.servers.get(&id).ok_or(RequestError::UnknownServer)?;
-        let message = ClientMessage::Files(FileRequest::BeginUpload(BeginUpload { target, file }));
+        let request = BeginUpload::new(target, file).map_err(|_| RequestError::Inconsistent)?;
+        let message = ClientMessage::Files(FileRequest::BeginUpload(request));
         let (reply, answer) = oneshot::channel();
         if !entry.link.send(LinkCommand::BeginUpload { message, reply }) {
             return Err(RequestError::NotConnected);
@@ -185,7 +186,8 @@ mod tests {
 
     /// A grant nobody awaits any more is cancelled at once: ten dropped
     /// requests leave no upload pending on a real server (more than ten
-    /// would be refused).
+    /// would be refused). A file announced as a profile picture is not sent
+    /// at all: a local error, not a refusal of the server.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_grant_nobody_awaits_is_cancelled() {
         let data = tempfile::tempdir().unwrap();
@@ -204,6 +206,8 @@ mod tests {
             .next()
             .map(|(id, at)| (id, at.clone()))
             .unwrap();
+        let inconsistent = manager.begin_upload(id, UploadTarget::Avatar, live::spec());
+        assert!(matches!(inconsistent, Err(RequestError::Inconsistent)));
         for _ in 0..10 {
             drop(manager.begin_upload(id, live::target(channel), live::spec()));
         }

@@ -148,7 +148,9 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. } => {}
+            | ServerMessage::CleanupApplied { .. }
+            // Protocol 8 (profile): not followed yet (T103 to T114).
+            | ServerMessage::Profile(_) => {}
             ServerMessage::StorageAlert { alert } => self.storage_alert = *alert,
             ServerMessage::HistoryReset { channel_id } => self.chat_mut(*channel_id).reset_window(),
             // The reason (F136) does not change the presence (sounds: T37).

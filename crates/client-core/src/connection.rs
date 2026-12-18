@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     AdminToken, ClientFrame, ClientMessage, ErrorCode, FileToken, MAX_FRAME_BYTES, Nickname,
-    PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot, UserId,
+    PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot, Status,
+    UserId,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::ServerName;
@@ -266,19 +267,17 @@ async fn authenticate(
             nickname: request.nickname.clone(),
             password: request.password.clone(),
             signature: identity.sign_challenge(&challenge),
+            // Provisional (T101): the chosen status comes with T103 and T109.
+            status: Status::Online,
         })
         .await?;
     match channel.receive().await? {
-        ServerMessage::Welcome {
-            user_id,
-            role,
-            server,
-            file_token,
-        } => Ok(Welcome {
-            user_id,
-            role,
-            server,
-            file_token,
+        // Provisional (T101): the nickname of the server is kept by T105.
+        ServerMessage::Welcome(welcome) => Ok(Welcome {
+            user_id: welcome.user_id,
+            role: welcome.role,
+            server: welcome.server,
+            file_token: welcome.file_token,
         }),
         ServerMessage::Error { error, .. } => Err(ConnectError::Rejected(error)),
         // Only `welcome` or `error` can answer `auth`.

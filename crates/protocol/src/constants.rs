@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -177,3 +177,25 @@ pub const DEFAULT_STORAGE_ALERT_PERCENT: u64 = 80;
 
 /// Largest age of a cleanup by age, in days (10 years).
 pub const MAX_CLEANUP_DAYS: u64 = 3_650;
+
+/// Maximum length of a tagline, in characters (F293).
+pub const MAX_TAGLINE_CHARS: usize = 100;
+
+/// Maximum number of links of a profile (F294).
+pub const MAX_PROFILE_LINKS: usize = 5;
+
+/// Maximum length of the handle of a profile link, in characters (F294).
+pub const MAX_LINK_HANDLE_CHARS: usize = 64;
+
+/// Maximum size of a profile picture, in bytes (256 KiB, F298).
+pub const MAX_AVATAR_BYTES: u64 = 256 * 1024;
+
+/// Maximum side of a profile picture, in pixels (F298): it is square.
+pub const MAX_AVATAR_PIXELS: u64 = 256;
+
+/// Maximum length of a profile picture identifier, in characters.
+pub const MAX_AVATAR_ID_CHARS: usize = 128;
+
+/// Maximum number of mention spans of a message (F281): beyond it, the
+/// rest of the text has no span.
+pub const MAX_MENTION_SPANS: usize = 100;

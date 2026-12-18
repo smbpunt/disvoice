@@ -32,9 +32,9 @@ fn only_a_password_refusal_forgets_it() {
 /// from this client.
 #[test]
 fn access_changes_and_own_changes_are_followed() {
-    let public = LinkEvent::Message(ServerMessage::ServerAccessChanged {
+    let public = LinkEvent::Message(Box::new(ServerMessage::ServerAccessChanged {
         access: ServerAccess::Public,
-    });
+    }));
     assert!(
         password_event(&public, None) == Some(PasswordEvent::AccessChanged(ServerAccess::Public))
     );
@@ -230,7 +230,8 @@ async fn a_refusal_survives_an_interrupted_read() {
 fn access_changed(kind: &ServerEventKind, expected: ServerAccess) -> bool {
     matches!(
         kind,
-        ServerEventKind::Message(ServerMessage::ServerAccessChanged { access }) if *access == expected
+        ServerEventKind::Message(message)
+            if matches!(**message, ServerMessage::ServerAccessChanged { access } if access == expected)
     )
 }
 

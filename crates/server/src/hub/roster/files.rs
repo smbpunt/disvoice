@@ -114,6 +114,8 @@ mod tests {
             user_id,
             nickname: Nickname::new(format!("user{id}")).unwrap(),
             role: Role::Member,
+            status: disvoice_protocol::Status::Online,
+            avatar: None,
         };
         let (outbox, receiver) = mpsc::channel(8);
         let session = OnlineSession::new(user, HistoryFloor::new(0));

@@ -5,8 +5,8 @@
 //! module assembles and notifies.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
-    ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
+    ChannelId, ChannelInfo, ErrorCode, MemberCount, OnlineUser, Role, ServerMessage,
+    ServerSnapshot, ShareInfo, ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
 };
 
 use crate::hub::{LayoutRevision, OnlineSession};
@@ -41,6 +41,8 @@ pub(crate) async fn snapshot_for(
         shares: voice.shares,
         unread,
         alert: crate::files::current_alert(context),
+        // Provisional (T101): T102 counts the identities.
+        member_count: MemberCount::new(1).map_err(internal)?,
     };
     Ok(server_info::snapshot(viewer, view))
 }
@@ -271,6 +273,8 @@ mod tests {
             user_id: UserId::new(id).unwrap(),
             nickname: Nickname::new(format!("u{id}")).unwrap(),
             role,
+            status: disvoice_protocol::Status::Online,
+            avatar: None,
         };
         OnlineSession::new(user, HistoryFloor::default())
     }

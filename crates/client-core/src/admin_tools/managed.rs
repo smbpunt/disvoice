@@ -153,9 +153,10 @@ impl<'a> ManagerLink<'a> {
         match error {
             RequestError::Rejected(code) => LinkError::Rejected(code),
             RequestError::Interrupted => LinkError::Interrupted,
-            RequestError::NotConnected | RequestError::StillRunning | RequestError::Reserved => {
-                LinkError::Unavailable(self.status())
-            }
+            RequestError::NotConnected
+            | RequestError::StillRunning
+            | RequestError::Reserved
+            | RequestError::Inconsistent => LinkError::Unavailable(self.status()),
             RequestError::UnknownServer => {
                 LinkError::Unavailable(ConnectionStatus::Stopped(StopReason::Removed))
             }

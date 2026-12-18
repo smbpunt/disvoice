@@ -12,7 +12,7 @@ use disvoice_protocol::{
     BeginUpload, ChannelId, ChatMessage, ClientMessage, ErrorCode, FileId, FileIds, FileName,
     FileRequest, FileSize, FileToken, ImageFormat, MessageBody, MessageId, OutgoingContent,
     PROTOCOL_VERSION, PixelSize, ServerMessage, ServerSnapshot, ThumbnailSize, UploadContent,
-    UploadId, UploadIds, UploadSpec, UploadTarget, UserId,
+    UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -39,12 +39,12 @@ impl Session {
         let Received::Message(message) = raw.receive().await else {
             panic!("welcome expected, connection closed");
         };
-        let ServerMessage::Welcome {
+        let ServerMessage::Welcome(Welcome {
             user_id,
             server,
             file_token,
             ..
-        } = *message
+        }) = *message
         else {
             panic!("welcome expected, got {message:?}");
         };
@@ -112,7 +112,7 @@ impl Session {
         file: UploadSpec,
     ) -> Result<UploadId, ErrorCode> {
         let target = UploadTarget::Channel { channel_id };
-        let request = FileRequest::BeginUpload(BeginUpload { target, file });
+        let request = FileRequest::BeginUpload(BeginUpload::new(target, file).unwrap());
         let id = self.next_request + 1;
         self.ask(ClientMessage::Files(request)).await.0?;
         let ready = self

@@ -2,12 +2,14 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::avatar::AvatarId;
 use crate::types::chat::{PinState, Reply};
 use crate::types::content::MessageContent;
 use crate::types::files::{FileLimits, FilePolicy};
 use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::mention::MentionSet;
+use crate::types::profile::{MemberCount, ProfileFeatures, Status};
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
 use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
@@ -146,7 +148,8 @@ pub struct ChannelInfo {
     pub keep_messages: Retention,
 }
 
-/// User currently connected to the server.
+/// User currently connected to the server and visible to the session
+/// (F286).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OnlineUser {
     /// Identifiant.
@@ -155,6 +158,11 @@ pub struct OnlineUser {
     pub nickname: Nickname,
     /// Role.
     pub role: Role,
+    /// Status shown to the session; `invisible` only about itself (F285).
+    pub status: Status,
+    /// Profile picture; `null`: none (F300).
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub avatar: Option<AvatarId>,
 }
 
 /// Presence of a user in a voice channel (F12).
@@ -202,7 +210,7 @@ pub struct ServerSnapshot {
     pub categories: Vec<CategoryInfo>,
     /// Channels, sorted by category then position.
     pub channels: Vec<ChannelInfo>,
-    /// Connected users, oneself included.
+    /// Connected users visible to the session, oneself included (F286).
     pub users: Vec<OnlineUser>,
     /// Presences in voice channels.
     pub voice_states: Vec<VoiceState>,
@@ -218,6 +226,10 @@ pub struct ServerSnapshot {
     pub gif_library: GifLibraryState,
     /// Storage alert (F260); always `none` for a member.
     pub storage_alert: StorageAlert,
+    /// Identities that connected at least once, banned included (F314).
+    pub member_count: MemberCount,
+    /// Parts of the profile enabled by the server (F312).
+    pub profile_features: ProfileFeatures,
 }
 
 /// Chat message (F30, F31, F33).
@@ -231,8 +243,12 @@ pub struct ChatMessage {
     pub author_id: UserId,
     /// Nickname of the author at display time.
     pub author_nickname: Nickname,
-    /// Plain text and files: in JSON, the fields `body` (text or `null`)
-    /// and `attachments` (F30, F234).
+    /// Profile picture of the author; `null`: none (F300).
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub author_avatar: Option<AvatarId>,
+    /// Plain text, files and mention spans: in JSON, the fields `body`
+    /// (text or `null`), `attachments` and `mention_spans` (F30, F234,
+    /// F281).
     #[serde(flatten)]
     pub content: MessageContent,
     /// Date and time of sending.

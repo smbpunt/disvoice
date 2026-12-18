@@ -150,4 +150,16 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 
 ## V1.7 — en cours de route
 
-Rien encore.
+### T101 — protocole 8
+
+- Deux liens sont un doublon s'ils ont le même site et le même identifiant, casse ASCII ignorée.
+- `MemberCount` (0 à 2³²−1) sert à `member_count` et à `message_count` ; le « au moins 1 » n'est pas tenu par le type.
+- `status_changed.status` et `OnlineUser.status` gardent le type `Status` à quatre valeurs, comme dans le protocole prévu : « jamais `invisible` pour un autre » est tenu par la fonction de visibilité de T106, pas par le type.
+- `ProfileRequest` et `ProfileEvent` sont des `enum` imbriquées dans `ClientMessage` et `ServerMessage`, et `welcome` porte une struct `Welcome`, pour garder les fichiers sous 400 lignes. Le JSON reste plat.
+- Un champ nouveau qui peut valoir `null` doit être présent sur le fil (`tagline` de `set_tagline`, `avatar`, `author_avatar`, `Profile.status`, `Profile.tagline`).
+- Les plages de mention vivent dans `MessageContent` et `QuotedContent` : début de 0 à 1 998, longueur de 2 à 2 000, en points de code ; plage hors du texte, non triée, recouvrante ou en double refusée à la construction.
+- `BeginUpload::new` refuse une cible `avatar` sans contenu de photo, et l'inverse ; côté client, ce refus local est `RequestError::Inconsistent`, pas un refus du serveur.
+- Un `auth` d'une autre version, illisible en version 8, reçoit `unsupported_version` ; il passe par le blocage d'adresse et compte comme un essai raté.
+- L'accroche refuse aussi U+2028 à U+202E et U+2066 à U+2069 (séparateurs de ligne, contrôles bidi), par la règle des noms de fichiers. Le pseudo les accepte toujours : hors V1.7.
+- `ServerEventKind::Message` et `LinkEvent::Message` portent un `Box<ServerMessage>` (320 octets, refusé par `clippy`).
+- **Taille du pire message** (2 000 caractères de 4 octets, 100 plages, 5 images, 50 mentionnés, citation du même genre) : `message_created` 64 566 octets, `history` à un message et 5 réactions 65 187 octets, pour `MAX_FRAME_BYTES` 65 536. Il dépasse seul `MAX_PAGE_BYTES` (49 152) : la page part quand même, avec ce seul message. T104 en tient compte.

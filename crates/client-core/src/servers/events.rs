@@ -39,8 +39,9 @@ pub enum ServerEventKind {
     /// Connection (or reconnection) established: the server state has just been
     /// rebuilt from `welcome` (see `ServerManager::state`).
     Synchronized,
-    /// Server message, already applied to its state (chat, presence...).
-    Message(ServerMessage),
+    /// Server message, already applied to its state (chat, presence...);
+    /// boxed: a message is much larger than the other kinds.
+    Message(Box<ServerMessage>),
     /// The voice transport of this server changes state.
     Voice(VoiceStatus),
 }
@@ -85,6 +86,10 @@ pub enum RequestError {
     /// through its dedicated methods.
     #[error("message handled by the manager")]
     Reserved,
+    /// The request is inconsistent and was not sent (a profile picture
+    /// announced for another target, or the reverse).
+    #[error("inconsistent request, not sent")]
+    Inconsistent,
     /// The server refused the request.
     #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),

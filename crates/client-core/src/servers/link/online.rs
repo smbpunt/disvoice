@@ -186,7 +186,7 @@ impl Online<'_> {
                 if let ServerMessage::ServerAccessChanged { access } = &message {
                     self.link.follow_access(*access);
                 }
-                self.link.emit(LinkEvent::Message(message));
+                self.link.emit(LinkEvent::Message(Box::new(message)));
                 Ok(())
             }
         }

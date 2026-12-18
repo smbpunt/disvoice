@@ -42,6 +42,7 @@ fn message(id: u64, body: &str) -> ChatMessage {
         channel_id: ChannelId::new(1).unwrap(),
         author_id: UserId::new(1).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
+        author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new(body).unwrap()),
         created_at: Timestamp(0),
         edited_at: None,

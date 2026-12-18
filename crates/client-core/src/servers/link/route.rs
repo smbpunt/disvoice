@@ -2,7 +2,7 @@
 //! session, response to a request, WebRTC signalling or event.
 
 use disvoice_protocol::{
-    DisconnectReason, ErrorCode, MediaSession, RequestId, ServerMessage, UploadId,
+    DisconnectReason, ErrorCode, MediaSession, ProfileEvent, RequestId, ServerMessage, UploadId,
 };
 
 /// What a server message asks of the connection.
@@ -47,6 +47,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             Route::Reply(report.request_id)
         }
         ServerMessage::Gifs(page) => Route::Reply(page.request_id),
+        ServerMessage::Profile(ProfileEvent::Profile { request_id, .. }) => {
+            Route::Reply(*request_id)
+        }
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -85,6 +88,16 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::GifLibraryChanged { .. }
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
+        // Protocol 8 broadcasts.
+        | ServerMessage::Profile(
+            ProfileEvent::NicknameChanged { .. }
+            | ProfileEvent::StatusChanged { .. }
+            | ProfileEvent::ProfileChanged { .. }
+            | ProfileEvent::ProfileModerated { .. }
+            | ProfileEvent::AvatarChanged { .. }
+            | ProfileEvent::ProfileFeaturesChanged { .. }
+            | ProfileEvent::MemberCountChanged { .. },
+        )
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

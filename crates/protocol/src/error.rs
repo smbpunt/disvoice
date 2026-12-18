@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::avatar::AvatarSize;
 use crate::types::binary::ConfigRevision;
 use crate::types::files::MaxFileSize;
 use crate::types::storage::QuotaScope;
@@ -128,7 +129,9 @@ pub enum ErrorCode {
     WrongPassword,
     /// Protected server and no password provided (F66).
     PasswordRequired,
-    /// Nickname already bound to another identity (F04).
+    /// Nickname already bound to another identity, ignoring case (F04):
+    /// at the first connection of an identity, or to `set_nickname`
+    /// without closing the session (F278).
     NicknameTaken,
     /// The identity is banned (F41).
     Banned {
@@ -210,6 +213,15 @@ pub enum ErrorCode {
     /// The total quota is set by an environment variable of the server:
     /// `set_storage_limits` cannot change it (F271).
     TotalQuotaLocked,
+    /// The targeted part of the profile is disabled by the server (F312).
+    ProfilePartDisabled,
+    /// Profile picture above 256 KiB (F298).
+    AvatarTooLarge {
+        /// Maximum size of a profile picture.
+        max_bytes: AvatarSize,
+    },
+    /// The received file is neither a PNG, nor a JPEG, nor a WebP (F298).
+    NotAnImage,
     /// Internal server error.
     Internal,
 }

@@ -89,6 +89,8 @@ impl AppModel {
             M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
             M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
             M::CleanupApplied { .. } | M::StorageAlert { .. } => Vec::new(),
+            // Protocol 8 (profile): not followed yet (T103 to T114).
+            M::Profile(_) => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

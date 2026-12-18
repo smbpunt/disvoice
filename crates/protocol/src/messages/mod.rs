@@ -4,8 +4,11 @@ pub(crate) mod client;
 pub(crate) mod file_requests;
 pub(crate) mod frame;
 pub(crate) mod gifs;
+pub(crate) mod profile_events;
+pub(crate) mod profile_requests;
 pub(crate) mod server;
 pub(crate) mod storage;
+pub(crate) mod welcome;
 
 #[cfg(test)]
 mod tests;
@@ -21,3 +24,6 @@ mod tests_v5;
 
 #[cfg(test)]
 mod tests_v6;
+
+#[cfg(test)]
+mod tests_v8;

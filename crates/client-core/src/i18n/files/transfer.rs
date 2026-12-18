@@ -180,6 +180,9 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
         | ErrorCode::TotalQuotaLocked
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage
         | ErrorCode::Internal => {
             return match lang {
                 Lang::Fr => format!("refusé par le serveur ({})", code_name(code)),

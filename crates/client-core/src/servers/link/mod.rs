@@ -91,7 +91,7 @@ pub(crate) enum LinkEvent {
         #[cfg(feature = "share")]
         local_ip: Option<std::net::IpAddr>,
     },
-    Message(ServerMessage),
+    Message(Box<ServerMessage>),
     Voice(VoiceStatus),
     /// This client's `set_server_password` accepted (F133): the connection
     /// now sends this password (`None`: public server).

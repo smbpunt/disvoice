@@ -124,6 +124,7 @@ pub(super) fn figures(files_bytes: u64) -> ServerMessage {
         database_bytes: 12 << 20,
         files_bytes,
         gif_library_bytes: 3 << 20,
+        avatars_bytes: 0,
         disk_free_bytes: 100 * GIB,
         disk_total_bytes: 500 * GIB,
         limits: StorageLimits {

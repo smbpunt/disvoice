@@ -195,22 +195,26 @@ fn message_content_needs_text_or_a_file() {
 #[test]
 fn upload_spec_thumbnail_iff_image() {
     let image = json!({"type": "image", "format": "webp", "width": 10, "height": 20});
-    let spec = |kind: serde_json::Value, thumbnail: serde_json::Value| json!({"name": "a.webp", "size": 100, "kind": kind, "thumbnail_size": thumbnail});
-    let parsed: UploadSpec = serde_json::from_value(spec(image.clone(), json!(50))).unwrap();
+    let spec = |kind: serde_json::Value, thumbnail: serde_json::Value| json!({"target": {"kind": "channel", "channel_id": 2}, "file": {"name": "a.webp", "size": 100, "kind": kind, "thumbnail_size": thumbnail}});
+    let parsed: BeginUpload = serde_json::from_value(spec(image.clone(), json!(50))).unwrap();
     assert_eq!(
-        parsed.content.thumbnail_size().map(|size| size.get()),
+        parsed
+            .file()
+            .content
+            .thumbnail_size()
+            .map(|size| size.get()),
         Some(50)
     );
-    assert!(rejects::<UploadSpec>(spec(image, json!(null))));
-    assert!(rejects::<UploadSpec>(spec(
+    assert!(rejects::<BeginUpload>(spec(image, json!(null))));
+    assert!(rejects::<BeginUpload>(spec(
         json!({"type": "file"}),
         json!(50)
     )));
-    let file: UploadSpec =
+    let file: BeginUpload =
         serde_json::from_value(spec(json!({"type": "file"}), json!(null))).unwrap();
-    assert_eq!(file.content, UploadContent::File);
+    assert_eq!(file.file().content, UploadContent::File);
     let unknown = json!({"type": "image", "format": "bmp", "width": 1, "height": 1});
-    assert!(rejects::<UploadSpec>(spec(unknown, json!(1))));
+    assert!(rejects::<BeginUpload>(spec(unknown, json!(1))));
 }
 
 #[test]

@@ -205,7 +205,7 @@ impl AttachmentWriter for MemoryStore {
                 attachment: attachment_of(file, &upload),
                 blob,
                 thumbnail: match upload.spec.content {
-                    UploadContent::File => None,
+                    UploadContent::File | UploadContent::Avatar { .. } => None,
                     UploadContent::Image { .. } => upload.thumbnail.clone(),
                 },
             });

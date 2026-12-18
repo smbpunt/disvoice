@@ -60,7 +60,7 @@ pub async fn begin(
     target: UploadTarget,
     file: UploadSpec,
 ) -> Result<UploadId, ErrorCode> {
-    let request = FileRequest::BeginUpload(BeginUpload { target, file });
+    let request = FileRequest::BeginUpload(BeginUpload::new(target, file).unwrap());
     session.ask(ClientMessage::Files(request)).await.0?;
     let ready = session
         .wait_for(|message| matches!(message, ServerMessage::UploadReady { .. }))

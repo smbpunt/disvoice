@@ -1,23 +1,77 @@
 //! Fields of the upload, storage and cleanup messages (F233, F255 to
-//! F258).
+//! F258, F298).
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::ValidationError;
 use crate::types::config::DeletionPolicy;
 use crate::types::storage::{
     ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, QuotaSource, StorageLimits,
     StoredFile,
 };
-use crate::types::upload::{UploadSpec, UploadTarget};
+use crate::types::upload::{RawUploadSpec, UploadContent, UploadSpec, UploadTarget};
 use crate::types::values::RequestId;
 
-/// `begin_upload`: asks to send a file; answer `upload_ready`.
+/// `begin_upload`: asks to send a file; answer `upload_ready`. A profile
+/// picture is announced for the target `avatar` and only for it.
+///
+/// In JSON: `{"target":{…},"file":{…}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawBeginUpload", into = "RawBeginUpload")]
 pub struct BeginUpload {
+    target: UploadTarget,
+    file: UploadSpec,
+}
+
+#[derive(Serialize, Deserialize)]
+struct RawBeginUpload {
+    target: UploadTarget,
+    file: RawUploadSpec,
+}
+
+impl BeginUpload {
+    /// Validates and builds the request: the target is `avatar` if and only
+    /// if the file is a profile picture.
+    pub fn new(target: UploadTarget, file: UploadSpec) -> Result<Self, ValidationError> {
+        let avatar_target = matches!(target, UploadTarget::Avatar);
+        let avatar_file = matches!(file.content, UploadContent::Avatar { .. });
+        if avatar_target != avatar_file {
+            return Err(ValidationError::Inconsistent { field: "target" });
+        }
+        Ok(Self { target, file })
+    }
+
     /// What the upload will become.
-    pub target: UploadTarget,
+    pub fn target(&self) -> UploadTarget {
+        self.target
+    }
+
     /// Announced file.
-    pub file: UploadSpec,
+    pub fn file(&self) -> &UploadSpec {
+        &self.file
+    }
+
+    /// Target and file.
+    pub fn into_parts(self) -> (UploadTarget, UploadSpec) {
+        (self.target, self.file)
+    }
+}
+
+impl TryFrom<RawBeginUpload> for BeginUpload {
+    type Error = ValidationError;
+    fn try_from(raw: RawBeginUpload) -> Result<Self, Self::Error> {
+        let file = UploadSpec::from_raw(raw.target, raw.file)?;
+        Self::new(raw.target, file)
+    }
+}
+
+impl From<BeginUpload> for RawBeginUpload {
+    fn from(request: BeginUpload) -> Self {
+        Self {
+            target: request.target,
+            file: request.file.into(),
+        }
+    }
 }
 
 /// `apply_cleanup`: performs a cleanup; answer `cleanup_applied`.
@@ -54,6 +108,8 @@ pub struct StorageReport {
     pub files_bytes: u64,
     /// Size of the GIF library on the disk, in bytes.
     pub gif_library_bytes: u64,
+    /// Size of the profile pictures on the disk, in bytes (F299).
+    pub avatars_bytes: u64,
     /// Free space on the disk of the data folder, in bytes.
     pub disk_free_bytes: u64,
     /// Total space of this disk, in bytes.

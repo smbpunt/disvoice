@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **7** (`PROTOCOL_VERSION`, V1.6). La version **8** (V1.7 : profil, statut, photo) est décrite dans « V1.7 — prévu (protocole 8) » et n'est pas encore dans le code. Un client en version 6 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **8** (`PROTOCOL_VERSION`, V1.7). Les types, messages et erreurs de la version 8 (profil, statut, photo) sont décrits dans « V1.7 — prévu (protocole 8) » et sont dans `crates/protocol` ; le serveur ne les sert pas encore tous (« Ordre de livraison »). Un client en version 7 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -764,7 +764,7 @@ Pendant l'authentification, toute erreur est suivie de la fermeture de la connex
 
 ## V1.7 — prévu (protocole 8)
 
-Ce qui suit n'est pas encore dans le code : c'est la cible de la V1.7 (F277 à F314), livrée par T101 pour `crates/protocol`, puis par les tâches du serveur et du client de [PLAN.md](PLAN.md). `PROTOCOL_VERSION` passe à **8** ; un client en version 7 reçoit `unsupported_version`. Tous les champs ajoutés sont obligatoires : aucune compatibilité n'est gardée. La dernière tâche de la V1.7 fond cette section dans le corps du document.
+Ce qui suit est la cible de la V1.7 (F277 à F314), livrée par T101 pour `crates/protocol`, puis par les tâches du serveur et du client de [PLAN.md](PLAN.md) (« Ordre de livraison »). `PROTOCOL_VERSION` passe à **8** ; un client en version 7 reçoit `unsupported_version`. Tous les champs ajoutés sont obligatoires : aucune compatibilité n'est gardée. La dernière tâche de la V1.7 fond cette section dans le corps du document.
 
 Deux règles traversent toute la section :
 
@@ -776,7 +776,7 @@ Deux règles traversent toute la section :
 | Type | JSON | Règle |
 | --- | --- | --- |
 | `Status` | chaîne | `"online"`, `"away"`, `"do_not_disturb"` ou `"invisible"` (F284). Une session ne lit `"invisible"` que sur elle-même |
-| `Tagline` | chaîne | 1 à 100 caractères, une ligne, sans espace au début ni à la fin, sans caractère de contrôle ; « pas d'accroche » s'écrit `null` (F293) |
+| `Tagline` | chaîne | 1 à 100 caractères, une ligne, sans espace au début ni à la fin, sans caractère de contrôle, ni séparateur de ligne (U+2028, U+2029) ni contrôle bidirectionnel (U+202A à U+202E, U+2066 à U+2069), comme `FileName` ; « pas d'accroche » s'écrit `null` (F293) |
 | `LinkSite` | chaîne | `"github"`, `"gitlab"`, `"twitch"`, `"youtube"`, `"x"`, `"bluesky"`, `"instagram"`, `"tiktok"`, `"steam"`, `"reddit"` ou `"linkedin"` (F294) |
 | `LinkHandle` | chaîne | 1 à 64 caractères parmi `A-Z a-z 0-9 . _ -`, qui ne commence ni ne finit par un point |
 | `AvatarId` | chaîne | identifiant opaque d'une photo de profil, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -` ; il change à chaque nouvelle photo et n'est jamais un `FileId` |
@@ -963,7 +963,7 @@ Règles :
 
 ### Ordre de livraison
 
-- **T101** : tout ce qui précède dans `crates/protocol`, version 8. Le serveur rend les valeurs par défaut (`status` reçu puis `online` pour tous, `avatar` et `author_avatar` à `null`, `mention_spans` vides, `member_count` à 1, `profile_features` tout activé) et répond `invalid_state` aux requêtes nouvelles.
+- **T101** (livré) : tout ce qui précède dans `crates/protocol`, version 8. Le serveur rend les valeurs par défaut (`auth.status` lu puis ignoré : `online` pour tous ; `avatar` et `author_avatar` à `null` ; `mention_spans` vides, message cité compris ; `member_count` à 1 ; `profile_features` tout activé ; `avatars_bytes` à 0 ; `welcome.nickname` celui de la connexion) et répond `invalid_state` aux neuf requêtes nouvelles et à `begin_upload` de cible `avatar`. Un `auth` d'une autre version qui ne se lit pas dans celle-ci (celui de la version 7 n'a pas `status`) reçoit quand même `unsupported_version` avec son `request_id`. Il n'envoie aucun des huit messages nouveaux. `client-core` envoie `status: "online"`, ignore `welcome.nickname` et les messages nouveaux, et n'envoie aucune requête nouvelle ; le bot, le MCP et la ligne de commande aussi. Précisions de forme : un champ qui peut valoir `null` (`tagline` de `set_tagline`, `avatar`, `author_avatar`, `status` et `tagline` de `Profile`) doit être présent ; deux liens sont un doublon s'ils ont le même site et le même identifiant, à la casse près ; `start` d'une plage va de 0 à 1 998 et `length` de 2 à 2 000 ; pour la cible `avatar`, `kind` est une image dont `width` égale `height`, et toute autre forme rend la trame invalide (`malformed_message`).
 - **T102** : pseudo, `fetch_profile`, `member_count`. **T104** : plages de mention. **T106** : statut et visibilité, accroche, liens, `[profile]`. **T108** : photo.
 
 ## État d'implémentation
@@ -998,6 +998,7 @@ Historique des versions :
 - **V1.6, T81, T83 à T86** : `client-core` envoie et suit tout le protocole 6 (T81 envois et téléchargements, T83 miniatures et visionneuse, T84 banque de GIF, T85 stockage) ; le MCP et le bot, le stockage et les nettoyages (T86).
 - **V1.6, T88** : la section « V1.6 — prévu (protocole 6) » est fondue dans le corps du document ; corrections faites à cette occasion d'après le code (exemples en version 6, lecture de chaque requête d'une connexion, refus `429` et `431`, ordre des vérifications HTTP et de `send_message`, refus de l'invité par `begin_upload`, entrée d'un GIF annoncé `gif`, alerte recalculée après `set_storage_limits`, passe de rétention lancée avant l'`ack`) ; ses limites connues sont dans « Limites connues (V1.6) ».
 - **V1.6, T89** (retours du 15/12/2026) : version 7 ; seuil d'alerte réglable (`alert_percent` de `set_storage_limits`, de `storage` et de `[storage]`, `threshold` de `StorageAlert`, migration `0012`), quota total fixé par l'environnement (`DISVOICE_TOTAL_QUOTA_MB`, `total_quota_source` de `storage`, erreur `total_quota_locked`).
+- **V1.7, T101** : version 8 ; tous les types, messages et erreurs de « V1.7 — prévu (protocole 8) » sont dans `crates/protocol`, servis avec leurs valeurs par défaut (voir « Ordre de livraison »).
 
 Limites connues de la V1 :
 

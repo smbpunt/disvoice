@@ -20,8 +20,15 @@ pub use messages::client::ClientMessage;
 pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
+pub use messages::profile_events::ProfileEvent;
+pub use messages::profile_requests::ProfileRequest;
 pub use messages::server::ServerMessage;
 pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
+pub use messages::welcome::Welcome;
+pub use types::avatar::{
+    AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
+    AvatarSizeRule,
+};
 pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature};
 pub use types::bounded::{BoundedInt, RangeRule};
 pub use types::chat::{
@@ -51,8 +58,15 @@ pub use types::model::{
     ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess,
     ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
 };
+pub use types::profile::{
+    FeatureState, LinkHandle, LinkHandleRule, LinkSite, MemberCount, MemberCountRule, Profile,
+    ProfileFeatures, ProfileLink, ProfileLinks, ProfileModeration, Status, Tagline, TaglineRule,
+};
 pub use types::share::{
     ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
+};
+pub use types::spans::{
+    MentionSpan, MentionSpans, SpanLength, SpanLengthRule, SpanStart, SpanStartRule,
 };
 pub use types::storage::{
     AlertPercent, AlertPercentRule, ChannelStorage, CleanupAction, CleanupCount, CleanupTarget,

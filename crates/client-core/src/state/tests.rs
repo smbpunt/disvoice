@@ -5,6 +5,8 @@ use disvoice_protocol::{
 
 use super::*;
 
+mod mentions;
+
 fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
     disvoice_protocol::Id::new(value).unwrap()
 }
@@ -30,6 +32,8 @@ fn user(value: u64, role: Role) -> OnlineUser {
         user_id: id(value),
         nickname: Nickname::new(format!("u{value}")).unwrap(),
         role,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     }
 }
 
@@ -42,6 +46,8 @@ fn welcome() -> Welcome {
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
             storage_alert: disvoice_protocol::StorageAlert::None,
+            member_count: disvoice_protocol::MemberCount::new(1).unwrap(),
+            profile_features: disvoice_protocol::ProfileFeatures::default(),
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,
@@ -69,6 +75,7 @@ fn message(value: u64, channel: u64, author: u64) -> ChatMessage {
         channel_id: id(channel),
         author_id: id(author),
         author_nickname: Nickname::new("auteur").unwrap(),
+        author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new("texte").unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
@@ -356,44 +363,4 @@ fn self_voice_follows_presence() {
         reason: VoiceLeaveReason::Kicked,
     });
     assert_eq!(state.self_voice(id(1)), None);
-}
-
-/// F152: `@nickname` and `@all` mentions counted apart, from
-/// the snapshot then live; the badges keep their total.
-#[test]
-fn personal_and_everyone_mentions_are_counted_apart() {
-    use disvoice_protocol::{MentionSet, MentionedUsers};
-    let mut welcome = welcome();
-    welcome.server.unread = vec![UnreadCount {
-        channel_id: id(2),
-        count: 4,
-        mentions: 1,
-        everyone_mentions: 2,
-        replies: 0,
-    }];
-    let mut state = ServerState::from_welcome(&welcome);
-    let channel = id(2);
-    assert_eq!(state.unread_personal_mentions(channel), 1);
-    assert_eq!(state.unread_everyone_mentions(channel), 2);
-    assert_eq!(state.unread_mentions(channel), 3);
-    let mut personal = message(90, 2, 2);
-    personal.mentions = MentionSet::Users {
-        users: MentionedUsers::new(vec![id(1)]).unwrap(),
-    };
-    let mut loud = message(91, 2, 2);
-    loud.mentions = MentionSet::Everyone;
-    state.apply(&ServerMessage::MessageCreated {
-        message: personal.clone(),
-    });
-    state.apply(&ServerMessage::MessageCreated { message: loud });
-    assert_eq!(state.unread_personal_mentions(channel), 2);
-    assert_eq!(state.unread_everyone_mentions(channel), 3);
-    assert_eq!(state.total_unread_mentions(), 5);
-    // Edited by an admin into `@all`, the message changes counter.
-    personal.mentions = MentionSet::Everyone;
-    state.apply(&ServerMessage::MessageEdited { message: personal });
-    assert_eq!(state.unread_personal_mentions(channel), 1);
-    assert_eq!(state.unread_everyone_mentions(channel), 4);
-    state.mark_read(channel, id(91));
-    assert_eq!(state.unread_mentions(channel), 0);
 }

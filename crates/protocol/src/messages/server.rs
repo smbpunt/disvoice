@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
 use crate::messages::gifs::GifPage;
+use crate::messages::profile_events::ProfileEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
+use crate::messages::welcome::Welcome;
 use crate::types::binary::{Challenge, ConfigRevision};
 use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
 use crate::types::config::{ConfigChange, ConfigText};
@@ -19,7 +21,6 @@ use crate::types::model::{
 use crate::types::share::{ShareInfo, ShareStopReason, VideoBitrate};
 use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
-use crate::types::token::FileToken;
 use crate::types::values::{Bitrate, RequestId};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};
 
@@ -40,16 +41,7 @@ pub enum ServerMessage {
         challenge: Challenge,
     },
     /// Authentication succeeded: identity, role and full state of the server.
-    Welcome {
-        /// Identifier assigned to the identity.
-        user_id: UserId,
-        /// Role of the user.
-        role: Role,
-        /// State of the server.
-        server: ServerSnapshot,
-        /// Token of the HTTP file requests of this session (F230).
-        file_token: FileToken,
-    },
+    Welcome(Welcome),
     /// Request succeeded. Sent for every request accepted after `welcome`;
     /// the events it triggers may arrive before or after.
     Ack {
@@ -70,12 +62,12 @@ pub enum ServerMessage {
     },
 
     // --- Users and server ---
-    /// A user just connected.
+    /// A user just connected, or became visible to the session (F286).
     UserConnected {
         /// Connected user.
         user: OnlineUser,
     },
-    /// A user disconnected.
+    /// A user disconnected, or is no longer visible to the session (F286).
     UserDisconnected {
         /// User who left.
         user_id: UserId,
@@ -395,4 +387,8 @@ pub enum ServerMessage {
         /// Applied changes.
         changes: Vec<ConfigChange>,
     },
+
+    /// Messages of protocol 8 (F277 to F314); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Profile(ProfileEvent),
 }

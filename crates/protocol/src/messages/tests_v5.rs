@@ -36,6 +36,7 @@ fn message(body: &str, reply: Option<Reply>) -> ChatMessage {
         channel_id: channel(2),
         author_id: user(1),
         author_nickname: Nickname::new("alice").unwrap(),
+        author_avatar: None,
         content: MessageContent::text(MessageBody::new(body).unwrap()),
         created_at: Timestamp(0),
         edited_at: None,
@@ -155,7 +156,8 @@ fn chat_message_carries_reply_and_pin() {
     assert_eq!(
         value["reply"],
         json!({"state": "available", "message_id": 4, "author_id": 3,
-               "author_nickname": "bob", "body": "question ?", "attachment": null})
+               "author_nickname": "bob", "body": "question ?", "attachment": null,
+               "mention_spans": []})
     );
     assert_eq!(value["pin"], json!("pinned"));
     let value = serde_json::to_value(message("oui", Some(Reply::Unavailable))).unwrap();

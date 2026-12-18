@@ -10,6 +10,8 @@ fn user(id: u64) -> OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(format!("user{id}")).unwrap(),
         role: Role::Member,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     }
 }
 
@@ -266,6 +268,7 @@ fn chat_broadcasts_choose_the_quote_for_each_reader() {
         channel_id: ChannelId::new(1).unwrap(),
         author_id: user(1).user_id,
         author_nickname: user(1).nickname,
+        author_avatar: None,
         content: disvoice_protocol::MessageContent::text(
             disvoice_protocol::MessageBody::new("réponse").unwrap(),
         ),

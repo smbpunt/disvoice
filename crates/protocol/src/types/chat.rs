@@ -21,9 +21,9 @@ pub enum Reply {
         author_id: UserId,
         /// Current nickname of its author.
         author_nickname: Nickname,
-        /// Its whole text and the name of its first file: the client
-        /// derives the excerpt from them. In JSON, the fields `body` and
-        /// `attachment`.
+        /// Its whole text, the name of its first file and the mention
+        /// spans of the text: the client derives the excerpt from them. In
+        /// JSON, the fields `body`, `attachment` and `mention_spans`.
         #[serde(flatten)]
         content: QuotedContent,
     },

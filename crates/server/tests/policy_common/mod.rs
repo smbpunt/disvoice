@@ -7,7 +7,7 @@
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageBody, MessageId, ServerMessage,
-    ServerSnapshot,
+    ServerSnapshot, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -131,7 +131,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         ServerMessage::LayoutChanged { channels, .. } => {
             channels.iter().any(|known| known.id == channel)
         }
-        ServerMessage::Welcome { server, .. } | ServerMessage::ViewRefreshed { server } => {
+        ServerMessage::Welcome(Welcome { server, .. }) | ServerMessage::ViewRefreshed { server } => {
             snapshot_mentions(server, channel)
         }
         ServerMessage::SearchResults { messages, .. } => {
@@ -154,7 +154,9 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::IceCandidate { .. }
         | ServerMessage::VoiceTrack { .. }
         | ServerMessage::ServerMuteChanged { .. }
-        | ServerMessage::ShareBitrateChanged { .. } => false,
+        | ServerMessage::ShareBitrateChanged { .. }
+        // Protocol 8: profiles name no channel.
+        | ServerMessage::Profile(_) => false,
         // Responses to the admins alone who request them: a member receives
         // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config { .. }

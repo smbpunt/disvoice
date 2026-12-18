@@ -46,6 +46,8 @@ pub(super) fn user(id: u64, nickname: &str, role: Role) -> OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(nickname).unwrap(),
         role,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     }
 }
 

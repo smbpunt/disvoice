@@ -190,6 +190,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::CleanupPlan { .. }
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::StorageAlert { .. }
+        | ServerMessage::Profile(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
@@ -275,7 +276,7 @@ impl<P: LlmProvider> Bot<P> {
             ServerEventKind::Status(status) => tracing::info!("server connection: {status:?}"),
             ServerEventKind::Synchronized => self.refresh_gate().await,
             ServerEventKind::Voice(_) => {}
-            ServerEventKind::Message(message) => self.on_message(message).await,
+            ServerEventKind::Message(message) => self.on_message(*message).await,
         }
         Ok(())
     }

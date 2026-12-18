@@ -147,12 +147,7 @@ T99 est faite, T100 est faite sans ses mesures de dessin (à refaire machine lib
 
 ### Étape 59 — Protocole
 
-- [ ] **T101** — Protocole 8. F277 à F314 (types et messages).
-  - **Fichiers** : `crates/protocol/` ; corrections mécaniques des `match` dans `crates/server`, `client-core`, `client-cli`, `bot`, `mcp` ; `docs/PROTOCOL.md` (« Ordre de livraison »).
-  - **Contenu** : tout « V1.7 — prévu (protocole 8) » : types validés à la construction, champs ajoutés (`OnlineUser`, `ChatMessage`, `Reply`, `ServerSnapshot`, `auth`, `welcome`, `UploadTarget`, `storage`), messages, erreurs, constantes, `PROTOCOL_VERSION = 8`. Le serveur rend les valeurs par défaut et répond `invalid_state` aux requêtes nouvelles ; le client envoie `status: "online"`.
-  - **Tests** : aller-retour JSON de chaque type et message ; bornes de chaque type (juste dedans, juste dehors) : `Tagline` à 100 et 101 caractères, deux lignes, blancs seuls ; `LinkHandle` à 64 et 65, point au début, `/`, espace ; 5 et 6 liens, doublon ; `MentionSpan` hors du texte, plages qui se recouvrent, non triées, de longueur 1, 100 et 101 plages, plages sur un message sans texte ; `begin_upload` cible `avatar` : GIF, rectangle, 257 px, avec `thumbnail_size` ; client en version 7 refusé.
-  - **Refusé si** : un `_ =>` ajouté ; un état invalide représentable (lien sans site, plage vide, photo de profil avec miniature) ; un champ facultatif « par prudence ».
-  - **Dépend de** : rien (les prototypes ne changent pas le protocole).
+T101 est faite : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 60 — Pseudo côté serveur, inactivité côté client (2 agents)
 

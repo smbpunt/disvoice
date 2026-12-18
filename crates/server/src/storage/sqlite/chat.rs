@@ -122,6 +122,8 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         channel_id: id_from_sql(row.channel)?,
         author_id: id_from_sql(row.author)?,
         author_nickname: decode(Nickname::new(row.nickname))?,
+        // Provisional (T101): pictures come with T108.
+        author_avatar: None,
         content: content::message(row.body, &row.attachments)?,
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),

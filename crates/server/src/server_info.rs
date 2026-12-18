@@ -1,9 +1,9 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, FileLimits, GifLibraryState, OnlineUser,
-    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount,
-    VideoBitrate, VoiceState,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, FileLimits, GifLibraryState, MemberCount,
+    OnlineUser, ProfileFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
+    StorageLimits, UnreadCount, VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -68,6 +68,8 @@ pub(crate) struct ServerView {
     pub(crate) unread: Vec<UnreadCount>,
     /// Current storage alert, before filtering by role (F260).
     pub(crate) alert: StorageAlert,
+    /// Identities that connected at least once (F314).
+    pub(crate) member_count: MemberCount,
 }
 
 /// State sent in `welcome` and `view_refreshed`: only the channels that
@@ -113,6 +115,9 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         },
         gif_library: view.settings.gif_library,
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
+        member_count: view.member_count,
+        // Provisional (T101): the `[profile]` settings come with T106.
+        profile_features: ProfileFeatures::default(),
     }
 }
 
@@ -192,6 +197,7 @@ mod tests {
                 })
                 .to_vec(),
             alert: StorageAlert::None,
+            member_count: MemberCount::new(1).unwrap(),
         }
     }
 

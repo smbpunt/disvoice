@@ -202,6 +202,12 @@ impl UploadWriter for SqliteStore {
                 Some(count_to_sql(height.get())?),
                 Some(count_to_sql(thumbnail_size.get())?),
             ),
+            UploadContent::Avatar { format, side } => (
+                Some(format_to_sql(format.into())),
+                Some(count_to_sql(side.get())?),
+                Some(count_to_sql(side.get())?),
+                None,
+            ),
         };
         self.connection.execute(
             "INSERT INTO uploads (user_id, session, channel_id, name, size, format, width,

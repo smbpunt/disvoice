@@ -153,7 +153,8 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::PinMessage { .. }
         | ClientMessage::UnpinMessage { .. }
         | ClientMessage::FetchPins { .. }
-        | ClientMessage::SearchMessages { .. } => false,
+        | ClientMessage::SearchMessages { .. }
+        | ClientMessage::Profile(_) => false,
     }
 }
 

@@ -19,6 +19,7 @@ fn chat_message(content: MessageContent, reply: Option<Reply>) -> ChatMessage {
         channel_id: channel(2),
         author_id: UserId::new(1).unwrap(),
         author_nickname: Nickname::new("alice").unwrap(),
+        author_avatar: None,
         content,
         created_at: Timestamp(0),
         edited_at: None,
@@ -60,12 +61,15 @@ fn begin_upload_shapes() {
             thumbnail_size: ThumbnailSize::new(900).unwrap(),
         },
     };
-    let begin = ClientMessage::Files(FileRequest::BeginUpload(BeginUpload {
-        target: UploadTarget::Channel {
-            channel_id: channel(2),
-        },
-        file: image_spec,
-    }));
+    let begin = ClientMessage::Files(FileRequest::BeginUpload(
+        BeginUpload::new(
+            UploadTarget::Channel {
+                channel_id: channel(2),
+            },
+            image_spec,
+        )
+        .unwrap(),
+    ));
     assert_frame(
         begin,
         json!({"request_id": 1, "type": "begin_upload",
@@ -79,10 +83,9 @@ fn begin_upload_shapes() {
         size: FileSize::new(10).unwrap(),
         content: UploadContent::File,
     };
-    let begin = ClientMessage::Files(FileRequest::BeginUpload(BeginUpload {
-        target: UploadTarget::GifLibrary,
-        file: file_spec,
-    }));
+    let begin = ClientMessage::Files(FileRequest::BeginUpload(
+        BeginUpload::new(UploadTarget::GifLibrary, file_spec).unwrap(),
+    ));
     assert_frame(
         begin,
         json!({"request_id": 1, "type": "begin_upload", "target": {"kind": "gif_library"},
@@ -158,7 +161,8 @@ fn chat_message_and_reply_shapes() {
     assert_eq!(
         value["reply"],
         json!({"state": "available", "message_id": 4, "author_id": 3,
-               "author_nickname": "bob", "body": null, "attachment": "b.gif"})
+               "author_nickname": "bob", "body": null, "attachment": "b.gif",
+               "mention_spans": []})
     );
 }
 
@@ -266,7 +270,7 @@ fn server_messages_shapes() {
         json!({"type": "file_limits_changed", "limits": {"max_file_bytes": 10_485_760}}),
         json!({"type": "gif_library_changed", "state": "enabled"}),
         json!({"type": "storage", "request_id": 3, "database_bytes": 1, "files_bytes": 2,
-               "gif_library_bytes": 3, "disk_free_bytes": u64::MAX,
+               "gif_library_bytes": 3, "avatars_bytes": 4, "disk_free_bytes": u64::MAX,
                "disk_total_bytes": u64::MAX, "max_file_bytes": 20_971_520,
                "total_quota_bytes": 1_073_741_824_u64, "member_quota_bytes": null,
                "alert_percent": 90, "total_quota_source": "environment",

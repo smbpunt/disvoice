@@ -29,6 +29,8 @@ fn harness(role: Role) -> Harness {
                 user_id: user(JEAN),
                 nickname: Nickname::new("Jean Pierre").unwrap(),
                 role: Role::Member,
+                status: disvoice_protocol::Status::Online,
+                avatar: None,
             },
         },
     );
@@ -147,6 +149,8 @@ fn a_picked_prefix_nickname_does_not_reopen_the_list() {
                 user_id: user(4),
                 nickname: Nickname::new("Jean").unwrap(),
                 role: Role::Member,
+                status: disvoice_protocol::Status::Online,
+                avatar: None,
             },
         },
     );
@@ -332,6 +336,8 @@ fn a_complete_mention_is_sent_as_typed() {
                 user_id: user(5),
                 nickname: Nickname::new("bob le bricoleur").unwrap(),
                 role: Role::Member,
+                status: disvoice_protocol::Status::Online,
+                avatar: None,
             },
         },
     );

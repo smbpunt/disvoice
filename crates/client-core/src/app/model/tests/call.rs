@@ -91,6 +91,8 @@ fn online(harness: &mut Harness, id: u64, name: &str) {
         user_id: user(id),
         nickname: Nickname::new(name).unwrap(),
         role: Role::Member,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     };
     harness.message(SERVER, ServerMessage::UserConnected { user });
 }

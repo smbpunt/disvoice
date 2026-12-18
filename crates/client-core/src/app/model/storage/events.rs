@@ -21,7 +21,8 @@ impl AppModel {
             return;
         };
         let tab = &mut panel.storage;
-        if let ServerEventKind::Message(ServerMessage::LayoutChanged { channels, .. }) = &event.kind
+        if let ServerEventKind::Message(message) = &event.kind
+            && let ServerMessage::LayoutChanged { channels, .. } = &**message
         {
             close_applied(tab, channels);
         }
@@ -55,7 +56,16 @@ fn close_applied(tab: &mut StoragePanel, channels: &[ChannelInfo]) {
 fn outdates(removal: Removal, event: &ServerEventKind) -> bool {
     match event {
         ServerEventKind::Synchronized => true,
-        ServerEventKind::Message(ServerMessage::MessageCreated { message }) => match removal {
+        ServerEventKind::Message(message) => message_outdates(removal, message),
+        ServerEventKind::Status(_) | ServerEventKind::Voice(_) => false,
+    }
+}
+
+/// Same question for a server message: a new message of the channel, or a
+/// pin that a retention spares.
+fn message_outdates(removal: Removal, message: &ServerMessage) -> bool {
+    if let ServerMessage::MessageCreated { message } = message {
+        return match removal {
             Removal::Cleanup(CleanupAction::ChannelMessages { channel_id }) => {
                 message.channel_id == channel_id
             }
@@ -64,15 +74,14 @@ fn outdates(removal: Removal, event: &ServerEventKind) -> bool {
             }
             Removal::Cleanup(CleanupAction::FilesOlderThan { .. } | CleanupAction::File { .. })
             | Removal::Retention(_) => false,
-        },
-        ServerEventKind::Message(
-            ServerMessage::MessagePinned { channel_id, .. }
-            | ServerMessage::MessageUnpinned { channel_id, .. },
-        ) => retention_of(removal) == Some(*channel_id),
-        ServerEventKind::Status(_) | ServerEventKind::Message(_) | ServerEventKind::Voice(_) => {
-            false
-        }
+        };
     }
+    if let ServerMessage::MessagePinned { channel_id, .. }
+    | ServerMessage::MessageUnpinned { channel_id, .. } = message
+    {
+        return retention_of(removal) == Some(*channel_id);
+    }
+    false
 }
 
 /// Channel of a retention preview.

@@ -43,7 +43,7 @@ pub(crate) fn require_enabled(state: GifLibraryState) -> Result<(), LibraryRefus
 pub(crate) fn announced_gif(content: &UploadContent) -> bool {
     match content {
         UploadContent::Image { format, .. } => *format == ImageFormat::Gif,
-        UploadContent::File => false,
+        UploadContent::File | UploadContent::Avatar { .. } => false,
     }
 }
 

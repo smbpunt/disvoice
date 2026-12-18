@@ -53,6 +53,8 @@ pub(crate) async fn send(
         database_bytes: usage.database_bytes,
         files_bytes: usage.files_bytes,
         gif_library_bytes: usage.gif_library_bytes,
+        // Provisional (T101): profile pictures are stored with T108.
+        avatars_bytes: 0,
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,

@@ -1,41 +1,47 @@
 //! Content of a message: its text, its files, or both, never neither
-//! (F30, F234).
+//! (F30, F234), and the mention spans of its text (F281).
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::ValidationError;
 use crate::types::files::{Attachment, FileName};
+use crate::types::spans::MentionSpans;
 use crate::types::text::MessageBody;
 use crate::types::upload::{FileIds, UploadIds};
 
 /// Text and files of a stored message: at least one of the two, 0 to
-/// `MAX_ATTACHMENTS` files without duplicates, in the order of sending.
+/// `MAX_ATTACHMENTS` files without duplicates, in the order of sending,
+/// and the mention spans of the text, which all fit in it (none without
+/// text).
 ///
-/// In JSON, two fields of the message: `"body"` (text or `null`) and
-/// `"attachments"` (list).
+/// In JSON, three fields of the message: `"body"` (text or `null`),
+/// `"attachments"` (list) and `"mention_spans"` (list).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawMessageContent", into = "RawMessageContent")]
 pub struct MessageContent {
     body: Option<MessageBody>,
     attachments: Vec<Attachment>,
+    mention_spans: MentionSpans,
 }
 
 #[derive(Serialize, Deserialize)]
 struct RawMessageContent {
     body: Option<MessageBody>,
     attachments: Vec<Attachment>,
+    mention_spans: MentionSpans,
 }
 
 impl MessageContent {
-    /// Message with text only.
+    /// Message with text only, without mention spans.
     pub fn text(body: MessageBody) -> Self {
         Self {
             body: Some(body),
             attachments: Vec::new(),
+            mention_spans: MentionSpans::default(),
         }
     }
 
-    /// Validates and builds the content.
+    /// Validates and builds the content, without mention spans.
     pub fn new(
         body: Option<MessageBody>,
         attachments: Vec<Attachment>,
@@ -43,7 +49,23 @@ impl MessageContent {
         // Same rules as a list of file identifiers: count and duplicates.
         FileIds::new(attachments.iter().map(|attachment| attachment.id).collect())?;
         check_not_empty(body.is_some(), attachments.is_empty())?;
-        Ok(Self { body, attachments })
+        Ok(Self {
+            body,
+            attachments,
+            mention_spans: MentionSpans::default(),
+        })
+    }
+
+    /// Gives the text these mention spans, which must fit in it.
+    pub fn with_mention_spans(mut self, spans: MentionSpans) -> Result<Self, ValidationError> {
+        spans.check_fit(body_chars(self.body.as_ref()))?;
+        self.mention_spans = spans;
+        Ok(self)
+    }
+
+    /// Mention spans of the text, by increasing `start`.
+    pub fn mention_spans(&self) -> &MentionSpans {
+        &self.mention_spans
     }
 
     /// Text; `None` for a message made of files only.
@@ -65,7 +87,7 @@ impl MessageContent {
 impl TryFrom<RawMessageContent> for MessageContent {
     type Error = ValidationError;
     fn try_from(raw: RawMessageContent) -> Result<Self, Self::Error> {
-        Self::new(raw.body, raw.attachments)
+        Self::new(raw.body, raw.attachments)?.with_mention_spans(raw.mention_spans)
     }
 }
 
@@ -74,6 +96,7 @@ impl From<MessageContent> for RawMessageContent {
         Self {
             body: content.body,
             attachments: content.attachments,
+            mention_spans: content.mention_spans,
         }
     }
 }
@@ -139,47 +162,68 @@ impl From<OutgoingContent> for RawOutgoingContent {
 }
 
 /// What a reply shows of the quoted message (F193): its whole text and the
-/// name of its first file, at least one of the two.
+/// name of its first file, at least one of the two, and the mention spans
+/// of the text, which all fit in it (none without text).
 ///
-/// In JSON, two fields of the reply: `"body"` (text or `null`) and
-/// `"attachment"` (file name or `null`).
+/// In JSON, three fields of the reply: `"body"` (text or `null`),
+/// `"attachment"` (file name or `null`) and `"mention_spans"` (list).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawQuotedContent", into = "RawQuotedContent")]
 pub struct QuotedContent {
     body: Option<MessageBody>,
     attachment: Option<FileName>,
+    mention_spans: MentionSpans,
 }
 
 #[derive(Serialize, Deserialize)]
 struct RawQuotedContent {
     body: Option<MessageBody>,
     attachment: Option<FileName>,
+    mention_spans: MentionSpans,
 }
 
 impl QuotedContent {
-    /// Quote of a message with text only.
+    /// Quote of a message with text only, without mention spans.
     pub fn text(body: MessageBody) -> Self {
         Self {
             body: Some(body),
             attachment: None,
+            mention_spans: MentionSpans::default(),
         }
     }
 
-    /// Quote of a stored message.
+    /// Quote of a stored message, its mention spans included.
     pub fn of(content: &MessageContent) -> Self {
         Self {
             body: content.body.clone(),
             attachment: content.attachments.first().map(|file| file.name.clone()),
+            mention_spans: content.mention_spans.clone(),
         }
     }
 
-    /// Validates and builds the quote.
+    /// Validates and builds the quote, without mention spans.
     pub fn new(
         body: Option<MessageBody>,
         attachment: Option<FileName>,
     ) -> Result<Self, ValidationError> {
         check_not_empty(body.is_some(), attachment.is_none())?;
-        Ok(Self { body, attachment })
+        Ok(Self {
+            body,
+            attachment,
+            mention_spans: MentionSpans::default(),
+        })
+    }
+
+    /// Gives the quoted text these mention spans, which must fit in it.
+    pub fn with_mention_spans(mut self, spans: MentionSpans) -> Result<Self, ValidationError> {
+        spans.check_fit(body_chars(self.body.as_ref()))?;
+        self.mention_spans = spans;
+        Ok(self)
+    }
+
+    /// Mention spans of the quoted text, by increasing `start`.
+    pub fn mention_spans(&self) -> &MentionSpans {
+        &self.mention_spans
     }
 
     /// Text of the quoted message; `None` if it has none.
@@ -201,7 +245,7 @@ impl QuotedContent {
 impl TryFrom<RawQuotedContent> for QuotedContent {
     type Error = ValidationError;
     fn try_from(raw: RawQuotedContent) -> Result<Self, Self::Error> {
-        Self::new(raw.body, raw.attachment)
+        Self::new(raw.body, raw.attachment)?.with_mention_spans(raw.mention_spans)
     }
 }
 
@@ -210,6 +254,7 @@ impl From<QuotedContent> for RawQuotedContent {
         Self {
             body: content.body,
             attachment: content.attachment,
+            mention_spans: content.mention_spans,
         }
     }
 }
@@ -220,4 +265,9 @@ fn check_not_empty(has_text: bool, no_files: bool) -> Result<(), ValidationError
         return Err(ValidationError::Inconsistent { field: "body" });
     }
     Ok(())
+}
+
+/// Number of characters of a text, 0 without text.
+fn body_chars(body: Option<&MessageBody>) -> usize {
+    body.map_or(0, |body| body.as_str().chars().count())
 }

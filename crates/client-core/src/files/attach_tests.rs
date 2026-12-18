@@ -16,7 +16,7 @@ fn memory(loaded: &Loaded) -> &[u8] {
 fn format(loaded: &Loaded) -> Option<ImageFormat> {
     match loaded.preview.as_ref()?.content() {
         UploadContent::Image { format, .. } => Some(format),
-        UploadContent::File => None,
+        UploadContent::File | UploadContent::Avatar { .. } => None,
     }
 }
 

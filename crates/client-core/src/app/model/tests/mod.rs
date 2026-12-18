@@ -15,6 +15,7 @@ mod focus_arrival;
 mod formatting;
 mod gif_autoplay;
 mod gifs;
+mod history;
 mod home;
 mod home_calm;
 mod home_clicks;
@@ -89,10 +90,12 @@ use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
 use crate::connection::Welcome;
+
 use crate::fingerprint::Fingerprint;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
+use history::{history_anchor, history_request};
 
 /// Identifier of the user on the test servers.
 pub(super) const ME: u64 = 1;
@@ -131,6 +134,7 @@ pub(super) fn message(id: u64, channel_id: u64, author: u64) -> ChatMessage {
         channel_id: channel(channel_id),
         author_id: user(author),
         author_nickname: Nickname::new(if author == ME { "alice" } else { "bob" }).unwrap(),
+        author_avatar: None,
         content: disvoice_protocol::MessageContent::text(
             MessageBody::new(format!("message {id}")).unwrap(),
         ),
@@ -172,6 +176,8 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         user_id: user(id),
         nickname: Nickname::new(nickname).unwrap(),
         role: Role::Member,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     };
     let voice = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
@@ -185,6 +191,8 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
             storage_alert: disvoice_protocol::StorageAlert::None,
+            member_count: disvoice_protocol::MemberCount::new(1).unwrap(),
+            profile_features: disvoice_protocol::ProfileFeatures::default(),
             shares: Vec::new(),
             name: ServerName::new(name).unwrap(),
             access: ServerAccess::Public,
@@ -291,7 +299,7 @@ impl Harness {
     }
 
     pub(super) fn message(&mut self, server: ServerId, message: ServerMessage) -> Vec<Command> {
-        self.event(server, ServerEventKind::Message(message))
+        self.event(server, ServerEventKind::Message(Box::new(message)))
     }
 
     /// Server of the list, connected and synchronized; returns the effects of
@@ -371,27 +379,4 @@ impl Harness {
             }
         }
     }
-}
-
-/// Upward history page request, if there is one among the
-/// effects, with its `before` (`None`: `latest`).
-pub(super) fn history_request(commands: &[Command]) -> Option<(ChannelId, Option<MessageId>)> {
-    use disvoice_protocol::HistoryAnchor;
-    history_anchor(commands).map(|(channel, anchor)| match anchor {
-        HistoryAnchor::Latest => (channel, None),
-        HistoryAnchor::Before { message_id } => (channel, Some(message_id)),
-        other => panic!("ancre inattendue : {other:?}"),
-    })
-}
-
-/// History page requested among the effects, with its anchor.
-pub(super) fn history_anchor(
-    commands: &[Command],
-) -> Option<(ChannelId, disvoice_protocol::HistoryAnchor)> {
-    commands.iter().find_map(|command| match command {
-        Command::FetchHistory {
-            channel, anchor, ..
-        } => Some((*channel, *anchor)),
-        _ => None,
-    })
 }

@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser, PROTOCOL_VERSION,
-    PublicKey, RequestId, ServerMessage, ServerPassword, Signature,
+    PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status, Welcome,
 };
 use tokio::sync::{mpsc, oneshot};
 
-use super::transport::{Incoming, Ws, receive, send};
+use super::transport::{Incoming, Ws, receive_auth, send};
 use super::{AttemptEvent, Context, internal};
 use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
@@ -97,7 +97,7 @@ async fn authenticate(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Outc
     };
     send(ws, &hello).await.ok()?;
     match read_auth(ws).await? {
-        Ok((request_id, request)) => {
+        FirstFrame::Auth(request_id, request) => {
             if let Err(error) = begin_attempt(context, ip).await {
                 return Some((Some(request_id), Err(error)));
             }
@@ -105,11 +105,38 @@ async fn authenticate(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Outc
             settle_attempt(context, ip, result.as_ref().err(), true).await;
             Some((Some(request_id), result))
         }
-        Err((request_id, error)) => {
+        FirstFrame::OtherVersion(request_id) => {
+            Some((Some(request_id), Err(other_version(context, ip).await)))
+        }
+        FirstFrame::Refused(request_id, error) => {
             settle_attempt(context, ip, Some(&error), false).await;
             Some((request_id, Err(error)))
         }
     }
+}
+
+/// Refusal of an `auth` of another version, unreadable in this one: the
+/// attempt is opened first, as for a readable `auth` (a blocked address
+/// gets `too_many_attempts`), then counted like `malformed_message`,
+/// whatever version it claims.
+async fn other_version(context: &Context, ip: IpAddr) -> ErrorCode {
+    if let Err(error) = begin_attempt(context, ip).await {
+        return error;
+    }
+    settle_attempt(context, ip, Some(&ErrorCode::MalformedMessage), true).await;
+    ErrorCode::UnsupportedVersion {
+        server_version: PROTOCOL_VERSION,
+    }
+}
+
+/// What the first frame of a session says.
+enum FirstFrame {
+    /// A readable `auth`.
+    Auth(RequestId, AuthRequest),
+    /// An `auth` of another protocol version, unreadable in this one.
+    OtherVersion(RequestId),
+    /// Anything else, refused before an attempt is opened.
+    Refused(Option<RequestId>, ErrorCode),
 }
 
 async fn prepare(context: &Context) -> Result<(ServerSettings, Challenge), ErrorCode> {
@@ -124,14 +151,15 @@ async fn prepare(context: &Context) -> Result<(ServerSettings, Challenge), Error
 }
 
 /// Waits for the `auth` message, the only one accepted before authentication.
-async fn read_auth(
-    ws: &mut Ws,
-) -> Option<Result<(RequestId, AuthRequest), (Option<RequestId>, ErrorCode)>> {
-    let frame = match tokio::time::timeout(AUTH_TIMEOUT, receive(ws)).await {
-        Err(_) => return Some(Err((None, ErrorCode::HandshakeTimeout))),
-        Ok(Incoming::Closed) => return None,
-        Ok(Incoming::Malformed) => return Some(Err((None, ErrorCode::MalformedMessage))),
-        Ok(Incoming::Frame(frame)) => frame,
+async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
+    let frame = match tokio::time::timeout(AUTH_TIMEOUT, receive_auth(ws)).await {
+        Err(_) => return Some(FirstFrame::Refused(None, ErrorCode::HandshakeTimeout)),
+        Ok(Err(request_id)) => return Some(FirstFrame::OtherVersion(request_id)),
+        Ok(Ok(Incoming::Closed)) => return None,
+        Ok(Ok(Incoming::Malformed)) => {
+            return Some(FirstFrame::Refused(None, ErrorCode::MalformedMessage));
+        }
+        Ok(Ok(Incoming::Frame(frame))) => frame,
     };
     let ClientMessage::Auth {
         protocol_version,
@@ -139,9 +167,12 @@ async fn read_auth(
         nickname,
         password,
         signature,
+        // Provisional (T101): every session is `online` until T106.
+        status: _,
     } = frame.message
     else {
-        return Some(Err((Some(frame.request_id), ErrorCode::AuthRequired)));
+        let error = ErrorCode::AuthRequired;
+        return Some(FirstFrame::Refused(Some(frame.request_id), error));
     };
     let request = AuthRequest {
         protocol_version,
@@ -150,7 +181,7 @@ async fn read_auth(
         password,
         signature,
     };
-    Some(Ok((frame.request_id, request)))
+    Some(FirstFrame::Auth(frame.request_id, request))
 }
 
 /// Verifies identity, password and nickname, registers the session and
@@ -187,12 +218,13 @@ async fn admit(
             return Err(error);
         }
     };
-    let welcome = ServerMessage::Welcome {
+    let welcome = ServerMessage::Welcome(Welcome {
         user_id: user.user_id,
+        nickname: user.nickname.clone(),
         role: user.role,
         server,
         file_token,
-    };
+    });
     if send(ws, &welcome).await.is_err() {
         let _ = context.hub.leave(user.user_id, ticket.serial).await;
         return Err(ErrorCode::Internal);
@@ -218,6 +250,9 @@ async fn register(
         user_id: user.user_id,
         nickname: user.nickname.clone(),
         role: user.role,
+        // Provisional (T101): statuses come with T106, pictures with T108.
+        status: Status::Online,
+        avatar: None,
     };
     let session = OnlineSession::new(user_info, user.history_floor);
     let ticket = context
@@ -313,6 +348,9 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
         | ErrorCode::TotalQuotaLocked
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage
         | ErrorCode::Internal => false,
     }
 }

@@ -94,6 +94,8 @@ async fn setup_with_hub(
             user_id: user(*id),
             nickname: Nickname::new(format!("user{id}")).unwrap(),
             role: Role::Member,
+            status: disvoice_protocol::Status::Online,
+            avatar: None,
         };
         let session = OnlineSession::new(online, HistoryFloor::default());
         hub.join(session, outbox, crate::config::MaxUsers::DEFAULT)

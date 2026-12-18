@@ -9,6 +9,8 @@ fn user(id: u64) -> OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(format!("user{id}")).unwrap(),
         role: Role::Member,
+        status: disvoice_protocol::Status::Online,
+        avatar: None,
     }
 }
 

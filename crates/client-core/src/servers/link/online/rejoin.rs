@@ -77,6 +77,9 @@ impl Online<'_> {
             | ErrorCode::UploadIncomplete
             | ErrorCode::GifLibraryDisabled
             | ErrorCode::NotAGif
+            | ErrorCode::ProfilePartDisabled
+            | ErrorCode::AvatarTooLarge { .. }
+            | ErrorCode::NotAnImage
             | ErrorCode::TotalQuotaLocked => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;

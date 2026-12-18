@@ -292,6 +292,8 @@ impl ScreenSignal {
             | ServerMessage::CleanupApplied { .. }
             | ServerMessage::HistoryReset { .. }
             | ServerMessage::StorageAlert { .. }
+            // Protocol 8 (profile): not followed yet (T103 to T114).
+            | ServerMessage::Profile(_)
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. } => None,

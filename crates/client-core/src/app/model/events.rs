@@ -171,6 +171,8 @@ impl AppModel {
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
             | ServerMessage::StorageAlert { .. }
+            // Protocol 8 (profile): not followed yet (T103 to T114).
+            | ServerMessage::Profile(_)
             // Followed by the server state; the share chain reads the
             // ceiling itself.
             | ServerMessage::ShareStarted { .. }

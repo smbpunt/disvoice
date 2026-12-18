@@ -279,6 +279,7 @@ pub(crate) fn request_why(error: &RequestError) -> TransferWhy {
         | RequestError::NotConnected
         | RequestError::StillRunning
         | RequestError::Interrupted
-        | RequestError::Reserved => TransferWhy::Lost,
+        | RequestError::Reserved
+        | RequestError::Inconsistent => TransferWhy::Lost,
     }
 }

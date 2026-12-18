@@ -223,6 +223,9 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage
         | ErrorCode::TotalQuotaLocked => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }

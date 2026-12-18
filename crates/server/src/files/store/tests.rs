@@ -133,10 +133,7 @@ fn spec(size: u64, image: bool) -> UploadSpec {
 }
 
 fn request(channel_id: ChannelId, size: u64, image: bool) -> BeginUpload {
-    BeginUpload {
-        target: UploadTarget::Channel { channel_id },
-        file: spec(size, image),
-    }
+    BeginUpload::new(UploadTarget::Channel { channel_id }, spec(size, image)).unwrap()
 }
 
 fn begin_as<S: Store>(
@@ -182,10 +179,7 @@ fn begin_checks_right_then_size_then_count<S: Store>(mut store: S) {
     );
     assert!(matches!(refused(large), ErrorCode::FileTooLarge { .. }));
     // The library: admins only, then a GIF image only (F251).
-    let gifs = BeginUpload {
-        target: UploadTarget::GifLibrary,
-        file: spec(1, true),
-    };
+    let gifs = BeginUpload::new(UploadTarget::GifLibrary, spec(1, true)).unwrap();
     let member_gif = begin_as(&mut store, member, gifs.clone());
     assert_eq!(refused(member_gif), ErrorCode::Forbidden);
     assert_eq!(

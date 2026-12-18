@@ -88,6 +88,7 @@ fn storage_report(channels: usize, largest: Vec<StoredFile>) -> StorageReport {
         database_bytes: 1,
         files_bytes: 2,
         gif_library_bytes: 3,
+        avatars_bytes: 4,
         disk_free_bytes: u64::MAX,
         disk_total_bytes: u64::MAX,
         limits: limits(),
@@ -116,12 +117,15 @@ fn upload_requests() -> Vec<FileRequest> {
         },
     };
     vec![
-        FileRequest::BeginUpload(BeginUpload {
-            target: UploadTarget::Channel {
-                channel_id: channel(2),
-            },
-            file: spec,
-        }),
+        FileRequest::BeginUpload(
+            BeginUpload::new(
+                UploadTarget::Channel {
+                    channel_id: channel(2),
+                },
+                spec,
+            )
+            .unwrap(),
+        ),
         FileRequest::CancelUpload {
             upload_id: upload_id(1),
         },
@@ -282,11 +286,10 @@ fn new_error_codes() -> Vec<ErrorCode> {
     ]
 }
 
-/// Version 6 is superseded by version 7 (T89: alert threshold, total
-/// quota of the environment).
+/// Constants of versions 6 and 7 (T89: alert threshold, total quota of
+/// the environment).
 #[test]
-fn version_is_seven() {
-    assert_eq!(PROTOCOL_VERSION, 7);
+fn v6_constants() {
     assert_eq!((MAX_ATTACHMENTS, MAX_PENDING_UPLOADS), (5, 10));
     assert_eq!(DEFAULT_MAX_FILE_BYTES, 10 * 1024 * 1024);
     assert_eq!(UPLOAD_TTL_SECS, 600);
@@ -341,8 +344,10 @@ fn version_five_shapes_are_refused() {
         let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
             "shares": [], "share_max_bitrate": 8000, "file_limits": {"max_file_bytes": 10485760},
-            "gif_library": "enabled", "storage_alert": {"kind": "none"}});
-        let mut value = json!({"type": "welcome", "user_id": 1, "role": "member"});
+            "gif_library": "enabled", "storage_alert": {"kind": "none"}, "member_count": 1,
+            "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"}});
+        let mut value =
+            json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member"});
         if let Some(token) = extra {
             value["file_token"] = json!(token);
         }

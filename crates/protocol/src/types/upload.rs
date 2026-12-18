@@ -1,15 +1,16 @@
 //! Uploads: what the client asks to send before sending the bytes over
-//! HTTP (F233 to F239), and lists of attached identifiers.
+//! HTTP (F233 to F239, F298), and lists of attached identifiers.
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::MAX_ATTACHMENTS;
+use crate::constants::{MAX_ATTACHMENTS, MAX_AVATAR_PIXELS, MAX_PIXEL_SIZE};
 use crate::error::ValidationError;
+use crate::types::avatar::{AvatarFormat, AvatarPixels};
 use crate::types::files::{FileKind, FileName, FileSize, ImageFormat, PixelSize, ThumbnailSize};
 use crate::types::ids::{ChannelId, FileMarker, Id, UploadMarker};
 
-/// What an upload will become. In JSON: `{"kind":"channel","channel_id":2}`
-/// or `{"kind":"gif_library"}`.
+/// What an upload will become. In JSON: `{"kind":"channel","channel_id":2}`,
+/// `{"kind":"gif_library"}` or `{"kind":"avatar"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum UploadTarget {
@@ -20,10 +21,12 @@ pub enum UploadTarget {
     },
     /// Import into the GIF library by an admin (F251).
     GifLibrary,
+    /// Profile picture of the uploader (F298).
+    Avatar,
 }
 
 /// Content of an upload: an image always comes with its thumbnail, another
-/// file never.
+/// file never; a profile picture is a square image without thumbnail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UploadContent {
     /// Any file.
@@ -39,10 +42,26 @@ pub enum UploadContent {
         /// Size of the thumbnail, sent after the file.
         thumbnail_size: ThumbnailSize,
     },
+    /// Profile picture, prepared by the client (F298); only for the target
+    /// `avatar`.
+    Avatar {
+        /// Format, never GIF.
+        format: AvatarFormat,
+        /// Width and height.
+        side: AvatarPixels,
+    },
 }
 
+// A profile picture is always a valid image size: both bounds are checked,
+// `UploadContent::kind` relies on them.
+const _: () = assert!(
+    <crate::types::files::PixelSizeRule as crate::types::bounded::RangeRule>::MIN
+        <= <crate::types::avatar::AvatarPixelsRule as crate::types::bounded::RangeRule>::MIN
+        && MAX_AVATAR_PIXELS <= MAX_PIXEL_SIZE
+);
+
 impl UploadContent {
-    /// Kind of the attachment the upload will become.
+    /// Kind of the file the upload will become.
     pub fn kind(self) -> FileKind {
         match self {
             UploadContent::File => FileKind::File,
@@ -56,13 +75,22 @@ impl UploadContent {
                 width,
                 height,
             },
+            UploadContent::Avatar { format, side } => {
+                // Cannot fail: checked by the assertion above.
+                let side = PixelSize::constant(side.get());
+                FileKind::Image {
+                    format: format.into(),
+                    width: side,
+                    height: side,
+                }
+            }
         }
     }
 
-    /// Size of the thumbnail, for an image.
+    /// Size of the thumbnail, for an image that is not a profile picture.
     pub fn thumbnail_size(self) -> Option<ThumbnailSize> {
         match self {
-            UploadContent::File => None,
+            UploadContent::File | UploadContent::Avatar { .. } => None,
             UploadContent::Image { thumbnail_size, .. } => Some(thumbnail_size),
         }
     }
@@ -71,55 +99,103 @@ impl UploadContent {
 /// File announced by `begin_upload`.
 ///
 /// In JSON: `{"name":"a.png","size":1234,"kind":{…},"thumbnail_size":512}`,
-/// `thumbnail_size` being given if and only if `kind` is an image.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "RawUploadSpec", into = "RawUploadSpec")]
+/// `thumbnail_size` being given if and only if `kind` is an image and the
+/// target is not `avatar`. For the target `avatar`, `kind` is a square PNG,
+/// JPEG or WebP image of at most 256 pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UploadSpec {
-    /// Name of the file.
+    /// Name of the file; ignored for a profile picture.
     pub name: FileName,
     /// Size of the file.
     pub size: FileSize,
-    /// Image with its thumbnail, or other file.
+    /// Image with its thumbnail, profile picture or other file.
     pub content: UploadContent,
 }
 
+/// `UploadSpec` as written in JSON: its form depends on the target.
 #[derive(Serialize, Deserialize)]
-struct RawUploadSpec {
+pub(crate) struct RawUploadSpec {
     name: FileName,
     size: FileSize,
     kind: FileKind,
     thumbnail_size: Option<ThumbnailSize>,
 }
 
-impl TryFrom<RawUploadSpec> for UploadSpec {
-    type Error = ValidationError;
-    fn try_from(raw: RawUploadSpec) -> Result<Self, Self::Error> {
-        let content = match (raw.kind, raw.thumbnail_size) {
-            (FileKind::File, None) => UploadContent::File,
-            (
-                FileKind::Image {
-                    format,
-                    width,
-                    height,
-                },
-                Some(thumbnail_size),
-            ) => UploadContent::Image {
-                format,
-                width,
-                height,
-                thumbnail_size,
-            },
-            (FileKind::File, Some(_)) | (FileKind::Image { .. }, None) => {
-                return Err(ValidationError::Inconsistent {
-                    field: "thumbnail_size",
-                });
+impl UploadSpec {
+    /// Validates the JSON form of a file announced for this target.
+    pub(crate) fn from_raw(
+        target: UploadTarget,
+        raw: RawUploadSpec,
+    ) -> Result<Self, ValidationError> {
+        let content = match target {
+            UploadTarget::Channel { .. } | UploadTarget::GifLibrary => {
+                file_content(raw.kind, raw.thumbnail_size)?
             }
+            UploadTarget::Avatar => avatar_content(raw.kind, raw.thumbnail_size)?,
         };
         Ok(Self {
             name: raw.name,
             size: raw.size,
             content,
         })
+    }
+}
+
+/// An image with its thumbnail, or another file without one.
+fn file_content(
+    kind: FileKind,
+    thumbnail_size: Option<ThumbnailSize>,
+) -> Result<UploadContent, ValidationError> {
+    match (kind, thumbnail_size) {
+        (FileKind::File, None) => Ok(UploadContent::File),
+        (
+            FileKind::Image {
+                format,
+                width,
+                height,
+            },
+            Some(thumbnail_size),
+        ) => Ok(UploadContent::Image {
+            format,
+            width,
+            height,
+            thumbnail_size,
+        }),
+        (FileKind::File, Some(_)) | (FileKind::Image { .. }, None) => {
+            Err(ValidationError::Inconsistent {
+                field: "thumbnail_size",
+            })
+        }
+    }
+}
+
+/// A square PNG, JPEG or WebP image of at most 256 pixels, without
+/// thumbnail.
+fn avatar_content(
+    kind: FileKind,
+    thumbnail_size: Option<ThumbnailSize>,
+) -> Result<UploadContent, ValidationError> {
+    match (kind, thumbnail_size) {
+        (
+            FileKind::Image {
+                format,
+                width,
+                height,
+            },
+            None,
+        ) => {
+            if width != height {
+                return Err(ValidationError::Inconsistent { field: "height" });
+            }
+            Ok(UploadContent::Avatar {
+                format: AvatarFormat::try_from(format)?,
+                side: AvatarPixels::new(width.get())?,
+            })
+        }
+        (FileKind::Image { .. }, Some(_)) => Err(ValidationError::Inconsistent {
+            field: "thumbnail_size",
+        }),
+        (FileKind::File, _) => Err(ValidationError::Inconsistent { field: "kind" }),
     }
 }
 

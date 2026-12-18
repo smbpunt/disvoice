@@ -223,6 +223,7 @@ mod tests {
             channel_id: ChannelId::new(1).unwrap(),
             author_id: UserId::new(1).unwrap(),
             author_nickname: Nickname::new("alice").unwrap(),
+            author_avatar: None,
             content: MessageContent::new(body.map(|text| MessageBody::new(text).unwrap()), files)
                 .unwrap(),
             created_at: Timestamp(0),

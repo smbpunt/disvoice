@@ -196,6 +196,9 @@ pub(crate) enum BeginError {
     /// Size or number of uploads.
     #[error("limit reached: {0:?}")]
     Limit(LimitRefusal),
+    /// Profile picture: not served yet (T108).
+    #[error("profile pictures are not served yet")]
+    AvatarNotServed,
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -208,6 +211,7 @@ impl From<BeginError> for ErrorCode {
             BeginError::Library(refusal) => refusal.into(),
             BeginError::Denied(denied) => denied.into(),
             BeginError::Limit(refusal) => refusal.into(),
+            BeginError::AvatarNotServed => ErrorCode::InvalidState,
             BeginError::Store(error) => crate::net::internal(error),
         }
     }
@@ -236,10 +240,11 @@ where
 {
     store.atomically(|store| {
         let settings = store.server_settings()?;
-        let destination = destination(store, viewer, &request, settings.gif_library)?;
+        let (target, file) = request.into_parts();
+        let destination = destination(store, viewer, target, &file, settings.gif_library)?;
         let asked = Asked {
-            size: request.file.size,
-            thumbnail: request.file.content.thumbnail_size().map_or(0, |t| t.get()),
+            size: file.size,
+            thumbnail: file.content.thumbnail_size().map_or(0, |t| t.get()),
             pending: store.pending_count(owner)?,
             member_bound: rights::bound_by_member_quota(viewer.role),
         };
@@ -252,23 +257,24 @@ where
         let draft = UploadDraft {
             owner,
             destination,
-            spec: request.file,
+            spec: file,
             expires_at: Timestamp(now.0.saturating_add(lifetime)),
         };
         Ok(store.insert_upload(&draft)?)
     })
 }
 
-/// Where `viewer` may send the upload of `request`: a channel where they
+/// Where `viewer` may send the upload of `file`: a channel where they
 /// may send files (F236), or the library if they manage it, it is enabled
 /// and the file is announced as a GIF (F251).
 fn destination<S: ChannelLookup + FileReader>(
     store: &S,
     viewer: Viewer,
-    request: &BeginUpload,
+    target: UploadTarget,
+    file: &UploadSpec,
     library: GifLibraryState,
 ) -> Result<Destination, BeginError> {
-    match request.target {
+    match target {
         UploadTarget::Channel { channel_id } => {
             let policy = store
                 .channel_policy(channel_id)?
@@ -278,9 +284,10 @@ fn destination<S: ChannelLookup + FileReader>(
             Ok(Destination::Channel(channel_id))
         }
         UploadTarget::GifLibrary => {
-            crate::gifs::admit_import(viewer.role, library, &request.file.content)?;
+            crate::gifs::admit_import(viewer.role, library, &file.content)?;
             Ok(Destination::GifLibrary)
         }
+        UploadTarget::Avatar => Err(BeginError::AvatarNotServed),
     }
 }
 

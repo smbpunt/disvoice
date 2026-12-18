@@ -199,7 +199,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::CleanupPlan { .. }
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
-        | ServerMessage::StorageAlert { .. } => Alert::default(),
+        | ServerMessage::StorageAlert { .. }
+        // Protocol 8 (profile): not followed yet (T103 to T114).
+        | ServerMessage::Profile(_) => Alert::default(),
     }
 }
 

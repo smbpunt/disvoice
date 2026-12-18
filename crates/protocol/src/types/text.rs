@@ -36,6 +36,13 @@ pub enum Alphabet {
     Any,
     /// Only `A-Z a-z 0-9 _ -`: opaque identifiers and cursors.
     Opaque,
+    /// Only `A-Z a-z 0-9 . _ -`, neither starting nor ending with `.`:
+    /// handles of profile links.
+    Handle,
+    /// No line separator (U+2028, U+2029) nor bidirectional control
+    /// (U+202A to U+202E, U+2066 to U+2069): one line of plain text
+    /// (taglines).
+    Plain,
     /// No path separator (`/`, `\`), no line separator (U+2028, U+2029)
     /// nor bidirectional control (U+202A to U+202E, U+2066 to U+2069), and
     /// neither `.` nor `..`: file names.
@@ -130,8 +137,24 @@ fn check_alphabet(
                 Err(ValidationError::ForbiddenCharacter { field })
             }
         }
+        Alphabet::Handle => {
+            let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
+            let dotted_edge = value.starts_with('.') || value.ends_with('.');
+            if value.chars().all(allowed) && !dotted_edge {
+                Ok(())
+            } else {
+                Err(ValidationError::ForbiddenCharacter { field })
+            }
+        }
+        Alphabet::Plain => {
+            if value.chars().any(misleading) {
+                Err(ValidationError::ForbiddenCharacter { field })
+            } else {
+                Ok(())
+            }
+        }
         Alphabet::FileName => {
-            if value.contains(['/', '\\']) || value.chars().any(misleading_in_file_name) {
+            if value.contains(['/', '\\']) || value.chars().any(misleading) {
                 Err(ValidationError::ForbiddenCharacter { field })
             } else if matches!(value, "." | "..") {
                 Err(ValidationError::ReservedName { field })
@@ -143,9 +166,9 @@ fn check_alphabet(
 }
 
 /// Line and paragraph separators (U+2028, U+2029) and bidirectional
-/// controls (U+202A to U+202E, U+2066 to U+2069): they can make a file
-/// name look like another one (`exe.txt` shown for `txt.exe`).
-fn misleading_in_file_name(c: char) -> bool {
+/// controls (U+202A to U+202E, U+2066 to U+2069): they break a line, or
+/// make a text look like another one (`exe.txt` shown for `txt.exe`).
+fn misleading(c: char) -> bool {
     matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 

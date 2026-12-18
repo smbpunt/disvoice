@@ -333,6 +333,8 @@ mod tests {
             user_id: UserId::new(1).unwrap(),
             nickname: Nickname::new("alice").unwrap(),
             role: Role::Member,
+            status: disvoice_protocol::Status::Online,
+            avatar: None,
         };
         let session = OnlineSession {
             guest: disvoice_protocol::ChannelId::new(7).ok(),

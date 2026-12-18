@@ -74,6 +74,9 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::UploadIncomplete
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage
         | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
     }
 }
@@ -222,6 +225,9 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
         | ErrorCode::TotalQuotaLocked
+        | ErrorCode::ProfilePartDisabled
+        | ErrorCode::AvatarTooLarge { .. }
+        | ErrorCode::NotAnImage
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

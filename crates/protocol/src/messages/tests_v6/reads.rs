@@ -168,7 +168,8 @@ fn attachment_limits_hold_on_a_frame() {
     let created = |ids: &[u64]| {
         let value = json!({"type": "message_created", "message": {
             "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-            "body": null, "attachments": file_entries(ids), "created_at": 0, "edited_at": null,
+            "author_avatar": null, "body": null, "attachments": file_entries(ids),
+            "mention_spans": [], "created_at": 0, "edited_at": null,
             "mentions": {"kind": "users", "users": []}, "reply": null, "pin": "unpinned"}});
         serde_json::from_value::<ServerMessage>(value)
     };
@@ -215,10 +216,12 @@ fn message_without_text_nor_file_is_refused() {
     assert!(send(json!({"body": "a", "attachments": [1, 1]})).is_err());
     let created = json!({"type": "message_created", "message": {
         "id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
-        "body": null, "attachments": [], "created_at": 0, "edited_at": null,
+        "author_avatar": null, "body": null, "attachments": [], "mention_spans": [],
+        "created_at": 0, "edited_at": null,
         "mentions": {"kind": "users", "users": []}, "reply": null, "pin": "unpinned"}});
     assert!(serde_json::from_value::<ServerMessage>(created).is_err());
     let quote = json!({"state": "available", "message_id": 4, "author_id": 3,
-                       "author_nickname": "bob", "body": null, "attachment": null});
+                       "author_nickname": "bob", "body": null, "attachment": null,
+                       "mention_spans": []});
     assert!(serde_json::from_value::<Reply>(quote).is_err());
 }

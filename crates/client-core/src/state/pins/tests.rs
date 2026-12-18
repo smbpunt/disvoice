@@ -24,6 +24,7 @@ fn message(number: u64, body: &str, pin: PinState) -> ChatMessage {
         channel_id: channel(1),
         author_id: UserId::new(2).expect("auteur"),
         author_nickname: Nickname::new("bob").expect("pseudo"),
+        author_avatar: None,
         content: disvoice_protocol::MessageContent::text(MessageBody::new(body).expect("texte")),
         created_at: Timestamp(1_795_784_709_000),
         edited_at: None,

@@ -97,6 +97,8 @@ fn with_voice(harness: &mut Harness, id: u32, name: &str, people: u64) {
             user_id: user(user_id),
             nickname: disvoice_protocol::Nickname::new(format!("p{user_id}")).unwrap(),
             role: Role::Member,
+            status: disvoice_protocol::Status::Online,
+            avatar: None,
         })
         .collect();
     let mut state = ServerState::from_welcome(&welcome);
