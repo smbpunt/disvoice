@@ -26,7 +26,9 @@ impl ConfigStateStore for SqliteStore {
 impl Atomic for SqliteStore {
     /// `BEGIN IMMEDIATE` takes the write lock right away; writers
     /// that open their own transaction use a savepoint, which
-    /// nests in this one.
+    /// nests in this one. A failed job returns its own error: SQLite may
+    /// already have ended the transaction itself (disk I/O error, disk
+    /// full), and the rollback then has nothing left to cancel.
     fn atomically<R, E: From<StoreError>>(
         &mut self,
         job: impl FnOnce(&mut Self) -> Result<R, E>,
@@ -35,20 +37,22 @@ impl Atomic for SqliteStore {
             .execute_batch("BEGIN IMMEDIATE")
             .map_err(StoreError::from)?;
         let result = job(self);
-        let ending = match result {
-            Ok(_) => self.connection.execute_batch("COMMIT"),
-            Err(_) => self.connection.execute_batch("ROLLBACK"),
+        let ending = if result.is_ok() {
+            self.connection.execute_batch("COMMIT")
+        } else {
+            Ok(())
         };
-        if let Err(error) = ending {
-            self.roll_back_if_open();
-            return Err(StoreError::from(error).into());
+        self.roll_back_if_open();
+        match ending {
+            Ok(()) => result,
+            Err(error) => Err(StoreError::from(error).into()),
         }
-        result
     }
 }
 
 impl SqliteStore {
-    /// Cancels a transaction left open after a refused `COMMIT`.
+    /// Cancels the transaction still open after a failed job or a refused
+    /// `COMMIT`; nothing if SQLite already ended it.
     fn roll_back_if_open(&self) {
         if !self.connection.is_autocommit()
             && let Err(error) = self.connection.execute_batch("ROLLBACK")
@@ -66,5 +70,60 @@ impl Snapshot for SqliteStore {
             .ok_or_else(|| StoreError::Corrupt(format!("non-UTF-8 path: {}", path.display())))?;
         self.connection.execute("VACUUM INTO ?1", [target])?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> SqliteStore {
+        SqliteStore::open_in_memory().unwrap()
+    }
+
+    fn failed() -> Result<(), StoreError> {
+        Err(StoreError::Corrupt("job failed".into()))
+    }
+
+    /// B1 of 18/12/2026: the transaction ended inside the job (as SQLite
+    /// does on a disk I/O error); the job's own error comes back, not the
+    /// one of a rollback with nothing to cancel.
+    #[test]
+    fn a_job_whose_transaction_ended_keeps_its_own_error() {
+        let mut store = store();
+        let result = store.atomically(|store| {
+            store.connection.execute_batch("ROLLBACK")?;
+            failed()
+        });
+        assert!(
+            matches!(&result, Err(StoreError::Corrupt(why)) if why == "job failed"),
+            "{result:?}"
+        );
+        assert!(store.connection.is_autocommit());
+        assert!(store.atomically(|_| Ok::<_, StoreError>(())).is_ok());
+    }
+
+    /// A failed job keeps its error and leaves nothing written, nor a
+    /// transaction open.
+    #[test]
+    fn a_failed_job_is_rolled_back_with_its_error() {
+        let mut store = store();
+        let result = store.atomically(|store| {
+            store
+                .connection
+                .execute("CREATE TABLE written (id INTEGER)", [])?;
+            failed()
+        });
+        assert!(matches!(result, Err(StoreError::Corrupt(_))), "{result:?}");
+        assert!(store.connection.is_autocommit());
+        let tables: i64 = store
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'written'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 0);
     }
 }

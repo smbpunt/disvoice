@@ -43,6 +43,12 @@ impl SqliteStore {
         connection.pragma_update(None, "foreign_keys", true)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
+        // Statement journals, savepoints and temporary tables stay in
+        // memory: a server without a writable temporary folder (the Docker
+        // image is built `FROM scratch`) would otherwise fail, with a disk
+        // I/O error that ends the transaction, as soon as one of them
+        // outgrows its in-memory buffer (B1 of 18/12/2026).
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
         migrate(&mut connection)?;
         Ok(Self { connection })
     }
@@ -62,4 +68,22 @@ fn id_from_sql<M>(value: i64) -> Result<disvoice_protocol::Id<M>, StoreError> {
 /// Converts an identifier into an SQLite integer.
 fn id_to_sql<M>(id: disvoice_protocol::Id<M>) -> Result<i64, StoreError> {
     decode(i64::try_from(id.get()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Temporary tables and journals stay in memory (B1 of 18/12/2026):
+    /// SQLite never needs a temporary folder.
+    #[test]
+    fn temporary_storage_stays_in_memory() {
+        let store = SqliteStore::open_in_memory().unwrap();
+        let mode: i64 = store
+            .connection
+            .query_row("PRAGMA temp_store", [], |row| row.get(0))
+            .unwrap();
+        // 2: MEMORY.
+        assert_eq!(mode, 2);
+    }
 }
