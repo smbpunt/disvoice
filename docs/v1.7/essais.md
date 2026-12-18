@@ -1,0 +1,69 @@
+# Disvoice V1.7 — Essais à la main
+
+Partie V1.7 de [ESSAIS.md](../ESSAIS.md).
+
+## 12. V1.7
+
+Rien à essayer pour l'instant : aucune tâche de la V1.7 n'est livrée. Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T115 les range dans l'ordre d'une séance.
+
+Essais déjà connus, qu'aucun agent ne peut faire :
+
+- [ ] **T99.1** — macOS : laisser le Mac 15 minutes sans y toucher, Disvoice en arrière-plan : je passe « Absent » ; toucher la souris : « En ligne ».
+- [ ] **T99.2** — macOS : verrouiller l'écran (Ctrl+⌘+Q) : « Absent » en quelques secondes chez un second client ; déverrouiller : « En ligne ».
+- [ ] **T99.3** — macOS : laisser l'écran se mettre en veille sans verrouillage : « Absent ».
+- [ ] **T99.4** — Windows : les trois mêmes essais (Win+L pour verrouiller).
+- [ ] **T99.5** — Dans un appel vocal, 15 minutes sans toucher à rien, puis écran verrouillé : toujours « En ligne ».
+- [ ] **T99.6** — macOS : la lecture de l'inactivité ne demande aucune permission (aucune boîte du système, rien dans « Surveillance de l'entrée »).
+
+## Choix à valider (V1.7)
+
+Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--choix-du-cadrage). Dans « Réponse » : « ok », ou ce qu'il faut changer.
+
+| Réf. | Choix | Réponse |
+| --- | --- | --- |
+| N1 | Le serveur fait foi pour le pseudo : la connexion ne renomme plus, seule la page de profil le fait. | |
+| N2 | Mentions gardées par leur place dans le texte ; le texte n'est jamais réécrit. | |
+| N3 | Chercher le nouveau pseudo ne trouve pas une mention écrite sous l'ancien. | |
+| N4 | Messages d'avant la V1.7 : une mention dont le pseudo avait déjà changé reste une mention, affichée telle qu'écrite, sans mise en évidence ; un pseudo repris ne donne aucune ancienne mention à son nouveau porteur. | |
+| N5 | Renommé par un admin pendant qu'on est hors ligne : une ligne neutre à la connexion suivante. | |
+| N6 | Changer seulement la casse de son pseudo est accepté. | |
+| N7 | Copier ou modifier un message part du texte affiché, pseudos actuels compris. | |
+| S1 | Un seul statut pour tous les serveurs. | |
+| S2 | Menu de statut sur mon avatar du panneau du bas. | |
+| S3 | Pastille verte, ambre, rouge, dans la liste des membres seulement ; grise creuse pour moi en Invisible. | |
+| S4 | Un Invisible en vocal est vu « En ligne » tant qu'il y est. | |
+| S5 | Un admin ne voit pas un Invisible et ne peut pas l'expulser, seulement le bannir ; les journaux du serveur notent ses connexions. | |
+| S6 | « Absent » choisi à la main reste jusqu'à ce que je le change. | |
+| S7 | Écran verrouillé pendant un appel : pas d'« Absent ». | |
+| S8 | Machine en veille : hors ligne, pas « Absent ». | |
+| S9 | Durées de 5, 10, 15, 30 ou 60 minutes, réglées dans la page de profil. | |
+| S10 | « Ne pas déranger » coupe aussi les sons de mes bascules de micro et de casque ; les bandeaux restent. | |
+| S11 | Le statut du moment est gardé à travers une reconnexion. | |
+| S12 | Un Invisible reste trahi par ce qu'il fait (messages, réactions, profil modifié) et par un serveur plein, ou par le nombre de membres à sa toute première connexion. | |
+| S13 | Réglage décoché : l'écran verrouillé ne passe pas « Absent » non plus. | |
+| L1 | Accroche de 100 caractères, une ligne. | |
+| L2 | Sites : GitHub, GitLab, Twitch, YouTube, X, Bluesky, Instagram, TikTok, Steam, Reddit, LinkedIn. | |
+| L3 | Un lien est un site et un identifiant ; certaines adresses (chaîne YouTube sans `@`, profil Steam numérique) ne peuvent pas être liées. | |
+| L4 | Avertissement à chaque clic sur un lien, sans « ne plus demander ». | |
+| L5 | Accroche, lien ou photo retirés par un admin : bandeau et son, comme pour le pseudo forcé. | |
+| L6 | Retrait fait pendant que le membre est hors ligne : il n'en est pas prévenu à son retour. | |
+| L7 | Icônes des sites prises dans Simple Icons (CC0). | |
+| P1 | Recadrage automatique au centre, avec aperçu ; pas de recadrage à la main. | |
+| P2 | Photo envoyée en PNG (transparence) ou en JPEG. | |
+| P3 | Le serveur ne vérifie que 256 Kio et le type ; 2 Mo et 256 px sont tenus par le client. | |
+| P4 | L'ancienne photo ne compte pas contre la nouvelle, pour le quota par membre. | |
+| P5 | Un avatar à côté de chaque message du fil. | |
+| P6 | Partie désactivée : gardée, comptée dans les quotas, et le membre ne peut plus la retirer lui-même ; un admin lit encore l'accroche et les liens. | |
+| P7 | WebP animé accepté, première image gardée. | |
+| C1 | La page de profil règle un serveur à la fois, choisi dans une liste. | |
+| C2 | La fiche est une fenêtre flottante dans la fenêtre du client. | |
+| C3 | La fiche s'ouvre aussi depuis les épinglés, les résultats de recherche et la liste de qui a réagi. | |
+| C4 | Expulser, bannir et le rôle sont dans la fiche et restent dans l'onglet « Membres ». | |
+| C5 | « {n} messages » : les messages encore présents, canaux réservés compris. | |
+| C6 | « Membre depuis » : la première connexion. | |
+| C7 | Volume local affiché pour tout autre membre, même hors ligne. | |
+| G1 | Photos, liens, accroches : désactivés par le fichier de configuration seulement. | |
+| G2 | « {m} membres » : identités déjà venues, bannies comprises. | |
+| G3 | `list_users` du MCP : les connectés seulement, avec leur profil. | |
+| G4 | Le bot ne gagne aucun outil. | |
+| G5 | « {n} en ligne · {m} membres » aussi sur la carte du serveur à l'accueil. | |

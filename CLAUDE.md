@@ -25,6 +25,7 @@ cargo test --workspace
 - Le protocole ne change que dans `crates/protocol`, avec `docs/PROTOCOL.md` mis à jour dans le même changement.
 - `crates/client` ne contient que de l'interface ; la logique vit dans `client-core`.
 - Rien hors du périmètre V1 (voir la fin de `docs/SPEC.md`).
+- Aucune compatibilité ascendante à garder (protocole, base, configuration, anciens clients) : le projet est en développement. Pas de champ facultatif ni de migration « par prudence », et on ne pose pas la question à Bastien.
 - Anglais par défaut : identifiants, commentaires, journaux, messages d'erreur internes, noms de tests. Seules les docs de `docs/` (et ce fichier) restent en français. Les textes affichés à l'utilisateur passent par les catalogues `i18n` (français et anglais). Le code existant encore en français se traduit quand on le touche, sans passe dédiée.
 
 ## Conception

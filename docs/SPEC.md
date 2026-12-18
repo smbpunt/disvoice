@@ -53,10 +53,10 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 
 ### Connexion et identité
 
-- **F01** — Pour ajouter un serveur, l'utilisateur saisit : adresse (hôte et port), pseudo, mot de passe serveur si besoin. *Étendue en V1.2.*
+- **F01** — Pour ajouter un serveur, l'utilisateur saisit : adresse (hôte et port), pseudo, mot de passe serveur si besoin. *Étendue en V1.2.* *Étendue en V1.7.*
 - **F02** — Au premier lancement, le client génère une identité locale (paire de clés). Elle identifie l'utilisateur sur chaque serveur, sans e-mail ni compte.
 - **F03** — L'utilisateur peut exporter et réimporter son identité (fichier). Sans elle, il perd ses rôles.
-- **F04** — Un pseudo est unique sur un serveur. Le serveur refuse un pseudo déjà lié à une autre identité.
+- **F04** — Un pseudo est unique sur un serveur. Le serveur refuse un pseudo déjà lié à une autre identité. *Étendue en V1.7.*
 - **F05** — Le client garde la liste des serveurs ajoutés, affichée dans une barre latérale à la Discord.
 - **F06** — Le client reste connecté à plusieurs serveurs à la fois. Le chat de chaque serveur est lisible sans rejoindre de canal vocal.
 - **F07** — Un seul canal vocal actif à la fois, tous serveurs confondus. En rejoindre un autre quitte le précédent.
@@ -75,7 +75,7 @@ Ce qui n'est pas listé ici n'est pas dans la V1.
 - **F21** — Boutons micro coupé et casque coupé (le casque coupé coupe aussi le micro).
 - **F22** — Choix du périphérique d'entrée et de sortie.
 - **F23** — Réglages personnels : gain du micro, réduction de bruit (on/off), annulation d'écho (on/off). *Modifiée en V1.2.*
-- **F24** — Volume réglable par utilisateur, local au client.
+- **F24** — Volume réglable par utilisateur, local au client. *Étendue en V1.7.*
 - **F25** — Indicateur visuel de qui parle.
 - **F26** — L'admin règle le débit audio par canal : 32 à 128 kbit/s, 64 par défaut.
 
@@ -134,13 +134,13 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 - **F58** — Un son court est joué quand quelqu'un rejoint ou quitte mon canal vocal, et quand je rejoins ou quitte un canal. Entrée et sortie ont deux sons distincts.
 - **F59** — Les sons sont générés dans le code (aucun fichier audio), mixés localement et jamais envoyés aux autres. Aucune allocation ni verrou dans les callbacks audio.
-- **F60** — Les réglages proposent une case « Sons d'interface » et un volume, conservés d'un lancement à l'autre. Case décochée ou casque coupé : aucun son.
+- **F60** — Les réglages proposent une case « Sons d'interface » et un volume, conservés d'un lancement à l'autre. Case décochée ou casque coupé : aucun son. *Étendue en V1.7.*
 
 ### Page de réglages
 
-- **F61** — Une icône engrenage remplace les boutons du bas à gauche (Réglages audio, Identité, Jeton admin / Administration, Logs). Elle ouvre une page plein écran avec des onglets à gauche : Audio et micro, Identité, Journaux. *Étendue en V1.6.*
+- **F61** — Une icône engrenage remplace les boutons du bas à gauche (Réglages audio, Identité, Jeton admin / Administration, Logs). Elle ouvre une page plein écran avec des onglets à gauche : Audio et micro, Identité, Journaux. *Étendue en V1.6.* *Étendue en V1.7.*
 - **F62** — L'onglet « Audio et micro » regroupe tous les réglages audio : périphériques, gain, seuil et niveau, bruit, écho, sons d'interface.
-- **F63** — L'onglet « Identité » propose l'export et l'import, avec une explication en langage simple : à quoi sert le fichier, ce qu'on perd sans lui, où le garder.
+- **F63** — L'onglet « Identité » propose l'export et l'import, avec une explication en langage simple : à quoi sert le fichier, ce qu'on perd sans lui, où le garder. *Étendue en V1.7.*
 - **F64** — L'onglet « Journaux » affiche les dernières lignes des logs, mises à jour tant qu'il est ouvert, avec un filtre par niveau et les boutons « Copier » et « Ouvrir le fichier ».
 - **F65** — Administration et jeton admin passent dans un menu sur le nom du serveur, en haut de la liste des canaux.
 
@@ -165,7 +165,7 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 
 ### Fichier de configuration miroir
 
-- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.* *Étendue en V1.6.*
+- **F76** — Le fichier décrit : catégories et canaux (identifiant stable, nom, ordre, type, débit, historique, réservé aux admins), réglages du serveur (nom, nombre maximum d'utilisateurs, débit par défaut), admins (clés publiques) et bannissements (clé publique, définitif ou date de fin). *Étendue en V1.5.* *Étendue en V1.6.* *Étendue en V1.7.*
 - **F77** — Un élément qui garde son identifiant et change de nom est renommé, sans perte d'historique. Un élément sans identifiant est créé, et le serveur écrit son identifiant dans le fichier. Un identifiant inconnu ou en double rend le fichier invalide.
 - **F78** — Le mot de passe du serveur n'est jamais dans le fichier : il se change dans le client. Pour un serveur neuf, il vient de la variable d'environnement `DISVOICE_INITIAL_PASSWORD`, lue seulement quand la base est vide.
 - **F79** — Les réglages réseau (ports, adresses) restent dans le fichier mais ne s'appliquent qu'au redémarrage. Le fichier le dit, et un changement à chaud est signalé dans les logs.
@@ -182,7 +182,7 @@ La V1.1 s'ajoute à la V1. Les choix fonctionnels viennent de `docs/v1.1/spec.md
 - **F87** — Outil « lire la configuration » : rend le même TOML que le fichier.
 - **F88** — Outil « plan » : dit en clair ce qui va changer, par exemple « supprime #général et ses 340 messages », sans rien modifier.
 - **F89** — Outil « appliquer » : refuse toute suppression sans l'option explicite `allow_deletions`, et refuse si l'état du serveur a changé depuis la lecture.
-- **F90** — Outils : lister les connectés, expulser, bannir et débannir.
+- **F90** — Outils : lister les connectés, expulser, bannir et débannir. *Étendue en V1.7.*
 
 ### Bot LLM administrateur
 
@@ -238,11 +238,11 @@ La V1.2 s'ajoute à la V1.1. Les choix fonctionnels viennent de `docs/v1.2/spec.
 
 ### Mentions
 
-- **F112** — `@pseudo` dans un message mentionne cet utilisateur. Le serveur résout les mentions, et le client les met en évidence dans le message.
+- **F112** — `@pseudo` dans un message mentionne cet utilisateur. Le serveur résout les mentions, et le client les met en évidence dans le message. *Étendue en V1.7.*
 - **F113** — Taper `@` dans la saisie propose les pseudos, filtrés à la frappe. Les flèches choisissent, Entrée ou Tab valide, Échap ferme la liste.
 - **F114** — `@tous` mentionne tous ceux qui peuvent lire le canal. Il est réservé aux admins : écrit par un membre, c'est du texte ordinaire.
-- **F115** — Un message qui me mentionne est surligné, ajoute une pastille de mention distincte du compteur de non-lus (sur le canal et sur le serveur) et joue un son court, soumis au réglage « Sons d'interface ».
-- **F116** — Une mention compte pour un utilisateur hors ligne, qui la retrouve à son retour. Seul un utilisateur qui peut lire le message est mentionné (canal réservé, historique « depuis l'arrivée »). On ne se mentionne pas soi-même.
+- **F115** — Un message qui me mentionne est surligné, ajoute une pastille de mention distincte du compteur de non-lus (sur le canal et sur le serveur) et joue un son court, soumis au réglage « Sons d'interface ». *Étendue en V1.7.*
+- **F116** — Une mention compte pour un utilisateur hors ligne, qui la retrouve à son retour. Seul un utilisateur qui peut lire le message est mentionné (canal réservé, historique « depuis l'arrivée »). On ne se mentionne pas soi-même. *Étendue en V1.7.*
 
 ### Partage d'écran
 
@@ -333,17 +333,17 @@ La V1.3 s'ajoute à la V1.2 et porte sur l'expérience utilisateur. Les choix fo
 
 ### Actions d'admin et alertes sonores (§ 2 et § 3)
 
-- **F134** — Chaque action d'un admin qui me vise s'affiche dans le bandeau rouge, avec le texte du tableau du § 2, quel que soit le serveur affiché : micro coupé ou rétabli, déplacé, sorti du vocal, partage arrêté, expulsé, banni, nommé admin, rôle admin retiré, canal vocal devenu réservé. Devenir admin par son propre jeton n'affiche pas « nommé admin ». Un admin rétrogradé qui quitte un canal réservé ne voit que « retiré le rôle admin ».
-- **F135** — Chaque action de F134 joue aussi le son de son événement (tableau du § 3).
+- **F134** — Chaque action d'un admin qui me vise s'affiche dans le bandeau rouge, avec le texte du tableau du § 2, quel que soit le serveur affiché : micro coupé ou rétabli, déplacé, sorti du vocal, partage arrêté, expulsé, banni, nommé admin, rôle admin retiré, canal vocal devenu réservé. Devenir admin par son propre jeton n'affiche pas « nommé admin ». Un admin rétrogradé qui quitte un canal réservé ne voit que « retiré le rôle admin ». *Étendue en V1.7.*
+- **F135** — Chaque action de F134 joue aussi le son de son événement (tableau du § 3). *Étendue en V1.7.*
 - **F136** — Quand je suis dans un canal vocal, ce qui arrive à un autre participant de ce canal joue le son de son événement (tableau du § 3), sans rien afficher : arrivée, départ, déplacé par un admin (arrivée ou départ), micro coupé ou rétabli par un admin, sorti du vocal, expulsé, banni, partage démarré, partage arrêté par un admin. Un son précis remplace le son d'arrivée ou de départ.
 - **F137** — Mes bascules de micro et de casque, au clic comme au raccourci, jouent « Micro coupé », « Micro rétabli », « Casque coupé » ou « Casque rétabli ». « Casque coupé » passe en entier avant que le son se coupe.
-- **F138** — Chaque événement a son propre son, généré dans le code (F59), distinct de tous les autres. Tous suivent « Sons d'interface » et son volume ; casque coupé, aucun son n'est joué, sauf « Casque coupé » lui-même.
+- **F138** — Chaque événement a son propre son, généré dans le code (F59), distinct de tous les autres. Tous suivent « Sons d'interface » et son volume ; casque coupé, aucun son n'est joué, sauf « Casque coupé » lui-même. *Étendue en V1.7.*
 
 ### Micro, casque et volume (§ 4 à § 6)
 
 - **F139** — Les boutons micro et casque du panneau du bas sont des icônes sans texte (jeu Lucide), avec l'infobulle actuelle. Coupé : icône barrée sur fond rouge ; casque coupé : le micro s'affiche aussi barré ; micro coupé par un admin : icône barrée, bouton inactif.
 - **F140** — Chaque participant d'un canal vocal montre à droite de son nom : micro barré gris s'il a coupé son micro, casque barré gris s'il a coupé son casque (sans micro barré gris en plus), micro barré rouge s'il est coupé par un admin. Visible de tous ceux qui voient le canal, en direct, et dès l'arrivée dans le canal.
-- **F141** — Le volume local d'un utilisateur ne s'affiche plus à côté de son nom. Il reste réglable dans sa fiche.
+- **F141** — Le volume local d'un utilisateur ne s'affiche plus à côté de son nom. Il reste réglable dans sa fiche. *Étendue en V1.7.*
 
 ### Raccourcis (§ 7)
 
@@ -401,7 +401,7 @@ La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et 
 - **F157** — Le fond est un blanc cassé chaud (`#F6F5F2`) en clair, un noir bleuté (`#101115`) en sombre. Il porte deux taches de dégradé, corail en haut à droite et pervenche en bas à gauche, sous un grain léger (0,22). Il ne coûte rien quand la fenêtre est au repos. Le rendu retenu et ses replis sortent du prototype T43.
 - **F158** — Les panneaux sont translucides, arrondis, bordés d'un trait fin, et flottent au-dessus du fond. Les grands titres sont en deux tons : la première phrase dans la couleur du texte, la seconde dans la couleur atténuée.
 - **F159** — La police est Geist (graisses 400, 500 et 600), embarquée dans le client : rien n'est lu sur le disque ni téléchargé au lancement. Sa licence (OFL) est dans le dépôt, à côté des fichiers, avec une ligne dans le README.
-- **F160** — L'accent est corail (`#E2552F`), fixe. Un serveur ou une personne sans image est montré par ses initiales (deux lettres) sur une teinte prise parmi cinq (corail, pervenche, vert, sable, violet), toujours la même pour un même nom.
+- **F160** — L'accent est corail (`#E2552F`), fixe. Un serveur ou une personne sans image est montré par ses initiales (deux lettres) sur une teinte prise parmi cinq (corail, pervenche, vert, sable, violet), toujours la même pour un même nom. *Étendue en V1.7.*
 
 ### Thème (§ 2)
 
@@ -422,7 +422,7 @@ La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et 
 
 - **F167** — L'accueil s'ouvre sur « Bon retour, {pseudo}. » suivi, en second ton, de « Voici ce qui vous attend. », et au-dessus « Depuis votre dernier passage · {jour}, {heure} ». Le jour est « aujourd'hui », « hier », le nom du jour dans les sept derniers jours, sinon la date. Le client garde la date de la dernière visite pour lui, dans son dossier, uniquement pour cette phrase ; au tout premier lancement la ligne n'apparaît pas. Le pseudo est celui du premier serveur de la liste ; sans serveur, le titre est « Bienvenue. ».
 - **F168** — Une bande de chiffres, sur les serveurs connectés et en direct : « messages non lus », « mentions de votre nom », « mentions @tous », « serveurs actifs », « personnes en vocal ». Les mentions de votre nom sont en corail quand il y en a.
-- **F169** — « Vos serveurs » : les cartes de F153 (5 au plus, même tri, même canal ouvert au clic). Une carte montre les initiales, le nom, « {n} en ligne », « {n} non lus », la pastille « @ {n} » des mentions (personnelles et `@tous` ensemble) et, si un vocal est en cours, le salon le plus peuplé avec « {salon} · {n} en vocal » et « Rejoindre », qui ouvre le serveur et rejoint ce salon. « Tout voir et ranger » ouvre l'onglet « Vos serveurs » ; « Ajouter un serveur » ouvre l'ajout. L'aperçu du dernier message et le nombre total de membres de la maquette n'existent pas.
+- **F169** — « Vos serveurs » : les cartes de F153 (5 au plus, même tri, même canal ouvert au clic). Une carte montre les initiales, le nom, « {n} en ligne », « {n} non lus », la pastille « @ {n} » des mentions (personnelles et `@tous` ensemble) et, si un vocal est en cours, le salon le plus peuplé avec « {salon} · {n} en vocal » et « Rejoindre », qui ouvre le serveur et rejoint ce salon. « Tout voir et ranger » ouvre l'onglet « Vos serveurs » ; « Ajouter un serveur » ouvre l'ajout. L'aperçu du dernier message et le nombre total de membres de la maquette n'existent pas. *Étendue en V1.7.*
 - **F170** — « On parle de vous » : une entrée par salon qui a des mentions non lues, avec « {serveur} · #{salon} » et le nombre de mentions. Si le dernier message qui me mentionne a été reçu depuis le lancement, l'entrée montre aussi son auteur, son heure et son texte (deux lignes au plus). Tri : mentions personnelles, puis `@tous`, puis ordre de `servers.json`. Trois entrées, puis « Voir les {n} autres mentions », qui déplie le reste. Un clic ouvre le salon. Sans mention, la colonne n'apparaît pas.
 - **F171** — Accueil calme : sans aucune mention non lue et avec 10 non-lus au plus sur l'ensemble des serveurs connectés, l'accueil devient « Tout est calme, {pseudo}. », suivi en second ton de « {n} salons parlent en ce moment. » (ou « Un salon parle en ce moment. », « Personne ne parle en ce moment. »), puis « {n} messages non lus, aucune mention. » ou « Tout est lu. ». « En direct » montre une grande carte par salon vocal occupé (les plus peuplés d'abord) : salon, serveur, quatre avatars au plus avec l'anneau corail sur qui parle, les noms (« Rom, Shadow, Kita et 2 autres »), « Rejoindre l'appel » (« Revenir à l'appel » si j'y suis) et « Ouvrir le serveur ». Les autres serveurs sont réduits à une pastille (initiales, nom, non-lus), sous « Ailleurs, tout est à jour », avec « Voir tous vos serveurs ». La durée du vocal de la maquette n'existe pas.
 - **F172** — Sans serveur, l'accueil montre l'invitation à en ajouter un (F150), dans le nouveau style.
@@ -442,7 +442,7 @@ La V1.4 s'ajoute à la V1.3 et porte sur l'identité visuelle, la navigation et 
 - **F180** — À gauche, le panneau des salons : « ← Accueil », le serveur (initiales, nom, « {n} en ligne », menu de F65), les salons dans les catégories du serveur avec leurs non-lus et mentions, le nombre de participants de chaque salon vocal, et en bas mon pseudo, mon état et « Réglages ». Le salon vocal où je suis est mis en avant, avec ses participants en dessous (anneau corail sur qui parle, pictogrammes de F139 et F140). Hors appel, micro et casque restent réglables depuis ce panneau.
 - **F181** — Au centre, quand le salon affiché est le vocal où je suis : son nom, le nombre de participants, et les avatars en grand. Un anneau corail entoure celui qui parle ; un pictogramme marque un micro ou un casque coupé. Sous le nom de chacun, un seul état : « Parle », « Micro coupé », « Casque coupé », « Coupé par un admin », « Partage son écran », « Vous », sinon « Écoute ». Un clic sur un avatar ouvre la fiche de l'utilisateur, comme aujourd'hui.
 - **F182** — En bas, une barre flottante : le volume des voix (0 à 100 %, appliqué par-dessus le volume de chaque utilisateur, gardé d'un lancement à l'autre), le micro, le casque, le partage d'écran et « Quitter ». Micro et casque montrent leur état comme aujourd'hui (F139).
-- **F183** — À droite, les membres en ligne : « En ligne · {n} », chacun avec ses initiales, son pseudo et « En vocal · {salon} » s'il y est. Le protocole ne donnant pas les membres hors ligne, ils ne sont pas affichés.
+- **F183** — À droite, les membres en ligne : « En ligne · {n} », chacun avec ses initiales, son pseudo et « En vocal · {salon} » s'il y est. Le protocole ne donnant pas les membres hors ligne, ils ne sont pas affichés. *Étendue en V1.7.*
 - **F184** — Chat pendant un appel : cliquer sur un salon textuel ouvre son chat sans quitter l'appel, qui se réduit à la barre du bas (F166). Un clic sur le salon vocal ramène la vue d'appel. Le chat du salon vocal lui-même s'ouvre par un bouton de la vue d'appel.
 - **F185** — Un partage regardé prend la place des avatars, qui passent en petit au-dessus, avec les commandes de F123 et F154 (volume du partage, plein écran, fenêtre à part, arrêter de regarder). La fenêtre à part et le plein écran ne changent pas.
 
@@ -611,7 +611,7 @@ Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : au
 - **F230** — Chaque requête de fichier porte un jeton donné par le serveur à la session WebSocket, et qui meurt avec elle. Sans jeton valide, rien n'est servi ni reçu. Le jeton ne figure jamais dans une adresse : aucun lien vers un fichier ne fonctionne hors du client.
 - **F231** — Le serveur garde les fichiers sur le disque, dans son dossier de données, et leurs informations (nom, taille, message, auteur) dans SQLite. Il ne décode jamais une image et ne contacte aucun site extérieur.
 - **F232** — Un fichier suit les droits de son message : on ne télécharge, miniature comprise, que le fichier d'un message qu'on peut lire au moment de la demande (canal réservé aux admins, historique « depuis l'arrivée », invité au vocal d'un canal réservé). Un fichier illisible et un fichier inconnu reçoivent la même réponse.
-- **F233** — Le serveur vérifie tout envoi : droit d'envoyer dans le canal (F236), taille (F234), nombre de fichiers, quotas (F259), avant de recevoir le premier octet, puis pendant la réception (un envoi plus long qu'annoncé est coupé). Un fichier reçu qui n'est joint à aucun message dans les 10 minutes, ou dont la session se ferme, est effacé.
+- **F233** — Le serveur vérifie tout envoi : droit d'envoyer dans le canal (F236), taille (F234), nombre de fichiers, quotas (F259), avant de recevoir le premier octet, puis pendant la réception (un envoi plus long qu'annoncé est coupé). Un fichier reçu qui n'est joint à aucun message dans les 10 minutes, ou dont la session se ferme, est effacé. *Étendue en V1.7.*
 
 ### Envoyer un fichier (§ 2)
 
@@ -645,11 +645,11 @@ Avant toute autre tâche, le code est traduit en anglais (§ 0, tâche T74) : au
 
 ### Stockage côté admin (§ 5)
 
-- **F255** — Le menu admin a un onglet « Stockage » : taille de la base, des fichiers, de la banque de GIF, place libre sur le disque ; les quotas et ce qui en est utilisé ; par canal, nombre de messages, nombre de fichiers et leur poids ; les 20 plus gros fichiers, avec leur canal, leur auteur et leur date. « Actualiser » relit les chiffres.
+- **F255** — Le menu admin a un onglet « Stockage » : taille de la base, des fichiers, de la banque de GIF, place libre sur le disque ; les quotas et ce qui en est utilisé ; par canal, nombre de messages, nombre de fichiers et leur poids ; les 20 plus gros fichiers, avec leur canal, leur auteur et leur date. « Actualiser » relit les chiffres. *Étendue en V1.7.*
 - **F256** — Nettoyages, depuis cet onglet : vider un canal (tous ses messages, épinglés compris, et leurs fichiers) ; supprimer les fichiers d'un canal ; supprimer les fichiers de plus de N jours, sur tout le serveur ; supprimer un fichier de la liste des plus gros. Chaque action montre d'abord ce qui va partir (« 312 fichiers, 1,4 Go ») et demande une confirmation. Supprimer des fichiers laisse les messages (F247). Un membre est refusé.
 - **F257** — Avant de vider un canal, le serveur sauvegarde la base comme en F84. Ceux qui ont le canal ouvert voient le changement sans relancer.
 - **F258** — Rétention automatique, par canal, dans le client et dans le fichier de configuration : « Fichiers gardés » et « Messages gardés », chacun « toujours » (par défaut), 7, 30, 90 ou 365 jours. Le serveur l'applique au démarrage puis toutes les heures. Un message épinglé et ses fichiers sont épargnés. Raccourcir une rétention montre d'abord ce qui va partir tout de suite et demande une confirmation ; par le fichier, c'est une suppression au sens de F89.
-- **F259** — Quotas, réglés par un admin dans l'onglet « Stockage » et dans le fichier de configuration : taille maximale d'un fichier (10 Mo par défaut, de 1 Mo à 1 Go), quota total du serveur et quota par membre (aucun par défaut). Le quota total compte les fichiers et la banque de GIF ; le quota par membre compte les fichiers de ses messages. Quand un quota est atteint, l'envoi est refusé avec « Le serveur n'a plus de place pour les fichiers. » ou « Vous avez atteint votre quota de fichiers sur ce serveur. » ; rien n'est supprimé sans un admin. Les admins ne sont pas limités par le quota par membre.
+- **F259** — Quotas, réglés par un admin dans l'onglet « Stockage » et dans le fichier de configuration : taille maximale d'un fichier (10 Mo par défaut, de 1 Mo à 1 Go), quota total du serveur et quota par membre (aucun par défaut). Le quota total compte les fichiers et la banque de GIF ; le quota par membre compte les fichiers de ses messages. Quand un quota est atteint, l'envoi est refusé avec « Le serveur n'a plus de place pour les fichiers. » ou « Vous avez atteint votre quota de fichiers sur ce serveur. » ; rien n'est supprimé sans un admin. Les admins ne sont pas limités par le quota par membre. *Étendue en V1.7.*
 - **F260** — Alerte : à partir de 80 % du quota total, ou du disque du dossier de données, un bandeau « Le stockage du serveur est presque plein. » s'affiche chez les admins connectés, avec un lien « Voir le stockage » vers l'onglet. Le serveur écrit une ligne dans ses journaux quand le seuil est franchi. Le bandeau disparaît quand on repasse sous le seuil. Depuis F267, le seuil de 80 % est une valeur par défaut, réglée par les admins, et le bandeau se ferme.
 
 ### Bot et MCP (§ 6)
@@ -719,6 +719,126 @@ Celles de la V1.5 ne changent pas. Les cibles marquées « prototype » ont ét�
 | Image Docker du serveur | inchangée : < 50 Mo (mesurée par T76, puis par T88) |
 | Le serveur | ne décode aucune image, ne contacte aucun site |
 
+## Spécifications fonctionnelles V1.7
+
+La V1.7 s'ajoute à la V1.6 et porte sur le profil des membres : page de profil, pseudo, statut, accroche, liens, photo, fiche d'un membre. Les choix fonctionnels viennent de `docs/v1.7/spec.md` (le § cité entre parenthèses) ; les choix techniques, les prototypes et le découpage en tâches sont dans [PLAN.md](PLAN.md), les changements de protocole (version 8) dans [PROTOCOL.md](PROTOCOL.md), les choix de cadrage à valider dans [v1.7/decisions.md](v1.7/decisions.md). L'audio, la vidéo, le partage d'écran et les fichiers hors photo de profil ne changent pas. Le style est celui de la V1.4. Les textes entre guillemets sont les textes français ; leur traduction anglaise est dans les catalogues (F187).
+
+### Exigences modifiées
+
+- **F01 (étendue)** — Le pseudo saisi à l'ajout d'un serveur ne sert qu'à la première connexion de l'identité sur ce serveur. Ensuite, c'est le serveur qui donne le pseudo (F279).
+- **F04 (étendue)** — L'unicité vaut aussi pour un changement de pseudo (F278, F283). Un pseudo quitté est libre tout de suite.
+- **F24, F141 (étendues)** — Le volume local d'un utilisateur se règle dans sa fiche, sous son profil (F310).
+- **F60, F138 (étendues)** — En « Ne pas déranger », aucun son d'interface n'est joué (F291). Les quatre actions d'admin sur un profil partagent un seul son nouveau, distinct de tous les autres.
+- **F61, F63 (modifiées)** — L'onglet « Identité » des réglages devient « Profil » (F304) ; l'export et l'import de l'identité y restent, avec leur explication.
+- **F76 (étendue)** — Le fichier de configuration décrit aussi les parties du profil activées (F312).
+- **F90 (étendue)** — L'outil qui liste les connectés donne aussi leur profil (F313).
+- **F112, F115, F116 (étendues)** — Une mention suit l'identité mentionnée, pas le pseudo écrit (F281, F282).
+- **F134, F135 (étendues)** — Le bandeau annonce aussi les actions d'un admin sur mon profil : pseudo changé, accroche supprimée, lien retiré, photo retirée (F283, F296, F302), avec un même son, « Profil modifié par un admin », distinct des autres (F138).
+- **F160 (étendue)** — Une personne qui a une photo de profil est montrée par sa photo ; sans photo, par ses initiales (F300).
+- **F169 (étendue)** — La carte d'un serveur montre « {n} en ligne · {m} membres » (F314).
+- **F183 (étendue)** — Dans la liste des membres, chacun a sa photo ou ses initiales et la pastille de son statut (F285). Un membre Invisible n'y est pas (F286). Les membres hors ligne ne sont toujours pas listés.
+- **F233 (étendue)** — Une photo de profil s'envoie comme un fichier, avec ses propres vérifications (F298).
+- **F255, F259 (étendues)** — La vue du stockage a une ligne « Photos de profil » ; la photo compte dans le quota total et dans le quota de son membre (F299).
+
+### Portée (§ 1)
+
+- **F277** — Chaque membre a un profil par serveur : pseudo, accroche, liens, photo. Rien ne se copie d'un serveur à l'autre, et le serveur ne contacte toujours rien d'extérieur. Tout membre connecté peut lire le profil de n'importe quel membre connu du serveur, connecté ou non. Un identifiant inconnu est refusé.
+
+### Pseudo (§ 2)
+
+- **F278** — Je change mon pseudo depuis la page de profil (F304), aussi souvent que je veux. Les règles sont celles de F04 : un pseudo lié à une autre identité est refusé, avec « Ce pseudo est déjà pris sur ce serveur. », sans tenir compte de la casse. Changer seulement la casse de son pseudo est accepté. L'ancien pseudo est libre tout de suite. Le changement se voit chez tous les connectés sans relancer.
+- **F279** — Le serveur fait foi pour le pseudo d'une identité qu'il connaît : celui que le client envoie à la connexion ne sert qu'à la première connexion de l'identité. À chaque connexion, le serveur donne au client son pseudo, et le client met à jour celui qu'il garde pour ce serveur.
+- **F280** — Un message suit l'identité de son auteur, pas son pseudo : après un changement, le fil, les messages cités, les épinglés, les résultats de recherche, la liste de qui a réagi, les plus gros fichiers du stockage et l'accueil affichent le nouveau pseudo, pour les anciens messages comme pour les nouveaux. Chez un client connecté, les messages déjà affichés changent sans recharger.
+- **F281** — Un `@pseudo` déjà écrit suit aussi : il affiche le pseudo actuel de la personne désignée, y compris quand il ne compte pas comme une mention (soi-même, quelqu'un qui ne peut pas lire le message, F116). Une mention reste mise en évidence et reste une mention (surlignage, pastilles, F115, F116). Le texte gardé par le serveur n'est pas réécrit. Quand je modifie un message, la saisie part du texte tel qu'il s'affiche, avec les pseudos actuels ; s'il dépasse alors 2 000 caractères, la limite ordinaire s'applique (F30). Le texte copié d'un message est celui qui s'affiche.
+- **F282** — Une mention ne change jamais de personne : si un pseudo quitté est repris par quelqu'un d'autre, les anciens messages continuent de désigner le premier, sous son pseudo actuel. Seul un message écrit ou modifié après la reprise mentionne le nouveau porteur. Pour les messages écrits avant la V1.7, seules les mentions dont le pseudo écrit est encore celui de la personne suivent ; les autres restent des mentions, affichées telles qu'écrites.
+- **F283** — Un admin change le pseudo d'un membre depuis sa fiche (F310), avec les mêmes règles de validité. Le membre voit dans le bandeau de F134 « Un admin a changé votre pseudo en {pseudo}. ». S'il était hors ligne, il voit à sa prochaine connexion « Votre pseudo sur {serveur} est maintenant {pseudo}. ». Un membre qui tente de changer le pseudo d'un autre est refusé.
+
+### Statut (§ 3)
+
+- **F284** — Quatre statuts : « En ligne », « Absent », « Ne pas déranger », « Invisible ». Pas de texte libre. Je choisis mon statut dans la page de profil et dans un menu ouvert par un clic sur mon avatar du panneau du bas ; il vaut pour tous mes serveurs à la fois.
+- **F285** — Le statut d'un membre connecté se voit par une pastille sur son avatar dans la liste des membres et par son nom dans sa fiche : verte pour « En ligne », ambre pour « Absent », rouge pour « Ne pas déranger ». Sur mon propre avatar, « Invisible » se voit par une pastille grise creuse. Un changement se voit chez les autres sans relancer.
+- **F286** — Un membre « Invisible » apparaît hors ligne pour tous les autres, admins compris : absent de la liste des membres et du nombre « en ligne », « Hors ligne » dans sa fiche, aucune annonce de son arrivée ni de son départ, et un admin ne peut pas l'expulser (il peut le bannir). Lui se voit avec son statut. Ce qu'il fait reste visible comme pour un membre hors ligne : ses messages, ses réactions, un changement de son profil. Tant qu'il est dans un canal vocal, il est visible de tous comme « En ligne », quel que soit le statut qu'il choisit ensuite ; il redevient invisible en le quittant.
+- **F287** — Au lancement du client, le statut est « En ligne ». Tant que le client tourne, une reconnexion, ou la connexion à un serveur de plus, part avec le statut du moment (le statut choisi, ou « Absent » si l'absence automatique est en cours) : un membre Invisible ne paraît pas en ligne pendant la reconnexion. Un membre hors ligne n'a pas de statut : sa fiche affiche « Hors ligne ».
+- **F288** — Absent automatique : quand mon statut choisi est « En ligne » et que le système entier n'a reçu ni clavier ni souris depuis 15 minutes, je passe « Absent ». Dès que le clavier ou la souris sert de nouveau, je reviens « En ligne ». Deux réglages du client, dans la page de profil : « Passer absent automatiquement » (coché par défaut) et la durée (5, 10, 15, 30 ou 60 minutes, 15 par défaut).
+- **F289** — L'écran verrouillé ou l'écran mis en veille me passe « Absent » tout de suite, sans attendre la durée, si « Passer absent automatiquement » est coché.
+- **F290** — Seul le passage automatique est annulé par l'activité : un statut choisi à la main (« Absent », « Ne pas déranger », « Invisible ») n'est jamais changé par le client. Tant que je suis dans un canal vocal, je ne passe pas « Absent » automatiquement, écran verrouillé compris ; la règle reprend quand je quitte le vocal.
+- **F291** — « Ne pas déranger » coupe tous les sons d'interface, sur tous mes serveurs : mention, réponse, actions d'admin, sons du canal vocal, bascules du micro et du casque. Les bandeaux et les pastilles restent affichés. Les voix et le son des partages ne sont pas touchés.
+- **F292** — Sur un système où le client ne sait pas lire l'inactivité, « Passer absent automatiquement » est grisé avec « Indisponible sur ce système. », et je ne passe jamais « Absent » tout seul.
+
+### Accroche et liens (§ 4)
+
+- **F293** — L'accroche est un texte d'une ligne, de 100 caractères au plus, affiché tel quel : ni mise en forme, ni lien cliquable, ni mention. Les espaces du début et de la fin sont retirés à la saisie. Une accroche vide retire l'accroche.
+- **F294** — Liens : 5 au plus, vers des sites d'une liste fixe : GitHub, GitLab, Twitch, YouTube, X, Bluesky, Instagram, TikTok, Steam, Reddit, LinkedIn. Je saisis l'adresse de mon compte ou mon identifiant après avoir choisi le site. Une adresse d'un autre site est refusée avec « Ce site n'est pas dans la liste. », un identifiant invalide avec « Identifiant invalide pour {site}. », un sixième lien et un doublon aussi. Le serveur ne garde que le site et l'identifiant : aucune adresse libre n'entre dans un profil.
+- **F295** — Dans une fiche, un lien s'affiche avec l'icône de son site et l'identifiant. Un clic affiche d'abord « Ouvrir ce lien dans votre navigateur ? » avec l'adresse entière, « Ouvrir » et « Annuler ». Le client ne contacte jamais l'adresse lui-même.
+- **F296** — Un admin supprime l'accroche d'un membre, ou l'un de ses liens, depuis sa fiche. Le membre, s'il est connecté, voit dans le bandeau « Un admin a supprimé votre accroche. » ou « Un admin a retiré un lien de votre profil. ». Un membre est refusé.
+
+### Photo de profil (§ 5)
+
+- **F297** — Je choisis ma photo dans la page de profil, par le sélecteur de fichiers du système. PNG, JPEG et WebP sont acceptés, reconnus par le début du fichier, pas par l'extension. Un GIF est refusé avec « Les GIF ne sont pas acceptés comme photo de profil. », un fichier de plus de 2 Mo avec « Image trop lourde (2 Mo au plus). », un fichier illisible ou d'un autre type avec « Ce fichier n'est pas une image PNG, JPEG ou WebP. ». Rien n'est envoyé dans ces cas.
+- **F298** — Avant l'envoi, le client applique l'orientation de la photo, la recadre en carré autour de son centre, la réduit à 256 px de côté (une image plus petite n'est pas agrandie) et retire les métadonnées. Il montre le résultat ; « Enregistrer » l'envoie, « Annuler » ne change rien. Le serveur ne décode rien : il vérifie le poids (256 Kio au plus), le début du fichier (PNG, JPEG ou WebP) et que l'envoi vient bien de cette session.
+- **F299** — La photo compte dans le quota du membre et dans le quota total (F259) ; dans le quota du membre, une photo qui remplace l'ancienne n'est pas comptée en plus d'elle. Quota atteint : le refus de F259. L'ancienne photo est effacée du disque. La vue du stockage a une ligne « Photos de profil ». Ni la rétention ni les nettoyages ne touchent aux photos.
+- **F300** — La photo remplace l'avatar d'initiales partout où il apparaît : liste des membres, panneau du bas et barre du haut (mon avatar), participants du vocal, vue d'appel, partage regardé, accueil, fiche. Le fil gagne l'avatar de l'auteur à côté de chaque message. Sans photo, ou tant qu'elle n'est pas chargée, les initiales restent. Un changement de photo se voit chez les connectés sans relancer.
+- **F301** — Un réglage du client, onglet « Apparence » : « Masquer les photos de profil », décoché par défaut. Coché, les initiales s'affichent partout et aucune photo n'est téléchargée.
+- **F302** — Je retire ma photo depuis la page de profil. Un admin retire celle d'un membre depuis sa fiche ; le membre, s'il est connecté, voit dans le bandeau « Un admin a retiré votre photo de profil. ». Un membre est refusé. Il n'y a pas de validation préalable d'une photo.
+- **F303** — Une photo ne se télécharge qu'avec le jeton de la session (F230), par tout membre connecté. Aucun lien vers une photo ne fonctionne hors du client.
+
+### Page de profil (§ 1)
+
+- **F304** — L'onglet « Profil » des réglages remplace « Identité ». Il montre, pour un serveur connecté choisi dans une liste (par défaut le serveur affiché) : ma photo, mon pseudo, mon accroche, mes liens. Il montre ensuite, pour tous les serveurs : mon statut et l'absence automatique. L'export et l'import de l'identité (F63) y restent. Sans serveur connecté, seuls le statut, l'absence automatique et l'identité s'affichent.
+- **F305** — Chaque partie s'enregistre par son propre bouton et affiche le refus du serveur avec sa raison. Une partie désactivée par le serveur (F312) n'apparaît pas.
+
+### Fiche d'un membre (§ 6)
+
+- **F306** — Un clic sur un membre ouvre sa fiche : une fenêtre flottante placée près du clic, qui tient entière dans la fenêtre du client. Une seule fiche à la fois : en ouvrir une autre ferme la première. Échap, un clic à côté ou sa croix la ferment.
+- **F307** — En haut, le profil : photo, pseudo, statut, accroche, liens, « Membre depuis le {date} » (première connexion au serveur), rôle (« Membre » ou « Admin »), « {n} messages » (ses messages encore présents sur le serveur). Pas de bouton de message privé.
+- **F308** — La fiche s'ouvre depuis : la liste des membres ; l'avatar ou le pseudo de l'auteur dans le fil, les épinglés et les résultats de recherche ; une mention `@pseudo` dans un message ; la liste de qui a réagi ; les participants d'un canal vocal (colonne des canaux, vue d'appel, partage regardé) ; l'accueil (avatars des cartes « En direct », auteur d'une entrée « On parle de vous »). Une mention `@tous` n'ouvre rien.
+- **F309** — La fiche s'ouvre aussi pour un membre hors ligne, par exemple l'auteur d'un ancien message : son statut affiche « Hors ligne ». Un membre Invisible y apparaît « Hors ligne » (F286).
+- **F310** — Sous le profil, dans la même fenêtre : le volume local (F24), absent de ma propre fiche, qui porte à la place « Modifier mon profil ». Puis, pour un admin et sur un autre que lui : couper ou rétablir le micro, déplacer, sortir du vocal (si le membre est en vocal) ; expulser (s'il est connecté) ; bannir ; nommer admin ou retirer le rôle ; changer le pseudo ; supprimer l'accroche ; retirer un lien ; retirer la photo. Un membre ne voit aucune de ces actions.
+- **F311** — Une fiche ouverte reste à jour : un changement de pseudo, de photo, de statut, d'accroche ou de liens du membre s'y voit sans la rouvrir.
+
+### Serveur et MCP (§ 7)
+
+- **F312** — Le fichier de configuration a une section `[profile]` : `photos`, `links`, `taglines`, chacun activé par défaut. Une partie désactivée n'est plus affichée ni modifiable par les membres, et le serveur refuse de la changer ; ce qui était enregistré est gardé et revient quand on la réactive. Un admin voit encore l'accroche et les liens des autres dans leur fiche, et peut encore retirer leur photo, leur accroche ou un lien. Le changement s'applique à chaud. Désactiver une partie n'est pas une suppression au sens de F89.
+- **F313** — L'outil `list_users` du MCP donne, pour chaque connecté visible : pseudo, rôle, statut, accroche, liens, présence d'une photo, date d'arrivée, nombre de messages. Le MCP lit et règle `[profile]` par le fichier de configuration. Il n'a aucun outil qui modifie un profil. Le bot ne gagne aucun outil.
+- **F314** — Sous le nom du serveur, et sur sa carte de l'accueil (F169) : « {n} en ligne · {m} membres ». Les membres sont les identités qui se sont connectées au moins une fois au serveur, bannies comprises. Le nombre se met à jour sans relancer quand une identité arrive pour la première fois.
+
+### Rôles (ajouts V1.7)
+
+| Action | Membre | Admin |
+| --- | --- | --- |
+| Lire le profil d'un membre du serveur | Oui | Oui |
+| Changer son pseudo, son statut, son accroche, ses liens, sa photo | Oui | Oui |
+| Changer le pseudo d'un autre | Non | Oui |
+| Supprimer l'accroche, un lien ou la photo d'un autre | Non | Oui |
+| Changer l'accroche, les liens ou la photo d'un autre | Non | Non |
+| Voir qu'un membre Invisible est connecté | Non | Non |
+| Dépasser le quota par membre avec sa photo | Non | Oui |
+| Activer ou désactiver photos, liens, accroches (fichier de configuration) | Non | Oui |
+
+### Choix techniques V1.7
+
+| Brique | Choix V1.7 |
+| --- | --- |
+| Mentions qui suivent | Le texte du message reste tel qu'écrit ; le serveur garde, pour chaque `@pseudo` reconnu (mention retenue ou non), sa place dans le texte et l'identité visée, et les donne avec le pseudo actuel |
+| Statut | Tenu en mémoire par le serveur, par session ; jamais écrit dans la base |
+| Inactivité | Lue par `crates/platform` (macOS : `CGEventSource`, Windows : `GetLastInputInfo`), toutes les 5 secondes, derrière un trait de `client-core` ; la règle est une fonction pure |
+| Photo | Préparée par le client (crate `image`), envoyée par le transport de fichiers de la V1.6, gardée comme un contenu du disque ; le serveur ne lit que les douze premiers octets |
+| Liens | Un site d'une liste fixe et un identifiant ; l'adresse est reconstruite par le client |
+
+### Exigences non fonctionnelles V1.7
+
+Celles de la V1.6 ne changent pas. Les cibles marquées « prototype » sont à vérifier par T99 et T100 de [PLAN.md](PLAN.md) avant les tâches qui en dépendent.
+
+| Exigence | Cible V1.7 |
+| --- | --- |
+| Ports ouverts | inchangé : 1 TCP + 1 UDP |
+| Lecture de l'inactivité | moins de 1 ms par lecture, sans permission du système en plus (prototype) |
+| Mémoire du client, fil de 200 messages avec avatars et liste de 50 membres avec photo | coût des photos au-dessus du même fil en initiales : < 20 Mo (prototype) |
+| Fil avec avatars, défilement | intervalle p95 entre deux dessins < 16,7 ms (prototype) |
+| Une fiche demandée | réponse du serveur en moins de 50 ms pour un membre de 100 000 messages |
+| Image Docker du serveur | inchangée : < 50 Mo |
+| Le serveur | ne décode aucune photo, ne contacte aucun site |
+
 ## Exigences non fonctionnelles
 
 | Exigence | Cible V1 |
@@ -759,3 +879,5 @@ La V1.4 fait entrer dans le périmètre l'identité visuelle et la traduction (f
 La V1.5 fait entrer dans le périmètre la mise en forme des messages (le « Markdown » écarté en V1, réduit à F190 et F191), les liens cliquables, les emojis et les réactions, les réponses, les messages épinglés et la recherche dans l'historique d'un serveur. Restent dehors : fichiers, images, avatars, messages privés, notifications système, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, texte cliquable qui cache une adresse, recherche sur plusieurs serveurs à la fois, liste des membres hors ligne, et tout ce que la feuille de route place après la 1.5.
 
 La V1.6 fait entrer dans le périmètre le partage de fichiers : images et pièces jointes dans le chat, banque de GIF tenue par le serveur, vue du stockage, nettoyage, rétention et quotas. Restent dehors : spoiler sur une image, zoom dans la visionneuse, réduction des GIF, lecture des images par le bot, lien public vers un fichier, banque de GIF publique (Klipy, GIPHY…), favoris de GIF par membre, aperçu ou lecture d'un PDF, d'un son ou d'une vidéo, sauvegarde et restauration des fichiers, avatars, messages privés, et tout ce que la feuille de route place après la 1.6.
+
+La V1.7 fait entrer dans le périmètre le profil des membres : pseudo changé depuis le client, statut (quatre valeurs, absence automatique), accroche, liens vers une liste fixe de sites, photo de profil (les « avatars » écartés jusque-là), fiche d'un membre, nombre total de membres. Restent dehors : bannière, couleur d'accent, pronoms, fuseau horaire, activité en cours, texte libre de statut, statut automatique « en jeu », recadrage de la photo à la main, photo animée, liens vers un site hors de la liste, liste des membres hors ligne, copie d'un profil entre serveurs, modification d'un profil par le MCP ou le bot, notifications système et messages privés (1.8), et tout ce que la feuille de route place après la 1.7.

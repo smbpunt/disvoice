@@ -1,0 +1,125 @@
+# Disvoice V1.7 — Décisions et mesures
+
+Partie V1.7 de [DECISIONS.md](../DECISIONS.md).
+
+## V1.7 — relevé du code (18/12/2026)
+
+Six analyses en lecture seule, vérifiées dans les fichiers cités avant d'écrire le plan.
+
+- **Auteur d'un message** : `messages.author_id` (`migrations/0001_initial.sql`). Aucun pseudo n'est copié dans la base ; le pseudo est lu par jointure sur `users` à chaque lecture. Le protocole porte déjà `author_id` et `author_nickname`.
+- **Pseudo** : pas de message de renommage. `record_login` (`storage/sqlite/users.rs`) réécrit le pseudo à chaque connexion ; l'unicité est tenue par `nickname_available` (`auth/login.rs`) et par `users.nickname_key UNIQUE`.
+- **Mentions** : résolues par le serveur seul (`chat/mentions.rs`, `resolve`, fonction pure), gardées par identité dans `message_mentions`. Le texte garde `@pseudo`. Le client retrouve la mention en cherchant le pseudo actuel dans le texte (`client-core/src/app/view/mentions.rs`) : après un renommage, une ancienne mention ne serait plus mise en évidence.
+- **Avatar** : `Monogram` (`client-core/src/app/monogram.rs`) et `avatar` / `online_avatar` (`client/src/views/widgets.rs`), appelés à huit endroits. Le fil et la fiche actuelle n'affichent aucun avatar.
+- **Fiche actuelle** : une modale centrée (`settings::user_card`), ouverte seulement pour un membre connecté, avec le volume local et la modération vocale. Expulser, bannir et le rôle ne sont que dans l'onglet « Membres » du menu admin.
+- **Présence** : `Roster` (`server/src/hub/roster.rs`), une session par identité, aucun statut. `ServerSnapshot.users` ne porte que les connectés ; « N en ligne » est compté par le client. Les sons sortent par `Command::Cue`, décidés par `cue_allowed` et par `mention_cue`.
+- **Système** : `crates/platform` n'a rien pour l'inactivité, le verrouillage ni la veille. `CGEventSource::seconds_since_last_event_type`, `CGSessionCopyCurrentDictionary` et `CGDisplayIsAsleep` sont dans `objc2-core-graphics 0.3.2`, déjà liée ; `GetLastInputInfo` et `WTSQuerySessionInformationW` sont dans les features de `windows 0.62.2` déjà activées.
+- **Fichiers** : un contenu par SHA-256 (`blobs`, compteur `refs` tenu par des déclencheurs). La banque de GIF est le modèle d'un contenu hors message. `member_usage` ne compte que les pièces jointes des messages. `files/signature.rs` ne lit que six octets, pour le GIF. Dernière migration : `0012`.
+
+## V1.7 — choix du cadrage
+
+Choix faits le 18/12/2026 en écrivant F277 à F314 et le protocole 8, là où `docs/v1.7/spec.md` ne dit rien. **Tous sont à valider par Bastien** ; ils sont repris, avec leur lettre, dans [essais.md](essais.md#choix-à-valider-v17). Les choix de `docs/v1.7/spec.md` lui-même ne sont pas rouverts.
+
+Pseudo et mentions :
+
+- **N1 — Le serveur fait foi (F279)** : le pseudo envoyé à la connexion ne sert plus qu'à la première connexion d'une identité. Sans cela, un membre renommé par un admin reprendrait son ancien pseudo à la reconnexion suivante. Conséquence : changer le pseudo dans l'entrée d'un serveur du client ne renomme plus ; il faut passer par la page de profil.
+- **N2 — Mentions par plages (F281)** : le texte n'est pas réécrit ; le serveur garde la place de chaque `@pseudo` reconnu (mention retenue ou non : soi-même, quelqu'un qui ne peut pas lire) et le client affiche le pseudo actuel à cet endroit. Écartés : réécrire les anciens messages à chaque renommage (le serveur ne modifie jamais un texte, et un pseudo repris rendrait la réécriture fausse) ; remplacer `@pseudo` par un jeton dans le texte gardé (recherche, copie, modification, bot et limite de 2 000 caractères à revoir).
+- **N3 — Recherche (F281)** : elle porte sur le texte tel qu'écrit. Chercher le nouveau pseudo ne trouve pas une mention écrite sous l'ancien.
+- **N4 — Messages d'avant la V1.7 (F282)** : la migration ne donne une plage qu'aux mentions déjà retenues, en cherchant le pseudo que la personne porte le jour de la migration. Une mention dont le pseudo avait déjà changé (par une reconnexion) reste une mention, affichée telle qu'écrite et sans mise en évidence : c'est déjà le cas aujourd'hui. Un pseudo repris par quelqu'un d'autre ne lui donne aucune ancienne mention.
+- **N5 — Membre renommé hors ligne (F283)** : pas de bandeau différé ; à sa prochaine connexion, une ligne neutre « Votre pseudo sur {serveur} est maintenant {pseudo}. ».
+- **N6 — Changer la casse de son pseudo** : accepté (F278).
+- **N7 — Texte copié et modifié (F281)** : copier un message, ou commencer à le modifier, part du texte affiché, avec les pseudos actuels. Si des pseudos devenus plus longs font passer ce texte au-dessus de 2 000 caractères, la modification est refusée par la limite ordinaire : à l'auteur de raccourcir.
+
+Statut :
+
+- **S1 — Un statut pour tous les serveurs (F284)** : le profil est par serveur, le statut est un choix du client, envoyé à chaque serveur connecté.
+- **S2 — Menu sur mon avatar (F284)** : en plus de la page de profil, un clic sur mon avatar du panneau du bas ouvre le choix du statut. « Ne pas déranger » doit se mettre en deux clics.
+- **S3 — Couleurs (F285)** : vert, ambre, rouge ; la pastille n'est affichée que dans la liste des membres et le nom du statut dans la fiche. « Invisible », que je suis seul à voir sur moi, est une pastille grise creuse.
+- **S4 — Invisible en vocal (F286)** : tant qu'il est dans un canal vocal, un Invisible est vu de tous comme « En ligne ». On ne peut pas cacher quelqu'un qu'on entend.
+- **S5 — Invisible et admins (F286)** : un admin ne voit pas non plus un Invisible, et ne peut pas l'expulser (`kick` répond comme pour un membre hors ligne) ; il peut le bannir. Les journaux du serveur notent toujours les connexions.
+- **S12 — Ce qu'un Invisible laisse voir (F286)** : ses actions restent visibles comme celles d'un membre hors ligne : messages, réactions, changement de pseudo, de photo ou d'accroche. Il compte dans le nombre maximum d'utilisateurs : un serveur « plein » peut donc trahir une présence cachée. Une identité qui arrive pour la première fois en Invisible fait monter le nombre de membres sans que personne n'apparaisse.
+- **S6 — « Absent » choisi à la main (F290)** : il reste jusqu'à ce que je le change, comme « Ne pas déranger » et « Invisible ».
+- **S7 — Écran verrouillé pendant un appel (F290)** : pas d'« Absent » automatique non plus ; la règle « en vocal » passe avant tout.
+- **S8 — Mise en veille de la machine (F289)** : le client ne tourne plus, la connexion tombe et le membre est hors ligne ; seuls le verrouillage et la veille de l'écran donnent « Absent ». Aucun code n'est écrit pour la veille de la machine.
+- **S9 — Durées (F288)** : 5, 10, 15, 30 ou 60 minutes ; les deux réglages sont dans la page de profil, à côté du statut.
+- **S10 — « Ne pas déranger » (F291)** : coupe tous les sons d'interface, bascules du micro et du casque comprises ; les bandeaux et les pastilles restent. Les notifications système n'existent pas encore (1.8) : elles devront suivre la même règle.
+- **S11 — Reconnexion (F287)** : le statut du moment (choisi, ou « Absent » si l'absence automatique est en cours) est envoyé dans `auth`, pour qu'un Invisible ne paraisse pas en ligne le temps d'une reconnexion.
+- **S13 — Verrouillage et réglage (F289)** : l'écran verrouillé ou en veille ne donne « Absent » que si « Passer absent automatiquement » est coché ; décoché, rien n'est automatique.
+
+Accroche et liens :
+
+- **L1 — Accroche (F293)** : 100 caractères, une ligne.
+- **L2 — Liste des sites (F294)** : GitHub, GitLab, Twitch, YouTube, X, Bluesky, Instagram, TikTok, Steam, Reddit, LinkedIn. Mastodon est écarté : pas d'hôte fixe.
+- **L3 — Site et identifiant (F294)** : le serveur ne garde jamais une adresse, seulement un site de la liste et un identifiant de 64 caractères au plus (lettres, chiffres, `.`, `_`, `-`). Un compte dont l'adresse ne suit pas la forme du tableau de `docs/PROTOCOL.md` (chaîne YouTube sans `@`, profil Steam numérique) ne peut pas être lié.
+- **L4 — Avertissement (F295)** : « Ouvrir ce lien dans votre navigateur ? », l'adresse entière, « Ouvrir » et « Annuler », à chaque clic (pas de « ne plus demander »).
+- **L5 — Actions d'admin sur le profil (F296, F302)** : chacune s'affiche dans le bandeau de F134, comme le pseudo forcé, avec un seul son commun, « Profil modifié par un admin » (la spec ne demande le bandeau que pour le pseudo).
+- **L6 — Cible hors ligne (F296, F302)** : un membre dont l'accroche, un lien ou la photo est retiré pendant qu'il est hors ligne n'en est pas prévenu à son retour ; seul le pseudo a une ligne (N5).
+- **L7 — Icônes des sites (F295)** : une icône par site, prise dans Simple Icons (licence CC0), embarquée en SVG à côté des icônes Lucide ; les marques restent celles de leurs propriétaires.
+
+Photo :
+
+- **P1 — Recadrage (F298)** : automatique, au centre, avec un aperçu avant d'enregistrer. Pas d'outil de recadrage à la main.
+- **P2 — Format envoyé (F298)** : PNG si l'image a de la transparence, sinon JPEG, comme les miniatures de la V1.6 ; qualité baissée jusqu'à tenir sous 256 Kio.
+- **P3 — Ce que le serveur vérifie (F298)** : 256 Kio et les douze premiers octets. Il ne peut pas vérifier les 2 Mo d'origine ni les 256 px : ce sont des règles du client. Un client modifié peut envoyer une image de 256 Kio plus grande que 256 px ; les autres clients la décodent sous les bornes déjà en place (1 024 px, 4 Mo).
+- **P4 — Quota (F299)** : la photo actuelle n'est pas comptée contre celle qui la remplace, pour le quota par membre seulement ; les admins n'ont pas de quota par membre, comme en V1.6.
+- **P5 — Avatar dans le fil (F300)** : le fil n'en a pas aujourd'hui ; la V1.7 en ajoute un à côté de chaque message (la spec cite « avatar ou pseudo dans le fil »). Sa forme dépend du prototype T100.
+- **P6 — Parties désactivées (F312)** : ce qui est enregistré est gardé, et les photos comptent toujours dans les quotas. Un membre ne peut alors ni changer ni retirer sa propre photo, son accroche ou ses liens ; seul un admin retire, et lui seul lit encore l'accroche et les liens des autres.
+- **P7 — WebP animé (F297)** : accepté, la première image est gardée.
+
+Page de profil et fiche :
+
+- **C1 — Choix du serveur (F304)** : la page de profil règle le profil d'un serveur connecté, choisi dans une liste, le serveur affiché par défaut.
+- **C2 — Fenêtre flottante (F306)** : dans la fenêtre du client, près du clic, pas une fenêtre du système.
+- **C3 — Endroits (F308)** : s'ajoutent à la liste de la spec les épinglés, les résultats de recherche et la liste de qui a réagi.
+- **C4 — Actions d'admin (F310)** : expulser, bannir et le rôle entrent dans la fiche ; l'onglet « Membres » du menu admin les garde aussi.
+- **C5 — Nombre de messages (F307)** : les messages encore présents, canaux réservés compris ; un message supprimé ou parti par la rétention ne compte plus.
+- **C6 — Membre depuis (F307)** : la première connexion de l'identité au serveur.
+- **C7 — Volume local (F310)** : affiché pour tout autre membre, même hors ligne.
+
+Serveur et MCP :
+
+- **G1 — Parties du profil (F312)** : réglées par le fichier de configuration seulement (et donc par le MCP), pas par le menu admin du client.
+- **G2 — Membres comptés (F314)** : les identités qui se sont connectées au moins une fois, bannies comprises. Exclure les bannis demanderait de suivre la fin de chaque bannissement temporaire et les bannissements du fichier de configuration, pour un chiffre presque identique. Fait : le coût est un champ et un message.
+- **G3 — `list_users` (F313)** : toujours les connectés seulement, avec leur profil ; un Invisible n'y est pas. Pas d'outil qui liste les membres hors ligne.
+- **G4 — Bot (F313)** : aucun outil de plus.
+- **G5 — Carte de l'accueil (F314, F169)** : « {n} en ligne · {m} membres » s'affiche aussi sur la carte du serveur à l'accueil, comme dans la maquette de la V1.4 ; la spec ne cite que le dessous du nom du serveur.
+
+## V1.7 — choix techniques
+
+- **Protocole 8, sans compatibilité** : champs obligatoires, client et serveur mis à jour ensemble (`CLAUDE.md`).
+- **Statut en mémoire** : dans le `Roster`, par session. Rien dans la base : un statut ne survit pas à la session.
+- **Visibilité** : une fonction pure du serveur, seul endroit qui décide ce qu'une session voit d'un Invisible.
+- **Fiche à la demande** : `fetch_profile`, une requête par fiche ouverte. Le `welcome` ne porte pas les membres hors ligne : la liste entière ne tiendrait pas dans une trame de 64 Kio sur un gros serveur.
+- **Nombre de messages** : compté à la demande, par un index `messages_by_author`. Pas de compteur tenu par des déclencheurs (moins de code, cible de 50 ms vérifiée par un test de T102).
+- **Photo** : cible `avatar` du transport de la V1.6, contenu rangé dans `blobs`. L'identifiant public change à chaque photo : il sert de clé de cache au client.
+- **Photos désactivées** : les identifiants restent dans les messages et les listes, c'est le client qui les ignore ; cela évite de renvoyer tout l'état à chaque bascule.
+- **Inactivité** : lecture périodique (5 s), sans observateur Objective-C ni fenêtre cachée. Le verrouillage et la veille de l'écran se lisent de la même façon (`CGSessionCopyCurrentDictionary`, `CGDisplayIsAsleep` ; `WTSQuerySessionInformationW`). À confirmer par T99.
+- **`list_users`** : un `fetch_profile` par connecté visible, l'un après l'autre, quel que soit leur nombre (la cadence du protocole les étale) ; pas de requête de liste dans le protocole.
+
+## V1.7 — dépendances
+
+Aucune crate nouvelle n'est prévue.
+
+- `crates/platform`, macOS : `objc2-core-graphics` est déjà liée avec toutes ses features (`CGEventSource`, `CGSession`, `CGDirectDisplay`).
+- `crates/platform`, Windows : la feature `Win32_System_SystemInformation` de `windows` (déjà liée) s'ajoute pour `GetTickCount64`.
+- `client-core` : la préparation de la photo utilise la crate `image` déjà présente (feature `files`).
+- Serveur : rien. La signature PNG, JPEG et WebP est une comparaison d'octets.
+- `crates/client/assets/icons/` : onze icônes de sites en SVG, de Simple Icons (CC0), ajoutées par T111 ; aucune crate.
+
+## V1.7 — mesures des prototypes
+
+À remplir par T99 et T100.
+
+## V1.7 — relecture de la préparation
+
+Relecture du 18/12/2026 par un sous-agent qui ne voyait que la spec, `CLAUDE.md` et les fichiers modifiés. Tour 1 : 14 remarques, toutes corrigées ; deux l'ont été autrement que proposé :
+
+- **Expulser un Invisible** : plutôt que d'offrir « Expulser » sur une fiche « Hors ligne », `kick` ne révèle plus rien et l'admin bannit (S5).
+- **Nombre de membres faux après un bannissement temporaire** : plutôt que de suivre chaque fin de bannissement, les bannis sont comptés (G2).
+
+Tour 2 : 15 remarques, toutes corrigées. La migration des plages est gardée, réduite aux mentions déjà retenues (N4) : la retirer ferait perdre leur mise en évidence aux mentions de la base en service, ce qui n'est pas une compatibilité avec un ancien client. La fuite par le nombre de membres est acceptée et notée (S12) plutôt que fermée.
+
+Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une erreur de fait corrigée : le jeton admin se saisit depuis le menu du serveur (F65), pas dans l'onglet « Identité ».
+
+## V1.7 — en cours de route
+
+Rien encore.

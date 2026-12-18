@@ -39,7 +39,7 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | ----------------- | ------------------------------------------------------------------------------- | ------- |
 | Page de profil    | L'onglet « Identité » devient une vraie page de profil                          | 1.7     |
 | Changer de pseudo | Depuis la page de profil                                                        | 1.7     |
-| Statut            | En ligne, absent, ne pas déranger, texte libre                                  | 1.7     |
+| Statut            | En ligne, absent, ne pas déranger, invisible ; absence automatique              | 1.7     |
 | Phrase d'accroche | Une phrase courte affichée sur le profil                                        | 1.7     |
 | Réseaux sociaux   | Liens vers ses comptes ailleurs (GitHub, Twitch, YouTube…)                      | 1.7     |
 | Photo de profil   | Image choisie par le membre ; un réglage masque toutes les photos de profil     | 1.7     |
@@ -96,3 +96,4 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Overlay en jeu             | Petite fenêtre par-dessus le jeu (qui parle, micro coupé), très peu gourmande | Plus tard |
 | Sauvegarde et restauration | Archive complète du serveur, et sa remise en place                            | Plus tard |
 | Voix enregistrées          | Remplacer les sons d'interface par des voix                                   | Plus tard |
+| Statut « en jeu »          | Détecter qu'on joue (application plein écran ou jeu connu) et l'afficher comme statut automatique | Plus tard |
