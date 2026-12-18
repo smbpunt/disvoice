@@ -99,6 +99,10 @@ mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};
 #[cfg(feature = "share")]
+mod profile;
+#[cfg(feature = "share")]
+pub use profile::ProfileText;
+#[cfg(feature = "share")]
 mod replies;
 #[cfg(feature = "share")]
 pub use replies::{ReplyLabel, ReplyText};

@@ -43,9 +43,11 @@ fn waveforms_are_bounded_short_and_distinct() {
 
 /// F138: each event has its own sound, of the same length, bounded,
 /// without click; no two sounds ever resemble each other (clearly
-/// audible gap on the generated samples).
+/// audible gap on the generated samples). V1.7: "Profile changed by an
+/// admin" is one of them.
 #[test]
 fn every_cue_is_distinct_from_every_other() {
+    assert_eq!(CueKind::ALL.last(), Some(&CueKind::ProfileModerated));
     let all: Vec<(CueKind, Box<[f32]>)> = CueKind::ALL
         .into_iter()
         .map(|kind| (kind, waveform(kind)))

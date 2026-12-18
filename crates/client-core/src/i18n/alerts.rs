@@ -39,6 +39,8 @@ pub enum AlertText {
     Promoted(String),
     /// Rôle admin retiré.
     Demoted(String),
+    /// My nickname changed by an admin, with the new nickname (F283).
+    NicknameChanged(String),
 }
 
 impl AlertText {

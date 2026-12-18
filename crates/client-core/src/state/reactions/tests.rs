@@ -36,6 +36,7 @@ fn state() -> ServerState {
     };
     ServerState::from_welcome(&Welcome {
         user_id: id(1),
+        nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: VideoBitrate::DEFAULT,

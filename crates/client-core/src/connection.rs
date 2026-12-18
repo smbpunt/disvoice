@@ -121,6 +121,9 @@ pub enum ConnectionError {
 pub struct Welcome {
     /// Identifier assigned by the server.
     pub user_id: UserId,
+    /// My nickname on this server: the server's, which the client keeps
+    /// in place of its own (F279).
+    pub nickname: Nickname,
     /// Role on this server.
     pub role: Role,
     /// Server state.
@@ -272,9 +275,9 @@ async fn authenticate(
         })
         .await?;
     match channel.receive().await? {
-        // Provisional (T101): the nickname of the server is kept by T105.
         ServerMessage::Welcome(welcome) => Ok(Welcome {
             user_id: welcome.user_id,
+            nickname: welcome.nickname,
             role: welcome.role,
             server: welcome.server,
             file_token: welcome.file_token,

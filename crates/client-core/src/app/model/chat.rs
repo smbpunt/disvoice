@@ -331,6 +331,7 @@ impl AppModel {
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),
+            Purpose::Nickname => return self.nickname_failed(error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {
                 tracing::debug!("who reacted: request refused: {error}");

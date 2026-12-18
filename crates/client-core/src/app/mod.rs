@@ -89,6 +89,8 @@ pub use intent::GifIntent;
 pub use intent::MessageMenuIntent;
 /// Pinned messages (F217, F218).
 pub use intent::PinIntent;
+/// Profile (F278 to F283).
+pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
 pub use intent::ReplyIntent;
 pub use intent::{
@@ -130,10 +132,10 @@ pub use view::{
     DeviceOption, DevicesView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView,
     HomeCardView, HomeView, IconTone, IdentityView, LevelView, LogsView, MainView, MemberView,
     MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView,
-    PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
-    ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage,
-    ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
+    NicknameNoteView, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
+    PickerStageView, PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
+    ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView,
+    ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
     SuggestionView, TitleBarView, TokenView, ToolbarButtonView, UserCardView, ViewerView,
     VoiceBarView, VoiceIcon, VoiceLinkView,
 };

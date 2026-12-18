@@ -2,12 +2,12 @@
 //! carries, and the call bar, shown on every screen while in voice, except
 //! on the settings page.
 
-use super::super::intent::Slider;
+use super::super::intent::{Intent, ProfileIntent, Slider};
 use super::super::model::AppModel;
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::panels::slider;
-use super::{MainView, SearchBarView, SliderView, search};
+use super::{MainView, NicknameNoteView, SearchBarView, SliderView, search};
 use crate::i18n::VoiceLabel;
 
 /// Top bar tab (F164).
@@ -87,4 +87,18 @@ pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<Ca
             .then(|| super::share::watching(model, states))
             .flatten(),
     })
+}
+
+/// Neutral lines of the servers still in the list: my nickname changed
+/// while I was offline (F283).
+pub(super) fn nickname_notes(model: &AppModel) -> Vec<NicknameNoteView> {
+    model
+        .nickname_notes
+        .iter()
+        .filter(|(server, _)| model.slot(*server).is_some())
+        .map(|(server, note)| NicknameNoteView {
+            text: note.text(model.lang()).to_owned(),
+            dismiss: Intent::Profile(ProfileIntent::DismissNicknameNote(*server)),
+        })
+        .collect()
 }

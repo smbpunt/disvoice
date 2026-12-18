@@ -10,6 +10,7 @@ mod gifs;
 mod library;
 mod message_menu;
 mod pins;
+mod profile;
 mod react;
 mod reply;
 mod search;
@@ -34,6 +35,7 @@ pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
+pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
@@ -333,4 +335,6 @@ pub enum Intent {
     Gifs(GifIntent),
     /// Storage of the server, its cleanups and retention (F255 to F260).
     Storage(StorageIntent),
+    /// Profile: nickname (F278 to F283).
+    Profile(ProfileIntent),
 }

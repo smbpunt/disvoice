@@ -95,6 +95,7 @@ impl AppModel {
             .and_then(|state| state.loaded_message(channel, id))
             .map(|message| ReplyTarget {
                 message: id,
+                author_id: message.author_id,
                 author: message.author_nickname.to_string(),
             });
         if let Some(target) = target {

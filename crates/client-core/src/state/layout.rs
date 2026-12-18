@@ -18,7 +18,10 @@ impl ServerState {
             .iter()
             .find(|user| user.user_id == self.me)
             .map_or(self.role, |user| user.role);
-        *self = Self::from_snapshot(self.me, role, server);
+        let renamed = std::mem::take(&mut self.renamed);
+        *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server);
+        self.renamed = renamed;
+        self.follow_renamed_users();
     }
 
     pub(super) fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {

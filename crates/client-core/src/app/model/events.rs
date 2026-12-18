@@ -31,6 +31,7 @@ impl AppModel {
         self.settle_message_menu(states);
         commands.extend(self.pins_event(event, states));
         commands.extend(self.search_event(event, states));
+        commands.extend(self.nickname_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -147,7 +148,8 @@ impl AppModel {
             | ServerMessage::DefaultBitrateChanged { .. }
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
-            // Sounds and banner: `message_alert`.
+            // Sounds and banner: `message_alert` (profile: `nickname_event` too).
+            | ServerMessage::Profile(_)
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::VoiceMoved { .. }
@@ -171,8 +173,6 @@ impl AppModel {
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
             | ServerMessage::StorageAlert { .. }
-            // Protocol 8 (profile): not followed yet (T103 to T114).
-            | ServerMessage::Profile(_)
             // Followed by the server state; the share chain reads the
             // ceiling itself.
             | ServerMessage::ShareStarted { .. }

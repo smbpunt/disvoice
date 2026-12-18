@@ -192,7 +192,8 @@ fn item(
 ) -> SearchItemView {
     let channel = state.channel(message.channel_id);
     SearchItemView {
-        author: message.author_nickname.to_string(),
+        // Its author renamed since the search: the current nickname (F280).
+        author: state.author_nickname(message).to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
         channel: channel
             .map(|info| info.name.to_string())

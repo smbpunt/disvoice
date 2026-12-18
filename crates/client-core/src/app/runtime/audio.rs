@@ -122,7 +122,8 @@ impl AudioDriver {
                 | CueKind::MicMuted
                 | CueKind::MicUnmuted
                 | CueKind::Deafened
-                | CueKind::Undeafened,
+                | CueKind::Undeafened
+                | CueKind::ProfileModerated,
             ) => {
                 // A sound is already playing: this one is dropped.
                 self.lone_cue.play(

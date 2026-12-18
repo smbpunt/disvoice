@@ -1,0 +1,122 @@
+//! Profile events in the server state (F278 to F280): my nickname, the
+//! server's, and the nicknames of the members renamed during the session,
+//! applied to everything loaded and to what arrives afterwards.
+
+use disvoice_protocol::{
+    ChannelId, ChatMessage, HistoryState, Nickname, OnlineUser, ProfileEvent, UserId,
+};
+
+use super::ServerState;
+use super::nicknames::rename;
+use super::window::Page;
+
+impl ServerState {
+    /// My nickname on this server: the one `welcome` gave, then followed
+    /// by `nickname_changed` (F279).
+    pub fn nickname(&self) -> &Nickname {
+        &self.nickname
+    }
+
+    /// Nickname to show for the author of a message kept outside the
+    /// state (pinned, search results): the latest received if the author
+    /// was renamed during the session, otherwise the message's own.
+    #[cfg(feature = "share")]
+    pub(crate) fn author_nickname<'a>(&'a self, message: &'a ChatMessage) -> &'a Nickname {
+        self.renamed
+            .get(message.author_id)
+            .unwrap_or(&message.author_nickname)
+    }
+
+    /// Current nickname of a member, if the state holds one: renamed
+    /// during the session, online, or author of a loaded message (F280).
+    #[cfg(feature = "share")]
+    pub(crate) fn nickname_of(&self, user: UserId) -> Option<&Nickname> {
+        self.renamed
+            .get(user)
+            .or_else(|| {
+                let online = self.users.iter().find(|known| known.user_id == user);
+                online.map(|known| &known.nickname)
+            })
+            .or_else(|| {
+                let mut messages = self.chats.values().flat_map(|chat| chat.messages());
+                let written = messages.find(|message| message.author_id == user);
+                written.map(|message| &message.author_nickname)
+            })
+    }
+
+    /// Profile event: only the nickname touches the state for now; the
+    /// other events are followed by T106 to T114.
+    pub(super) fn profile_event(&mut self, event: &ProfileEvent) {
+        match event {
+            ProfileEvent::NicknameChanged { user_id, nickname } => {
+                self.nickname_changed(*user_id, nickname);
+            }
+            ProfileEvent::StatusChanged { .. }
+            | ProfileEvent::ProfileChanged { .. }
+            | ProfileEvent::ProfileModerated { .. }
+            | ProfileEvent::AvatarChanged { .. }
+            | ProfileEvent::Profile { .. }
+            | ProfileEvent::ProfileFeaturesChanged { .. }
+            | ProfileEvent::MemberCountChanged { .. } => {}
+        }
+    }
+
+    /// A member is renamed: the online list, the loaded messages, the
+    /// quoted messages and my own nickname follow, without reloading
+    /// (F280).
+    fn nickname_changed(&mut self, user: UserId, nickname: &Nickname) {
+        self.renamed.renamed(user, nickname);
+        if user == self.me {
+            self.nickname.clone_from(nickname);
+        }
+        for known in self.users.iter_mut().filter(|known| known.user_id == user) {
+            known.nickname.clone_from(nickname);
+        }
+        for chat in self.chats.values_mut() {
+            chat.each_message_mut(|message| rename(message, user, nickname));
+        }
+    }
+
+    /// Someone connects; their nickname follows a rename received
+    /// before the announcement.
+    pub(super) fn user_connected(&mut self, user: &OnlineUser) {
+        let mut user = user.clone();
+        self.renamed.follow_user(&mut user);
+        self.users.retain(|known| known.user_id != user.user_id);
+        self.users.push(user);
+        self.users.sort_by_key(|known| known.user_id);
+    }
+
+    /// Edited message, its authors following the renames.
+    pub(super) fn message_edited(&mut self, message: &ChatMessage) {
+        let me = self.me;
+        let mut message = message.clone();
+        self.renamed.follow(&mut message);
+        self.chat_mut(message.channel_id).edited(message, me);
+    }
+
+    /// History page, taken only if it is the expected one (F214), its
+    /// authors following the renames.
+    pub(super) fn history_page(
+        &mut self,
+        channel: ChannelId,
+        messages: &[ChatMessage],
+        (older, newer): (HistoryState, HistoryState),
+    ) {
+        let followed = self.renamed.followed(messages);
+        let messages = followed.as_deref().unwrap_or(messages);
+        self.chat_mut(channel).page_received(Page {
+            messages,
+            older,
+            newer,
+        });
+    }
+
+    /// The whole view is refreshed: the online list read by the server
+    /// may predate a rename already received.
+    pub(super) fn follow_renamed_users(&mut self) {
+        for user in &mut self.users {
+            self.renamed.follow_user(user);
+        }
+    }
+}

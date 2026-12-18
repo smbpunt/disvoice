@@ -4,16 +4,17 @@
 //! F180), chat or call view in the center (F181, F184) and right
 //! column, online members or pins (F183, F218); information
 //! banners, and reminder of the share watched in its separate window
-//! (F154).
+//! (F154); neutral line when my nickname changed while I was offline
+//! (F283).
 
 use disvoice_client_core::app::{
-    AppView, CenterView, Intent, MainView, OfflineView, ServerView, ShareIntent,
+    AppView, CenterView, Intent, MainView, NicknameNoteView, OfflineView, ServerView, ShareIntent,
 };
 use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel, WelcomeLabel};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::controls::chip;
-use super::widgets::{ButtonKind, LinkGround, button, link_on, panel, two_tone};
+use super::widgets::{ButtonKind, LinkGround, button, link, link_on, panel, two_tone};
 use super::{Ctx, call, call_bar, channels, chat, home, servers, side_panel, top_bar};
 use crate::theme::Theme;
 
@@ -44,6 +45,12 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
         .h_full()
         .min_w_0()
         .children(view.notice.as_ref().map(|notice| notice_bar(notice, ctx)))
+        .children(
+            view.nickname_notes
+                .iter()
+                .enumerate()
+                .map(|(rank, note)| note_bar(rank, note, ctx)),
+        )
         .children(banner(view, t))
         .children(storage_alert(view, ctx))
         .child(body.flex_1().min_h_0())
@@ -105,6 +112,29 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
             CommonLabel::Close.text(ctx.lang),
             ctx.intents.on_click(Intent::DismissNotice),
             LinkGround::Danger,
+            t,
+        ))
+}
+
+/// Neutral line, closed by its link: my nickname changed while I was
+/// offline (F283).
+fn note_bar(rank: usize, note: &NicknameNoteView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    panel(t)
+        .flex()
+        .flex_none()
+        .justify_between()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.x2l)
+        .py(t.space.md)
+        .rounded(t.radius.xl)
+        .text_size(t.text.md)
+        .child(SharedString::from(note.text.clone()))
+        .child(link(
+            ("dismiss-nickname-note", rank),
+            CommonLabel::Close.text(ctx.lang),
+            ctx.intents.on_click(note.dismiss.clone()),
             t,
         ))
 }

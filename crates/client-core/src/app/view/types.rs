@@ -42,6 +42,9 @@ pub struct AppView {
     pub modal: Option<ModalView>,
     /// Information banner (send failure…).
     pub notice: Option<String>,
+    /// Neutral lines, one per server: "Your nickname on {server} is now
+    /// {nickname}." (F283).
+    pub nickname_notes: Vec<NicknameNoteView>,
     /// Field that must have focus: the one Tab led to, otherwise the
     /// opening field of the window, otherwise the composer.
     pub focus: Option<Field>,
@@ -369,4 +372,13 @@ pub struct ComposerView {
     /// "Attach", files of the draft, sends in progress, files of the
     /// message being edited (F235 to F238).
     pub files: super::ComposerFilesView,
+}
+
+/// Neutral line: my nickname changed while I was offline (F283).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NicknameNoteView {
+    /// "Your nickname on {server} is now {nickname}."
+    pub text: String,
+    /// Close link: `ProfileIntent::DismissNicknameNote`.
+    pub dismiss: Intent,
 }

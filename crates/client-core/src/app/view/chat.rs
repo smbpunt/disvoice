@@ -182,7 +182,7 @@ fn composer_view(
         counter: format!("{chars} / {MAX_MESSAGE_CHARS}"),
         over_limit: chars > MAX_MESSAGE_CHARS,
         editing,
-        reply: replies::band(model),
+        reply: replies::band(model, state),
         error: composer.error_in(model.lang()),
         enabled: slot.is_online(),
         suggestions: reactions::suggestions(model, formatting)

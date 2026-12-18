@@ -6,6 +6,8 @@
 //! a banner; nothing for the rest. A specific sound replaces the arrival or
 //! departure one. Texts: table of § 2 of `docs/v1.3/spec.md`, word for word.
 
+mod profile;
+
 use std::collections::HashMap;
 
 use disvoice_protocol::{
@@ -157,6 +159,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
             reason,
         } => share_stopped(*user_id, *channel_id, *reason, known),
         ServerMessage::RoleChanged { user_id, role } => role_changed(*user_id, *role, known),
+        ServerMessage::Profile(event) => profile::alert(event, known),
         ServerMessage::Hello { .. }
         | ServerMessage::Welcome { .. }
         | ServerMessage::Ack { .. }
@@ -199,9 +202,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::CleanupPlan { .. }
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
-        | ServerMessage::StorageAlert { .. }
-        // Protocol 8 (profile): not followed yet (T103 to T114).
-        | ServerMessage::Profile(_) => Alert::default(),
+        | ServerMessage::StorageAlert { .. } => Alert::default(),
     }
 }
 

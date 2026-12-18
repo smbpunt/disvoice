@@ -31,6 +31,8 @@ mod mentions;
 mod message_menu;
 mod moderation;
 mod navigation;
+mod nickname;
+mod nickname_views;
 mod outbox;
 mod picture_excerpts;
 mod picture_motion;
@@ -185,6 +187,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
     };
     Welcome {
         user_id: user(ME),
+        nickname: Nickname::new("alice").unwrap(),
         role,
         server: ServerSnapshot {
             share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,

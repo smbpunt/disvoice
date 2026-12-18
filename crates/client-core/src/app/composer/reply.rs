@@ -4,7 +4,7 @@
 //! channel change ([`Composer::park`]). During the editing of a
 //! message, it is hidden and comes back with the draft.
 
-use disvoice_protocol::{ChannelId, MessageBody, MessageId};
+use disvoice_protocol::{ChannelId, MessageBody, MessageId, UserId};
 
 use super::Composer;
 use crate::app::field_text::Revisions;
@@ -14,7 +14,11 @@ use crate::app::field_text::Revisions;
 pub(crate) struct ReplyTarget {
     /// Targeted message.
     pub(crate) message: MessageId,
-    /// Nickname of its author, as displayed on clicking "Reply".
+    /// Its author: the band reads their current nickname from the server
+    /// state (F280).
+    pub(crate) author_id: UserId,
+    /// Nickname of its author on clicking "Reply": shown only when the
+    /// state holds none.
     pub(crate) author: String,
 }
 
@@ -100,6 +104,7 @@ mod tests {
     fn target(id: u64) -> ReplyTarget {
         ReplyTarget {
             message: MessageId::new(id).unwrap(),
+            author_id: UserId::new(2).unwrap(),
             author: "bob".into(),
         }
     }

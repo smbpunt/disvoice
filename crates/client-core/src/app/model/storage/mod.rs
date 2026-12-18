@@ -76,7 +76,7 @@ fn admin_panel(panel: &mut Option<Panel>) -> Option<&mut AdminPanel> {
 }
 
 /// `fetch_storage`: the figures are read again (F255).
-fn read(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
+pub(super) fn read(panel: &mut AdminPanel, storage: &mut StorageState) -> Vec<Command> {
     let asked = storage.next_ask();
     panel.storage.reading = Some(asked);
     vec![Command::Ask {

@@ -17,6 +17,7 @@ mod library;
 mod logs;
 mod mentions;
 mod moderation;
+mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod pictures;

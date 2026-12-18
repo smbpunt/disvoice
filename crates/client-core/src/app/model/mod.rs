@@ -26,6 +26,7 @@ mod mentions;
 mod message_menu;
 mod moderation;
 mod navigation;
+mod nickname;
 pub(crate) mod pins;
 mod reactions;
 pub(crate) mod replies;
@@ -96,6 +97,9 @@ pub(crate) struct AppModel {
     /// Drafts of the other channels, kept while they are hidden.
     drafts: HashMap<(ServerId, ChannelId), String>,
     pub(crate) notice: Option<Translated>,
+    /// Neutral lines, one per server: my nickname changed while I was
+    /// offline (F283).
+    pub(crate) nickname_notes: Vec<(ServerId, Translated)>,
     pub(crate) zone: TimeZoneChoice,
     revisions: Revisions,
     /// Storage requests numbered, cleanup awaited, clock (F255, F256).
@@ -184,6 +188,7 @@ impl AppModel {
             composer: Composer::default(),
             drafts: HashMap::new(),
             notice: None,
+            nickname_notes: Vec::new(),
             zone,
             revisions: Revisions::default(),
             storage: storage::StorageState::default(),
@@ -382,6 +387,7 @@ impl AppModel {
             Intent::Files(action) => self.files_intent(action, states),
             Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),
+            Intent::Profile(action) => self.profile_intent(action, states),
         }
     }
 

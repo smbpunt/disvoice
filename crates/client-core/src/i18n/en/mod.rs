@@ -27,6 +27,8 @@ pub(super) mod library;
 #[cfg(feature = "share")]
 pub(super) mod pins;
 #[cfg(feature = "share")]
+pub(super) mod profile;
+#[cfg(feature = "share")]
 pub(super) mod reactions;
 #[cfg(feature = "share")]
 pub(super) mod replies;

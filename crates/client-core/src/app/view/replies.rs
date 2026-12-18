@@ -9,6 +9,7 @@ use super::super::interface_prefs::ReplyNotice;
 use super::super::model::AppModel;
 use super::excerpt::{ExcerptPart, or_file, parts};
 use crate::i18n::{CommonLabel, ReplyLabel, ReplyText};
+use crate::state::ServerState;
 
 /// Quoted message line, above a reply (F212, F213).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,11 +78,16 @@ pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView
 }
 
 /// Band of the composer, if the draft replies to a message.
-pub(super) fn band(model: &AppModel) -> Option<ReplyBandView> {
+/// Its author's nickname is the one the server state holds now (F280),
+/// the one kept on "Reply" otherwise.
+pub(super) fn band(model: &AppModel, state: &ServerState) -> Option<ReplyBandView> {
     let target = model.composer.replying()?;
     let lang = model.lang();
+    let author = state
+        .nickname_of(target.author_id)
+        .map_or_else(|| target.author.clone(), ToString::to_string);
     Some(ReplyBandView {
-        label: ReplyText::ReplyingTo(target.author.clone()).text(lang),
+        label: ReplyText::ReplyingTo(author).text(lang),
         cancel_label: CommonLabel::Cancel.text(lang).to_owned(),
     })
 }

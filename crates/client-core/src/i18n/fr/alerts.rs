@@ -36,5 +36,8 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::Demoted(server) => {
             format!("Un admin de « {server} » vous a retiré le rôle admin")
         }
+        AlertText::NicknameChanged(nickname) => {
+            format!("Un admin a changé votre pseudo en {nickname}.")
+        }
     }
 }

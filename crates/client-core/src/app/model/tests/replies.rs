@@ -208,14 +208,14 @@ fn a_failed_reply_brings_no_band_elsewhere_or_without_target() {
 
 /// Replies to message 160 with "trop tard"; returns the request's
 /// purpose.
-fn send_reply(harness: &mut Harness) -> Purpose {
+pub(super) fn send_reply(harness: &mut Harness) -> Purpose {
     start(harness, 160);
     type_draft(harness, "trop tard");
     let commands = harness.intent(Intent::SendDraft);
     sent(&commands).expect("envoi").1
 }
 
-fn answer(harness: &mut Harness, purpose: Purpose, error: RequestError) {
+pub(super) fn answer(harness: &mut Harness, purpose: Purpose, error: RequestError) {
     let commands = harness
         .model
         .request_answered(SERVER, purpose, Err(error), &harness.states);

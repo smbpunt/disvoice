@@ -83,6 +83,8 @@ pub(crate) enum Purpose {
     /// Storage setting (retention, limits, F258, F259): a refusal is said
     /// in the admin menu.
     Storage(crate::i18n::StorageAction),
+    /// `set_nickname` (F278, F283): a refusal is said in the banner.
+    Nickname,
 }
 
 /// Request on the GIF library.

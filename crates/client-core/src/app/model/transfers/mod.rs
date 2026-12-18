@@ -218,6 +218,7 @@ impl AppModel {
             | Purpose::Admin(_)
             | Purpose::Storage(_)
             | Purpose::Token
+            | Purpose::Nickname
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

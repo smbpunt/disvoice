@@ -89,6 +89,11 @@ impl UnreadReplies {
         Some((last, kept))
     }
 
+    /// Most recent unread reply kept whole, to change (F280).
+    pub(crate) fn last_mut(&mut self) -> Option<&mut ChatMessage> {
+        self.last.as_mut()
+    }
+
     /// Files an unread message from someone else (new or edited): reply to one of
     /// my messages if it does not already mention me (`mentioned`), nothing
     /// otherwise.

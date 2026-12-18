@@ -12,8 +12,10 @@ mod chat;
 )]
 pub(crate) mod draft_files;
 mod layout;
+mod nicknames;
 #[cfg(feature = "share")]
 mod pins;
+mod profile;
 mod reactions;
 #[cfg(feature = "share")]
 pub(crate) mod search;
@@ -25,18 +27,18 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    FileLimits, GifLibraryState, HistoryMode, MessageId, OnlineUser, Role, SelfVoice, ServerAccess,
-    ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, UserId,
-    VideoBitrate,
+    FileLimits, GifLibraryState, HistoryMode, MessageId, Nickname, OnlineUser, Role, SelfVoice,
+    ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
+    UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+use nicknames::Renamed;
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
 use voice::VoicePresence;
-use window::Page;
 #[cfg(feature = "share")]
 pub(crate) use {reactions::Chip, window::WindowPlace};
 
@@ -44,6 +46,10 @@ pub(crate) use {reactions::Chip, window::WindowPlace};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerState {
     me: UserId,
+    /// My nickname on this server, the server's (F279).
+    nickname: Nickname,
+    /// Members renamed during the session (F280).
+    renamed: Renamed,
     role: Role,
     name: ServerName,
     access: ServerAccess,
@@ -63,10 +69,15 @@ pub struct ServerState {
 impl ServerState {
     /// Initial state, taken from the server's welcome.
     pub fn from_welcome(welcome: &Welcome) -> Self {
-        Self::from_snapshot(welcome.user_id, welcome.role, &welcome.server)
+        let me = (welcome.user_id, welcome.nickname.clone());
+        Self::from_snapshot(me, welcome.role, &welcome.server)
     }
 
-    fn from_snapshot(me: UserId, role: Role, server: &ServerSnapshot) -> Self {
+    fn from_snapshot(
+        (me, nickname): (UserId, Nickname),
+        role: Role,
+        server: &ServerSnapshot,
+    ) -> Self {
         let chats = server
             .unread
             .iter()
@@ -77,6 +88,8 @@ impl ServerState {
             .collect();
         Self {
             me,
+            nickname,
+            renamed: Renamed::default(),
             role,
             name: server.name.clone(),
             access: server.access,
@@ -97,11 +110,7 @@ impl ServerState {
     /// Updates the state with a server message.
     pub fn apply(&mut self, message: &ServerMessage) {
         match message {
-            ServerMessage::UserConnected { user } => {
-                self.users.retain(|known| known.user_id != user.user_id);
-                self.users.push(user.clone());
-                self.users.sort_by_key(|known| known.user_id);
-            }
+            ServerMessage::UserConnected { user } => self.user_connected(user),
             ServerMessage::UserDisconnected { user_id } => self.user_left(*user_id),
             ServerMessage::RoleChanged { user_id, role } => self.role_changed(*user_id, *role),
             ServerMessage::ServerRenamed { name } => self.name = name.clone(),
@@ -113,11 +122,7 @@ impl ServerState {
                 channels,
             } => self.layout_changed(categories, channels),
             ServerMessage::MessageCreated { message } => self.message_created(message),
-            ServerMessage::MessageEdited { message } => {
-                let me = self.me;
-                self.chat_mut(message.channel_id)
-                    .edited(message.clone(), me);
-            }
+            ServerMessage::MessageEdited { message } => self.message_edited(message),
             ServerMessage::MessageDeleted {
                 channel_id,
                 message_id,
@@ -129,11 +134,7 @@ impl ServerState {
                 older,
                 newer,
                 ..
-            } => self.chat_mut(*channel_id).page_received(Page {
-                messages,
-                older: *older,
-                newer: *newer,
-            }),
+            } => self.history_page(*channel_id, messages, (*older, *newer)),
             // Connection and responses: handled by `Connection`.
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
@@ -148,9 +149,9 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. }
-            // Protocol 8 (profile): not followed yet (T103 to T114).
-            | ServerMessage::Profile(_) => {}
+            | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 8 (profile): `profile.rs`.
+            ServerMessage::Profile(event) => self.profile_event(event),
             ServerMessage::StorageAlert { alert } => self.storage_alert = *alert,
             ServerMessage::HistoryReset { channel_id } => self.chat_mut(*channel_id).reset_window(),
             // The reason (F136) does not change the presence (sounds: T37).
@@ -225,8 +226,9 @@ impl ServerState {
 
     /// Adds a history page received by `Connection::fetch_history`.
     pub fn add_history(&mut self, channel_id: ChannelId, page: &HistoryPage) {
-        self.chat_mut(channel_id)
-            .add_page(&page.messages, page.older);
+        let followed = self.renamed.followed(&page.messages);
+        let messages = followed.as_deref().unwrap_or(&page.messages);
+        self.chat_mut(channel_id).add_page(messages, page.older);
     }
 
     /// Notes locally the reading up to `message_id` (to also send to the
@@ -376,8 +378,9 @@ impl ServerState {
 
     fn message_created(&mut self, message: &ChatMessage) {
         let me = self.me;
-        self.chat_mut(message.channel_id)
-            .created(message.clone(), me);
+        let mut message = message.clone();
+        self.renamed.follow(&mut message);
+        self.chat_mut(message.channel_id).created(message, me);
     }
 
     fn role_changed(&mut self, user_id: UserId, role: Role) {

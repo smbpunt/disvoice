@@ -312,6 +312,7 @@ impl AppModel {
         self.modals.forget(id);
         self.alerts.forget(id);
         self.drafts.retain(|(server, _), _| *server != id);
+        self.nickname_notes.retain(|(server, _)| *server != id);
         self.attached.forget_server(id);
         self.files.downloads.forget_server(id);
         let stops = self.files.outbox.drain(|send| send.place.0 != id);

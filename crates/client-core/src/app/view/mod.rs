@@ -107,8 +107,8 @@ pub use transfers::{
 };
 pub use types::{
     AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
-    MainView, MessageView, OfflineView, ParticipantView, ServerItem, SuggestionView,
-    ToolbarButtonView, VoiceBarView, VoiceLinkView,
+    MainView, MessageView, NicknameNoteView, OfflineView, ParticipantView, ServerItem,
+    SuggestionView, ToolbarButtonView, VoiceBarView, VoiceLinkView,
 };
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 
@@ -146,6 +146,7 @@ impl AppModel {
                 .notice
                 .as_ref()
                 .map(|notice| notice.text(self.lang()).to_owned()),
+            nickname_notes: navigation::nickname_notes(self),
             voice: voice::bar(self, states),
             call: navigation::call_bar(self, states),
             controls: voice::controls(self, states),

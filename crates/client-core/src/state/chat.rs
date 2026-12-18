@@ -234,6 +234,13 @@ impl ChannelChat {
         self.reactions = Reactions::default();
     }
 
+    /// Changes each message kept, loaded or kept whole (F280).
+    pub(crate) fn each_message_mut(&mut self, mut change: impl FnMut(&mut ChatMessage)) {
+        self.window.each_mut(&mut change);
+        self.last_mentioned.iter_mut().for_each(&mut change);
+        self.replies.last_mut().into_iter().for_each(change);
+    }
+
     /// Older page requested outside the manager: adds no unread
     /// message.
     pub(crate) fn add_page(&mut self, messages: &[ChatMessage], older: HistoryState) {

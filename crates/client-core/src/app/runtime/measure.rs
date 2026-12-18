@@ -276,6 +276,7 @@ fn welcome() -> Option<Welcome> {
     };
     Some(Welcome {
         user_id: me,
+        nickname: Nickname::new("alice").ok()?,
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: VideoBitrate::DEFAULT,

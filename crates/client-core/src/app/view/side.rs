@@ -27,7 +27,7 @@ pub(super) fn view(model: &AppModel, slot: &Slot, state: &ServerState) -> SideVi
     if let Some(panel) = model.side.shown.pins()
         && Some(panel.place()) == chat
     {
-        return SideView::Pins(pins::list(model, panel));
+        return SideView::Pins(pins::list(model, panel, state));
     }
     match model.side.shown.search() {
         Some(panel) if panel.server() == slot.id => {

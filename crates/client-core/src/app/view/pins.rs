@@ -80,7 +80,7 @@ pub(super) fn message_pin(
 
 /// Open list: the first page awaited, unavailable, empty, or its
 /// pinned messages. Without a page and nothing more on the way, it is unavailable.
-pub(super) fn list(model: &AppModel, panel: &PinsPanel) -> PinsView {
+pub(super) fn list(model: &AppModel, panel: &PinsPanel, state: &ServerState) -> PinsView {
     let waiting = model.side.pins.waiting(panel.place());
     let list = &panel.list;
     let empty = list.messages().next().is_none();
@@ -93,7 +93,7 @@ pub(super) fn list(model: &AppModel, panel: &PinsPanel) -> PinsView {
     } else {
         PinsBody::Items(
             list.messages()
-                .map(|message| item(model, panel, message))
+                .map(|message| item(model, panel, state, message))
                 .collect(),
         )
     };
@@ -105,9 +105,16 @@ pub(super) fn list(model: &AppModel, panel: &PinsPanel) -> PinsView {
     PinsView { body, more }
 }
 
-fn item(model: &AppModel, panel: &PinsPanel, message: &ChatMessage) -> PinItemView {
+fn item(
+    model: &AppModel,
+    panel: &PinsPanel,
+    state: &ServerState,
+    message: &ChatMessage,
+) -> PinItemView {
     PinItemView {
-        author: message.author_nickname.to_string(),
+        // Its author renamed since the list was read: the current
+        // nickname (F280).
+        author: state.author_nickname(message).to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
         excerpt: or_file(
             panel

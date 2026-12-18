@@ -53,11 +53,14 @@ pub enum CueKind {
     Deafened,
     /// My headset restored by my toggle (F137).
     Undeafened,
+    /// An admin changed my profile: nickname, tagline, link or picture
+    /// (F134, F135, V1.7).
+    ProfileModerated,
 }
 
 impl CueKind {
     /// All the sounds, in the order of their declaration.
-    pub(crate) const ALL: [CueKind; 18] = [
+    pub(crate) const ALL: [CueKind; 19] = [
         Self::Joined,
         Self::Left,
         Self::Mention,
@@ -76,6 +79,7 @@ impl CueKind {
         Self::MicUnmuted,
         Self::Deafened,
         Self::Undeafened,
+        Self::ProfileModerated,
     ];
 
     /// Rank in [`Self::ALL`].
@@ -109,6 +113,7 @@ impl CueKind {
             Self::MicUnmuted => &[D5, G5],
             Self::Deafened => &[B5, E5],
             Self::Undeafened => &[E5, B5],
+            Self::ProfileModerated => &[G5, B5, G5],
         }
     }
 }

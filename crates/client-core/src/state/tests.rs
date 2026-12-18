@@ -6,6 +6,7 @@ use disvoice_protocol::{
 use super::*;
 
 mod mentions;
+mod nicknames;
 
 fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
     disvoice_protocol::Id::new(value).unwrap()
@@ -40,6 +41,7 @@ fn user(value: u64, role: Role) -> OnlineUser {
 fn welcome() -> Welcome {
     Welcome {
         user_id: id(1),
+        nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
