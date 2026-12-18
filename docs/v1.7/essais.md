@@ -73,6 +73,7 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | G3 | `list_users` du MCP : les connectés seulement, avec leur profil. | |
 | G4 | Le bot ne gagne aucun outil. | |
 | G5 | « {n} en ligne · {m} membres » aussi sur la carte du serveur à l'accueil. | |
-| X1 | Inactivité lue toutes les 5 s auprès du système, malgré 7 lectures en retard de 0,5 s sur 120 au prototype T99 (jamais une valeur trop haute). | |
-| X2 | Windows : l'écran en veille sans verrouillage ne passe pas « Absent » tout de suite ; seule la durée joue. | |
-| X3 | Photos décodées à deux fois leur taille d'affichage (72 px dans le fil et la liste), une image par membre : choisi sur la mémoire mesurée hors fenêtre, le dessin n'ayant pas pu être mesuré. | |
+| X1 | Inactivité lue toutes les 5 s auprès du système, malgré 7 lectures en retard de 0,5 s sur 120 au prototype T99 (jamais une valeur trop haute). | ok (Bastien, 18/12/2026) |
+| X2 | Windows : l'écran en veille sans verrouillage ne passe pas « Absent » tout de suite ; seule la durée joue. | ok (Bastien, 18/12/2026) |
+| X3 | Photos décodées à deux fois leur taille d'affichage (72 px dans le fil et la liste), une image par membre : choisi sur la mémoire mesurée hors fenêtre, le dessin n'ayant pas pu être mesuré. | ok (Bastien, 18/12/2026) |
+| X4 | Le nombre de messages d'une fiche compte tous les messages du membre, canaux réservés compris : un membre peut y lire l'activité d'un admin dans un canal qu'il ne voit pas. | |

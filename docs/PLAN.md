@@ -151,18 +151,7 @@ T101 est faite : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 60 — Pseudo côté serveur, inactivité côté client (2 agents)
 
-- [ ] **T102** — Serveur : pseudo, fiche, nombre de membres. F277 à F280, F283 (côté serveur), F307 (données), F314 (côté serveur).
-  - **Fichiers** : `crates/server/` : `auth/`, `profile/` (nouveau : `set_nickname`, `fetch_profile`), `rights.rs`, `hub/`, `net/` (`handshake.rs`, `dispatch.rs`), `storage/sqlite/`, migration `0013` ; `docs/PROTOCOL.md`.
-  - **Contenu** : `auth.nickname` ignoré pour une identité connue, `welcome.nickname` ; `set_nickname` (soi, un autre pour un admin), `nickname_changed`, `profile_moderated` (`nickname_changed`) ; `fetch_profile` (pseudo, rôle, date d'arrivée, nombre de messages ; statut `online` ou `null`, accroche, liens et photo vides en attendant T106 et T108) ; index `messages_by_author` ; `member_count` et `member_count_changed`.
-  - **Tests** (vrai serveur) : pseudo changé puis historique relu : nouveau pseudo sur les anciens messages, le message cité, les réacteurs, les plus gros fichiers ; pseudo pris par un autre, avec une autre casse ; sa propre casse changée ; pseudo identique : rien de diffusé ; deux `set_nickname` simultanés du même pseudo ; ancien pseudo repris aussitôt par un tiers ; reconnexion avec l'ancien pseudo dans `auth`, puis avec un pseudo pris par un autre : pseudo gardé, `welcome.nickname` juste, pas d'erreur ; identité nouvelle avec un pseudo pris : `nickname_taken` ; membre sur un autre : `forbidden` ; `user_id` inconnu ; admin sur un autre : `nickname_changed` à tous, `profile_moderated` à la cible seule ; admin sur lui-même : pas de `profile_moderated` ; cible hors ligne renommée : `welcome.nickname` nouveau à son retour ; membre banni renommé par un admin ; `fetch_profile` d'un membre hors ligne, banni, inconnu, de soi ; nombre de messages après un envoi et une suppression ; réponse en moins de 50 ms pour 100 000 messages d'un auteur ; `member_count` à la première connexion d'une identité, inchangé à une reconnexion et à un bannissement.
-  - **Refusé si** : l'unicité vérifiée hors transaction ; un parcours de toute la table des messages pour compter ; un pseudo écrit par `record_login` pour une identité connue.
-  - **Dépend de** : T101.
-- [ ] **T103** — Client : inactivité. F288 à F290, F292 (logique et source).
-  - **Fichiers** : `crates/client-core/` : `presence/` (nouveau : trait `IdleSource`, doublure de test, règle `effective`), `app/interface_prefs.rs` (deux réglages) ; `crates/platform/` : `idle/` (nouveau), `lib.rs`, `Cargo.toml`.
-  - **Contenu** : piste retenue par T99 ; la source des trois systèmes ; la règle pure : statut choisi, lecture (secondes, session active, verrouillée, écran en veille, indisponible), en vocal, réglages (activé, durée) → statut du moment ; les deux réglages gardés d'un lancement à l'autre. Rien n'est encore envoyé au serveur ni affiché.
-  - **Tests** : règle : 14 min 59 s et 15 min ; chaque durée proposée ; retour d'activité ; écran verrouillé à 0 s d'inactivité ; écran en veille ; en vocal à 2 h d'inactivité et écran verrouillé ; sortie du vocal déjà inactif ; statut choisi « Absent », « Ne pas déranger », « Invisible » : jamais changé ; réglage décoché, écran verrouillé compris ; source indisponible ; réglages relus après écriture, fichier illisible. La source réelle de macOS : une lecture rend une valeur (test sans matériel).
-  - **Refusé si** : la règle dépend de l'horloge ou du système ; un appel système dans `client-core` ; une lecture qui peut bloquer.
-  - **Dépend de** : T99.
+T102 et T103 sont faites : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 61 — Mentions côté serveur, pseudo côté client (2 agents)
 

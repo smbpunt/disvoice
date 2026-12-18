@@ -115,9 +115,9 @@ Aucune crate nouvelle n'est prévue.
 - **(c)** Session ouverte lue comme telle (`CGSSessionScreenIsLocked` absente), écran allumé lu comme tel (`CGDisplayIsAsleep` faux). 10 000 lectures : dictionnaire de session p50 57 µs, p99 155 µs ; `CGDisplayIsAsleep` p50 17 µs, p99 25 µs. Atteint pour ces deux états ; « verrouillé » et « écran en veille » ne se vérifient qu'à la main (T99.2, T99.3).
 - **Windows** : exemple écrit (`GetLastInputInfo`, `GetTickCount64`, `WTSSessionInfoEx`), compilé par la CI de la pull request en brouillon `smbpunt/disvoice#4`. Aucune lecture périodique de l'écran en veille n'existe sous Windows (seul `RegisterPowerSettingNotification`, qui exige une fenêtre, ce que le plan écarte).
 
-**Piste retenue, à valider par Bastien (X1)** : la lecture périodique de l'inactivité du système. Les 7 écarts sont des retards de 0,5 s au plus, jamais une valeur trop haute : aucun « Absent » à tort n'est possible. La règle compare l'inactivité au seuil, jamais deux lectures entre elles. **Repli appliqué sous Windows, à valider par Bastien (X2)** : F289 n'y couvre que le verrouillage ; l'écran en veille seul n'y est pas détecté, seule la durée joue.
+**Piste retenue, validée par Bastien le 18/12/2026 (X1)** : la lecture périodique de l'inactivité du système. Les 7 écarts sont des retards de 0,5 s au plus, jamais une valeur trop haute : aucun « Absent » à tort n'est possible. La règle compare l'inactivité au seuil, jamais deux lectures entre elles. **Repli appliqué sous Windows, validé par Bastien le 18/12/2026 (X2)** : F289 n'y couvre que le verrouillage ; l'écran en veille seul n'y est pas détecté, seule la durée joue.
 
-Consignes pour T103 : la constante « tout type d'événement » (`u32::MAX`) n'est pas exportée par `objc2-core-graphics` ; le dictionnaire de session absent vaut « indisponible » et ses valeurs ne se journalisent pas (nom d'utilisateur) ; sous Windows, `(GetTickCount64() as u32).wrapping_sub(dwTime)`, `Level == 1` vérifié avant de lire `WTSINFOEXW`, `WTSFreeMemory` toujours appelé, pas de module nommé `windows`.
+Consignes pour T103 : la constante « tout type d'événement » (`u32::MAX`) n'est pas exportée par `objc2-core-graphics` ; le dictionnaire de session absent vaut « indisponible » et ses valeurs ne se journalisent pas (nom d'utilisateur) ; sous Windows, `(GetTickCount64() as u32).wrapping_sub(dwTime)`, `Level == 1` vérifié avant de lire `WTSINFOEXW`, `WTSFreeMemory` toujours appelé, le module s'appelle `windows` comme dans `input/` et `share/`, avec des chemins `::windows::`.
 
 **T100 — photos dans le fil et la liste (18/12/2026, Apple M3 Pro, machine chargée, `crates/client/examples/proto_avatars/` de la branche `proto/v1.7`, commit `8b20387`).** Le vrai `PictureCache` est inclus tel quel ; 50 photos de 256 px (JPEG et PNG à fond transparent), 200 messages de 50 auteurs.
 
@@ -133,7 +133,7 @@ Consignes pour T103 : la constante « tout type d'événement » (`u32::MAX`) n'
 
 Décodage : 0,5 ms par photo en 256 px, 0,07 ms en 72 px ; réduction préalable : 0,7 à 1 ms par photo.
 
-**Piste retenue : replis 1 et 2**, à confirmer par la mesure de T114. La photo est décodée à deux fois sa taille d'affichage, avec une image par membre et par taille. En 256 px, le retour à moins de 5 Mo du témoin ne tient pas (les blocs de 256 Kio restent à `malloc`) et le pic est estimé à 34 Mo avec l'atlas. En 72 px, le pic est estimé à 3 à 4 Mo. Le repli 3 n'est pas nécessaire.
+**Piste retenue : replis 1 et 2**, validée par Bastien le 18/12/2026 (X3), à confirmer par la mesure de T114. La photo est décodée à deux fois sa taille d'affichage, avec une image par membre et par taille. En 256 px, le retour à moins de 5 Mo du témoin ne tient pas (les blocs de 256 Kio restent à `malloc`) et le pic est estimé à 34 Mo avec l'atlas. En 72 px, le pic est estimé à 3 à 4 Mo. Le repli 3 n'est pas nécessaire.
 
 Consignes pour T112 et T114 : un seul `PictureCache`, celui de la vue racine, attaché à chaque `img` par `.image_cache(&cache)` ; une clé par photo et par taille, sans le lieu ; la réduction se fait dans le décodage de `client-core`, hors de la tâche de l'interface ; `img(..).rounded_full().object_fit(ObjectFit::Cover)`, sans fond derrière ; initiales pendant le décodage ; une mesure de dessin vérifie `occlusionState` et le nombre de dessins avant de déclarer un chiffre.
 
@@ -163,3 +163,22 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - L'accroche refuse aussi U+2028 à U+202E et U+2066 à U+2069 (séparateurs de ligne, contrôles bidi), par la règle des noms de fichiers. Le pseudo les accepte toujours : hors V1.7.
 - `ServerEventKind::Message` et `LinkEvent::Message` portent un `Box<ServerMessage>` (320 octets, refusé par `clippy`).
 - **Taille du pire message** (2 000 caractères de 4 octets, 100 plages, 5 images, 50 mentionnés, citation du même genre) : `message_created` 64 566 octets, `history` à un message et 5 réactions 65 187 octets, pour `MAX_FRAME_BYTES` 65 536. Il dépasse seul `MAX_PAGE_BYTES` (49 152) : la page part quand même, avec ce seul message. T104 en tient compte.
+
+### T102 — pseudo, fiche, nombre de membres
+
+- Droit du profil : `Action::EditProfile(Ownership)` ; son propre profil pour tous, celui d'un autre pour les admins.
+- Connexion d'une identité connue : seul le bannissement est vérifié, le pseudo envoyé est ignoré. Toute la connexion est dans une transaction.
+- Les renommages sont numérotés dans l'ordre de la base (`NicknameRevision`) : le registre écarte un renommage en retard, et une connexion ouverte pendant un renommage reçoit le nouveau pseudo. Le `profile_moderated` d'un renommage en retard part quand même à la cible.
+- `member_count_changed` part quand une session est admise et que le nombre a monté, aux autres sessions seulement ; le nouveau venu lit le nombre dans son `welcome`. Une connexion refusée (`server_full`) n'annonce rien ; l'identité qu'elle a créée est comptée à la prochaine connexion admise.
+- Nombre de messages : `COUNT(*)` par l'index `messages_by_author`, sans compteur tenu à jour. Il compte aussi les messages des canaux réservés et ceux d'avant le plancher d'historique de celui qui regarde : à valider par Bastien (X4).
+- Limite connue : un `message_created` ou une page lus juste avant un renommage peuvent arriver après `nickname_changed` avec l'ancien pseudo. Le client affiche le pseudo qu'il tient par `user_id` (T105).
+- Non corrigé : le journal de déconnexion écrit le pseudo lu à la connexion ; la table des numéros de renommage du registre n'est pas purgée (bornée par le nombre de membres).
+
+### T103 — inactivité
+
+- Durées proposées : 5, 10, 15, 30 et 60 minutes (F288), 15 par défaut, gardées en minutes dans `interface.json` (`away_delay`) avec `auto_away` (`on` ou `off`, coché par défaut). Une valeur illisible redonne le défaut sans perdre les autres réglages.
+- La règle `presence::effective` ne passe « Absent » que depuis « En ligne », réglage coché et hors vocal ; elle compare l'inactivité à la durée, jamais deux lectures. Verrouillé ou en veille : « Absent » tout de suite. Lecture indisponible : jamais « Absent ».
+- Seule une durée illisible rend la lecture indisponible ; un état de session illisible vaut « déverrouillé ». Le verrouillage l'emporte sur la veille.
+- `IdleSource::supported()` dit si le système a une implémentation : c'est lui qui grise le réglage (F292), pas une lecture indisponible.
+- Windows : un `dwTime` en avance sur le compteur (écart au-dessus de 2³¹ ms) vaut 0 s d'inactivité.
+- Dépendance : feature `Win32_System_SystemInformation` ajoutée à `windows` 0.62.2, déjà présent (`GetTickCount64`). Aucune crate ajoutée, `Cargo.lock` inchangé.
