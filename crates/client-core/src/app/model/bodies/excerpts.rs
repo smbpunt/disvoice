@@ -1,10 +1,13 @@
-//! One-line excerpts (F193), drawn by `crates/text` from the text
-//! parsed according to the channel setting (F200). Those of the pinned messages of the open
-//! list (F218) and of the quoted messages of the thread (F212) are kept as long as
-//! the text and the setting do not change, so that the screen parses
-//! nothing; those of "Talking about you" (F170), three at most, are drawn at
-//! display time.
+//! One-line excerpts (F193), drawn by `crates/text` from the marked source
+//! (F281, [`super::marked`]: each span a marker, its `@nickname` put back
+//! by the screen) parsed according to the channel setting (F200). Those of
+//! the pinned messages of the open list (F218) and of the quoted messages
+//! of the thread (F212) are kept as long as the source and the setting do
+//! not change (a rename changes neither), so that the screen parses
+//! nothing; those of "Talking about you" (F170), three at most, are drawn
+//! at display time.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use disvoice_protocol::{ChannelFormatting, MessageId};
@@ -12,8 +15,8 @@ use disvoice_text::Excerpt;
 
 use super::analyse;
 
-/// Excerpt of a text according to the setting of its channel, spoilers hidden
-/// (F193, F200).
+/// Excerpt of a marked source according to the setting of its channel,
+/// spoilers hidden (F193, F200, F281).
 pub(crate) fn excerpt(body: &str, formatting: ChannelFormatting) -> Excerpt {
     disvoice_text::excerpt(&analyse(body, formatting))
 }
@@ -26,13 +29,13 @@ pub(crate) struct Excerpts {
 }
 
 impl Excerpts {
-    /// Updates the excerpts for these messages, by identifier and text
-    /// (a message can come back several times): only the new or
+    /// Updates the excerpts for these messages, by identifier and marked
+    /// source (a message can come back several times): only the new or
     /// edited ones are parsed, all of them if the setting changed.
     pub(crate) fn sync<'a>(
         &mut self,
         formatting: ChannelFormatting,
-        messages: impl IntoIterator<Item = (MessageId, &'a str)>,
+        messages: impl IntoIterator<Item = (MessageId, Cow<'a, str>)>,
     ) {
         if self.formatting != Some(formatting) {
             self.formatting = Some(formatting);
@@ -44,8 +47,11 @@ impl Excerpts {
                 continue;
             }
             let entry = match self.kept.remove(&id) {
-                Some((text, excerpt)) if text == body => (text, excerpt),
-                Some(_) | None => (body.to_owned(), excerpt(body, formatting)),
+                Some((text, excerpt)) if *text == *body => (text, excerpt),
+                Some(_) | None => {
+                    let excerpt = excerpt(&body, formatting);
+                    (body.into_owned(), excerpt)
+                }
             };
             kept.insert(id, entry);
         }

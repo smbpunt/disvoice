@@ -19,6 +19,7 @@ mod profile;
 mod reactions;
 #[cfg(feature = "share")]
 pub(crate) mod search;
+pub(crate) mod shown;
 mod unread;
 mod voice;
 mod window;

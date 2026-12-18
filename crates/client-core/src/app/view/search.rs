@@ -8,7 +8,7 @@ use super::super::intent::{Intent, SearchIntent, SearchScopeChoice};
 use super::super::model::AppModel;
 use super::super::model::search::{Fetch, Lookup, Running, SearchPanel};
 use super::channels::kind;
-use super::excerpt::{ExcerptPart, parts, result_parts};
+use super::excerpt::{ExcerptPart, parts, result_parts, shown_of};
 use super::{ChannelKindView, FieldView, field_view};
 use crate::i18n::{ConnectionText, SearchLabel, SearchText};
 use crate::servers::RequestError;
@@ -203,7 +203,7 @@ fn item(
             running
                 .excerpts
                 .get(message.id)
-                .map(parts)
+                .map(|excerpt| parts(excerpt, &shown_of(state, message)))
                 .unwrap_or_default(),
             message,
             &running.words,

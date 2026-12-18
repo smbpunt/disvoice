@@ -27,6 +27,8 @@ mod invite;
 mod jump;
 mod library;
 mod library_edit;
+mod mention_excerpts;
+mod mention_spans;
 mod mentions;
 mod message_menu;
 mod moderation;

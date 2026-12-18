@@ -1,15 +1,13 @@
 //! Chat of the shown channel: messages with author, date and time (F31),
-//! "edited" mark and permitted actions (F33, F34, F226), highlighted
-//! mentions and messages that mention or answer me (F112, F115, F215),
+//! "edited" mark and permitted actions (F33, F34, F226), mentions with
+//! the current nickname (F281), highlighted mentions and messages that mention or answer me (F112, F115, F215),
 //! quoted message line (F212, F213), history (F32), composer (F30) and
 //! proposed nicknames (F113); formatted text, or raw in a channel without
 //! formatting (F190 to F202); message targeted by a jump, back to the
 //! latest messages and requested scrolling (F214).
 
-use std::collections::HashMap;
-
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS, UserId,
+    ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS,
 };
 
 use super::super::composer::FormatButton;
@@ -24,6 +22,7 @@ use super::{
 };
 use crate::i18n::{ChatText, FormattingLabel};
 use crate::servers::ServerId;
+use crate::state::shown::Shown;
 use crate::state::{ServerState, WindowPlace};
 
 /// Chat of the channel displayed on this server; `voice` is the active voice,
@@ -39,7 +38,6 @@ pub(super) fn view(
         .channels()
         .iter()
         .find(|channel| channel.id == channel_id)?;
-    let known = mentions::known_nicknames(state, channel_id);
     let place = (slot.id, channel_id, channel.formatting);
     let online = slot.is_online();
     let (history, newer) = edges(slot, state, channel_id);
@@ -53,7 +51,7 @@ pub(super) fn view(
         messages: state
             .messages(channel_id)
             .into_iter()
-            .map(|message| message_view(model, state, message, &known, place, online))
+            .map(|message| message_view(model, state, message, place, online))
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
@@ -91,10 +89,11 @@ fn message_view(
     model: &AppModel,
     state: &ServerState,
     message: &ChatMessage,
-    known: &HashMap<UserId, &str>,
     place: Place,
     online: bool,
 ) -> MessageView {
+    let content = &message.content;
+    let shown = state.shown(content.body_text(), content.mention_spans());
     let own = message.author_id == state.user_id();
     let standing = Standing {
         online,
@@ -105,15 +104,15 @@ fn message_view(
     let menu_open = model
         .message_menu
         .is_open_on((place.0, place.1), message.id);
-    let (bar, menu) = actions::views(message, standing, model.lang(), menu_open);
+    let (bar, menu) = actions::views(message, &shown.text, standing, model.lang(), menu_open);
     MessageView {
         id: message.id,
         author: message.author_nickname.to_string(),
         time: model.zone.format_in(message.created_at, model.lang()),
-        body: message.content.body_text().to_owned(),
-        text: text(model, message, known, place),
+        text: text(model, message, &shown, place),
+        body: shown.text.into_owned(),
         mentions_me: notifies_me(state, message, model.interface.reply_notice),
-        quote: replies::quote(model, message),
+        quote: replies::quote(model, state, message),
         edited: message.edited_at.is_some(),
         own,
         bar,
@@ -127,25 +126,18 @@ fn message_view(
 }
 
 /// Text of a message ready to draw, from its document kept by the
-/// model. The screen parses nothing: the engine updates the documents
+/// model and its displayed text `shown`, computed once for the message
+/// (F281). The screen parses nothing: the engine updates the documents
 /// before each screen (`AppModel::sync_bodies`). A message it has not
 /// seen stays empty, and the engine tests see it.
-fn text(
-    model: &AppModel,
-    message: &ChatMessage,
-    known: &HashMap<UserId, &str>,
-    place: Place,
-) -> RichText {
-    let Some(kept) = model
-        .bodies
-        .shown(place, message.id, message.content.body_text())
-    else {
+fn text(model: &AppModel, message: &ChatMessage, shown: &Shown<'_>, place: Place) -> RichText {
+    let Some(kept) = model.bodies.shown(place, message) else {
         return RichText::default();
     };
-    let names = mentions::mentioned_names(message, known);
     let marks = Marks {
         message: message.id,
-        names: &names,
+        mentions: &message.mentions,
+        shown,
         revealed: kept.revealed,
         raw_code: kept.raw_code,
     };

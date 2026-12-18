@@ -15,6 +15,7 @@ use super::super::command::{Command, Purpose};
 use super::super::intent::PinIntent;
 use super::super::states::ServerStates;
 use super::bodies::excerpts::Excerpts;
+use super::bodies::marked::marked;
 use super::side::Side;
 use super::{AppModel, Slot};
 use crate::i18n::{ConnectionText, PinsLabel, PinsText, Translated};
@@ -211,20 +212,25 @@ impl AppModel {
         let Some(panel) = self.side.shown.pins_mut() else {
             return;
         };
-        let formatting = states.state(panel.server).and_then(|state| {
-            state
-                .channels()
-                .iter()
-                .find(|info| info.id == panel.channel)
-                .map(|info| info.formatting)
-        });
+        let Some(state) = states.state(panel.server) else {
+            return;
+        };
+        let formatting = state
+            .channels()
+            .iter()
+            .find(|info| info.id == panel.channel)
+            .map(|info| info.formatting);
         if let Some(formatting) = formatting {
+            // From the marked source: a rename parses nothing (F281).
             panel.excerpts.sync(
                 formatting,
-                panel
-                    .list
-                    .messages()
-                    .map(|message| (message.id, message.content.body_text())),
+                panel.list.messages().map(|message| {
+                    let content = &message.content;
+                    (
+                        message.id,
+                        marked(content.body_text(), content.mention_spans()),
+                    )
+                }),
             );
         }
     }

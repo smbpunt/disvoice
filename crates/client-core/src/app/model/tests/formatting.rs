@@ -184,11 +184,13 @@ fn the_analysis_is_kept_with_the_message() {
     let mut harness = harness();
     post(&mut harness, 10, ALL);
     let place = (SERVER, channel(ANNONCES), ChannelFormatting::Enabled);
+    let mut posted = message(10, ANNONCES, BOB);
+    posted.content = disvoice_protocol::MessageContent::text(MessageBody::new(ALL).unwrap());
     let kept = |harness: &Harness| {
         let kept = harness
             .model
             .bodies
-            .shown(place, message_id(10), ALL)
+            .shown(place, &posted)
             .expect("kept document");
         Arc::clone(kept.document)
     };

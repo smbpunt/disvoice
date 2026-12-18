@@ -3,7 +3,8 @@
 //! every quoted message, and a message read before a rename but received
 //! after it (known server limit) still shows the latest nickname, because
 //! the nicknames received during the session win over the one the message
-//! carries. The mention spans are left to T107.
+//! carries. The mention spans read it when the text is displayed
+//! (`shown`).
 
 use std::collections::HashMap;
 
@@ -22,7 +23,6 @@ impl Renamed {
     }
 
     /// Current nickname of a member renamed during the session.
-    #[cfg(feature = "share")]
     pub(crate) fn get(&self, user: UserId) -> Option<&Nickname> {
         self.0.get(&user)
     }

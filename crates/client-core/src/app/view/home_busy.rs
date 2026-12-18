@@ -7,10 +7,11 @@ use super::super::home::live::busiest;
 use super::super::home::mentions::{mention_entries, shown};
 use super::super::home::{self, Activity, Summary};
 use super::super::model::bodies::excerpts::excerpt;
+use super::super::model::bodies::marked::marked;
 use super::super::model::replies::last_unread_notice;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
-use super::excerpt::{first_file, or_file, parts};
+use super::excerpt::{first_file, or_file, parts, shown_of};
 use super::home::{Online, voice_rooms};
 use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
@@ -121,12 +122,15 @@ fn mention_entry(
     let room = info.map(|known| known.name.to_string()).unwrap_or_default();
     let formatting = info.map_or(ChannelFormatting::Enabled, |known| known.formatting);
     let message = last_unread_notice(state, channel, model.interface.reply_notice).map(|message| {
+        let content = &message.content;
+        let source = marked(content.body_text(), content.mention_spans());
+        let displayed = shown_of(state, message);
         MentionMessageView {
             author: message.author_nickname.to_string(),
             time: model.zone.format_in(message.created_at, lang),
             text: or_file(
-                parts(&excerpt(message.content.body_text(), formatting)),
-                message.content.body_text(),
+                parts(&excerpt(&source, formatting), &displayed),
+                content.body_text(),
                 first_file(message),
             ),
         }

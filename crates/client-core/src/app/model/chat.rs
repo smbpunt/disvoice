@@ -13,6 +13,7 @@ use disvoice_protocol::{
 use super::super::command::{Command, Purpose};
 use super::super::composer::{FormatButton, Outgoing, SentReply};
 use super::super::states::ServerStates;
+use super::bodies::marked::marked;
 use super::jump::fetch;
 use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText, Translated};
@@ -192,8 +193,10 @@ impl AppModel {
             .into_iter()
             .find(|message| message.id == id && message.author_id == state.user_id());
         if let Some(message) = own {
-            self.composer
-                .start_edit(id, message.content.body_text(), &mut self.revisions);
+            // From the displayed text, current nicknames included (F281).
+            let content = &message.content;
+            let text = state.shown_text(content.body_text(), content.mention_spans());
+            self.composer.start_edit(id, &text, &mut self.revisions);
             self.edit_files_start(id, message.content.attachments());
         }
         Vec::new()
@@ -244,17 +247,14 @@ impl AppModel {
             return;
         };
         let messages = state.messages(channel);
-        self.bodies.sync(
-            (server, channel, info.formatting),
-            messages
-                .iter()
-                .map(|message| (message.id, message.content.body_text())),
-        );
+        self.bodies
+            .sync((server, channel, info.formatting), messages.iter().copied());
         self.bodies.quotes.sync(
             info.formatting,
             messages
                 .iter()
-                .filter_map(|message| super::replies::cited(message)),
+                .filter_map(|message| super::replies::cited(message))
+                .map(|(id, content)| (id, marked(content.body_text(), content.mention_spans()))),
         );
     }
 

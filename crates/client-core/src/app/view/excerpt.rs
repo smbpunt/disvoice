@@ -4,7 +4,10 @@
 use disvoice_protocol::{ChatMessage, FileName};
 use disvoice_text::{Excerpt, Query, SegmentKind};
 
+use super::super::model::bodies::marked::restore;
 use super::rich::mask;
+use crate::state::ServerState;
+use crate::state::shown::Shown;
 
 /// Piece of an excerpt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,21 +32,32 @@ pub enum ExcerptLook {
 }
 
 /// Pieces of an excerpt: the only path of the four excerpts (quoted line,
-/// pinned, results, "Talking about you") to the view. The text of a
-/// spoiler is hidden there by the thread's rule (`rich::mask`): the view
-/// never receives the real text (F193).
-pub(super) fn parts(excerpt: &Excerpt) -> Vec<ExcerptPart> {
+/// pinned, results, "Talking about you") to the view. Each span marker
+/// becomes its `@nickname` from the displayed text `shown`, as plain
+/// text, as in the thread (F281). The text of a spoiler is hidden there by
+/// the thread's rule (`rich::mask`): the view never receives the real text
+/// (F193).
+pub(super) fn parts(excerpt: &Excerpt, shown: &Shown<'_>) -> Vec<ExcerptPart> {
     excerpt
         .segments()
         .iter()
-        .map(|segment| match segment.kind {
-            SegmentKind::Text => part(segment.text.clone(), ExcerptLook::Text),
-            SegmentKind::Spoiler => part(mask(&segment.text), ExcerptLook::Spoiler),
-            // Only the excerpt of a search result
-            // (`search_excerpt`) has any, never in a spoiler.
-            SegmentKind::Highlight => part(segment.text.clone(), ExcerptLook::Highlight),
+        .map(|segment| {
+            let text = restore(&segment.text, shown);
+            match segment.kind {
+                SegmentKind::Text => part(text.into_owned(), ExcerptLook::Text),
+                SegmentKind::Spoiler => part(mask(&text), ExcerptLook::Spoiler),
+                // Only the excerpt of a search result
+                // (`search_excerpt`) has any, never in a spoiler.
+                SegmentKind::Highlight => part(text.into_owned(), ExcerptLook::Highlight),
+            }
         })
         .collect()
+}
+
+/// Displayed text of a message, for the `@nickname` of its excerpt.
+pub(super) fn shown_of<'a>(state: &'a ServerState, message: &'a ChatMessage) -> Shown<'a> {
+    let content = &message.content;
+    state.shown(content.body_text(), content.mention_spans())
 }
 
 fn part(text: String, look: ExcerptLook) -> ExcerptPart {
@@ -121,9 +135,16 @@ pub(super) fn first_file(message: &ChatMessage) -> Option<&FileName> {
 mod tests {
     use disvoice_text::{Query, excerpt, parse, search_excerpt};
 
-    use disvoice_protocol::FileName;
+    use disvoice_protocol::{FileName, MentionSpans};
 
-    use super::{ExcerptLook, ExcerptPart, mask, or_file, parts, with_found};
+    use super::{Excerpt, ExcerptLook, ExcerptPart, mask, or_file, with_found};
+    use crate::state::shown::shown;
+
+    /// Pieces of an excerpt without span.
+    fn parts(excerpt: &Excerpt) -> Vec<ExcerptPart> {
+        let none = MentionSpans::default();
+        super::parts(excerpt, &shown("", &none, |_| None))
+    }
 
     fn part(text: &str, look: ExcerptLook) -> ExcerptPart {
         ExcerptPart {

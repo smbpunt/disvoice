@@ -1,13 +1,18 @@
 //! Text of a message ready to draw: each formatting, raw text,
-//! spoilers, links and mentions outside code.
+//! spoilers, links, `@all` outside code and mention spans.
 
 use std::collections::BTreeSet;
 
-use disvoice_protocol::{ChannelFormatting, MessageId};
+use disvoice_protocol::{ChannelFormatting, MentionSet, MentionedUsers, MessageId, UserId};
 use disvoice_text::code_ranges;
 
 use super::*;
 use crate::app::model::analyse;
+use crate::app::model::bodies::marked::marked;
+use crate::state::shown::fixtures::{span, spans};
+use crate::state::shown::shown;
+
+mod spans;
 
 const BOLD: Emphasis = Emphasis {
     bold: true,
@@ -34,24 +39,74 @@ fn id() -> MessageId {
     MessageId::new(7).unwrap()
 }
 
-/// Text of a message, as the chat view does.
-fn build(body: &str, formatting: ChannelFormatting, names: &[&str], shown: &[usize]) -> RichText {
-    let revealed: BTreeSet<usize> = shown.iter().copied().collect();
+/// A span of the text: its bytes, and is its member mentioned? The span
+/// of rank `n` designates [`member`]`(n)`, under the nickname it covers,
+/// so the displayed text is the text as written.
+type Mark = (std::ops::Range<usize>, bool);
+
+/// Member designated by the span of rank `rank`.
+fn member(rank: usize) -> UserId {
+    UserId::new(10 + u64::try_from(rank).unwrap()).unwrap()
+}
+
+/// Text of a message, as the chat view does: its marked source parsed,
+/// its displayed text, its spans and `@all` retained or not.
+fn build(
+    body: &str,
+    formatting: ChannelFormatting,
+    everyone: bool,
+    marks: &[Mark],
+    shown_spoilers: &[usize],
+) -> RichText {
+    let revealed: BTreeSet<usize> = shown_spoilers.iter().copied().collect();
+    let chars = |byte: usize| u64::try_from(body[..byte].chars().count()).unwrap();
+    let list = marks
+        .iter()
+        .enumerate()
+        .map(|(rank, (range, _))| {
+            let length = chars(range.end) - chars(range.start);
+            let who = member(rank).get();
+            span(
+                chars(range.start),
+                length,
+                who,
+                &body[range.start + 1..range.end],
+            )
+        })
+        .collect();
+    let spans = spans(list);
+    let mentions = if everyone {
+        MentionSet::Everyone
+    } else {
+        let users = marks
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, mentioned))| *mentioned)
+            .map(|(rank, _)| member(rank))
+            .collect();
+        MentionSet::Users {
+            users: MentionedUsers::new(users).unwrap(),
+        }
+    };
+    let displayed = shown(body, &spans, |_| None);
+    assert_eq!(displayed.text, body, "the nicknames are those written");
+    let source = marked(body, &spans);
     let raw_code = match formatting {
         ChannelFormatting::Enabled => Vec::new(),
-        ChannelFormatting::Disabled => code_ranges(body),
+        ChannelFormatting::Disabled => code_ranges(&source),
     };
     let marks = Marks {
         message: id(),
-        names,
+        mentions: &mentions,
+        shown: &displayed,
         revealed: &revealed,
         raw_code: &raw_code,
     };
-    rich_text(&analyse(body, formatting), &marks)
+    rich_text(&analyse(&source, formatting), &marks)
 }
 
 fn formatted(body: &str) -> RichText {
-    build(body, ChannelFormatting::Enabled, &[], &[])
+    build(body, ChannelFormatting::Enabled, false, &[], &[])
 }
 
 /// Pieces of the single line of a paragraph.
@@ -125,7 +180,7 @@ fn blocks_are_distinct() {
 #[test]
 fn a_disabled_channel_shows_the_raw_text() {
     let body = "**g** ||s|| `c` https://ex.fr/a";
-    let text = build(body, ChannelFormatting::Disabled, &[], &[]);
+    let text = build(body, ChannelFormatting::Disabled, false, &[], &[]);
     assert_eq!(
         runs(&text),
         [
@@ -149,7 +204,7 @@ fn one_spoiler_out_of_two_is_revealed() {
             ("xxxx", &reveal(1), false),
         ]
     );
-    let second = build(body, ChannelFormatting::Enabled, &[], &[1]);
+    let second = build(body, ChannelFormatting::Enabled, false, &[], &[1]);
     assert_eq!(
         runs(&second),
         [
@@ -171,7 +226,7 @@ fn a_link_in_a_hidden_spoiler_does_not_open() {
             .iter()
             .all(|(_, look, _)| !matches!(look, Look::Link(_)))
     );
-    let shown = build(body, ChannelFormatting::Enabled, &[], &[0]);
+    let shown = build(body, ChannelFormatting::Enabled, false, &[], &[0]);
     assert_eq!(
         runs(&shown),
         [
@@ -207,46 +262,48 @@ fn a_link_shows_the_address_it_opens() {
     );
 }
 
-/// F112, F198: a retained mention is highlighted, not in
+/// F114, F198: a retained `@all` is highlighted, not in
 /// code, inline or block.
 #[test]
 fn a_mention_in_code_is_not_highlighted() {
     let text = build(
-        "`@bob` et @bob\n```\n@bob\n```",
+        "`@tous` et @tous\n```\n@tous\n```",
         ChannelFormatting::Enabled,
-        &["bob"],
+        true,
+        &[],
         &[],
     );
     let [RichBlock::Paragraph(lines), RichBlock::Code(code)] = text.blocks.as_slice() else {
         panic!("{text:?}");
     };
-    assert_eq!(code, "@bob");
+    assert_eq!(code, "@tous");
     let looks: Vec<_> = lines[0].runs.iter().map(|run| &run.look).collect();
     assert_eq!(
         looks,
-        [&Look::Code, &Look::Text(NONE), &Look::Mention(NONE)]
+        [&Look::Code, &Look::Text(NONE), &Look::Everyone(NONE)]
     );
     // In bold, the mention keeps its style.
-    let bold = build("**@bob**", ChannelFormatting::Enabled, &["bob"], &[]);
-    assert_eq!(runs(&bold), [("@bob", &Look::Mention(BOLD), false)]);
+    let bold = build("**@tous**", ChannelFormatting::Enabled, true, &[], &[]);
+    assert_eq!(runs(&bold), [("@tous", &Look::Everyone(BOLD), false)]);
 }
 
-/// F198, F200: without formatting, a mention written in code is
+/// F198, F200: without formatting, an `@all` written in code is
 /// not highlighted either.
 #[test]
 fn a_mention_in_raw_code_is_not_highlighted() {
     let text = build(
-        "`x @bob` et @bob\n@bob",
+        "`x @tous` et @tous\n@tous",
         ChannelFormatting::Disabled,
-        &["bob"],
+        true,
+        &[],
         &[],
     );
     assert_eq!(
         runs(&text),
         [
-            ("`x @bob` et ", &Look::Text(NONE), false),
-            ("@bob", &Look::Mention(NONE), false),
-            ("@bob", &Look::Mention(NONE), false),
+            ("`x @tous` et ", &Look::Text(NONE), false),
+            ("@tous", &Look::Everyone(NONE), false),
+            ("@tous", &Look::Everyone(NONE), false),
         ]
     );
 }
@@ -258,9 +315,10 @@ fn a_mention_in_raw_code_is_not_highlighted() {
 #[test]
 fn a_mention_in_a_raw_code_block_is_not_highlighted() {
     let text = build(
-        "avant @bob\n```\n@bob\nfin @bob\n```\naprès @bob",
+        "avant @tous\n```\n@tous\nfin @tous\n```\naprès @tous",
         ChannelFormatting::Disabled,
-        &["bob"],
+        true,
+        &[],
         &[],
     );
     let [RichBlock::Paragraph(lines)] = text.blocks.as_slice() else {
@@ -271,13 +329,13 @@ fn a_mention_in_a_raw_code_block_is_not_highlighted() {
         .map(|line| {
             line.runs
                 .iter()
-                .filter(|run| matches!(run.look, Look::Mention(_)))
+                .filter(|run| matches!(run.look, Look::Everyone(_)))
                 .count()
         })
         .collect();
     assert_eq!(mentions, [1, 0, 0, 0, 0, 1]);
     let last: Vec<&str> = lines[5].runs.iter().map(|run| run.text.as_str()).collect();
-    assert_eq!(last, ["après ", "@bob"]);
+    assert_eq!(last, ["après ", "@tous"]);
 }
 
 /// A spoiler's mask keeps blanks and hides everything else.

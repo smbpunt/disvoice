@@ -10,7 +10,7 @@ use disvoice_protocol::{
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, message, user};
 use crate::app::command::Command;
 use crate::app::intent::{Field, Intent};
-use crate::app::view::{ComposerView, Look, MessageView};
+use crate::app::view::ComposerView;
 use crate::audio::CueKind;
 use crate::servers::ServerId;
 
@@ -193,47 +193,6 @@ fn everyone_is_proposed_to_admins_only() {
     let mut admin = harness(Role::Admin);
     type_draft(&mut admin, "@t");
     assert_eq!(proposed(&admin).0, ["@tous"]);
-}
-
-fn shown_message(harness: &Harness, id: u64) -> MessageView {
-    harness
-        .server_view()
-        .chat()
-        .cloned()
-        .expect("displayed chat")
-        .messages
-        .iter()
-        .find(|message| message.id.get() == id)
-        .cloned()
-        .expect("displayed message")
-}
-
-/// F112, F115: a message that mentions me is highlighted and its mention
-/// emphasized; a message that mentions someone else is not.
-#[test]
-fn a_message_that_mentions_me_is_highlighted() {
-    let mut harness = harness(Role::Member);
-    harness.message(
-        SERVER,
-        mentioning(20, ANNONCES, "coucou @alice !", users(&[ME])),
-    );
-    harness.message(
-        SERVER,
-        mentioning(21, ANNONCES, "@Jean Pierre tu viens ?", users(&[JEAN])),
-    );
-    let mine = shown_message(&harness, 20);
-    assert!(mine.mentions_me);
-    let parts: Vec<(&str, bool)> = mine
-        .text
-        .runs()
-        .map(|run| (run.text.as_str(), matches!(run.look, Look::Mention(_))))
-        .collect();
-    assert_eq!(parts, [("coucou ", false), ("@alice", true), (" !", false)]);
-    let other = shown_message(&harness, 21);
-    assert!(!other.mentions_me);
-    let first = other.text.runs().next().expect("premier morceau");
-    assert!(matches!(first.look, Look::Mention(_)));
-    assert_eq!(first.text, "@Jean Pierre");
 }
 
 /// F115: the mention pill, on the channel and on the server, is

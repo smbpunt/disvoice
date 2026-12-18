@@ -126,17 +126,18 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
 /// text (files only) does not offer it.
 pub(super) fn views(
     message: &ChatMessage,
+    shown: &str,
     standing: Standing,
     lang: Lang,
     menu_open: bool,
 ) -> (Vec<MessageActionView>, Option<Vec<MessageActionView>>) {
-    let has_text = !message.content.body_text().is_empty();
+    let has_text = !shown.is_empty();
     let mut permitted = permitted(standing);
     permitted.retain(|action| *action != MessageAction::CopyText || has_text);
     let view = |action| MessageActionView {
         action,
         label: label(action, lang),
-        effect: effect(action, message),
+        effect: effect(action, message, shown),
     };
     let bar = permitted
         .iter()
@@ -163,8 +164,8 @@ fn label(action: MessageAction, lang: Lang) -> String {
 }
 
 /// What a click does: the existing action of each entry; copying is done
-/// by the interface.
-fn effect(action: MessageAction, message: &ChatMessage) -> ActionEffect {
+/// by the interface, of the displayed text (F281).
+fn effect(action: MessageAction, message: &ChatMessage, shown: &str) -> ActionEffect {
     let id = message.id;
     let intent = match action {
         MessageAction::React => Intent::React(ReactIntent::OpenForMessage(id)),
@@ -173,7 +174,7 @@ fn effect(action: MessageAction, message: &ChatMessage) -> ActionEffect {
         MessageAction::Pin => Intent::Pins(PinIntent::Pin(id)),
         MessageAction::Unpin => Intent::Pins(PinIntent::Unpin(id)),
         MessageAction::CopyText => {
-            return ActionEffect::Copy(message.content.body_text().to_owned());
+            return ActionEffect::Copy(shown.to_owned());
         }
         MessageAction::Delete => Intent::DeleteMessage(id),
     };

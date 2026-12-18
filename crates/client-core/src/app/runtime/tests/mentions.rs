@@ -79,10 +79,15 @@ fn mention_seen(view: &AppView) -> bool {
         .is_some_and(|chat| {
             chat.messages.iter().any(|message| {
                 message.mentions_me
-                    && message
-                        .text
-                        .runs()
-                        .any(|run| matches!(run.look, Look::Mention(_)) && run.text == "@bob")
+                    && message.text.runs().any(|run| {
+                        matches!(
+                            run.look,
+                            Look::Member {
+                                mentioned: true,
+                                ..
+                            }
+                        ) && run.text == "@bob"
+                    })
             })
         })
 }

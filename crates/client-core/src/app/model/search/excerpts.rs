@@ -1,8 +1,9 @@
 //! Excerpts of the open results (F193, F222): drawn by `crates/text`
-//! (`search_excerpt`) from the text parsed according to the setting of its channel
-//! (F200), found words highlighted except in a hidden spoiler; kept
-//! as long as the text and the setting do not change, so that the screen
-//! parses nothing.
+//! (`search_excerpt`) from the marked source (F281, `bodies::marked`)
+//! parsed according to the setting of its channel (F200), found words
+//! highlighted except in a hidden spoiler; kept as long as the source and
+//! the setting do not change (a rename changes neither), so that the
+//! screen parses nothing.
 
 use std::collections::HashMap;
 
@@ -10,6 +11,7 @@ use disvoice_protocol::{ChannelFormatting, ChatMessage, MessageId};
 use disvoice_text::{Excerpt, Query, search_excerpt};
 
 use super::super::bodies::analyse;
+use super::super::bodies::marked::marked;
 use crate::state::ServerState;
 
 /// Excerpt of each result, with the text and the setting it comes from.
@@ -40,13 +42,14 @@ impl SearchExcerpts {
             let Some(formatting) = formatting(state, message) else {
                 continue;
             };
-            let body = message.content.body_text();
+            let content = &message.content;
+            let body = marked(content.body_text(), content.mention_spans());
             let entry = match self.kept.remove(&message.id) {
-                Some(entry) if entry.body == body && entry.formatting == formatting => entry,
+                Some(entry) if *entry.body == *body && entry.formatting == formatting => entry,
                 Some(_) | None => Kept {
-                    body: body.to_owned(),
+                    excerpt: search_excerpt(query, &analyse(&body, formatting)),
+                    body: body.into_owned(),
                     formatting,
-                    excerpt: search_excerpt(query, &analyse(body, formatting)),
                 },
             };
             kept.insert(message.id, entry);

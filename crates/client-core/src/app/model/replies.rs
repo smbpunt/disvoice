@@ -5,7 +5,7 @@
 //! (`UnreadCount.replies` and messages received live); only the model
 //! decides whether they count.
 
-use disvoice_protocol::{ChannelId, ChatMessage, ErrorCode, MessageId, Reply};
+use disvoice_protocol::{ChannelId, ChatMessage, ErrorCode, MessageId, QuotedContent, Reply};
 
 use super::super::command::{Command, Purpose};
 use super::super::composer::{ReplyTarget, SentReply};
@@ -42,15 +42,15 @@ pub(crate) fn last_unread_notice(
         .max_by_key(|message| message.id)
 }
 
-/// Readable quoted message of a reply, and its text: enough to draw
-/// the excerpt of its line (F212).
-pub(crate) fn cited(message: &ChatMessage) -> Option<(MessageId, &str)> {
+/// Readable quoted message of a reply, and its content: enough to draw
+/// the excerpt of its line from its displayed text (F212, F281).
+pub(crate) fn cited(message: &ChatMessage) -> Option<(MessageId, &QuotedContent)> {
     match message.reply.as_ref()? {
         Reply::Available {
             message_id,
             content,
             ..
-        } => Some((*message_id, content.body_text())),
+        } => Some((*message_id, content)),
         Reply::Unavailable => None,
     }
 }

@@ -1,7 +1,8 @@
 //! Nickname end to end, from the application, against a real server
-//! (F278, F280, F283): Alice renames herself, Bob sees her messages
-//! already shown change without reloading; an admin renames Bob, who
-//! sees the banner and hears "Profile changed by an admin".
+//! (F278, F280, F281, F283): Alice renames herself, Bob sees her messages
+//! and the mentions of her already shown change without reloading; an
+//! admin renames Bob, who sees the banner and hears "Profile changed by an
+//! admin".
 
 use std::time::Duration;
 
@@ -10,7 +11,7 @@ use disvoice_protocol::UserId;
 use super::admin::redeem;
 use super::{Client, server, shown};
 use crate::app::intent::{Field, Intent, ProfileIntent};
-use crate::app::view::AppView;
+use crate::app::view::{AppView, Look};
 use crate::audio::fake_device::FakeStream;
 
 /// Authors of the messages of the displayed chat.
@@ -79,6 +80,66 @@ async fn a_rename_reaches_the_messages_already_shown() {
         .await;
     assert_eq!(view.notice, None);
     assert!(view.nickname_notes.is_empty());
+
+    alice.shutdown().await;
+    bob.shutdown().await;
+    server.shutdown().await;
+}
+
+/// `@nickname` pieces of the displayed chat, and highlighted or not.
+fn mentions(view: &AppView) -> Vec<(String, bool)> {
+    let Some(chat) = shown(view).and_then(|server| server.chat()) else {
+        return Vec::new();
+    };
+    chat.messages
+        .iter()
+        .flat_map(|message| message.text.runs())
+        .filter_map(|run| match run.look {
+            Look::Member { mentioned, .. } => Some((run.text.clone(), mentioned)),
+            Look::Text(_) | Look::Everyone(_) | Look::Code | Look::Link(_) | Look::Hidden(_) => {
+                None
+            }
+        })
+        .collect()
+}
+
+/// F281: Bob mentions Alice; Alice renames herself; the mention already
+/// shown at Bob changes without reloading and stays highlighted, at Alice
+/// too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_rename_reaches_the_mentions_already_shown() {
+    let data = tempfile::tempdir().expect("temporary folder");
+    let server = server(data.path()).await;
+    let mut alice = Client::launch().await;
+    let mut bob = Client::launch().await;
+    alice.add_server(&server, "alice").await;
+    bob.add_server(&server, "bob").await;
+    bob.wait("alice online", |view| member(view, "alice").is_some())
+        .await;
+    bob.send(Intent::Edit(Field::Composer, "salut @alice !".into()));
+    bob.send(Intent::SendDraft);
+    let highlighted = |name: &str| vec![(format!("@{name}"), true)];
+    bob.wait("mention shown at Bob", |view| {
+        mentions(view) == highlighted("alice")
+    })
+    .await;
+    let view = alice
+        .wait("mention shown at Alice", |view| {
+            mentions(view) == highlighted("alice")
+        })
+        .await;
+
+    let me = member(&view, "alice").expect("alice");
+    rename(&alice, me, "Alicia");
+    bob.wait("mention renamed at Bob", |view| {
+        mentions(view) == highlighted("Alicia")
+    })
+    .await;
+    alice
+        .wait("mention renamed at Alice", |view| {
+            mentions(view) == highlighted("Alicia")
+        })
+        .await;
 
     alice.shutdown().await;
     bob.shutdown().await;

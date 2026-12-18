@@ -52,7 +52,11 @@ pub struct ReplyNoticeView {
 /// Line of the message quoted by this message, if it is a reply. The excerpt
 /// comes from those the model keeps (`AppModel::sync_bodies`): a
 /// quoted message it has not seen has an empty excerpt.
-pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView> {
+pub(super) fn quote(
+    model: &AppModel,
+    state: &ServerState,
+    message: &ChatMessage,
+) -> Option<QuoteView> {
     Some(match message.reply.as_ref()? {
         Reply::Available {
             message_id,
@@ -66,7 +70,10 @@ pub(super) fn quote(model: &AppModel, message: &ChatMessage) -> Option<QuoteView
                     .bodies
                     .quotes
                     .get(*message_id)
-                    .map(parts)
+                    .map(|excerpt| {
+                        let shown = state.shown(content.body_text(), content.mention_spans());
+                        parts(excerpt, &shown)
+                    })
                     .unwrap_or_default(),
                 content.body_text(),
                 content.attachment(),

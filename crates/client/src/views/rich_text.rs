@@ -140,7 +140,7 @@ fn styled(
                 Look::Hidden(intent) => {
                     targets.push((start..text.len(), Target::Send(intent.clone())));
                 }
-                Look::Text(_) | Look::Mention(_) | Look::Code => {}
+                Look::Text(_) | Look::Everyone(_) | Look::Member { .. } | Look::Code => {}
             }
         }
     }
@@ -163,8 +163,18 @@ fn styled(
 fn style(run: &Run, ink: Hsla, t: &Theme) -> TextRun {
     let len = run.text.len();
     let mut out = match &run.look {
-        Look::Text(emphasis) => text_run(len, *emphasis, ink, t),
-        Look::Mention(emphasis) => {
+        Look::Text(emphasis)
+        | Look::Member {
+            style: emphasis,
+            mentioned: false,
+            ..
+        } => text_run(len, *emphasis, ink, t),
+        Look::Everyone(emphasis)
+        | Look::Member {
+            style: emphasis,
+            mentioned: true,
+            ..
+        } => {
             let mut out = text_run(len, *emphasis, t.color.mention_ink, t);
             out.font.weight = t.weight.semibold;
             out.background_color = Some(t.color.mention_chip);

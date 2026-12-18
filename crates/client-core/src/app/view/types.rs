@@ -264,7 +264,8 @@ pub struct MessageView {
     pub author: String,
     /// Date and time sent.
     pub time: String,
-    /// Raw text, as written.
+    /// Displayed text: as written, each mention span with the current
+    /// nickname (F281); what "Copy text" copies.
     pub body: String,
     /// The same text ready to draw (F190 to F202): formatted, or raw
     /// if the channel has no formatting (F200), with its links, its

@@ -8,7 +8,7 @@ use super::super::intent::Intent;
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
-use super::excerpt::{ExcerptPart, first_file, or_file, parts};
+use super::excerpt::{ExcerptPart, first_file, or_file, parts, shown_of};
 use crate::state::ServerState;
 
 /// Pin of a message of the thread.
@@ -120,7 +120,7 @@ fn item(
             panel
                 .excerpts
                 .get(message.id)
-                .map(parts)
+                .map(|excerpt| parts(excerpt, &shown_of(state, message)))
                 .unwrap_or_default(),
             message.content.body_text(),
             first_file(message),

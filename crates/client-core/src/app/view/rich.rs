@@ -1,17 +1,20 @@
 //! Text of a message ready to draw (F190 to F202): blocks, lines and
 //! pieces, drawn from the document parsed once and kept with the message
-//! (`crates/text`, [`super::super::model`]), with mentions highlighted
-//! outside code (F112, F198) and spoilers hidden or revealed
-//! (F193). The interface only draws these pieces.
+//! (`crates/text`, [`super::super::model`]), each mention span drawn
+//! with the current nickname (F281), `@all` highlighted outside code
+//! (F112, F198) and spoilers hidden or revealed (F193). The interface only
+//! draws these pieces.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use disvoice_protocol::MessageId;
+use disvoice_protocol::{MentionSet, MessageId, UserId};
 use disvoice_text::{Block, Document, Line, Piece, Span};
 
 use super::super::intent::Intent;
-use super::mentions::mention_ranges;
+use super::super::model::bodies::marked::{marker_rank, restore};
+use super::mentions::{everyone_ranges, is_mentioned};
+use crate::state::shown::Shown;
 
 /// Styles of a piece: bold, italic, strikethrough (F190).
 pub use disvoice_text::Style as Emphasis;
@@ -89,9 +92,20 @@ pub struct Run {
 pub enum Look {
     /// Texte ordinaire.
     Text(Emphasis),
-    /// `@nickname` or `@all` retained by the server (F112), outside code
-    /// (F198).
-    Mention(Emphasis),
+    /// `@all` retained by the server (F114), outside code (F198):
+    /// highlighted.
+    Everyone(Emphasis),
+    /// `@nickname` of a mention span (F281): `@` and the current nickname
+    /// of the member it designates, highlighted when the server retained
+    /// them as mentioned (F112).
+    Member {
+        /// Styles around it.
+        style: Emphasis,
+        /// Designated member.
+        user_id: UserId,
+        /// In the mentions of the message: highlighted.
+        mentioned: bool,
+    },
     /// Code en ligne : chasse fixe, fond distinct (F192).
     Code,
     /// `http` or `https` link (F201): a click opens the displayed address,
@@ -106,8 +120,11 @@ pub enum Look {
 pub(super) struct Marks<'a> {
     /// Message drawn.
     pub(super) message: MessageId,
-    /// Mentioned nicknames retained by the server (F112).
-    pub(super) names: &'a [&'a str],
+    /// Who the server retained as mentioned (F112, F114): `@all` is then
+    /// searched in the text, a span highlighted if its member is in it.
+    pub(super) mentions: &'a MentionSet,
+    /// Displayed text: the `@nickname` of each span, by marker rank (F281).
+    pub(super) shown: &'a Shown<'a>,
     /// Ranks of the revealed spoilers (F193).
     pub(super) revealed: &'a BTreeSet<usize>,
     /// Code ranges of the raw text when the channel has no formatting
@@ -165,7 +182,7 @@ impl Builder<'_> {
     fn block(&mut self, block: &Block) -> RichBlock {
         match block {
             Block::Paragraph(lines) => RichBlock::Paragraph(self.lines(lines)),
-            Block::Code(code) => RichBlock::Code(code.clone()),
+            Block::Code(code) => RichBlock::Code(self.restore(code)),
             Block::Quote(lines) => RichBlock::Quote(self.lines(lines)),
             Block::BulletList(lines) => RichBlock::BulletList(self.lines(lines)),
             Block::NumberedList(items) => RichBlock::NumberedList(
@@ -208,8 +225,9 @@ impl Builder<'_> {
             return;
         }
         let hidden: String = spans.iter().map(span_text).collect();
-        *previous = hidden.chars().next_back().or(*previous);
         self.raw += hidden.len();
+        let hidden = self.restore(&hidden);
+        *previous = hidden.chars().next_back().or(*previous);
         push(
             runs,
             mask(&hidden),
@@ -228,14 +246,18 @@ impl Builder<'_> {
         let text = span_text(span);
         match span {
             Span::Text { style, .. } => self.text(text, *style, in_spoiler, *previous, runs),
-            Span::Code(_) => push(runs, text.to_owned(), Look::Code, in_spoiler),
-            Span::Link { style, .. } => push(runs, text.to_owned(), Look::Link(*style), in_spoiler),
+            Span::Code(_) => push(runs, self.restore(text), Look::Code, in_spoiler),
+            Span::Link { style, .. } => {
+                push(runs, self.restore(text), Look::Link(*style), in_spoiler);
+            }
         }
         *previous = text.chars().next_back().or(*previous);
         self.raw += text.len();
     }
 
-    /// Ordinary text, its mentions apart, outside the raw text's code.
+    /// Ordinary text: each span marker becomes its `@nickname`, apart
+    /// (F281), as text if it falls in the raw text's code (F198); the text
+    /// between them goes to [`Self::plain`].
     fn text(
         &self,
         text: &str,
@@ -244,26 +266,85 @@ impl Builder<'_> {
         previous: Option<char>,
         runs: &mut Vec<Run>,
     ) {
-        let start = self.raw;
-        let in_code = |range: &Range<usize>| {
-            let (from, to) = (start + range.start, start + range.end);
-            self.marks
-                .raw_code
-                .iter()
-                .any(|code| code.start < to && from < code.end)
+        let mut previous = previous;
+        let mut done = 0;
+        for (index, character) in text.char_indices() {
+            let Some((nickname, user_id)) = self.member(character) else {
+                continue;
+            };
+            let before = &text[done..index];
+            self.plain(before, done, style, in_spoiler, previous, runs);
+            done = index + character.len_utf8();
+            let look = if self.in_raw_code(self.raw + index..self.raw + done) {
+                Look::Text(style)
+            } else {
+                let mentioned = is_mentioned(self.marks.mentions, user_id);
+                Look::Member {
+                    style,
+                    user_id,
+                    mentioned,
+                }
+            };
+            push(runs, nickname.to_owned(), look, in_spoiler);
+            previous = nickname.chars().next_back().or(previous);
+        }
+        self.plain(&text[done..], done, style, in_spoiler, previous, runs);
+    }
+
+    /// Text without span, `@all` apart when the server retained it,
+    /// outside the raw text's code; `offset`: its place in the piece.
+    fn plain(
+        &self,
+        text: &str,
+        offset: usize,
+        style: Emphasis,
+        in_spoiler: bool,
+        previous: Option<char>,
+        runs: &mut Vec<Run>,
+    ) {
+        let start = self.raw + offset;
+        let in_code =
+            |range: &Range<usize>| self.in_raw_code(start + range.start..start + range.end);
+        let ranges = if *self.marks.mentions == MentionSet::Everyone {
+            everyone_ranges(text, previous)
+        } else {
+            Vec::new()
         };
         let mut done = 0;
-        for range in mention_ranges(text, self.marks.names, previous) {
+        for range in ranges {
             if in_code(&range) {
                 continue;
             }
             let before = &text[done..range.start];
             push(runs, before.to_owned(), Look::Text(style), in_spoiler);
             let mention = text[range.clone()].to_owned();
-            push(runs, mention, Look::Mention(style), in_spoiler);
+            push(runs, mention, Look::Everyone(style), in_spoiler);
             done = range.end;
         }
         push(runs, text[done..].to_owned(), Look::Text(style), in_spoiler);
+    }
+
+    /// Does this range of the raw text touch its code (channel without
+    /// formatting only, F198)?
+    fn in_raw_code(&self, range: Range<usize>) -> bool {
+        self.marks
+            .raw_code
+            .iter()
+            .any(|code| code.start < range.end && range.start < code.end)
+    }
+
+    /// `@nickname` and member of the span a character marks, if it is a
+    /// marker of this message.
+    fn member(&self, character: char) -> Option<(&str, UserId)> {
+        let rank = marker_rank(character)?;
+        let shown = self.marks.shown;
+        Some((shown.nickname(rank)?, shown.mentions.get(rank)?.user_id))
+    }
+
+    /// Text where a span cannot be highlighted (code, link, hidden
+    /// spoiler): each marker becomes its `@nickname`, as text.
+    fn restore(&self, text: &str) -> String {
+        restore(text, self.marks.shown).into_owned()
     }
 }
 
