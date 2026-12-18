@@ -4,7 +4,7 @@ Partie V1.6 de [ESSAIS.md](../ESSAIS.md).
 
 ## 10. V1.6
 
-Une séance, à faire sur la V1.6 complète, avec les retours du 15/12/2026 (`0.6.0-beta.3`). Client et serveur en `beta.3` tous les deux : le protocole passe en version 7, un client `beta.2` est refusé par un serveur `beta.3`. Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T95, ni par les recettes (T88, T94). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
+Une séance, à faire sur la V1.6 complète, avec les retours du 15/12/2026 et du 18/12/2026 (`0.6.0-beta.4`, sans tag : binaires à construire depuis `main`). Client et serveur dans la même version : le protocole est en version 7 depuis `beta.3`, un client `beta.2` est refusé. Rien ici n'est vérifié : aucun essai n'a été fait, ni par les tâches T74 à T95, ni par les recettes (T88, T94). Les cases « Revu » sont à Bastien. Essais rangés par tâche ; à la fin, les « Choix à valider (V1.6) ».
 
 ### T74 — code en anglais
 
@@ -47,14 +47,14 @@ Une séance, à faire sur la V1.6 complète, avec les retours du 15/12/2026 (`0.
 
 Rien de T81 n'a été vu à l'écran.
 
-- [ ] **T81.1** — « Joindre » : choisir plusieurs fichiers ; ils s'affichent au-dessus de la saisie avec nom, taille, miniature pour une image, et « Retirer ».
-- [ ] **T81.2** — Glisser plusieurs fichiers depuis le Finder ou l'Explorateur sur le chat : ils sont joints. Un dossier est refusé avec son texte.
-- [ ] **T81.3** — Coller une capture d'écran (macOS : ⌘⇧⌃4 ; Windows : Win+Maj+S, puis Impr. écran seule) : elle est jointe. Sous Windows, noter si Impr. écran seule ne colle rien.
-- [ ] **T81.4** — Envoyer un gros fichier : barre de progression, la saisie reste utilisable ; « Annuler » rend le texte et les fichiers.
-- [ ] **T81.5** — Couper le serveur pendant un envoi : le texte et les fichiers reviennent, avec la raison.
-- [ ] **T81.6** — Réglage du dossier dans « Apparence » : « Choisir… » puis « Par défaut ».
-- [ ] **T81.7** — Canal réglé sur « Fichiers : personne » par un admin : « Joindre » disparaît chez un membre, un dépôt affiche le refus.
-- [ ] **T81.8** — Modifier un message : retirer un de ses fichiers ; retirer le dernier fichier d'un message sans texte affiche le refus.
+- [x] **T81.1** — « Joindre » : choisir plusieurs fichiers ; ils s'affichent au-dessus de la saisie avec nom, taille, miniature pour une image, et « Retirer ». — **fait le 18/12/2026 sur macOS : OK.**
+- [x] **T81.2** — Glisser plusieurs fichiers depuis le Finder ou l'Explorateur sur le chat : ils sont joints. Un dossier est refusé avec son texte. — **fait le 18/12/2026 sur macOS : OK.**
+- [x] **T81.3** — Coller une capture d'écran (macOS : ⌘⇧⌃4 ; Windows : Win+Maj+S, puis Impr. écran seule) : elle est jointe. Sous Windows, noter si Impr. écran seule ne colle rien. — **fait le 18/12/2026 sur macOS : OK.**
+- [ ] **T81.4** — Envoyer un gros fichier : barre de progression, la saisie reste utilisable ; « Annuler » rend le texte et les fichiers. **18/12/2026 (macOS) : écart.** Un premier envoi d'image a marché, puis plus aucun ; côté serveur `ERROR disvoice_server::net: internal error: SQLite error: cannot rollback - no transaction is active`, côté client « refusé par le serveur (internal) » (voir B1).
+- [ ] **T81.5** — Couper le serveur pendant un envoi : le texte et les fichiers reviennent, avec la raison. 18/12/2026 : pas essayé.
+- [x] **T81.6** — Réglage du dossier dans « Apparence » : « Choisir… » puis « Par défaut ». — **fait le 18/12/2026 sur macOS : OK.**
+- [x] **T81.7** — Canal réglé sur « Fichiers : personne » par un admin : « Joindre » disparaît chez un membre, un dépôt affiche le refus. — **fait le 18/12/2026 sur macOS : OK.**
+- [x] **T81.8** — Modifier un message : retirer un de ses fichiers ; retirer le dernier fichier d'un message sans texte affiche le refus. — **fait le 18/12/2026 sur macOS : OK.**
 
 ### T82 — banque de GIF (serveur)
 
@@ -67,9 +67,9 @@ Rien de T81 n'a été vu à l'écran.
 
 Rien de T83 n'a été vu à l'écran.
 
-- [ ] **T83.1** — Fil avec images (PNG, JPEG, WebP) : miniatures à leur place sans saut du fil, nettes ; carte d'un autre fichier avec nom, taille, « Télécharger », progression, « Annuler ».
+- [x] **T83.1** — Fil avec images (PNG, JPEG, WebP) : miniatures à leur place sans saut du fil, nettes ; carte d'un autre fichier avec nom, taille, « Télécharger », progression, « Annuler ». — **fait le 18/12/2026 sur macOS : OK.**
 - [ ] **T83.2** — GIF : figé dans le fil, animé après un court survol, arrêté à la sortie du pointeur et quand il sort de l'écran ; un seul animé à la fois ; un grand GIF (640 × 480) reste figé dans le fil.
-- [ ] **T83.3** — Visionneuse : clic sur une miniature, flèches ← → entre les images du message, Échap ; clic à côté ferme, clic sur l'image ne ferme pas ; molette et survol sans effet sur le fil dessous.
+- [ ] **T83.3** — Visionneuse : clic sur une miniature, flèches ← → entre les images du message, Échap ; clic à côté ferme, clic sur l'image ne ferme pas ; molette et survol sans effet sur le fil dessous. **18/12/2026 (macOS) : écart.** La visionneuse n'est pas centrée : une grande photo dépasse de l'écran (voir B3) ; flèches non testées, plus aucun envoi possible (B1).
 - [ ] **T83.4** — Visionneuse avec une fenêtre modale par-dessus : Échap ferme la modale d'abord, les flèches ne changent pas d'image.
 - [ ] **T83.5** — « Enregistrer sous » : nouveau fichier, puis par-dessus un fichier existant ; en changeant de canal, puis de serveur, pendant que la boîte est ouverte : c'est bien l'image d'origine qui est écrite.
 - [ ] **T83.6** — GIF survolé, fenêtre minimisée ou recouverte une minute : la mémoire ne monte pas.
@@ -148,7 +148,7 @@ Rien n'est vérifié à la main. La partie client est dans T91.
 Rien n'est vérifié à la main. La logique est testée sur un vrai serveur de test.
 
 - [ ] **T90.1** — Déposer deux GIF dans `<données>/gifs/` et un dans `<données>/gifs/memes/` : en une minute environ, ils sont dans l'onglet GIF ; chercher « memes » trouve le troisième. Les fichiers sont toujours dans le dossier. Redémarrer le serveur : aucun doublon.
-- [ ] **T90.2** — Regarder ces GIF dans l'onglet GIF et dans le fil : leur miniature est un carré gris (choix à valider, [decisions.md](decisions.md), « T90 »). Envoyer un grand GIF déposé (800 × 600 par exemple) : dit-on assez clairement ce que c'est ? S'anime-t-il ?
+- [ ] **T90.2** — Regarder ces GIF dans l'onglet GIF et dans le fil : depuis T98 (`beta.4`), leur miniature est la première image du GIF (voir T98.1) ; avant, un carré gris. Envoyer un grand GIF déposé (800 × 600 par exemple) : dit-on assez clairement ce que c'est ? S'anime-t-il ?
 - [ ] **T90.3** — Retirer un GIF déposé depuis le client (admin) : il ne revient pas, même après un redémarrage, tant que le fichier reste dans le dossier.
 - [ ] **T90.4** — Banque désactivée, déposer un GIF : rien n'entre, une ligne dans les journaux par balayage ; la réactiver : il entre. Même essai avec un quota total atteint, puis relevé. Sous Docker : le dossier `gifs` du volume `/data`.
 
@@ -173,7 +173,7 @@ Rien n'est vérifié à l'écran, ni sous macOS ni sous Windows. La mémoire des
 
 - [ ] **T92.1** — macOS : le « + » à côté de l'émoticône ouvre le choix de fichiers ; infobulle « Joindre » ; absent dans un canal sans droit de fichiers.
 - [ ] **T92.2** — Windows : même essai.
-- [ ] **T92.3** — macOS : dans la visionneuse, l'image est centrée ; « Enregistrer sous… » ouvre la fenêtre du système et écrit le fichier ; « Fermer » ferme ; rien ne passe sous les pastilles de la fenêtre.
+- [ ] **T92.3** — macOS : dans la visionneuse, l'image est centrée ; « Enregistrer sous… » ouvre la fenêtre du système et écrit le fichier ; « Fermer » ferme ; rien ne passe sous les pastilles de la fenêtre. **18/12/2026 : écart** — image non centrée, voir B3 (capture gardée par Bastien).
 - [ ] **T92.4** — Windows : même essai, rien sous les boutons de la fenêtre.
 - [ ] **T92.5** — macOS : fichier téléchargé, flèche sur sa carte : le Finder s'ouvre avec le fichier sélectionné. Fichier supprimé avant : le dossier est montré. Le fichier ne s'ouvre jamais.
 - [ ] **T92.6** — Windows : même essai avec l'Explorateur, et un nom avec une virgule et des espaces (« a, b c.txt »).
@@ -204,6 +204,45 @@ Ajoutés par la recette T94 pour que chaque retour R1 à R11 ait au moins un ess
 - [ ] **T94.2** — R5 : sur un canal qui avait une rétention de 30 jours, remettre « toujours » pour les fichiers et pour les messages, une fois par le fichier de configuration (`keep_files = "forever"`, `keep_messages = "forever"`), une fois par le MCP (`plan_config`, `apply_config`) : dans l'onglet « Canaux », la ligne du canal dit « Rétention : aucun nettoyage automatique », et rien ne part à la passe suivante.
 - [ ] **T94.3** — R7 : fenêtre réduite à sa largeur minimale, onglet « Stockage », confirmation d'un nettoyage d'un canal au nom très long, puis onglet « Canaux », ligne de ce canal : rien ne dépasse de son cadre, les boutons restent cliquables.
 
+### Retours du 18/12/2026 (séance macOS, `0.6.0-beta.3`)
+
+Séance menée question par question. Faits : T81.1, T81.2, T81.3, T81.6, T81.7, T81.8, T83.1. Écarts ci-dessous ; rien d'autre n'a été essayé ce jour-là (T81.5, T83.2 et suivants, T84, T85, T88, T91, T92, T94, T95 restent à faire).
+
+- **B1 — envoi de fichiers qui échoue après un premier succès** (T81.4) : serveur `SQLite error: cannot rollback - no transaction is active`, client « refusé par le serveur (internal) ». Bloque T81.5, T83.3 (flèches) et tous les essais d'envoi.
+- **B2 — banque de GIF : que des carrés gris** (T84.1, T90.2, X7) : GIF déposés dans `data/gifs/`, l'onglet GIF n'affiche que des carrés gris identiques (capture gardée par Bastien), sur macOS et Windows. Le clic envoie bien le GIF. C'est le comportement prévu pour les GIF déposés (X7) : le point à trancher est de le laisser ou non, pas un plantage.
+- **B3 — visionneuse non centrée** (T83.3, T92.3) : une grande photo (`IMG_8529.jpeg`) dépasse de l'écran, ni ajustée ni centrée, sous les boutons « Enregistrer sous… » et « Fermer ». Suspicion : l'image n'est pas réduite à la fenêtre.
+
+**Corrigés le 18/12/2026 dans `0.6.0-beta.4`, à rejouer** : B1 par T96, B3 par T97, B2 par T98 (X7 tranché). Rien n'en est vérifié à l'écran.
+
+### T96 — envoi de fichiers après B1
+
+Rien n'est vérifié à la main. L'image Docker n'a pas été construite.
+
+- [ ] **T96.1** — Dire d'abord comment tournait le serveur du 18/12 (image Docker ou binaire macOS). Puis, sur ce même montage en `beta.4` et sur les données de la séance : envoyer une image, puis une autre, puis un gros fichier : tout passe, rien dans les journaux du serveur. Si l'envoi échoue encore, relever la ligne `ERROR` du serveur : elle donne maintenant la vraie erreur.
+- [ ] **T96.2** — Serveur sous Docker, base neuve : envoyer 50 images ou plus d'affilée dans le même canal : toutes passent.
+- [ ] **T96.3** — Rejouer T81.4, T81.5 et T83.3 (flèches), que B1 bloquait.
+
+### T97 — visionneuse ajustée et centrée
+
+Rien n'est vérifié à l'écran, ni sous macOS ni sous Windows.
+
+- [ ] **T97.1** — Ouvrir `IMG_8529.jpeg` (portrait) dans la visionneuse : la photo entière est visible, centrée ; « Enregistrer sous… » et « Fermer » restent visibles et répondent.
+- [ ] **T97.2** — Même essai avec une grande photo en paysage, puis une petite image : elle garde sa taille, centrée.
+- [ ] **T97.3** — Visionneuse ouverte, agrandir puis réduire la fenêtre : l'image se réajuste à chaque fois.
+- [ ] **T97.4** — Clic sur l'image : rien. Clic à côté : ferme. Échap ferme. ← et → changent d'image.
+- [ ] **T97.5** — GIF animé dans la visionneuse : il s'anime, centré.
+- [ ] **T97.6** — Windows : mêmes essais ; rien sous les boutons de la fenêtre.
+
+### T98 — miniature des GIF du dossier de dépôt
+
+Rien n'est vérifié à l'écran. Les GIF déjà importés gardent leur carré gris : partir d'une banque vide (données neuves).
+
+- [ ] **T98.1** — Déposer dans `<données>/gifs/` quelques vrais GIF (un petit, un très large, un avec transparence, un grand de 1 000 px ou plus) : dans l'onglet GIF, chacun montre sa première image, aux bonnes proportions, plus de carré gris.
+- [ ] **T98.2** — Envoyer le grand dans un canal : sa miniature montre l'image, ou il s'anime.
+- [ ] **T98.3** — Déposer un faux GIF (des octets quelconques après `GIF89a`) : il entre avec le carré gris ; une ligne « with a grey thumbnail » dans les journaux, une seule fois.
+- [ ] **T98.4** — Déposer un GIF plus grand que 4 096 × 2 048 (ou 8 192 px sur un côté) : carré gris, et une ligne qui dit qu'il n'a pas été décodé à cause de sa taille.
+- [ ] **T98.5** — Onglet « Stockage » : la place de la banque après l'ajout puis le retrait d'un GIF.
+
 ### Choix à valider (V1.6)
 
 Tous les choix marqués « à valider par Bastien » ou « à trancher par Bastien » dans [decisions.md](decisions.md), encore ouverts, une ligne chacun. Le détail est dans decisions.md. Cocher, ou écrire la réponse dans la case. Les points déjà tranchés (critères de T75, collage d'un fichier copié, code de confirmation du bot de 2 minutes) n'y sont pas.
@@ -213,7 +252,7 @@ Tous les choix marqués « à valider par Bastien » ou « à trancher par Basti
 | N° | Choix | Revu |
 | --- | --- | --- |
 | X6 | **Protocole en version 7** (T89) : trois champs obligatoires ajoutés (`alert_percent`, `threshold`, `total_quota_source`) ; un client `beta.2` est refusé par un serveur `beta.3`, et inversement. Client et serveur se mettent à jour ensemble. | |
-| X7 | **Miniature grise des GIF du dossier de dépôt** (T90, F274) : le serveur ne décode rien, chaque GIF déposé a la même miniature grise de 240 × 240 ; un grand GIF déposé peut rester un carré gris dans le fil (essai T90.2). Laisser, lire la taille dans les octets 6 à 9 du fichier, ou faire fabriquer la miniature par un client admin (changement de protocole). | |
+| X7 | **Miniature grise des GIF du dossier de dépôt** (T90, F274). **Tranché par Bastien le 18/12/2026** : le serveur décode la première image et fabrique la vraie miniature (T98). | tranché 18/12 |
 | X8 | **Redessin deux fois par seconde** (T95, F275) : fenêtre active et champ en focus, toute la fenêtre se redessine 2 fois par seconde pour le curseur ; consommation non mesurée (essai T95.10). | |
 | X1 | **Banque de GIF hors du quota par membre** (F253, T82) : un membre peut remplir la banque avec de gros fichiers annoncés GIF. Laisser, plafonner la banque, ou compter l'entrée à son auteur. | |
 | X2 | **Banque désactivée** (F252, T82, T84) : l'admin ne peut ni lister ni voir ce qu'il retirerait. Laisser les admins lister (changement de protocole), ou retirer la phrase de F252. | |
@@ -487,3 +526,18 @@ T94 — recette :
 | N° | Choix | Revu |
 | --- | --- | --- |
 | Y1 | `README.md` montre l'image `smbpunt/disvoice-server:0.6.0-beta.3`, qui n'existera qu'au tag `v0.6.0-beta.3`. | |
+
+T96 à T98 — retours du 18/12/2026 :
+
+| N° | Choix | Revu |
+| --- | --- | --- |
+| Z1 | **Le serveur du 18/12 tournait-il sous Docker ?** (T96) La cause corrigée de B1 ne joue que sans dossier temporaire, donc sous Docker ; sur un binaire macOS natif, B1 aurait une autre cause, non trouvée. | |
+| Z2 | SQLite garde ses temporaires en mémoire (`temp_store = MEMORY`), plutôt qu'un dossier temporaire dans les données ; mémoire sur une grosse base non mesurée. | |
+| Z3 | `README.md` garde l'image `0.6.0-beta.3` tant qu'il n'y a pas de tag `beta.4`. | |
+| Z4 | Visionneuse : une petite image n'est jamais agrandie. | |
+| Z5 | Visionneuse : la colonne des flèches est gardée de chaque côté, même sans flèche. | |
+| Z6 | Visionneuse : image centrée dans toute la fenêtre, autant de place dessous que la barre en prend dessus. | |
+| Z7 | Visionneuse : fenêtre plus petite que les marges, rien n'est dessiné. | |
+| Z8 | GIF déposés : décodés jusqu'à 8 192 px par côté et 32 Mio de pixels ; au-delà, carré gris. | |
+| Z9 | GIF déposés : règles de miniature du client recopiées dans le serveur. | |
+| Z10 | GIF déposés : le repli sur le carré gris est une ligne `warn` à l'import. | |

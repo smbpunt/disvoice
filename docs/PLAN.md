@@ -36,9 +36,9 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 17/12/2026
+## Reprise — état au 18/12/2026
 
-T74 à T92, T94 et T95 sont faites. Version `0.6.0-beta.3` dans `Cargo.toml`, tag `v0.6.0-beta.3` posé sur `2e4f814` (CI verte) et poussé le 17/12/2026, à la demande de Bastien, sans attendre T93 ; protocole 7 (un client `beta.2` est refusé par un serveur `beta.3`). Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
+T74 à T92 et T94 à T98 sont faites. Version `0.6.0-beta.4` dans `Cargo.toml`, **sans tag** (retours d'essais du 18/12/2026, étape 57 : T96 envoi de fichiers, T97 visionneuse, T98 miniature des GIF déposés) ; le dernier tag est `v0.6.0-beta.3`, sur `2e4f814`. Protocole 7, inchangé depuis `beta.3`. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
 
 **Tags posés** : `v0.6.0-beta.1` sur `191037c` (release incomplète : ni `.dmg` universel ni release GitHub) et `v0.6.0-beta.2` sur `bb1dbd4` (`beta.1` + test et workflow Release corrigés ; release complète : image du serveur `amd64` et `arm64`, `.dmg` universel, `.zip` Windows). `v0.6.0-beta.3` sur `2e4f814` : release complète (image du serveur `amd64` et `arm64`, `.dmg` universel, `.zip` Windows) ; la mémoire des GIF animés n'y est pas mesurée (T93).
 
@@ -46,8 +46,8 @@ T74 à T92, T94 et T95 sont faites. Version `0.6.0-beta.3` dans `Cargo.toml`, ta
 
 **Reste à Bastien** :
 
-- la séance d'essais à la main sur `0.6.0-beta.3` : [ESSAIS.md](ESSAIS.md), en commençant par T71.1 à T71.3, puis la section V1.6 (jusqu'à T95 et T94.1 à T94.3). Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
-- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md) ; d'abord les trois points des retours (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde du curseur), puis les deux points sur la banque de GIF (X1, X2) ;
+- la suite de la séance d'essais à la main, sur `0.6.0-beta.4` construite depuis `main` : [ESSAIS.md](ESSAIS.md), en commençant par T96.1 (dire si le serveur du 18/12 tournait sous Docker), T97 et T98, puis le reste de la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
+- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md) ; d'abord Z1 (serveur du 18/12 sous Docker ou non), puis X6 (protocole 7) et X8 (redessin deux fois par seconde du curseur) ; X7 est tranché (T98), puis les deux points sur la banque de GIF (X1, X2) ;
 - les choix à valider des versions précédentes ([ESSAIS.md](ESSAIS.md), « Choix à valider »).
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.

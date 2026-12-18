@@ -426,7 +426,7 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 
 Choix de la spec (R9) appliqués tels quels, et choix faits là où elle ne dit rien. **À valider par Bastien.**
 
-- **Miniature grise fixe, à regarder en premier** : le serveur ne décode aucune image et ne lit que six octets, donc il ne peut ni fabriquer une miniature ni connaître la taille d'un GIF déposé. Chaque GIF du dossier reçoit la même miniature (un carré PNG gris de 240 × 240, 520 octets, embarqué dans le serveur) et des dimensions annoncées de 240 × 240. Conséquences, relevées à la lecture, non vues à l'écran : dans l'onglet GIF, tous les GIF du dossier sont des carrés gris tant qu'on ne les survole pas ; dans le fil, le client croit le GIF petit, le télécharge en entier, et s'il dépasse la limite d'animation dans le fil (F241), il reste un carré gris, visible seulement dans la visionneuse. Autres choix possibles : lire aussi la largeur et la hauteur (octets 6 à 9 du fichier, aujourd'hui interdit par « Refus à la relecture ») ; ou faire fabriquer la miniature par le premier client admin qui voit le GIF (changement de protocole).
+- **Miniature grise fixe, à regarder en premier** (**tranché par Bastien le 18/12/2026 : remplacée par une vraie miniature, voir « T98 »**) : le serveur ne décode aucune image et ne lit que six octets, donc il ne peut ni fabriquer une miniature ni connaître la taille d'un GIF déposé. Chaque GIF du dossier reçoit la même miniature (un carré PNG gris de 240 × 240, 520 octets, embarqué dans le serveur) et des dimensions annoncées de 240 × 240. Conséquences, relevées à la lecture, non vues à l'écran : dans l'onglet GIF, tous les GIF du dossier sont des carrés gris tant qu'on ne les survole pas ; dans le fil, le client croit le GIF petit, le télécharge en entier, et s'il dépasse la limite d'animation dans le fil (F241), il reste un carré gris, visible seulement dans la visionneuse. Autres choix possibles : lire aussi la largeur et la hauteur (octets 6 à 9 du fichier, aujourd'hui interdit par « Refus à la relecture ») ; ou faire fabriquer la miniature par le premier client admin qui voit le GIF (changement de protocole).
 - **Choix de R9 appliqués** : signature `GIF87a` ou `GIF89a` vérifiée ; taille limite = taille maximale d'un fichier ; un même contenu n'entre qu'une fois ; fichier invalide ignoré ; l'import compte dans le quota total, pas dans celui des membres ; balayage toutes les 30 s, sans observateur de fichiers ; liens symboliques non suivis.
 - **Attente d'un balayage** : un fichier n'entre qu'au balayage qui suit celui où il a été vu, s'il n'a pas changé entre-temps, pour ne pas prendre une copie en cours. Délai : un intervalle, environ 30 s.
 - **Fichiers cachés** (nom qui commence par « . », comme `.DS_Store`) : ignorés, sans ligne de journal.
@@ -484,6 +484,37 @@ Choix faits là où la spec ne dit rien. **À valider par Bastien.**
 
 - **Image du README** : `README.md` montre `smbpunt/disvoice-server:0.6.0-beta.3`, la version du code. Cette image n'existera qu'au push du tag `v0.6.0-beta.3`, que T94 ne pose pas ; d'ici là, l'exemple de `compose.yaml` ne se télécharge pas. Même choix que T88 pour `beta.1`. **À valider par Bastien** (Y1).
 - **Choix à valider** : la limite « Après T88 » (« Enregistrer sous » annulé pendant le renommage) n'était pas dans la liste de [essais.md](essais.md) ; ajoutée en V9.
+
+### T96 — envoi de fichiers refusé (B1)
+
+- **Le serveur du 18/12 tournait-il sous Docker ?** La cause corrigée ne joue que sans dossier temporaire inscriptible : c'est le cas de l'image Docker, pas d'un binaire macOS lancé à la main. Si la séance utilisait le binaire natif, B1 a une autre cause, que ni l'agent ni le relecteur n'ont trouvée dans le code. **À valider par Bastien** (Z1) ; l'essai T96.1 le dira.
+- **`temp_store = MEMORY`** plutôt qu'un dossier temporaire dans le dossier de données : rien à créer ni à nettoyer. Les journaux et les tris de SQLite restent en mémoire, bornés par une requête ou un point de sauvegarde ; les plus gros sont la suppression d'un canal et les classements de l'onglet « Stockage ». Mémoire sur une grosse base **non mesurée**. **À valider par Bastien** (Z2).
+- **Dockerfile non touché** : l'image n'a toujours pas de `/tmp`. SQLite n'en a plus besoin.
+- **Test d'intégration** : il vérifie que SQLite n'écrit plus de fichier temporaire pendant 60 envois d'image, pas le refus lui-même (voir [historique.md](historique.md)).
+- **`README.md`** garde l'image `smbpunt/disvoice-server:0.6.0-beta.3` : il n'y a pas de tag `beta.4`, donc pas d'image `beta.4`. À l'inverse du choix Y1. **À valider par Bastien** (Z3).
+
+### T97 — visionneuse ajustée et centrée (B3)
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Jamais agrandie** : une petite image garde sa taille, centrée (Z4).
+- **Marges de côté** : la colonne des flèches est gardée de chaque côté, même sans flèche (Z5).
+- **Centrage** : dans toute la fenêtre, avec autant de place sous l'image que la barre en prend au-dessus (règle de F268) (Z6).
+- **Fenêtre plus petite que les marges** : rien n'est dessiné, plutôt qu'une image sur la barre (Z7).
+
+### T98 — miniature des GIF du dossier de dépôt (B2, X7)
+
+- **X7 tranché par Bastien le 18/12/2026** : le serveur décode la première image des GIF du dossier de dépôt. Raison donnée : ces fichiers sont déposés par l'admin du serveur, qui a déjà la main sur la machine. La règle « le serveur ne décode aucune image » reste vraie pour tout ce qui arrive par le protocole. Pas de rattrapage des GIF déjà importés avec le carré gris.
+- **Dépendances ajoutées au serveur** : `gif` 0.14.2 (`default-features = false`, `std`) pour décoder ; `image` 0.25.10 (`jpeg`, `png` seulement) pour réduire et encoder la miniature. Les deux étaient déjà dans `Cargo.lock` par `client-core`, en Rust pur, sans code C. En test seulement : `gif` avec ses features par défaut, pour fabriquer des GIF.
+- **Taille du binaire** : avec la première version (tout par `image`), `disvoice-server` en release sur macOS arm64 passait de 19 751 712 à 20 081 520 octets. Après le passage à `gif` en direct : **non mesuré**. Image Docker (musl) : **non mesurée**.
+
+Choix faits là où la spec ne dit rien. **À valider par Bastien.**
+
+- **Bornes** : 8 192 px par côté et 32 Mio de pixels (par exemple 4 096 × 2 048) pour l'écran du GIF et pour sa première image ; 64 Mio en tout pour un décodage ; 1 Mio pour chaque métadonnée (XMP, profil ICC). Au-delà : carré gris (Z8).
+- **Miniature** : mêmes règles que le client, recopiées dans le serveur (deuxième occurrence ; rien ne lie les deux copies par un test) (Z9).
+- **Journal du repli** : une ligne `warn` à l'import, à la place de la ligne `info` habituelle (Z10).
+- **Composition** : la première image est posée à son décalage sur l'écran logique, le reste transparent, ce qui dépasse coupé. Écrite à la main au-dessus de la crate `gif`.
+- **Ajout à l'API du serveur** : `RunningServer::gif_drop_decodings()`, pour les tests.
 
 ### À trancher par Bastien
 

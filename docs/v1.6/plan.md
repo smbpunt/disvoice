@@ -75,7 +75,7 @@ Les règles des étapes à deux agents s'appliquent : un worktree par agent (bra
 Ceux des versions précédentes s'appliquent ([v1.2/plan.md](../v1.2/plan.md) à [v1.5/plan.md](../v1.5/plan.md)), avec `docs/v1.6/spec.md` comme périmètre. S'ajoutent :
 
 - Un port de plus, des octets de fichier dans le WebSocket, un jeton dans une adresse, un fichier servi sans jeton ou sans relire le droit de lire son message.
-- Le serveur qui décode une image, lit un fichier au-delà de sa signature GIF, garde un fichier entier en mémoire, ou contacte un site extérieur ; le client qui contacte autre chose que son serveur pour un fichier ou un GIF.
+- Le serveur qui décode une image (sauf la première image d'un GIF du dossier de dépôt, T98, tranché par Bastien le 18/12/2026), lit un fichier envoyé au-delà de sa signature GIF, garde un fichier entier en mémoire, ou contacte un site extérieur ; le client qui contacte autre chose que son serveur pour un fichier ou un GIF.
 - Un droit, un quota ou une règle de rétention décidés ailleurs que dans `rights.rs`, `files/quota.rs` et `cleanup::plan`, ou écrits deux fois ; une limite tenue par le client seul (5 fichiers, taille, quotas, droit du canal).
 - Un quota vérifié hors de la transaction qui réserve ; un test de limite qui ne tente pas le cas juste au-dessus et juste en dessous.
 - Un nom de fichier reçu utilisé comme chemin sans passer par la fonction de nom sûr ; un fichier écrit hors du dossier de téléchargement ; un fichier ouvert ou exécuté par le client.
@@ -261,3 +261,16 @@ Retours R1 à R11 : [v1.6/spec.md § 8](spec.md#8-retours-dessais-du-15122026), 
 - [x] **T95** — Client : curseur clignotant et Tab qui présélectionne (R10, R11 ; F275, F276). Faite : voir [v1.6/historique.md](historique.md).
 - [x] **T94** — Recette (T93 faite à part ; sa ligne de recette est complétée quand elle est faite) : traçabilité F266 à F276, essais à la main dans `essais.md` et `ESSAIS.md`, version `0.6.0-beta.3` (pas de tag). Faite : voir [v1.6/historique.md](historique.md).
 
+
+### Étape 57 — Retours d'essais du 18/12/2026
+
+Retours B1 à B3 de la séance macOS sur `0.6.0-beta.3` : [essais.md](essais.md#retours-du-18122026-séance-macos-060-beta3). Une tâche par retour, en parallèle. Version `0.6.0-beta.4` à la fin, sans tag. B2 (carrés gris de la banque de GIF) était X7 : tranché par Bastien pendant l'étape, tâche T98.
+
+| Étape | Agent 1 | Agent 2 |
+| --- | --- | --- |
+| 57 | T96 — serveur : B1 | T97 — client, visionneuse : B3 |
+| 57 | T98 — serveur, dossier de GIF : B2 (X7) | — |
+
+- [x] **T96** — Serveur : envoi de fichiers qui échoue après un premier succès (B1). Faite : voir [v1.6/historique.md](historique.md).
+- [x] **T97** — Client : visionneuse qui ne réduit pas et ne centre pas une grande photo (B3). Faite : voir [v1.6/historique.md](historique.md).
+- [x] **T98** — Serveur : vraie miniature des GIF du dossier de dépôt (B2, X7 tranché par Bastien le 18/12/2026). Faite : voir [v1.6/historique.md](historique.md).

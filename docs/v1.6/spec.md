@@ -18,7 +18,7 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
 - Les fichiers circulent en HTTPS sur le port TCP du WebSocket, avec un jeton de la session WebSocket. Les ports restent 1 TCP + 1 UDP.
 - Le serveur garde les fichiers sur le disque, dans le volume de données, et leurs informations dans SQLite.
 - Un fichier suit les droits de son message : on ne télécharge que ce qu'on peut lire (canal réservé aux admins, historique « depuis l'arrivée »). Aucun lien ne fonctionne hors du client.
-- Le serveur vérifie taille, nombre, droits et quotas. Il ne décode jamais une image.
+- Le serveur vérifie taille, nombre, droits et quotas. Il ne décode jamais une image, sauf la première image d'un GIF du dossier de dépôt (R9).
 
 ## 2. Envoyer un fichier
 
@@ -87,6 +87,7 @@ Retours de Bastien après l'essai de `0.6.0-beta.2`. Ils font foi comme le reste
 - **R7 — Débordements** : la confirmation d'un nettoyage dans l'onglet « Stockage » (texte long et boutons) et la ligne de réglages d'un canal dans l'onglet « Canaux » ne dépassent plus de leur cadre, même avec un nom très long ou une fenêtre étroite.
 - **R8 — GIF animés par défaut** : les GIF s'animent seuls dans le fil. Un réglage client « Animer les GIF automatiquement » (activé par défaut) ; désactivé, ils ne s'animent qu'au survol. Cela renverse le choix de T75 (GIF figés dans le fil) : la mémoire est remesurée par T93, avec ses replis.
 - **R9 — Dossier de dépôt de GIF** : le serveur lit `<données>/gifs/` (créé au démarrage) et y importe les GIF dans la banque, sans le client.
+  - Le serveur décode la première image du GIF pour en faire la miniature et lire ses dimensions (tranché par Bastien le 18/12/2026) ; si elle est illisible ou trop grande, le GIF entre avec un carré gris.
   - Le fichier reste dans le dossier après l'import ; le serveur retient ce qu'il a importé (par contenu) pour ne pas recommencer.
   - Un GIF retiré de la banque par un admin ne revient pas : le retrait est mémorisé (par contenu).
   - Les sous-dossiers sont lus aussi. Nom dans la banque : nom du fichier sans extension, précédé du nom du sous-dossier pour la recherche (« memes/chat-qui-danse »).

@@ -849,4 +849,4 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - **Pages de la banque de GIF** (T82) : un GIF dont le compte d'envois monte entre deux pages peut être sauté. Le curseur n'est pas chiffré : il laisse lire un compte d'envois, jamais un `FileId`.
 - **Banque désactivée** (T82) : `fetch_gifs` est refusé à tous, admins compris, et `/gifs/` répond `404` : un admin ne peut ni lister ni voir ce qu'il retirerait (à trancher par Bastien, [v1.6/decisions.md](v1.6/decisions.md)).
 - **Jeton refusé = tentative ratée** (T78) : au 6ᵉ jeton refusé en une minute, l'adresse est bloquée 60 s, WebSocket compris. Un client doit arrêter ses transferts dès que sa session tombe.
-- **Dimensions et format d'une image** : annoncés par le client qui envoie, jamais vérifiés par le serveur, qui ne décode rien.
+- **Dimensions et format d'une image** : annoncés par le client qui envoie, jamais vérifiés par le serveur, qui ne décode rien de ce qui arrive par le protocole (seuls les GIF du dossier de dépôt, F274, ont leur première image décodée).

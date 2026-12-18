@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.3`), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.4`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md).
 
@@ -8,7 +8,7 @@ Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la 
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.6.0-beta.3` ; client et serveur dans la même version, protocole 7) :
+**Binaires** (commit de `main`, version `0.6.0-beta.4` ; client et serveur dans la même version, protocole 7) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -239,7 +239,7 @@ Les retours RS1 à RS7 de la séance du 10/12/2026 ne sont pas des essais (RS1, 
 
 ## 11 bis. Fichiers et stockage V1.6 (alice et bob)
 
-Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/essais.md).
+Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0.6.0-beta.4` (T96 à T98) et à rejouer, voir [V1.6](v1.6/essais.md#retours-du-18122026-séance-macos-060-beta3). Détail et commandes : [V1.6](v1.6/essais.md).
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
@@ -252,8 +252,8 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T79.1 à T79.3 | Photo de téléphone affichée droite et reçue sans EXIF ni GPS ; mémoire pendant la préparation d'une image de 8 000 px ; taille d'un WebP photo envoyé. À faire après T81 et T83. | |
 | T80.1 à T80.3 | Alerte de stockage à 80 % dans les journaux, rétention raccourcie par le fichier de configuration refusée sans `allow_deletions`, fichier de configuration réécrit lisible. | |
 | T82.1, T82.2 | GIF d'un canal ouvert qui entre dans la banque une seule fois, rien depuis un canal réservé ; import d'un gros GIF réel, renommage, retrait. À faire après T84. | |
-| T81.1 à T81.8 | Joindre, glisser-déposer, coller une capture (Windows : Impr. écran seule à essayer), progression et annulation d'un envoi, serveur coupé, dossier de téléchargement, canal sans fichiers, retrait d'un fichier en modifiant. | |
-| T83.1 à T83.12 | Miniatures et cartes, GIF au survol, visionneuse (flèches, Échap, clic à côté, modale par-dessus), « Enregistrer sous » (remplacement, changement de canal ou de serveur), mémoire fenêtre recouverte, reconnexion, extraits sans texte, miniatures absentes après un défilement rapide (non mesuré), image trop grande, Windows. | |
+| T81.1 à T81.8 | Joindre, glisser-déposer, coller une capture (Windows : Impr. écran seule à essayer), progression et annulation d'un envoi, serveur coupé, dossier de téléchargement, canal sans fichiers, retrait d'un fichier en modifiant. | 18/12 macOS : T81.1 à T81.3, T81.6 à T81.8 faits ; T81.4 en écart (B1) ; T81.5 pas essayé |
+| T83.1 à T83.12 | Miniatures et cartes, GIF au survol, visionneuse (flèches, Échap, clic à côté, modale par-dessus), « Enregistrer sous » (remplacement, changement de canal ou de serveur), mémoire fenêtre recouverte, reconnexion, extraits sans texte, miniatures absentes après un défilement rapide (non mesuré), image trop grande, Windows. | 18/12 macOS : T83.1 fait ; T83.3 en écart (B3, B1) ; onglet GIF : carrés gris, envoi par clic OK (B2, X7) |
 | T84.1 à T84.6 | Onglet GIF (pages, recherche, envoi en réponse, survol), onglet absent (banque désactivée, canal sans droit), import de plusieurs GIF dont un faux, renommage, retrait, mémoire (non mesurée), Windows. | |
 | T85.1 à T85.7 | Onglet « Stockage », quatre nettoyages (aperçu, annulation, confirmation), aperçu périmé et double clic, rétention d'un canal, quotas, bandeau d'alerte, anglais, Windows. | |
 | T86.1 à T86.4 | Bot avec un vrai LLM : noms des fichiers joints, canal du bot vidé en une confirmation, code expiré après 2 minutes, fichier nommé à la confirmation ; MCP : nettoyage refusé sans `allow_deletions`, nom de fichier qui contient une consigne. | |
@@ -262,9 +262,12 @@ Rien de la V1.6 n'a été vu à l'écran. Détail et commandes : [V1.6](v1.6/ess
 | T89.1 à T89.3 | Quota total par `DISVOICE_TOTAL_QUOTA_MB` (valeur invalide, fichier refusé, variable retirée), seuil d'alerte par le fichier et le MCP, client `beta.2` refusé (protocole 7). | |
 | T90.1 à T90.4 | Dossier `<données>/gifs/` : GIF déposés qui entrent dans la banque (sous-dossier compris), miniature grise des GIF déposés à regarder, GIF retiré qui ne revient pas, banque désactivée et quota atteint, Docker. | |
 | T91.1 à T91.10 | Bandeau d'alerte fermé (redémarrage, seuil changé, deux serveurs), champ du seuil, quota total « défini par l'environnement du serveur », confirmations et ligne d'un canal sans débordement (noms très longs), « aucun nettoyage automatique », anglais, Windows. | |
-| T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | |
+| T92.1 à T92.9 | macOS et Windows : bouton « + » pour joindre, visionneuse (image centrée, « Enregistrer sous » et « Fermer » qui répondent, rien sous la barre de la fenêtre), flèche « afficher dans le dossier » (fichier sélectionné, jamais ouvert), GIF animés par défaut et réglage décoché, « Choisir… » du dossier de téléchargement. Mémoire des GIF non mesurée (T93). | 18/12 macOS : T92.3 en écart (B3), reste à faire |
 | T95.1 à T95.10 | macOS et Windows : curseur qui clignote dans tous les champs, plein pendant la frappe, absent sans focus ou fenêtre en arrière-plan ; Tab et Maj+Tab qui sélectionnent la valeur du champ d'arrivée, clic qui ne sélectionne rien ; consommation au repos (non mesurée). | |
 | T94.1 à T94.3 | Retours du 15/12 rejoués tels que décrits : bandeau qui revient après 7 jours (R2), « aucun nettoyage automatique » réglé par le fichier et le MCP (R5), fenêtre étroite sans débordement (R7). | |
+| T96.1 à T96.3 | Retour B1 : dire si le serveur du 18/12 tournait sous Docker ; image, autre image, gros fichier sur le même montage ; 50 images d'affilée sous Docker ; puis T81.4, T81.5 et T83.3 (flèches). | |
+| T97.1 à T97.6 | Retour B3, macOS et Windows : `IMG_8529.jpeg` entière et centrée, boutons visibles ; paysage, petite image ; fenêtre redimensionnée ; clic sur l'image et à côté, Échap, flèches ; GIF animé. | |
+| T98.1 à T98.5 | Retour B2, banque vide : GIF déposés qui montrent leur première image (petit, large, transparent, grand) ; grand GIF envoyé ; faux GIF et GIF trop grand en carré gris avec une ligne de journal ; place de la banque. | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
 ## 12. Mesures chiffrées
@@ -294,7 +297,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.3 : 53 choix, [« Choix à valider (V1.3) »](v1.3/essais.md#choix-à-valider-v13).
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
-- V1.6 : 180 choix (X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
+- V1.6 : 189 choix ouverts (X7 tranché le 18/12/2026 ; X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1, Z1 à Z10), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
 
 ## Annexe — essais retirés
 

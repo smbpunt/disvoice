@@ -209,3 +209,40 @@ Partie V1.6 de [HISTORIQUE.md](../HISTORIQUE.md).
   - Release complète du premier coup : image du serveur (`amd64`, `arm64`) sur Docker Hub, `Disvoice-0.6.0-beta.3-macos-universal.dmg` et `Disvoice-0.6.0-beta.3-windows-x86_64.zip` sur la release GitHub (pre-release).
   - **Non vérifié** : aucun des fichiers publiés n'a été lancé. La mémoire des GIF animés par défaut n'est pas mesurée (T93, non faite).
   - **Après le tag** : la CI ne se lance plus pour un push de documentation seule (`paths-ignore` de `ci.yml`), et la boucle de travail pousse une fois par tâche.
+
+### Étape 57 — Retours d'essais du 18/12/2026
+
+Retours B1 à B3 de la séance macOS sur `0.6.0-beta.3` ([essais.md](essais.md#retours-du-18122026-séance-macos-060-beta3)). Trois agents Opus en parallèle, une fusion, un seul push.
+
+- [x] **T96** — Serveur : envoi de fichiers qui échoue après un premier succès (B1).
+  - **Fait le 18/12/2026** par un agent Opus.
+    - **Cause trouvée** : quand la base contient quelques dizaines de fichiers, joindre une image fait dépasser à SQLite les 64 Kio qu'il garde en mémoire pour un point de sauvegarde ; il ouvre alors un fichier temporaire. L'image Docker (`FROM scratch`, utilisateur non root) n'a aucun dossier temporaire : SQLite rend « disk I/O error » et annule la transaction lui-même. `atomically` lançait ensuite un `ROLLBACK` sans transaction, dont l'erreur (« cannot rollback - no transaction is active ») remplaçait la vraie.
+    - **Correction** : `PRAGMA temp_store = MEMORY` à l'ouverture de la base (`storage/sqlite/mod.rs`) ; `atomically` n'annule que si une transaction est encore ouverte et rend toujours l'erreur du travail (`storage/sqlite/provisioning.rs`).
+    - **Tests** : `a_job_whose_transaction_ended_keeps_its_own_error` (échoue sur l'ancien code avec le message du retour), `a_failed_job_is_rolled_back_with_its_error`, `temporary_storage_stays_in_memory` ; sur un vrai serveur, `server/tests/files_temporary.rs` `image_sends_in_a_row_need_no_temporary_file` (60 images d'affilée, SQLite n'écrit aucun fichier temporaire).
+  - **Écart avec la consigne** : deux envois d'image d'affilée ne reproduisent rien. L'échec n'apparaît que sans dossier temporaire, après quelques dizaines d'envois : premier refus au 47ᵉ envoi chez l'agent, au 49ᵉ chez le relecteur, dans un bac à sable macOS qui interdit tous les dossiers temporaires. Le test d'intégration ne rejoue donc pas le refus `internal` lui-même (une machine de CI a toujours un dossier temporaire) : il vérifie que SQLite n'a plus besoin de fichier temporaire.
+  - **Relecture** par un sous-agent Fable (sans le rapport) : rien de bloquant. Mécanisme rejoué au niveau de SQLite et relu dans les sources de SQLite 3.54.1 ; une seule connexion dans le serveur ; aucun autre `ROLLBACK`, `COMMIT` ou `BEGIN` hors de `provisioning.rs` ; aucun autre chemin trouvé vers cette erreur. Un chiffre de commentaire corrigé par le chef d'orchestre.
+  - **Non vérifié** : l'image Docker n'a été ni construite ni lancée. **On ne sait pas si le serveur de la séance du 18/12 tournait sous Docker** : sur un binaire macOS natif, ce mécanisme ne peut pas produire l'erreur, et aucun autre n'a été trouvé. À valider par Bastien ([decisions.md](decisions.md), « T96 »). Mémoire prise par `temp_store = MEMORY` sur une grosse base : non mesurée. Essais T96.1 à T96.3.
+
+- [x] **T97** — Client : visionneuse qui ne réduit pas et ne centre pas une grande photo (B3). F242, F268.
+  - **Fait le 18/12/2026** par un agent Opus.
+    - **Cause** : l'image était un élément en `size_full()` dans un bloc ; GPUI lui donne le rapport largeur/hauteur de la photo, et le moteur de mise en page (taffy 0.9) en tire la hauteur à partir de la largeur de la fenêtre. Pour une photo 3024 × 4032 dans une fenêtre de 1440 × 900, la boîte faisait 1312 × 1749 : elle sortait de la fenêtre (rejoué avec taffy seul, pas à l'écran).
+    - **Correction** : règle pure `ViewerInsets::picture_frame` (`client-core/src/app/viewer_frame.rs`) : place = fenêtre moins la bande de la barre en haut, autant en bas, et la colonne des flèches de chaque côté ; image jamais agrandie, proportions gardées, centrée. La visionneuse pose l'image en absolu à ce rectangle, en points (`client/src/views/image_viewer.rs`) ; elle se réajuste quand la fenêtre change de taille. Clic sur l'image : rien ; clic à côté : ferme.
+    - **Tests** : cinq dans `viewer_frame.rs` (portrait 3024 × 4032, paysage et panorama, petite image non agrandie, plusieurs tailles de fenêtre, fenêtre minuscule et image 0 × 0), un dans `layout.rs`, un test de texte source dans `client/src/views/tests.rs`.
+  - **Relecture** par le chef d'orchestre (diff de 236 lignes, client seul) : rien à renvoyer.
+  - **Non vérifié** : tout le rendu, sur les deux systèmes. Essais T97.1 à T97.6.
+  - **Choix faits en route** : dans [decisions.md](decisions.md), « T97 », à valider par Bastien.
+
+- [x] **T98** — Serveur : vraie miniature des GIF du dossier de dépôt (B2). F274. **X7 tranché par Bastien le 18/12/2026**, pendant l'étape : « je voudrais voir le GIF » ; le dossier est rempli par l'admin du serveur, le serveur peut donc décoder ces GIF ; pas de rattrapage des GIF déjà importés (pas de prod).
+  - **Fait le 18/12/2026** par un agent Opus.
+    - Pour un GIF du dossier de dépôt, le serveur décode la première image seulement (`gifs/deposit/first_frame.rs`, crate `gif`), la pose sur l'écran logique du GIF, fabrique la miniature comme un client (400 px au plus long, jamais agrandie, PNG s'il y a de la transparence, sinon JPEG, 256 Kio au plus : `gifs/deposit/preview.rs`) et enregistre les vraies dimensions.
+    - Bornes décidées sur l'en-tête, avant tout pixel : 8 192 px par côté et 32 Mio de pixels pour l'écran comme pour l'image, 64 Mio en tout, métadonnées bornées à 1 Mio. Décodage hors du fil Tokio, fichier lu en flux.
+    - Repli : décodage impossible ou hors bornes, le GIF entre quand même avec le carré gris, et une ligne de journal en donne la raison, une fois.
+    - Un GIF déjà connu ou bloqué par le quota n'est pas redécodé à chaque balayage.
+    - Les envois des membres et les imports par le protocole restent non décodés. Protocole inchangé (7).
+  - **Relecture** par un sous-agent Fable (sans le rapport) : rien de bloquant, quatre points renvoyés à l'agent et corrigés (borne mémoire qui ne couvrait pas les métadonnées ; GIF valide rendu gris quand sa première image est décalée ; décodage répété à chaque balayage pour un GIF bloqué par le quota ; tests manquants). Non fait : un test qui compare la miniature du serveur à celle de `client-core` (il faudrait rendre publique une fonction de `client-core`).
+  - **Non vérifié** : tout le rendu. Taille du binaire après le passage à la crate `gif` : non mesurée ; image Docker : non mesurée. Essais T98.1 à T98.5.
+  - **Choix faits en route et dépendances ajoutées** : dans [decisions.md](decisions.md), « T98 ».
+
+- [x] **Version `0.6.0-beta.4`** (sans tag) dans `Cargo.toml` et `Cargo.lock`.
+  - **Vérification** par le chef d'orchestre, sur `main` avec les trois tâches : `cargo fmt --all --check`, les trois clippy : code 0 ; `cargo test --workspace --no-fail-fast` : 2 727 réussis, 1 échec, 1 ignoré ; l'échec est le test de délai `software_delay_of_the_voice_chain_stays_under_80_ms`, qu'aucune des trois tâches ne touche (machine utilisée pendant la vérification) ; relancé seul, il passe.
+  - `README.md` garde l'image `0.6.0-beta.3`, la dernière publiée ([decisions.md](decisions.md), « T96 »).
