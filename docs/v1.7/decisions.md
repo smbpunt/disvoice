@@ -107,7 +107,35 @@ Aucune crate nouvelle n'est prévue.
 
 ## V1.7 — mesures des prototypes
 
-À remplir par T99 et T100.
+**T99 — inactivité et verrouillage (18/12/2026, macOS, `cargo run -p disvoice-platform --example idle_probe --release`, branche `proto/v1.7`, commit `fa142ff`).**
+
+- **Permission** « Surveillance de l'entrée », lue par `CGPreflightListenEventAccess` : accordée, héritée du terminal qui lance l'exemple. La lecture sans la permission n'a pas été faite (essai T99.6).
+- **(a)** `CGEventSource::seconds_since_last_event_type(CombinedSessionState, tout type d'événement)`, 120 lectures à 1 s : 120 lisibles, 46 retombées près de 0, min 0,311 s, max 333,3 s. **7 écarts** au sens strict (tolérance 0,25 s), tous des montées de +0,5 s sous 1,31 s. Aucune valeur au-dessus de la lecture précédente plus le temps écoulé (hausse maximale +1,009 s). Les heures des événements semblent arrondies à 0,5 s. Critère « 0 écart » non atteint tel qu'écrit.
+- **(b)** 10 000 lectures : p50 167 ns, p99 209 ns. Atteint.
+- **(c)** Session ouverte lue comme telle (`CGSSessionScreenIsLocked` absente), écran allumé lu comme tel (`CGDisplayIsAsleep` faux). 10 000 lectures : dictionnaire de session p50 57 µs, p99 155 µs ; `CGDisplayIsAsleep` p50 17 µs, p99 25 µs. Atteint pour ces deux états ; « verrouillé » et « écran en veille » ne se vérifient qu'à la main (T99.2, T99.3).
+- **Windows** : exemple écrit (`GetLastInputInfo`, `GetTickCount64`, `WTSSessionInfoEx`), compilé par la CI de la pull request en brouillon `smbpunt/disvoice#4`. Aucune lecture périodique de l'écran en veille n'existe sous Windows (seul `RegisterPowerSettingNotification`, qui exige une fenêtre, ce que le plan écarte).
+
+**Piste retenue, à valider par Bastien (X1)** : la lecture périodique de l'inactivité du système. Les 7 écarts sont des retards de 0,5 s au plus, jamais une valeur trop haute : aucun « Absent » à tort n'est possible. La règle compare l'inactivité au seuil, jamais deux lectures entre elles. **Repli appliqué sous Windows, à valider par Bastien (X2)** : F289 n'y couvre que le verrouillage ; l'écran en veille seul n'y est pas détecté, seule la durée joue.
+
+Consignes pour T103 : la constante « tout type d'événement » (`u32::MAX`) n'est pas exportée par `objc2-core-graphics` ; le dictionnaire de session absent vaut « indisponible » et ses valeurs ne se journalisent pas (nom d'utilisateur) ; sous Windows, `(GetTickCount64() as u32).wrapping_sub(dwTime)`, `Level == 1` vérifié avant de lire `WTSINFOEXW`, `WTSFreeMemory` toujours appelé, pas de module nommé `windows`.
+
+**T100 — photos dans le fil et la liste (18/12/2026, Apple M3 Pro, machine chargée, `crates/client/examples/proto_avatars/` de la branche `proto/v1.7`, commit `8b20387`).** Le vrai `PictureCache` est inclus tel quel ; 50 photos de 256 px (JPEG et PNG à fond transparent), 200 messages de 50 auteurs.
+
+- **Dessin non mesuré.** Sur deux lancements (21,5 s de fenêtre au total, sans clic ni frappe), la fenêtre n'a jamais été visible (`occlusionState`, 0 dessin) : Bastien utilisait la machine. Le p95 entre deux dessins, l'absence de photo manquante et la netteté du rond restent à mesurer machine libre (T100.3) ; T114 refait la mesure dans le vrai client.
+- **Mémoire hors fenêtre** (`proto_avatars --avatars photos --offline [--small 72] [--shared]`, deux passages par cas, journal dans `out/hors-fenetre.txt`). Images décodées par `decode_still` et gardées comme le cache les garde, fil affiché : 17 auteurs à l'écran et 50 membres. La copie dans l'atlas de GPUI n'est pas comptée (à peu près autant, d'après T75).
+
+| Piste | Images | Gardées (RSS) | 1 s après libération (RSS) |
+| --- | --- | --- | --- |
+| 256 px, une clé par lieu (piste principale) | 67 | +17,5 à +17,7 Mo | +17,6 à +17,7 Mo |
+| 256 px, une clé par membre (repli 2 seul) | 50 | +13,0 à +13,1 Mo | +13,1 Mo (−7,7 Mo sur un passage) |
+| 72 px, une clé par lieu (repli 1) | 67 | +1,9 Mo | +1,9 Mo |
+| 72 px, une clé par membre (replis 1 et 2) | 50 | +1,5 Mo | +1,5 Mo |
+
+Décodage : 0,5 ms par photo en 256 px, 0,07 ms en 72 px ; réduction préalable : 0,7 à 1 ms par photo.
+
+**Piste retenue : replis 1 et 2**, à confirmer par la mesure de T114. La photo est décodée à deux fois sa taille d'affichage, avec une image par membre et par taille. En 256 px, le retour à moins de 5 Mo du témoin ne tient pas (les blocs de 256 Kio restent à `malloc`) et le pic est estimé à 34 Mo avec l'atlas. En 72 px, le pic est estimé à 3 à 4 Mo. Le repli 3 n'est pas nécessaire.
+
+Consignes pour T112 et T114 : un seul `PictureCache`, celui de la vue racine, attaché à chaque `img` par `.image_cache(&cache)` ; une clé par photo et par taille, sans le lieu ; la réduction se fait dans le décodage de `client-core`, hors de la tâche de l'interface ; `img(..).rounded_full().object_fit(ObjectFit::Cover)`, sans fond derrière ; initiales pendant le décodage ; une mesure de dessin vérifie `occlusionState` et le nombre de dessins avant de déclarer un chiffre.
 
 ## V1.7 — relecture de la préparation
 

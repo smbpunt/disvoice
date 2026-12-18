@@ -4,16 +4,22 @@ Partie V1.7 de [ESSAIS.md](../ESSAIS.md).
 
 ## 12. V1.7
 
-Rien à essayer pour l'instant : aucune tâche de la V1.7 n'est livrée. Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T115 les range dans l'ordre d'une séance.
+Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T115 les range dans l'ordre d'une séance.
 
-Essais déjà connus, qu'aucun agent ne peut faire :
+Essais des prototypes, qu'aucun agent ne peut faire :
 
 - [ ] **T99.1** — macOS : laisser le Mac 15 minutes sans y toucher, Disvoice en arrière-plan : je passe « Absent » ; toucher la souris : « En ligne ».
 - [ ] **T99.2** — macOS : verrouiller l'écran (Ctrl+⌘+Q) : « Absent » en quelques secondes chez un second client ; déverrouiller : « En ligne ».
 - [ ] **T99.3** — macOS : laisser l'écran se mettre en veille sans verrouillage : « Absent ».
 - [ ] **T99.4** — Windows : les trois mêmes essais (Win+L pour verrouiller).
 - [ ] **T99.5** — Dans un appel vocal, 15 minutes sans toucher à rien, puis écran verrouillé : toujours « En ligne ».
-- [ ] **T99.6** — macOS : la lecture de l'inactivité ne demande aucune permission (aucune boîte du système, rien dans « Surveillance de l'entrée »).
+- [ ] **T99.6** — macOS : la lecture de l'inactivité ne demande aucune permission (aucune boîte du système, rien dans « Surveillance de l'entrée »). Le prototype n'a tourné qu'avec la permission héritée du terminal : à essayer avec le client lancé depuis le Finder.
+- [ ] **T99.7** — Windows : écran éteint par sa mise en veille, sans verrouillage : rien n'est détecté, « Absent » n'arrive qu'après la durée (repli X2).
+- [ ] **T99.8** — macOS : un outil qui envoie des entrées par logiciel (`caffeinate -u`, prise en main à distance) garde « En ligne » : à savoir, pas à corriger.
+- [ ] **T100.1** — Fil de 200 messages avec photos, défilé de bout en bout : fluide, aucun avatar vide ou carré une fois arrêté.
+- [ ] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue.
+- [ ] **T100.3** — Machine libre, fenêtre visible, sur la branche `proto/v1.7` : `proto_avatars --avatars initials --shot temoin.png`, puis `--avatars photos --small 72 --shared --shot photos.png` ; relever le p95 entre deux dessins et la mémoire (pic, retour).
+- [ ] **T100.4** — Windows : T100.1 et T100.2.
 
 ## Choix à valider (V1.7)
 
@@ -67,3 +73,6 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | G3 | `list_users` du MCP : les connectés seulement, avec leur profil. | |
 | G4 | Le bot ne gagne aucun outil. | |
 | G5 | « {n} en ligne · {m} membres » aussi sur la carte du serveur à l'accueil. | |
+| X1 | Inactivité lue toutes les 5 s auprès du système, malgré 7 lectures en retard de 0,5 s sur 120 au prototype T99 (jamais une valeur trop haute). | |
+| X2 | Windows : l'écran en veille sans verrouillage ne passe pas « Absent » tout de suite ; seule la durée joue. | |
+| X3 | Photos décodées à deux fois leur taille d'affichage (72 px dans le fil et la liste), une image par membre : choisi sur la mémoire mesurée hors fenêtre, le dessin n'ayant pas pu être mesuré. | |

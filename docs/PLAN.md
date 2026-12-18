@@ -143,18 +143,7 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v
 
 ### Étape 58 — Prototypes (2 agents)
 
-- [ ] **T99** — Prototype : inactivité et verrouillage. Prépare F288, F289, F292.
-  - **Fichiers** : `crates/platform/examples/idle_probe/` (branche `proto/v1.7`) ; `docs/v1.7/decisions.md` (mesures).
-  - **Contenu** : la ligne T99 du tableau des prototypes. Sur macOS, les lectures et leurs coûts ; sous Windows, le même exemple, que la CI compile (workflow lancé sur la branche).
-  - **Tests** : aucun test automatique ; le journal de l'exemple (120 lectures, coûts p50 et p99, état de la permission) est recopié dans les décisions.
-  - **Refusé si** : une dépendance ajoutée à `crates/platform` ; un écran verrouillé ou mis en veille par l'agent ; un chiffre sans la commande qui le produit.
-  - **Dépend de** : rien.
-- [ ] **T100** — Prototype : photos dans le fil et la liste. Prépare F300.
-  - **Fichiers** : `crates/client/examples/proto_avatars/` (branche `proto/v1.7`) ; `docs/v1.7/decisions.md` (mesures).
-  - **Contenu** : la ligne T100 du tableau des prototypes, puis les replis dans l'ordre tant que les critères ne sont pas atteints. Rend la piste retenue et les consignes pour T112 et T114.
-  - **Tests** : aucun test automatique ; mémoire (départ, pic, retour), intervalles entre deux dessins et une capture à l'arrêt, pour le témoin et pour chaque piste essayée.
-  - **Refusé si** : une mesure prise fenêtre recouverte ; un clic ou une frappe simulés ; `img()` sans cache attaché à la vue.
-  - **Dépend de** : rien.
+T99 est faite, T100 est faite sans ses mesures de dessin (à refaire machine libre, essai T100.3) : [v1.7/historique.md](v1.7/historique.md). Pistes retenues : lecture périodique de l'inactivité du système ; photos décodées à deux fois leur taille d'affichage, une image par membre (replis 1 et 2 de T100).
 
 ### Étape 59 — Protocole
 
