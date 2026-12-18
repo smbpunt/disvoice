@@ -1,48 +1,39 @@
-//! Voice moderation menu of a participant's profile (F108, F110,
-//! F111), as the model gives it: it only exists for an admin.
+//! Voice actions of a member's card (F108, F110, F111, F310), as the model
+//! gives them: they only exist for an admin, on another member in voice.
 
-use disvoice_client_core::app::{ModerationAction, UserCardView};
+use disvoice_client_core::app::{ModerationAction, ModerationView};
 use disvoice_client_core::i18n::VoiceLabel;
-use gpui::{Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::controls::chip;
 use super::widgets::caption;
+use crate::theme::Theme;
 
-/// Muted microphone (visible to all) and admin actions; nothing to draw
-/// for a member looking at a participant who is not muted.
-pub(crate) fn render(user: &UserCardView, ctx: &Ctx) -> Option<Div> {
+/// Cut or restore the microphone, move, remove from voice.
+pub(crate) fn render(voice: &ModerationView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let muted = user.server_muted.then(|| {
-        div()
-            .text_size(t.text.sm)
-            .text_color(t.color.danger_text)
-            .child(VoiceLabel::MicMutedByAdmin.text(ctx.lang))
-    });
-    let menu = user.moderation.as_ref().map(|menu| {
-        let actions = std::iter::once(&menu.mute)
-            .chain(&menu.moves)
-            .chain(&menu.remove)
-            .enumerate()
-            .map(|(index, action)| button(index, action, ctx));
-        div()
-            .flex()
-            .flex_col()
-            .gap(t.space.xs)
-            .child(caption(VoiceLabel::ModerationTitle.text(ctx.lang), t))
-            .child(div().flex().flex_wrap().gap(t.space.xs).children(actions))
-    });
-    if muted.is_none() && menu.is_none() {
-        return None;
-    }
-    Some(
-        div()
-            .flex()
-            .flex_col()
-            .gap(t.space.md)
-            .children(muted)
-            .children(menu),
-    )
+    let actions = std::iter::once(&voice.mute)
+        .chain(&voice.moves)
+        .chain(&voice.remove)
+        .enumerate()
+        .map(|(index, action)| button(index, action, ctx));
+    titled(VoiceLabel::ModerationTitle.text(ctx.lang), actions, t)
+}
+
+/// A title over a wrapping row of chips: the voice actions and the
+/// admin actions of the card.
+pub(crate) fn titled(
+    title: &str,
+    actions: impl Iterator<Item = impl IntoElement>,
+    t: &Theme,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xs)
+        .child(caption(title.to_owned(), t))
+        .child(div().flex().flex_wrap().gap(t.space.xs).children(actions))
 }
 
 fn button(index: usize, action: &ModerationAction, ctx: &Ctx) -> gpui::AnyElement {

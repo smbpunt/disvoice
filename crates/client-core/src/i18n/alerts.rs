@@ -41,6 +41,12 @@ pub enum AlertText {
     Demoted(String),
     /// My nickname changed by an admin, with the new nickname (F283).
     NicknameChanged(String),
+    /// My tagline cleared by an admin (F296).
+    TaglineCleared,
+    /// One of my links removed by an admin (F296).
+    LinkRemoved,
+    /// My picture removed by an admin (F302).
+    AvatarRemoved,
 }
 
 impl AlertText {

@@ -2,7 +2,8 @@
 //! fingerprint alerts, password asked again, removal to confirm.
 
 use super::FieldView;
-use super::panel_types::{AdminView, SettingsView, TokenView, UserCardView};
+use super::member_card::MemberCardView;
+use super::panel_types::{AdminView, SettingsView, TokenView};
 
 /// Blocking window.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,8 +26,8 @@ pub enum ModalView {
     Admin(Box<AdminView>),
     /// First-start admin token (F42).
     AdminToken(TokenView),
-    /// User card: local volume (F24).
-    User(UserCardView),
+    /// Card of a member, floating near the click (F306).
+    MemberCard(Box<MemberCardView>),
 }
 
 /// Add form.

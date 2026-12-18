@@ -219,6 +219,7 @@ impl AppModel {
             | Purpose::Storage(_)
             | Purpose::Token
             | Purpose::Nickname
+            | Purpose::Card(_)
             | Purpose::Profile(_)
             | Purpose::React
             | Purpose::Reactors(..)

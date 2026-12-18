@@ -165,6 +165,7 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
         Ok(EMBEDDED
             .iter()
+            .chain(&crate::site_icons::EMBEDDED)
             .find(|(embedded, _)| *embedded == path)
             .map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }
@@ -172,6 +173,7 @@ impl AssetSource for Assets {
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
         Ok(EMBEDDED
             .iter()
+            .chain(&crate::site_icons::EMBEDDED)
             .filter(|(embedded, _)| embedded.starts_with(path))
             .map(|(embedded, _)| SharedString::from(*embedded))
             .collect())

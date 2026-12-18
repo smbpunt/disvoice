@@ -27,6 +27,9 @@ mod invite;
 mod jump;
 mod library;
 mod library_edit;
+mod member_card;
+mod member_card_admin;
+mod member_card_steps;
 mod mention_excerpts;
 mod mention_spans;
 mod mentions;
@@ -81,6 +84,7 @@ mod storage_stale;
 mod transfers;
 mod viewer_keys;
 mod voice;
+mod voice_audio;
 mod voice_icons;
 
 use std::collections::HashMap;
@@ -106,6 +110,7 @@ use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
 use history::{history_anchor, history_request};
+use member_card::open_card;
 
 /// Identifier of the user on the test servers.
 pub(super) const ME: u64 = 1;

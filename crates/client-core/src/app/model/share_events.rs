@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, ShareStopReason, UserId};
 
-use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
+use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
@@ -44,30 +44,8 @@ fn watch_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> Stri
 }
 
 impl AppModel {
-    /// Response to a request: those of the screen share count, `ack`
-    /// included; for the others, only a refusal is returned here.
-    pub(crate) fn request_answered(
-        &mut self,
-        server: ServerId,
-        purpose: Purpose,
-        result: Result<(), RequestError>,
-        states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        let mut commands = match (purpose, result) {
-            (Purpose::SendFiles(send), result) => self.files_posted(send, result),
-            (Purpose::Gif(why), result) => self.gif_answered(server, why, result),
-            (Purpose::Profile(part), result) => self.profile_answered(server, part, result),
-            (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
-            (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
-            (other, Err(error)) => self.request_refused(server, other, &error, states),
-            (_, Ok(())) => Vec::new(),
-        };
-        commands.extend(self.share_reconcile(states));
-        commands
-    }
-
     /// `ack` of a share request.
-    fn share_acked(&mut self, server: ServerId, why: ShareRequest) -> Vec<Command> {
+    pub(super) fn share_acked(&mut self, server: ServerId, why: ShareRequest) -> Vec<Command> {
         if self.share.place.map(|(at, _)| at) != Some(server) {
             return Vec::new();
         }
@@ -101,7 +79,7 @@ impl AppModel {
     }
 
     /// Refusal or failure of a share request.
-    fn share_failed(
+    pub(super) fn share_failed(
         &mut self,
         server: ServerId,
         why: ShareRequest,

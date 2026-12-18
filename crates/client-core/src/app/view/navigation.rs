@@ -75,7 +75,7 @@ pub(super) fn title_bar(model: &AppModel, main: &MainView) -> TitleBarView {
 pub(super) fn call_bar(model: &AppModel, states: &dyn ServerStates) -> Option<CallBarView> {
     match model.panel {
         Some(Panel::Settings(_)) => return None,
-        Some(Panel::Admin(_) | Panel::Token(_) | Panel::User(_)) | None => {}
+        Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_)) | None => {}
     }
     let bar = super::voice::bar(model, states)?;
     let on_call = model.call_shown(states);

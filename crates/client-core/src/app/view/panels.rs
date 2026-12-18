@@ -1,23 +1,20 @@
 //! Panels on screen: settings page (audio F20 F22 F23 F60 F146,
 //! shortcuts F142, profile F304 and identity F03, about F147 to F149),
-//! admin token (F42),
-//! user card (F24); the administration menu is in
-//! [`super::admin`].
+//! admin token (F42), member card (F306, in [`super::member_card`]); the
+//! administration menu is in [`super::admin`].
 
 use super::super::intent::{Intent, SettingsTab, Slider};
 use super::super::model::AppModel;
 use super::super::panels::identity::{IdentityPanel, IdentityStage, Outcome, Reason};
 use super::super::panels::settings::SettingsPage;
-use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel, UserCard};
+use super::super::panels::{DeviceList, Panel, SettingsPanel, TokenPanel};
 use super::super::sliders;
 use super::super::states::ServerStates;
 use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
-    SettingsView, SliderView, TokenView, UserCardView,
+    SettingsView, SliderView, TokenView,
 };
-use super::{
-    ModalView, about, admin, appearance, field_view, moderation, profile, shortcuts, voice,
-};
+use super::{ModalView, about, admin, appearance, field_view, member_card, profile, shortcuts};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::InputError;
@@ -33,7 +30,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             admin::view(model, panel, states).map(|view| ModalView::Admin(Box::new(view)))
         }
         Panel::Token(token) => Some(ModalView::AdminToken(token_view(token, model.lang()))),
-        Panel::User(card) => user_view(model, *card, states).map(ModalView::User),
+        Panel::MemberCard(card) => {
+            member_card::view(model, card, states).map(|view| ModalView::MemberCard(Box::new(view)))
+        }
     }
 }
 
@@ -227,18 +226,4 @@ fn token_view(panel: &TokenPanel, lang: Lang) -> TokenView {
             .map(|error| error.text(lang).to_owned()),
         busy: panel.sent,
     }
-}
-
-fn user_view(model: &AppModel, card: UserCard, states: &dyn ServerStates) -> Option<UserCardView> {
-    let state = states.state(card.server)?;
-    let me = card.user == state.user_id();
-    Some(UserCardView {
-        nickname: voice::nickname(state, card.user),
-        volume: (!me).then(|| {
-            let label = SettingsLabel::UserVolumeSlider.text(model.lang());
-            slider(model, Slider::UserVolume(card.user), label)
-        }),
-        server_muted: state.is_server_muted(card.user),
-        moderation: moderation::menu(state, card.user, model.lang()),
-    })
 }

@@ -28,6 +28,7 @@ pub(crate) mod home_cards;
 pub(crate) mod image_viewer;
 pub(crate) mod logs;
 pub(crate) mod main_area;
+pub(crate) mod member_card;
 pub(crate) mod members;
 pub(crate) mod message;
 pub(crate) mod message_actions;

@@ -135,6 +135,7 @@ impl AddServerForm {
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
             | Field::CleanupDays
+            | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink => return false,

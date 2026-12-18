@@ -1,12 +1,11 @@
-//! Voice moderation menu of a participant's card (F108, F110,
-//! F111): cut or restore their microphone, move them to another voice
-//! channel, remove them from voice. Present for an admin only, never on
-//! oneself.
+//! Voice actions of a member's card (F108, F110, F111, F310): cut or
+//! restore their microphone, for a member seen connected; move them to
+//! another voice channel and remove them from voice, while they are in
+//! voice. Built only when the card offers them (`member_card::rights`).
 
-use disvoice_protocol::{ChannelKind, ServerMute, UserId};
+use disvoice_protocol::{ChannelId, ChannelKind, ServerMute, UserId};
 
 use super::super::intent::{Intent, Moderation};
-use super::super::model::can_moderate;
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::state::ServerState;
 
@@ -19,24 +18,26 @@ pub struct ModerationAction {
     pub intent: Intent,
 }
 
-/// Voice moderation menu of a participant, for an admin.
+/// Voice actions on a member, for an admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModerationView {
-    /// Cut or restore their microphone (F108), whether in voice or not.
+    /// Cut or restore their microphone (F108).
     pub mute: ModerationAction,
     /// Move them to each of the other voice channels (F110), reserved
-    /// ones included; empty outside voice.
+    /// ones included; empty out of voice.
     pub moves: Vec<ModerationAction>,
-    /// Remove them from voice (F111); absent outside voice.
+    /// Remove them from voice (F111); absent out of voice.
     pub remove: Option<ModerationAction>,
 }
 
-/// Menu of `user` as seen by the user of `state`; `None` for a member
-/// or on oneself.
-pub(super) fn menu(state: &ServerState, user: UserId, lang: Lang) -> Option<ModerationView> {
-    if !can_moderate(state, user) {
-        return None;
-    }
+/// Voice actions on `user`; `voice`: the channel they are in, when moving
+/// and removing are offered.
+pub(super) fn menu(
+    state: &ServerState,
+    user: UserId,
+    voice: Option<ChannelId>,
+    lang: Lang,
+) -> ModerationView {
     let mute = if state.is_server_muted(user) {
         action(
             VoiceLabel::ServerUnmute.text(lang),
@@ -48,12 +49,18 @@ pub(super) fn menu(state: &ServerState, user: UserId, lang: Lang) -> Option<Mode
             Moderation::ServerMute(user, ServerMute::Muted),
         )
     };
-    let current = state.voice_channel_of(user);
+    let Some(current) = voice else {
+        return ModerationView {
+            mute,
+            moves: Vec::new(),
+            remove: None,
+        };
+    };
     let moves = state
         .channels()
         .iter()
         .filter(|channel| matches!(channel.kind, ChannelKind::Voice { .. }))
-        .filter(|channel| current.is_some_and(|current| current != channel.id))
+        .filter(|channel| channel.id != current)
         .map(|channel| {
             action(
                 &VoiceText::MoveTo(channel.name.to_string()).text(lang),
@@ -61,17 +68,15 @@ pub(super) fn menu(state: &ServerState, user: UserId, lang: Lang) -> Option<Mode
             )
         })
         .collect();
-    let remove = current.map(|_| {
-        action(
-            VoiceLabel::RemoveFromVoice.text(lang),
-            Moderation::RemoveFromVoice(user),
-        )
-    });
-    Some(ModerationView {
+    let remove = Some(action(
+        VoiceLabel::RemoveFromVoice.text(lang),
+        Moderation::RemoveFromVoice(user),
+    ));
+    ModerationView {
         mute,
         moves,
         remove,
-    })
+    }
 }
 
 fn action(label: &str, moderation: Moderation) -> ModerationAction {

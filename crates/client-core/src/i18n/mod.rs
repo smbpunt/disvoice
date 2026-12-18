@@ -95,6 +95,10 @@ mod library;
 #[cfg(feature = "share")]
 pub use library::{LibraryLabel, LibraryText};
 #[cfg(feature = "share")]
+mod member_card;
+#[cfg(feature = "share")]
+pub use member_card::{CardRemoval, MemberCardLabel, MemberCardText};
+#[cfg(feature = "share")]
 mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};

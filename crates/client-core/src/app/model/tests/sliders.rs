@@ -3,7 +3,7 @@
 //! the handle follows. Expected values written apart from the model's calculation.
 
 use super::share_watch::{two_shares, watch};
-use super::{BOB, Harness, slide, user};
+use super::{BOB, Harness, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider};
 use crate::app::view::{ModalView, SettingsView, SliderView};
@@ -69,9 +69,9 @@ fn user_volume_along_the_bar() {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
     harness.intent(Intent::SelectServer(super::share::A));
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     let shown = |harness: &Harness| match harness.view().modal {
-        Some(ModalView::User(card)) => card.volume.expect("volume"),
+        Some(ModalView::MemberCard(card)) => card.volume.expect("volume"),
         other => panic!("card expected, got {other:?}"),
     };
     let slider = Slider::UserVolume(user(BOB));
@@ -234,7 +234,7 @@ fn every_volume_saves_on_release() {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
     harness.intent(Intent::SelectServer(super::share::A));
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     let slider = Slider::UserVolume(user(BOB));
     assert!(harness.intent(slide(slider, 100)).is_empty());
     let released = harness.intent(Intent::ReleaseSlider(slider));

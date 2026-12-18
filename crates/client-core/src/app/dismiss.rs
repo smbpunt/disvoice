@@ -58,7 +58,7 @@ pub(crate) fn shown(
         Panel::Settings(_) => Popup::Page,
         Panel::Admin(admin) => Popup::Window(admin.changes()),
         Panel::Token(token) => Popup::Window(token_changes(token)),
-        Panel::User(_) => Popup::Window(Changes::Untouched),
+        Panel::MemberCard(card) => Popup::Window(card.changes()),
     })
 }
 

@@ -13,7 +13,7 @@ use super::alerts::{JEUX, voice_joined, voice_left, with_voice_channel};
 use super::call::{call, chat_channel};
 use super::share::{A, share_commands, share_request};
 use super::share_watch::{CAROLE, two_shares, watch};
-use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, user};
+use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, open_card, user};
 use crate::app::command::{Command, ShareCommand};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::view::{CallBarView, ShareStage};
@@ -249,7 +249,7 @@ fn another_share_replaces_the_first_in_the_call_view() {
 fn a_popup_covers_the_picture() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let commands = harness.intent(Intent::OpenUser(user(BOB)));
+    let commands = harness.intent(open_card(BOB));
     still_watching(&harness, &commands, BOB);
     assert!(harness.view().modal.is_some());
     assert_eq!(stage(&harness), Some(ShareStage::Covered));

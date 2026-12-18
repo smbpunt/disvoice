@@ -1,5 +1,5 @@
-//! Interface-side voice moderation: participant menu for an admin
-//! only (F108, F110, F111), cut visible to all and suffered by the
+//! Interface-side voice moderation: voice actions of a card, for an admin
+//! only and on a member in voice (F108, F110, F111, F310), cut visible to all and suffered by the
 //! target (F109), right to share of a channel (F119).
 
 use disvoice_protocol::{
@@ -7,10 +7,11 @@ use disvoice_protocol::{
     ServerMessage, ServerMute, SharePolicy,
 };
 
-use super::{BOB, Harness, ME, SALON, channel, user};
+use super::{BOB, Harness, ME, SALON, channel, open_card, user};
+use crate::app::MemberCardView;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent, Moderation};
-use crate::app::view::{ModalView, ModerationView, UserCardView};
+use crate::app::view::{ModalView, ModerationView};
 use crate::audio::{AdminMute, MuteState};
 use crate::i18n::AdminAction;
 use crate::servers::ServerId;
@@ -19,15 +20,15 @@ const SERVER: ServerId = ServerId(1);
 /// Second voice channel, added by [`with_second_voice_channel`].
 const JEUX: u64 = 9;
 
-fn card(harness: &Harness) -> UserCardView {
+fn card(harness: &Harness) -> MemberCardView {
     match harness.view().modal {
-        Some(ModalView::User(card)) => card,
+        Some(ModalView::MemberCard(card)) => *card,
         other => panic!("card expected, got {other:?}"),
     }
 }
 
 fn moderation_menu(harness: &Harness) -> Option<ModerationView> {
-    card(harness).moderation
+    card(harness).voice
 }
 
 fn request(commands: &[Command]) -> Option<(&ClientMessage, &Purpose)> {
@@ -69,20 +70,20 @@ fn with_second_voice_channel(harness: &mut Harness) {
     );
 }
 
-/// F108, F110, F111: an admin sees bob's menu, who is in voice:
+/// F108, F109, F110, F111: an admin sees bob's menu, who is in voice:
 /// cut, move to the other voice channel, remove. Each action goes
-/// to the server.
+/// to the server. Out of voice, the microphone alone stays offered.
 #[test]
 fn an_admin_moderates_a_participant_from_his_card() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Admin);
     with_second_voice_channel(&mut harness);
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     let menu = moderation_menu(&harness).expect("moderation menu for an admin");
     assert_eq!(menu.mute.label, "Couper son micro");
     let labels: Vec<&str> = menu.moves.iter().map(|m| m.label.as_str()).collect();
     assert_eq!(labels, ["Déplacer vers « jeux »"]);
-    let remove = menu.remove.clone().expect("bob is in voice");
+    let remove = menu.remove.clone();
     let commands = harness.intent(menu.mute.intent.clone());
     assert_eq!(
         request(&commands),
@@ -102,13 +103,13 @@ fn an_admin_moderates_a_participant_from_his_card() {
             channel_id: channel(JEUX)
         })
     );
-    let commands = harness.intent(remove.intent);
+    let commands = harness.intent(remove.expect("remove").intent);
     assert_eq!(
         request(&commands).map(|(message, _)| message),
         Some(&ClientMessage::RemoveFromVoice { user_id: user(BOB) })
     );
-    // Once cut, the menu offers to restore; outside voice, neither
-    // move nor removal.
+    // Once cut, the menu offers to restore; outside voice, only the
+    // microphone (F109, F310).
     harness.message(
         SERVER,
         ServerMessage::ServerMuteChanged {
@@ -116,6 +117,8 @@ fn an_admin_moderates_a_participant_from_his_card() {
             state: ServerMute::Muted,
         },
     );
+    let menu = moderation_menu(&harness).expect("menu");
+    assert_eq!(menu.mute.label, "Rétablir son micro");
     harness.message(
         SERVER,
         ServerMessage::VoiceLeft {
@@ -124,10 +127,29 @@ fn an_admin_moderates_a_participant_from_his_card() {
             reason: disvoice_protocol::VoiceLeaveReason::Left,
         },
     );
-    let menu = moderation_menu(&harness).expect("menu");
+    let menu = moderation_menu(&harness).expect("microphone out of voice");
     assert_eq!(menu.mute.label, "Rétablir son micro");
-    assert!(menu.moves.is_empty() && menu.remove.is_none());
-    assert!(card(&harness).server_muted);
+    assert_eq!((menu.moves.len(), menu.remove), (0, None));
+    assert!(card(&harness).server_muted.is_some());
+    let restore = harness.intent(menu.mute.intent);
+    assert_eq!(
+        request(&restore).map(|(message, _)| message),
+        Some(&ClientMessage::ServerMute {
+            user_id: user(BOB),
+            state: ServerMute::Unmuted
+        })
+    );
+    // Out of voice, neither move nor removal leaves.
+    let moved = harness.intent(Intent::Moderate(Moderation::Move(user(BOB), channel(JEUX))));
+    assert_eq!(request(&moved), None);
+    let removed = harness.intent(Intent::Moderate(Moderation::RemoveFromVoice(user(BOB))));
+    assert_eq!(request(&removed), None);
+    // Offline: no voice action at all.
+    harness.message(
+        SERVER,
+        ServerMessage::UserDisconnected { user_id: user(BOB) },
+    );
+    assert_eq!(moderation_menu(&harness), None);
 }
 
 /// Refused if a member sees the menu: neither menu nor request, even when
@@ -136,7 +158,7 @@ fn an_admin_moderates_a_participant_from_his_card() {
 fn a_member_sees_no_moderation_menu() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     assert_eq!(moderation_menu(&harness), None);
     let action = Intent::Moderate(Moderation::RemoveFromVoice(user(BOB)));
     assert!(request(&harness.intent(action)).is_none());
@@ -144,13 +166,13 @@ fn a_member_sees_no_moderation_menu() {
 
     let mut admin = Harness::new();
     admin.connect(1, "Un", Role::Admin);
-    admin.intent(Intent::OpenUser(user(ME)));
+    admin.intent(open_card(ME));
     assert_eq!(moderation_menu(&admin), None);
     let own = Intent::Moderate(Moderation::ServerMute(user(ME), ServerMute::Muted));
     assert!(request(&admin.intent(own)).is_none());
     // The action only applies to the open card.
     admin.intent(Intent::Cancel);
-    admin.intent(Intent::OpenUser(user(BOB)));
+    admin.intent(open_card(BOB));
     let other = Intent::Moderate(Moderation::RemoveFromVoice(user(ME)));
     assert!(request(&admin.intent(other)).is_none());
 }

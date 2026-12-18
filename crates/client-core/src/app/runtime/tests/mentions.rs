@@ -11,7 +11,7 @@ use disvoice_protocol::{ChannelId, ServerMute};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
-use super::{Client, channel, shown};
+use super::{Client, channel, open_card, shown};
 use crate::app::intent::{Field, Intent, Moderation};
 use crate::app::view::{AppView, Look, ModalView, ModerationView};
 use crate::audio::fake_device::FakeStream;
@@ -139,7 +139,7 @@ async fn a_mention_typed_in_the_app_is_seen_by_the_other_client() {
 
 fn moderation(view: &AppView) -> Option<&ModerationView> {
     match &view.modal {
-        Some(ModalView::User(card)) => card.moderation.as_ref(),
+        Some(ModalView::MemberCard(card)) => card.voice.as_ref(),
         _ => None,
     }
 }
@@ -171,7 +171,7 @@ async fn voice_moderation_is_done_from_the_app() {
         .await;
 
     // F108, F109: cut from his card; Bob is notified, everyone sees it.
-    alice.send(Intent::OpenUser(bob_id));
+    alice.send(open_card(bob_id));
     alice
         .wait("moderation menu", |view| moderation(view).is_some())
         .await;

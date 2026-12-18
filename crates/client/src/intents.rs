@@ -1,6 +1,6 @@
 //! Sending the user's actions to the application engine.
 
-use disvoice_client_core::app::Intent;
+use disvoice_client_core::app::{CardAnchor, Intent, MemberCardIntent, UserId};
 use gpui::{App, ClickEvent, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -39,6 +39,25 @@ impl Intents {
         move |_, _, cx| {
             cx.stop_propagation();
             intents.send(intent.clone());
+        }
+    }
+
+    /// Click handler on a member: opens their card near the click, in
+    /// the window as it is now (F306).
+    pub(crate) fn on_open_card(
+        &self,
+        user: UserId,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let intents = self.clone();
+        move |event, window, _| {
+            let (at, size) = (event.position(), window.viewport_size());
+            let anchor = CardAnchor::new(
+                u32::from(at.x),
+                u32::from(at.y),
+                u32::from(size.width),
+                u32::from(size.height),
+            );
+            intents.send(Intent::MemberCard(MemberCardIntent::Open(user, anchor)));
         }
     }
 }

@@ -39,5 +39,8 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::NicknameChanged(nickname) => {
             format!("Un admin a changé votre pseudo en {nickname}.")
         }
+        AlertText::TaglineCleared => "Un admin a supprimé votre accroche.".to_owned(),
+        AlertText::LinkRemoved => "Un admin a retiré un lien de votre profil.".to_owned(),
+        AlertText::AvatarRemoved => "Un admin a retiré votre photo de profil.".to_owned(),
     }
 }

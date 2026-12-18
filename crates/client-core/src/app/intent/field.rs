@@ -57,6 +57,8 @@ pub enum Field {
     StorageAlertPercent,
     /// Storage: age in days of the files to remove (F256).
     CleanupDays,
+    /// Card of a member: nickname given by an admin (F283).
+    MemberNickname,
     /// "Profile" tab: my nickname on the chosen server (F278).
     ProfileNickname,
     /// "Profile" tab: my tagline (F293).
@@ -67,7 +69,7 @@ pub enum Field {
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 26] = [
+    pub const ALL: [Field; 27] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -91,6 +93,7 @@ impl Field {
         Field::StorageMemberQuota,
         Field::StorageAlertPercent,
         Field::CleanupDays,
+        Field::MemberNickname,
         Field::ProfileNickname,
         Field::ProfileTagline,
         Field::ProfileLink,
@@ -119,6 +122,7 @@ impl Field {
             }
             Field::CleanupDays => Some(5),
             Field::StorageAlertPercent => Some(5),
+            Field::MemberNickname => Some(MAX_NICKNAME_CHARS),
             Field::ProfileNickname => Some(MAX_NICKNAME_CHARS),
             Field::ProfileTagline => Some(MAX_TAGLINE_CHARS),
             Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
@@ -152,6 +156,7 @@ impl Field {
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
             | Field::CleanupDays
+            | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink => false,
@@ -197,6 +202,7 @@ impl Field {
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
             | Field::CleanupDays
+            | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
             | Field::ProfileLink => false,

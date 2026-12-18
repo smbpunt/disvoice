@@ -4,7 +4,7 @@
 //! Offline members are not shown: the protocol does not give them.
 //! A click on a member opens their profile (F24).
 
-use disvoice_client_core::app::{Intent, MemberView, MembersView};
+use disvoice_client_core::app::{MemberView, MembersView};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -66,7 +66,7 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
                 ),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_click(Intent::OpenUser(member.user)))
+        .on_click(ctx.intents.on_open_card(member.user))
 }
 
 /// Avatar of a member, with the badge of their status (F285).

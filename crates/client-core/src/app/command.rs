@@ -85,6 +85,9 @@ pub(crate) enum Purpose {
     Storage(crate::i18n::StorageAction),
     /// `set_nickname` (F278, F283): a refusal is said in the banner.
     Nickname,
+    /// Request of a member's card (F283, F296, F302, F310): its `ack`
+    /// reads the profile again, a refusal is said in the banner.
+    Card(super::model::member_card::CardPurpose),
     /// A part of my profile saved from the "Profile" tab (F293 to F305):
     /// its `ack` counts too.
     Profile(super::panels::profile::ProfilePart),
@@ -121,6 +124,7 @@ impl Purpose {
             Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
                 | Self::SendFiles(_)
                 | Self::Gif(_)
+                | Self::Card(_)
                 | Self::Profile(_)
         )
     }
@@ -144,6 +148,8 @@ pub(crate) enum Asked {
     Gifs(u64),
     /// Storage figures, preview or cleanup (F255, F256, F258).
     Storage(super::model::storage::StorageAsk),
+    /// Profile shown by the open card, by its ticket (F307).
+    Profile(u64),
     /// My profile on the server of the "Profile" tab, by its ticket.
     MyProfile(u64),
 }

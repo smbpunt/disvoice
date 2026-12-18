@@ -14,13 +14,12 @@ use tokio::sync::{broadcast, mpsc};
 use super::admin::{member_id, redeem};
 use super::push_to_talk::watched;
 use super::voice::{Sound, connected, hears_alice, join_salon, play_until, run_for, speaking};
-use super::{Client, server};
+use super::{Client, card_voice, open_card, server};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::intent::{Intent, Moderation};
 use crate::app::model::AudioPlan;
 use crate::app::runtime::audio::AudioDriver;
 use crate::app::runtime::bridge::VoiceBridge;
-use crate::app::view::ModalView;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rms, sine};
 use crate::audio::{
@@ -34,13 +33,8 @@ const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
 
 /// Alice cuts or restores Bob from his card; Bob sees it.
 async fn server_mute(alice: &mut Client, bob: &mut Client, bob_id: UserId, mute: ServerMute) {
-    alice.send(Intent::OpenUser(bob_id));
-    alice
-        .wait(
-            "Bob's card",
-            |view| matches!(&view.modal, Some(ModalView::User(card)) if card.moderation.is_some()),
-        )
-        .await;
+    alice.send(open_card(bob_id));
+    alice.wait("Bob's card", card_voice).await;
     alice.send(Intent::Moderate(Moderation::ServerMute(bob_id, mute)));
     alice.send(Intent::Cancel);
     let muted = mute == ServerMute::Muted;

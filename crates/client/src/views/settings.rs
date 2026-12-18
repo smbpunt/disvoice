@@ -1,14 +1,13 @@
 //! Full-screen settings page, tabs on the left (F61): audio and microphone
 //! ([`super::audio_settings`]), shortcuts ([`super::shortcuts`]),
 //! appearance ([`super::appearance`]), profile ([`super::profile`]), about
-//! ([`super::about`]); key capture (F100, F143); and a user's
-//! profile (F24).
+//! ([`super::about`]); key capture (F100, F143).
 
 use disvoice_client_core::MouseButton;
 use disvoice_client_core::app::{
-    Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, SettingsView, UserCardView,
+    Intent, KeyPress, ModifierKey, Modifiers, SettingsTab, SettingsView,
 };
-use disvoice_client_core::i18n::{CommonLabel, SettingsPageLabel};
+use disvoice_client_core::i18n::SettingsPageLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -16,8 +15,6 @@ use gpui::{
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
-use super::modals::{buttons, card};
-use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, heading, panel};
 use super::{Ctx, about, appearance, audio_settings, profile, shortcuts, top_bar, window_controls};
 
@@ -213,27 +210,4 @@ pub(crate) fn system_settings(
         Some(move |_: &ClickEvent, _: &mut Window, cx: &mut App| cx.open_url(url)),
         ctx.theme,
     )))
-}
-
-/// User profile: local volume (F24), microphone muted by an admin
-/// (F109) and, for an admin, voice moderation (F108, F110, F111).
-pub(crate) fn user_card(user: &UserCardView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let body = match &user.volume {
-        Some(volume) => slider(volume, "user-volume", ctx.intents, t),
-        None => div()
-            .text_size(t.text.sm)
-            .text_color(t.color.muted)
-            .child(SettingsPageLabel::OwnCard.text(ctx.lang)),
-    };
-    card(&user.nickname, t)
-        .child(body)
-        .children(super::moderation::render(user, ctx))
-        .child(buttons(t).child(button(
-            "close-user",
-            CommonLabel::Close.text(ctx.lang),
-            ButtonKind::Primary,
-            Some(ctx.intents.on_click(Intent::Cancel)),
-            t,
-        )))
 }

@@ -1,9 +1,11 @@
-//! Answers to the requests answered to their sender alone
-//! ([`Command::Ask`]), handed to what asked for them.
+//! Answers to the requests, handed to what sent them: those answered to
+//! their sender alone ([`Command::Ask`]), and the `ack` or refusal of the
+//! others ([`Command::Request`]).
 
 use disvoice_protocol::ServerMessage;
 
-use super::super::command::{Asked, Command};
+use super::super::command::{Asked, Command, Purpose};
+use super::super::states::ServerStates;
 use super::AppModel;
 use crate::servers::{RequestError, ServerId};
 
@@ -18,7 +20,32 @@ impl AppModel {
         match asked {
             Asked::Gifs(ticket) => self.gifs_answered(server, ticket, result),
             Asked::Storage(ask) => self.storage_reply(server, ask, result),
+            Asked::Profile(ticket) => self.card_answered(server, ticket, result),
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
         }
+    }
+
+    /// Response to a [`Command::Request`]: its `ack` comes here when its
+    /// purpose waits for it ([`Purpose::wants_ack`]), a refusal always;
+    /// the screen share is then aligned again.
+    pub(crate) fn request_answered(
+        &mut self,
+        server: ServerId,
+        purpose: Purpose,
+        result: Result<(), RequestError>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let mut commands = match (purpose, result) {
+            (Purpose::SendFiles(send), result) => self.files_posted(send, result),
+            (Purpose::Gif(why), result) => self.gif_answered(server, why, result),
+            (Purpose::Profile(part), result) => self.profile_answered(server, part, result),
+            (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
+            (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
+            (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
+            (other, Err(error)) => self.request_refused(server, other, &error, states),
+            (_, Ok(())) => Vec::new(),
+        };
+        commands.extend(self.share_reconcile(states));
+        commands
     }
 }

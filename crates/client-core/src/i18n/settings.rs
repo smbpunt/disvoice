@@ -97,8 +97,6 @@ pub enum SettingsPageLabel {
     CloseWithEscape,
     /// Bouton qui ouvre les réglages du système (F103).
     OpenSystemSettings,
-    /// Fiche de l'utilisateur lui-même, sans volume (F24).
-    OwnCard,
     /// Bouton qui efface un raccourci (F143).
     ClearShortcut,
     /// Titre de la vue des journaux (F64).

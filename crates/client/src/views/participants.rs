@@ -2,7 +2,7 @@
 //! F140, F180): avatar ringed with the accent when speaking, pictograms of the
 //! microphone and headset, click to their profile (F24).
 
-use disvoice_client_core::app::{IconTone, Intent, ParticipantIcon, ParticipantView};
+use disvoice_client_core::app::{IconTone, ParticipantIcon, ParticipantView};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -49,7 +49,7 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
         )
         .children(participant.icons.iter().map(|state| icon(state, t)))
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
+        .on_click(ctx.intents.on_open_card(participant.user))
 }
 
 /// Avatar of a participant, surrounded by an accent ring when speaking

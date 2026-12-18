@@ -1,23 +1,18 @@
-//! Interface-side voice moderation (F108–F111): menu of a participant,
-//! offered to admins only and never on oneself (decided here, from the
-//! role), translated into requests. The target is notified by the events
-//! banner (`alerts`, F134). The server remains the only judge of rights.
+//! Interface-side voice moderation (F108–F111): actions of a member's
+//! card, offered to admins only, never on oneself; the microphone cut to
+//! a member seen connected, moving and removal while they are in voice
+//! (`member_card::rights`), translated into requests. The target
+//! is notified by the events banner (`alerts`, F134). The server remains
+//! the only judge of rights.
 
-use disvoice_protocol::{ClientMessage, Role, ServerMute, UserId};
+use disvoice_protocol::{ClientMessage, ServerMute};
 
 use super::super::command::{Command, Purpose};
 use super::super::intent::Moderation;
-use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
+use super::member_card::rights::CardAction;
 use crate::i18n::AdminAction;
-use crate::state::ServerState;
-
-/// Can an admin moderate this user from their card? Never
-/// oneself (the server refuses it); a member does not see the menu.
-pub(crate) fn can_moderate(state: &ServerState, target: UserId) -> bool {
-    state.role() == Role::Admin && target != state.user_id()
-}
 
 /// Request of a moderation action and its name, to explain a refusal.
 fn request(action: Moderation) -> (ClientMessage, AdminAction) {
@@ -44,26 +39,27 @@ fn request(action: Moderation) -> (ClientMessage, AdminAction) {
 }
 
 impl AppModel {
-    /// Action of the open card's menu, for an admin (F108, F110,
-    /// F111).
+    /// Voice action of the open card, for an admin, on a member in voice
+    /// (F108, F110, F111, F310).
     pub(super) fn moderate(
         &mut self,
         action: Moderation,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let Some(Panel::User(card)) = &self.panel else {
+        let Some(card) = self.card() else {
             return Vec::new();
         };
-        let card = *card;
-        let allowed = states
-            .state(card.server)
-            .is_some_and(|state| can_moderate(state, card.user));
-        if action.target() != card.user || !allowed {
+        let server = card.server;
+        let needed = match action {
+            Moderation::ServerMute(..) => CardAction::Mute,
+            Moderation::Move(..) | Moderation::RemoveFromVoice(_) => CardAction::Voice,
+        };
+        if action.target() != card.user || !self.card_offers(needed, states) {
             return Vec::new();
         }
         let (message, action) = request(action);
         vec![Command::Request {
-            server: card.server,
+            server,
             message,
             purpose: Purpose::Admin(action),
         }]

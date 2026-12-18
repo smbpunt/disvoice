@@ -1,5 +1,5 @@
 //! Panels opened over the screen, one at a time: tabbed settings
-//! page, administration, admin token, user card. Each
+//! page, administration, admin token, member card. Each
 //! panel lets through only its own actions. Also: the menu on the
 //! server name (F65), which depends on the role.
 
@@ -11,10 +11,11 @@ pub(crate) mod storage;
 
 use std::path::PathBuf;
 
-use disvoice_protocol::{Role, UserId};
+use disvoice_protocol::Role;
 
 use super::field_text::FieldText;
 use super::intent::{AdminIntent, Field, Intent, Slider};
+use super::model::member_card::MemberCard;
 use super::view::ServerMenuItem;
 use crate::i18n::{SettingsLabel, Translated};
 use crate::servers::ServerId;
@@ -31,20 +32,14 @@ pub(crate) struct TokenPanel {
     pub(crate) sent: bool,
 }
 
-/// User card: local volume (F24).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct UserCard {
-    pub(crate) server: ServerId,
-    pub(crate) user: UserId,
-}
-
-/// Panneau ouvert.
+/// Open panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Panel {
     Settings(Box<SettingsPanel>),
     Admin(Box<AdminPanel>),
     Token(TokenPanel),
-    User(UserCard),
+    /// Card of a member (F306), floating near the click.
+    MemberCard(Box<MemberCard>),
 }
 
 impl Panel {
@@ -52,7 +47,7 @@ impl Panel {
     pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
         match self {
             Self::Settings(settings) => Some(settings),
-            Self::Admin(_) | Self::Token(_) | Self::User(_) => None,
+            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) => None,
         }
     }
 
@@ -74,11 +69,14 @@ impl Panel {
         }
         match self {
             Self::Settings(settings) => settings.accepts(intent),
-            Self::User(card) => match intent {
+            Self::MemberCard(card) => match intent {
                 Intent::Moderate(action) => action.target() == card.user,
+                Intent::Slide(Slider::UserVolume(user), _) => *user == card.user,
                 other => matches!(
                     other,
-                    Intent::Slide(Slider::UserVolume(user), _) if *user == card.user
+                    Intent::MemberCard(_)
+                        | Intent::Edit(Field::MemberNickname, _)
+                        | Intent::Submit(Field::MemberNickname)
                 ),
             },
             Self::Token(_) => matches!(

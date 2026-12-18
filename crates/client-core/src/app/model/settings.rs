@@ -67,7 +67,7 @@ impl AppModel {
     pub(crate) fn wants_logs(&self) -> bool {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.logs_shown(),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::User(_)) | None => false,
+            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_)) | None => false,
         }
     }
 
@@ -130,7 +130,7 @@ impl AppModel {
     fn settings_tab(&self) -> Option<SettingsTab> {
         match &self.panel {
             Some(Panel::Settings(settings)) => Some(settings.tab()),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::User(_)) | None => None,
+            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_)) | None => None,
         }
     }
 
@@ -148,7 +148,7 @@ impl AppModel {
             Slider::ShareVolume => Some(f32::from(self.prefs.audio.share_volume.percent())),
             Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::UserVolume(user) => {
-                let Some(Panel::User(card)) = &self.panel else {
+                let Some(Panel::MemberCard(card)) = &self.panel else {
                     return None;
                 };
                 let slot = self.slot(card.server)?;
@@ -231,7 +231,7 @@ impl AppModel {
                 }
             }
             Slider::UserVolume(user) => {
-                let Some(Panel::User(card)) = &self.panel else {
+                let Some(Panel::MemberCard(card)) = &self.panel else {
                     return;
                 };
                 let Some(address) = self

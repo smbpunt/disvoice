@@ -165,7 +165,7 @@ fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
                 ),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_click(Intent::OpenUser(participant.user)))
+        .on_click(ctx.intents.on_open_card(participant.user))
 }
 
 /// Large avatar ringed with the accent when speaking (F25), with at the bottom

@@ -4,7 +4,6 @@
 use disvoice_protocol::{MessageId, Role, ServerMessage, UserId};
 
 use super::super::command::Command;
-use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::alerts::{Alert, Known, alert, channel_info, moved_banner, stop_alert};
 use super::chat::mark_read;
@@ -32,6 +31,7 @@ impl AppModel {
         commands.extend(self.pins_event(event, states));
         commands.extend(self.search_event(event, states));
         commands.extend(self.nickname_event(event, states));
+        commands.extend(self.card_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
         commands
@@ -130,10 +130,6 @@ impl AppModel {
                 self.role_changed(server, *user_id, *role, states);
                 Vec::new()
             }
-            ServerMessage::UserDisconnected { user_id } => {
-                self.user_left(server, *user_id);
-                Vec::new()
-            }
             ServerMessage::ShareStopped {
                 user_id, reason, ..
             } => self.share_stopped(server, *user_id, *reason, states),
@@ -143,6 +139,8 @@ impl AppModel {
             | ServerMessage::Error { .. }
             | ServerMessage::Disconnected { .. }
             | ServerMessage::UserConnected { .. }
+            // The card stays open, "Offline" (F309): `card_event`.
+            | ServerMessage::UserDisconnected { .. }
             | ServerMessage::ServerRenamed { .. }
             | ServerMessage::ServerAccessChanged { .. }
             | ServerMessage::DefaultBitrateChanged { .. }
@@ -242,16 +240,6 @@ impl AppModel {
         let me = states.state(server).map(ServerState::user_id);
         if me == Some(user) {
             self.own_role_changed(server, role);
-        }
-    }
-
-    /// A user disconnects: their card closes.
-    fn user_left(&mut self, server: ServerId, user: UserId) {
-        if let Some(Panel::User(card)) = &self.panel
-            && card.server == server
-            && card.user == user
-        {
-            self.close_panel();
         }
     }
 

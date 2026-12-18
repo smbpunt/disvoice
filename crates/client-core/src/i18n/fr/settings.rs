@@ -58,7 +58,6 @@ pub(crate) fn page(label: SettingsPageLabel) -> &'static str {
         SettingsPageLabel::Title => "RÉGLAGES",
         SettingsPageLabel::CloseWithEscape => "Fermer (Échap)",
         SettingsPageLabel::OpenSystemSettings => "Ouvrir les réglages du système",
-        SettingsPageLabel::OwnCard => "C'est vous : le volume des autres se règle sur leur fiche.",
         SettingsPageLabel::ClearShortcut => "Effacer",
         SettingsPageLabel::LogsTitle => "Journaux",
         SettingsPageLabel::LogsHint => {

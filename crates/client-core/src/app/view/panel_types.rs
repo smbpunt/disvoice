@@ -149,7 +149,7 @@ impl AppView {
                 | ModalView::RemoveServer(_)
                 | ModalView::Admin(_)
                 | ModalView::AdminToken(_)
-                | ModalView::User(_),
+                | ModalView::MemberCard(_),
             )
             | None => false,
         }
@@ -380,18 +380,4 @@ pub struct TokenView {
     pub error: Option<String>,
     /// Expected response.
     pub busy: bool,
-}
-
-/// User card (F24), with the voice moderation menu for
-/// an admin (F108, F110, F111).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UserCardView {
-    /// Pseudo.
-    pub nickname: String,
-    /// Local volume; absent for oneself.
-    pub volume: Option<SliderView>,
-    /// Microphone cut by an admin (F109).
-    pub server_muted: bool,
-    /// Voice moderation; absent for a member and on oneself.
-    pub moderation: Option<super::ModerationView>,
 }

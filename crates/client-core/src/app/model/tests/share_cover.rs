@@ -11,7 +11,7 @@ use super::invite::link;
 use super::share::{A, in_voice, started};
 use super::share_picker::window;
 use super::share_watch::{two_shares, watch};
-use super::{BOB, user};
+use super::{BOB, open_card};
 use crate::app::intent::{AdminIntent, Intent, ShareIntent};
 use crate::app::model::ShareEvent;
 use crate::app::view::{ModalView, ShareStage};
@@ -58,7 +58,7 @@ fn open(kind: usize) -> Harness {
         5 => Intent::OpenSettings,
         6 => Intent::Admin(AdminIntent::Open),
         7 => Intent::OpenAdminToken,
-        8 => Intent::OpenUser(user(BOB)),
+        8 => open_card(BOB),
         _ => return open_by_event(harness, kind),
     };
     harness.intent(intent);
@@ -101,7 +101,7 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::Settings(_) => 5,
         ModalView::Admin(_) => 6,
         ModalView::AdminToken(_) => 7,
-        ModalView::User(_) => 8,
+        ModalView::MemberCard(_) => 8,
     }
 }
 

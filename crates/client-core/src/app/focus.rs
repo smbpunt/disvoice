@@ -4,8 +4,8 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, CleanupChoice, Field, GifIntent, Intent, LibraryIntent, ProfileIntent,
-    ReactIntent, SearchIntent, StorageIntent,
+    AdminIntent, CleanupChoice, Field, GifIntent, Intent, LibraryIntent, MemberCardIntent,
+    ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -27,6 +27,8 @@ pub(crate) enum Form {
     AdminServer,
     /// Administration, "Storage" tab (F256, F259, F267, F271).
     AdminStorage(TotalQuotaEntry),
+    /// Card of a member: nickname given by an admin (F283).
+    MemberNickname,
     /// "Your servers": name of a folder being renamed (F176).
     FolderName,
     /// Administration, "GIF" tab (F251).
@@ -145,6 +147,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
             Field::CleanupDays,
         ],
         Form::FolderName => &[Field::FolderName],
+        Form::MemberNickname => &[Field::MemberNickname],
         Form::AdminGifs(GifRenaming::Hidden) => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
     }
@@ -165,9 +168,11 @@ fn profile_fields(entry: ProfileEntry) -> &'static [Field] {
 /// activates one only for the input just opened (rename, duration).
 pub(crate) fn initial(form: Form) -> Option<Field> {
     match form {
-        Form::AddServer | Form::Password | Form::AdminToken | Form::FolderName => {
-            fields(form).first().copied()
-        }
+        Form::AddServer
+        | Form::Password
+        | Form::AdminToken
+        | Form::FolderName
+        | Form::MemberNickname => fields(form).first().copied(),
         Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
@@ -235,6 +240,7 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::CleanupDays => Some(Intent::Storage(StorageIntent::Plan(
             CleanupChoice::OlderThan,
         ))),
+        Field::MemberNickname => Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         Field::ProfileNickname => Some(Intent::Profile(ProfileIntent::SaveNickname)),
         Field::ProfileTagline => Some(Intent::Profile(ProfileIntent::SaveTagline)),
         Field::ProfileLink => Some(Intent::Profile(ProfileIntent::AddLink)),

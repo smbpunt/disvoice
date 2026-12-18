@@ -22,6 +22,7 @@ mod input;
 mod interface;
 mod jump;
 mod library;
+pub(crate) mod member_card;
 mod mentions;
 mod message_menu;
 mod moderation;
@@ -75,7 +76,6 @@ pub(crate) use bodies::Place;
 #[cfg(test)]
 pub(crate) use bodies::analyse;
 pub(crate) use mentions::{candidates, mentions_me};
-pub(crate) use moderation::can_moderate;
 pub(crate) use navigation::{Pane, Screen};
 pub(crate) use presence::STATUSES;
 use settings::Grip;
@@ -331,7 +331,6 @@ impl AppModel {
             Intent::LeaveVoice => self.leave_voice(states),
             Intent::ToggleMic => self.toggle_mic(states),
             Intent::ToggleDeafen => self.toggle_deafen(),
-            Intent::OpenUser(user) => self.open_user(user, states),
             Intent::Slide(slider, point) => self.slide(slider, point),
             Intent::ReleaseSlider(slider) => self.release_slider(slider),
             Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
@@ -381,6 +380,7 @@ impl AppModel {
             Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
+            Intent::MemberCard(action) => self.member_card_intent(action, states),
         }
     }
 

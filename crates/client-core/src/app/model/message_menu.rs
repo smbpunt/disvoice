@@ -144,7 +144,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::Gifs(action) => matches!(action, GifIntent::Near(_)),
         // Voice, settings and administration.
         Intent::JoinVoice(_) | Intent::LeaveVoice | Intent::ToggleMic => false,
-        Intent::ToggleDeafen | Intent::OpenUser(_) | Intent::OpenSettings => false,
+        Intent::ToggleDeafen | Intent::MemberCard(_) | Intent::OpenSettings => false,
         Intent::ShowSettingsTab(_) | Intent::FilterLogs(_) | Intent::ToggleAdvancedAudio => false,
         Intent::ClickVersion(_) | Intent::ExportLogs(_) | Intent::ToggleServerMenu => false,
         Intent::SelectInput(_) | Intent::SelectOutput(_) | Intent::SetNoiseReduction(_) => false,

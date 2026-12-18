@@ -69,6 +69,8 @@ pub use caret_blink::{CaretBlink, CaretFrame, CaretScene};
 pub use composer::{COMPOSER_LINES, FormatButton};
 /// Emojis and reactions (F203 to F210).
 pub use disvoice_protocol::Emoji;
+/// Site of a profile link, whose icon the member card draws (F295).
+pub use disvoice_protocol::LinkSite;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
     CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, Status, UserId,
@@ -100,6 +102,8 @@ pub use intent::{
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
+/// Card of a member (F306 to F311).
+pub use intent::{CardAnchor, MemberCardIntent};
 /// Storage, cleanups, retention and alert (F255 to F260).
 pub use intent::{CleanupChoice, StorageIntent};
 /// Arrangement of "Your servers" (F173 to F179).
@@ -125,6 +129,9 @@ pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
+pub use view::member_card::{
+    CardAdminView, CardButtonView, CardEdge, CardLinkView, CardStepView, MemberCardView,
+};
 /// "Profile" tab of the settings (F304).
 pub use view::profile::{
     AutoAwayView, DelayChoiceView, LinkView, LinksView, MyPartsView, MyProfileView, PartView,
@@ -143,8 +150,8 @@ pub use view::{
     PickerStageView, PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
     ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView,
     ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, UserCardView, ViewerView,
-    VoiceBarView, VoiceIcon, VoiceLinkView,
+    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerView, VoiceBarView,
+    VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

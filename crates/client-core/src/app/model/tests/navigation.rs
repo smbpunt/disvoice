@@ -6,7 +6,7 @@ use disvoice_protocol::{
     Nickname, OnlineUser, Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason,
 };
 
-use super::{BOB, DISCUSSION, Harness, SALON, channel, slide, user};
+use super::{BOB, DISCUSSION, Harness, SALON, channel, open_card, slide, user};
 use crate::app::intent::{Intent, Slider};
 use crate::app::model::Screen;
 use crate::app::monogram::Monogram;
@@ -229,7 +229,7 @@ fn the_voice_volume_scales_every_voice() {
     assert_eq!(call.volume.slider, Slider::VoiceVolume);
 
     // Bob is at 150% on his card; voices at 50%: 75%.
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     harness.intent(slide(Slider::UserVolume(user(BOB)), 750));
     harness.intent(Intent::Cancel);
     assert_eq!(bob_volume(&harness), Some(150));
@@ -270,7 +270,7 @@ fn the_voice_volume_is_saved() {
     let mut harness = two_servers_at_home();
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     let commands = harness.click(Slider::VoiceVolume, 300);
     let [crate::app::command::Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("saving expected, got {commands:?}");
@@ -319,7 +319,7 @@ fn the_voice_volume_holds_without_the_voice_roster() {
     let mut harness = two_servers_at_home();
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     harness.intent(slide(Slider::UserVolume(user(BOB)), 750));
     harness.intent(Intent::Cancel);
     harness.intent(slide(Slider::VoiceVolume, 500));

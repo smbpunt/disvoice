@@ -25,6 +25,7 @@ mod keys;
 mod measure;
 mod root;
 mod shell;
+mod site_icons;
 mod text_input;
 mod theme;
 mod tooltip;

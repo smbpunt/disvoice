@@ -6,7 +6,7 @@ use disvoice_protocol::{
     Role, SelfVoice, ServerMessage, ServerMute, VoiceJoinReason, VoiceLeaveReason,
 };
 
-use super::{BOB, Harness, ME, SALON, channel, user};
+use super::{BOB, Harness, ME, SALON, channel, open_card, user};
 use crate::app::intent::{Intent, Slider};
 use crate::app::view::{IconTone, ParticipantIcon, ParticipantView, VoiceIcon};
 use crate::servers::ServerId;
@@ -125,7 +125,7 @@ fn participant_icons_are_shown_on_arrival() {
 #[test]
 fn participant_label_has_no_volume() {
     let mut harness = connected();
-    harness.intent(Intent::OpenUser(user(BOB)));
+    harness.intent(open_card(BOB));
     // A quarter of Bob's volume bar: 50%.
     harness.intent(super::slide(Slider::UserVolume(user(BOB)), 250));
     harness.intent(Intent::Cancel);

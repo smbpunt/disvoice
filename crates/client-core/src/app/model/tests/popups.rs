@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{ClientMessage, ErrorCode, Role};
 
-use super::{BOB, Harness, user};
+use super::{BOB, Harness, open_card};
 use crate::app::command::Command;
 use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, Field, Intent};
 use crate::app::view::ModalView;
@@ -71,7 +71,7 @@ fn outside_click_on_other_popups() {
 
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
-    for open in [Intent::OpenAdminToken, Intent::OpenUser(user(BOB))] {
+    for open in [Intent::OpenAdminToken, open_card(BOB)] {
         harness.intent(open);
         assert!(harness.view().modal.is_some());
         harness.intent(Intent::DismissOutside);

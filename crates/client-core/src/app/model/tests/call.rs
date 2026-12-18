@@ -9,10 +9,9 @@ use disvoice_protocol::{
 };
 
 use super::alerts::share_of;
-use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};
+use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, message, open_card, user};
 use crate::app::command::Command;
 use crate::app::intent::Intent;
-use crate::app::panels::{Panel, UserCard};
 use crate::app::view::{CallStatus, CallView, CenterView, ChannelItem, ChannelKindView};
 use crate::i18n::{Lang, VoiceLabel};
 use crate::servers::{ServerEventKind, ServerId, VoiceStatus};
@@ -266,14 +265,9 @@ fn the_server_menu_and_user_card_stay_reachable_from_the_call() {
     assert!(harness.server_view().menu.is_some());
     assert!(call(&harness).is_some());
     harness.intent(Intent::ToggleServerMenu);
-    harness.intent(Intent::OpenUser(user(BOB)));
-    assert_eq!(
-        harness.model.panel,
-        Some(Panel::User(UserCard {
-            server: SERVER,
-            user: user(BOB),
-        }))
-    );
+    harness.intent(open_card(BOB));
+    let card = harness.model.card().map(|card| (card.server, card.user));
+    assert_eq!(card, Some((SERVER, user(BOB))));
 }
 
 /// F184: coming back to the server from elsewhere keeps what one was looking at; the
@@ -320,14 +314,9 @@ fn members_are_sorted_and_open_their_card() {
     let names: Vec<&str> = members.members.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["alice", "Bea", "bob", "Carl", "Zed"]);
     assert_eq!(members.members[3].activity, None);
-    harness.intent(Intent::OpenUser(user(3)));
-    assert_eq!(
-        harness.model.panel,
-        Some(Panel::User(UserCard {
-            server: SERVER,
-            user: user(3),
-        }))
-    );
+    harness.intent(open_card(3));
+    let card = harness.model.card().map(|card| (card.server, card.user));
+    assert_eq!(card, Some((SERVER, user(3))));
 }
 
 /// F180: an empty voice room shows no number, not "0".

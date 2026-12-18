@@ -16,6 +16,7 @@ mod home;
 mod interface;
 mod library;
 mod logs;
+mod member_card;
 mod mentions;
 mod moderation;
 mod nickname;
@@ -49,9 +50,9 @@ use tokio::sync::watch;
 
 use super::{AppConfig, AppHandle, ShareBackend, launch_full};
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::intent::{Field, Intent};
+use crate::app::intent::{CardAnchor, Field, Intent, MemberCardIntent};
 use crate::app::time::TimeZoneChoice;
-use crate::app::view::{AppView, ChannelItem, MainView, ServerView};
+use crate::app::view::{AppView, ChannelItem, MainView, ModalView, ServerView};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::{Devices, InputListener, NoiseReduction};
 use crate::files::transfer::FileTransport;
@@ -271,4 +272,15 @@ fn channel<'a>(view: &'a AppView, name: &str) -> Option<&'a ChannelItem> {
         .iter()
         .flat_map(|group| &group.channels)
         .find(|item| item.name == name)
+}
+
+/// Click on a member, in the middle of a large window (F306).
+fn open_card(user: disvoice_protocol::UserId) -> Intent {
+    let anchor = CardAnchor::new(400, 300, 1440, 900);
+    Intent::MemberCard(MemberCardIntent::Open(user, anchor))
+}
+
+/// The open card offers the voice actions (F310).
+fn card_voice(view: &AppView) -> bool {
+    matches!(&view.modal, Some(ModalView::MemberCard(card)) if card.voice.is_some())
 }

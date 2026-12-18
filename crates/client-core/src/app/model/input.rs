@@ -101,6 +101,7 @@ impl AppModel {
                     target.edited(text);
                 }
             }
+            Field::MemberNickname => self.edit_card_nickname(text),
             Field::FolderName => self.shelf.edit_name(text),
             Field::EmojiSearch => self.search_emoji(text),
             Field::Search => self.side.search.bar.edited(text),
@@ -137,7 +138,7 @@ impl AppModel {
                 },
                 Some(Panel::Admin(admin)) => Some(admin.form()),
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
-                Some(Panel::User(_)) => None,
+                Some(Panel::MemberCard(card)) => card.form(),
             },
         }
     }
@@ -167,10 +168,15 @@ impl AppModel {
     }
 
     /// Click outside the displayed popup (F68, F69): closes like Esc an
-    /// untouched popup.
+    /// untouched popup; a member's card closes whatever its step (F306).
     pub(super) fn dismiss_outside(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
+        let card_in_front = self.modals.front().is_none() && self.form.is_none();
         match popup.map(dismiss::outside_click) {
+            Some(OutsideClick::Close) if card_in_front && self.card().is_some() => {
+                self.close_panel();
+                Vec::new()
+            }
             Some(OutsideClick::Close) => self.cancel(states),
             Some(OutsideClick::Ignore) | None => Vec::new(),
         }
@@ -201,7 +207,8 @@ impl AppModel {
             let handled = match panel {
                 Panel::Admin(admin) => admin.cancel(),
                 Panel::Settings(settings) => settings.cancel(),
-                Panel::Token(_) | Panel::User(_) => false,
+                Panel::MemberCard(card) => card.cancel(),
+                Panel::Token(_) => false,
             };
             if !handled {
                 self.close_panel();

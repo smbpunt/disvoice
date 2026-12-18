@@ -12,9 +12,9 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
 use super::voice::{Sound, join_salon, next_cue};
-use super::{Client, channel};
+use super::{Client, card_voice, channel, open_card};
 use crate::app::intent::{AdminIntent, BanChoice, Intent, Moderation};
-use crate::app::view::{AppView, MainView, ModalView};
+use crate::app::view::{AppView, MainView};
 use crate::audio::fake_device::FakeStream;
 use crate::audio::{CUE_SAMPLES, CueKind, CueVolume, waveform};
 
@@ -76,7 +76,7 @@ pub(super) async fn heard_once(sound: &mut Sound, kind: CueKind) {
 
 /// Sound played alone, outside voice: an output opens for it; no
 /// other follows for the same event.
-async fn heard_alone(client: &Client) -> Option<CueKind> {
+pub(super) async fn heard_alone(client: &Client) -> Option<CueKind> {
     let FakeStream::Output { mut source, .. } = client.stream().await else {
         panic!("output expected for a sound outside voice");
     };
@@ -124,13 +124,8 @@ fn channel_id(view: &AppView, name: &str) -> ChannelId {
 /// Alice (admin) acts from a participant's card.
 pub(super) async fn moderate(alice: &mut Client, action: Moderation, target: UserId) {
     alice.send(Intent::Cancel);
-    alice.send(Intent::OpenUser(target));
-    alice
-        .wait(
-            "moderation menu",
-            |view| matches!(&view.modal, Some(ModalView::User(card)) if card.moderation.is_some()),
-        )
-        .await;
+    alice.send(open_card(target));
+    alice.wait("moderation menu", card_voice).await;
     alice.send(Intent::Moderate(action));
 }
 

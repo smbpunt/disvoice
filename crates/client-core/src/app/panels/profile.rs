@@ -351,7 +351,8 @@ impl ProfileField {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => None,
+            | Field::CleanupDays
+            | Field::MemberNickname => None,
         }
     }
 }

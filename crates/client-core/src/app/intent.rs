@@ -8,6 +8,7 @@ mod field;
 mod files;
 mod gifs;
 mod library;
+mod member_card;
 mod message_menu;
 mod pins;
 mod profile;
@@ -33,6 +34,7 @@ pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
+pub use member_card::{CardAnchor, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
 pub use profile::ProfileIntent;
@@ -216,8 +218,6 @@ pub enum Intent {
     ToggleMic,
     /// Mutes or reopens the headset; a muted headset also mutes the microphone (F21).
     ToggleDeafen,
-    /// Card of a user of the displayed server: local volume (F24).
-    OpenUser(UserId),
     /// Click or drag on a slider bar: the value under that point,
     /// bounded and rounded to the slider's step (R6). Beyond an edge, the
     /// bound on that side. The value applies immediately, it is only
@@ -337,4 +337,6 @@ pub enum Intent {
     Storage(StorageIntent),
     /// Profile: nickname (F278 to F283).
     Profile(ProfileIntent),
+    /// Card of a member (F306 to F311).
+    MemberCard(MemberCardIntent),
 }

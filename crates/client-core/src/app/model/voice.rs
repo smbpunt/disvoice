@@ -7,7 +7,6 @@
 use disvoice_protocol::{Bitrate, ChannelId, ClientMessage, SelfVoice, SpeakingState, UserId};
 
 use super::super::command::{Command, Purpose};
-use super::super::panels::{Panel, UserCard};
 use super::super::states::ServerStates;
 use super::super::voice_volume::audible_volumes;
 use super::alerts::cue_allowed;
@@ -137,20 +136,6 @@ impl AppModel {
             MuteState::MicMuted => SelfVoice::Muted,
             MuteState::Deafened => SelfVoice::Deafened,
         }
-    }
-
-    /// Card of an online user of the displayed server (F24).
-    pub(super) fn open_user(&mut self, user: UserId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some(server) = self.selected() else {
-            return Vec::new();
-        };
-        let known = states
-            .state(server)
-            .is_some_and(|state| state.users().iter().any(|online| online.user_id == user));
-        if known {
-            self.panel = Some(Panel::User(UserCard { server, user }));
-        }
-        Vec::new()
     }
 
     /// A server's voice transport changes state. Once connected, a speech

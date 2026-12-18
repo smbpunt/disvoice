@@ -12,6 +12,7 @@ mod channels;
 mod chat;
 mod draft_files;
 mod excerpt;
+mod fields;
 mod gif_types;
 mod gifs;
 mod home;
@@ -19,6 +20,7 @@ mod home_busy;
 mod home_calm;
 mod home_types;
 mod library;
+pub(crate) mod member_card;
 mod mentions;
 mod modal;
 mod modal_types;
@@ -75,7 +77,7 @@ pub use navigation::{CallBarView, NavTab, TitleBarView};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
-    ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
+    ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use presence::{StatusChoiceView, StatusMenuView};
@@ -243,100 +245,6 @@ impl AppView {
                 None
             }
         }
-    }
-
-    /// Text of a displayed field, to synchronize the widget that edits it.
-    pub fn field(&self, field: Field) -> Option<&FieldView> {
-        match (field, &self.modal, &self.main) {
-            (Field::Host, Some(ModalView::AddServer(form)), _) => Some(&form.host),
-            (Field::Port, Some(ModalView::AddServer(form)), _) => Some(&form.port),
-            (Field::Nickname, Some(ModalView::AddServer(form)), _) => Some(&form.nickname),
-            (Field::Password, Some(ModalView::AddServer(form)), _) => Some(&form.password),
-            (Field::PromptPassword, Some(ModalView::Password(prompt)), _) => Some(&prompt.password),
-            (Field::Composer, _, MainView::Server(server)) => {
-                server.chat().map(|chat| &chat.composer.draft)
-            }
-            (field, Some(ModalView::Settings(settings)), _) => settings.field(field),
-            (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
-            (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
-            (Field::FolderName, None, MainView::Servers(library)) => library
-                .folders
-                .iter()
-                .find_map(|folder| folder.renaming.as_ref().map(|renaming| &renaming.name)),
-            (Field::EmojiSearch, None, MainView::Server(server)) => server
-                .chat()
-                .and_then(|chat| chat.picker.as_ref())
-                .map(|picker| &picker.search),
-            (Field::Search, None, MainView::Server(_)) => match &self.title_bar {
-                TitleBarView::Search(bar) => Some(&bar.query),
-                TitleBarView::Navigation(_) | TitleBarView::Blank => None,
-            },
-            (
-                Field::Host
-                | Field::Port
-                | Field::Nickname
-                | Field::Password
-                | Field::PromptPassword
-                | Field::Composer
-                | Field::IdentityPath
-                | Field::AdminToken
-                | Field::NewCategory
-                | Field::NewChannel
-                | Field::Rename
-                | Field::ServerName
-                | Field::ServerPassword
-                | Field::BanDuration
-                | Field::FolderName
-                | Field::EmojiSearch
-                | Field::Search
-                | Field::GifName
-                | Field::StorageMaxFile
-                | Field::StorageTotalQuota
-                | Field::StorageMemberQuota
-                | Field::StorageAlertPercent
-                | Field::CleanupDays
-                | Field::ProfileNickname
-                | Field::ProfileTagline
-                | Field::ProfileLink,
-                _,
-                _,
-            ) => None,
-        }
-    }
-}
-
-/// Admin menu field.
-fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
-    match field {
-        Field::NewCategory => Some(&admin.new_category),
-        Field::NewChannel => Some(&admin.new_channel),
-        Field::Rename => admin.rename.as_ref(),
-        Field::ServerName => Some(&admin.server_name),
-        Field::ServerPassword => Some(&admin.server_password),
-        Field::BanDuration => admin.ban.as_ref().and_then(|ban| ban.custom.as_ref()),
-        Field::GifName => admin.gifs.as_ref().and_then(|gifs| gifs.rename.as_ref()),
-        Field::StorageMaxFile
-        | Field::StorageTotalQuota
-        | Field::StorageMemberQuota
-        | Field::StorageAlertPercent
-        | Field::CleanupDays => admin
-            .storage
-            .as_ref()
-            .and_then(|storage| storage.field(field)),
-        Field::Host
-        | Field::Port
-        | Field::Nickname
-        | Field::Password
-        | Field::PromptPassword
-        | Field::Composer
-        | Field::IdentityPath
-        | Field::AdminToken
-        | Field::FolderName
-        | Field::EmojiSearch
-        | Field::Search
-        | Field::ProfileNickname
-        | Field::ProfileTagline
-        | Field::ProfileLink => None,
     }
 }
 
