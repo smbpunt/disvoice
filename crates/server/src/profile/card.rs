@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId};
 
-use super::{parts, store};
+use super::{AvatarReader, parts, store};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::parts_for;
@@ -12,19 +12,21 @@ use crate::rights::parts_for;
 /// user is `not_found`. A banned member keeps their profile. The status is
 /// the one the registry shows the caller: `null` for an offline member, and
 /// for an invisible one outside voice, whoever asks but themselves (F286).
-/// A disabled part reads empty, except for an admin (F312).
+/// A disabled part reads empty, except for an admin (F312); the picture is
+/// always given (F303).
 pub(super) async fn fetch(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    let (stored, details) = context
+    let (stored, details, avatar) = context
         .database
         .call(move |db| {
             let stored = store::read_profile(db, target)?;
             let details = parts::read_parts(db, target)?;
-            Ok::<_, store::ProfileError>((stored, details))
+            let avatar = db.avatar_of(target)?;
+            Ok::<_, store::ProfileError>((stored, details, avatar))
         })
         .await
         .map_err(internal)??;
@@ -42,8 +44,8 @@ pub(super) async fn fetch(
         status: status.map_err(internal)?,
         tagline,
         links,
-        // Provisional (T102): pictures come with T108.
-        avatar: None,
+        // Given even while pictures are disabled: the client ignores it then.
+        avatar,
         member_since: stored.member_since,
         message_count: stored.message_count,
     };

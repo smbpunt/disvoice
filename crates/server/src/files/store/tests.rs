@@ -1,9 +1,9 @@
 //! Each scenario runs on both storages: memory and SQLite.
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, FileName, FilePolicy, FileSize,
-    HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize, Position, PublicKey, Role,
-    ThumbnailSize, UploadContent,
+    BeginUpload, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, ErrorCode, FileName,
+    FilePolicy, FileSize, HistoryMode, ImageFormat, MAX_PENDING_UPLOADS, Nickname, PixelSize,
+    Position, PublicKey, Role, ThumbnailSize, UploadContent, UploadTarget,
 };
 use sha2::{Digest, Sha256};
 
@@ -13,6 +13,7 @@ use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::{AttachmentWriter, MessageDraft, MessageWriter};
 use crate::layout::{ChannelDraft, ChannelWriter};
 use crate::rights::HistoryFloor;
+use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 

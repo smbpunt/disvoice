@@ -2,19 +2,21 @@
 //! database thread. The traits are defined here, on the consumer side; who
 //! may do what is decided by `rights`.
 
+mod begin;
+
 use disvoice_protocol::{
-    BeginUpload, ChannelId, ErrorCode, FileId, FilePolicy, GifLibraryState, MessageId, Timestamp,
-    UPLOAD_TTL_SECS, UploadId, UploadSpec, UploadTarget, UserId,
+    ChannelId, FileId, FilePolicy, MessageId, Timestamp, UploadId, UploadSpec, UserId,
 };
 
+#[cfg(test)]
+use begin::BeginError;
+pub(crate) use begin::begin;
+
 use super::blob::BlobHash;
-use super::quota::{self, Asked, LimitRefusal, Usage};
 use super::signature::Signature;
 use crate::chat::ChannelLookup;
-use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
-use crate::rights::{self, Denied, SessionKey, Viewer};
-use crate::server_info::SettingsStore;
+use crate::rights::{self, SessionKey, Viewer};
 use crate::storage::StoreError;
 
 /// Part of an upload or of a file: the file itself, or the thumbnail of an
@@ -34,6 +36,8 @@ pub(crate) enum Destination {
     Channel(ChannelId),
     /// The GIF library, by `import_gif` (F251).
     GifLibrary,
+    /// The profile picture of its sender, by `set_avatar` (F298).
+    Avatar,
 }
 
 /// Upload to record.
@@ -145,9 +149,12 @@ pub(crate) trait UsageReader {
     /// Bytes on the disk, plus the parts still to receive of the pending
     /// uploads.
     fn server_usage(&self) -> Result<u64, StoreError>;
-    /// Size of the files of the messages of `user`, plus the files of their
-    /// pending uploads, all sessions included.
+    /// Size of the files of the messages of `user`, of their profile
+    /// picture, and of their pending uploads for a channel or a picture, all
+    /// sessions included (F259, F299).
     fn member_usage(&self, user: UserId) -> Result<u64, StoreError>;
+    /// Size of the profile picture of `user`; 0 without one.
+    fn avatar_bytes(&self, user: UserId) -> Result<u64, StoreError>;
 }
 
 /// Contents known to the database.
@@ -178,117 +185,6 @@ pub(crate) trait FileReader {
     fn file_policy(&self, channel: ChannelId) -> Result<Option<FilePolicy>, StoreError>;
     /// File by identifier.
     fn stored_file(&self, id: FileId) -> Result<Option<StoredBlob>, StoreError>;
-}
-
-/// Refused `begin_upload`.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum BeginError {
-    /// Unknown or invisible channel.
-    #[error("channel not found")]
-    NotFound,
-    /// Upload for the library refused (rights, library disabled, not a
-    /// GIF).
-    #[error(transparent)]
-    Library(#[from] LibraryRefusal),
-    /// Rights refusal (`files_not_allowed`, guest).
-    #[error(transparent)]
-    Denied(#[from] Denied),
-    /// Size or number of uploads.
-    #[error("limit reached: {0:?}")]
-    Limit(LimitRefusal),
-    /// Profile picture: not served yet (T108).
-    #[error("profile pictures are not served yet")]
-    AvatarNotServed,
-    /// Storage error.
-    #[error(transparent)]
-    Store(#[from] StoreError),
-}
-
-impl From<BeginError> for ErrorCode {
-    fn from(error: BeginError) -> Self {
-        match error {
-            BeginError::NotFound => ErrorCode::NotFound,
-            BeginError::Library(refusal) => refusal.into(),
-            BeginError::Denied(denied) => denied.into(),
-            BeginError::Limit(refusal) => refusal.into(),
-            BeginError::AvatarNotServed => ErrorCode::InvalidState,
-            BeginError::Store(error) => crate::net::internal(error),
-        }
-    }
-}
-
-/// `begin_upload` (F233, F251, F259): in one transaction, checks in this
-/// order the right to send files in the channel (or to import into the GIF
-/// library), the size, the number of uploads of the session and the quotas,
-/// then reserves the upload. The pending uploads count in the quotas: two
-/// uploads asked at once never both pass under a quota that accepts only
-/// one. An upload for the library is not in the member quota (F253).
-pub(crate) fn begin<S>(
-    store: &mut S,
-    (owner, viewer): (SessionKey, Viewer),
-    request: BeginUpload,
-    now: Timestamp,
-) -> Result<UploadId, BeginError>
-where
-    S: ChannelLookup
-        + FileReader
-        + UploadReader
-        + UploadWriter
-        + UsageReader
-        + SettingsStore
-        + Atomic,
-{
-    store.atomically(|store| {
-        let settings = store.server_settings()?;
-        let (target, file) = request.into_parts();
-        let destination = destination(store, viewer, target, &file, settings.gif_library)?;
-        let asked = Asked {
-            size: file.size,
-            thumbnail: file.content.thumbnail_size().map_or(0, |t| t.get()),
-            pending: store.pending_count(owner)?,
-            member_bound: rights::bound_by_member_quota(viewer.role),
-        };
-        let usage = Usage {
-            server: store.server_usage()?,
-            member: store.member_usage(owner.user)?,
-        };
-        quota::check(asked, settings.limits, usage).map_err(BeginError::Limit)?;
-        let lifetime = i64::try_from(UPLOAD_TTL_SECS * 1000).unwrap_or(i64::MAX);
-        let draft = UploadDraft {
-            owner,
-            destination,
-            spec: file,
-            expires_at: Timestamp(now.0.saturating_add(lifetime)),
-        };
-        Ok(store.insert_upload(&draft)?)
-    })
-}
-
-/// Where `viewer` may send the upload of `file`: a channel where they
-/// may send files (F236), or the library if they manage it, it is enabled
-/// and the file is announced as a GIF (F251).
-fn destination<S: ChannelLookup + FileReader>(
-    store: &S,
-    viewer: Viewer,
-    target: UploadTarget,
-    file: &UploadSpec,
-    library: GifLibraryState,
-) -> Result<Destination, BeginError> {
-    match target {
-        UploadTarget::Channel { channel_id } => {
-            let policy = store
-                .channel_policy(channel_id)?
-                .ok_or(BeginError::NotFound)?;
-            let files = store.file_policy(channel_id)?.ok_or(BeginError::NotFound)?;
-            rights::authorize_files(viewer, channel_id, policy, files)?;
-            Ok(Destination::Channel(channel_id))
-        }
-        UploadTarget::GifLibrary => {
-            crate::gifs::admit_import(viewer.role, library, &file.content)?;
-            Ok(Destination::GifLibrary)
-        }
-        UploadTarget::Avatar => Err(BeginError::AvatarNotServed),
-    }
 }
 
 /// Why a part cannot be received.

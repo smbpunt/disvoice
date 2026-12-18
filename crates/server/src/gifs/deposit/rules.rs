@@ -11,7 +11,7 @@ use disvoice_protocol::{FileSize, GifLibraryState, GifName, StorageLimits};
 
 use super::super::intake::{named, stem};
 use super::super::rules::require_enabled;
-use crate::files::{BlobHash, LimitRefusal, SIGNATURE_BYTES, check_library};
+use crate::files::{BlobHash, GIF_SIGNATURE_BYTES, LimitRefusal, check_library};
 
 /// A regular file found in the folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -203,13 +203,15 @@ pub(crate) fn admissible(
     (size, thumbnail): (u64, u64),
 ) -> Result<(), Refusal> {
     require_enabled(state).map_err(|_| Refusal::Blocked(Blocked::Disabled))?;
-    if size < SIGNATURE_BYTES as u64 {
+    if size < GIF_SIGNATURE_BYTES as u64 {
         return Err(Refusal::NotAGif);
     }
     let max = limits.max_file_bytes.get();
     let size = FileSize::new(size).map_err(|_| Refusal::TooLarge(max))?;
     check_library((size, thumbnail), limits, server).map_err(|refusal| match refusal {
         LimitRefusal::TooLarge(max) => Refusal::TooLarge(max.get()),
+        // Never: an import is held to the maximum size of a file.
+        LimitRefusal::AvatarTooLarge => Refusal::TooLarge(max),
         LimitRefusal::Quota(_) => Refusal::Blocked(Blocked::QuotaFull),
         // Never: an import has no pending upload.
         LimitRefusal::TooManyUploads => Refusal::Blocked(Blocked::QuotaFull),

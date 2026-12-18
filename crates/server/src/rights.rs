@@ -25,7 +25,8 @@ pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_uploa
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
 pub(crate) use profile::{
-    PartDisabled, authorize_profile_change, authorize_profile_moderation, parts_for, require_part,
+    PartDisabled, ProfileRefusal, authorize_avatar_removal, authorize_profile_change,
+    authorize_profile_moderation, can_read_avatars, parts_for, require_part,
 };
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
@@ -143,7 +144,8 @@ pub(crate) enum Action {
     ManageGifs,
     /// Change a profile: one's own, or the nickname of another (F278, F283).
     EditProfile(Ownership),
-    /// Remove the tagline or a link of a member, oneself included (F296).
+    /// Remove the tagline or a link of a member, oneself included, or the
+    /// picture of another (F296, F302).
     ModerateProfile,
 }
 

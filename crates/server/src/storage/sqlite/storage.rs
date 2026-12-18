@@ -5,7 +5,7 @@ use disvoice_protocol::{
     ChannelStorage, FileName, FileSize, LARGEST_FILES, MAX_STORAGE_CHANNELS, Nickname, StoredFile,
     Timestamp, UserId,
 };
-use rusqlite::{Row, named_params};
+use rusqlite::{OptionalExtension, Row, named_params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
@@ -141,15 +141,41 @@ impl UsageReader for SqliteStore {
             "SELECT (SELECT COALESCE(SUM(a.size), 0) FROM attachments a
                      JOIN messages m ON m.id = a.message_id WHERE m.author_id = ?1)
                   + (SELECT COALESCE(SUM(size), 0) FROM uploads
-                     WHERE user_id = ?1 AND channel_id IS NOT NULL)",
+                     WHERE user_id = ?1 AND target IN ('channel', 'avatar'))
+                  + (SELECT COALESCE(avatar_size, 0) FROM users WHERE id = ?1)",
             [id_to_sql(user)?],
             |row| row.get(0),
         )?;
         bytes(sum)
     }
+
+    fn avatar_bytes(&self, user: UserId) -> Result<u64, StoreError> {
+        let size: Option<i64> = self
+            .connection
+            .query_row(
+                "SELECT avatar_size FROM users WHERE id = ?1",
+                [id_to_sql(user)?],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        bytes(size.unwrap_or(0))
+    }
 }
 
 impl SqliteStore {
+    /// Bytes of the contents held by profile pictures, each content once
+    /// (F255, F299).
+    fn avatars_bytes(&self) -> Result<u64, StoreError> {
+        let sum: i64 = self.connection.query_row(
+            "SELECT COALESCE(SUM(size), 0) FROM blobs
+             WHERE hash IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)",
+            [],
+            |row| row.get(0),
+        )?;
+        bytes(sum)
+    }
+
     fn heaviest_channels(&self) -> Result<Vec<ChannelStorage>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT c.id, COUNT(DISTINCT m.id), COUNT(a.id), COALESCE(SUM(a.size), 0)
@@ -223,6 +249,7 @@ impl StorageReader for SqliteStore {
             database_bytes: bytes(database)?,
             files_bytes: self.stored_bytes()?,
             gif_library_bytes: self.library_bytes()?,
+            avatars_bytes: self.avatars_bytes()?,
             channels: self.heaviest_channels()?,
             largest: self.largest_files()?,
         })

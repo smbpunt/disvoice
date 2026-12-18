@@ -1,19 +1,13 @@
-//! Uploads, contents and files of the messages (migration 0009). The
-//! references of each content are counted by triggers.
+//! Contents and files of the messages (migrations 0009, 0016). The
+//! references of each content are counted by triggers; the uploads are in
+//! `uploads`.
 
-use disvoice_protocol::{
-    ChannelId, FileId, FileName, FilePolicy, FileSize, ImageFormat, MessageId, PixelSize,
-    ThumbnailSize, Timestamp, UploadContent, UploadId, UploadSpec,
-};
-use rusqlite::{OptionalExtension, Row, params, params_from_iter};
+use disvoice_protocol::{ChannelId, FileId, FilePolicy, ImageFormat, MessageId, UploadId};
+use rusqlite::{OptionalExtension, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
 use crate::chat::{AttachmentWriter, Contents, StoredGif};
-use crate::files::{
-    BlobHash, BlobIndex, Destination, FileReader, Part, PendingUpload, Signature, StoredBlob,
-    UploadDraft, UploadFilter, UploadReader, UploadWriter,
-};
-use crate::rights::SessionKey;
+use crate::files::{BlobHash, BlobIndex, FileReader, StoredBlob};
 use crate::storage::StoreError;
 
 /// Format of an image as written in the columns `format`.
@@ -26,7 +20,7 @@ pub(super) fn format_to_sql(format: ImageFormat) -> &'static str {
     }
 }
 
-fn format_from_sql(text: &str) -> Result<ImageFormat, StoreError> {
+pub(super) fn format_from_sql(text: &str) -> Result<ImageFormat, StoreError> {
     match text {
         "png" => Ok(ImageFormat::Png),
         "jpeg" => Ok(ImageFormat::Jpeg),
@@ -58,11 +52,11 @@ pub(super) fn files_from_sql(text: &str) -> Result<FilePolicy, StoreError> {
     }
 }
 
-fn hash_from_sql(text: &str) -> Result<BlobHash, StoreError> {
+pub(super) fn hash_from_sql(text: &str) -> Result<BlobHash, StoreError> {
     BlobHash::parse(text).ok_or_else(|| StoreError::Corrupt(format!("invalid hash: {text}")))
 }
 
-fn optional_hash(text: Option<String>) -> Result<Option<BlobHash>, StoreError> {
+pub(super) fn optional_hash(text: Option<String>) -> Result<Option<BlobHash>, StoreError> {
     text.as_deref().map(hash_from_sql).transpose()
 }
 
@@ -73,205 +67,12 @@ fn hashes(connection: &rusqlite::Connection, sql: &str) -> Result<Vec<BlobHash>,
     rows.map(|hash| hash_from_sql(&hash?)).collect()
 }
 
-fn count_to_sql(value: u64) -> Result<i64, StoreError> {
+pub(super) fn count_to_sql(value: u64) -> Result<i64, StoreError> {
     decode(i64::try_from(value))
 }
 
-const UPLOAD_COLUMNS: &str = "SELECT id, user_id, session, expires_at, channel_id, name, size,
-     format, width, height, thumbnail_size, file_hash, thumbnail_hash, file_gif FROM uploads";
-
-/// Upload row: identifiers and end of life, then the destination and the
-/// announced file, then the contents and the signature.
-type UploadRow = (
-    [i64; 4],
-    (Option<i64>, String, i64, Option<String>),
-    [Option<i64>; 3],
-    ([Option<String>; 2], bool),
-);
-
-fn read_upload(row: &Row<'_>) -> rusqlite::Result<UploadRow> {
-    Ok((
-        [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?],
-        (row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?),
-        [row.get(8)?, row.get(9)?, row.get(10)?],
-        ([row.get(11)?, row.get(12)?], row.get(13)?),
-    ))
-}
-
-/// Destination of an upload as written in `uploads.channel_id`.
-fn destination_to_sql(destination: Destination) -> Result<Option<i64>, StoreError> {
-    match destination {
-        Destination::Channel(channel) => Ok(Some(id_to_sql(channel)?)),
-        Destination::GifLibrary => Ok(None),
-    }
-}
-
-fn destination_from_sql(channel: Option<i64>) -> Result<Destination, StoreError> {
-    match channel {
-        Some(channel) => Ok(Destination::Channel(id_from_sql(channel)?)),
-        None => Ok(Destination::GifLibrary),
-    }
-}
-
-fn signature_from_sql(gif: bool) -> Signature {
-    if gif {
-        Signature::Gif
-    } else {
-        Signature::Other
-    }
-}
-
-fn unsigned(value: i64) -> Result<u64, StoreError> {
+pub(super) fn unsigned(value: i64) -> Result<u64, StoreError> {
     decode(u64::try_from(value))
-}
-
-fn content_from_sql(
-    format: Option<String>,
-    [width, height, thumbnail]: [Option<i64>; 3],
-) -> Result<UploadContent, StoreError> {
-    match (format, width, height, thumbnail) {
-        (None, None, None, None) => Ok(UploadContent::File),
-        (Some(format), Some(width), Some(height), Some(thumbnail)) => Ok(UploadContent::Image {
-            format: format_from_sql(&format)?,
-            width: decode(PixelSize::new(unsigned(width)?))?,
-            height: decode(PixelSize::new(unsigned(height)?))?,
-            thumbnail_size: decode(ThumbnailSize::new(unsigned(thumbnail)?))?,
-        }),
-        _ => Err(StoreError::Corrupt("inconsistent upload kind".into())),
-    }
-}
-
-fn upload_from_row(row: UploadRow) -> Result<PendingUpload, StoreError> {
-    let (
-        [id, user, session, expires_at],
-        (channel, name, size, format),
-        dimensions,
-        ([file, thumbnail], gif),
-    ) = row;
-    Ok(PendingUpload {
-        id: id_from_sql(id)?,
-        owner: SessionKey {
-            user: id_from_sql(user)?,
-            serial: unsigned(session)?,
-        },
-        destination: destination_from_sql(channel)?,
-        spec: UploadSpec {
-            name: decode(FileName::new(name))?,
-            size: decode(FileSize::new(unsigned(size)?))?,
-            content: content_from_sql(format, dimensions)?,
-        },
-        file: optional_hash(file)?,
-        signature: signature_from_sql(gif),
-        thumbnail: optional_hash(thumbnail)?,
-        expires_at: Timestamp(expires_at),
-    })
-}
-
-impl UploadReader for SqliteStore {
-    fn upload(&self, id: UploadId) -> Result<Option<PendingUpload>, StoreError> {
-        let sql = format!("{UPLOAD_COLUMNS} WHERE id = ?1");
-        let row = self
-            .connection
-            .query_row(&sql, [id_to_sql(id)?], read_upload)
-            .optional()?;
-        row.map(upload_from_row).transpose()
-    }
-
-    fn pending_count(&self, owner: SessionKey) -> Result<usize, StoreError> {
-        let count: i64 = self.connection.query_row(
-            "SELECT COUNT(*) FROM uploads WHERE user_id = ?1 AND session = ?2",
-            params![id_to_sql(owner.user)?, count_to_sql(owner.serial)?],
-            |row| row.get(0),
-        )?;
-        decode(usize::try_from(count))
-    }
-}
-
-impl UploadWriter for SqliteStore {
-    fn insert_upload(&mut self, draft: &UploadDraft) -> Result<UploadId, StoreError> {
-        let (format, width, height, thumbnail) = match draft.spec.content {
-            UploadContent::File => (None, None, None, None),
-            UploadContent::Image {
-                format,
-                width,
-                height,
-                thumbnail_size,
-            } => (
-                Some(format_to_sql(format)),
-                Some(count_to_sql(width.get())?),
-                Some(count_to_sql(height.get())?),
-                Some(count_to_sql(thumbnail_size.get())?),
-            ),
-            UploadContent::Avatar { format, side } => (
-                Some(format_to_sql(format.into())),
-                Some(count_to_sql(side.get())?),
-                Some(count_to_sql(side.get())?),
-                None,
-            ),
-        };
-        self.connection.execute(
-            "INSERT INTO uploads (user_id, session, channel_id, name, size, format, width,
-                                  height, thumbnail_size, expires_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![
-                id_to_sql(draft.owner.user)?,
-                count_to_sql(draft.owner.serial)?,
-                destination_to_sql(draft.destination)?,
-                draft.spec.name.as_str(),
-                count_to_sql(draft.spec.size.get())?,
-                format,
-                width,
-                height,
-                thumbnail,
-                draft.expires_at.0
-            ],
-        )?;
-        id_from_sql(self.connection.last_insert_rowid())
-    }
-
-    fn record_part(
-        &mut self,
-        id: UploadId,
-        part: Part,
-        (hash, size): (&BlobHash, u64),
-        signature: Signature,
-    ) -> Result<(), StoreError> {
-        let transaction = self.connection.savepoint()?;
-        transaction.execute(
-            "INSERT INTO blobs (hash, size) VALUES (?1, ?2) ON CONFLICT (hash) DO NOTHING",
-            params![hash.as_str(), count_to_sql(size)?],
-        )?;
-        let id = id_to_sql(id)?;
-        match part {
-            Part::File => transaction.execute(
-                "UPDATE uploads SET file_hash = ?2, file_gif = ?3
-                 WHERE id = ?1 AND file_hash IS NULL",
-                params![id, hash.as_str(), signature == Signature::Gif],
-            )?,
-            Part::Thumbnail => transaction.execute(
-                "UPDATE uploads SET thumbnail_hash = ?2 WHERE id = ?1 AND thumbnail_hash IS NULL",
-                params![id, hash.as_str()],
-            )?,
-        };
-        transaction.commit()?;
-        Ok(())
-    }
-
-    fn remove_uploads(&mut self, which: UploadFilter) -> Result<Vec<UploadId>, StoreError> {
-        let (condition, values) = match which {
-            UploadFilter::One(id) => ("id = ?1", vec![id_to_sql(id)?]),
-            UploadFilter::Session(owner) => (
-                "user_id = ?1 AND session = ?2",
-                vec![id_to_sql(owner.user)?, count_to_sql(owner.serial)?],
-            ),
-            UploadFilter::ExpiredAt(now) => ("expires_at <= ?1", vec![now.0]),
-            UploadFilter::All => ("1", Vec::new()),
-        };
-        let sql = format!("DELETE FROM uploads WHERE {condition} RETURNING id");
-        let mut statement = self.connection.prepare_cached(&sql)?;
-        let rows = statement.query_map(params_from_iter(values), |row| row.get::<_, i64>(0))?;
-        rows.map(|id| id_from_sql(id?)).collect()
-    }
 }
 
 impl BlobIndex for SqliteStore {

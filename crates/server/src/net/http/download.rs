@@ -1,14 +1,16 @@
 //! `GET /files/<id>[/thumbnail]` (F232): the right to read the message of
 //! the file is read again at each request, then the file goes out in chunks
 //! of 64 KiB. `GET /gifs/<id>[/thumbnail]` (F250): a GIF of the library,
-//! while the library is enabled, served the same way. A watcher cuts the connection when the session closes or when
+//! while the library is enabled, served the same way; `GET /avatars/<id>`
+//! (F303): a profile picture, while pictures are enabled. A watcher cuts
+//! the connection when the session closes or when
 //! no chunk went out for the idle delay: hyper stops asking for chunks when
 //! the client does not read, so the body alone cannot notice either.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, FileId, GifId};
+use disvoice_protocol::{AvatarId, ErrorCode, FileId, GifId};
 use futures_util::{Stream, stream};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::Response;
@@ -22,6 +24,7 @@ use super::target::Refusal;
 use crate::files::{BlobHash, BlobStore, Part, readable_file};
 use crate::gifs::{library_state, pick, require_enabled};
 use crate::net::Context;
+use crate::profile::readable_avatar;
 
 /// Size of a chunk read from the disk (T76).
 const CHUNK_BYTES: usize = 64 * 1024;
@@ -70,6 +73,27 @@ pub(crate) async fn gif(
     let hash = match part {
         Part::File => content.file,
         Part::Thumbnail => content.thumbnail,
+    };
+    serve(context, grant, hash, cut).await
+}
+
+/// Serves profile picture `id` to any connected session (F303); `404` for
+/// an identifier unknown, replaced or removed, and for any picture while
+/// pictures are disabled (F312).
+pub(crate) async fn avatar(
+    context: &Context,
+    grant: Grant,
+    id: AvatarId,
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
+    let found = context
+        .database
+        .call(move |store| readable_avatar(store, &id))
+        .await
+        .map_err(std::io::Error::other)?
+        .map_err(std::io::Error::other)?;
+    let Some(hash) = found else {
+        return Ok(response::refused(Refusal::NotFound));
     };
     serve(context, grant, hash, cut).await
 }

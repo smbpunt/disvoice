@@ -2,7 +2,7 @@
 //! pure logic. The identifiers come from the path, never a name: no disk path
 //! is built from what is received.
 
-use disvoice_protocol::{FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
 
 use crate::files::Part;
 
@@ -55,6 +55,8 @@ pub(crate) enum Target {
     File(FileId, Part),
     /// `GET /gifs/<id>[/thumbnail]` (F250).
     Gif(GifId, Part),
+    /// `GET /avatars/<id>` (F303): a profile picture, without thumbnail.
+    Avatar(AvatarId),
 }
 
 /// Strictly positive identifier written in decimal digits, without sign nor
@@ -112,6 +114,14 @@ pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
             return Err(Refusal::MethodNotAllowed);
         }
         return Ok(Target::Gif(id, part));
+    }
+    if let Some(rest) = path.strip_prefix("/avatars/") {
+        // An opaque identifier: its alphabet holds no `/`, `.` nor `%`.
+        let id = AvatarId::new(rest).map_err(|_| Refusal::NotFound)?;
+        if method != "GET" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        return Ok(Target::Avatar(id));
     }
     Err(Refusal::NotFound)
 }
@@ -173,6 +183,29 @@ mod tests {
         let long = format!("/gifs/{}", "a".repeat(129));
         assert_eq!(target("GET", &long), Err(Refusal::NotFound));
         assert_eq!(target("PUT", "/gifs/a"), Err(Refusal::MethodNotAllowed));
+    }
+
+    #[test]
+    fn avatar_routes_take_an_opaque_identifier_without_thumbnail() {
+        let avatar = AvatarId::new("0a1b_C-d").unwrap();
+        assert_eq!(
+            target("GET", "/avatars/0a1b_C-d"),
+            Ok(Target::Avatar(avatar))
+        );
+        for path in [
+            "/avatars/",
+            "/avatars/a.b",
+            "/avatars/a%2Fb",
+            "/avatars/../files/1",
+            "/avatars/a/thumbnail",
+            "/avatars/a/",
+            "/avatar/a",
+        ] {
+            assert_eq!(target("GET", path), Err(Refusal::NotFound), "{path}");
+        }
+        let long = format!("/avatars/{}", "a".repeat(129));
+        assert_eq!(target("GET", &long), Err(Refusal::NotFound));
+        assert_eq!(target("PUT", "/avatars/a"), Err(Refusal::MethodNotAllowed));
     }
 
     #[test]

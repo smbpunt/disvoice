@@ -50,6 +50,7 @@ const MIGRATIONS: &[Migration] = &[
         rust_step: Some(mention_spans::span_existing_mentions),
     },
     script(include_str!("../../migrations/0015_profile_parts.sql")),
+    script(include_str!("../../migrations/0016_avatars.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -117,6 +118,9 @@ mod tests_0013;
 
 #[cfg(test)]
 mod tests_0014;
+
+#[cfg(test)]
+mod tests_0016;
 
 #[cfg(test)]
 mod tests {

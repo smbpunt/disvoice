@@ -68,8 +68,8 @@ fn the_library_is_enabled_and_uploads_are_emptied() {
     // An upload for the library has no channel.
     connection
         .execute(
-            "INSERT INTO uploads (user_id, session, channel_id, name, size, expires_at)
-             VALUES (1, 1, NULL, 'b.gif', 3, 99)",
+            "INSERT INTO uploads (user_id, session, target, channel_id, name, size, expires_at)
+             VALUES (1, 1, 'gif_library', NULL, 'b.gif', 3, 99)",
             [],
         )
         .unwrap();

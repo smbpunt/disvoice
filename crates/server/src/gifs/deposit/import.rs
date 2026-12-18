@@ -92,7 +92,7 @@ pub(super) async fn open(path: &Path) -> io::Result<tokio::fs::File> {
     options.open(path).await
 }
 
-/// The six first bytes of `file`, or fewer if it is shorter.
+/// The twelve first bytes of `file`, or fewer if it is shorter.
 async fn signature(file: &mut tokio::fs::File) -> io::Result<Signature> {
     let mut head = [0_u8; SIGNATURE_BYTES];
     let mut len = 0;

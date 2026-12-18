@@ -107,7 +107,12 @@ impl UsageReader for MemoryStore {
             .iter()
             .filter(|upload| upload.owner.user == user)
             .filter(|upload| upload.destination != crate::files::Destination::GifLibrary);
-        Ok(sent + uploads.map(|upload| upload.spec.size.get()).sum::<u64>())
+        let pending: u64 = uploads.map(|upload| upload.spec.size.get()).sum();
+        Ok(sent + pending + self.avatar_size(user))
+    }
+
+    fn avatar_bytes(&self, user: UserId) -> Result<u64, StoreError> {
+        Ok(self.avatar_size(user))
     }
 }
 
@@ -152,6 +157,7 @@ impl StorageReader for MemoryStore {
             database_bytes: 0,
             files_bytes: self.stored_bytes()?,
             gif_library_bytes: self.library_bytes(),
+            avatars_bytes: self.avatars_bytes(),
             channels,
             largest,
         })

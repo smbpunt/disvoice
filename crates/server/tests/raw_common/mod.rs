@@ -165,6 +165,8 @@ impl Raw {
 /// pinning: only the test server answers.
 pub async fn tls(server: SocketAddr) -> TlsStream<TcpStream> {
     let tcp = TcpStream::connect(server).await.expect("TCP connection");
+    // Without it, a small request may wait for the delayed ack of Linux.
+    tcp.set_nodelay(true).expect("TCP_NODELAY");
     let provider = rustls::crypto::ring::default_provider();
     let verifier = AnyCertificate(provider.signature_verification_algorithms);
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))

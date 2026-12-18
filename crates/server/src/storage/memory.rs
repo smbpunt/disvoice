@@ -1,5 +1,6 @@
 //! In-memory storage, to test the logic without SQLite.
 
+mod avatars;
 mod chat;
 mod files;
 mod gifs;
@@ -51,6 +52,10 @@ pub(crate) struct MemoryStore {
     files: files::MemoryFiles,
     /// Tagline and links of each user who set them.
     profiles: HashMap<UserId, profile::Parts>,
+    /// Picture of each user who has one.
+    avatars: HashMap<UserId, avatars::StoredAvatar>,
+    /// Pictures given so far, to draw a new identifier.
+    avatars_drawn: u64,
 }
 
 impl MemoryStore {

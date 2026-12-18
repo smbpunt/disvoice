@@ -10,21 +10,22 @@ use disvoice_protocol::{
 use super::{OnlineSession, Roster};
 use crate::rights::Ownership;
 
-/// Number of a nickname read or written, increasing in the order of the
-/// database: two renames of one user, or a rename during their login, are
-/// applied in that order whatever the order they reach the registry in.
+/// Number of a nickname or a profile picture read or written, increasing in
+/// the order of the database: two renames of one user, or a rename during
+/// their login, are applied in that order whatever the order they reach the
+/// registry in; the same for pictures.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct NicknameRevision(u64);
+pub(crate) struct ProfileRevision(u64);
 
-/// Dispenser of nickname numbers, to be called on the database thread
+/// Dispenser of profile numbers, to be called on the database thread
 /// right after the read or the write.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct NicknameRevisions(Arc<AtomicU64>);
+pub(crate) struct ProfileRevisions(Arc<AtomicU64>);
 
-impl NicknameRevisions {
+impl ProfileRevisions {
     /// Next number (the first is 1).
-    pub(crate) fn next(&self) -> NicknameRevision {
-        NicknameRevision(self.0.fetch_add(1, Ordering::SeqCst) + 1)
+    pub(crate) fn next(&self) -> ProfileRevision {
+        ProfileRevision(self.0.fetch_add(1, Ordering::SeqCst) + 1)
     }
 }
 
@@ -38,7 +39,7 @@ pub(crate) struct Rename {
     /// Renamed by themselves, or by another (an admin).
     pub(crate) by: Ownership,
     /// Number of the write.
-    pub(crate) revision: NicknameRevision,
+    pub(crate) revision: ProfileRevision,
 }
 
 impl Roster {
@@ -100,7 +101,7 @@ impl Roster {
 }
 
 /// The session takes `nickname` if it was written after the one it holds.
-fn catch_up(session: &mut OnlineSession, revision: NicknameRevision, nickname: &Nickname) {
+fn catch_up(session: &mut OnlineSession, revision: ProfileRevision, nickname: &Nickname) {
     if revision > session.nickname_revision {
         session.user.nickname = nickname.clone();
         session.nickname_revision = revision;
@@ -155,7 +156,7 @@ mod tests {
             user_id: user(id),
             nickname: Nickname::new(nickname).unwrap(),
             by,
-            revision: NicknameRevision(revision),
+            revision: ProfileRevision(revision),
         }
     }
 
@@ -216,11 +217,11 @@ mod tests {
         let (mut roster, _queues) = roster();
         roster.rename(rename(3, "carole", Ownership::Others, 5));
         let mut late = session(3);
-        late.nickname_revision = NicknameRevision(4);
+        late.nickname_revision = ProfileRevision(4);
         roster.catch_up_nickname(&mut late);
         assert_eq!(late.user.nickname.as_str(), "carole");
         let mut fresh = session(3);
-        fresh.nickname_revision = NicknameRevision(6);
+        fresh.nickname_revision = ProfileRevision(6);
         roster.catch_up_nickname(&mut fresh);
         assert_eq!(fresh.user.nickname.as_str(), "user3");
     }

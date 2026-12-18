@@ -1,5 +1,6 @@
 //! SQLite implementation of the storage traits.
 
+mod avatars;
 mod chat;
 mod files;
 mod gifs;
@@ -14,6 +15,7 @@ mod reactions;
 mod search;
 mod settings;
 mod storage;
+mod uploads;
 mod users;
 
 use std::path::Path;

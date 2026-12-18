@@ -197,5 +197,9 @@ async fn handle(
             let cut = Arc::clone(&connection.cut);
             download::gif(context, grant, (id, part), cut).await
         }
+        Target::Avatar(id) => {
+            let cut = Arc::clone(&connection.cut);
+            download::avatar(context, grant, id, cut).await
+        }
     }
 }

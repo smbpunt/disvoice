@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::ErrorCode;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot};
 
 use super::session;
@@ -42,6 +42,7 @@ pub(crate) async fn run(
             _ = expiry.tick() => spawn_expiry(&context),
             accepted = listener.accept() => match accepted {
                 Ok((tcp, address)) => {
+                    without_delay(&tcp);
                     let ip = address.ip();
                     let refusal = match limiter.check(ip, context.clock.now()) {
                         Ok(()) => None,
@@ -68,6 +69,15 @@ pub(crate) async fn run(
     }
 }
 
+/// Sends each write at once (`TCP_NODELAY`): with Nagle's algorithm, a
+/// small answer written after another waits for the delayed ack of the
+/// client (40 ms on Linux). A failure only costs latency: logged.
+fn without_delay(tcp: &TcpStream) {
+    if let Err(error) = tcp.set_nodelay(true) {
+        tracing::warn!("TCP_NODELAY not set: {error}");
+    }
+}
+
 /// Erases the abandoned uploads, in the background.
 fn spawn_expiry(context: &Arc<Context>) {
     let context = Arc::clone(context);
@@ -89,5 +99,23 @@ fn record_attempt(limiter: &mut AttemptLimiter, event: AttemptEvent, context: &C
         }
         AttemptEvent::Forgive { ip } => limiter.forgive(ip),
         AttemptEvent::Fail { ip } => limiter.record_failure(ip, context.clock.now()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_accepted_connection_sends_without_delay() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let client = tokio::net::TcpStream::connect(address);
+        let (accepted, client) = tokio::join!(listener.accept(), client);
+        let (tcp, _) = accepted.unwrap();
+        assert!(!tcp.nodelay().unwrap(), "off by default");
+        without_delay(&tcp);
+        assert!(tcp.nodelay().unwrap());
+        drop(client);
     }
 }

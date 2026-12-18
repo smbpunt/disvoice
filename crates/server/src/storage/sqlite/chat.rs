@@ -6,8 +6,8 @@ mod mentions;
 pub(in crate::storage) use mentions::insert_spans;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Role, Timestamp,
-    UnreadCount, UserId,
+    AvatarId, ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Role,
+    Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -26,7 +26,8 @@ use crate::storage::StoreError;
 /// nickname of its author, then its pin, its files (a JSON list, `''`
 /// text for a message of files only), the name of the first file of the
 /// quoted message, and the mention spans of the message and of the quoted
-/// message (JSON lists, with the current nickname of each identity, F281).
+/// message (JSON lists, with the current nickname of each identity, F281),
+/// and the current picture of the author (F300).
 /// A quoted message from another
 /// channel (inconsistent database) is read as absent: it would not be judged
 /// with the policy of its own channel.
@@ -46,7 +47,8 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
          FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = m.id),
      (SELECT json_group_array(json_object('start', s.start, 'length', s.length,
          'user_id', s.user_id, 'nickname', su.nickname) ORDER BY s.rank)
-         FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = q.id)
+         FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = q.id),
+     u.avatar_id
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
@@ -67,6 +69,7 @@ pub(super) struct MessageRow {
     pinned: bool,
     attachments: String,
     spans: String,
+    avatar: Option<String>,
 }
 
 /// Quoted message read from the database: author, current nickname, text,
@@ -104,6 +107,7 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
         pinned: row.get(13)?,
         attachments: row.get(14)?,
         spans: row.get(16)?,
+        avatar: row.get(18)?,
     })
 }
 
@@ -137,8 +141,7 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         channel_id: id_from_sql(row.channel)?,
         author_id: id_from_sql(row.author)?,
         author_nickname: decode(Nickname::new(row.nickname))?,
-        // Provisional (T101): pictures come with T108.
-        author_avatar: None,
+        author_avatar: decode(row.avatar.map(AvatarId::new).transpose())?,
         content: content::message(row.body, &row.attachments, &row.spans)?,
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),

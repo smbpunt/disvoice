@@ -73,8 +73,9 @@ fn references_follow_uploads_attachments_and_cascades() {
     connection
         .execute_batch(&format!(
             "INSERT INTO blobs (hash, size) VALUES ('{a}', 3), ('{b}', 3);
-             INSERT INTO uploads (id, user_id, session, channel_id, name, size, expires_at)
-             VALUES (1, 1, 1, 1, 'a.bin', 3, 0);
+             INSERT INTO uploads (id, user_id, session, target, channel_id, name, size,
+                                  expires_at)
+             VALUES (1, 1, 1, 'channel', 1, 'a.bin', 3, 0);
              UPDATE uploads SET file_hash = '{a}' WHERE id = 1;",
             a = hash('a'),
             b = hash('b')

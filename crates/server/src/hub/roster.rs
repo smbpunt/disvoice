@@ -4,19 +4,21 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser, ServerMessage,
-    UserId,
+    AvatarId, ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser,
+    ServerMessage, UserId,
 };
 use tokio::sync::mpsc;
 
+mod avatar;
 mod files;
 mod presence;
 mod profile;
 mod visibility;
 
+pub(crate) use avatar::{AvatarChange, AvatarUpdate};
 use files::FileAccess;
 pub(crate) use files::FileSession;
-pub(crate) use profile::{NicknameRevision, NicknameRevisions, Rename};
+pub(crate) use profile::{ProfileRevision, ProfileRevisions, Rename};
 use visibility::{Presence, Watcher};
 
 use super::chat::ChatEvent;
@@ -44,7 +46,9 @@ pub(crate) struct OnlineSession {
     /// Reserved channel where an admin moved them (F110).
     pub(crate) guest: Option<ChannelId>,
     /// When the nickname of `user` was read from the database.
-    pub(crate) nickname_revision: NicknameRevision,
+    pub(crate) nickname_revision: ProfileRevision,
+    /// When the picture of `user` was read from the database.
+    pub(crate) avatar_revision: ProfileRevision,
 }
 
 impl OnlineSession {
@@ -54,7 +58,8 @@ impl OnlineSession {
             user,
             history_floor,
             guest: None,
-            nickname_revision: NicknameRevision::default(),
+            nickname_revision: ProfileRevision::default(),
+            avatar_revision: ProfileRevision::default(),
         }
     }
 
@@ -119,7 +124,9 @@ pub(crate) struct Roster {
     /// Last number of members broadcast (F314).
     members: Option<MemberCount>,
     /// Last rename applied to each user, connected or not (F278).
-    renames: HashMap<UserId, (NicknameRevision, Nickname)>,
+    renames: HashMap<UserId, (ProfileRevision, Nickname)>,
+    /// Last picture applied to each user, connected or not (F298).
+    avatars: HashMap<UserId, (ProfileRevision, Option<AvatarId>)>,
 }
 
 impl Roster {
@@ -132,6 +139,7 @@ impl Roster {
             layout: layout.clone(),
             members: None,
             renames: HashMap::new(),
+            avatars: HashMap::new(),
         }
     }
 

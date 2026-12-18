@@ -1,9 +1,10 @@
-//! Profile of a member (F277 to F296, F307, F312, F314): nickname changed
+//! Profile of a member (F277 to F303, F307, F312, F314): nickname changed
 //! by the member or by an admin, status of the session, tagline and links,
-//! reading of a profile, number of members. The rights are decided by
+//! picture, reading of a profile, number of members. The rights are decided by
 //! `rights`, who sees whom by the registry; the storage traits are in
 //! `store` and `parts`.
 
+mod avatar;
 mod card;
 mod edit;
 mod nickname;
@@ -12,6 +13,7 @@ mod store;
 
 use disvoice_protocol::{ErrorCode, ProfileRequest, RequestId};
 
+pub(crate) use avatar::{AvatarReader, AvatarWriter, readable_avatar};
 pub(crate) use parts::{ProfileFeaturesWriter, ProfilePartsReader, ProfilePartsWriter};
 pub(crate) use store::{MemberCounter, MemberStats, NicknameWriter};
 
@@ -49,9 +51,7 @@ pub(crate) async fn handle(
         ProfileRequest::RemoveLink { user_id, link } => {
             edit::remove_link(context, caller, user_id, link).await
         }
-        // Provisional (T106): pictures come with T108.
-        ProfileRequest::SetAvatar { .. } | ProfileRequest::RemoveAvatar { .. } => {
-            Err(ErrorCode::InvalidState)
-        }
+        ProfileRequest::SetAvatar { upload_id } => avatar::set(context, caller, upload_id).await,
+        ProfileRequest::RemoveAvatar { user_id } => avatar::remove(context, caller, user_id).await,
     }
 }

@@ -1,14 +1,16 @@
 //! Limits of an upload and shares of the storage, in pure logic. The limits
 //! are checked in the transaction that reserves the upload (F233, F234,
-//! F259): size of the file, number of uploads pending for the session, then
-//! the total quota and the quota of the member. The alert (F260) is the
+//! F259, F299): size of the file (256 KiB for a profile picture), number of
+//! uploads pending for the session, then the total quota and the quota of
+//! the member. The alert (F260) is the
 //! share of the total quota or of the disk in use, from the threshold set
 //! by the admins (F267). The total quota may be set by the environment of
 //! the server, which locks it (F271).
 
 use disvoice_protocol::{
-    AlertPercent, ErrorCode, FileLimits, FileSize, MAX_PENDING_UPLOADS, MaxFileSize, NearLimit,
-    Percent, QuotaBytes, QuotaScope, QuotaSource, StorageAlert, StorageLimits,
+    AlertPercent, AvatarSize, ErrorCode, FileLimits, FileSize, MAX_AVATAR_BYTES,
+    MAX_PENDING_UPLOADS, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaScope, QuotaSource,
+    StorageAlert, StorageLimits,
 };
 
 /// Limits of a server never set: 10 MiB per file, no quota, alert at 80 %
@@ -100,6 +102,8 @@ pub(crate) fn storable_limits(limits: &StorageLimits) -> bool {
 pub(crate) enum LimitRefusal {
     /// The file is above the maximum size.
     TooLarge(MaxFileSize),
+    /// The profile picture is above 256 KiB (F298).
+    AvatarTooLarge,
     /// The session already has `MAX_PENDING_UPLOADS` uploads pending.
     TooManyUploads,
     /// The total quota or the quota of the member would be exceeded.
@@ -110,6 +114,11 @@ impl From<LimitRefusal> for ErrorCode {
     fn from(refusal: LimitRefusal) -> Self {
         match refusal {
             LimitRefusal::TooLarge(max_bytes) => ErrorCode::FileTooLarge { max_bytes },
+            LimitRefusal::AvatarTooLarge => match AvatarSize::new(MAX_AVATAR_BYTES) {
+                Ok(max_bytes) => ErrorCode::AvatarTooLarge { max_bytes },
+                // Never: the bound is the largest value of its own type.
+                Err(_) => ErrorCode::Internal,
+            },
             LimitRefusal::TooManyUploads => ErrorCode::TooManyUploads,
             LimitRefusal::Quota(scope) => ErrorCode::StorageQuotaReached { scope },
         }
@@ -122,17 +131,30 @@ pub(crate) struct Usage {
     /// Bytes on the disk (files, thumbnails), plus the parts still to
     /// receive of the pending uploads.
     pub(crate) server: u64,
-    /// Size of the files of the messages of the member, plus their pending
-    /// uploads.
+    /// Size of the files of the messages of the member, of their profile
+    /// picture and of their pending uploads; for a new profile picture, the
+    /// current one is left out, since it is about to be replaced (F299).
     pub(crate) member: u64,
 }
 
-/// Upload asked: its file and thumbnail sizes, the uploads already pending
-/// for its session, and whether its sender is bound by the member quota.
+/// Which maximum size an upload is held to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SizeBound {
+    /// The maximum size of a file, set by the admins (F234).
+    File,
+    /// 256 KiB, for a profile picture (F298).
+    Avatar,
+}
+
+/// Upload asked: its file and thumbnail sizes, the maximum size it is held
+/// to, the uploads already pending for its session, and whether its sender
+/// is bound by the member quota.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Asked {
     /// Size of the file.
     pub(crate) size: FileSize,
+    /// Maximum size it is held to.
+    pub(crate) bound: SizeBound,
     /// Size of its thumbnail; 0 for a file without one.
     pub(crate) thumbnail: u64,
     /// Uploads pending for the session.
@@ -146,8 +168,12 @@ pub(crate) struct Asked {
 /// accepted.
 pub(crate) fn check(asked: Asked, limits: StorageLimits, usage: Usage) -> Result<(), LimitRefusal> {
     let size = asked.size.get();
-    if size > limits.max_file_bytes.get() {
-        return Err(LimitRefusal::TooLarge(limits.max_file_bytes));
+    match asked.bound {
+        SizeBound::File if size > limits.max_file_bytes.get() => {
+            return Err(LimitRefusal::TooLarge(limits.max_file_bytes));
+        }
+        SizeBound::Avatar if size > MAX_AVATAR_BYTES => return Err(LimitRefusal::AvatarTooLarge),
+        SizeBound::File | SizeBound::Avatar => {}
     }
     if asked.pending >= MAX_PENDING_UPLOADS {
         return Err(LimitRefusal::TooManyUploads);
@@ -192,6 +218,7 @@ pub(crate) fn check_library(
 ) -> Result<(), LimitRefusal> {
     let asked = Asked {
         size,
+        bound: SizeBound::File,
         thumbnail,
         pending: 0,
         member_bound: false,

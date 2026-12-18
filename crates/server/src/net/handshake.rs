@@ -4,21 +4,26 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser, PROTOCOL_VERSION,
-    PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status, Welcome,
+    AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
+    PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status,
+    Welcome,
 };
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
+
+mod attempts;
 
 use super::transport::{Incoming, Ws, receive_auth, send};
-use super::{AttemptEvent, Context, internal};
+use super::{Context, internal};
 use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
 use crate::auth::signature::verify_challenge;
 use crate::config::MaxUsers;
-use crate::hub::{NicknameRevision, OUTBOX_CAPACITY, OnlineSession, Outbox, Ticket};
+use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, ProfileRevision, Ticket};
+use crate::profile::AvatarReader;
 use crate::random;
 use crate::rights::Viewer;
 use crate::server_info::{ServerSettings, SettingsStore};
+use attempts::{begin_attempt, settle_attempt};
 
 /// Delay given to the client to answer the challenge.
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -54,31 +59,6 @@ pub(crate) async fn run(context: &Context, ws: &mut Ws, ip: IpAddr) -> Option<Au
             let _ = send(ws, &ServerMessage::Error { request_id, error }).await;
             None
         }
-    }
-}
-
-/// Opens an attempt with the limiter, before any verification.
-async fn begin_attempt(context: &Context, ip: IpAddr) -> Result<(), ErrorCode> {
-    let (reply, verdict) = oneshot::channel();
-    let event = AttemptEvent::Begin { ip, reply };
-    context.attempts.send(event).await.map_err(internal)?;
-    match verdict.await.map_err(internal)? {
-        Ok(()) => Ok(()),
-        Err(retry_after_secs) => Err(ErrorCode::TooManyAttempts { retry_after_secs }),
-    }
-}
-
-/// Reports the outcome of a step to the limiter; `opened` indicates whether an
-/// attempt was opened by `begin_attempt`.
-async fn settle_attempt(context: &Context, ip: IpAddr, error: Option<&ErrorCode>, opened: bool) {
-    let suspicious = error.is_some_and(counts_as_failure);
-    let event = match (opened, suspicious) {
-        (true, true) | (false, false) => return,
-        (true, false) => AttemptEvent::Forgive { ip },
-        (false, true) => AttemptEvent::Fail { ip },
-    };
-    if context.attempts.send(event).await.is_err() {
-        tracing::warn!("attempt limiter stopped");
     }
 }
 
@@ -207,11 +187,36 @@ async fn admit(
     // to the registry before `welcome`, so that it is known when the client
     // uses it (F231).
     let file_token = random::file_token().map_err(internal)?;
-    let (mut user, revision) = log_in(context, request.public_key, request.nickname).await?;
-    let joining = (revision, settings.max_users, file_token, request.status);
+    let (mut user, avatar, revision) =
+        log_in(context, request.public_key, request.nickname).await?;
+    let joining = Joining {
+        revision,
+        avatar,
+        max_users: settings.max_users,
+        file_token,
+        status: request.status,
+    };
     let (ticket, outbox) = register(context, &mut user, joining).await?;
+    let serial = ticket.serial;
+    welcome(context, ws, &user, ticket, file_token).await?;
+    Ok(Authenticated {
+        user,
+        serial,
+        outbox,
+    })
+}
+
+/// Sends `welcome` to a registered session, with the view read after its
+/// registration: a later change arrives through broadcast. On failure, the
+/// session leaves the registry.
+async fn welcome(
+    context: &Context,
+    ws: &mut Ws,
+    user: &LoggedIn,
+    ticket: Ticket,
+    file_token: FileToken,
+) -> Result<(), ErrorCode> {
     let viewer = Viewer::new(user.role, user.history_floor);
-    // Read after registration: a later change arrives through broadcast.
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let server = match server {
         Ok(server) => server,
@@ -232,35 +237,39 @@ async fn admit(
         let _ = context.hub.leave(user.user_id, ticket.serial).await;
         return Err(ErrorCode::Internal);
     }
-    Ok(Authenticated {
-        user,
-        serial: ticket.serial,
-        outbox,
-    })
+    Ok(())
 }
 
 /// Registers the session in the registry with its file token; refuses if the
 /// server is full. The limit is the one read from the database for this
-/// connection: it changes live. A rename written since the login read the
-/// nickname is caught up by the registry, and `user` takes it (F279). Once
+/// connection: it changes live. A rename or a picture written since the
+/// login read them is caught up by the registry, and `user` takes the
+/// nickname (F279). Once
 /// admitted, the number of members read by the login goes to the others if
 /// it grew (F314), even for a session opened `invisible` (S12).
 async fn register(
     context: &Context,
     user: &mut LoggedIn,
-    (revision, max_users, file_token, status): (NicknameRevision, MaxUsers, FileToken, Status),
+    joining: Joining,
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
+    let Joining {
+        revision,
+        avatar,
+        max_users,
+        file_token,
+        status,
+    } = joining;
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
     let user_info = OnlineUser {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
         role: user.role,
         status,
-        // Provisional (T101): pictures come with T108.
-        avatar: None,
+        avatar,
     };
     let session = OnlineSession {
         nickname_revision: revision,
+        avatar_revision: revision,
         ..OnlineSession::new(user_info, user.history_floor)
     };
     let ticket = context
@@ -287,6 +296,20 @@ async fn register(
     Ok((ticket, receiver))
 }
 
+/// What a session joins with.
+struct Joining {
+    /// Number of the profile read by its login.
+    revision: ProfileRevision,
+    /// Its picture, read by its login.
+    avatar: Option<AvatarId>,
+    /// Limit of users read for this connection.
+    max_users: MaxUsers,
+    /// Its file token.
+    file_token: FileToken,
+    /// Its status.
+    status: Status,
+}
+
 /// Argon2 is expensive: the verification goes through the blocking pool.
 async fn check_password(
     settings: &ServerSettings,
@@ -304,85 +327,34 @@ async fn check_password(
     }
 }
 
-/// Logs the identity in, with the number of the nickname it read.
+/// Logs the identity in, with its picture and the number of the nickname
+/// and picture it read.
 async fn log_in(
     context: &Context,
     public_key: PublicKey,
     nickname: Nickname,
-) -> Result<(LoggedIn, NicknameRevision), ErrorCode> {
+) -> Result<(LoggedIn, Option<AvatarId>, ProfileRevision), ErrorCode> {
     let request = LoginRequest {
         public_key,
         nickname,
         now: context.clock.now(),
     };
-    let revisions = context.hub.nickname_revisions();
+    let revisions = context.hub.profile_revisions();
     let (result, revision) = context
         .database
-        .call(move |store| (login(store, &request), revisions.next()))
+        .call(move |store| {
+            let logged = login(store, &request).and_then(|user| {
+                let avatar = store.avatar_of(user.user_id).map_err(LoginError::Store)?;
+                Ok((user, avatar))
+            });
+            (logged, revisions.next())
+        })
         .await
         .map_err(internal)?;
-    let user = result.map_err(|error| match error {
+    let (user, avatar) = result.map_err(|error| match error {
         LoginError::NicknameTaken => ErrorCode::NicknameTaken,
         LoginError::Banned(expiry) => ErrorCode::Banned { expiry },
         LoginError::Store(error) => internal(error),
     })?;
-    Ok((user, revision))
-}
-
-/// Errors that count towards the per-IP attempt limit: those of a
-/// client that tries to guess or sends anything. Entering nothing
-/// is not an intrusion attempt (F67).
-fn counts_as_failure(error: &ErrorCode) -> bool {
-    match error {
-        ErrorCode::AuthenticationFailed
-        | ErrorCode::WrongPassword
-        | ErrorCode::MalformedMessage
-        | ErrorCode::AuthRequired
-        | ErrorCode::HandshakeTimeout => true,
-        ErrorCode::UnsupportedVersion { .. }
-        | ErrorCode::PasswordRequired
-        | ErrorCode::AlreadyAuthenticated
-        | ErrorCode::NicknameTaken
-        | ErrorCode::Banned { .. }
-        | ErrorCode::ServerFull
-        | ErrorCode::TooManyAttempts { .. }
-        | ErrorCode::Forbidden
-        | ErrorCode::NotFound
-        | ErrorCode::InvalidState
-        | ErrorCode::InvalidAdminToken
-        | ErrorCode::InvalidConfig { .. }
-        | ErrorCode::ConfigConflict { .. }
-        | ErrorCode::DeletionsNotAllowed
-        | ErrorCode::ConfigTooLarge
-        | ErrorCode::ShareLimitReached
-        | ErrorCode::ReactionLimitReached
-        | ErrorCode::PinLimitReached
-        | ErrorCode::FilesNotAllowed
-        | ErrorCode::FileTooLarge { .. }
-        | ErrorCode::StorageQuotaReached { .. }
-        | ErrorCode::TooManyUploads
-        | ErrorCode::UnknownUpload
-        | ErrorCode::UploadIncomplete
-        | ErrorCode::GifLibraryDisabled
-        | ErrorCode::NotAGif
-        | ErrorCode::TotalQuotaLocked
-        | ErrorCode::ProfilePartDisabled
-        | ErrorCode::AvatarTooLarge { .. }
-        | ErrorCode::NotAnImage
-        | ErrorCode::Internal => false,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn guessing_errors_count_as_failures() {
-        assert!(counts_as_failure(&ErrorCode::WrongPassword));
-        assert!(!counts_as_failure(&ErrorCode::PasswordRequired));
-        assert!(counts_as_failure(&ErrorCode::AuthenticationFailed));
-        assert!(!counts_as_failure(&ErrorCode::NicknameTaken));
-        assert!(!counts_as_failure(&ErrorCode::ServerFull));
-    }
+    Ok((user, avatar, revision))
 }

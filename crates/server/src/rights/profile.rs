@@ -1,7 +1,8 @@
-//! Rights on the profiles (F278, F283, F293 to F296, F312): everyone changes
-//! their own, an admin also changes the nickname of another and removes the
-//! tagline or a link of anyone. Reading a profile is open to every session
-//! (F277); a part disabled by the server reads empty, except for an admin.
+//! Rights on the profiles (F278, F283, F293 to F296, F302, F303, F312):
+//! everyone changes their own, an admin also changes the nickname of another
+//! and removes the tagline, a link or the picture of anyone. Reading a
+//! profile is open to every session (F277); a part disabled by the server
+//! reads empty, except for an admin, and no picture is served.
 
 use disvoice_protocol::{
     ErrorCode, FeatureState, ProfileFeatures, ProfileLinks, Role, Tagline, UserId,
@@ -44,6 +45,54 @@ pub(crate) fn require_part(state: FeatureState) -> Result<(), PartDisabled> {
     match state {
         FeatureState::Enabled => Ok(()),
         FeatureState::Disabled => Err(PartDisabled),
+    }
+}
+
+/// Refusal of a change of a profile: the role, or the part disabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum ProfileRefusal {
+    /// The role does not allow it.
+    #[error(transparent)]
+    Denied(#[from] Denied),
+    /// The part is disabled by the server (F312).
+    #[error(transparent)]
+    PartDisabled(#[from] PartDisabled),
+}
+
+impl From<ProfileRefusal> for ErrorCode {
+    fn from(refusal: ProfileRefusal) -> Self {
+        match refusal {
+            ProfileRefusal::Denied(denied) => denied.into(),
+            ProfileRefusal::PartDisabled(disabled) => disabled.into(),
+        }
+    }
+}
+
+/// Authorizes `caller`, of role `role`, to remove the picture of `target`
+/// (F302): their own while pictures are enabled (`photos`, F312), admins
+/// included; another's for an admin only, whatever the parts enabled.
+pub(crate) fn authorize_avatar_removal(
+    role: Role,
+    caller: UserId,
+    target: UserId,
+    photos: FeatureState,
+) -> Result<(), ProfileRefusal> {
+    match Ownership::of(caller, target) {
+        Ownership::Own => {
+            authorize(role, Action::EditProfile(Ownership::Own))?;
+            Ok(require_part(photos)?)
+        }
+        Ownership::Others => Ok(authorize(role, Action::ModerateProfile)?),
+    }
+}
+
+/// May a session download a profile picture (F303, F312)? Every
+/// connected session reads every picture while pictures are enabled; none
+/// while they are disabled, admins included. The token was checked before.
+pub(crate) fn can_read_avatars(photos: FeatureState) -> bool {
+    match photos {
+        FeatureState::Enabled => true,
+        FeatureState::Disabled => false,
     }
 }
 
@@ -105,6 +154,30 @@ mod tests {
         assert_eq!(require_part(FeatureState::Enabled), Ok(()));
         let refused = require_part(FeatureState::Disabled).unwrap_err();
         assert_eq!(ErrorCode::from(refused), ErrorCode::ProfilePartDisabled);
+    }
+
+    /// F302, F312: one's own picture while pictures are enabled, admins
+    /// included; another's for an admin only, enabled or not.
+    #[test]
+    fn a_picture_is_removed_by_its_owner_or_an_admin() {
+        let (on, off) = (FeatureState::Enabled, FeatureState::Disabled);
+        for role in [Role::Member, Role::Admin] {
+            assert_eq!(authorize_avatar_removal(role, user(1), user(1), on), Ok(()));
+            let refused = authorize_avatar_removal(role, user(1), user(1), off).unwrap_err();
+            assert_eq!(ErrorCode::from(refused), ErrorCode::ProfilePartDisabled);
+        }
+        for photos in [on, off] {
+            let admin = authorize_avatar_removal(Role::Admin, user(1), user(2), photos);
+            assert_eq!(admin, Ok(()));
+            let member = authorize_avatar_removal(Role::Member, user(1), user(2), photos);
+            assert_eq!(ErrorCode::from(member.unwrap_err()), ErrorCode::Forbidden);
+        }
+    }
+
+    #[test]
+    fn no_picture_is_read_while_pictures_are_disabled() {
+        assert!(can_read_avatars(FeatureState::Enabled));
+        assert!(!can_read_avatars(FeatureState::Disabled));
     }
 
     #[test]

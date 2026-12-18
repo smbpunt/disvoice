@@ -1,6 +1,6 @@
 //! Reception of an upload while streaming (F233): each chunk goes to the
-//! store as it arrives, its SHA-256 computed on the way and its six first
-//! bytes kept for the GIF signature (F249); nothing longer than announced is
+//! store as it arrives, its SHA-256 computed on the way and its twelve first
+//! bytes kept for its signature (F249, F298); nothing longer than announced is
 //! kept, and nothing is ever held whole in memory.
 
 use std::future::Future;

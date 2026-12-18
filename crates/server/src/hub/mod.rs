@@ -21,7 +21,8 @@ pub(crate) use chat::ChatEvent;
 use roster::GuestChange;
 use roster::Roster;
 pub(crate) use roster::{
-    FileSession, NicknameRevision, NicknameRevisions, OnlineSession, Outbox, Rename, ServerFull,
+    AvatarChange, AvatarUpdate, FileSession, OnlineSession, Outbox, ProfileRevision,
+    ProfileRevisions, Rename, ServerFull,
 };
 pub(crate) use scope::{LayoutRevision, LayoutRevisions, Scope};
 
@@ -103,7 +104,8 @@ pub(crate) struct HubClosed;
 #[derive(Clone)]
 pub(crate) struct HubHandle {
     commands: mpsc::Sender<Command>,
-    nicknames: NicknameRevisions,
+    /// Numbers of the nicknames and pictures read or written (F278, F298).
+    revisions: ProfileRevisions,
 }
 
 impl HubHandle {
@@ -255,10 +257,10 @@ impl HubHandle {
 pub(crate) fn spawn(layout: &Layout) -> HubHandle {
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     tokio::spawn(run(receiver, Roster::new(layout)));
-    let nicknames = NicknameRevisions::default();
+    let revisions = ProfileRevisions::default();
     HubHandle {
         commands,
-        nicknames,
+        revisions,
     }
 }
 
@@ -320,6 +322,7 @@ fn handle_join(
     reply: oneshot::Sender<Result<Ticket, ServerFull>>,
 ) {
     roster.catch_up_nickname(&mut session);
+    roster.catch_up_avatar(&mut session);
     let user_id = session.user.user_id;
     let nickname = session.user.nickname.clone();
     let joined = match roster.join(session, outbox, max_users) {

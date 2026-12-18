@@ -1,18 +1,16 @@
 //! Protocol 8 (T101), against a real server: a version 7 client is
 //! refused, `welcome` and the messages carry the default values of the new
-//! fields, and every new request answers `invalid_state` until its task
-//! (T106, T108) serves it.
+//! fields. The pictures are tested in `avatars.rs`.
 
 mod common;
 mod files_common;
 mod raw_common;
 mod support;
 
-use common::{Client, config, config_with_admin, start_server};
+use common::{Client, config, start_server};
 use disvoice_protocol::{
-    AvatarFormat, AvatarPixels, BeginUpload, ClientFrame, ClientMessage, ErrorCode, FeatureState,
-    FileName, FileRequest, FileSize, Nickname, PROTOCOL_VERSION, ProfileFeatures, ProfileRequest,
-    RequestId, ServerMessage, Status, UploadContent, UploadId, UploadSpec, UploadTarget,
+    ClientFrame, ClientMessage, ErrorCode, FeatureState, Nickname, PROTOCOL_VERSION,
+    ProfileFeatures, RequestId, ServerMessage, Status,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -122,10 +120,10 @@ async fn welcome_carries_the_defaults() {
     server.shutdown().await;
 }
 
-/// A message carries no picture yet; its spans come with T104
-/// (`mention_spans.rs`).
+/// A message of an author without picture carries none; its spans come
+/// with T104 (`mention_spans.rs`).
 #[tokio::test]
-async fn messages_carry_no_picture_yet() {
+async fn messages_carry_no_picture_by_default() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(GENERAL), data.path()).await;
     let _bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
@@ -134,65 +132,5 @@ async fn messages_carry_no_picture_yet() {
     let message = alice.send(general, Some("salut @bob"), &[]).await.unwrap();
     assert_eq!(message.author_avatar, None);
     assert_eq!(message.content.mention_spans().as_slice().len(), 1);
-    server.shutdown().await;
-}
-
-/// The photo requests of protocol 8, not served yet (T108), answer
-/// `invalid_state`, for a member as for an admin, and a picture upload as
-/// well.
-#[tokio::test]
-async fn photo_requests_answer_invalid_state() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
-    let mut alice = Session::open(server.local_addr(), &admin, "alice").await;
-    let mut bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
-    let target = bob.user_id;
-    let requests = [
-        ProfileRequest::SetAvatar {
-            upload_id: UploadId::new(1).unwrap(),
-        },
-        ProfileRequest::RemoveAvatar { user_id: target },
-    ];
-    for request in requests {
-        for session in [&mut alice, &mut bob] {
-            let message = ClientMessage::Profile(request.clone());
-            let (answer, _) = session.ask(message).await;
-            assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
-        }
-    }
-    let picture = UploadSpec {
-        name: FileName::new("moi.png").unwrap(),
-        size: FileSize::new(1000).unwrap(),
-        content: UploadContent::Avatar {
-            format: AvatarFormat::Png,
-            side: AvatarPixels::new(256).unwrap(),
-        },
-    };
-    let begin = BeginUpload::new(UploadTarget::Avatar, picture).unwrap();
-    let message = ClientMessage::Files(FileRequest::BeginUpload(begin));
-    let (answer, _) = bob.ask(message).await;
-    assert_eq!(answer, Err(ErrorCode::InvalidState));
-    server.shutdown().await;
-}
-
-/// `storage` gives the weight of the pictures: none yet.
-#[tokio::test]
-async fn storage_counts_no_picture_yet() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
-    let mut alice = Session::open(server.local_addr(), &admin, "alice").await;
-    let (answer, _) = alice
-        .ask(ClientMessage::Files(FileRequest::FetchStorage))
-        .await;
-    assert_eq!(answer, Ok(()));
-    let report = alice
-        .wait_for(|message| matches!(message, ServerMessage::Storage(_)))
-        .await;
-    let ServerMessage::Storage(report) = report else {
-        unreachable!()
-    };
-    assert_eq!(report.avatars_bytes, 0);
     server.shutdown().await;
 }

@@ -21,7 +21,7 @@ pub(super) async fn set(
 ) -> Result<(), ErrorCode> {
     authorize_profile_change(caller.role, caller.user_id, target)?;
     let wanted = nickname.clone();
-    let revisions = context.hub.nickname_revisions();
+    let revisions = context.hub.profile_revisions();
     let (renamed, revision) = context
         .database
         .call(move |db| (store::rename(db, target, &wanted), revisions.next()))

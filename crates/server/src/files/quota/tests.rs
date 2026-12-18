@@ -8,6 +8,7 @@ use super::*;
 fn asked(bytes: u64, pending: usize, member_bound: bool) -> Asked {
     Asked {
         size: FileSize::new(bytes).unwrap(),
+        bound: SizeBound::File,
         thumbnail: 0,
         pending,
         member_bound,
@@ -223,4 +224,38 @@ fn a_library_import_counts_in_the_total_quota_only() {
         check_library((large, 0), default_limits(), 0),
         Err(LimitRefusal::TooLarge(_))
     ));
+}
+
+/// F298: a profile picture is held to 256 KiB, just at accepted, one byte
+/// more refused before any other limit; the quotas then apply as to a file.
+#[test]
+fn a_profile_picture_is_held_to_256_kib() {
+    let avatar = |bytes, pending| Asked {
+        bound: SizeBound::Avatar,
+        ..asked(bytes, pending, true)
+    };
+    let limits = quotas(Some(1_000_000), Some(262_144));
+    assert_eq!(check(avatar(262_144, 0), limits, Usage::default()), Ok(()));
+    assert_eq!(
+        check(
+            avatar(262_145, MAX_PENDING_UPLOADS),
+            limits,
+            Usage::default()
+        ),
+        Err(LimitRefusal::AvatarTooLarge)
+    );
+    assert_eq!(
+        ErrorCode::from(LimitRefusal::AvatarTooLarge),
+        ErrorCode::AvatarTooLarge {
+            max_bytes: AvatarSize::new(MAX_AVATAR_BYTES).unwrap()
+        }
+    );
+    let used = Usage {
+        server: 0,
+        member: 1,
+    };
+    assert_eq!(
+        check(avatar(262_144, 0), limits, used),
+        Err(LimitRefusal::Quota(QuotaScope::Member))
+    );
 }

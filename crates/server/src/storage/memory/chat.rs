@@ -92,7 +92,10 @@ impl MemoryStore {
             channel_id: stored.channel_id,
             author_id: stored.author_id,
             author_nickname: self.nickname_of(stored.author_id)?,
-            author_avatar: None,
+            author_avatar: self
+                .avatars
+                .get(&stored.author_id)
+                .map(|avatar| avatar.id.clone()),
             content: self.content_of(stored)?,
             created_at: stored.created_at,
             edited_at: stored.edited_at,

@@ -21,6 +21,9 @@ pub(crate) struct StorageUsage {
     /// Bytes of the contents held by the GIF library, each content once,
     /// whether messages also carry it or not (F253).
     pub(crate) gif_library_bytes: u64,
+    /// Bytes of the contents held by profile pictures, each content once
+    /// (F255, F299).
+    pub(crate) avatars_bytes: u64,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels, heaviest first.
     pub(crate) channels: Vec<ChannelStorage>,
     /// The `LARGEST_FILES` largest files, largest first.
@@ -53,8 +56,7 @@ pub(crate) async fn send(
         database_bytes: usage.database_bytes,
         files_bytes: usage.files_bytes,
         gif_library_bytes: usage.gif_library_bytes,
-        // Provisional (T101): profile pictures are stored with T108.
-        avatars_bytes: 0,
+        avatars_bytes: usage.avatars_bytes,
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,

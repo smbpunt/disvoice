@@ -33,7 +33,7 @@ pub(crate) use quota::{
 };
 pub(crate) use receive::{ReceiveError, receive};
 pub(crate) use requests::handle;
-pub(crate) use signature::{SIGNATURE_BYTES, Signature};
+pub(crate) use signature::{GIF_SIGNATURE_BYTES, SIGNATURE_BYTES, Signature};
 pub(crate) use store::{
     BlobIndex, Destination, FileReader, Part, PartRefusal, PendingUpload, StoredBlob, UploadDraft,
     UploadFilter, UploadReader, UploadUse, UploadWriter, UsageReader, readable_file, ready_upload,
