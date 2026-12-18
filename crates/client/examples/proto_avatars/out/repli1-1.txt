@@ -1,0 +1,18 @@
+args Args { avatars: Photos, small: Some(72), shared: false, grouped: false, step: 60.0, settle_ms: 2000, shot: Some("crates/client/examples/proto_avatars/out/repli1-1.png"), offline: false }
+charge machine { 33.62 20.72 10.91 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 41 ms
+repli 1 : 50 photos décodées et réduites à 72 px en 71 ms (1.43 ms par photo), 455 Kio en PNG
+application accessoire=true
+etat ouverture : fenetre_visible=false fenetre_cle=false app_active=false premier_plan="Firefox" activations_rendues=0
+mem depart (fenetre vide) : empreinte=49.0Mo rss=86.6Mo
+mem fil affiche en haut : empreinte=49.0Mo rss=86.6Mo
+etat fil affiche : fenetre_visible=false fenetre_cle=false app_active=false premier_plan="Firefox" activations_rendues=0
+defilement pas=3 dessins=0 sans_dessin=3 duree=1.5s intervalles n=0 p50=NaN p95=NaN max=NaN ms
+a_l_arret photos_visibles=0 manquantes=[]
+etat arret : fenetre_visible=false fenetre_cle=false app_active=false premier_plan="Firefox" activations_rendues=0
+capture fenetre=12453 crates/client/examples/proto_avatars/out/repli1-1.png : Ok(ExitStatus(unix_wait_status(0)))
+mem arret : empreinte=48.9Mo rss=80.2Mo
+mem fil quitte +1s : empreinte=48.4Mo rss=80.2Mo
+mem fil quitte +3s : empreinte=48.4Mo rss=80.2Mo
+RESULTAT avatars=Photos small=Some(72) shared=false grouped=false | depart empreinte=49.0 rss=86.6 | pic empreinte=49.0 (+0.0) rss=86.6 (+0.0) | quitte+3s empreinte=48.4 (-0.7) rss=80.2 (-6.4) [+1s rss -6.4] | p95=NaNms dessins=0 pas=3 | manquantes=0/0 | en_cache_a_l_arret=0 cotes_decodes=[] en_cache_apres=0 | dessin=NON VALIDE
+fenetre_a_l_ecran=10.81s

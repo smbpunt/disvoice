@@ -1,0 +1,36 @@
+args Args { avatars: Photos, small: None, shared: false, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 30.05 19.24 10.17 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 37 ms
+HORS_FENETRE cote=256px images=67 (auteurs a l'ecran=17, partage=false) decodage=38.4ms (0.57 ms/photo) | tenues : empreinte +17.2Mo rss +17.7Mo | rendues +1s : empreinte +13.9Mo rss +17.7Mo | theorique CPU 16.8Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: None, shared: true, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 30.05 19.24 10.17 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 59 ms
+HORS_FENETRE cote=256px images=50 (auteurs a l'ecran=17, partage=true) decodage=26.3ms (0.53 ms/photo) | tenues : empreinte +12.5Mo rss +13.0Mo | rendues +1s : empreinte +12.5Mo rss -7.7Mo | theorique CPU 12.5Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: Some(72), shared: false, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 28.85 19.17 10.20 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 39 ms
+repli 1 : 50 photos décodées et réduites à 72 px en 45 ms (0.89 ms par photo), 455 Kio en PNG
+HORS_FENETRE cote=72px images=67 (auteurs a l'ecran=17, partage=false) decodage=4.4ms (0.07 ms/photo) | tenues : empreinte +1.8Mo rss +1.9Mo | rendues +1s : empreinte +1.8Mo rss +1.9Mo | theorique CPU 1.3Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: Some(72), shared: true, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 28.85 19.17 10.20 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 65 ms
+repli 1 : 50 photos décodées et réduites à 72 px en 50 ms (1.01 ms par photo), 455 Kio en PNG
+HORS_FENETRE cote=72px images=50 (auteurs a l'ecran=17, partage=true) decodage=3.7ms (0.07 ms/photo) | tenues : empreinte +1.3Mo rss +1.5Mo | rendues +1s : empreinte +0.6Mo rss +1.5Mo | theorique CPU 1.0Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: None, shared: false, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 28.85 19.17 10.20 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 43 ms
+HORS_FENETRE cote=256px images=67 (auteurs a l'ecran=17, partage=false) decodage=32.1ms (0.48 ms/photo) | tenues : empreinte +17.0Mo rss +17.5Mo | rendues +1s : empreinte +17.0Mo rss +17.6Mo | theorique CPU 16.8Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: None, shared: true, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 32.54 20.09 10.58 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 42 ms
+HORS_FENETRE cote=256px images=50 (auteurs a l'ecran=17, partage=true) decodage=27.8ms (0.56 ms/photo) | tenues : empreinte +12.6Mo rss +13.1Mo | rendues +1s : empreinte +12.6Mo rss +13.1Mo | theorique CPU 12.5Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: Some(72), shared: false, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 32.54 20.09 10.58 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 66 ms
+repli 1 : 50 photos décodées et réduites à 72 px en 42 ms (0.84 ms par photo), 455 Kio en PNG
+HORS_FENETRE cote=72px images=67 (auteurs a l'ecran=17, partage=false) decodage=4.6ms (0.07 ms/photo) | tenues : empreinte +1.7Mo rss +1.9Mo | rendues +1s : empreinte +1.7Mo rss +1.9Mo | theorique CPU 1.3Mo (+ autant dans l'atlas)
+args Args { avatars: Photos, small: Some(72), shared: true, grouped: false, step: 60.0, settle_ms: 2000, shot: None, offline: true }
+charge machine { 32.54 20.09 10.58 }
+photos 50 de 256 px : JPEG 444 Kio en tout, PNG 4214 Kio en tout, faites en 43 ms
+repli 1 : 50 photos décodées et réduites à 72 px en 34 ms (0.68 ms par photo), 455 Kio en PNG
+HORS_FENETRE cote=72px images=50 (auteurs a l'ecran=17, partage=true) decodage=3.3ms (0.07 ms/photo) | tenues : empreinte +1.3Mo rss +1.5Mo | rendues +1s : empreinte +1.0Mo rss +1.5Mo | theorique CPU 1.0Mo (+ autant dans l'atlas)
