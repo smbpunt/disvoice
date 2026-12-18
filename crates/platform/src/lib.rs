@@ -1,7 +1,8 @@
 //! Code specific to each system (F129): push-to-talk key and
 //! global shortcuts ([`input`]), `disvoice://` URL scheme and single instance ([`url`]),
 //! and, with the `share` feature, screen sharing (`share`: picker,
-//! capture, sound, video encoder and decoder). On macOS only,
+//! capture, sound, video encoder and decoder), and the system idle reading
+//! of the automatic "Away" ([`idle`]). On macOS only,
 //! window dragging by its drawn title bar (`window`).
 //!
 //! One file per system (`macos`, `windows`) and an "unavailable"
@@ -17,6 +18,7 @@
 #![warn(missing_docs)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod idle;
 pub mod input;
 #[cfg(feature = "share")]
 pub mod share;

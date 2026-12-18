@@ -1,6 +1,7 @@
-//! Persisted interface settings (F161, F186, F216, F243, F267, F273): chosen
-//! theme and language, "Notify me when my messages are replied to",
-//! download folder, "Play GIFs automatically", storage alert banners
+//! Persisted interface settings (F161, F186, F216, F243, F267, F273, F288):
+//! chosen theme and language, "Notify me when my messages are replied to",
+//! download folder, "Play GIFs automatically", "Go away automatically" and
+//! its delay, storage alert banners
 //! closed by server, and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
@@ -20,6 +21,7 @@ use super::audio_prefs::lenient;
 use super::storage_alert::AlertClosings;
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::LanguageChoice;
+use crate::presence::{AutoAway, AwayDelay};
 
 /// Name of the interface settings file in the client folder.
 pub(crate) const INTERFACE_FILE: &str = "interface.json";
@@ -153,6 +155,13 @@ pub(crate) struct InterfacePrefs {
     /// before V1.6 beta 3): ticked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) gif_autoplay: GifAutoplay,
+    /// Go away automatically (F288); unreadable or absent: checked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) auto_away: AutoAway,
+    /// Idle time before going away (F288), in minutes; unreadable, absent or
+    /// not a proposed delay: 15 minutes.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) away_delay: AwayDelay,
     /// Storage alert banners closed (F267), by server address;
     /// unreadable or absent: none closed.
     #[serde(
@@ -273,6 +282,8 @@ mod tests {
             reply_notice: ReplyNotice::Off,
             download_dir: Some(dir.path().join("downloads")),
             gif_autoplay: GifAutoplay::Off,
+            auto_away: AutoAway::Off,
+            away_delay: AwayDelay::Minutes30,
             storage_alerts: AlertClosings::new(),
         };
         chosen.save(dir.path()).unwrap();
@@ -302,6 +313,47 @@ mod tests {
         let read = InterfacePrefs::load(dir.path()).unwrap();
         assert!(read.storage_alerts.is_empty());
         assert_eq!(read.theme, ThemeChoice::Dark);
+    }
+
+    /// F288: both away settings are kept from one launch to the next; an
+    /// unreadable value gives back its default (checked, 15 minutes) without
+    /// losing the other settings.
+    #[test]
+    fn away_settings_survive_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(INTERFACE_FILE);
+        let first = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(first.auto_away, AutoAway::On);
+        assert_eq!(first.away_delay, AwayDelay::Minutes15);
+        for delay in AwayDelay::ALL {
+            let saved = InterfacePrefs {
+                auto_away: AutoAway::Off,
+                away_delay: delay,
+                ..InterfacePrefs::default()
+            };
+            saved.save(dir.path()).unwrap();
+            assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), saved);
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(r#""auto_away": "off""#), "{text}");
+        assert!(text.contains(r#""away_delay": 60"#), "{text}");
+        std::fs::write(
+            &path,
+            r#"{"theme":"dark","auto_away":"parfois","away_delay":7}"#,
+        )
+        .unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(read.auto_away, AutoAway::On);
+        assert_eq!(read.away_delay, AwayDelay::Minutes15);
+        assert_eq!(read.theme, ThemeChoice::Dark);
+        std::fs::write(&path, r#"{"auto_away":"off","away_delay":"5"}"#).unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(read.auto_away, AutoAway::Off);
+        assert_eq!(read.away_delay, AwayDelay::Minutes15);
+        std::fs::write(&path, "{ pas du json").unwrap();
+        let fallback = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(fallback.auto_away, AutoAway::On);
+        assert_eq!(fallback.away_delay, AwayDelay::Minutes15);
     }
 
     /// An unknown value loses only that setting; a damaged

@@ -8,7 +8,8 @@
 //! Also: parsing of the `disvoice://` invitation link (`invite` module) and
 //! contract of the push-to-talk key and global shortcut listening
 //! ([`InputListener`]),
-//! implemented for each system by `disvoice-platform`.
+//! implemented for each system by `disvoice-platform`, as is the system idle
+//! reading of the automatic "Away" ([`presence`]).
 //!
 //! The audio chain depends on the `audio` feature, on by default: without
 //! it, the library builds without cpal, Opus or
@@ -49,6 +50,7 @@ mod logs;
 #[cfg(feature = "share")]
 pub mod media;
 mod passwords;
+pub mod presence;
 mod requests;
 mod server_list;
 mod servers;
