@@ -1,7 +1,7 @@
 //! Protocol 8 (T101), against a real server: a version 7 client is
 //! refused, `welcome` and the messages carry the default values of the new
 //! fields, and every new request answers `invalid_state` until its task
-//! (T102, T106, T108) serves it.
+//! (T106, T108) serves it.
 
 mod common;
 mod files_common;
@@ -97,7 +97,7 @@ async fn version_seven_auth_counts_and_is_blocked() {
     server.shutdown().await;
 }
 
-/// `welcome` gives the nickname, one member, every part of the profile
+/// `welcome` gives the nickname, the members, every part of the profile
 /// enabled, and every user `online` without picture.
 #[tokio::test]
 async fn welcome_carries_the_defaults() {
@@ -105,7 +105,7 @@ async fn welcome_carries_the_defaults() {
     let server = start_server(config(GENERAL), data.path()).await;
     let alice = Session::open(server.local_addr(), &Client::new(), "alice").await;
     let bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
-    assert_eq!(bob.server.member_count.get(), 1);
+    assert_eq!(bob.server.member_count.get(), 2);
     assert_eq!(bob.server.profile_features, ProfileFeatures::default());
     assert_eq!(bob.server.profile_features.photos, FeatureState::Enabled);
     assert_eq!(bob.server.users.len(), 2);
@@ -144,8 +144,9 @@ fn link() -> ProfileLink {
     }
 }
 
-/// Every request of protocol 8 answers `invalid_state`, for a member as
-/// for an admin, and a picture upload as well.
+/// Every request of protocol 8 not served yet (T106, T108) answers
+/// `invalid_state`, for a member as for an admin, and a picture upload as
+/// well.
 #[tokio::test]
 async fn new_requests_answer_invalid_state() {
     let data = tempfile::tempdir().unwrap();
@@ -155,10 +156,6 @@ async fn new_requests_answer_invalid_state() {
     let mut bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
     let target = bob.user_id;
     let requests = [
-        ProfileRequest::SetNickname {
-            user_id: target,
-            nickname: Nickname::new("robert").unwrap(),
-        },
         ProfileRequest::SetStatus {
             status: Status::Away,
         },
@@ -175,7 +172,6 @@ async fn new_requests_answer_invalid_state() {
             upload_id: UploadId::new(1).unwrap(),
         },
         ProfileRequest::RemoveAvatar { user_id: target },
-        ProfileRequest::FetchProfile { user_id: target },
     ];
     for request in requests {
         for session in [&mut alice, &mut bob] {

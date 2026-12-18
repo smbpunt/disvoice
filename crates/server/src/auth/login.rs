@@ -1,9 +1,14 @@
-//! Login of an identity: unique nickname (F04), ban by key
-//! (F41), creation of the user at their first visit and role, read from
-//! the list of admin keys (F76).
+//! Login of an identity: unique nickname at the first visit (F04), ban by
+//! key (F41), creation of the user at their first visit and role, read from
+//! the list of admin keys (F76). The server is the authority on the nickname
+//! of an identity it knows (F279): a login never renames anyone.
 
-use disvoice_protocol::{BanExpiry, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId};
+use disvoice_protocol::{
+    BanExpiry, MemberCount, Nickname, NicknameKey, PublicKey, Role, Timestamp, UserId,
+};
 
+use crate::profile::MemberCounter;
+use crate::provisioning::Atomic;
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
@@ -14,7 +19,7 @@ pub(crate) struct UserRecord {
     pub(crate) id: UserId,
     /// Public key of the identity.
     pub(crate) public_key: PublicKey,
-    /// Last nickname used.
+    /// Current nickname.
     pub(crate) nickname: Nickname,
     /// Last existing message at their creation (F54, F56).
     pub(crate) history_floor: HistoryFloor,
@@ -38,13 +43,8 @@ pub(crate) trait UserWriter {
         nickname: &Nickname,
         now: Timestamp,
     ) -> Result<UserRecord, StoreError>;
-    /// Notes a connection: current nickname and date of visit.
-    fn record_login(
-        &mut self,
-        user: UserId,
-        nickname: &Nickname,
-        now: Timestamp,
-    ) -> Result<(), StoreError>;
+    /// Notes the date of a visit; the nickname does not change (F279).
+    fn record_login(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError>;
 }
 
 /// Reading of bans, by public key: an identity never seen
@@ -66,7 +66,8 @@ pub(crate) trait RoleLookup {
 pub(crate) struct LoginRequest {
     /// Authenticated identity.
     pub(crate) public_key: PublicKey,
-    /// Requested nickname.
+    /// Nickname given by the client, used only at the first visit of the
+    /// identity (F279).
     pub(crate) nickname: Nickname,
     /// Time of the request.
     pub(crate) now: Timestamp,
@@ -77,12 +78,14 @@ pub(crate) struct LoginRequest {
 pub(crate) struct LoggedIn {
     /// Identifier.
     pub(crate) user_id: UserId,
-    /// Nickname of the session.
+    /// Nickname of the identity on this server (F279).
     pub(crate) nickname: Nickname,
     /// Role, according to the admin keys.
     pub(crate) role: Role,
     /// History floor.
     pub(crate) history_floor: HistoryFloor,
+    /// Number of members once logged in, this identity included (F314).
+    pub(crate) members: MemberCount,
 }
 
 /// Connection refusal.
@@ -104,12 +107,38 @@ pub(crate) fn nickname_available(owner: Option<&PublicKey>, requester: &PublicKe
     owner.is_none_or(|owner| owner == requester)
 }
 
-/// Logs in an identity: checks nickname and ban (by key, even
-/// for an identity never seen), creates or updates the user, reads their
-/// role. To be run in one go on the database thread.
+/// Logs in an identity in one transaction: a known identity keeps its
+/// nickname, whatever the client sends (F279), and only the ban is checked;
+/// a new identity needs a free nickname (F04) and is created. The role is
+/// read from the admin keys. To be run on the database thread.
 pub(crate) fn login<S>(store: &mut S, request: &LoginRequest) -> Result<LoggedIn, LoginError>
 where
-    S: UserLookup + UserWriter + BanLookup + RoleLookup,
+    S: UserLookup + UserWriter + BanLookup + RoleLookup + MemberCounter + Atomic,
+{
+    store.atomically(|store| {
+        let user = match store.user_by_key(&request.public_key)? {
+            Some(user) => {
+                refuse_if_banned(store, request)?;
+                store.record_login(user.id, request.now)?;
+                user
+            }
+            None => welcome_newcomer(store, request)?,
+        };
+        Ok(LoggedIn {
+            user_id: user.id,
+            nickname: user.nickname,
+            role: store.role_of_key(&request.public_key)?,
+            history_floor: user.history_floor,
+            members: store.member_count()?,
+        })
+    })
+}
+
+/// First visit: the nickname must be free (F04), then the ban is checked
+/// (by key, even for an identity never seen), then the user is created.
+fn welcome_newcomer<S>(store: &mut S, request: &LoginRequest) -> Result<UserRecord, LoginError>
+where
+    S: UserLookup + UserWriter + BanLookup,
 {
     let owner = store.user_by_nickname(&request.nickname.key())?;
     if !nickname_available(
@@ -118,24 +147,16 @@ where
     ) {
         return Err(LoginError::NicknameTaken);
     }
-    if let Some(expiry) = store.ban_of(&request.public_key)?
-        && expiry.is_active_at(request.now)
-    {
-        return Err(LoginError::Banned(expiry));
+    refuse_if_banned(store, request)?;
+    Ok(store.create_user(&request.public_key, &request.nickname, request.now)?)
+}
+
+/// Refuses an identity whose ban is still running.
+fn refuse_if_banned<S: BanLookup>(store: &S, request: &LoginRequest) -> Result<(), LoginError> {
+    match store.ban_of(&request.public_key)? {
+        Some(expiry) if expiry.is_active_at(request.now) => Err(LoginError::Banned(expiry)),
+        Some(_) | None => Ok(()),
     }
-    let user = match store.user_by_key(&request.public_key)? {
-        Some(user) => {
-            store.record_login(user.id, &request.nickname, request.now)?;
-            user
-        }
-        None => store.create_user(&request.public_key, &request.nickname, request.now)?,
-    };
-    Ok(LoggedIn {
-        user_id: user.id,
-        nickname: request.nickname.clone(),
-        role: store.role_of_key(&request.public_key)?,
-        history_floor: user.history_floor,
-    })
 }
 
 #[cfg(test)]
@@ -156,8 +177,12 @@ mod tests {
         let mut store = MemoryStore::default();
         let logged = login(&mut store, &request(1, "alice")).unwrap();
         assert_eq!(logged.role, Role::Member);
+        assert_eq!(logged.members.get(), 1);
         let again = login(&mut store, &request(1, "alice")).unwrap();
         assert_eq!(again.user_id, logged.user_id);
+        assert_eq!(again.members.get(), 1);
+        let bob = login(&mut store, &request(2, "bob")).unwrap();
+        assert_eq!(bob.members.get(), 2);
     }
 
     #[test]
@@ -168,13 +193,19 @@ mod tests {
         assert!(matches!(error, LoginError::NicknameTaken));
     }
 
+    /// F279: a known identity keeps its nickname, whatever it sends, even a
+    /// nickname taken by another identity.
     #[test]
-    fn identity_can_change_nickname_and_free_the_old_one() {
+    fn known_identity_keeps_its_nickname() {
         let mut store = MemoryStore::default();
         login(&mut store, &request(1, "alice")).unwrap();
-        let renamed = login(&mut store, &request(1, "alicia")).unwrap();
-        assert_eq!(renamed.nickname.as_str(), "alicia");
-        assert!(login(&mut store, &request(2, "alice")).is_ok());
+        login(&mut store, &request(2, "bob")).unwrap();
+        let again = login(&mut store, &request(1, "alicia")).unwrap();
+        assert_eq!(again.nickname.as_str(), "alice");
+        let again = login(&mut store, &request(1, "BOB")).unwrap();
+        assert_eq!(again.nickname.as_str(), "alice");
+        let error = login(&mut store, &request(3, "alice")).unwrap_err();
+        assert!(matches!(error, LoginError::NicknameTaken));
     }
 
     #[test]

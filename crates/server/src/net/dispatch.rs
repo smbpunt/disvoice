@@ -188,8 +188,9 @@ pub(crate) async fn dispatch(
             deletions,
         } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
         ClientMessage::Files(request) => files::handle(context, caller, request_id, request).await,
-        // Provisional (T101): served by T102, T106 and T108.
-        ClientMessage::Profile(_) => Err(ErrorCode::InvalidState),
+        ClientMessage::Profile(request) => {
+            crate::profile::handle(context, caller, request_id, request).await
+        }
     }
 }
 

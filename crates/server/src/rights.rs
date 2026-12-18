@@ -7,10 +7,12 @@
 //! member sees (F110), what a reader sees of a quoted message (F213), what a
 //! requester can search (F223, `search`), files (F232, F236, `files`), the
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
-//! F251, `gifs`).
+//! F251, `gifs`), the profiles (F278, F283, `profile`).
 
 mod files;
+mod floor;
 mod gifs;
+mod profile;
 mod search;
 mod storage;
 
@@ -20,7 +22,9 @@ use disvoice_protocol::{
 };
 
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
+pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
+pub(crate) use profile::authorize_profile_change;
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 
@@ -43,28 +47,6 @@ impl Ownership {
         } else {
             Ownership::Others
         }
-    }
-}
-
-/// History floor of a user: the last message that existed
-/// at their creation. Messages above it are posterior to their arrival.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct HistoryFloor(u64);
-
-impl HistoryFloor {
-    /// Floor as in the database: 0 if no message existed.
-    pub(crate) fn new(last_message: u64) -> Self {
-        Self(last_message)
-    }
-
-    /// Value to write to the database.
-    pub(crate) fn get(self) -> u64 {
-        self.0
-    }
-
-    /// Was this message posted after the user's arrival?
-    pub(crate) fn admits(self, message: MessageId) -> bool {
-        message.get() > self.0
     }
 }
 
@@ -157,6 +139,8 @@ pub(crate) enum Action {
     ManageStorage,
     /// Import, rename, remove GIFs of the library; enable it (F251, F252).
     ManageGifs,
+    /// Change a profile: one's own, or the nickname of another (F278, F283).
+    EditProfile(Ownership),
 }
 
 /// Action refused for this role.
@@ -190,7 +174,8 @@ impl From<Denied> for ErrorCode {
             | Action::ClearReaction
             | Action::Pin
             | Action::ManageStorage
-            | Action::ManageGifs => ErrorCode::Forbidden,
+            | Action::ManageGifs
+            | Action::EditProfile(_) => ErrorCode::Forbidden,
             Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
@@ -335,7 +320,9 @@ pub(crate) fn visible_channels(viewer: Viewer, layout: &Layout) -> Vec<ChannelId
 pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
     match action {
         Action::UseVoice(policy) | Action::Chat(policy) => can_see_channel(role, policy.audience),
-        Action::EditMessage(Ownership::Own) | Action::DeleteMessage(Ownership::Own) => true,
+        Action::EditMessage(Ownership::Own)
+        | Action::DeleteMessage(Ownership::Own)
+        | Action::EditProfile(Ownership::Own) => true,
         // Nobody edits another's message, not even an admin.
         Action::EditMessage(Ownership::Others) => false,
         Action::GuestChat | Action::ModerateVoice(Ownership::Own) => false,
@@ -362,7 +349,8 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::ClearReaction
         | Action::Pin
         | Action::ManageStorage
-        | Action::ManageGifs => role == Role::Admin,
+        | Action::ManageGifs
+        | Action::EditProfile(Ownership::Others) => role == Role::Admin,
     }
 }
 

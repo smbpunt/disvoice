@@ -20,6 +20,7 @@ mod layout;
 mod mirror;
 mod moderation;
 mod net;
+mod profile;
 mod provisioning;
 mod random;
 mod rights;

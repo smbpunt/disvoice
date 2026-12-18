@@ -5,6 +5,7 @@ mod files;
 mod gifs;
 mod layout;
 mod moderation;
+mod profile;
 mod provisioning;
 mod reactions;
 mod storage;
@@ -30,6 +31,8 @@ use crate::server_info::{Layout, LayoutStore, ServerSettings, SettingsStore};
 #[derive(Debug, Clone, Default)]
 pub(crate) struct MemoryStore {
     users: Vec<UserRecord>,
+    /// First connection of each user.
+    joined: HashMap<UserId, Timestamp>,
     admin_keys: Vec<PublicKey>,
     voice_mutes: Vec<PublicKey>,
     bans: Vec<(PublicKey, BanExpiry)>,
@@ -129,7 +132,7 @@ impl UserWriter for MemoryStore {
         &mut self,
         key: &PublicKey,
         nickname: &Nickname,
-        _: Timestamp,
+        now: Timestamp,
     ) -> Result<UserRecord, StoreError> {
         let user = UserRecord {
             id: Self::next_id(self.users.len())?,
@@ -138,18 +141,11 @@ impl UserWriter for MemoryStore {
             history_floor: HistoryFloor::new(self.last_message_id()),
         };
         self.users.push(user.clone());
+        self.joined.insert(user.id, now);
         Ok(user)
     }
 
-    fn record_login(
-        &mut self,
-        user: UserId,
-        nickname: &Nickname,
-        _: Timestamp,
-    ) -> Result<(), StoreError> {
-        if let Some(record) = self.users.iter_mut().find(|u| u.id == user) {
-            record.nickname = nickname.clone();
-        }
+    fn record_login(&mut self, _: UserId, _: Timestamp) -> Result<(), StoreError> {
         Ok(())
     }
 }

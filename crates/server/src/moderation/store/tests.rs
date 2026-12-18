@@ -5,6 +5,8 @@ use super::*;
 use crate::auth::login::{
     BanLookup, LoginError, LoginRequest, RoleLookup, UserLookup, UserWriter, login,
 };
+use crate::profile::MemberCounter;
+use crate::provisioning::Atomic;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 use disvoice_protocol::{BanDuration, BanSeconds, Nickname};
@@ -19,6 +21,8 @@ trait Store:
     + UserLookup
     + UserWriter
     + MuteStore
+    + MemberCounter
+    + Atomic
 {
 }
 impl<S> Store for S where
@@ -31,6 +35,8 @@ impl<S> Store for S where
         + RoleLookup
         + UserLookup
         + UserWriter
+        + MemberCounter
+        + Atomic
 {
 }
 

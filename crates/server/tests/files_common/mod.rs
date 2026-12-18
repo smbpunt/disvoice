@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     BeginUpload, ChannelId, ChatMessage, ClientMessage, ErrorCode, FileId, FileIds, FileName,
-    FileRequest, FileSize, FileToken, ImageFormat, MessageBody, MessageId, OutgoingContent,
-    PROTOCOL_VERSION, PixelSize, ServerMessage, ServerSnapshot, ThumbnailSize, UploadContent,
-    UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
+    FileRequest, FileSize, FileToken, ImageFormat, MessageBody, MessageId, Nickname,
+    OutgoingContent, PROTOCOL_VERSION, PixelSize, ServerMessage, ServerSnapshot, ThumbnailSize,
+    UploadContent, UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -27,6 +27,8 @@ pub struct Session {
     pub raw: Raw,
     pub token: FileToken,
     pub user_id: UserId,
+    /// Nickname given by `welcome` (F279).
+    pub nickname: Nickname,
     pub server: ServerSnapshot,
     next_request: u32,
 }
@@ -41,6 +43,7 @@ impl Session {
         };
         let ServerMessage::Welcome(Welcome {
             user_id,
+            nickname,
             server,
             file_token,
             ..
@@ -52,6 +55,7 @@ impl Session {
             raw,
             token: file_token,
             user_id,
+            nickname,
             server,
             next_request: 10,
         }

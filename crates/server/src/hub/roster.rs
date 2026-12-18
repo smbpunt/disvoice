@@ -4,14 +4,17 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, DisconnectReason, OnlineUser, Role, ServerMessage, UserId,
+    ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser, Role,
+    ServerMessage, UserId,
 };
 use tokio::sync::mpsc;
 
 mod files;
+mod profile;
 
 use files::FileAccess;
 pub(crate) use files::FileSession;
+pub(crate) use profile::{NicknameRevision, NicknameRevisions, Rename};
 
 use super::chat::ChatEvent;
 use super::scope::{LayoutRevision, Policies, Scope};
@@ -36,6 +39,8 @@ pub(crate) struct OnlineSession {
     pub(crate) history_floor: HistoryFloor,
     /// Reserved channel where an admin moved them (F110).
     pub(crate) guest: Option<ChannelId>,
+    /// When the nickname of `user` was read from the database.
+    pub(crate) nickname_revision: NicknameRevision,
 }
 
 impl OnlineSession {
@@ -45,6 +50,7 @@ impl OnlineSession {
             user,
             history_floor,
             guest: None,
+            nickname_revision: NicknameRevision::default(),
         }
     }
 
@@ -94,6 +100,10 @@ pub(crate) struct Roster {
     /// Last layout received, to send a guest who leaves the
     /// layout without their channel.
     layout: Layout,
+    /// Last number of members broadcast (F314).
+    members: Option<MemberCount>,
+    /// Last rename applied to each user, connected or not (F278).
+    renames: HashMap<UserId, (NicknameRevision, Nickname)>,
 }
 
 impl Roster {
@@ -104,6 +114,8 @@ impl Roster {
             entries: HashMap::new(),
             policies: Policies::from_layout(layout),
             layout: layout.clone(),
+            members: None,
+            renames: HashMap::new(),
         }
     }
 

@@ -15,7 +15,7 @@ use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
 use crate::auth::signature::verify_challenge;
 use crate::config::MaxUsers;
-use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, Ticket};
+use crate::hub::{NicknameRevision, OUTBOX_CAPACITY, OnlineSession, Outbox, Ticket};
 use crate::random;
 use crate::rights::Viewer;
 use crate::server_info::{ServerSettings, SettingsStore};
@@ -205,8 +205,9 @@ async fn admit(
     // to the registry before `welcome`, so that it is known when the client
     // uses it (F231).
     let file_token = random::file_token().map_err(internal)?;
-    let user = log_in(context, request.public_key, request.nickname).await?;
-    let (ticket, outbox) = register(context, &user, settings.max_users, file_token).await?;
+    let (mut user, revision) = log_in(context, request.public_key, request.nickname).await?;
+    let joining = (revision, settings.max_users, file_token);
+    let (ticket, outbox) = register(context, &mut user, joining).await?;
     let viewer = Viewer::new(user.role, user.history_floor);
     // Read after registration: a later change arrives through broadcast.
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
@@ -238,12 +239,14 @@ async fn admit(
 
 /// Registers the session in the registry with its file token; refuses if the
 /// server is full. The limit is the one read from the database for this
-/// connection: it changes live.
+/// connection: it changes live. A rename written since the login read the
+/// nickname is caught up by the registry, and `user` takes it (F279). Once
+/// admitted, the number of members read by the login goes to the others if
+/// it grew (F314).
 async fn register(
     context: &Context,
-    user: &LoggedIn,
-    max_users: MaxUsers,
-    file_token: FileToken,
+    user: &mut LoggedIn,
+    (revision, max_users, file_token): (NicknameRevision, MaxUsers, FileToken),
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
     let user_info = OnlineUser {
@@ -254,13 +257,23 @@ async fn register(
         status: Status::Online,
         avatar: None,
     };
-    let session = OnlineSession::new(user_info, user.history_floor);
+    let session = OnlineSession {
+        nickname_revision: revision,
+        ..OnlineSession::new(user_info, user.history_floor)
+    };
     let ticket = context
         .hub
         .join(session, outbox, max_users)
         .await
         .map_err(internal)?
         .map_err(|_| ErrorCode::ServerFull)?;
+    user.nickname = ticket.nickname.clone();
+    // Only once admitted: a refused connection announces nothing (F314).
+    let announced = context.hub.announce_members(user.members, user.user_id);
+    if let Err(error) = announced.await {
+        let _ = context.hub.leave(user.user_id, ticket.serial).await;
+        return Err(internal(error));
+    }
     let opened = context
         .hub
         .open_files(user.user_id, ticket.serial, file_token)
@@ -289,26 +302,29 @@ async fn check_password(
     }
 }
 
+/// Logs the identity in, with the number of the nickname it read.
 async fn log_in(
     context: &Context,
     public_key: PublicKey,
     nickname: Nickname,
-) -> Result<LoggedIn, ErrorCode> {
+) -> Result<(LoggedIn, NicknameRevision), ErrorCode> {
     let request = LoginRequest {
         public_key,
         nickname,
         now: context.clock.now(),
     };
-    let result = context
+    let revisions = context.hub.nickname_revisions();
+    let (result, revision) = context
         .database
-        .call(move |store| login(store, &request))
+        .call(move |store| (login(store, &request), revisions.next()))
         .await
         .map_err(internal)?;
-    result.map_err(|error| match error {
+    let user = result.map_err(|error| match error {
         LoginError::NicknameTaken => ErrorCode::NicknameTaken,
         LoginError::Banned(expiry) => ErrorCode::Banned { expiry },
         LoginError::Store(error) => internal(error),
-    })
+    })?;
+    Ok((user, revision))
 }
 
 /// Errors that count towards the per-IP attempt limit: those of a

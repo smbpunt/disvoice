@@ -365,24 +365,13 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
     carol.add_server(&server, "carol").await;
     import_identity(&mut carol, &file).await;
     carol.send(Intent::Cancel);
-    // "carol" stays tied to the old identity (F04): the reconnection is
-    // refused and the screen says what to do.
+    // The server knows the imported identity and keeps its nickname
+    // (F279): the reconnection is accepted as Alice, whatever nickname the
+    // entry of the server kept.
     let view = carol
-        .wait("nickname refused, explained", |view| {
-            view.servers
-                .iter()
-                .any(|item| item.status.contains("importé une identité"))
-        })
+        .wait("server listed", |view| !view.servers.is_empty())
         .await;
-    carol.send(Intent::RemoveServer(view.servers[0].id));
-    carol
-        .wait("removal to confirm", |view| {
-            matches!(view.modal, Some(ModalView::RemoveServer(_)))
-        })
-        .await;
-    carol.send(Intent::ConfirmRemoveServer);
-    // The nickname of the imported identity: it is indeed Alice's.
-    carol.add_server(&server, "alice").await;
+    carol.send(Intent::SelectServer(view.servers[0].id));
     carol
         .wait("same role as Alice", |view| {
             shown(view).is_some_and(|server| server.admin)

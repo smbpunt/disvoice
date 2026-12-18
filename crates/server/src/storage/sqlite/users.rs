@@ -90,20 +90,10 @@ impl UserWriter for SqliteStore {
         })
     }
 
-    fn record_login(
-        &mut self,
-        user: UserId,
-        nickname: &Nickname,
-        now: Timestamp,
-    ) -> Result<(), StoreError> {
+    fn record_login(&mut self, user: UserId, now: Timestamp) -> Result<(), StoreError> {
         self.connection.execute(
-            "UPDATE users SET nickname = ?2, nickname_key = ?3, last_seen_at = ?4 WHERE id = ?1",
-            params![
-                id_to_sql(user)?,
-                nickname.as_str(),
-                nickname.key().as_str(),
-                now.0
-            ],
+            "UPDATE users SET last_seen_at = ?2 WHERE id = ?1",
+            params![id_to_sql(user)?, now.0],
         )?;
         Ok(())
     }
@@ -178,26 +168,24 @@ mod tests {
         assert!(duplicate.is_err());
     }
 
+    /// F279: a login notes the visit, never the nickname.
     #[test]
-    fn record_login_updates_nickname() {
+    fn record_login_keeps_the_nickname() {
         let mut store = SqliteStore::open_in_memory().unwrap();
         let key = PublicKey::from_bytes([1; 32]);
         let user = store
             .create_user(&key, &nickname("bob"), Timestamp(1))
             .unwrap();
-        store
-            .record_login(user.id, &nickname("robert"), Timestamp(2))
-            .unwrap();
+        store.record_login(user.id, Timestamp(2)).unwrap();
         assert_eq!(
             store.user_by_key(&key).unwrap().unwrap().nickname,
-            nickname("robert")
+            nickname("bob")
         );
-        assert!(
-            store
-                .user_by_nickname(&nickname("bob").key())
-                .unwrap()
-                .is_none()
-        );
+        let seen: i64 = store
+            .connection
+            .query_row("SELECT last_seen_at FROM users", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(seen, 2);
     }
 
     #[test]
