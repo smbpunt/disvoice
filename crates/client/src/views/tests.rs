@@ -46,6 +46,23 @@ fn the_viewer_bar_stays_below_the_title_strip() {
     assert!(render.contains(".bottom(px(insets.stage_inset))"));
 }
 
+/// B3 (F268): the viewer's picture is given its rectangle in points by
+/// `picture_frame`, from the window's size, both on its box and on the
+/// image itself. Left to `size_full` in a block, the image took its height
+/// from its width (its aspect ratio) and ran off the window.
+#[test]
+fn the_viewer_picture_is_sized_by_picture_frame() {
+    let viewer = include_str!("image_viewer.rs");
+    let shown = section(viewer, "fn shown_picture", "\n}");
+    assert!(shown.contains("window.viewport_size()"));
+    assert!(shown.contains(".picture_frame("));
+    assert_eq!(shown.matches(".w(px(width))").count(), 2);
+    assert_eq!(shown.matches(".h(px(height))").count(), 2);
+    assert!(shown.contains(".left(px(left))") && shown.contains(".top(px(top))"));
+    let render = section(viewer, "pub(crate) fn render", "\n}");
+    assert!(render.contains("shown_picture(viewer, insets, ctx, window, cx)"));
+}
+
 /// R1 (F266): "Attach" is no longer a chip among the draft's files; it is
 /// the "+" beside the emoji button.
 #[test]

@@ -28,8 +28,10 @@ pub fn thumbnail_box(width: u64, height: u64) -> (u32, u32) {
 /// Where the viewer draws a picture of `width` × `height` pixels in a
 /// stage of `stage` points (F242): at its size, or reduced to fit,
 /// proportions kept, centred. Returns its offset and size in the stage,
-/// so that a click beside it closes the viewer.
+/// so that a click beside it closes the viewer. A stage with a negative
+/// side (a window smaller than the viewer's margins) counts as empty.
 pub fn fitted(width: u64, height: u64, stage: (f32, f32)) -> ((f32, f32), (f32, f32)) {
+    let stage = (stage.0.max(0.0), stage.1.max(0.0));
     let (width, height) = (width.max(1) as f32, height.max(1) as f32);
     let scale = (stage.0 / width).min(stage.1 / height).clamp(0.0, 1.0);
     let size = (width * scale, height * scale);
@@ -60,6 +62,15 @@ mod tests {
             ((0.0, 200.0), (800.0, 200.0))
         );
         assert_eq!(fitted(0, 0, (10.0, 10.0)), ((4.5, 4.5), (1.0, 1.0)));
+    }
+
+    /// A stage squeezed below nothing draws nothing, at its origin.
+    #[test]
+    fn a_negative_stage_counts_as_empty() {
+        assert_eq!(
+            fitted(1_920, 2_560, (-50.0, 300.0)),
+            ((0.0, 150.0), (0.0, 0.0))
+        );
     }
 
     #[test]

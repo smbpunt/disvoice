@@ -51,7 +51,7 @@ pub use crate::desktop::DesktopSystem;
 /// frame at a time, the box of a thumbnail, what a picture cache keeps.
 pub use crate::files::display::{
     DisplayError, GifFrames, GifStream, Offered, PictureUse, Playback, Retention, THUMBNAIL_BOX,
-    decode_still, fitted, frame_delay, thumbnail_box,
+    decode_still, frame_delay, thumbnail_box,
 };
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
@@ -178,5 +178,5 @@ pub use view::{
     SearchView,
 };
 /// Where the image viewer puts its bar and image (F268).
-pub use viewer_frame::{ViewerInsets, viewer_insets};
+pub use viewer_frame::{PictureFrame, ViewerInsets, viewer_insets};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

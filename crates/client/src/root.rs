@@ -271,7 +271,7 @@ fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpu
     }
     let viewer = view
         .image_viewer()
-        .map(|viewer| views::image_viewer::render(viewer, ctx));
+        .map(|viewer| views::image_viewer::render(viewer, ctx, window, cx));
     let modal = view
         .modal
         .as_ref()

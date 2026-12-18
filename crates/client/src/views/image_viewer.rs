@@ -4,21 +4,21 @@
 //! stands for the title bar (where a press moves the window and the
 //! system's buttons sit: `viewer_insets`); arrows to the other images of
 //! the message; Esc or a click beside it closes. No zoom. The whole image
-//! comes through the picture cache, released on close.
+//! comes through the picture cache, released on close. Its rectangle is
+//! computed in points from the window's size (`picture_frame`), not left
+//! to the layout engine (B3).
 
-use std::cell::Cell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    DesktopSystem, DownloadStage, DownloadView, FilesIntent, ImageViewerView, Intent,
-    PictureIntent, ViewerStep, WholeView, fitted, viewer_insets,
+    DesktopSystem, DownloadStage, DownloadView, FilesIntent, ImageViewerView, Intent, PictureFrame,
+    PictureIntent, ViewerInsets, ViewerStep, WholeView, viewer_insets,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ObjectFit, ParentElement as _, Pixels, Point, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, point, px, size,
+    AnyElement, App, ClickEvent, Div, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ObjectFit, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, StyledImage as _, Window, div, px,
 };
 
 use super::Ctx;
@@ -48,7 +48,7 @@ pub(crate) fn on_key(intents: Intents) -> impl Fn(&KeyDownEvent, &mut Window, &m
 
 /// The viewer over the whole window: its bar under the title strip, the
 /// image centred in the window with as much room below as above.
-pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
+pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx, window: &Window, cx: &App) -> AnyElement {
     let t = ctx.theme;
     let close = picture(PictureIntent::Close);
     let intents = ctx.intents.clone();
@@ -88,6 +88,7 @@ pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
                 .child(stage(viewer, ctx))
                 .child(arrow(viewer.next.clone(), Side::Next, viewer, ctx)),
         )
+        .children(shown_picture(viewer, insets, ctx, window, cx))
         .child(
             bar(viewer, ctx)
                 .absolute()
@@ -228,38 +229,17 @@ fn arrow(intent: Option<Intent>, side: Side, viewer: &ImageViewerView, ctx: &Ctx
     }
 }
 
-/// The image, at its size or reduced to fit; "Loading…" or why not.
+/// Room between the arrows: "Loading…" or why not; the picture itself
+/// is laid over it by [`shown_picture`].
 fn stage(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
-    let content = match &viewer.picture {
-        WholeView::Ready(_) => {
-            let name = SharedString::from(viewer.name.clone());
-            let stage = Rc::new(Cell::new(None));
-            let drawn = Rc::clone(&stage);
-            let (key, cache, announced) = (whole_key(viewer), ctx.pictures.clone(), viewer.size);
+    let text = match &viewer.picture {
+        WholeView::Ready(_) => None,
+        WholeView::Loading(text) | WholeView::Unavailable(text) => Some(
             div()
-                .size_full()
-                .on_children_prepainted(move |bounds, _, _| drawn.set(bounds.first().copied()))
-                .id("image-viewer-picture")
-                // A click on the image itself does not close; one beside
-                // it, in its stage, does. Where the image lies is computed
-                // from its decoded sides, not the announced ones.
-                .on_click(move |event, _, cx| {
-                    let sides = cache.read(cx).decoded_size(&key).unwrap_or(announced);
-                    if on_picture(stage.get(), sides, event.position()) {
-                        cx.stop_propagation();
-                    }
-                })
-                .child(
-                    cached(whole_key(viewer), ctx.pictures, ObjectFit::ScaleDown)
-                        .with_fallback(move || name.clone().into_any_element()),
-                )
-                .into_any_element()
-        }
-        WholeView::Loading(text) | WholeView::Unavailable(text) => div()
-            .text_color(t.color.on_video)
-            .child(SharedString::from(text.clone()))
-            .into_any_element(),
+                .text_color(t.color.on_video)
+                .child(SharedString::from(text.clone())),
+        ),
     };
     div()
         .flex_1()
@@ -268,24 +248,56 @@ fn stage(viewer: &ImageViewerView, ctx: &Ctx) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(content)
+        .children(text)
         .into_any_element()
 }
 
-/// Is `at` on the picture drawn in `stage` (scaled down to fit, centred)?
-fn on_picture(
-    stage: Option<Bounds<Pixels>>,
-    (width, height): (u64, u64),
-    at: Point<Pixels>,
-) -> bool {
-    let Some(stage) = stage else {
-        return false;
+/// The image, at its size or reduced to fit, centred, in the rectangle
+/// `picture_frame` gives for this window: its decoded sides once known,
+/// the announced ones before. A click on it does not close; one beside
+/// it reaches the viewer, which does.
+fn shown_picture(
+    viewer: &ImageViewerView,
+    insets: ViewerInsets,
+    ctx: &Ctx,
+    window: &Window,
+    cx: &App,
+) -> Option<AnyElement> {
+    let WholeView::Ready(_) = &viewer.picture else {
+        return None;
     };
-    let room = (f32::from(stage.size.width), f32::from(stage.size.height));
-    let ((left, top), (shown_width, shown_height)) = fitted(width, height, room);
-    let picture = Bounds::new(
-        stage.origin + point(px(left), px(top)),
-        size(px(shown_width), px(shown_height)),
-    );
-    picture.contains(&at)
+    let t = ctx.theme;
+    let key = whole_key(viewer);
+    let sides = ctx
+        .pictures
+        .read(cx)
+        .decoded_size(&key)
+        .unwrap_or(viewer.size);
+    let room = window.viewport_size();
+    // Each side keeps what the arrows' row of `render` puts there: its
+    // margin `px(md)`, an arrow (or its empty place) and the `gap(md)`.
+    let side = f32::from(t.space.md) * 2. + f32::from(t.pictures.arrow);
+    let PictureFrame {
+        left,
+        top,
+        width,
+        height,
+    } = insets.picture_frame((room.width.into(), room.height.into()), side, sides);
+    let name = SharedString::from(viewer.name.clone());
+    let picture = cached(key, ctx.pictures, ObjectFit::ScaleDown)
+        .w(px(width))
+        .h(px(height))
+        .with_fallback(move || name.clone().into_any_element());
+    Some(
+        div()
+            .id("image-viewer-picture")
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(width))
+            .h(px(height))
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(picture)
+            .into_any_element(),
+    )
 }
