@@ -11,9 +11,8 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     AvatarFormat, AvatarPixels, BeginUpload, ClientFrame, ClientMessage, ErrorCode, FeatureState,
-    FileName, FileRequest, FileSize, LinkHandle, LinkSite, Nickname, PROTOCOL_VERSION,
-    ProfileFeatures, ProfileLink, ProfileLinks, ProfileRequest, RequestId, ServerMessage, Status,
-    UploadContent, UploadId, UploadSpec, UploadTarget,
+    FileName, FileRequest, FileSize, Nickname, PROTOCOL_VERSION, ProfileFeatures, ProfileRequest,
+    RequestId, ServerMessage, Status, UploadContent, UploadId, UploadSpec, UploadTarget,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -138,18 +137,11 @@ async fn messages_carry_no_picture_yet() {
     server.shutdown().await;
 }
 
-fn link() -> ProfileLink {
-    ProfileLink {
-        site: LinkSite::Github,
-        handle: LinkHandle::new("alice").unwrap(),
-    }
-}
-
-/// Every request of protocol 8 not served yet (T106, T108) answers
+/// The photo requests of protocol 8, not served yet (T108), answer
 /// `invalid_state`, for a member as for an admin, and a picture upload as
 /// well.
 #[tokio::test]
-async fn new_requests_answer_invalid_state() {
+async fn photo_requests_answer_invalid_state() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
@@ -157,18 +149,6 @@ async fn new_requests_answer_invalid_state() {
     let mut bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
     let target = bob.user_id;
     let requests = [
-        ProfileRequest::SetStatus {
-            status: Status::Away,
-        },
-        ProfileRequest::SetTagline { tagline: None },
-        ProfileRequest::SetLinks {
-            links: ProfileLinks::new(vec![link()]).unwrap(),
-        },
-        ProfileRequest::ClearTagline { user_id: target },
-        ProfileRequest::RemoveLink {
-            user_id: target,
-            link: link(),
-        },
         ProfileRequest::SetAvatar {
             upload_id: UploadId::new(1).unwrap(),
         },

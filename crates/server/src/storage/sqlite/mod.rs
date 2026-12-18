@@ -8,6 +8,7 @@ mod layout_edit;
 mod moderation;
 mod pins;
 pub(super) mod profile;
+mod profile_parts;
 mod provisioning;
 mod reactions;
 mod search;

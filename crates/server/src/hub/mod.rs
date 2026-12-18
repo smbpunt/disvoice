@@ -5,6 +5,7 @@
 
 mod chat;
 mod files;
+mod presence;
 mod profile;
 mod roster;
 mod scope;
@@ -36,7 +37,7 @@ pub(crate) struct Ticket {
     /// Number of the session, to unregister without touching a more
     /// recent session of the same identity.
     pub(crate) serial: u64,
-    /// Online users, oneself included.
+    /// Online users the session sees, oneself included (F286).
     pub(crate) users: Vec<OnlineUser>,
     /// Nickname of the session, with any rename written since its login
     /// read the database (F279).
@@ -55,6 +56,7 @@ enum Command {
         serial: u64,
     },
     Files(files::FileCommand),
+    Presence(presence::PresenceCommand),
     Profile(profile::ProfileCommand),
     SetRole {
         user_id: UserId,
@@ -275,18 +277,12 @@ fn handle(roster: &mut Roster, command: Command) {
             reply,
         } => handle_join(roster, session, outbox, max_users, reply),
         Command::Leave { user_id, serial } => {
-            if roster.leave(user_id, serial) {
-                let message = ServerMessage::UserDisconnected { user_id };
-                roster.broadcast(Some(user_id), &message);
-            }
+            roster.leave(user_id, serial);
         }
         Command::Files(command) => files::handle(roster, command),
+        Command::Presence(command) => presence::handle(roster, command),
         Command::Profile(command) => profile::handle(roster, command),
-        Command::SetRole { user_id, role } => {
-            if roster.set_role(user_id, role) {
-                roster.broadcast(None, &ServerMessage::RoleChanged { user_id, role });
-            }
-        }
+        Command::SetRole { user_id, role } => roster.set_role(user_id, role),
         Command::SetGuest { user_id, change } => roster.set_guest(user_id, change),
         Command::SessionOf { user_id, reply } => {
             // The requester may have given up.
@@ -324,8 +320,8 @@ fn handle_join(
     reply: oneshot::Sender<Result<Ticket, ServerFull>>,
 ) {
     roster.catch_up_nickname(&mut session);
-    let user = session.user.clone();
-    let user_id = user.user_id;
+    let user_id = session.user.user_id;
+    let nickname = session.user.nickname.clone();
     let joined = match roster.join(session, outbox, max_users) {
         Ok(joined) => joined,
         Err(full) => {
@@ -339,16 +335,15 @@ fn handle_join(
         // The old session may already be closed.
         let _ = previous.try_send(ServerMessage::Disconnected { reason });
     }
-    let nickname = user.nickname.clone();
-    roster.broadcast(Some(user_id), &ServerMessage::UserConnected { user });
+    roster.announce_join(user_id, joined.was);
     let ticket = Ticket {
         serial: joined.serial,
-        users: roster.users(),
+        users: roster.users_for(user_id),
         nickname,
     };
-    if reply.send(Ok(ticket)).is_err() && roster.leave(user_id, joined.serial) {
+    if reply.send(Ok(ticket)).is_err() {
         // The requester disappeared: they will never unregister themselves.
-        roster.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
+        roster.leave(user_id, joined.serial);
     }
 }
 

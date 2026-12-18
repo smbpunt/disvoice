@@ -160,6 +160,13 @@ fn integer(item: &Item) -> Result<i64, String> {
         .ok_or_else(|| "nombre entier attendu".to_owned())
 }
 
+impl FromItem for bool {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        item.as_bool()
+            .ok_or_else(|| "true ou false attendu (sans guillemets)".to_owned())
+    }
+}
+
 impl FromItem for u16 {
     fn from_item(item: &Item) -> Result<Self, String> {
         let value = integer(item)?;

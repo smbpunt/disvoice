@@ -96,14 +96,14 @@ impl Relay {
             .presence
             .leave(user, None)
             .ok_or(ErrorCode::InvalidState)?;
-        self.depart(user, seat, VoiceLeaveReason::Removed);
+        self.vacate(user, seat, VoiceLeaveReason::Removed);
         Ok(())
     }
 
     /// `user` leaves voice for this reason (request, kick…).
     pub(crate) fn leave(&mut self, user: UserId, reason: VoiceLeaveReason) {
         if let Some(seat) = self.presence.leave(user, None) {
-            self.depart(user, seat, reason);
+            self.vacate(user, seat, reason);
         }
     }
 
@@ -116,7 +116,7 @@ impl Relay {
         reason: VoiceLeaveReason,
     ) {
         if let Some(seat) = self.presence.leave(user, Some(serial)) {
-            self.depart(user, seat, reason);
+            self.vacate(user, seat, reason);
         }
     }
 
@@ -179,6 +179,9 @@ impl Relay {
             }
             self.renegotiate(listener);
         }
+        // Seen by the others before their arrival, even when invisible
+        // (F286); a move keeps them seated.
+        self.notices.push(Notice::InVoice(user, true));
         let joined = ServerMessage::VoiceJoined {
             user_id: user,
             channel_id: seat.channel,
@@ -187,6 +190,13 @@ impl Relay {
             reason,
         };
         self.notices.push(Notice::Channel(seat.channel, joined));
+    }
+
+    /// `user` leaves voice: their departure is announced, then they are no
+    /// longer seated, which hides an invisible user again (F286).
+    fn vacate(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
+        self.depart(user, seat, reason);
+        self.notices.push(Notice::InVoice(user, false));
     }
 
     /// Closes the session of `user`, stops their share, removes their voice from the

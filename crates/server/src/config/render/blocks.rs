@@ -3,8 +3,8 @@
 //! existing file.
 
 use disvoice_protocol::{
-    BanExpiry, CategoryId, CategoryName, ChannelKind, GifLibraryState, PublicKey, QuotaBytes,
-    Retention, StorageLimits,
+    BanExpiry, CategoryId, CategoryName, ChannelKind, FeatureState, GifLibraryState,
+    ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
 };
 use toml_edit::{Array, Item, Key, Table, Value};
 
@@ -184,6 +184,30 @@ pub(crate) fn apply_gif_library(table: &mut Table, state: GifLibraryState, style
         comments::GIF_LIBRARY,
         style,
     );
+}
+
+/// `[profile]` section (F312).
+pub(crate) fn profile_table(features: ProfileFeatures, style: Style) -> Table {
+    let mut table = Table::new();
+    header_decor(&mut table, comments::PROFILE, style);
+    apply_profile(&mut table, features, style);
+    table
+}
+
+/// Writes the three parts of the profile, always: `true` when enabled.
+pub(crate) fn apply_profile(table: &mut Table, features: ProfileFeatures, style: Style) {
+    let parts = [
+        (word::PHOTOS, features.photos, comments::PHOTOS),
+        (word::LINKS, features.links, comments::LINKS),
+        (word::TAGLINES, features.taglines, comments::TAGLINES),
+    ];
+    for (key, state, comment) in parts {
+        let enabled = match state {
+            FeatureState::Enabled => true,
+            FeatureState::Disabled => false,
+        };
+        set_field(table, key, Value::from(enabled), comment, style);
+    }
 }
 
 /// Retention as written in the file: « forever » or a number of days.

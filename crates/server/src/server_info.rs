@@ -28,6 +28,8 @@ pub(crate) struct ServerSettings {
     pub(crate) limits: StorageLimits,
     /// Is the GIF library enabled (F252)?
     pub(crate) gif_library: GifLibraryState,
+    /// Parts of the profile enabled, section `[profile]` (F312).
+    pub(crate) profile_features: ProfileFeatures,
 }
 
 /// Categories and channels, sorted for display.
@@ -58,7 +60,7 @@ pub(crate) struct ServerView {
     pub(crate) settings: ServerSettings,
     /// Complete layout.
     pub(crate) layout: Layout,
-    /// Online users.
+    /// Online users the session sees (F286).
     pub(crate) users: Vec<OnlineUser>,
     /// Presences in all voice channels.
     pub(crate) voice_states: Vec<VoiceState>,
@@ -116,8 +118,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         gif_library: view.settings.gif_library,
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
         member_count: view.member_count,
-        // Provisional (T101): the `[profile]` settings come with T106.
-        profile_features: ProfileFeatures::default(),
+        profile_features: view.settings.profile_features,
     }
 }
 
@@ -162,6 +163,7 @@ mod tests {
                 share_max_bitrate: VideoBitrate::DEFAULT,
                 limits: crate::files::default_limits(),
                 gif_library: GifLibraryState::Enabled,
+                profile_features: ProfileFeatures::default(),
             },
             layout: Layout {
                 categories: Vec::new(),

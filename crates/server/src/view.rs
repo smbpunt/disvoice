@@ -55,17 +55,13 @@ pub(crate) async fn snapshot_for(
 }
 
 /// Sends `view_refreshed` to `user` if online: what they are allowed
-/// to see has changed.
+/// to see has changed. The users are those they see (F286).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
-    let sessions = context.hub.sessions().await.map_err(internal)?;
-    let Some(session) = sessions.iter().find(|session| session.user.user_id == user) else {
+    let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {
         return Ok(());
     };
     let viewer = session.viewer();
-    let users = sessions
-        .iter()
-        .map(|session| session.user.clone())
-        .collect();
+    let users = context.hub.users_for(user).await.map_err(internal)?;
     let server = snapshot_for(context, user, viewer, users).await?;
     let message = ServerMessage::ViewRefreshed { server };
     context.hub.send_to(user, message).await.map_err(internal)

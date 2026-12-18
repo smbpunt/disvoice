@@ -71,6 +71,7 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetShareMaxBitrate { .. }
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
+            | Change::SetProfileFeatures { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

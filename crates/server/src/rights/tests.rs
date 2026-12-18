@@ -22,7 +22,7 @@ const EVERYONE: [Action; 6] = [
     Action::Share(SharePolicy::Everyone),
     Action::StopShare(Ownership::Own),
 ];
-const ADMIN_ONLY: [Action; 15] = [
+const ADMIN_ONLY: [Action; 16] = [
     Action::UseVoice(RESERVED),
     Action::Chat(RESERVED),
     Action::ManageChannels,
@@ -38,6 +38,7 @@ const ADMIN_ONLY: [Action; 15] = [
     Action::ClearReaction,
     Action::Pin,
     Action::ManageStorage,
+    Action::ModerateProfile,
 ];
 const NOBODY: [Action; 4] = [
     Action::EditMessage(Ownership::Others),

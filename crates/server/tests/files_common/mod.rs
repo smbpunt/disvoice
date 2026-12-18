@@ -11,7 +11,7 @@ use std::time::Duration;
 use disvoice_protocol::{
     BeginUpload, ChannelId, ChatMessage, ClientMessage, ErrorCode, FileId, FileIds, FileName,
     FileRequest, FileSize, FileToken, ImageFormat, MessageBody, MessageId, Nickname,
-    OutgoingContent, PROTOCOL_VERSION, PixelSize, ServerMessage, ServerSnapshot, ThumbnailSize,
+    OutgoingContent, PixelSize, ServerMessage, ServerSnapshot, Status, ThumbnailSize,
     UploadContent, UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -36,8 +36,18 @@ pub struct Session {
 impl Session {
     /// Logs `client` in as `nickname` and keeps its `welcome`.
     pub async fn open(server: SocketAddr, client: &Client, nickname: &str) -> Self {
+        Self::open_as(server, client, nickname, Status::Online).await
+    }
+
+    /// Same, the session opened with `status` (F287).
+    pub async fn open_as(
+        server: SocketAddr,
+        client: &Client,
+        nickname: &str,
+        status: Status,
+    ) -> Self {
         let mut raw = Raw::open(server).await;
-        raw.auth(&client.identity, nickname, PROTOCOL_VERSION).await;
+        raw.auth_as(&client.identity, nickname, status).await;
         let Received::Message(message) = raw.receive().await else {
             panic!("welcome expected, connection closed");
         };

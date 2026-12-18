@@ -49,6 +49,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             share_max_bitrate: stored.share_max_bitrate,
             storage: stored.limits,
             gif_library: stored.gif_library,
+            profile: stored.profile_features,
         },
         network: network.clone(),
         admins: store.admin_keys()?,

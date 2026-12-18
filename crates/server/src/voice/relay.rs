@@ -46,6 +46,10 @@ pub(crate) enum Notice {
     GuestEntered(UserId, ChannelId),
     /// This user left the reserved channel where they were invited (F110).
     GuestLeft(UserId, ChannelId),
+    /// This user is now seated in voice (`true`, before their
+    /// `voice_joined`) or no longer (`false`, after their `voice_left`): an
+    /// invisible user is seen by the others only there (F286).
+    InVoice(UserId, bool),
 }
 
 /// Voice relay: a single owner, the voice task.

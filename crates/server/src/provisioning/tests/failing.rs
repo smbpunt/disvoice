@@ -141,6 +141,18 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
     }
 }
 
+impl<S: crate::profile::ProfileFeaturesWriter> crate::profile::ProfileFeaturesWriter
+    for Failing<'_, S>
+{
+    fn set_profile_features(
+        &mut self,
+        features: disvoice_protocol::ProfileFeatures,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_profile_features(features)
+    }
+}
+
 /// For each write of the complete plan, a failure at that point leaves the
 /// database exactly as before; without failure, the plan passes.
 fn all_or_nothing<S: Store>(mut store: S) {

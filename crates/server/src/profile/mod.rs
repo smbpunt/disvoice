@@ -1,17 +1,22 @@
-//! Profile of a member (F277 to F283, F307, F314): nickname changed by the
-//! member or by an admin, reading of a profile, number of members. The
-//! rights are decided by `rights`; the storage traits are in `store`.
+//! Profile of a member (F277 to F296, F307, F312, F314): nickname changed
+//! by the member or by an admin, status of the session, tagline and links,
+//! reading of a profile, number of members. The rights are decided by
+//! `rights`, who sees whom by the registry; the storage traits are in
+//! `store` and `parts`.
 
 mod card;
+mod edit;
 mod nickname;
+mod parts;
 mod store;
 
 use disvoice_protocol::{ErrorCode, ProfileRequest, RequestId};
 
+pub(crate) use parts::{ProfileFeaturesWriter, ProfilePartsReader, ProfilePartsWriter};
 pub(crate) use store::{MemberCounter, MemberStats, NicknameWriter};
 
-use crate::net::Context;
 use crate::net::dispatch::Caller;
+use crate::net::{Context, internal};
 
 /// Handles a request of protocol 8. Exhaustive and without wildcard: a new
 /// request forces a decision here.
@@ -28,14 +33,25 @@ pub(crate) async fn handle(
         ProfileRequest::FetchProfile { user_id } => {
             card::fetch(context, caller, request_id, user_id).await
         }
-        // Provisional (T102): statuses, taglines and links come with T106,
-        // pictures with T108.
-        ProfileRequest::SetStatus { .. }
-        | ProfileRequest::SetTagline { .. }
-        | ProfileRequest::SetLinks { .. }
-        | ProfileRequest::ClearTagline { .. }
-        | ProfileRequest::RemoveLink { .. }
-        | ProfileRequest::SetAvatar { .. }
-        | ProfileRequest::RemoveAvatar { .. } => Err(ErrorCode::InvalidState),
+        ProfileRequest::SetStatus { status } => {
+            // The status lives in the session only (F287); the server never
+            // decides one, it only takes the one chosen by the client.
+            let set = context
+                .hub
+                .set_status(caller.user_id, caller.serial, status);
+            set.await.map_err(internal)
+        }
+        ProfileRequest::SetTagline { tagline } => edit::set_tagline(context, caller, tagline).await,
+        ProfileRequest::SetLinks { links } => edit::set_links(context, caller, links).await,
+        ProfileRequest::ClearTagline { user_id } => {
+            edit::clear_tagline(context, caller, user_id).await
+        }
+        ProfileRequest::RemoveLink { user_id, link } => {
+            edit::remove_link(context, caller, user_id, link).await
+        }
+        // Provisional (T106): pictures come with T108.
+        ProfileRequest::SetAvatar { .. } | ProfileRequest::RemoveAvatar { .. } => {
+            Err(ErrorCode::InvalidState)
+        }
     }
 }

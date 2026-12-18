@@ -47,7 +47,13 @@ impl BootstrapStore for SqliteStore {
     }
 }
 
-type SettingsRow = ((String, Option<String>), [u32; 3], [Option<i64>; 4], String);
+type SettingsRow = (
+    (String, Option<String>),
+    [u32; 3],
+    [Option<i64>; 4],
+    String,
+    [String; 3],
+);
 
 /// State of the GIF library as written in `settings.gif_library` (F252).
 pub(super) fn gif_library_to_sql(state: GifLibraryState) -> &'static str {
@@ -94,7 +100,8 @@ impl SettingsStore for SqliteStore {
             .query_row(
                 "SELECT name, password_hash, max_users, default_bitrate_kbps,
                         share_max_bitrate_kbps, max_file_bytes, total_quota_bytes,
-                        member_quota_bytes, storage_alert_percent, gif_library
+                        member_quota_bytes, storage_alert_percent, gif_library,
+                        profile_photos, profile_links, profile_taglines
                  FROM settings WHERE id = 1",
                 [],
                 |row| {
@@ -103,12 +110,14 @@ impl SettingsStore for SqliteStore {
                         [row.get(2)?, row.get(3)?, row.get(4)?],
                         [row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?],
                         row.get(9)?,
+                        [row.get(10)?, row.get(11)?, row.get(12)?],
                     ))
                 },
             )
             .optional()?;
-        let ((name, password), [max_users, default_bitrate, share_max_bitrate], limits, gifs) =
+        let ((name, password), bitrates, limits, gifs, profile) =
             row.ok_or(StoreError::NotInitialized)?;
+        let [max_users, default_bitrate, share_max_bitrate] = bitrates;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
             password: password
@@ -120,6 +129,7 @@ impl SettingsStore for SqliteStore {
             share_max_bitrate: decode(VideoBitrate::from_kbps(share_max_bitrate))?,
             limits: limits_from_sql(limits)?,
             gif_library: gif_library_from_sql(&gifs)?,
+            profile_features: super::profile_parts::features_from_sql(profile)?,
         })
     }
 }

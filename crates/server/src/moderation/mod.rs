@@ -39,7 +39,8 @@ fn ensure_other(caller: UserId, target: UserId) -> Result<(), ErrorCode> {
 }
 
 /// `kick`: the connected target receives `disconnected` (`kicked`); they can
-/// come back. Offline: `not_found`.
+/// come back. Offline, or invisible outside voice and thus seen as offline
+/// by the caller: `not_found`, and nothing happens (F286, S5).
 pub(crate) async fn kick(
     context: &Context,
     caller: Caller,
@@ -47,6 +48,10 @@ pub(crate) async fn kick(
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::Moderate)?;
     ensure_other(caller.user_id, target)?;
+    let seen = context.hub.status_seen(target, caller.user_id).await;
+    if seen.map_err(internal)?.is_none() {
+        return Err(ErrorCode::NotFound);
+    }
     if expel(context, target, DisconnectReason::Kicked).await? {
         Ok(())
     } else {

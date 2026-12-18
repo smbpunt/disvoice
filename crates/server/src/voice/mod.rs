@@ -218,6 +218,7 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
             Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,
             Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
             Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
+            Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
         };
         if sent.is_err() {
             tracing::warn!("session registry stopped: voice signaling lost");

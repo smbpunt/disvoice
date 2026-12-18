@@ -22,7 +22,8 @@ const DATABASE_FILE: &str = "disvoice.sqlite";
 /// Brings the database back to version 7 (before the search index, the
 /// files of migration 0009, the storage of migration 0010, the GIF
 /// library of migration 0011, the alert threshold of migration 0012, the
-/// author index of migration 0013 and the mention spans of migration 0014)
+/// author index of migration 0013, the mention spans of migration 0014
+/// and the profile parts of migration 0015)
 /// and writes into it
 /// messages without going through the server, like a V1.5 database in
 /// use before T64.
@@ -30,7 +31,12 @@ fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
     connection
         .execute_batch(
-            "DROP TABLE mention_spans;
+            "DROP TABLE profile_links;
+             ALTER TABLE users DROP COLUMN tagline;
+             ALTER TABLE settings DROP COLUMN profile_photos;
+             ALTER TABLE settings DROP COLUMN profile_links;
+             ALTER TABLE settings DROP COLUMN profile_taglines;
+             DROP TABLE mention_spans;
              DROP INDEX messages_by_author;
              ALTER TABLE settings DROP COLUMN storage_alert_percent;
              DROP TABLE gifs;

@@ -13,6 +13,7 @@ use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::config::{BanEntry, Change, ChannelEntry, ConfigDocument, MaxUsers, Parent, Plan};
 use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
+use crate::profile::ProfileFeaturesWriter;
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
 
@@ -29,7 +30,14 @@ pub(crate) trait Atomic: Sized {
 /// Everything a configuration application writes, and the layout
 /// it re-reads before and after.
 pub(crate) trait ConfigWriter:
-    LayoutStore + CategoryWriter + ChannelWriter + AdminKeys + BanWriter + SettingsWriter + LimitsWriter
+    LayoutStore
+    + CategoryWriter
+    + ChannelWriter
+    + AdminKeys
+    + BanWriter
+    + SettingsWriter
+    + LimitsWriter
+    + ProfileFeaturesWriter
 {
 }
 
@@ -41,6 +49,7 @@ impl<S> ConfigWriter for S where
         + BanWriter
         + SettingsWriter
         + LimitsWriter
+        + ProfileFeaturesWriter
 {
 }
 
@@ -70,6 +79,8 @@ pub(crate) struct Effects {
     pub(crate) storage_limits: Option<StorageLimits>,
     /// New state of the GIF library (F252).
     pub(crate) gif_library: Option<disvoice_protocol::GifLibraryState>,
+    /// New parts of the profile enabled (F312).
+    pub(crate) profile_features: Option<disvoice_protocol::ProfileFeatures>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -150,6 +161,10 @@ fn execute<S: ConfigWriter>(
         | Change::SetShareMaxBitrate { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. } => execute_setting(store, change, effects)?,
+        Change::SetProfileFeatures { to, .. } => {
+            store.set_profile_features(*to)?;
+            effects.profile_features = Some(*to);
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -205,7 +220,8 @@ fn execute_setting<S: ConfigWriter>(
             store.set_gif_library(*to)?;
             effects.gif_library = Some(*to);
         }
-        Change::SetNetwork(_)
+        Change::SetProfileFeatures { .. }
+        | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
         | Change::Ban(_)
@@ -257,6 +273,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetShareMaxBitrate { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }
+        | Change::SetProfileFeatures { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

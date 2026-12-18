@@ -9,8 +9,8 @@ use super::vocabulary as word;
 
 pub(crate) use blocks::{
     Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_gif_library,
-    apply_network, apply_storage, ban_table, category_table, channel_table, prepend_id, set_field,
-    storage_table,
+    apply_network, apply_profile, apply_storage, ban_table, category_table, channel_table,
+    prepend_id, profile_table, set_field, storage_table,
 };
 
 mod blocks;
@@ -38,6 +38,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     let mut storage = storage_table(&document.settings().storage, style);
     apply_gif_library(&mut storage, document.settings().gif_library, style);
     root.insert(word::STORAGE, Item::Table(storage));
+    let profile = profile_table(document.settings().profile, style);
+    root.insert(word::PROFILE, Item::Table(profile));
     let bans = document.bans().iter().map(|ban| ban_table(ban, style));
     insert_tables(root, word::BANS, bans);
     let channels = document.channels().iter();

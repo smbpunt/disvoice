@@ -4,17 +4,20 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser, Role,
-    ServerMessage, UserId,
+    ChannelId, ChatMessage, DisconnectReason, MemberCount, Nickname, OnlineUser, ServerMessage,
+    UserId,
 };
 use tokio::sync::mpsc;
 
 mod files;
+mod presence;
 mod profile;
+mod visibility;
 
 use files::FileAccess;
 pub(crate) use files::FileSession;
 pub(crate) use profile::{NicknameRevision, NicknameRevisions, Rename};
+use visibility::{Presence, Watcher};
 
 use super::chat::ChatEvent;
 use super::scope::{LayoutRevision, Policies, Scope};
@@ -33,7 +36,8 @@ pub(crate) struct ServerFull;
 /// User of an online session, with what decides what they see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OnlineSession {
-    /// User as announced to the others.
+    /// User with the status chosen by their session (F284): what the others
+    /// see of it is decided by `visibility::presence`, never read here.
     pub(crate) user: OnlineUser,
     /// History floor.
     pub(crate) history_floor: HistoryFloor,
@@ -80,6 +84,8 @@ pub(crate) struct Joined {
     pub(crate) serial: u64,
     /// Queue of the replaced session, to warn it.
     pub(crate) replaced: Option<Outbox>,
+    /// What the other sessions saw of this user before.
+    pub(crate) was: Presence,
 }
 
 #[derive(Debug)]
@@ -89,6 +95,16 @@ struct Entry {
     outbox: Outbox,
     /// File token, once given (F231).
     files: Option<FileAccess>,
+    /// Seated in a voice channel, as the voice task announced (F286).
+    in_voice: bool,
+}
+
+impl Entry {
+    /// What `watcher` sees of this user.
+    fn seen_by(&self, watcher: Watcher) -> Presence {
+        let status = self.session.user.status;
+        visibility::presence(status, self.in_voice, watcher)
+    }
 }
 
 /// Online sessions, one per identity.
@@ -134,38 +150,39 @@ impl Roster {
         }
         let serial = self.next_serial;
         self.next_serial += 1;
+        let old = self.entries.remove(&user_id);
+        let was = old
+            .as_ref()
+            .map_or(Presence::Hidden, |old| old.seen_by(Watcher::Other));
+        // The seat of the replaced session is left later, by its own end.
+        let in_voice = old.as_ref().is_some_and(|old| old.in_voice);
         let entry = Entry {
             serial,
             session,
             outbox,
             files: None,
+            in_voice,
         };
-        let replaced = self.entries.insert(user_id, entry).map(|old| old.outbox);
-        Ok(Joined { serial, replaced })
+        self.entries.insert(user_id, entry);
+        let replaced = old.map(|old| old.outbox);
+        Ok(Joined {
+            serial,
+            replaced,
+            was,
+        })
     }
 
-    /// Removes session `serial` of this user; `false` if it was
-    /// already replaced or removed.
+    /// Removes session `serial` of this user and announces its departure to
+    /// those who saw it; `false` if it was already replaced or removed.
     pub(crate) fn leave(&mut self, user_id: UserId, serial: u64) -> bool {
         let current = self
             .entries
             .get(&user_id)
             .is_some_and(|entry| entry.serial == serial);
-        if current {
-            self.entries.remove(&user_id);
+        if let Some(entry) = current.then(|| self.entries.remove(&user_id)).flatten() {
+            self.announce_departure(&entry);
         }
         current
-    }
-
-    /// Changes the role of an online user; `false` if they are offline.
-    pub(crate) fn set_role(&mut self, user_id: UserId, role: Role) -> bool {
-        match self.entries.get_mut(&user_id) {
-            Some(entry) => {
-                entry.session.user.role = role;
-                true
-            }
-            None => false,
-        }
     }
 
     /// Invites `user_id` into a reserved channel, or removes their invitation from
@@ -211,12 +228,19 @@ impl Roster {
         sessions
     }
 
-    /// Online users, by ascending identifier.
-    pub(crate) fn users(&self) -> Vec<OnlineUser> {
-        self.sessions()
-            .into_iter()
-            .map(|session| session.user)
-            .collect()
+    /// Online users that `watcher` sees, with the status shown to them, by
+    /// ascending identifier (F286).
+    pub(crate) fn users_for(&self, watcher: UserId) -> Vec<OnlineUser> {
+        let mut users: Vec<OnlineUser> = self
+            .entries
+            .iter()
+            .filter_map(|(user_id, entry)| {
+                let seen = entry.seen_by(Watcher::of(watcher, *user_id));
+                visibility::shown_user(&entry.session.user, seen)
+            })
+            .collect();
+        users.sort_by_key(|user| user.user_id);
+        users
     }
 
     /// Sends `message` to the session of `user_id` alone.
@@ -236,8 +260,18 @@ impl Roster {
         let _ = entry
             .outbox
             .try_send(ServerMessage::Disconnected { reason });
-        self.broadcast(Some(user_id), &ServerMessage::UserDisconnected { user_id });
+        self.announce_departure(&entry);
         true
+    }
+
+    /// `user_disconnected` to the others, if they saw this removed entry.
+    fn announce_departure(&mut self, entry: &Entry) {
+        let user = &entry.session.user;
+        let after = Presence::Hidden;
+        if let Some(message) = visibility::announcement(user, entry.seen_by(Watcher::Other), after)
+        {
+            self.broadcast(Some(user.user_id), &message);
+        }
     }
 
     /// Removes all sessions; their queues close.
@@ -310,10 +344,14 @@ where
         .map(|(id, _)| *id)
         .collect();
     while let Some(user_id) = failed.pop() {
-        if entries.remove(&user_id).is_none() {
+        let Some(entry) = entries.remove(&user_id) else {
             continue;
-        }
-        let gone = ServerMessage::UserDisconnected { user_id };
+        };
+        let seen = entry.seen_by(Watcher::Other);
+        let user = &entry.session.user;
+        let Some(gone) = visibility::announcement(user, seen, Presence::Hidden) else {
+            continue;
+        };
         failed.extend(
             entries
                 .iter()

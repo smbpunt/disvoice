@@ -1,6 +1,6 @@
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, MessageId,
-    Nickname, Position,
+    Nickname, Position, Role,
 };
 
 use super::*;
@@ -83,7 +83,7 @@ fn stale_leave_is_ignored() {
     let new = roster.join(member(1), tx, limit(5)).unwrap();
     assert!(!roster.leave(user(1).user_id, old.serial));
     assert!(roster.leave(user(1).user_id, new.serial));
-    assert!(roster.users().is_empty());
+    assert!(roster.users_for(user(2).user_id).is_empty());
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn disconnect_warns_the_target_and_announces_its_departure() {
         user_id: user(1).user_id,
     };
     assert_eq!(other_rx.try_recv().unwrap(), gone);
-    assert_eq!(roster.users(), vec![user(2)]);
+    assert_eq!(roster.users_for(user(2).user_id), vec![user(2)]);
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn slow_session_is_dropped_and_its_departure_announced() {
     };
     roster.broadcast(None, &message);
     roster.broadcast(None, &message);
-    assert_eq!(roster.users(), vec![user(2)]);
+    assert_eq!(roster.users_for(user(2).user_id), vec![user(2)]);
     let gone = ServerMessage::UserDisconnected {
         user_id: user(1).user_id,
     };
@@ -198,9 +198,13 @@ fn layout_is_published_per_session_and_roles_follow() {
         channel_id: reserved,
         message_id: MessageId::new(1).unwrap(),
     };
-    assert!(roster.set_role(user(1).user_id, Role::Admin));
+    roster.set_role(user(1).user_id, Role::Admin);
     roster.broadcast_to(Scope::Channel(reserved), &event);
-    assert_eq!(drain(&mut member_rx), [event]);
+    let changed = ServerMessage::RoleChanged {
+        user_id: user(1).user_id,
+        role: Role::Admin,
+    };
+    assert_eq!(drain(&mut member_rx), [changed, event]);
     assert_eq!(roster.sessions()[0].viewer().role, Role::Admin);
 }
 

@@ -7,7 +7,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, GifLibraryState, Position,
-    PublicKey, ServerName, StorageLimits, VideoBitrate,
+    ProfileFeatures, PublicKey, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -49,6 +49,12 @@ pub(crate) enum Change {
     SetGifLibrary {
         from: GifLibraryState,
         to: GifLibraryState,
+    },
+    /// Parts of the profile enabled or disabled (F312): never a deletion,
+    /// what is stored is kept.
+    SetProfileFeatures {
+        from: ProfileFeatures,
+        to: ProfileFeatures,
     },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
@@ -124,6 +130,7 @@ impl Change {
             | Change::SetShareMaxBitrate { .. }
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
+            | Change::SetProfileFeatures { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -190,6 +197,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetGifLibrary {
             from: before.gif_library,
             to: after.gif_library,
+        });
+    }
+    if before.profile != after.profile {
+        changes.push(Change::SetProfileFeatures {
+            from: before.profile,
+            to: after.profile,
         });
     }
     changes

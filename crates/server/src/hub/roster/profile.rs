@@ -174,7 +174,7 @@ mod tests {
         roster.rename(rename(1, "alicia", Ownership::Own, 1));
         assert_eq!(received(&mut first), [changed(1, "alicia")]);
         assert_eq!(received(&mut second), [changed(1, "alicia")]);
-        let users = roster.users();
+        let users = roster.users_for(user(1));
         assert_eq!(users[0].nickname.as_str(), "alicia");
     }
 
@@ -206,7 +206,7 @@ mod tests {
         let action = ProfileModeration::NicknameChanged;
         let moderated = ServerMessage::Profile(ProfileEvent::ProfileModerated { action });
         assert_eq!(received(&mut first), [changed(1, "carole"), moderated]);
-        assert_eq!(roster.users()[0].nickname.as_str(), "carole");
+        assert_eq!(roster.users_for(user(1))[0].nickname.as_str(), "carole");
     }
 
     /// A rename written after the login of a session read its nickname is

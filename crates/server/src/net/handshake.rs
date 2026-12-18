@@ -40,6 +40,8 @@ struct AuthRequest {
     nickname: Nickname,
     password: Option<ServerPassword>,
     signature: Signature,
+    /// Status of the session from its opening (F287).
+    status: Status,
 }
 
 /// Runs the authentication. On failure, the error is sent to the
@@ -167,8 +169,7 @@ async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
         nickname,
         password,
         signature,
-        // Provisional (T101): every session is `online` until T106.
-        status: _,
+        status,
     } = frame.message
     else {
         let error = ErrorCode::AuthRequired;
@@ -180,6 +181,7 @@ async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
         nickname,
         password,
         signature,
+        status,
     };
     Some(FirstFrame::Auth(frame.request_id, request))
 }
@@ -206,7 +208,7 @@ async fn admit(
     // uses it (F231).
     let file_token = random::file_token().map_err(internal)?;
     let (mut user, revision) = log_in(context, request.public_key, request.nickname).await?;
-    let joining = (revision, settings.max_users, file_token);
+    let joining = (revision, settings.max_users, file_token, request.status);
     let (ticket, outbox) = register(context, &mut user, joining).await?;
     let viewer = Viewer::new(user.role, user.history_floor);
     // Read after registration: a later change arrives through broadcast.
@@ -242,19 +244,19 @@ async fn admit(
 /// connection: it changes live. A rename written since the login read the
 /// nickname is caught up by the registry, and `user` takes it (F279). Once
 /// admitted, the number of members read by the login goes to the others if
-/// it grew (F314).
+/// it grew (F314), even for a session opened `invisible` (S12).
 async fn register(
     context: &Context,
     user: &mut LoggedIn,
-    (revision, max_users, file_token): (NicknameRevision, MaxUsers, FileToken),
+    (revision, max_users, file_token, status): (NicknameRevision, MaxUsers, FileToken, Status),
 ) -> Result<(Ticket, mpsc::Receiver<ServerMessage>), ErrorCode> {
     let (outbox, receiver): (Outbox, _) = mpsc::channel(OUTBOX_CAPACITY);
     let user_info = OnlineUser {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
         role: user.role,
-        // Provisional (T101): statuses come with T106, pictures with T108.
-        status: Status::Online,
+        status,
+        // Provisional (T101): pictures come with T108.
         avatar: None,
     };
     let session = OnlineSession {

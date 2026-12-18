@@ -89,6 +89,15 @@ pub(crate) const ALERT_PERCENT: &str = "Seuil de l'alerte de stockage chez les a
 pub(crate) const GIF_LIBRARY: &str = "Banque de GIF du serveur : « enabled » (activée) ou « disabled » (désactivée :\n\
      rien n'y entre, son contenu est gardé).";
 
+pub(crate) const PROFILE: &str = "Parties du profil des membres que le serveur autorise. « false » : les membres ne\n\
+     peuvent plus changer ni retirer la leur, et ne lisent plus celles des autres ;\n\
+     ce qui est enregistré est gardé, et revient avec « true ». Les admins lisent et\n\
+     retirent toujours. Appliqué à chaud.";
+pub(crate) const PHOTOS: &str = "Photos de profil : true (autorisées) ou false.";
+pub(crate) const LINKS: &str =
+    "Liens du profil (5 au plus, sites de la liste du client) : true ou false.";
+pub(crate) const TAGLINES: &str = "Accroche du profil (texte court) : true ou false.";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =

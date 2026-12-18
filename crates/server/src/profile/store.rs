@@ -7,6 +7,7 @@ use crate::auth::login::{RoleLookup, UserLookup, nickname_available};
 use crate::moderation::UserDirectory;
 use crate::net::internal;
 use crate::provisioning::Atomic;
+use crate::rights::PartDisabled;
 use crate::storage::StoreError;
 
 /// Number of members of the server (F314).
@@ -39,6 +40,9 @@ pub(crate) enum ProfileError {
     /// Nickname linked to another identity (F04).
     #[error("nickname already taken")]
     NicknameTaken,
+    /// Part of the profile disabled by the server (F312).
+    #[error(transparent)]
+    PartDisabled(#[from] PartDisabled),
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -49,6 +53,7 @@ impl From<ProfileError> for ErrorCode {
         match error {
             ProfileError::NotFound => ErrorCode::NotFound,
             ProfileError::NicknameTaken => ErrorCode::NicknameTaken,
+            ProfileError::PartDisabled(disabled) => disabled.into(),
             ProfileError::Store(error) => internal(error),
         }
     }

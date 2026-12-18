@@ -13,6 +13,7 @@ mod diff;
 mod gifs;
 mod patch;
 mod plan;
+mod profile;
 mod roundtrip;
 mod rules;
 

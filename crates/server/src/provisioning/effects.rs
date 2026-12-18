@@ -5,7 +5,8 @@
 //! disconnected.
 
 use disvoice_protocol::{
-    DisconnectReason, ErrorCode, PublicKey, ServerMessage, StorageLimits, UserId,
+    DisconnectReason, ErrorCode, GifLibraryState, ProfileEvent, ProfileFeatures, PublicKey,
+    ServerMessage, StorageLimits, UserId,
 };
 
 use super::apply::Effects;
@@ -30,6 +31,7 @@ pub(crate) async fn publish(
         share_max_bitrate,
         storage_limits,
         gif_library,
+        profile_features,
         roles,
         bans,
     } = effects;
@@ -51,9 +53,7 @@ pub(crate) async fn publish(
     if let Some(limits) = storage_limits {
         publish_limits(context, limits).await?;
     }
-    if let Some(state) = gif_library {
-        broadcast(context, ServerMessage::GifLibraryChanged { state }).await?;
-    }
+    publish_features(context, gif_library, profile_features).await?;
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
     }
@@ -63,6 +63,23 @@ pub(crate) async fn publish(
         }
     }
     disconnect_banned(context, bans).await
+}
+
+/// Parts of the server switched on or off, to everyone: GIF library
+/// (F252), parts of the profile (F312).
+async fn publish_features(
+    context: &Context,
+    gif_library: Option<GifLibraryState>,
+    profile_features: Option<ProfileFeatures>,
+) -> Result<(), ErrorCode> {
+    if let Some(state) = gif_library {
+        broadcast(context, ServerMessage::GifLibraryChanged { state }).await?;
+    }
+    if let Some(features) = profile_features {
+        let changed = ProfileEvent::ProfileFeaturesChanged { features };
+        broadcast(context, ServerMessage::Profile(changed)).await?;
+    }
+    Ok(())
 }
 
 /// New maximum size to everyone; the alert follows the new total quota.

@@ -1,44 +1,48 @@
 //! `fetch_profile` (F277, F307): the profile of a known member, connected
 //! or not, to the requester alone.
 
-use disvoice_protocol::{
-    ErrorCode, Profile, ProfileEvent, ProfileLinks, RequestId, ServerMessage, Status, UserId,
-};
+use disvoice_protocol::{ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId};
 
-use super::store;
+use super::{parts, store};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
+use crate::rights::parts_for;
 
 /// Reads the profile of `target` and sends it in `profile`; an unknown
-/// user is `not_found`. A banned member keeps their profile.
+/// user is `not_found`. A banned member keeps their profile. The status is
+/// the one the registry shows the caller: `null` for an offline member, and
+/// for an invisible one outside voice, whoever asks but themselves (F286).
+/// A disabled part reads empty, except for an admin (F312).
 pub(super) async fn fetch(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    let stored = context
+    let (stored, details) = context
         .database
-        .call(move |db| store::read_profile(db, target))
+        .call(move |db| {
+            let stored = store::read_profile(db, target)?;
+            let details = parts::read_parts(db, target)?;
+            Ok::<_, store::ProfileError>((stored, details))
+        })
         .await
         .map_err(internal)??;
-    let online = context
-        .hub
-        .session_of(target)
-        .await
-        .map_err(internal)?
-        .is_some();
+    let status = context.hub.status_seen(target, caller.user_id).await;
+    let (tagline, links) = parts_for(
+        caller.role,
+        details.features,
+        details.tagline,
+        details.links,
+    );
     let profile = Profile {
         user_id: target,
         nickname: stored.nickname,
         role: stored.role,
-        // Provisional (T102): the status shown, and who sees an invisible
-        // member, come with T106.
-        status: online.then_some(Status::Online),
-        // Provisional (T102): taglines and links come with T106, pictures
-        // with T108.
-        tagline: None,
-        links: ProfileLinks::default(),
+        status: status.map_err(internal)?,
+        tagline,
+        links,
+        // Provisional (T102): pictures come with T108.
         avatar: None,
         member_since: stored.member_since,
         message_count: stored.message_count,

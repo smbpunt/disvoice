@@ -104,6 +104,20 @@ impl Raw {
         self.send(1, message).await;
     }
 
+    /// `auth` of the current version, signed by `identity`, opening the
+    /// session with `status` (F287).
+    pub async fn auth_as(&mut self, identity: &Identity, nickname: &str, status: Status) {
+        let message = ClientMessage::Auth {
+            protocol_version: PROTOCOL_VERSION,
+            public_key: identity.public_key(),
+            nickname: Nickname::new(nickname).expect("valid nickname"),
+            password: None,
+            signature: identity.sign_challenge(&self.challenge),
+            status,
+        };
+        self.send(1, message).await;
+    }
+
     /// Authenticates `identity` and waits for `welcome`.
     pub async fn log_in(&mut self, identity: &Identity, nickname: &str) {
         self.auth(identity, nickname, PROTOCOL_VERSION).await;

@@ -4,9 +4,9 @@
 use std::ops::Range;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FilePolicy,
-    GifLibraryState, HistoryMode, PublicKey, Retention, ServerName, SharePolicy, StorageLimits,
-    VideoBitrate,
+    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FeatureState,
+    FilePolicy, GifLibraryState, HistoryMode, ProfileFeatures, PublicKey, Retention, ServerName,
+    SharePolicy, StorageLimits, VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -185,6 +185,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
             .unwrap_or_default(),
         storage: storage(root)?,
         gif_library: gif_library(root)?,
+        profile: profile(root)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -253,6 +254,25 @@ fn gif_library(root: &Fields) -> Result<GifLibraryState, ParseError> {
     Ok(fields
         .optional(word::GIF_LIBRARY, convert)?
         .unwrap_or_default())
+}
+
+/// `[profile]` section, optional: each part enabled when absent (F312).
+fn profile(root: &Fields) -> Result<ProfileFeatures, ParseError> {
+    let Some(table) = root.optional_table(word::PROFILE)? else {
+        return Ok(ProfileFeatures::default());
+    };
+    let fields = Fields::new(root.text(), table, word::PROFILE_KEYS)?;
+    let part = |key| -> Result<FeatureState, ParseError> {
+        Ok(match fields.optional(key, convert::<bool>)? {
+            Some(false) => FeatureState::Disabled,
+            Some(true) | None => FeatureState::Enabled,
+        })
+    };
+    Ok(ProfileFeatures {
+        photos: part(word::PHOTOS)?,
+        links: part(word::LINKS)?,
+        taglines: part(word::TAGLINES)?,
+    })
 }
 
 /// `[[bans]]` block; without `expires`, the ban is permanent.

@@ -100,8 +100,10 @@ pub struct ProfileLink {
 }
 
 impl ProfileLink {
-    /// Same site and same account name, case ignored: a duplicate.
-    fn same_as(&self, other: &Self) -> bool {
+    /// Same site and same account name, ASCII case ignored: two such
+    /// links are duplicates in a [`ProfileLinks`], and `remove_link` finds
+    /// the link to remove by this rule.
+    pub fn same_as(&self, other: &Self) -> bool {
         self.site == other.site
             && self
                 .handle

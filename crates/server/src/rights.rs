@@ -7,7 +7,7 @@
 //! member sees (F110), what a reader sees of a quoted message (F213), what a
 //! requester can search (F223, `search`), files (F232, F236, `files`), the
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
-//! F251, `gifs`), the profiles (F278, F283, `profile`).
+//! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`).
 
 mod files;
 mod floor;
@@ -24,7 +24,9 @@ use disvoice_protocol::{
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
-pub(crate) use profile::authorize_profile_change;
+pub(crate) use profile::{
+    PartDisabled, authorize_profile_change, authorize_profile_moderation, parts_for, require_part,
+};
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 
@@ -141,6 +143,8 @@ pub(crate) enum Action {
     ManageGifs,
     /// Change a profile: one's own, or the nickname of another (F278, F283).
     EditProfile(Ownership),
+    /// Remove the tagline or a link of a member, oneself included (F296).
+    ModerateProfile,
 }
 
 /// Action refused for this role.
@@ -175,7 +179,8 @@ impl From<Denied> for ErrorCode {
             | Action::Pin
             | Action::ManageStorage
             | Action::ManageGifs
-            | Action::EditProfile(_) => ErrorCode::Forbidden,
+            | Action::EditProfile(_)
+            | Action::ModerateProfile => ErrorCode::Forbidden,
             Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
@@ -350,7 +355,8 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::Pin
         | Action::ManageStorage
         | Action::ManageGifs
-        | Action::EditProfile(Ownership::Others) => role == Role::Admin,
+        | Action::EditProfile(Ownership::Others)
+        | Action::ModerateProfile => role == Role::Admin,
     }
 }
 

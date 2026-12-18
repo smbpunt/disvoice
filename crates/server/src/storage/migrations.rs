@@ -49,6 +49,7 @@ const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0014_mention_spans.sql"),
         rust_step: Some(mention_spans::span_existing_mentions),
     },
+    script(include_str!("../../migrations/0015_profile_parts.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.

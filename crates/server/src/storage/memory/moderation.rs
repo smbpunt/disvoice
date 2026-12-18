@@ -16,7 +16,7 @@ use crate::server_info::ServerSettings;
 use crate::storage::StoreError;
 
 impl MemoryStore {
-    fn settings_mut(&mut self) -> Result<&mut ServerSettings, StoreError> {
+    pub(super) fn settings_mut(&mut self) -> Result<&mut ServerSettings, StoreError> {
         self.settings.as_mut().ok_or(StoreError::NotInitialized)
     }
 }

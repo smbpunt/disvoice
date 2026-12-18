@@ -49,6 +49,8 @@ pub(crate) struct MemoryStore {
     highest_deleted_message_id: u64,
     /// Uploads, contents and files of the messages.
     files: files::MemoryFiles,
+    /// Tagline and links of each user who set them.
+    profiles: HashMap<UserId, profile::Parts>,
 }
 
 impl MemoryStore {
@@ -203,6 +205,7 @@ impl BootstrapStore for MemoryStore {
             share_max_bitrate: VideoBitrate::DEFAULT,
             limits: crate::files::default_limits(),
             gif_library: disvoice_protocol::GifLibraryState::Enabled,
+            profile_features: disvoice_protocol::ProfileFeatures::default(),
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;
