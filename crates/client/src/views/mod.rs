@@ -47,6 +47,7 @@ pub(crate) mod share_window;
 pub(crate) mod shortcuts;
 pub(crate) mod side_panel;
 pub(crate) mod slider;
+mod status_menu;
 #[cfg(test)]
 mod tests;
 pub(crate) mod top_bar;

@@ -19,7 +19,10 @@ mod events;
     allow(dead_code, reason = "driven by the transfers of `app` (`share`)")
 )]
 pub(crate) mod files;
+mod known_writer;
 mod link;
+#[cfg(test)]
+mod live_tests;
 mod options;
 mod passwords;
 mod policy;
@@ -29,12 +32,13 @@ pub(crate) mod replies;
 mod reserved;
 #[cfg(feature = "share")]
 mod screen;
+mod status;
 mod voice_target;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, ClientMessage, SelfVoice};
+use disvoice_protocol::{ChannelId, ClientMessage, SelfVoice, Status};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::address::ServerAddress;
@@ -94,6 +98,7 @@ struct Entry {
 pub struct ServerManager {
     shared: LinkShared,
     known: KnownServers,
+    known_writer: known_writer::KnownWriter,
     /// Kept passwords (F130); `None`: none is kept.
     passwords: Option<passwords::PasswordStore>,
     servers: BTreeMap<ServerId, Entry>,
@@ -101,6 +106,8 @@ pub struct ServerManager {
     voice: VoiceTarget,
     active: watch::Sender<Option<ServerId>>,
     self_voice: watch::Sender<SelfVoice>,
+    /// Status of the moment (F287), sent in `auth` and by `set_status`.
+    status: watch::Sender<Status>,
     next_id: u32,
 }
 
@@ -118,6 +125,7 @@ impl ServerManager {
         let (frames_out, _) = broadcast::channel(OUTGOING_FRAMES);
         let (active, active_rx) = watch::channel(None);
         let (self_voice, self_voice_rx) = watch::channel(SelfVoice::Open);
+        let (status, status_rx) = watch::channel(Status::Online);
         let shared = LinkShared {
             identity,
             reconnect: options.reconnect,
@@ -128,16 +136,19 @@ impl ServerManager {
             frames_out: frames_out.clone(),
             active: active_rx,
             self_voice: self_voice_rx,
+            status: status_rx,
         };
         let manager = Self {
             shared,
             known,
+            known_writer: known_writer::KnownWriter::default(),
             passwords: None,
             servers: BTreeMap::new(),
             events,
             voice: VoiceTarget::default(),
             active,
             self_voice,
+            status,
             next_id: 1,
         };
         let io = VoiceIo {
@@ -297,11 +308,12 @@ impl ServerManager {
     }
 
     /// Next event of one of the servers, after applying it to its
-    /// state; `None` does not happen as long as the manager exists.
+    /// state; `None` does not happen as long as the manager exists. Cancel
+    /// safe: an event is applied and returned without waiting.
     pub async fn next_event(&mut self) -> Option<ServerEvent> {
         loop {
             let (server, event) = self.events.recv().await?;
-            if let Some(kind) = self.apply(server, event).await {
+            if let Some(kind) = self.apply(server, event) {
                 return Some(ServerEvent { server, kind });
             }
         }
@@ -316,11 +328,12 @@ impl ServerManager {
         if let Some(store) = self.passwords.take() {
             store.close().await;
         }
+        self.flush_known().await;
     }
 
     /// Applies a connection event; `None` for a removed server
     /// or an event of no interest to the application.
-    async fn apply(&mut self, server: ServerId, event: LinkEvent) -> Option<ServerEventKind> {
+    fn apply(&mut self, server: ServerId, event: LinkEvent) -> Option<ServerEventKind> {
         self.track_password(server, &event);
         let entry = self.servers.get_mut(&server)?;
         let kind = match event {
@@ -354,7 +367,7 @@ impl ServerManager {
                     entry.local_ip = local_ip;
                 }
                 let address = entry.address.clone();
-                self.pin(&address, fingerprint).await;
+                self.pin(&address, fingerprint);
                 ServerEventKind::Synchronized
             }
             LinkEvent::Message(message) => {
@@ -370,30 +383,5 @@ impl ServerManager {
             LinkEvent::PasswordSet(_) => return None,
         };
         Some(kind)
-    }
-
-    /// Follows the active voice channel from a server's voice session.
-    fn voice_changed(&mut self, server: ServerId, status: &VoiceStatus) {
-        match status {
-            VoiceStatus::Left | VoiceStatus::Refused(..) => {
-                self.voice.lost(server);
-                self.publish_active();
-            }
-            // The targeted channel follows the session (move by an admin).
-            VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
-                self.voice.moved(server, *channel);
-            }
-            VoiceStatus::Interrupted(_) | VoiceStatus::Unreachable(_) => {}
-        }
-    }
-
-    /// Tells the connections which server carries the active voice channel.
-    fn publish_active(&self) {
-        let server = self.voice.server();
-        self.active.send_if_modified(|active| {
-            let changed = *active != server;
-            *active = server;
-            changed
-        });
     }
 }

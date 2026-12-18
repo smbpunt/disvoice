@@ -38,8 +38,8 @@ use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
 use disvoice_client_core::app::{
-    AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, Intent, ShareBackend, SystemInfo,
-    TimeZoneChoice, launch_with_input,
+    AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, IDLE_PERIOD, Intent, ShareBackend,
+    SystemInfo, TimeZoneChoice, launch_with_input,
 };
 use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
@@ -198,6 +198,10 @@ fn start_engine(
         // first message. Unknown: empty string, hence English.
         locale: sys_locale::get_locale().unwrap_or_default(),
         appearance,
+        // System idle time and screen state (F288, F289), read by the
+        // engine outside the interface.
+        idle: disvoice_platform::idle::idle_source(),
+        idle_period: IDLE_PERIOD,
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime

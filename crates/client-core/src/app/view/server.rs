@@ -9,7 +9,8 @@ use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
 use super::{
-    CenterView, ServerView, StorageAlertView, call, channels, chat, share, side, storage, voice,
+    CenterView, ServerView, StorageAlertView, call, channels, chat, presence, share, side, storage,
+    voice,
 };
 use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
@@ -54,7 +55,7 @@ impl AppModel {
             banner,
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
-            members: call::members(state, lang),
+            members: call::members(state, self.status_now(states), lang),
             side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
             me,
@@ -64,6 +65,7 @@ impl AppModel {
             mute_in_panel: voice::bar(self, states).is_none(),
             admin: state.role() == Role::Admin,
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
+            status_menu: presence::menu(self, lang),
             menu: (self.server_menu == Some(slot.id))
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,

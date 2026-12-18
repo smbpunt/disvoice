@@ -43,6 +43,7 @@ mod pin_events;
 mod pin_requests;
 mod pins;
 mod popups;
+mod presence;
 mod reactions;
 mod reactions_more;
 mod reactors;

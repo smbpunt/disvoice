@@ -2,7 +2,7 @@
 //! large (small under a watched share, F185) and a single state under
 //! each name; online members (F183) and "In voice · {room}".
 
-use disvoice_protocol::{ChannelId, SelfVoice};
+use disvoice_protocol::{ChannelId, SelfVoice, Status};
 
 use super::super::monogram::Monogram;
 use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, voice};
@@ -67,10 +67,12 @@ pub(super) fn view(
     }
 }
 
-/// Online members (F183), by nickname ignoring case,
-/// with the voice room they are in. The server only sends the connected:
-/// no offline member is shown.
-pub(super) fn members(state: &ServerState, lang: Lang) -> MembersView {
+/// Online members (F183), by nickname ignoring case, with the voice room
+/// they are in and their status (F285); mine is `me`, my status of the
+/// moment, which the server does not send back to me. The server only
+/// sends the connected and the visible: no offline or Invisible member
+/// is shown (F286).
+pub(super) fn members(state: &ServerState, me: Status, lang: Lang) -> MembersView {
     let mut members: Vec<MemberView> = state
         .users()
         .iter()
@@ -82,6 +84,11 @@ pub(super) fn members(state: &ServerState, lang: Lang) -> MembersView {
                 activity: state
                     .voice_channel_of(user.user_id)
                     .and_then(|channel| in_voice(state, channel, lang)),
+                status: if user.user_id == state.user_id() {
+                    me
+                } else {
+                    user.status
+                },
                 name,
             }
         })

@@ -58,6 +58,8 @@ pub struct ServerView {
     pub admin: bool,
     /// Role in full words.
     pub role: String,
+    /// My avatar of the bottom panel and its status menu (F284).
+    pub status_menu: super::StatusMenuView,
     /// Menu on the server name (F65): its entries when it is open.
     pub menu: Option<Vec<ServerMenuItem>>,
     /// Server invitation link (F104), as soon as its fingerprint is

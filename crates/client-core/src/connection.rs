@@ -159,7 +159,9 @@ pub async fn connect(
 ) -> Result<Connection, ConnectError> {
     let address = &request.address;
     let pinned = known.pinned(address);
-    let connection = connect_pinned(request, identity, pinned).await?;
+    // The bot, the MCP and the command line connect "Online"; the client
+    // goes through its manager, which sends the status of the moment.
+    let connection = connect_pinned(request, identity, pinned, Status::Online).await?;
     if pinned.is_none() {
         known.trust(address, connection.fingerprint);
         let snapshot = known.clone();
@@ -172,12 +174,14 @@ pub async fn connect(
 
 /// Connects and authenticates with a known pinned fingerprint (or
 /// none on the first connection), without touching files: the caller
-/// must pin `Connection::certificate_fingerprint`. Same maximum
+/// must pin `Connection::certificate_fingerprint`. `status` is the status
+/// of the session from its opening (`auth.status`, F287). Same maximum
 /// delay as [`connect`].
 pub(crate) async fn connect_pinned(
     request: &ConnectRequest,
     identity: &Identity,
     pinned: Option<Fingerprint>,
+    status: Status,
 ) -> Result<Connection, ConnectError> {
     let connecting = async {
         let (ws, fingerprint) = open(&request.address, pinned).await?;
@@ -186,7 +190,7 @@ pub(crate) async fn connect_pinned(
             next_request: 1,
             last_received: Instant::now(),
         };
-        let welcome = authenticate(&mut channel, request, identity).await?;
+        let welcome = authenticate(&mut channel, request, identity, status).await?;
         Ok(Connection {
             channel,
             pending: VecDeque::new(),
@@ -204,7 +208,7 @@ async fn open(
     address: &ServerAddress,
     pinned: Option<Fingerprint>,
 ) -> Result<(Ws, Fingerprint), ConnectError> {
-    let tcp = TcpStream::connect((address.host(), address.port())).await?;
+    let tcp = crate::tcp::connect(address.host(), address.port()).await?;
     let (config, presented) = client_config(pinned)?;
     let server_name = ServerName::try_from(address.host().to_owned())
         .map_err(|_| ConnectError::InvalidHost(address.host().to_owned()))?;
@@ -244,6 +248,7 @@ async fn authenticate(
     channel: &mut Channel,
     request: &ConnectRequest,
     identity: &Identity,
+    status: Status,
 ) -> Result<Welcome, ConnectError> {
     let challenge = match channel.receive().await? {
         ServerMessage::Hello {
@@ -270,8 +275,7 @@ async fn authenticate(
             nickname: request.nickname.clone(),
             password: request.password.clone(),
             signature: identity.sign_challenge(&challenge),
-            // Provisional (T101): the chosen status comes with T103 and T109.
-            status: Status::Online,
+            status,
         })
         .await?;
     match channel.receive().await? {

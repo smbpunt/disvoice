@@ -20,18 +20,21 @@ use crate::audio::list_devices;
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
 use crate::identity::{Identity, ImportMode};
-use crate::known_servers::KnownServers;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{PendingRequest, RequestError, ServerId, ServerManager};
 
 impl Engine {
     /// Executes the effects in order, then those they lead to. Before
     /// each one, the manager (even just replaced) takes back my
-    /// microphone/headset state, for `join_voice` and `set_self_voice` (F140).
+    /// microphone/headset state, for `join_voice` and `set_self_voice` (F140),
+    /// and my status of the moment, for `auth` and `set_status` (F287): no
+    /// connection starts with another one.
     pub(super) async fn execute(&mut self, commands: Vec<Command>) {
         let mut queue = VecDeque::from(commands);
         loop {
             self.manager.set_self_voice(self.model.self_voice());
+            self.manager
+                .set_status(self.model.status_now(&self.manager));
             let Some(command) = queue.pop_front() else {
                 break;
             };
@@ -277,19 +280,21 @@ impl Engine {
     /// Identity import (F03): it replaces the current one, then all
     /// connections are redone with it.
     async fn import_identity(&mut self, path: PathBuf) -> Vec<Command> {
-        let (identity, known) = match read_import(path, self.data_dir.clone()).await {
-            Ok(loaded) => loaded,
+        let identity = match read_import(path, self.data_dir.clone()).await {
+            Ok(identity) => Arc::new(identity),
             Err(error) => return self.import_failed(error),
         };
-        let identity = Arc::new(identity);
+        // The fingerprints in memory, a pinning not yet written included:
+        // the file read now could miss it (F132).
+        let known = self.manager.known_servers();
         let (manager, voice) =
             ServerManager::new(Arc::clone(&identity), known, self.options.clone());
         self.audio.stop(&mut self.bridge).await;
         self.model.audio_stopped();
         self.bridge = VoiceBridge::new(voice);
         let previous = std::mem::replace(&mut self.manager, manager);
-        // Read back once the last writes of the old manager
-        // are done, before any connection of the new one.
+        // The passwords are read back once the last writes of the old
+        // manager are done, before any connection of the new one.
         previous.shutdown().await;
         let dir = self.data_dir.clone();
         let passwords =
@@ -330,21 +335,13 @@ where
     }
 }
 
-/// Identity imported, then known servers read back, outside the
-/// async tasks.
-async fn read_import(path: PathBuf, dir: PathBuf) -> Result<(Identity, KnownServers), Translated> {
-    let data = dir.clone();
-    let imported = move || Identity::import(&path, &data, ImportMode::Replace);
-    let identity = translated(imported, |error, lang| {
+/// Identity imported, outside the async tasks.
+async fn read_import(path: PathBuf, dir: PathBuf) -> Result<Identity, Translated> {
+    let imported = move || Identity::import(&path, &dir, ImportMode::Replace);
+    translated(imported, |error, lang| {
         ErrorText::Identity(error).text(lang)
     })
-    .await?;
-    let known = translated(
-        move || KnownServers::load(&dir),
-        |error, lang| ErrorText::KnownServers(error).text(lang),
-    )
-    .await?;
-    Ok((identity, known))
+    .await
 }
 
 /// Call to the files outside the async tasks; the error is explained

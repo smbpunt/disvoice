@@ -18,7 +18,6 @@ use hyper::header::{AUTHORIZATION, CONTENT_LENGTH, HOST};
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use rustls::pki_types::ServerName;
-use tokio::net::TcpStream;
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsConnector;
 
@@ -242,7 +241,7 @@ where
     let host = access.address.host().to_owned();
     let name = ServerName::try_from(host.clone()).map_err(TransferError::network)?;
     let connecting = async {
-        let tcp = TcpStream::connect((host.as_str(), access.address.port())).await?;
+        let tcp = crate::tcp::connect(&host, access.address.port()).await?;
         TlsConnector::from(Arc::new(config))
             .connect(name, tcp)
             .await

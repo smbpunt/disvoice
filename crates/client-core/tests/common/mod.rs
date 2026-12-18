@@ -46,6 +46,19 @@ pub fn free_port() -> u16 {
     listener.local_addr().expect("adresse").port()
 }
 
+/// Idle source of a system without one: the automatic "Away" never plays.
+struct NoIdle;
+
+impl disvoice_client_core::presence::IdleSource for NoIdle {
+    fn supported(&self) -> bool {
+        false
+    }
+
+    fn read(&self) -> disvoice_client_core::presence::IdleReading {
+        disvoice_client_core::presence::IdleReading::Unavailable
+    }
+}
+
 pub async fn app(dir: &Path) -> AppHandle {
     let manager = ManagerOptions {
         reconnect: ReconnectPolicy {
@@ -62,6 +75,8 @@ pub async fn app(dir: &Path) -> AppHandle {
         about: disvoice_client_core::app::AboutInfo::default(),
         locale: "fr-FR".into(),
         appearance: disvoice_client_core::app::Appearance::Dark,
+        idle: Box::new(NoIdle),
+        idle_period: disvoice_client_core::app::IDLE_PERIOD,
     })
     .await
     .expect("app launch")

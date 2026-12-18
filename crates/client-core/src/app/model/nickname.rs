@@ -35,6 +35,14 @@ impl AppModel {
                 self.nickname_notes.retain(|(at, _)| *at != server);
                 Vec::new()
             }
+            ProfileIntent::ToggleStatusMenu => {
+                self.presence.menu = !self.presence.menu;
+                Vec::new()
+            }
+            ProfileIntent::ChooseStatus(status) => {
+                self.choose_status(status);
+                Vec::new()
+            }
         }
     }
 

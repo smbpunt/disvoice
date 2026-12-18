@@ -1,12 +1,12 @@
 //! A single active voice channel at a time, across all servers (F07).
 //! Pure logic: says which server to leave when joining another.
 //! Plus, on the manager side, the chosen microphone/headset state, common to all
-//! servers (F140).
+//! servers (F140), and the active voice channel told to the connections.
 
 use disvoice_protocol::{ChannelId, SelfVoice};
 
 use super::ServerManager;
-use super::events::ServerId;
+use super::events::{ServerId, VoiceStatus};
 
 impl ServerManager {
     /// Microphone and headset chosen (F140), `open` at the start: sent in
@@ -16,6 +16,31 @@ impl ServerManager {
         self.self_voice.send_if_modified(|current| {
             let changed = *current != state;
             *current = state;
+            changed
+        });
+    }
+
+    /// Follows the active voice channel from a server's voice session.
+    pub(super) fn voice_changed(&mut self, server: ServerId, status: &VoiceStatus) {
+        match status {
+            VoiceStatus::Left | VoiceStatus::Refused(..) => {
+                self.voice.lost(server);
+                self.publish_active();
+            }
+            // The targeted channel follows the session (move by an admin).
+            VoiceStatus::Joining(channel) | VoiceStatus::Connected(channel) => {
+                self.voice.moved(server, *channel);
+            }
+            VoiceStatus::Interrupted(_) | VoiceStatus::Unreachable(_) => {}
+        }
+    }
+
+    /// Tells the connections which server carries the active voice channel.
+    pub(super) fn publish_active(&self) {
+        let server = self.voice.server();
+        self.active.send_if_modified(|active| {
+            let changed = *active != server;
+            *active = server;
             changed
         });
     }

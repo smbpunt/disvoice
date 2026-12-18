@@ -44,15 +44,25 @@ impl ServerState {
             })
     }
 
-    /// Profile event: only the nickname touches the state for now; the
-    /// other events are followed by T106 to T114.
+    /// Profile event: the nickname and the status touch the state for
+    /// now; the other events are followed by T110 to T114.
     pub(super) fn profile_event(&mut self, event: &ProfileEvent) {
         match event {
             ProfileEvent::NicknameChanged { user_id, nickname } => {
                 self.nickname_changed(*user_id, nickname);
             }
-            ProfileEvent::StatusChanged { .. }
-            | ProfileEvent::ProfileChanged { .. }
+            ProfileEvent::StatusChanged { user_id, status } => {
+                // An unknown member stays unknown: only `user_connected`
+                // adds one (F286).
+                for known in self
+                    .users
+                    .iter_mut()
+                    .filter(|known| known.user_id == *user_id)
+                {
+                    known.status = *status;
+                }
+            }
+            ProfileEvent::ProfileChanged { .. }
             | ProfileEvent::ProfileModerated { .. }
             | ProfileEvent::AvatarChanged { .. }
             | ProfileEvent::Profile { .. }

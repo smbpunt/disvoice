@@ -97,7 +97,6 @@ mod errors {
     use crate::app::{AudioPrefsError, InterfacePrefsError};
     use crate::audio::{AudioError, BoundedSetting};
     use crate::connection::ConnectionError;
-    use crate::known_servers::KnownServersError;
     use crate::media::MediaError;
     use crate::server_list::ServerListError;
     use crate::voice::VoiceError;
@@ -138,13 +137,6 @@ mod errors {
         let error = ServerListError::Invalid("champ manquant".into());
         let text = english(ErrorText::ServerList(&error), error.to_string());
         assert_eq!(text, "invalid server list: champ manquant");
-    }
-
-    #[test]
-    fn known_servers_errors_are_translated() {
-        let error = KnownServersError::Io(std::io::Error::other("disque plein"));
-        let text = english(ErrorText::KnownServers(&error), error.to_string());
-        assert_eq!(text, "known servers file: disque plein");
     }
 
     #[test]

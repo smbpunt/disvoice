@@ -71,7 +71,7 @@ pub use composer::{COMPOSER_LINES, FormatButton};
 pub use disvoice_protocol::Emoji;
 /// Protocol identifiers and values present in the screens.
 pub use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, UserId,
+    CategoryId, ChannelAudience, ChannelId, FileId, HistoryMode, MessageId, Role, Status, UserId,
 };
 /// GIF of the library, by its opaque identifier (F250, F254), and the
 /// state of the library (F252).
@@ -118,7 +118,8 @@ pub use monogram::{Monogram, Tint};
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
-    AppConfig, AppHandle, Closing, LaunchError, ShareBackend, VideoFeed, launch, launch_with_input,
+    AppConfig, AppHandle, Closing, IDLE_PERIOD, LaunchError, ShareBackend, VideoFeed, launch,
+    launch_with_input,
 };
 pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
@@ -179,6 +180,8 @@ pub use view::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
 };
+/// My status menu (F284).
+pub use view::{StatusChoiceView, StatusMenuView};
 /// Where the image viewer puts its bar and image (F268).
 pub use viewer_frame::{PictureFrame, ViewerInsets, viewer_insets};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

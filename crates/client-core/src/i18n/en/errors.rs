@@ -6,7 +6,6 @@ use crate::connection::ConnectionError;
 use crate::i18n::errors::ErrorText;
 use crate::identity::IdentityError;
 use crate::invite::InviteError;
-use crate::known_servers::KnownServersError;
 use crate::media::{MediaError, UnavailableReason};
 use crate::server_list::ServerListError;
 use crate::voice::VoiceError;
@@ -20,7 +19,6 @@ pub(crate) fn text(text: &ErrorText<'_>) -> String {
         ErrorText::AudioPrefs(error) => audio_prefs(error),
         ErrorText::InterfacePrefs(error) => interface_prefs(error),
         ErrorText::ServerList(error) => server_list(error),
-        ErrorText::KnownServers(error) => known_servers(error),
         ErrorText::Media(error) => media(error),
         ErrorText::Library(error) => library(error),
     }
@@ -113,13 +111,6 @@ fn server_list(error: &ServerListError) -> String {
     match error {
         ServerListError::Io(error) => format!("server list: {error}"),
         ServerListError::Invalid(detail) => format!("invalid server list: {detail}"),
-    }
-}
-
-fn known_servers(error: &KnownServersError) -> String {
-    match error {
-        KnownServersError::Io(error) => format!("known servers file: {error}"),
-        KnownServersError::Invalid(error) => format!("invalid known servers file: {error}"),
     }
 }
 

@@ -5,8 +5,10 @@ use std::collections::HashSet;
 
 use disvoice_protocol::ChannelId;
 
+use super::super::command::{Command, Origin};
 use super::AppModel;
 use super::navigation::Pane;
+use crate::connection::ConnectRequest;
 use crate::server_list::SavedServer;
 use crate::servers::{ConnectionStatus, ServerId};
 
@@ -47,6 +49,24 @@ impl Slot {
 }
 
 impl AppModel {
+    /// Connections to open at launch: all registered servers,
+    /// without a typed password; the manager sends the kept one (F130),
+    /// and it is asked again if the server refuses it (F131).
+    pub(crate) fn start(&self) -> Vec<Command> {
+        self.saved
+            .iter()
+            .map(|saved| Command::Connect {
+                request: ConnectRequest {
+                    address: saved.address.clone(),
+                    nickname: saved.nickname.clone(),
+                    password: None,
+                },
+                origin: Origin::Saved,
+                pin: None,
+            })
+            .collect()
+    }
+
     pub(crate) fn slot(&self, id: ServerId) -> Option<&Slot> {
         self.slots.iter().find(|slot| slot.id == id)
     }

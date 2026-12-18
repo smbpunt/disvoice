@@ -55,6 +55,11 @@ mod requests;
 mod server_list;
 mod servers;
 mod state;
+mod tcp;
+#[cfg(test)]
+mod test_gate;
+#[cfg(test)]
+mod test_observer;
 mod tls;
 mod voice;
 

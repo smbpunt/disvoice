@@ -35,6 +35,8 @@ pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
         about: crate::app::about::AboutInfo::default(),
         locale: locale.to_owned(),
         appearance: crate::app::interface_prefs::Appearance::Dark,
+        idle: Box::new(crate::presence::FakeIdle::unsupported()),
+        idle_period: super::super::IDLE_PERIOD,
     };
     launch_with(config, devices, None)
         .await

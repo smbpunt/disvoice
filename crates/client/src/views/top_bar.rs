@@ -5,7 +5,7 @@
 //! mock-up's notifications do not exist. What the row carries is decided
 //! by the model; the window buttons and gestures are in `window_controls`.
 
-use disvoice_client_core::app::{AppView, Intent, Monogram, NavTab, TitleBarView};
+use disvoice_client_core::app::{AppView, Intent, Monogram, NavTab, Status, TitleBarView};
 use disvoice_client_core::i18n::{CommonLabel, ServersLabel};
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::controls::{settings_gear, tab, tab_bar};
-use super::widgets::online_avatar;
+use super::widgets::status_avatar;
 use super::{Ctx, search_results, window_controls};
 use crate::icons;
 use crate::theme::Theme;
@@ -26,7 +26,7 @@ use crate::tooltip::Tooltip;
 pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let (content, centered) = match &view.title_bar {
-        TitleBarView::Navigation(open) => (navigation(*open, view.me.as_ref(), ctx), None),
+        TitleBarView::Navigation(open) => (navigation(*open, view, ctx), None),
         TitleBarView::Search(_) => (div(), Some(search(ctx, cx))),
         TitleBarView::Blank => (div(), None),
     };
@@ -85,9 +85,9 @@ fn search(ctx: &Ctx, cx: &App) -> Div {
         .child(div().occlude().child(search_results::bar(ctx, cx)))
 }
 
-/// Outside a server: logo, the `open` tab highlighted, settings and `me`,
-/// my avatar.
-fn navigation(open: NavTab, me: Option<&Monogram>, ctx: &Ctx) -> Div {
+/// Outside a server: logo, the `open` tab highlighted, settings and my
+/// avatar.
+fn navigation(open: NavTab, view: &AppView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let lang = ctx.lang;
     div()
@@ -122,15 +122,20 @@ fn navigation(open: NavTab, me: Option<&Monogram>, ctx: &Ctx) -> Div {
                 .gap(t.space.md)
                 .occlude()
                 .child(settings_gear("top-settings", ctx))
-                .children(me.map(|monogram| my_avatar(monogram, ctx))),
+                .children(
+                    view.me
+                        .as_ref()
+                        .map(|monogram| my_avatar(monogram, view.my_status, ctx)),
+                ),
         )
 }
 
-/// My avatar, after the gear (R2): initials, tint and
-/// green badge; without action for now, which is what its tooltip says.
-fn my_avatar(monogram: &Monogram, ctx: &Ctx) -> impl IntoElement {
+/// My avatar, after the gear (R2): initials, tint and the badge of my
+/// status of the moment (F285); without action for now, which is what its
+/// tooltip says.
+fn my_avatar(monogram: &Monogram, status: Status, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    online_avatar(monogram, t.size.square_button, t.text.lg, t)
+    status_avatar(monogram, status, t.size.square_button, t.text.lg, t)
         .id("top-me")
         .tooltip(Tooltip::text(CommonLabel::ProfileSoon.text(ctx.lang)))
 }

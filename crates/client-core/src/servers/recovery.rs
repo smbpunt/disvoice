@@ -11,6 +11,7 @@ use super::policy::ConnectionStatus;
 use super::{ServerManager, StopReason};
 use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
+use crate::known_servers::KnownServers;
 
 impl ServerManager {
     /// Restarts a server's stopped connection (kick, replaced
@@ -51,7 +52,7 @@ impl ServerManager {
         }
         let address = entry.address.clone();
         self.known.trust(&address, presented);
-        self.save_known(&address).await;
+        self.known_writer.save(self.known.clone(), address);
         self.restart(id, None).await
     }
 
@@ -84,22 +85,26 @@ impl ServerManager {
         Ok(())
     }
 
-    /// Pins a server's certificate at its first connection.
-    pub(super) async fn pin(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
+    /// Pins a server's certificate at its first connection; the file is
+    /// written in the background.
+    pub(super) fn pin(&mut self, address: &ServerAddress, fingerprint: Fingerprint) {
         if self.known.pinned(address).is_some() {
             return;
         }
         self.known.trust(address, fingerprint);
-        self.save_known(address).await;
+        self.known_writer.save(self.known.clone(), address.clone());
     }
 
-    /// Saves the pinned fingerprints, outside the async task.
-    pub(super) async fn save_known(&self, address: &ServerAddress) {
-        let snapshot = self.known.clone();
-        match tokio::task::spawn_blocking(move || snapshot.save()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::warn!("fingerprint of {address} not saved: {error}"),
-            Err(error) => tracing::warn!("fingerprint of {address} not saved: {error}"),
-        }
+    /// Waits for the pinned fingerprints to be written: before the client
+    /// quits (F167), and by [`Self::shutdown`].
+    pub async fn flush_known(&mut self) {
+        self.known_writer.flush().await;
+    }
+
+    /// The pinned fingerprints as they stand, written or about to be: what
+    /// a manager that replaces this one starts from.
+    #[cfg_attr(not(feature = "share"), allow(dead_code, reason = "asked by `app`"))]
+    pub(crate) fn known_servers(&self) -> KnownServers {
+        self.known.clone()
     }
 }

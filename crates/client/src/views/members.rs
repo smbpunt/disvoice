@@ -1,6 +1,6 @@
 //! Online members of the right column (F183): under "En ligne ·
-//! {n}", each with their initials, nickname and "En vocal · {salon}"
-//! if they are in it.
+//! {n}", each with their initials, the badge of their status (F285),
+//! nickname and "En vocal · {salon}" if they are in it.
 //! Offline members are not shown: the protocol does not give them.
 //! A click on a member opens their profile (F24).
 
@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{caption, online_avatar};
+use super::widgets::{caption, status_avatar};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -29,7 +29,7 @@ pub(crate) fn list(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
         .children(members.members.iter().map(|member| row(member, ctx)))
 }
 
-/// A member: avatar with their online badge, nickname, voice channel;
+/// A member: avatar with their status badge, nickname, voice channel;
 /// a click opens their profile (F24).
 fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
@@ -69,7 +69,8 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_click(Intent::OpenUser(member.user)))
 }
 
-/// Avatar of a member, with their online badge.
+/// Avatar of a member, with the badge of their status (F285).
 fn face(member: &MemberView, t: &Theme) -> Div {
-    online_avatar(&member.monogram, t.size.avatar_md, t.text.caption, t)
+    let size = t.size.avatar_md;
+    status_avatar(&member.monogram, member.status, size, t.text.caption, t)
 }

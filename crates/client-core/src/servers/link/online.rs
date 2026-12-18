@@ -15,6 +15,7 @@ use super::route::{Route, route};
 mod pending;
 mod rejoin;
 mod self_voice;
+mod watched;
 use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
@@ -23,6 +24,7 @@ use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
 use crate::voice::VoiceSession;
 use pending::Pending;
+use watched::Watched;
 
 /// Established connection and what depends on it.
 struct Online<'a> {
@@ -115,11 +117,13 @@ impl Online<'_> {
             tokio::time::interval_at(Instant::now() + keepalive.interval, keepalive.interval);
         ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut outgoing_open = true;
-        // Upcoming microphone and headset changes: the one already sent in
-        // `join_voice` is checked on arrival in the channel (F140).
-        let mut self_voice = self.link.shared.self_voice.clone();
-        self_voice.mark_unchanged();
-        let mut self_voice_open = true;
+        // Upcoming microphone and headset changes (the one already sent in
+        // `join_voice` is checked on arrival in the channel, F140) and
+        // status changes, one made during the connection caught up now.
+        let mut watched = Watched::new(&self.link.shared);
+        if self.announce_status().await.is_err() {
+            return Some(Interruption::Lost);
+        }
         loop {
             let step = tokio::select! {
                 message = self.connection.next_message() => match message {
@@ -139,13 +143,7 @@ impl Online<'_> {
                     }
                     Ok(())
                 }
-                changed = self_voice.changed(), if self_voice_open => match changed {
-                    Ok(()) => self.announce_self_voice().await.map_err(|_| Interruption::Lost),
-                    Err(_) => {
-                        self_voice_open = false;
-                        Ok(())
-                    }
-                },
+                change = watched.next() => self.on_change(change).await.map_err(|_| Interruption::Lost),
                 _ = ping.tick() => self.keep_alive().await,
             };
             if let Err(interruption) = step {

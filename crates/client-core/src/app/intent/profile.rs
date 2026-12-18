@@ -1,7 +1,8 @@
-//! Actions on the profile (F278 to F283). No profile page yet (T110):
-//! the change of nickname is exercised by the tests.
+//! Actions on the profile (F278 to F284). No profile page yet (T110):
+//! the change of nickname is exercised by the tests; the status is chosen
+//! in the menu of my avatar (F284).
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::{Status, UserId};
 
 use crate::servers::ServerId;
 
@@ -22,4 +23,10 @@ pub enum ProfileIntent {
     /// Close button of the line "Your nickname on {server} is now
     /// {nickname}." of this server (F283).
     DismissNicknameNote(ServerId),
+    /// Click on my avatar of the bottom panel: opens or closes the status
+    /// menu (F284).
+    ToggleStatusMenu,
+    /// Status chosen by hand, for all my servers at once (F284); the menu
+    /// closes.
+    ChooseStatus(Status),
 }

@@ -2,6 +2,7 @@
 //! reconnection (F08) and return to the last voice channel. The task receives
 //! its orders from the manager and returns its events to it by messages.
 
+mod announced;
 mod online;
 mod route;
 mod voice;
@@ -10,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, SelfVoice, ServerAccess, ServerMessage, ServerPassword,
+    ChannelId, ClientMessage, SelfVoice, ServerAccess, ServerMessage, ServerPassword, Status,
 };
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -22,6 +23,7 @@ use crate::connection::{ConnectError, ConnectRequest, Connection, Welcome, conne
 use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
 use crate::voice::OutgoingFrame;
+use announced::Announced;
 
 /// Monitoring of a silent connection (network cut without closing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +115,8 @@ pub(crate) struct LinkShared {
     pub(crate) active: watch::Receiver<Option<ServerId>>,
     /// Microphone and headset chosen (F140), announced to the server.
     pub(crate) self_voice: watch::Receiver<SelfVoice>,
+    /// Status of the moment (F287), sent in `auth` and by `set_status`.
+    pub(crate) status: watch::Receiver<Status>,
 }
 
 /// Manager's access to a connection.
@@ -152,6 +156,7 @@ pub(crate) fn spawn(
         shared,
         commands: receiver,
         desired_voice: None,
+        announced_status: Announced::in_auth(Status::Online),
     };
     LinkHandle {
         commands,
@@ -176,6 +181,9 @@ struct Link {
     frames_out: broadcast::Receiver<OutgoingFrame>,
     /// Last voice channel requested, rejoined after each reconnection (F08).
     desired_voice: Option<ChannelId>,
+    /// Status sent to the server for the current session, in `auth` or by
+    /// the last `set_status` (F287).
+    announced_status: Announced,
 }
 
 impl Link {
@@ -220,7 +228,12 @@ impl Link {
         let identity = Arc::clone(&self.shared.identity);
         let request = self.request.clone();
         let pinned = self.pinned;
-        let connecting = async move { connect_pinned(&request, &identity, pinned).await };
+        // The status of the moment, so that an Invisible member never looks
+        // online while reconnecting (F287); a change during the connection
+        // is caught up once online.
+        let status = *self.shared.status.borrow();
+        self.announced_status = Announced::in_auth(status);
+        let connecting = async move { connect_pinned(&request, &identity, pinned, status).await };
         tokio::pin!(connecting);
         loop {
             tokio::select! {

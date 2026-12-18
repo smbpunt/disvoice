@@ -9,6 +9,7 @@ mod alerts;
 mod attach;
 mod call;
 mod fetches;
+mod fingerprints;
 mod formatting;
 mod gifs;
 mod home;
@@ -21,6 +22,8 @@ mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod pictures;
+mod presence;
+mod presence_auth;
 mod push_to_talk;
 mod queue_restart;
 mod self_voice;
@@ -51,9 +54,14 @@ use crate::app::view::{AppView, ChannelItem, MainView, ServerView};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::{Devices, InputListener, NoiseReduction};
 use crate::files::transfer::FileTransport;
+use crate::presence::{FakeIdle, IdleSource};
 use crate::servers::{ManagerOptions, ReconnectPolicy};
 
 const WAIT: Duration = Duration::from_secs(30);
+
+/// The engine tests read the idle time often, so as not to wait 5 seconds
+/// per step.
+const IDLE_PERIOD: Duration = Duration::from_millis(20);
 
 /// Server with a text channel and a "salon" voice channel.
 async fn server(data: &Path) -> RunningServer {
@@ -119,13 +127,24 @@ impl Client {
         share: Option<ShareBackend>,
     ) -> Self {
         let transport = Arc::new(crate::files::transfer::HttpTransport::default());
-        Self::start(dir, prefs, (input, share), transport).await
+        let idle = Box::new(FakeIdle::unsupported());
+        Self::start(dir, prefs, (input, share), transport, idle).await
     }
 
     /// Launches a client whose file transfers go through `transport`.
     async fn launch_transport(transport: Arc<dyn FileTransport>) -> Self {
         let dir = tempfile::tempdir().expect("dossier temporaire");
-        Self::start(dir, AudioPrefs::default(), (None, None), transport).await
+        let idle = Box::new(FakeIdle::unsupported());
+        Self::start(dir, AudioPrefs::default(), (None, None), transport, idle).await
+    }
+
+    /// Launches a client whose system idle time is read on `idle`
+    /// (F288, F289).
+    async fn launch_idle(idle: impl IdleSource + 'static) -> Self {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let transport = Arc::new(crate::files::transfer::HttpTransport::default());
+        let idle = Box::new(idle);
+        Self::start(dir, AudioPrefs::default(), (None, None), transport, idle).await
     }
 
     async fn start(
@@ -133,6 +152,7 @@ impl Client {
         mut prefs: AudioPrefs,
         (input, share): (Option<Box<dyn InputListener>>, Option<ShareBackend>),
         transport: Arc<dyn FileTransport>,
+        idle: Box<dyn IdleSource>,
     ) -> Self {
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("test settings");
@@ -155,6 +175,8 @@ impl Client {
             about: crate::app::about::AboutInfo::default(),
             locale: "fr-FR".into(),
             appearance: crate::app::interface_prefs::Appearance::Dark,
+            idle,
+            idle_period: IDLE_PERIOD,
         };
         let app = launch_full(config, devices, input, transport)
             .await
@@ -174,14 +196,24 @@ impl Client {
 
     /// Adds the server through the form, like the user.
     async fn add_server(&mut self, server: &RunningServer, nickname: &str) {
-        let port = server.local_addr().port();
+        self.add_server_at(server.local_addr().port(), nickname)
+            .await;
+    }
+
+    /// Adds the server listening on `port` of this machine.
+    async fn add_server_at(&mut self, port: u16, nickname: &str) {
+        let listed = self.views.borrow().servers.len();
         self.send(Intent::OpenAddServer);
         self.send(Intent::Edit(Field::Host, "127.0.0.1".into()));
         self.send(Intent::Edit(Field::Port, port.to_string()));
         self.send(Intent::Edit(Field::Nickname, nickname.into()));
         self.send(Intent::ConfirmAddServer);
+        // The new server listed: the screen before the form was handled
+        // may show another server already connected.
         self.wait("server added", |view| {
-            view.modal.is_none() && shown(view).is_some_and(|server| server.banner.is_none())
+            view.servers.len() > listed
+                && view.modal.is_none()
+                && shown(view).is_some_and(|server| server.banner.is_none())
         })
         .await;
     }

@@ -1,9 +1,10 @@
 //! Messages that only the manager sends, and that `submit` refuses.
 
-use disvoice_protocol::ClientMessage;
+use disvoice_protocol::{ClientMessage, ProfileRequest};
 
-/// Messages that only the manager sends: authentication and voice
-/// (F07 and renegotiation depend on them).
+/// Messages that only the manager sends: authentication, voice (F07 and
+/// renegotiation depend on them) and the status, which follows the status
+/// of the moment ([`super::ServerManager::set_status`]).
 pub(super) fn is_reserved(message: &ClientMessage) -> bool {
     match message {
         ClientMessage::Auth { .. }
@@ -12,7 +13,8 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::SetSelfVoice { .. }
         | ClientMessage::SdpOffer { .. }
         | ClientMessage::SdpAnswer { .. }
-        | ClientMessage::IceCandidate { .. } => true,
+        | ClientMessage::IceCandidate { .. }
+        | ClientMessage::Profile(ProfileRequest::SetStatus { .. }) => true,
         ClientMessage::RedeemAdminToken { .. }
         | ClientMessage::CreateCategory { .. }
         | ClientMessage::RenameCategory { .. }
@@ -58,6 +60,15 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::PlanConfig { .. }
         | ClientMessage::ApplyConfig { .. }
         | ClientMessage::Files(_)
-        | ClientMessage::Profile(_) => false,
+        | ClientMessage::Profile(
+            ProfileRequest::SetNickname { .. }
+            | ProfileRequest::SetTagline { .. }
+            | ProfileRequest::SetLinks { .. }
+            | ProfileRequest::ClearTagline { .. }
+            | ProfileRequest::RemoveLink { .. }
+            | ProfileRequest::SetAvatar { .. }
+            | ProfileRequest::RemoveAvatar { .. }
+            | ProfileRequest::FetchProfile { .. },
+        ) => false,
     }
 }

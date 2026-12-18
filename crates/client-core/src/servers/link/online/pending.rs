@@ -1,10 +1,10 @@
 //! Sent requests whose response the connection awaits: manager
 //! requests (including `set_server_password`, F133), `join_voice`,
-//! `set_self_voice` (F140) and voice signalling.
+//! `set_self_voice` (F140), `set_status` (F284) and voice signalling.
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, ErrorCode, FileRequest, RequestId, ServerMessage, ServerPassword,
-    UploadId,
+    Status, UploadId,
 };
 use tokio::sync::oneshot;
 
@@ -29,6 +29,10 @@ pub(super) enum Pending {
     /// `set_self_voice` (F140): a refusal (left voice in the meantime) has
     /// no consequence, the state starts again in the next `join_voice`.
     SelfVoice,
+    /// `set_status` (F284) to this status: refused, it is forgotten as
+    /// announced, and the next change or connection sends the status of
+    /// the moment again.
+    Status(Status),
     /// `begin_upload`: answered by `upload_ready` with its upload, or
     /// refused; its `ack` alone settles nothing.
     Upload(oneshot::Sender<Result<UploadId, RequestError>>),
@@ -61,6 +65,7 @@ impl Pending {
         match self {
             Self::Signal => true,
             Self::SelfVoice
+            | Self::Status(_)
             | Self::Caller(_)
             | Self::PasswordSet { .. }
             | Self::Join(_)
@@ -77,51 +82,53 @@ impl Online<'_> {
         request_id: RequestId,
         result: Result<(), ErrorCode>,
     ) -> Result<(), ConnectionError> {
-        match (self.pending.remove(&request_id), result) {
-            (None, _) | (Some(Pending::Signal | Pending::SelfVoice), Ok(())) => Ok(()),
-            (Some(Pending::Caller(reply)), result) => {
+        let Some(pending) = self.pending.remove(&request_id) else {
+            return Ok(());
+        };
+        match (pending, result) {
+            (Pending::Caller(reply), result) => {
                 let _ = reply.send(result.map_err(RequestError::Rejected));
-                Ok(())
             }
-            (Some(Pending::PasswordSet { reply, password }), result) => {
+            (Pending::PasswordSet { reply, password }, result) => {
                 if result.is_ok() {
                     self.link.password_set(password);
                 }
                 let _ = reply.send(result.map_err(RequestError::Rejected));
-                Ok(())
             }
-            (Some(Pending::Join(_)), Ok(())) => Ok(()),
-            (Some(Pending::Upload(reply)), Ok(())) => {
+            (Pending::Upload(reply), Ok(())) => {
                 // `upload_ready` still to come.
                 self.pending.insert(request_id, Pending::Upload(reply));
-                Ok(())
             }
-            (Some(Pending::Upload(reply)), Err(error)) => {
-                let _ = reply.send(Err(RequestError::Rejected(error)));
-                Ok(())
-            }
-            (Some(Pending::Reply(reply)), Ok(())) => {
+            (Pending::Reply(reply), Ok(())) => {
                 // Its answer still to come.
                 self.pending.insert(request_id, Pending::Reply(reply));
-                Ok(())
             }
-            (Some(Pending::Reply(reply)), Err(error)) => {
+            (Pending::Upload(reply), Err(error)) => {
                 let _ = reply.send(Err(RequestError::Rejected(error)));
-                Ok(())
             }
-            (Some(Pending::Join(channel)), Err(error)) => {
-                self.join_refused(channel, error).await;
-                Ok(())
+            (Pending::Reply(reply), Err(error)) => {
+                let _ = reply.send(Err(RequestError::Rejected(error)));
             }
-            (Some(pending @ (Pending::Signal | Pending::SelfVoice)), Err(error)) => {
-                if pending.refusal_reopens_voice() {
-                    tracing::debug!("voice signalling refused: {error:?}");
-                    self.voice_lost().await;
-                } else {
-                    tracing::debug!("microphone/headset state refused: {error:?}");
-                }
-                Ok(())
+            (
+                Pending::Join(_) | Pending::Signal | Pending::SelfVoice | Pending::Status(_),
+                Ok(()),
+            ) => {}
+            (Pending::Join(channel), Err(error)) => self.join_refused(channel, error).await,
+            (pending @ (Pending::Signal | Pending::SelfVoice), Err(error)) => {
+                self.voice_refused(&pending, error).await;
             }
+            (Pending::Status(status), Err(error)) => self.status_refused(status, error),
+        }
+        Ok(())
+    }
+
+    /// Voice signalling or `set_self_voice` refused.
+    async fn voice_refused(&mut self, pending: &Pending, error: ErrorCode) {
+        if pending.refusal_reopens_voice() {
+            tracing::debug!("voice signalling refused: {error:?}");
+            self.voice_lost().await;
+        } else {
+            tracing::debug!("microphone/headset state refused: {error:?}");
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Last visit (F167): the instant of launch, then that of
 //! closing, saved in `interface.json`. The interface waits for
-//! the write before quitting.
+//! the write before quitting, and for that of the pinned fingerprints.
 
 use disvoice_protocol::Timestamp;
 use tokio::sync::{mpsc, oneshot};
@@ -20,8 +20,8 @@ impl Closing {
     }
 
     /// Saves the present instant as the last visit (F167); ends
-    /// once the file is written, or right away if the engine is
-    /// stopped.
+    /// once the file is written, the pinned fingerprints too (F132), or
+    /// right away if the engine is stopped.
     pub fn record_visit(&self) -> impl Future<Output = ()> + use<> {
         let (done, written) = oneshot::channel();
         let sent = self.0.send(done).is_ok();
@@ -40,10 +40,12 @@ pub(super) fn now() -> Timestamp {
 
 impl Engine {
     /// Closing of the client (F167): the instant becomes the last visit,
-    /// recorded before answering the interface that waits to quit.
+    /// recorded before answering the interface that waits to quit, like the
+    /// fingerprints pinned but not yet written (F132).
     pub(super) async fn record_visit(&mut self, done: oneshot::Sender<()>) -> Vec<Command> {
         let commands = self.model.visit_recorded(now());
         self.execute(commands).await;
+        self.manager.flush_known().await;
         let _ = done.send(());
         Vec::new()
     }

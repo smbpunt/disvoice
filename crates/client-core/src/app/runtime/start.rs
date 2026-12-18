@@ -7,9 +7,11 @@ use tokio::sync::{mpsc, watch};
 
 use super::audio::AudioDriver;
 use super::bridge::VoiceBridge;
+use super::idle::IdleDriver;
 use super::input::InputDriver;
 use super::logs::Exports;
 use super::prepare::Preparations;
+use super::run::Inbox;
 use super::share::ShareDriver;
 use super::transfers::Transfers;
 use super::{AppConfig, AppHandle, Engine, ShareBackend, files};
@@ -49,6 +51,8 @@ pub(crate) async fn launch_full(
     let (answers, answered) = mpsc::unbounded_channel();
     let (visits, visit_requests) = mpsc::unbounded_channel();
     let input = InputDriver::new(input);
+    let idle = IdleDriver::new(config.idle, config.idle_period);
+    model.set_idle_supported(idle.supported());
     let (share, video) = ShareDriver::new(config.share);
     #[cfg(test)]
     let share_probe = share.inbox.clone();
@@ -59,6 +63,7 @@ pub(crate) async fn launch_full(
         options: config.manager,
         audio: AudioDriver::new(devices, input.key()),
         input,
+        idle,
         bridge: VoiceBridge::new(voice),
         data_dir: config.data_dir,
         publish,
@@ -70,7 +75,7 @@ pub(crate) async fn launch_full(
         share,
         asks: super::asks::Asks::new(),
     };
-    let task = tokio::spawn(engine.run(received, answered, visit_requests));
+    let task = tokio::spawn(engine.run(Inbox::new(received, answered, visit_requests)));
     Ok(AppHandle {
         intents,
         views,

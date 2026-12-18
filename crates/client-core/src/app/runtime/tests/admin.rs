@@ -316,8 +316,21 @@ async fn channel_history_and_audience_set_from_the_app() {
     server.shutdown().await;
 }
 
+/// F03: exports the identity to `file`.
+pub(super) async fn export_identity(client: &mut Client, file: &std::path::Path) {
+    open_identity(client);
+    client.send(Intent::PathChosen(file.to_path_buf()));
+    client.send(Intent::ExportIdentity);
+    client
+        .wait("identity exported", |view| {
+            identity_view(view).is_some_and(|identity| identity.message.is_some())
+        })
+        .await;
+    client.send(Intent::Cancel);
+}
+
 /// F03: imports the identity from a file, after the warning.
-async fn import_identity(carol: &mut Client, file: &std::path::Path) {
+pub(super) async fn import_identity(carol: &mut Client, file: &std::path::Path) {
     open_identity(carol);
     carol.send(Intent::Edit(
         Field::IdentityPath,
@@ -349,14 +362,7 @@ async fn exported_identity_imported_elsewhere_is_the_same_user() {
 
     let backup = tempfile::tempdir().expect("dossier temporaire");
     let file = backup.path().join("sauvegarde-identite.json");
-    open_identity(&alice);
-    alice.send(Intent::PathChosen(file.clone()));
-    alice.send(Intent::ExportIdentity);
-    alice
-        .wait("identity exported", |view| {
-            identity_view(view).is_some_and(|identity| identity.message.is_some())
-        })
-        .await;
+    export_identity(&mut alice, &file).await;
     alice.shutdown().await;
 
     // Another machine, with its own identity generated at launch, where the

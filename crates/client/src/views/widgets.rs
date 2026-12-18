@@ -3,7 +3,7 @@
 //! error text. They carry all the style, taken from the theme; the
 //! views assemble them.
 
-use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram};
+use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram, Status};
 use gpui::{
     App, ClickEvent, Corner, Deferred, Div, ElementId, Hsla, InteractiveElement as _,
     MouseDownEvent, ParentElement as _, Pixels, Point, SharedString, Stateful,
@@ -259,19 +259,31 @@ pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Th
         .child(SharedString::from(monogram.initials.clone()))
 }
 
-/// Avatar of an online person: their green badge at the bottom right
-/// (online members F183, my avatar of the top bar R2).
-pub(crate) fn online_avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
+/// Avatar with the badge of a status at the bottom right: online members
+/// (F285), my avatar of the top bar (R2).
+pub(crate) fn status_avatar(
+    monogram: &Monogram,
+    status: Status,
+    diameter: Pixels,
+    text: Pixels,
+    t: &Theme,
+) -> Div {
     div()
         .relative()
         .flex_none()
         .child(avatar(monogram, diameter, text, t))
-        .child(
-            status_dot(t.color.online, t)
-                .absolute()
-                .right_0()
-                .bottom_0(),
-        )
+        .child(status_badge(status, t).absolute().right_0().bottom_0())
+}
+
+/// Badge of a status (F285): green, amber, red; "Invisible", which only I
+/// see on myself, is a hollow grey ring.
+pub(crate) fn status_badge(status: Status, t: &Theme) -> Div {
+    match status {
+        Status::Online => status_dot(t.color.online, t),
+        Status::Away => status_dot(t.color.pending, t),
+        Status::DoNotDisturb => status_dot(t.color.danger, t),
+        Status::Invisible => status_dot(t.color.background, t).border_color(t.color.muted),
+    }
 }
 
 /// Accent ring of thickness `width` around the avatar of whoever speaks

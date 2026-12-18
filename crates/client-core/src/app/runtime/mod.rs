@@ -12,11 +12,13 @@ mod audio;
 mod bridge;
 mod execute;
 mod files;
+mod idle;
 mod input;
 mod logs;
 #[cfg(feature = "measure")]
 pub(crate) mod measure;
 mod prepare;
+mod run;
 mod share;
 mod share_exec;
 mod start;
@@ -45,28 +47,22 @@ use crate::audio::{Devices, InputListener, system_devices};
 use crate::files::transfer::HttpTransport;
 use crate::identity::Identity;
 use crate::logs::LogTail;
+use crate::presence::IdleSource;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
+pub use idle::IDLE_PERIOD;
+use idle::IdleDriver;
 use input::InputDriver;
 use logs::Exports;
 use prepare::Preparations;
+use run::ticker;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
 pub use start::LaunchError;
 pub(crate) use start::launch_full;
 use transfers::Transfers;
 pub use visit::Closing;
-use visit::now;
-
-/// Refresh of the displayed microphone level (F20).
-const LEVEL_REFRESH: Duration = Duration::from_millis(50);
-
-/// Re-reading of the log file, log view open (F64).
-const LOG_REFRESH: Duration = Duration::from_millis(300);
-
-/// Refresh of the transfer bars (F237, F243).
-const TRANSFER_REFRESH: Duration = Duration::from_millis(200);
 
 /// Launch settings.
 pub struct AppConfig {
@@ -88,6 +84,11 @@ pub struct AppConfig {
     /// Light or dark system appearance, read before the window
     /// (F162): the first view already has the right theme, without a flash.
     pub appearance: Appearance,
+    /// System idle time and screen state, for the automatic "Away"
+    /// (F288, F289), read by the engine outside the interface.
+    pub idle: Box<dyn IdleSource>,
+    /// Time between two readings of `idle`: [`IDLE_PERIOD`] in the client.
+    pub idle_period: Duration,
 }
 
 /// Interface access to the engine.
@@ -174,13 +175,6 @@ pub(crate) async fn launch_with(
     launch_full(config, devices, input, Arc::new(HttpTransport::default())).await
 }
 
-/// Timer that skips the missed ticks.
-fn ticker(period: Duration) -> tokio::time::Interval {
-    let mut ticker = tokio::time::interval(period);
-    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    ticker
-}
-
 /// Response to a request returned to the engine: a refusal, or an `ack` awaited
 /// by the model ([`Purpose::wants_ack`]).
 type Answer = (ServerId, Purpose, Result<(), RequestError>);
@@ -194,6 +188,8 @@ struct Engine {
     audio: AudioDriver,
     /// Listening to the push-to-talk key and the shortcuts (F101, F145).
     input: InputDriver,
+    /// Reading of the system idle time (F288, F289).
+    idle: IdleDriver,
     bridge: VoiceBridge,
     data_dir: PathBuf,
     publish: watch::Sender<Arc<AppView>>,
@@ -213,91 +209,6 @@ struct Engine {
 }
 
 impl Engine {
-    async fn run(
-        mut self,
-        mut intents: mpsc::UnboundedReceiver<Intent>,
-        mut answered: mpsc::UnboundedReceiver<Answer>,
-        mut visits: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
-    ) {
-        let mut start = self.model.visit_started(now());
-        start.extend(self.model.start());
-        self.execute(start).await;
-        self.publish_view();
-        let (mut level, mut logs) = (ticker(LEVEL_REFRESH), ticker(LOG_REFRESH));
-        let mut moved = ticker(TRANSFER_REFRESH);
-        loop {
-            let commands = tokio::select! {
-                intent = intents.recv() => match intent {
-                    Some(intent) => self.model.handle_intent(intent, &self.manager),
-                    None => break,
-                },
-                Some(event) = self.manager.next_event() => {
-                    let mut commands = self.model.handle_event(&event, &self.manager);
-                    commands.extend(self.share_message(&event).await);
-                    commands
-                }
-                Some(done) = visits.recv() => self.record_visit(done).await,
-                Some((server, purpose, result)) = answered.recv() => {
-                    self.model.request_answered(server, purpose, result, &self.manager)
-                }
-                Some((server, asked, result)) = self.asks.next() => {
-                    self.model.reply_arrived(server, asked, result)
-                }
-                Some(action) = self.input.next_hit() => {
-                    self.model.shortcut_pressed(action, &self.manager)
-                }
-                Some(result) = self.exports.next() => {
-                    self.model.logs_exported(result);
-                    Vec::new()
-                }
-                Some(done) = self.preparations.next() => {
-                    self.model.file_prepared(done, &self.manager)
-                }
-                Some(event) = self.transfers.next() => {
-                    let commands = self.model.transfer_event(event, &self.manager);
-                    self.start_waiting();
-                    commands
-                }
-                _ = moved.tick(), if self.transfers.active() => {
-                    self.model.transfers_progressed(&self.transfers.moved());
-                    Vec::new()
-                }
-                wake = self.share.next_wake() => self.share_wake(wake).await,
-                event = self.audio.next_event() => self.audio_event(event),
-                _ = level.tick(), if self.model.wants_level() => {
-                    if let Some(current) = self.audio.level() {
-                        self.model.set_level(current);
-                    }
-                    Vec::new()
-                }
-                _ = logs.tick(), if self.model.wants_logs() => {
-                    self.read_logs().await;
-                    Vec::new()
-                }
-            };
-            self.settle(commands).await;
-        }
-        self.stop().await;
-    }
-
-    /// After each wake-up: effects executed, audio chain set,
-    /// logs forgotten if no longer displayed, screen published.
-    async fn settle(&mut self, commands: Vec<super::command::Command>) {
-        self.execute(commands).await;
-        self.drive_audio().await;
-        self.forget_logs();
-        self.publish_view();
-    }
-
-    /// Closes the share, the audio chain and the connections.
-    async fn stop(mut self) {
-        self.transfers.stop();
-        self.share.discard();
-        self.share.close_screen().await;
-        self.audio.stop(&mut self.bridge).await;
-        self.manager.shutdown().await;
-    }
-
     /// Change published by the audio chain: speech (F25), microphone test
     /// (F127), noise reduction (F126).
     fn audio_event(&mut self, event: AudioEvent) -> Vec<super::command::Command> {

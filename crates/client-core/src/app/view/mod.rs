@@ -27,6 +27,7 @@ mod navigation;
 mod panel_types;
 mod panels;
 mod pins;
+mod presence;
 mod reactions;
 mod replies;
 mod rich;
@@ -76,6 +77,7 @@ pub use panel_types::{
     ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView, UserCardView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
+pub use presence::{StatusChoiceView, StatusMenuView};
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
@@ -136,6 +138,7 @@ impl AppModel {
         AppView {
             servers: server_items::items(self, states),
             me: title_bar.tab().and_then(|_| home::my_monogram(self)),
+            my_status: self.status_now(states),
             title_bar,
             focus,
             focus_revision,

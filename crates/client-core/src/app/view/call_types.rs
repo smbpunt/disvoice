@@ -70,4 +70,7 @@ pub struct MemberView {
     pub monogram: Monogram,
     /// "In voice · {room}" if they are in a voice room.
     pub activity: Option<String>,
+    /// Status shown by their badge (F285): the one the server gives, mine
+    /// being my status of the moment ("Invisible" only for me).
+    pub status: disvoice_protocol::Status,
 }

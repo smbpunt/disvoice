@@ -11,8 +11,8 @@ mod profile;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason, UserId,
-    VoiceJoinReason, VoiceLeaveReason,
+    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason, Status,
+    UserId, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::super::time::TimeZoneChoice;
@@ -130,10 +130,13 @@ pub(crate) fn channel_info(state: &ServerState, channel: ChannelId) -> Option<&C
     state.channels().iter().find(|info| info.id == channel)
 }
 
-/// Is a sound played? "Interface sounds" ticked, and headset open, except
-/// for "Headset muted" itself (F138).
-pub(crate) fn cue_allowed(kind: CueKind, cues: Toggle, mute: MuteState) -> bool {
-    cues == Toggle::On && (mute.plays() || kind.plays_when_deafened())
+/// Is a sound played? The only rule of the interface sounds: "Interface
+/// sounds" ticked, "Do not disturb" not chosen (F291, every sound), and
+/// headset open, except for "Headset muted" itself (F138).
+pub(crate) fn cue_allowed(kind: CueKind, cues: Toggle, mute: MuteState, chosen: Status) -> bool {
+    cues == Toggle::On
+        && chosen != Status::DoNotDisturb
+        && (mute.plays() || kind.plays_when_deafened())
 }
 
 /// Sound and banner of a server message (F134 to F136).

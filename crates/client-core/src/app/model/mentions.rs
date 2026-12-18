@@ -10,7 +10,7 @@ use super::super::composer::Arrow;
 use super::super::intent::{Field, Intent};
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::audio::{CueKind, Toggle};
+use crate::audio::CueKind;
 use crate::state::ServerState;
 
 /// Nicknames proposed in a channel: online users and authors of the
@@ -112,16 +112,16 @@ impl AppModel {
     }
 
     /// Short sound for a received message that mentions me, or that replies to one
-    /// of my messages if the box of F216 is ticked, if "Interface
-    /// sounds" is ticked and the headset open (F115, F215).
+    /// of my messages if the box of F216 is ticked, if the rule of the
+    /// interface sounds allows it (F115, F215, F291).
     pub(super) fn mention_cue(
         &self,
         state: &ServerState,
         message: &ChatMessage,
     ) -> Option<Command> {
-        let wanted = self.prefs.audio.cues == Toggle::On && self.prefs.audio.mute.plays();
-        (wanted && super::replies::notifies_me(state, message, self.interface.reply_notice))
-            .then_some(Command::Cue(CueKind::Mention))
+        super::replies::notifies_me(state, message, self.interface.reply_notice)
+            .then(|| self.cue_command(CueKind::Mention))
+            .flatten()
     }
 
     /// Nothing is open over the chat: Esc is addressed to it.

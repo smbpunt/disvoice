@@ -35,6 +35,8 @@ pub struct AppView {
     /// initials and tint of the greeting nickname (F167). Absent without a
     /// server or outside the tabs.
     pub me: Option<Monogram>,
+    /// My status of the moment (F285), the badge of that avatar.
+    pub my_status: disvoice_protocol::Status,
     /// Main part: home, "Your servers", or channels and chat of the
     /// displayed server.
     pub main: MainView,

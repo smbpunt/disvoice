@@ -1,21 +1,28 @@
-//! Panel at the bottom of the channels column: my avatar, my nickname, my
+//! Panel at the bottom of the channels column: my avatar, which opens the
+//! status menu (F284), my nickname, my
 //! role and "En vocal · {salon}" on the displayed server (F180), microphone and
 //! headset as icons (F21, F139), adjustable here outside a call, and the gear
 //! of the settings page (F61). Voice and screen share are in
 //! the call bar (F166, F182).
 
-use disvoice_client_core::app::{AppView, ServerView};
-use gpui::{Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
+use disvoice_client_core::app::{AppView, Intent, ProfileIntent, ServerView};
+use gpui::{
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
+};
 
 use super::Ctx;
 use super::controls::{mute_buttons, small_settings_gear};
+use super::status_menu;
 use super::widgets::{avatar, caption};
+use crate::tooltip::Tooltip;
 
 /// Full panel; `server` is the displayed server, whose nickname and
 /// role are shown.
 pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
+        .relative()
         .flex()
         .flex_col()
         .flex_none()
@@ -27,6 +34,20 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
         .border_color(t.color.border)
         .bg(t.color.raised)
         .child(identity_row(server, view, ctx))
+        .children(status_menu::render(&server.status_menu, ctx))
+}
+
+/// My avatar: a click opens or closes the status menu (F284).
+fn my_avatar(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+    let t = ctx.theme;
+    avatar(&server.me_monogram, t.size.avatar_md, t.text.caption, t)
+        .id("status-avatar")
+        .cursor_pointer()
+        .tooltip(Tooltip::text(server.status_menu.tooltip.clone()))
+        .on_click(
+            ctx.intents
+                .on_click(Intent::Profile(ProfileIntent::ToggleStatusMenu)),
+        )
 }
 
 /// Avatar, nickname, role and voice channel on the displayed server, microphone
@@ -38,12 +59,7 @@ fn identity_row(server: &ServerView, view: &AppView, ctx: &Ctx) -> Div {
         .flex()
         .items_center()
         .gap(t.space.md)
-        .child(avatar(
-            &server.me_monogram,
-            t.size.avatar_md,
-            t.text.caption,
-            t,
-        ))
+        .child(my_avatar(server, ctx))
         .child(
             div()
                 .flex()

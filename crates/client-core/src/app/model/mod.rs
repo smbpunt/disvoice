@@ -28,6 +28,7 @@ mod moderation;
 mod navigation;
 mod nickname;
 pub(crate) mod pins;
+mod presence;
 mod reactions;
 pub(crate) mod replies;
 pub(crate) mod search;
@@ -53,7 +54,7 @@ use disvoice_protocol::{ChannelId, SpeakingState};
 
 use super::about::AboutInfo;
 use super::audio_prefs::AudioPrefs;
-use super::command::{Command, Origin};
+use super::command::Command;
 use super::composer::{Arrow, Composer};
 use super::field_text::Revisions;
 use super::focus::{Direction, FocusMove};
@@ -66,7 +67,6 @@ use super::states::ServerStates;
 use super::thread::Thread;
 use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
-use crate::connection::ConnectRequest;
 use crate::i18n::{Lang, Translated};
 use crate::server_list::ServerList;
 use crate::servers::{ServerId, VoiceStatus};
@@ -76,6 +76,7 @@ pub(crate) use bodies::analyse;
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use moderation::can_moderate;
 pub(crate) use navigation::{Pane, Screen};
+pub(crate) use presence::STATUSES;
 use settings::Grip;
 pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
@@ -174,6 +175,8 @@ pub(crate) struct AppModel {
     pub(crate) attached: attach::Attached,
     /// Files sent, edited, downloaded (F237, F238, F243).
     pub(crate) files: transfers::FilesState,
+    /// My chosen status, last reading of the system, status menu (F284).
+    pub(crate) presence: presence::Presence,
 }
 
 impl AppModel {
@@ -223,25 +226,8 @@ impl AppModel {
             message_menu: message_menu::MessageMenu::default(),
             attached: attach::Attached::default(),
             files: transfers::FilesState::default(),
+            presence: presence::Presence::default(),
         }
-    }
-
-    /// Connections to open at launch: all registered servers,
-    /// without a typed password; the manager sends the kept one (F130),
-    /// and it is asked again if the server refuses it (F131).
-    pub(crate) fn start(&self) -> Vec<Command> {
-        self.saved
-            .iter()
-            .map(|saved| Command::Connect {
-                request: ConnectRequest {
-                    address: saved.address.clone(),
-                    nickname: saved.nickname.clone(),
-                    password: None,
-                },
-                origin: Origin::Saved,
-                pin: None,
-            })
-            .collect()
     }
 
     /// Applies a user action. As long as a blocking window
@@ -251,7 +237,10 @@ impl AppModel {
         intent: Intent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        if !self.accepts(&intent) || self.message_menu_takes(&intent) {
+        if !self.accepts(&intent)
+            || self.message_menu_takes(&intent)
+            || self.status_menu_takes(&intent)
+        {
             return Vec::new();
         }
         // Any other action closes the server menu (F65); the share
