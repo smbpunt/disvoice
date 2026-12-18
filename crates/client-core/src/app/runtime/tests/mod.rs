@@ -24,6 +24,7 @@ mod noise;
 mod pictures;
 mod presence;
 mod presence_auth;
+mod profile;
 mod push_to_talk;
 mod queue_restart;
 mod self_voice;

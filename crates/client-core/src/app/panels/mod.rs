@@ -5,6 +5,7 @@
 
 pub(crate) mod admin;
 pub(crate) mod identity;
+pub(crate) mod profile;
 pub(crate) mod settings;
 pub(crate) mod storage;
 

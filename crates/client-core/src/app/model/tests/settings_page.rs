@@ -57,7 +57,7 @@ fn microphone_opens_on_the_audio_tab_only() {
     assert!(harness.model.audio_plan(&harness.states).is_some());
     for tab in [
         SettingsTab::Shortcuts,
-        SettingsTab::Identity,
+        SettingsTab::Profile,
         SettingsTab::About,
     ] {
         harness.intent(Intent::ShowSettingsTab(tab));

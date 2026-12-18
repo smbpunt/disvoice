@@ -85,6 +85,9 @@ pub(crate) enum Purpose {
     Storage(crate::i18n::StorageAction),
     /// `set_nickname` (F278, F283): a refusal is said in the banner.
     Nickname,
+    /// A part of my profile saved from the "Profile" tab (F293 to F305):
+    /// its `ack` counts too.
+    Profile(super::panels::profile::ProfilePart),
 }
 
 /// Request on the GIF library.
@@ -118,6 +121,7 @@ impl Purpose {
             Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
                 | Self::SendFiles(_)
                 | Self::Gif(_)
+                | Self::Profile(_)
         )
     }
 
@@ -140,6 +144,8 @@ pub(crate) enum Asked {
     Gifs(u64),
     /// Storage figures, preview or cleanup (F255, F256, F258).
     Storage(super::model::storage::StorageAsk),
+    /// My profile on the server of the "Profile" tab, by its ticket.
+    MyProfile(u64),
 }
 
 /// Screen share request.
@@ -274,6 +280,8 @@ pub(crate) enum Command {
     /// Read and prepare a file attached to a draft, outside the
     /// engine task (F239).
     PrepareFile(Box<super::model::attach::PrepareRequest>),
+    /// Prepare the chosen profile picture outside the engine task (F298).
+    PreparePhoto { ticket: u64, path: PathBuf },
     /// Send a file of a send: `begin_upload`, then its bytes (F237).
     Upload(Box<super::model::transfers::sending::UploadOrder>),
     /// Stop the uploads of a send, and cancel those the server granted

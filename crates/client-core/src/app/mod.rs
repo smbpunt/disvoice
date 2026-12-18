@@ -125,6 +125,12 @@ pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
+/// "Profile" tab of the settings (F304).
+pub use view::profile::{
+    AutoAwayView, DelayChoiceView, LinkView, LinksView, MyPartsView, MyProfileView, PartView,
+    PhotoStageView, PhotoView, ProfileView, ReadingView, ServerChoiceView, SiteChoiceView,
+    TaglineView,
+};
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,

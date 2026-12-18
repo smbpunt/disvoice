@@ -326,8 +326,8 @@ impl AppModel {
             Purpose::Jump(..) => return,
             // Pinned: passed through `pins_refused`.
             Purpose::Pin(_) | Purpose::Pins(..) => return,
-            // Search: passed through `search_refused`; GIFs: `gif_answered`.
-            Purpose::Search(_) | Purpose::Gif(_) => return,
+            // Passed through `search_refused`, `gif_answered`, `profile_answered`.
+            Purpose::Search(_) | Purpose::Gif(_) | Purpose::Profile(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),

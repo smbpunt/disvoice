@@ -323,7 +323,7 @@ async fn protected_from_start(data: &Path, password: &str) -> RunningServer {
 fn identity_message(view: &AppView) -> Option<&str> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
-            SettingsView::Identity(identity) => identity.message.as_deref(),
+            SettingsView::Profile(profile) => profile.identity.message.as_deref(),
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
             | SettingsView::Appearance(_)
@@ -347,7 +347,7 @@ async fn kept_password_survives_an_identity_import() {
     let backup = tempfile::tempdir().expect("dossier temporaire");
     let file = backup.path().join("identite.json");
     bob.send(Intent::OpenSettings);
-    bob.send(Intent::ShowSettingsTab(SettingsTab::Identity));
+    bob.send(Intent::ShowSettingsTab(SettingsTab::Profile));
     bob.send(Intent::PathChosen(file.clone()));
     bob.send(Intent::ExportIdentity);
     bob.wait("identity exported", |view| {

@@ -57,7 +57,7 @@ fn open(harness: &mut Harness, tab: SettingsTab) {
 }
 
 /// F142, F147 and F161: "Audio et micro", "Raccourcis", "Apparence",
-/// "Identité", "À propos", in that order; no more "Journaux" tab.
+/// "Profil", "À propos", in that order; no more "Journaux" tab.
 #[test]
 fn the_tabs_come_in_the_spec_order() {
     let labels = SettingsTab::ALL.map(|tab| tab.text(Lang::Fr));
@@ -67,7 +67,7 @@ fn the_tabs_come_in_the_spec_order() {
             "Audio et micro",
             "Raccourcis",
             "Apparence",
-            "Identité",
+            "Profil",
             "À propos"
         ]
     );
@@ -380,7 +380,7 @@ fn a_triple_click_reveals_the_logs_until_the_settings_close() {
     // Other tab: no more reading, a line read in the meantime is
     // ignored; on return, the view is still there, read again from the end of the
     // file.
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
     assert!(!harness.model.wants_logs());
     harness.model.logs_read(Ok(vec!["perdue".to_owned()]));
     harness.intent(Intent::ShowSettingsTab(SettingsTab::About));

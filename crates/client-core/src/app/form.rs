@@ -134,7 +134,10 @@ impl AddServerForm {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => return false,
+            | Field::CleanupDays
+            | Field::ProfileNickname
+            | Field::ProfileTagline
+            | Field::ProfileLink => return false,
         };
         // The interface also sends back the text the model writes: only a
         // real address change forgets the link.

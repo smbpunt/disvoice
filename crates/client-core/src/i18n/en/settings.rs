@@ -72,7 +72,7 @@ fn tab(choice: SettingsTab) -> &'static str {
         SettingsTab::Audio => "Audio and mic",
         SettingsTab::Shortcuts => "Shortcuts",
         SettingsTab::Appearance => "Appearance",
-        SettingsTab::Identity => "Identity",
+        SettingsTab::Profile => "Profile",
         SettingsTab::About => "About",
     }
 }

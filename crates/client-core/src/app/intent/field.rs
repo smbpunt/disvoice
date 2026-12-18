@@ -1,7 +1,8 @@
 //! Input fields of the application: limit, multi-line, mask.
 
 use disvoice_protocol::{
-    ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_PASSWORD_CHARS, MAX_SEARCH_CHARS,
+    ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS,
+    MAX_SEARCH_CHARS, MAX_TAGLINE_CHARS,
 };
 
 use super::super::TextField;
@@ -56,11 +57,17 @@ pub enum Field {
     StorageAlertPercent,
     /// Storage: age in days of the files to remove (F256).
     CleanupDays,
+    /// "Profile" tab: my nickname on the chosen server (F278).
+    ProfileNickname,
+    /// "Profile" tab: my tagline (F293).
+    ProfileTagline,
+    /// "Profile" tab: address or account name of a link (F294).
+    ProfileLink,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 23] = [
+    pub const ALL: [Field; 26] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -84,6 +91,9 @@ impl Field {
         Field::StorageMemberQuota,
         Field::StorageAlertPercent,
         Field::CleanupDays,
+        Field::ProfileNickname,
+        Field::ProfileTagline,
+        Field::ProfileLink,
     ];
 
     /// Maximum number of characters that can be typed.
@@ -109,6 +119,9 @@ impl Field {
             }
             Field::CleanupDays => Some(5),
             Field::StorageAlertPercent => Some(5),
+            Field::ProfileNickname => Some(MAX_NICKNAME_CHARS),
+            Field::ProfileTagline => Some(MAX_TAGLINE_CHARS),
+            Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -138,7 +151,10 @@ impl Field {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => false,
+            | Field::CleanupDays
+            | Field::ProfileNickname
+            | Field::ProfileTagline
+            | Field::ProfileLink => false,
         }
     }
 
@@ -180,10 +196,17 @@ impl Field {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => false,
+            | Field::CleanupDays
+            | Field::ProfileNickname
+            | Field::ProfileTagline
+            | Field::ProfileLink => false,
         }
     }
 }
+
+/// Characters at most of a typed link: an address with its parameters,
+/// which only the account name outlives (F294).
+const MAX_LINK_TYPED_CHARS: usize = 200;
 
 /// Characters at most of a size typed ("1,5 Go", "250 MB").
 const MAX_SIZE_CHARS: usize = 16;

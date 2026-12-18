@@ -219,7 +219,7 @@ fn enter_submits_each_form() {
     harness.intent(Intent::Cancel);
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::ShowSettingsTab(
-        crate::app::intent::SettingsTab::Identity,
+        crate::app::intent::SettingsTab::Profile,
     ));
     harness.intent(Intent::Edit(Field::IdentityPath, "/tmp/id.json".into()));
     assert!(

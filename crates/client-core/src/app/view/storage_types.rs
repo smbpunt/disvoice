@@ -86,7 +86,10 @@ impl StorageView {
             | Field::FolderName
             | Field::EmojiSearch
             | Field::Search
-            | Field::GifName => None,
+            | Field::GifName
+            | Field::ProfileNickname
+            | Field::ProfileTagline
+            | Field::ProfileLink => None,
         }
     }
 }

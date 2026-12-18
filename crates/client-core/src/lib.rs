@@ -51,6 +51,8 @@ mod logs;
 pub mod media;
 mod passwords;
 pub mod presence;
+#[cfg(feature = "share")]
+mod profile;
 mod requests;
 mod server_list;
 mod servers;

@@ -56,6 +56,7 @@ impl AppModel {
         let mut commands = match (purpose, result) {
             (Purpose::SendFiles(send), result) => self.files_posted(send, result),
             (Purpose::Gif(why), result) => self.gif_answered(server, why, result),
+            (Purpose::Profile(part), result) => self.profile_answered(server, part, result),
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
             (other, Err(error)) => self.request_refused(server, other, &error, states),

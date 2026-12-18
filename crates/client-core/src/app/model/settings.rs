@@ -11,6 +11,7 @@ use super::super::command::Command;
 use super::super::intent::{LogLevelFilter, SettingsTab, Slider, TrackPoint};
 use super::super::panels::{DeviceList, Panel, SettingsPanel};
 use super::super::sliders;
+use super::super::states::ServerStates;
 use super::super::voice_volume::VoiceVolume;
 use super::AppModel;
 use super::shortcuts::WatchRequest;
@@ -36,10 +37,19 @@ impl AppModel {
         vec![Command::ListDevices]
     }
 
-    /// Changes tab (F61).
-    pub(super) fn show_settings_tab(&mut self, tab: SettingsTab) -> Vec<Command> {
-        if let Some(settings) = self.panel.as_mut().and_then(Panel::settings_mut) {
-            settings.show(tab, &mut self.revisions);
+    /// Changes tab (F61); "Profile" reads my profile (F304).
+    pub(super) fn show_settings_tab(
+        &mut self,
+        tab: SettingsTab,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(settings) = self.panel.as_mut().and_then(Panel::settings_mut) else {
+            return Vec::new();
+        };
+        let left = settings.tab();
+        settings.show(tab, &mut self.revisions);
+        if tab == SettingsTab::Profile && left != tab {
+            return self.profile_opened(states);
         }
         Vec::new()
     }

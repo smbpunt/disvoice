@@ -87,6 +87,7 @@ pub(crate) fn cached(
 pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let mut sources = HashMap::new();
     gif_sources(view, &mut sources);
+    super::profile::preview_source(view, &mut sources);
     let MainView::Server(server) = &view.main else {
         return sources;
     };

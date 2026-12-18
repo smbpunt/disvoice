@@ -28,9 +28,9 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    FileLimits, GifLibraryState, HistoryMode, MessageId, Nickname, OnlineUser, Role, SelfVoice,
-    ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
-    UserId, VideoBitrate,
+    FileLimits, GifLibraryState, HistoryMode, MessageId, Nickname, OnlineUser, ProfileFeatures,
+    Role, SelfVoice, ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo,
+    SharePolicy, StorageAlert, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -65,6 +65,7 @@ pub struct ServerState {
     file_limits: FileLimits,
     gif_library: GifLibraryState,
     storage_alert: StorageAlert,
+    profile_features: ProfileFeatures,
 }
 
 impl ServerState {
@@ -105,6 +106,7 @@ impl ServerState {
             file_limits: server.file_limits,
             gif_library: server.gif_library,
             storage_alert: server.storage_alert,
+            profile_features: server.profile_features,
         }
     }
 

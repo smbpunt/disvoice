@@ -21,11 +21,11 @@ pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
     }
 }
 
-/// "Identity" tab of the settings page (F63).
+/// Identity part of the "Profile" tab of the settings page (F63).
 fn identity_view(view: &AppView) -> Option<&IdentityView> {
     match &view.modal {
         Some(ModalView::Settings(settings)) => match &**settings {
-            SettingsView::Identity(identity) => Some(identity),
+            SettingsView::Profile(profile) => Some(&profile.identity),
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
             | SettingsView::Appearance(_)
@@ -35,10 +35,10 @@ fn identity_view(view: &AppView) -> Option<&IdentityView> {
     }
 }
 
-/// Opens the settings page on the "Identity" tab (F61, F63).
+/// Opens the settings page on the "Profile" tab (F61, F63).
 fn open_identity(client: &Client) {
     client.send(Intent::OpenSettings);
-    client.send(Intent::ShowSettingsTab(SettingsTab::Identity));
+    client.send(Intent::ShowSettingsTab(SettingsTab::Profile));
 }
 
 fn token_error(view: &AppView) -> Option<&str> {

@@ -29,6 +29,7 @@ mod navigation;
 mod nickname;
 pub(crate) mod pins;
 mod presence;
+pub(crate) mod profile;
 mod reactions;
 pub(crate) mod replies;
 pub(crate) mod search;
@@ -177,6 +178,8 @@ pub(crate) struct AppModel {
     pub(crate) files: transfers::FilesState,
     /// My chosen status, last reading of the system, status menu (F284).
     pub(crate) presence: presence::Presence,
+    /// My picture being sent from the "Profile" tab (F298).
+    pub(crate) profile: profile::ProfileWork,
 }
 
 impl AppModel {
@@ -227,6 +230,7 @@ impl AppModel {
             attached: attach::Attached::default(),
             files: transfers::FilesState::default(),
             presence: presence::Presence::default(),
+            profile: profile::ProfileWork::default(),
         }
     }
 
@@ -332,7 +336,7 @@ impl AppModel {
             Intent::ReleaseSlider(slider) => self.release_slider(slider),
             Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
             Intent::OpenSettings => self.open_settings(),
-            Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab),
+            Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab, states),
             Intent::FilterLogs(filter) => self.filter_logs(filter),
             Intent::ToggleAdvancedAudio => self.toggle_advanced_audio(),
             Intent::ClickVersion(clicks) => self.click_version(clicks),

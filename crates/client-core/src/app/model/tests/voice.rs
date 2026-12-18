@@ -423,7 +423,7 @@ fn leaving_the_audio_tab_stops_the_mic_test_while_in_voice() {
     assert_eq!(mic_test_intent(&harness), Intent::StartMicTest);
 
     harness.model.mic_test_changed(MicTestPhase::Playing);
-    let commands = harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
+    let commands = harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
     assert!(cancels_the_mic_test(&commands));
     harness.model.mic_test_changed(MicTestPhase::Idle);
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Audio));

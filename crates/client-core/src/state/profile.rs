@@ -44,8 +44,15 @@ impl ServerState {
             })
     }
 
-    /// Profile event: the nickname and the status touch the state for
-    /// now; the other events are followed by T110 to T114.
+    /// Parts of the profile the server enables (F305, F312): those of
+    /// `welcome`, then of `profile_features_changed`.
+    #[cfg(feature = "share")]
+    pub(crate) fn profile_features(&self) -> disvoice_protocol::ProfileFeatures {
+        self.profile_features
+    }
+
+    /// Profile event: the nickname, the status and the enabled parts
+    /// touch the state; the other events are followed by the model.
     pub(super) fn profile_event(&mut self, event: &ProfileEvent) {
         match event {
             ProfileEvent::NicknameChanged { user_id, nickname } => {
@@ -62,11 +69,13 @@ impl ServerState {
                     known.status = *status;
                 }
             }
+            ProfileEvent::ProfileFeaturesChanged { features } => {
+                self.profile_features = *features;
+            }
             ProfileEvent::ProfileChanged { .. }
             | ProfileEvent::ProfileModerated { .. }
             | ProfileEvent::AvatarChanged { .. }
             | ProfileEvent::Profile { .. }
-            | ProfileEvent::ProfileFeaturesChanged { .. }
             | ProfileEvent::MemberCountChanged { .. } => {}
         }
     }

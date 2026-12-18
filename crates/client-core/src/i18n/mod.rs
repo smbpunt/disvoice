@@ -105,7 +105,7 @@ pub use presence::PresenceLabel;
 #[cfg(feature = "share")]
 mod profile;
 #[cfg(feature = "share")]
-pub use profile::ProfileText;
+pub use profile::{ProfileLabel, ProfileText};
 #[cfg(feature = "share")]
 mod replies;
 #[cfg(feature = "share")]

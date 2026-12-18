@@ -152,7 +152,7 @@ impl AppModel {
         event: TransferEvent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let event = match self.import_transfer(event) {
+        let event = match self.owned_transfer(event) {
             Ok(commands) => return commands,
             Err(event) => event,
         };
@@ -219,6 +219,7 @@ impl AppModel {
             | Purpose::Storage(_)
             | Purpose::Token
             | Purpose::Nickname
+            | Purpose::Profile(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

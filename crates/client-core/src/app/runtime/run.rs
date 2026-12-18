@@ -8,6 +8,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Interval;
 
+use super::prepare::Prepared;
 use super::visit::now;
 use super::{Answer, Engine};
 use crate::app::command::Command;
@@ -89,9 +90,10 @@ impl Engine {
                 self.model.shortcut_pressed(action, &self.manager)
             }
             Some(result) = self.exports.next() => self.logs_exported(result),
-            Some(done) = self.preparations.next() => {
-                self.model.file_prepared(done, &self.manager)
-            }
+            Some(done) = self.preparations.next() => match done {
+                Prepared::File(done) => self.model.file_prepared(done, &self.manager),
+                Prepared::Photo((ticket, outcome)) => self.model.photo_prepared(ticket, outcome),
+            },
             Some(event) = self.transfers.next() => {
                 let commands = self.model.transfer_event(event, &self.manager);
                 self.start_waiting();

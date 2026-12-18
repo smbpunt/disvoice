@@ -262,8 +262,9 @@ fn post(
     })
 }
 
-/// `cancel_upload` of an upload no longer wanted.
-fn cancel_upload(server: ServerId, upload_id: UploadId) -> Command {
+/// `cancel_upload` of an upload no longer wanted, or that the server keeps
+/// waiting.
+pub(crate) fn cancel_upload(server: ServerId, upload_id: UploadId) -> Command {
     Command::Request {
         server,
         message: ClientMessage::Files(FileRequest::CancelUpload { upload_id }),

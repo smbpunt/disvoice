@@ -1,6 +1,6 @@
 //! Full-screen settings page, tabs on the left (F61): audio and microphone
 //! ([`super::audio_settings`]), shortcuts ([`super::shortcuts`]),
-//! appearance ([`super::appearance`]), identity (F63), about
+//! appearance ([`super::appearance`]), profile ([`super::profile`]), about
 //! ([`super::about`]); key capture (F100, F143); and a user's
 //! profile (F24).
 
@@ -19,9 +19,7 @@ use gpui::{
 use super::modals::{buttons, card};
 use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, heading, panel};
-use super::{
-    Ctx, about, appearance, audio_settings, identity, shortcuts, top_bar, window_controls,
-};
+use super::{Ctx, about, appearance, audio_settings, profile, shortcuts, top_bar, window_controls};
 
 /// Full page, over the whole window: plain theme background, tabs
 /// and content on two panels.
@@ -31,7 +29,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
         SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
         SettingsView::Appearance(view) => appearance::render(view, ctx),
-        SettingsView::Identity(view) => identity::render(view, ctx, cx),
+        SettingsView::Profile(view) => profile::render(view, ctx, cx),
         SettingsView::About(view) => about::render(view, ctx),
     };
     // Where the client draws the title bar, the page leaves its height

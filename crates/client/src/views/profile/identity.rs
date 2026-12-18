@@ -1,20 +1,19 @@
-//! "Identité" tab of the settings: export and import (F03, F63), with
+//! Identity part of the "Profile" tab: export and import (F03, F63), with
 //! native file picker; and entry of the admin token of the first
 //! launch (F42).
 
 use std::path::PathBuf;
 
-use disvoice_client_core::app::{Field, IdentityView, Intent, SettingsTab, TokenView};
-use disvoice_client_core::i18n::{CommonLabel, IdentityLabel, IdentityText};
+use disvoice_client_core::app::{Field, IdentityView, Intent, TokenView};
+use disvoice_client_core::i18n::{CommonLabel, IdentityLabel, IdentityText, ProfileLabel};
 use gpui::{
     App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
     div,
 };
 
-use super::Ctx;
-use super::modals::{buttons, card, labeled, paragraph};
-use super::settings::section;
-use super::widgets::{ButtonKind, button, caption};
+use super::super::Ctx;
+use super::super::modals::{buttons, card, labeled, paragraph};
+use super::super::widgets::{ButtonKind, button, caption, section_label};
 use crate::intents::Intents;
 
 /// Plain-language explanation (F63): what the file is for, what is
@@ -25,11 +24,15 @@ const EXPLANATIONS: [(IdentityLabel, IdentityLabel); 3] = [
     (IdentityLabel::KeepTitle, IdentityLabel::Keep),
 ];
 
-/// "Identité" tab of the settings page.
-pub(crate) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
+/// Identity part of the "Profile" tab.
+pub(super) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let idle = !identity.busy && identity.confirm.is_none();
-    let base = section(SettingsTab::Identity.text(ctx.lang), ctx)
+    let base = div()
+        .flex()
+        .flex_col()
+        .gap(t.space.lg)
+        .child(section_label(ProfileLabel::Identity.text(ctx.lang), t))
         .children(EXPLANATIONS.iter().map(|(title, text)| {
             div()
                 .flex()

@@ -1,5 +1,6 @@
 //! Panels on screen: settings page (audio F20 F22 F23 F60 F146,
-//! shortcuts F142, identity F03, about F147 to F149), admin token (F42),
+//! shortcuts F142, profile F304 and identity F03, about F147 to F149),
+//! admin token (F42),
 //! user card (F24); the administration menu is in
 //! [`super::admin`].
 
@@ -14,7 +15,9 @@ use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
     SettingsView, SliderView, TokenView, UserCardView,
 };
-use super::{ModalView, about, admin, appearance, field_view, moderation, shortcuts, voice};
+use super::{
+    ModalView, about, admin, appearance, field_view, moderation, profile, shortcuts, voice,
+};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::InputError;
@@ -24,7 +27,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
     let panel = model.panel.as_ref()?;
     match panel {
         Panel::Settings(settings) => Some(ModalView::Settings(Box::new(settings_view(
-            model, settings,
+            model, settings, states,
         )))),
         Panel::Admin(panel) => {
             admin::view(model, panel, states).map(|view| ModalView::Admin(Box::new(view)))
@@ -34,14 +37,20 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
     }
 }
 
-fn settings_view(model: &AppModel, panel: &SettingsPanel) -> SettingsView {
+fn settings_view(
+    model: &AppModel,
+    panel: &SettingsPanel,
+    states: &dyn ServerStates,
+) -> SettingsView {
     match &panel.page {
         SettingsPage::Audio => SettingsView::Audio(Box::new(audio_view(model, &panel.devices))),
         SettingsPage::Shortcuts(shortcuts) => {
             SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
         }
         SettingsPage::Appearance => SettingsView::Appearance(Box::new(appearance::view(model))),
-        SettingsPage::Identity(identity) => SettingsView::Identity(identity_view(model, identity)),
+        SettingsPage::Profile(page) => {
+            SettingsView::Profile(Box::new(profile::view(model, page, states)))
+        }
         SettingsPage::About => SettingsView::About(Box::new(about::view(model, panel))),
     }
 }
@@ -185,7 +194,7 @@ pub(super) fn slider(model: &AppModel, slider: Slider, label: &str) -> SliderVie
     }
 }
 
-fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
+pub(super) fn identity_view(model: &AppModel, panel: &IdentityPanel) -> IdentityView {
     let lang = model.lang();
     let confirm = match &panel.stage {
         IdentityStage::ConfirmImport(path) => {

@@ -16,7 +16,7 @@ use crate::app::intent::{Attachable, SendId};
 use crate::app::model::AppModel;
 use crate::app::model::attach::{PrepareFailure, PrepareFor, PrepareRequest};
 use crate::app::model::transfers::TransferEvent;
-use crate::app::model::transfers::sending::{UploadOrder, request_why};
+use crate::app::model::transfers::sending::{UploadOrder, cancel_upload, request_why};
 use crate::app::states::ServerStates;
 use crate::files::attach::{Loaded, import_name};
 use crate::files::picture::ImageRefusal;
@@ -310,15 +310,6 @@ impl AppModel {
         } else {
             Vec::new()
         }
-    }
-}
-
-/// `cancel_upload` of an upload the server keeps waiting.
-fn cancel_upload(server: ServerId, upload_id: UploadId) -> Command {
-    Command::Request {
-        server,
-        message: ClientMessage::Files(FileRequest::CancelUpload { upload_id }),
-        purpose: Purpose::CancelUpload,
     }
 }
 

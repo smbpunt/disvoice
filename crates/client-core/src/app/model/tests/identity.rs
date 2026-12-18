@@ -11,17 +11,17 @@ use crate::servers::{RequestError, ServerId};
 fn identity(harness: &Harness) -> IdentityView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
-            SettingsView::Identity(view) => view,
+            SettingsView::Profile(view) => view.identity,
             other => panic!("identity tab expected, got {other:?}"),
         },
         other => panic!("settings page expected, got {other:?}"),
     }
 }
 
-/// Settings page open on the "Identity" tab (F63).
+/// Settings page open on the "Profile" tab (F63).
 fn open_identity(harness: &mut Harness) {
     harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
 }
 
 fn token(harness: &Harness) -> TokenView {
@@ -39,7 +39,8 @@ fn export_and_import_with_warning() {
     harness.connect(1, "Alpha", Role::Member);
     harness.model.public_key = "abcd".into();
     open_identity(&mut harness);
-    assert_eq!(harness.view().focus, Some(Field::IdentityPath));
+    // The "Profile" tab activates no field when it opens.
+    assert_eq!(harness.view().focus, None);
     // Enter validates nothing: up to the user to choose the action.
     assert!(
         harness

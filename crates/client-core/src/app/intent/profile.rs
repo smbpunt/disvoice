@@ -1,9 +1,12 @@
-//! Actions on the profile (F278 to F284). No profile page yet (T110):
-//! the change of nickname is exercised by the tests; the status is chosen
-//! in the menu of my avatar (F284).
+//! Actions on the profile (F278 to F305): the change of nickname, the
+//! status chosen in the menu of my avatar (F284), and the "Profile" tab of
+//! the settings.
 
-use disvoice_protocol::{Status, UserId};
+use std::path::PathBuf;
 
+use disvoice_protocol::{LinkSite, Status, UserId};
+
+use crate::presence::AwayDelay;
 use crate::servers::ServerId;
 
 /// User action on the profile.
@@ -29,4 +32,33 @@ pub enum ProfileIntent {
     /// Status chosen by hand, for all my servers at once (F284); the menu
     /// closes.
     ChooseStatus(Status),
+    /// "Profile" tab: the connected server whose profile is shown (F304).
+    ChooseServer(ServerId),
+    /// "Profile" tab: saves the typed nickname (F278).
+    SaveNickname,
+    /// "Profile" tab: saves the typed tagline, trimmed; empty, it is
+    /// removed (F293).
+    SaveTagline,
+    /// "Profile" tab: site of the link being typed (F294).
+    ChooseSite(LinkSite),
+    /// "Profile" tab: adds the typed link to the list (F294).
+    AddLink,
+    /// "Profile" tab: removes the link at this rank from the list.
+    RemoveLink(usize),
+    /// "Profile" tab: saves the list of links (F294).
+    SaveLinks,
+    /// "Profile" tab: file chosen in the system picker, to prepare (F297).
+    PhotoChosen(PathBuf),
+    /// "Profile" tab: sends the previewed picture (F298).
+    SavePhoto,
+    /// "Profile" tab: gives up the previewed picture; nothing is sent.
+    CancelPhoto,
+    /// "Profile" tab: removes my picture (F302).
+    RemovePhoto,
+    /// "Profile" tab: checks or unchecks "Go away automatically" (F288).
+    ToggleAutoAway,
+    /// "Profile" tab: delay of the automatic absence (F288).
+    SetAwayDelay(AwayDelay),
+    /// "Profile" tab: reads my profile again after a failed reading.
+    RetryProfile,
 }

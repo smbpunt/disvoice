@@ -138,7 +138,7 @@ impl AppView {
                 SettingsView::Shortcuts(shortcuts) => shortcuts.capturing(),
                 SettingsView::Audio(_)
                 | SettingsView::Appearance(_)
-                | SettingsView::Identity(_)
+                | SettingsView::Profile(_)
                 | SettingsView::About(_) => false,
             },
             Some(
@@ -165,8 +165,8 @@ pub enum SettingsView {
     Shortcuts(ShortcutsView),
     /// Theme and language (F161, F186).
     Appearance(Box<AppearanceView>),
-    /// Identity export and import (F63).
-    Identity(IdentityView),
+    /// My profile, my status and the identity (F63, F304).
+    Profile(Box<super::profile::ProfileView>),
     /// About (F147 to F149).
     About(Box<AboutView>),
 }
@@ -178,7 +178,7 @@ impl SettingsView {
             SettingsView::Audio(_) => SettingsTab::Audio,
             SettingsView::Shortcuts(_) => SettingsTab::Shortcuts,
             SettingsView::Appearance(_) => SettingsTab::Appearance,
-            SettingsView::Identity(_) => SettingsTab::Identity,
+            SettingsView::Profile(_) => SettingsTab::Profile,
             SettingsView::About(_) => SettingsTab::About,
         }
     }

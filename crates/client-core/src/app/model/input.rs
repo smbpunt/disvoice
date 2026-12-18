@@ -7,8 +7,8 @@ use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{Field, Intent};
 use super::super::modal::Modal;
+use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
-use super::super::panels::{Panel, SettingsPanel};
 use super::super::states::ServerStates;
 use super::{AppModel, Screen, share_viewer};
 
@@ -74,11 +74,10 @@ impl AppModel {
                     form.edit(field, text, &mut self.revisions);
                 }
             }
-            Field::IdentityPath => {
-                if let Some(panel) = self.settings_mut().and_then(SettingsPanel::identity_mut) {
-                    panel.path.edited(text);
-                }
-            }
+            Field::IdentityPath
+            | Field::ProfileNickname
+            | Field::ProfileTagline
+            | Field::ProfileLink => self.profile_typed(field, text),
             Field::AdminToken => {
                 if let Some(Panel::Token(panel)) = self.panel.as_mut() {
                     panel.token.edited(text);
@@ -130,7 +129,7 @@ impl AppModel {
                 None => (self.screen == Screen::Servers && self.shelf.renaming.is_some())
                     .then_some(Form::FolderName),
                 Some(Panel::Settings(settings)) => match settings.page {
-                    SettingsPage::Identity(_) => Some(Form::Identity),
+                    SettingsPage::Profile(ref page) => Some(Form::Profile(page.entry())),
                     SettingsPage::Audio
                     | SettingsPage::Shortcuts(_)
                     | SettingsPage::Appearance

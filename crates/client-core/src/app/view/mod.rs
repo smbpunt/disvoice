@@ -28,6 +28,7 @@ mod panel_types;
 mod panels;
 mod pins;
 mod presence;
+pub(crate) mod profile;
 mod reactions;
 mod replies;
 mod rich;
@@ -255,13 +256,7 @@ impl AppView {
             (Field::Composer, _, MainView::Server(server)) => {
                 server.chat().map(|chat| &chat.composer.draft)
             }
-            (Field::IdentityPath, Some(ModalView::Settings(settings)), _) => match &**settings {
-                SettingsView::Identity(identity) => Some(&identity.path),
-                SettingsView::Audio(_)
-                | SettingsView::Shortcuts(_)
-                | SettingsView::Appearance(_)
-                | SettingsView::About(_) => None,
-            },
+            (field, Some(ModalView::Settings(settings)), _) => settings.field(field),
             (Field::AdminToken, Some(ModalView::AdminToken(token)), _) => Some(&token.token),
             (field, Some(ModalView::Admin(admin)), _) => admin_field(admin, field),
             (Field::FolderName, None, MainView::Servers(library)) => library
@@ -299,7 +294,10 @@ impl AppView {
                 | Field::StorageTotalQuota
                 | Field::StorageMemberQuota
                 | Field::StorageAlertPercent
-                | Field::CleanupDays,
+                | Field::CleanupDays
+                | Field::ProfileNickname
+                | Field::ProfileTagline
+                | Field::ProfileLink,
                 _,
                 _,
             ) => None,
@@ -335,7 +333,10 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::AdminToken
         | Field::FolderName
         | Field::EmojiSearch
-        | Field::Search => None,
+        | Field::Search
+        | Field::ProfileNickname
+        | Field::ProfileTagline
+        | Field::ProfileLink => None,
     }
 }
 

@@ -114,6 +114,7 @@ impl Engine {
             Command::SaveVisit(prefs) => self.save_visit(prefs).await,
             Command::SaveLibrary(library) => self.save_library(*library).await,
             Command::PrepareFile(request) => self.preparations.start(*request),
+            Command::PreparePhoto { ticket, path } => self.preparations.start_photo(ticket, path),
             Command::Upload(order) => self.upload(*order),
             Command::CancelUploads {
                 server,

@@ -15,7 +15,7 @@ use gpui::{
 use disvoice_client_core::i18n::{CommonLabel, DialogLabel, ServersLabel, ServersText};
 
 use super::widgets::{ButtonKind, button, caption, error_text, raised};
-use super::{Ctx, admin, identity, settings};
+use super::{Ctx, admin, profile, settings};
 use crate::theme::Theme;
 
 /// Scrim over the whole window and centered card; the settings page takes
@@ -30,7 +30,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::RemoveServer(confirm) => remove_server(confirm, ctx),
         ModalView::Settings(view) => return settings::page(view, ctx, cx),
         ModalView::Admin(view) => admin::render(view, ctx, cx),
-        ModalView::AdminToken(view) => identity::token(view, ctx, cx),
+        ModalView::AdminToken(view) => profile::token(view, ctx, cx),
         ModalView::User(view) => settings::user_card(view, ctx),
     };
     let intents = ctx.intents.clone();

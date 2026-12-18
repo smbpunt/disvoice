@@ -43,6 +43,20 @@ impl AppModel {
                 self.choose_status(status);
                 Vec::new()
             }
+            page @ (ProfileIntent::RetryProfile
+            | ProfileIntent::ChooseServer(_)
+            | ProfileIntent::SaveNickname
+            | ProfileIntent::SaveTagline
+            | ProfileIntent::ChooseSite(_)
+            | ProfileIntent::AddLink
+            | ProfileIntent::RemoveLink(_)
+            | ProfileIntent::SaveLinks
+            | ProfileIntent::PhotoChosen(_)
+            | ProfileIntent::SavePhoto
+            | ProfileIntent::CancelPhoto
+            | ProfileIntent::RemovePhoto
+            | ProfileIntent::ToggleAutoAway
+            | ProfileIntent::SetAwayDelay(_)) => self.profile_page_intent(page, states),
         }
     }
 
@@ -98,14 +112,16 @@ impl AppModel {
         event: &ServerEvent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        match &event.kind {
+        let mut commands = match &event.kind {
             ServerEventKind::Synchronized => self.nickname_welcomed(event.server, states),
             ServerEventKind::Message(message) => match profile_of(message) {
                 Some(profile) => self.profile_message(event.server, profile, states),
                 None => Vec::new(),
             },
             ServerEventKind::Status(_) | ServerEventKind::Voice(_) => Vec::new(),
-        }
+        };
+        commands.extend(self.profile_page_event(event, states));
+        commands
     }
 
     /// Connected: the nickname of `welcome` replaces the kept one, with a

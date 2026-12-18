@@ -11,8 +11,9 @@ pub enum SettingsTab {
     Shortcuts,
     /// Theme and language (F161, F186).
     Appearance,
-    /// Identity export and import (F63).
-    Identity,
+    /// My profile on a connected server, my status, the automatic absence
+    /// and the identity export and import (F63, F288, F293 to F305).
+    Profile,
     /// Version, license, system, data folder and log
     /// export (F147, F148); hidden logs (F149).
     About,
@@ -20,12 +21,12 @@ pub enum SettingsTab {
 
 impl SettingsTab {
     /// All the tabs, in display order: "Appearance" between
-    /// "Shortcuts" and "Identity", "About" last (F61).
+    /// "Shortcuts" and "Profile", "About" last (F61).
     pub const ALL: [SettingsTab; 5] = [
         SettingsTab::Audio,
         SettingsTab::Shortcuts,
         SettingsTab::Appearance,
-        SettingsTab::Identity,
+        SettingsTab::Profile,
         SettingsTab::About,
     ];
 

@@ -34,7 +34,7 @@ fn tab_and_shift_tab_arrive_by_tab() {
 fn tab_that_stays_in_place_selects_nothing() {
     let mut harness = Harness::new();
     harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Identity));
+    harness.intent(Intent::ShowSettingsTab(SettingsTab::Profile));
     harness.intent(Intent::Edit(Field::IdentityPath, "/tmp/id.json".into()));
     harness.intent(Intent::FocusNext(Field::IdentityPath));
     assert_eq!(

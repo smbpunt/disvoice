@@ -1,5 +1,5 @@
 //! Tabbed settings page (F61): audio and microphone (F62, F146),
-//! shortcuts (F142), appearance (F161, F186), identity (F63), about (F147, F148) with the
+//! shortcuts (F142), appearance (F161, F186), profile and identity (F63, F304), about (F147, F148) with the
 //! hidden logs (F64, F149). Each tab lets through only its
 //! actions.
 
@@ -7,11 +7,12 @@ use std::path::PathBuf;
 
 use super::super::field_text::Revisions;
 use super::super::intent::{
-    Field, FilesIntent, Intent, LogLevelFilter, ModifierKey, ReplyIntent, SettingsTab,
-    ShortcutAction, ShortcutLine, Slider,
+    FilesIntent, Intent, LogLevelFilter, ModifierKey, ReplyIntent, SettingsTab, ShortcutAction,
+    ShortcutLine, Slider,
 };
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
+use super::profile::{ProfilePage, profile_accepts};
 use crate::audio::DeviceInfo;
 use crate::i18n::Translated;
 
@@ -147,7 +148,7 @@ pub(crate) enum SettingsPage {
     Audio,
     Shortcuts(ShortcutsPanel),
     Appearance,
-    Identity(IdentityPanel),
+    Profile(Box<ProfilePage>),
     About,
 }
 
@@ -183,7 +184,7 @@ impl SettingsPanel {
             SettingsPage::Audio => SettingsTab::Audio,
             SettingsPage::Shortcuts(_) => SettingsTab::Shortcuts,
             SettingsPage::Appearance => SettingsTab::Appearance,
-            SettingsPage::Identity(_) => SettingsTab::Identity,
+            SettingsPage::Profile(_) => SettingsTab::Profile,
             SettingsPage::About => SettingsTab::About,
         }
     }
@@ -198,7 +199,7 @@ impl SettingsPanel {
             SettingsTab::Audio => SettingsPage::Audio,
             SettingsTab::Shortcuts => SettingsPage::Shortcuts(ShortcutsPanel::default()),
             SettingsTab::Appearance => SettingsPage::Appearance,
-            SettingsTab::Identity => SettingsPage::Identity(IdentityPanel::new(revisions)),
+            SettingsTab::Profile => SettingsPage::Profile(Box::new(ProfilePage::new(revisions))),
             SettingsTab::About => {
                 // File following resumes from the end: the view starts
                 // from zero, like the old "Logs" tab.
@@ -229,7 +230,7 @@ impl SettingsPanel {
             SettingsPage::Shortcuts(panel) => Some(panel),
             SettingsPage::Audio
             | SettingsPage::Appearance
-            | SettingsPage::Identity(_)
+            | SettingsPage::Profile(_)
             | SettingsPage::About => None,
         }
     }
@@ -240,15 +241,20 @@ impl SettingsPanel {
             SettingsPage::Shortcuts(panel) => Some(panel),
             SettingsPage::Audio
             | SettingsPage::Appearance
-            | SettingsPage::Identity(_)
+            | SettingsPage::Profile(_)
             | SettingsPage::About => None,
         }
     }
 
-    /// "Identity" tab, if it is displayed.
+    /// Identity part of the "Profile" tab, if it is displayed.
     pub(crate) fn identity_mut(&mut self) -> Option<&mut IdentityPanel> {
+        self.profile_mut().map(|page| &mut page.identity)
+    }
+
+    /// "Profile" tab, if it is displayed.
+    pub(crate) fn profile_mut(&mut self) -> Option<&mut ProfilePage> {
         match &mut self.page {
-            SettingsPage::Identity(identity) => Some(identity),
+            SettingsPage::Profile(page) => Some(page),
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
             | SettingsPage::Appearance
@@ -263,7 +269,7 @@ impl SettingsPanel {
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
             | SettingsPage::Appearance
-            | SettingsPage::Identity(_) => None,
+            | SettingsPage::Profile(_) => None,
         }
     }
 
@@ -279,7 +285,7 @@ impl SettingsPanel {
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
             | SettingsPage::Appearance
-            | SettingsPage::Identity(_) => None,
+            | SettingsPage::Profile(_) => None,
         }
     }
 
@@ -287,7 +293,7 @@ impl SettingsPanel {
     /// there was nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         match &mut self.page {
-            SettingsPage::Identity(identity) => identity.cancel(),
+            SettingsPage::Profile(page) => page.cancel(),
             SettingsPage::Shortcuts(shortcuts) => {
                 let waiting = shortcuts.capture != KeyCapture::Idle;
                 shortcuts.capture = KeyCapture::Idle;
@@ -325,15 +331,7 @@ impl SettingsPanel {
                         )
                 )
             }
-            SettingsPage::Identity(_) => matches!(
-                intent,
-                Intent::Edit(Field::IdentityPath, _)
-                    | Intent::Submit(Field::IdentityPath)
-                    | Intent::PathChosen(_)
-                    | Intent::ExportIdentity
-                    | Intent::ImportIdentity
-                    | Intent::ConfirmImport
-            ),
+            SettingsPage::Profile(_) => profile_accepts(intent),
             SettingsPage::About => matches!(
                 intent,
                 Intent::ClickVersion(_) | Intent::ExportLogs(_) | Intent::FilterLogs(_)
