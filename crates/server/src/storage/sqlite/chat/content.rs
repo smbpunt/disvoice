@@ -1,14 +1,13 @@
 //! Content of a message as stored: the text, `''` for a message made of
-//! files only (F30), its files read as a JSON list built by SQLite, and its
-//! mentions.
+//! files only (F30), its files and its mention spans read as JSON lists
+//! built by SQLite.
 
 use disvoice_protocol::{
-    Attachment, FileName, MentionSet, MentionedUsers, MessageBody, MessageContent, QuotedContent,
-    UserId,
+    Attachment, FileName, MentionSpans, MessageBody, MessageContent, QuotedContent,
 };
 
 use crate::storage::StoreError;
-use crate::storage::sqlite::{decode, id_from_sql};
+use crate::storage::sqlite::decode;
 
 /// Text as written in the column `body`.
 pub(in crate::storage::sqlite) fn body_to_sql(body: Option<&MessageBody>) -> &str {
@@ -22,42 +21,37 @@ fn body_from_sql(body: String) -> Result<Option<MessageBody>, StoreError> {
     decode(MessageBody::new(body)).map(Some)
 }
 
-/// Content of a message: its text and its files, `attachments` being the
-/// JSON list read with it.
-pub(super) fn message(body: String, attachments: &str) -> Result<MessageContent, StoreError> {
-    let files: Vec<Attachment> = decode(serde_json::from_str(attachments))?;
-    decode(MessageContent::new(body_from_sql(body)?, files))
+/// Mention spans read as a JSON list, with the current nickname of each
+/// identity (F281).
+fn spans_from_sql(spans: &str) -> Result<MentionSpans, StoreError> {
+    decode(serde_json::from_str(spans))
 }
 
-/// Quote of a message: its text and the name of its first file.
+/// Content of a message: its text, its files and its mention spans,
+/// `attachments` and `spans` being the JSON lists read with it.
+pub(super) fn message(
+    body: String,
+    attachments: &str,
+    spans: &str,
+) -> Result<MessageContent, StoreError> {
+    let files: Vec<Attachment> = decode(serde_json::from_str(attachments))?;
+    let content = decode(MessageContent::new(body_from_sql(body)?, files))?;
+    decode(content.with_mention_spans(spans_from_sql(spans)?))
+}
+
+/// Quote of a message: its text, the name of its first file and its
+/// mention spans.
 pub(super) fn quoted(
     body: String,
     attachment: Option<String>,
+    spans: &str,
 ) -> Result<QuotedContent, StoreError> {
     let attachment = attachment.map(FileName::new).transpose();
-    decode(QuotedContent::new(
+    let content = decode(QuotedContent::new(
         body_from_sql(body)?,
         decode(attachment)?,
-    ))
-}
-
-/// Mentions as in the database: `@tous`, or the identifiers separated by
-/// commas.
-pub(super) fn mentions(
-    everyone: bool,
-    mentioned: Option<String>,
-) -> Result<MentionSet, StoreError> {
-    if everyone {
-        return Ok(MentionSet::Everyone);
-    }
-    let users = mentioned
-        .iter()
-        .flat_map(|list| list.split(','))
-        .map(|id| id_from_sql(decode(id.parse::<i64>())?))
-        .collect::<Result<Vec<UserId>, StoreError>>()?;
-    Ok(MentionSet::Users {
-        users: decode(MentionedUsers::new(users))?,
-    })
+    ))?;
+    decode(content.with_mention_spans(spans_from_sql(spans)?))
 }
 
 #[cfg(test)]
@@ -67,7 +61,7 @@ mod tests {
     #[test]
     fn files_are_read_from_their_json_list() {
         let json = r#"[{"id":3,"name":"a.png","size":10,"kind":{"type":"image","format":"png","width":4,"height":2}},{"id":4,"name":"b.pdf","size":1,"kind":{"type":"file"}}]"#;
-        let content = message(String::new(), json).unwrap();
+        let content = message(String::new(), json, "[]").unwrap();
         assert_eq!(content.body(), None);
         let names: Vec<&str> = content
             .attachments()
@@ -75,16 +69,31 @@ mod tests {
             .map(|file| file.name.as_str())
             .collect();
         assert_eq!(names, ["a.png", "b.pdf"]);
-        let text = message("bonjour".into(), "[]").unwrap();
+        let text = message("bonjour".into(), "[]", "[]").unwrap();
         assert_eq!(text.body_text(), "bonjour");
     }
 
     #[test]
+    fn spans_are_read_from_their_json_list() {
+        let spans = r#"[{"start":6,"length":4,"user_id":2,"nickname":"Robert"}]"#;
+        let content = message("salut @bob".into(), "[]", spans).unwrap();
+        let read = content.mention_spans().as_slice();
+        assert_eq!((read[0].start.get(), read[0].length.get()), (6, 4));
+        assert_eq!(read[0].nickname.as_str(), "Robert");
+        let quote = quoted("salut @bob".into(), None, spans).unwrap();
+        assert_eq!(quote.mention_spans(), content.mention_spans());
+        // A span beyond the text is a corrupt database.
+        assert!(message("@bob".into(), "[]", spans).is_err());
+    }
+
+    #[test]
     fn an_empty_message_is_corrupt() {
-        assert!(message(String::new(), "[]").is_err());
-        assert!(quoted(String::new(), None).is_err());
+        assert!(message(String::new(), "[]", "[]").is_err());
+        assert!(quoted(String::new(), None, "[]").is_err());
         assert_eq!(
-            quoted(String::new(), Some("a.pdf".into())).unwrap().body(),
+            quoted(String::new(), Some("a.pdf".into()), "[]")
+                .unwrap()
+                .body(),
             None
         );
     }

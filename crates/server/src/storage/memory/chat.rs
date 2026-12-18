@@ -1,20 +1,22 @@
-//! Messages, mentions and unread counts in memory.
+//! Messages, mentions, mention spans and unread counts in memory.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageContent, MessageId, Nickname, PinState,
-    QuotedContent, Reply, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MentionSet, MentionSpan, MentionSpans, MessageBody, MessageContent,
+    MessageId, Nickname, PinState, QuotedContent, Reply, Timestamp, UnreadCount, UserId,
 };
 use disvoice_text::Query;
 
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    Notice, ReadStateStore, SearchReader, is_unread, notice, searchable_text,
+    Notice, ReadStateStore, Resolution, SearchReader, SpanPlace, is_unread, notice,
+    searchable_text,
 };
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
 
-/// Message as stored: the author's nickname is read at display time.
+/// Message as stored: the nickname of the author and of each span is read
+/// at display time.
 #[derive(Debug, Clone)]
 pub(super) struct StoredMessage {
     pub(super) id: MessageId,
@@ -24,6 +26,7 @@ pub(super) struct StoredMessage {
     pub(super) created_at: Timestamp,
     edited_at: Option<Timestamp>,
     mentions: MentionSet,
+    spans: Vec<SpanPlace>,
     reply_to: Option<MessageId>,
 }
 
@@ -66,7 +69,20 @@ impl MemoryStore {
 
     fn content_of(&self, stored: &StoredMessage) -> Result<MessageContent, StoreError> {
         let attachments = self.attachments_of(stored.id);
+        let spans = stored
+            .spans
+            .iter()
+            .map(|span| {
+                Ok(MentionSpan {
+                    start: span.start,
+                    length: span.length,
+                    user_id: span.user_id,
+                    nickname: self.nickname_of(span.user_id)?,
+                })
+            })
+            .collect::<Result<Vec<_>, StoreError>>()?;
         MessageContent::new(stored.body.clone(), attachments)
+            .and_then(|content| content.with_mention_spans(MentionSpans::new(spans)?))
             .map_err(|error| StoreError::Corrupt(error.to_string()))
     }
 
@@ -163,6 +179,7 @@ impl MessageWriter for MemoryStore {
             created_at: draft.created_at,
             edited_at: None,
             mentions: MentionSet::none(),
+            spans: Vec::new(),
             reply_to: draft.reply_to,
         });
         Ok(id)
@@ -177,6 +194,7 @@ impl MessageWriter for MemoryStore {
         if let Some(message) = self.messages.iter_mut().find(|message| message.id == id) {
             message.body = body.cloned();
             message.edited_at = Some(edited_at);
+            message.spans.clear();
         }
         Ok(())
     }
@@ -188,9 +206,10 @@ impl MessageWriter for MemoryStore {
         Ok(())
     }
 
-    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError> {
+    fn set_mentions(&mut self, id: MessageId, resolution: &Resolution) -> Result<(), StoreError> {
         if let Some(message) = self.messages.iter_mut().find(|message| message.id == id) {
-            message.mentions = mentions.clone();
+            message.mentions = resolution.mentions.clone();
+            message.spans = resolution.spans.clone();
         }
         Ok(())
     }

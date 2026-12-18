@@ -182,3 +182,23 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - `IdleSource::supported()` dit si le système a une implémentation : c'est lui qui grise le réglage (F292), pas une lecture indisponible.
 - Windows : un `dwTime` en avance sur le compteur (écart au-dessus de 2³¹ ms) vaut 0 s d'inactivité.
 - Dépendance : feature `Win32_System_SystemInformation` ajoutée à `windows` 0.62.2, déjà présent (`GetTickCount64`). Aucune crate ajoutée, `Cargo.lock` inchangé.
+
+### T104 — mentions qui suivent
+
+- `resolve` rend une `Resolution { mentions, spans }` ; une plage garde l'identité, jamais le pseudo.
+- Un `@` situé à l'intérieur de la plage précédente n'est pas examiné, ni plage ni mention : avec les pseudos « ab @cd » et « cd », `@ab @cd` ne mentionne que « ab @cd » (avant la V1.7, les deux). Les plages d'un message ne se recouvrent donc jamais.
+- 100 `@` examinés par message, comme avant ; au-delà, ni mention ni plage. Une fois 50 mentionnés ou `@tous` retenus, plus aucune mention n'est retenue, seules les plages continuent.
+- `@tous` n'a pas de plage.
+- Migration `0014` : tous les pseudos actuels sont candidats (le plus long l'emporte), seules les plages des utilisateurs de `message_mentions` sont gardées ; un pseudo stocké hors règle est ignoré ; des plages refusées par les types du protocole ne sont pas écrites. Elle replie les pseudos à chaque message (coût utilisateurs × messages qui mentionnent, une fois).
+- Limites acceptées des messages d'avant la V1.7, à valider par Bastien (X5) : si deux mentionnés d'un même message ont échangé leurs pseudos depuis, la plage va à celui qui porte le pseudo aujourd'hui ; une mention perd sa mise en évidence quand un pseudo plus long qui commence pareil est apparu depuis ; le `@pseudo` de l'auteur et un `@pseudo` non retenu n'ont pas de plage.
+- Taille : les plages comptent dans `MAX_PAGE_BYTES` par la sérialisation du message. Pire message réel (2 000 caractères de 4 octets, 100 plages, 5 images, 5 réactions, citation du même genre) : 58 254 octets dans sa trame la plus lourde (`history`), pour 65 536.
+
+### T105 — pseudo côté client
+
+- L'état du serveur tient le dernier pseudo reçu par `nickname_changed` pendant la session, par `user_id` (`state/nicknames.rs`) ; il l'applique à ce qui est chargé et à ce qui arrive ensuite, ce qui couvre la limite connue du serveur (T102).
+- Épinglés, résultats et bande « Réponse à » lisent le pseudo par identité au moment de l'affichage (`ServerState::author_nickname`, `nickname_of`).
+- `StoredFile` n'a pas d'`author_id` : un renommage fait relire l'onglet « Stockage » ouvert ; l'infobulle « qui a réagi » ouverte est redemandée.
+- Ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » : une par serveur, fermable, retirée par un renommage en ligne qui me concerne. Elle s'affiche aussi à l'ajout d'un serveur où l'identité est déjà connue sous un autre pseudo, et après un `set_nickname` dont la réponse s'est perdue (N1, N5).
+- Le bandeau de `profile_moderated` donne le pseudo tenu par l'état, sans attendre un `nickname_changed`.
+- Son « Profil modifié par un admin » : trois notes (sol, si, sol).
+- Refus d'un pseudo : « Ce pseudo est déjà pris sur ce serveur. », sinon « Pseudo non changé : {raison} ».

@@ -21,6 +21,7 @@ use rusqlite::Connection;
 
 use super::StoreError;
 use super::migrations::migrate;
+pub(super) use chat::insert_spans;
 
 /// SQLite database opened and migrated. To be used only from the
 /// database thread (see `Database`).

@@ -25,6 +25,7 @@ use disvoice_protocol::{
 pub(crate) use attachments::{
     AttachmentWriter, Contents, MessageChange, MessageFiles, StoredGif, Uploads, searchable_text,
 };
+pub(crate) use mentions::{Mentionable, Resolution, SpanPlace, resolve};
 pub(crate) use pins::{PinReader, PinWriter};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]

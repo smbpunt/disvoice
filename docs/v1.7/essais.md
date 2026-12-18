@@ -20,6 +20,10 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue.
 - [ ] **T100.3** — Machine libre, fenêtre visible, sur la branche `proto/v1.7` : `proto_avatars --avatars initials --shot temoin.png`, puis `--avatars photos --small 72 --shared --shot photos.png` ; relever le p95 entre deux dessins et la mémoire (pic, retour).
 - [ ] **T100.4** — Windows : T100.1 et T100.2.
+- [ ] **T105.1** — Renommé par un admin pendant que je suis hors ligne : à la reconnexion, une ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » au-dessus du contenu, avec « Fermer » ; une ligne par serveur concerné.
+- [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
+- [ ] **T105.3** — Un membre se renomme : ses anciens messages, les citations, les épinglés et la liste des connectés changent chez moi sans recharger ni scintiller.
+- [ ] **T105.4** — Je commence une réponse à un membre, il se renomme : la bande « Réponse à » suit.
 
 ## Choix à valider (V1.7)
 
@@ -77,3 +81,5 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | X2 | Windows : l'écran en veille sans verrouillage ne passe pas « Absent » tout de suite ; seule la durée joue. | ok (Bastien, 18/12/2026) |
 | X3 | Photos décodées à deux fois leur taille d'affichage (72 px dans le fil et la liste), une image par membre : choisi sur la mémoire mesurée hors fenêtre, le dessin n'ayant pas pu être mesuré. | ok (Bastien, 18/12/2026) |
 | X4 | Le nombre de messages d'une fiche compte tous les messages du membre, canaux réservés compris : un membre peut y lire l'activité d'un admin dans un canal qu'il ne voit pas. | |
+| X5 | Messages d'avant la V1.7 : une ancienne mention suit celui qui porte le pseudo aujourd'hui si deux mentionnés du même message ont échangé leurs pseudos ; elle perd sa mise en évidence si un pseudo plus long qui commence pareil est apparu depuis. | |
+| X6 | Un pseudo peut contenir `@` : une mention qui commencerait à l'intérieur d'une autre n'est plus retenue (`@ab @cd` avec les pseudos « ab @cd » et « cd » ne mentionne que le premier). | |

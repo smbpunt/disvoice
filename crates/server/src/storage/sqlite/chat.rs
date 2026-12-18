@@ -1,10 +1,13 @@
 //! Chat messages, their mentions, their pin and unread counts.
 
 mod content;
+mod mentions;
+
+pub(in crate::storage) use mentions::insert_spans;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, PinState, Reply, Role,
-    Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Role, Timestamp,
+    UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -12,7 +15,7 @@ use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
 use crate::chat::{
     ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    ReadStateStore,
+    ReadStateStore, Resolution,
 };
 use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
 use crate::storage::StoreError;
@@ -21,8 +24,10 @@ use crate::storage::StoreError;
 /// mentions (`@tous`, then the identifiers separated by commas) and the
 /// message it quotes (`q`, absent if deleted), with the current
 /// nickname of its author, then its pin, its files (a JSON list, `''`
-/// text for a message of files only) and the name of the first file of the
-/// quoted message. A quoted message from another
+/// text for a message of files only), the name of the first file of the
+/// quoted message, and the mention spans of the message and of the quoted
+/// message (JSON lists, with the current nickname of each identity, F281).
+/// A quoted message from another
 /// channel (inconsistent database) is read as absent: it would not be judged
 /// with the policy of its own channel.
 pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id, u.nickname,
@@ -35,7 +40,13 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
          ELSE json_object('type', 'image', 'format', a.format, 'width', a.width,
                           'height', a.height) END) ORDER BY a.rank)
          FROM attachments a WHERE a.message_id = m.id),
-     (SELECT a.name FROM attachments a WHERE a.message_id = q.id ORDER BY a.rank LIMIT 1)
+     (SELECT a.name FROM attachments a WHERE a.message_id = q.id ORDER BY a.rank LIMIT 1),
+     (SELECT json_group_array(json_object('start', s.start, 'length', s.length,
+         'user_id', s.user_id, 'nickname', su.nickname) ORDER BY s.rank)
+         FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = m.id),
+     (SELECT json_group_array(json_object('start', s.start, 'length', s.length,
+         'user_id', s.user_id, 'nickname', su.nickname) ORDER BY s.rank)
+         FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = q.id)
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
@@ -55,15 +66,17 @@ pub(super) struct MessageRow {
     quoted: Option<QuotedRow>,
     pinned: bool,
     attachments: String,
+    spans: String,
 }
 
-/// Quoted message read from the database: author, current nickname, text
-/// and name of its first file.
+/// Quoted message read from the database: author, current nickname, text,
+/// name of its first file and mention spans.
 struct QuotedRow {
     author: i64,
     nickname: String,
     body: String,
     attachment: Option<String>,
+    spans: String,
 }
 
 pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
@@ -84,11 +97,13 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
                 nickname,
                 body,
                 attachment: row.get(15)?,
+                spans: row.get(17)?,
             }),
             _ => None,
         },
         pinned: row.get(13)?,
         attachments: row.get(14)?,
+        spans: row.get(16)?,
     })
 }
 
@@ -112,7 +127,7 @@ fn reply_from_sql(
         message_id: id_from_sql(message_id)?,
         author_id: id_from_sql(quoted.author)?,
         author_nickname: decode(Nickname::new(quoted.nickname))?,
-        content: content::quoted(quoted.body, quoted.attachment)?,
+        content: content::quoted(quoted.body, quoted.attachment, &quoted.spans)?,
     }))
 }
 
@@ -124,10 +139,10 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         author_nickname: decode(Nickname::new(row.nickname))?,
         // Provisional (T101): pictures come with T108.
         author_avatar: None,
-        content: content::message(row.body, &row.attachments)?,
+        content: content::message(row.body, &row.attachments, &row.spans)?,
         created_at: Timestamp(row.created_at),
         edited_at: row.edited_at.map(Timestamp),
-        mentions: content::mentions(row.everyone, row.mentioned)?,
+        mentions: mentions::from_sql(row.everyone, row.mentioned)?,
         reply: reply_from_sql(row.reply_to, row.quoted)?,
         pin: if row.pinned {
             PinState::Pinned
@@ -230,7 +245,7 @@ impl MessageWriter for SqliteStore {
     }
 
     /// The text and its indexed words (F224), names of the files included
-    /// (F245), change together.
+    /// (F245), change together; the spans of the old text go.
     fn update_message(
         &mut self,
         id: MessageId,
@@ -243,37 +258,25 @@ impl MessageWriter for SqliteStore {
             "UPDATE messages SET body = ?2, edited_at = ?3 WHERE id = ?1",
             params![id, content::body_to_sql(body), edited_at.0],
         )?;
+        // The spans of the old text no longer fit the new one: they are
+        // written again by `set_mentions`, in the same transaction.
+        transaction.execute("DELETE FROM mention_spans WHERE message_id = ?1", [id])?;
         search::refresh(&transaction, id)?;
         transaction.commit()?;
         Ok(())
     }
 
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError> {
-        // Its mentions, its reactions and its pin leave with it (ON
-        // DELETE CASCADE), its indexed words through a trigger (F224).
+        // Its mentions, its spans, its reactions and its pin leave with it
+        // (ON DELETE CASCADE), its indexed words through a trigger (F224).
         self.connection
             .execute("DELETE FROM messages WHERE id = ?1", [id_to_sql(id)?])?;
         Ok(())
     }
 
-    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError> {
-        let id = id_to_sql(id)?;
+    fn set_mentions(&mut self, id: MessageId, resolution: &Resolution) -> Result<(), StoreError> {
         let transaction = self.connection.savepoint()?;
-        transaction.execute("DELETE FROM message_mentions WHERE message_id = ?1", [id])?;
-        let (everyone, users) = match mentions {
-            MentionSet::Everyone => (true, &[][..]),
-            MentionSet::Users { users } => (false, users.as_slice()),
-        };
-        transaction.execute(
-            "UPDATE messages SET mentions_everyone = ?2 WHERE id = ?1",
-            params![id, everyone],
-        )?;
-        for user in users {
-            transaction.execute(
-                "INSERT INTO message_mentions (message_id, user_id) VALUES (?1, ?2)",
-                params![id, id_to_sql(*user)?],
-            )?;
-        }
+        mentions::write(&transaction, id_to_sql(id)?, resolution)?;
         transaction.commit()?;
         Ok(())
     }

@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use rusqlite::{Connection, Transaction};
 
+mod mention_spans;
 mod search_index;
 
 /// A migration: its SQL script, then, if needed, a step in Rust in
@@ -44,6 +45,10 @@ const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0011_gifs.sql")),
     script(include_str!("../../migrations/0012_storage_alert.sql")),
     script(include_str!("../../migrations/0013_messages_by_author.sql")),
+    Migration {
+        sql: include_str!("../../migrations/0014_mention_spans.sql"),
+        rust_step: Some(mention_spans::span_existing_mentions),
+    },
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -108,6 +113,9 @@ mod tests_0012;
 
 #[cfg(test)]
 mod tests_0013;
+
+#[cfg(test)]
+mod tests_0014;
 
 #[cfg(test)]
 mod tests {

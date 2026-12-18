@@ -11,8 +11,8 @@ mod replies;
 mod search;
 
 use disvoice_protocol::{
-    ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState, Nickname,
-    Position, PublicKey, Role,
+    ChannelAudience, ChannelKind, ChannelName, HistoryAnchor, HistoryMode, HistoryState,
+    MentionSet, Nickname, Position, PublicKey, Role,
 };
 
 use super::*;

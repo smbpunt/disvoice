@@ -123,9 +123,10 @@ async fn welcome_carries_the_defaults() {
     server.shutdown().await;
 }
 
-/// A message carries no picture and no span yet.
+/// A message carries no picture yet; its spans come with T104
+/// (`mention_spans.rs`).
 #[tokio::test]
-async fn messages_carry_no_picture_nor_span() {
+async fn messages_carry_no_picture_yet() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(GENERAL), data.path()).await;
     let _bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
@@ -133,7 +134,7 @@ async fn messages_carry_no_picture_nor_span() {
     let general = alice.channel("général");
     let message = alice.send(general, Some("salut @bob"), &[]).await.unwrap();
     assert_eq!(message.author_avatar, None);
-    assert!(message.content.mention_spans().is_empty());
+    assert_eq!(message.content.mention_spans().as_slice().len(), 1);
     server.shutdown().await;
 }
 

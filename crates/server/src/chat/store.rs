@@ -4,14 +4,13 @@
 //! predating their arrival does not exist for them (`NotFound`).
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, MentionSet, MessageBody, MessageId, Nickname, Role, Timestamp,
-    UnreadCount, UserId,
+    ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Role, Timestamp, UnreadCount, UserId,
 };
 
 use super::attachments::{
     AttachmentWriter, MessageChange, MessageFiles, attach_files, check_change, check_files,
 };
-use super::mentions::{Mentionable, resolve};
+use super::mentions::{Mentionable, Resolution, resolve};
 use super::replies::require_target;
 use super::rules::advance_read;
 use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
@@ -85,10 +84,11 @@ pub(crate) trait MessageWriter {
         body: Option<&MessageBody>,
         edited_at: Timestamp,
     ) -> Result<(), StoreError>;
-    /// Deletes a message (and its mentions).
+    /// Deletes a message (and its mentions and spans).
     fn delete_message(&mut self, id: MessageId) -> Result<(), StoreError>;
-    /// Replaces the mentions of a message (F112, F114).
-    fn set_mentions(&mut self, id: MessageId, mentions: &MentionSet) -> Result<(), StoreError>;
+    /// Replaces the mentions of a message (F112, F114) and the spans of its
+    /// `@nickname` (F281), which keep the identity, never the nickname.
+    fn set_mentions(&mut self, id: MessageId, resolution: &Resolution) -> Result<(), StoreError>;
 }
 
 /// Known user, candidate for a mention.
@@ -208,16 +208,16 @@ where
 
 /// Mentions of `body`, message `id` of a channel set by `policy`, written
 /// by `author` of role `role`: only those who can read it are
-/// kept (F112, F114, F116).
+/// kept (F112, F114, F116); and the spans of its `@nickname` (F281).
 fn mentions_of<S: MentionDirectory>(
     store: &S,
     (author, role): (UserId, Role),
     body: Option<&MessageBody>,
     policy: ChannelPolicy,
     id: MessageId,
-) -> Result<MentionSet, StoreError> {
+) -> Result<Resolution, StoreError> {
     let Some(body) = body.filter(|body| body.as_str().contains('@')) else {
-        return Ok(MentionSet::none());
+        return Ok(Resolution::none());
     };
     let profiles = store.mention_profiles()?;
     let known: Vec<Mentionable<'_>> = profiles
