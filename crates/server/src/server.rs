@@ -148,6 +148,12 @@ impl RunningServer {
         self.gif_drop.sweeps()
     }
 
+    /// Number of first frames of GIFs of the drop folder decoded since
+    /// startup, failed ones included (F274).
+    pub fn gif_drop_decodings(&self) -> u64 {
+        self.gif_drop.decodings()
+    }
+
     /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token

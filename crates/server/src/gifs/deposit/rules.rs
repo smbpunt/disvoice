@@ -43,6 +43,28 @@ pub(crate) enum Settled {
     Blocked,
 }
 
+/// What a sweep read of a version of a file kept out for now: its
+/// content, and the size of its thumbnail once drawn, so that it is
+/// neither read nor decoded again while it and the room left do not
+/// change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Known {
+    /// Its content.
+    pub(crate) content: BlobHash,
+    /// Size of its thumbnail, once its first frame was decoded.
+    pub(crate) thumbnail: Option<u64>,
+}
+
+impl Known {
+    /// A content just read, its thumbnail not drawn yet.
+    pub(crate) fn read(content: BlobHash) -> Self {
+        Self {
+            content,
+            thumbnail: None,
+        }
+    }
+}
+
 /// A version of a file, and what is known of it: its content once read,
 /// so that a file kept out for now is not read again while it is the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,16 +72,16 @@ struct Seen {
     size: u64,
     modified: Option<SystemTime>,
     settled: Settled,
-    content: Option<BlobHash>,
+    known: Option<Known>,
 }
 
-/// A file to look at, with its content if a former sweep read it.
+/// A file to look at, with what a former sweep read of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Examined {
     /// The file.
     pub(crate) found: Found,
-    /// Its content, as read by a former sweep for this version.
-    pub(crate) content: Option<BlobHash>,
+    /// What a former sweep read of this version.
+    pub(crate) known: Option<Known>,
 }
 
 impl Seen {
@@ -115,11 +137,8 @@ impl Memory {
             match verdict(&file, seen, max_file) {
                 Verdict::Wait => self.settle(&file, Settled::Waiting, None),
                 Verdict::Examine => {
-                    let content = seen.and_then(|seen| seen.content.clone());
-                    examined.push(Examined {
-                        found: file,
-                        content,
-                    });
+                    let known = seen.and_then(|seen| seen.known.clone());
+                    examined.push(Examined { found: file, known });
                 }
                 Verdict::Skip => {}
             }
@@ -127,14 +146,14 @@ impl Memory {
         examined
     }
 
-    /// Notes what became of this version of a file, and its content if it
-    /// was read.
-    pub(crate) fn settle(&mut self, found: &Found, settled: Settled, content: Option<BlobHash>) {
+    /// Notes what became of this version of a file, and what was read of
+    /// it.
+    pub(crate) fn settle(&mut self, found: &Found, settled: Settled, known: Option<Known>) {
         let seen = Seen {
             size: found.size,
             modified: found.modified,
             settled,
-            content,
+            known,
         };
         self.seen.insert(found.relative.clone(), seen);
     }

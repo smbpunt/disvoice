@@ -3,7 +3,9 @@
 //! included; a GIF removed by an admin does not come back; nothing enters
 //! while the library is disabled or the total quota reached, everything
 //! enters once that changes; links, hidden files, non-GIFs and files above
-//! the maximum size stay out; a stop is not held up by the sweep.
+//! the maximum size stay out; a stop is not held up by the sweep. A GIF
+//! gets the thumbnail of its first frame and its real dimensions; an
+//! unreadable one, the grey square.
 
 mod common;
 mod files_common;
@@ -18,8 +20,10 @@ use std::time::Duration;
 use common::{Client, config_with_admin};
 use disvoice_protocol::{GifLibraryState, MaxFileSize, StorageLimits};
 use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
-use files_common::Session;
-use gifs_common::{fetch_page, gif_bytes, gif_named, names, remove, set_library};
+use files_common::{Session, get};
+use gifs_common::{
+    fetch_page, gif_bytes, gif_named, library, names, real_gif, remove, set_library,
+};
 use storage_common::{START, fetch, quotas, set_limits};
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n";
@@ -27,7 +31,7 @@ const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n";
 /// Period of the sweeps in the tests.
 const SWEEP: Duration = Duration::from_millis(40);
 
-/// The thumbnail the server gives to every GIF of the folder.
+/// The thumbnail the server gives to a GIF of the folder it cannot read.
 const PLACEHOLDER: &[u8] = include_bytes!("../src/gifs/deposit/placeholder.png");
 
 /// Smallest maximum size of a file.
@@ -148,6 +152,109 @@ fn link_outside(data: &Path) {
     std::os::unix::fs::symlink(&outside, data.join("gifs/lien.gif")).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(data, data.join("gifs/dossier-lien")).unwrap();
+}
+
+/// The width, height and thumbnail of the GIF `name` of the library.
+async fn shown(server: &RunningServer, session: &mut Session, name: &str) -> ((u64, u64), Vec<u8>) {
+    let all = library(session).await.into_iter();
+    let gif = all
+        .into_iter()
+        .find(|gif| gif.name.as_str() == name)
+        .unwrap();
+    let path = format!("/gifs/{}/thumbnail", gif.id.as_str());
+    let thumbnail = get(server.local_addr(), Some(&session.token), &path).await;
+    assert_eq!(thumbnail.status, 200);
+    ((gif.width.get(), gif.height.get()), thumbnail.body)
+}
+
+/// F274: a GIF of the folder gets its real dimensions and the thumbnail of
+/// its first frame; an unreadable one, the grey square of 240 px. Each
+/// GIF counts its file and its thumbnail, a thumbnail shared by two GIFs
+/// once; a copy adds nothing; a removed GIF no longer counts.
+#[tokio::test]
+async fn a_dropped_gif_gets_the_thumbnail_of_its_first_frame() {
+    let data = tempfile::tempdir().unwrap();
+    let admin_client = Client::new();
+    let server = start_server(config_with_admin(&admin_client, CHANNELS), data.path()).await;
+    let mut admin = Session::open(server.local_addr(), &admin_client, "admin").await;
+    let red = real_gif(320, 120, &[[255, 0, 0], [0, 0, 255]]);
+    let red_too = real_gif(320, 120, &[[255, 0, 0], [0, 255, 0]]);
+    let broken = gif_bytes("cassé");
+    drop_file(data.path(), "rouge.gif", &red);
+    drop_file(data.path(), "rouge-aussi.gif", &red_too);
+    drop_file(data.path(), "casse.gif", &broken);
+    until_names(&mut admin, &["casse", "rouge", "rouge-aussi"]).await;
+    let (sides, thumbnail) = shown(&server, &mut admin, "rouge").await;
+    assert_eq!(sides, (320, 120));
+    assert_ne!(thumbnail, PLACEHOLDER);
+    let decoded = image::load_from_memory(&thumbnail).unwrap().to_rgb8();
+    assert_eq!(decoded.dimensions(), (320, 120));
+    let [r, g, b] = decoded.get_pixel(160, 60).0;
+    assert!(r > 200 && g < 60 && b < 60, "the first frame, red");
+    assert_eq!(shown(&server, &mut admin, "rouge-aussi").await.1, thumbnail);
+    assert_eq!(
+        shown(&server, &mut admin, "casse").await,
+        ((240, 240), PLACEHOLDER.to_vec())
+    );
+    let usage = |files: &[&[u8]]| files.iter().map(|file| file.len() as u64).sum::<u64>();
+    let all = usage(&[&red, &red_too, &thumbnail, &broken, PLACEHOLDER]);
+    assert_eq!(fetch(&mut admin).await.unwrap().gif_library_bytes, all);
+    drop_file(data.path(), "copie.gif", &red);
+    swept(&server).await;
+    assert_eq!(fetch(&mut admin).await.unwrap().gif_library_bytes, all);
+    let rouge = gif_named(&mut admin, "rouge").await;
+    assert_eq!(remove(&mut admin, rouge).await, Ok(()));
+    let left = usage(&[&red_too, &thumbnail, &broken, PLACEHOLDER]);
+    assert_eq!(fetch(&mut admin).await.unwrap().gif_library_bytes, left);
+    let shared = shown(&server, &mut admin, "rouge-aussi").await.1;
+    assert_eq!(shared, thumbnail, "the shared thumbnail stays on the disk");
+    let aussi = gif_named(&mut admin, "rouge-aussi").await;
+    assert_eq!(remove(&mut admin, aussi).await, Ok(()));
+    let left = usage(&[&broken, PLACEHOLDER]);
+    assert_eq!(fetch(&mut admin).await.unwrap().gif_library_bytes, left);
+    server.shutdown().await;
+}
+
+/// The thumbnail a server of its own gives to the GIF `bytes` dropped.
+async fn probe_thumbnail(bytes: &[u8]) -> Vec<u8> {
+    let data = tempfile::tempdir().unwrap();
+    let admin_client = Client::new();
+    let server = start_server(config_with_admin(&admin_client, CHANNELS), data.path()).await;
+    let mut admin = Session::open(server.local_addr(), &admin_client, "admin").await;
+    drop_file(data.path(), "sonde.gif", bytes);
+    until_names(&mut admin, &["sonde"]).await;
+    let thumbnail = shown(&server, &mut admin, "sonde").await.1;
+    drop(admin);
+    server.shutdown().await;
+    thumbnail
+}
+
+/// F274, F259: at exactly the quota, a GIF and the thumbnail of its first
+/// frame enter; one byte short, nothing enters, and the GIF, kept out only
+/// for its thumbnail, is decoded once, not at every sweep.
+#[tokio::test]
+async fn the_quota_counts_the_thumbnail_of_the_first_frame() {
+    let data = tempfile::tempdir().unwrap();
+    let admin_client = Client::new();
+    let server = start_server(config_with_admin(&admin_client, CHANNELS), data.path()).await;
+    let mut admin = Session::open(server.local_addr(), &admin_client, "admin").await;
+    let thumbnail = probe_thumbnail(&real_gif(200, 100, &[[0, 128, 0]])).await;
+    let bytes = real_gif(200, 100, &[[0, 128, 0], [9, 9, 9]]);
+    let held = (bytes.len() + thumbnail.len()) as u64;
+    let short = set_limits(&mut admin, quotas(Some(held - 1), None)).await;
+    assert_eq!(short, Ok(()));
+    drop_file(data.path(), "vert.gif", &bytes);
+    swept(&server).await;
+    assert_eq!(names(&mut admin).await, Vec::<String>::new());
+    assert_eq!(server.gif_drop_decodings(), 1);
+    swept(&server).await;
+    assert_eq!(server.gif_drop_decodings(), 1, "not decoded again");
+    let exact = set_limits(&mut admin, quotas(Some(held), None)).await;
+    assert_eq!(exact, Ok(()));
+    until_names(&mut admin, &["vert"]).await;
+    assert_eq!(shown(&server, &mut admin, "vert").await.1, thumbnail);
+    assert_eq!(server.gif_drop_decodings(), 2, "decoded once room is made");
+    server.shutdown().await;
 }
 
 /// F274, F251: a GIF of the folder removed by an admin does not come back,

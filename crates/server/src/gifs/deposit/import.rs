@@ -1,9 +1,10 @@
 //! Import of one file of the drop folder (F274): its six first bytes tell
 //! whether it is a GIF; it is then hashed while streaming, and the library
-//! asked whether it knows the content and has room for it, before any copy;
-//! then it is copied while streaming, like an upload (`files::receive`),
-//! never held whole in memory, and the transaction of `store::admit`
-//! decides. Symbolic links are not opened.
+//! asked whether it knows the content and has room for it, before its
+//! first frame is decoded for its thumbnail (`thumbnail::draw`) and before
+//! any copy; then it is copied while streaming, like an upload
+//! (`files::receive`), never held whole in memory, and the transaction of
+//! `store::admit` decides. Symbolic links are not opened.
 
 use std::io;
 use std::path::Path;
@@ -15,9 +16,10 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
 use super::super::intake::GifEntry;
-use super::placeholder::Placeholder;
-use super::rules::{Found, Refusal, library_name};
+use super::preview::Unusable;
+use super::rules::{Found, Known, Refusal, library_name};
 use super::store::{self, Admission, Dropped, Out};
+use super::thumbnail::Drawer;
 use crate::files::{
     BlobHash, BlobStore, DiskBlobs, ReceiveError, SIGNATURE_BYTES, SettleError, Signature, place,
     receive,
@@ -34,8 +36,9 @@ type Writer = <DiskBlobs as BlobStore>::Writer;
 /// What became of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outcome {
-    /// It entered the library under this name.
-    Imported(GifName),
+    /// It entered the library under this name, with the grey square for
+    /// thumbnail if its first frame was unusable, for this reason.
+    Imported(GifName, Option<Unusable>),
     /// It stays out.
     Out(Out),
     /// It changed while being read: looked at again later.
@@ -81,7 +84,7 @@ impl ImportError {
 
 /// Opens `path` for reading, without following a symbolic link where the
 /// system allows it.
-async fn open(path: &Path) -> io::Result<tokio::fs::File> {
+pub(super) async fn open(path: &Path) -> io::Result<tokio::fs::File> {
     let mut options = tokio::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -175,22 +178,41 @@ async fn copy(
     }
 }
 
-/// Imports the file `found` of the folder `root`, of content `hash` (read
-/// by `content`), its thumbnail being `thumbnail`.
-pub(crate) async fn import(
+/// What would become of the content `hash` of `sizes` (file, thumbnail)
+/// now, `None` if it would enter.
+async fn foresee(
     context: &Context,
-    (root, found): (&Path, &Found),
-    hash: BlobHash,
-    thumbnail: &Placeholder,
-) -> Result<Outcome, ImportError> {
-    let path = root.join(&found.relative);
-    let sizes = (found.size, thumbnail.size());
+    hash: &BlobHash,
+    sizes: (u64, u64),
+) -> Result<Option<Out>, ImportError> {
     let asked = hash.clone();
     let foreseen = context
         .database
         .call(move |db| store::foresee(db, &asked, sizes))
         .await??;
-    if let Some(out) = foreseen {
+    Ok(foreseen)
+}
+
+/// Imports the file `found` of the folder `root`, of content read by
+/// `content` (`known`), its thumbnail drawn from its first frame or the
+/// grey square. A content already known, or without room for it and its
+/// thumbnail if its size is known, is not decoded; the size of the
+/// thumbnail drawn is noted in `known`.
+pub(crate) async fn import(
+    context: &Context,
+    (root, found): (&Path, &Found),
+    known: &mut Known,
+    drawer: &Drawer,
+) -> Result<Outcome, ImportError> {
+    let path = root.join(&found.relative);
+    let hash = known.content.clone();
+    let expected = (found.size, known.thumbnail.unwrap_or(0));
+    if let Some(out) = foresee(context, &hash, expected).await? {
+        return Ok(Outcome::Out(out));
+    }
+    let (thumbnail, unusable) = drawer.draw(&path).await;
+    known.thumbnail = Some(thumbnail.size());
+    if let Some(out) = foresee(context, &hash, (found.size, thumbnail.size())).await? {
         return Ok(Outcome::Out(out));
     }
     let (Ok(size), Some(writer)) = (
@@ -206,8 +228,8 @@ pub(crate) async fn import(
             file: hash.clone(),
             thumbnail: thumbnail.hash.clone(),
             size,
-            width: thumbnail.side,
-            height: thumbnail.side,
+            width: thumbnail.width,
+            height: thumbnail.height,
         },
         thumbnail_size: thumbnail.size(),
     };
@@ -215,7 +237,7 @@ pub(crate) async fn import(
     let contents = vec![(writer, hash), (written, thumbnail.hash.clone())];
     let admission = place(context, contents, move |db| store::admit(db, &dropped)).await?;
     Ok(match admission {
-        Admission::Imported => Outcome::Imported(name),
+        Admission::Imported => Outcome::Imported(name, unusable),
         Admission::Out(out) => Outcome::Out(out),
     })
 }

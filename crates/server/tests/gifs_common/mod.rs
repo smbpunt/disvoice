@@ -24,6 +24,22 @@ pub fn gif_bytes(tag: &str) -> Vec<u8> {
     bytes
 }
 
+/// A real GIF of `width` × `height` pixels, one opaque frame per colour
+/// (RGB), each filling its logical screen.
+pub fn real_gif(width: u16, height: u16, colours: &[[u8; 3]]) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = gif::Encoder::new(&mut out, width, height, &[]).unwrap();
+        for [r, g, b] in colours {
+            let pixels = usize::from(width) * usize::from(height);
+            let mut rgba = [*r, *g, *b, u8::MAX].repeat(pixels);
+            let frame = gif::Frame::from_rgba_speed(width, height, &mut rgba, 10);
+            encoder.write_frame(&frame).unwrap();
+        }
+    }
+    out
+}
+
 /// A GIF image of `size` bytes, with the thumbnail of the tests.
 pub fn gif_spec(name: &str, size: u64, format: ImageFormat) -> UploadSpec {
     UploadSpec {

@@ -26,6 +26,11 @@ hex.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["http1", "server"] }
 hyper-util = { workspace = true, features = ["tokio"] }
+# First frame of a GIF of the drop folder, for its thumbnail (F274, T98):
+# `gif` decodes it row by row under its memory limit, `image` reduces it and
+# encodes the thumbnail in PNG or JPEG; pure Rust (no C).
+gif = { version = "0.14.2", default-features = false, features = ["std"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 rcgen.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
@@ -49,4 +54,6 @@ rustix.workspace = true
 # Frozen clock of the DNS refresh tests.
 tokio = { workspace = true, features = ["test-util"] }
 disvoice-client-core.workspace = true
+# GIFs built from RGBA frames in the tests (`color_quant`) (F274, T98).
+gif = "0.14.2"
 tempfile.workspace = true

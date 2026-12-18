@@ -16,11 +16,10 @@ use tokio::task::JoinHandle;
 use tokio::time::{Instant, Interval, MissedTickBehavior};
 
 use super::import::{ImportError, Outcome, content, import};
-use super::placeholder::Placeholder;
-use super::rules::{Examined, Found, Memory, Refusal, Settled, Tally, screen};
+use super::rules::{Examined, Found, Known, Memory, Refusal, Settled, Tally, screen};
 use super::scan::scan;
 use super::store::Out;
-use crate::files::BlobHash;
+use super::thumbnail::Drawer;
 use crate::net::Context;
 use crate::server_info::{ServerSettings, SettingsStore};
 use crate::storage::StoreError;
@@ -31,6 +30,7 @@ pub(crate) struct DepositTask {
     root: PathBuf,
     period: Duration,
     sweeps: Arc<AtomicU64>,
+    decodings: Arc<AtomicU64>,
 }
 
 /// Sweep task under way.
@@ -39,6 +39,7 @@ pub(crate) struct RunningDeposit {
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
     sweeps: Arc<AtomicU64>,
+    decodings: Arc<AtomicU64>,
 }
 
 impl DepositTask {
@@ -49,6 +50,7 @@ impl DepositTask {
             root,
             period,
             sweeps: Arc::default(),
+            decodings: Arc::default(),
         }
     }
 
@@ -56,12 +58,18 @@ impl DepositTask {
     pub(crate) fn spawn(self, context: Arc<Context>) -> RunningDeposit {
         let (stop, stopped) = oneshot::channel();
         let sweeps = Arc::clone(&self.sweeps);
+        let decodings = Arc::clone(&self.decodings);
         let task = tokio::spawn(self.run(context, stopped));
-        RunningDeposit { stop, task, sweeps }
+        RunningDeposit {
+            stop,
+            task,
+            sweeps,
+            decodings,
+        }
     }
 
     async fn run(self, context: Arc<Context>, mut stopped: oneshot::Receiver<()>) {
-        let Some(thumbnail) = Placeholder::new() else {
+        let Some(drawer) = Drawer::new(Arc::clone(&self.decodings)) else {
             tracing::error!("GIF drop folder: no thumbnail, folder not swept");
             return;
         };
@@ -71,7 +79,7 @@ impl DepositTask {
             ticks
         });
         let mut memory = Memory::default();
-        let place = (self.root.as_path(), &thumbnail);
+        let place = (self.root.as_path(), &drawer);
         loop {
             let finished = sweep(&context, place, &mut memory, &mut stopped).await;
             self.sweeps.fetch_add(1, Ordering::Relaxed);
@@ -91,6 +99,11 @@ impl RunningDeposit {
     /// Number of sweeps done, the one stopped between two files included.
     pub(crate) fn sweeps(&self) -> u64 {
         self.sweeps.load(Ordering::Relaxed)
+    }
+
+    /// Number of first frames decoded, failed ones included.
+    pub(crate) fn decodings(&self) -> u64 {
+        self.decodings.load(Ordering::Relaxed)
     }
 
     /// Stops the task, at the latest once the file under way is imported.
@@ -143,7 +156,7 @@ fn asked_to_stop(stopped: &mut oneshot::Receiver<()>) -> bool {
 /// One sweep of the folder; `false` if a stop was asked between two files.
 async fn sweep(
     context: &Context,
-    (root, thumbnail): (&Path, &Placeholder),
+    (root, drawer): (&Path, &Drawer),
     memory: &mut Memory,
     stopped: &mut oneshot::Receiver<()>,
 ) -> bool {
@@ -164,11 +177,11 @@ async fn sweep(
             return false;
         }
         let screened = screen((settings.gif_library, settings.limits), file.found.size);
-        let (settled, content) = match screened {
-            Ok(()) => examine(context, (root, thumbnail), &file, &mut tally).await,
+        let (settled, known) = match screened {
+            Ok(()) => examine(context, (root, drawer), &file, &mut tally).await,
             Err(refusal) => (kept_out(&file.found, refusal, &mut tally), None),
         };
-        memory.settle(&file.found, settled, content);
+        memory.settle(&file.found, settled, known);
     }
     if let Some(line) = tally.line() {
         tracing::warn!("{line}");
@@ -177,27 +190,29 @@ async fn sweep(
 }
 
 /// Reads `file` unless a former sweep did, then imports it; what is now
-/// known of it, and its content if it is kept out for now (not read again
-/// while it does not change).
+/// known of it, and what was read of it if it is kept out for now (neither
+/// read nor decoded again while it does not change).
 async fn examine(
     context: &Context,
-    (root, thumbnail): (&Path, &Placeholder),
+    (root, drawer): (&Path, &Drawer),
     file: &Examined,
     tally: &mut Tally,
-) -> (Settled, Option<BlobHash>) {
+) -> (Settled, Option<Known>) {
     let found = &file.found;
-    let read = match file.content.clone() {
-        Some(hash) => Ok(Ok(hash)),
-        None => content(&root.join(&found.relative), found.size).await,
+    let read = match file.known.clone() {
+        Some(known) => Ok(Ok(known)),
+        None => content(&root.join(&found.relative), found.size)
+            .await
+            .map(|read| read.map(Known::read)),
     };
-    let hash = match read {
-        Ok(Ok(hash)) => hash,
+    let mut known = match read {
+        Ok(Ok(known)) => known,
         Ok(Err(outcome)) => return (settled(found, Ok(outcome), tally), None),
         Err(error) => return (settled(found, Err(error), tally), None),
     };
-    let outcome = import(context, (root, found), hash.clone(), thumbnail).await;
+    let outcome = import(context, (root, found), &mut known, drawer).await;
     let settled = settled(found, outcome, tally);
-    let kept = (settled == Settled::Blocked).then_some(hash);
+    let kept = (settled == Settled::Blocked).then_some(known);
     (settled, kept)
 }
 
@@ -205,8 +220,15 @@ async fn examine(
 fn settled(file: &Found, outcome: Result<Outcome, ImportError>, tally: &mut Tally) -> Settled {
     let path = file.relative.display();
     match outcome {
-        Ok(Outcome::Imported(name)) => {
+        Ok(Outcome::Imported(name, None)) => {
             tracing::info!("GIF drop folder: {path} imported as \"{}\"", name.as_str());
+            Settled::Done
+        }
+        Ok(Outcome::Imported(name, Some(unusable))) => {
+            let name = name.as_str();
+            tracing::warn!(
+                "GIF drop folder: {path} imported as \"{name}\" with a grey thumbnail: {unusable}"
+            );
             Settled::Done
         }
         Ok(Outcome::Out(Out::Known)) => Settled::Done,

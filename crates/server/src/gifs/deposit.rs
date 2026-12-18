@@ -4,18 +4,24 @@
 //! its file name preceded by its sub-folders, without a client. The file
 //! stays in the folder; the library remembers its content, so that it is
 //! not imported twice and that a GIF removed by an admin does not come back.
-//! What enters and what is left out is decided in pure logic (`rules`); the
-//! walk (`scan`), the copy (`import`) and the database (`store`) are thin
-//! layers around it.
+//! Its thumbnail and dimensions come from its first frame (`first_frame`, `preview`), the
+//! only image the server decodes. What enters and what is left out is
+//! decided in pure logic (`rules`, `first_frame`, `preview`); the walk (`scan`), the copy
+//! (`import`), the decoding on a blocking thread (`thumbnail`) and the
+//! database (`store`) are thin layers around it.
 
+mod first_frame;
 mod import;
-mod placeholder;
+mod preview;
 mod rules;
 mod scan;
 mod store;
 mod task;
 #[cfg(test)]
+mod test_gifs;
+#[cfg(test)]
 mod tests;
+mod thumbnail;
 
 pub(crate) use store::DepositStore;
 pub(crate) use task::{DepositTask, RunningDeposit};

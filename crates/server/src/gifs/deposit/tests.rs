@@ -11,7 +11,8 @@ use disvoice_protocol::{
 use sha2::{Digest, Sha256};
 
 use super::rules::{
-    Blocked, Found, Memory, Refusal, Settled, Tally, admissible, is_hidden, library_name, screen,
+    Blocked, Found, Known, Memory, Refusal, Settled, Tally, admissible, is_hidden, library_name,
+    screen,
 };
 use super::store::{Admission, DepositStore, Dropped, Out, admit};
 use crate::administration::{LimitsWriter, SettingsWriter};
@@ -97,20 +98,25 @@ fn each_settled_state_has_its_verdict() {
     assert_eq!(after(Settled::TooLarge(MAX), MAX + 1), 1, "maximum raised");
 }
 
-/// A file kept out for now keeps its content for its version: the next
-/// sweeps do not read it again; once it changes, it is read again.
+/// A file kept out for now keeps its content and the size of its thumbnail
+/// for its version: the next sweeps neither read nor decode it again; once
+/// it changes, it is read again.
 #[test]
 fn a_blocked_file_is_not_read_again_while_unchanged() {
     let mut memory = Memory::default();
     let file = found("chat.gif", 10, 1);
-    memory.settle(&file, Settled::Blocked, Some(hash_of(b"chat")));
+    let known = Known {
+        content: hash_of(b"chat"),
+        thumbnail: Some(1_234),
+    };
+    memory.settle(&file, Settled::Blocked, Some(known.clone()));
     let examined = memory.plan(vec![file.clone()], MAX);
     assert_eq!(examined.len(), 1);
-    assert_eq!(examined[0].content, Some(hash_of(b"chat")));
+    assert_eq!(examined[0].known, Some(known), "with its thumbnail size");
     let changed = found("chat.gif", 10, 2);
     assert!(memory.plan(vec![changed.clone()], MAX).is_empty(), "waits");
     let examined = memory.plan(vec![changed], MAX);
-    assert_eq!(examined[0].content, None, "read again");
+    assert_eq!(examined[0].known, None, "read again");
 }
 
 fn limits(max: u64, total: Option<u64>) -> StorageLimits {
