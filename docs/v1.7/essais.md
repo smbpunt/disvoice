@@ -24,6 +24,10 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
 - [ ] **T105.3** — Un membre se renomme : ses anciens messages, les citations, les épinglés et la liste des connectés changent chez moi sans recharger ni scintiller.
 - [ ] **T105.4** — Je commence une réponse à un membre, il se renomme : la bande « Réponse à » suit.
+- [ ] **T106.1** — Deux clients (après T109) : l'un passe Invisible, l'autre le voit partir ; il entre en vocal, il réapparaît « En ligne » ; il sort, il disparaît.
+- [ ] **T107.1** — Un membre mentionné se renomme : la mention affichée change sans recharger, garde sa mise en évidence, ne casse ni l'interligne ni le retour à la ligne (pseudo long, dans du gras, dans un spoiler révélé).
+- [ ] **T107.2** — « Copier le texte » d'un message dont un pseudo a changé : le presse-papiers contient le pseudo actuel.
+- [ ] **T107.3** — Modifier un message dont un pseudo a changé : la saisie montre le pseudo actuel, et le compteur passe au rouge au-delà de 2 000 caractères.
 
 ## Choix à valider (V1.7)
 

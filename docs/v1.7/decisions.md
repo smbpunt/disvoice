@@ -202,3 +202,29 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - Le bandeau de `profile_moderated` donne le pseudo tenu par l'état, sans attendre un `nickname_changed`.
 - Son « Profil modifié par un admin » : trois notes (sol, si, sol).
 - Refus d'un pseudo : « Ce pseudo est déjà pris sur ce serveur. », sinon « Pseudo non changé : {raison} ».
+
+### T106 — statut et visibilité, accroche, liens
+
+- La visibilité est décidée par une seule fonction pure, `hub/roster/visibility.rs` (`presence`, `announcement`) ; listes, annonces, `status_changed`, `role_changed`, `fetch_profile` et `kick` passent par elle. Elle n'est pas dans `rights.rs` : ce n'est pas un droit, un admin y est traité comme un membre.
+- Le statut vit dans l'entrée du registre de la session, en mémoire ; un `set_status` d'une session remplacée est ignoré.
+- La place en vocal arrive au hub par `Notice::InVoice`, dans le flux ordonné du relais : `user_connected` avant `voice_joined`, `user_disconnected` après `voice_left` ; un changement de canal ne fait pas disparaître l'Invisible.
+- `role_changed` part toujours à la cible, et aux autres seulement s'ils la voient ; un Invisible qui redevient visible est annoncé avec son rôle à jour.
+- Une session qui en remplace une autre est annoncée à partir de ce que les autres voyaient : rien si rien ne change, `status_changed` si le statut montré change. Elle hérite de la place en vocal de l'ancienne jusqu'à sa fin.
+- `kick` vérifie la visibilité pour l'appelant, puis expulse, en deux commandes du hub : une seule bloquerait le hub sur le relais vocal ou inverserait `voice_left` et `user_disconnected`. La course ne révèle rien que l'admin n'ait vu.
+- Accepté : quand le hub coupe lui-même une session dont la file est pleine, `user_disconnected` part avant `voice_left` ; c'était déjà le cas avant la V1.7.
+- `clear_tagline` sans accroche, `set_tagline` ou `set_links` avec la même valeur : `ack`, rien de diffusé.
+- `remove_link` compare site et identifiant sans tenir compte de la casse ASCII, comme pour les doublons (`ProfileLink::same_as`).
+- `profile_changed` part à tous ; `profile_moderated` le suit, vers la cible connectée seulement, jamais quand l'admin agit sur lui-même.
+- Action `ModerateProfile`, réservée aux admins : un membre reçoit `forbidden` même sur sa propre fiche.
+- Une partie désactivée refuse sa modification à tous, admin compris ; les retraits par un admin restent permis ; la donnée est gardée.
+- `[profile]` : trois booléens, toujours écrits dans le fichier ; un changement est un seul `modify`, jamais une suppression.
+
+### T107 — mentions qui suivent, côté client
+
+- Texte affiché : une seule fonction pure, `state/shown.rs::shown`, appelée par `ServerState::shown` et `shown_text` (publique, pour le bot de T113). Pseudo d'une plage : dernier renommage reçu pendant la session, sinon celui joint par le serveur.
+- Avant l'analyse de la mise en forme, chaque plage est remplacée par un caractère marqueur de son rang (U+F0000 et suivants), dans le fil comme dans les extraits ; le pseudo est remis au dessin. Un pseudo n'est donc jamais mis en forme et ne met pas en forme son voisinage, et un renommage ne relance aucune analyse. Un marqueur tapé dans un message s'affiche U+FFFD dans le fil ; la copie et la modification gardent le caractère d'origine.
+- Une plage tombée dans du code ou un lien est du texte simple.
+- Avec `@tous`, le serveur ne donne pas la liste des mentionnés : seul `@tous` est mis en évidence.
+- Spoilers révélés oubliés à toute modification (texte, date de modification ou plages), pas à un renommage.
+- Accepté : dans un résultat de recherche, les mots surlignés sont cherchés dans le texte affiché alors que le serveur cherche dans le texte écrit (N3) ; un message trouvé par un ancien pseudo n'a pas de mot surligné.
+- Les plages des extraits ne sont pas cliquables ; celles du fil portent le `user_id` pour T112.
