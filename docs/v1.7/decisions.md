@@ -228,3 +228,33 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - Spoilers révélés oubliés à toute modification (texte, date de modification ou plages), pas à un renommage.
 - Accepté : dans un résultat de recherche, les mots surlignés sont cherchés dans le texte affiché alors que le serveur cherche dans le texte écrit (N3) ; un message trouvé par un ancien pseudo n'a pas de mot surligné.
 - Les plages des extraits ne sont pas cliquables ; celles du fil portent le `user_id` pour T112.
+
+### T108 — photo de profil
+
+- Photos désactivées : `GET /avatars` répond `404` à tous, admins compris ; les identifiants restent donnés dans `users`, `author_avatar` et `profile` (`rights::can_read_avatars`).
+- PNG, JPEG ou WebP acceptés quel que soit le format annoncé : seuls les douze premiers octets comptent ; les dimensions annoncées ne sont pas vérifiées.
+- Chaque photo posée reçoit un identifiant aléatoire neuf, même pour un contenu déjà vu : un ancien identifiant répond toujours `404`, et le client peut garder une photo par identifiant sans limite de durée.
+- Références comptées par déclencheurs, comme pour les messages ; pas de clé étrangère de `users.avatar` vers `blobs`. Les utilisateurs ne sont jamais supprimés : pas de déclencheur à la suppression.
+- Table `uploads` refaite avec `target` (`channel`, `gif_library`, `avatar`) et `file_signature` ; les envois en attente sont vidés par la migration.
+- Quota par membre : une nouvelle photo est comptée sans celle qu'elle remplace ; le quota total compte la photo actuelle. La réservation se fait dans la transaction de `begin_upload`.
+- La photo est bornée à 256 Kio, pas à la taille maximale de fichier réglée par les admins.
+- `avatars_bytes` compte chaque contenu une fois ; un contenu partagé avec une pièce jointe compte aussi dans `files_bytes`.
+- Un fichier qui n'est pas une image fait effacer l'envoi dans la même transaction.
+- `remove_avatar` vérifie le droit, puis les photos désactivées (pour soi), puis l'utilisateur inconnu ou sans photo (`not_found`).
+- `avatar_changed` part à toutes les sessions, Invisible compris : ce n'est pas une présence. Un changement en retard sur l'ordre de la base n'est pas diffusé, mais son `profile_moderated` part à la cible.
+- `[profile] photos = false` dans le fichier ne s'applique qu'au premier démarrage, la base fait foi ensuite.
+- Une photo téléchargée prend l'un des 4 transferts de la session, partagés avec les fichiers et les GIF ; au-delà, `503` (à respecter en T112 et T114).
+- `TCP_NODELAY` posé sur chaque connexion acceptée (`net/listener.rs`) ; un échec est journalisé.
+
+### T109 — statut côté client
+
+- Le statut du moment passe par un `watch` du `ServerManager` ; chaque connexion l'envoie dans `auth` puis par `set_status` ; le moteur le pousse au gestionnaire avant chaque commande, comme l'état vocal.
+- `set_status` est réservé au gestionnaire. Un `set_status` refusé est oublié et renvoyé une fois, au prochain changement ou à la prochaine connexion.
+- `connection::connect` (bot, MCP, ligne de commande) s'annonce « En ligne ».
+- Les lectures d'inactivité continuent pendant une connexion ou une reconnexion, pour qu'elle porte « Absent » dans `auth` ; à l'arrêt des lectures, la dernière est oubliée.
+- Intervalle de lecture : `IDLE_PERIOD` (5 s), passé par `AppConfig.idle_period`.
+- « Ne pas déranger » est lu sur le statut choisi. Ma pastille (liste des membres, barre du haut) montre mon statut du moment.
+- Échap ferme le menu de statut, toute autre action aussi ; pas de fermeture par clic à côté, comme le menu du serveur.
+- Empreintes de certificat : écrites par une tâche à part, dans l'ordre, pour que `next_event` ne perde aucun événement ; `record_visit` (fermeture) et `shutdown` attendent l'écriture ; un import d'identité repart des empreintes en mémoire, sans relire le fichier. L'erreur d'écriture reste un avertissement du journal, comme avant.
+- Accepté : une lecture d'inactivité qui ne reviendrait jamais laisse un fil bloquant par arrêt et reprise.
+- `tcp::connect` pose `TCP_NODELAY` sur la connexion WebSocket et sur les transferts.

@@ -28,6 +28,15 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T107.1** — Un membre mentionné se renomme : la mention affichée change sans recharger, garde sa mise en évidence, ne casse ni l'interligne ni le retour à la ligne (pseudo long, dans du gras, dans un spoiler révélé).
 - [ ] **T107.2** — « Copier le texte » d'un message dont un pseudo a changé : le presse-papiers contient le pseudo actuel.
 - [ ] **T107.3** — Modifier un message dont un pseudo a changé : la saisie montre le pseudo actuel, et le compteur passe au rouge au-delà de 2 000 caractères.
+- [ ] **T108.1** — (après T110) Envoyer une photo PNG, puis JPEG, puis WebP : elle s'affiche chez un autre membre.
+- [ ] **T108.2** — Un admin retire la photo d'un membre connecté : bandeau chez le membre, photo par défaut chez tous.
+- [ ] **T108.3** — Photos désactivées dans la configuration : elles disparaissent chez tous, puis reviennent à la réactivation.
+- [ ] **T109.1** — Menu de statut sur mon avatar du panneau du bas : place, quatre choix avec pastille, coche sur le choix actuel, Échap le ferme.
+- [ ] **T109.2** — Pastilles verte, ambre, rouge dans la liste des membres et la barre du haut ; anneau gris creux pour moi en Invisible.
+- [ ] **T109.3** — « Ne pas déranger » : aucun son (mention comprise), les bandeaux restent.
+- [ ] **T109.4** — Absence automatique sur macOS : délai réel écoulé, verrouillage, écran en veille ; retour « En ligne » au premier geste.
+- [ ] **T109.5** — Absence automatique sous Windows : délai écoulé et verrouillage.
+- [ ] **T109.6** — Premier ajout d'un serveur : le formulaire se ferme, et l'empreinte est toujours connue après avoir quitté le client aussitôt.
 
 ## Choix à valider (V1.7)
 
