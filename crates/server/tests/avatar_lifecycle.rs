@@ -9,6 +9,8 @@ mod files_common;
 mod raw_common;
 mod storage_common;
 
+use std::path::Path;
+
 use avatar_common::{GENERAL, download, give, jpeg, png, send};
 use common::{Client, config_with_admin};
 use disvoice_protocol::{CleanupAction, Days, Retention, ServerMessage};
@@ -58,9 +60,37 @@ async fn cleanup_and_retention_leave_pictures_intact() {
     server.shutdown().await;
 }
 
+/// Copy of what a server stopped at this instant leaves in `data`, taken
+/// while it runs: the database through `VACUUM INTO` (a consistent
+/// snapshot, the WAL included), then the contents of `files/`. The server
+/// writes nothing meanwhile. Returns the pending uploads in the copy.
+fn snapshot(data: &Path, into: &Path) -> i64 {
+    let database = rusqlite::Connection::open(data.join("disvoice.sqlite")).unwrap();
+    let copy = into.join("disvoice.sqlite");
+    database
+        .execute("VACUUM INTO ?1", [copy.to_str().unwrap()])
+        .unwrap();
+    for shard in std::fs::read_dir(data.join("files")).unwrap().flatten() {
+        if shard.file_name().len() != 2 {
+            continue;
+        }
+        let target = into.join("files").join(shard.file_name());
+        std::fs::create_dir_all(&target).unwrap();
+        for file in std::fs::read_dir(shard.path()).unwrap().flatten() {
+            std::fs::copy(file.path(), target.join(file.file_name())).unwrap();
+        }
+    }
+    let copied = rusqlite::Connection::open(&copy).unwrap();
+    copied
+        .query_row("SELECT COUNT(*) FROM uploads", [], |row| row.get(0))
+        .unwrap()
+}
+
 /// F299, F233: after a restart, the pictures are served under the same
-/// identifiers and in the lists; the pending picture upload, left by a stop
-/// with its session open, is erased at startup, and nothing else.
+/// identifiers and in the lists; a pending picture upload left on the disk
+/// by a stop (here a copy of the data taken while it is pending: a session
+/// that ends erases its uploads itself, F233) is erased at startup, and
+/// nothing else.
 #[tokio::test]
 async fn a_restart_keeps_the_pictures() {
     let data = tempfile::tempdir().unwrap();
@@ -76,15 +106,19 @@ async fn a_restart_keeps_the_pictures() {
     let kept = give(&mut admin, address, &png(100, 3)).await;
     send(&mut alice, address, &png(100, 4)).await;
     assert_eq!(stored_files(data.path()), 3);
-    // Stopped with the sessions open: the end of a session does not erase
-    // the pending upload, the startup does.
+    let stopped = tempfile::tempdir().unwrap();
+    assert_eq!(snapshot(data.path(), stopped.path()), 1, "upload pending");
+    assert_eq!(stored_files(stopped.path()), 3);
     server.shutdown().await;
-    assert_eq!(stored_files(data.path()), 3, "still there after the stop");
     drop((alice, admin));
 
-    let (server, _clock) = start_server(config(), data.path()).await;
+    let (server, _clock) = start_server(config(), stopped.path()).await;
     let address = server.local_addr();
-    assert_eq!(stored_files(data.path()), 2, "the pending upload is erased");
+    assert_eq!(
+        stored_files(stopped.path()),
+        2,
+        "the pending upload is erased"
+    );
     let alice = Session::open(address, &alice_client, "alice").await;
     let listed = alice
         .server
