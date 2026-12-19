@@ -1,7 +1,7 @@
 //! Sending the user's actions to the application engine.
 
-use disvoice_client_core::app::{CardAnchor, Intent, MemberCardIntent, UserId};
-use gpui::{App, ClickEvent, Window};
+use disvoice_client_core::app::{CardAnchor, CardTarget, Intent, MemberCardIntent};
+use gpui::{App, ClickEvent, Pixels, Point, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Sender of actions; never blocks.
@@ -43,21 +43,29 @@ impl Intents {
     }
 
     /// Click handler on a member: opens their card near the click, in
-    /// the window as it is now (F306).
+    /// the window as it is now (F306, F308). The click goes no further:
+    /// a row that jumps or opens a channel stays put.
     pub(crate) fn on_open_card(
         &self,
-        user: UserId,
+        target: CardTarget,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
         let intents = self.clone();
-        move |event, window, _| {
-            let (at, size) = (event.position(), window.viewport_size());
-            let anchor = CardAnchor::new(
-                u32::from(at.x),
-                u32::from(at.y),
-                u32::from(size.width),
-                u32::from(size.height),
-            );
-            intents.send(Intent::MemberCard(MemberCardIntent::Open(user, anchor)));
+        move |event, window, cx| {
+            cx.stop_propagation();
+            intents.open_card(target, event.position(), window);
         }
+    }
+
+    /// Opens the card of `target` near `at`, a point of `window`: for a
+    /// clickable range of a text, which gives no click event.
+    pub(crate) fn open_card(&self, target: CardTarget, at: Point<Pixels>, window: &Window) {
+        let size = window.viewport_size();
+        let anchor = CardAnchor::new(
+            u32::from(at.x),
+            u32::from(at.y),
+            u32::from(size.width),
+            u32::from(size.height),
+        );
+        self.send(Intent::MemberCard(MemberCardIntent::Open(target, anchor)));
     }
 }

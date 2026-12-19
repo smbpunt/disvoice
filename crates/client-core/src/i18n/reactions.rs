@@ -1,50 +1,83 @@
-//! Emojis et réactions (F203 à F210) : sélecteur, pastilles, infobulle
-//! « qui a réagi » et refus. Le texte de la limite à 5 emojis (F209) est
-//! celui du refus `reaction_limit_reached` ([`super::ConnectionText`]).
+//! Emojis and reactions (F203 to F210): picker, pills, "who reacted"
+//! tooltip and refusals. The text of the 5 emoji limit (F209) is the
+//! one of the `reaction_limit_reached` refusal ([`super::ConnectionText`]).
+
+use std::ops::Range;
 
 use crate::app::EmojiCategory;
 
 use super::{Lang, en, fr};
 
-/// Texte des emojis et des réactions, avec ses paramètres.
+/// Text of the emojis and reactions, with its parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReactionText {
-    /// Action « Réagir » d'un message (F206).
+    /// "React" action of a message (F206).
     React,
-    /// Action « Retirer » d'une pastille, pour un admin (F210).
+    /// "Remove" action of a pill, for an admin (F210).
     Remove,
-    /// Bouton emoji de la zone d'écriture, en infobulle (F203).
+    /// Emoji button of the composer, as a tooltip (F203).
     EmojiButton,
-    /// Invite de la recherche du sélecteur (F203).
+    /// Prompt of the picker's search (F203).
     Search,
-    /// Recherche sans résultat.
+    /// Search without a result.
     NoResult,
-    /// Infobulle dont la réponse n'est pas encore arrivée.
+    /// Tooltip whose answer has not arrived yet.
     Loading,
-    /// « Qui a réagi » n'a pas pu être chargé (F208).
+    /// "Who reacted" could not be loaded (F208).
     ReactorsFailed,
-    /// Qui a réagi (F208) : les pseudos, puis le nombre de personnes non
-    /// nommées.
+    /// Who reacted (F208): the nicknames, then the number of people not
+    /// named.
     Reactors {
-        /// Pseudos, 50 au plus.
+        /// Nicknames, 50 at most.
         names: Vec<String>,
-        /// Personnes de plus que les pseudos donnés.
+        /// People beyond the nicknames given.
         others: u32,
     },
-    /// Onglet d'une catégorie du sélecteur, en infobulle.
+    /// Tab of a category of the picker, as a tooltip.
     Category(EmojiCategory),
-    /// Réaction refusée, avec la raison.
+    /// Reaction refused, with the reason.
     Failed(String),
 }
 
 impl ReactionText {
-    /// Texte dans la langue demandée.
+    /// Text in the asked language.
     pub fn text(&self, lang: Lang) -> String {
         match lang {
             Lang::Fr => fr::reactions::text(self),
             Lang::En => en::reactions::text(self),
         }
     }
+
+    /// "Who reacted" (F208) and the bytes of each nickname in it, which
+    /// opens its card (F308): the text of [`ReactionText::Reactors`].
+    pub(crate) fn reactors(
+        names: &[String],
+        others: u32,
+        lang: Lang,
+    ) -> (String, Vec<Range<usize>>) {
+        let (list, places) = joined(names);
+        let text = match lang {
+            Lang::Fr => fr::reactions::reactors(list, others),
+            Lang::En => en::reactions::reactors(list, others),
+        };
+        (text, places)
+    }
+}
+
+/// Nicknames joined by ", ", the start of "who reacted" in every
+/// language, and the bytes of each.
+pub(super) fn joined(names: &[String]) -> (String, Vec<Range<usize>>) {
+    let mut list = String::new();
+    let mut places = Vec::with_capacity(names.len());
+    for name in names {
+        if !list.is_empty() {
+            list.push_str(", ");
+        }
+        let start = list.len();
+        list.push_str(name);
+        places.push(start..list.len());
+    }
+    (list, places)
 }
 
 #[cfg(test)]
@@ -56,7 +89,7 @@ mod tests {
         ReactionText::Reactors { names, others }.text(lang)
     }
 
-    /// F208 : singulier et pluriel justes, en français et en anglais.
+    /// F208: right singular and plural, in French and in English.
     #[test]
     fn others_are_counted_with_the_right_plural() {
         assert_eq!(reactors(0, Lang::Fr), "alice, bob");
@@ -64,5 +97,18 @@ mod tests {
         assert_eq!(reactors(2, Lang::Fr), "alice, bob et 2 autres");
         assert_eq!(reactors(1, Lang::En), "alice, bob and 1 other");
         assert_eq!(reactors(2, Lang::En), "alice, bob and 2 others");
+    }
+
+    /// F308: each nickname of "who reacted" is placed by the join itself,
+    /// never searched in the text: a nickname that is also a word of the
+    /// sentence keeps its own bytes.
+    #[test]
+    fn each_nickname_keeps_its_own_bytes() {
+        let names = vec!["bob".to_owned(), "e".to_owned()];
+        let (text, places) = ReactionText::reactors(&names, 1, Lang::Fr);
+        assert_eq!(text, "bob, e et 1 autre");
+        assert_eq!(places, [0..3, 5..6]);
+        let (text, _) = ReactionText::reactors(&names, 2, Lang::En);
+        assert_eq!(text, "bob, e and 2 others");
     }
 }

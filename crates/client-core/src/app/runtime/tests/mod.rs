@@ -17,6 +17,7 @@ mod interface;
 mod library;
 mod logs;
 mod member_card;
+mod member_count;
 mod mentions;
 mod moderation;
 mod nickname;
@@ -274,10 +275,13 @@ fn channel<'a>(view: &'a AppView, name: &str) -> Option<&'a ChannelItem> {
         .find(|item| item.name == name)
 }
 
-/// Click on a member, in the middle of a large window (F306).
-fn open_card(user: disvoice_protocol::UserId) -> Intent {
+/// Click on a member of the server `client` displays, in the middle of
+/// a large window (F306).
+fn open_card(client: &Client, user: disvoice_protocol::UserId) -> Intent {
+    let server = shown(&client.views.borrow()).expect("displayed server").id;
     let anchor = CardAnchor::new(400, 300, 1440, 900);
-    Intent::MemberCard(MemberCardIntent::Open(user, anchor))
+    let target = crate::app::intent::CardTarget::new(server, user);
+    Intent::MemberCard(MemberCardIntent::Open(target, anchor))
 }
 
 /// The open card offers the voice actions (F310).

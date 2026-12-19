@@ -1,4 +1,6 @@
-use disvoice_client_core::app::{MessageId, MessagePinView, RichText};
+use disvoice_client_core::app::{
+    CardTarget, MessageId, MessagePinView, Monogram, RichText, UserId,
+};
 
 use super::place::top_after;
 use super::*;
@@ -7,6 +9,8 @@ fn message(id: u64, body: &str) -> MessageView {
     MessageView {
         id: MessageId::new(id).unwrap(),
         author: String::new(),
+        author_monogram: Monogram::of(""),
+        author_card: CardTarget::for_interface_tests(UserId::new(1).unwrap()),
         time: String::new(),
         body: body.to_owned(),
         text: RichText::default(),

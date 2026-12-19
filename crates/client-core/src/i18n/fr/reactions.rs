@@ -1,7 +1,7 @@
-//! Emojis et réactions, en français.
+//! Emojis and reactions, in French.
 
 use crate::app::EmojiCategory;
-use crate::i18n::reactions::ReactionText;
+use crate::i18n::reactions::{ReactionText, joined};
 
 pub(crate) fn text(text: &ReactionText) -> String {
     match text {
@@ -12,16 +12,15 @@ pub(crate) fn text(text: &ReactionText) -> String {
         ReactionText::NoResult => "Aucun emoji trouvé".to_owned(),
         ReactionText::Loading => "Chargement…".to_owned(),
         ReactionText::ReactorsFailed => "Liste indisponible".to_owned(),
-        ReactionText::Reactors { names, others } => reactors(names, *others),
+        ReactionText::Reactors { names, others } => reactors(joined(names).0, *others),
         ReactionText::Category(category) => category_name(*category).to_owned(),
         ReactionText::Failed(reason) => format!("Réaction refusée : {reason}"),
     }
 }
 
-/// « alice, bob et 1 autre » : texte de F208, « et {n} autres », au
-/// singulier pour une seule personne.
-fn reactors(names: &[String], others: u32) -> String {
-    let list = names.join(", ");
+/// "alice, bob et 1 autre" (F208): the list, then "et {n} autres",
+/// singular for a single person.
+pub(crate) fn reactors(list: String, others: u32) -> String {
     match others {
         0 => list,
         1 => format!("{list} et 1 autre"),

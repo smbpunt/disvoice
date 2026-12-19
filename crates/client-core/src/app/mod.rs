@@ -103,7 +103,7 @@ pub use intent::{
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 /// Card of a member (F306 to F311).
-pub use intent::{CardAnchor, MemberCardIntent};
+pub use intent::{CardAnchor, CardTarget, MemberCardIntent};
 /// Storage, cleanups, retention and alert (F255 to F260).
 pub use intent::{CleanupChoice, StorageIntent};
 /// Arrangement of "Your servers" (F173 to F179).

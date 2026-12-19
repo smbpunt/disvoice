@@ -20,6 +20,7 @@ use crate::audio::{
     MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
+use crate::servers::ServerId;
 
 /// Slider held during a click or drag (R6) and its value at
 /// press: saving waits for the release.
@@ -43,13 +44,25 @@ impl AppModel {
         tab: SettingsTab,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        self.show_settings_tab_on(tab, self.selected(), states)
+    }
+
+    /// Shows `tab`; the "Profile" tab opens on `server` if it is
+    /// connected (a member's card on the home, F310), otherwise on the
+    /// first connected one.
+    pub(super) fn show_settings_tab_on(
+        &mut self,
+        tab: SettingsTab,
+        server: Option<ServerId>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         let Some(settings) = self.panel.as_mut().and_then(Panel::settings_mut) else {
             return Vec::new();
         };
         let left = settings.tab();
         settings.show(tab, &mut self.revisions);
         if tab == SettingsTab::Profile && left != tab {
-            return self.profile_opened(states);
+            return self.profile_opened_on(server, states);
         }
         Vec::new()
     }

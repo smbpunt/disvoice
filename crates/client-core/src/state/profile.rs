@@ -3,7 +3,7 @@
 //! applied to everything loaded and to what arrives afterwards.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HistoryState, Nickname, OnlineUser, ProfileEvent, UserId,
+    ChannelId, ChatMessage, HistoryState, MemberCount, Nickname, OnlineUser, ProfileEvent, UserId,
 };
 
 use super::ServerState;
@@ -50,8 +50,15 @@ impl ServerState {
         self.profile_features
     }
 
-    /// Profile event: the nickname, the status and the enabled parts
-    /// touch the state; the other events are followed by the model.
+    /// Number of members, ever connected, bans included (F314): that of
+    /// `welcome`, then of `member_count_changed`.
+    pub fn member_count(&self) -> MemberCount {
+        self.member_count
+    }
+
+    /// Profile event: the nickname, the status, the enabled parts and the
+    /// number of members touch the state; the other events are followed
+    /// by the model.
     pub(super) fn profile_event(&mut self, event: &ProfileEvent) {
         match event {
             ProfileEvent::NicknameChanged { user_id, nickname } => {
@@ -71,11 +78,11 @@ impl ServerState {
             ProfileEvent::ProfileFeaturesChanged { features } => {
                 self.profile_features = *features;
             }
+            ProfileEvent::MemberCountChanged { count } => self.member_count = *count,
             ProfileEvent::ProfileChanged { .. }
             | ProfileEvent::ProfileModerated { .. }
             | ProfileEvent::AvatarChanged { .. }
-            | ProfileEvent::Profile { .. }
-            | ProfileEvent::MemberCountChanged { .. } => {}
+            | ProfileEvent::Profile { .. } => {}
         }
     }
 

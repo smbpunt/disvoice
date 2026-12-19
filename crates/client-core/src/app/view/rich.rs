@@ -11,9 +11,10 @@ use std::ops::Range;
 use disvoice_protocol::{MentionSet, MessageId, UserId};
 use disvoice_text::{Block, Document, Line, Piece, Span};
 
-use super::super::intent::Intent;
+use super::super::intent::{CardTarget, Intent};
 use super::super::model::bodies::marked::{marker_rank, restore};
 use super::mentions::{everyone_ranges, is_mentioned};
+use crate::servers::ServerId;
 use crate::state::shown::Shown;
 
 /// Styles of a piece: bold, italic, strikethrough (F190).
@@ -101,8 +102,9 @@ pub enum Look {
     Member {
         /// Styles around it.
         style: Emphasis,
-        /// Designated member.
-        user_id: UserId,
+        /// Designated member, whose card a click opens (F308), mentioned
+        /// or not.
+        card: CardTarget,
         /// In the mentions of the message: highlighted.
         mentioned: bool,
     },
@@ -118,6 +120,8 @@ pub enum Look {
 
 /// What the drawing of a message must know beyond its document.
 pub(super) struct Marks<'a> {
+    /// Server of the message, where a mention opens a card (F308).
+    pub(super) server: ServerId,
     /// Message drawn.
     pub(super) message: MessageId,
     /// Who the server retained as mentioned (F112, F114): `@all` is then
@@ -281,7 +285,7 @@ impl Builder<'_> {
                 let mentioned = is_mentioned(self.marks.mentions, user_id);
                 Look::Member {
                     style,
-                    user_id,
+                    card: CardTarget::new(self.marks.server, user_id),
                     mentioned,
                 }
             };

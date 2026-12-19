@@ -34,7 +34,7 @@ pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
-pub use member_card::{CardAnchor, MemberCardIntent};
+pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use pins::PinIntent;
 pub use profile::ProfileIntent;

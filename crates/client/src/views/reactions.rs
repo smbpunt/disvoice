@@ -1,17 +1,19 @@
 //! Reaction badges under a message (F206): mine put
 //! first, a click that adds or removes (F207), and the "who
-//! reacted" tooltip on hover, with "Retirer" for an admin (F208, F210). The
-//! tooltip content comes from the model: hovering only
-//! opens and closes it.
+//! reacted" tooltip on hover, each nickname opening its card (F308), with
+//! "Retirer" for an admin (F208, F210). The tooltip content comes from the
+//! model: hovering only opens and closes it.
 
-use disvoice_client_core::app::{ChipView, ReactionsView, TipView};
+use disvoice_client_core::app::{CardTarget, ChipView, ReactionsView, TipView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Corner, Div, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, anchored, deferred, div,
+    AnyElement, Corner, Div, InteractiveElement as _, InteractiveText, IntoElement,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
+    anchored, deferred, div,
 };
 
 use super::message::Painter;
+use super::rich_text::Released;
 use super::widgets::{TIP_LAYER, link, raised};
 
 /// Row of the badges of a message; nothing without reactions.
@@ -106,7 +108,7 @@ fn tip_view(key: &str, chip: &ChipView, tip: &TipView, ctx: &Painter<'_>) -> imp
         .text_size(t.text.sm)
         .text_color(t.color.text)
         .whitespace_normal()
-        .child(SharedString::from(tip.text.clone()))
+        .child(names(key, chip, tip, ctx))
         .children(tip.remove.as_ref().map(|remove| {
             link(
                 SharedString::from(format!("clear-{key}-{}", chip.emoji.as_str())),
@@ -129,4 +131,31 @@ fn tip_view(key: &str, chip: &ChipView, tip: &TipView, ctx: &Painter<'_>) -> imp
             .child(body),
     )
     .with_priority(TIP_LAYER)
+}
+
+/// Who reacted; each nickname opens its card on a left click (F308).
+fn names(key: &str, chip: &ChipView, tip: &TipView, ctx: &Painter<'_>) -> AnyElement {
+    let text = StyledText::new(tip.text.clone());
+    if tip.people.is_empty() {
+        return text.into_any_element();
+    }
+    let id = format!("reactor-names-{key}-{}", chip.emoji.as_str());
+    let ranges = tip.people.iter().map(|(range, _)| range.clone()).collect();
+    let cards: Vec<CardTarget> = tip.people.iter().map(|(_, card)| *card).collect();
+    let intents = ctx.intents.clone();
+    let released = Released::default();
+    let left = released.clone();
+    let names = InteractiveText::new(SharedString::from(id), text).on_click(
+        ranges,
+        move |index, window, cx| {
+            if let Some(card) = cards.get(index).filter(|_| left.left()) {
+                cx.stop_propagation();
+                intents.open_card(*card, window.mouse_position(), window);
+            }
+        },
+    );
+    div()
+        .capture_any_mouse_up(released.record())
+        .child(names)
+        .into_any_element()
 }

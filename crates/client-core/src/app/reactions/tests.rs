@@ -16,8 +16,14 @@ fn key(message: u64, emoji: &str) -> TipKey {
 }
 
 fn reactors(names: &[&str], total: u32) -> Reactors {
+    let people = (1..)
+        .zip(names)
+        .map(|(id, name)| disvoice_protocol::Reactor {
+            user_id: disvoice_protocol::UserId::new(id).unwrap(),
+            nickname: disvoice_protocol::Nickname::new(*name).unwrap(),
+        });
     Reactors {
-        names: names.iter().map(|name| (*name).to_owned()).collect(),
+        people: people.collect(),
         total,
     }
 }

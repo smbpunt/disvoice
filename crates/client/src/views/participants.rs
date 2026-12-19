@@ -49,7 +49,7 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
         )
         .children(participant.icons.iter().map(|state| icon(state, t)))
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_open_card(participant.user))
+        .on_click(ctx.intents.on_open_card(participant.card))
 }
 
 /// Avatar of a participant, surrounded by an accent ring when speaking

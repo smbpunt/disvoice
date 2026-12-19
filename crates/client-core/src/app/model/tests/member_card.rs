@@ -11,7 +11,7 @@ use disvoice_protocol::{
 use super::{BOB, Harness, ME, user};
 use crate::app::command::{Asked, Command};
 use crate::app::intent::{
-    CardAnchor, Intent, MemberCardIntent, ProfileIntent, SettingsTab, Slider,
+    CardAnchor, CardTarget, Intent, MemberCardIntent, ProfileIntent, SettingsTab, Slider,
 };
 use crate::app::view::ModalView;
 use crate::app::{CardEdge, CardStepView, MemberCardView};
@@ -19,10 +19,17 @@ use crate::servers::{ConnectionStatus, ServerId, StopReason};
 
 pub(super) const SERVER: ServerId = ServerId(1);
 
-/// Click on a member, in the middle of a large window (F306).
+/// Click on a member of [`SERVER`], in the middle of a large window
+/// (F306).
 pub(super) fn open_card(id: u64) -> Intent {
+    open_on(SERVER, id)
+}
+
+/// Click on a member of `server`, in the middle of a large window (F308).
+pub(super) fn open_on(server: ServerId, id: u64) -> Intent {
     let anchor = CardAnchor::new(400, 300, 1440, 900);
-    Intent::MemberCard(MemberCardIntent::Open(user(id), anchor))
+    let target = CardTarget::new(server, user(id));
+    Intent::MemberCard(MemberCardIntent::Open(target, anchor))
 }
 
 /// Link to `handle` on `site`.
@@ -102,7 +109,7 @@ fn a_card_shows_the_profile_near_the_click() {
     let mut harness = member();
     let anchor = CardAnchor::new(1400, 880, 1440, 900);
     let commands = harness.intent(Intent::MemberCard(MemberCardIntent::Open(
-        user(BOB),
+        CardTarget::new(SERVER, user(BOB)),
         anchor,
     )));
     let ticket = fetched(&commands, BOB).expect("fetch_profile");

@@ -28,9 +28,9 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChatMessage,
-    FileLimits, GifLibraryState, HistoryMode, MessageId, Nickname, OnlineUser, ProfileFeatures,
-    Role, SelfVoice, ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo,
-    SharePolicy, StorageAlert, UserId, VideoBitrate,
+    FileLimits, GifLibraryState, HistoryMode, MemberCount, MessageId, Nickname, OnlineUser,
+    ProfileFeatures, Role, SelfVoice, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
+    ShareInfo, SharePolicy, StorageAlert, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -66,6 +66,8 @@ pub struct ServerState {
     gif_library: GifLibraryState,
     storage_alert: StorageAlert,
     profile_features: ProfileFeatures,
+    /// Identities ever connected, bans included (F314).
+    member_count: MemberCount,
 }
 
 impl ServerState {
@@ -107,6 +109,7 @@ impl ServerState {
             gif_library: server.gif_library,
             storage_alert: server.storage_alert,
             profile_features: server.profile_features,
+            member_count: server.member_count,
         }
     }
 
@@ -334,11 +337,7 @@ impl ServerState {
 
     /// Bitrate of a voice channel; `None` for a text or unknown channel.
     pub fn channel_bitrate(&self, channel_id: ChannelId) -> Option<Bitrate> {
-        let channel = self
-            .channels
-            .iter()
-            .find(|channel| channel.id == channel_id)?;
-        match channel.kind {
+        match self.channel(channel_id)?.kind {
             ChannelKind::Voice { bitrate, .. } => Some(bitrate),
             ChannelKind::Text => None,
         }

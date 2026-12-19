@@ -6,8 +6,8 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::{VoiceLabel, WelcomeLabel};
 use gpui::{
-    Div, IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _,
-    Styled as _, div,
+    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::Ctx;
@@ -17,6 +17,7 @@ use super::widgets::{
     monogram_tile, speaking_ring, unread_pill,
 };
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 /// Calm home: greeting, "En direct", then the other servers.
 pub(crate) fn render(home: &HomeView, calm: &CalmHomeView, ctx: &Ctx) -> Div {
@@ -84,7 +85,7 @@ fn live_room(room: &LiveRoomView, ctx: &Ctx) -> impl IntoElement {
                     div()
                         .flex()
                         .gap(t.space.xs)
-                        .children(room.faces.iter().map(|face| ringed(face, t))),
+                        .children(room.faces.iter().map(|face| face_button(room, face, ctx))),
                 )
                 .child(
                     div()
@@ -157,6 +158,17 @@ fn room_actions(room: &LiveRoomView, ctx: &Ctx) -> Div {
             Some(ctx.intents.on_click(Intent::SelectServer(room.server))),
             t,
         ))
+}
+
+/// Avatar of a participant; a click opens their card (F308).
+fn face_button(room: &LiveRoomView, face: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
+    let id = format!("home-face-{}-{}-{}", room.server, room.channel, face.user);
+    div()
+        .id(SharedString::from(id))
+        .cursor_pointer()
+        .child(ringed(face, ctx.theme))
+        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
+        .on_click(ctx.intents.on_open_card(face.card))
 }
 
 /// Avatar of a participant, ringed with the accent when speaking (F25).

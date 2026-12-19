@@ -203,7 +203,7 @@ async fn an_admin_moderates_a_profile_from_the_card() {
         .wait("bob online", |view| member(view, "bob").is_some())
         .await;
     let target = member(&view, "bob").expect("bob");
-    alice.send(open_card(target));
+    alice.send(open_card(&alice, target));
     let view = alice
         .wait("Bob's profile", |view| {
             card(view).is_some_and(|card| card.tagline.is_some() && card.links.len() == 2)

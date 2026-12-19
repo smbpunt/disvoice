@@ -5,6 +5,7 @@
 
 use disvoice_protocol::{ChannelId, SelfVoice, UserId};
 
+use super::super::intent::CardTarget;
 use super::super::model::{AppModel, server_muted};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
@@ -15,7 +16,7 @@ use super::{
 };
 use crate::audio::MuteState;
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
-use crate::servers::{ConnectionStatus, VoiceStatus};
+use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
 /// Active voice channel and the state of its link.
@@ -135,7 +136,7 @@ pub(super) fn participant_icons(
 /// it is set in the card.
 pub(super) fn participants(
     state: &ServerState,
-    channel: ChannelId,
+    (server, channel): (ServerId, ChannelId),
     lang: Lang,
 ) -> Vec<ParticipantView> {
     state
@@ -155,6 +156,7 @@ pub(super) fn participants(
             };
             ParticipantView {
                 user,
+                card: CardTarget::new(server, user),
                 label: if presence.me {
                     VoiceText::Me(name.clone()).text(lang)
                 } else {

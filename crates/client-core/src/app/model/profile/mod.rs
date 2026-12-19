@@ -59,10 +59,19 @@ impl AppModel {
     /// The "Profile" tab opens on the displayed server if it is
     /// connected, otherwise on the first connected one (C1).
     pub(super) fn profile_opened(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let displayed = self
-            .selected()
-            .filter(|server| self.connected(states).contains(server));
-        let server = displayed.or_else(|| self.connected(states).first().copied());
+        self.profile_opened_on(self.selected(), states)
+    }
+
+    /// The "Profile" tab opens on `server` if it is connected, otherwise
+    /// on the first connected one.
+    pub(super) fn profile_opened_on(
+        &mut self,
+        server: Option<ServerId>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let connected = self.connected(states);
+        let wanted = server.filter(|server| connected.contains(server));
+        let server = wanted.or_else(|| connected.first().copied());
         self.show_profile_of(server, states)
     }
 

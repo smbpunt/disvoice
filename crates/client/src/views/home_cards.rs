@@ -6,7 +6,7 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::{ServersLabel, WelcomeLabel};
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    AnyElement, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
@@ -182,16 +182,23 @@ pub(crate) fn mentions(busy: &BusyHomeView, ctx: &Ctx) -> Option<Div> {
     )
 }
 
-/// Author of the mention if known, channel and server, time.
-fn mention_heading(entry: &MentionEntryView, t: &Theme) -> Div {
+/// Author of the mention if known, which opens their card (F308),
+/// channel and server, time.
+fn mention_heading(entry: &MentionEntryView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     div()
         .flex()
         .flex_wrap()
         .gap(t.space.md)
         .children(entry.message.as_ref().map(|message| {
+            let id = format!("home-mention-author-{}-{}", entry.server, entry.channel);
             caption(message.author.clone(), t)
+                .id(SharedString::from(id))
+                .cursor_pointer()
                 .font_weight(t.weight.semibold)
                 .text_color(t.color.text)
+                .hover(|style| style.underline())
+                .on_click(ctx.intents.on_open_card(message.author_card))
         }))
         .child(caption(entry.place.clone(), t))
         .children(
@@ -211,7 +218,7 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
         .flex()
         .gap(t.space.xl)
         .p(t.space.x2l)
-        .child(avatar(&entry.monogram, t.size.avatar_md, t.text.sm, t))
+        .child(mention_avatar(entry, ctx))
         .child(
             div()
                 .flex()
@@ -219,7 +226,7 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
                 .flex_1()
                 .min_w_0()
                 .gap(t.space.xs)
-                .child(mention_heading(entry, t))
+                .child(mention_heading(entry, ctx))
                 .children(entry.message.as_ref().map(|message| {
                     div()
                         .text_size(t.text.md)
@@ -233,4 +240,21 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
             ctx.intents
                 .on_click(Intent::OpenHomeChannel(entry.server, entry.channel)),
         )
+}
+
+/// Avatar of the entry: its author, whose card it opens (F308), when the
+/// message is known, otherwise the server.
+fn mention_avatar(entry: &MentionEntryView, ctx: &Ctx) -> AnyElement {
+    let t = ctx.theme;
+    let face = avatar(&entry.monogram, t.size.avatar_md, t.text.sm, t);
+    match &entry.message {
+        Some(message) => {
+            let id = format!("home-mention-face-{}-{}", entry.server, entry.channel);
+            face.id(SharedString::from(id))
+                .cursor_pointer()
+                .on_click(ctx.intents.on_open_card(message.author_card))
+                .into_any_element()
+        }
+        None => face.into_any_element(),
+    }
 }

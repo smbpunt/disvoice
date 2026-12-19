@@ -174,7 +174,7 @@ impl Bench {
                 }
                 let event = ServerEvent {
                     server: SERVER,
-                    kind: ServerEventKind::Message(page),
+                    kind: ServerEventKind::Message(Box::new(page)),
                 };
                 waiting.extend(self.model.handle_event(&event, &self.table));
             } else if let Command::Fetch(order) = command

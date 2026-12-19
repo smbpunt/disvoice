@@ -145,8 +145,8 @@ pub(crate) fn list(pins: &PinsView, ctx: &Ctx) -> impl IntoElement {
         .children(more(pins.more, ctx))
 }
 
-/// A pin: author, date, start of the text; a click jumps to the message
-/// (F214).
+/// A pin: author, whose card a click on them opens (F308), date, start
+/// of the text; a click elsewhere jumps to the message (F214).
 fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
@@ -168,10 +168,14 @@ fn row(index: usize, item: &PinItemView, ctx: &Ctx) -> impl IntoElement {
                 .min_w_0()
                 .child(
                     div()
+                        .id(SharedString::from(format!("pinned-author-{index}")))
                         .truncate()
                         .text_size(t.text.md)
                         .font_weight(t.weight.medium)
                         .text_color(t.color.text)
+                        .hover(|style| style.underline())
+                        // Opens the author's card, without jumping (F308).
+                        .on_click(ctx.intents.on_open_card(item.author_card))
                         .child(SharedString::from(item.author.clone())),
                 )
                 .child(

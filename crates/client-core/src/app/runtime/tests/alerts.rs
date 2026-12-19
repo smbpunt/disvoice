@@ -124,7 +124,7 @@ fn channel_id(view: &AppView, name: &str) -> ChannelId {
 /// Alice (admin) acts from a participant's card.
 pub(super) async fn moderate(alice: &mut Client, action: Moderation, target: UserId) {
     alice.send(Intent::Cancel);
-    alice.send(open_card(target));
+    alice.send(open_card(alice, target));
     alice.wait("moderation menu", card_voice).await;
     alice.send(Intent::Moderate(action));
 }

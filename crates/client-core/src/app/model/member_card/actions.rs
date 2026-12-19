@@ -34,14 +34,16 @@ impl AppModel {
     }
 
     /// "Edit my profile": the card gives way to the settings page, on the
-    /// tab of my profile (F310).
+    /// tab of my profile on the card's server, the displayed one or the
+    /// one of the home entry (F310).
     pub(super) fn edit_mine(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         if !self.card_offers(CardAction::EditMine, states) {
             return Vec::new();
         }
+        let server = self.card().map(|card| card.server);
         self.close_panel();
         let mut commands = self.open_settings();
-        commands.extend(self.show_settings_tab(SettingsTab::Profile, states));
+        commands.extend(self.show_settings_tab_on(SettingsTab::Profile, server, states));
         commands
     }
 

@@ -4,9 +4,11 @@
 
 use disvoice_protocol::{ChannelId, SelfVoice, Status};
 
+use super::super::intent::CardTarget;
 use super::super::monogram::Monogram;
 use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, voice};
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// What is known of a participant to choose their state (F181).
@@ -52,11 +54,11 @@ pub(super) fn status(presence: Presence) -> CallStatus {
 /// in it (F185).
 pub(super) fn view(
     state: &ServerState,
-    channel: ChannelId,
+    (server, channel): (ServerId, ChannelId),
     share: Option<CallShareView>,
     lang: Lang,
 ) -> CallView {
-    let participants = voice::participants(state, channel, lang);
+    let participants = voice::participants(state, (server, channel), lang);
     CallView {
         channel,
         title: channel_name(state, channel)
@@ -72,7 +74,12 @@ pub(super) fn view(
 /// moment, which the server does not send back to me. The server only
 /// sends the connected and the visible: no offline or Invisible member
 /// is shown (F286).
-pub(super) fn members(state: &ServerState, me: Status, lang: Lang) -> MembersView {
+pub(super) fn members(
+    state: &ServerState,
+    server: ServerId,
+    me: Status,
+    lang: Lang,
+) -> MembersView {
     let mut members: Vec<MemberView> = state
         .users()
         .iter()
@@ -80,6 +87,7 @@ pub(super) fn members(state: &ServerState, me: Status, lang: Lang) -> MembersVie
             let name = user.nickname.to_string();
             MemberView {
                 user: user.user_id,
+                card: CardTarget::new(server, user.user_id),
                 monogram: Monogram::of(&name),
                 activity: state
                     .voice_channel_of(user.user_id)

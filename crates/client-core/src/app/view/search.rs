@@ -4,14 +4,14 @@
 
 use disvoice_protocol::ChatMessage;
 
-use super::super::intent::{Intent, SearchIntent, SearchScopeChoice};
+use super::super::intent::{CardTarget, Intent, SearchIntent, SearchScopeChoice};
 use super::super::model::AppModel;
 use super::super::model::search::{Fetch, Lookup, Running, SearchPanel};
 use super::channels::kind;
 use super::excerpt::{ExcerptPart, parts, result_parts, shown_of};
 use super::{ChannelKindView, FieldView, field_view};
 use crate::i18n::{ConnectionText, SearchLabel, SearchText};
-use crate::servers::RequestError;
+use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
 /// Search bar of the top row, while a server is open (F220).
@@ -90,6 +90,8 @@ pub struct SearchFailureView {
 pub struct SearchItemView {
     /// Nickname of the author.
     pub author: String,
+    /// Card of the author, opened by their nickname (F308).
+    pub author_card: CardTarget,
     /// Date and time sent.
     pub time: String,
     /// Channel name of the message.
@@ -116,7 +118,10 @@ pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -
     let lang = model.lang();
     let (body, more) = match &panel.lookup {
         Lookup::TooShort => (SearchBody::TooShort, SearchMore::Complete),
-        Lookup::Sent(running) => (body(model, running, state), more(model, running)),
+        Lookup::Sent(running) => (
+            body(model, panel.server(), running, state),
+            more(model, running),
+        ),
     };
     SearchView {
         scopes: SearchScopeChoice::ALL
@@ -140,7 +145,7 @@ pub(super) fn list(model: &AppModel, panel: &SearchPanel, state: &ServerState) -
 
 /// Content: waiting, failure or no result as long as nothing has
 /// arrived, otherwise the results.
-fn body(model: &AppModel, running: &Running, state: &ServerState) -> SearchBody {
+fn body(model: &AppModel, server: ServerId, running: &Running, state: &ServerState) -> SearchBody {
     let list = &running.list;
     if !list.loaded() {
         return match &running.fetch {
@@ -151,7 +156,7 @@ fn body(model: &AppModel, running: &Running, state: &ServerState) -> SearchBody 
     }
     let items: Vec<_> = list
         .messages()
-        .map(|message| item(model, running, state, message))
+        .map(|message| item(model, server, running, state, message))
         .collect();
     if items.is_empty() && list.next_page().is_none() {
         SearchBody::Empty
@@ -186,6 +191,7 @@ fn failure(model: &AppModel, error: &RequestError) -> SearchFailureView {
 
 fn item(
     model: &AppModel,
+    server: ServerId,
     running: &Running,
     state: &ServerState,
     message: &ChatMessage,
@@ -194,6 +200,7 @@ fn item(
     SearchItemView {
         // Its author renamed since the search: the current nickname (F280).
         author: state.author_nickname(message).to_string(),
+        author_card: CardTarget::new(server, message.author_id),
         time: model.zone.format_in(message.created_at, model.lang()),
         channel: channel
             .map(|info| info.name.to_string())

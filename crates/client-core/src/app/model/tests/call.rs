@@ -245,7 +245,7 @@ fn online_members_say_where_they_talk() {
 fn the_channel_panel_keeps_categories_and_counts_voice() {
     let harness = in_call();
     let server = harness.server_view();
-    assert_eq!(server.online, "2 en ligne");
+    assert_eq!(server.online, "2 en ligne · 12 membres");
     assert_eq!(server.monogram.initials, "LV");
     let groups: Vec<Option<&str>> = server.groups.iter().map(|g| g.name.as_deref()).collect();
     assert_eq!(groups, [None, Some("Jeux"), Some("Vide")]);

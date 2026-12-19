@@ -66,7 +66,7 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
                 ),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_open_card(member.user))
+        .on_click(ctx.intents.on_open_card(member.card))
 }
 
 /// Avatar of a member, with the badge of their status (F285).

@@ -11,7 +11,7 @@
 //! as long as no reaction changes this emoji; after a failure, a new
 //! hover asks again.
 
-use disvoice_protocol::{ChannelId, Emoji, MessageId};
+use disvoice_protocol::{ChannelId, Emoji, MessageId, Reactor};
 
 use super::emoji::{EmojiCategory, Entry, MAX_FOUND, find, in_category};
 use super::field_text::{FieldText, Revisions};
@@ -143,10 +143,10 @@ impl TipKey {
     }
 }
 
-/// Who reacted, according to the server: 50 nicknames at most and the total.
+/// Who reacted, according to the server: 50 people at most and the total.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reactors {
-    pub(crate) names: Vec<String>,
+    pub(crate) people: Vec<Reactor>,
     pub(crate) total: u32,
 }
 
@@ -189,6 +189,15 @@ impl ReactUi {
     /// Tooltip open, if it is that of this pill.
     pub(crate) fn open_tip(&self, key: TipKey) -> Option<&Tip> {
         self.tip.as_ref().filter(|tip| tip.open() && tip.key == key)
+    }
+
+    /// Closes the open tooltip, its answer kept: a card opened from it
+    /// covers the pointer, which leaves it unseen (F308).
+    pub(crate) fn hide_tip(&mut self) {
+        if let Some(tip) = self.tip.as_mut() {
+            tip.on_chip = false;
+            tip.on_tip = false;
+        }
     }
 
     /// The cursor enters a pill or its tooltip, or leaves it;

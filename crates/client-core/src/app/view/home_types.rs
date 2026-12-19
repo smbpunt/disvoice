@@ -4,6 +4,7 @@ use disvoice_protocol::ChannelId;
 
 use super::ParticipantView;
 use crate::app::Monogram;
+use crate::app::intent::CardTarget;
 use crate::servers::ServerId;
 
 /// Home screen, when at least one server is added.
@@ -81,7 +82,7 @@ pub struct HomeCardView {
     pub monogram: Monogram,
     /// Server name.
     pub name: String,
-    /// « {n} en ligne ».
+    /// « {n} en ligne · {m} membres » (F314).
     pub online: String,
     /// « {n} non lus ».
     pub unread: String,
@@ -125,6 +126,9 @@ pub struct MentionEntryView {
 pub struct MentionMessageView {
     /// Nickname of the author.
     pub author: String,
+    /// Card of the author on the server of the entry, opened by the
+    /// avatar of the entry (F308).
+    pub author_card: CardTarget,
     /// Date and time, in the interface language (F188).
     pub time: String,
     /// Excerpt of the text (F193: spoilers hidden, without markers), shown

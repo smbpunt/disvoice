@@ -96,6 +96,7 @@ fn build(
         ChannelFormatting::Disabled => code_ranges(&source),
     };
     let marks = Marks {
+        server: crate::servers::ServerId(1),
         message: id(),
         mentions: &mentions,
         shown: &displayed,

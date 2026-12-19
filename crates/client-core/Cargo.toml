@@ -35,6 +35,9 @@ files = ["dep:image", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "toki
 # serves a generated thread from memory. Off by default: only a binary
 # built for the measure carries it, never the shipped client.
 measure = ["files"]
+# Values the interface's own tests cannot build otherwise (a server of
+# no launch): enabled by the dev-dependencies of `disvoice-client` only.
+test-support = []
 # "Advanced" noise reduction (DeepFilterNet 3 through libDF, F126): the model
 # and `tract` add about 25 MB to the binary. Enabled by the graphical client
 # (default feature of `disvoice-client`); never by the MCP, the

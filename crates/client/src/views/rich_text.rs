@@ -1,19 +1,23 @@
 //! Text of a formatted message (F190 to F202), as the model
 //! prepared it: each block becomes a `StyledText` (one font and style
 //! per piece) in an `InteractiveText` whose clickable ranges are
-//! the links and hidden spoilers. Nothing is decided here: a link
-//! opens the very text of its piece, a hidden spoiler sends the action
-//! the model gave it.
+//! the links, the hidden spoilers and the mentions of a member (F308).
+//! Nothing is decided here: a link opens the very text of its piece, a
+//! hidden spoiler sends the action the model gave it, a mention opens
+//! the card the model gave it. Only the left button clicks: a right
+//! click stays the message's menu (F226), a middle click does nothing.
 
+use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
 
 use disvoice_client_core::app::{
-    Emphasis, Intent, Look, MessageId, RichBlock, RichLine, RichText, Run,
+    CardTarget, Emphasis, Intent, Look, MessageId, RichBlock, RichLine, RichText, Run,
 };
 use gpui::{
-    AnyElement, Div, ElementId, FontStyle, Hsla, InteractiveText, IntoElement as _,
-    ParentElement as _, SharedString, StrikethroughStyle, Styled as _, StyledText, TextRun,
-    UnderlineStyle, div, font,
+    AnyElement, App, Div, ElementId, FontStyle, Hsla, InteractiveElement as _, InteractiveText,
+    IntoElement as _, MouseButton, MouseUpEvent, ParentElement as _, SharedString,
+    StrikethroughStyle, Styled as _, StyledText, TextRun, UnderlineStyle, Window, div, font,
 };
 
 use crate::intents::Intents;
@@ -22,12 +26,44 @@ use crate::theme::Theme;
 /// Bullet of a list.
 const BULLET: &str = "\u{2022}";
 
+/// Clickable ranges of a text and what each does.
+type Targets = Vec<(Range<usize>, Target)>;
+
 /// Effect of a click on a range.
 enum Target {
     /// Opens this address, the displayed text of the link (F202).
     Open(SharedString),
     /// Model action (spoiler revealed).
     Send(Intent),
+    /// Card of the mentioned member, opened near the click (F308).
+    Card(CardTarget),
+}
+
+/// Button of the last release over a text that holds clickable ranges.
+/// A range of an `InteractiveText` clicks with any button and only
+/// forgets its press when its own release handler runs: the release goes
+/// through untouched, and the click callback keeps the left button only.
+#[derive(Clone, Default)]
+pub(crate) struct Released(Rc<Cell<Option<MouseButton>>>);
+
+impl Released {
+    /// Handler to put, in capture, on what holds the text: it runs before
+    /// the click callback of the same release.
+    pub(crate) fn record(&self) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
+        let cell = Rc::clone(&self.0);
+        move |event, _, _| cell.set(Some(event.button))
+    }
+
+    /// Was the release that clicks the left button?
+    pub(crate) fn left(&self) -> bool {
+        self.0.get() == Some(MouseButton::Left)
+    }
+}
+
+/// What a click on a range needs.
+struct Clicks {
+    intents: Intents,
+    released: Released,
 }
 
 /// Text of a message, block by block.
@@ -35,22 +71,27 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
     let place = |block: usize, item: usize| {
         ElementId::Name(SharedString::from(format!("{message}-{block}-{item}")))
     };
+    let clicks = Clicks {
+        intents: intents.clone(),
+        released: Released::default(),
+    };
     div()
         .flex()
         .flex_col()
         .gap(t.space.xs)
+        .capture_any_mouse_up(clicks.released.record())
         .children(text.blocks.iter().enumerate().map(|(index, block)| {
             let id = |item: usize| place(index, item);
             match block {
                 RichBlock::Paragraph(lines) => {
-                    styled(id(0), lines, t.color.body, t, intents).into_any_element()
+                    styled(id(0), lines, t.color.body, t, &clicks).into_any_element()
                 }
                 RichBlock::Code(code) => code_block(code, t).into_any_element(),
                 RichBlock::Quote(lines) => div()
                     .border_l(t.size.border_thick)
                     .border_color(t.color.border_strong)
                     .pl(t.space.md)
-                    .child(styled(id(0), lines, t.color.secondary, t, intents))
+                    .child(styled(id(0), lines, t.color.secondary, t, &clicks))
                     .into_any_element(),
                 RichBlock::BulletList(lines) => list(
                     lines
@@ -58,7 +99,7 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
                         .enumerate()
                         .map(|(item, line)| (SharedString::from(BULLET), id(item), line)),
                     t,
-                    intents,
+                    &clicks,
                 ),
                 RichBlock::NumberedList(items) => list(
                     items.iter().enumerate().map(|(item, numbered)| {
@@ -66,7 +107,7 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
                         (number, id(item), &numbered.line)
                     }),
                     t,
-                    intents,
+                    &clicks,
                 ),
             }
         }))
@@ -76,7 +117,7 @@ pub(crate) fn render(message: MessageId, text: &RichText, t: &Theme, intents: &I
 fn list<'a>(
     items: impl Iterator<Item = (SharedString, ElementId, &'a RichLine)>,
     t: &Theme,
-    intents: &Intents,
+    clicks: &Clicks,
 ) -> AnyElement {
     div()
         .flex()
@@ -92,7 +133,7 @@ fn list<'a>(
                     std::slice::from_ref(line),
                     t.color.body,
                     t,
-                    intents,
+                    clicks,
                 )))
         }))
         .into_any_element()
@@ -113,16 +154,38 @@ fn code_block(code: &str, t: &Theme) -> Div {
 
 /// Lines of a block, joined by line breaks, in a single text;
 /// clickable links and hidden spoilers.
-fn styled(
-    id: ElementId,
-    lines: &[RichLine],
-    ink: Hsla,
-    t: &Theme,
-    intents: &Intents,
-) -> AnyElement {
+fn styled(id: ElementId, lines: &[RichLine], ink: Hsla, t: &Theme, clicks: &Clicks) -> AnyElement {
+    let (text, runs, targets) = pieces(lines, ink, t);
+    let styled = StyledText::new(text).with_runs(runs);
+    if targets.is_empty() {
+        return styled.into_any_element();
+    }
+    let ranges = targets.iter().map(|(range, _)| range.clone()).collect();
+    let (intents, released) = (clicks.intents.clone(), clicks.released.clone());
+    InteractiveText::new(id, styled)
+        .on_click(ranges, move |index, window, cx| {
+            if !released.left() {
+                return;
+            }
+            match targets.get(index) {
+                Some((_, Target::Open(url))) => cx.open_url(url),
+                Some((_, Target::Send(intent))) => intents.send(intent.clone()),
+                Some((_, Target::Card(target))) => {
+                    cx.stop_propagation();
+                    intents.open_card(*target, window.mouse_position(), window);
+                }
+                None => {}
+            }
+        })
+        .into_any_element()
+}
+
+/// Text of the lines, joined by line breaks, their runs, and the
+/// clickable ranges: links, hidden spoilers and mentions of a member.
+fn pieces(lines: &[RichLine], ink: Hsla, t: &Theme) -> (String, Vec<TextRun>, Targets) {
     let mut text = String::new();
     let mut runs = Vec::new();
-    let mut targets: Vec<(Range<usize>, Target)> = Vec::new();
+    let mut targets: Targets = Vec::new();
     for (index, line) in lines.iter().enumerate() {
         if index > 0 {
             text.push('\n');
@@ -140,23 +203,14 @@ fn styled(
                 Look::Hidden(intent) => {
                     targets.push((start..text.len(), Target::Send(intent.clone())));
                 }
-                Look::Text(_) | Look::Everyone(_) | Look::Member { .. } | Look::Code => {}
+                Look::Member { card, .. } => {
+                    targets.push((start..text.len(), Target::Card(*card)));
+                }
+                Look::Text(_) | Look::Everyone(_) | Look::Code => {}
             }
         }
     }
-    let styled = StyledText::new(text).with_runs(runs);
-    if targets.is_empty() {
-        return styled.into_any_element();
-    }
-    let ranges = targets.iter().map(|(range, _)| range.clone()).collect();
-    let intents = intents.clone();
-    InteractiveText::new(id, styled)
-        .on_click(ranges, move |index, _, cx| match targets.get(index) {
-            Some((_, Target::Open(url))) => cx.open_url(url),
-            Some((_, Target::Send(intent))) => intents.send(intent.clone()),
-            None => {}
-        })
-        .into_any_element()
+    (text, runs, targets)
 }
 
 /// Font and colors of a piece.

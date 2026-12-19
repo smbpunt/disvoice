@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, MessageId, UserId};
 use super::super::composer::FormatButton;
 use super::super::field_text::Rewrite;
 use super::super::focus::FocusArrival;
-use super::super::intent::{Field, Intent};
+use super::super::intent::{CardTarget, Field, Intent};
 use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
 use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
@@ -126,9 +126,11 @@ pub struct ControlsView {
 /// Participant of a voice channel (F12, F25).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParticipantView {
-    /// Utilisateur.
+    /// User.
     pub user: UserId,
-    /// Pseudo.
+    /// Their card, opened by a click (F308).
+    pub card: CardTarget,
+    /// Nickname.
     pub name: String,
     /// Initials and tint of their avatar (F160), drawn from the nickname.
     pub monogram: Monogram,
@@ -264,6 +266,10 @@ pub struct MessageView {
     pub id: MessageId,
     /// Nickname of the author.
     pub author: String,
+    /// Initials of the author, beside the message (F300).
+    pub author_monogram: Monogram,
+    /// Card of the author, opened by their avatar or nickname (F308).
+    pub author_card: CardTarget,
     /// Date and time sent.
     pub time: String,
     /// Displayed text: as written, each mention span with the current

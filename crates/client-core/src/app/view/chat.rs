@@ -11,8 +11,10 @@ use disvoice_protocol::{
 };
 
 use super::super::composer::FormatButton;
+use super::super::intent::CardTarget;
 use super::super::model::replies::notifies_me;
 use super::super::model::{AppModel, Place, Slot, candidates};
+use super::super::monogram::Monogram;
 use super::actions::{self, Standing};
 use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
@@ -105,9 +107,12 @@ fn message_view(
         .message_menu
         .is_open_on((place.0, place.1), message.id);
     let (bar, menu) = actions::views(message, &shown.text, standing, model.lang(), menu_open);
+    let author = message.author_nickname.to_string();
     MessageView {
         id: message.id,
-        author: message.author_nickname.to_string(),
+        author_monogram: Monogram::of(&author),
+        author_card: CardTarget::new(place.0, message.author_id),
+        author,
         time: model.zone.format_in(message.created_at, model.lang()),
         text: text(model, message, &shown, place),
         body: shown.text.into_owned(),
@@ -135,6 +140,7 @@ fn text(model: &AppModel, message: &ChatMessage, shown: &Shown<'_>, place: Place
         return RichText::default();
     };
     let marks = Marks {
+        server: place.0,
         message: message.id,
         mentions: &message.mentions,
         shown,

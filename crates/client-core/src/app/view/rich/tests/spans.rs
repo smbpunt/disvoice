@@ -8,7 +8,7 @@ use super::*;
 fn member_look(style: Emphasis, mentioned: bool) -> Look {
     Look::Member {
         style,
-        user_id: member(0),
+        card: CardTarget::new(crate::servers::ServerId(1), member(0)),
         mentioned,
     }
 }
@@ -194,7 +194,7 @@ fn the_hundredth_span_is_drawn() {
     let members: Vec<UserId> = text
         .runs()
         .filter_map(|run| match run.look {
-            Look::Member { user_id, .. } => Some(user_id),
+            Look::Member { card, .. } => Some(card.user),
             Look::Text(_) | Look::Everyone(_) | Look::Code | Look::Link(_) | Look::Hidden(_) => {
                 None
             }

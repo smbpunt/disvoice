@@ -6,6 +6,7 @@ use disvoice_protocol::{ChannelFormatting, ChannelId};
 use super::super::home::live::busiest;
 use super::super::home::mentions::{mention_entries, shown};
 use super::super::home::{self, Activity, Summary};
+use super::super::intent::CardTarget;
 use super::super::model::bodies::excerpts::excerpt;
 use super::super::model::bodies::marked::marked;
 use super::super::model::replies::last_unread_notice;
@@ -77,7 +78,7 @@ fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> Hom
         server: slot.id,
         monogram: Monogram::of(&name),
         name,
-        online: WelcomeText::Online(state.users().len()).text(lang),
+        online: super::server::online(state, lang),
         unread: WelcomeText::Unread(activity.unread).text(lang),
         mentions: badge(activity.mentions()),
         voice: busiest(voice_rooms(state)).map(|((channel, room), count)| CardVoiceView {
@@ -127,6 +128,7 @@ fn mention_entry(
         let displayed = shown_of(state, message);
         MentionMessageView {
             author: message.author_nickname.to_string(),
+            author_card: CardTarget::new(slot.id, message.author_id),
             time: model.zone.format_in(message.created_at, lang),
             text: or_file(
                 parts(&excerpt(&source, formatting), &displayed),

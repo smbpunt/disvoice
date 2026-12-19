@@ -7,7 +7,7 @@ use disvoice_protocol::{MentionSet, MentionedUsers, MessageBody, Role, ServerMes
 use super::home::{busy, set_unread, unread};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};
 use crate::app::Monogram;
-use crate::app::intent::Intent;
+use crate::app::intent::{CardTarget, Intent};
 use crate::app::view::{ExcerptLook, ExcerptPart, MentionEntryView, MentionMessageView};
 use crate::servers::ServerId;
 
@@ -90,6 +90,7 @@ fn a_live_mention_shows_its_text_and_opens_its_channel() {
         entry.message,
         Some(MentionMessageView {
             author: "bob".to_owned(),
+            author_card: CardTarget::new(ServerId(2), user(BOB)),
             time: "27/11/2026 13:05".to_owned(),
             text: vec![ExcerptPart {
                 text: "@alice tu viens ?".to_owned(),

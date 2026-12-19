@@ -4,6 +4,7 @@
 use disvoice_protocol::{ChannelId, UserId};
 
 use super::{ParticipantView, ViewerView};
+use crate::app::intent::CardTarget;
 use crate::app::monogram::Monogram;
 
 /// Call view: the voice room one is in, its participants large
@@ -62,9 +63,11 @@ pub struct MembersView {
 /// Membre en ligne (F183).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberView {
-    /// Utilisateur.
+    /// User.
     pub user: UserId,
-    /// Pseudo.
+    /// Their card, opened by a click (F306).
+    pub card: CardTarget,
+    /// Nickname.
     pub name: String,
     /// Initials and tint of their avatar (F160).
     pub monogram: Monogram,

@@ -101,7 +101,7 @@ fn user_volume_is_kept_per_server() {
     let plan = harness.model.audio_plan(&harness.states).expect("plan");
     assert!(plan.settings.user_volumes.is_empty());
     // One's own card has no volume.
-    harness.intent(open_card(ME));
+    harness.intent(super::member_card::open_on(B, ME));
     let Some(ModalView::MemberCard(card)) = harness.view().modal else {
         panic!("fiche attendue");
     };

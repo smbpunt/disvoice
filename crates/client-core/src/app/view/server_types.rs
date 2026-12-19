@@ -32,7 +32,7 @@ pub struct ServerView {
     pub name: String,
     /// Initials and tint of the server tile (F160, F180).
     pub monogram: Monogram,
-    /// « {n} en ligne » (F180).
+    /// « {n} en ligne · {m} membres » (F180, F314).
     pub online: String,
     /// Reconnection in progress: the displayed state may be late.
     pub banner: Option<String>,

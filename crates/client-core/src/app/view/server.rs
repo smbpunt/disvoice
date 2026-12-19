@@ -51,11 +51,11 @@ impl AppModel {
             id: slot.id,
             monogram: Monogram::of(&name),
             name,
-            online: WelcomeText::Online(state.users().len()).text(lang),
+            online: online(state, lang),
             banner,
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
-            members: call::members(state, self.status_now(states), lang),
+            members: call::members(state, slot.id, self.status_now(states), lang),
             side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
             me,
@@ -103,10 +103,25 @@ impl AppModel {
             let shared = in_call
                 .filter(|(place, _)| *place == (slot.id, channel))
                 .map(|(_, shared)| shared.clone());
-            return CenterView::Call(Box::new(call::view(state, channel, shared, self.lang())));
+            return CenterView::Call(Box::new(call::view(
+                state,
+                (slot.id, channel),
+                shared,
+                self.lang(),
+            )));
         }
         chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {
             CenterView::Chat(Box::new(chat))
         })
     }
+}
+
+/// « {n} en ligne · {m} membres » (F169, F314): the online members I see,
+/// an Invisible one not among them (F286), then every member.
+pub(super) fn online(state: &ServerState, lang: Lang) -> String {
+    WelcomeText::Online {
+        online: state.users().len(),
+        members: state.member_count().get(),
+    }
+    .text(lang)
 }

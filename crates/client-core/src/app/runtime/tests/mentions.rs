@@ -171,7 +171,7 @@ async fn voice_moderation_is_done_from_the_app() {
         .await;
 
     // F108, F109: cut from his card; Bob is notified, everyone sees it.
-    alice.send(open_card(bob_id));
+    alice.send(open_card(&alice, bob_id));
     alice
         .wait("moderation menu", |view| moderation(view).is_some())
         .await;

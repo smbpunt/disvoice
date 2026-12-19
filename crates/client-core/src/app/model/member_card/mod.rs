@@ -15,10 +15,10 @@ use disvoice_protocol::{Profile, ProfileLink, UserId};
 use super::super::command::Command;
 use super::super::field_text::{Changes, FieldText};
 use super::super::focus::Form;
-use super::super::intent::{BanChoice, CardAnchor, MemberCardIntent};
+use super::super::intent::{BanChoice, CardAnchor, CardTarget, MemberCardIntent};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
-use super::AppModel;
+use super::{AppModel, Screen};
 use crate::i18n::{CardRemoval, Translated};
 use crate::servers::ServerId;
 use actions::CardRequest;
@@ -28,7 +28,7 @@ use rights::CardAction;
 /// The open card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MemberCard {
-    /// Server of the member, the one displayed at the opening.
+    /// Server of the member, where the click was (F308).
     pub(crate) server: ServerId,
     /// The member.
     pub(crate) user: UserId,
@@ -152,7 +152,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         match action {
-            MemberCardIntent::Open(user, anchor) => self.open_card(user, anchor, states),
+            MemberCardIntent::Open(target, anchor) => self.open_card(target, anchor, states),
             MemberCardIntent::Close => {
                 self.close_panel();
                 Vec::new()
@@ -218,22 +218,32 @@ impl AppModel {
         }
     }
 
-    /// Opens the card of a member of the displayed server, near the click,
-    /// in place of the open one, and asks for their profile (F306, F309):
-    /// online or not, the server knows them. A nickname being typed on
-    /// the open card keeps it.
+    /// Opens the card of a member, near the click, in place of the open
+    /// one, and asks for their profile (F306, F308, F309): the member
+    /// online or not, the server knows them. Their server must be on
+    /// screen, alone or through the home, and its link up (connected and
+    /// synchronized): stopped or reconnecting, nothing opens. A nickname
+    /// being typed on the open card keeps it. The "who reacted" tooltip
+    /// the click may come from closes: the card covers the pointer.
     fn open_card(
         &mut self,
-        user: UserId,
+        target: CardTarget,
         anchor: CardAnchor,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         if self.card().is_some_and(MemberCard::typing) {
             return Vec::new();
         }
-        let Some(server) = self.selected().filter(|id| states.state(*id).is_some()) else {
-            return Vec::new();
+        let CardTarget { server, user } = target;
+        let shown = match self.screen {
+            Screen::Server(displayed) => displayed == server,
+            Screen::Home => true,
+            Screen::Servers => false,
         };
+        if !shown || !self.connected(states).contains(&server) {
+            return Vec::new();
+        }
+        self.reacting.hide_tip();
         let ticket = self.revisions.next();
         self.panel = Some(Panel::MemberCard(Box::new(MemberCard {
             server,

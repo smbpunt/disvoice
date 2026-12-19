@@ -4,6 +4,7 @@
 //! search, or the text of the 5 limit); emoji button and proposed
 //! emojis of the composer.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use disvoice_protocol::{
@@ -11,7 +12,7 @@ use disvoice_protocol::{
 };
 
 use super::super::emoji::{EmojiCategory, symbol};
-use super::super::intent::{HoverSpot, Intent, PointerMove, ReactIntent};
+use super::super::intent::{CardTarget, HoverSpot, Intent, PointerMove, ReactIntent};
 use super::super::model::{AppModel, Slot};
 use super::super::reactions::{Answer, Picker, PickerTarget, Tip, TipKey};
 use super::{FieldView, SuggestionView, field_view};
@@ -60,6 +61,8 @@ pub struct ChipView {
 pub struct TipView {
     /// Nicknames, "Loading…" before the server's response, or the failure.
     pub text: String,
+    /// Each nickname of `text`, by its bytes, and the card it opens (F308).
+    pub people: Vec<(Range<usize>, CardTarget)>,
     /// "Remove" (F210); absent for a member.
     pub remove: Option<ActionView>,
     /// The cursor enters the tooltip: it stays open.
@@ -174,20 +177,28 @@ fn chip_view(
 
 fn tip_view(model: &AppModel, tip: &Tip, admin: bool) -> TipView {
     let lang = model.lang();
-    let text = match &tip.answer {
-        Answer::Asked { .. } => ReactionText::Loading.text(lang),
-        Answer::Failed => ReactionText::ReactorsFailed.text(lang),
+    let (text, people) = match &tip.answer {
+        Answer::Asked { .. } => (ReactionText::Loading.text(lang), Vec::new()),
+        Answer::Failed => (ReactionText::ReactorsFailed.text(lang), Vec::new()),
         Answer::Known(reactors) => {
-            let named = u32::try_from(reactors.names.len()).unwrap_or(u32::MAX);
-            ReactionText::Reactors {
-                names: reactors.names.clone(),
-                others: reactors.total.saturating_sub(named),
-            }
-            .text(lang)
+            let named = u32::try_from(reactors.people.len()).unwrap_or(u32::MAX);
+            let names: Vec<String> = reactors
+                .people
+                .iter()
+                .map(|person| person.nickname.to_string())
+                .collect();
+            let others = reactors.total.saturating_sub(named);
+            let (text, places) = ReactionText::reactors(&names, others, lang);
+            let cards = reactors
+                .people
+                .iter()
+                .map(|person| CardTarget::new(tip.key.server, person.user_id));
+            (text, places.into_iter().zip(cards).collect())
         }
     };
     TipView {
         text,
+        people,
         remove: admin.then(|| ActionView {
             label: ReactionText::Remove.text(lang),
             intent: Intent::React(ReactIntent::Clear(tip.key.message, tip.key.emoji)),

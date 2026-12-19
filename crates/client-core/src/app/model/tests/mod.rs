@@ -29,6 +29,9 @@ mod library;
 mod library_edit;
 mod member_card;
 mod member_card_admin;
+mod member_card_cross;
+mod member_card_home;
+mod member_card_places;
 mod member_card_steps;
 mod mention_excerpts;
 mod mention_spans;
@@ -104,7 +107,6 @@ use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
 use crate::connection::Welcome;
-
 use crate::fingerprint::Fingerprint;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
@@ -207,7 +209,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
             storage_alert: disvoice_protocol::StorageAlert::None,
-            member_count: disvoice_protocol::MemberCount::new(1).unwrap(),
+            member_count: disvoice_protocol::MemberCount::new(12).unwrap(),
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             shares: Vec::new(),
             name: ServerName::new(name).unwrap(),

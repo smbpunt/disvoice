@@ -227,7 +227,7 @@ impl AppModel {
         (users, total): (&[Reactor], ReactionCount),
     ) -> Vec<Command> {
         let reactors = Reactors {
-            names: users.iter().map(|user| user.nickname.to_string()).collect(),
+            people: users.to_vec(),
             total: total.0,
         };
         let key = TipKey::new(server, message, emoji);

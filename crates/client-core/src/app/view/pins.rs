@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{ChatMessage, PinState};
 
-use super::super::intent::Intent;
+use super::super::intent::{CardTarget, Intent};
 use super::super::model::AppModel;
 use super::super::model::pins::PinsPanel;
 use super::HistoryView;
@@ -50,6 +50,8 @@ pub enum PinsBody {
 pub struct PinItemView {
     /// Nickname of the author.
     pub author: String,
+    /// Card of the author, opened by their nickname (F308).
+    pub author_card: CardTarget,
     /// Date and time sent.
     pub time: String,
     /// Start of the text, spoilers hidden (F193).
@@ -115,6 +117,7 @@ fn item(
         // Its author renamed since the list was read: the current
         // nickname (F280).
         author: state.author_nickname(message).to_string(),
+        author_card: CardTarget::new(panel.place().0, message.author_id),
         time: model.zone.format_in(message.created_at, model.lang()),
         excerpt: or_file(
             panel

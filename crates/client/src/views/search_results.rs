@@ -136,8 +136,8 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
         .child(results)
 }
 
-/// A result: author, date, channel, excerpt; a click jumps to the message
-/// (F214).
+/// A result: its heading, channel, excerpt; a click outside the author
+/// jumps to the message (F214).
 fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
@@ -152,28 +152,7 @@ fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
         .rounded(t.radius.md)
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(t.space.md)
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(t.text.md)
-                        .font_weight(t.weight.medium)
-                        .text_color(t.color.text)
-                        .child(SharedString::from(item.author.clone())),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(t.text.xs)
-                        .text_color(t.color.muted)
-                        .child(SharedString::from(item.time.clone())),
-                ),
-        )
+        .child(heading(index, item, ctx))
         .child(
             div()
                 .truncate()
@@ -189,6 +168,35 @@ fn row(index: usize, item: &SearchItemView, ctx: &Ctx) -> impl IntoElement {
         )
         .on_mouse_down(MouseButton::Left, keep_focus)
         .on_click(ctx.intents.on_click(item.jump.clone()))
+}
+
+/// Author, whose card a click on them opens without jumping (F308), and
+/// date of a result.
+fn heading(index: usize, item: &SearchItemView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .min_w_0()
+        .child(
+            div()
+                .id(SharedString::from(format!("search-author-{index}")))
+                .truncate()
+                .text_size(t.text.md)
+                .font_weight(t.weight.medium)
+                .text_color(t.color.text)
+                .hover(|style| style.underline())
+                .on_click(ctx.intents.on_open_card(item.author_card))
+                .child(SharedString::from(item.author.clone())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .text_size(t.text.xs)
+                .text_color(t.color.muted)
+                .child(SharedString::from(item.time.clone())),
+        )
 }
 
 /// Failure of a page: its reason and "Réessayer".

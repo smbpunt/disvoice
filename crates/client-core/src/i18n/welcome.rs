@@ -56,8 +56,14 @@ pub(crate) enum WelcomeText {
     Talking(usize),
     /// Non-lus de l'accueil calme, qui n'a aucune mention (F171).
     CalmReading(u64),
-    /// Personnes connectées à un serveur (F169).
-    Online(usize),
+    /// "{n} online · {m} members" of a server (F169, F314): the
+    /// connected people I see, then the members.
+    Online {
+        /// Visible connected people.
+        online: usize,
+        /// Identities ever connected, banned ones included.
+        members: u64,
+    },
     /// Non-lus d'un serveur (F169).
     Unread(u64),
     /// « {salon} · {n} en vocal » (F169).

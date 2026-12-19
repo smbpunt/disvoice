@@ -1,4 +1,6 @@
-//! One message: author, date and time (F31), formatted text with its
+//! One message: the author's avatar (F300), author, date and time (F31),
+//! both opening the author's card on a left click (F308), formatted text
+//! with its
 //! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
 //! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
 //! marks (F219), quoted message line (F212, F213), its images and files
@@ -12,7 +14,7 @@ use disvoice_client_core::i18n::{ChatText, Lang};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Div, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    SharedString, Styled as _, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::attachments::{self, NearPictures, PictureCache};
@@ -21,6 +23,7 @@ use super::pins;
 use super::reactions;
 use super::replies;
 use super::rich_text;
+use super::widgets::avatar;
 use crate::intents::Intents;
 use crate::theme::Theme;
 
@@ -65,6 +68,30 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
                 .as_ref()
                 .map(|quote| replies::quote(message.id, quote, ctx)),
         )
+        .child(
+            div()
+                .flex()
+                .gap(t.space.lg)
+                .child(face(message, ctx))
+                .child(body(message, ctx)),
+        )
+        .child(message_actions::bar(message, ctx, group))
+        .children(
+            message
+                .menu
+                .as_deref()
+                .map(|menu| message_actions::menu(message.id, menu, ctx)),
+        )
+}
+
+/// Heading, text, images and files, reactions, beside the avatar.
+fn body(message: &MessageView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
         .child(heading(message, ctx))
         .child(
             div()
@@ -76,13 +103,17 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
         // formatting (F240, F246).
         .children(attachments::render(&message.attachments, ctx))
         .children(reactions::chips(message.id, &message.reactions, ctx))
-        .child(message_actions::bar(message, ctx, group))
-        .children(
-            message
-                .menu
-                .as_deref()
-                .map(|menu| message_actions::menu(message.id, menu, ctx)),
-        )
+}
+
+/// Avatar of the author, in initials (F300); a left click opens their
+/// card (F308), a right click stays the message's menu.
+fn face(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
+    let t = ctx.theme;
+    avatar(&message.author_monogram, t.size.avatar_md, t.text.sm, t)
+        .id(SharedString::from(format!("author-face-{}", message.id)))
+        .mt(t.space.hair)
+        .cursor_pointer()
+        .on_click(ctx.intents.on_open_card(message.author_card))
 }
 
 /// Background of the row: under the pointer, mentioning me (F115),
@@ -128,8 +159,12 @@ fn heading(message: &MessageView, ctx: &Painter<'_>) -> Div {
         .gap(t.space.md)
         .child(
             div()
+                .id(SharedString::from(format!("author-name-{}", message.id)))
                 .font_weight(t.weight.semibold)
                 .text_color(author)
+                .cursor_pointer()
+                .hover(|style| style.underline())
+                .on_click(ctx.intents.on_open_card(message.author_card))
                 .child(SharedString::from(message.author.clone())),
         )
         .child(small(SharedString::from(message.time.clone())))

@@ -6,6 +6,28 @@
 use disvoice_protocol::{ProfileLink, Role, UserId};
 
 use super::admin::BanChoice;
+use crate::servers::ServerId;
+
+/// Member a click opens the card of, on the server where they are shown
+/// (F308): given by the views, never put together by the interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CardTarget {
+    pub(crate) server: ServerId,
+    pub(crate) user: UserId,
+}
+
+impl CardTarget {
+    pub(crate) fn new(server: ServerId, user: UserId) -> Self {
+        Self { server, user }
+    }
+
+    /// Target on a server of no launch, for the interface's own tests,
+    /// which cannot name a server.
+    #[cfg(feature = "test-support")]
+    pub fn for_interface_tests(user: UserId) -> Self {
+        Self::new(ServerId(0), user)
+    }
+}
 
 /// Where a card is asked for: the click point and the size of the
 /// window, in whole points of the window, from its top left corner. The
@@ -34,9 +56,9 @@ impl CardAnchor {
 /// Action on the open card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemberCardIntent {
-    /// Click on a member of the displayed server: opens their card near
-    /// the click and closes the open one (F306).
-    Open(UserId, CardAnchor),
+    /// Click on a member, on the displayed server or on the home: opens
+    /// their card near the click and closes the open one (F306, F308).
+    Open(CardTarget, CardAnchor),
     /// The cross of the card.
     Close,
     /// Click on this link: the warning comes first (F295).
