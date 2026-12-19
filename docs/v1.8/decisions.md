@@ -503,6 +503,12 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T123, Dock avec un partage visible** : non corrigé, il faudrait un second chemin de réouverture ; essai T123.11.
 - **T123, premier plan** : le modèle part « en arrière-plan » et l'interface dit l'état réel à l'ouverture ; cacher la fenêtre le dit explicitement.
 - **T123 poussée après T122** : les deux tâches de l'étape 71 ont été poussées séparément, pour lancer T124 sans attendre.
+- **T124, colonne `conversations.written`** : ajoutée par la migration `0018` ; une conversation à deux déjà écrite reste ouverte à l'écriture malgré « Refuser les messages privés », une conversation restée vide ne le contourne pas.
+- **T124, gestionnaire au débannissement** : si le gestionnaire d'un groupe est banni quand un participant est débanni, le plus ancien participant non banni devient gestionnaire ; un gestionnaire débanni ne le redevient pas.
+- **T124, `typing` désactivé** : il répond `direct_messages_disabled` ou `groups_disabled`, comme toute autre requête de conversation.
+- **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
+- **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
+- **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
 - **T125, pages demandées d'office** : tant qu'une conversation non lue annoncée par `welcome` manque à la liste, le client demande la page suivante de lui-même ; il s'arrête à la dernière page.
 - **T125, groupes laissés de côté** : un groupe reçu est gardé dans l'état mais ni affiché ni compté dans les non-lus, jusqu'à T127.
 - **T125, participant hors ligne** : affiché comme un Invisible, le client ne sachant pas les distinguer.
