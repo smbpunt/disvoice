@@ -404,6 +404,7 @@ jobs:
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo build -p disvoice-client --locked
+          cargo build -p disvoice-client --examples --locked
 
       # Looks for the resources in the exe loaded as a plain data file:
       # icon group 1 (RT_GROUP_ICON = 14) and manifest 1 (RT_MANIFEST = 24).
