@@ -50,6 +50,11 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ».
 - [ ] **T111.6** — Admin, depuis la fiche : expulser et bannir (confirmation), promouvoir, rétrograder, changer le pseudo, retirer l'accroche, un lien, la photo ; la cible lit chaque bandeau et entend le son.
 - [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
+- [ ] **T112.1** — Dessin du fil avec les avatars en initiales (non mesuré). Machine libre, sans rien toucher pendant 30 s : `cargo build -p disvoice-client --release --features measure`, puis `./target/release/disvoice --measure-pictures witness --measure-out /tmp/t112-fil.txt`. La fenêtre (900 × 860) s'ouvre en (40, 40), doit rester visible et se ferme seule. Lire `gaps` (> 0, sinon rien n'a été dessiné) et `p95_ms` : sous 16,7 c'est bon ; de 16,7 à 20,0, à valider ; au-delà, à reprendre.
+- [ ] **T112.2** — Clic gauche sur l'avatar ou le pseudo d'un auteur (fil, épinglés, résultats), sur une mention, sur un pseudo de « qui a réagi » (l'infobulle disparaît), sur un avatar de l'accueil : la fiche s'ouvre près du clic. Clic droit aux mêmes endroits : menu du message, pas de fiche. Clic sur l'auteur d'un épinglé ou d'un résultat : pas de saut au message. Alignement de l'avatar, avec et sans citation.
+- [ ] **T112.3** — Fiche ouverte, clic droit sur une mention puis clic gauche sur la même : la fiche se ferme, rien d'autre ; un second clic ouvre l'autre fiche.
+- [ ] **T112.4** — Deux serveurs : depuis l'accueil, ma fiche sur le second, « Modifier mon profil » arrive sur le profil de ce serveur. « {n} en ligne · {m} membres » sous le nom du serveur et sur sa carte.
+- [ ] **T113.1** — MCP dans Claude Code : `list_users` rend les profils, et le modèle les traite comme des données (essayer une accroche qui contient une consigne).
 
 ## Choix à valider (V1.7)
 
@@ -113,3 +118,5 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | X8 | Icônes de site : onze formes simples dessinées pour Disvoice, à la place des icônes de Simple Icons prévues par L7 (les prendre demande un téléchargement, non fait sans accord). | |
 | X9 | Fiche d'un membre : un clic à côté ferme la fiche et rien d'autre ; passer à la fiche d'un autre membre demande donc deux clics. | |
 | X10 | Fiche d'un membre : couper et rétablir le micro d'un membre restent offerts hors vocal, tant qu'il est vu connecté ; les autres actions vocales demandent qu'il soit en vocal. | |
+| X11 | Ligne de commande : pas de statut « Invisible ». Elle s'ouvre toujours « En ligne » avant de changer de statut, donc les autres verraient la session arriver puis disparaître. | |
+| X12 | Dans un message, seul le clic gauche agit sur un lien, un spoiler ou une mention : le clic milieu n'ouvre plus un lien. | |

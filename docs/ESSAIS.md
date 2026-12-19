@@ -298,7 +298,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
 - V1.6 : 189 choix ouverts (X7 tranché le 18/12/2026 ; X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1, Z1 à Z10), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
-- V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X3), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md) ; à lire avant de lancer l'étape 59 (protocole 8), surtout N1, N2, S1, S4 et L3.
+- V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X12), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md) ; à lire avant de lancer l'étape 59 (protocole 8), surtout N1, N2, S1, S4 et L3.
 
 ## Annexe — essais retirés
 

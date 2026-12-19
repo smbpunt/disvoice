@@ -171,18 +171,7 @@ T110 et T111 sont faites : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 65 — Fiche de partout, MCP (2 agents)
 
-- [ ] **T112** — Client : fiche ouverte de partout, avatar du fil, nombre de membres. F300 (fil), F308, F314 (affichage), F169 et F183 étendues.
-  - **Fichiers** : `crates/client-core/` : `app/model/member_card.rs`, `app/view/` (`chat.rs`, `server.rs`, `home_busy.rs`, accueil), `app/intent.rs`, `i18n/welcome.rs` ; `crates/client/src/views/` : `message.rs`, `rich_text.rs`, `pins.rs`, `search_results.rs`, `reactions.rs`, `call.rs`, `call_share.rs`, `home_calm.rs`, `home_cards.rs`.
-  - **Contenu** : ouverture de la fiche depuis chaque endroit de F308 qui ne l'ouvre pas encore (auteur dans le fil, les épinglés et les résultats ; mention ; qui a réagi ; vue d'appel et partage regardé ; accueil, avec le serveur de l'entrée) ; avatar de l'auteur dans le fil, en initiales, selon la piste retenue par T100 ; « {n} en ligne · {m} membres » sous le nom du serveur et sur sa carte.
-  - **Tests** : modèle : fiche ouverte depuis chaque endroit de F308, sur le bon membre et le bon serveur ; auteur hors ligne ; mention d'un membre hors ligne ; `@tous` n'ouvre rien ; plage hors de `mentions` : ouvre la fiche aussi ; nombre de membres au `welcome` et après `member_count_changed` ; « 1 en ligne · 1 membre ». Mesure du fil avec avatars en initiales : intervalle p95 entre deux dessins < 16,7 ms (dépassé de moins de 20 % : noté « à valider par Bastien » ; au-delà, BLOQUÉE) ; la mémoire des photos se mesure en T114.
-  - **Refusé si** : une seconde façon d'ouvrir une fiche ; un clic sur l'auteur qui casse le menu du message (clic droit).
-  - **Dépend de** : T100, T107, T111.
-- [ ] **T113** — MCP, bot, ligne de commande. F313, F280 et F281 (bot).
-  - **Fichiers** : `crates/client-core/src/admin_tools/`, `crates/mcp/`, `crates/bot/`, `crates/client-cli/` ; `docs/MCP.md`, `docs/BOT.md`.
-  - **Contenu** : `list_users` : un `fetch_profile` par connecté visible, l'un après l'autre, et ses champs dans la réponse ; `[profile]` lu et réglé par les outils de configuration existants ; le bot lit le texte affiché des messages (fonction de T107) et le pseudo actuel de l'auteur ; la ligne de commande affiche le statut des connectés et sait envoyer `set_nickname` et `set_status`. Aucun outil ne modifie un profil.
-  - **Tests** : `list_users` avec 4 connectés dont un Invisible (absent), un avec photo et un sans ; `[profile]` désactivé par `apply_config` sans `allow_deletions` ; membre refusé ; bot : message qui mentionne un membre renommé, lu avec le nouveau pseudo.
-  - **Refusé si** : un outil qui écrit dans un profil ; le transport de fichiers activé dans le MCP ou le bot.
-  - **Dépend de** : T106, T107, T108.
+T112 et T113 sont faites : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 66 — Photos partout
 

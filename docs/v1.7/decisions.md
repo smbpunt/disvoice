@@ -287,3 +287,26 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - La fiche reste ouverte quand le membre se déconnecte (« Hors ligne », volume gardé) et se ferme à l'arrêt de son serveur.
 - « Membre depuis » : `%d/%m/%Y` en français, `%B %-d, %Y` en anglais.
 - Icônes de site : formes dessinées pour Disvoice, à la place de Simple Icons (choix X8).
+
+### T112 — fiche de partout
+
+- L'ouverture d'une fiche porte le serveur : `CardTarget { server, user }`, construit seulement par les vues de `client-core`. Le modèle n'ouvre que pour un serveur en ligne (connecté et synchronisé) qui est affiché, ou depuis l'accueil. Une fiche déjà ouverte suit T111 quand son serveur tombe.
+- « Modifier mon profil » ouvre l'onglet « Profil » sur le serveur de la fiche, sinon sur le premier serveur connecté.
+- Ouvrir une fiche ferme l'infobulle « qui a réagi » ; sa réponse est gardée.
+- Avatar de l'auteur sur chaque message, en initiales, 36 px, par `widgets::avatar` (piste de T100, replis 1 et 2). Les initiales sont calculées une fois dans la vue.
+- Dans un texte, seul le bouton gauche clique (liens, spoilers, mentions, « qui a réagi ») : le bouton du dernier relâchement est noté en capture, sans arrêter l'événement, et le clic est ignoré s'il n'est pas gauche. Le clic milieu n'ouvre donc plus un lien (choix X12). Cas résiduel, propre à GPUI : un appui sur une mention relâché hors du texte garde le point d'appui jusqu'au relâchement suivant dans ce texte.
+- La place de chaque pseudo de « qui a réagi » est donnée par le catalogue avec le texte, jamais cherchée dans le texte.
+- `ServerState::member_count` vient de `welcome`, puis de `member_count_changed`. « En ligne » compte la liste reçue ; je m'y compte même Invisible.
+- Fonctionnalité `test-support` de `client-core`, activée par les seules dev-dependencies de `disvoice-client` (`CardTarget::for_interface_tests`) ; absente des binaires livrés (resolver 3).
+
+### T113 — MCP, bot, ligne de commande
+
+- `list_users` retire un connecté dont le profil revient sans statut (parti ou devenu Invisible entre la liste et sa fiche). Un profil non lu fait refuser toute la liste, et le message nomme le membre : pas de liste partielle présentée comme entière.
+- La réponse de `fetch_profile` est appariée par `request_id` (`ServerManager::ask`), attente bornée à 15 s.
+- `list_users` dit en tête quelles parties du profil sont désactivées et marque les champs concernés (un admin les lit quand même). Date d'arrivée en « jj/mm/aaaa (UTC) », photo « oui » ou « non », sans identifiant.
+- Texte de membre lu par un modèle : accroche, pseudo et identifiant de lien passent par `quoted()` (caractères invisibles retirés, dont U+2060–206F, U+17B4–17B5, U+2800, U+1D173–1D17A et les caractères « tag » ; U+3000 devient une espace ; sosies des guillemets remplacés ; entre « »).
+- Bot : la conversation garde les messages entiers et les relit à chaque tour. Auteur et pseudo de chaque mention sont lus entre « » (`ServerState::shown_text_marked`, qui ne change pas le texte affiché de T107). Chaque `nickname_changed` est appliqué aux messages gardés, pour survivre à une reconnexion.
+- Limites connues du bot, écrites dans `docs/BOT.md` : un renommage survenu pendant une coupure lui reste inconnu ; un admin Invisible hors vocal n'est pas reconnu (le rôle se lit dans la liste des connectés).
+- Un tour du bot sans état du serveur est sauté, avec un avertissement dans le journal. Le code de confirmation se lit dans le texte affiché ; une mention commence par `@`, absent de l'alphabet du code.
+- Ligne de commande : pas de statut « Invisible » (choix X11) ; `chat history` et `chat listen` affichent le pseudo actuel et le texte affiché ; demandes bornées à 15 s.
+- `civil_date.rs` (`UtcDateTime`) dans `client-core` remplace les copies de la conversion de date ; une seule table des mots du statut (`admin_tools::status_text`).
