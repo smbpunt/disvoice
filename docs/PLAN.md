@@ -36,21 +36,25 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 18/12/2026
+## Reprise — état au 19/12/2026
 
-T74 à T92 et T94 à T98 sont faites. Version `0.6.0-beta.4` dans `Cargo.toml`, **sans tag** (retours d'essais du 18/12/2026, étape 57 : T96 envoi de fichiers, T97 visionneuse, T98 miniature des GIF déposés) ; le dernier tag est `v0.6.0-beta.3`, sur `2e4f814`. Protocole 7, inchangé depuis `beta.3`. Plan de la version : [v1.6/plan.md](v1.6/plan.md) ; recette : [v1.6/recette.md](v1.6/recette.md). Les versions passées sont dans `docs/v1.x/plan.md`.
+**La V1.7 « Profil » est codée** : T99 à T115 sont faites (étapes 58 à 67), exigences F277 à F314, protocole 8. Version `0.7.0-beta.1` dans `Cargo.toml`, tag `v0.7.0-beta.1` posé sur le commit de recette (voir `git tag`). Recette : [v1.7/recette.md](v1.7/recette.md) ; ce qui a été fait, relu et vérifié, tâche par tâche : [v1.7/historique.md](v1.7/historique.md) ; choix : [v1.7/decisions.md](v1.7/decisions.md). Aucune tâche n'est en cours ; aucune version suivante n'est préparée. Les plans des versions passées sont dans `docs/v1.x/plan.md`.
 
-**V1.7 préparée le 18/12/2026, aucune tâche commencée** : exigences F277 à F314, protocole 8 décrit, tâches T99 à T115 (étapes 58 à 67) dans la section [V1.7](#v17) plus bas. Prochaine étape : 58 (prototypes T99 et T100, deux agents). Les choix de cadrage de la V1.7 sont à valider par Bastien : [v1.7/decisions.md](v1.7/decisions.md), repris dans [v1.7/essais.md](v1.7/essais.md#choix-à-valider-v17). Le code est toujours en `0.6.0-beta.4`, protocole 7.
+**Vérifié** : `cargo fmt`, les trois `clippy`, `cargo test --workspace` (3 200 réussis, 1 ignoré) sur `main` ; chaque test cité par la recette existe sous son nom ; image Docker de 20,7 Mo.
 
-**Tags posés** : `v0.6.0-beta.1` sur `191037c` (release incomplète : ni `.dmg` universel ni release GitHub) et `v0.6.0-beta.2` sur `bb1dbd4` (`beta.1` + test et workflow Release corrigés ; release complète : image du serveur `amd64` et `arm64`, `.dmg` universel, `.zip` Windows). `v0.6.0-beta.3` sur `2e4f814` : release complète (image du serveur `amd64` et `arm64`, `.dmg` universel, `.zip` Windows) ; la mémoire des GIF animés n'y est pas mesurée (T93).
+**Non vérifié** : rien de la V1.7 n'a été vu à l'écran ni entendu, et rien n'a tourné sous Windows hors CI. Le dessin avec les avatars n'est pas mesuré (T100 reste ouverte jusqu'à l'essai T114.1) ; la lecture de l'inactivité n'a été mesurée qu'au prototype.
 
-**Retours d'essais du 15/12/2026** : [v1.6/spec.md § 8](v1.6/spec.md#8-retours-dessais-du-15122026) (R1 à R11), tâches T89 à T95 dans [v1.6/plan.md](v1.6/plan.md#étape-56--retours-dessais-du-15122026). Reste **T93** (mesure de la mémoire des GIF animés par défaut, R8) : lancée à part, par son propre `/goal`, machine libre ; sa ligne de la recette est à compléter.
+**Tests instables connus**, à reprendre : `software_delay_of_the_voice_chain_stays_under_80_ms` (échoue sous charge, passe seul) ; `media::tests::chain::a_viewer_switches_from_one_share_to_another` (un échec sur la CI Linux le 19/12/2026 : une image de l'ancien partage reçue après le changement ; code du partage non touché par la V1.7 ; à établir : test sensible à l'ordonnancement ou vrai défaut).
+
+**Tags plus anciens** : `v0.6.0-beta.3` sur `2e4f814` (release complète). `0.6.0-beta.4` n'a jamais eu de tag. **T93** (mémoire des GIF animés, R8 de la V1.6) reste à lancer à part, machine libre.
 
 **Reste à Bastien** :
 
-- la suite de la séance d'essais à la main, sur `0.6.0-beta.4` construite depuis `main` : [ESSAIS.md](ESSAIS.md), en commençant par T96.1 (dire si le serveur du 18/12 tournait sous Docker), T97 et T98, puis le reste de la section V1.6. Rien de la V1.6 n'a été vu à l'écran par un humain, et rien n'a tourné sous Windows ;
-- les « Choix à valider (V1.6) » : [v1.6/essais.md](v1.6/essais.md#choix-à-valider-v16), qui renvoie à [v1.6/decisions.md](v1.6/decisions.md) ; d'abord Z1 (serveur du 18/12 sous Docker ou non), puis X6 (protocole 7) et X8 (redessin deux fois par seconde du curseur) ; X7 est tranché (T98), puis les deux points sur la banque de GIF (X1, X2) ;
-- les choix à valider des versions précédentes ([ESSAIS.md](ESSAIS.md), « Choix à valider »).
+- la séance d'essais à la main de la V1.7, dans l'ordre de [v1.7/essais.md](v1.7/essais.md) (60 essais : d'abord les mesures machine libre T114.1, T112.1 et T100.3, puis un client, deux clients, la fiche, l'admin, l'absence automatique, le MCP, Windows) ; la liste de tout ce qui reste, toutes versions confondues, est dans [ESSAIS.md](ESSAIS.md) ;
+- les « Choix à valider (V1.7) » : [v1.7/essais.md](v1.7/essais.md#choix-à-valider-v17) : X1 à X3 sont validés (18/12/2026), X4 à X14 attendent, ainsi que les 46 choix de cadrage ;
+- à éclaircir : [v1.7/decisions.md](v1.7/decisions.md) (T108) dit que `[profile] photos = false` du fichier ne s'applique qu'au premier démarrage, alors que F312 demande l'application à chaud ; les tests la montrent par `apply_config`, l'essai T108.3 dira ce qu'il en est pour le fichier ;
+- les icônes de site sont dessinées à la main (X8) : les remplacer par celles de Simple Icons demande son accord pour le téléchargement ;
+- la suite des essais de la V1.6 et les choix à valider des versions précédentes ([ESSAIS.md](ESSAIS.md)).
 
 **Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
@@ -60,7 +64,8 @@ T74 à T92 et T94 à T98 sont faites. Version `0.6.0-beta.4` dans `Cargo.toml`, 
 - un worktree d'agent part de `origin/main`, pas du `main` local : pousser `main` avant de lancer un agent ;
 - la CI ne se lance pas pour un push qui ne touche que `docs/` ou des `.md` (`paths-ignore` de `ci.yml`) : la CI à lire est alors celle du dernier commit de code ;
 - le code Windows de `crates/platform` et de `crates/client` ne se compile pas sur le Mac : seule la CI le vérifie ;
-- aucune mesure du client ne peut tourner pendant que Bastien utilise la machine (fenêtre recouverte non dessinée).
+- aucune mesure du client ne peut tourner pendant que Bastien utilise la machine (fenêtre recouverte non dessinée) ;
+- le serveur n'attend pas la fin des sessions à l'arrêt : un test ne doit rien affirmer sur le disque juste après `shutdown()`.
 
 ## V1.7
 
@@ -179,12 +184,7 @@ T114 est faite : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 67 — Recette
 
-- [ ] **T115** — Recette V1.7 et version `0.7.0-beta.1`. F277 à F314 et exigences étendues.
-  - **Fichiers** : `docs/v1.7/recette.md` (nouveau), `docs/RECETTE.md`, `docs/v1.7/essais.md`, `docs/ESSAIS.md`, `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `docs/PLAN.md`, `Cargo.toml`, `Cargo.lock`, `README.md` ; corrections des écarts trouvés.
-  - **Contenu** : tableau exigence → test pour F277 à F314 et les exigences étendues ; cibles non fonctionnelles de la V1.7 mesurées ou notées non mesurées ; taille de l'image Docker ; liste des essais à la main rangée dans l'ordre d'une séance ; version `0.7.0-beta.1`. Pas de tag : il est posé par Bastien.
-  - **Tests** : chaque test cité existe sous ce nom (vérifié par recherche) ; `cargo test --workspace` et les trois `clippy` de « À savoir pour la suite ».
-  - **Refusé si** : une exigence sans test ni essai à la main nommé ; un essai déclaré fait.
-  - **Dépend de** : T99 à T114.
+T115 est faite : [v1.7/historique.md](v1.7/historique.md).
 
 ## Boucle de travail
 

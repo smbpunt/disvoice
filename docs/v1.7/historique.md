@@ -189,3 +189,17 @@ La préparation du 18/12/2026 (exigences F277 à F314, protocole 8 décrit, plan
   - **Mesuré sans fenêtre** (release, Apple Silicon) : 50 photos de 256 px : 3 431 Kio encodés, 1 012 Kio décodés à 72 px, décodage médian 0,6 ms ; 2 000 messages chargés et 501 connectés : un passage du calcul prend 44 µs en médiane quand les lignes dessinées changent, 0,4 µs sinon ; 239 photos de 70 Kio tiennent dans le budget.
   - **Non vérifié** : le dessin (p95 entre deux images, pic et retour de mémoire) demande une fenêtre visible : essai T114.1 ; rien n'a été vu à l'écran (essais T114.2 à T114.11). T100 reste ouverte tant que T114.1 n'est pas fait.
   - **Écart** : nombreux fichiers touchés hors de la liste de la fiche (téléchargement dans le moteur, matchs exhaustifs, découpages pour rester sous 400 lignes).
+
+### Étape 67 — Recette
+
+- [x] **T115** — Recette V1.7 et version `0.7.0-beta.1`. F277 à F314 et exigences étendues.
+  - **Fichiers** : `docs/v1.7/recette.md` (nouveau), `docs/RECETTE.md`, `docs/v1.7/essais.md`, `docs/ESSAIS.md`, `docs/PROTOCOL.md` (section « prévu » fondue dans le corps), `docs/PLAN.md`, `Cargo.toml`, `Cargo.lock`, `README.md` ; corrections des écarts trouvés.
+  - **Contenu** : tableau exigence → test pour F277 à F314 et les exigences étendues ; cibles non fonctionnelles de la V1.7 mesurées ou notées non mesurées ; taille de l'image Docker ; liste des essais à la main rangée dans l'ordre d'une séance ; version `0.7.0-beta.1`. Pas de tag : il est posé par Bastien.
+  - **Tests** : chaque test cité existe sous ce nom (vérifié par recherche) ; `cargo test --workspace` et les trois `clippy` de « À savoir pour la suite ».
+  - **Refusé si** : une exigence sans test ni essai à la main nommé ; un essai déclaré fait.
+  - **Dépend de** : T99 à T114.
+  - **Fait le 19/12/2026** : [recette.md](recette.md) (F277 à F314, 14 lignes d'exigences étendues, messages du protocole 8) ; essais rangés dans l'ordre d'une séance, deux ajoutés (T115.1, T115.2) ; section « prévu » de `PROTOCOL.md` fondue dans le corps et corrigée d'après le code ; version `0.7.0-beta.1` ; `README.md` ; test `no_tool_writes_a_profile` ajouté (F313).
+  - **Vérification** par le chef d'orchestre : `cargo fmt --all --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 200 réussis, 0 échec, 1 ignoré ; par une recherche indépendante, les 38 exigences ont leur ligne et les 340 noms de tests cités existent ; 58 essais avant, 60 après, aucun perdu, aucun coché ; `Cargo.lock` : seuls les neuf crates du projet changent.
+  - **Mesuré** : image Docker de 20 687 145 octets (`linux/arm64`).
+  - **Non vérifié** : aucun essai à la main n'est fait ; dessin avec avatars et mémoire des photos dans le vrai client non mesurés.
+  - **Écart** : le tag `v0.7.0-beta.1` est posé par le chef d'orchestre, à la demande de Bastien, et non par lui comme le disait la fiche. Avant la recette, un test de serveur instable a été corrigé (`a_restart_keeps_the_pictures` affirmait l'état du disque juste après l'arrêt).
