@@ -88,9 +88,10 @@ async fn three_clients_create_a_group_read_it_and_leave_it() {
         .collect();
     let bob = app(dirs[1].path()).await;
     let carl = app(dirs[2].path()).await;
+    // Bob registers first: the group is named in the order of the accounts.
     add_server(&bob, port, "bob");
-    add_server(&carl, port, "carl");
     connected(&bob, &[]).await;
+    add_server(&carl, port, "carl");
     connected(&carl, &[]).await;
     let alice = app(dirs[0].path()).await;
     add_server(&alice, port, "alice");
