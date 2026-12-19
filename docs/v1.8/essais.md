@@ -4,7 +4,7 @@ Partie V1.8 de [ESSAIS.md](../ESSAIS.md).
 
 ## 13. V1.8
 
-Rien à essayer pour l'instant : aucune tâche de la V1.8 n'est livrée. Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T134 les range dans l'ordre d'une séance.
+Aucune tâche du client de la V1.8 n'est encore livrée ; T116.6 et T116.7 se font avec l'exemple du prototype (branche `proto/v1.8`). Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T134 les range dans l'ordre d'une séance.
 
 Essais déjà connus, qu'aucun agent ne peut faire :
 
@@ -13,6 +13,10 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T116.3** — Windows : les deux mêmes essais (zone de notification, barre des tâches), sur un second écran aussi.
 - [ ] **T116.4** — macOS et Windows : la pastille de l'icône du Dock ou de la barre des tâches montre un nombre, « 99+ », un point, puis rien.
 - [ ] **T116.5** — macOS et Windows : « Lancer Disvoice au démarrage de la session » coché, fermer puis rouvrir la session : le client démarre ; avec « Démarrer réduit » : icône seule. Retirer le lancement dans les réglages du système : la case se décoche.
+- [ ] **T116.6** — Windows, exemple du prototype : `cargo run -p disvoice-client --example tray_probe` sur la branche `proto/v1.8`, machine libre ; relever (a) à (d) comme sous macOS ((d) sans relecture : regarder la pastille de la barre des tâches pendant la mesure). Pendant les 60 s de (c), un clic sur l'icône écrit « icon: click », un clic droit « icon: menu ». Refaire avec `-- --minimize` (repli : fenêtre réduite) et comparer ; si la fenêtre cachée ne revient pas à sa place ou pas devant, choisir le repli. Puis `-- --login-item` : les trois appels réussissent et l'état suit (valeur `DisvoiceTrayProbe` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` absente à la fin).
+- [ ] **T116.7** — macOS : `crates/client/examples/tray_probe/bundle.sh` puis `target/tray_probe/TrayProbe.app/Contents/MacOS/tray_probe --login-item` : noter si le système affiche une notification « élément de connexion ajouté » et si « TrayProbe » apparaît un instant dans Réglages > Général > Ouverture ; à la fin, il n'y figure plus.
+- [ ] **T116.8** — Windows : redémarrer l'Explorateur (Gestionnaire des tâches) client caché : l'icône revient dans la zone de notification.
+- [ ] **T116.9** — Windows : fenêtre cachée, la pastille des non-lus est visible sur l'icône de la zone de notification (le bouton de la barre des tâches n'existe plus).
 - [ ] **T118.1** — macOS : au premier lancement, le système demande l'autorisation de notifier ; refusée, l'onglet « Notifications » le dit et ouvre les réglages du système.
 - [ ] **T118.2** — macOS et Windows : une notification s'affiche pour un message privé, fenêtre cachée ; un clic ramène la fenêtre sur la conversation.
 - [ ] **T118.3** — macOS et Windows : mode « Concentration » ou « Ne pas déranger » du système : rien ne s'affiche, et le client ne plante pas.

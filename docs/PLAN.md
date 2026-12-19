@@ -155,13 +155,13 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v
 
 ### Étape 68 — Prototypes (2 agents)
 
-- [ ] **T116** — Prototype : icône, fenêtre cachée, pastille, démarrage. Prépare F350 à F356.
+- [x] **T116** — Prototype : icône, fenêtre cachée, pastille, démarrage. Prépare F350 à F356.
   - **Fichiers** : `crates/client/examples/tray_probe/` (branche `proto/v1.8`) ; `docs/v1.8/decisions.md` (mesures), `docs/v1.8/essais.md`.
   - **Contenu** : l'exemple et les cinq mesures du tableau des prototypes ; la version Windows du même exemple ; la liste des dépendances réellement nécessaires et de leurs features.
   - **Tests** : aucun test gardé ; les mesures et la commande qui les donne sont écrites dans `decisions.md`.
   - **Refusé si** : une mesure sans sa commande ; un clic simulé ; un critère déclaré atteint sans chiffre ; un repli choisi sans le noter « à valider par Bastien ».
   - **Dépend de** : rien.
-- [ ] **T117** — Prototype : coût des messages privés. Prépare F323, F324, F368 et les cibles non fonctionnelles.
+- [x] **T117** — Prototype : coût des messages privés. Prépare F323, F324, F368 et les cibles non fonctionnelles.
   - **Fichiers** : `crates/server/examples/direct_probe/` (branche `proto/v1.8`) ; `docs/v1.8/decisions.md`.
   - **Contenu** : le schéma prévu pour `0017`, la base générée et les cinq mesures du tableau ; le plan de chaque requête (`EXPLAIN QUERY PLAN`) ; les index retenus.
   - **Tests** : aucun test gardé ; mesures, commande et taille de la base dans `decisions.md`.

@@ -133,7 +133,286 @@ Côté serveur : aucune.
 
 ## V1.8 — mesures des prototypes
 
-À remplir par T116, T117 et T118.
+**T116 — icône, fenêtre cachée, pastille, démarrage (19/12/2026, Apple M3 Pro, macOS 27.2.1, `crates/client/examples/tray_probe/`, build `dev`).** Machine libre pendant les mesures (inactivité lue par `ioreg` : 964 s avant le premier lancement, 1 135 s après le dernier). Deux lancements de `cargo run -p disvoice-client --example tray_probe` (15 h 39 et 15 h 41), environ 75 s chacun dont 60 s fenêtre cachée ; fenêtre de 480 × 240 au centre de l'écran principal. Aucun clic ni frappe simulés : la fermeture passe par le message que la croix envoie elle-même (`windowShouldClose:` au délégué de la fenêtre, celui de GPUI, qui appelle `on_window_should_close`), la réouverture par la fonction que le clic de l'icône et celui du Dock appelleront (`cx.activate(true)` puis `makeKeyAndOrderFront`).
+
+- **(a)** `NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength)`, image changée 100 fois (quatre symboles système en image modèle, une par tour de boucle, 10 ms entre deux) : création 23,4 et 24,0 ms (première image comprise), changement p50 0,21 et 0,18 ms, **p99 0,33 et 0,29 ms**, max 0,40 ms, 0 échec, `isVisible` vrai. Menu de 8 entrées et 2 séparateurs construit en 4,6 ms. Critère « moins de 50 ms au p99 » : **atteint**.
+- **(b)** 20 cycles : croix (`on_window_should_close` rend `false` et cache par `orderOut` au tour suivant de la boucle, hors de l'emprunt de l'appli par GPUI), 150 ms cachée, réouverture. Cachée en p50 4,1 et 3,9 ms, p99 7,9 et 4,6 ms. Réouverture jusqu'à la première image dessinée par GPUI : p50 10,6 ms, **p99 97 et 70 ms** (le premier cycle). Cadre et écran relus identiques au point près **20 fois sur 20** aux deux lancements (cadre `(516, 339, 480, 272)` titre compris, écran `(0, 0, 1512, 982)`), fenêtre toujours ouverte 20 sur 20. Critère « moins de 500 ms, cadre identique, 20 sur 20, sans quitter » : **atteint**. Un seul écran branché : le second écran reste à l'essai T116.3 (et T116.2 sous macOS).
+- **(c)** Processus vivant fenêtre cachée 60 s (`getrusage`, utilisateur et système, icône présente) : 2 et 3 ms de processeur, **0,004 et 0,006 % d'un cœur**, 0 image dessinée pendant ce temps (GPUI arrête son `CVDisplayLink` quand la fenêtre n'est plus visible). Critère « moins de 1 % » : **atteint**, sans le repli « le client cesse de dessiner ». Mesure de l'exemple seul (ni réseau ni audio) : le vrai client se mesure à la recette.
+- **(d)** `NSApp.dockTile().setBadgeLabel(..)` puis `badgeLabel()` : « 3 », « 99+ », « • », rien, **relus tels qu'écrits aux deux lancements**, 0,17 à 0,23 ms par écriture. Critère : **atteint**. L'affichage dans le Dock reste à l'essai T116.4.
+- **(e)** `crates/client/examples/tray_probe/bundle.sh` (paquet `TrayProbe.app`, identifiant `io.github.smbpunt.disvoice.trayprobe`, signature ad hoc vérifiée par `codesign --verify --strict`), puis `target/tray_probe/TrayProbe.app/Contents/MacOS/tray_probe --login-item` : état avant `NotFound`, `registerAndReturnError` **réussi en 70 ms, état `Enabled`**, `unregisterAndReturnError` **réussi en 30 ms, état `NotRegistered`**. Critère « les trois appels réussissent et l'état lu suit » : **atteint**. État final de la machine : non inscrit. Hors paquet (`cargo run … -- --login-item`) : `mainBundle` sans identifiant, état `NotFound`, inscription non tentée. Une éventuelle notification du système « élément de connexion ajouté » n'a été ni vue ni touchée (essai T116.7).
+- **Windows** : `crates/client/examples/tray_probe/windows.rs` écrit (`Shell_NotifyIconW` version 4 avec une fenêtre cachée à soi, `ShowWindow(SW_HIDE)` ou `SW_MINIMIZE` avec `--minimize`, `ITaskbarList3::SetOverlayIcon`, valeur `DisvoiceTrayProbe` de la clé `HKCU\…\CurrentVersion\Run`, `GetProcessTimes`). Vérifié ici par `cargo clippy --target x86_64-pc-windows-msvc -- -D warnings` sur une copie du fichier avec une fausse crate `gpui` (types et signatures de `windows` 0.62.2, sans édition de liens). **Pas encore compilé par la CI** : le job `client-windows` ne construit que le binaire ; il faut y ajouter `cargo build -p disvoice-client --example tray_probe --locked`. Rien de mesuré sous Windows : tout passe par T116.6.
+
+**Pas de repli sous macOS** : le code direct (`objc2-app-kit`, `objc2-service-management`) tient les cinq critères ; `tray-icon` et `muda` ne sont pas ajoutées. **Sous Windows, aucun choix n'est fait** : T123 livre la fenêtre cachée (principal) et la fenêtre réduite (repli), derrière le même trait ; le choix se fait à l'essai T116.6, **à valider par Bastien**.
+
+Dépendances réellement nécessaires (dépendances de développement de `disvoice-client` pour l'exemple ; T123 les reportera dans `crates/platform`) :
+
+| Dépendance | Système | Features | Pour |
+| --- | --- | --- | --- |
+| `objc2-app-kit` `=0.3.2` (nouvelle) | macOS | sans `default` : `std`, `NSApplication`, `NSButton`, `NSControl`, `NSDockTile`, `NSImage`, `NSMenu`, `NSMenuItem`, `NSResponder`, `NSScreen`, `NSStatusBar`, `NSStatusBarButton`, `NSStatusItem`, `NSView`, `NSWindow`, `objc2-core-foundation` | icône, menu, fenêtre, pastille du Dock. Les features par défaut tirent tout AppKit : à éviter. `objc2-core-foundation` est indispensable pour `statusItemWithLength` et `NSVariableStatusItemLength` (`CGFloat`). |
+| `objc2-service-management` `=0.3.2` (nouvelle, ajoute `objc2-security` au `Cargo.lock` sans le compiler) | macOS | sans `default` : `std`, `SMAppService`, `objc2`, `objc2-foundation` | `SMAppService.mainApp` (macOS 13 et plus) |
+| `objc2-foundation` `=0.3.2` (déjà dans le `Cargo.lock`) | macOS | `std`, `NSBundle`, `NSError`, `NSGeometry`, `NSString`, `objc2-core-foundation` | chaînes, cadre, erreurs, identifiant du paquet |
+| `objc2` `=0.6.5`, `libc` `=0.2.191` (déjà épinglées par `crates/platform`) | macOS | — | `msg_send!` ; `getrusage` (mesure seulement) |
+| `raw-window-handle` `=0.6.2` (déjà tirée par GPUI) | les deux | — | `NSView` ou `HWND` d'une fenêtre GPUI |
+| `windows` `=0.62.2` (déjà épinglée) | Windows | `Win32_Foundation`, `Win32_Graphics_Gdi`, `Win32_System_Com`, `Win32_System_LibraryLoader`, `Win32_System_Registry`, `Win32_System_Threading`, `Win32_UI_Shell`, `Win32_UI_WindowsAndMessaging` | toutes déjà dans `crates/platform` ; aucune feature en plus |
+
+Consignes pour T123 (relevées dans GPUI 0.2.2) :
+
+- **Accès à `NSWindow` / `HWND`** : `raw_window_handle::HasWindowHandle::window_handle(window)` (à appeler sous cette forme : `Window` a aussi une méthode `window_handle()` qui rend un `AnyWindowHandle`), puis `RawWindowHandle::AppKit(h)` → `h.ns_view` → `NSView::window()` ; sous Windows `RawWindowHandle::Win32(h)` → `HWND(h.hwnd.get() as _)`.
+- **`on_window_should_close`** n'est appelé que par `windowShouldClose:` (la croix, `performClose:`) ou `WM_CLOSE` ; `cx.quit()` n'y passe pas. Il tourne pendant que GPUI emprunte l'appli : cacher dans un `cx.spawn(..)` (fait ici, 4 ms) plutôt que dans le rappel lui-même.
+- **`on_reopen`** est une méthode d'`Application` (à poser avant `run`), pas d'`App`. Sous macOS, GPUI ne l'appelle que si aucune fenêtre n'est visible (`applicationShouldHandleReopen:hasVisibleWindows:`), ce qui est le cas fenêtre cachée. **Sous Windows, GPUI garde le rappel sans jamais l'appeler** : le second lancement (instance unique de `crates/platform`) doit appeler la même fonction de réouverture que le clic de l'icône.
+- **Rien n'est dessiné fenêtre cachée** : GPUI arrête son `CVDisplayLink` sur `windowDidChangeOcclusionState` ; il faut `window.refresh()` après la réouverture pour la première image.
+- **`cx.activate(true)`** appelle en interne `activateIgnoringOtherApps:` (dépréciée en macOS 14) : passer par GPUI évite de l'appeler soi-même ; `NSApplication::activate` exige macOS 14 alors que le client vise 11.0.
+- **Clic et menu de l'icône (macOS)** : un `NSMenu` posé sur l'`NSStatusItem` prend le clic gauche, qui doit rouvrir la fenêtre (spec § 4). Il faut une action sur le bouton (`sendActionOn:` clic gauche et clic droit, classe Objective-C à soi par `define_class!`) et, au clic droit, `popUpMenuPositioningItem:atLocation:inView:` ; `popUpStatusItemMenu:` est dépréciée. Non mesuré : essai T116.1.
+- **Images de l'icône** : modèles (`setTemplate(true)`) pour suivre la barre des menus claire ou sombre ; les symboles système de l'exemple (macOS 11) tiennent la place des images du client.
+- **Windows** : la fenêtre de l'icône doit être une fenêtre de premier niveau cachée, pas `HWND_MESSAGE`, pour recevoir `TaskbarCreated` et rajouter l'icône après un redémarrage de l'Explorateur. Fenêtre cachée par `SW_HIDE`, **le bouton de la barre des tâches disparaît, et la pastille avec** : fenêtre cachée, seule l'icône de la zone de notification peut porter la pastille (icône dessinée, il n'y a pas d'API de texte). `SetOverlayIcon` ne prend qu'une icône (nombre à dessiner, `CreateIconIndirect`) et rien ne la relit ; elle n'agit qu'une fois le bouton créé (message `TaskbarButtonCreated`, que GPUI ne transmet pas).
+
+Le code Windows de l'exemple est compilé par la CI par la demande de fusion en brouillon [smbpunt/disvoice#5](https://github.com/smbpunt/disvoice/pull/5) (branche `proto/v1.8`, à ne pas fusionner), dont le job Windows construit aussi les exemples.
+
+**T117 — coût des messages privés (19/12/2026, Apple M3 Pro, 18 Go, macOS, SQLite 3.54.1 embarqué par `rusqlite` 0.43 `bundled`, `crates/server/examples/direct_probe/`, base de travail au commit `bc3d290`).**
+
+Commande : `cargo run --release -p disvoice-server --example direct_probe` (base dans un dossier temporaire, effacée à la fin ; `--dir <dossier>` la garde et la réutilise, `--only abcde` choisit les mesures). Une passe complète prend environ 6 minutes.
+
+**Charge** : machine partagée. Moyenne de charge de 12,3 au début de la passe complète (d'autres compilations tournaient), 2,9 lors de la reprise de (a) et (b). (a) et (b) ont été faussées par la charge dans la passe complète (b : p95 99 ms, max 820 ms) : les chiffres retenus sont ceux de la reprise (`--only ab`, moyenne de charge 2,9), cohérents avec deux autres passes (b : p95 17,3 ms et 35,8 ms sous charge 11).
+
+**Base** : schéma réel (migrations 0001 à 0016 lues dans `crates/server/migrations/`, mêmes pragmas que le serveur : WAL, `synchronous = NORMAL`, clés étrangères, `temp_store = MEMORY`) plus le schéma prévu pour 0017 ci-dessous. 2 000 membres ; 4 catégories, 20 canaux texte et 5 vocaux ; 100 000 conversations (dont 1 000 pour le membre mesuré : 900 à deux et 100 groupes de 3 à 10 ; les autres : 90 % à deux, 10 % de groupes), 245 266 participations ; 1 000 000 de messages privés et 1 000 000 de messages de canaux, mêlés dans le temps sur deux ans (30 % des messages privés dans les conversations du membre mesuré, concentrées sur les plus actives) ; index de recherche FTS5 rempli comme le serveur (`index_text`), mentions (3 % des messages de canaux, 1 % des privés), réponses (5 %), épinglés (0,02 %) ; 284 949 états de lecture. Le membre mesuré a 113 conversations masquées, 392 conversations avec des non-lus (35 % lues en partie, 5 % jamais lues) et 100 non-lus par canal. Base complète : **365,4 Mo** après `VACUUM` ; base « canaux seuls » (mêmes membres, canaux et 1 000 000 de messages de canaux, sans conversation) : **168,5 Mo**. Statistiques `ANALYZE` prises.
+
+| Mesure | Chiffre | Critère | Atteint |
+| --- | --- | --- | --- |
+| (a) Première page de la liste (50 lignes, dernier message, non-lus de chaque ligne, puis participants de chacune) | p50 3,03 ms, p95 3,06 ms, max 3,14 ms (200 répétitions) | < 50 ms au p95 | Oui |
+| (b) Non-lus des conversations à la connexion, 100 plus récentes | p50 15,6 ms, p95 18,5 ms, max 19,5 ms (200 répétitions) | < 50 ms au p95 | Oui |
+| (b′) Non-lus des canaux à la connexion, requête d'aujourd'hui | p50 2 499 ms, p95 2 627 ms (20 répétitions) ; 591 ms sur la base sans conversation | (même cible) | **Non**, voir « Écarts » |
+| (b″) Non-lus des canaux, requête menée par la disposition | p50 1,25 ms, p95 1,29 ms (200 répétitions) | | Oui |
+| (c) Lecture d'historique pendant une passe qui retire 199 959 messages privés, repli « lots de 100, pause de 5 ms » | p95 26,5 ms, p50 8,6 ms, max 190 ms (2 304 lectures) ; passe de 44,1 s | < 50 ms au p95 pendant toute la passe | Oui, après repli |
+| (d) Octets par message | canal 168 o, privé 197 o, rapport **1,168** | < 1,2 | Oui |
+| (e) Lecture de la disposition, 100 000 conversations | sans index partiel : p95 4,44 ms ; avec : p95 0,01 ms ; sans conversation : p95 0,01 ms | < 10 ms, comme sans conversation | Oui (index partiel retenu) |
+
+**(a) Liste des conversations.** Le tri des 887 conversations non masquées se fait dans un arbre temporaire (`USE TEMP B-TREE FOR ORDER BY`) : 3 ms, le repli (dernière activité recopiée par participant, index couvrant) est inutile.
+
+```
+CO-ROUTINE page
+  SEARCH cm USING PRIMARY KEY (user_id=?)
+  SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH r USING PRIMARY KEY (user_id=? AND channel_id=?) LEFT-JOIN
+  USE TEMP B-TREE FOR ORDER BY
+SCAN p
+SEARCH l USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 3
+  SEARCH messages USING COVERING INDEX messages_by_channel (channel_id=? AND id>?)
+SEARCH u USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH m USING INDEX messages_by_channel (channel_id=? AND id>?)
+```
+
+Participants d'une ligne :
+
+```
+SEARCH cm USING INDEX conversation_members_by_conversation (channel_id=?)
+SEARCH u USING INTEGER PRIMARY KEY (rowid=?)
+USE TEMP B-TREE FOR ORDER BY
+```
+
+**(b) Non-lus à la connexion.** Avec la borne de 100 conversations et la dernière activité dans `conversations`, le repli (compteur tenu par participant) est inutile. Le coût vient surtout du compte des conversations jamais lues (plusieurs milliers de messages pour les plus actives).
+
+```
+CO-ROUTINE unread
+  SEARCH cm USING PRIMARY KEY (user_id=?)
+  SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
+  SEARCH r USING PRIMARY KEY (user_id=? AND channel_id=?) LEFT-JOIN
+  SEARCH m EXISTS USING INDEX messages_by_channel (channel_id=? AND id>?)
+  USE TEMP B-TREE FOR ORDER BY
+SCAN u
+SEARCH m USING INDEX messages_by_channel (channel_id=? AND id>?)
+USE TEMP B-TREE FOR GROUP BY
+```
+
+Requête d'aujourd'hui pour les canaux (`ReadStateStore::unread_counts`) : elle parcourt tous les messages après le plancher du membre, conversations comprises, et rend 99 314 lignes (les non-lus de toutes les conversations du serveur, filtrées ensuite en Rust) :
+
+```
+SCAN m USING INDEX messages_by_channel_date
+BLOOM FILTER ON r (user_id=? AND channel_id=?)
+SEARCH r USING PRIMARY KEY (user_id=? AND channel_id=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH mm USING PRIMARY KEY (message_id=? AND user_id=?)
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH mm USING PRIMARY KEY (message_id=? AND user_id=?)
+CORRELATED SCALAR SUBQUERY 3
+  SEARCH q USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+Même calcul mené par les canaux de la disposition (retenu) :
+
+```
+SCAN c USING COVERING INDEX channels_in_layout
+SEARCH r USING PRIMARY KEY (user_id=? AND channel_id=?) LEFT-JOIN
+SEARCH m USING INDEX messages_by_channel (channel_id=? AND id>?)
+USE TEMP B-TREE FOR GROUP BY
+CORRELATED SCALAR SUBQUERY 1
+  SEARCH mm USING PRIMARY KEY (message_id=? AND user_id=?)
+CORRELATED SCALAR SUBQUERY 2
+  SEARCH mm USING PRIMARY KEY (message_id=? AND user_id=?)
+CORRELATED SCALAR SUBQUERY 3
+  SEARCH q USING INTEGER PRIMARY KEY (rowid=?)
+```
+
+**(c) Rétention.** Le serveur n'a qu'une connexion, sur un seul fil (`storage/database.rs`) : une lecture d'historique attend la fin du travail en cours. L'exemple reproduit ce fil (une file de travaux) ; une session lit une page de 50 messages (`MESSAGE_COLUMNS` tel quel) d'un canal ou d'une conversation toutes les 5 ms, et chaque lot fait ce que fait `cleanup::store::batch` : une page de candidats (`candidates_sql` avec la portée « conversations »), puis `DELETE FROM messages WHERE id = ?` message par message (cascades et déclencheur FTS compris), épinglés épargnés, une transaction par lot. 199 959 messages partent (41 épinglés restent).
+
+| Variante | Passe | Lots p95 / max | Lectures p50 / p95 / max |
+| --- | --- | --- | --- |
+| Aujourd'hui : toute la passe dans un seul `Database::call`, lots de 1 000 | 17,0 s | 95,6 / 873 ms | 17 010 ms (la lecture attend toute la passe) |
+| Un travail par lot, 1 000 | 17,1 s | 98,8 / 808 ms | 70,1 / 91,6 / 818 ms |
+| Seconde connexion (WAL), 1 000 (cas littéral du tableau, pas celui du serveur) | 17,2 s | 107,6 / 1 118 ms | 0,27 / 0,55 / 27,7 ms |
+| Repli : un travail par lot, 500, pause 5 ms | 23,8 s | 63,3 / 534 ms | 46,6 / 60,8 / 528 ms |
+| **Repli retenu : un travail par lot, 100, pause 5 ms** | **44,1 s** | 26,9 / 190 ms | 8,6 / **26,5** / 190 ms |
+| Essai : portée lue dans l'ordre des identifiants, 500 | 18,4 s | 51,8 / 508 ms | 34,7 / 46,5 / 502 ms |
+| Essai : portée dans l'ordre des identifiants, 100, sans pause | 21,7 s | 25,9 / 182 ms | 12,7 / 25,5 / 175 ms |
+
+Le maximum vient des premiers lots, sur des pages froides (la copie de la base n'est pas en cache) ; il décroît avec la taille du lot (≈ 0,8 ms par message froid, 0,08 ms chaud). La portée « dans l'ordre des identifiants » (bornes lues une fois, 80 ms, puis parcours par `rowid`) passe deux fois plus vite mais ajoute une requête de 80 ms d'un seul tenant et une seconde forme de `candidates_sql` : non retenue. Plan de la portée retenue (elle trie à chaque lot les vieux messages privés restants ; c'est le coût des lots de 100) :
+
+```
+CO-ROUTINE chosen
+  SCAN ch
+  SEARCH m USING COVERING INDEX messages_by_channel_date (channel_id=? AND created_at<?)
+  USE TEMP B-TREE FOR ORDER BY
+SCAN c
+SEARCH m USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH p USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+SEARCH a USING COVERING INDEX sqlite_autoindex_attachments_1 (message_id=?) LEFT-JOIN
+USE TEMP B-TREE FOR ORDER BY
+```
+
+Aucun index de rétention n'est nécessaire : `messages_by_channel_date` suffit, `0019` n'en ajoute pas. Les tables de messages à part (repli ultime) ne sont pas nécessaires.
+
+**(d) Poids.** Rapport 1,168 sous le seuil de 1,2, sans retirer d'index. Le surcoût (29 o par message privé) vient des lignes par conversation : `channels` 8,7 Mo (≈ 87 o par conversation, les colonnes de réglage du canal y sont écrites en entier), `conversation_members` 5,1 Mo, `read_states` 4,1 Mo, `conversations` 3,7 Mo, `conversation_members_by_conversation` 2,6 Mo, `conversations_by_pair` 1,2 Mo. Répartition de la base complète (`dbstat`) : `messages` 192,3 Mo, `messages_by_channel_date` 35,6, `message_words_data` 34,4, `messages_by_channel` 29,5, `message_words_docsize` 24,1, `messages_by_author` 21,7.
+
+**(e) Disposition.** Sans index, la lecture parcourt les 100 025 lignes de `channels` (`SCAN c`) : 4,4 ms, sous le critère mais 400 fois la lecture sans conversation. L'index partiel coûte une page et ramène la lecture à 0,01 ms ; il sert aussi aux non-lus des canaux (b″). **Retenu dans 0017.**
+
+```
+SCAN c USING INDEX channels_in_layout
+SEARCH k USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN
+USE TEMP B-TREE FOR ORDER BY
+```
+
+**Schéma et index retenus pour `0017`** (T120 le reprend tel quel) :
+
+```sql
+ALTER TABLE channels ADD COLUMN place TEXT NOT NULL DEFAULT 'layout'
+    CHECK (place IN ('layout', 'direct', 'group'));
+
+CREATE TABLE conversations (
+    channel_id     INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL CHECK (kind IN ('direct', 'group')),
+    name           TEXT CHECK (name IS NULL OR length(name) BETWEEN 1 AND 64),
+    manager_id     INTEGER REFERENCES users(id),
+    created_at     INTEGER NOT NULL,
+    last_activity  INTEGER NOT NULL,
+    low_user_id    INTEGER REFERENCES users(id),
+    high_user_id   INTEGER REFERENCES users(id),
+    CHECK ((kind = 'direct') = (low_user_id IS NOT NULL)
+       AND (kind = 'direct') = (high_user_id IS NOT NULL)),
+    CHECK (low_user_id < high_user_id),
+    CHECK (kind = 'group' OR (name IS NULL AND manager_id IS NULL)),
+    CHECK (kind = 'direct' OR manager_id IS NOT NULL)
+) STRICT;
+CREATE UNIQUE INDEX conversations_by_pair ON conversations (low_user_id, high_user_id)
+    WHERE low_user_id IS NOT NULL;
+
+CREATE TABLE conversation_members (
+    user_id                 INTEGER NOT NULL REFERENCES users(id),
+    channel_id              INTEGER NOT NULL REFERENCES conversations(channel_id) ON DELETE CASCADE,
+    joined_at               INTEGER NOT NULL,
+    floor_message_id        INTEGER NOT NULL DEFAULT 0 CHECK (floor_message_id >= 0),
+    hidden                  INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+    published_read_message_id INTEGER NOT NULL DEFAULT 0
+        CHECK (published_read_message_id >= 0),
+    PRIMARY KEY (user_id, channel_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX conversation_members_by_conversation ON conversation_members (channel_id);
+
+CREATE INDEX channels_in_layout ON channels (category_id, position) WHERE place = 'layout';
+```
+
+Une conversation a sa ligne dans `channels` : `category_id` nul, `name` vide, `kind = 'text'`, `position` 0, `place` `direct` ou `group`. La paire d'un message privé à deux est rangée dans l'ordre (`low_user_id < high_user_id`). `last_activity` vaut `created_at` à la création et l'heure de chaque nouveau message ensuite. Le genre est écrit deux fois (`channels.place`, `conversations.kind`), par la même fonction et dans la même transaction.
+
+**Requête retenue pour la liste** (première page ; les suivantes ajoutent `AND (c.last_activity, c.channel_id) < (?2, ?3)` dans `page`) :
+
+```sql
+WITH page AS (
+    SELECT c.channel_id, c.kind, c.name, c.last_activity,
+           cm.floor_message_id AS floor,
+           MAX(cm.floor_message_id, COALESCE(r.last_read_message_id, 0)) AS seen
+    FROM conversation_members cm
+    JOIN conversations c ON c.channel_id = cm.channel_id
+    LEFT JOIN read_states r ON r.user_id = cm.user_id AND r.channel_id = cm.channel_id
+    WHERE cm.user_id = ?1 AND cm.hidden = 0
+    ORDER BY c.last_activity DESC, c.channel_id DESC LIMIT 50)
+SELECT p.channel_id, p.kind, p.name, p.last_activity, l.id, l.author_id, u.nickname,
+       substr(l.body, 1, 120),
+       (SELECT COUNT(*) FROM messages m
+        WHERE m.channel_id = p.channel_id AND m.id > p.seen AND m.author_id <> ?1)
+FROM page p
+LEFT JOIN messages l ON l.id = (SELECT MAX(id) FROM messages
+                                WHERE channel_id = p.channel_id AND id > p.floor)
+LEFT JOIN users u ON u.id = l.author_id
+ORDER BY p.last_activity DESC, p.channel_id DESC
+```
+
+puis, pour chaque ligne : `SELECT cm.user_id, u.nickname, u.avatar_id FROM conversation_members cm JOIN users u ON u.id = cm.user_id WHERE cm.channel_id = ?1 ORDER BY cm.joined_at, cm.user_id`.
+
+**Requête retenue pour les non-lus des conversations à la connexion** (`?2` = `MAX_UNREAD_CONVERSATIONS` = 100 ; un message privé non lu est toujours personnel : le compte suffit) :
+
+```sql
+WITH mine AS (
+    SELECT cm.channel_id, c.last_activity,
+           MAX(cm.floor_message_id, COALESCE(r.last_read_message_id, 0)) AS seen
+    FROM conversation_members cm
+    JOIN conversations c ON c.channel_id = cm.channel_id
+    LEFT JOIN read_states r ON r.user_id = cm.user_id AND r.channel_id = cm.channel_id
+    WHERE cm.user_id = ?1),
+unread AS (
+    SELECT channel_id, seen FROM mine
+    WHERE EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = mine.channel_id
+                  AND m.id > mine.seen AND m.author_id <> ?1)
+    ORDER BY last_activity DESC, channel_id DESC LIMIT ?2)
+SELECT u.channel_id, COUNT(*) FROM unread u
+JOIN messages m ON m.channel_id = u.channel_id AND m.id > u.seen
+WHERE m.author_id <> ?1
+GROUP BY u.channel_id
+```
+
+Le filtre des membres bloqués (0018) s'ajoute aux deux `m.author_id <> ?1`.
+
+**Requête retenue pour les non-lus des canaux** (remplace celle de `ReadStateStore::unread_counts`) : la même, menée par les canaux de la disposition :
+
+```sql
+SELECT m.channel_id, COUNT(*),
+       SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
+           WHERE mm.message_id = m.id AND mm.user_id = ?1)),
+       SUM(m.mentions_everyone),
+       SUM(NOT m.mentions_everyone AND NOT EXISTS (SELECT 1 FROM message_mentions mm
+           WHERE mm.message_id = m.id AND mm.user_id = ?1)
+           AND EXISTS (SELECT 1 FROM messages q
+           WHERE q.id = m.reply_to AND q.channel_id = m.channel_id
+           AND q.author_id = ?1))
+FROM channels c
+LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = c.id
+JOIN messages m ON m.channel_id = c.id
+               AND m.id > MAX(?2, COALESCE(r.last_read_message_id, 0))
+WHERE c.place = 'layout' AND m.author_id != ?1
+GROUP BY m.channel_id ORDER BY m.channel_id
+```
+
+**Portée retenue pour la rétention des conversations** (le `{reach}` de `candidates_sql`, inchangé par ailleurs) : `m.channel_id IN (SELECT id FROM channels WHERE place <> 'layout') AND m.created_at < :before`, écrite dans l'exemple sous la forme d'une jointure `JOIN channels ch ON ch.id = m.channel_id WHERE ch.place <> 'layout'` ; lots de 100 messages, un `Database::call` par lot, pause de 5 ms entre deux lots.
+
+**Écarts avec le plan** (à reprendre par T120 et T126) :
+
+- **Non-lus des canaux** : la requête d'aujourd'hui coûte déjà 591 ms sur 1 000 000 de messages de canaux, et 2,5 s une fois les messages privés dans la même table (elle compte aussi toutes les conversations du serveur). Elle est à remplacer, dans T120, par la requête menée par la disposition (1,3 ms). Sans ce changement, la cible de (b) n'est pas tenue à la connexion.
+- **Une passe = un travail par lot** : aujourd'hui `apply::run` appelle `store::clean` dans un seul `Database::call` ; la base est tenue pendant toute la passe (17 s pour 200 000 messages). T126 doit rendre la main au fil de la base entre deux lots, avec des lots de 100 et une pause de 5 ms. `RETENTION_BATCH` passe de 1 000 à 100 pour les canaux aussi (même fonction ; à 1 000, un lot dure 76 ms au p50).
+- **Non-lus des observateurs dans chaque lot** : `cleanup::store::batch` relit `unread_counts` de chaque membre connecté à chaque lot qui supprime (2,6 s par membre avec la requête d'aujourd'hui ; ≈ 17 ms avec les deux requêtes retenues). T126 ne lit l'état « avant » qu'une fois, au premier lot qui supprime, et la relecture « après » se fait par membre, chacune dans son propre travail.
+- **(c) mesurée sur le fil unique du serveur**, pas sur une seconde connexion : le tableau parle d'« une autre connexion », mais la cible de SPEC (« le WebSocket répond ») est celle du fil unique. Sur une seconde connexion, WAL ne bloque jamais la lecture (p95 0,55 ms).
+- **Index partiel `channels_in_layout`** retenu alors que (e) tient sans lui (4,4 ms) : une page de plus, et la lecture de la disposition comme les non-lus des canaux redeviennent indépendants du nombre de conversations.
+- **Aucun index de rétention dans 0019** : `messages_by_channel_date` suffit.
+
+**T118** : à remplir.
 
 ## V1.8 — relecture de la préparation
 
@@ -156,4 +435,9 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 
 ## V1.8 — en cours de route
 
-Rien pour l'instant.
+- **T116, fermeture par programme (19/12/2026)** : la mesure (b) envoie `windowShouldClose:` au délégué de la fenêtre, le message que la croix envoie. Ce n'est pas un événement de souris ou de clavier fabriqué : tenu pour conforme à « aucun clic simulé ». Le vrai clic reste à l'essai T116.2.
+- **T116, dépendances** : `objc2-app-kit` 0.3.2 et `objc2-service-management` 0.3.2 sont confirmées, sans leurs features par défaut (liste dans les mesures) ; `tray-icon` et `muda` ne sont pas ajoutées ; aucune feature de `windows` en plus pour l'icône.
+- **T117, deux corrections reportées dans les tâches** : T120 remplace la requête de `ReadStateStore::unread_counts` par celle qui part des canaux de la disposition (sinon 2,5 s à la connexion) ; T126 passe la rétention à des lots de 100 avec pause, un `Database::call` par lot, et lit les non-lus des membres connectés une fois à la fin au lieu d'une fois par lot. Cela vaut aussi pour la rétention des canaux, qui passe par la même fonction. Aucun index de rétention dans `0019`. L'index partiel `channels_in_layout` est gardé.
+- **T119 lancée avec l'étape 68** : elle ne dépend de rien et ne croise aucun fichier des prototypes.
+- **T119, bornes ajoutées au protocole** : `DirectPeer.messages` va de 1 à 2³²−1 ; une liste trop longue, avec un doublon ou hors de l'ordre donné rend la trame invalide ; `change` d'un `conversation_updated` doit aller avec la forme (groupe ou message privé à deux) ; dans une conversation, `mentions` ne vaut jamais `everyone` et `everyone_mentions` vaut 0, sinon trame invalide.
+- **T119, découpage** : `get_config`, `plan_config` et `apply_config` passent dans `ConfigRequest` (`messages/config_requests.rs`), portées par `ClientMessage::Config`, pour que `messages/client.rs` reste sous 400 lignes ; le JSON ne change pas. Les accesseurs de lecture de `client-core/src/state/mod.rs` passent dans `state/lookup.rs` pour la même raison.
