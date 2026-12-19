@@ -170,7 +170,7 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v
 
 ### Étape 69 — Notifications (prototype), protocole (2 agents)
 
-- [ ] **T118** — Prototype : notifications système. Prépare F341, F346 à F348.
+- [x] **T118** — Prototype : notifications système. Prépare F341, F346 à F348.
   - **Fichiers** : `crates/client/examples/notify_probe/` (branche `proto/v1.8`) ; `docs/v1.8/decisions.md`, `docs/v1.8/essais.md`.
   - **Contenu** : l'exemple, son paquet `.app` signé ad hoc et les mesures du tableau ; la version Windows ; l'état de l'autorisation relevé ; ce que le système affiche quand son propre « Ne pas déranger » est actif (essai à la main).
   - **Tests** : aucun test gardé.

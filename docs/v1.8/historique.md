@@ -19,3 +19,7 @@ La préparation du 19/12/2026 (exigences F315 à F378, protocole 9 décrit, plan
   - **Relecture** indépendante : aucun constat bloquant ; corrigés : `PROTOCOL.md` qui annonçait encore la version 8, `change` et mentions `@tous` non validés, défauts dérivés retirés, fichiers tenus à 400 lignes par compression (découpés).
   - **Vérification** par le chef d'orchestre : `cargo fmt --all --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 248 réussis, 0 échec, 1 ignoré.
   - **Non vérifié** : rien sous Windows hors CI.
+- [x] **T118** — Prototype : notifications système.
+  - **Fait le 19/12/2026** : `crates/client/examples/notify_probe/` sur la branche `proto/v1.8` ; mesures et consignes pour T130 dans [decisions.md](decisions.md).
+  - **Mesuré** (macOS, machine libre) : hors paquet, « indisponible » sans plantage ; depuis le `.app` signé ad hoc ouvert par `open`, la demande d'autorisation est émise.
+  - **Non mesuré** : autorisation accordée et 20 notifications (personne n'a répondu à la demande, l'agent n'y répond pas) : essais T118.5 et T118.6 ; ouverture d'une notification ; tout Windows (T118.7, T118.8).
