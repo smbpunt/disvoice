@@ -30,34 +30,23 @@ impl AppModel {
             .active_voice()
             .filter(|(server, _)| *server == slot.id)
             .map(|(_, channel)| channel);
-        let banner = match &slot.status {
-            ConnectionStatus::Reconnecting { .. } => {
-                Some(ConnectionText::Status(slot.status.clone(), self.zone).text(lang))
-            }
-            ConnectionStatus::Connecting
-            | ConnectionStatus::Connected
-            | ConnectionStatus::Stopped(_) => None,
-        };
-        let me = state
-            .users()
-            .iter()
-            .find(|user| user.user_id == state.user_id())
-            .map_or_else(
-                || slot.saved.nickname.to_string(),
-                |user| user.nickname.to_string(),
-            );
+        let me = state.online_user(state.user_id()).map_or_else(
+            || slot.saved.nickname.to_string(),
+            |user| user.nickname.to_string(),
+        );
         let name = state.name().to_string();
         ServerView {
             id: slot.id,
             monogram: Monogram::of(&name),
             name,
             online: online(state, lang),
-            banner,
+            banner: self.reconnecting_banner(slot),
             groups: channels::groups(self, slot, state, active_voice),
             center: self.center(slot, state, states, active_voice, in_call),
-            members: call::members(state, slot.id, self.status_now(states), lang),
+            members: call::members(self, state, slot.id, self.status_now(states)),
             side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
+            me_photo: self.photo_key(state, (slot.id, state.user_id()), None),
             me,
             my_voice: active_voice.and_then(|channel| call::in_voice(state, channel, lang)),
             // Microphone and headset are here when there is no voice: otherwise
@@ -70,6 +59,18 @@ impl AppModel {
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,
             storage_alert: self.storage_alert(slot, state, lang),
+        }
+    }
+
+    /// "Reconnecting" banner of a server whose connection is retried.
+    fn reconnecting_banner(&self, slot: &Slot) -> Option<String> {
+        match &slot.status {
+            ConnectionStatus::Reconnecting { .. } => {
+                Some(ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()))
+            }
+            ConnectionStatus::Connecting
+            | ConnectionStatus::Connected
+            | ConnectionStatus::Stopped(_) => None,
         }
     }
 
@@ -104,10 +105,10 @@ impl AppModel {
                 .filter(|(place, _)| *place == (slot.id, channel))
                 .map(|(_, shared)| shared.clone());
             return CenterView::Call(Box::new(call::view(
+                self,
                 state,
                 (slot.id, channel),
                 shared,
-                self.lang(),
             )));
         }
         chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {

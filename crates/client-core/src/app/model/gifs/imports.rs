@@ -42,6 +42,18 @@ pub(crate) enum ImportStage {
 }
 
 impl ImportStage {
+    /// The upload begun on the server, while it is being sent.
+    fn uploaded(&self) -> Option<UploadId> {
+        match self {
+            Self::Uploading(upload_id) => *upload_id,
+            Self::Preparing
+            | Self::Importing(_)
+            | Self::Done
+            | Self::Failed(_)
+            | Self::Unprepared(_) => None,
+        }
+    }
+
     pub(crate) fn finished(&self) -> bool {
         match self {
             Self::Done | Self::Failed(_) | Self::Unprepared(_) => true,
@@ -216,7 +228,9 @@ impl AppModel {
             TransferEvent::Downloaded { .. }
             | TransferEvent::DownloadFailed { .. }
             | TransferEvent::Fetched { .. }
-            | TransferEvent::FetchFailed { .. } => return Err(event),
+            | TransferEvent::FetchFailed { .. }
+            | TransferEvent::PhotoFetched { .. }
+            | TransferEvent::PhotoFetchFailed { .. } => return Err(event),
         };
         if !self.files.gifs.imports.owns(send) {
             return Err(event);
@@ -233,14 +247,7 @@ impl AppModel {
         let Some((server, file)) = self.files.gifs.imports.file_mut(send, index) else {
             return Vec::new();
         };
-        let upload = match file.stage {
-            ImportStage::Uploading(upload_id) => upload_id,
-            ImportStage::Preparing
-            | ImportStage::Importing(_)
-            | ImportStage::Done
-            | ImportStage::Failed(_)
-            | ImportStage::Unprepared(_) => None,
-        };
+        let upload = file.stage.uploaded();
         let mut commands = Vec::new();
         match (event, upload) {
             (TransferEvent::Begun { upload, .. }, _) => {
@@ -269,7 +276,9 @@ impl AppModel {
                 | TransferEvent::Fetched { .. }
                 | TransferEvent::FetchFailed { .. }
                 | TransferEvent::GifFetched { .. }
-                | TransferEvent::GifFetchFailed { .. },
+                | TransferEvent::GifFetchFailed { .. }
+                | TransferEvent::PhotoFetched { .. }
+                | TransferEvent::PhotoFetchFailed { .. },
                 _,
             ) => return commands,
         }

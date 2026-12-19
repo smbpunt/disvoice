@@ -51,7 +51,7 @@ pub use crate::desktop::DesktopSystem;
 /// frame at a time, the box of a thumbnail, what a picture cache keeps.
 pub use crate::files::display::{
     DisplayError, GifFrames, GifStream, Offered, PictureUse, Playback, Retention, THUMBNAIL_BOX,
-    decode_still, frame_delay, thumbnail_box,
+    decode_photo, decode_still, frame_delay, photo_side, thumbnail_box,
 };
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
 pub(crate) use audio_prefs::AudioPrefsError;
@@ -116,6 +116,8 @@ pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
 pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
+/// Key of a profile picture in memory, named by the avatars (F300).
+pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub use monogram::{Monogram, Tint};
 /// Measuring entry point of the pictures (T83).
@@ -172,8 +174,8 @@ pub use view::{
     MentionEntryView, MentionMessageView, ServerChipView,
 };
 pub use view::{
-    ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView, DraftFileView,
-    EditFileView, GifAutoplayView, MessageFileView, OutgoingFileView, OutgoingView,
+    CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,
+    DraftFileView, EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
 };
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};

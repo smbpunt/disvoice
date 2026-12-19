@@ -67,7 +67,7 @@ fn live_room(
     room: String,
 ) -> LiveRoomView {
     let lang = model.lang();
-    let mut faces = voice::participants(state, (slot.id, channel), lang);
+    let mut faces = voice::participants(model, state, (slot.id, channel));
     let names = faces.iter().map(|face| face.name.clone()).collect();
     faces.truncate(MAX_FACES);
     let server_name = server_items::name(slot, Some(state));

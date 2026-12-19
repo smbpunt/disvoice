@@ -138,6 +138,17 @@ impl ServerManager {
             .then(|| access.clone())
     }
 
+    /// Is the file session of the server open (see [`Self::file_access`])?
+    pub(crate) fn files_open(&self, id: ServerId) -> bool {
+        self.servers.get(&id).is_some_and(|entry| {
+            entry.status == ConnectionStatus::Connected
+                && entry
+                    .files
+                    .as_ref()
+                    .is_some_and(|access| !access.life.is_over())
+        })
+    }
+
     /// Asks the server to receive a file (`begin_upload`); the returned
     /// future gives the upload of its `upload_ready`, or the refusal
     /// (size, right, quota), without holding the manager.

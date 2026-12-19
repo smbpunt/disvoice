@@ -21,6 +21,10 @@ pub enum StorageLabel {
     GifLibrary,
     /// The GIF library is already counted in the files.
     GifIncluded,
+    /// Size of the profile pictures (F255, F299).
+    Photos,
+    /// The profile pictures are already counted in the files.
+    PhotosIncluded,
     /// Disk of the data folder.
     Disk,
     /// Title of the limits, in capitals.
@@ -107,6 +111,8 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::Files => "Fichiers",
         L::GifLibrary => "Banque de GIF",
         L::GifIncluded => "déjà comptée dans les fichiers",
+        L::Photos => "Photos de profil",
+        L::PhotosIncluded => "déjà comptées dans les fichiers",
         L::Disk => "Disque",
         L::Limits => "Limites",
         L::MaxFile => "Taille maximale d'un fichier",
@@ -164,6 +170,8 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::Files => "Files",
         L::GifLibrary => "GIF library",
         L::GifIncluded => "already counted in the files",
+        L::Photos => "Profile pictures",
+        L::PhotosIncluded => "already counted in the files",
         L::Disk => "Disk",
         L::Limits => "Limits",
         L::MaxFile => "Maximum size of a file",

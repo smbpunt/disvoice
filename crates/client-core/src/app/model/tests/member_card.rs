@@ -83,9 +83,11 @@ pub(super) fn reply(harness: &mut Harness, ticket: u64, profile: Profile) {
         request_id: RequestId(1),
         profile,
     });
-    harness
-        .model
-        .reply_arrived(SERVER, Asked::Profile(ticket), Ok(answer));
+    harness.model.reply_arrived(
+        SERVER,
+        (Asked::Profile(ticket), Ok(answer)),
+        &harness.states,
+    );
 }
 
 pub(super) fn card(harness: &Harness) -> MemberCardView {
@@ -367,7 +369,7 @@ fn a_card_closes_with_its_server_and_says_a_refusal() {
     let refused = Err(crate::servers::RequestError::Interrupted);
     harness
         .model
-        .reply_arrived(SERVER, Asked::Profile(ticket), refused);
+        .reply_arrived(SERVER, (Asked::Profile(ticket), refused), &harness.states);
     let loading = card(&harness).loading.expect("reason");
     assert!(loading.starts_with("Profil indisponible : "), "{loading}");
     harness.event(

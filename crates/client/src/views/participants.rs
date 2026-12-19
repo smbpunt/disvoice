@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{avatar, speaking_ring};
+use super::widgets::{AvatarSize, Face, avatar, speaking_ring};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -40,7 +40,7 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
             t.color.body
         })
         .hover(move |style| style.text_color(text))
-        .child(ringed_avatar(participant, t))
+        .child(ringed_avatar(participant, ctx))
         .child(
             div()
                 .flex_1()
@@ -54,8 +54,11 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
 
 /// Avatar of a participant, surrounded by an accent ring when speaking
 /// (F25).
-fn ringed_avatar(participant: &ParticipantView, t: &Theme) -> Div {
-    let picture = avatar(&participant.monogram, t.size.avatar_sm, t.text.micro, t);
+fn ringed_avatar(participant: &ParticipantView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&participant.monogram, participant.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_sm, t.text.micro);
+    let picture = avatar(face, size, ctx.pictures, t);
     speaking_ring(participant.speaking, t.size.border_thick, picture, t)
 }
 

@@ -7,6 +7,7 @@
 //! or after `SCENARIO_LIMIT`; the
 //! figures go to the file given with `--measure-out`.
 
+mod photos;
 mod scenarios;
 
 use std::cell::{Cell, RefCell};
@@ -50,6 +51,11 @@ pub(crate) enum Scenario {
     Viewer,
     /// An animated GIF under the pointer, then left.
     Gif,
+    /// The thread written by 50 members scrolled end to end then left,
+    /// every avatar in initials: the witness of `photos`.
+    Initials,
+    /// The same thread, each member with a picture of 256 px (T114).
+    Photos,
 }
 
 /// Draws of the window, stamped.
@@ -155,6 +161,8 @@ pub(crate) fn run(scenario: Scenario, out: PathBuf) -> anyhow::Result<()> {
         Scenario::Witness => MeasureCase::Witness,
         Scenario::Thread | Scenario::Viewer => MeasureCase::Pictures,
         Scenario::Gif => MeasureCase::Gif,
+        Scenario::Initials => MeasureCase::Initials,
+        Scenario::Photos => MeasureCase::Photos,
     };
     record_to(&out)?;
     let launched = {

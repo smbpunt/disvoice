@@ -153,7 +153,7 @@ fn the_setting_is_in_the_appearance_tab() {
     assert!(!setting(&harness).on);
 }
 
-fn setting(harness: &Harness) -> crate::app::view::GifAutoplayView {
+fn setting(harness: &Harness) -> crate::app::view::CheckboxView {
     match harness.view().modal {
         Some(ModalView::Settings(settings)) => match *settings {
             SettingsView::Appearance(view) => view.gif_autoplay,

@@ -290,7 +290,9 @@ impl AppModel {
             | TransferEvent::Downloaded { .. }
             | TransferEvent::DownloadFailed { .. }
             | TransferEvent::Fetched { .. }
-            | TransferEvent::FetchFailed { .. } => {}
+            | TransferEvent::FetchFailed { .. }
+            | TransferEvent::PhotoFetched { .. }
+            | TransferEvent::PhotoFetchFailed { .. } => {}
         }
         Vec::new()
     }

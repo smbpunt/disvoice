@@ -138,3 +138,41 @@ fn a_message_read_before_a_rename_shows_the_latest_nickname() {
     state.add_history(id(1), &page);
     assert_eq!(authors(&state), [("Bobby".to_owned(), None)]);
 }
+
+/// F300: a page read before an `avatar_changed` and received after it
+/// names the latest picture, never the former one (which would be asked
+/// for and refused).
+#[test]
+fn a_page_read_before_a_new_picture_shows_the_latest() {
+    let avatar = |id: &str| disvoice_protocol::AvatarId::new(id).unwrap();
+    let mut state = ServerState::from_welcome(&welcome());
+    state.apply(&ServerMessage::Profile(ProfileEvent::AvatarChanged {
+        user_id: id(2),
+        avatar: Some(avatar("new")),
+    }));
+    let mut stale = message(1, 1, 2);
+    stale.author_avatar = Some(avatar("old"));
+    let mut other = message(2, 1, 3);
+    other.author_avatar = Some(avatar("own"));
+    let page = HistoryPage {
+        messages: vec![stale.clone(), other],
+        older: disvoice_protocol::HistoryState::Complete,
+        newer: disvoice_protocol::HistoryState::Complete,
+    };
+    state.add_history(id(1), &page);
+    let pictures: Vec<_> = state
+        .messages(id(1))
+        .into_iter()
+        .map(|message| {
+            message
+                .author_avatar
+                .as_ref()
+                .map(|a| a.as_str().to_owned())
+        })
+        .collect();
+    assert_eq!(pictures, [Some("new".to_owned()), Some("own".to_owned())]);
+    stale.id = id(3);
+    state.apply(&ServerMessage::MessageCreated { message: stale });
+    let created = state.messages(id(1)).into_iter().find(|m| m.id == id(3));
+    assert_eq!(created.unwrap().author_avatar, Some(avatar("new")));
+}

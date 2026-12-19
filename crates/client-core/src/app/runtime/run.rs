@@ -25,6 +25,10 @@ const LOG_REFRESH: Duration = Duration::from_millis(300);
 /// Refresh of the transfer bars (F237, F243).
 const TRANSFER_REFRESH: Duration = Duration::from_millis(200);
 
+/// Check of the profile pictures to try again after a passing failure
+/// (F300); each is tried again 30 s after it failed at the earliest.
+const PHOTO_RETRY_CHECK: Duration = Duration::from_secs(5);
+
 /// Timer that skips the missed ticks.
 pub(super) fn ticker(period: Duration) -> Interval {
     let mut ticker = tokio::time::interval(period);
@@ -40,6 +44,7 @@ pub(super) struct Inbox {
     level: Interval,
     logs: Interval,
     moved: Interval,
+    photos: Interval,
 }
 
 impl Inbox {
@@ -55,6 +60,7 @@ impl Inbox {
             level: ticker(LEVEL_REFRESH),
             logs: ticker(LOG_REFRESH),
             moved: ticker(TRANSFER_REFRESH),
+            photos: ticker(PHOTO_RETRY_CHECK),
         }
     }
 }
@@ -84,7 +90,7 @@ impl Engine {
                 self.model.request_answered(server, purpose, result, &self.manager)
             }
             Some((server, asked, result)) = self.asks.next() => {
-                self.model.reply_arrived(server, asked, result)
+                self.model.reply_arrived(server, (asked, result), &self.manager)
             }
             Some(action) = self.input.next_hit() => {
                 self.model.shortcut_pressed(action, &self.manager)
@@ -100,6 +106,9 @@ impl Engine {
                 commands
             }
             _ = inbox.moved.tick(), if self.transfers.active() => self.transfers_moved(),
+            _ = inbox.photos.tick(), if self.model.photo_retry_waiting() => {
+                self.model.settle_photos(&self.manager)
+            }
             wake = self.share.next_wake() => self.share_wake(wake).await,
             event = self.audio.next_event() => self.audio_event(event),
             reading = self.idle.next(), if self.idle.is_on() => self.idle_read(reading),

@@ -8,34 +8,47 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChatMessage, Nickname, OnlineUser, Reply, UserId};
+use disvoice_protocol::{AvatarId, ChatMessage, Nickname, OnlineUser, Reply, UserId};
 
 /// Latest nickname of each member renamed during the session, by
-/// `nickname_changed`. The server never sends an older rename after a
-/// newer one: the last received is the current one.
+/// `nickname_changed`, and latest picture of each member who changed it,
+/// by `avatar_changed` (F300). The server never sends an older change
+/// after a newer one: the last received is the current one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Renamed(HashMap<UserId, Nickname>);
+pub(crate) struct Renamed {
+    names: HashMap<UserId, Nickname>,
+    pictures: HashMap<UserId, Option<AvatarId>>,
+}
 
 impl Renamed {
     /// `nickname_changed` received: kept as the current nickname.
     pub(crate) fn renamed(&mut self, user: UserId, nickname: &Nickname) {
-        self.0.insert(user, nickname.clone());
+        self.names.insert(user, nickname.clone());
+    }
+
+    /// `avatar_changed` received: kept as the current picture.
+    pub(crate) fn pictured(&mut self, user: UserId, avatar: Option<&AvatarId>) {
+        self.pictures.insert(user, avatar.cloned());
     }
 
     /// Current nickname of a member renamed during the session.
     pub(crate) fn get(&self, user: UserId) -> Option<&Nickname> {
-        self.0.get(&user)
+        self.names.get(&user)
     }
 
     /// Message received from the server: its author and its quoted author
     /// take their latest nickname, if they were renamed since it was
-    /// read.
+    /// read, and its author their latest picture: a page read before an
+    /// `avatar_changed` never names a former picture.
     pub(crate) fn follow(&self, message: &mut ChatMessage) {
-        if self.0.is_empty() {
+        if let Some(current) = self.pictures.get(&message.author_id) {
+            message.author_avatar.clone_from(current);
+        }
+        if self.names.is_empty() {
             return;
         }
         each_name(message, |user, nickname| {
-            if let Some(current) = self.0.get(&user) {
+            if let Some(current) = self.names.get(&user) {
                 nickname.clone_from(current);
             }
         });
@@ -43,7 +56,7 @@ impl Renamed {
 
     /// Online member announced by the server: the latest nickname.
     pub(crate) fn follow_user(&self, user: &mut OnlineUser) {
-        if let Some(current) = self.0.get(&user.user_id) {
+        if let Some(current) = self.names.get(&user.user_id) {
             user.nickname.clone_from(current);
         }
     }
@@ -51,7 +64,7 @@ impl Renamed {
     /// Messages received from the server, in a copy that follows the
     /// nicknames; `None` when nobody was renamed, to spare the copy.
     pub(crate) fn followed(&self, messages: &[ChatMessage]) -> Option<Vec<ChatMessage>> {
-        if self.0.is_empty() {
+        if self.names.is_empty() && self.pictures.is_empty() {
             return None;
         }
         let mut copy = messages.to_vec();

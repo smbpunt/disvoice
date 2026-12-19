@@ -13,8 +13,8 @@ use gpui::{
 use super::Ctx;
 use super::home::{dot_mark, greeting};
 use super::widgets::{
-    ButtonKind, avatar, button, caption, card_surface, clickable_card, heading, link,
-    monogram_tile, speaking_ring, unread_pill,
+    AvatarSize, ButtonKind, Face, avatar, button, caption, card_surface, clickable_card, heading,
+    link, monogram_tile, speaking_ring, unread_pill,
 };
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -166,15 +166,18 @@ fn face_button(room: &LiveRoomView, face: &ParticipantView, ctx: &Ctx) -> impl I
     div()
         .id(SharedString::from(id))
         .cursor_pointer()
-        .child(ringed(face, ctx.theme))
+        .child(ringed(face, ctx))
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
         .on_click(ctx.intents.on_open_card(face.card))
 }
 
 /// Avatar of a participant, ringed with the accent when speaking (F25).
-fn ringed(face: &ParticipantView, t: &Theme) -> Div {
-    let picture = avatar(&face.monogram, t.size.avatar_lg, t.text.xl, t);
-    speaking_ring(face.speaking, t.size.border_thick, picture, t)
+fn ringed(participant: &ParticipantView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&participant.monogram, participant.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_lg, t.text.xl);
+    let picture = avatar(face, size, ctx.pictures, t);
+    speaking_ring(participant.speaking, t.size.border_thick, picture, t)
 }
 
 /// "Ailleurs, tout est à jour" if there are badges, the other

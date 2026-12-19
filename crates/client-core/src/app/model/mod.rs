@@ -28,6 +28,8 @@ mod message_menu;
 mod moderation;
 mod navigation;
 mod nickname;
+pub(crate) mod photo_wants;
+pub(crate) mod photos;
 pub(crate) mod pins;
 mod presence;
 pub(crate) mod profile;
@@ -61,7 +63,7 @@ use super::composer::{Arrow, Composer};
 use super::field_text::Revisions;
 use super::focus::{Direction, FocusMove};
 use super::form::AddServerForm;
-use super::intent::{GifIntent, Intent};
+use super::intent::Intent;
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
@@ -247,23 +249,12 @@ impl AppModel {
         {
             return Vec::new();
         }
-        // Any other action closes the server menu (F65); the share
-        // window that moves, what the system says and the thread's
-        // scrolling are not one.
-        if !matches!(
-            intent,
-            Intent::ToggleServerMenu
-                | Intent::PlaceViewerWindow(_)
-                | Intent::SystemAppearance(_)
-                | Intent::ThreadScrolled(_)
-                | Intent::Gifs(GifIntent::Near(_))
-        ) {
-            self.server_menu = None;
-            self.shelf.close_menu_unless(&intent);
-        }
+        self.close_menus_for(&intent);
         let shown = self.current();
         let form = self.keyboard_form();
         let audio_tab = self.wants_level();
+        // The thread's position changes no avatar: its rows drawn do.
+        let scrolled = matches!(intent, Intent::ThreadScrolled(_));
         let mut commands = self.dispatch(intent, states);
         commands.extend(self.follow_voice(states));
         self.remember_room(states);
@@ -280,7 +271,24 @@ impl AppModel {
         }
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
+        if !scrolled {
+            commands.extend(self.settle_photos(states));
+        }
         commands
+    }
+
+    /// Any other action closes the server menu (F65) and the library's;
+    /// the share window that moves, what the system says and the reports
+    /// of what the screen drew are not one.
+    fn close_menus_for(&mut self, intent: &Intent) {
+        let keeps = matches!(
+            intent,
+            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_) | Intent::SystemAppearance(_)
+        );
+        if !keeps && !intent.reports_drawing() {
+            self.server_menu = None;
+            self.shelf.close_menu_unless(intent);
+        }
     }
 
     fn dispatch(&mut self, intent: Intent, states: &dyn ServerStates) -> Vec<Command> {

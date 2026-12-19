@@ -55,7 +55,7 @@ fn item(
     active_voice: Option<ChannelId>,
 ) -> ChannelItem {
     let in_voice = active_voice == Some(channel.id);
-    let participants = voice::participants(state, (slot.id, channel.id), model.lang());
+    let participants = voice::participants(model, state, (slot.id, channel.id));
     ChannelItem {
         id: channel.id,
         name: channel.name.to_string(),

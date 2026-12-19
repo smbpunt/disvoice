@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use disvoice_protocol::AvatarId;
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
 use hyper::StatusCode;
@@ -30,6 +31,8 @@ struct Script {
     thumbnails: Vec<Remote>,
     /// Thumbnails wait for [`FakeTransport::release`] too.
     hold_thumbnails: bool,
+    /// Profile pictures asked for, in order.
+    photos: Vec<AvatarId>,
 }
 
 /// Transport of the tests.
@@ -82,6 +85,11 @@ impl FakeTransport {
     /// Thumbnails asked for, in order.
     pub(crate) fn thumbnails(&self) -> Vec<Remote> {
         self.with(|script| script.thumbnails.clone())
+    }
+
+    /// Profile pictures asked for, in order.
+    pub(crate) fn photos(&self) -> Vec<AvatarId> {
+        self.with(|script| script.photos.clone())
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Script) -> T) -> T {
@@ -160,6 +168,26 @@ impl FileTransport for FakeTransport {
                     .map_err(TransferError::network)?
                     .forget();
             }
+            this.outcome()?;
+            let bytes = this.with(|script| script.download.clone());
+            let length = bytes.len() as u64;
+            let pieces = stream::iter([Ok(Bytes::from(bytes))]).boxed();
+            Ok(Incoming { length, pieces })
+        }
+        .boxed()
+    }
+
+    fn photo(
+        &self,
+        _access: FileAccess,
+        avatar: AvatarId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
+        let this = self.clone();
+        async move {
+            this.with(|script| {
+                script.attempts += 1;
+                script.photos.push(avatar);
+            });
             this.outcome()?;
             let bytes = this.with(|script| script.download.clone());
             let length = bytes.len() as u64;

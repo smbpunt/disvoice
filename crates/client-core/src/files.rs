@@ -30,6 +30,18 @@ pub(crate) mod name;
 #[cfg(feature = "files")]
 #[cfg_attr(
     not(feature = "share"),
+    allow(dead_code, reason = "held by `app` (`share`)")
+)]
+pub(crate) mod photo_failures;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "held by `app` (`share`)")
+)]
+pub(crate) mod photos;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
 pub(crate) mod picture;

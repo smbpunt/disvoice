@@ -112,6 +112,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let intents = ctx.intents.clone();
     let menu = ctx.chat_list.menu_anchor().clone();
     let (pictures, near) = (ctx.pictures.clone(), ctx.near.clone());
+    let channel = chat.id;
     let thread = list(ctx.chat_list.state().clone(), move |index, _, cx| {
         let theme = theme::current(cx);
         let painter = Painter {
@@ -128,6 +129,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             Some(index) => shown.get(index).map_or_else(
                 || gpui::Empty.into_any_element(),
                 |shown| {
+                    near.saw_row(channel, shown.id);
                     let row = message::render(shown, &painter).into_any_element();
                     pins::with_notices(row, shown, &painter)
                 },

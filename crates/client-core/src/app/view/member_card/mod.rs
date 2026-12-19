@@ -51,6 +51,7 @@ pub(super) fn view(
         placement: place(card.anchor),
         user: card.user,
         monogram: Monogram::of(&nickname),
+        photo: model.photo_key(state, (card.server, card.user), card.read_avatar()),
         status,
         status_label: status_label(status, lang),
         tagline: profile.and_then(|profile| profile.tagline.as_ref().map(ToString::to_string)),

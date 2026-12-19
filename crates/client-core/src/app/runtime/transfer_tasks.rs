@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
+use disvoice_protocol::AvatarId;
 use futures_util::StreamExt as _;
+use futures_util::future::BoxFuture;
 use tokio::sync::{mpsc, watch};
 
 use crate::app::model::transfers::TransferEvent;
@@ -132,6 +134,16 @@ pub(super) async fn fetch(
     fetch_remote(transport, wanted, access).await
 }
 
+/// A profile picture's bytes, into memory; ends with the session (F300,
+/// F303).
+pub(super) async fn fetch_photo(
+    transport: &dyn FileTransport,
+    avatar: AvatarId,
+    access: Option<FileAccess>,
+) -> Result<Arc<[u8]>, TransferWhy> {
+    receive(access, |access| transport.photo(access, avatar)).await
+}
+
 /// The bytes of `remote` (its thumbnail, or the whole of its `size`
 /// bytes), into memory; ends with the session.
 pub(super) async fn fetch_remote(
@@ -139,15 +151,24 @@ pub(super) async fn fetch_remote(
     (remote, part, size): (Remote, FetchPart, u64),
     access: Option<FileAccess>,
 ) -> Result<Arc<[u8]>, TransferWhy> {
+    receive(access, |access| match part {
+        FetchPart::Thumbnail => transport.thumbnail(access, remote),
+        FetchPart::Whole => transport.download(access, remote, size),
+    })
+    .await
+}
+
+/// The bytes `ask` receives, into memory, while the session lives.
+async fn receive(
+    access: Option<FileAccess>,
+    ask: impl FnOnce(FileAccess) -> BoxFuture<'static, Result<Incoming, TransferError>>,
+) -> Result<Arc<[u8]>, TransferWhy> {
     let access = access.filter(|access| !access.life.is_over());
     let access = access.ok_or(TransferWhy::Lost)?;
     let ended = access.life.ended();
     let receiving = async {
-        let incoming = match part {
-            FetchPart::Thumbnail => transport.thumbnail(access.clone(), remote),
-            FetchPart::Whole => transport.download(access.clone(), remote, size),
-        };
-        let incoming = incoming.await.map_err(|error| why(error, &access))?;
+        let incoming = ask(access.clone()).await;
+        let incoming = incoming.map_err(|error| why(error, &access))?;
         collect(incoming).await.map_err(|error| why(error, &access))
     };
     tokio::select! {

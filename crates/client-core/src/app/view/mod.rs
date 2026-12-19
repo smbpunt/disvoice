@@ -51,7 +51,7 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
-pub use appearance::{AppearanceOption, AppearanceView, DownloadFolderView, GifAutoplayView};
+pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{
     AttachmentsView, ImageViewerView, Motion as PictureMotion, PictureView, ThumbnailView,
     WholeView,
@@ -93,7 +93,8 @@ pub use search::{
     SearchView,
 };
 pub use server_types::{
-    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ServerMenuItem, ServerView,
+    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ConnectionBadge, ServerItem,
+    ServerMenuItem, ServerView,
 };
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
@@ -111,9 +112,9 @@ pub use transfers::{
     OutgoingFileView, OutgoingView,
 };
 pub use types::{
-    AppView, ChatView, ComposerView, ConnectionBadge, ControlsView, FieldView, HistoryView,
-    MainView, MessageView, NicknameNoteView, OfflineView, ParticipantView, ServerItem,
-    SuggestionView, ToolbarButtonView, VoiceBarView, VoiceLinkView,
+    AppView, ChatView, ComposerView, ControlsView, FieldView, HistoryView, MainView, MessageView,
+    NicknameNoteView, OfflineView, ParticipantView, SuggestionView, ToolbarButtonView,
+    VoiceBarView, VoiceLinkView,
 };
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 
@@ -141,6 +142,7 @@ impl AppModel {
         AppView {
             servers: server_items::items(self, states),
             me: title_bar.tab().and_then(|_| home::my_monogram(self)),
+            me_photo: title_bar.tab().and_then(|_| home::my_photo(self, states)),
             my_status: self.status_now(states),
             title_bar,
             focus,
@@ -159,6 +161,7 @@ impl AppModel {
             share,
             lang: self.lang(),
             appearance: self.appearance(),
+            photos: self.photo_bytes(),
         }
     }
 

@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use hyper::StatusCode;
@@ -82,6 +82,11 @@ impl Remote {
     pub(crate) fn thumbnail_path(&self) -> String {
         format!("{}/thumbnail", self.path())
     }
+}
+
+/// Path of a profile picture (F300): its identifier only, never the token.
+pub(crate) fn photo_path(avatar: &AvatarId) -> String {
+    format!("/avatars/{}", avatar.as_str())
 }
 
 /// Bytes to send.
@@ -202,6 +207,15 @@ pub(crate) trait FileTransport: Send + Sync {
         access: FileAccess,
         remote: Remote,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
+
+    /// Asks for the profile picture `avatar` (F300, F303): a
+    /// `Content-Length` above `MAX_AVATAR_BYTES` is refused before
+    /// anything is read.
+    fn photo(
+        &self,
+        access: FileAccess,
+        avatar: AvatarId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>>;
 }
 
 #[cfg(test)]
@@ -223,5 +237,7 @@ mod tests {
         let gif = Remote::Gif(GifId::new("a1b2".to_owned()).expect("identifier"));
         assert_eq!(gif.path(), "/gifs/a1b2");
         assert_eq!(gif.thumbnail_path(), "/gifs/a1b2/thumbnail");
+        let avatar = AvatarId::new("x_9-Z").expect("identifier");
+        assert_eq!(photo_path(&avatar), "/avatars/x_9-Z");
     }
 }

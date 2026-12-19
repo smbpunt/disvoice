@@ -150,14 +150,15 @@ impl AppModel {
         vec![save(server, request, ProfilePart::RemovePhoto)]
     }
 
-    /// A step of a transfer of my picture or of the GIF library; any other
-    /// is handed back.
+    /// A step of a transfer of my picture, of the GIF library or of a
+    /// profile picture; any other is handed back.
     pub(crate) fn owned_transfer(
         &mut self,
         event: TransferEvent,
     ) -> Result<Vec<Command>, TransferEvent> {
         self.photo_transfer(event)
             .or_else(|event| self.import_transfer(event))
+            .or_else(|event| self.avatar_transfer(event))
     }
 
     /// A step of the upload of my picture; any other transfer is handed

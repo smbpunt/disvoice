@@ -60,6 +60,8 @@ pub enum ProfileLabel {
     Retry,
     /// "Save" of a picture greyed: another one is being sent.
     PhotoBusy,
+    /// "Hide profile pictures" is ticked: said in the picture part (F301).
+    PhotosHidden,
     /// Address of a site outside the list (F294).
     OtherSite,
     /// A sixth link (F294).

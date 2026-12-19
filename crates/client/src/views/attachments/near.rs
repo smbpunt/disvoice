@@ -2,7 +2,9 @@
 //! list rendered in its last draw, the visible ones plus rows of its
 //! overdraw when it lays them out to measure them (at rest, the visible
 //! ones only). After each draw of the root, the model hears of them if
-//! they changed; it fetches the thumbnails it does not have. And the GIF under the pointer (F241),
+//! they changed; it fetches the thumbnails it does not have, and the
+//! pictures of the authors of those rows first (F300). And the GIF under
+//! the pointer (F241),
 //! told to the model only once the pointer stayed on it a moment: a
 //! pointer passing over the thread fetches nothing. The GIFs of the
 //! library play the same way (F250).
@@ -11,7 +13,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use disvoice_client_core::app::{FileId, FilesIntent, GifId, GifIntent, Intent, PictureIntent};
+use disvoice_client_core::app::{
+    ChannelId, FileId, FilesIntent, GifId, GifIntent, Intent, MessageId, PictureIntent,
+};
 use gpui::{App, Window};
 
 use crate::intents::Intents;
@@ -30,6 +34,12 @@ struct Seen {
     /// list), and the last told.
     drawn_gifs: Vec<GifId>,
     told_gifs: Vec<GifId>,
+    /// Rows of the thread drawn by the current draw, and the last told:
+    /// the pictures of their authors come first (F300).
+    drawn_rows: Vec<MessageId>,
+    told_rows: Vec<MessageId>,
+    /// Channel of the thread drawn.
+    channel: Option<ChannelId>,
 }
 
 /// How long the pointer stays on a GIF before it plays.
@@ -45,6 +55,13 @@ impl NearPictures {
         self.0.borrow_mut().drawn.push(file);
     }
 
+    /// The thread drew the row of this message (F300).
+    pub(crate) fn saw_row(&self, channel: ChannelId, message: MessageId) {
+        let mut seen = self.0.borrow_mut();
+        seen.channel = Some(channel);
+        seen.drawn_rows.push(message);
+    }
+
     /// The GIF list drew this GIF (F250).
     pub(crate) fn saw_gif(&self, gif: &GifId) {
         self.0.borrow_mut().drawn_gifs.push(gif.clone());
@@ -56,6 +73,7 @@ impl NearPictures {
         let mut seen = self.0.borrow_mut();
         seen.drawn.clear();
         seen.drawn_gifs.clear();
+        seen.drawn_rows.clear();
         drop(seen);
         let (seen, intents) = (self.clone(), intents.clone());
         window.on_next_frame(move |_, _| seen.tell(&intents));
@@ -140,6 +158,15 @@ impl NearPictures {
         if gifs != seen.told_gifs {
             seen.told_gifs = gifs.clone();
             intents.send(Intent::Gifs(GifIntent::Near(gifs)));
+        }
+        let mut rows = seen.drawn_rows.clone();
+        rows.sort_unstable();
+        rows.dedup();
+        if rows != seen.told_rows
+            && let Some(channel) = seen.channel
+        {
+            seen.told_rows = rows.clone();
+            send(intents, PictureIntent::Rows { channel, rows });
         }
     }
 }

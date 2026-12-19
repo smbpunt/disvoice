@@ -10,19 +10,22 @@ use super::AppModel;
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
-    /// Answer (or refusal) of a request sent by [`Command::Ask`].
+    /// Answer (or refusal) of a request sent by [`Command::Ask`]; a
+    /// profile read may name a picture to show (F311).
     pub(crate) fn reply_arrived(
         &mut self,
         server: ServerId,
-        asked: Asked,
-        result: Result<ServerMessage, RequestError>,
+        (asked, result): (Asked, Result<ServerMessage, RequestError>),
+        states: &dyn ServerStates,
     ) -> Vec<Command> {
-        match asked {
+        let mut commands = match asked {
             Asked::Gifs(ticket) => self.gifs_answered(server, ticket, result),
             Asked::Storage(ask) => self.storage_reply(server, ask, result),
             Asked::Profile(ticket) => self.card_answered(server, ticket, result),
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
-        }
+        };
+        commands.extend(self.settle_photos(states));
+        commands
     }
 
     /// Response to a [`Command::Request`]: its `ack` comes here when its

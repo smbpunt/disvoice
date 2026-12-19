@@ -6,6 +6,7 @@ use disvoice_protocol::ChannelId;
 use super::super::intent::{AdminIntent, Intent};
 use super::call_types::{CallView, MembersView};
 use super::{ChatView, ParticipantView, ShareItemView};
+use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::{Lang, ServersLabel};
 use crate::servers::ServerId;
@@ -49,6 +50,8 @@ pub struct ServerView {
     pub me: String,
     /// Initials and tint of my avatar, at the bottom of the rooms (F180).
     pub me_monogram: Monogram,
+    /// My picture, once in memory (F300).
+    pub me_photo: Option<PhotoKey>,
     /// "In voice · {room}" when I am in voice on this server (F180).
     pub my_voice: Option<String>,
     /// Adjustable microphone and headset at the bottom of the rooms (F180): outside a call
@@ -224,4 +227,40 @@ mod tests {
         assert_eq!(ChatCall::InCall.back_to_call(), Some(Intent::OpenCall));
         assert_eq!(ChatCall::Outside.back_to_call(), None);
     }
+}
+
+/// Summarized connection state, for a colour pill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionBadge {
+    /// First connection in progress.
+    Connecting,
+    /// Connected.
+    Online,
+    /// Reconnection in progress.
+    Reconnecting,
+    /// Stopped.
+    Offline,
+}
+
+/// Added server, as the tests read it; the interface shows
+/// [`LibraryCard`](super::LibraryCard).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerItem {
+    /// Server.
+    pub id: ServerId,
+    /// Initials and tint of the server tile (F160), drawn from its
+    /// name (from its address before the first connection).
+    pub monogram: Monogram,
+    /// Server name, or its address before the first connection.
+    pub name: String,
+    /// State pill.
+    pub badge: ConnectionBadge,
+    /// State in full words (tooltip).
+    pub status: String,
+    /// Unreads of the whole server (F35), absent if there are none.
+    pub unread: Option<String>,
+    /// Unreads of the server that mention me (F115), apart from the counter.
+    pub mentions: Option<String>,
+    /// The active voice channel is on this server (F07).
+    pub in_voice: bool,
 }

@@ -5,10 +5,13 @@
 //! built with the `measure` feature. It connects nowhere and drops every
 //! command but the history and the pictures: nothing of the user's is
 //! saved. The client writes the figures to the `--measure-out` file.
+//! The profile pictures (T114, F300) are measured on the same thread
+//! written by 50 members, with their pictures or their initials.
 
 mod assets;
+mod photos;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use disvoice_protocol::{
@@ -32,6 +35,7 @@ use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::AppView;
 use crate::connection::Welcome;
+use crate::files::photos::PhotoChange;
 use crate::fingerprint::Fingerprint;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
@@ -46,6 +50,11 @@ pub enum MeasureCase {
     Pictures,
     /// The thread, its last image an animated GIF.
     Gif,
+    /// The thread written by 50 members, thumbnails never served, every
+    /// avatar in initials: the witness of `Photos`.
+    Initials,
+    /// The same thread, each of the 50 members with a picture of 256 px.
+    Photos,
 }
 
 /// The measuring server; `SelectServer` with it opens the thread.
@@ -66,6 +75,10 @@ impl ServerStates for Table {
 
     fn pinned(&self, _: &ServerAddress) -> Option<Fingerprint> {
         None
+    }
+
+    fn files_open(&self, server: ServerId) -> bool {
+        server == SERVER
     }
 }
 
@@ -100,6 +113,10 @@ struct Bench {
     table: Table,
     files: Vec<FileId>,
     assets: Option<Arc<Assets>>,
+    /// Profile pictures served, by identifier.
+    photos: HashMap<String, Arc<[u8]>>,
+    /// Profile pictures the model asked for.
+    photo_requests: usize,
 }
 
 impl Bench {
@@ -118,7 +135,7 @@ impl Bench {
         };
         let connected = ServerEventKind::Status(ConnectionStatus::Connected);
         model.handle_event(&event(connected), &table);
-        table.0 = Some(ServerState::from_welcome(&welcome()?));
+        table.0 = Some(ServerState::from_welcome(&welcome(case)?));
         model.handle_event(&event(ServerEventKind::Synchronized), &table);
         let files = (1..=THREAD_LEN)
             .filter_map(|id| FileId::new(id).ok())
@@ -129,6 +146,8 @@ impl Bench {
             table,
             files,
             assets: None,
+            photos: HashMap::new(),
+            photo_requests: 0,
         })
     }
 
@@ -149,6 +168,12 @@ impl Bench {
             Ok(Err(error)) => tracing::error!("measuring pictures not made: {error}"),
             Err(error) => tracing::error!("measuring pictures not made: {error}"),
         }
+        let case = self.case;
+        match tokio::task::spawn_blocking(move || photos::make(case)).await {
+            Ok(Ok(made)) => self.photos = made,
+            Ok(Err(error)) => tracing::error!("measuring profile pictures not made: {error}"),
+            Err(error) => tracing::error!("measuring profile pictures not made: {error}"),
+        }
         while let Some(intent) = received.recv().await {
             let commands = self.model.handle_intent(intent, &self.table);
             self.serve(commands);
@@ -159,10 +184,23 @@ impl Bench {
     }
 
     /// Answers what the model asks for: the history at once, the
-    /// pictures from memory (never in the witness case).
+    /// pictures from memory (never in the witness cases).
     fn serve(&mut self, commands: Vec<Command>) {
         let mut waiting = VecDeque::from(commands);
         while let Some(command) = waiting.pop_front() {
+            if let Command::Photo(PhotoChange::Fetch(server, avatar)) = &command {
+                self.photo_requests += 1;
+                let Some(bytes) = self.photos.get(avatar.as_str()) else {
+                    continue;
+                };
+                let fetched = TransferEvent::PhotoFetched {
+                    server: *server,
+                    avatar: avatar.clone(),
+                    bytes: Arc::clone(bytes),
+                };
+                waiting.extend(self.model.transfer_event(fetched, &self.table));
+                continue;
+            }
             if let Command::FetchHistory {
                 channel, anchor, ..
             } = command
@@ -178,7 +216,7 @@ impl Bench {
                 };
                 waiting.extend(self.model.handle_event(&event, &self.table));
             } else if let Command::Fetch(order) = command
-                && self.case != MeasureCase::Witness
+                && matches!(self.case, MeasureCase::Pictures | MeasureCase::Gif)
                 && let Some(bytes) = self
                     .assets
                     .as_ref()
@@ -200,7 +238,7 @@ impl Bench {
         let gif = self.case == MeasureCase::Gif;
         let mut messages: Vec<ChatMessage> = (0..THREAD_LEN)
             .zip(&self.files)
-            .filter_map(|(index, file)| message(channel, index, *file, gif))
+            .filter_map(|(index, file)| message(self.case, (channel, index), *file, gif))
             .collect();
         messages.reverse();
         ServerMessage::History {
@@ -215,7 +253,12 @@ impl Bench {
 
 /// Message `index` (from 0) with its one image, announced 6.4 times its
 /// thumbnail (2560 px on its longest side).
-fn message(channel: ChannelId, index: u64, file: FileId, gif: bool) -> Option<ChatMessage> {
+fn message(
+    case: MeasureCase,
+    (channel, index): (ChannelId, u64),
+    file: FileId,
+    gif: bool,
+) -> Option<ChatMessage> {
     let (width, height) = thumbnail_sides(index);
     let (format, width, height) = if is_gif(index, gif) {
         (ImageFormat::Gif, 400, 300)
@@ -243,13 +286,14 @@ fn message(channel: ChannelId, index: u64, file: FileId, gif: bool) -> Option<Ch
             height: PixelSize::new(u64::from(height)).ok()?,
         },
     };
+    let (author, nickname) = photos::author(case, index);
     Some(ChatMessage {
         mentions: MentionSet::none(),
         id: MessageId::new(index + 1).ok()?,
         channel_id: channel,
-        author_id: UserId::new(2).ok()?,
-        author_nickname: Nickname::new("bob").ok()?,
-        author_avatar: None,
+        author_id: UserId::new(author).ok()?,
+        author_nickname: Nickname::new(nickname).ok()?,
+        author_avatar: photos::avatar(case, author),
         content: MessageContent::new(None, vec![attachment]).ok()?,
         created_at: Timestamp(1_795_784_709_000 + i64::try_from(index).ok()? * 60_000),
         edited_at: None,
@@ -259,7 +303,7 @@ fn message(channel: ChannelId, index: u64, file: FileId, gif: bool) -> Option<Ch
 }
 
 /// A server with one text channel, "mesure".
-fn welcome() -> Option<Welcome> {
+fn welcome(case: MeasureCase) -> Option<Welcome> {
     let me = UserId::new(1).ok()?;
     let channel = ChannelInfo {
         id: ChannelId::new(1).ok()?,
@@ -291,13 +335,16 @@ fn welcome() -> Option<Welcome> {
             default_bitrate: Bitrate::DEFAULT,
             categories: Vec::new(),
             channels: vec![channel],
-            users: vec![OnlineUser {
+            users: [OnlineUser {
                 user_id: me,
                 nickname: Nickname::new("alice").ok()?,
                 role: Role::Member,
                 status: Status::Online,
                 avatar: None,
-            }],
+            }]
+            .into_iter()
+            .chain(photos::members(case))
+            .collect(),
             voice_states: Vec::new(),
             unread: Vec::new(),
         },

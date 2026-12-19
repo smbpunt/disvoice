@@ -13,7 +13,8 @@ use gpui::{
 use super::Ctx;
 use super::pins::excerpt;
 use super::widgets::{
-    ButtonKind, avatar, button, caption, clickable_card, heading, link, mention_pill, monogram_tile,
+    AvatarSize, ButtonKind, Face, avatar, button, caption, clickable_card, heading, link,
+    mention_pill, monogram_tile,
 };
 use crate::theme::Theme;
 
@@ -246,7 +247,9 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
 /// message is known, otherwise the server.
 fn mention_avatar(entry: &MentionEntryView, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
-    let face = avatar(&entry.monogram, t.size.avatar_md, t.text.sm, t);
+    let face = Face::new(&entry.monogram, entry.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_md, t.text.sm);
+    let face = avatar(face, size, ctx.pictures, t);
     match &entry.message {
         Some(message) => {
             let id = format!("home-mention-face-{}-{}", entry.server, entry.channel);

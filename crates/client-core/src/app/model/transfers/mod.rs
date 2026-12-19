@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
 
 pub(crate) mod channel_files;
 pub(crate) mod downloads;
@@ -85,6 +85,18 @@ pub(crate) enum TransferEvent {
         gif: GifId,
         part: FetchPart,
     },
+    /// A profile picture is in memory (F300).
+    PhotoFetched {
+        server: ServerId,
+        avatar: AvatarId,
+        bytes: Arc<[u8]>,
+    },
+    /// A profile picture could not be fetched.
+    PhotoFetchFailed {
+        server: ServerId,
+        avatar: AvatarId,
+        why: TransferWhy,
+    },
 }
 
 /// A transfer whose bytes are counted.
@@ -99,6 +111,9 @@ pub(crate) enum TransferKey {
     /// A picture of a GIF of the library fetched into memory, by the text
     /// of its opaque identifier.
     Gif(ServerId, String, FetchPart),
+    /// A profile picture fetched into memory, by the text of its
+    /// identifier (F300).
+    Photo(ServerId, String),
 }
 
 /// State of the files of the messages.
@@ -116,6 +131,12 @@ pub(crate) struct FilesState {
     pub(crate) pictures: pictures::Pictures,
     /// GIF library: shown list, its pictures, imports (F250, F251).
     pub(crate) gifs: crate::app::model::gifs::GifsState,
+    /// Profile pictures of the members (F300).
+    pub(crate) photos: crate::files::photos::Photos,
+    /// Rows of the thread drawn last, for the pictures of their authors.
+    pub(crate) rows: crate::app::model::photo_wants::DrawnRows,
+    /// What the members wanted were last read from (F300).
+    pub(crate) photo_inputs: Option<crate::app::model::photo_wants::PhotoInputs>,
 }
 
 impl TransferEvent {
@@ -141,6 +162,10 @@ impl TransferEvent {
             | Self::GifFetchFailed { server, gif, part } => {
                 Some(TransferKey::Gif(*server, gif.as_str().to_owned(), *part))
             }
+            Self::PhotoFetched { server, avatar, .. }
+            | Self::PhotoFetchFailed { server, avatar, .. } => {
+                Some(TransferKey::Photo(*server, avatar.as_str().to_owned()))
+            }
         }
     }
 }
@@ -152,10 +177,22 @@ impl AppModel {
         event: TransferEvent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let event = match self.owned_transfer(event) {
-            Ok(commands) => return commands,
-            Err(event) => event,
-        };
+        // A picture ended frees a place for the next one (F300).
+        let arrived = matches!(
+            event,
+            TransferEvent::PhotoFetched { .. } | TransferEvent::PhotoFetchFailed { .. }
+        );
+        let mut commands = self
+            .owned_transfer(event)
+            .unwrap_or_else(|event| self.file_transfer(event, states));
+        if arrived {
+            commands.extend(self.settle_photos(states));
+        }
+        commands
+    }
+
+    /// A step of a transfer of the files of messages.
+    fn file_transfer(&mut self, event: TransferEvent, states: &dyn ServerStates) -> Vec<Command> {
         match event {
             TransferEvent::Begun {
                 server,
@@ -194,8 +231,11 @@ impl AppModel {
                 self.picture_failed(place, file, part);
                 Vec::new()
             }
-            // Passed through `import_transfer`.
-            TransferEvent::GifFetched { .. } | TransferEvent::GifFetchFailed { .. } => Vec::new(),
+            // Passed through `owned_transfer`.
+            TransferEvent::GifFetched { .. }
+            | TransferEvent::GifFetchFailed { .. }
+            | TransferEvent::PhotoFetched { .. }
+            | TransferEvent::PhotoFetchFailed { .. } => Vec::new(),
         }
     }
 
@@ -242,7 +282,7 @@ impl AppModel {
                     self.files.downloads.progressed(server, file, *bytes);
                 }
                 // A picture shows no progress.
-                TransferKey::Fetch(..) | TransferKey::Gif(..) => {}
+                TransferKey::Fetch(..) | TransferKey::Gif(..) | TransferKey::Photo(..) => {}
             }
         }
     }

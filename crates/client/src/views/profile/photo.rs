@@ -1,49 +1,41 @@
-//! Picture part of the "Profile" tab (F297, F298, F302): my initials, or the
-//! preview of the chosen picture, prepared by the model; the system picker
+//! Picture part of the "Profile" tab (F297, F298, F300, F302): my picture
+//! or my initials, or the preview of the chosen picture, prepared by the
+//! model, all through the one avatar; the system picker
 //! to choose a file; "Save", "Cancel", "Remove my picture". Nothing here
 //! reads or decodes the file: the cache draws the prepared bytes.
 
 use std::collections::HashMap;
 
 use disvoice_client_core::app::{
-    AppView, Intent, ModalView, Monogram, MyProfileView, PhotoStageView, PhotoView, PictureUse,
-    ProfileIntent, SettingsView,
+    AppView, Intent, ModalView, MyProfileView, PhotoKey, PhotoStageView, PhotoView, ProfileIntent,
+    SettingsView,
 };
 use disvoice_client_core::i18n::{CommonLabel, ProfileLabel};
 use gpui::{
-    App, ClickEvent, Div, ObjectFit, ParentElement as _, PathPromptOptions, SharedString,
-    Styled as _, Window, div,
+    App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
+    div,
 };
 
 use super::super::Ctx;
 use super::super::attachments::cache::{Source, SourceKind};
-use super::super::attachments::cached;
 use super::super::modals::buttons;
-use super::super::widgets::{ButtonKind, avatar, button, caption, error_text};
+use super::super::widgets::{AvatarSize, ButtonKind, Face, avatar, button, caption, error_text};
 use super::{group, part_state};
 use crate::intents::Intents;
 
 /// The picture part.
-pub(super) fn render(view: &PhotoView, monogram: &Monogram, ctx: &Ctx) -> Div {
+pub(super) fn render(view: &PhotoView, face: Face<'_>, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let picture = match &view.stage {
-        PhotoStageView::Preview { key, .. } => div()
-            .size(t.size.avatar_xl)
-            .flex_none()
-            .rounded_full()
-            .overflow_hidden()
-            .child(cached(preview_key(*key), ctx.pictures, ObjectFit::Cover)),
-        PhotoStageView::Idle | PhotoStageView::Preparing | PhotoStageView::Refused(_) => {
-            avatar(monogram, t.size.avatar_xl, t.text.avatar, t)
-        }
-    };
+    let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
+    let picture = avatar(face, size, ctx.pictures, t);
     let said = match &view.stage {
         PhotoStageView::Idle => None,
         PhotoStageView::Preparing => Some(caption(ProfileLabel::Preparing.text(ctx.lang), t)),
         PhotoStageView::Refused(why) => error_text(Some(why), t),
-        PhotoStageView::Preview { .. } => {
-            Some(caption(ProfileLabel::PreviewHint.text(ctx.lang), t))
-        }
+        PhotoStageView::Preview { .. } => match &view.hidden {
+            Some(_) => None,
+            None => Some(caption(ProfileLabel::PreviewHint.text(ctx.lang), t)),
+        },
     };
     group(ProfileLabel::Photo.text(ctx.lang), ctx).child(
         div()
@@ -56,6 +48,7 @@ pub(super) fn render(view: &PhotoView, monogram: &Monogram, ctx: &Ctx) -> Div {
                     .flex()
                     .flex_col()
                     .gap(t.space.sm)
+                    .children(view.hidden.as_ref().map(|line| caption(line, t)))
                     .children(said)
                     .child(actions(view, ctx))
                     .children(part_state(&view.state, ctx))
@@ -132,11 +125,6 @@ fn pick_photo(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) +
     }
 }
 
-/// Key of a preview in the picture cache: new for each chosen picture.
-fn preview_key(key: u64) -> SharedString {
-    SharedString::from(format!("disvoice-profile-preview/{key}"))
-}
-
 /// The bytes of the previewed picture, offered to the cache.
 pub(crate) fn preview_source(view: &AppView, sources: &mut HashMap<SharedString, Source>) {
     let Some(ModalView::Settings(settings)) = &view.modal else {
@@ -146,12 +134,16 @@ pub(crate) fn preview_source(view: &AppView, sources: &mut HashMap<SharedString,
         return;
     };
     let parts = profile.mine.as_ref().and_then(MyProfileView::parts);
-    let photo = parts.and_then(|parts| parts.photo.as_ref());
+    // Pictures hidden on this device: no preview either (F301).
+    let photo = parts
+        .and_then(|parts| parts.photo.as_ref())
+        .filter(|photo| photo.hidden.is_none());
     if let Some(PhotoStageView::Preview { key, bytes }) = photo.map(|photo| &photo.stage) {
         let source = Source {
             bytes: bytes.clone(),
-            kind: SourceKind::Still(PictureUse::Thumbnail),
+            kind: SourceKind::Photo,
         };
-        sources.insert(preview_key(*key), source);
+        let key = PhotoKey::preview(*key);
+        sources.insert(SharedString::from(key.as_str().to_owned()), source);
     }
 }

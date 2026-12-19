@@ -34,6 +34,8 @@ impl AppModel {
         commands.extend(self.card_event(event, states));
         commands.extend(self.end_rename_out_of_focus());
         commands.extend(self.share_reconcile(states));
+        commands.extend(self.photo_event(event, states));
+        commands.extend(self.settle_photos(states));
         commands
     }
 
@@ -147,7 +149,6 @@ impl AppModel {
             | ServerMessage::MessageEdited { .. }
             | ServerMessage::SpeakingChanged { .. }
             // Sounds and banner: `message_alert` (profile: `nickname_event` too).
-            | ServerMessage::Profile(_)
             | ServerMessage::VoiceJoined { .. }
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::VoiceMoved { .. }
@@ -198,6 +199,7 @@ impl AppModel {
             // Recherche (T69) : suivie par `search_event`.
             ServerMessage::SearchResults { .. } => Vec::new(),
             ServerMessage::HistoryReset { channel_id } => self.history_reset(server, *channel_id),
+            ServerMessage::Profile(event) => self.profile_photo_event(server, event),
         }
     }
 

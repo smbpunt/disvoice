@@ -5,6 +5,7 @@
 use disvoice_protocol::{ChannelId, SelfVoice, Status};
 
 use super::super::intent::CardTarget;
+use super::super::model::AppModel;
 use super::super::monogram::Monogram;
 use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, voice};
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
@@ -53,12 +54,13 @@ pub(super) fn status(presence: Presence) -> CallStatus {
 /// Call view of the voice room `channel` (F181), with the share watched
 /// in it (F185).
 pub(super) fn view(
+    model: &AppModel,
     state: &ServerState,
     (server, channel): (ServerId, ChannelId),
     share: Option<CallShareView>,
-    lang: Lang,
 ) -> CallView {
-    let participants = voice::participants(state, (server, channel), lang);
+    let lang = model.lang();
+    let participants = voice::participants(model, state, (server, channel));
     CallView {
         channel,
         title: channel_name(state, channel)
@@ -75,20 +77,22 @@ pub(super) fn view(
 /// sends the connected and the visible: no offline or Invisible member
 /// is shown (F286).
 pub(super) fn members(
+    model: &AppModel,
     state: &ServerState,
     server: ServerId,
     me: Status,
-    lang: Lang,
 ) -> MembersView {
-    let mut members: Vec<MemberView> = state
-        .users()
-        .iter()
+    let lang = model.lang();
+    let members: Vec<MemberView> = state
+        .column()
+        .into_iter()
         .map(|user| {
             let name = user.nickname.to_string();
             MemberView {
                 user: user.user_id,
                 card: CardTarget::new(server, user.user_id),
                 monogram: Monogram::of(&name),
+                photo: model.photo_key(state, (server, user.user_id), None),
                 activity: state
                     .voice_channel_of(user.user_id)
                     .and_then(|channel| in_voice(state, channel, lang)),
@@ -101,7 +105,6 @@ pub(super) fn members(
             }
         })
         .collect();
-    members.sort_by_cached_key(|member| (member.name.to_lowercase(), member.user));
     MembersView {
         title: VoiceText::OnlineTitle(members.len()).text(lang),
         members,

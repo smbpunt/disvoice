@@ -27,11 +27,9 @@ impl AppModel {
         // The thread's position (F214) is a fact, reported at any time.
         if matches!(
             intent,
-            Intent::OpenInvite(_)
-                | Intent::SystemAppearance(_)
-                | Intent::ReleaseSlider(_)
-                | Intent::ThreadScrolled(_)
-        ) || share_viewer::from_viewer_windows(intent)
+            Intent::OpenInvite(_) | Intent::SystemAppearance(_) | Intent::ReleaseSlider(_)
+        ) || intent.reports_drawing()
+            || share_viewer::from_viewer_windows(intent)
         {
             return true;
         }

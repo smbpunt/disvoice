@@ -12,6 +12,7 @@ mod chat;
 )]
 pub(crate) mod draft_files;
 mod layout;
+mod near;
 mod nicknames;
 #[cfg(feature = "share")]
 mod pins;
@@ -100,7 +101,7 @@ impl ServerState {
             default_bitrate: server.default_bitrate,
             categories: server.categories.clone(),
             channels: server.channels.clone(),
-            users: server.users.clone(),
+            users: near::by_id(&server.users),
             chats,
             voice: VoicePresence::new(&server.voice_states),
             shares: server.shares.clone(),

@@ -112,9 +112,10 @@ pub(super) fn answer_from(
         items,
         next: next.map(|cursor| GifCursor::new(cursor).unwrap()),
     });
-    let commands = harness
-        .model
-        .reply_arrived(server, Asked::Gifs(ticket), Ok(page));
+    let commands =
+        harness
+            .model
+            .reply_arrived(server, (Asked::Gifs(ticket), Ok(page)), &harness.states);
     harness.apply_local(&commands);
     commands
 }
@@ -251,7 +252,9 @@ fn a_refused_page_can_be_retried() {
     answer(&mut harness, ticket, vec![gif("a")], Some("p2"));
     let more = asked(&harness.intent(Intent::Gifs(GifIntent::More)))[0].0;
     let lost = Err(RequestError::Interrupted);
-    harness.model.reply_arrived(SERVER, Asked::Gifs(more), lost);
+    harness
+        .model
+        .reply_arrived(SERVER, (Asked::Gifs(more), lost), &harness.states);
     let footer = picker(&harness).gifs.unwrap().list.footer;
     let GifListFooter::Failed { text, .. } = footer else {
         panic!("{footer:?}");
@@ -263,7 +266,7 @@ fn a_refused_page_can_be_retried() {
     let stale = Err(RequestError::Rejected(ErrorCode::MalformedMessage));
     harness
         .model
-        .reply_arrived(SERVER, Asked::Gifs(again), stale);
+        .reply_arrived(SERVER, (Asked::Gifs(again), stale), &harness.states);
     let commands = harness.intent(Intent::Gifs(GifIntent::Retry));
     assert_eq!(cursors(&commands), [None], "first page again");
     answer(&mut harness, asked(&commands)[0].0, vec![gif("b")], None);

@@ -6,7 +6,7 @@
 
 use disvoice_protocol::Status;
 
-use super::super::intent::{GifIntent, Intent, ProfileIntent, ReactIntent};
+use super::super::intent::{Intent, ProfileIntent, ReactIntent};
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::presence::{AutoAway, AwaySettings, IdleReading, VoicePresence, effective};
@@ -110,10 +110,8 @@ impl AppModel {
             Intent::Profile(ProfileIntent::ToggleStatusMenu | ProfileIntent::ChooseStatus(_))
                 | Intent::PlaceViewerWindow(_)
                 | Intent::SystemAppearance(_)
-                | Intent::ThreadScrolled(_)
                 | Intent::React(ReactIntent::Pointer(..))
-                | Intent::Gifs(GifIntent::Near(_))
-        );
+        ) || intent.reports_drawing();
         if own || !self.presence.menu {
             return false;
         }

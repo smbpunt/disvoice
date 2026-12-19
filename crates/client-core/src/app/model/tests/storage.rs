@@ -124,7 +124,7 @@ pub(super) fn figures(files_bytes: u64) -> ServerMessage {
         database_bytes: 12 << 20,
         files_bytes,
         gif_library_bytes: 3 << 20,
-        avatars_bytes: 0,
+        avatars_bytes: 2 << 20,
         disk_free_bytes: 100 * GIB,
         disk_total_bytes: 500 * GIB,
         limits: StorageLimits {
@@ -159,13 +159,13 @@ pub(super) fn plan(target: CleanupTarget, files: u64) -> ServerMessage {
 pub(super) fn reply(harness: &mut Harness, ask: StorageAsk, answer: ServerMessage) -> Vec<Command> {
     harness
         .model
-        .reply_arrived(A, Asked::Storage(ask), Ok(answer))
+        .reply_arrived(A, (Asked::Storage(ask), Ok(answer)), &harness.states)
 }
 
 pub(super) fn refuse(harness: &mut Harness, ask: StorageAsk, error: RequestError) -> Vec<Command> {
     harness
         .model
-        .reply_arrived(A, Asked::Storage(ask), Err(error))
+        .reply_arrived(A, (Asked::Storage(ask), Err(error)), &harness.states)
 }
 
 /// Asks what emptying the files of "discussion" removes; the number of
@@ -234,6 +234,7 @@ fn figures_are_shown_with_the_limits() {
             "12 Mo",
             "1 Go",
             "3 Mo (déjà comptée dans les fichiers)",
+            "2 Mo (déjà comptées dans les fichiers)",
             "100 Go libres sur 500 Go",
             "10 Mo",
             "1 Go utilisés sur 10 Go (10 %)",
@@ -261,8 +262,11 @@ fn answers_are_tied_to_their_request() {
     assert!(panel(&harness).storage.unwrap().figures.is_none());
     let other_server = harness.model.reply_arrived(
         ServerId(2),
-        Asked::Storage(StorageAsk::Figures(second)),
-        Ok(figures(GIB)),
+        (
+            Asked::Storage(StorageAsk::Figures(second)),
+            Ok(figures(GIB)),
+        ),
+        &harness.states,
     );
     assert!(other_server.is_empty());
     assert!(panel(&harness).storage.unwrap().figures.is_none());

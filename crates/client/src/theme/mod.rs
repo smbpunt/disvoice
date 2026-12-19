@@ -23,7 +23,7 @@ use std::rc::Rc;
 use disvoice_client_core::app::Appearance;
 use gpui::{App, Global};
 
-pub(crate) use colors::Colors;
+pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;

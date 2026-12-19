@@ -5,6 +5,7 @@ use disvoice_protocol::{ChannelId, UserId};
 
 use super::{ParticipantView, ViewerView};
 use crate::app::intent::CardTarget;
+use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 
 /// Call view: the voice room one is in, its participants large
@@ -71,6 +72,8 @@ pub struct MemberView {
     pub name: String,
     /// Initials and tint of their avatar (F160).
     pub monogram: Monogram,
+    /// Their picture, once in memory (F300).
+    pub photo: Option<PhotoKey>,
     /// "In voice · {room}" if they are in a voice room.
     pub activity: Option<String>,
     /// Status shown by their badge (F285): the one the server gives, mine

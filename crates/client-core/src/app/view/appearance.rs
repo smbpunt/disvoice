@@ -1,10 +1,11 @@
 //! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
 //! each with its choices, in the displayed language, then the "Notify
 //! me when someone replies to my messages" checkbox, the download
-//! folder (F243) and "Play GIFs automatically" (F273).
+//! folder (F243), "Play GIFs automatically" (F273) and "Hide profile
+//! pictures" (F301).
 
 use super::super::intent::{FilesIntent, Intent, SettingsTab};
-use super::super::interface_prefs::{GifAutoplay, ThemeChoice};
+use super::super::interface_prefs::{GifAutoplay, ProfilePhotos, ThemeChoice};
 use super::super::model::AppModel;
 use crate::i18n::{LanguageChoice, PictureLabel, SettingsLabel, TransferLabel};
 
@@ -38,15 +39,18 @@ pub struct AppearanceView {
     /// Download folder (F243).
     pub downloads: DownloadFolderView,
     /// "Play GIFs automatically" (F273).
-    pub gif_autoplay: GifAutoplayView,
+    pub gif_autoplay: CheckboxView,
+    /// "Hide profile pictures" (F301).
+    pub hide_photos: CheckboxView,
 }
 
-/// "Play GIFs automatically" checkbox (F273).
+/// A checkbox of the tab: "Play GIFs automatically" (F273), "Hide
+/// profile pictures" (F301).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GifAutoplayView {
+pub struct CheckboxView {
     /// Checkbox label.
     pub label: String,
-    /// Ticked: the GIFs of the thread play by themselves.
+    /// Ticked.
     pub on: bool,
     /// Click action.
     pub intent: Intent,
@@ -92,10 +96,15 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             .collect(),
         reply_notice: super::replies::notice(model),
         downloads: download_folder(model),
-        gif_autoplay: GifAutoplayView {
+        gif_autoplay: CheckboxView {
             label: PictureLabel::Autoplay.text(lang).to_owned(),
             on: chosen.gif_autoplay == GifAutoplay::On,
             intent: Intent::Files(FilesIntent::ToggleGifAutoplay),
+        },
+        hide_photos: CheckboxView {
+            label: PictureLabel::HidePhotos.text(lang).to_owned(),
+            on: chosen.profile_photos == ProfilePhotos::Hidden,
+            intent: Intent::Files(FilesIntent::ToggleProfilePhotos),
         },
     }
 }

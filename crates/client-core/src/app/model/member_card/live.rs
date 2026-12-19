@@ -10,7 +10,7 @@ use super::super::super::command::{Asked, Command};
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::rights::{CardAction, card_actions};
-use super::{CardPurpose, CardStep, Fetched, MemberCard};
+use super::{CardPurpose, CardStep, Fetched, MemberCard, ReadIn};
 use crate::i18n::{AdminAction, ConnectionText, MemberCardText, Translated};
 use crate::servers::{ConnectionStatus, RequestError, ServerEvent, ServerEventKind, ServerId};
 
@@ -45,6 +45,7 @@ impl AppModel {
                 if profile.user_id == card.user =>
             {
                 card.profile = Fetched::Shown(Box::new(profile));
+                card.read = ReadIn::Current;
             }
             Ok(other) => tracing::debug!("profile expected, got {other:?}"),
             Err(error) => {
@@ -104,7 +105,10 @@ impl AppModel {
                 self.close_panel();
                 return Vec::new();
             }
-            ServerEventKind::Synchronized => self.refetch_card(),
+            ServerEventKind::Synchronized => {
+                card.read = ReadIn::Former;
+                self.refetch_card()
+            }
             ServerEventKind::Message(message) => match follow(card, user, message) {
                 Follow::Refetch => self.refetch_card(),
                 Follow::Done => Vec::new(),

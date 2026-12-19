@@ -94,9 +94,11 @@ pub(super) fn answer(harness: &mut Harness, server: ServerId, commands: &[Comman
         request_id: RequestId(1),
         profile: read,
     });
-    harness
-        .model
-        .reply_arrived(server, Asked::MyProfile(ticket), Ok(reply));
+    harness.model.reply_arrived(
+        server,
+        (Asked::MyProfile(ticket), Ok(reply)),
+        &harness.states,
+    );
 }
 
 /// The profile requests sent, with their purpose.

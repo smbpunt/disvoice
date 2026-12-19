@@ -70,6 +70,32 @@ impl MessageWindow {
         self.messages.get(&id)
     }
 
+    /// The rows `drawn` (sorted), the latest first, then `margin` rows
+    /// after them and `margin` before; without rows drawn, the `opening`
+    /// latest. Reads only those, whatever the number loaded.
+    #[cfg(feature = "share")]
+    pub(crate) fn near(
+        &self,
+        drawn: &[MessageId],
+        (margin, opening): (usize, usize),
+    ) -> Vec<&ChatMessage> {
+        let (Some(first), Some(last)) = (drawn.first(), drawn.last()) else {
+            return self.messages.values().rev().take(opening).collect();
+        };
+        let mut near: Vec<&ChatMessage> = drawn
+            .iter()
+            .rev()
+            .filter_map(|id| self.messages.get(id))
+            .collect();
+        let after = self
+            .messages
+            .range((Bound::Excluded(*last), Bound::Unbounded))
+            .take(margin);
+        let before = self.messages.range(..*first).rev().take(margin);
+        near.extend(after.chain(before).map(|(_, message)| message));
+        near
+    }
+
     /// Oldest loaded message.
     pub(crate) fn oldest(&self) -> Option<MessageId> {
         self.messages.keys().next().copied()

@@ -4,15 +4,13 @@
 //! identity (F63). Fixed labels are read by the interface from
 //! [`crate::i18n::ProfileLabel`].
 
-use std::sync::Arc;
-
 use disvoice_protocol::LinkSite;
 
 use super::super::intent::Field;
 use super::super::model::{AppModel, STATUSES};
 use super::super::monogram::Monogram;
 use super::super::panels::profile::{
-    MyProfile, PartState, PhotoStage, ProfileField, ProfilePage, ProfilePart, Reading,
+    MyProfile, PartState, ProfileField, ProfilePage, ProfilePart, Reading,
 };
 use super::super::states::ServerStates;
 use super::panel_types::{IdentityView, SettingsView};
@@ -21,8 +19,12 @@ use super::presence::StatusChoiceView;
 use super::{FieldView, field_view};
 use crate::i18n::{Lang, PresenceLabel, ProfileLabel, ProfileText};
 use crate::presence::{AutoAway, AwayDelay};
-use crate::profile::{LinkRefusal, PhotoRefusal, SITES, link_address};
+use crate::profile::{LinkRefusal, SITES, link_address};
 use crate::servers::ServerId;
+
+mod photo;
+
+pub use photo::{PhotoStageView, PhotoView};
 
 /// The "Profile" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +59,9 @@ pub struct MyProfileView {
     pub server: ServerId,
     /// My initials and tint, in place of a picture.
     pub monogram: Monogram,
+    /// The picture my avatar shows: the preview of the one chosen, or mine
+    /// on that server once in memory (F298, F300).
+    pub photo: Option<crate::app::PhotoKey>,
     /// My profile read, or not yet.
     pub reading: ReadingView,
 }
@@ -108,37 +113,6 @@ pub enum PartView {
     Saved,
     /// Refused, and why.
     Failed(String),
-}
-
-/// The picture part (F297, F298, F302).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PhotoView {
-    /// The chosen picture.
-    pub stage: PhotoStageView,
-    /// The server holds a picture of mine: it can be removed.
-    pub has_photo: bool,
-    /// Sending or removing.
-    pub state: PartView,
-    /// "Save" greyed: another picture is being sent, and this says so.
-    pub blocked: Option<String>,
-}
-
-/// The chosen picture.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PhotoStageView {
-    /// Nothing chosen.
-    Idle,
-    /// Being prepared.
-    Preparing,
-    /// Refused by the client, and why (F297).
-    Refused(String),
-    /// Prepared: its bytes, square, under the key `key`.
-    Preview {
-        /// Key of the preview, new for each chosen picture.
-        key: u64,
-        /// Encoded bytes.
-        bytes: Arc<[u8]>,
-    },
 }
 
 /// The tagline part (F293).
@@ -253,7 +227,7 @@ pub(super) fn view(model: &AppModel, page: &ProfilePage, states: &dyn ServerStat
         .mine
         .as_ref()
         .filter(|(server, _)| servers.iter().any(|choice| choice.server == *server))
-        .map(|(server, mine)| mine_view(model, *server, mine, lang));
+        .map(|(server, mine)| mine_view(model, *server, mine, states));
     ProfileView {
         servers,
         mine,
@@ -270,7 +244,14 @@ pub(super) fn view(model: &AppModel, page: &ProfilePage, states: &dyn ServerStat
     }
 }
 
-fn mine_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -> MyProfileView {
+fn mine_view(
+    model: &AppModel,
+    server: ServerId,
+    mine: &MyProfile,
+    states: &dyn ServerStates,
+) -> MyProfileView {
+    let lang = model.lang();
+    let photo = model.my_photo_key(states.state(server), server, &mine.photo);
     let reading = match &mine.reading {
         Reading::Pending => ReadingView::Loading,
         Reading::Failed(why) => ReadingView::Failed(why.text(lang).to_owned()),
@@ -279,27 +260,17 @@ fn mine_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -
     MyProfileView {
         server,
         monogram: Monogram::of(mine.nickname.text()),
+        photo,
         reading,
     }
 }
 
 fn parts_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) -> MyPartsView {
     let shows = |part| mine.shows(part);
-    let sending = model.profile.sending_to(server);
     MyPartsView {
         nickname: field_view(&mine.nickname),
         nickname_state: part(&mine.parts.nickname, lang),
-        photo: shows(ProfilePart::Photo).then(|| PhotoView {
-            stage: photo_stage(&mine.photo, lang),
-            has_photo: mine.has_photo(),
-            state: if sending {
-                PartView::Saving
-            } else {
-                part(&mine.parts.photo, lang)
-            },
-            blocked: (model.profile.sending() && !sending)
-                .then(|| ProfileLabel::PhotoBusy.text(lang).to_owned()),
-        }),
+        photo: shows(ProfilePart::Photo).then(|| photo::view(model, server, mine, lang)),
         tagline: shows(ProfilePart::Tagline).then(|| TaglineView {
             field: field_view(&mine.tagline),
             state: part(&mine.parts.tagline, lang),
@@ -338,27 +309,6 @@ fn links(mine: &MyProfile, lang: Lang) -> LinksView {
         field: field_view(&mine.handle),
         error,
         state: part(&mine.parts.links, lang),
-    }
-}
-
-fn photo_stage(stage: &PhotoStage, lang: Lang) -> PhotoStageView {
-    match stage {
-        PhotoStage::Idle => PhotoStageView::Idle,
-        PhotoStage::Preparing(_) => PhotoStageView::Preparing,
-        PhotoStage::Refused(refusal) => {
-            let label = match refusal {
-                PhotoRefusal::Gif => ProfileLabel::GifRefused,
-                PhotoRefusal::TooHeavy => ProfileLabel::TooHeavy,
-                PhotoRefusal::NotAnImage => ProfileLabel::NotAnImage,
-                PhotoRefusal::TooManyPixels => ProfileLabel::TooManyPixels,
-                PhotoRefusal::Encoding => ProfileLabel::NotPrepared,
-            };
-            PhotoStageView::Refused(label.text(lang).to_owned())
-        }
-        PhotoStage::Preview(key, photo) => PhotoStageView::Preview {
-            key: *key,
-            bytes: Arc::clone(&photo.bytes),
-        },
     }
 }
 

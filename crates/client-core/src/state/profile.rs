@@ -1,9 +1,12 @@
-//! Profile events in the server state (F278 to F280): my nickname, the
-//! server's, and the nicknames of the members renamed during the session,
-//! applied to everything loaded and to what arrives afterwards.
+//! Profile events in the server state (F278 to F280, F300): my nickname,
+//! the server's, and the nicknames of the members renamed during the
+//! session, applied to everything loaded and to what arrives afterwards;
+//! the pictures changed, applied to the online list and the loaded
+//! messages.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, HistoryState, MemberCount, Nickname, OnlineUser, ProfileEvent, UserId,
+    AvatarId, ChannelId, ChatMessage, HistoryState, MemberCount, Nickname, OnlineUser,
+    ProfileEvent, UserId,
 };
 
 use super::ServerState;
@@ -79,9 +82,11 @@ impl ServerState {
                 self.profile_features = *features;
             }
             ProfileEvent::MemberCountChanged { count } => self.member_count = *count,
+            ProfileEvent::AvatarChanged { user_id, avatar } => {
+                self.avatar_changed(*user_id, avatar.as_ref());
+            }
             ProfileEvent::ProfileChanged { .. }
             | ProfileEvent::ProfileModerated { .. }
-            | ProfileEvent::AvatarChanged { .. }
             | ProfileEvent::Profile { .. } => {}
         }
     }
@@ -99,6 +104,23 @@ impl ServerState {
         }
         for chat in self.chats.values_mut() {
             chat.each_message_mut(|message| rename(message, user, nickname));
+        }
+    }
+
+    /// A member's picture changed (F300): the online list and the loaded
+    /// messages follow, without reloading, and so do the messages loaded
+    /// later.
+    fn avatar_changed(&mut self, user: UserId, avatar: Option<&AvatarId>) {
+        self.renamed.pictured(user, avatar);
+        for known in self.users.iter_mut().filter(|known| known.user_id == user) {
+            known.avatar = avatar.cloned();
+        }
+        for chat in self.chats.values_mut() {
+            chat.each_message_mut(|message| {
+                if message.author_id == user {
+                    message.author_avatar = avatar.cloned();
+                }
+            });
         }
     }
 

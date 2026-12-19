@@ -45,6 +45,13 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             view.gif_autoplay.intent.clone(),
             ctx,
         ))
+        .child(toggle(
+            "hide-photos",
+            &view.hide_photos.label,
+            view.hide_photos.on,
+            view.hide_photos.intent.clone(),
+            ctx,
+        ))
 }
 
 /// Download folder: where it is, "Choose…", "Default" (F243).

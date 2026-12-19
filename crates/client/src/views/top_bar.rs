@@ -5,7 +5,7 @@
 //! mock-up's notifications do not exist. What the row carries is decided
 //! by the model; the window buttons and gestures are in `window_controls`.
 
-use disvoice_client_core::app::{AppView, Intent, Monogram, NavTab, Status, TitleBarView};
+use disvoice_client_core::app::{AppView, Intent, Monogram, NavTab, TitleBarView};
 use disvoice_client_core::i18n::{CommonLabel, ServersLabel};
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::controls::{settings_gear, tab, tab_bar};
-use super::widgets::status_avatar;
+use super::widgets::{AvatarSize, Face, status_avatar};
 use super::{Ctx, search_results, window_controls};
 use crate::icons;
 use crate::theme::Theme;
@@ -125,17 +125,19 @@ fn navigation(open: NavTab, view: &AppView, ctx: &Ctx) -> Div {
                 .children(
                     view.me
                         .as_ref()
-                        .map(|monogram| my_avatar(monogram, view.my_status, ctx)),
+                        .map(|monogram| my_avatar(monogram, view, ctx)),
                 ),
         )
 }
 
-/// My avatar, after the gear (R2): initials, tint and the badge of my
-/// status of the moment (F285); without action for now, which is what its
-/// tooltip says.
-fn my_avatar(monogram: &Monogram, status: Status, ctx: &Ctx) -> impl IntoElement {
+/// My avatar, after the gear (R2): my picture or my initials (F300) and
+/// the badge of my status of the moment (F285); without action for now,
+/// which is what its tooltip says.
+fn my_avatar(monogram: &Monogram, view: &AppView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    status_avatar(monogram, status, t.size.square_button, t.text.lg, t)
+    let face = Face::new(monogram, view.me_photo.as_ref());
+    let size = AvatarSize::new(t.size.square_button, t.text.lg);
+    status_avatar(face, view.my_status, size, ctx.pictures, t)
         .id("top-me")
         .tooltip(Tooltip::text(CommonLabel::ProfileSoon.text(ctx.lang)))
 }

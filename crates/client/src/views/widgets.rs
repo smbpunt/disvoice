@@ -1,5 +1,5 @@
 //! Common components (F158, F160): translucent panel, buttons, link,
-//! badges, initials tile, avatar, two-tone title, caption and
+//! badges, initials tile, avatar (`avatar`), two-tone title, caption and
 //! error text. They carry all the style, taken from the theme; the
 //! views assemble them.
 
@@ -11,6 +11,12 @@ use gpui::{
 };
 
 use crate::theme::Theme;
+
+mod avatar;
+
+#[cfg(feature = "measure")]
+pub(crate) use avatar::photo_ready;
+pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
 
 /// Appearance of a button.
 #[derive(Clone, Copy)]
@@ -240,39 +246,6 @@ pub(crate) fn monogram_tile(monogram: &Monogram, t: &Theme) -> Div {
         .text_size(t.text.lg)
         .font_weight(t.weight.semibold)
         .child(SharedString::from(monogram.initials.clone()))
-}
-
-/// Round avatar of a person (F160): initials on their tint.
-pub(crate) fn avatar(monogram: &Monogram, diameter: Pixels, text: Pixels, t: &Theme) -> Div {
-    let tint = t.color.tint(monogram.tint);
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(diameter)
-        .rounded_full()
-        .bg(tint.fill)
-        .text_color(tint.ink)
-        .text_size(text)
-        .font_weight(t.weight.semibold)
-        .child(SharedString::from(monogram.initials.clone()))
-}
-
-/// Avatar with the badge of a status at the bottom right: online members
-/// (F285), my avatar of the top bar (R2).
-pub(crate) fn status_avatar(
-    monogram: &Monogram,
-    status: Status,
-    diameter: Pixels,
-    text: Pixels,
-    t: &Theme,
-) -> Div {
-    div()
-        .relative()
-        .flex_none()
-        .child(avatar(monogram, diameter, text, t))
-        .child(status_badge(status, t).absolute().right_0().bottom_0())
 }
 
 /// Badge of a status (F285): green, amber, red; "Invisible", which only I

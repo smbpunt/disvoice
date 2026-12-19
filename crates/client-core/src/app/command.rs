@@ -324,4 +324,7 @@ pub(crate) enum Command {
         gif: disvoice_protocol::GifId,
         part: super::model::transfers::pictures::FetchPart,
     },
+    /// Fetch a profile picture into memory, or stop fetching one no
+    /// longer shown (F300).
+    Photo(crate::files::photos::PhotoChange),
 }

@@ -15,7 +15,7 @@ use super::{
     VoiceLinkView,
 };
 use crate::audio::MuteState;
-use crate::i18n::{Lang, VoiceLabel, VoiceText};
+use crate::i18n::{VoiceLabel, VoiceText};
 use crate::servers::{ConnectionStatus, ServerId, VoiceStatus};
 use crate::state::ServerState;
 
@@ -135,10 +135,11 @@ pub(super) fn participant_icons(
 /// (F181). The local volume (F24) is no longer displayed next to the name (F141):
 /// it is set in the card.
 pub(super) fn participants(
+    model: &AppModel,
     state: &ServerState,
     (server, channel): (ServerId, ChannelId),
-    lang: Lang,
 ) -> Vec<ParticipantView> {
+    let lang = model.lang();
     state
         .voice_participants(channel)
         .into_iter()
@@ -163,6 +164,7 @@ pub(super) fn participants(
                     name.clone()
                 },
                 monogram: Monogram::of(&name),
+                photo: model.photo_key(state, (server, user), None),
                 name,
                 speaking: presence.speaking,
                 server_muted: presence.server_muted,

@@ -19,10 +19,9 @@ use gpui::{
 use super::controls::chip;
 use super::fit::{Fit, fit};
 use super::slider::slider;
-use super::widgets::{avatar, caption, clickable, speaking_ring};
+use super::widgets::{AvatarSize, Face, avatar, caption, clickable, speaking_ring};
 use super::{Ctx, participants};
 use crate::icons;
-use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Small avatars, share controls, then the place of the image.
@@ -67,7 +66,7 @@ fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
         .items_center()
         .gap(t.space.xs)
         .cursor_pointer()
-        .child(ringed(participant, t))
+        .child(ringed(participant, ctx))
         .child(
             div()
                 .flex()
@@ -91,8 +90,11 @@ fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Small avatar ringed with the accent when speaking (F25).
-fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
-    let picture = avatar(&participant.monogram, t.size.avatar_lg, t.text.xl, t);
+fn ringed(participant: &ParticipantView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&participant.monogram, participant.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_lg, t.text.xl);
+    let picture = avatar(face, size, ctx.pictures, t);
     speaking_ring(participant.speaking, t.size.border_thick, picture, t).p(t.space.hair)
 }
 

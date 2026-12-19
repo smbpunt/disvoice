@@ -23,6 +23,9 @@ mod moderation;
 mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;
+mod photo_fetches;
+mod photo_sessions;
+mod photos;
 mod pictures;
 mod presence;
 mod presence_auth;

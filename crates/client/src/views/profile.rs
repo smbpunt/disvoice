@@ -19,7 +19,7 @@ use super::Ctx;
 use super::controls::{chip, toggle};
 use super::modals::{labeled, paragraph};
 use super::settings::section;
-use super::widgets::{ButtonKind, button, caption, error_text, section_label};
+use super::widgets::{ButtonKind, Face, button, caption, error_text, section_label};
 pub(crate) use identity::token;
 pub(crate) use photo::preview_source;
 
@@ -82,10 +82,9 @@ fn mine_parts(mine: &MyProfileView, ctx: &Ctx, cx: &App) -> Div {
     };
     column
         .children(
-            parts
-                .photo
-                .as_ref()
-                .map(|view| photo::render(view, &mine.monogram, ctx)),
+            parts.photo.as_ref().map(|view| {
+                photo::render(view, Face::new(&mine.monogram, mine.photo.as_ref()), ctx)
+            }),
         )
         .child(nickname(parts, ctx, cx))
         .children(parts.tagline.as_ref().map(|tagline| {

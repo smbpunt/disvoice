@@ -10,7 +10,7 @@ mod actions;
 mod live;
 pub(crate) mod rights;
 
-use disvoice_protocol::{Profile, ProfileLink, UserId};
+use disvoice_protocol::{AvatarId, Profile, ProfileLink, UserId};
 
 use super::super::command::Command;
 use super::super::field_text::{Changes, FieldText};
@@ -40,6 +40,18 @@ pub(crate) struct MemberCard {
     pub(crate) step: CardStep,
     /// Ticket of the last `fetch_profile`: an older answer is ignored.
     ticket: u64,
+    /// The profile was read in the server's current session, or before
+    /// its last `welcome`.
+    pub(crate) read: ReadIn,
+}
+
+/// Session in which the profile of the card was read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReadIn {
+    /// The current one.
+    Current,
+    /// An earlier one: read again since the `welcome`.
+    Former,
 }
 
 /// Profile of the card.
@@ -93,6 +105,16 @@ pub(crate) enum CardPurpose {
 }
 
 impl MemberCard {
+    /// The picture of the profile read, once read in the current session:
+    /// after a reconnection, a member the online list does not confirm
+    /// shows their picture only once their profile is read again (F311).
+    pub(crate) fn read_avatar(&self) -> Option<&AvatarId> {
+        match self.read {
+            ReadIn::Current => self.profile.profile()?.avatar.as_ref(),
+            ReadIn::Former => None,
+        }
+    }
+
     /// Escape: the step in progress goes back; `false` if there was none.
     pub(crate) fn cancel(&mut self) -> bool {
         let stepped = self.step != CardStep::Idle;
@@ -252,6 +274,7 @@ impl AppModel {
             profile: Fetched::Waiting,
             step: CardStep::Idle,
             ticket,
+            read: ReadIn::Current,
         })));
         vec![fetch(server, user, ticket)]
     }

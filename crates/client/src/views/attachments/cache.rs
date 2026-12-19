@@ -18,7 +18,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    DisplayError, GifFrames, Offered, PictureUse, Playback, Retention, decode_still, frame_delay,
+    DisplayError, GifFrames, Offered, PictureUse, Playback, Retention, decode_photo, decode_still,
+    frame_delay,
 };
 use gpui::{
     App, AppContext as _, AsyncWindowContext, Entity, EntityId, ImageCache, ImageCacheError,
@@ -39,6 +40,9 @@ pub(crate) enum SourceKind {
     Still(PictureUse),
     /// A GIF, one frame at a time, bounded by its use.
     Animated(PictureUse),
+    /// A profile picture (F300): asked for under its key followed by
+    /// `@` and the side to decode it to, one image per size.
+    Photo,
 }
 
 /// A picture of the cache.
@@ -144,14 +148,13 @@ impl PictureCache {
         &self,
         key: &SharedString,
         source: &Source,
-        usage: PictureUse,
-        window: &mut Window,
-        cx: &App,
+        decoder: impl FnOnce(&[u8]) -> Result<image::Frame, DisplayError> + Send + 'static,
+        (window, cx): (&mut Window, &App),
     ) -> Slot {
         let bytes = Arc::clone(&source.bytes);
         let decode = cx
             .background_executor()
-            .spawn(async move { decode_still(&bytes, usage) });
+            .spawn(async move { decoder(&bytes) });
         let (this, owner, key) = (self.this.clone(), self.owner, key.clone());
         Slot::Loading(window.spawn(cx, async move |cx| {
             let decoded = decode.await;
@@ -334,12 +337,33 @@ impl ImageCache for PictureCache {
                 Slot::Failed => Some(Err(ImageCacheError::Asset(SharedString::default()))),
             };
         }
-        let source = self.sources.get(key)?.clone();
-        let slot = match source.kind {
-            SourceKind::Still(usage) => self.decode(key, &source, usage, window, cx),
-            SourceKind::Animated(usage) => self.play(key, &source, usage, window, cx),
+        let slot = match self.sources.get(key) {
+            Some(source) => match source.kind {
+                SourceKind::Still(usage) => {
+                    let still = move |bytes: &[u8]| decode_still(bytes, usage);
+                    self.decode(key, source, still, (window, cx))
+                }
+                SourceKind::Animated(usage) => self.play(key, source, usage, window, cx),
+                // Asked for without a size: nothing to draw.
+                SourceKind::Photo => return None,
+            },
+            None => {
+                let (source, side) = self.photo(key)?;
+                let photo = move |bytes: &[u8]| decode_photo(bytes, side);
+                self.decode(key, source, photo, (window, cx))
+            }
         };
         self.retention.insert(key.clone(), slot);
         None
+    }
+}
+
+impl PictureCache {
+    /// The profile picture a key `{picture}@{side}` asks for, and the side.
+    fn photo(&self, key: &SharedString) -> Option<(&Source, u32)> {
+        let (picture, side) = key.rsplit_once('@')?;
+        let side = side.parse().ok()?;
+        let source = self.sources.get(picture)?;
+        (source.kind == SourceKind::Photo).then_some((source, side))
     }
 }

@@ -204,8 +204,11 @@ fn an_unmatched_cleanup_answer_is_said_or_dropped() {
     );
     let other = harness.model.reply_arrived(
         crate::servers::ServerId(2),
-        crate::app::command::Asked::Storage(StorageAsk::Cleanup(n)),
-        Ok(applied(files_target())),
+        (
+            crate::app::command::Asked::Storage(StorageAsk::Cleanup(n)),
+            Ok(applied(files_target())),
+        ),
+        &harness.states,
     );
     assert!(other.is_empty() && panel(&harness).removal.is_some());
 }

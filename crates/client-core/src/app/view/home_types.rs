@@ -4,6 +4,7 @@ use disvoice_protocol::ChannelId;
 
 use super::ParticipantView;
 use crate::app::Monogram;
+use crate::app::PhotoKey;
 use crate::app::intent::CardTarget;
 use crate::servers::ServerId;
 
@@ -112,6 +113,8 @@ pub struct MentionEntryView {
     pub channel: ChannelId,
     /// Initials of the author of the known message, otherwise of the server.
     pub monogram: Monogram,
+    /// Picture of the author of the known message, once in memory (F300).
+    pub photo: Option<PhotoKey>,
     /// « {serveur} · #{salon} ».
     pub place: String,
     /// Unread mentions of the room.

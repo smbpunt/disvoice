@@ -14,7 +14,7 @@ use gpui::{
 use super::Ctx;
 use super::controls::{mute_buttons, small_settings_gear};
 use super::status_menu;
-use super::widgets::{avatar, caption};
+use super::widgets::{AvatarSize, Face, avatar, caption};
 use crate::tooltip::Tooltip;
 
 /// Full panel; `server` is the displayed server, whose nickname and
@@ -40,7 +40,9 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
 /// My avatar: a click opens or closes the status menu (F284).
 fn my_avatar(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    avatar(&server.me_monogram, t.size.avatar_md, t.text.caption, t)
+    let face = Face::new(&server.me_monogram, server.me_photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_md, t.text.caption);
+    avatar(face, size, ctx.pictures, t)
         .id("status-avatar")
         .cursor_pointer()
         .tooltip(Tooltip::text(server.status_menu.tooltip.clone()))

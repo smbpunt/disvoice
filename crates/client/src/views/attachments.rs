@@ -82,10 +82,11 @@ pub(crate) fn cached(
 }
 
 /// The bytes of the pictures of a screen, offered to the cache: the
-/// thumbnails received or of the draft, the GIF under the pointer, the
-/// image of the viewer.
+/// profile pictures in memory (F300), the thumbnails received or of the
+/// draft, the GIF under the pointer, the image of the viewer.
 pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
     let mut sources = HashMap::new();
+    photo_sources(view, &mut sources);
     gif_sources(view, &mut sources);
     super::profile::preview_source(view, &mut sources);
     let MainView::Server(server) = &view.main else {
@@ -130,6 +131,18 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
         sources.insert(key(Part::Whole, viewer.server, viewer.file), source);
     }
     sources
+}
+
+/// The profile pictures in memory (F300), each decoded at the size an
+/// avatar asks for.
+fn photo_sources(view: &AppView, sources: &mut HashMap<SharedString, Source>) {
+    for (photo, bytes) in &view.photos {
+        let source = Source {
+            bytes: bytes.clone(),
+            kind: SourceKind::Photo,
+        };
+        sources.insert(SharedString::from(photo.as_str().to_owned()), source);
+    }
 }
 
 /// The thumbnails of the draft's images (F235), drawn above the composer.

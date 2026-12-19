@@ -181,6 +181,10 @@ impl AppModel {
         };
         match intent {
             PictureIntent::Near(files) => self.near(place, &files),
+            PictureIntent::Rows { channel, rows } => {
+                self.rows_drawn(place, channel, rows);
+                Vec::new()
+            }
             PictureIntent::Hover(file) => self.hover(file),
             PictureIntent::Unhover(file) => self.unhover(file),
             PictureIntent::Open { message, file } => self.open_viewer(place, state, message, file),

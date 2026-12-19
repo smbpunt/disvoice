@@ -122,7 +122,15 @@ fn mention_entry(
     let info = state.channels().iter().find(|known| known.id == channel);
     let room = info.map(|known| known.name.to_string()).unwrap_or_default();
     let formatting = info.map_or(ChannelFormatting::Enabled, |known| known.formatting);
-    let message = last_unread_notice(state, channel, model.interface.reply_notice).map(|message| {
+    let notice = last_unread_notice(state, channel, model.interface.reply_notice);
+    let photo = notice.and_then(|message| {
+        model.photo_key(
+            state,
+            (slot.id, message.author_id),
+            message.author_avatar.as_ref(),
+        )
+    });
+    let message = notice.map(|message| {
         let content = &message.content;
         let source = marked(content.body_text(), content.mention_spans());
         let displayed = shown_of(state, message);
@@ -142,6 +150,7 @@ fn mention_entry(
         server: slot.id,
         channel,
         monogram,
+        photo,
         place: WelcomeText::Place(server, room).text(lang),
         // The entries only have mentioned rooms: never empty.
         count: badge(activity.mentions()).unwrap_or_default(),

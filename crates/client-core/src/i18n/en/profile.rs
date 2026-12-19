@@ -30,6 +30,7 @@ pub(crate) fn label(label: ProfileLabel) -> &'static str {
         ProfileLabel::Identity => "Identity",
         ProfileLabel::Retry => "Retry",
         ProfileLabel::PhotoBusy => "A picture is already being sent.",
+        ProfileLabel::PhotosHidden => "Profile pictures are hidden on this device.",
         ProfileLabel::OtherSite => "This site is not in the list.",
         ProfileLabel::TooManyLinks => "Five links at most.",
         ProfileLabel::DuplicateLink => "This link is already in the list.",

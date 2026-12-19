@@ -68,9 +68,10 @@ fn nothing_is_saved_before_my_profile_is_read() {
 
     let ticket = fetch_ticket(&commands, ALPHA);
     let failed = Err(RequestError::Interrupted);
-    let commands = harness
-        .model
-        .reply_arrived(ALPHA, Asked::MyProfile(ticket), failed);
+    let commands =
+        harness
+            .model
+            .reply_arrived(ALPHA, (Asked::MyProfile(ticket), failed), &harness.states);
     assert!(commands.is_empty());
     assert!(matches!(shown(&harness).reading, ReadingView::Failed(_)));
     nothing_is_saved(&mut harness);

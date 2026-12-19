@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::controls::square_button;
-use super::widgets::{avatar, raised, speaking_ring};
+use super::widgets::{AvatarSize, Face, avatar, raised, speaking_ring};
 use super::{Ctx, call_share, participants};
 use crate::icons;
 use crate::theme::Theme;
@@ -143,7 +143,7 @@ fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
         .items_center()
         .gap(t.space.xl)
         .cursor_pointer()
-        .child(ringed(participant, t))
+        .child(ringed(participant, ctx))
         .child(
             div()
                 .flex()
@@ -170,7 +170,8 @@ fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
 
 /// Large avatar ringed with the accent when speaking (F25), with at the bottom
 /// right the pictogram of their muted microphone or headset (F140).
-fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
+fn ringed(participant: &ParticipantView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
     let badge = (!participant.icons.is_empty()).then(|| {
         raised(t)
             .absolute()
@@ -191,7 +192,9 @@ fn ringed(participant: &ParticipantView, t: &Theme) -> Div {
                     .map(|state| participants::icon(state, t)),
             )
     });
-    let picture = avatar(&participant.monogram, t.size.avatar_xl, t.text.avatar, t);
+    let face = Face::new(&participant.monogram, participant.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
+    let picture = avatar(face, size, ctx.pictures, t);
     speaking_ring(participant.speaking, t.size.ring, picture, t)
         .relative()
         .p(t.space.xs)

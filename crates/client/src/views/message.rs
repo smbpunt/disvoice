@@ -23,7 +23,7 @@ use super::pins;
 use super::reactions;
 use super::replies;
 use super::rich_text;
-use super::widgets::avatar;
+use super::widgets::{AvatarSize, Face, avatar};
 use crate::intents::Intents;
 use crate::theme::Theme;
 
@@ -105,11 +105,13 @@ fn body(message: &MessageView, ctx: &Painter<'_>) -> Div {
         .children(reactions::chips(message.id, &message.reactions, ctx))
 }
 
-/// Avatar of the author, in initials (F300); a left click opens their
-/// card (F308), a right click stays the message's menu.
+/// Avatar of the author: their picture, or their initials (F300); a left
+/// click opens their card (F308), a right click stays the message's menu.
 fn face(message: &MessageView, ctx: &Painter<'_>) -> impl IntoElement {
     let t = ctx.theme;
-    avatar(&message.author_monogram, t.size.avatar_md, t.text.sm, t)
+    let face = Face::new(&message.author_monogram, message.author_photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_md, t.text.sm);
+    avatar(face, size, ctx.pictures, t)
         .id(SharedString::from(format!("author-face-{}", message.id)))
         .mt(t.space.hair)
         .cursor_pointer()

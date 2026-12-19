@@ -12,8 +12,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{caption, status_avatar};
-use crate::theme::Theme;
+use super::widgets::{AvatarSize, Face, caption, status_avatar};
 use crate::tooltip::Tooltip;
 
 /// Online members, under the title of the right column
@@ -44,7 +43,7 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
         .rounded(t.radius.md)
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
-        .child(face(member, t))
+        .child(face(member, ctx))
         .child(
             div()
                 .flex()
@@ -69,8 +68,11 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
         .on_click(ctx.intents.on_open_card(member.card))
 }
 
-/// Avatar of a member, with the badge of their status (F285).
-fn face(member: &MemberView, t: &Theme) -> Div {
-    let size = t.size.avatar_md;
-    status_avatar(&member.monogram, member.status, size, t.text.caption, t)
+/// Avatar of a member, with the badge of their status (F285): their
+/// picture, or their initials (F300).
+fn face(member: &MemberView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&member.monogram, member.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_md, t.text.caption);
+    status_avatar(face, member.status, size, ctx.pictures, t)
 }

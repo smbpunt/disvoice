@@ -189,6 +189,7 @@ impl AppModel {
                 self.interface.gif_autoplay = self.interface.gif_autoplay.toggled();
                 vec![Command::SaveInterface(self.interface.clone())]
             }
+            FilesIntent::ToggleProfilePhotos => self.toggle_profile_photos(),
             FilesIntent::Pictures(intent) => self.picture_intent(intent, states),
         }
     }

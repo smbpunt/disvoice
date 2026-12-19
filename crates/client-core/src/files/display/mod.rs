@@ -9,12 +9,15 @@
 
 mod gif;
 mod layout;
+mod photo;
 mod playback;
 mod retention;
 mod still;
 
 pub use gif::{GifFrames, GifStream, frame_delay};
 pub use layout::{THUMBNAIL_BOX, fitted, thumbnail_box};
+pub(crate) use photo::photo_fits;
+pub use photo::{decode_photo, photo_side};
 pub use playback::{Offered, Playback};
 pub use retention::Retention;
 pub use still::{PictureUse, decode_still};

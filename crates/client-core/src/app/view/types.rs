@@ -13,9 +13,10 @@ use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
 use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
 use super::rich::RichText;
-use super::server_types::{ChannelKindView, ChatCall, ServerView};
+use super::server_types::{ChannelKindView, ChatCall, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
+use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::Lang;
 use crate::servers::ServerId;
@@ -35,6 +36,8 @@ pub struct AppView {
     /// initials and tint of the greeting nickname (F167). Absent without a
     /// server or outside the tabs.
     pub me: Option<Monogram>,
+    /// My picture on that server, once in memory (F300).
+    pub me_photo: Option<PhotoKey>,
     /// My status of the moment (F285), the badge of that avatar.
     pub my_status: disvoice_protocol::Status,
     /// Main part: home, "Your servers", or channels and chat of the
@@ -71,6 +74,9 @@ pub struct AppView {
     /// Appearance to apply (F161, F162). Applied from T47: the
     /// client stays dark until then.
     pub appearance: Appearance,
+    /// The profile pictures in memory, by key (F300): what the screen's
+    /// picture cache may decode for the avatars that name one.
+    pub photos: Vec<(PhotoKey, Arc<[u8]>)>,
 }
 
 /// Voice link state.
@@ -134,6 +140,8 @@ pub struct ParticipantView {
     pub name: String,
     /// Initials and tint of their avatar (F160), drawn from the nickname.
     pub monogram: Monogram,
+    /// Their picture, once in memory (F300).
+    pub photo: Option<PhotoKey>,
     /// Speaking right now (F25).
     pub speaking: bool,
     /// Microphone cut by an admin (F109), visible to all.
@@ -147,42 +155,6 @@ pub struct ParticipantView {
     pub icons: Vec<ParticipantIcon>,
     /// State displayed under their name in the call view (F181).
     pub status: CallStatus,
-}
-
-/// Summarized connection state, for a colour pill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionBadge {
-    /// First connection in progress.
-    Connecting,
-    /// Connected.
-    Online,
-    /// Reconnection in progress.
-    Reconnecting,
-    /// Stopped.
-    Offline,
-}
-
-/// Added server, as the tests read it; the interface shows
-/// [`LibraryCard`](super::LibraryCard).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServerItem {
-    /// Server.
-    pub id: ServerId,
-    /// Initials and tint of the server tile (F160), drawn from its
-    /// name (from its address before the first connection).
-    pub monogram: Monogram,
-    /// Server name, or its address before the first connection.
-    pub name: String,
-    /// State pill.
-    pub badge: ConnectionBadge,
-    /// State in full words (tooltip).
-    pub status: String,
-    /// Unreads of the whole server (F35), absent if there are none.
-    pub unread: Option<String>,
-    /// Unreads of the server that mention me (F115), apart from the counter.
-    pub mentions: Option<String>,
-    /// The active voice channel is on this server (F07).
-    pub in_voice: bool,
 }
 
 /// Partie principale.
@@ -268,6 +240,8 @@ pub struct MessageView {
     pub author: String,
     /// Initials of the author, beside the message (F300).
     pub author_monogram: Monogram,
+    /// Picture of the author, once in memory (F300).
+    pub author_photo: Option<PhotoKey>,
     /// Card of the author, opened by their avatar or nickname (F308).
     pub author_card: CardTarget,
     /// Date and time sent.

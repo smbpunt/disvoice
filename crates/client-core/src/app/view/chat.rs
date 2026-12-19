@@ -111,6 +111,11 @@ fn message_view(
     MessageView {
         id: message.id,
         author_monogram: Monogram::of(&author),
+        author_photo: model.photo_key(
+            state,
+            (place.0, message.author_id),
+            message.author_avatar.as_ref(),
+        ),
         author_card: CardTarget::new(place.0, message.author_id),
         author,
         time: model.zone.format_in(message.created_at, model.lang()),

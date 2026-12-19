@@ -2,15 +2,16 @@
 //! line, the waiting ones start where a server has a free place, and the
 //! uploads of a cancelled send are cancelled on the server too.
 
-use disvoice_protocol::{ClientMessage, FileRequest, UploadId};
+use disvoice_protocol::{ClientMessage, FileRequest, GifId, UploadId};
 
 use super::transfers::Order;
 use crate::app::command::Purpose;
 use crate::app::model::gifs::pictures::GifFetchOrder;
 use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::app::model::transfers::outbox::SendId;
-use crate::app::model::transfers::pictures::FetchOrder;
+use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
+use crate::files::photos::PhotoChange;
 use crate::servers::{RequestError, ServerId};
 
 impl super::Engine {
@@ -38,6 +39,26 @@ impl super::Engine {
         self.start_waiting();
     }
 
+    /// A profile picture to fetch joins the line, or one no longer shown
+    /// leaves it (F300).
+    pub(super) fn photo_order(&mut self, change: PhotoChange) {
+        match change {
+            PhotoChange::Fetch(server, avatar) => {
+                self.transfers.queue(Order::Photo(server, avatar));
+            }
+            PhotoChange::Cancel(server, avatar) => {
+                self.transfers.cancel_photo_fetch(server, &avatar);
+            }
+        }
+        self.start_waiting();
+    }
+
+    /// Stops fetching a picture of a GIF no longer shown (F250).
+    pub(super) fn cancel_gif(&mut self, server: ServerId, gif: GifId, part: FetchPart) {
+        self.transfers.cancel_gif_fetch(server, gif, part);
+        self.start_waiting();
+    }
+
     /// Starts the waiting transfers that have a place: an upload sends
     /// its `begin_upload` only now, and only with a live file session
     /// (otherwise it fails at once, nothing sent).
@@ -58,6 +79,9 @@ impl super::Engine {
                 Order::Download(order) => self.transfers.start_download(order, access),
                 Order::Fetch(order) => self.transfers.start_fetch(order, access),
                 Order::Gif(order) => self.transfers.start_gif_fetch(order, access),
+                Order::Photo(server, avatar) => {
+                    self.transfers.start_photo_fetch((server, avatar), access);
+                }
             }
         }
     }

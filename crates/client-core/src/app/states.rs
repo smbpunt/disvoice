@@ -16,6 +16,9 @@ pub(crate) trait ServerStates {
     fn active_voice(&self) -> Option<(ServerId, ChannelId)>;
     /// Fingerprint recorded for this address (F104, F107).
     fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint>;
+    /// Is the file session of the server open: connected, its token
+    /// not refused? Nothing is fetched before (F300).
+    fn files_open(&self, server: ServerId) -> bool;
 }
 
 impl ServerStates for ServerManager {
@@ -29,5 +32,9 @@ impl ServerStates for ServerManager {
 
     fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
         ServerManager::pinned(self, address)
+    }
+
+    fn files_open(&self, server: ServerId) -> bool {
+        ServerManager::files_open(self, server)
     }
 }

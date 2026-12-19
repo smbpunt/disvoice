@@ -42,6 +42,12 @@ mod navigation;
 mod nickname;
 mod nickname_views;
 mod outbox;
+mod photo_budget;
+mod photo_card;
+mod photo_changes;
+mod photo_reports;
+mod photo_settings;
+mod photos;
 mod picture_excerpts;
 mod picture_motion;
 mod pictures;
@@ -78,6 +84,7 @@ mod share_watch;
 mod share_window;
 mod shortcuts;
 mod sliders;
+mod states;
 mod storage;
 mod storage_alert;
 mod storage_cleanup;
@@ -90,8 +97,6 @@ mod voice;
 mod voice_audio;
 mod voice_icons;
 
-use std::collections::HashMap;
-
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, MessageBody, MessageId, Nickname, OnlineUser, Position, Role,
@@ -100,19 +105,17 @@ use disvoice_protocol::{
 };
 
 use super::AppModel;
-use crate::address::ServerAddress;
 use crate::app::command::{Command, Origin};
 use crate::app::intent::{Intent, Slider, TrackPoint};
-use crate::app::states::ServerStates;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, ServerView};
 use crate::connection::Welcome;
-use crate::fingerprint::Fingerprint;
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
 use history::{history_anchor, history_request};
 use member_card::open_card;
+pub(super) use states::TestStates;
 
 /// Identifier of the user on the test servers.
 pub(super) const ME: u64 = 1;
@@ -247,30 +250,6 @@ pub(super) fn saved(address: &str) -> SavedServer {
     }
 }
 
-/// Server states and active voice channel, kept as the
-/// manager keeps them.
-#[derive(Default)]
-pub(super) struct TestStates {
-    pub(super) servers: HashMap<ServerId, ServerState>,
-    pub(super) voice: Option<(ServerId, ChannelId)>,
-    /// Fingerprints saved, by address.
-    pub(super) pins: HashMap<ServerAddress, Fingerprint>,
-}
-
-impl ServerStates for TestStates {
-    fn state(&self, server: ServerId) -> Option<&ServerState> {
-        self.servers.get(&server)
-    }
-
-    fn active_voice(&self) -> Option<(ServerId, ChannelId)> {
-        self.voice
-    }
-
-    fn pinned(&self, address: &ServerAddress) -> Option<Fingerprint> {
-        self.pins.get(address).copied()
-    }
-}
-
 /// Model and server states, kept as the engine keeps them.
 pub(super) struct Harness {
     pub(super) model: AppModel,
@@ -306,6 +285,14 @@ impl Harness {
             && let Some(state) = self.states.servers.get_mut(&server)
         {
             state.apply(message);
+        }
+        // The file session opens with the connection, as in the manager.
+        if let ServerEventKind::Status(status) = &kind {
+            if *status == ConnectionStatus::Connected {
+                self.states.open.insert(server);
+            } else {
+                self.states.open.remove(&server);
+            }
         }
         let commands = self
             .model
@@ -346,11 +333,13 @@ impl Harness {
         self.model.saved.add(saved(&address));
         self.model
             .server_added(saved(&address), Origin::Saved, Ok(server));
-        self.event(server, ServerEventKind::Status(ConnectionStatus::Connected));
+        // As the link says it: `welcome`, then connected.
         self.states
             .servers
             .insert(server, ServerState::from_welcome(&welcome(name, role)));
-        self.event(server, ServerEventKind::Synchronized)
+        let mut commands = self.event(server, ServerEventKind::Synchronized);
+        commands.extend(self.event(server, ServerEventKind::Status(ConnectionStatus::Connected)));
+        commands
     }
 
     pub(super) fn view(&self) -> AppView {

@@ -41,8 +41,26 @@ pub enum FilesIntent {
     /// "Play GIFs automatically" ticked or unticked in the settings
     /// (F273).
     ToggleGifAutoplay,
+    /// "Hide profile pictures" ticked or unticked in the settings (F301).
+    ToggleProfilePhotos,
     /// Pictures of the displayed thread (F240 to F242).
     Pictures(PictureIntent),
+}
+
+impl super::Intent {
+    /// A report of what the screen drew (the thread's position, the
+    /// pictures and rows near the visible zone, the GIFs of a list), not a
+    /// gesture of the user: it closes no menu and passes every panel.
+    pub(crate) fn reports_drawing(&self) -> bool {
+        matches!(
+            self,
+            Self::ThreadScrolled(_)
+                | Self::Gifs(super::GifIntent::Near(_))
+                | Self::Files(FilesIntent::Pictures(
+                    PictureIntent::Near(_) | PictureIntent::Rows { .. }
+                ))
+        )
+    }
 }
 
 /// User action on the pictures of the displayed thread.
@@ -51,6 +69,14 @@ pub enum PictureIntent {
     /// These images are near the visible zone of the thread: their
     /// thumbnails are fetched if they are not yet (F240).
     Near(Vec<FileId>),
+    /// The thread of `channel` drew the rows of these messages: the
+    /// pictures of their authors are fetched first (F300).
+    Rows {
+        /// Channel of the thread drawn.
+        channel: ChannelId,
+        /// Messages of the rows drawn.
+        rows: Vec<MessageId>,
+    },
     /// The pointer entered this GIF of the thread: it is animated (F241).
     Hover(FileId),
     /// The pointer left this GIF: its animation stops, its memory is let

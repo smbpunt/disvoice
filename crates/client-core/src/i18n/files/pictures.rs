@@ -1,4 +1,5 @@
-//! Pictures of the thread and the image viewer (F240 to F242), in French
+//! Pictures of the thread and the image viewer (F240 to F242), and the
+//! setting of the profile pictures (F301), in French
 //! and in English.
 
 use super::Lang;
@@ -22,6 +23,8 @@ pub enum PictureLabel {
     Close,
     /// Setting of the "Appearance" tab (F273).
     Autoplay,
+    /// Setting of the "Appearance" tab (F301).
+    HidePhotos,
 }
 
 impl PictureLabel {
@@ -48,6 +51,8 @@ impl PictureLabel {
             (Self::Close, Lang::En) => "Close",
             (Self::Autoplay, Lang::Fr) => "Animer les GIF automatiquement",
             (Self::Autoplay, Lang::En) => "Play GIFs automatically",
+            (Self::HidePhotos, Lang::Fr) => "Masquer les photos de profil",
+            (Self::HidePhotos, Lang::En) => "Hide profile pictures",
         }
     }
 }
@@ -72,6 +77,7 @@ mod tests {
             PictureLabel::Next,
             PictureLabel::Close,
             PictureLabel::Autoplay,
+            PictureLabel::HidePhotos,
         ];
         for label in all {
             assert!(!label.text(Lang::Fr).is_empty());

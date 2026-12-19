@@ -8,6 +8,7 @@ use super::super::panel_types::SliderView;
 use super::super::types::FieldView;
 use super::place::CardPlacement;
 use crate::app::intent::Intent;
+use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 
 /// Floating card of a member, near the click (F306).
@@ -17,8 +18,10 @@ pub struct MemberCardView {
     pub placement: CardPlacement,
     /// The member.
     pub user: UserId,
-    /// Initials and tint, until the pictures (T114).
+    /// Initials and tint, without a picture (F160).
     pub monogram: Monogram,
+    /// The member's picture, once in memory (F300, F311).
+    pub photo: Option<PhotoKey>,
     /// Current nickname.
     pub nickname: String,
     /// Status shown by the badge; `None`: offline, or Invisible seen by

@@ -9,6 +9,7 @@ use super::super::home::{self, Activity, Reach, Summary};
 use super::super::model::{AppModel, Slot};
 use super::super::states::ServerStates;
 use super::{HomePage, HomeView, home_busy, home_calm};
+use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::{ServersText, WelcomeText};
 use crate::state::ServerState;
@@ -91,6 +92,14 @@ fn listed<'a>(model: &'a AppModel, states: &'a dyn ServerStates) -> Vec<Listed<'
 /// none without a server.
 pub(super) fn my_monogram(model: &AppModel) -> Option<Monogram> {
     (!model.slots.is_empty()).then(|| Monogram::of(&nickname(model)))
+}
+
+/// My picture in the top bar (R2, F300): that of the greeting's server,
+/// once in memory.
+pub(super) fn my_photo(model: &AppModel, states: &dyn ServerStates) -> Option<PhotoKey> {
+    let server = model.slots.first()?.id;
+    let state = states.state(server)?;
+    model.photo_key(state, (server, state.user_id()), None)
 }
 
 /// Greeting nickname: that of the first server of the list (F167).

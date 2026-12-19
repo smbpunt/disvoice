@@ -116,8 +116,8 @@ fn figures(
     }
 }
 
-/// Database, files, GIF library (already counted in the files), disk and
-/// quotas (F255, F259).
+/// Database, files, GIF library and profile pictures (already counted in
+/// the files), disk and quotas (F255, F259).
 fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
     let line = |label: StorageLabel, value: String| StorageLineView {
         label: label.text(lang).to_owned(),
@@ -132,11 +132,11 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
         line(StorageLabel::Files, file_size(report.files_bytes, lang)),
         line(
             StorageLabel::GifLibrary,
-            format!(
-                "{} ({})",
-                file_size(report.gif_library_bytes, lang),
-                StorageLabel::GifIncluded.text(lang)
-            ),
+            included(report.gif_library_bytes, StorageLabel::GifIncluded, lang),
+        ),
+        line(
+            StorageLabel::Photos,
+            included(report.avatars_bytes, StorageLabel::PhotosIncluded, lang),
         ),
         line(
             StorageLabel::Disk,
@@ -163,6 +163,11 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
             StorageText::Quota(limits.member_quota_bytes.map(|quota| quota.get())).text(lang),
         ),
     ]
+}
+
+/// Weight of a part already counted in the files, said so.
+fn included(bytes: u64, note: StorageLabel, lang: Lang) -> String {
+    format!("{} ({})", file_size(bytes, lang), note.text(lang))
 }
 
 /// Name of a channel; « ? » for one gone since.

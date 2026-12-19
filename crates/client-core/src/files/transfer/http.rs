@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::MAX_THUMBNAIL_BYTES;
+use disvoice_protocol::{AvatarId, MAX_AVATAR_BYTES, MAX_THUMBNAIL_BYTES};
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
 use http_body_util::BodyExt;
@@ -22,7 +22,9 @@ use tokio::task::JoinHandle;
 use tokio_rustls::TlsConnector;
 
 use super::body::{ChangedFile, UploadBody, upload_body};
-use super::{Content, FileTransport, Incoming, Progress, Remote, TransferError, UploadPart};
+use super::{
+    Content, FileTransport, Incoming, Progress, Remote, TransferError, UploadPart, photo_path,
+};
 use crate::servers::FileAccess;
 use crate::tls::client_config;
 
@@ -116,6 +118,21 @@ impl FileTransport for HttpTransport {
                 Ok(received)
             } else {
                 Err(MAX_THUMBNAIL_BYTES)
+            }
+        })
+        .boxed()
+    }
+
+    fn photo(
+        &self,
+        access: FileAccess,
+        avatar: AvatarId,
+    ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
+        get(access, photo_path(&avatar), self.stall, |received| {
+            if received <= MAX_AVATAR_BYTES {
+                Ok(received)
+            } else {
+                Err(MAX_AVATAR_BYTES)
             }
         })
         .boxed()

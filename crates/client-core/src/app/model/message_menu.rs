@@ -7,7 +7,7 @@
 use disvoice_protocol::{ChannelId, MessageId};
 
 use super::super::command::Command;
-use super::super::intent::{GifIntent, Intent, MessageMenuIntent, ReactIntent};
+use super::super::intent::{Intent, MessageMenuIntent, ReactIntent};
 use super::super::states::ServerStates;
 use super::{AppModel, share_viewer};
 use crate::servers::ServerId;
@@ -140,8 +140,8 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::DeleteMessage(_) | Intent::RevealSpoiler(..) | Intent::TrustCertificate => false,
         Intent::RejectCertificate | Intent::DismissNotice | Intent::OpenHomeChannel(..) => false,
         Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
-        Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) | Intent::Files(_) => false,
-        Intent::Gifs(action) => matches!(action, GifIntent::Near(_)),
+        Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) => false,
+        Intent::Files(_) | Intent::Gifs(_) => intent.reports_drawing(),
         // Voice, settings and administration.
         Intent::JoinVoice(_) | Intent::LeaveVoice | Intent::ToggleMic => false,
         Intent::ToggleDeafen | Intent::MemberCard(_) | Intent::OpenSettings => false,

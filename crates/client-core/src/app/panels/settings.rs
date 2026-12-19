@@ -327,7 +327,9 @@ impl SettingsPanel {
                         | Intent::SetLanguage(_)
                         | Intent::Reply(ReplyIntent::ToggleNotice)
                         | Intent::Files(
-                            FilesIntent::SetDownloadFolder(_) | FilesIntent::ToggleGifAutoplay
+                            FilesIntent::SetDownloadFolder(_)
+                                | FilesIntent::ToggleGifAutoplay
+                                | FilesIntent::ToggleProfilePhotos
                         )
                 )
             }

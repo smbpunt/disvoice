@@ -58,7 +58,9 @@ impl Run {
         info!(?scenario, load = %load());
         let start = self.settle(cx).await;
         match scenario {
-            Scenario::Witness | Scenario::Thread => self.thread(scenario, start, cx).await,
+            Scenario::Witness | Scenario::Thread | Scenario::Initials | Scenario::Photos => {
+                self.thread(scenario, start, cx).await;
+            }
             Scenario::Viewer => self.viewer(cx).await,
             Scenario::Gif => self.gif(cx).await,
         }
@@ -187,8 +189,10 @@ impl Run {
         Self::sleep(cx, 700).await;
         self.redraw(cx);
         self.frames(cx, 2).await;
-        if scenario == Scenario::Thread {
-            self.missing(cx);
+        match scenario {
+            Scenario::Thread => self.missing(cx),
+            Scenario::Photos => self.missing_photos(cx),
+            Scenario::Witness | Scenario::Initials | Scenario::Viewer | Scenario::Gif => {}
         }
         let held = self.parts.1.clone();
         let cached = cx.update(|cx| held.read(cx).len()).unwrap_or(0);

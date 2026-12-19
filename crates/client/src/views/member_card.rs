@@ -15,7 +15,9 @@ use gpui::{
 
 use super::controls::{chip, danger_chip};
 use super::slider::slider;
-use super::widgets::{ButtonKind, TIP_LAYER, avatar, button, caption, raised, status_avatar};
+use super::widgets::{
+    AvatarSize, ButtonKind, Face, TIP_LAYER, avatar, button, caption, raised, status_avatar,
+};
 use super::{Ctx, moderation};
 use crate::site_icons;
 use crate::theme::Theme;
@@ -98,12 +100,14 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
         .children(card.step.as_ref().map(|step| step_view(step, ctx, cx)))
 }
 
-/// Picture (initials until T114), nickname, status and the cross.
+/// Picture or initials (F300, F311), nickname, status and the cross.
 fn header(card: &MemberCardView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
+    let face = Face::new(&card.monogram, card.photo.as_ref());
+    let size = AvatarSize::new(t.size.avatar_lg, t.text.xl);
     let picture = match card.status {
-        Some(status) => status_avatar(&card.monogram, status, t.size.avatar_lg, t.text.xl, t),
-        None => avatar(&card.monogram, t.size.avatar_lg, t.text.xl, t),
+        Some(status) => status_avatar(face, status, size, ctx.pictures, t),
+        None => avatar(face, size, ctx.pictures, t),
     };
     let close = div()
         .id("card-close")

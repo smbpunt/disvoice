@@ -139,10 +139,8 @@ impl Engine {
                 self.start_waiting();
             }
             Command::FetchGif(order) => self.fetch_gif(*order),
-            Command::CancelGifFetch { server, gif, part } => {
-                self.transfers.cancel_gif_fetch(server, gif, part);
-                self.start_waiting();
-            }
+            Command::CancelGifFetch { server, gif, part } => self.cancel_gif(server, gif, part),
+            Command::Photo(change) => self.photo_order(change),
         }
         Vec::new()
     }

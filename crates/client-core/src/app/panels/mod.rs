@@ -64,7 +64,8 @@ impl Panel {
                 | Intent::LeaveVoice
                 | Intent::Share(_)
                 | Intent::Slide(Slider::ShareVolume | Slider::VoiceVolume, _)
-        ) {
+        ) || intent.reports_drawing()
+        {
             return true;
         }
         match self {
