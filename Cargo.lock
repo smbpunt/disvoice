@@ -1901,6 +1901,7 @@ name = "disvoice-client"
 version = "0.7.0-beta.1"
 dependencies = [
  "anyhow",
+ "block2",
  "clap",
  "dirs 7.0.0",
  "disvoice-client-core",
@@ -1913,6 +1914,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-service-management",
+ "objc2-user-notifications",
  "raw-window-handle",
  "sys-locale",
  "tokio",
@@ -4770,6 +4772,18 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-security",
+]
+
+[[package]]
+name = "objc2-user-notifications"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
+dependencies = [
+ "bitflags 2.13.2",
+ "block2",
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]

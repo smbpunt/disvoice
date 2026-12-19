@@ -50,7 +50,7 @@ raw-window-handle = "=0.6.2"
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 libc = "=0.2.191"
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSBundle", "NSError", "NSGeometry", "NSString", "objc2-core-foundation"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSDate", "NSError", "NSGeometry", "NSRunLoop", "NSString", "objc2-core-foundation"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSApplication",
@@ -70,12 +70,30 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "objc2-core-foundation",
 ] }
 objc2-service-management = { version = "=0.3.2", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
+# `notify_probe` example (T118): `UNUserNotificationCenter`.
+block2 = "=0.6.2"
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationResponse",
+    "UNNotificationSettings",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
 
 # `tray_probe` example (T116): notification area icon, hidden window,
-# taskbar overlay, `Run` key. Same version as `crates/platform`.
+# taskbar overlay, `Run` key. `notify_probe` example (T118): toasts
+# (`Data_Xml_Dom`, `Foundation`, `UI_Notifications`) and balloons. Same
+# version as `crates/platform`.
 [target.'cfg(windows)'.dev-dependencies.windows]
 version = "=0.62.2"
 features = [
+    "Data_Xml_Dom",
+    "Foundation",
+    "UI_Notifications",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
