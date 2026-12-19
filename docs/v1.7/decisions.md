@@ -310,3 +310,18 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - Un tour du bot sans état du serveur est sauté, avec un avertissement dans le journal. Le code de confirmation se lit dans le texte affiché ; une mention commence par `@`, absent de l'alphabet du code.
 - Ligne de commande : pas de statut « Invisible » (choix X11) ; `chat history` et `chat listen` affichent le pseudo actuel et le texte affiché ; demandes bornées à 15 s.
 - `civil_date.rs` (`UtcDateTime`) dans `client-core` remplace les copies de la conversion de date ; une seule table des mots du statut (`admin_tools::status_text`).
+
+### T114 — photos partout
+
+- Un seul composant d'avatar : les initiales sont toujours dessinées, la photo par-dessus quand elle est décodée ; jamais de rond vide.
+- Une photo transparente est aplatie au décodage sur un gris moyen opaque (`#808080`), le même en clair et en sombre, pour couvrir les initiales (choix X14).
+- Les photos sont gardées encodées en mémoire, une par serveur et par membre, dans un budget de 16 Mio tous serveurs confondus (512 au plus) ; une photo en vol compte 256 Kio. Décodées par le cache d'images existant, à deux fois le diamètre, une image par membre et par taille.
+- Ordre des demandes, qui est aussi l'ordre de téléchargement : moi, la fiche ouverte, les participants vocaux, les auteurs des lignes dessinées du fil (10 lignes de marge ; avant le premier signalement, les 20 derniers messages), puis la colonne des membres dans son ordre d'affichage (`ServerState::column()`). Deux photos en vol au plus par serveur, sur ses quatre places de transfert.
+- Au-delà du budget, les derniers de cet ordre gardent leurs initiales (choix X13). On ne libère de place qu'à l'arrivée d'une photo, à hauteur de son poids réel, en lâchant d'abord ce qui n'est plus montré ; une photo montrée n'est jamais lâchée.
+- Une photo n'est montrée que si l'image en mémoire porte l'identifiant que l'état donne à cet endroit : liste en ligne, sinon `author_avatar` du message, sinon profil lu dans la session en cours. `avatar_changed` lâche tout de suite l'ancienne image, met à jour la liste et les messages chargés, et une page d'historique arrivée après suit la dernière photo connue.
+- Rien n'est demandé tant que l'accès aux fichiers n'existe pas (serveur connecté et session de fichiers valide). Session perdue (`401` compris) : pause jusqu'au `welcome` ou au `Connected` suivant.
+- Échec passager (5xx, 429, réseau) : deux nouvelles tentatives au plus, espacées d'au moins 30 s, le moteur vérifiant toutes les 5 s seulement tant qu'une tentative attend ; une arrivée efface l'échec. Échec définitif (404, autre 4xx, en-tête refusé, décodage) : initiales jusqu'à la session suivante.
+- À l'arrivée, contrôle sur l'en-tête avant tout décodage : PNG, JPEG ou WebP, dans les bornes d'une vignette (1 024 px, 4 Mio décodés) ; corps borné à 256 Kio.
+- « Masquer les photos de profil » vide la mémoire, arrête les demandes et retire l'aperçu de l'onglet « Profil », qui dit alors que les photos sont masquées sur cet appareil ; choisir, enregistrer et retirer restent possibles. Des photos désactivées par un serveur ne vident que ce serveur. Un serveur retiré perd ses photos ; un serveur en reconnexion les garde et les revalide au `welcome`.
+- Les signalements du dessin (`Rows`, `Near`, défilement) ne ferment aucun menu et passent sous tout panneau ; `Rows` porte son canal.
+- Ligne « Photos de profil : X (déjà comptées dans les fichiers) » dans l'onglet « Stockage ».

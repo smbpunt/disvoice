@@ -175,12 +175,7 @@ T112 et T113 sont faites : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 66 — Photos partout
 
-- [ ] **T114** — Client : photos partout, réglage « Masquer ». F300, F301, F303 (côté client), F311 (photo), F160 et F255 étendues.
-  - **Fichiers** : `crates/client-core/` : `files/` (photos : téléchargement, mémoire), `app/model/`, `app/view/`, `app/interface_prefs.rs`, `i18n/` ; `crates/client/src/views/` : `widgets.rs`, `attachments/cache.rs`, `appearance.rs`, `admin_storage.rs` (ligne « Photos de profil »), et chaque appel d'`avatar` (`members.rs`, `user_panel.rs`, `top_bar.rs`, `participants.rs`, `call.rs`, `call_share.rs`, `home_calm.rs`, `home_cards.rs`, `message.rs`, `member_card.rs`, `profile.rs`).
-  - **Contenu** : piste retenue par T100 ; un seul composant d'avatar (photo ou initiales, pastille facultative) ; photos demandées par `GET /avatars/…` quand elles approchent de la zone visible, gardées en mémoire dans un budget borné, relues quand l'identifiant change ; `avatar_changed` suivi ; réglage « Masquer les photos de profil » ; photos désactivées par le serveur ; ligne « Photos de profil » de l'onglet « Stockage » (`avatars_bytes`) ; mesure refaite dans le vrai client avec les critères de T100.
-  - **Tests** : modèle : chaque endroit de F300 demande la photo du bon membre ; réglage coché : aucune demande, initiales ; photos désactivées puis réactivées ; photo en échec : initiales, pas de nouvelle demande avant la session suivante ; identifiant changé : ancienne image lâchée ; `avatar_changed` reçu fiche ouverte ; onglet « Stockage » : ligne « Photos de profil » avec son poids ; image annoncée trop grande par son en-tête : refusée, initiales. Moteur (vrai serveur) : photo changée chez l'un, vue chez l'autre sans relancer ; photo retirée par un admin. Mesure : seuil dépassé de moins de 20 % : chiffre noté « à valider par Bastien » et la tâche continue ; au-delà, BLOQUÉE.
-  - **Refusé si** : `img()` sans le cache ; une photo écrite sur le disque du client ; un appel d'`avatar` oublié (recherche de `rounded_full` et d'`avatar(` jointe au rapport).
-  - **Dépend de** : T100, T110, T112.
+T114 est faite : [v1.7/historique.md](v1.7/historique.md).
 
 ### Étape 67 — Recette
 

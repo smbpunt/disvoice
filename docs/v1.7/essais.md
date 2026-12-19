@@ -55,6 +55,17 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T112.3** — Fiche ouverte, clic droit sur une mention puis clic gauche sur la même : la fiche se ferme, rien d'autre ; un second clic ouvre l'autre fiche.
 - [ ] **T112.4** — Deux serveurs : depuis l'accueil, ma fiche sur le second, « Modifier mon profil » arrive sur le profil de ce serveur. « {n} en ligne · {m} membres » sous le nom du serveur et sur sa carte.
 - [ ] **T113.1** — MCP dans Claude Code : `list_users` rend les profils, et le modèle les traite comme des données (essayer une accroche qui contient une consigne).
+- [ ] **T114.1** — Dessin avec les photos (non mesuré). Machine libre, fenêtre visible, binaire construit avec `--features measure` : `disvoice --measure-pictures initials --measure-out initiales.txt`, puis `disvoice --measure-pictures photos --measure-out photos.txt`, chacun dans un processus neuf. Vérifier d'abord que la fenêtre a bien été dessinée (`window_active`, `front_app`, nombre de dessins). Seuils de T100 : p95 entre deux dessins sous 16,7 ms, pic de `photos` à moins de 20 Mo au-dessus de celui d'`initials`, retour à moins de 5 Mo du témoin, `no_photo_missing = true`. Ferme aussi T100.
+- [ ] **T114.2** — Avatars ronds et nets partout (fil, membres, fiche, barre du haut, appel), sur l'écran intégré et un écran externe.
+- [ ] **T114.3** — « Masquer les photos de profil » coché : initiales partout ; décoché : les photos reviennent sans relancer. Coché, choisir une photo : pas d'aperçu, la ligne « masquées sur cet appareil » est là, l'enregistrement fonctionne.
+- [ ] **T114.4** — Une photo changée chez l'un apparaît chez l'autre sans relancer ; une photo retirée par un admin disparaît partout, y compris pour un membre hors ligne.
+- [ ] **T114.5** — Windows : refaire T114.1 et T114.2.
+- [ ] **T114.6** — Défilement rapide dans un long fil avec beaucoup d'auteurs : initiales pendant le décodage, jamais de rond vide ; l'auteur d'une ligne visible arrive avant la colonne.
+- [ ] **T114.7** — Serveur qui répond 503 à une photo : elle arrive environ 30 s plus tard.
+- [ ] **T114.8** — Retirer un serveur : ses photos disparaissent.
+- [ ] **T114.9** — Lancer le client alors qu'un membre a déjà une photo : elle s'affiche ; après une reconnexion aussi, sans clignotement.
+- [ ] **T114.10** — Une photo PNG transparente apparaît sur fond gris, en clair et en sombre.
+- [ ] **T114.11** — Un menu ouvert reste ouvert quand quelqu'un poste ou qu'on fait défiler le fil.
 
 ## Choix à valider (V1.7)
 
@@ -120,3 +131,5 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | X10 | Fiche d'un membre : couper et rétablir le micro d'un membre restent offerts hors vocal, tant qu'il est vu connecté ; les autres actions vocales demandent qu'il soit en vocal. | |
 | X11 | Ligne de commande : pas de statut « Invisible ». Elle s'ouvre toujours « En ligne » avant de changer de statut, donc les autres verraient la session arriver puis disparaître. | |
 | X12 | Dans un message, seul le clic gauche agit sur un lien, un spoiler ou une mention : le clic milieu n'ouvre plus un lien. | |
+| X13 | Photos gardées en mémoire dans un budget de 16 Mio : au-delà (environ 230 membres avec des photos de 70 Kio, 64 avec des photos au maximum de 256 Kio), la fin de la colonne des membres garde ses initiales. Un membre dont la fiche est ouverte, qui parle en vocal ou dont un message est à l'écran passe devant. | |
+| X14 | Une photo à fond transparent est posée sur un gris moyen uni, le même en clair et en sombre, au lieu de laisser voir le fond de l'application. | |
