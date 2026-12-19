@@ -11,7 +11,8 @@ use disvoice_protocol::{
 use super::MemoryStore;
 use super::chat::StoredMessage;
 use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
-use crate::files::UsageReader;
+use crate::files::{Destination, UsageReader};
+use crate::server_photo::ServerPhotoReader;
 use crate::storage::StoreError;
 
 impl MemoryStore {
@@ -109,7 +110,10 @@ impl UsageReader for MemoryStore {
             .uploads
             .iter()
             .filter(|upload| upload.owner.user == user)
-            .filter(|upload| upload.destination != crate::files::Destination::GifLibrary);
+            .filter(|upload| match upload.destination {
+                Destination::Channel(_) | Destination::Avatar => true,
+                Destination::GifLibrary | Destination::ServerPhoto => false,
+            });
         let pending: u64 = uploads.map(|upload| upload.spec.size.get()).sum();
         Ok(sent + pending + self.avatar_size(user))
     }
@@ -169,6 +173,7 @@ impl StorageReader for MemoryStore {
             files_bytes: self.stored_bytes()?,
             gif_library_bytes: self.library_bytes(),
             avatars_bytes: self.avatars_bytes(),
+            server_photo_bytes: self.server_photo()?.map_or(0, |photo| photo.size.get()),
             direct: NO_CONVERSATION,
             channels,
             largest,

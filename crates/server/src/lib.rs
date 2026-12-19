@@ -27,6 +27,7 @@ mod random;
 mod rights;
 mod server;
 mod server_info;
+mod server_photo;
 mod storage;
 mod throttle;
 mod view;

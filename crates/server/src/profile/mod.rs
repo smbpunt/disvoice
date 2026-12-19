@@ -13,7 +13,7 @@ mod store;
 
 use disvoice_protocol::{ErrorCode, ProfileRequest, RequestId};
 
-pub(crate) use avatar::{AvatarReader, AvatarWriter, readable_avatar};
+pub(crate) use avatar::{Attached, AvatarReader, AvatarWriter, readable_avatar};
 pub(crate) use parts::{ProfileFeaturesWriter, ProfilePartsReader, ProfilePartsWriter};
 pub(crate) use store::{MemberCounter, MemberStats, NicknameWriter};
 

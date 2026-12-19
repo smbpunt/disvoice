@@ -91,10 +91,11 @@ pub(crate) async fn handle(
         DirectRequest::SearchMembers { query } => {
             search::search(context, caller, request_id, query).await
         }
-        // Provisional (T119): the picture of the server comes with T128.
-        DirectRequest::SetServerPhoto { .. } | DirectRequest::RemoveServerPhoto => {
-            Err(ErrorCode::InvalidState)
+        // Carried by protocol 9, served outside the conversations.
+        DirectRequest::SetServerPhoto { upload_id } => {
+            crate::server_photo::set(context, caller, upload_id).await
         }
+        DirectRequest::RemoveServerPhoto => crate::server_photo::remove(context, caller).await,
     }
 }
 

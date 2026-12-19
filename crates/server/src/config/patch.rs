@@ -10,8 +10,8 @@ use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
     Style, admins_value, apply_ban_expiry, apply_direct, apply_direct_keep, apply_gif_library,
-    apply_network, apply_profile, apply_storage, ban_table, comments, direct_table, integer,
-    profile_table, renumber, set_field, storage_table,
+    apply_network, apply_profile, apply_server_photo, apply_storage, ban_table, comments,
+    direct_table, integer, profile_table, renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -67,12 +67,8 @@ fn apply<'a>(
         }
         Change::SetShareMaxBitrate { to, .. } => {
             let kbps = i64::from(to.kbps());
-            set_root(
-                root,
-                word::SHARE_MAX_BITRATE,
-                kbps,
-                comments::SHARE_MAX_BITRATE,
-            );
+            let (key, comment) = (word::SHARE_MAX_BITRATE, comments::SHARE_MAX_BITRATE);
+            set_root(root, key, kbps, comment);
         }
         Change::SetStorageLimits { to, .. } => set_storage(root, to),
         Change::SetGifLibrary { to, .. } => set_gif_library(root, *to),
@@ -83,6 +79,7 @@ fn apply<'a>(
         Change::SetDirectKeep { to, .. } => set_direct(root, |table| {
             apply_direct_keep(table, *to, Style::Commented);
         }),
+        Change::SetServerPhoto { to, .. } => apply_server_photo(root, *to, Style::Commented),
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
         Change::RemoveAdmin(key) => remove_admin(root, *key),

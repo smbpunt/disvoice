@@ -1,9 +1,7 @@
 //! Protocol 9 (T119), against a real server: a version 8 client is
-//! refused, `welcome`, `profile` and `storage` carry the neutral values of
-//! the new fields, and every new request answers `invalid_state` until the
-//! task that serves it (T120 to T128).
+//! refused, and `welcome`, `profile` and `storage` carry the neutral values
+//! of the new fields.
 
-mod avatar_common;
 mod common;
 mod files_common;
 mod raw_common;
@@ -12,9 +10,9 @@ mod support;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
-    BeginUpload, BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
-    DirectPolicy, DirectRequest, DirectStorage, ErrorCode, FileRequest, PROTOCOL_VERSION,
-    ProfileEvent, ProfileRequest, RequestId, ServerFeatures, ServerMessage, UploadId, UploadTarget,
+    BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
+    DirectPolicy, DirectStorage, ErrorCode, PROTOCOL_VERSION, ProfileEvent, ProfileRequest,
+    RequestId, ServerFeatures, ServerMessage,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -79,62 +77,6 @@ async fn profiles_say_available() {
             unreachable!()
         };
         assert_eq!(profile.direct, DirectAvailability::Available);
-    }
-    server.shutdown().await;
-}
-
-/// The requests of protocol 9 not served yet: the picture of the server.
-fn direct_requests() -> Vec<DirectRequest> {
-    vec![
-        DirectRequest::SetServerPhoto {
-            upload_id: UploadId::new(1).unwrap(),
-        },
-        DirectRequest::RemoveServerPhoto,
-    ]
-}
-
-/// Not served yet (picture of the server: conversations since T120, groups,
-/// `typing` and receipts since T122, blocking, policy and member search
-/// since T124):
-/// `invalid_state` for a member and for an admin, and the session stays
-/// open.
-#[tokio::test]
-async fn new_requests_answer_invalid_state() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
-    let bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
-    let mut alice = Session::open(server.local_addr(), &Client::new(), "alice").await;
-    let mut root = Session::open(server.local_addr(), &admin, "root").await;
-    for session in [&mut alice, &mut root] {
-        for request in direct_requests() {
-            let (result, _) = session.ask(ClientMessage::Direct(request.clone())).await;
-            assert_eq!(result, Err(ErrorCode::InvalidState), "{request:?}");
-        }
-    }
-    let after = alice.ask(ClientMessage::Profile(ProfileRequest::FetchProfile {
-        user_id: bob.user_id,
-    }));
-    assert_eq!(after.await.0, Ok(()));
-    server.shutdown().await;
-}
-
-/// The picture of the server cannot be uploaded yet; the profile picture
-/// still can.
-#[tokio::test]
-async fn server_photo_upload_answers_invalid_state() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
-    let mut root = Session::open(server.local_addr(), &admin, "root").await;
-    let spec = avatar_common::announced(1_000);
-    for (target, expected) in [
-        (UploadTarget::ServerPhoto, Err(ErrorCode::InvalidState)),
-        (UploadTarget::Avatar, Ok(())),
-    ] {
-        let request = BeginUpload::new(target, spec.clone()).unwrap();
-        let message = ClientMessage::Files(FileRequest::BeginUpload(request));
-        assert_eq!(root.ask(message).await.0, expected, "{target:?}");
     }
     server.shutdown().await;
 }

@@ -245,7 +245,7 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v
 
 ### Étape 74 — Photo du serveur côté serveur, blocage côté client (2 agents)
 
-- [ ] **T128** — Serveur : photo du serveur. F361, F362, F365, F366, F367 (`server_photo`) ; F76 étendue.
+- [x] **T128** — Serveur : photo du serveur. F361, F362, F365, F366, F367 (`server_photo`) ; F76 étendue.
   - **Fichiers** : `crates/server/` : `profile/` ou `server_photo/` (nouveau), `files/` (`upload`, `quota.rs`, service de `/avatars`), `rights.rs`, `config/`, `mirror/`, `provisioning/`, `storage.rs`, `storage/sqlite/`, `net/handshake.rs`, migration `0020` ; `docs/PROTOCOL.md`.
   - **Contenu** : cible d'envoi `server_photo` ; `set_server_photo`, `remove_server_photo`, `server_photo_changed` ; `ServerSnapshot.photo` ; réglage `server_photo` lu, écrit, planifié, appliqué à chaud ; ligne `server_photo_bytes` du stockage ; ancienne photo effacée.
   - **Tests** : envoi par un admin : diffusé, relu au `welcome`, servi avec le jeton, refusé sans ; par un membre : `forbidden` ; 256 Kio accepté, un octet de plus refusé ; GIF et fichier quelconque refusés par leur début ; quota total juste au-dessous et juste au-dessus, quota d'aucun membre touché ; remplacement : ancien blob parti du disque ; retrait ; désactivée : `ServerSnapshot.photo` à `null`, `server_photo_changed` avec `null` à tous, `/avatars/` en `404`, envoi refusé (`server_photo_disabled`), photo revenue à la réactivation ; rétention et chaque nettoyage : photo intacte ; redémarrage.

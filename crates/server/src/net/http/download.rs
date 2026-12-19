@@ -2,7 +2,8 @@
 //! the file is read again at each request, then the file goes out in chunks
 //! of 64 KiB. `GET /gifs/<id>[/thumbnail]` (F250): a GIF of the library,
 //! while the library is enabled, served the same way; `GET /avatars/<id>`
-//! (F303): a profile picture, while pictures are enabled. A watcher cuts
+//! (F303, F365): a profile picture while pictures are enabled, or the
+//! picture of the server while it is enabled. A watcher cuts
 //! the connection when the session closes or when
 //! no chunk went out for the idle delay: hyper stops asking for chunks when
 //! the client does not read, so the body alone cannot notice either.
@@ -78,9 +79,10 @@ pub(crate) async fn gif(
     serve(context, grant, hash, cut).await
 }
 
-/// Serves profile picture `id` to any connected session (F303); `404` for
-/// an identifier unknown, replaced or removed, and for any picture while
-/// pictures are disabled (F312).
+/// Serves picture `id`, of a member or of the server, to any connected
+/// session (F303, F365); `404` for an identifier unknown, replaced or
+/// removed, for the picture of a member while profile pictures are disabled
+/// (F312) and for that of the server while it is disabled (F366).
 pub(crate) async fn avatar(
     context: &Context,
     grant: Grant,

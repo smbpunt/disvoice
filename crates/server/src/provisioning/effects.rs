@@ -4,10 +4,11 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
-use crate::server_info::DirectFeatures;
+use crate::server_info::{DirectFeatures, SettingsStore};
 use disvoice_protocol::{
-    Bitrate, DisconnectReason, ErrorCode, GifLibraryState, ProfileEvent, ProfileFeatures,
-    PublicKey, Role, ServerMessage, ServerName, StorageLimits, UserId, VideoBitrate,
+    Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, ProfileEvent,
+    ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits, UserId,
+    VideoBitrate,
 };
 
 use crate::auth::login::UserLookup;
@@ -39,6 +40,8 @@ pub(crate) struct Effects {
     pub(crate) direct_features: Option<DirectFeatures>,
     /// New retention of the direct messages (F368): applied right away.
     pub(crate) direct_keep: Option<disvoice_protocol::Retention>,
+    /// Picture of the server newly enabled or disabled (F366).
+    pub(crate) server_photo: Option<FeatureState>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -65,6 +68,7 @@ pub(crate) async fn publish(
         profile_features,
         direct_features,
         direct_keep,
+        server_photo,
         roles,
         bans,
         unbans,
@@ -87,13 +91,11 @@ pub(crate) async fn publish(
     if let Some(limits) = storage_limits {
         publish_limits(context, limits).await?;
     }
-    let features = (gif_library, profile_features, direct_features);
-    publish_features(context, features).await?;
+    publish_features(context, (gif_library, profile_features)).await?;
+    let direct = (direct_features, direct_keep);
+    apply_direct_and_photo(context, direct, server_photo).await?;
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
-    }
-    if direct_keep.is_some() {
-        context.retention.request();
     }
     change_roles(context, roles).await?;
     disconnect_banned(context, bans).await?;
@@ -122,24 +124,45 @@ async fn reopen_unbanned(context: &Context, unbans: Vec<PublicKey>) -> Result<()
 }
 
 /// Parts of the server switched on or off, to everyone: GIF library
-/// (F252), parts of the profile (F312), direct messages and groups (F367).
+/// (F252), parts of the profile (F312).
 async fn publish_features(
     context: &Context,
-    (gif_library, profile_features, direct_features): (
-        Option<GifLibraryState>,
-        Option<ProfileFeatures>,
-        Option<DirectFeatures>,
-    ),
+    (gif_library, profile_features): (Option<GifLibraryState>, Option<ProfileFeatures>),
 ) -> Result<(), ErrorCode> {
-    if let Some(features) = direct_features {
-        crate::direct::publish_features(context, features).await?;
-    }
     if let Some(state) = gif_library {
         broadcast(context, ServerMessage::GifLibraryChanged { state }).await?;
     }
     if let Some(features) = profile_features {
         let changed = ProfileEvent::ProfileFeaturesChanged { features };
         broadcast(context, ServerMessage::Profile(changed)).await?;
+    }
+    Ok(())
+}
+
+/// Direct messages, groups (F367) or the picture of the server (F366)
+/// switched on or off: `server_features_changed` to everyone, with the
+/// picture now shown (`server_photo_changed`) when its state changed. A
+/// new retention of the direct messages applies right away (F368).
+async fn apply_direct_and_photo(
+    context: &Context,
+    (direct, keep): (Option<DirectFeatures>, Option<disvoice_protocol::Retention>),
+    server_photo: Option<FeatureState>,
+) -> Result<(), ErrorCode> {
+    if keep.is_some() {
+        context.retention.request();
+    }
+    if direct.is_none() && server_photo.is_none() {
+        return Ok(());
+    }
+    let settings = context
+        .database
+        .call(|db| db.server_settings())
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    crate::direct::publish_features(context, settings.features()).await?;
+    if server_photo.is_some() {
+        crate::server_photo::publish_shown(context).await?;
     }
     Ok(())
 }

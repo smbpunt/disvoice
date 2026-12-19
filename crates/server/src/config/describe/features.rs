@@ -1,6 +1,6 @@
 //! Plain-language text of the parts of the server that are switched on or
 //! off: GIF library (F252), parts of the profile (F312), direct messages
-//! and groups and their retention (F367).
+//! and groups and their retention, picture of the server (F366, F367).
 
 use disvoice_protocol::{CleanupCount, FeatureState, GifLibraryState, ProfileFeatures, Retention};
 
@@ -11,6 +11,14 @@ pub(super) fn gif_library_text(state: GifLibraryState) -> &'static str {
     match state {
         GifLibraryState::Enabled => "active la banque de GIF",
         GifLibraryState::Disabled => "désactive la banque de GIF",
+    }
+}
+
+/// « désactive la photo du serveur (rien n'est effacé) » (F366).
+pub(super) fn server_photo_text(state: FeatureState) -> &'static str {
+    match state {
+        FeatureState::Enabled => "active la photo du serveur",
+        FeatureState::Disabled => "désactive la photo du serveur (rien n'est effacé)",
     }
 }
 

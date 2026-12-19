@@ -8,6 +8,7 @@ use disvoice_protocol::{
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
 pub(crate) const NAME: &str = "name";
+pub(crate) const SERVER_PHOTO: &str = "server_photo";
 pub(crate) const MAX_USERS: &str = "max_users";
 pub(crate) const DEFAULT_BITRATE: &str = "default_bitrate_kbps";
 pub(crate) const SHARE_MAX_BITRATE: &str = "share_max_bitrate_kbps";
@@ -60,6 +61,7 @@ pub(crate) const FOREVER: &str = "forever";
 pub(crate) const ROOT_KEYS: &[&str] = &[
     CONFIG_VERSION,
     NAME,
+    SERVER_PHOTO,
     MAX_USERS,
     DEFAULT_BITRATE,
     SHARE_MAX_BITRATE,

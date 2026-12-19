@@ -45,14 +45,14 @@ fn site_from_sql(text: &str) -> Result<LinkSite, StoreError> {
 }
 
 /// Word of a part state in `settings.profile_*` and `settings.direct_*`.
-fn feature_to_sql(state: FeatureState) -> &'static str {
+pub(super) fn feature_to_sql(state: FeatureState) -> &'static str {
     match state {
         FeatureState::Enabled => "enabled",
         FeatureState::Disabled => "disabled",
     }
 }
 
-fn feature_from_sql(text: &str) -> Result<FeatureState, StoreError> {
+pub(super) fn feature_from_sql(text: &str) -> Result<FeatureState, StoreError> {
     match text {
         "enabled" => Ok(FeatureState::Enabled),
         "disabled" => Ok(FeatureState::Disabled),

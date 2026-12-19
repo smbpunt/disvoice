@@ -6,8 +6,8 @@ use std::hash::Hash;
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelKind, ChannelName, GifLibraryState, HistoryMode, ProfileFeatures, PublicKey, Retention,
-    ServerName, StorageLimits, VideoBitrate,
+    ChannelKind, ChannelName, FeatureState, GifLibraryState, HistoryMode, ProfileFeatures,
+    PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -39,6 +39,9 @@ pub(crate) struct ServerSettings {
     /// How long the direct messages are kept, `keep` of section
     /// `[direct_messages]` (F367, F368).
     pub(crate) direct_keep: Retention,
+    /// Is the picture of the server enabled, `server_photo` next to the name
+    /// (F366, F367)?
+    pub(crate) server_photo: FeatureState,
 }
 
 /// Ban of a public key.

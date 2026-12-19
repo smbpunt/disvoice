@@ -39,6 +39,8 @@ pub(crate) enum Destination {
     GifLibrary,
     /// The profile picture of its sender, by `set_avatar` (F298).
     Avatar,
+    /// The picture of the server, by `set_server_photo` (F361).
+    ServerPhoto,
 }
 
 /// Upload to record.

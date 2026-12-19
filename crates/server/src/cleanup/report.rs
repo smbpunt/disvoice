@@ -25,6 +25,9 @@ pub(crate) struct StorageUsage {
     /// Bytes of the contents held by profile pictures, each content once
     /// (F255, F299).
     pub(crate) avatars_bytes: u64,
+    /// Bytes of the picture of the server, enabled or not; 0 without one
+    /// (F365).
+    pub(crate) server_photo_bytes: u64,
     /// Weight of the direct messages, all conversations together (F369).
     pub(crate) direct: DirectStorage,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels, heaviest first.
@@ -60,8 +63,7 @@ pub(crate) async fn send(
         files_bytes: usage.files_bytes,
         gif_library_bytes: usage.gif_library_bytes,
         avatars_bytes: usage.avatars_bytes,
-        // Provisional (T119): counted by T128.
-        server_photo_bytes: 0,
+        server_photo_bytes: usage.server_photo_bytes,
         direct_messages: usage.direct,
         disk_free_bytes,
         disk_total_bytes,

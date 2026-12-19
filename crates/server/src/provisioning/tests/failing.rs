@@ -158,6 +158,18 @@ impl<S: crate::direct::DirectFeaturesWriter> crate::direct::DirectFeaturesWriter
     }
 }
 
+impl<S: crate::server_photo::ServerPhotoSwitch> crate::server_photo::ServerPhotoSwitch
+    for Failing<'_, S>
+{
+    fn set_server_photo_state(
+        &mut self,
+        state: disvoice_protocol::FeatureState,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_server_photo_state(state)
+    }
+}
+
 impl<S: crate::profile::ProfileFeaturesWriter> crate::profile::ProfileFeaturesWriter
     for Failing<'_, S>
 {

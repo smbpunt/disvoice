@@ -44,6 +44,11 @@ config_version = 2
 # espace au début ni à la fin.
 name = "Mon serveur Disvoice"
 
+# Photo du serveur, choisie par un admin dans le client : true (activée) ou
+# false. Désactivée, elle n'est plus affichée ni modifiable, mais elle est
+# gardée et revient à la réactivation.
+server_photo = true
+
 # Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.
 # Au-delà, les nouvelles connexions sont refusées.
 max_users = 50

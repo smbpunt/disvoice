@@ -5,6 +5,8 @@
 use crate::direct::DirectFeaturesWriter;
 use std::collections::HashMap;
 
+mod features;
+
 use disvoice_protocol::{
     CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, Role, Timestamp, UserId,
 };
@@ -16,6 +18,7 @@ use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::profile::ProfileFeaturesWriter;
 use crate::server_info::{Layout, LayoutStore};
+use crate::server_photo::ServerPhotoSwitch;
 use crate::storage::StoreError;
 
 /// Execution of a job in one go: its writes are all
@@ -40,6 +43,7 @@ pub(crate) trait ConfigWriter:
     + LimitsWriter
     + ProfileFeaturesWriter
     + DirectFeaturesWriter
+    + ServerPhotoSwitch
 {
 }
 
@@ -53,6 +57,7 @@ impl<S> ConfigWriter for S where
         + LimitsWriter
         + ProfileFeaturesWriter
         + DirectFeaturesWriter
+        + ServerPhotoSwitch
 {
 }
 
@@ -137,20 +142,12 @@ fn execute<S: ConfigWriter>(
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
-        | Change::SetStorageLimits { .. }
-        | Change::SetGifLibrary { .. } => execute_setting(store, change, effects)?,
-        Change::SetProfileFeatures { to, .. } => {
-            store.set_profile_features(*to)?;
-            effects.profile_features = Some(*to);
-        }
-        Change::SetDirectFeatures { to, .. } => {
-            store.set_direct_features(*to)?;
-            effects.direct_features = Some(*to);
-        }
-        Change::SetDirectKeep { to, .. } => {
-            store.set_direct_keep(*to)?;
-            effects.direct_keep = Some(*to);
-        }
+        | Change::SetStorageLimits { .. } => execute_setting(store, change, effects)?,
+        Change::SetGifLibrary { .. }
+        | Change::SetProfileFeatures { .. }
+        | Change::SetDirectFeatures { .. }
+        | Change::SetDirectKeep { .. }
+        | Change::SetServerPhoto { .. } => features::execute_feature(store, change, effects)?,
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -202,13 +199,11 @@ fn execute_setting<S: ConfigWriter>(
             store.set_storage_limits(*to)?;
             effects.storage_limits = Some(*to);
         }
-        Change::SetGifLibrary { to, .. } => {
-            store.set_gif_library(*to)?;
-            effects.gif_library = Some(*to);
-        }
-        Change::SetProfileFeatures { .. }
+        Change::SetGifLibrary { .. }
+        | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
+        | Change::SetServerPhoto { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
@@ -265,6 +260,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
+        | Change::SetServerPhoto { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

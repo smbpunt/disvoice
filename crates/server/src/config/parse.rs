@@ -190,6 +190,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         profile: profile(root)?,
         direct,
         direct_keep,
+        server_photo: switch(root, word::SERVER_PHOTO)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root

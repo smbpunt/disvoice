@@ -67,7 +67,11 @@ impl MemoryStore {
             .files
             .iter()
             .any(|file| file.blob == *hash || file.thumbnail.as_ref() == Some(hash));
-        by_upload || by_file || self.is_in_library(hash) || self.is_avatar(hash)
+        by_upload
+            || by_file
+            || self.is_in_library(hash)
+            || self.is_avatar(hash)
+            || self.is_server_photo(hash)
     }
 }
 

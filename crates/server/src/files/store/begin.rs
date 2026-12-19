@@ -1,9 +1,10 @@
-//! `begin_upload` on the storage (F233, F251, F259, F298, F299): where the
-//! upload goes, then its limits, checked and reserved in one transaction.
+//! `begin_upload` on the storage (F233, F251, F259, F298, F299, F361,
+//! F365): where the upload goes, then its limits, checked and reserved in
+//! one transaction.
 
 use disvoice_protocol::{
-    BeginUpload, ErrorCode, GifLibraryState, ProfileFeatures, Timestamp, UPLOAD_TTL_SECS, UploadId,
-    UploadSpec, UploadTarget, UserId,
+    BeginUpload, ErrorCode, FeatureState, GifLibraryState, ProfileFeatures, Timestamp,
+    UPLOAD_TTL_SECS, UploadId, UploadSpec, UploadTarget, UserId,
 };
 
 use super::{Destination, FileReader, UploadDraft, UploadReader, UploadWriter, UsageReader};
@@ -12,7 +13,7 @@ use crate::files::quota::{self, Asked, LimitRefusal, SizeBound, Usage};
 use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
 use crate::rights::direct::{DirectRefusal, Use};
-use crate::rights::{self, Denied, PartDisabled, SessionKey, Viewer};
+use crate::rights::{self, Denied, PartDisabled, ServerPhotoDisabled, SessionKey, Viewer};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
@@ -32,6 +33,9 @@ pub(crate) enum BeginError {
     /// Profile pictures are disabled by the server (F312).
     #[error(transparent)]
     PartDisabled(#[from] PartDisabled),
+    /// The picture of the server is disabled by the server (F366).
+    #[error(transparent)]
+    ServerPhotoDisabled(#[from] ServerPhotoDisabled),
     /// The conversation refuses writing (F332, F336, F339, F340).
     #[error("conversation refused: {0:?}")]
     Direct(DirectRefusal),
@@ -50,6 +54,7 @@ impl From<BeginError> for ErrorCode {
             BeginError::Library(refusal) => refusal.into(),
             BeginError::Denied(denied) => denied.into(),
             BeginError::PartDisabled(disabled) => disabled.into(),
+            BeginError::ServerPhotoDisabled(disabled) => disabled.into(),
             BeginError::Direct(refusal) => refusal.into(),
             BeginError::Limit(refusal) => refusal.into(),
             BeginError::Store(error) => crate::net::internal(error),
@@ -64,7 +69,8 @@ impl From<BeginError> for ErrorCode {
 /// upload. The pending uploads count in the quotas: two uploads asked at
 /// once never both pass under a quota that accepts only one. An upload for
 /// the library is not in the member quota (F253); for a profile picture,
-/// the current picture of the member is left out of it (F299).
+/// the current picture of the member is left out of it (F299); the picture
+/// of the server is in the total quota only (F365).
 pub(crate) fn begin<S>(
     store: &mut S,
     (owner, viewer): (SessionKey, Viewer),
@@ -83,7 +89,11 @@ where
     store.atomically(|store| {
         let settings = store.server_settings()?;
         let (target, file) = request.into_parts();
-        let parts = (settings.gif_library, settings.profile_features);
+        let parts = Parts {
+            library: settings.gif_library,
+            profile: settings.profile_features,
+            server_photo: settings.server_photo,
+        };
         let requester = (owner.user, viewer, now);
         let destination = destination(store, requester, target, &file, parts)?;
         let asked = Asked {
@@ -109,11 +119,23 @@ where
     })
 }
 
+/// Parts of the server switched on or off that decide where an upload may
+/// go.
+#[derive(Debug, Clone, Copy)]
+struct Parts {
+    /// GIF library (F252).
+    library: GifLibraryState,
+    /// Parts of the profile (F312).
+    profile: ProfileFeatures,
+    /// Picture of the server (F366).
+    server_photo: FeatureState,
+}
+
 /// Maximum size of an upload for `destination`.
 fn bound_of(destination: Destination) -> SizeBound {
     match destination {
         Destination::Channel(_) | Destination::GifLibrary => SizeBound::File,
-        Destination::Avatar => SizeBound::Avatar,
+        Destination::Avatar | Destination::ServerPhoto => SizeBound::Avatar,
     }
 }
 
@@ -126,7 +148,7 @@ fn member_usage<S: UsageReader>(
 ) -> Result<u64, StoreError> {
     let usage = store.member_usage(owner.user)?;
     match destination {
-        Destination::Channel(_) | Destination::GifLibrary => Ok(usage),
+        Destination::Channel(_) | Destination::GifLibrary | Destination::ServerPhoto => Ok(usage),
         Destination::Avatar => Ok(usage.saturating_sub(store.avatar_bytes(owner.user)?)),
     }
 }
@@ -135,14 +157,15 @@ fn member_usage<S: UsageReader>(
 /// a channel where they may send files (F236) or a conversation they take
 /// part in and may write to (F317, F332, F336, F340), the library if they
 /// manage it, it is enabled
-/// and the file is announced as a GIF (F251), or their profile picture
-/// while pictures are enabled (F298, F312).
+/// and the file is announced as a GIF (F251), their profile picture
+/// while pictures are enabled (F298, F312), or the picture of the server
+/// for an admin while it is enabled (F361, F366).
 fn destination<S: ChannelLookup + FileReader>(
     store: &S,
     (user, viewer, now): (UserId, Viewer, Timestamp),
     target: UploadTarget,
     file: &UploadSpec,
-    (library, profile): (GifLibraryState, ProfileFeatures),
+    parts: Parts,
 ) -> Result<Destination, BeginError> {
     match target {
         UploadTarget::Channel { channel_id } => {
@@ -154,15 +177,17 @@ fn destination<S: ChannelLookup + FileReader>(
             Ok(Destination::Channel(channel_id))
         }
         UploadTarget::GifLibrary => {
-            crate::gifs::admit_import(viewer.role, library, &file.content)?;
+            crate::gifs::admit_import(viewer.role, parts.library, &file.content)?;
             Ok(Destination::GifLibrary)
         }
         UploadTarget::Avatar => {
-            rights::require_part(profile.photos)?;
+            rights::require_part(parts.profile.photos)?;
             Ok(Destination::Avatar)
         }
-        // Provisional (T119): refused with `invalid_state` before reaching
-        // the store, until T128.
-        UploadTarget::ServerPhoto => Err(BeginError::NotFound),
+        UploadTarget::ServerPhoto => {
+            rights::authorize_server_photo(viewer.role)?;
+            rights::require_server_photo(parts.server_photo)?;
+            Ok(Destination::ServerPhoto)
+        }
     }
 }

@@ -9,8 +9,9 @@ use super::vocabulary as word;
 
 pub(crate) use blocks::{
     Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_direct, apply_direct_keep,
-    apply_gif_library, apply_network, apply_profile, apply_storage, ban_table, category_table,
-    channel_table, direct_table, prepend_id, profile_table, set_field, storage_table,
+    apply_gif_library, apply_network, apply_profile, apply_server_photo, apply_storage, ban_table,
+    category_table, channel_table, direct_table, prepend_id, profile_table, set_field,
+    storage_table,
 };
 
 mod blocks;
@@ -74,6 +75,7 @@ fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
     );
     let name = toml_edit::Value::from(settings.name.as_str());
     set_field(root, word::NAME, name, comments::NAME, style);
+    apply_server_photo(root, settings.server_photo, style);
     let max_users = integer(u64::try_from(settings.max_users.get()).unwrap_or(u64::MAX));
     set_field(root, word::MAX_USERS, max_users, comments::MAX_USERS, style);
     let bitrate = toml_edit::Value::from(i64::from(settings.default_bitrate.kbps()));

@@ -1,4 +1,4 @@
-//! Pending uploads (migrations 0009, 0011, 0016): what they are for, the
+//! Pending uploads (migrations 0009, 0011, 0016, 0020): what they are for, the
 //! announced file, and the contents received with their signature.
 
 use disvoice_protocol::{
@@ -47,6 +47,7 @@ fn destination_to_sql(destination: Destination) -> Result<(&'static str, Option<
         Destination::Channel(channel) => Ok(("channel", Some(id_to_sql(channel)?))),
         Destination::GifLibrary => Ok(("gif_library", None)),
         Destination::Avatar => Ok(("avatar", None)),
+        Destination::ServerPhoto => Ok(("server_photo", None)),
     }
 }
 
@@ -57,6 +58,7 @@ fn destination_from_sql(
         ("channel", Some(channel)) => Ok(Destination::Channel(id_from_sql(channel)?)),
         ("gif_library", None) => Ok(Destination::GifLibrary),
         ("avatar", None) => Ok(Destination::Avatar),
+        ("server_photo", None) => Ok(Destination::ServerPhoto),
         (other, _) => Err(StoreError::Corrupt(format!(
             "invalid upload target: {other}"
         ))),
@@ -90,8 +92,11 @@ fn content_from_sql(
     format: Option<String>,
     [width, height, thumbnail]: [Option<i64>; 3],
 ) -> Result<UploadContent, StoreError> {
-    if destination == Destination::Avatar {
-        return avatar_from_sql(format, [width, height, thumbnail]);
+    match destination {
+        Destination::Avatar | Destination::ServerPhoto => {
+            return avatar_from_sql(format, [width, height, thumbnail]);
+        }
+        Destination::Channel(_) | Destination::GifLibrary => {}
     }
     match (format, width, height, thumbnail) {
         (None, None, None, None) => Ok(UploadContent::File),
@@ -105,7 +110,8 @@ fn content_from_sql(
     }
 }
 
-/// A profile picture: a square PNG, JPEG or WebP, without thumbnail.
+/// A picture, of a member or of the server: a square PNG, JPEG or WebP,
+/// without thumbnail.
 fn avatar_from_sql(
     format: Option<String>,
     [width, height, thumbnail]: [Option<i64>; 3],

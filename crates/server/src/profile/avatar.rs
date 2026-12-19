@@ -8,14 +8,12 @@ mod store;
 
 use disvoice_protocol::{ErrorCode, UploadId, UserId};
 
-pub(crate) use store::{AvatarReader, AvatarWriter, readable_avatar};
-
-use self::store::Attached;
 use crate::files;
 use crate::hub::{AvatarChange, AvatarUpdate};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::Ownership;
+pub(crate) use store::{Attached, AvatarReader, AvatarWriter, readable_avatar};
 
 /// `set_avatar`: the upload of the session becomes its picture; a file
 /// whose first bytes are neither PNG, JPEG nor WebP is refused

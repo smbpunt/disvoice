@@ -23,6 +23,7 @@ trait Store:
     + SettingsStore
     + AvatarReader
     + AvatarWriter
+    + crate::server_photo::ServerPhotoReader
     + UserDirectory
     + UserWriter
     + UsageReader
@@ -40,6 +41,7 @@ impl<S> Store for S where
         + SettingsStore
         + AvatarReader
         + AvatarWriter
+        + crate::server_photo::ServerPhotoReader
         + UserDirectory
         + UserWriter
         + UsageReader

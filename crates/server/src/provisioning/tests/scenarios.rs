@@ -115,7 +115,8 @@ fn plan_changes_nothing_in_sqlite() {
 /// moved, channel set, #discussion deleted.
 pub(super) fn full_target() -> String {
     format!(
-        "config_version = 2\nname = \"Après\"\nmax_users = 3\ndefault_bitrate_kbps = 96\n\
+        "config_version = 2\nname = \"Après\"\nserver_photo = false\nmax_users = 3\n\
+         default_bitrate_kbps = 96\n\
          admins = [\"{admin}\", \"{other}\"]\n\
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n\
          [[bans]]\npublic_key = \"{banned}\"\n\
@@ -147,6 +148,10 @@ fn applies_everything<S: Store>(mut store: S) {
     assert_eq!(settings.name.as_str(), "Après");
     assert_eq!(settings.max_users.value(), 3);
     assert_eq!(settings.default_bitrate.kbps(), 96);
+    assert_eq!(
+        settings.server_photo,
+        disvoice_protocol::FeatureState::Disabled
+    );
     assert_eq!(state.admins(), [admin(), other()]);
     let ban = BanEntry {
         public_key: banned(),

@@ -52,6 +52,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             profile: stored.profile_features,
             direct: stored.direct,
             direct_keep: stored.direct_keep,
+            server_photo: stored.server_photo,
         },
         network: network.clone(),
         admins: store.admin_keys()?,

@@ -15,6 +15,7 @@ use crate::net::{Context, internal};
 use crate::profile::MemberCounter;
 use crate::rights::{self, Action, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore, share_policy};
+use crate::server_photo::ServerPhotoReader;
 use crate::storage::StoreError;
 use crate::voice::requests::read_layout;
 use crate::voice::{Eviction, ShareOrder};
@@ -26,13 +27,14 @@ pub(crate) async fn snapshot_for(
     viewer: Viewer,
     users: Vec<OnlineUser>,
 ) -> Result<ServerSnapshot, ErrorCode> {
-    let (settings, layout, member_count) = context
+    let (settings, layout, member_count, photo) = context
         .database
         .call(|store| {
             let read = (
                 store.server_settings()?,
                 store.layout()?,
                 store.member_count()?,
+                store.server_photo()?.map(|photo| photo.id),
             );
             Ok::<_, StoreError>(read)
         })
@@ -46,6 +48,7 @@ pub(crate) async fn snapshot_for(
     let view = ServerView {
         settings,
         layout,
+        photo,
         users,
         voice_states: voice.states,
         shares: voice.shares,

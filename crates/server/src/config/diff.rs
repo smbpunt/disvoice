@@ -6,8 +6,8 @@
 //! a creation not done yet: it is ignored.
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, GifLibraryState, Position,
-    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
+    Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState,
+    Position, ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -66,6 +66,12 @@ pub(crate) enum Change {
     /// New retention of the direct messages (F368). Shortened so that
     /// messages leave right away, it is a deletion for the plan.
     SetDirectKeep { from: Retention, to: Retention },
+    /// Picture of the server enabled or disabled (F366, F367): never a
+    /// deletion, the picture is kept.
+    SetServerPhoto {
+        from: FeatureState,
+        to: FeatureState,
+    },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
     /// Key added to the admins.
@@ -143,6 +149,7 @@ impl Change {
             | Change::SetProfileFeatures { .. }
             | Change::SetDirectFeatures { .. }
             | Change::SetDirectKeep { .. }
+            | Change::SetServerPhoto { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -210,7 +217,7 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
 }
 
 /// Parts of the server switched on or off: GIF library, profile, direct
-/// messages.
+/// messages, picture of the server.
 fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     let mut changes = Vec::new();
     if before.gif_library != after.gif_library {
@@ -235,6 +242,12 @@ fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetDirectKeep {
             from: before.direct_keep,
             to: after.direct_keep,
+        });
+    }
+    if before.server_photo != after.server_photo {
+        changes.push(Change::SetServerPhoto {
+            from: before.server_photo,
+            to: after.server_photo,
         });
     }
     changes

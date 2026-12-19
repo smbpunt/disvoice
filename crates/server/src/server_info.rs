@@ -1,10 +1,10 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState, FileLimits,
-    GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, Retention, ServerFeatures,
-    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount,
-    VideoBitrate, VoiceState,
+    AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState,
+    FileLimits, GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, Retention,
+    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
+    StorageLimits, UnreadCount, VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -37,6 +37,21 @@ pub(crate) struct ServerSettings {
     /// How long the direct messages are kept, `keep` of section
     /// `[direct_messages]` (F367, F368).
     pub(crate) direct_keep: Retention,
+    /// Is the picture of the server shown and changeable, `server_photo` of
+    /// the file (F366, F367)?
+    pub(crate) server_photo: FeatureState,
+}
+
+impl ServerSettings {
+    /// Parts of the server switched on or off, as the protocol carries them
+    /// in `welcome` and `server_features_changed` (F340, F366).
+    pub(crate) fn features(&self) -> ServerFeatures {
+        ServerFeatures {
+            direct_messages: self.direct.messages,
+            groups: self.direct.groups,
+            server_photo: self.server_photo,
+        }
+    }
 }
 
 /// Direct messages and groups switched on or off by the server (F340,
@@ -47,19 +62,6 @@ pub(crate) struct DirectFeatures {
     pub(crate) messages: FeatureState,
     /// Groups, inside the direct messages.
     pub(crate) groups: FeatureState,
-}
-
-impl DirectFeatures {
-    /// Features as the protocol carries them, in `welcome` and
-    /// `server_features_changed`.
-    pub(crate) fn server_features(self) -> ServerFeatures {
-        ServerFeatures {
-            direct_messages: self.messages,
-            groups: self.groups,
-            // Provisional (T119): the picture of the server comes with T128.
-            server_photo: FeatureState::Enabled,
-        }
-    }
 }
 
 /// Categories and channels, sorted for display.
@@ -90,6 +92,9 @@ pub(crate) struct ServerView {
     pub(crate) settings: ServerSettings,
     /// Complete layout.
     pub(crate) layout: Layout,
+    /// Picture of the server as stored, shown only while enabled (F363,
+    /// F366).
+    pub(crate) photo: Option<AvatarId>,
     /// Online users the session sees (F286).
     pub(crate) users: Vec<OnlineUser>,
     /// Presences in all voice channels.
@@ -156,9 +161,8 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
-        // Provisional (T119): filled by T128.
-        photo: None,
-        features: view.settings.direct.server_features(),
+        photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
+        features: view.settings.features(),
         direct_peers: view.direct_peers,
     }
 }
@@ -207,6 +211,7 @@ mod tests {
                 profile_features: ProfileFeatures::default(),
                 direct: DirectFeatures::default(),
                 direct_keep: Retention::Forever,
+                server_photo: FeatureState::Enabled,
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -215,6 +220,7 @@ mod tests {
                     channel(2, ChannelAudience::Admins),
                 ],
             },
+            photo: None,
             users: Vec::new(),
             voice_states: channels
                 .map(|channel_id| VoiceState {

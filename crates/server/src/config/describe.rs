@@ -33,6 +33,7 @@ pub(crate) fn describe(
         Change::SetProfileFeatures { from, to } => features::profile_text(*from, *to),
         Change::SetDirectFeatures { from, to } => features::direct_text(*from, *to),
         Change::SetDirectKeep { to, .. } => features::direct_keep_text(*to, counts.direct_cut()),
+        Change::SetServerPhoto { to, .. } => features::server_photo_text(*to).to_owned(),
         Change::SetNetwork(_) => NETWORK.to_owned(),
         Change::AddAdmin(key) => format!("ajoute l'admin {}", short_key(key)),
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),

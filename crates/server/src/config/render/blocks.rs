@@ -229,6 +229,13 @@ pub(crate) fn apply_direct(table: &mut Table, features: DirectFeatures, style: S
     write_switches(table, parts, style);
 }
 
+/// `server_photo` next to the name, always written: `true` when enabled
+/// (F366, F367).
+pub(crate) fn apply_server_photo(root: &mut Table, state: FeatureState, style: Style) {
+    let part = [(word::SERVER_PHOTO, state, comments::SERVER_PHOTO)];
+    write_switches(root, part, style);
+}
+
 /// One boolean field per switch, with its comment.
 fn write_switches<const N: usize>(
     table: &mut Table,

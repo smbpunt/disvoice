@@ -15,6 +15,7 @@ mod profile_parts;
 mod provisioning;
 mod reactions;
 mod search;
+mod server_photo;
 mod settings;
 mod storage;
 mod uploads;

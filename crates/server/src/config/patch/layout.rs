@@ -74,6 +74,7 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetProfileFeatures { .. }
             | Change::SetDirectFeatures { .. }
             | Change::SetDirectKeep { .. }
+            | Change::SetServerPhoto { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

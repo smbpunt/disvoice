@@ -60,6 +60,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
+        | Change::SetServerPhoto { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

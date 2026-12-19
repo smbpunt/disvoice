@@ -9,6 +9,7 @@ mod moderation;
 mod profile;
 mod provisioning;
 mod reactions;
+mod server_photo;
 mod storage;
 
 use std::collections::{BTreeSet, HashMap};
@@ -54,8 +55,11 @@ pub(crate) struct MemoryStore {
     profiles: HashMap<UserId, profile::Parts>,
     /// Picture of each user who has one.
     avatars: HashMap<UserId, avatars::StoredAvatar>,
-    /// Pictures given so far, to draw a new identifier.
+    /// Pictures given so far, of members and of the server, to draw a new
+    /// identifier.
     avatars_drawn: u64,
+    /// Picture of the server, if it has one.
+    server_photo: Option<crate::server_photo::StoredPhoto>,
 }
 
 impl MemoryStore {
@@ -213,6 +217,7 @@ impl BootstrapStore for MemoryStore {
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             direct: crate::server_info::DirectFeatures::default(),
             direct_keep: disvoice_protocol::Retention::Forever,
+            server_photo: disvoice_protocol::FeatureState::Enabled,
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

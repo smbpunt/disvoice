@@ -8,7 +8,8 @@
 //! requester can search (F223, `search`), files (F232, F236, `files`), the
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
 //! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
-//! the conversations (F315, F316, F322, F326, F330, `direct`).
+//! the conversations (F315, F316, F322, F326, F330, `direct`), the picture
+//! of the server (F361, F362, F366, `server_photo`).
 
 pub(crate) mod direct;
 mod files;
@@ -17,6 +18,7 @@ mod gifs;
 mod layout;
 mod profile;
 mod search;
+mod server_photo;
 mod storage;
 
 use disvoice_protocol::{
@@ -33,6 +35,9 @@ pub(crate) use profile::{
     authorize_profile_moderation, can_read_avatars, parts_for, require_part,
 };
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
+pub(crate) use server_photo::{
+    ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
+};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 
 /// Who owns the targeted message, from the caller's point of view.
@@ -128,7 +133,7 @@ pub(crate) enum Action {
     Moderate,
     /// Promote or demote an admin.
     ManageRoles,
-    /// Change the name or the password of the server.
+    /// Change the name, the password or the picture of the server.
     ManageServer,
     /// Read, plan and apply the complete configuration of the server
     /// (F87 to F89).

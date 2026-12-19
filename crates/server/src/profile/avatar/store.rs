@@ -17,6 +17,7 @@ use crate::rights::{
     require_part,
 };
 use crate::server_info::SettingsStore;
+use crate::server_photo::{ServerPhotoReader, readable_server_photo};
 use crate::storage::StoreError;
 
 /// Reading of the pictures.
@@ -81,7 +82,7 @@ impl From<AvatarError> for ErrorCode {
     }
 }
 
-/// What `set_avatar` did.
+/// What `set_avatar` or `set_server_photo` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Attached {
     /// The upload is the new picture, under this identifier.
@@ -149,17 +150,20 @@ where
     })
 }
 
-/// Content of picture `id`, for `GET /avatars/<id>` (F303); `None` for an
-/// identifier unknown, replaced or removed, as for any while pictures are
-/// disabled (F312).
+/// Content of picture `id`, for `GET /avatars/<id>` (F303, F365); `None`
+/// for an identifier unknown, replaced or removed, as for the picture of a
+/// member while profile pictures are disabled (F312) and for that of the
+/// server while it is disabled (F366): each state leaves the other picture
+/// alone.
 pub(crate) fn readable_avatar<S>(store: &S, id: &AvatarId) -> Result<Option<BlobHash>, StoreError>
 where
-    S: SettingsStore + AvatarReader,
+    S: SettingsStore + AvatarReader + ServerPhotoReader,
 {
-    if !can_read_avatars(store.server_settings()?.profile_features.photos) {
-        return Ok(None);
+    if let Some(content) = store.avatar_content(id)? {
+        let photos = store.server_settings()?.profile_features.photos;
+        return Ok(can_read_avatars(photos).then_some(content));
     }
-    store.avatar_content(id)
+    readable_server_photo(store, id)
 }
 
 #[cfg(test)]

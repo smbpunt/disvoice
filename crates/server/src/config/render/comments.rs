@@ -53,6 +53,9 @@ pub(crate) const HEADER: &str = "\
 pub(crate) const VERSION: &str = "Version du format de ce fichier : toujours 2, ne pas changer.";
 pub(crate) const NAME: &str =
     "Nom du serveur, affiché dans les clients. Texte de 1 à 64 caractères.";
+pub(crate) const SERVER_PHOTO: &str = "Photo du serveur, choisie par un admin dans le client : true (activée) ou\n\
+     false. Désactivée, elle n'est plus affichée ni modifiable, mais elle est\n\
+     gardée et revient à la réactivation.";
 pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en même temps, de 1 à 1000.\n\
      Au-delà, les nouvelles connexions sont refusées.";
 pub(crate) const DEFAULT_BITRATE: &str =

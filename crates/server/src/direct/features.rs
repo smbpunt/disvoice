@@ -4,7 +4,7 @@
 //! Their retention (`keep`, F368) is written here too; the retention pass
 //! applies it.
 
-use disvoice_protocol::{DirectEvent, ErrorCode, Retention, ServerMessage};
+use disvoice_protocol::{DirectEvent, ErrorCode, Retention, ServerFeatures, ServerMessage};
 
 use crate::hub::Scope;
 use crate::net::{Context, internal};
@@ -19,12 +19,12 @@ pub(crate) trait DirectFeaturesWriter {
     fn set_direct_keep(&mut self, keep: Retention) -> Result<(), StoreError>;
 }
 
-/// `server_features_changed` to every session: the switches changed.
+/// `server_features_changed` to every session: the switches changed (direct
+/// messages, groups, picture of the server).
 pub(crate) async fn publish_features(
     context: &Context,
-    features: DirectFeatures,
+    features: ServerFeatures,
 ) -> Result<(), ErrorCode> {
-    let features = features.server_features();
     let message = ServerMessage::Direct(DirectEvent::ServerFeaturesChanged { features });
     context
         .hub

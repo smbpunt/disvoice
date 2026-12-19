@@ -509,6 +509,11 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T128, photo dans `settings`** : colonnes `photo`, `photo_id`, `photo_size`, sans table à part ni `REFERENCES` (comme `users.avatar`) ; un déclencheur tient le compte des références du blob.
+- **T128, quota au remplacement** : l'ancienne photo compte encore pendant l'envoi de la nouvelle, comme pour une photo de profil ; au plafond, il faut retirer avant de remplacer.
+- **T128, migration `0020`** : `uploads` est reconstruite et vidée ; les envois en cours à la mise à jour sont perdus, leurs contenus ramassés au démarrage.
+- **T128, deux diffusions concurrentes** de la photo ne sont pas ordonnées (pas de numéro de révision) ; chaque diffusion relit la photo affichée en base.
+- **T128, provisioning** : les réglages à deux états sont déplacés dans `provisioning/apply/features.rs` pour tenir les 50 lignes par fonction.
 - **T127, nom à 12 participants** : le test de la fiche est fait à 2, 3 et 10, un groupe comptant 10 participants au plus.
 - **T127, « et 1 autre »** : singulier quand une seule personne reste, la spec ne donnant que « et {n} autres ».
 - **T127, textes hors spec** (à valider par Bastien) : « Nouvelle conversation », « Ajouter au groupe », « Rechercher un membre », « Aucun membre trouvé. », « Recherche… », « Personne d'autre n'est en ligne : cherchez un pseudo. », « Écrire », « Créer le groupe », « Ajouter », « Retirer », « Renommer », « Nom du groupe », « Sans nom », « Le nom tient sur une ligne, sans caractère spécial. », « Quitter le groupe », « Quitter », « Action réservée à la personne qui gère le groupe. » (refus `forbidden` d'une action de groupe).
