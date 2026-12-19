@@ -176,7 +176,7 @@ Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v
   - **Tests** : aucun test gardé.
   - **Refusé si** : la boîte d'autorisation validée par l'agent ; une API dépréciée ; un critère déclaré atteint sans chiffre.
   - **Dépend de** : T116 (même branche, même façon d'écrire le code système).
-- [ ] **T119** — Protocole 9. F315 à F340, F361, F362, F366 à F370, F373 (types et messages).
+- [x] **T119** — Protocole 9. F315 à F340, F361, F362, F366 à F370, F373 (types et messages).
   - **Fichiers** : `crates/protocol/` ; `docs/PROTOCOL.md` ; corrections mécaniques des `match` exhaustifs dans `crates/server`, `crates/client-core`, `crates/client-cli`, `crates/bot`, `crates/mcp` (réponse `invalid_state` ou ignoré, sans comportement).
   - **Contenu** : version 9 ; types, constantes, messages et erreurs de « V1.8 — prévu (protocole 9) », validés à la construction (`ConversationName`, `MemberQuery`, bornes des listes).
   - **Tests** : aller-retour JSON de chaque message et de chaque type ; refus à la construction juste au-dessous et juste au-dessus de chaque borne ; un client en protocole 8 est refusé par un serveur en 9 et l'inverse.

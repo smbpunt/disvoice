@@ -153,5 +153,8 @@ fn destination<S: ChannelLookup + FileReader>(
             rights::require_part(profile.photos)?;
             Ok(Destination::Avatar)
         }
+        // Provisional (T119): refused with `invalid_state` before reaching
+        // the store, until T128.
+        UploadTarget::ServerPhoto => Err(BeginError::NotFound),
     }
 }

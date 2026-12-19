@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::types::direct_members::{BlockedIds, DirectPolicy};
 use crate::types::ids::UserId;
 use crate::types::model::{Role, ServerSnapshot};
 use crate::types::text::Nickname;
@@ -22,4 +23,8 @@ pub struct Welcome {
     pub server: ServerSnapshot,
     /// Token of the HTTP file requests of this session (F230).
     pub file_token: FileToken,
+    /// Does the identity accept new direct messages (F339)?
+    pub direct_policy: DirectPolicy,
+    /// Members the identity blocked, by increasing identifier (F335).
+    pub blocked: BlockedIds,
 }

@@ -90,6 +90,8 @@ impl VoiceSignal {
             | ServerMessage::StorageAlert { .. }
             // Protocol 8 (profile): not followed yet (T103 to T114).
             | ServerMessage::Profile(_)
+            // Protocol 9 (direct messages): not followed yet.
+            | ServerMessage::Direct(_)
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }

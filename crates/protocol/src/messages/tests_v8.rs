@@ -61,12 +61,12 @@ fn profile() -> Profile {
         avatar: Some(AvatarId::new("a_1-x").unwrap()),
         member_since: Timestamp(1_000),
         message_count: MemberCount::new(42).unwrap(),
+        direct: DirectAvailability::Refused,
     }
 }
 
 #[test]
-fn version_is_eight() {
-    assert_eq!(PROTOCOL_VERSION, 8);
+fn profile_constants() {
     assert_eq!(
         (MAX_TAGLINE_CHARS, MAX_PROFILE_LINKS, MAX_LINK_HANDLE_CHARS),
         (100, 5, 64)
@@ -167,7 +167,7 @@ fn auth_carries_the_status() {
         signature: Signature::from_bytes([2; 64]),
         status: Status::Invisible,
     };
-    let expected = json!({"request_id": 1, "type": "auth", "protocol_version": 8,
+    let expected = json!({"request_id": 1, "type": "auth", "protocol_version": 9,
         "public_key": "01".repeat(32), "nickname": "alice", "password": null,
         "signature": "02".repeat(64), "status": "invisible"});
     let frame = ClientFrame {
@@ -242,7 +242,8 @@ fn profile_answer_and_server_counters_shapes() {
             "tagline": "Toujours en vocal",
             "links": [{"site": "github", "handle": "alice"},
                       {"site": "youtube", "handle": "alice.tv"}],
-            "avatar": "a_1-x", "member_since": 1000, "message_count": 42}}),
+            "avatar": "a_1-x", "member_since": 1000, "message_count": 42,
+            "direct": "refused"}}),
     );
     let features = ProfileFeatures {
         photos: FeatureState::Disabled,
@@ -296,9 +297,12 @@ fn welcome_carries_nickname_and_server_counters() {
         "voice_states": [], "unread": [], "shares": [], "share_max_bitrate": 8000,
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 41,
-        "profile_features": {"photos": "enabled", "links": "disabled", "taglines": "enabled"}});
+        "profile_features": {"photos": "enabled", "links": "disabled", "taglines": "enabled"},
+        "photo": null, "direct_peers": [],
+        "features": {"direct_messages": "enabled", "groups": "enabled", "server_photo": "enabled"}});
     let welcome = json!({"type": "welcome", "user_id": 1, "nickname": "alice",
-        "role": "member", "server": snapshot, "file_token": "A".repeat(43)});
+        "role": "member", "server": snapshot, "file_token": "A".repeat(43),
+        "direct_policy": "everyone", "blocked": []});
     let read: ServerMessage = serde_json::from_value(welcome.clone()).unwrap();
     let ServerMessage::Welcome(parsed) = &read else {
         panic!("not a welcome: {read:?}");

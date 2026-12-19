@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 8;
+pub const PROTOCOL_VERSION: u32 = 9;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -46,7 +46,7 @@ pub const MIN_NICKNAME_CHARS: usize = 2;
 /// Maximum length of a nickname, in characters.
 pub const MAX_NICKNAME_CHARS: usize = 32;
 
-/// Maximum length of a channel, category or server name.
+/// Maximum length of a channel, category, server or group name.
 pub const MAX_NAME_CHARS: usize = 64;
 
 /// Maximum length of the server password, in characters.
@@ -199,3 +199,37 @@ pub const MAX_AVATAR_ID_CHARS: usize = 128;
 /// Maximum number of mention spans of a message (F281): beyond it, the
 /// rest of the text has no span.
 pub const MAX_MENTION_SPANS: usize = 100;
+
+/// Maximum number of participants of a conversation, banned members
+/// included (F315).
+pub const MAX_CONVERSATION_PARTICIPANTS: usize = 10;
+
+/// Maximum number of groups a member takes part in (F318).
+pub const MAX_GROUPS_PER_MEMBER: usize = 100;
+
+/// Number of conversations per page of `conversations` (F323).
+pub const CONVERSATION_PAGE_SIZE: usize = 50;
+
+/// Maximum number of conversations with unread messages in the `unread` of
+/// `welcome`, the most recently active first (F324).
+pub const MAX_UNREAD_CONVERSATIONS: usize = 100;
+
+/// Maximum number of entries of `direct_peers`, the members with whom the
+/// session has the most direct messages first (F373).
+pub const MAX_DIRECT_PEERS: usize = 200;
+
+/// Maximum number of members a member blocks (F335).
+pub const MAX_BLOCKED: usize = 100;
+
+/// Maximum number of members returned by `members` (F321).
+pub const MEMBER_SEARCH_SIZE: usize = 25;
+
+/// Maximum length of a member search, in characters (F321).
+pub const MAX_MEMBER_QUERY_CHARS: usize = 32;
+
+/// Delay after which a "typing" indicator is erased without news, in
+/// seconds (F327).
+pub const TYPING_TTL_SECS: u64 = 6;
+
+/// Minimum delay between two `typing` of a session, in seconds (F327).
+pub const TYPING_INTERVAL_SECS: u64 = 3;

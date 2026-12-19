@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ValidationError;
 use crate::types::config::DeletionPolicy;
+use crate::types::direct_members::DirectStorage;
 use crate::types::storage::{
     ChannelStorage, CleanupAction, CleanupCount, CleanupTarget, QuotaSource, StorageLimits,
     StoredFile,
@@ -13,7 +14,8 @@ use crate::types::upload::{RawUploadSpec, UploadContent, UploadSpec, UploadTarge
 use crate::types::values::RequestId;
 
 /// `begin_upload`: asks to send a file; answer `upload_ready`. A profile
-/// picture is announced for the target `avatar` and only for it.
+/// picture is announced for the targets `avatar` and `server_photo`, and
+/// only for them.
 ///
 /// In JSON: `{"target":{…},"file":{…}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,10 +32,10 @@ struct RawBeginUpload {
 }
 
 impl BeginUpload {
-    /// Validates and builds the request: the target is `avatar` if and only
-    /// if the file is a profile picture.
+    /// Validates and builds the request: the target is `avatar` or
+    /// `server_photo` if and only if the file is a profile picture.
     pub fn new(target: UploadTarget, file: UploadSpec) -> Result<Self, ValidationError> {
-        let avatar_target = matches!(target, UploadTarget::Avatar);
+        let avatar_target = matches!(target, UploadTarget::Avatar | UploadTarget::ServerPhoto);
         let avatar_file = matches!(file.content, UploadContent::Avatar { .. });
         if avatar_target != avatar_file {
             return Err(ValidationError::Inconsistent { field: "target" });
@@ -110,6 +112,11 @@ pub struct StorageReport {
     pub gif_library_bytes: u64,
     /// Size of the profile pictures on the disk, in bytes (F299).
     pub avatars_bytes: u64,
+    /// Size of the picture of the server on the disk, in bytes (F369).
+    pub server_photo_bytes: u64,
+    /// Conversations, messages, files and bytes of the direct messages
+    /// (F369); their files also count in `files_bytes`.
+    pub direct_messages: DirectStorage,
     /// Free space on the disk of the data folder, in bytes.
     pub disk_free_bytes: u64,
     /// Total space of this disk, in bytes.
@@ -119,8 +126,9 @@ pub struct StorageReport {
     pub limits: StorageLimits,
     /// Where `total_quota_bytes` comes from (F271).
     pub total_quota_source: QuotaSource,
-    /// The `MAX_STORAGE_CHANNELS` heaviest channels at most.
+    /// The `MAX_STORAGE_CHANNELS` heaviest channels at most; never a
+    /// conversation.
     pub channels: Vec<ChannelStorage>,
-    /// The `LARGEST_FILES` largest files.
+    /// The `LARGEST_FILES` largest files, none of a conversation.
     pub largest: Vec<StoredFile>,
 }

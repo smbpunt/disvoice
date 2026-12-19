@@ -83,7 +83,9 @@ pub(crate) fn check_target<S: ChannelLookup + FileReader>(
             store.channel_policy(channel_id)?.is_some()
         }
         CleanupTarget::File { file_id } => store.stored_file(file_id)?.is_some(),
-        CleanupTarget::FilesOlderThan { .. } => true,
+        CleanupTarget::FilesOlderThan { .. } | CleanupTarget::DirectMessagesOlderThan { .. } => {
+            true
+        }
     };
     exists.then_some(()).ok_or(CleanError::NotFound)
 }

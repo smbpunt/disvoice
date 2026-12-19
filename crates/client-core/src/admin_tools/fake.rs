@@ -68,6 +68,7 @@ pub(super) fn profile(user: &OnlineUser) -> Profile {
         avatar: None,
         member_since: Timestamp(1_795_804_200_000),
         message_count: MemberCount::new(0).unwrap(),
+        direct: disvoice_protocol::DirectAvailability::Available,
     }
 }
 

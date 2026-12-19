@@ -206,16 +206,16 @@ fn all_client_messages() -> Vec<ClientMessage> {
             name: ServerName::new("Chez nous").unwrap(),
         },
         SetServerPassword { password: None },
-        GetConfig,
-        PlanConfig {
+        Config(ConfigRequest::GetConfig),
+        Config(ConfigRequest::PlanConfig {
             toml: config_text(),
             base_revision: ConfigRevision::from_bytes([4; 32]),
-        },
-        ApplyConfig {
+        }),
+        Config(ConfigRequest::ApplyConfig {
             toml: config_text(),
             base_revision: ConfigRevision::from_bytes([4; 32]),
             deletions: DeletionPolicy::Allow,
-        },
+        }),
     ]
 }
 

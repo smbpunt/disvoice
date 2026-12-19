@@ -84,6 +84,8 @@ impl AppModel {
             // Protocol 8 (profile): a renamed author is shown with the
             // nickname the server state holds (`view/search.rs`).
             M::Profile(_) => Vec::new(),
+            // Protocol 9 (direct messages): not followed yet.
+            M::Direct(_) => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),

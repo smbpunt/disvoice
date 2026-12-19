@@ -78,6 +78,14 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled
         | ErrorCode::Internal => false,
     }
 }

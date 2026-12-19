@@ -2,11 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::config_requests::ConfigRequest;
+use crate::messages::direct_requests::DirectRequest;
 use crate::messages::file_requests::FileRequest;
 use crate::messages::profile_requests::ProfileRequest;
-use crate::types::binary::{AdminToken, ConfigRevision, PublicKey, Signature};
+use crate::types::binary::{AdminToken, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
-use crate::types::config::{ConfigText, DeletionPolicy};
 use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
@@ -364,25 +365,10 @@ pub enum ClientMessage {
     },
 
     // --- Configuration (admins, F87 to F89) ---
-    /// Requests the current configuration; answer `config`.
-    GetConfig,
-    /// Asks what applying this TOML would change, without modifying
-    /// anything; answer `config_plan`.
-    PlanConfig {
-        /// Desired configuration.
-        toml: ConfigText,
-        /// Revision received in `config`.
-        base_revision: ConfigRevision,
-    },
-    /// Applies this TOML, entirely or not at all; answer `config_applied`.
-    ApplyConfig {
-        /// Desired configuration.
-        toml: ConfigText,
-        /// Revision received in `config`.
-        base_revision: ConfigRevision,
-        /// Deletions accepted or not (F89).
-        deletions: DeletionPolicy,
-    },
+    /// Configuration requests, in their own module; in JSON, tagged by
+    /// `type` like the others.
+    #[serde(untagged)]
+    Config(ConfigRequest),
 
     // --- Protocol 6: files, GIF library, storage (F233 to F260) ---
     /// Requests of protocol 6, in their own module; in JSON, tagged by
@@ -395,4 +381,10 @@ pub enum ClientMessage {
     /// `type` like the others.
     #[serde(untagged)]
     Profile(ProfileRequest),
+
+    // --- Protocol 9: direct messages, blocking, server picture ---
+    /// Requests of protocol 9 (F315 to F366), in their own module; in
+    /// JSON, tagged by `type` like the others.
+    #[serde(untagged)]
+    Direct(DirectRequest),
 }

@@ -118,7 +118,15 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::NotAGif
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
-        | ErrorCode::NotAnImage => "Request refused by the server",
+        | ErrorCode::NotAnImage
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled => "Request refused by the server",
     };
     text.to_owned()
 }

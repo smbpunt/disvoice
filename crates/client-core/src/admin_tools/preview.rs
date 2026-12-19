@@ -77,7 +77,8 @@ pub(crate) async fn cleanup_what<L: StorageLink>(link: &mut L, target: CleanupAc
         CleanupAction::File { file_id } => known_file(link, file_id).await,
         CleanupAction::ChannelMessages { .. }
         | CleanupAction::ChannelFiles { .. }
-        | CleanupAction::FilesOlderThan { .. } => None,
+        | CleanupAction::FilesOlderThan { .. }
+        | CleanupAction::DirectMessagesOlderThan { .. } => None,
     };
     storage::target_text(target, &|id| link.channel_name(id), file.as_ref())
 }

@@ -17,6 +17,9 @@ pub use auth::{AUTH_DOMAIN, auth_payload};
 pub use constants::*;
 pub use error::{ErrorCode, ValidationError};
 pub use messages::client::ClientMessage;
+pub use messages::config_requests::ConfigRequest;
+pub use messages::direct_events::DirectEvent;
+pub use messages::direct_requests::DirectRequest;
 pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
@@ -39,6 +42,18 @@ pub use types::config::{
     ChangeAction, ChangeSummary, ChangeSummaryRule, ConfigChange, ConfigText, DeletionPolicy,
 };
 pub use types::content::{MessageContent, OutgoingContent, QuotedContent};
+pub use types::direct::{
+    Conversation, ConversationChange, ConversationCursor, ConversationKind, ConversationList,
+    ConversationListRule, ConversationName, ConversationNameRule, ConversationParts,
+    ConversationState, ConversationUpdate, ConversationUpdateParts, Participant, Participants,
+    ParticipantsRule,
+};
+pub use types::direct_members::{
+    BlockedIds, BlockedIdsRule, BlockedUser, BlockedUsers, BlockedUsersRule, DirectAvailability,
+    DirectPeer, DirectPeers, DirectPeersRule, DirectPolicy, DirectStorage, GroupInvitees,
+    GroupInviteesRule, MemberMatch, MemberMatches, MemberMatchesRule, MemberQuery, MemberQueryRule,
+    PeerMessages, PeerMessagesRule, ServerFeatures,
+};
 pub use types::emoji::Emoji;
 pub use types::files::{
     Attachment, FileKind, FileLimits, FileName, FileNameRule, FilePolicy, FileSize, FileSizeRule,
@@ -52,6 +67,7 @@ pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, FileId, FileMarker, Id, MessageId,
     MessageMarker, UploadId, UploadMarker, UserId, UserMarker,
 };
+pub use types::lists::{BoundedList, ListRule};
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
     CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,

@@ -56,6 +56,7 @@ pub(super) fn profile(id: u64, nickname: &str) -> Profile {
         avatar: Some(AvatarId::new("p1").unwrap()),
         member_since: Timestamp(1_700_000_000_000),
         message_count: MemberCount::new(42).unwrap(),
+        direct: disvoice_protocol::DirectAvailability::Available,
     }
 }
 

@@ -80,6 +80,14 @@ impl Online<'_> {
             | ErrorCode::ProfilePartDisabled
             | ErrorCode::AvatarTooLarge { .. }
             | ErrorCode::NotAnImage
+            | ErrorCode::DirectUnavailable
+            | ErrorCode::ConversationReadOnly
+            | ErrorCode::DirectMessagesDisabled
+            | ErrorCode::GroupsDisabled
+            | ErrorCode::ConversationFull
+            | ErrorCode::ConversationLimitReached
+            | ErrorCode::BlockLimitReached
+            | ErrorCode::ServerPhotoDisabled
             | ErrorCode::TotalQuotaLocked => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;

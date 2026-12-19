@@ -1,6 +1,6 @@
 //! Messages that only the manager sends, and that `submit` refuses.
 
-use disvoice_protocol::{ClientMessage, ProfileRequest};
+use disvoice_protocol::{ClientMessage, ConfigRequest, ProfileRequest};
 
 /// Messages that only the manager sends: authentication, voice (F07 and
 /// renegotiation depend on them) and the status, which follows the status
@@ -56,9 +56,9 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
         | ClientMessage::SetServerPassword { .. }
-        | ClientMessage::GetConfig
-        | ClientMessage::PlanConfig { .. }
-        | ClientMessage::ApplyConfig { .. }
+        | ClientMessage::Config(ConfigRequest::GetConfig)
+        | ClientMessage::Config(ConfigRequest::PlanConfig { .. })
+        | ClientMessage::Config(ConfigRequest::ApplyConfig { .. })
         | ClientMessage::Files(_)
         | ClientMessage::Profile(
             ProfileRequest::SetNickname { .. }
@@ -69,6 +69,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
             | ProfileRequest::SetAvatar { .. }
             | ProfileRequest::RemoveAvatar { .. }
             | ProfileRequest::FetchProfile { .. },
-        ) => false,
+        )
+        | ClientMessage::Direct(_) => false,
     }
 }

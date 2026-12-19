@@ -196,7 +196,8 @@ fn tagline_field_is_required() {
 #[test]
 fn profile_fields_are_required() {
     let full = json!({"user_id": 7, "nickname": "Alice", "role": "member", "status": null,
-        "tagline": null, "links": [], "avatar": null, "member_since": 0, "message_count": 0});
+        "tagline": null, "links": [], "avatar": null, "member_since": 0, "message_count": 0,
+        "direct": "available"});
     assert!(serde_json::from_value::<Profile>(full.clone()).is_ok());
     for field in ["status", "tagline", "avatar", "links", "message_count"] {
         let mut without = full.clone();

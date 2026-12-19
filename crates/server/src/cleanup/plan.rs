@@ -117,6 +117,8 @@ pub(crate) fn reach(target: CleanupTarget, now: Timestamp) -> Reach {
             Reach::FilesBefore(cutoff(now, cleanup_days(days)))
         }
         CleanupTarget::File { file_id } => Reach::File(file_id),
+        // Provisional (T119): refused before planning until T126.
+        CleanupTarget::DirectMessagesOlderThan { .. } => Reach::Nothing,
         CleanupTarget::Retention {
             channel_id,
             keep_files,
@@ -141,6 +143,7 @@ pub(crate) fn backs_up(target: CleanupTarget) -> bool {
         CleanupTarget::ChannelFiles { .. }
         | CleanupTarget::FilesOlderThan { .. }
         | CleanupTarget::File { .. }
+        | CleanupTarget::DirectMessagesOlderThan { .. }
         | CleanupTarget::Retention { .. } => false,
     }
 }
@@ -158,7 +161,8 @@ pub(crate) fn batch_size(target: CleanupTarget) -> Option<usize> {
         CleanupTarget::ChannelMessages { .. }
         | CleanupTarget::ChannelFiles { .. }
         | CleanupTarget::FilesOlderThan { .. }
-        | CleanupTarget::File { .. } => None,
+        | CleanupTarget::File { .. }
+        | CleanupTarget::DirectMessagesOlderThan { .. } => None,
     }
 }
 
@@ -202,6 +206,7 @@ fn fate(target: CleanupTarget, now: Timestamp, message: &Candidate) -> Fate {
         CleanupTarget::ChannelMessages { .. }
         | CleanupTarget::ChannelFiles { .. }
         | CleanupTarget::FilesOlderThan { .. }
+        | CleanupTarget::DirectMessagesOlderThan { .. }
         | CleanupTarget::Retention { .. } => Vec::new(),
     };
     if removed.is_empty() {

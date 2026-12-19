@@ -136,6 +136,11 @@ pub(crate) fn target_text(
             "supprimer les fichiers de plus de {} sur tout le serveur",
             plural(days.get(), "jour", "jours")
         ),
+        // Provisional (T119): no tool asks for it before T131.
+        CleanupAction::DirectMessagesOlderThan { days } => format!(
+            "supprimer les messages privés de plus de {} et leurs fichiers",
+            plural(days.get(), "jour", "jours")
+        ),
         CleanupAction::File { file_id } => match file.filter(|file| file.file_id == file_id) {
             Some(file) => format!(
                 "supprimer le fichier n° {file_id}, {} ({}), dans {}, envoyé par {}",

@@ -89,6 +89,13 @@ fn storage_report(channels: usize, largest: Vec<StoredFile>) -> StorageReport {
         files_bytes: 2,
         gif_library_bytes: 3,
         avatars_bytes: 4,
+        server_photo_bytes: u64::MAX,
+        direct_messages: DirectStorage {
+            conversations: u64::MAX,
+            messages: u64::MAX,
+            files: u64::MAX,
+            bytes: u64::MAX,
+        },
         disk_free_bytes: u64::MAX,
         disk_total_bytes: u64::MAX,
         limits: limits(),
@@ -345,9 +352,12 @@ fn version_five_shapes_are_refused() {
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
             "shares": [], "share_max_bitrate": 8000, "file_limits": {"max_file_bytes": 10485760},
             "gif_library": "enabled", "storage_alert": {"kind": "none"}, "member_count": 1,
-            "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"}});
-        let mut value =
-            json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member"});
+            "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},
+            "photo": null, "direct_peers": [],
+            "features": {"direct_messages": "enabled", "groups": "enabled",
+                         "server_photo": "enabled"}});
+        let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
+                   "direct_policy": "everyone", "blocked": []});
         if let Some(token) = extra {
             value["file_token"] = json!(token);
         }

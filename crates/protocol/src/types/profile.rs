@@ -7,6 +7,7 @@ use crate::constants::{MAX_LINK_HANDLE_CHARS, MAX_PROFILE_LINKS, MAX_TAGLINE_CHA
 use crate::error::ValidationError;
 use crate::types::avatar::AvatarId;
 use crate::types::bounded::{BoundedInt, RangeRule};
+use crate::types::direct_members::DirectAvailability;
 use crate::types::ids::UserId;
 use crate::types::model::Role;
 use crate::types::text::{Alphabet, BoundedText, Edges, Lines, Nickname, TextRule};
@@ -236,4 +237,7 @@ pub struct Profile {
     pub member_since: Timestamp,
     /// Messages of the member still present, all channels included.
     pub message_count: MemberCount,
+    /// Can the requester open a direct message with the member (F378)?
+    /// `available` on one's own profile.
+    pub direct: DirectAvailability,
 }

@@ -72,7 +72,11 @@ fn message_outdates(removal: Removal, message: &ServerMessage) -> bool {
             Removal::Cleanup(CleanupAction::ChannelFiles { channel_id }) => {
                 message.channel_id == channel_id && !message.content.attachments().is_empty()
             }
-            Removal::Cleanup(CleanupAction::FilesOlderThan { .. } | CleanupAction::File { .. })
+            Removal::Cleanup(
+                CleanupAction::FilesOlderThan { .. }
+                | CleanupAction::File { .. }
+                | CleanupAction::DirectMessagesOlderThan { .. },
+            )
             | Removal::Retention(_) => false,
         };
     }

@@ -127,7 +127,9 @@ impl Proposal {
             }),
             CleanupAction::ChannelFiles { .. }
             | CleanupAction::FilesOlderThan { .. }
-            | CleanupAction::File { .. } => Proposal::Cleanup { target, planned },
+            | CleanupAction::File { .. }
+            // Provisional (T119): never proposed before T131.
+            | CleanupAction::DirectMessagesOlderThan { .. } => Proposal::Cleanup { target, planned },
         }
     }
 }

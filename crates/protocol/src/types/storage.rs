@@ -259,7 +259,8 @@ pub struct StoredFile {
 ///
 /// In JSON: `{"kind":"channel_messages","channel_id":2}`,
 /// `{"kind":"channel_files","channel_id":2}`,
-/// `{"kind":"files_older_than","days":30}`, `{"kind":"file","file_id":5}` or
+/// `{"kind":"files_older_than","days":30}`, `{"kind":"file","file_id":5}`,
+/// `{"kind":"direct_messages_older_than","days":30}` or
 /// `{"kind":"retention","channel_id":2,"keep_files":…,"keep_messages":…}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -283,6 +284,12 @@ pub enum CleanupTarget {
     File {
         /// File.
         file_id: FileId,
+    },
+    /// The direct messages older than this, pinned spared, and their files
+    /// (F370).
+    DirectMessagesOlderThan {
+        /// Age.
+        days: Days,
     },
     /// What these retention settings would remove right away; only for
     /// `plan_cleanup`.
@@ -323,6 +330,12 @@ pub enum CleanupAction {
         /// File.
         file_id: FileId,
     },
+    /// The direct messages older than this, pinned spared, and their files
+    /// (F370).
+    DirectMessagesOlderThan {
+        /// Age.
+        days: Days,
+    },
 }
 
 impl From<CleanupAction> for CleanupTarget {
@@ -332,6 +345,9 @@ impl From<CleanupAction> for CleanupTarget {
             CleanupAction::ChannelFiles { channel_id } => Self::ChannelFiles { channel_id },
             CleanupAction::FilesOlderThan { days } => Self::FilesOlderThan { days },
             CleanupAction::File { file_id } => Self::File { file_id },
+            CleanupAction::DirectMessagesOlderThan { days } => {
+                Self::DirectMessagesOlderThan { days }
+            }
         }
     }
 }

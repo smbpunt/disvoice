@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientFrame, ClientMessage, ErrorCode, FileRequest, ServerMessage, UserId, VoiceLeaveReason,
+    ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, ServerMessage, UserId,
+    VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -116,7 +117,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::Unban { .. }
         | ClientMessage::SetRole { .. }
         | ClientMessage::SetServerName { .. }
-        | ClientMessage::ApplyConfig { .. } => true,
+        | ClientMessage::Config(ConfigRequest::ApplyConfig { .. }) => true,
         ClientMessage::Files(request) => file_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
         // ban; mic mutes are not in the file
@@ -125,8 +126,8 @@ fn touches_config(message: &ClientMessage) -> bool {
         ClientMessage::Auth { .. }
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Kick { .. }
-        | ClientMessage::GetConfig
-        | ClientMessage::PlanConfig { .. }
+        | ClientMessage::Config(ConfigRequest::GetConfig)
+        | ClientMessage::Config(ConfigRequest::PlanConfig { .. })
         | ClientMessage::JoinVoice { .. }
         | ClientMessage::LeaveVoice
         | ClientMessage::SetSelfVoice { .. }
@@ -154,7 +155,8 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::UnpinMessage { .. }
         | ClientMessage::FetchPins { .. }
         | ClientMessage::SearchMessages { .. }
-        | ClientMessage::Profile(_) => false,
+        | ClientMessage::Profile(_)
+        | ClientMessage::Direct(_) => false,
     }
 }
 
@@ -290,7 +292,7 @@ mod tests {
         ];
         assert!(touching.iter().all(touches_config));
         let silent = [
-            ClientMessage::GetConfig,
+            ClientMessage::Config(ConfigRequest::GetConfig),
             ClientMessage::LeaveVoice,
             ClientMessage::ServerMute {
                 user_id: disvoice_protocol::UserId::new(2).unwrap(),

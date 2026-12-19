@@ -82,6 +82,14 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled
         | ErrorCode::TotalQuotaLocked => "refus inattendu du serveur",
     };
     format!("{text}. Rien n'a été fait.")

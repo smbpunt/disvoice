@@ -6,8 +6,8 @@
 
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, ErrorCode, MessageBody, MessageId, ServerMessage,
-    ServerSnapshot, Welcome,
+    ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, MessageBody, MessageId,
+    ServerMessage, ServerSnapshot, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -157,6 +157,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::ShareBitrateChanged { .. }
         // Protocol 8: profiles name no channel.
         | ServerMessage::Profile(_) => false,
+        ServerMessage::Direct(event) => direct_mentions(event, channel),
         // Responses to the admins alone who request them: a member receives
         // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config { .. }
@@ -172,6 +173,29 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. } => false,
+    }
+}
+
+/// Same question for a message of protocol 9: a conversation is designated
+/// by a `ChannelId`.
+fn direct_mentions(event: &DirectEvent, channel: ChannelId) -> bool {
+    match event {
+        DirectEvent::Conversation { conversation, .. }
+        | DirectEvent::ConversationOpened { conversation } => {
+            conversation.parts().channel_id == channel
+        }
+        DirectEvent::Conversations { conversations, .. } => conversations
+            .as_slice()
+            .iter()
+            .any(|conversation| conversation.parts().channel_id == channel),
+        DirectEvent::ConversationUpdated(update) => update.parts().channel_id == channel,
+        DirectEvent::ConversationClosed { channel_id }
+        | DirectEvent::Typing { channel_id, .. }
+        | DirectEvent::ReadReceipt { channel_id, .. } => *channel_id == channel,
+        DirectEvent::BlockedUsers { .. }
+        | DirectEvent::Members { .. }
+        | DirectEvent::ServerPhotoChanged { .. }
+        | DirectEvent::ServerFeaturesChanged { .. } => false,
     }
 }
 

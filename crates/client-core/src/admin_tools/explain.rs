@@ -77,6 +77,14 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled
         | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
     }
 }
@@ -228,6 +236,14 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

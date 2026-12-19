@@ -214,7 +214,12 @@ fn removed(removal: Removal, panel: &AdminPanel, state: &ServerState) -> Removed
         Removal::Cleanup(CleanupAction::ChannelFiles { channel_id }) => {
             Removed::ChannelFiles(channel_name(state, channel_id))
         }
-        Removal::Cleanup(CleanupAction::FilesOlderThan { days }) => Removed::OlderThan(days.get()),
+        // Provisional (T119): the client does not ask for the cleanup of the
+        // direct messages before T132.
+        Removal::Cleanup(
+            CleanupAction::FilesOlderThan { days }
+            | CleanupAction::DirectMessagesOlderThan { days },
+        ) => Removed::OlderThan(days.get()),
         Removal::Cleanup(CleanupAction::File { file_id }) => Removed::File(
             panel
                 .storage

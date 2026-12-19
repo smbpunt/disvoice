@@ -1,7 +1,9 @@
 //! `fetch_profile` (F277, F307): the profile of a known member, connected
 //! or not, to the requester alone.
 
-use disvoice_protocol::{ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId};
+use disvoice_protocol::{
+    DirectAvailability, ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId,
+};
 
 use super::{AvatarReader, parts, store};
 use crate::net::dispatch::Caller;
@@ -48,6 +50,8 @@ pub(super) async fn fetch(
         avatar,
         member_since: stored.member_since,
         message_count: stored.message_count,
+        // Provisional (T119): computed for the requester by T124.
+        direct: DirectAvailability::Available,
     };
     let answer = ServerMessage::Profile(ProfileEvent::Profile {
         request_id,

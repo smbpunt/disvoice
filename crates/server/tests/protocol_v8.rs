@@ -38,8 +38,8 @@ fn version_seven_auth(raw: &Raw) -> String {
 }
 
 /// A client speaking version 7 (0.6.0), whose `auth` has no `status`,
-/// receives `unsupported_version` with version 8, then the connection
-/// closes.
+/// receives `unsupported_version` with the version of the server, then the
+/// connection closes.
 #[tokio::test]
 async fn version_seven_clients_are_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -51,8 +51,8 @@ async fn version_seven_clients_are_refused() {
         unreachable!()
     };
     assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 8 });
-    assert_eq!(PROTOCOL_VERSION, 8);
+    let server_version = PROTOCOL_VERSION;
+    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version });
     assert!(matches!(raw.receive().await, Received::Closed));
     server.shutdown().await;
 }
@@ -77,7 +77,9 @@ async fn version_seven_auth_counts_and_is_blocked() {
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(""), data.path()).await;
     let mut waiting = Raw::open(server.local_addr()).await;
-    let unsupported = ErrorCode::UnsupportedVersion { server_version: 8 };
+    let unsupported = ErrorCode::UnsupportedVersion {
+        server_version: PROTOCOL_VERSION,
+    };
     for _ in 0..5 {
         assert_eq!(refuse_version_seven(server.local_addr()).await, unsupported);
     }

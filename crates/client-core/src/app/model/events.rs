@@ -200,6 +200,8 @@ impl AppModel {
             ServerMessage::SearchResults { .. } => Vec::new(),
             ServerMessage::HistoryReset { channel_id } => self.history_reset(server, *channel_id),
             ServerMessage::Profile(event) => self.profile_photo_event(server, event),
+            // Protocol 9 (direct messages): not followed yet.
+            ServerMessage::Direct(_) => Vec::new(),
         }
     }
 

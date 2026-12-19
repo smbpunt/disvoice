@@ -242,6 +242,6 @@ fn profile_of(message: &ServerMessage) -> Option<&ProfileEvent> {
         M::ConfigPlan { .. } | M::ConfigApplied { .. } | M::UploadReady { .. } => None,
         M::Gifs { .. } | M::FileLimitsChanged { .. } | M::GifLibraryChanged { .. } => None,
         M::Storage { .. } | M::CleanupPlan { .. } | M::CleanupApplied { .. } => None,
-        M::StorageAlert { .. } => None,
+        M::StorageAlert { .. } | M::Direct(_) => None,
     }
 }

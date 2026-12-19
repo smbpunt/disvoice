@@ -66,6 +66,7 @@ pub(super) fn profile(tagline: Option<&str>, links: &[(LinkSite, &str)]) -> Prof
         avatar: None,
         member_since: Timestamp(0),
         message_count: MemberCount::new(0).unwrap(),
+        direct: disvoice_protocol::DirectAvailability::Available,
     }
 }
 

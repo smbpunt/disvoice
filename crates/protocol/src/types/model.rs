@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::types::avatar::AvatarId;
 use crate::types::chat::{PinState, Reply};
 use crate::types::content::MessageContent;
+use crate::types::direct_members::{DirectPeers, ServerFeatures};
 use crate::types::files::{FileLimits, FilePolicy};
 use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
@@ -214,7 +215,9 @@ pub struct ServerSnapshot {
     pub users: Vec<OnlineUser>,
     /// Presences in voice channels.
     pub voice_states: Vec<VoiceState>,
-    /// Unread per channel; an absent channel has no unread.
+    /// Unread per channel, and per conversation of the session not
+    /// hidden, at most the `MAX_UNREAD_CONVERSATIONS` most recently active
+    /// ones (F324); an absent place has no unread.
     pub unread: Vec<UnreadCount>,
     /// Ongoing screen shares (F120).
     pub shares: Vec<ShareInfo>,
@@ -230,6 +233,15 @@ pub struct ServerSnapshot {
     pub member_count: MemberCount,
     /// Parts of the profile enabled by the server (F312).
     pub profile_features: ProfileFeatures,
+    /// Picture of the server (F363); `null`: none, or disabled.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub photo: Option<AvatarId>,
+    /// Direct messages, groups and picture of the server enabled or not
+    /// (F340, F366).
+    pub features: ServerFeatures,
+    /// Members with whom the session has the most direct messages (F373);
+    /// empty when direct messages are disabled.
+    pub direct_peers: DirectPeers,
 }
 
 /// Chat message (F30, F31, F33).

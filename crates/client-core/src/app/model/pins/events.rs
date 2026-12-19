@@ -92,6 +92,8 @@ impl AppModel {
             // Protocol 8 (profile): a renamed author is shown with the
             // nickname the server state holds (`view/pins.rs`).
             M::Profile(_) => Vec::new(),
+            // Protocol 9 (direct messages): not followed yet.
+            M::Direct(_) => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

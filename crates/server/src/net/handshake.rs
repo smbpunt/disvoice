@@ -4,9 +4,9 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
-    PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status,
-    Welcome,
+    AvatarId, BlockedIds, Challenge, ClientMessage, DirectPolicy, ErrorCode, FileToken, Nickname,
+    OnlineUser, PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature,
+    Status, Welcome,
 };
 use tokio::sync::mpsc;
 
@@ -232,6 +232,9 @@ async fn welcome(
         role: user.role,
         server,
         file_token,
+        // Provisional (T119): read from the database by T124.
+        direct_policy: DirectPolicy::default(),
+        blocked: BlockedIds::default(),
     });
     if send(ws, &welcome).await.is_err() {
         let _ = context.hub.leave(user.user_id, ticket.serial).await;

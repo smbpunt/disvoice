@@ -166,11 +166,11 @@ mod tests {
 
     #[test]
     fn config_messages_shapes() {
-        let apply = ClientMessage::ApplyConfig {
+        let apply = ClientMessage::Config(ConfigRequest::ApplyConfig {
             toml: config_text(),
             base_revision: ConfigRevision::from_bytes([0xab; 32]),
             deletions: DeletionPolicy::Refuse,
-        };
+        });
         let value: Value = serde_json::to_value(&apply).unwrap();
         assert_eq!(value["type"], json!("apply_config"));
         assert_eq!(value["base_revision"], json!("ab".repeat(32)));
@@ -202,11 +202,11 @@ mod tests {
         let text: String = line.repeat(MAX_CONFIG_BYTES / line.len());
         let message = ClientFrame {
             request_id: RequestId(u32::MAX),
-            message: ClientMessage::ApplyConfig {
+            message: ClientMessage::Config(ConfigRequest::ApplyConfig {
                 toml: ConfigText::new(text).unwrap(),
                 base_revision: ConfigRevision::from_bytes([0; 32]),
                 deletions: DeletionPolicy::Allow,
-            },
+            }),
         };
         let json = serde_json::to_string(&message).unwrap();
         assert!(json.len() <= MAX_FRAME_BYTES, "{} bytes", json.len());

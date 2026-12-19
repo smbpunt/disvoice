@@ -91,6 +91,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
             | ProfileEvent::ProfileFeaturesChanged { .. }
             | ProfileEvent::MemberCountChanged { .. },
         )
+        // Protocol 9: the bot reads no direct message.
+        | ServerMessage::Direct(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

@@ -10,11 +10,12 @@ use crate::types::files::{FileKind, FileName, FileSize, ImageFormat, PixelSize, 
 use crate::types::ids::{ChannelId, FileMarker, Id, UploadMarker};
 
 /// What an upload will become. In JSON: `{"kind":"channel","channel_id":2}`,
-/// `{"kind":"gif_library"}` or `{"kind":"avatar"}`.
+/// `{"kind":"gif_library"}`, `{"kind":"avatar"}` or
+/// `{"kind":"server_photo"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum UploadTarget {
-    /// Attachment of a future message of this channel.
+    /// Attachment of a future message of this channel or conversation.
     Channel {
         /// Channel of the message.
         channel_id: ChannelId,
@@ -23,6 +24,8 @@ pub enum UploadTarget {
     GifLibrary,
     /// Profile picture of the uploader (F298).
     Avatar,
+    /// Picture of the server, by an admin (F361): same rules as `avatar`.
+    ServerPhoto,
 }
 
 /// Content of an upload: an image always comes with its thumbnail, another
@@ -42,8 +45,8 @@ pub enum UploadContent {
         /// Size of the thumbnail, sent after the file.
         thumbnail_size: ThumbnailSize,
     },
-    /// Profile picture, prepared by the client (F298); only for the target
-    /// `avatar`.
+    /// Profile picture, prepared by the client (F298); only for the targets
+    /// `avatar` and `server_photo`.
     Avatar {
         /// Format, never GIF.
         format: AvatarFormat,
@@ -100,8 +103,8 @@ impl UploadContent {
 ///
 /// In JSON: `{"name":"a.png","size":1234,"kind":{…},"thumbnail_size":512}`,
 /// `thumbnail_size` being given if and only if `kind` is an image and the
-/// target is not `avatar`. For the target `avatar`, `kind` is a square PNG,
-/// JPEG or WebP image of at most 256 pixels.
+/// target is neither `avatar` nor `server_photo`. For these two targets,
+/// `kind` is a square PNG, JPEG or WebP image of at most 256 pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UploadSpec {
     /// Name of the file; ignored for a profile picture.
@@ -131,7 +134,9 @@ impl UploadSpec {
             UploadTarget::Channel { .. } | UploadTarget::GifLibrary => {
                 file_content(raw.kind, raw.thumbnail_size)?
             }
-            UploadTarget::Avatar => avatar_content(raw.kind, raw.thumbnail_size)?,
+            UploadTarget::Avatar | UploadTarget::ServerPhoto => {
+                avatar_content(raw.kind, raw.thumbnail_size)?
+            }
         };
         Ok(Self {
             name: raw.name,

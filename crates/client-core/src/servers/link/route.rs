@@ -2,7 +2,8 @@
 //! session, response to a request, WebRTC signalling or event.
 
 use disvoice_protocol::{
-    DisconnectReason, ErrorCode, MediaSession, ProfileEvent, RequestId, ServerMessage, UploadId,
+    DirectEvent, DisconnectReason, ErrorCode, MediaSession, ProfileEvent, RequestId, ServerMessage,
+    UploadId,
 };
 
 /// What a server message asks of the connection.
@@ -47,9 +48,13 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             Route::Reply(report.request_id)
         }
         ServerMessage::Gifs(page) => Route::Reply(page.request_id),
-        ServerMessage::Profile(ProfileEvent::Profile { request_id, .. }) => {
-            Route::Reply(*request_id)
-        }
+        ServerMessage::Profile(ProfileEvent::Profile { request_id, .. })
+        | ServerMessage::Direct(
+            DirectEvent::Conversation { request_id, .. }
+            | DirectEvent::Conversations { request_id, .. }
+            | DirectEvent::BlockedUsers { request_id, .. }
+            | DirectEvent::Members { request_id, .. },
+        ) => Route::Reply(*request_id),
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -97,6 +102,16 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             | ProfileEvent::AvatarChanged { .. }
             | ProfileEvent::ProfileFeaturesChanged { .. }
             | ProfileEvent::MemberCountChanged { .. },
+        )
+        // Protocol 9 broadcasts.
+        | ServerMessage::Direct(
+            DirectEvent::ConversationOpened { .. }
+            | DirectEvent::ConversationUpdated(_)
+            | DirectEvent::ConversationClosed { .. }
+            | DirectEvent::Typing { .. }
+            | DirectEvent::ReadReceipt { .. }
+            | DirectEvent::ServerPhotoChanged { .. }
+            | DirectEvent::ServerFeaturesChanged { .. },
         )
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }

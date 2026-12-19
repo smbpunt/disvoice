@@ -125,6 +125,13 @@ pub(super) fn figures(files_bytes: u64) -> ServerMessage {
         files_bytes,
         gif_library_bytes: 3 << 20,
         avatars_bytes: 2 << 20,
+        server_photo_bytes: 0,
+        direct_messages: disvoice_protocol::DirectStorage {
+            conversations: 0,
+            messages: 0,
+            files: 0,
+            bytes: 0,
+        },
         disk_free_bytes: 100 * GIB,
         disk_total_bytes: 500 * GIB,
         limits: StorageLimits {

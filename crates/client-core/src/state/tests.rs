@@ -1,6 +1,6 @@
 use disvoice_protocol::{
-    ChannelKind, ChannelName, ChatMessage, MessageBody, Nickname, Position, ServerSnapshot,
-    Timestamp, UnreadCount,
+    ChannelAudience, ChannelKind, ChannelName, ChatMessage, HistoryMode, MessageBody, Nickname,
+    Position, ServerSnapshot, Timestamp, UnreadCount,
 };
 
 use super::*;
@@ -50,6 +50,9 @@ fn welcome() -> Welcome {
             storage_alert: disvoice_protocol::StorageAlert::None,
             member_count: disvoice_protocol::MemberCount::new(1).unwrap(),
             profile_features: disvoice_protocol::ProfileFeatures::default(),
+            photo: None,
+            features: disvoice_protocol::ServerFeatures::default(),
+            direct_peers: disvoice_protocol::DirectPeers::default(),
             shares: Vec::new(),
             name: ServerName::new("Serveur").unwrap(),
             access: ServerAccess::Public,

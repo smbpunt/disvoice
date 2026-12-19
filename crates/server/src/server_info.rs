@@ -1,9 +1,9 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, FileLimits, GifLibraryState, MemberCount,
-    OnlineUser, ProfileFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
-    StorageLimits, UnreadCount, VideoBitrate, VoiceState,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FileLimits, GifLibraryState,
+    MemberCount, OnlineUser, ProfileFeatures, ServerFeatures, ServerName, ServerSnapshot,
+    ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount, VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -119,6 +119,10 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
+        // Provisional (T119): filled by T128, T124 and T126.
+        photo: None,
+        features: ServerFeatures::default(),
+        direct_peers: DirectPeers::default(),
     }
 }
 

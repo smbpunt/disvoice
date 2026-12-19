@@ -1,7 +1,9 @@
 //! Requests of protocol 6 received on the WebSocket (F233, F236, F250 to
 //! F259).
 
-use disvoice_protocol::{BeginUpload, ErrorCode, FileRequest, RequestId, ServerMessage};
+use disvoice_protocol::{
+    BeginUpload, ErrorCode, FileRequest, RequestId, ServerMessage, UploadTarget,
+};
 
 use super::lifecycle;
 use super::store;
@@ -63,6 +65,10 @@ async fn begin_upload(
     request_id: RequestId,
     request: BeginUpload,
 ) -> Result<(), ErrorCode> {
+    // Provisional (T119): the picture of the server comes with T128.
+    if matches!(request.target(), UploadTarget::ServerPhoto) {
+        return Err(ErrorCode::InvalidState);
+    }
     lifecycle::expire(context).await?;
     let viewer = crate::chat::viewer_of(context, caller).await?;
     let (session, now) = (caller.session(), context.clock.now());

@@ -63,6 +63,9 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
         storage_alert: crate::StorageAlert::None,
         member_count: MemberCount::new(41).unwrap(),
         profile_features: ProfileFeatures::default(),
+        photo: Some(AvatarId::new("s1").unwrap()),
+        features: ServerFeatures::default(),
+        direct_peers: DirectPeers::default(),
     };
     vec![
         Hello {
@@ -77,6 +80,8 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
             role: Role::Admin,
             server: snapshot.clone(),
             file_token: FileToken::from_bytes([3; 32]),
+            direct_policy: DirectPolicy::Nobody,
+            blocked: BlockedIds::new(vec![user(2), user(5)]).unwrap(),
         }),
         Ack {
             request_id: RequestId(7),

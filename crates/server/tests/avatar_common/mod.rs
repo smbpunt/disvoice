@@ -7,10 +7,10 @@
 use std::net::SocketAddr;
 
 use disvoice_protocol::{
-    AvatarFormat, AvatarId, AvatarPixels, BeginUpload, ClientMessage, ConfigText, DeletionPolicy,
-    ErrorCode, FeatureState, FileName, FileRequest, FileSize, FileToken, ProfileEvent,
-    ProfileModeration, ProfileRequest, ServerMessage, UploadContent, UploadId, UploadSpec,
-    UploadTarget, UserId,
+    AvatarFormat, AvatarId, AvatarPixels, BeginUpload, ClientMessage, ConfigRequest, ConfigText,
+    DeletionPolicy, ErrorCode, FeatureState, FileName, FileRequest, FileSize, FileToken,
+    ProfileEvent, ProfileModeration, ProfileRequest, ServerMessage, UploadContent, UploadId,
+    UploadSpec, UploadTarget, UserId,
 };
 
 use crate::files_common::{Response, Session, bearer, get, put};
@@ -148,7 +148,9 @@ pub fn told_removed(message: &ServerMessage) -> bool {
 /// Switches the pictures off in the configuration, as `admin`, and waits
 /// until `admin` hears it.
 pub async fn switch_pictures_off(admin: &mut Session) {
-    let (answer, before) = admin.ask(ClientMessage::GetConfig).await;
+    let (answer, before) = admin
+        .ask(ClientMessage::Config(ConfigRequest::GetConfig))
+        .await;
     answer.unwrap();
     let is_config = |m: &ServerMessage| matches!(m, ServerMessage::Config { .. });
     let config = match before.into_iter().find(is_config) {
@@ -160,11 +162,11 @@ pub async fn switch_pictures_off(admin: &mut Session) {
     };
     let edited = toml.as_str().replace("photos = true", "photos = false");
     assert_ne!(edited, toml.as_str());
-    let apply = ClientMessage::ApplyConfig {
+    let apply = ClientMessage::Config(ConfigRequest::ApplyConfig {
         toml: ConfigText::new(edited).unwrap(),
         base_revision: revision,
         deletions: DeletionPolicy::Refuse,
-    };
+    });
     admin.ask(apply).await.0.unwrap();
     admin
         .wait_for(|m| {

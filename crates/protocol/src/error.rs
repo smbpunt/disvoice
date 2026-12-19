@@ -155,12 +155,18 @@ pub enum ErrorCode {
     /// editing another user's message, admin included; muting, moving or
     /// removing oneself from voice; screen share refused by the channel
     /// setting; chat of a restricted channel where one is only a voice
-    /// guest. A target the caller cannot see answers [`Self::NotFound`].
+    /// guest; managing a group without being its manager; deleting another
+    /// participant's message or removing an emoji for everyone in a
+    /// conversation; the picture of the server set, removed or uploaded by
+    /// a member. A target the caller cannot see answers
+    /// [`Self::NotFound`].
     Forbidden,
-    /// Channel, category, message or user not found.
+    /// Channel, category, message or user not found; conversation the
+    /// caller does not take part in, admin included.
     NotFound,
     /// Action impossible in the current state (e.g. SDP offer outside a voice
-    /// channel, text sent to a channel that does not accept chat).
+    /// channel, text sent to a channel that does not accept chat, direct
+    /// message or block of oneself, `typing` in a channel).
     InvalidState,
     /// Wrong or already used admin token (F42).
     InvalidAdminToken,
@@ -222,6 +228,24 @@ pub enum ErrorCode {
     },
     /// The received file is neither a PNG, nor a JPEG, nor a WebP (F298).
     NotAnImage,
+    /// No direct message possible with this member: one of the two blocked
+    /// the other, the member refuses direct messages, or is banned (F336,
+    /// F337, F339). The code does not say which.
+    DirectUnavailable,
+    /// Direct message whose other member is banned (F332).
+    ConversationReadOnly,
+    /// Direct messages are disabled by the server (F340).
+    DirectMessagesDisabled,
+    /// Groups are disabled by the server (F340).
+    GroupsDisabled,
+    /// The group already has 10 participants (F318).
+    ConversationFull,
+    /// A member would take part in more than 100 groups (F318).
+    ConversationLimitReached,
+    /// 100 members already blocked (F335).
+    BlockLimitReached,
+    /// The picture of the server is disabled (F366).
+    ServerPhotoDisabled,
     /// Internal server error.
     Internal,
 }

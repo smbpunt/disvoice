@@ -6,10 +6,13 @@ pub(crate) mod bounded;
 pub(crate) mod chat;
 pub(crate) mod config;
 pub(crate) mod content;
+pub(crate) mod direct;
+pub(crate) mod direct_members;
 pub(crate) mod emoji;
 pub(crate) mod files;
 pub(crate) mod gifs;
 pub(crate) mod ids;
+pub(crate) mod lists;
 pub(crate) mod mention;
 pub(crate) mod model;
 pub(crate) mod profile;
@@ -27,3 +30,6 @@ mod tests_v6;
 
 #[cfg(test)]
 mod tests_v8;
+
+#[cfg(test)]
+mod tests_v9;

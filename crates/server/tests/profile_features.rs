@@ -12,8 +12,8 @@ mod support;
 
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
-    ChangeAction, ClientMessage, ConfigText, DeletionPolicy, ErrorCode, FeatureState, LinkSite,
-    ProfileEvent, ProfileFeatures, ServerMessage,
+    ChangeAction, ClientMessage, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
+    FeatureState, LinkSite, ProfileEvent, ProfileFeatures, ServerMessage,
 };
 use files_common::Session;
 use profile_common::{
@@ -38,10 +38,14 @@ async fn answer<T>(
 
 /// The configuration text and its revision, as `admin`.
 async fn current(admin: &mut Session) -> (ConfigText, disvoice_protocol::ConfigRevision) {
-    answer(admin, ClientMessage::GetConfig, |m| match m {
-        ServerMessage::Config { toml, revision } => Some((toml.clone(), *revision)),
-        _ => None,
-    })
+    answer(
+        admin,
+        ClientMessage::Config(ConfigRequest::GetConfig),
+        |m| match m {
+            ServerMessage::Config { toml, revision } => Some((toml.clone(), *revision)),
+            _ => None,
+        },
+    )
     .await
 }
 
@@ -51,11 +55,11 @@ async fn apply_edited(admin: &mut Session, edit: impl Fn(&str) -> String) -> Vec
     let (toml, revision) = current(admin).await;
     let edited = edit(toml.as_str());
     assert_ne!(edited, toml.as_str(), "the edit changes nothing");
-    let apply = ClientMessage::ApplyConfig {
+    let apply = ClientMessage::Config(ConfigRequest::ApplyConfig {
         toml: ConfigText::new(edited).unwrap(),
         base_revision: revision,
         deletions: DeletionPolicy::Refuse,
-    };
+    });
     let changes = answer(admin, apply, |m| match m {
         ServerMessage::ConfigApplied { changes, .. } => Some(changes.clone()),
         _ => None,

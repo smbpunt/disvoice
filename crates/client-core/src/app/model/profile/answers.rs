@@ -162,6 +162,14 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::GifLibraryDisabled
         | ErrorCode::NotAGif
         | ErrorCode::TotalQuotaLocked
+        | ErrorCode::DirectUnavailable
+        | ErrorCode::ConversationReadOnly
+        | ErrorCode::DirectMessagesDisabled
+        | ErrorCode::GroupsDisabled
+        | ErrorCode::ConversationFull
+        | ErrorCode::ConversationLimitReached
+        | ErrorCode::BlockLimitReached
+        | ErrorCode::ServerPhotoDisabled
         | ErrorCode::Internal => return None,
     };
     Some(label.text(lang).to_owned())

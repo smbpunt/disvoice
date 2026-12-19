@@ -14,3 +14,8 @@ La préparation du 19/12/2026 (exigences F315 à F378, protocole 9 décrit, plan
   - **Fait le 19/12/2026** : `crates/server/examples/direct_probe/` sur la branche `proto/v1.8` ; schéma et index de `0017`, requêtes et plans dans [decisions.md](decisions.md).
   - **Mesuré** (base de 365 Mo, 1 000 000 de messages privés et autant de canaux) : liste 3,1 ms au p95 ; non-lus 18,5 ms ; lecture pendant la rétention 26,5 ms après repli (lots de 100, pause) ; 1,168 fois le poids d'un message de canal ; disposition 0,01 ms avec l'index partiel. Les cinq critères sont atteints, le plan n'est pas repris.
   - **Écart** : la requête actuelle des non-lus des canaux et la passe de rétention en un seul travail ne tiennent pas avec les conversations : corrections confiées à T120 et T126.
+- [x] **T119** — Protocole 9.
+  - **Fait le 19/12/2026** : version 9 ; types, constantes, 16 requêtes, 11 messages du serveur et 8 erreurs dans `crates/protocol` (`types/direct.rs`, `types/direct_members.rs`, `types/lists.rs`, `messages/direct_requests.rs`, `messages/direct_events.rs`) ; `welcome`, `ServerSnapshot`, `Profile`, cibles d'envoi et de nettoyage, stockage étendus. Le serveur répond `invalid_state` à toute requête de conversation et sert des valeurs neutres, marquées « Provisional (T119) ».
+  - **Relecture** indépendante : aucun constat bloquant ; corrigés : `PROTOCOL.md` qui annonçait encore la version 8, `change` et mentions `@tous` non validés, défauts dérivés retirés, fichiers tenus à 400 lignes par compression (découpés).
+  - **Vérification** par le chef d'orchestre : `cargo fmt --all --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 248 réussis, 0 échec, 1 ignoré.
+  - **Non vérifié** : rien sous Windows hors CI.

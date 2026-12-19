@@ -1,6 +1,6 @@
 //! Translation of protocol messages into layout changes.
 
-use disvoice_protocol::ClientMessage;
+use disvoice_protocol::{ClientMessage, ConfigRequest};
 
 use super::plan::LayoutEdit;
 
@@ -111,11 +111,12 @@ impl LayoutEdit {
             | ClientMessage::SetRole { .. }
             | ClientMessage::SetServerName { .. }
             | ClientMessage::SetServerPassword { .. }
-            | ClientMessage::GetConfig
-            | ClientMessage::PlanConfig { .. }
-            | ClientMessage::ApplyConfig { .. }
+            | ClientMessage::Config(ConfigRequest::GetConfig)
+            | ClientMessage::Config(ConfigRequest::PlanConfig { .. })
+            | ClientMessage::Config(ConfigRequest::ApplyConfig { .. })
             | ClientMessage::Files(_)
-            | ClientMessage::Profile(_) => return None,
+            | ClientMessage::Profile(_)
+            | ClientMessage::Direct(_) => return None,
         };
         Some(edit)
     }

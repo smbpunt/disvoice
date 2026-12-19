@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
+use crate::messages::direct_events::DirectEvent;
 use crate::messages::gifs::GifPage;
 use crate::messages::profile_events::ProfileEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
@@ -391,4 +392,7 @@ pub enum ServerMessage {
     /// Messages of protocol 8 (F277 to F314); in JSON, tagged by `type`.
     #[serde(untagged)]
     Profile(ProfileEvent),
+    /// Messages of protocol 9 (F315 to F366); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Direct(DirectEvent),
 }

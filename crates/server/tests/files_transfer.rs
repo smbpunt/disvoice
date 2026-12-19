@@ -47,7 +47,11 @@ async fn a_sent_file_downloads_identical() {
     assert_eq!(response.header("cache-control"), Some("no-store"));
     assert_eq!(stored_files(data.path()), 1);
     // The WebSocket still answers on the same port.
-    let (result, _) = alice.ask(disvoice_protocol::ClientMessage::GetConfig).await;
+    let (result, _) = alice
+        .ask(disvoice_protocol::ClientMessage::Config(
+            disvoice_protocol::ConfigRequest::GetConfig,
+        ))
+        .await;
     assert!(matches!(result, Err(ErrorCode::Forbidden)), "{result:?}");
     server.shutdown().await;
 }

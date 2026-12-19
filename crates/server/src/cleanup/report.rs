@@ -2,7 +2,8 @@
 //! disk, heaviest channels and largest files.
 
 use disvoice_protocol::{
-    ChannelStorage, ErrorCode, RequestId, ServerMessage, StorageReport, StoredFile, UserId,
+    ChannelStorage, DirectStorage, ErrorCode, RequestId, ServerMessage, StorageReport, StoredFile,
+    UserId,
 };
 
 use crate::files::BlobStore;
@@ -57,6 +58,14 @@ pub(crate) async fn send(
         files_bytes: usage.files_bytes,
         gif_library_bytes: usage.gif_library_bytes,
         avatars_bytes: usage.avatars_bytes,
+        // Provisional (T119): counted by T126 and T128.
+        server_photo_bytes: 0,
+        direct_messages: DirectStorage {
+            conversations: 0,
+            messages: 0,
+            files: 0,
+            bytes: 0,
+        },
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,

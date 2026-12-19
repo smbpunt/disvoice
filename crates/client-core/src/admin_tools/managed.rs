@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ApplyCleanup, BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupReport,
-    CleanupTarget, ClientMessage, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode,
-    FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role, ServerMessage,
+    CleanupTarget, ClientMessage, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy,
+    ErrorCode, FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role, ServerMessage,
     StorageReport, UserId,
 };
 use tokio::time::Instant;
@@ -189,7 +189,7 @@ impl<'a> ManagerLink<'a> {
 
 impl ConfigLink for ManagerLink<'_> {
     async fn get_config(&mut self) -> Result<ServerConfig, LinkError> {
-        self.answered_request(ClientMessage::GetConfig, |message| {
+        self.answered_request(ClientMessage::Config(ConfigRequest::GetConfig), |message| {
             if let ServerMessage::Config { toml, revision } = message {
                 Some(ServerConfig {
                     toml: toml.clone(),
@@ -207,10 +207,10 @@ impl ConfigLink for ManagerLink<'_> {
         toml: ConfigText,
         base_revision: ConfigRevision,
     ) -> Result<ConfigOutcome, LinkError> {
-        let message = ClientMessage::PlanConfig {
+        let message = ClientMessage::Config(ConfigRequest::PlanConfig {
             toml,
             base_revision,
-        };
+        });
         self.answered_request(message, |message| {
             if let ServerMessage::ConfigPlan { revision, changes } = message {
                 Some(ConfigOutcome {
@@ -230,11 +230,11 @@ impl ConfigLink for ManagerLink<'_> {
         base_revision: ConfigRevision,
         deletions: DeletionPolicy,
     ) -> Result<ConfigOutcome, LinkError> {
-        let message = ClientMessage::ApplyConfig {
+        let message = ClientMessage::Config(ConfigRequest::ApplyConfig {
             toml,
             base_revision,
             deletions,
-        };
+        });
         self.answered_request(message, |message| {
             if let ServerMessage::ConfigApplied { revision, changes } = message {
                 Some(ConfigOutcome {

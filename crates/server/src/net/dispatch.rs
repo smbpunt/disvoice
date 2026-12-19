@@ -5,7 +5,9 @@
 
 use std::net::IpAddr;
 
-use disvoice_protocol::{AdminToken, ClientMessage, ErrorCode, RequestId, Role, UserId};
+use disvoice_protocol::{
+    AdminToken, ClientMessage, ConfigRequest, ErrorCode, RequestId, Role, UserId,
+};
 
 use super::{Context, internal};
 use crate::auth::admin_token::{RedeemError, redeem};
@@ -177,20 +179,24 @@ pub(crate) async fn dispatch(
         ClientMessage::SetServerPassword { password } => {
             administration::set_server_password(context, caller, password).await
         }
-        ClientMessage::GetConfig => provisioning::get_config(context, caller).await,
-        ClientMessage::PlanConfig {
+        ClientMessage::Config(ConfigRequest::GetConfig) => {
+            provisioning::get_config(context, caller).await
+        }
+        ClientMessage::Config(ConfigRequest::PlanConfig {
             toml,
             base_revision,
-        } => provisioning::plan_config(context, caller, toml, base_revision).await,
-        ClientMessage::ApplyConfig {
+        }) => provisioning::plan_config(context, caller, toml, base_revision).await,
+        ClientMessage::Config(ConfigRequest::ApplyConfig {
             toml,
             base_revision,
             deletions,
-        } => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
+        }) => provisioning::apply_config(context, caller, toml, base_revision, deletions).await,
         ClientMessage::Files(request) => files::handle(context, caller, request_id, request).await,
         ClientMessage::Profile(request) => {
             crate::profile::handle(context, caller, request_id, request).await
         }
+        // Provisional (T119): served by T120 to T128.
+        ClientMessage::Direct(_) => Err(ErrorCode::InvalidState),
     }
 }
 

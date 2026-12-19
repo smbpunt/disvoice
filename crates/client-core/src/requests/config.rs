@@ -3,7 +3,8 @@
 //! done by the server.
 
 use disvoice_protocol::{
-    ClientMessage, ConfigChange, ConfigRevision, ConfigText, DeletionPolicy, ServerMessage,
+    ClientMessage, ConfigChange, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy,
+    ServerMessage,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -30,7 +31,8 @@ pub struct ConfigOutcome {
 impl Connection {
     /// Reads the current configuration (F87).
     pub async fn get_config(&mut self) -> Result<ServerConfig, ConnectionError> {
-        self.request(ClientMessage::GetConfig).await?;
+        self.request(ClientMessage::Config(ConfigRequest::GetConfig))
+            .await?;
         self.take_message(|message| match message {
             ServerMessage::Config { toml, revision } => Ok(ServerConfig { toml, revision }),
             unrelated => Err(Box::new(unrelated)),
@@ -45,10 +47,10 @@ impl Connection {
         toml: ConfigText,
         base_revision: ConfigRevision,
     ) -> Result<ConfigOutcome, ConnectionError> {
-        self.request(ClientMessage::PlanConfig {
+        self.request(ClientMessage::Config(ConfigRequest::PlanConfig {
             toml,
             base_revision,
-        })
+        }))
         .await?;
         self.take_message(|message| match message {
             ServerMessage::ConfigPlan { revision, changes } => {
@@ -68,11 +70,11 @@ impl Connection {
         base_revision: ConfigRevision,
         deletions: DeletionPolicy,
     ) -> Result<ConfigOutcome, ConnectionError> {
-        self.request(ClientMessage::ApplyConfig {
+        self.request(ClientMessage::Config(ConfigRequest::ApplyConfig {
             toml,
             base_revision,
             deletions,
-        })
+        }))
         .await?;
         self.take_message(|message| match message {
             ServerMessage::ConfigApplied { revision, changes } => {
