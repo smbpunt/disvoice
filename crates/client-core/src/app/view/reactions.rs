@@ -8,7 +8,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, Emoji, ErrorCode, MAX_REACTION_EMOJIS, MessageId, Role,
+    ChannelFormatting, ChannelId, Emoji, ErrorCode, MAX_REACTION_EMOJIS, MessageId,
 };
 
 use super::super::emoji::{EmojiCategory, symbol};
@@ -145,7 +145,7 @@ pub(super) fn message(
     (server, channel): (ServerId, ChannelId),
     id: MessageId,
 ) -> ReactionsView {
-    let admin = state.role() == Role::Admin;
+    let admin = state.authority(channel).moderates();
     let chips = state
         .reactions(channel, id)
         .iter()

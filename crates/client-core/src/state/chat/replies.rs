@@ -74,6 +74,37 @@ impl UnreadReplies {
         }
     }
 
+    /// Unread replies announced by the server for a conversation, counted
+    /// through `through`: they replace those received up to it.
+    pub(crate) fn announced(&mut self, count: u64, through: Option<MessageId>) {
+        self.before_session = count;
+        self.ids
+            .retain(|id, _| through.is_none_or(|through| *id > through));
+        let ids = &self.ids;
+        if self
+            .last
+            .as_ref()
+            .is_some_and(|last| !ids.contains_key(&last.id))
+        {
+            self.last = None;
+        }
+    }
+
+    /// The reply `id`, announced in the server's count, is now counted
+    /// by its identifier: it leaves the count.
+    pub(crate) fn counted_apart(&mut self, id: MessageId) {
+        if self.ids.contains_key(&id) {
+            self.before_session = self.before_session.saturating_sub(1);
+        }
+    }
+
+    /// Everything read, the whole place loaded and empty.
+    pub(crate) fn mark_all_read(&mut self) {
+        self.before_session = 0;
+        self.ids.clear();
+        self.last = None;
+    }
+
     /// Number of unread replies.
     #[cfg(any(feature = "share", test))]
     pub(crate) fn count(&self) -> u64 {

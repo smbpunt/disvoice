@@ -27,7 +27,7 @@ impl AppModel {
         };
         let Some(state) = states
             .state(server)
-            .filter(|state| state.has_channel(channel))
+            .filter(|state| state.has_place(channel))
         else {
             return Vec::new();
         };

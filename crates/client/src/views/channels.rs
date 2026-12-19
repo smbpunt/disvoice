@@ -4,7 +4,8 @@
 //! voice channels and their count, who is speaking (F12, F25), their
 //! microphone/headset state and the mute by an admin as icons (F109, F140), unread
 //! per channel (F35) and mentions apart (F115), screen shares in progress
-//! (F120, F124), and at the bottom the user panel.
+//! (F120, F124), my direct messages under them (F323), and at the bottom
+//! the user panel.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
@@ -45,7 +46,8 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .overflow_y_scroll()
                 .px(t.space.md)
                 .py(t.space.xl)
-                .children(server.groups.iter().map(|group| group_view(group, ctx))),
+                .children(server.groups.iter().map(|group| group_view(group, ctx)))
+                .child(super::direct::section(&server.direct, ctx)),
         )
         .child(user_panel::render(server, view, ctx))
         .children(

@@ -1,8 +1,9 @@
-//! What a card offers (F310), decided in one place from what the client
-//! sees, with the server's rules: my own card offers "Edit my profile"
-//! only; another's offers the local volume, and the admin actions to an
-//! admin. Moving and removing from voice need the member in voice; the
-//! microphone cut and the kick need them seen connected: an Invisible
+//! What a card offers (F310, F378), decided in one place from what the
+//! client sees, with the server's rules: my own card offers "Edit my
+//! profile" only; another's offers "Send a direct message" and the local
+//! volume, and the admin actions to an admin. Moving and removing from
+//! voice need the member in voice; the microphone cut and the kick need
+//! them seen connected: an Invisible
 //! out of voice is not, and nothing tells them apart from an offline
 //! member (F286, F309). The server stays the judge.
 
@@ -16,6 +17,8 @@ use crate::state::ServerState;
 pub(crate) enum CardAction {
     /// "Edit my profile", on my own card.
     EditMine,
+    /// "Send a direct message", on another's card (F378).
+    SendDirect,
     /// Local volume of another member (F24), even offline (C7).
     Volume,
     /// Cut or restore the microphone: the cut outlives voice (F109).
@@ -110,7 +113,7 @@ fn offered(
     if whose == Whose::Mine {
         return vec![CardAction::EditMine];
     }
-    let mut actions = vec![CardAction::Volume];
+    let mut actions = vec![CardAction::SendDirect, CardAction::Volume];
     if my_role != Role::Admin {
         return actions;
     }
@@ -154,21 +157,24 @@ mod tests {
     /// and what is seen of the member, never more.
     #[test]
     fn actions_follow_role_owner_and_presence() {
-        use CardAction::{Ban, EditMine, Kick, Mute, Rename, Voice, Volume};
+        use CardAction::{Ban, EditMine, Kick, Mute, Rename, SendDirect, Voice, Volume};
         for role in [Role::Member, Role::Admin] {
             for seen in [Seen::Offline, Seen::Online, Seen::InVoice] {
                 assert_eq!(offered(role, (Whose::Mine, seen, None), None), [EditMine]);
             }
         }
         let other = (Whose::Other, Seen::InVoice, Some(Role::Member));
-        assert_eq!(offered(Role::Member, other, None), [Volume]);
+        assert_eq!(offered(Role::Member, other, None), [SendDirect, Volume]);
         let admin = |seen| offered(Role::Admin, (Whose::Other, seen, None), None);
         assert_eq!(
             admin(Seen::InVoice),
-            [Volume, Mute, Voice, Kick, Ban, Rename]
+            [SendDirect, Volume, Mute, Voice, Kick, Ban, Rename]
         );
-        assert_eq!(admin(Seen::Online), [Volume, Mute, Kick, Ban, Rename]);
-        assert_eq!(admin(Seen::Offline), [Volume, Ban, Rename]);
+        assert_eq!(
+            admin(Seen::Online),
+            [SendDirect, Volume, Mute, Kick, Ban, Rename]
+        );
+        assert_eq!(admin(Seen::Offline), [SendDirect, Volume, Ban, Rename]);
         // The role known, even without the profile, gives its opposite.
         let known = offered(
             Role::Admin,

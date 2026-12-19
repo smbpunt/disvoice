@@ -99,8 +99,8 @@ pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
 pub use intent::ReplyIntent;
 pub use intent::{
-    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, Field, Intent,
-    KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent,
+    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
+    Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent,
     ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
@@ -147,16 +147,16 @@ pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AudioView, BanOption, BanView, CallBarView,
     CallShareView, CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
-    ChannelSettingView, ChatCall, ChatView, ComposerView, ConnectionBadge, ControlsView,
-    DeviceOption, DevicesView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView,
-    HomeCardView, HomeView, IconTone, IdentityView, LevelView, LogsView, MainView, MemberView,
-    MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    NicknameNoteView, OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView,
-    PickerStageView, PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView,
-    ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView,
-    ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerView, VoiceBarView,
-    VoiceIcon, VoiceLinkView,
+    ChannelSettingView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
+    ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, ExportStatus,
+    ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView, IconTone,
+    IdentityView, LevelView, LogsView, MainView, MemberView, MembersView, MessageView, MicTestView,
+    ModalView, ModerationAction, ModerationView, NavTab, NicknameNoteView, OfflineView,
+    ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView,
+    PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem,
+    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage, ShareView,
+    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone, SuggestionView,
+    TitleBarView, TokenView, ToolbarButtonView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

@@ -81,7 +81,7 @@ fn home_shows_five_cards_at_most() {
         ]
     );
     // 14 unreads, 7 active servers, Bob in voice on each.
-    assert_eq!(figures(&view), [14, 0, 0, 7, 7]);
+    assert_eq!(figures(&view), [14, 0, 0, 0, 7, 7]);
 }
 
 /// F150, F166: on the home, the voice stays visible and adjustable (call

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 mod admin;
 mod desktop;
+mod direct;
 mod field;
 mod files;
 mod gifs;
@@ -32,6 +33,7 @@ pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use desktop::DesktopIntent;
+pub use direct::DirectIntent;
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use gifs::GifIntent;
@@ -342,6 +344,8 @@ pub enum Intent {
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).
     MemberCard(MemberCardIntent),
+    /// "Direct messages" section of the displayed server (F323, F325).
+    Direct(DirectIntent),
     /// The main window and the settings that touch the system (F324,
     /// F350, F355).
     Desktop(DesktopIntent),

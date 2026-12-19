@@ -81,6 +81,14 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
                 .text_color(t.color.danger_text)
                 .child(SharedString::from(text.clone()))
         }))
+        .children(card.direct.as_ref().map(|direct| {
+            div().child(action_button(
+                "card-direct",
+                direct,
+                ButtonKind::Primary,
+                ctx,
+            ))
+        }))
         .children(
             card.volume
                 .as_ref()

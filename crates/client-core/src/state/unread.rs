@@ -12,9 +12,17 @@ impl ServerState {
         self.chats.get(&channel_id).map_or(0, ChannelChat::unread)
     }
 
-    /// Unread messages of the whole server (F35).
+    /// Unread messages of the whole server (F35); groups, set aside until
+    /// T127, are not counted.
     pub fn total_unread(&self) -> u64 {
-        self.chats.values().map(ChannelChat::unread).sum()
+        self.counted_chats().map(ChannelChat::unread).sum()
+    }
+
+    fn counted_chats(&self) -> impl Iterator<Item = &ChannelChat> {
+        self.chats
+            .iter()
+            .filter(|(id, _)| !self.conversations.is_group(**id))
+            .map(|(_, chat)| chat)
     }
 
     /// Unread messages of a channel that mention the user, `@all` included
@@ -25,9 +33,10 @@ impl ServerState {
             .map_or(0, ChannelChat::unread_mentions)
     }
 
-    /// Unread messages of the server that mention them, `@all` included (F115).
+    /// Unread messages of the server that mention them, `@all` included
+    /// (F115); groups are not counted.
     pub fn total_unread_mentions(&self) -> u64 {
-        self.chats.values().map(ChannelChat::unread_mentions).sum()
+        self.counted_chats().map(ChannelChat::unread_mentions).sum()
     }
 
     /// Unread messages of a channel that mention them by `@nickname` (F152).

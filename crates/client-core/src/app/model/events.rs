@@ -94,12 +94,12 @@ impl AppModel {
         if let Some(state) = states.state(server) {
             self.alerts.roles.insert(server, state.role());
         }
+        let mut commands = self.conversations_synchronized(server);
         self.ensure_channel(server, states);
         if self.selected() == Some(server) {
-            self.refresh_current(states)
-        } else {
-            Vec::new()
+            commands.extend(self.refresh_current(states));
         }
+        commands
     }
 
     fn server_message(
@@ -112,12 +112,13 @@ impl AppModel {
             ServerMessage::History { channel_id, .. } => {
                 self.history_arrived(server, *channel_id, states)
             }
-            ServerMessage::MessageCreated { message } => {
+            server_message @ ServerMessage::MessageCreated { message } => {
                 let cue = states
                     .state(server)
                     .and_then(|state| self.mention_cue(state, message));
                 let mut commands = self.mark_current_read(server, message.channel_id, states);
                 commands.extend(cue);
+                commands.extend(self.conversation_event(server, server_message, states));
                 commands
             }
             ServerMessage::MessageDeleted { message_id, .. } => {
@@ -200,8 +201,8 @@ impl AppModel {
             ServerMessage::SearchResults { .. } => Vec::new(),
             ServerMessage::HistoryReset { channel_id } => self.history_reset(server, *channel_id),
             ServerMessage::Profile(event) => self.profile_photo_event(server, event),
-            // Protocol 9 (direct messages): not followed yet.
-            ServerMessage::Direct(_) => Vec::new(),
+            // Protocol 9 (direct messages): `direct.rs`.
+            ServerMessage::Direct(_) => self.conversation_event(server, message, states),
         }
     }
 
@@ -256,12 +257,8 @@ impl AppModel {
         channel: disvoice_protocol::ChannelId,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let shown = self.desktop.foreground
-            && self.current() == Some((server, channel))
-            && !self.call_shown(states)
-            && self.slot(server).is_some_and(Slot::is_online);
         match states.state(server) {
-            Some(state) if shown && self.sees_latest(server, channel, state) => {
+            Some(state) if self.reads_now(server, channel, states) => {
                 mark_read(server, channel, state).into_iter().collect()
             }
             Some(_) | None => Vec::new(),

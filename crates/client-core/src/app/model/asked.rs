@@ -10,7 +10,8 @@ use super::AppModel;
 use crate::servers::{RequestError, ServerId};
 
 impl AppModel {
-    /// Answer (or refusal) of a request sent by [`Command::Ask`]; a
+    /// Answer (or refusal) of a request sent by [`Command::Ask`], already
+    /// applied to the server's state when it carries conversations; a
     /// profile read may name a picture to show (F311).
     pub(crate) fn reply_arrived(
         &mut self,
@@ -23,6 +24,8 @@ impl AppModel {
             Asked::Storage(ask) => self.storage_reply(server, ask, result),
             Asked::Profile(ticket) => self.card_answered(server, ticket, result),
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
+            Asked::Conversations => self.conversations_answered(server, result, states),
+            Asked::OpenDirect => self.direct_opened(server, result, states),
         };
         commands.extend(self.settle_photos(states));
         commands

@@ -49,11 +49,11 @@ impl Attached {
         self.lists.get(&place)
     }
 
-    /// Channels deleted on this server lose their attached files; `state`
-    /// is the server's new state.
+    /// Channels deleted on this server, and conversations hidden, lose
+    /// their attached files; `state` is the server's new state.
     pub(crate) fn forget_deleted(&mut self, server: ServerId, state: &ServerState) {
         self.lists
-            .retain(|(id, channel), _| *id != server || state.channel(*channel).is_some());
+            .retain(|(id, channel), _| *id != server || state.has_place(*channel));
     }
 
     /// Files of this draft, taken out to be sent if they are all ready;

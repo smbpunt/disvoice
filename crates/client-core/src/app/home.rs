@@ -32,6 +32,12 @@ pub(crate) struct Activity {
     pub(crate) everyone: u64,
     /// All the unreads.
     pub(crate) unread: u64,
+    /// Among them, those of my direct messages, each also a personal
+    /// mention (F324).
+    pub(crate) direct: u64,
+    /// Among those, the ones that really cite me by `@nickname`: only they
+    /// count in the "mentions of your name" figure.
+    pub(crate) direct_mentions: u64,
 }
 
 impl Activity {
@@ -41,6 +47,8 @@ impl Activity {
             personal: self.personal + other.personal,
             everyone: self.everyone + other.everyone,
             unread: self.unread + other.unread,
+            direct: self.direct + other.direct,
+            direct_mentions: self.direct_mentions + other.direct_mentions,
         }
     }
 
@@ -137,6 +145,20 @@ pub(crate) fn channel_activity(
             + replies.counted(state.unread_replies(channel)),
         everyone: state.unread_everyone_mentions(channel),
         unread: state.unread(channel),
+        direct: 0,
+        direct_mentions: 0,
+    }
+}
+
+/// Unreads of a direct message: each one is personal (F324).
+pub(crate) fn conversation_activity(state: &ServerState, conversation: ChannelId) -> Activity {
+    let unread = state.unread(conversation);
+    Activity {
+        personal: unread,
+        everyone: 0,
+        unread,
+        direct: unread,
+        direct_mentions: state.unread_personal_mentions(conversation),
     }
 }
 
@@ -155,9 +177,25 @@ pub(crate) fn channels_in_list_order(
         .collect()
 }
 
-/// Unreads of a server: the sum of those of its channels.
+/// Places of chat of a server in the order of its column: its channels,
+/// then its direct messages, newest first (F180, F323), with their
+/// unreads.
+pub(crate) fn places_in_list_order(
+    state: &ServerState,
+    replies: ReplyNotice,
+) -> Vec<(ChannelId, Activity)> {
+    let mut places = channels_in_list_order(state, replies);
+    places.extend(state.conversations().list().iter().map(|conversation| {
+        let id = conversation.id();
+        (id, conversation_activity(state, id))
+    }));
+    places
+}
+
+/// Unreads of a server: the sum of those of its channels and of its
+/// direct messages (F324).
 pub(crate) fn server_activity(state: &ServerState, replies: ReplyNotice) -> Activity {
-    channels_in_list_order(state, replies)
+    places_in_list_order(state, replies)
         .into_iter()
         .fold(Activity::default(), |total, (_, activity)| {
             total.plus(activity)

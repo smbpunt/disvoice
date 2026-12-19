@@ -133,7 +133,7 @@ impl AppModel {
         };
         let gone = match scope {
             SearchScope::Channel { channel_id } => {
-                state.is_some_and(|state| state.channel(channel_id).is_none())
+                state.is_some_and(|state| !state.has_place(channel_id))
             }
             SearchScope::Server => false,
         };

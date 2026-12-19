@@ -44,6 +44,8 @@ pub struct MemberCardView {
     pub volume: Option<SliderView>,
     /// "Edit my profile", on my own card (F310).
     pub edit_mine: Option<CardButtonView>,
+    /// "Send a direct message", on another's card (F378).
+    pub direct: Option<CardButtonView>,
     /// Voice actions, for an admin, on a member in voice (F310).
     pub voice: Option<ModerationView>,
     /// Other admin actions, under their title (F310).

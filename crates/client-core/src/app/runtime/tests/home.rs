@@ -88,7 +88,7 @@ async fn a_live_mention_appears_then_goes_once_read() {
         .wait("three unreads, mentions apart", |view| {
             busy(view).is_some_and(|busy| {
                 let values: Vec<u64> = busy.figures.iter().map(|figure| figure.value).collect();
-                values == [3, 1, 1, 1, 0]
+                values == [3, 1, 0, 1, 1, 0]
             })
         })
         .await;

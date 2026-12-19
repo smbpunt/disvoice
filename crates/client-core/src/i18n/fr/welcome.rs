@@ -13,6 +13,7 @@ pub(crate) fn label(label: WelcomeLabel) -> &'static str {
         WelcomeLabel::WhatAwaits => "Voici ce qui vous attend.",
         WelcomeLabel::Figure(HomeFigure::Unread) => "messages non lus",
         WelcomeLabel::Figure(HomeFigure::PersonalMentions) => "mentions de votre nom",
+        WelcomeLabel::Figure(HomeFigure::DirectMessages) => "messages privés",
         WelcomeLabel::Figure(HomeFigure::EveryoneMentions) => "mentions @tous",
         WelcomeLabel::Figure(HomeFigure::ActiveServers) => "serveurs actifs",
         WelcomeLabel::Figure(HomeFigure::InVoice) => "personnes en vocal",

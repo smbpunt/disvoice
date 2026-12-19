@@ -19,13 +19,13 @@ use super::actions::{self, Standing};
 use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
-    ChatCall, ChatView, ComposerView, FieldView, HistoryView, MessageView, ToolbarButtonView,
-    field_view, mentions, reactions, replies,
+    ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, MessageView,
+    ToolbarButtonView, field_view, mentions, reactions, replies,
 };
-use crate::i18n::{ChatText, FormattingLabel};
+use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang};
 use crate::servers::ServerId;
 use crate::state::shown::Shown;
-use crate::state::{ServerState, WindowPlace};
+use crate::state::{PlaceInfo, ServerState, WindowPlace};
 
 /// Chat of the channel displayed on this server; `voice` is the active voice,
 /// all servers combined (F07).
@@ -36,17 +36,15 @@ pub(super) fn view(
     voice: Option<(ServerId, ChannelId)>,
 ) -> Option<ChatView> {
     let channel_id = slot.channel?;
-    let channel = state
-        .channels()
-        .iter()
-        .find(|channel| channel.id == channel_id)?;
-    let place = (slot.id, channel_id, channel.formatting);
+    let info = state.place(channel_id)?;
+    let (title, kind, placeholder) = heading(info, state, model.lang());
+    let place = (slot.id, channel_id, info.formatting());
     let online = slot.is_online();
     let (history, newer) = edges(slot, state, channel_id);
     Some(ChatView {
         id: channel_id,
-        title: channel.name.to_string(),
-        kind: kind(&channel.kind),
+        title,
+        kind,
         call: ChatCall::of((slot.id, channel_id), voice),
         history,
         newer,
@@ -58,10 +56,31 @@ pub(super) fn view(
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
         pins_open: model.side.shown.pins().is_some(),
-        composer: composer_view(model, slot, channel.name.as_str(), state, place),
+        composer: composer_view(model, slot, placeholder, state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
         viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
     })
+}
+
+/// Title, kind and placeholder of the composer of a place: a channel by
+/// its name, a conversation by the other participant (F323).
+fn heading(info: PlaceInfo<'_>, state: &ServerState, lang: Lang) -> (String, ChatKindView, String) {
+    match info {
+        PlaceInfo::Channel(channel) => {
+            let name = channel.name.to_string();
+            let placeholder = ChatText::WritePlaceholder(name.clone()).text(lang);
+            (
+                name,
+                ChatKindView::Channel(kind(&channel.kind)),
+                placeholder,
+            )
+        }
+        PlaceInfo::Direct(conversation) => {
+            let name = super::direct::name(state, conversation);
+            let placeholder = DirectText::WritePlaceholder(name.clone()).text(lang);
+            (name, ChatKindView::Direct, placeholder)
+        }
+    }
 }
 
 /// Top and bottom of the loaded messages (F32, F214): the awaited page
@@ -100,7 +119,7 @@ fn message_view(
     let standing = Standing {
         online,
         own,
-        role: state.role(),
+        authority: state.authority(place.1),
         pin: message.pin,
     };
     let menu_open = model
@@ -158,7 +177,7 @@ fn text(model: &AppModel, message: &ChatMessage, shown: &Shown<'_>, place: Place
 fn composer_view(
     model: &AppModel,
     slot: &Slot,
-    channel: &str,
+    placeholder: String,
     state: &ServerState,
     (_, channel_id, formatting): Place,
 ) -> ComposerView {
@@ -180,7 +199,7 @@ fn composer_view(
         placeholder: if editing {
             ChatText::EditPlaceholder.text(model.lang())
         } else {
-            ChatText::WritePlaceholder(channel.to_owned()).text(model.lang())
+            placeholder
         },
         counter: format!("{chars} / {MAX_MESSAGE_CHARS}"),
         over_limit: chars > MAX_MESSAGE_CHARS,

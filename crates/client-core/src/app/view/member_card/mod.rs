@@ -21,8 +21,8 @@ use super::super::states::ServerStates;
 use super::moderation::ModerationView;
 use super::{field_view, moderation, panels};
 use crate::i18n::{
-    AdminLabel, AdminText, CommonLabel, Lang, MemberCardLabel, MemberCardText, PresenceLabel,
-    SettingsLabel, VoiceLabel,
+    AdminLabel, AdminText, CommonLabel, DirectLabel, Lang, MemberCardLabel, MemberCardText,
+    PresenceLabel, SettingsLabel, VoiceLabel,
 };
 use crate::profile::link_address;
 use crate::state::ServerState;
@@ -68,6 +68,10 @@ pub(super) fn view(
             let label = MemberCardLabel::EditMine.text(lang);
             button(label, MemberCardIntent::EditMine)
         }),
+        direct: actions.contains(&CardAction::SendDirect).then(|| {
+            let label = DirectLabel::SendDirect.text(lang);
+            button(label, MemberCardIntent::SendDirect)
+        }),
         voice: voice(state, card.user, &actions, lang),
         admin: admin(&actions, lang),
         step: step(card, &nickname, lang),
@@ -102,7 +106,7 @@ fn nickname(state: &ServerState, user: UserId, profile: Option<&Profile>) -> Str
 
 /// Status another member shows: theirs if they are in the online list,
 /// otherwise none, offline or Invisible alike (F286, F309).
-fn shown_status(state: &ServerState, user: UserId) -> Option<Status> {
+pub(super) fn shown_status(state: &ServerState, user: UserId) -> Option<Status> {
     state
         .users()
         .iter()
@@ -191,6 +195,7 @@ fn admin(actions: &[CardAction], lang: Lang) -> Option<CardAdminView> {
                     MemberCardIntent::RemoveAvatar,
                 ),
                 CardAction::EditMine
+                | CardAction::SendDirect
                 | CardAction::Volume
                 | CardAction::Mute
                 | CardAction::Voice

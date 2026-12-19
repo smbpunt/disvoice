@@ -13,7 +13,7 @@ use super::super::thread::ScrollOrder;
 use super::modal_types::ModalView;
 use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
 use super::rich::RichText;
-use super::server_types::{ChannelKindView, ChatCall, ServerItem, ServerView};
+use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
 use crate::app::model::photos::PhotoKey;
@@ -195,8 +195,8 @@ pub struct ChatView {
     pub id: ChannelId,
     /// Channel name.
     pub title: String,
-    /// Text or voice.
-    pub kind: ChannelKindView,
+    /// Text or voice channel, or direct message (F323).
+    pub kind: ChatKindView,
     /// Chat of the voice room one is in, or not (R7).
     pub call: ChatCall,
     /// Historique plus ancien (F32).

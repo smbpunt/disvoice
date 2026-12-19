@@ -14,7 +14,7 @@ use super::{
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent};
 use crate::app::view::MessageAction::{Delete, Edit};
-use crate::app::view::{ChannelKindView, ChatView, HistoryView};
+use crate::app::view::{ChannelKindView, ChatKindView, ChatView, HistoryView};
 use crate::servers::{RequestError, ServerId};
 
 const SERVER: ServerId = ServerId(1);
@@ -292,7 +292,7 @@ fn voice_channel_chat_is_readable_without_joining() {
     assert_eq!(history_request(&commands), Some((channel(SALON), None)));
     harness.message(SERVER, page(SALON, 11, 2, HistoryState::Complete));
     let view = chat(&harness);
-    assert_eq!(view.kind, ChannelKindView::Voice);
+    assert_eq!(view.kind, ChatKindView::Channel(ChannelKindView::Voice));
     assert_eq!(view.title, "salon");
     assert_eq!(view.messages.len(), 2);
     assert!(view.composer.enabled);

@@ -19,17 +19,23 @@ impl ServerState {
             .find(|user| user.user_id == self.me)
             .map_or(self.role, |user| user.role);
         let renamed = std::mem::take(&mut self.renamed);
+        let conversations = std::mem::take(&mut self.conversations);
         *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server);
         self.renamed = renamed;
+        // My conversations are not in the layout: they stay, their unread
+        // those of the snapshot.
+        self.conversations = conversations.refreshed(std::mem::take(&mut self.conversations));
         self.follow_renamed_users();
     }
 
     pub(super) fn layout_changed(&mut self, categories: &[CategoryInfo], channels: &[ChannelInfo]) {
         self.categories = categories.to_vec();
         self.channels = channels.to_vec();
-        // A deleted channel takes its history and unread messages with it.
-        self.chats
-            .retain(|id, _| channels.iter().any(|channel| channel.id == *id));
+        // A deleted channel takes its history and unread messages with it;
+        // my conversations are not in the layout.
+        let mut chats = std::mem::take(&mut self.chats);
+        chats.retain(|id, _| self.keeps_chat(*id, channels));
+        self.chats = chats;
         // The participants of a deleted channel leave it, its shares
         // with them.
         self.voice.layout_changed(channels);
@@ -55,9 +61,9 @@ impl ServerState {
         self.storage_alert
     }
 
-    /// Who may send files in a channel (F236); `None` for an unknown
-    /// channel.
+    /// Who may send files in a place of chat (F236): every participant
+    /// of a conversation (F317); `None` for an unknown place.
     pub fn channel_files(&self, channel_id: ChannelId) -> Option<FilePolicy> {
-        self.channel(channel_id).map(|channel| channel.files)
+        self.place(channel_id).map(super::places::PlaceInfo::files)
     }
 }

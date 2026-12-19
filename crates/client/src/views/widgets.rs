@@ -190,6 +190,12 @@ pub(crate) fn unread_pill(count: &str, t: &Theme) -> Div {
     pill(t.color.solid, t.color.on_solid, t).child(SharedString::from(count.to_owned()))
 }
 
+/// Unread of a direct message (F324): always personal, in the colour of
+/// the mentions, without the `@`.
+pub(crate) fn direct_pill(count: &str, t: &Theme) -> Div {
+    pill(t.color.mention, t.color.on_mention, t).child(SharedString::from(count.to_owned()))
+}
+
 /// Unread mentions badge (F115), distinct from the unread.
 pub(crate) fn mention_pill(count: &str, t: &Theme) -> Div {
     pill(t.color.mention, t.color.on_mention, t).child(SharedString::from(format!("@{count}")))

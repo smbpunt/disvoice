@@ -15,6 +15,7 @@ pub(crate) mod autostart;
 pub(crate) mod bodies;
 mod chat;
 pub(crate) mod desktop;
+pub(crate) mod direct;
 mod dispatch;
 mod events;
 mod follow;
@@ -187,6 +188,8 @@ pub(crate) struct AppModel {
     pub(crate) profile: profile::ProfileWork,
     /// The window and the system's desktop integration (F324, F350).
     pub(crate) desktop: desktop::DesktopState,
+    /// Pages of my conversations and excerpts of their rows (F323).
+    pub(crate) direct: direct::DirectMemory,
 }
 
 impl AppModel {
@@ -239,6 +242,7 @@ impl AppModel {
             presence: presence::Presence::default(),
             profile: profile::ProfileWork::default(),
             desktop: desktop::DesktopState::default(),
+            direct: direct::DirectMemory::default(),
         }
     }
 

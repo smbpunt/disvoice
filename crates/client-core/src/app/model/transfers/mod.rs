@@ -261,6 +261,7 @@ impl AppModel {
             | Purpose::Nickname
             | Purpose::Card(_)
             | Purpose::Profile(_)
+            | Purpose::HideConversation
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

@@ -39,9 +39,12 @@ pub struct ServerView {
     pub banner: Option<String>,
     /// Channels by categories (F10, F180).
     pub groups: Vec<ChannelGroup>,
+    /// "Direct messages" section, under the channels (F323).
+    pub direct: super::DirectSectionView,
     /// What the centre shows: chat of the displayed channel or call view.
     pub center: CenterView,
-    /// Online members column (F183).
+    /// Online members column (F183), or the participants of the
+    /// displayed conversation (F323).
     pub members: MembersView,
     /// What the right column shows: the members, or the list of
     /// pinned messages of the displayed chat (F183, F218).
@@ -132,6 +135,16 @@ pub enum ChannelKindView {
     Text,
     /// Voice, with its own chat.
     Voice,
+}
+
+/// What the displayed chat belongs to: a channel, or one of my direct
+/// messages (F323).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatKindView {
+    /// A channel of the layout, text or voice.
+    Channel(ChannelKindView),
+    /// A direct message: its title is the other participant.
+    Direct,
 }
 
 /// The displayed chat relative to the call (R7): that of the voice room one

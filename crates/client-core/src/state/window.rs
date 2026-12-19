@@ -106,6 +106,19 @@ impl MessageWindow {
         self.messages.keys().next_back().copied()
     }
 
+    /// Newest message of the channel, when the window holds the latest
+    /// messages; `None` when detached or empty.
+    pub(crate) fn latest(&self) -> Option<&ChatMessage> {
+        (self.place == WindowPlace::Latest)
+            .then(|| self.messages.values().next_back())
+            .flatten()
+    }
+
+    /// Is the whole channel loaded, from its start to its latest message?
+    pub(crate) fn whole(&self) -> bool {
+        self.start_reached && self.place == WindowPlace::Latest
+    }
+
     /// Is the start of the channel loaded?
     pub(crate) fn start_reached(&self) -> bool {
         self.start_reached

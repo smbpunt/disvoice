@@ -10,6 +10,8 @@ fn activity(personal: u64, everyone: u64, unread: u64) -> Activity {
         personal,
         everyone,
         unread,
+        direct: 0,
+        direct_mentions: 0,
     }
 }
 

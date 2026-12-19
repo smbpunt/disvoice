@@ -8,7 +8,7 @@
 
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ClientMessage, Emoji, ErrorCode, MAX_REACTION_EMOJIS, MessageId,
-    ReactionCount, Reactor, Role,
+    ReactionCount, Reactor,
 };
 
 use super::super::command::{Command, Purpose};
@@ -163,7 +163,7 @@ impl AppModel {
         let Some((server, channel, state)) = self.shown_chat(states) else {
             return Vec::new();
         };
-        if state.role() != Role::Admin || chip(state, channel, message, emoji).is_none() {
+        if !state.authority(channel).moderates() || chip(state, channel, message, emoji).is_none() {
             return Vec::new();
         }
         vec![react_request(

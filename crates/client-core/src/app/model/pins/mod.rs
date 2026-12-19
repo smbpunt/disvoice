@@ -20,7 +20,7 @@ use super::side::Side;
 use super::{AppModel, Slot};
 use crate::i18n::{ConnectionText, PinsLabel, PinsText, Translated};
 use crate::servers::{RequestError, ServerId};
-use crate::state::{PinCursor, PinList, PinRequests};
+use crate::state::{PinCursor, PinList, PinRequests, PlaceInfo};
 use notices::PinNotices;
 
 /// Pinned list of a chat, open in the right column (F218).
@@ -215,11 +215,7 @@ impl AppModel {
         let Some(state) = states.state(panel.server) else {
             return;
         };
-        let formatting = state
-            .channels()
-            .iter()
-            .find(|info| info.id == panel.channel)
-            .map(|info| info.formatting);
+        let formatting = state.place(panel.channel).map(PlaceInfo::formatting);
         if let Some(formatting) = formatting {
             // From the marked source: a rename parses nothing (F281).
             panel.excerpts.sync(

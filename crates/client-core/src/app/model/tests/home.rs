@@ -64,7 +64,7 @@ pub(super) fn busy(harness: &Harness) -> BusyHomeView {
     }
 }
 
-/// Values of the five figures, in displayed order.
+/// Values of the six figures, in displayed order.
 pub(super) fn figures(busy: &BusyHomeView) -> Vec<u64> {
     busy.figures.iter().map(|figure| figure.value).collect()
 }
@@ -108,7 +108,7 @@ fn the_client_opens_on_home() {
     assert_eq!(history_request(&commands), None);
     assert_eq!(harness.model.selected(), None);
     // The 12 unreads of "discussion" remain to be read; Bob is in voice.
-    assert_eq!(figures(&busy(&harness)), [12, 0, 0, 1, 1]);
+    assert_eq!(figures(&busy(&harness)), [12, 0, 0, 0, 1, 1]);
 }
 
 /// F150, F165: "← Home" leaves the displayed server for the home.
@@ -144,7 +144,7 @@ fn unreachable_servers_are_left_out_of_the_figures() {
     set_unread(&mut harness, 2, "Deux", vec![unread(DISCUSSION, 30, 2, 1)]);
     harness.intent(Intent::OpenHome);
     assert_eq!(home(&harness).unreachable, None);
-    assert_eq!(figures(&busy(&harness)), [50, 3, 1, 2, 2]);
+    assert_eq!(figures(&busy(&harness)), [50, 3, 0, 1, 2, 2]);
     harness.event(
         ServerId(2),
         ServerEventKind::Status(ConnectionStatus::Reconnecting {
@@ -159,7 +159,7 @@ fn unreachable_servers_are_left_out_of_the_figures() {
         Some("1 serveur(s) injoignable(s)")
     );
     let page = busy(&harness);
-    assert_eq!(figures(&page), [20, 1, 0, 1, 1]);
+    assert_eq!(figures(&page), [20, 1, 0, 0, 1, 1]);
     assert_eq!(card_names(&page), ["Un"]);
 }
 
@@ -197,7 +197,7 @@ fn cards_are_ranked_and_show_their_figures() {
     set_unread(&mut harness, 4, "Quatre", vec![unread(ANNONCES, 1, 1, 0)]);
     harness.intent(Intent::OpenHome);
     let page = busy(&harness);
-    assert_eq!(figures(&page), [14, 1, 2, 4, 3]);
+    assert_eq!(figures(&page), [14, 1, 0, 2, 4, 3]);
     assert_eq!(card_names(&page), ["Quatre", "Deux", "Trois", "Un"]);
     assert_eq!(
         page.cards[1],

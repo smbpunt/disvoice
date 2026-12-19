@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ChannelKind, ClientMessage, FileIds, HistoryAnchor, MessageId,
-    OutgoingContent, Role,
+    OutgoingContent,
 };
 
 use super::super::command::{Command, Purpose};
@@ -18,11 +18,12 @@ use super::jump::fetch;
 use super::{AppModel, Pane, Slot};
 use crate::i18n::{ChatText, ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
-use crate::state::ServerState;
+use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
     /// Displays the chat of a channel of the displayed server, voice room included:
-    /// the call continues, reduced to its bar (F184).
+    /// the call continues, reduced to its bar (F184); or one of my
+    /// conversations, from its row (F323).
     pub(super) fn select_channel(
         &mut self,
         channel: ChannelId,
@@ -33,7 +34,7 @@ impl AppModel {
         };
         let exists = states
             .state(server)
-            .is_some_and(|state| state.has_channel(channel));
+            .is_some_and(|state| state.has_place(channel));
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
         };
@@ -44,19 +45,22 @@ impl AppModel {
         self.refresh_current(states)
     }
 
-    /// Gives a displayed channel to the server if it has none (or no longer): the
+    /// Gives a displayed place to the server if it has none (or no longer): the
     /// first text channel, otherwise the first channel.
     pub(super) fn ensure_channel(&mut self, server: ServerId, states: &dyn ServerStates) {
         let Some(state) = states.state(server) else {
             return;
         };
+        // A conversation displayed before a reconnection waits for the
+        // first page of my conversations (F323).
+        let waits = self.awaits_conversations(server);
         let Some(slot) = self.slot_mut(server) else {
             return;
         };
         let channels = state.channels();
         if slot
             .channel
-            .is_some_and(|current| channels.iter().any(|channel| channel.id == current))
+            .is_some_and(|current| waits || state.has_place(current))
         {
             return;
         }
@@ -80,7 +84,6 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
-        let hidden = self.call_shown(states);
         let Some(slot) = self.slot_mut(server) else {
             return Vec::new();
         };
@@ -92,7 +95,7 @@ impl AppModel {
             slot.loading.insert(channel);
             commands.push(fetch_older(server, channel, state));
         }
-        if !hidden && self.desktop.foreground && self.sees_latest(server, channel, state) {
+        if self.reads_now(server, channel, states) {
             commands.extend(mark_read(server, channel, state));
         }
         commands
@@ -218,7 +221,7 @@ impl AppModel {
         };
         let allowed = state.messages(channel).into_iter().any(|message| {
             message.id == id
-                && (message.author_id == state.user_id() || state.role() == Role::Admin)
+                && (message.author_id == state.user_id() || state.authority(channel).moderates())
         });
         if !allowed {
             return Vec::new();
@@ -238,20 +241,21 @@ impl AppModel {
     pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
         self.sync_pin_excerpts(states);
         self.sync_search_excerpts(states);
+        self.sync_direct_excerpts(states);
         let Some((server, channel)) = self.current() else {
             return;
         };
         let Some(state) = states.state(server) else {
             return;
         };
-        let Some(info) = state.channels().iter().find(|info| info.id == channel) else {
+        let Some(formatting) = state.place(channel).map(PlaceInfo::formatting) else {
             return;
         };
         let messages = state.messages(channel);
         self.bodies
-            .sync((server, channel, info.formatting), messages.iter().copied());
+            .sync((server, channel, formatting), messages.iter().copied());
         self.bodies.quotes.sync(
-            info.formatting,
+            formatting,
             messages
                 .iter()
                 .filter_map(|message| super::replies::cited(message))
@@ -281,8 +285,7 @@ impl AppModel {
     ) -> Option<ChannelFormatting> {
         let (server, channel) = self.current()?;
         let state = states.state(server)?;
-        let info = state.channels().iter().find(|info| info.id == channel)?;
-        Some(info.formatting)
+        state.place(channel).map(PlaceInfo::formatting)
     }
 
     /// Reveals a spoiler of a message of the displayed channel (F193).
@@ -333,6 +336,7 @@ impl AppModel {
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Nickname => return self.nickname_failed(error),
+            Purpose::HideConversation => return self.direct_failed(error),
             Purpose::Card(why) => return self.card_failed(why, error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {

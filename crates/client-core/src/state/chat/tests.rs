@@ -1,5 +1,5 @@
 use super::*;
-use disvoice_protocol::{MessageBody, Nickname, Timestamp};
+use disvoice_protocol::{ChannelId, MessageBody, Nickname, Timestamp};
 
 fn message(id: u64, author: u64) -> ChatMessage {
     ChatMessage {
@@ -155,4 +155,59 @@ fn a_mention_received_while_detached_keeps_its_text() {
     chat.created(mention.clone(), me());
     chat.mark_read(mention.id);
     assert_eq!(chat.last_mention(), None);
+}
+
+fn unread(count: u64, mentions: u64) -> UnreadCount {
+    UnreadCount {
+        channel_id: ChannelId::new(1).unwrap(),
+        count,
+        mentions,
+        everyone_mentions: 0,
+        replies: 0,
+    }
+}
+
+/// F322, F324: the last message of a conversation, unread, is counted by
+/// its identifier: deleted, it takes its unread and its mention along.
+#[test]
+fn the_announced_last_message_leaves_with_its_deletion() {
+    let mut chat = ChannelChat::default();
+    let mut last = message(20, 2);
+    last.mentions = MentionSet::Users {
+        users: disvoice_protocol::MentionedUsers::new(vec![me()]).unwrap(),
+    };
+    chat.announced(&unread(2, 1), Some(&last), me());
+    assert_eq!((chat.unread(), chat.personal_mentions()), (2, 1));
+    chat.created(last, me());
+    assert_eq!(
+        chat.unread(),
+        2,
+        "the announced message is not counted twice"
+    );
+    chat.deleted(MessageId::new(20).unwrap());
+    assert_eq!((chat.unread(), chat.personal_mentions()), (1, 0));
+}
+
+/// An answer read after a live message never takes it back: announced
+/// without a last message, the live unread stay.
+#[test]
+fn an_answer_read_late_keeps_the_live_unread() {
+    let mut chat = ChannelChat::default();
+    chat.created(message(30, 2), me());
+    chat.announced(&unread(0, 0), None, me());
+    assert_eq!(chat.unread(), 1);
+}
+
+/// F324: the whole place loaded and empty, what the server counted
+/// before the session was deleted since: nothing is left to read.
+#[test]
+fn an_empty_place_opened_has_nothing_to_read() {
+    let mut chat = ChannelChat::with_unread(&unread(1, 1));
+    chat.requested(HistoryAnchor::Latest);
+    chat.page_received(Page {
+        messages: &[],
+        older: HistoryState::Complete,
+        newer: HistoryState::Complete,
+    });
+    assert_eq!((chat.unread(), chat.personal_mentions()), (0, 0));
 }

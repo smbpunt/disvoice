@@ -5,7 +5,9 @@
 
 use std::sync::Arc;
 
-use disvoice_client_core::app::{ChannelKindView, ChatView, HistoryView, Intent, ServerView};
+use disvoice_client_core::app::{
+    ChannelKindView, ChatKindView, ChatView, HistoryView, Intent, ServerView,
+};
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -46,8 +48,11 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
 fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let (icon, note) = match chat.kind {
-        ChannelKindView::Text => ("#", None),
-        ChannelKindView::Voice => ("\u{266a}", Some(ChatText::VoiceChannelChat.text(ctx.lang))),
+        ChatKindView::Channel(ChannelKindView::Text) => ("#", None),
+        ChatKindView::Channel(ChannelKindView::Voice) => {
+            ("\u{266a}", Some(ChatText::VoiceChannelChat.text(ctx.lang)))
+        }
+        ChatKindView::Direct => ("@", None),
     };
     div()
         .flex()

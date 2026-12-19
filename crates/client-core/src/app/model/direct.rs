@@ -1,0 +1,281 @@
+//! Direct messages on the model's side (F322 to F325, F378): the pages of
+//! my conversations, "See more", "Hide", and "Send a direct message" from
+//! a card, which shows our conversation. The list itself, its unread and
+//! its messages are the server state's (`state::conversations`).
+
+use std::collections::HashSet;
+
+use disvoice_protocol::{
+    ChannelFormatting, ChannelId, ClientMessage, ConversationCursor, DirectEvent, DirectRequest,
+    HistoryState, ServerMessage,
+};
+
+use super::super::command::{Asked, Command, Purpose};
+use super::super::intent::DirectIntent;
+use super::super::states::ServerStates;
+use super::bodies::excerpts::Excerpts;
+use super::bodies::marked::marked;
+use super::member_card::rights::CardAction;
+use super::{AppModel, Pane};
+use crate::i18n::{ConnectionText, Translated};
+use crate::servers::{RequestError, ServerId};
+
+/// What the model follows of the direct messages.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct DirectMemory {
+    /// Servers synchronized whose first page of conversations has not
+    /// come yet: the conversation they displayed waits for it.
+    awaiting: HashSet<ServerId>,
+    /// Servers with a page asked: one at a time.
+    asking: HashSet<ServerId>,
+    /// Excerpts of the last messages of the displayed server's rows
+    /// (F193, F323).
+    pub(crate) excerpts: Excerpts,
+}
+
+impl AppModel {
+    /// The server is synchronized: its first page of conversations is
+    /// asked, its displayed conversation waits for it.
+    pub(super) fn conversations_synchronized(&mut self, server: ServerId) -> Vec<Command> {
+        self.direct.awaiting.insert(server);
+        self.direct.asking.remove(&server);
+        self.fetch_conversations(server, None)
+    }
+
+    /// Does the displayed place of `server` wait for the first page of
+    /// conversations, unknown until then?
+    pub(super) fn awaits_conversations(&self, server: ServerId) -> bool {
+        self.direct.awaiting.contains(&server)
+    }
+
+    /// Action of the "Direct messages" section of the displayed server.
+    pub(super) fn direct_intent(
+        &mut self,
+        action: DirectIntent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(server) = self.selected() else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let conversations = state.conversations();
+        match action {
+            DirectIntent::More => match conversations.pages() {
+                Some(HistoryState::More) => {
+                    let cursor = conversations.cursor();
+                    self.fetch_conversations(server, cursor)
+                }
+                Some(HistoryState::Complete) | None => Vec::new(),
+            },
+            DirectIntent::Hide(channel) if conversations.get(channel).is_some() => {
+                vec![Command::Request {
+                    server,
+                    message: ClientMessage::Direct(DirectRequest::HideConversation {
+                        channel_id: channel,
+                    }),
+                    purpose: Purpose::HideConversation,
+                }]
+            }
+            DirectIntent::Hide(_) => Vec::new(),
+        }
+    }
+
+    /// "Send a direct message" of another's card (F378): the card closes,
+    /// our conversation is asked, shown on its answer.
+    pub(super) fn send_direct(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if !self.card_offers(CardAction::SendDirect, states) {
+            return Vec::new();
+        }
+        let Some((server, user)) = self.card().map(|card| (card.server, card.user)) else {
+            return Vec::new();
+        };
+        self.close_panel();
+        vec![Command::Ask {
+            server,
+            message: ClientMessage::Direct(DirectRequest::OpenDirect { user_id: user }),
+            asked: Asked::OpenDirect,
+        }]
+    }
+
+    /// Answer of a page of conversations, already in the state: the next
+    /// one is asked while a conversation whose unread `welcome` announced
+    /// is still missing (F324); the displayed conversation that waited is
+    /// shown, or replaced if it is gone.
+    pub(super) fn conversations_answered(
+        &mut self,
+        server: ServerId,
+        result: Result<ServerMessage, RequestError>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        self.direct.asking.remove(&server);
+        let waited = self.direct.awaiting.remove(&server);
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let mut commands = match result {
+            Ok(_) if state.conversations().awaits_announced() => {
+                let cursor = state.conversations().cursor();
+                self.fetch_conversations(server, cursor)
+            }
+            Ok(_) => Vec::new(),
+            Err(error) => {
+                tracing::debug!("conversations not listed: {error}");
+                Vec::new()
+            }
+        };
+        if waited {
+            let shown = self.current();
+            self.ensure_channel(server, states);
+            self.shown_changed(shown);
+            if self.selected() == Some(server) {
+                commands.extend(self.refresh_current(states));
+            }
+        }
+        commands
+    }
+
+    /// Answer of `open_direct` (F322): our conversation, already in my
+    /// list, is shown on its server; a refusal is said in the banner.
+    pub(super) fn direct_opened(
+        &mut self,
+        server: ServerId,
+        result: Result<ServerMessage, RequestError>,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        match result {
+            Ok(ServerMessage::Direct(DirectEvent::Conversation { conversation, .. })) => {
+                self.show_conversation(server, conversation.parts().channel_id, states)
+            }
+            Ok(other) => {
+                tracing::debug!("unexpected answer to open_direct: {other:?}");
+                Vec::new()
+            }
+            Err(error) => {
+                self.direct_failed(&error);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Shows a listed conversation of `server`, as a click on its row.
+    fn show_conversation(
+        &mut self,
+        server: ServerId,
+        channel: ChannelId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let listed = states
+            .state(server)
+            .is_some_and(|state| state.conversations().get(channel).is_some());
+        if !listed {
+            return Vec::new();
+        }
+        let shown = self.current();
+        if let Some(slot) = self.slot_mut(server) {
+            slot.show(channel, Pane::Chat);
+        }
+        let mut commands = self.select_server(server, states);
+        self.shown_changed(shown);
+        commands.extend(self.settle_thread(states));
+        commands
+    }
+
+    /// A direct message request refused: the banner says why.
+    pub(super) fn direct_failed(&mut self, error: &RequestError) {
+        let zone = self.zone;
+        let error = error.clone();
+        self.notice = Some(Translated::new(move |lang| {
+            ConnectionText::Request(error.clone(), zone).text(lang)
+        }));
+    }
+
+    /// An event of my conversations, already in the state: a message in a
+    /// place I do not know asks the first page again (a conversation
+    /// beyond the pages read, which comes first now), as does any event
+    /// while the first page failed; a conversation closed elsewhere is no
+    /// longer displayed (F325).
+    pub(super) fn conversation_event(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let unknown = if let ServerMessage::MessageCreated { message } = message {
+            !state.has_place(message.channel_id) && !state.conversations().knows(message.channel_id)
+        } else {
+            matches!(message, ServerMessage::Direct(_)) && state.conversations().pages().is_none()
+        };
+        let mut commands = if unknown && !self.awaits_conversations(server) {
+            self.fetch_conversations(server, None)
+        } else {
+            Vec::new()
+        };
+        if let ServerMessage::Direct(DirectEvent::ConversationClosed { channel_id }) = message {
+            commands.extend(self.conversation_closed(server, *channel_id, states));
+        }
+        commands
+    }
+
+    /// A conversation closed elsewhere is no longer displayed (F325).
+    fn conversation_closed(
+        &mut self,
+        server: ServerId,
+        channel: ChannelId,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        if let Some(slot) = self.slot_mut(server) {
+            slot.fetched.remove(&channel);
+            slot.loading.remove(&channel);
+        }
+        self.ensure_channel(server, states);
+        if self.selected() == Some(server) {
+            self.refresh_current(states)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Excerpts of the last messages of the displayed server's rows,
+    /// parsed once per text (F193, F323).
+    pub(super) fn sync_direct_excerpts(&mut self, states: &dyn ServerStates) {
+        let Some(state) = self.selected().and_then(|server| states.state(server)) else {
+            return;
+        };
+        self.direct.excerpts.sync(
+            ChannelFormatting::Enabled,
+            state
+                .conversations()
+                .list()
+                .iter()
+                .filter_map(|conversation| conversation.last_message())
+                .map(|last| {
+                    let content = &last.content;
+                    (
+                        last.id,
+                        marked(content.body_text(), content.mention_spans()),
+                    )
+                }),
+        );
+    }
+
+    /// Asks a page of my conversations, unless one is on its way.
+    fn fetch_conversations(
+        &mut self,
+        server: ServerId,
+        before: Option<ConversationCursor>,
+    ) -> Vec<Command> {
+        if !self.direct.asking.insert(server) {
+            return Vec::new();
+        }
+        vec![Command::Ask {
+            server,
+            message: ClientMessage::Direct(DirectRequest::FetchConversations { before }),
+            asked: Asked::Conversations,
+        }]
+    }
+}

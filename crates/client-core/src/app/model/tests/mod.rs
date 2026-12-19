@@ -14,6 +14,7 @@ mod chat;
 mod cue_settings;
 mod desktop;
 mod desktop_system;
+mod direct;
 mod focus_arrival;
 mod formatting;
 mod gif_autoplay;

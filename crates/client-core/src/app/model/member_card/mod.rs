@@ -190,6 +190,7 @@ impl AppModel {
                 Vec::new()
             }
             MemberCardIntent::EditMine => self.edit_mine(states),
+            MemberCardIntent::SendDirect => self.send_direct(states),
             MemberCardIntent::StartRename => {
                 self.start_rename(states);
                 Vec::new()

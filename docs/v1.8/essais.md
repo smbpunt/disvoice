@@ -40,6 +40,13 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T123.10** — macOS et Windows : sans icône disponible, les réglages sont grisés avec « Indisponible sur ce système. », et la croix quitte.
 - [ ] **T123.11** — macOS : fenêtre principale cachée et fenêtre d'un partage regardé visible : le clic du Dock ne ramène pas la fenêtre principale (limite connue de GPUI 0.2.2) ; l'icône et « Ouvrir Disvoice » la ramènent.
 - [ ] **T123.12** — macOS et Windows : un changement de « Lancer au démarrage » refusé par le système affiche « Le système a refusé ce changement. » à côté de la case, qui revient.
+- [ ] **T125.1** — Section « Messages privés » sous les salons : aspect des lignes (photo, extrait sur une ligne, pastille couleur mention), défilement avec plus de 50 conversations, « Voir plus ».
+- [ ] **T125.2** — « × » de « Masquer » : visible, cliquable sans ouvrir la conversation, bulle « Masquer ».
+- [ ] **T125.3** — En-tête « @ pseudo » et texte d'appel « Écrire à … » d'une conversation affichée.
+- [ ] **T125.4** — Colonne de droite d'une conversation : les deux participants, avec leur statut.
+- [ ] **T125.5** — Bouton « Envoyer un message privé » sur la fiche d'un autre, absent sur la mienne ; la fiche se ferme et la conversation s'affiche.
+- [ ] **T125.6** — Chiffre « messages privés » en corail sur l'accueil, et entrée « {serveur} · {pseudo} » dans « On parle de vous ».
+- [ ] **T125.7** — Pastille de l'application (Dock ou barre des tâches) avec un message privé non lu, fenêtre en arrière-plan.
 
 ## Choix à valider (V1.8)
 

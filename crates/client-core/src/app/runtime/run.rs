@@ -117,9 +117,12 @@ impl Engine {
             Some((server, purpose, result)) = inbox.answered.recv() => Woken::Event(
                 self.model.request_answered(server, purpose, result, &self.manager)
             ),
-            Some((server, asked, result)) = self.asks.next() => Woken::Event(
-                self.model.reply_arrived(server, (asked, result), &self.manager)
-            ),
+            Some((server, asked, result)) = self.asks.next() => {
+                if let Ok(message) = &result {
+                    self.manager.reply_received(server, message);
+                }
+                Woken::Event(self.model.reply_arrived(server, (asked, result), &self.manager))
+            }
             Some(action) = self.input.next_hit() => {
                 Woken::Event(self.model.shortcut_pressed(action, &self.manager))
             }

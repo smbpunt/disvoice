@@ -3,11 +3,12 @@
 //! rights are those of F33, F34, F206, F211 and F217, unchanged; the
 //! server stays the judge.
 
-use disvoice_protocol::{ChatMessage, PinState, Role};
+use disvoice_protocol::{ChatMessage, PinState};
 
 use super::super::intent::{Intent, PinIntent, ReactIntent, ReplyIntent};
 use super::MessageView;
 use crate::i18n::{ActionLabel, CommonLabel, Lang, PinsLabel, ReactionText, ReplyLabel};
+use crate::state::Authority;
 
 /// Action offered on a message, in the order of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,24 +85,24 @@ pub(super) struct Standing {
     pub(super) online: bool,
     /// The reader wrote the message.
     pub(super) own: bool,
-    /// Role of the reader on the server.
-    pub(super) role: Role,
+    /// What the reader may do to others' messages in this place.
+    pub(super) authority: Authority,
     /// Pin of the message.
     pub(super) pin: PinState,
 }
 
 /// Actions permitted on a message, in menu order: the rules of F33, F34,
 /// F206, F211 and F217 as they were before F226, plus "Copy text"
-/// for every reader (F227). Reacting and replying need the connection;
-/// the five-emoji limit is the picker's (F209).
+/// for every reader (F227); in a conversation, every participant pins and
+/// nobody deletes another's message (F316, F326). Reacting and replying
+/// need the connection; the five-emoji limit is the picker's (F209).
 pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
     let Standing {
         online,
         own,
-        role,
+        authority,
         pin,
     } = standing;
-    let admin = role == Role::Admin;
     let pin = match pin {
         PinState::Pinned => MessageAction::Unpin,
         PinState::Unpinned => MessageAction::Pin,
@@ -110,9 +111,9 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
         (MessageAction::React, online),
         (MessageAction::Reply, online),
         (MessageAction::Edit, own),
-        (pin, admin),
+        (pin, authority.pins()),
         (MessageAction::CopyText, true),
-        (MessageAction::Delete, own || admin),
+        (MessageAction::Delete, own || authority.moderates()),
     ]
     .into_iter()
     .filter_map(|(action, allowed)| allowed.then_some(action))
@@ -190,7 +191,11 @@ mod tests {
         Standing {
             online,
             own,
-            role: if admin { Role::Admin } else { Role::Member },
+            authority: if admin {
+                Authority::Admin
+            } else {
+                Authority::Member
+            },
             pin: if pinned {
                 PinState::Pinned
             } else {
@@ -234,6 +239,32 @@ mod tests {
             permitted(standing(true, true, true, false)),
             [React, Reply, Edit, Pin, CopyText, Delete]
         );
+    }
+
+    /// F316, F326: in a conversation, a participant, admin or member,
+    /// pins any message and deletes only their own.
+    #[test]
+    fn a_participant_pins_and_deletes_only_their_own() {
+        use disvoice_protocol::Role;
+        for role in [Role::Member, Role::Admin] {
+            let direct = |own, pinned| Standing {
+                authority: Authority::Participant,
+                ..standing(true, own, role == Role::Admin, pinned)
+            };
+            assert_eq!(
+                permitted(direct(false, false)),
+                [React, Reply, Pin, CopyText],
+                "{role:?}"
+            );
+            assert_eq!(
+                permitted(direct(false, true)),
+                [React, Reply, Unpin, CopyText]
+            );
+            assert_eq!(
+                permitted(direct(true, false)),
+                [React, Reply, Edit, Pin, CopyText, Delete]
+            );
+        }
     }
 
     /// F206, F211: offline, reacting and replying are gone; the rest stays

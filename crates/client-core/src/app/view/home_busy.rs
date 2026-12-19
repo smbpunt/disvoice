@@ -1,5 +1,6 @@
-//! Ordinary home (F168 to F170): strip of five figures, cards of the
-//! active servers and "Talking about you".
+//! Ordinary home (F168 to F170): strip of six figures, cards of the
+//! active servers and "Talking about you", conversations included
+//! (F324).
 
 use disvoice_protocol::{ChannelFormatting, ChannelId};
 
@@ -18,8 +19,8 @@ use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
     MentionMessageView, badge, server_items,
 };
-use crate::i18n::{Lang, WelcomeText};
-use crate::state::ServerState;
+use crate::i18n::{DirectText, Lang, WelcomeText};
+use crate::state::{PlaceInfo, ServerState};
 
 /// Ordinary home, under the title `title`.
 pub(super) fn view(
@@ -46,7 +47,7 @@ pub(super) fn view(
     }
 }
 
-/// The five figures, over connected servers only (F168).
+/// The six figures, over connected servers only (F168, F324).
 fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
     let total = summary.total;
     let in_voice: usize = online
@@ -58,13 +59,13 @@ fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
         value,
         alert,
     };
+    // An unread direct message is personal everywhere but in this figure,
+    // where only a real `@nickname` counts.
+    let named = total.personal.saturating_sub(total.direct) + total.direct_mentions;
     vec![
         figure(HomeFigure::Unread, total.unread, false),
-        figure(
-            HomeFigure::PersonalMentions,
-            total.personal,
-            total.personal > 0,
-        ),
+        figure(HomeFigure::PersonalMentions, named, named > 0),
+        figure(HomeFigure::DirectMessages, total.direct, total.direct > 0),
         figure(HomeFigure::EveryoneMentions, total.everyone, false),
         figure(HomeFigure::ActiveServers, summary.active_servers, false),
         figure(HomeFigure::InVoice, in_voice as u64, false),
@@ -93,7 +94,7 @@ fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usiz
     let channels = online
         .iter()
         .flat_map(|(slot, state, _)| {
-            home::channels_in_list_order(state, model.interface.reply_notice)
+            home::places_in_list_order(state, model.interface.reply_notice)
                 .into_iter()
                 .map(|(channel, activity)| ((*slot, *state, channel), activity))
         })
@@ -119,9 +120,17 @@ fn mention_entry(
 ) -> MentionEntryView {
     let lang = model.lang();
     let server = server_items::name(slot, Some(state));
-    let info = state.channels().iter().find(|known| known.id == channel);
-    let room = info.map(|known| known.name.to_string()).unwrap_or_default();
-    let formatting = info.map_or(ChannelFormatting::Enabled, |known| known.formatting);
+    let place = state.place(channel);
+    let formatting = place.map_or(ChannelFormatting::Enabled, PlaceInfo::formatting);
+    let place = match place {
+        Some(PlaceInfo::Direct(conversation)) => {
+            DirectText::Place(server.clone(), super::direct::name(state, conversation)).text(lang)
+        }
+        Some(PlaceInfo::Channel(info)) => {
+            WelcomeText::Place(server.clone(), info.name.to_string()).text(lang)
+        }
+        None => WelcomeText::Place(server.clone(), String::new()).text(lang),
+    };
     let notice = last_unread_notice(state, channel, model.interface.reply_notice);
     let photo = notice.and_then(|message| {
         model.photo_key(
@@ -151,7 +160,7 @@ fn mention_entry(
         channel,
         monogram,
         photo,
-        place: WelcomeText::Place(server, room).text(lang),
+        place,
         // The entries only have mentioned rooms: never empty.
         count: badge(activity.mentions()).unwrap_or_default(),
         message,

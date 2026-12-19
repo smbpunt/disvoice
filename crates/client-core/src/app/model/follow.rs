@@ -8,7 +8,7 @@ use disvoice_protocol::ChannelId;
 use super::super::command::Command;
 use super::super::states::ServerStates;
 use super::super::thread::ScrollReport;
-use super::AppModel;
+use super::{AppModel, Slot};
 use crate::servers::ServerId;
 use crate::state::{ServerState, WindowPlace};
 
@@ -77,7 +77,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Option<Command> {
         let state = states.state(server)?;
-        let known = state.has_channel(channel);
+        let known = state.has_place(channel);
         let detached = self.thread.awaiting().is_some()
             || state.window_place(channel) == WindowPlace::Detached;
         if known && detached {
@@ -85,6 +85,26 @@ impl AppModel {
         } else {
             None
         }
+    }
+
+    /// Is what arrives in `channel` of `server` read at once (F35, F181,
+    /// F214, F324)? Only when it is the displayed place, one I see, online,
+    /// in the foreground, not behind the call view, at its latest messages.
+    pub(super) fn reads_now(
+        &self,
+        server: ServerId,
+        channel: ChannelId,
+        states: &dyn ServerStates,
+    ) -> bool {
+        let Some(state) = states.state(server) else {
+            return false;
+        };
+        self.desktop.foreground
+            && self.current() == Some((server, channel))
+            && state.has_place(channel)
+            && !self.call_shown(states)
+            && self.slot(server).is_some_and(Slot::is_online)
+            && self.sees_latest(server, channel, state)
     }
 
     /// Does the displayed channel show its latest messages, thread at the bottom

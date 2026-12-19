@@ -100,7 +100,7 @@ fn replies_count_as_mentions_until_the_box_is_unchecked() {
     assert_eq!(discussion_badge(&harness).as_deref(), Some("2"));
     harness.intent(Intent::OpenHome);
     let page = busy(&harness);
-    assert_eq!(figures(&page), [5, 2, 0, 2, 2]);
+    assert_eq!(figures(&page), [5, 2, 0, 0, 2, 2]);
     let cards: Vec<&str> = page.cards.iter().map(|card| card.name.as_str()).collect();
     assert_eq!(cards, ["Un", "Deux"], "replies come before unreads");
     assert_eq!(page.cards[0].mentions.as_deref(), Some("2"));

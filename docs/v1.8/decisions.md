@@ -503,4 +503,11 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T123, Dock avec un partage visible** : non corrigé, il faudrait un second chemin de réouverture ; essai T123.11.
 - **T123, premier plan** : le modèle part « en arrière-plan » et l'interface dit l'état réel à l'ouverture ; cacher la fenêtre le dit explicitement.
 - **T123 poussée après T122** : les deux tâches de l'étape 71 ont été poussées séparément, pour lancer T124 sans attendre.
+- **T125, pages demandées d'office** : tant qu'une conversation non lue annoncée par `welcome` manque à la liste, le client demande la page suivante de lui-même ; il s'arrête à la dernière page.
+- **T125, groupes laissés de côté** : un groupe reçu est gardé dans l'état mais ni affiché ni compté dans les non-lus, jusqu'à T127.
+- **T125, participant hors ligne** : affiché comme un Invisible, le client ne sachant pas les distinguer.
+- **T125, bande de chiffres de l'accueil** : un message privé non lu compte dans « messages non lus » et « messages privés », pas dans « mentions de votre nom », sauf s'il porte une vraie mention.
+- **T125, `@tous` dans une conversation** : écarté à l'entrée de l'état (`ServerState::admit`) pour tout message hors des canaux : ni mis en évidence ni compté.
+- **T125, extrait après une suppression** : l'extrait d'une ligne ne change que si le message précédent est connu ; sinon l'ancien reste jusqu'au message ou à la page suivante.
+- **T125, réponse lue en retard** : une réponse du serveur lue après un événement plus récent ne défait rien (non-lu reçu en direct gardé, conversation masquée entre-temps non ramenée par une page).
 

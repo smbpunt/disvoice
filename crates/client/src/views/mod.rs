@@ -19,6 +19,7 @@ pub(crate) mod chat;
 pub(crate) mod composer;
 mod composer_files;
 pub(crate) mod controls;
+mod direct;
 pub(crate) mod emoji_picker;
 mod fit;
 mod gif_picker;

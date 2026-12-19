@@ -70,6 +70,9 @@ pub enum MemberCardIntent {
     Back,
     /// "Edit my profile", on my own card (F310).
     EditMine,
+    /// "Send a direct message", on another's card (F378): shows our
+    /// conversation, opened or created.
+    SendDirect,
     /// Shows the nickname input of an admin (F283).
     StartRename,
     /// Sends the nickname typed in [`super::Field::MemberNickname`].

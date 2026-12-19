@@ -35,7 +35,7 @@ pub struct BusyHomeView {
     /// « Bon retour, {pseudo}. », suivi en second ton de
     /// [`WelcomeLabel::WhatAwaits`](crate::i18n::WelcomeLabel::WhatAwaits).
     pub title: String,
-    /// The five figures, in display order (F168).
+    /// The six figures, in display order (F168, F324).
     pub figures: Vec<FigureView>,
     /// Cards of the active servers, 5 at most, sorted (F169).
     pub cards: Vec<HomeCardView>,
@@ -54,6 +54,8 @@ pub enum HomeFigure {
     Unread,
     /// « mentions de votre nom ».
     PersonalMentions,
+    /// « messages privés »: unread direct messages (F324).
+    DirectMessages,
     /// « mentions @tous ».
     EveryoneMentions,
     /// « serveurs actifs ».

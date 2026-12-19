@@ -210,6 +210,8 @@ mod tests {
             personal,
             everyone,
             unread,
+            direct: 0,
+            direct_mentions: 0,
         }
     }
 

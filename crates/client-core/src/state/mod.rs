@@ -5,6 +5,11 @@
 //! Pure logic, no network.
 
 mod chat;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod conversations;
 #[cfg(feature = "files")]
 #[cfg_attr(
     not(feature = "share"),
@@ -17,6 +22,11 @@ mod near;
 mod nicknames;
 #[cfg(feature = "share")]
 mod pins;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+mod places;
 mod profile;
 mod reactions;
 #[cfg(feature = "share")]
@@ -37,12 +47,17 @@ use disvoice_protocol::{
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+use conversations::Conversations;
 use nicknames::Renamed;
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
 use voice::VoicePresence;
 #[cfg(feature = "share")]
-pub(crate) use {reactions::Chip, window::WindowPlace};
+pub(crate) use {
+    places::{Authority, PlaceInfo},
+    reactions::Chip,
+    window::WindowPlace,
+};
 
 /// What the client knows about a server it is connected to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +75,8 @@ pub struct ServerState {
     channels: Vec<ChannelInfo>,
     users: Vec<OnlineUser>,
     chats: HashMap<ChannelId, ChannelChat>,
+    /// My direct messages (F323).
+    conversations: Conversations,
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
     share_max_bitrate: VideoBitrate,
@@ -83,14 +100,7 @@ impl ServerState {
         role: Role,
         server: &ServerSnapshot,
     ) -> Self {
-        let chats = server
-            .unread
-            .iter()
-            .map(|unread| {
-                let chat = ChannelChat::with_unread(unread);
-                (unread.channel_id, chat)
-            })
-            .collect();
+        let (chats, conversations) = places::announced_chats(server);
         Self {
             me,
             nickname,
@@ -103,6 +113,7 @@ impl ServerState {
             channels: server.channels.clone(),
             users: near::by_id(&server.users),
             chats,
+            conversations,
             voice: VoicePresence::new(&server.voice_states),
             shares: server.shares.clone(),
             share_max_bitrate: server.share_max_bitrate,
@@ -133,7 +144,10 @@ impl ServerState {
             ServerMessage::MessageDeleted {
                 channel_id,
                 message_id,
-            } => self.chat_mut(*channel_id).deleted(*message_id),
+            } => {
+                self.chat_mut(*channel_id).deleted(*message_id);
+                self.conversation_deleted(*channel_id, *message_id);
+            }
             // Taken only if it is the expected page (F214).
             ServerMessage::History {
                 channel_id,
@@ -156,9 +170,9 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. }
-            // Protocol 9 (direct messages): not followed yet.
-            | ServerMessage::Direct(_) => {}
+            | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 9 (direct messages): `places.rs`.
+            ServerMessage::Direct(event) => self.direct_event(event),
             // Protocol 8 (profile): `profile.rs`.
             ServerMessage::Profile(event) => self.profile_event(event),
             ServerMessage::StorageAlert { alert } => self.storage_alert = *alert,
@@ -281,12 +295,6 @@ impl ServerState {
         &self.channels
     }
 
-    /// Ce canal existe-t-il encore ?
-    #[cfg(feature = "share")]
-    pub(crate) fn has_channel(&self, channel_id: ChannelId) -> bool {
-        self.channels.iter().any(|known| known.id == channel_id)
-    }
-
     /// Utilisateurs en ligne, par identifiant.
     pub fn users(&self) -> &[OnlineUser] {
         &self.users
@@ -306,6 +314,9 @@ impl ServerState {
         let me = self.me;
         let mut message = message.clone();
         self.renamed.follow(&mut message);
+        self.admit(&mut message);
+        // A conversation listed follows its last message (F323).
+        self.conversations.message_created(&message);
         self.chat_mut(message.channel_id).created(message, me);
     }
 

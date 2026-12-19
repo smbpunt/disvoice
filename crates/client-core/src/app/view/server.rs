@@ -9,12 +9,12 @@ use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
 use super::{
-    CenterView, ServerView, StorageAlertView, call, channels, chat, presence, share, side, storage,
-    voice,
+    CenterView, MembersView, ServerView, StorageAlertView, call, channels, chat, direct, presence,
+    share, side, storage, voice,
 };
 use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
-use crate::state::ServerState;
+use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
     pub(super) fn server_view(
@@ -42,8 +42,9 @@ impl AppModel {
             online: online(state, lang),
             banner: self.reconnecting_banner(slot),
             groups: channels::groups(self, slot, state, active_voice),
+            direct: direct::section(self, slot, state),
             center: self.center(slot, state, states, active_voice, in_call),
-            members: call::members(self, state, slot.id, self.status_now(states)),
+            members: self.members(slot, state, states),
             side: side::view(self, slot, state),
             me_monogram: Monogram::of(&me),
             me_photo: self.photo_key(state, (slot.id, state.user_id()), None),
@@ -59,6 +60,18 @@ impl AppModel {
                 .then(|| server_menu(state.role(), invite.is_some())),
             invite,
             storage_alert: self.storage_alert(slot, state, lang),
+        }
+    }
+
+    /// Right column of members: the participants of a displayed
+    /// conversation (F323), otherwise the online members (F183).
+    fn members(&self, slot: &Slot, state: &ServerState, states: &dyn ServerStates) -> MembersView {
+        let me = self.status_now(states);
+        match slot.channel.and_then(|channel| state.place(channel)) {
+            Some(PlaceInfo::Direct(conversation)) => {
+                direct::participants(self, state, (slot.id, conversation), me)
+            }
+            Some(PlaceInfo::Channel(_)) | None => call::members(self, state, slot.id, me),
         }
     }
 

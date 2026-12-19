@@ -15,7 +15,7 @@ use super::super::states::ServerStates;
 use super::{AppModel, Slot, mentions_me};
 use crate::i18n::{ReplyLabel, Translated};
 use crate::servers::{RequestError, ServerId};
-use crate::state::ServerState;
+use crate::state::{PlaceInfo, ServerState};
 
 /// Does this message notify me like a mention (F115, F215): it
 /// mentions me, or it replies to one of my messages and the box of F216 is
@@ -25,12 +25,20 @@ pub(crate) fn notifies_me(state: &ServerState, message: &ChatMessage, notice: Re
 }
 
 /// Last unread message of a channel that notifies me, received during the
-/// session (F170): mention, or reply if the box is ticked.
+/// session (F170): mention, or reply if the box is ticked. In one of my
+/// direct messages, every message is personal (F324): its last message,
+/// from the other, while it is unread.
 pub(crate) fn last_unread_notice(
     state: &ServerState,
     channel: ChannelId,
     notice: ReplyNotice,
 ) -> Option<&ChatMessage> {
+    if let Some(PlaceInfo::Direct(conversation)) = state.place(channel) {
+        let unread = state.unread(channel) > 0;
+        return conversation
+            .last_message()
+            .filter(|last| unread && last.author_id != state.user_id());
+    }
     let mention = state.last_unread_mention(channel);
     let reply = match notice {
         ReplyNotice::On => state.last_unread_reply(channel),

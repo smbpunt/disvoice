@@ -11,12 +11,21 @@ use super::super::intent::{Field, Intent};
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::audio::CueKind;
-use crate::state::ServerState;
+use crate::state::{PlaceInfo, ServerState};
 
 /// Nicknames proposed in a channel: online users and authors of the
-/// loaded messages, except oneself; `all` for an admin (F114).
+/// loaded messages, except oneself; `all` for an admin (F114). In a
+/// conversation, its other participants only, never `all` (F316).
 pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String> {
     let me = state.user_id();
+    if let Some(PlaceInfo::Direct(conversation)) = state.place(channel) {
+        return conversation
+            .participants()
+            .iter()
+            .filter(|participant| participant.user_id != me)
+            .map(|participant| participant.nickname.to_string())
+            .collect();
+    }
     let online = state
         .users()
         .iter()
@@ -119,7 +128,9 @@ impl AppModel {
         state: &ServerState,
         message: &ChatMessage,
     ) -> Option<Command> {
-        super::replies::notifies_me(state, message, self.interface.reply_notice)
+        // A place I cannot see (a group, until T127) plays nothing.
+        let seen = state.has_place(message.channel_id);
+        (seen && super::replies::notifies_me(state, message, self.interface.reply_notice))
             .then(|| self.cue_command(CueKind::Mention))
             .flatten()
     }

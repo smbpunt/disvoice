@@ -5,6 +5,7 @@ use disvoice_protocol::{
 
 use super::*;
 
+mod direct;
 mod mentions;
 mod nicknames;
 

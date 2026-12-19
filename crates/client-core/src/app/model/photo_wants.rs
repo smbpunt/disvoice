@@ -3,9 +3,10 @@
 //! server (top bar, bottom panel, "Profile" tab), the member of the open
 //! card, then on the displayed server the voice participants of its
 //! rooms, the authors of the rows the thread drew (the latest first) and
-//! of the [`MARGIN`] rows on each side, then the members column in its
-//! order; on the home screen, the voice participants of every server and
-//! the authors of "Talking about you". Only the servers online and whose
+//! of the [`MARGIN`] rows on each side, the other participants of my
+//! direct messages (F323), then the members column in its order; on the
+//! home screen, the voice participants of every server and the authors
+//! of "Talking about you". Only the servers online and whose
 //! pictures are enabled count. The pass reads at most the rows near the
 //! visible zone, whatever the length of the thread.
 
@@ -175,6 +176,20 @@ impl AppModel {
                 wants.author(state, server, message);
             }
         }
+        let me = state.user_id();
+        for participant in state
+            .conversations()
+            .list()
+            .iter()
+            .flat_map(|conversation| conversation.participants())
+            .filter(|participant| participant.user_id != me)
+        {
+            wants.push(
+                state,
+                (server, participant.user_id),
+                participant.avatar.as_ref(),
+            );
+        }
         for member in state.column() {
             if let Some(avatar) = &member.avatar {
                 wants.0.push(((server, member.user_id), avatar));
@@ -183,11 +198,13 @@ impl AppModel {
     }
 
     /// The authors of the last messages that mention me, on the home
-    /// screen (F170).
+    /// screen (F170), those of my direct messages included (F324).
     fn mention_wants<'a>(&self, wants: &mut Wants<'a>, server: ServerId, state: &'a ServerState) {
         let notice = self.interface.reply_notice;
-        for channel in state.channels() {
-            if let Some(message) = last_unread_notice(state, channel.id, notice) {
+        let channels = state.channels().iter().map(|channel| channel.id);
+        let conversations = state.conversations().list().iter().map(|known| known.id());
+        for place in channels.chain(conversations) {
+            if let Some(message) = last_unread_notice(state, place, notice) {
                 wants.author(state, server, message);
             }
         }

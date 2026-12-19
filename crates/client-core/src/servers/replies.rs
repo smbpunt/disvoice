@@ -48,4 +48,19 @@ impl ServerManager {
         }
         Ok(PendingReply(answer))
     }
+
+    /// An answer handed back to the application: the conversations it
+    /// carries (`conversation`, `conversations`) enter the server's state
+    /// first, as an event would (F322, F323). The other answers leave the
+    /// state as it is.
+    #[cfg(feature = "share")]
+    pub(crate) fn reply_received(&mut self, id: ServerId, message: &ServerMessage) {
+        if let Some(state) = self
+            .servers
+            .get_mut(&id)
+            .and_then(|entry| entry.state.as_mut())
+        {
+            state.apply(message);
+        }
+    }
 }

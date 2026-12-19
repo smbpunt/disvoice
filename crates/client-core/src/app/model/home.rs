@@ -48,9 +48,9 @@ impl AppModel {
         vec![Command::SaveVisit(self.interface.clone())]
     }
 
-    /// Home card (F153): the server opens on its channel that has
-    /// the most personal mentions, then `@all`, then unreads,
-    /// then the first of the list. Without a known state (server disconnected
+    /// Home card (F153): the server opens on its place, channel or
+    /// direct message (F324), that has the most personal mentions, then
+    /// `@all`, then unreads, then the first of the list. Without a known state (server disconnected
     /// in the meantime) or with nothing left to read, it opens as from
     /// "Your servers".
     pub(super) fn open_home_card(
@@ -61,7 +61,7 @@ impl AppModel {
         let Some(state) = states.state(id) else {
             return self.select_server(id, states);
         };
-        let best = home::best_channel(home::channels_in_list_order(
+        let best = home::best_channel(home::places_in_list_order(
             state,
             self.interface.reply_notice,
         ));
@@ -122,11 +122,12 @@ impl AppModel {
         }
     }
 
-    /// Room to show on opening the server, if it still exists.
+    /// Place to show on opening the server, room or conversation, if it
+    /// still exists.
     fn remember_channel(&mut self, id: ServerId, channel: ChannelId, states: &dyn ServerStates) {
         let exists = states
             .state(id)
-            .is_some_and(|state| state.has_channel(channel));
+            .is_some_and(|state| state.has_place(channel));
         if let Some(slot) = self.slot_mut(id).filter(|_| exists) {
             slot.show(channel, Pane::Chat);
         }

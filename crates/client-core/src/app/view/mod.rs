@@ -11,6 +11,7 @@ mod call_types;
 mod channels;
 mod chat;
 mod desktop;
+mod direct;
 mod draft_files;
 mod excerpt;
 mod fields;
@@ -60,6 +61,7 @@ pub use attachments::{
 };
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
+pub use direct::{DirectRowView, DirectSectionView};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
@@ -96,8 +98,8 @@ pub use search::{
     SearchView,
 };
 pub use server_types::{
-    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ConnectionBadge, ServerItem,
-    ServerMenuItem, ServerView,
+    CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ChatKindView,
+    ConnectionBadge, ServerItem, ServerMenuItem, ServerView,
 };
 pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{

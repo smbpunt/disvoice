@@ -25,6 +25,8 @@ mod connection;
 mod cues;
 #[cfg(feature = "share")]
 mod desktop;
+#[cfg(feature = "share")]
+mod direct;
 mod en;
 #[cfg(feature = "share")]
 mod errors;
@@ -67,6 +69,8 @@ pub use connection::ConnectionText;
 pub use cues::CueLabel;
 #[cfg(feature = "share")]
 pub use desktop::DesktopLabel;
+#[cfg(feature = "share")]
+pub use direct::{DirectLabel, DirectText};
 #[cfg(feature = "share")]
 pub(crate) use errors::ErrorText;
 #[cfg(feature = "share")]

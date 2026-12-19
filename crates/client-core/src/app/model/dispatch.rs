@@ -107,6 +107,7 @@ impl AppModel {
             Intent::Storage(action) => self.storage_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
             Intent::MemberCard(action) => self.member_card_intent(action, states),
+            Intent::Direct(action) => self.direct_intent(action, states),
             Intent::Desktop(action) => self.desktop_intent(action, states),
             Intent::Quit => self.quit(states),
         }

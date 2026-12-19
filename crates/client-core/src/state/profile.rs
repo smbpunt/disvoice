@@ -5,7 +5,7 @@
 //! messages.
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, HistoryState, MemberCount, Nickname, OnlineUser,
+    AvatarId, ChannelId, ChatMessage, HistoryState, MemberCount, MentionSet, Nickname, OnlineUser,
     ProfileEvent, UserId,
 };
 
@@ -105,6 +105,7 @@ impl ServerState {
         for chat in self.chats.values_mut() {
             chat.each_message_mut(|message| rename(message, user, nickname));
         }
+        self.conversations.renamed(user, nickname);
     }
 
     /// A member's picture changed (F300): the online list and the loaded
@@ -122,6 +123,7 @@ impl ServerState {
                 }
             });
         }
+        self.conversations.pictured(user, avatar);
     }
 
     /// Someone connects; their nickname follows a rename received
@@ -139,6 +141,8 @@ impl ServerState {
         let me = self.me;
         let mut message = message.clone();
         self.renamed.follow(&mut message);
+        self.admit(&mut message);
+        self.conversations.message_edited(&message);
         self.chat_mut(message.channel_id).edited(message, me);
     }
 
@@ -150,7 +154,14 @@ impl ServerState {
         messages: &[ChatMessage],
         (older, newer): (HistoryState, HistoryState),
     ) {
-        let followed = self.renamed.followed(messages);
+        let mut followed = self.renamed.followed(messages);
+        if messages
+            .iter()
+            .any(|message| message.mentions == MentionSet::Everyone)
+        {
+            let admitted = followed.get_or_insert_with(|| messages.to_vec());
+            admitted.iter_mut().for_each(|message| self.admit(message));
+        }
         let messages = followed.as_deref().unwrap_or(messages);
         self.chat_mut(channel).page_received(Page {
             messages,

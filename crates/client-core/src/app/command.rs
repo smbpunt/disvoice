@@ -91,6 +91,9 @@ pub(crate) enum Purpose {
     /// A part of my profile saved from the "Profile" tab (F293 to F305):
     /// its `ack` counts too.
     Profile(super::panels::profile::ProfilePart),
+    /// "Hide" of a conversation (F325): its `conversation_closed` removes
+    /// it, a refusal is said in the banner.
+    HideConversation,
 }
 
 /// Request on the GIF library.
@@ -152,6 +155,10 @@ pub(crate) enum Asked {
     Profile(u64),
     /// My profile on the server of the "Profile" tab, by its ticket.
     MyProfile(u64),
+    /// A page of my conversations (F323).
+    Conversations,
+    /// Our direct message, from a card (F322, F378): shown on its answer.
+    OpenDirect,
 }
 
 /// Screen share request.

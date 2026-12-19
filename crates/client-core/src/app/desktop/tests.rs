@@ -204,6 +204,8 @@ fn the_badge_comes_from_the_unreads() {
         personal,
         everyone,
         unread,
+        direct: 0,
+        direct_mentions: 0,
     };
     assert_eq!(badge(activity(2, 1, 9)), Badge::Count(2));
     assert_eq!(badge(activity(120, 0, 120)).label().as_deref(), Some("99+"));

@@ -163,6 +163,7 @@ impl AppModel {
         match kind {
             ServerEventKind::Synchronized => {
                 let mut commands = self.promote_form_server();
+                commands.extend(self.conversations_synchronized(server));
                 self.ensure_channel(server, states);
                 commands.extend(self.refresh_current(states));
                 commands
