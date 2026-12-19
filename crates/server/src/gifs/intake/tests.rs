@@ -99,6 +99,7 @@ fn only_open_channels_feed_an_enabled_library() {
     let policy = |audience| ChannelPolicy {
         audience,
         history: HistoryMode::Full,
+        place: crate::rights::Place::Layout,
     };
     let open = policy(ChannelAudience::Everyone);
     assert!(feeds(open, GifLibraryState::Enabled));

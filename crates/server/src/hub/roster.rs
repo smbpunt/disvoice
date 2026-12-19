@@ -22,6 +22,7 @@ pub(crate) use profile::{ProfileRevision, ProfileRevisions, Rename};
 use visibility::{Presence, Watcher};
 
 use super::chat::ChatEvent;
+use super::conversation::{Delivery, Reader};
 use super::scope::{LayoutRevision, Policies, Scope};
 use crate::config::MaxUsers;
 use crate::rights::{self, HistoryFloor, Viewer};
@@ -316,6 +317,15 @@ impl Roster {
             policies
                 .admits(user_id, viewer, scope)
                 .then(|| event.server_message_for(viewer, policy, message))
+        });
+    }
+
+    /// Sends an event of a conversation to those of `readers` who are
+    /// online.
+    pub(crate) fn deliver_to(&mut self, readers: &[Reader], delivery: &Delivery) {
+        deliver(&mut self.entries, |user_id, session| {
+            let reader = readers.iter().find(|reader| reader.user == user_id)?;
+            Some(delivery.message_for(*reader, session.viewer()))
         });
     }
 

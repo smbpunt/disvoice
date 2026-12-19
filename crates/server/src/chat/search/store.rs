@@ -5,14 +5,15 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MAX_PAGE_BYTES, MessageId, SEARCH_PAGE_SIZE, SearchQuery,
-    SearchScope,
+    SearchScope, UserId,
 };
 use disvoice_text::Query;
 
 use crate::chat::page::{Keep, fit, message_bytes, search_envelope_bytes};
+use crate::chat::place::{ChannelLookup, require_policy};
 use crate::chat::rules::page;
 use crate::chat::searchable_text;
-use crate::chat::store::ChatError;
+use crate::chat::store::{ChatError, Requester};
 use crate::rights::{self, ChannelPolicy, Searchable, Viewer};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
@@ -52,21 +53,24 @@ impl SearchPage {
 }
 
 /// Results of `query` in `scope` before `before`, seen by
-/// `viewer` (F221 to F223): at most 25, bounded in bytes, each with the
+/// `requester` (F221 to F223): at most 25, bounded in bytes, each with the
 /// quoted-message variant chosen for them (F213). The rights are re-read
 /// at each page. A search without a usable word returns an empty page.
+/// "This channel" also searches a conversation of the requester; the whole
+/// server never searches one (F316).
 pub(crate) fn search<S>(
     store: &S,
-    viewer: Viewer,
+    requester: Requester,
     scope: SearchScope,
     query: &SearchQuery,
     before: Option<MessageId>,
 ) -> Result<SearchPage, ChatError>
 where
-    S: LayoutStore + SearchReader,
+    S: LayoutStore + ChannelLookup + SearchReader,
 {
-    let layout = store.layout()?;
-    let within = searchable(viewer, &layout, scope)?;
+    let viewer = requester.viewer;
+    let places = Places::of(store, requester.user_id, scope)?;
+    let within = places.searchable(viewer)?;
     let query = Query::new(query.as_str());
     if query.is_empty() || within.is_empty() {
         return Ok(SearchPage::empty());
@@ -75,11 +79,58 @@ where
     let messages = rows
         .into_iter()
         .filter_map(|message| {
-            let policy = policy_of(&layout, message.channel_id)?;
+            let policy = places.policy(message.channel_id)?;
             Some(rights::message_for(viewer, policy, message))
         })
         .collect();
     Ok(bounded(messages, state))
+}
+
+/// Where a search looks: one place of chat, or the layout.
+enum Places {
+    /// "This channel": a channel or a conversation of the requester.
+    One(ChannelId, ChannelPolicy),
+    /// "The whole server": the channels of the layout.
+    Server(Layout),
+}
+
+impl Places {
+    /// Places of `scope` for `user`; an unknown targeted place is not found.
+    fn of<S: LayoutStore + ChannelLookup>(
+        store: &S,
+        user: UserId,
+        scope: SearchScope,
+    ) -> Result<Self, ChatError> {
+        Ok(match scope {
+            SearchScope::Channel { channel_id } => {
+                Places::One(channel_id, require_policy(store, user, channel_id)?)
+            }
+            SearchScope::Server => Places::Server(store.layout()?),
+        })
+    }
+
+    /// What `viewer` can search there; the rights of one place are those of
+    /// its history.
+    fn searchable(&self, viewer: Viewer) -> Result<Searchable, ChatError> {
+        match self {
+            Places::One(channel, policy) => {
+                Ok(rights::search_in_channel(viewer, *channel, *policy)?)
+            }
+            Places::Server(layout) => Ok(rights::search_on_server(viewer, &layout.channels)),
+        }
+    }
+
+    /// Policy of a place searched; `None` for any other.
+    fn policy(&self, channel: ChannelId) -> Option<ChannelPolicy> {
+        match self {
+            Places::One(one, policy) => (*one == channel).then_some(*policy),
+            Places::Server(layout) => layout
+                .channels
+                .iter()
+                .find(|known| known.id == channel)
+                .map(ChannelPolicy::of),
+        }
+    }
 }
 
 /// At most 25 rows read from the index, re-checked by the pure rule and
@@ -113,31 +164,6 @@ fn checked_page<S: SearchReader>(
         }
         before = last_read;
     }
-}
-
-/// What `viewer` can search in `scope`. An unknown targeted channel is
-/// not found; its rights are those of the history.
-fn searchable(
-    viewer: Viewer,
-    layout: &Layout,
-    scope: SearchScope,
-) -> Result<Searchable, ChatError> {
-    match scope {
-        SearchScope::Channel { channel_id } => {
-            let policy = policy_of(layout, channel_id).ok_or(ChatError::NotFound)?;
-            Ok(rights::search_in_channel(viewer, channel_id, policy)?)
-        }
-        SearchScope::Server => Ok(rights::search_on_server(viewer, &layout.channels)),
-    }
-}
-
-/// Policy of a channel of the layout; `None` if it does not exist.
-fn policy_of(layout: &Layout, channel_id: ChannelId) -> Option<ChannelPolicy> {
-    layout
-        .channels
-        .iter()
-        .find(|channel| channel.id == channel_id)
-        .map(ChannelPolicy::of)
 }
 
 /// Cuts the page (from newest to oldest) so that the frame fits

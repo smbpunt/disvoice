@@ -1,0 +1,131 @@
+//! Conversations on SQLite: one per pair, shown and hidden, listed by
+//! activity, their unread apart from those of the channels (T117).
+
+use disvoice_protocol::{MessageBody, MessageId, Nickname, PublicKey, Timestamp, UserId};
+
+use super::*;
+use crate::auth::login::UserWriter;
+use crate::chat::{
+    ChannelLookup, ConversationActivity, MessageDraft, MessageWriter, ReadStateStore,
+};
+use crate::rights::HistoryFloor;
+use crate::rights::direct::Listing;
+
+fn user(store: &mut SqliteStore, key: u8, name: &str) -> UserId {
+    let nickname = Nickname::new(name).unwrap();
+    let key = PublicKey::from_bytes([key; 32]);
+    store.create_user(&key, &nickname, Timestamp(0)).unwrap().id
+}
+
+fn say(store: &mut SqliteStore, channel: ChannelId, author: UserId, at: i64) -> MessageId {
+    let draft = MessageDraft {
+        channel_id: channel,
+        author_id: author,
+        body: Some(MessageBody::new("bonjour").unwrap()),
+        created_at: Timestamp(at),
+        reply_to: None,
+    };
+    let id = store.insert_message(&draft).unwrap();
+    store.record_message(channel, Timestamp(at)).unwrap();
+    id
+}
+
+fn listing(store: &SqliteStore, channel: ChannelId, user: UserId) -> Listing {
+    store.seat(channel, user).unwrap().unwrap().listing
+}
+
+/// F315, F322: one conversation per pair, shown to its requester only,
+/// until its first message.
+#[test]
+fn a_pair_has_one_conversation_shown_at_its_first_message() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let pair = Pair::of(alice, bob).unwrap();
+    let place = store.open_direct(pair, alice, Timestamp(10)).unwrap();
+    assert_eq!(store.open_direct(pair, bob, Timestamp(20)).unwrap(), place);
+    assert_eq!(listing(&store, place, alice), Listing::Shown);
+    assert_eq!(listing(&store, place, bob), Listing::Shown, "opened by bob");
+    store.hide(place, bob).unwrap();
+    assert_eq!(listing(&store, place, bob), Listing::Hidden);
+    say(&mut store, place, bob, 30);
+    assert_eq!(
+        listing(&store, place, bob),
+        Listing::Shown,
+        "by its own too"
+    );
+    store.hide(place, bob).unwrap();
+    say(&mut store, place, alice, 31);
+    assert_eq!(listing(&store, place, bob), Listing::Shown);
+    let seats = store.seats(place).unwrap();
+    assert_eq!(seats.len(), 2);
+    assert!(
+        seats
+            .iter()
+            .all(|seat| seat.floor == HistoryFloor::default())
+    );
+}
+
+/// F323: by decreasing activity; a hidden conversation is not listed.
+#[test]
+fn the_list_follows_the_activity() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let alice = user(&mut store, 1, "alice");
+    let (bob, carol) = (user(&mut store, 2, "bob"), user(&mut store, 3, "carol"));
+    let with_bob = store
+        .open_direct(Pair::of(alice, bob).unwrap(), alice, Timestamp(1))
+        .unwrap();
+    let with_carol = store
+        .open_direct(Pair::of(alice, carol).unwrap(), alice, Timestamp(2))
+        .unwrap();
+    let order = |store: &SqliteStore| -> Vec<ChannelId> {
+        let rows = store.conversations(alice, None, 10).unwrap();
+        rows.into_iter().map(|row| row.channel).collect()
+    };
+    assert_eq!(order(&store), [with_carol, with_bob]);
+    say(&mut store, with_bob, bob, 5);
+    assert_eq!(order(&store), [with_bob, with_carol]);
+    store.hide(with_bob, alice).unwrap();
+    assert_eq!(order(&store), [with_carol]);
+    assert!(store.conversations(carol, None, 10).unwrap().is_empty());
+}
+
+/// F324: unread of a conversation counted for its participants only, never
+/// among those of the channels; read messages are no longer counted.
+#[test]
+fn the_unread_of_a_conversation_stay_apart() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let place = store
+        .open_direct(Pair::of(alice, bob).unwrap(), alice, Timestamp(1))
+        .unwrap();
+    let first = say(&mut store, place, alice, 2);
+    say(&mut store, place, alice, 3);
+    let floor = HistoryFloor::default();
+    assert!(store.unread_counts(bob, floor).unwrap().is_empty());
+    let unread = store.conversation_unread(bob, 100).unwrap();
+    assert_eq!(unread.len(), 1);
+    assert_eq!((unread[0].channel_id, unread[0].count), (place, 2));
+    assert!(store.conversation_unread(alice, 100).unwrap().is_empty());
+    store.set_last_read(bob, place, first).unwrap();
+    assert_eq!(store.conversation_unread(bob, 100).unwrap()[0].count, 1);
+    let row = store.conversation(place, bob).unwrap().unwrap();
+    assert_eq!(row.unread.count, 1);
+    store.hide(place, bob).unwrap();
+    assert!(store.conversation_unread(bob, 100).unwrap().is_empty());
+}
+
+/// F330: the number of messages of a member, and those of each place the
+/// configuration plan reads, leave the conversations out.
+#[test]
+fn message_counts_leave_conversations_out() {
+    use crate::profile::MemberStats;
+    use crate::provisioning::ConfigStateStore;
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let place = store
+        .open_direct(Pair::of(alice, bob).unwrap(), alice, Timestamp(1))
+        .unwrap();
+    say(&mut store, place, alice, 2);
+    assert_eq!(store.message_count(alice).unwrap().get(), 0);
+    assert!(store.message_counts().unwrap().is_empty());
+}

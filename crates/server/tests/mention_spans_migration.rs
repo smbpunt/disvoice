@@ -23,7 +23,8 @@ use rusqlite::{Connection, params};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Brings the database back to version 13 (before the mention spans, the
-/// profile parts of migration 0015 and the pictures of migration 0016) and
+/// profile parts of migration 0015, the pictures of migration 0016 and the
+/// conversations of migration 0017) and
 /// writes messages and their kept mentions without going through the
 /// server, like a V1.6 database in use. `messages`: (text, mentioned
 /// users).
@@ -31,7 +32,11 @@ fn downgrade_and_fill(data: &Path, author: UserId, channel: u64, messages: &[(&s
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
     connection
         .execute_batch(
-            "DROP TRIGGER users_after_avatar;
+            "DROP TABLE conversation_members;
+             DROP TABLE conversations;
+             DROP INDEX channels_in_layout;
+             ALTER TABLE channels DROP COLUMN place;
+             DROP TRIGGER users_after_avatar;
              DROP INDEX users_by_avatar_id;
              DROP INDEX users_by_avatar;
              ALTER TABLE users DROP COLUMN avatar_size;

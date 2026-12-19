@@ -8,7 +8,7 @@ use disvoice_protocol::{ChannelId, ErrorCode, MessageId, ServerMessage};
 
 pub(crate) use store::{PinReader, PinWriter};
 
-use super::{broadcast_if_changed, current_requester, run, send_to_caller, viewer_of};
+use super::{broadcast_if_changed, current_requester, run, send_to_caller};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 
@@ -53,9 +53,9 @@ pub(crate) async fn fetch_pins(
     channel_id: ChannelId,
     before: Option<MessageId>,
 ) -> Result<(), ErrorCode> {
-    let viewer = viewer_of(context, caller).await?;
+    let requester = current_requester(context, caller).await?;
     let found = run(context, move |db| {
-        store::pins(db, viewer, channel_id, before)
+        store::pins(db, requester, channel_id, before)
     })
     .await?;
     let page = ServerMessage::Pins {

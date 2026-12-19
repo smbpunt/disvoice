@@ -14,7 +14,7 @@ pub(crate) use begin::begin;
 
 use super::blob::BlobHash;
 use super::signature::Signature;
-use crate::chat::ChannelLookup;
+use crate::chat::{ChannelLookup, policy_for};
 use crate::provisioning::Atomic;
 use crate::rights::{self, SessionKey, Viewer};
 use crate::storage::StoreError;
@@ -265,18 +265,19 @@ pub(crate) fn ready_upload<S: UploadReader>(
     Ok(Ok(upload))
 }
 
-/// Content of a part of file `id` that `viewer` may download now (F232);
-/// `None` for an unknown file as for an unreadable one.
+/// Content of a part of file `id` that `user`, seen as `viewer`, may
+/// download now (F232, F330); `None` for an unknown file as for an
+/// unreadable one.
 pub(crate) fn readable_file<S: FileReader + ChannelLookup>(
     store: &S,
-    viewer: Viewer,
+    (user, viewer): (UserId, Viewer),
     id: FileId,
     part: Part,
 ) -> Result<Option<BlobHash>, StoreError> {
     let Some(stored) = store.stored_file(id)? else {
         return Ok(None);
     };
-    let Some(policy) = store.channel_policy(stored.channel)? else {
+    let Some(policy) = policy_for(store, stored.channel, user)? else {
         return Ok(None);
     };
     if !rights::can_read_file(viewer, policy, stored.message) {

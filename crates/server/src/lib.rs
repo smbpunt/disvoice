@@ -13,6 +13,7 @@ mod chat;
 mod cleanup;
 mod clock;
 mod config;
+mod direct;
 mod files;
 mod gifs;
 mod hub;

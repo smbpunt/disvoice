@@ -13,10 +13,9 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BeginUpload, BlockedIds, ChannelId, CleanupAction, CleanupTarget, ClientMessage,
-    ConversationCursor, ConversationName, Days, DirectAvailability, DirectPolicy, DirectRequest,
-    DirectStorage, ErrorCode, FileRequest, GroupInvitees, MemberQuery, PROTOCOL_VERSION,
-    ProfileEvent, ProfileRequest, RequestId, ServerFeatures, ServerMessage, Timestamp, UploadId,
-    UploadTarget, UserId,
+    ConversationName, Days, DirectAvailability, DirectPolicy, DirectRequest, DirectStorage,
+    ErrorCode, FileRequest, GroupInvitees, MemberQuery, PROTOCOL_VERSION, ProfileEvent,
+    ProfileRequest, RequestId, ServerFeatures, ServerMessage, UploadId, UploadTarget, UserId,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -88,7 +87,6 @@ async fn profiles_say_available() {
 /// Every request of protocol 9, on existing targets.
 fn direct_requests(member: UserId, place: ChannelId) -> Vec<DirectRequest> {
     vec![
-        DirectRequest::OpenDirect { user_id: member },
         DirectRequest::CreateGroup {
             user_ids: GroupInvitees::new(vec![member, UserId::new(99).unwrap()]).unwrap(),
             name: Some(ConversationName::new("Raid").unwrap()),
@@ -106,13 +104,6 @@ fn direct_requests(member: UserId, place: ChannelId) -> Vec<DirectRequest> {
             name: None,
         },
         DirectRequest::LeaveConversation { channel_id: place },
-        DirectRequest::HideConversation { channel_id: place },
-        DirectRequest::FetchConversations {
-            before: Some(ConversationCursor {
-                activity_at: Timestamp(1),
-                channel_id: place,
-            }),
-        },
         DirectRequest::Typing { channel_id: place },
         DirectRequest::BlockUser { user_id: member },
         DirectRequest::UnblockUser { user_id: member },
@@ -130,8 +121,10 @@ fn direct_requests(member: UserId, place: ChannelId) -> Vec<DirectRequest> {
     ]
 }
 
-/// Not served yet: `invalid_state` for a member and for an admin, and the
-/// session stays open.
+/// Not served yet (groups, blocking, policy, member search, picture of the
+/// server: `open_direct`, `hide_conversation` and `fetch_conversations` are
+/// served since T120): `invalid_state` for a member and for an admin, and
+/// the session stays open.
 #[tokio::test]
 async fn new_requests_answer_invalid_state() {
     let data = tempfile::tempdir().unwrap();

@@ -7,11 +7,14 @@
 //! member sees (F110), what a reader sees of a quoted message (F213), what a
 //! requester can search (F223, `search`), files (F232, F236, `files`), the
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
-//! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`).
+//! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
+//! the conversations (F315, F316, F322, F326, F330, `direct`).
 
+pub(crate) mod direct;
 mod files;
 mod floor;
 mod gifs;
+mod layout;
 mod profile;
 mod search;
 mod storage;
@@ -24,14 +27,13 @@ use disvoice_protocol::{
 pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_upload};
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
+pub(crate) use layout::{visible_channels, visible_layout};
 pub(crate) use profile::{
     PartDisabled, ProfileRefusal, authorize_avatar_removal, authorize_profile_change,
     authorize_profile_moderation, can_read_avatars, parts_for, require_part,
 };
 pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
-
-use crate::server_info::Layout;
 
 /// Who owns the targeted message, from the caller's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,13 +78,16 @@ impl Viewer {
     }
 }
 
-/// Settings of a channel that decide what each person sees of it.
+/// Settings of a place of chat that decide what each person sees of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ChannelPolicy {
     /// Everyone, or reserved to admins.
     pub(crate) audience: ChannelAudience,
     /// Full history or since arrival.
     pub(crate) history: HistoryMode,
+    /// Channel of the layout, or conversation as one of its participants
+    /// reaches it.
+    pub(crate) place: Place,
 }
 
 impl ChannelPolicy {
@@ -91,8 +96,21 @@ impl ChannelPolicy {
         Self {
             audience: channel.audience,
             history: channel.history,
+            place: Place::Layout,
         }
     }
+}
+
+/// Where a place of chat lives.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// Channel of the layout: the role and the history of the channel decide.
+    #[default]
+    Layout,
+    /// Conversation, as a participant whose floor is this one reaches it
+    /// (F320, F330): nothing at or under the floor is readable, and the
+    /// role gives nothing (`direct`).
+    Conversation(HistoryFloor),
 }
 
 /// Action subject to authorization.
@@ -207,10 +225,7 @@ pub(crate) fn can_read_message(viewer: Viewer, policy: ChannelPolicy, message: M
     if !can_read_chat(viewer, policy) {
         return false;
     }
-    match policy.history {
-        HistoryMode::Full => true,
-        HistoryMode::SinceJoin => viewer.history_floor.admits(message),
-    }
+    readable_floor(viewer, policy).is_none_or(|floor| floor.admits(message))
 }
 
 /// Message quoted by a reply as `viewer` sees it (F212, F213): the
@@ -244,9 +259,10 @@ pub(crate) fn message_for(
 /// First readable message of a channel: the oldest ones are hidden by
 /// the floor in "since arrival" (F54). `None`: everything is readable.
 pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<HistoryFloor> {
-    match policy.history {
-        HistoryMode::Full => None,
-        HistoryMode::SinceJoin => Some(viewer.history_floor),
+    match (policy.place, policy.history) {
+        (Place::Conversation(floor), _) => Some(floor),
+        (Place::Layout, HistoryMode::Full) => None,
+        (Place::Layout, HistoryMode::SinceJoin) => Some(viewer.history_floor),
     }
 }
 
@@ -284,43 +300,6 @@ pub(crate) fn chat_action(viewer: Viewer, channel: ChannelId, policy: ChannelPol
     } else {
         Action::Chat(policy)
     }
-}
-
-/// Layout as a user sees it: without the channels hidden from
-/// them, nor the categories that contain only such channels
-/// (F74). An empty category stays visible; the channel where they are invited
-/// stays visible (F110).
-pub(crate) fn visible_layout(viewer: Viewer, layout: &Layout) -> Layout {
-    let channels: Vec<ChannelInfo> = layout
-        .channels
-        .iter()
-        .filter(|channel| can_see_voice(viewer, channel.id, channel.audience))
-        .cloned()
-        .collect();
-    let categories = layout
-        .categories
-        .iter()
-        .filter(|category| {
-            let in_category = |channel: &&ChannelInfo| channel.category_id == Some(category.id);
-            let all_hidden = layout.channels.iter().any(|channel| in_category(&channel))
-                && !channels.iter().any(|channel| in_category(&channel));
-            !all_hidden
-        })
-        .cloned()
-        .collect();
-    Layout {
-        categories,
-        channels,
-    }
-}
-
-/// Channels a user sees in a layout.
-pub(crate) fn visible_channels(viewer: Viewer, layout: &Layout) -> Vec<ChannelId> {
-    visible_layout(viewer, layout)
-        .channels
-        .iter()
-        .map(|channel| channel.id)
-        .collect()
 }
 
 /// Can role `role` perform `action`?
@@ -371,6 +350,25 @@ pub(crate) fn authorize(role: Role, action: Action) -> Result<(), Denied> {
     }
 }
 
+/// Authorizes an action of the chat in a place set by `policy`: the role
+/// decides in a channel of the layout; in a conversation it gives nothing,
+/// `direct::is_allowed` decides (F316, F326).
+pub(crate) fn authorize_in(
+    role: Role,
+    policy: ChannelPolicy,
+    action: Action,
+) -> Result<(), Denied> {
+    let allowed = match policy.place {
+        Place::Layout => is_allowed(role, action),
+        Place::Conversation(_) => direct::is_allowed(action),
+    };
+    if allowed {
+        Ok(())
+    } else {
+        Err(Denied { role, action })
+    }
+}
+
 /// Authorizes `caller`, of role `role`, to moderate the voice of `target`
 /// (F108, F110, F111).
 pub(crate) fn authorize_voice_moderation(
@@ -381,14 +379,15 @@ pub(crate) fn authorize_voice_moderation(
     authorize(role, Action::ModerateVoice(Ownership::of(caller, target)))
 }
 
-/// Authorizes an action on a message written by `author`.
+/// Authorizes an action on a message written by `author`, in a place set
+/// by `policy`.
 pub(crate) fn authorize_on_message(
-    role: Role,
-    caller: UserId,
+    (role, caller): (Role, UserId),
+    policy: ChannelPolicy,
     author: UserId,
     action: fn(Ownership) -> Action,
 ) -> Result<(), Denied> {
-    authorize(role, action(Ownership::of(caller, author)))
+    authorize_in(role, policy, action(Ownership::of(caller, author)))
 }
 
 #[cfg(test)]

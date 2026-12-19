@@ -25,7 +25,7 @@ fn find<S: Searching>(
 ) -> Result<SearchPage, ChatError> {
     search(
         store,
-        viewer,
+        reading(viewer),
         scope,
         &SearchQuery::new(text).unwrap(),
         before,

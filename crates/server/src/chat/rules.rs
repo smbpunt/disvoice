@@ -1,12 +1,12 @@
 //! Chat rules in pure logic: number of messages of a history
 //! page (F32) and unread counts (F35, F56).
 
-use disvoice_protocol::{ChatMessage, HistoryState, MessageId};
+use disvoice_protocol::{HistoryState, MessageId};
 
-/// Splits a history page. `rows` contains at most `size + 1`
-/// messages, from newest to oldest: the extra message proves
+/// Splits a page (of history, of conversations…). `rows` contains at most
+/// `size + 1` elements, from newest to oldest: the extra element proves
 /// that older ones remain.
-pub(crate) fn page(mut rows: Vec<ChatMessage>, size: usize) -> (Vec<ChatMessage>, HistoryState) {
+pub(crate) fn page<T>(mut rows: Vec<T>, size: usize) -> (Vec<T>, HistoryState) {
     if rows.len() > size {
         rows.truncate(size);
         (rows, HistoryState::More)
@@ -43,7 +43,7 @@ pub(crate) fn is_unread(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::{ChannelId, MessageBody, Nickname, Timestamp, UserId};
+    use disvoice_protocol::{ChannelId, ChatMessage, MessageBody, Nickname, Timestamp, UserId};
 
     fn message(id: u64) -> ChatMessage {
         ChatMessage {
@@ -74,7 +74,10 @@ mod tests {
         let (messages, state) = page(rows.clone(), 4);
         assert_eq!(messages, rows);
         assert_eq!(state, HistoryState::Complete);
-        assert_eq!(page(Vec::new(), 50).1, HistoryState::Complete);
+        assert_eq!(
+            page(Vec::<ChatMessage>::new(), 50).1,
+            HistoryState::Complete
+        );
     }
 
     #[test]

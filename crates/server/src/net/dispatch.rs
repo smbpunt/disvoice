@@ -195,8 +195,9 @@ pub(crate) async fn dispatch(
         ClientMessage::Profile(request) => {
             crate::profile::handle(context, caller, request_id, request).await
         }
-        // Provisional (T119): served by T120 to T128.
-        ClientMessage::Direct(_) => Err(ErrorCode::InvalidState),
+        ClientMessage::Direct(request) => {
+            crate::direct::handle(context, caller, request_id, request).await
+        }
     }
 }
 

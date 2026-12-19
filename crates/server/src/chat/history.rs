@@ -12,11 +12,10 @@ use disvoice_protocol::{
 };
 
 use super::page::{Keep, fit, history_envelope_bytes, message_with_reactions_bytes};
+use super::place::{ChannelLookup, require_policy, require_readable};
 use super::reactions::{ReactionReader, summary};
 use super::rules::page;
-use super::store::{
-    ChannelLookup, ChatError, MessageReader, Requester, require_policy, require_readable,
-};
+use super::store::{ChatError, MessageReader, Requester};
 use crate::rights::{self, HistoryFloor, authorize};
 
 /// Messages taken before the message targeted by `around`.
@@ -65,7 +64,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader,
 {
     let viewer = requester.viewer;
-    let policy = require_policy(store, channel)?;
+    let policy = require_policy(store, requester.user_id, channel)?;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let source = Source {
         channel,
@@ -76,7 +75,7 @@ where
         HistoryAnchor::Before { message_id } => before(store, source, Some(message_id))?,
         HistoryAnchor::After { message_id } => after(store, source, message_id)?,
         HistoryAnchor::Around { message_id } => {
-            let target = require_readable(store, viewer, message_id)?;
+            let (target, _) = require_readable(store, requester, message_id)?;
             if target.channel_id != channel {
                 return Err(ChatError::NotFound);
             }

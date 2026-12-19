@@ -29,6 +29,7 @@ use crate::storage::memory::MemoryStore;
 
 trait Store:
     ChannelLookup
+    + ConversationActivity
     + MessageReader
     + MessageWriter
     + ReadStateStore
@@ -50,6 +51,7 @@ trait Store:
 }
 impl<S> Store for S where
     S: ChannelLookup
+        + ConversationActivity
         + MessageReader
         + MessageWriter
         + ReadStateStore
@@ -167,7 +169,9 @@ fn post<S: Store>(store: &mut S, author: Requester, channel: ChannelId, text: &s
         created_at: Timestamp(1_000),
         reply_to: None,
     };
-    send(store, author.viewer, &draft, &MessageFiles::Nothing).unwrap()
+    send(store, author.viewer, &draft, &MessageFiles::Nothing)
+        .unwrap()
+        .message
 }
 
 fn messages_are_signed_and_editable_by_their_author<S: Setup>(mut store: S) {

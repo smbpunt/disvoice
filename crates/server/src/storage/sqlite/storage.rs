@@ -102,7 +102,9 @@ impl CleanupReader for SqliteStore {
             )?,
             Reach::FilesBefore(before) => self.candidate_rows(
                 "m.created_at < :before
-                 AND EXISTS (SELECT 1 FROM attachments f WHERE f.message_id = m.id)",
+                 AND EXISTS (SELECT 1 FROM attachments f WHERE f.message_id = m.id)
+                 AND EXISTS (SELECT 1 FROM channels c
+                             WHERE c.id = m.channel_id AND c.place = 'layout')",
                 named_params! { ":before": before.0, ":after": after, ":size": size },
             )?,
             Reach::File(file) => self.candidate_rows(
@@ -182,6 +184,7 @@ impl SqliteStore {
              FROM channels c
              LEFT JOIN messages m ON m.channel_id = c.id
              LEFT JOIN attachments a ON a.message_id = m.id
+             WHERE c.place = 'layout'
              GROUP BY c.id
              ORDER BY 4 DESC, 2 DESC, c.id
              LIMIT ?1",
@@ -206,6 +209,7 @@ impl SqliteStore {
             "SELECT a.id, m.channel_id, m.id, a.name, a.size, u.nickname, m.created_at
              FROM attachments a
              JOIN messages m ON m.id = a.message_id
+             JOIN channels c ON c.id = m.channel_id AND c.place = 'layout'
              JOIN users u ON u.id = m.author_id
              ORDER BY a.size DESC, a.id
              LIMIT ?1",

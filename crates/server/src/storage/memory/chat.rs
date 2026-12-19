@@ -8,10 +8,11 @@ use disvoice_text::Query;
 
 use super::MemoryStore;
 use crate::chat::{
-    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    Notice, ReadStateStore, Resolution, SearchReader, SpanPlace, is_unread, notice,
-    searchable_text,
+    ChannelLookup, ChatPlace, ConversationActivity, MentionDirectory, MentionProfile, MessageDraft,
+    MessageReader, MessageWriter, Notice, ReadStateStore, Resolution, SearchReader, SpanPlace,
+    is_unread, notice, searchable_text,
 };
+use crate::rights::direct::Seat;
 use crate::rights::{ChannelPolicy, HistoryFloor, Searchable, Viewer};
 use crate::storage::StoreError;
 
@@ -113,14 +114,34 @@ impl MemoryStore {
     }
 }
 
+/// The memory storage knows only the channels of the layout: the
+/// conversations are tested on SQLite.
 impl ChannelLookup for MemoryStore {
-    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError> {
+    fn chat_place(&self, id: ChannelId) -> Result<Option<ChatPlace>, StoreError> {
         Ok(self
             .layout
             .channels
             .iter()
             .find(|channel| channel.id == id)
-            .map(ChannelPolicy::of))
+            .map(|channel| ChatPlace::Channel(ChannelPolicy::of(channel))))
+    }
+
+    fn seat(&self, _id: ChannelId, _user: UserId) -> Result<Option<Seat>, StoreError> {
+        Ok(None)
+    }
+
+    fn seats(&self, _id: ChannelId) -> Result<Vec<Seat>, StoreError> {
+        Ok(Vec::new())
+    }
+}
+
+impl ConversationActivity for MemoryStore {
+    fn record_message(
+        &mut self,
+        _id: ChannelId,
+        _at: Timestamp,
+    ) -> Result<Vec<UserId>, StoreError> {
+        Ok(Vec::new())
     }
 }
 

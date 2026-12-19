@@ -334,7 +334,8 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
     post_file(&mut store, alice, reserved, b"secret");
     let (public, secret) = (FileId::new(1).unwrap(), FileId::new(2).unwrap());
     let member = viewer(Role::Member);
-    let read = |store: &S, viewer, id| readable_file(store, viewer, id, Part::File).unwrap();
+    let read =
+        |store: &S, viewer, id| readable_file(store, (alice.user, viewer), id, Part::File).unwrap();
     assert_eq!(read(&store, member, public), Some(hash_of(b"public")));
     assert_eq!(read(&store, member, secret), None);
     assert_eq!(
@@ -365,7 +366,7 @@ fn a_file_is_read_like_its_message<S: Store>(mut store: S) {
         Some(hash_of(b"old"))
     );
     assert_eq!(read(&store, member, FileId::new(9).unwrap()), None);
-    let thumbnail = readable_file(&store, member, public, Part::Thumbnail).unwrap();
+    let thumbnail = readable_file(&store, (alice.user, member), public, Part::Thumbnail).unwrap();
     assert_eq!(thumbnail, None);
 }
 

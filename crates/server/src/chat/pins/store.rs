@@ -8,12 +8,11 @@ use disvoice_protocol::{
 };
 
 use crate::chat::page::{Keep, fit, message_bytes, pins_envelope_bytes};
+use crate::chat::place::{ChannelLookup, require_policy, require_readable};
 use crate::chat::rules::page;
-use crate::chat::store::{
-    ChannelLookup, ChatError, MessageReader, Requester, require_policy, require_readable,
-};
+use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
-use crate::rights::{self, Action, HistoryFloor, Viewer, authorize};
+use crate::rights::{self, Action, HistoryFloor, authorize, authorize_in};
 use crate::storage::StoreError;
 
 /// Reading of pins. A message read through `MessageReader` also carries
@@ -47,8 +46,9 @@ pub(crate) fn admits(pinned: usize) -> bool {
     pinned < MAX_PINS_PER_CHANNEL
 }
 
-/// Pins the message (admins, F217). Returns its channel, or `None` if it was
-/// already pinned (no effect, even at 50).
+/// Pins the message (admins in a channel, F217; any participant in a
+/// conversation, F316). Returns its channel, or `None` if it was already
+/// pinned (no effect, even at 50).
 pub(crate) fn pin<S>(
     store: &mut S,
     requester: Requester,
@@ -58,8 +58,8 @@ where
     S: ChannelLookup + MessageReader + PinReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let message = require_readable(store, requester.viewer, id)?;
-        authorize(requester.viewer.role, Action::Pin)?;
+        let (message, policy) = require_readable(store, requester, id)?;
+        authorize_in(requester.viewer.role, policy, Action::Pin)?;
         if message.pin == PinState::Pinned {
             return Ok(None);
         }
@@ -71,8 +71,8 @@ where
     })
 }
 
-/// Unpins the message (admins, F217). Returns its channel, or `None` if it
-/// was not pinned (no effect).
+/// Unpins the message (as `pin`). Returns its channel, or `None` if it was
+/// not pinned (no effect).
 pub(crate) fn unpin<S>(
     store: &mut S,
     requester: Requester,
@@ -82,9 +82,9 @@ where
     S: ChannelLookup + MessageReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester.viewer, id)?.channel_id;
-        authorize(requester.viewer.role, Action::Pin)?;
-        Ok(store.delete_pin(id)?.then_some(channel))
+        let (message, policy) = require_readable(store, requester, id)?;
+        authorize_in(requester.viewer.role, policy, Action::Pin)?;
+        Ok(store.delete_pin(id)?.then_some(message.channel_id))
     })
 }
 
@@ -97,20 +97,21 @@ pub(crate) struct PinsPage {
     pub(crate) state: HistoryState,
 }
 
-/// Pinned messages of the channel before `before` that `viewer` can read (F218):
+/// Pinned messages of the channel before `before` that `requester` can read (F218):
 /// same rights as the history (hidden channel: `NotFound`, guest:
 /// `Forbidden`, under the floor: absent), at most 50, bounded in bytes,
 /// each with the quoted-message variant chosen for `viewer` (F213).
 pub(crate) fn pins<S>(
     store: &S,
-    viewer: Viewer,
+    requester: Requester,
     channel: ChannelId,
     before: Option<MessageId>,
 ) -> Result<PinsPage, ChatError>
 where
     S: ChannelLookup + PinReader,
 {
-    let policy = require_policy(store, channel)?;
+    let viewer = requester.viewer;
+    let policy = require_policy(store, requester.user_id, channel)?;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let floor = rights::readable_floor(viewer, policy);
     let rows = store.pinned_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;

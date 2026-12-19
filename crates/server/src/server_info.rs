@@ -68,6 +68,9 @@ pub(crate) struct ServerView {
     pub(crate) shares: Vec<ShareInfo>,
     /// Unread counts of the session, all channels combined.
     pub(crate) unread: Vec<UnreadCount>,
+    /// Unread counts of the conversations of the session, already bounded
+    /// and read for them (F324).
+    pub(crate) conversation_unread: Vec<UnreadCount>,
     /// Current storage alert, before filtering by role (F260).
     pub(crate) alert: StorageAlert,
     /// Identities that connected at least once (F314).
@@ -77,7 +80,8 @@ pub(crate) struct ServerView {
 /// State sent in `welcome` and `view_refreshed`: only the channels that
 /// `viewer` sees, with their presences and shares (F74), and the
 /// unread counts of only the channels whose chat they read: a guest sees the voice
-/// of a reserved channel, not its chat (F110).
+/// of a reserved channel, not its chat (F110); then those of their
+/// conversations (F324).
 pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
     let layout = rights::visible_layout(viewer, &view.layout);
     let visible = |channel| layout.channels.iter().any(|known| known.id == channel);
@@ -100,6 +104,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         .unread
         .into_iter()
         .filter(|count| readable(count.channel_id))
+        .chain(view.conversation_unread)
         .collect();
     ServerSnapshot {
         name: view.settings.name.clone(),
@@ -202,6 +207,7 @@ mod tests {
                     replies: 0,
                 })
                 .to_vec(),
+            conversation_unread: Vec::new(),
             alert: StorageAlert::None,
             member_count: MemberCount::new(1).unwrap(),
         }

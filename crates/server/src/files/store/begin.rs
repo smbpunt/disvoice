@@ -3,11 +3,11 @@
 
 use disvoice_protocol::{
     BeginUpload, ErrorCode, GifLibraryState, ProfileFeatures, Timestamp, UPLOAD_TTL_SECS, UploadId,
-    UploadSpec, UploadTarget,
+    UploadSpec, UploadTarget, UserId,
 };
 
 use super::{Destination, FileReader, UploadDraft, UploadReader, UploadWriter, UsageReader};
-use crate::chat::ChannelLookup;
+use crate::chat::{ChannelLookup, policy_for};
 use crate::files::quota::{self, Asked, LimitRefusal, SizeBound, Usage};
 use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
@@ -79,7 +79,7 @@ where
         let settings = store.server_settings()?;
         let (target, file) = request.into_parts();
         let parts = (settings.gif_library, settings.profile_features);
-        let destination = destination(store, viewer, target, &file, parts)?;
+        let destination = destination(store, (owner.user, viewer), target, &file, parts)?;
         let asked = Asked {
             size: file.size,
             bound: bound_of(destination),
@@ -125,22 +125,21 @@ fn member_usage<S: UsageReader>(
     }
 }
 
-/// Where `viewer` may send the upload of `file`: a channel where they
-/// may send files (F236), the library if they manage it, it is enabled
+/// Where `user`, seen as `viewer`, may send the upload of `file`: a channel
+/// where they may send files (F236) or a conversation they take part in
+/// (F317), the library if they manage it, it is enabled
 /// and the file is announced as a GIF (F251), or their profile picture
 /// while pictures are enabled (F298, F312).
 fn destination<S: ChannelLookup + FileReader>(
     store: &S,
-    viewer: Viewer,
+    (user, viewer): (UserId, Viewer),
     target: UploadTarget,
     file: &UploadSpec,
     (library, profile): (GifLibraryState, ProfileFeatures),
 ) -> Result<Destination, BeginError> {
     match target {
         UploadTarget::Channel { channel_id } => {
-            let policy = store
-                .channel_policy(channel_id)?
-                .ok_or(BeginError::NotFound)?;
+            let policy = policy_for(store, channel_id, user)?.ok_or(BeginError::NotFound)?;
             let files = store.file_policy(channel_id)?.ok_or(BeginError::NotFound)?;
             rights::authorize_files(viewer, channel_id, policy, files)?;
             Ok(Destination::Channel(channel_id))

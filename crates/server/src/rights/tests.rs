@@ -4,14 +4,17 @@ use disvoice_protocol::{
 };
 
 use super::*;
+use crate::server_info::Layout;
 
 const PUBLIC: ChannelPolicy = ChannelPolicy {
     audience: ChannelAudience::Everyone,
     history: HistoryMode::SinceJoin,
+    place: Place::Layout,
 };
 const RESERVED: ChannelPolicy = ChannelPolicy {
     audience: ChannelAudience::Admins,
     history: HistoryMode::SinceJoin,
+    place: Place::Layout,
 };
 
 const EVERYONE: [Action; 6] = [
@@ -157,11 +160,12 @@ fn message_rights_depend_on_the_author() {
     let bob = UserId::new(2).unwrap();
     assert_eq!(Ownership::of(alice, alice), Ownership::Own);
     assert_eq!(Ownership::of(alice, bob), Ownership::Others);
-    assert!(authorize_on_message(Role::Member, alice, alice, Action::EditMessage).is_ok());
-    assert!(authorize_on_message(Role::Member, alice, bob, Action::EditMessage).is_err());
-    assert!(authorize_on_message(Role::Member, alice, bob, Action::DeleteMessage).is_err());
-    assert!(authorize_on_message(Role::Admin, alice, bob, Action::DeleteMessage).is_ok());
-    assert!(authorize_on_message(Role::Admin, alice, bob, Action::EditMessage).is_err());
+    let on = |role, author, action| authorize_on_message((role, alice), PUBLIC, author, action);
+    assert!(on(Role::Member, alice, Action::EditMessage).is_ok());
+    assert!(on(Role::Member, bob, Action::EditMessage).is_err());
+    assert!(on(Role::Member, bob, Action::DeleteMessage).is_err());
+    assert!(on(Role::Admin, bob, Action::DeleteMessage).is_ok());
+    assert!(on(Role::Admin, bob, Action::EditMessage).is_err());
 }
 
 #[test]

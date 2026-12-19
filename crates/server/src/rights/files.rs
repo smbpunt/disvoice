@@ -4,7 +4,9 @@
 
 use disvoice_protocol::{ChannelId, FilePolicy, MessageId, UserId};
 
-use super::{Action, ChannelPolicy, Denied, Viewer, authorize, can_read_message, chat_action};
+use super::{
+    Action, ChannelPolicy, Denied, Viewer, authorize, authorize_in, can_read_message, chat_action,
+};
 
 /// One WebSocket session: its user and its number in the registry. An
 /// upload belongs to the session that asked for it, not to the user.
@@ -19,7 +21,8 @@ pub(crate) struct SessionKey {
 /// Authorizes `viewer` to send files in `channel`: they must be able to
 /// write there (otherwise the channel does not exist for them, F74), then
 /// the file setting of the channel must allow their role (F236,
-/// `files_not_allowed`).
+/// `files_not_allowed`). In a conversation, every participant sends files
+/// whatever the setting (F317).
 pub(crate) fn authorize_files(
     viewer: Viewer,
     channel: ChannelId,
@@ -27,7 +30,7 @@ pub(crate) fn authorize_files(
     files: FilePolicy,
 ) -> Result<(), Denied> {
     authorize(viewer.role, chat_action(viewer, channel, policy))?;
-    authorize(viewer.role, Action::SendFiles(files))
+    authorize_in(viewer.role, policy, Action::SendFiles(files))
 }
 
 /// May `caller` write the bytes of an upload, cancel it or attach it to a
@@ -56,7 +59,11 @@ mod tests {
     }
 
     fn policy(audience: ChannelAudience, history: HistoryMode) -> ChannelPolicy {
-        ChannelPolicy { audience, history }
+        ChannelPolicy {
+            audience,
+            history,
+            place: crate::rights::Place::Layout,
+        }
     }
 
     fn viewer(role: Role) -> Viewer {

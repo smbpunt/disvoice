@@ -51,6 +51,7 @@ const MIGRATIONS: &[Migration] = &[
     },
     script(include_str!("../../migrations/0015_profile_parts.sql")),
     script(include_str!("../../migrations/0016_avatars.sql")),
+    script(include_str!("../../migrations/0017_conversations.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.

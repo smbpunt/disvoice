@@ -12,7 +12,8 @@ use disvoice_protocol::{ChannelId, CleanupCount, CleanupTarget, ErrorCode, Serve
 
 use super::plan::batch_size;
 use super::store::{self, CleanError, Job, Notice, Removed, Watcher};
-use crate::hub::{ChatEvent, Scope};
+use crate::chat::{self, About};
+use crate::hub::ChatEvent;
 use crate::net::{Context, internal};
 use crate::provisioning::BACKUP_DIR;
 use crate::rights::{self, ChannelPolicy};
@@ -110,25 +111,23 @@ async fn spread(context: &Context, removed: &Removed) {
 }
 
 async fn announce(context: &Context, channel: ChannelId, notice: &Notice) -> Result<(), ErrorCode> {
-    let sent = match notice {
+    match notice {
         Notice::Edited(message) => {
             let message = message.as_ref().clone();
-            context.hub.broadcast_chat(ChatEvent::Edited, message).await
+            chat::broadcast_chat(context, ChatEvent::Edited, message).await
         }
         Notice::Deleted(id) => {
-            let scope = Scope::Message { channel, id: *id };
             let message = ServerMessage::MessageDeleted {
                 channel_id: channel,
                 message_id: *id,
             };
-            context.hub.broadcast(scope, message).await
+            chat::broadcast(context, channel, About::Message(*id), message).await
         }
         Notice::Reset => {
             let message = ServerMessage::HistoryReset {
                 channel_id: channel,
             };
-            context.hub.broadcast(Scope::Chat(channel), message).await
+            chat::broadcast(context, channel, About::Place, message).await
         }
-    };
-    sent.map_err(internal)
+    }
 }

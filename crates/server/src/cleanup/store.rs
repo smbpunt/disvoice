@@ -17,7 +17,9 @@ use disvoice_protocol::{
 };
 
 use super::plan::{self, Candidate, Page, Reach, Selection, backs_up, reach};
-use crate::chat::{AttachmentWriter, ChannelLookup, MessageReader, MessageWriter, ReadStateStore};
+use crate::chat::{
+    AttachmentWriter, ChannelLookup, ChatPlace, MessageReader, MessageWriter, ReadStateStore,
+};
 use crate::files::FileReader;
 use crate::provisioning::{Atomic, BackupError, Snapshot, back_up};
 use crate::rights::HistoryFloor;
@@ -71,7 +73,14 @@ pub(crate) enum CleanError {
     Store(#[from] StoreError),
 }
 
-/// Checks that the channel or the file of `target` exists.
+/// Is `id` a channel of the layout? A conversation is not one: only its
+/// participants reach it, an admin neither (F330).
+fn is_channel<S: ChannelLookup>(store: &S, id: ChannelId) -> Result<bool, StoreError> {
+    Ok(matches!(store.chat_place(id)?, Some(ChatPlace::Channel(_))))
+}
+
+/// Checks that the channel or the file of `target` exists, in a channel of
+/// the layout: a conversation or one of its files is unknown here (F330).
 pub(crate) fn check_target<S: ChannelLookup + FileReader>(
     store: &S,
     target: CleanupTarget,
@@ -79,10 +88,11 @@ pub(crate) fn check_target<S: ChannelLookup + FileReader>(
     let exists = match target {
         CleanupTarget::ChannelMessages { channel_id }
         | CleanupTarget::ChannelFiles { channel_id }
-        | CleanupTarget::Retention { channel_id, .. } => {
-            store.channel_policy(channel_id)?.is_some()
-        }
-        CleanupTarget::File { file_id } => store.stored_file(file_id)?.is_some(),
+        | CleanupTarget::Retention { channel_id, .. } => is_channel(store, channel_id)?,
+        CleanupTarget::File { file_id } => match store.stored_file(file_id)? {
+            Some(stored) => is_channel(store, stored.channel)?,
+            None => false,
+        },
         CleanupTarget::FilesOlderThan { .. } | CleanupTarget::DirectMessagesOlderThan { .. } => {
             true
         }

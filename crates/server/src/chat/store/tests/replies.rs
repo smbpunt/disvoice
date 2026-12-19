@@ -20,7 +20,7 @@ fn reply<S: Store>(
         created_at: Timestamp(2_000),
         reply_to: Some(target),
     };
-    send(store, author.viewer, &draft, &MessageFiles::Nothing)
+    send(store, author.viewer, &draft, &MessageFiles::Nothing).map(|posted| posted.message)
 }
 
 /// Available quoted message, as returned by the storage.

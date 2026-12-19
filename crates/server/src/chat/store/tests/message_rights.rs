@@ -49,7 +49,7 @@ fn a_guest_cannot_tell_messages_apart<S: Setup>(mut store: S) {
     let existing = answers(&mut store, guest, secret);
     assert_eq!(existing, vec![Err(ErrorCode::NotFound); 6]);
     assert_eq!(existing, answers(&mut store, guest, unknown));
-    let listed = pins(&store, guest.viewer, reserved, None).map(drop);
+    let listed = pins(&store, guest, reserved, None).map(drop);
     assert_eq!(listed.map_err(ErrorCode::from), Err(ErrorCode::Forbidden));
     assert!(store.reactions_of(secret).unwrap().is_empty());
     assert_eq!(store.pinned_count(reserved).unwrap(), 1);

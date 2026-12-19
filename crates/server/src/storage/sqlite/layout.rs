@@ -241,6 +241,7 @@ impl SqliteStore {
                     c.history, c.audience, c.share, c.formatting, c.files, c.keep_files,
                     c.keep_messages
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
+             WHERE c.place = 'layout'
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
         )?;
         let rows = statement.query_map([], |row| {

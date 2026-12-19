@@ -23,7 +23,8 @@ const DATABASE_FILE: &str = "disvoice.sqlite";
 /// files of migration 0009, the storage of migration 0010, the GIF
 /// library of migration 0011, the alert threshold of migration 0012, the
 /// author index of migration 0013, the mention spans of migration 0014,
-/// the profile parts of migration 0015 and the pictures of migration 0016)
+/// the profile parts of migration 0015, the pictures of migration 0016 and
+/// the conversations of migration 0017)
 /// and writes into it
 /// messages without going through the server, like a V1.5 database in
 /// use before T64.
@@ -31,7 +32,11 @@ fn downgrade_and_fill(data: &Path, author: i64, channel: i64, bodies: &[&str]) {
     let connection = Connection::open(data.join(DATABASE_FILE)).unwrap();
     connection
         .execute_batch(
-            "DROP TRIGGER users_after_avatar;
+            "DROP TABLE conversation_members;
+             DROP TABLE conversations;
+             DROP INDEX channels_in_layout;
+             ALTER TABLE channels DROP COLUMN place;
+             DROP TRIGGER users_after_avatar;
              DROP INDEX users_by_avatar_id;
              DROP INDEX users_by_avatar;
              ALTER TABLE users DROP COLUMN avatar_size;

@@ -11,6 +11,9 @@ use super::attachments::{
     AttachmentWriter, MessageChange, MessageFiles, attach_files, check_change, check_files,
 };
 use super::mentions::{Mentionable, Resolution, resolve};
+use super::place::{
+    ChannelLookup, ConversationActivity, require_message, require_policy, require_readable,
+};
 use super::replies::require_target;
 use super::rules::advance_read;
 use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
@@ -18,16 +21,11 @@ use crate::gifs::GifIntake;
 use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
 use crate::rights::{
-    self, Action, ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, authorize_on_message,
+    self, Action, ChannelPolicy, Denied, HistoryFloor, Place, Viewer, authorize, authorize_in,
+    authorize_on_message,
 };
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
-
-/// Channel policy.
-pub(crate) trait ChannelLookup {
-    /// History and access of the channel; `None` if it does not exist.
-    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError>;
-}
 
 /// Reading of messages, with the current nickname of their author. The message
 /// quoted by a reply (`ChatMessage.reply`) is returned as it is:
@@ -176,74 +174,67 @@ pub(crate) struct Requester {
     pub(crate) viewer: Viewer,
 }
 
-pub(super) fn require_policy<S: ChannelLookup>(
-    store: &S,
-    channel: ChannelId,
-) -> Result<ChannelPolicy, ChatError> {
-    store.channel_policy(channel)?.ok_or(ChatError::NotFound)
-}
-
-fn require_message<S: MessageReader>(store: &S, id: MessageId) -> Result<ChatMessage, ChatError> {
-    store.message(id)?.ok_or(ChatError::NotFound)
-}
-
-/// Message that `viewer` can read (F55, F74, F110); `NotFound` otherwise,
-/// like an unknown identifier (see `rights::can_read_message`).
-pub(super) fn require_readable<S>(
-    store: &S,
-    viewer: Viewer,
-    id: MessageId,
-) -> Result<ChatMessage, ChatError>
-where
-    S: ChannelLookup + MessageReader,
-{
-    let message = require_message(store, id)?;
-    let policy = require_policy(store, message.channel_id)?;
-    if rights::can_read_message(viewer, policy, id) {
-        Ok(message)
-    } else {
-        Err(ChatError::NotFound)
-    }
-}
-
-/// Mentions of `body`, message `id` of a channel set by `policy`, written
-/// by `author` of role `role`: only those who can read it are
-/// kept (F112, F114, F116); and the spans of its `@nickname` (F281).
-fn mentions_of<S: MentionDirectory>(
+/// Mentions of `body`, message `id` of place `channel` set by `policy`,
+/// written by `author` of role `role`: only those who can read it are
+/// kept (F112, F114, F116), the participants of a conversation only, where
+/// nobody mentions everyone (F316); and the spans of its `@nickname` (F281).
+fn mentions_of<S: MentionDirectory + ChannelLookup>(
     store: &S,
     (author, role): (UserId, Role),
     body: Option<&MessageBody>,
-    policy: ChannelPolicy,
+    (channel, policy): (ChannelId, ChannelPolicy),
     id: MessageId,
 ) -> Result<Resolution, StoreError> {
     let Some(body) = body.filter(|body| body.as_str().contains('@')) else {
         return Ok(Resolution::none());
     };
     let profiles = store.mention_profiles()?;
+    let seats = match policy.place {
+        Place::Layout => Vec::new(),
+        Place::Conversation(_) => store.seats(channel)?,
+    };
     let known: Vec<Mentionable<'_>> = profiles
         .iter()
         .map(|profile| Mentionable {
             user_id: profile.user_id,
             nickname: &profile.nickname,
-            can_read: rights::can_read_message(profile.viewer, policy, id),
+            can_read: rights::direct::can_read_in(
+                policy,
+                &seats,
+                (profile.user_id, profile.viewer),
+                id,
+            ),
         })
         .collect();
-    let everyone = rights::is_allowed(role, Action::MentionEveryone);
+    let everyone = authorize_in(role, policy, Action::MentionEveryone).is_ok();
     Ok(resolve(body.as_str(), author, everyone, &known))
+}
+
+/// A stored message, and the participants of its conversation for whom
+/// it made the conversation appear again (F322, F325).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Posted {
+    /// Message as stored.
+    pub(crate) message: ChatMessage,
+    /// Participants whose list shows the conversation again.
+    pub(crate) revealed: Vec<UserId>,
 }
 
 /// Stores a message (F30, F31), its target if it replies to a message
 /// (F211), its files (F233, F250), the GIFs they bring into the library
 /// (F249) and its mentions, in one transaction, and returns it as it is
-/// stored (quoted message included, to be filtered for each reader).
+/// stored (quoted message included, to be filtered for each reader). In a
+/// conversation, its activity moves and it shows again for every
+/// participant (F325).
 pub(crate) fn send<S>(
     store: &mut S,
     viewer: Viewer,
     draft: &MessageDraft,
     files: &MessageFiles,
-) -> Result<ChatMessage, ChatError>
+) -> Result<Posted, ChatError>
 where
     S: ChannelLookup
+        + ConversationActivity
         + MessageReader
         + MessageWriter
         + MentionDirectory
@@ -255,23 +246,33 @@ where
         + GifIntake
         + Atomic,
 {
-    let policy = require_policy(store, draft.channel_id)?;
+    let requester = Requester {
+        user_id: draft.author_id,
+        viewer,
+    };
+    let policy = require_policy(store, draft.author_id, draft.channel_id)?;
     authorize(
         viewer.role,
         rights::chat_action(viewer, draft.channel_id, policy),
     )?;
     if let Some(target) = draft.reply_to {
-        require_target(store, viewer, draft.channel_id, target)?;
+        require_target(store, requester, draft.channel_id, target)?;
     }
     let author = (draft.author_id, viewer.role);
+    let place = (draft.channel_id, policy);
     store.atomically(|store| {
         let sender = (draft.author_id, viewer);
-        let gifs = check_files(store, sender, (draft.channel_id, policy), files)?;
+        let gifs = check_files(store, sender, place, files)?;
         let id = store.insert_message(draft)?;
         attach_files(store, (id, policy), files, &gifs)?;
-        let mentions = mentions_of(store, author, draft.body.as_ref(), policy, id)?;
+        let mentions = mentions_of(store, author, draft.body.as_ref(), place, id)?;
         store.set_mentions(id, &mentions)?;
-        require_message(store, id)
+        let revealed = match policy.place {
+            Place::Layout => Vec::new(),
+            Place::Conversation(_) => store.record_message(draft.channel_id, draft.created_at)?,
+        };
+        let message = require_message(store, id)?;
+        Ok(Posted { message, revealed })
     })
 }
 
@@ -288,28 +289,25 @@ pub(crate) fn edit<S>(
 where
     S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + AttachmentWriter + Atomic,
 {
-    let message = require_readable(store, requester.viewer, id)?;
-    authorize_on_message(
-        requester.viewer.role,
-        requester.user_id,
-        message.author_id,
-        Action::EditMessage,
-    )?;
-    check_change(&message, change)?;
-    let policy = require_policy(store, message.channel_id)?;
+    let (message, policy) = require_readable(store, requester, id)?;
+    let caller = (requester.viewer.role, requester.user_id);
+    authorize_on_message(caller, policy, message.author_id, Action::EditMessage)?;
     let author = (requester.user_id, requester.viewer.role);
+    check_change(&message, change)?;
     let body = change.body.as_ref();
+    let place = (message.channel_id, policy);
     store.atomically(|store| {
         store.update_message(id, body, now)?;
         store.detach(id, &change.remove)?;
-        let mentions = mentions_of(store, author, body, policy, id)?;
+        let mentions = mentions_of(store, author, body, place, id)?;
         store.set_mentions(id, &mentions)?;
         require_message(store, id)
     })
 }
 
-/// Deletes a message: their own, or any for an admin (F33,
-/// F34). Returns the channel of the message.
+/// Deletes a message: their own, or any for an admin in a channel (F33,
+/// F34); one's own only in a conversation (F326). Returns the channel of the
+/// message.
 pub(crate) fn delete<S>(
     store: &mut S,
     requester: Requester,
@@ -318,13 +316,9 @@ pub(crate) fn delete<S>(
 where
     S: ChannelLookup + MessageReader + MessageWriter,
 {
-    let message = require_readable(store, requester.viewer, id)?;
-    authorize_on_message(
-        requester.viewer.role,
-        requester.user_id,
-        message.author_id,
-        Action::DeleteMessage,
-    )?;
+    let (message, policy) = require_readable(store, requester, id)?;
+    let caller = (requester.viewer.role, requester.user_id);
+    authorize_on_message(caller, policy, message.author_id, Action::DeleteMessage)?;
     store.delete_message(id)?;
     let holding = match message.content.attachments().is_empty() {
         true => Holding::Nothing,
@@ -354,10 +348,10 @@ pub(crate) fn mark_read<S>(
 where
     S: ChannelLookup + MessageReader + ReadStateStore,
 {
-    let policy = require_policy(store, channel)?;
+    let policy = require_policy(store, requester.user_id, channel)?;
     let viewer = requester.viewer;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
-    let found = require_readable(store, viewer, message)?;
+    let (found, _) = require_readable(store, requester, message)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);
     }

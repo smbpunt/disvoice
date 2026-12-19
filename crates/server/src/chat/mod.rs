@@ -1,16 +1,18 @@
-//! Channel chat (F30–F35, F53–F56): sending, editing, deleting,
-//! history, unread counts, mentions (F112, F114–F116, F198), replies (F211 to
-//! F215), reactions (F206 to F210, `reactions`), pinned messages (F217
-//! to F219, `pins`) and search (F220 to F224, `search`). Events
-//! are broadcast, author included, only to the sessions that can read the
-//! message (scope `Scope::Message`), each with the variant of the quoted
-//! message chosen for it.
+//! Chat of the channels and of the conversations (F30–F35, F53–F56, F316):
+//! sending, editing, deleting, history, unread counts, mentions (F112,
+//! F114–F116, F198), replies (F211 to F215), reactions (F206 to F210,
+//! `reactions`), pinned messages (F217 to F219, `pins`) and search (F220 to
+//! F224, `search`). Events are broadcast, author included, only to the
+//! sessions that can read the message (`audience`), each with the variant of
+//! the quoted message chosen for it.
 
 mod attachments;
+mod audience;
 mod history;
 mod mentions;
 mod page;
 pub(crate) mod pins;
+pub(crate) mod place;
 pub(crate) mod reactions;
 mod replies;
 mod rules;
@@ -26,23 +28,26 @@ pub(crate) use attachments::{
     AttachmentWriter, Contents, MessageChange, MessageFiles, StoredGif, Uploads, searchable_text,
 };
 pub(crate) use mentions::{Mentionable, Resolution, SpanPlace, resolve};
+pub(crate) use page::{Keep, fit};
 pub(crate) use pins::{PinReader, PinWriter};
+pub(crate) use place::{ChannelLookup, ChatPlace, ConversationActivity, policy_for};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]
 pub(crate) use replies::{Notice, notice};
 #[cfg(test)]
 pub(crate) use rules::is_unread;
+pub(crate) use rules::page as split_page;
 pub(crate) use search::SearchReader;
 pub(crate) use store::{
-    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    ReadStateStore,
+    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
 };
 
-use crate::hub::{ChatEvent, OnlineSession, Scope};
+use crate::hub::{ChatEvent, OnlineSession};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{HistoryFloor, Viewer};
 use crate::storage::SqliteStore;
+pub(crate) use audience::{About, broadcast, broadcast_chat};
 use store::{ChatError, Requester};
 
 impl From<ChatError> for ErrorCode {
@@ -76,35 +81,6 @@ where
         .map_err(ErrorCode::from)
 }
 
-/// Broadcasts a created or edited message to those who can read it (F35,
-/// F213).
-async fn broadcast_chat(
-    context: &Context,
-    event: ChatEvent,
-    message: disvoice_protocol::ChatMessage,
-) -> Result<(), ErrorCode> {
-    context
-        .hub
-        .broadcast_chat(event, message)
-        .await
-        .map_err(internal)
-}
-
-/// Broadcasts an event of message `id` to those who can read it.
-async fn broadcast(
-    context: &Context,
-    channel: ChannelId,
-    id: MessageId,
-    message: ServerMessage,
-) -> Result<(), ErrorCode> {
-    let scope = Scope::Message { channel, id };
-    context
-        .hub
-        .broadcast(scope, message)
-        .await
-        .map_err(internal)
-}
-
 /// Broadcasts the event `event` of message `id` to those who can
 /// read it, if the request changed something: `changed` then carries the
 /// channel of the message; `None` (request without effect), nothing is broadcast.
@@ -115,7 +91,7 @@ async fn broadcast_if_changed(
     event: impl FnOnce(ChannelId) -> ServerMessage,
 ) -> Result<(), ErrorCode> {
     match changed {
-        Some(channel) => broadcast(context, channel, id, event(channel)).await,
+        Some(channel) => broadcast(context, channel, About::Message(id), event(channel)).await,
         None => Ok(()),
     }
 }
@@ -220,8 +196,17 @@ async fn post(
         reply_to,
     };
     let viewer = viewer_of(context, caller).await?;
-    let message = run(context, move |db| store::send(db, viewer, &draft, &files)).await?;
-    broadcast_chat(context, ChatEvent::Created, message).await
+    let posted = run(context, move |db| store::send(db, viewer, &draft, &files)).await?;
+    // The conversation appears before the message that makes it appear
+    // (F322, F325).
+    // The message is stored: a failed announce costs the message neither to
+    // its author nor to the others.
+    for user in posted.revealed {
+        if let Err(error) = crate::direct::announce_opened(context, user, channel_id).await {
+            tracing::warn!("conversation not announced to user {user}: {error:?}");
+        }
+    }
+    broadcast_chat(context, ChatEvent::Created, posted.message).await
 }
 
 /// `edit_message`: edits their message, removes the files asked, recomputes
@@ -268,7 +253,7 @@ pub(crate) async fn delete(
         channel_id,
         message_id,
     };
-    broadcast(context, channel_id, message_id, message).await
+    broadcast(context, channel_id, About::Message(message_id), message).await
 }
 
 /// `fetch_history`: sends the page (`history`) around the anchor to the

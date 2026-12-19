@@ -4,6 +4,7 @@
 //! The sessions talk to it by messages, without shared state.
 
 mod chat;
+mod conversation;
 mod files;
 mod presence;
 mod profile;
@@ -18,6 +19,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::config::MaxUsers;
 use crate::server_info::Layout;
 pub(crate) use chat::ChatEvent;
+pub(crate) use conversation::{Delivery, Reader};
 use roster::GuestChange;
 use roster::Roster;
 pub(crate) use roster::{
@@ -78,6 +80,10 @@ enum Command {
     BroadcastChat {
         event: ChatEvent,
         message: ChatMessage,
+    },
+    Deliver {
+        readers: Vec<Reader>,
+        delivery: Delivery,
     },
     Layout(Layout, LayoutRevision),
     SendTo {
@@ -198,6 +204,16 @@ impl HubHandle {
         self.send(Command::BroadcastChat { event, message }).await
     }
 
+    /// Sends an event of a conversation to these readers, those connected
+    /// (F316, F325).
+    pub(crate) async fn deliver(
+        &self,
+        readers: Vec<Reader>,
+        delivery: Delivery,
+    ) -> Result<(), HubClosed> {
+        self.send(Command::Deliver { readers, delivery }).await
+    }
+
     /// New layout: each session receives `layout_changed` with
     /// the channels it sees, and the following broadcasts follow the
     /// new channel policy. Ignored if a more
@@ -292,6 +308,7 @@ fn handle(roster: &mut Roster, command: Command) {
         }
         Command::Broadcast { scope, message } => roster.broadcast_to(scope, &message),
         Command::BroadcastChat { event, message } => roster.broadcast_chat(event, &message),
+        Command::Deliver { readers, delivery } => roster.deliver_to(&readers, &delivery),
         Command::Layout(layout, revision) => roster.publish_layout(&layout, revision),
         Command::SendTo { user_id, message } => roster.send_to(user_id, message),
         Command::Sessions { reply } => {

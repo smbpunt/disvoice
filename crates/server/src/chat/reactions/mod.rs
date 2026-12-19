@@ -13,7 +13,7 @@ pub(crate) use store::{ReactionReader, ReactionWriter};
 pub(crate) use summary::{Reaction, summary};
 
 use super::store::{ChatError, Requester};
-use super::{broadcast, broadcast_if_changed, current_requester, run, send_to_caller};
+use super::{About, broadcast, broadcast_if_changed, current_requester, run, send_to_caller};
 use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::storage::SqliteStore;
@@ -48,7 +48,13 @@ async fn change(
         change: changed.change,
         count: changed.count,
     };
-    broadcast(context, changed.channel, message_id, message).await
+    broadcast(
+        context,
+        changed.channel,
+        About::Message(message_id),
+        message,
+    )
+    .await
 }
 
 /// `add_reaction`: adds their reaction (F207, F209).

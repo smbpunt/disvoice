@@ -41,6 +41,7 @@ pub(crate) async fn snapshot_for(
         .map_err(internal)?;
     let voice = context.voice.snapshot().await.map_err(internal)?;
     let unread = crate::chat::unread_for(context, user, viewer.history_floor).await?;
+    let conversation_unread = crate::direct::unread_for(context, user).await?;
     let view = ServerView {
         settings,
         layout,
@@ -48,6 +49,7 @@ pub(crate) async fn snapshot_for(
         voice_states: voice.states,
         shares: voice.shares,
         unread,
+        conversation_unread,
         alert: crate::files::current_alert(context),
         member_count,
     };

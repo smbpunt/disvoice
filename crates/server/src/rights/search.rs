@@ -4,7 +4,10 @@
 
 use disvoice_protocol::{ChannelId, ChannelInfo, HistoryMode, MessageId};
 
-use super::{ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, can_read_chat, chat_action};
+use super::{
+    ChannelPolicy, Denied, HistoryFloor, Viewer, authorize, can_read_chat, chat_action,
+    readable_floor,
+};
 
 /// Messages a search can return: all those of `full` channels, and
 /// those of `since_join` channels after the `floor` (F54).
@@ -19,12 +22,16 @@ pub(crate) struct Searchable {
 }
 
 impl Searchable {
-    /// Channels readable by `viewer`, sorted according to their history.
-    fn of(viewer: Viewer, channels: impl IntoIterator<Item = (ChannelId, ChannelPolicy)>) -> Self {
+    /// Readable channels, sorted according to their history; `floor`
+    /// applies to those in "since arrival".
+    fn of(
+        floor: HistoryFloor,
+        channels: impl IntoIterator<Item = (ChannelId, ChannelPolicy)>,
+    ) -> Self {
         let mut searchable = Self {
             full: Vec::new(),
             since_join: Vec::new(),
-            floor: viewer.history_floor,
+            floor,
         };
         for (channel, policy) in channels {
             match policy.history {
@@ -58,13 +65,15 @@ impl Searchable {
 /// Search in a channel ("This channel"): same rights as the history
 /// (`fetch_history`). A reserved channel is refused to a member as
 /// nonexistent (`not_found`), to the guest of its voice with `forbidden` (F110).
+/// In a conversation, the floor is that of the participant (F220, F320).
 pub(crate) fn search_in_channel(
     viewer: Viewer,
     channel: ChannelId,
     policy: ChannelPolicy,
 ) -> Result<Searchable, Denied> {
     authorize(viewer.role, chat_action(viewer, channel, policy))?;
-    Ok(Searchable::of(viewer, [(channel, policy)]))
+    let floor = readable_floor(viewer, policy).unwrap_or(viewer.history_floor);
+    Ok(Searchable::of(floor, [(channel, policy)]))
 }
 
 /// Search in the whole server: the channels whose chat `viewer` reads,
@@ -74,7 +83,7 @@ pub(crate) fn search_on_server(viewer: Viewer, channels: &[ChannelInfo]) -> Sear
         .iter()
         .map(|channel| (channel.id, ChannelPolicy::of(channel)))
         .filter(|(_, policy)| can_read_chat(viewer, *policy));
-    Searchable::of(viewer, readable)
+    Searchable::of(viewer.history_floor, readable)
 }
 
 #[cfg(test)]

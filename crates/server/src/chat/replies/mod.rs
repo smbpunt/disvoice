@@ -8,23 +8,23 @@
 
 use disvoice_protocol::{ChannelId, MessageId};
 
-use super::store::{ChannelLookup, ChatError, MessageReader, require_readable};
-use crate::rights::Viewer;
+use super::place::{ChannelLookup, require_readable};
+use super::store::{ChatError, MessageReader, Requester};
 
-/// Checks that `viewer` can reply to message `target` from `channel`:
+/// Checks that `requester` can reply to message `target` from `channel`:
 /// it must exist, be in this channel and be readable by the author of the
 /// reply (F55, F74). Otherwise `NotFound` (other channel, deleted, under their
 /// floor). Replying to one's own message is allowed.
 pub(crate) fn require_target<S>(
     store: &S,
-    viewer: Viewer,
+    requester: Requester,
     channel: ChannelId,
     target: MessageId,
 ) -> Result<(), ChatError>
 where
     S: ChannelLookup + MessageReader,
 {
-    let quoted = require_readable(store, viewer, target)?;
+    let (quoted, _) = require_readable(store, requester, target)?;
     if quoted.channel_id == channel {
         Ok(())
     } else {

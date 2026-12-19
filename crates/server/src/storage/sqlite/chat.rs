@@ -11,13 +11,12 @@ use disvoice_protocol::{
 };
 use rusqlite::{OptionalExtension, Row, params};
 
-use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
 use crate::chat::{
-    ChannelLookup, MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter,
-    ReadStateStore, Resolution,
+    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
+    Resolution,
 };
-use crate::rights::{ChannelPolicy, HistoryFloor, Viewer};
+use crate::rights::{HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
 /// Columns of a message with the current nickname of its author, its
@@ -153,27 +152,6 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
             PinState::Unpinned
         },
     })
-}
-
-impl ChannelLookup for SqliteStore {
-    fn channel_policy(&self, id: ChannelId) -> Result<Option<ChannelPolicy>, StoreError> {
-        let found: Option<(String, String)> = self
-            .connection
-            .query_row(
-                "SELECT audience, history FROM channels WHERE id = ?1",
-                [id_to_sql(id)?],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-        found
-            .map(|(audience, history)| {
-                Ok(ChannelPolicy {
-                    audience: audience_from_sql(&audience)?,
-                    history: history_from_sql(&history)?,
-                })
-            })
-            .transpose()
-    }
 }
 
 impl MessageReader for SqliteStore {
@@ -349,7 +327,9 @@ impl ReadStateStore for SqliteStore {
     /// them, those that mention them by `@nickname`, apart from those that
     /// mention everyone (F152), and apart again from those that
     /// reply to an existing message of the user without mentioning them
-    /// (F215), like `chat::notice`.
+    /// (F215), like `chat::notice`. Led by the channels of the layout
+    /// (index `channels_in_layout`): the messages of the conversations are
+    /// never read (T117).
     fn unread_counts(
         &self,
         user: UserId,
@@ -365,10 +345,11 @@ impl ReadStateStore for SqliteStore {
                         AND EXISTS (SELECT 1 FROM messages q
                         WHERE q.id = m.reply_to AND q.channel_id = m.channel_id
                         AND q.author_id = ?1))
-             FROM messages m
-             LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = m.channel_id
-             WHERE m.author_id != ?1 AND m.id > ?2
-               AND m.id > COALESCE(r.last_read_message_id, 0)
+             FROM channels c
+             LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = c.id
+             JOIN messages m ON m.channel_id = c.id
+                            AND m.id > MAX(?2, COALESCE(r.last_read_message_id, 0))
+             WHERE c.place = 'layout' AND m.author_id != ?1
              GROUP BY m.channel_id ORDER BY m.channel_id",
         )?;
         let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {

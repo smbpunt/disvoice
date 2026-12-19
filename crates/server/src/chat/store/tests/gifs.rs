@@ -80,7 +80,7 @@ fn send_gif<S: Store>(
         name: FileName::new("chat.gif").unwrap(),
         entry: entry.clone(),
     };
-    send(store, author.viewer, &draft, &MessageFiles::Gif(gif))
+    send(store, author.viewer, &draft, &MessageFiles::Gif(gif)).map(|posted| posted.message)
 }
 
 /// The identifier of the only GIF of the library.

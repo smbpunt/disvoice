@@ -9,7 +9,7 @@ use crate::chat::pins::store::{PinsPage, pin, pins, unpin};
 use disvoice_protocol::ErrorCode;
 
 fn list<S: Store>(store: &S, viewer: Viewer, channel: ChannelId) -> PinsPage {
-    pins(store, viewer, channel, None).unwrap()
+    pins(store, reading(viewer), channel, None).unwrap()
 }
 
 fn ids(page: &PinsPage) -> Vec<MessageId> {
@@ -114,6 +114,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
         &MessageFiles::Nothing,
     )
     .unwrap()
+    .message
     .id;
     for id in [old, answer] {
         pin(&mut store, admin(bob), id).unwrap();
@@ -132,7 +133,7 @@ fn the_list_follows_the_floor<S: Setup>(mut store: S) {
         HistoryMode::Full,
         ChannelAudience::Admins,
     );
-    let hidden = pins(&store, member(alice).viewer, reserved, None).map(|_| ());
+    let hidden = pins(&store, member(alice), reserved, None).map(|_| ());
     assert_eq!(hidden.map_err(ErrorCode::from), Err(ErrorCode::NotFound));
 }
 
@@ -163,7 +164,7 @@ fn the_list_is_paged_in_bytes<S: Setup>(mut store: S) {
     let mut page = first;
     while page.state == HistoryState::More {
         let oldest = page.messages.last().map(|message| message.id);
-        page = pins(&store, reader, channel, oldest).unwrap();
+        page = pins(&store, reading(reader), channel, oldest).unwrap();
         all.extend(ids(&page));
     }
     all.reverse();

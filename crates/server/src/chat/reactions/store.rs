@@ -7,9 +7,10 @@ use disvoice_protocol::{
 };
 
 use super::summary::{self, Reaction};
-use crate::chat::store::{ChannelLookup, ChatError, MessageReader, Requester, require_readable};
+use crate::chat::place::{ChannelLookup, require_readable};
+use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
-use crate::rights::{Action, authorize};
+use crate::rights::{Action, authorize_in};
 use crate::storage::StoreError;
 
 /// Reading of reactions.
@@ -68,7 +69,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester.viewer, id)?.channel_id;
+        let channel = require_readable(store, requester, id)?.0.channel_id;
         let present = store.reactions_of(id)?;
         let reaction = Reaction {
             emoji,
@@ -96,7 +97,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester.viewer, id)?.channel_id;
+        let channel = require_readable(store, requester, id)?.0.channel_id;
         let reaction = Reaction {
             emoji,
             user_id: requester.user_id,
@@ -123,7 +124,8 @@ fn changed<S: ReactionReader>(
     }))
 }
 
-/// Removes `emoji` from the message for everyone (F210), reserved to admins. Returns the
+/// Removes `emoji` from the message for everyone (F210), reserved to admins,
+/// refused to everyone in a conversation (F316). Returns the
 /// channel of the message, or `None` if nobody had put it.
 pub(crate) fn clear<S>(
     store: &mut S,
@@ -135,8 +137,9 @@ where
     S: ChannelLookup + MessageReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester.viewer, id)?.channel_id;
-        authorize(requester.viewer.role, Action::ClearReaction)?;
+        let (message, policy) = require_readable(store, requester, id)?;
+        authorize_in(requester.viewer.role, policy, Action::ClearReaction)?;
+        let channel = message.channel_id;
         Ok(store.clear_reaction(id, emoji)?.then_some(channel))
     })
 }
@@ -152,7 +155,7 @@ pub(crate) fn reactors<S>(
 where
     S: ChannelLookup + MessageReader + ReactionReader,
 {
-    require_readable(store, requester.viewer, id)?;
+    require_readable(store, requester, id)?;
     let users = store.reactors(id, emoji, MAX_REACTORS)?;
     let total = summary::count(&store.reactions_of(id)?, emoji);
     Ok((users, total))

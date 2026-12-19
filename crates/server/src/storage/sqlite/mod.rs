@@ -2,12 +2,14 @@
 
 mod avatars;
 mod chat;
+mod conversations;
 mod files;
 mod gifs;
 mod layout;
 mod layout_edit;
 mod moderation;
 mod pins;
+mod places;
 pub(super) mod profile;
 mod profile_parts;
 mod provisioning;
