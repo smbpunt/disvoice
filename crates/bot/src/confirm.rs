@@ -117,8 +117,8 @@ impl Proposal {
     /// A cleanup put on hold. Emptying a channel removes whatever it holds
     /// at the confirmation: messages written after the plan (in the bot's
     /// own channel, the code and its confirmation) do not make it stale,
-    /// and the result tells what really left. A file cleanup is done only
-    /// if its count did not change.
+    /// and the result tells what really left. A file cleanup, or a purge
+    /// of the direct messages, is done only if its count did not change.
     pub fn cleanup(target: CleanupAction, planned: CleanupCount) -> Self {
         match target {
             CleanupAction::ChannelMessages { .. } => Proposal::Call(ToolCall::ApplyCleanup {
@@ -128,8 +128,9 @@ impl Proposal {
             CleanupAction::ChannelFiles { .. }
             | CleanupAction::FilesOlderThan { .. }
             | CleanupAction::File { .. }
-            // Provisional (T119): never proposed before T131.
-            | CleanupAction::DirectMessagesOlderThan { .. } => Proposal::Cleanup { target, planned },
+            | CleanupAction::DirectMessagesOlderThan { .. } => {
+                Proposal::Cleanup { target, planned }
+            }
         }
     }
 }

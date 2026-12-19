@@ -26,6 +26,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Fichiers et images dans le chat : 5 par message, 10 Mo chacun par défaut ; images en miniature, visionneuse, métadonnées (EXIF, GPS) retirées avant l'envoi ; fichiers transmis sur le port du serveur, lisibles seulement par ceux qui lisent le message.
 - Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ou déposés dans le dossier `data/gifs/` ; onglet « GIF » du sélecteur d'emojis. Aucun site extérieur n'est contacté.
 - Stockage vu et nettoyé par les admins (par canal, plus gros fichiers), rétention automatique par canal, quotas (taille d'un fichier, total, par membre) et alerte à un seuil réglable (80 % par défaut).
+- Messages privés à deux et en groupe, désactivables par le serveur, avec une rétention à part. Les messages privés ne sont pas chiffrés de bout en bout : la personne qui héberge le serveur peut les lire sur son disque.
 - Profil par serveur : pseudo changeable à tout moment (les anciens messages et mentions suivent), photo, accroche courte, 5 liens vers des sites connus (GitHub, Twitch, YouTube…), statut (En ligne, Absent, Ne pas déranger, Invisible), absence automatique quand l'ordinateur ne sert plus ; fiche d'un membre ouverte d'un clic sur son nom ou son avatar, avec les actions d'admin.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
@@ -103,6 +104,7 @@ docker compose up -d --build
 - `files = "everyone" | "admins" | "nobody"` règle qui peut envoyer des fichiers dans un canal ; `keep_files` et `keep_messages` (`"forever"`, 7, 30, 90 ou 365 jours) règlent sa rétention. Raccourcir une rétention dans le fichier est une suppression : elle n'est appliquée que si le plan l'autorise.
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.
 - La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
+- La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
 ### Débit sortant pour le partage d'écran
@@ -215,7 +217,7 @@ Les deux programmes se connectent comme un client, avec leur propre identité, �
 
 ### MCP
 
-`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage (refusé sans `allow_deletions`).
+`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage, purge des anciens messages privés comprise (refusé sans `allow_deletions`). Aucun outil, ni la ligne de commande, n'ouvre, ne liste ni ne lit une conversation privée.
 
 ```bash
 cargo build --release -p disvoice-mcp
@@ -261,7 +263,8 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
-- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
+- `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
+- Hors périmètre : client web, client Linux, webcam, mosaïque de partages, notifications système, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
 

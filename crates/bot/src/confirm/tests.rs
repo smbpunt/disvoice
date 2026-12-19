@@ -67,9 +67,9 @@ fn count(messages: u64, files: u64, bytes: u64) -> CleanupCount {
 }
 
 /// Emptying a channel is not invalidated by later messages; a file
-/// cleanup keeps its count.
+/// cleanup and the purge of the direct messages (F371) keep their count.
 #[test]
-fn only_file_cleanups_are_checked_again() {
+fn only_file_cleanups_and_the_purge_are_checked_again() {
     let planned = count(3, 0, 0);
     let channel = CleanupAction::ChannelMessages {
         channel_id: Id::new(2).unwrap(),
@@ -88,6 +88,9 @@ fn only_file_cleanups_are_checked_again() {
         },
         CleanupAction::File {
             file_id: Id::new(9).unwrap(),
+        },
+        CleanupAction::DirectMessagesOlderThan {
+            days: disvoice_protocol::Days::new(7).unwrap(),
         },
     ];
     for target in files {

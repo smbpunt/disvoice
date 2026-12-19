@@ -6,10 +6,11 @@
 
 use std::path::Path;
 use std::process::{Output, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::PublicKey;
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
@@ -21,6 +22,15 @@ pub const BINARY: &str = env!("CARGO_BIN_EXE_disvoice-mcp");
 
 /// Server with one text channel; `admin` is an admin if given.
 pub async fn server(data: &TempDir, admin: Option<PublicKey>) -> RunningServer {
+    server_clocked(data, admin, None).await
+}
+
+/// Same, on `clock` when given.
+pub async fn server_clocked(
+    data: &TempDir,
+    admin: Option<PublicKey>,
+    clock: Option<Arc<ManualClock>>,
+) -> RunningServer {
     let admins = admin.map_or(String::new(), |key| format!("admins = [\"{key}\"]\n"));
     let config = Config::from_toml(&format!(
         "name = \"Test\"\nmax_users = 10\ndefault_bitrate_kbps = 64\n{admins}\
@@ -28,9 +38,11 @@ pub async fn server(data: &TempDir, admin: Option<PublicKey>) -> RunningServer {
          [network]\nbind_address = \"127.0.0.1\"\nwebsocket_port = 0\naudio_port = 0\n"
     ))
     .unwrap();
-    start(ServerOptions::new(config, data.path().to_path_buf()))
-        .await
-        .unwrap()
+    let mut options = ServerOptions::new(config, data.path().to_path_buf());
+    if let Some(clock) = clock {
+        options.clock = clock;
+    }
+    start(options).await.unwrap()
 }
 
 pub fn address(server: &RunningServer) -> String {

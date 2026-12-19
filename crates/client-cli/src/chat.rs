@@ -1,5 +1,9 @@
 //! `chat` subcommand: send, edit, delete, read history, mark as read and
-//! listen to messages in real time (F30–F35).
+//! listen to messages in real time (F30–F35). Sending, reading and
+//! listening name a channel of the layout, never a conversation (F371).
+//! Editing and deleting take a message identifier alone, as the protocol
+//! does: one of a conversation is not refused, but nothing of it is read
+//! or printed.
 
 use std::path::Path;
 
@@ -9,6 +13,7 @@ use disvoice_client_core::{Connection, ServerState, UtcDateTime};
 use disvoice_protocol::{ChannelId, ChatMessage, MessageBody, ServerMessage, Timestamp};
 
 use crate::ServerArgs;
+use crate::conversations::in_layout;
 use crate::online::{id, with_connection};
 
 #[derive(Debug, Subcommand)]
@@ -68,10 +73,21 @@ fn body(text: String) -> anyhow::Result<MessageBody> {
     MessageBody::new(text).context("invalid message (1 to 2000 characters, plain text)")
 }
 
+/// A channel of the layout given on the command line; a conversation is
+/// refused like an unknown channel.
+fn layout_channel(connection: &Connection, value: u64) -> anyhow::Result<ChannelId> {
+    let channel = id(value)?;
+    if !in_layout(&connection.welcome().server.channels, channel) {
+        bail!("unknown channel: {value}");
+    }
+    Ok(channel)
+}
+
 async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::Result<()> {
     match command {
         ChatCommand::Send { channel, text } => {
-            connection.send_message(id(channel)?, body(text)?).await?;
+            let channel = layout_channel(connection, channel)?;
+            connection.send_message(channel, body(text)?).await?;
         }
         ChatCommand::Edit { message, text } => {
             connection.edit_message(id(message)?, body(text)?).await?;
@@ -79,7 +95,8 @@ async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::R
         ChatCommand::Delete { message } => connection.delete_message(id(message)?).await?,
         ChatCommand::History { channel, before } => {
             let before = before.map(id).transpose()?;
-            let page = connection.fetch_history(id(channel)?, before).await?;
+            let channel = layout_channel(connection, channel)?;
+            let page = connection.fetch_history(channel, before).await?;
             // No rename received yet: the nicknames are those the server
             // joins when it reads the page, the current ones.
             let state = ServerState::from_welcome(connection.welcome());
@@ -93,19 +110,25 @@ async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::R
             return Ok(());
         }
         ChatCommand::Read { channel, message } => {
-            connection.mark_read(id(channel)?, id(message)?).await?;
+            let channel = layout_channel(connection, channel)?;
+            connection.mark_read(channel, id(message)?).await?;
         }
         ChatCommand::Listen { channel } => {
-            return listen(connection, channel.map(id).transpose()?).await;
+            let only = channel
+                .map(|value| layout_channel(connection, value))
+                .transpose()?;
+            return listen(connection, only).await;
         }
     }
     println!("Fait.");
     Ok(())
 }
 
-/// Prints chat events until Ctrl+C or close.
+/// Prints chat events of the layout until Ctrl+C or close.
 async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow::Result<()> {
-    let shown = |channel: ChannelId| only.is_none_or(|only| only == channel);
+    let shown = |state: &ServerState, channel: ChannelId| {
+        in_layout(state.channels(), channel) && only.is_none_or(|only| only == channel)
+    };
     // Follows the renames, for the authors and the mentions (F280, F281).
     let mut state = ServerState::from_welcome(connection.welcome());
     loop {
@@ -118,7 +141,7 @@ async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow:
         }
         state.apply(&message);
         if let Some((channel, line)) = chat_event(&message, &state)
-            && shown(channel)
+            && shown(&state, channel)
         {
             println!("{line}");
         }

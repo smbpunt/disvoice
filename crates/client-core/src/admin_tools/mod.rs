@@ -22,6 +22,10 @@ mod spec;
 mod storage;
 mod users;
 
+#[cfg(all(test, feature = "files"))]
+mod direct_leak_tests;
+#[cfg(test)]
+mod direct_tests;
 #[cfg(test)]
 mod fake;
 #[cfg(test)]

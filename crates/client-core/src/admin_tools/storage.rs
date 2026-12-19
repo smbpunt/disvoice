@@ -1,13 +1,14 @@
-//! Text returned to the LLM by the storage tools (F255, F256, F262): the
-//! view of the storage, what a cleanup would remove and what it removed.
-//! Pure functions; channel names and the time come from the caller. Names
-//! chosen by members are data: quoted, without invisible characters.
+//! Text returned to the LLM by the storage tools (F255, F256, F262, F371):
+//! the view of the storage, what a cleanup would remove and what it
+//! removed. Pure functions; channel names and the time come from the
+//! caller. Names chosen by members are data: quoted, without invisible
+//! characters. Of the direct messages, only totals are told (F330).
 
 use std::fmt::Write as _;
 
 use disvoice_protocol::{
-    ChannelId, ChannelName, CleanupAction, CleanupCount, QuotaBytes, StorageReport, StoredFile,
-    Timestamp,
+    ChannelId, ChannelName, CleanupAction, CleanupCount, DirectStorage, QuotaBytes, StorageReport,
+    StoredFile, Timestamp,
 };
 
 use super::quote::quoted;
@@ -48,7 +49,7 @@ pub(crate) fn storage(report: &StorageReport, names: Names<'_>, now: Timestamp) 
 }
 
 /// Sizes, free space and limits, line by line.
-fn totals(report: &StorageReport) -> [(&'static str, String); 7] {
+fn totals(report: &StorageReport) -> [(&'static str, String); 9] {
     let disk = if report.disk_total_bytes == 0 {
         "place inconnue sur ce système".to_owned()
     } else {
@@ -66,6 +67,11 @@ fn totals(report: &StorageReport) -> [(&'static str, String); 7] {
             size(report.files_bytes),
         ),
         ("banque de GIF", size(report.gif_library_bytes)),
+        (
+            "messages privés (totaux seulement)",
+            direct(report.direct_messages),
+        ),
+        ("photo du serveur", server_photo(report.server_photo_bytes)),
         ("disque du dossier de données", disk),
         (
             "taille maximale d'un fichier",
@@ -80,6 +86,25 @@ fn totals(report: &StorageReport) -> [(&'static str, String); 7] {
             quota(limits.member_quota_bytes, None),
         ),
     ]
+}
+
+/// The line « Messages privés » (F369): totals only.
+fn direct(storage: DirectStorage) -> String {
+    let conversations = plural(storage.conversations, "conversation", "conversations");
+    let count = CleanupCount {
+        messages: storage.messages,
+        files: storage.files,
+        bytes: storage.bytes,
+    };
+    format!("{conversations}, {}", count_text(count))
+}
+
+/// Whether the server has a picture, and its weight (F371).
+fn server_photo(bytes: u64) -> String {
+    match bytes {
+        0 => "aucune".to_owned(),
+        bytes => size(bytes),
+    }
 }
 
 /// What a cleanup would remove, for a human: no instruction for the LLM
@@ -136,9 +161,8 @@ pub(crate) fn target_text(
             "supprimer les fichiers de plus de {} sur tout le serveur",
             plural(days.get(), "jour", "jours")
         ),
-        // Provisional (T119): no tool asks for it before T131.
         CleanupAction::DirectMessagesOlderThan { days } => format!(
-            "supprimer les messages privés de plus de {} et leurs fichiers",
+            "supprimer les messages privés de plus de {} (épinglés épargnés) et leurs fichiers",
             plural(days.get(), "jour", "jours")
         ),
         CleanupAction::File { file_id } => match file.filter(|file| file.file_id == file_id) {

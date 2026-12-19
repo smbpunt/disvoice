@@ -125,11 +125,21 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     banque de GIF ne se gère pas par ces outils. [profile] active ou désactive \
     les parties du profil des membres (photos, links, taglines = true ou \
     false) ; désactiver une partie ne supprime rien et ne demande pas \
-    allow_deletions. Aucun outil ne modifie le profil d'un membre.";
+    allow_deletions. Aucun outil ne modifie le profil d'un membre. \
+    [direct_messages] règle les messages privés : enabled et groups (true ou \
+    false, les groupes seuls avec groups), keep (rétention de tous les \
+    messages privés : \"forever\", 7, 30, 90 ou 365 jours) ; server_photo \
+    (true ou false, à la racine, à côté de name) active ou désactive la photo \
+    du serveur. Désactiver les messages privés, les groupes ou la photo ne \
+    supprime rien. Aucune conversation n'apparaît dans ce TOML, et aucun \
+    outil n'ouvre, ne liste ni ne lit une conversation privée.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \
-    raccourcie avec ce qu'elle retirerait tout de suite), sans rien modifier. \
+    raccourcie avec ce qu'elle retirerait tout de suite, celle des canaux \
+    comme keep de [direct_messages]), sans rien modifier. Activer ou \
+    désactiver [direct_messages] (enabled, groups) ou server_photo est une \
+    modification, jamais une suppression. \
     Le TOML est la configuration complète voulue : un canal ou une catégorie \
     absent est supprimé. Refusé si la configuration a changé depuis la \
     révision lue.";
@@ -157,21 +167,29 @@ const UNBAN: &str = "Lève le bannissement d'une identité, désignée par sa cl
     (champ public_key d'un bloc [[bans]] de read_config).";
 
 const READ_STORAGE: &str = "Lit le stockage du serveur : taille de la base, des fichiers, de la banque \
-    de GIF, place libre sur le disque, taille maximale d'un fichier et quotas ; \
-    par canal, nombre de messages, de fichiers et leur poids (channel_id) ; les \
-    20 plus gros fichiers (file_id). Ne modifie rien.";
+    de GIF, messages privés (nombre de conversations, de messages, de fichiers \
+    et leur poids, rien d'autre ; leurs fichiers comptent aussi dans les \
+    fichiers), photo du serveur (aucune, ou son poids), place libre sur le \
+    disque, taille maximale d'un fichier et quotas ; par canal, nombre de \
+    messages, de fichiers et leur poids (channel_id) ; les 20 plus gros \
+    fichiers (file_id). Aucune conversation privée n'est dans la liste par \
+    canal ni dans les plus gros fichiers. Ne modifie rien.";
 
 const PLAN_CLEANUP: &str = "Dit ce qu'un nettoyage retirerait (messages, fichiers, octets), sans rien \
     supprimer : vider un canal (channel_messages, tous ses messages, épinglés \
     compris, et leurs fichiers), supprimer les fichiers d'un canal \
     (channel_files, les messages restent), les fichiers de plus de N jours sur \
-    tout le serveur (files_older_than) ou un fichier (file). À montrer à \
-    l'utilisateur avant apply_cleanup.";
+    tout le serveur (files_older_than), un fichier (file) ou les messages \
+    privés de plus de N jours, épinglés épargnés, et leurs fichiers \
+    (direct_messages_older_than ; seuls leur nombre et leur poids sont \
+    donnés). Les autres nettoyages ne touchent à aucune conversation privée. \
+    À montrer à l'utilisateur avant apply_cleanup.";
 
 const APPLY_CLEANUP: &str = "Fait un nettoyage (mêmes arguments que plan_cleanup) et dit ce qui est \
     réellement parti. Refusé sauf avec allow_deletions à true : ne le mettre \
     qu'après avoir montré le plan (plan_cleanup) à l'utilisateur et obtenu son \
-    accord. Vider un canal sauvegarde d'abord la base du serveur.";
+    accord. Vider un canal sauvegarde d'abord la base du serveur ; purger les \
+    messages privés, non.";
 
 /// Description of a tool, to declare to the LLM.
 #[derive(Debug, Clone, PartialEq)]
@@ -239,7 +257,8 @@ mod tests {
                 "channel_messages",
                 "channel_files",
                 "files_older_than",
-                "file"
+                "file",
+                "direct_messages_older_than"
             ]
         );
         assert!(
@@ -292,6 +311,43 @@ mod tests {
                 .spec()
                 .description
                 .contains("rétention")
+        );
+    }
+
+    /// F371: the configuration tools name `[direct_messages]` and
+    /// `server_photo`, and say that no conversation is in the TOML; the
+    /// storage tools name the purge of the direct messages.
+    #[test]
+    fn tools_describe_the_direct_messages_without_reading_them() {
+        for tool in [ToolName::ReadConfig, ToolName::PlanConfig] {
+            let description = tool.spec().description;
+            for key in ["[direct_messages]", "server_photo"] {
+                assert!(description.contains(key), "{tool:?}: {key}");
+            }
+        }
+        let read = ToolName::ReadConfig.spec().description;
+        for key in ["enabled", "groups", "keep"] {
+            assert!(read.contains(key), "{key}");
+        }
+        assert!(read.contains("Aucune conversation n'apparaît dans ce TOML"));
+        assert!(read.contains("aucun outil n'ouvre, ne liste ni ne lit une conversation"));
+        let storage = ToolName::ReadStorage.spec().description;
+        assert!(storage.contains("messages privés"), "{storage}");
+        assert!(storage.contains("photo du serveur"), "{storage}");
+        for tool in [ToolName::PlanCleanup, ToolName::ApplyCleanup] {
+            let days = &tool.spec().input_schema["properties"]["days"]["description"];
+            assert!(
+                days.as_str()
+                    .unwrap()
+                    .contains("direct_messages_older_than"),
+                "{tool:?}: {days}"
+            );
+        }
+        assert!(
+            ToolName::PlanCleanup
+                .spec()
+                .description
+                .contains("direct_messages_older_than")
         );
     }
 

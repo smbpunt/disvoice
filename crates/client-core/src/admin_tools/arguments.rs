@@ -85,6 +85,10 @@ pub(crate) enum CleanupKind {
     FilesOlderThan,
     /// Supprimer un fichier (file_id).
     File,
+    /// Supprimer les messages privés de plus de N jours, épinglés épargnés,
+    /// et leurs fichiers (days). Rien d'une conversation n'est montré :
+    /// seulement le nombre de messages, de fichiers et leur poids.
+    DirectMessagesOlderThan,
 }
 
 /// Arguments de `plan_cleanup`.
@@ -93,13 +97,15 @@ pub(crate) enum CleanupKind {
 pub(crate) struct PlanCleanupArguments {
     /// Nettoyage : channel_messages (vider un canal), channel_files
     /// (fichiers d'un canal), files_older_than (fichiers de plus de N
-    /// jours), file (un fichier).
+    /// jours), file (un fichier), direct_messages_older_than (messages
+    /// privés de plus de N jours).
     pub(crate) kind: CleanupKind,
     /// Canal (channel_id de read_storage) : pour channel_messages et
     /// channel_files seulement.
     #[serde(default, deserialize_with = "channel_id")]
     pub(crate) channel_id: Option<u64>,
-    /// Âge en jours, de 1 à 3650 : pour files_older_than seulement.
+    /// Âge en jours, de 1 à 3650 : pour files_older_than et
+    /// direct_messages_older_than seulement.
     #[serde(default)]
     #[schemars(range(min = 1, max = MAX_CLEANUP_DAYS))]
     pub(crate) days: Option<u64>,
@@ -114,13 +120,15 @@ pub(crate) struct PlanCleanupArguments {
 pub(crate) struct ApplyCleanupArguments {
     /// Nettoyage : channel_messages (vider un canal), channel_files
     /// (fichiers d'un canal), files_older_than (fichiers de plus de N
-    /// jours), file (un fichier).
+    /// jours), file (un fichier), direct_messages_older_than (messages
+    /// privés de plus de N jours).
     pub(crate) kind: CleanupKind,
     /// Canal (channel_id de read_storage) : pour channel_messages et
     /// channel_files seulement.
     #[serde(default, deserialize_with = "channel_id")]
     pub(crate) channel_id: Option<u64>,
-    /// Âge en jours, de 1 à 3650 : pour files_older_than seulement.
+    /// Âge en jours, de 1 à 3650 : pour files_older_than et
+    /// direct_messages_older_than seulement.
     #[serde(default)]
     #[schemars(range(min = 1, max = MAX_CLEANUP_DAYS))]
     pub(crate) days: Option<u64>,

@@ -509,6 +509,8 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T131, `chat edit` et `chat delete`** : la ligne de commande peut modifier ou supprimer un message privé de son auteur par son identifiant ; rien n'en est lu ni affiché, et le protocole ne porte que `message_id`. Gardé tel quel, écrit dans les limites du `README.md`.
+- **T131, tests de groupes** : bob s'inscrit avant carl dans `tests/groups.rs` et `tests/direct_switches.rs` ; l'ordre des comptes fixe le nom du groupe, et la CI Linux a vu « carl, bob » une fois (push de T129).
 - **T129, état d'une conversation** : il vient toujours de la dernière réponse ou page du serveur, jamais gardé contre elle ; une page antérieure à un bannissement peut le dire « ouvert » un instant, et le serveur refuse alors l'envoi. Participants, nom et gestionnaire restent protégés d'une page tardive (T127).
 - **T129, banni et bloqué à la fois** : la saisie dit « Vous ne pouvez plus écrire à {pseudo}. », sans « Débloquer », qui reste dans la fiche.
 - **T129, saisie remplacée** : restent possibles copier, supprimer son message, retirer sa réaction, désépingler ; le reste est retiré du menu et refusé par le modèle.

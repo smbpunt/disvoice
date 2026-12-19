@@ -18,7 +18,7 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, FileRequest, MessageBody, Nickname, PublicKey,
     ServerMessage,
 };
-use disvoice_server::{Config, RunningServer, ServerOptions, start};
+use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -129,6 +129,17 @@ impl Bench {
         limits: Limits,
         api_key: Option<ApiKey>,
     ) -> Self {
+        Self::start_clocked(provider, bot_audience, limits, api_key, None).await
+    }
+
+    /// Same, the server on `clock` when given.
+    pub async fn start_clocked<P: LlmProvider>(
+        provider: P,
+        bot_audience: &str,
+        limits: Limits,
+        api_key: Option<ApiKey>,
+        clock: Option<Arc<ManualClock>>,
+    ) -> Self {
         log_buffer();
         let admin_identity = Identity::generate().unwrap();
         let bot_identity = Identity::generate().unwrap();
@@ -136,9 +147,11 @@ impl Bench {
         let bot_key = bot_identity.public_key();
         let data = tempfile::tempdir().unwrap();
         let config = Config::from_toml(&server_toml(&[admin_key, bot_key], bot_audience)).unwrap();
-        let server = start(ServerOptions::new(config, data.path().to_path_buf()))
-            .await
-            .unwrap();
+        let mut options = ServerOptions::new(config, data.path().to_path_buf());
+        if let Some(clock) = clock {
+            options.clock = clock;
+        }
+        let server = start(options).await.unwrap();
         let mut admin = connect_as(&server, &admin_identity, "alice").await;
         let channel = |name: &str| {
             admin

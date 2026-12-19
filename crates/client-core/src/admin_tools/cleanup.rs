@@ -21,6 +21,7 @@ pub(crate) fn cleanup_action(fields: CleanupFields) -> Result<CleanupAction, Str
         CleanupKind::ChannelFiles => ("channel_id", "channel_files"),
         CleanupKind::FilesOlderThan => ("days", "files_older_than"),
         CleanupKind::File => ("file_id", "file"),
+        CleanupKind::DirectMessagesOlderThan => ("days", "direct_messages_older_than"),
     };
     let given = [
         ("channel_id", fields.channel_id),
@@ -39,6 +40,8 @@ pub(crate) fn cleanup_action(fields: CleanupFields) -> Result<CleanupAction, Str
         .flatten()
         .ok_or_else(|| format!("{needed} : obligatoire pour {kind}"))?;
     let invalid = |_| identifier_error(needed);
+    let days =
+        |value| Days::new(value).map_err(|_| format!("days : de 1 à {MAX_CLEANUP_DAYS} jours"));
     match fields.kind {
         CleanupKind::ChannelMessages => Ok(CleanupAction::ChannelMessages {
             channel_id: Id::new(value).map_err(invalid)?,
@@ -46,13 +49,13 @@ pub(crate) fn cleanup_action(fields: CleanupFields) -> Result<CleanupAction, Str
         CleanupKind::ChannelFiles => Ok(CleanupAction::ChannelFiles {
             channel_id: Id::new(value).map_err(invalid)?,
         }),
-        CleanupKind::FilesOlderThan => Ok(CleanupAction::FilesOlderThan {
-            days: Days::new(value)
-                .map_err(|_| format!("days : de 1 à {MAX_CLEANUP_DAYS} jours"))?,
-        }),
+        CleanupKind::FilesOlderThan => Ok(CleanupAction::FilesOlderThan { days: days(value)? }),
         CleanupKind::File => Ok(CleanupAction::File {
             file_id: Id::new(value).map_err(invalid)?,
         }),
+        CleanupKind::DirectMessagesOlderThan => {
+            Ok(CleanupAction::DirectMessagesOlderThan { days: days(value)? })
+        }
     }
 }
 
@@ -100,6 +103,47 @@ mod tests {
                 file_id: Id::new(9).unwrap()
             })
         );
+        let direct = cleanup_action(fields(CleanupKind::DirectMessagesOlderThan, None, Some(7)));
+        assert_eq!(
+            direct,
+            Ok(CleanupAction::DirectMessagesOlderThan {
+                days: Days::new(7).unwrap()
+            })
+        );
+    }
+
+    /// F370: the purge of the direct messages takes days only, within the
+    /// same bounds as the files; no channel and no file can aim at a
+    /// conversation through it.
+    #[test]
+    fn the_direct_message_purge_takes_days_only() {
+        let kind = CleanupKind::DirectMessagesOlderThan;
+        assert_eq!(
+            cleanup_action(fields(kind, None, None)),
+            Err("days : obligatoire pour direct_messages_older_than".into())
+        );
+        assert_eq!(
+            cleanup_action(fields(kind, Some(3), Some(7))),
+            Err("channel_id : sans objet pour direct_messages_older_than".into())
+        );
+        let file = CleanupFields {
+            file_id: Some(9),
+            ..fields(kind, None, Some(7))
+        };
+        assert_eq!(
+            cleanup_action(file),
+            Err("file_id : sans objet pour direct_messages_older_than".into())
+        );
+        for days in [0, MAX_CLEANUP_DAYS + 1] {
+            let refused = cleanup_action(fields(kind, None, Some(days)));
+            assert_eq!(refused, Err("days : de 1 à 3650 jours".into()), "{days}");
+        }
+        for days in [1, MAX_CLEANUP_DAYS] {
+            assert!(
+                cleanup_action(fields(kind, None, Some(days))).is_ok(),
+                "{days}"
+            );
+        }
     }
 
     #[test]

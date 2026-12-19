@@ -265,10 +265,15 @@ async fn edit_channel(connection: &mut Connection, command: ChannelEdit) -> anyh
 }
 
 fn print_server(state: &ServerState) {
+    // The channels only: a conversation is never counted (F371).
+    let unread: u64 = state
+        .channels()
+        .iter()
+        .map(|channel| state.unread(channel.id))
+        .sum();
     println!(
-        "Serveur « {} » — {} non-lu(s) — vous êtes {:?}",
+        "Serveur « {} » — {unread} non-lu(s) — vous êtes {:?}",
         state.name(),
-        state.total_unread(),
         state.role()
     );
     for channel in state.channels() {

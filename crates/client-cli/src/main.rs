@@ -4,6 +4,7 @@ mod admin;
 mod channels;
 mod chat;
 mod config;
+mod conversations;
 mod loadtest;
 mod online;
 mod profile;
@@ -17,7 +18,7 @@ use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
 use disvoice_client_core::{
     ConnectError, ConnectRequest, Connection, Identity, IdentityOrigin, ImportMode, KnownServers,
-    ServerAddress, connect,
+    ServerAddress, ServerState, connect,
 };
 use disvoice_protocol::{AdminToken, Nickname, ServerMessage, ServerPassword};
 
@@ -247,10 +248,11 @@ fn run_online(dir: &Path, server: &ServerArgs, then: Online) -> anyhow::Result<(
                 Ok(())
             }
             Online::Follow(status) => {
+                let mut state = ServerState::from_welcome(connection.welcome());
                 for message in profile::send_status(&mut connection, status).await? {
-                    println!("{}", serde_json::to_string(&message)?);
+                    print_event(&mut state, message)?;
                 }
-                follow(&mut connection).await
+                follow(&mut connection, &mut state).await
             }
         }
     })
@@ -289,8 +291,9 @@ fn print_welcome(connection: &Connection) {
     }
 }
 
-/// Prints server messages until Ctrl+C or close.
-async fn follow(connection: &mut Connection) -> anyhow::Result<()> {
+/// Prints server messages until Ctrl+C or close; nothing of a
+/// conversation (F371).
+async fn follow(connection: &mut Connection, state: &mut ServerState) -> anyhow::Result<()> {
     loop {
         tokio::select! {
             _ = tokio::signal::ctrl_c() => {
@@ -299,11 +302,26 @@ async fn follow(connection: &mut Connection) -> anyhow::Result<()> {
             }
             message = connection.next_message() => {
                 let message = message.context("connection interrupted")?;
-                println!("{}", serde_json::to_string(&message)?);
-                if let ServerMessage::Disconnected { reason } = message {
+                let ended = if let ServerMessage::Disconnected { reason } = &message {
+                    Some(*reason)
+                } else {
+                    None
+                };
+                print_event(state, message)?;
+                if let Some(reason) = ended {
                     bail!("disconnected by the server: {reason:?}");
                 }
             }
         }
     }
+}
+
+/// Prints a server message as JSON, without what it says of the
+/// conversations; `state` follows the layout.
+fn print_event(state: &mut ServerState, message: ServerMessage) -> anyhow::Result<()> {
+    state.apply(&message);
+    if let Some(message) = conversations::shown(message, state.channels()) {
+        println!("{}", serde_json::to_string(&message)?);
+    }
+    Ok(())
 }
