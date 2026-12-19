@@ -138,6 +138,7 @@ impl AppModel {
             return;
         }
         self.reacting.forget();
+        self.direct.notices.clear();
         let parked = self.composer.park(&mut self.revisions);
         if let Some(before) = before
             && !parked.is_empty()

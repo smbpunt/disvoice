@@ -230,14 +230,16 @@ impl AppModel {
     pub(crate) fn card(&self) -> Option<&MemberCard> {
         match &self.panel {
             Some(Panel::MemberCard(card)) => Some(card),
-            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_)) | None => None,
+            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_) | Panel::Group(_))
+            | None => None,
         }
     }
 
     pub(super) fn card_mut(&mut self) -> Option<&mut MemberCard> {
         match &mut self.panel {
             Some(Panel::MemberCard(card)) => Some(card),
-            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_)) | None => None,
+            Some(Panel::Settings(_) | Panel::Admin(_) | Panel::Token(_) | Panel::Group(_))
+            | None => None,
         }
     }
 

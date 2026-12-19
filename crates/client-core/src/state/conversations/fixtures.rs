@@ -1,8 +1,9 @@
 //! Conversations as the server gives them, for the tests.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, Conversation, ConversationKind, ConversationParts, ConversationState,
-    MessageBody, MessageId, Nickname, Participant, Participants, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, Conversation, ConversationChange, ConversationKind, ConversationName,
+    ConversationParts, ConversationState, ConversationUpdate, ConversationUpdateParts, MessageBody,
+    MessageId, Nickname, Participant, Participants, Timestamp, UnreadCount, UserId,
 };
 
 /// Participant `user` named `nickname`, without a picture.
@@ -65,17 +66,31 @@ pub(crate) fn direct(
     .unwrap()
 }
 
-/// Group `place` of `me` and two others, without a message.
+/// Group `place` of `me` and two others, managed by me, without a
+/// message.
 pub(crate) fn group(place: u64, me: Participant) -> Conversation {
-    let channel_id = ChannelId::new(place).unwrap();
     let manager = me.user_id;
+    group_of(
+        place,
+        vec![me, participant(80, "chloe"), participant(81, "dan")],
+        (manager, None),
+    )
+}
+
+/// Group `place` of `participants` (by arrival), with its manager and
+/// name, without a message.
+pub(crate) fn group_of(
+    place: u64,
+    participants: Vec<Participant>,
+    (manager, name): (UserId, Option<&str>),
+) -> Conversation {
+    let channel_id = ChannelId::new(place).unwrap();
     Conversation::new(ConversationParts {
         channel_id,
         kind: ConversationKind::Group,
-        name: None,
+        name: name.map(|name| ConversationName::new(name).unwrap()),
         manager: Some(manager),
-        participants: Participants::new(vec![me, participant(80, "chloe"), participant(81, "dan")])
-            .unwrap(),
+        participants: Participants::new(participants).unwrap(),
         state: ConversationState::Open,
         created_at: Timestamp(1_000),
         activity_at: Timestamp(1_000),
@@ -87,6 +102,25 @@ pub(crate) fn group(place: u64, me: Participant) -> Conversation {
             everyone_mentions: 0,
             replies: 0,
         },
+    })
+    .unwrap()
+}
+
+/// What changed in `conversation`, now with `participants`, its manager
+/// and name.
+pub(crate) fn update_of(
+    conversation: &Conversation,
+    participants: Vec<Participant>,
+    (manager, name): (UserId, Option<&str>),
+    change: ConversationChange,
+) -> ConversationUpdate {
+    ConversationUpdate::new(ConversationUpdateParts {
+        channel_id: conversation.parts().channel_id,
+        name: name.map(|name| ConversationName::new(name).unwrap()),
+        manager: Some(manager),
+        participants: Participants::new(participants).unwrap(),
+        state: ConversationState::Open,
+        change,
     })
     .unwrap()
 }

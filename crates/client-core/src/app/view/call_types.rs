@@ -59,6 +59,8 @@ pub struct MembersView {
     pub title: String,
     /// Membres en ligne, par pseudo.
     pub members: Vec<MemberView>,
+    /// What a displayed group offers (F318, F319); `None` elsewhere.
+    pub group: Option<super::GroupActionsView>,
 }
 
 /// Membre en ligne (F183).
@@ -79,4 +81,6 @@ pub struct MemberView {
     /// Status shown by their badge (F285): the one the server gives, mine
     /// being my status of the moment ("Invisible" only for me).
     pub status: disvoice_protocol::Status,
+    /// « Retirer », to the manager of a displayed group (F318).
+    pub remove: Option<(String, super::super::intent::Intent)>,
 }

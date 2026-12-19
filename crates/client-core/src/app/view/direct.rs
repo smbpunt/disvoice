@@ -1,19 +1,20 @@
-//! Direct messages on screen (F323, F324): the "Direct messages" section
-//! under the channels, its rows with the other participant, an excerpt of
-//! the last message and the unread badge, and the right column of a
-//! conversation, its participants.
+//! Conversations on screen (F318, F323, F324): the "Direct messages"
+//! section under the channels with its "+", its rows with the other
+//! participant (two for a group), an excerpt of the last message and the
+//! unread badge, and the right column of a conversation, its participants
+//! and what a group offers.
 
-use disvoice_protocol::{ChannelId, Status, UserId};
+use disvoice_protocol::{ChannelId, ConversationKind, Participant, Status, UserId};
 
 use super::super::intent::{CardTarget, DirectIntent, Intent};
 use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::excerpt::{ExcerptLook, ExcerptPart, first_file, or_file, parts, shown_of};
-use super::{MemberView, MembersView, badge, call};
-use crate::i18n::{DirectLabel, DirectText};
+use super::{MemberView, MembersView, badge, call, groups};
+use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
 use crate::state::ServerState;
-use crate::state::conversations::DirectConversation;
+use crate::state::conversations::ListedConversation;
 
 /// "Direct messages" section of the displayed server (F323).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +28,8 @@ pub struct DirectSectionView {
     /// « Voir plus » while older conversations are left; a click sends
     /// [`DirectIntent::More`].
     pub more: Option<(String, Intent)>,
+    /// "+": the member picker (F321), while connected; its tooltip.
+    pub new: Option<(String, Intent)>,
 }
 
 /// Row of a conversation (F323).
@@ -34,12 +37,15 @@ pub struct DirectSectionView {
 pub struct DirectRowView {
     /// Place of chat of the conversation.
     pub channel: ChannelId,
-    /// Nickname of the other participant.
+    /// Nickname of the other participant, or name of the group (F318).
     pub name: String,
-    /// Initials and tint of the other participant (F160).
+    /// Initials and tint of the other participant, the first other of a
+    /// group (F160).
     pub monogram: Monogram,
     /// Their picture, once in memory (F300).
     pub photo: Option<PhotoKey>,
+    /// A group's second other participant: the row has two avatars.
+    pub second: Option<(Monogram, Option<PhotoKey>)>,
     /// Excerpt of the last message (F193), « Vous : » before mine; empty
     /// without a message.
     pub excerpt: Vec<ExcerptPart>,
@@ -54,13 +60,10 @@ pub struct DirectRowView {
     pub hide: (String, Intent),
 }
 
-/// Name of a conversation: the nickname of the other participant, as it
-/// is now (F333).
-pub(super) fn name(state: &ServerState, conversation: &DirectConversation) -> String {
-    conversation
-        .other(state.user_id())
-        .map(|other| other.nickname.to_string())
-        .unwrap_or_default()
+/// Name of a conversation: the nickname of the other participant, or the
+/// group's, as they are now (F318, F333).
+pub(super) fn name(state: &ServerState, conversation: &ListedConversation) -> String {
+    conversation.title(state.user_id())
 }
 
 /// The section of the displayed server.
@@ -82,6 +85,12 @@ pub(super) fn section(model: &AppModel, slot: &Slot, state: &ServerState) -> Dir
                 Intent::Direct(DirectIntent::More),
             )
         }),
+        new: slot.is_online().then(|| {
+            (
+                GroupLabel::NewConversation.text(lang).to_owned(),
+                Intent::Direct(DirectIntent::NewConversation),
+            )
+        }),
         rows,
     }
 }
@@ -90,17 +99,34 @@ fn row(
     model: &AppModel,
     slot: &Slot,
     state: &ServerState,
-    conversation: &DirectConversation,
+    conversation: &ListedConversation,
 ) -> DirectRowView {
     let id = conversation.id();
     let name = name(state, conversation);
-    let other = conversation.other(state.user_id());
+    let me = state.user_id();
+    let mut others = conversation.others(me);
+    let face = |participant: &Participant| {
+        let nickname = participant.nickname.to_string();
+        let photo = model.photo_key(
+            state,
+            (slot.id, participant.user_id),
+            participant.avatar.as_ref(),
+        );
+        (Monogram::of(&nickname), photo)
+    };
+    let (monogram, photo) = others
+        .next()
+        .or_else(|| conversation.participant(me))
+        .map_or_else(|| (Monogram::of(&name), None), face);
+    let second = match conversation.kind() {
+        ConversationKind::Group => others.next().map(face),
+        ConversationKind::Direct => None,
+    };
     DirectRowView {
         channel: id,
-        monogram: Monogram::of(&name),
-        photo: other.and_then(|other| {
-            model.photo_key(state, (slot.id, other.user_id), other.avatar.as_ref())
-        }),
+        monogram,
+        photo,
+        second,
         name,
         excerpt: excerpt(model, state, conversation),
         unread: badge(state.unread(id)),
@@ -114,11 +140,11 @@ fn row(
 }
 
 /// Excerpt of the last message, parsed by the model (F193); « Vous : »
-/// before mine.
+/// before mine, « {pseudo} : » before another's in a group (F323).
 fn excerpt(
     model: &AppModel,
     state: &ServerState,
-    conversation: &DirectConversation,
+    conversation: &ListedConversation,
 ) -> Vec<ExcerptPart> {
     let Some(last) = conversation.last_message() else {
         return Vec::new();
@@ -134,25 +160,41 @@ fn excerpt(
         content.body_text(),
         first_file(last),
     );
-    if last.author_id != state.user_id() {
-        return text;
-    }
-    let you = ExcerptPart {
-        text: DirectLabel::YouPrefix.text(model.lang()).to_owned(),
+    let lang = model.lang();
+    let prefix = if last.author_id == state.user_id() {
+        DirectLabel::YouPrefix.text(lang).to_owned()
+    } else {
+        match conversation.kind() {
+            ConversationKind::Direct => return text,
+            // The nickname of the moment (F333), the message's once gone.
+            ConversationKind::Group => GroupText::AuthorPrefix(
+                conversation
+                    .participant(last.author_id)
+                    .map_or(&last.author_nickname, |author| &author.nickname)
+                    .to_string(),
+            )
+            .text(lang),
+        }
+    };
+    let prefix = ExcerptPart {
+        text: prefix,
         look: ExcerptLook::Text,
     };
-    std::iter::once(you).chain(text).collect()
+    std::iter::once(prefix).chain(text).collect()
 }
 
 /// Right column of a displayed conversation: its participants, me
-/// included, with their status if they are seen connected (F323).
+/// included, with their status if they are seen connected (F323), and
+/// what a group offers (F318, F319).
 pub(super) fn participants(
     model: &AppModel,
     state: &ServerState,
-    (server, conversation): (crate::servers::ServerId, &DirectConversation),
+    (slot, conversation): (&Slot, &ListedConversation),
     me: Status,
 ) -> MembersView {
     let lang = model.lang();
+    let server = slot.id;
+    let online = slot.is_online();
     let members: Vec<MemberView> = conversation
         .participants()
         .iter()
@@ -169,12 +211,14 @@ pub(super) fn participants(
                     .and_then(|channel| call::in_voice(state, channel, lang)),
                 status: status(state, user, me),
                 name,
+                remove: groups::remove(lang, state, (conversation, user), online),
             }
         })
         .collect();
     MembersView {
         title: DirectText::Participants(members.len()).text(lang),
         members,
+        group: groups::actions(lang, state, conversation, online),
     }
 }
 

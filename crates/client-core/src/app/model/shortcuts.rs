@@ -308,7 +308,8 @@ impl AppModel {
     pub(crate) fn capture_line(&self) -> Option<ShortcutLine> {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.capture_line(),
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_)) | None => None,
+            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
+            | None => None,
         }
     }
 

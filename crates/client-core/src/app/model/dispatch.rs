@@ -14,7 +14,7 @@ impl AppModel {
             return Vec::new();
         }
         match intent {
-            Intent::Edit(field, text) => self.edit(field, text),
+            Intent::Edit(field, text) => self.edit(field, text, states),
             Intent::Submit(field) => self.submit(field, states),
             Intent::Cancel => self.cancel(states),
             Intent::DismissOutside => self.dismiss_outside(states),

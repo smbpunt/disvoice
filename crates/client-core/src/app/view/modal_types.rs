@@ -28,6 +28,12 @@ pub enum ModalView {
     AdminToken(TokenView),
     /// Card of a member, floating near the click (F306).
     MemberCard(Box<MemberCardView>),
+    /// The member picker (F321).
+    MemberPicker(Box<super::MemberPickerView>),
+    /// The name of a group (F318).
+    GroupName(super::GroupNameView),
+    /// "Leave this group?" (F319).
+    LeaveGroup(super::LeaveGroupView),
 }
 
 /// Add form.

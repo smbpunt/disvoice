@@ -2,6 +2,7 @@ use disvoice_protocol::{AvatarId, ChannelId, HistoryState, Nickname, Timestamp, 
 
 use super::fixtures::{direct, group, participant, said};
 use super::*;
+use disvoice_protocol::Participant;
 
 const ME: u64 = 1;
 
@@ -30,7 +31,7 @@ fn a_received_message_moves_its_conversation_first() {
     assert_eq!(order(&list), [11, 10]);
     let last = list
         .get(place(11))
-        .and_then(DirectConversation::last_message);
+        .and_then(ListedConversation::last_message);
     assert_eq!(last, Some(&message));
 }
 
@@ -45,7 +46,7 @@ fn a_page_read_late_never_moves_a_conversation_back() {
     assert_eq!(list.entered(&first), Entered::Known);
     let last = list
         .get(place(10))
-        .and_then(DirectConversation::last_message);
+        .and_then(ListedConversation::last_message);
     assert_eq!(last.map(|last| last.id.get()), Some(50));
     assert_eq!(
         list.get(place(10)).map(|known| known.rank().0),
@@ -53,15 +54,16 @@ fn a_page_read_late_never_moves_a_conversation_back() {
     );
 }
 
-/// T127 is not there yet: a group is neither listed nor counted, but known.
+/// F318: a group is listed and known like a direct message, until it is
+/// closed.
 #[test]
-fn a_group_is_left_aside() {
+fn a_group_is_listed() {
     let mut list = Conversations::default();
     assert_eq!(
         list.entered(&group(20, participant(ME, "alice"))),
-        Entered::Group
+        Entered::New(place(20))
     );
-    assert!(list.list().is_empty());
+    assert_eq!(order(&list), [20]);
     assert!(list.knows(place(20)));
     list.closed(place(20));
     assert!(!list.knows(place(20)));
@@ -95,7 +97,7 @@ fn a_rename_and_a_picture_follow_the_participants() {
     let avatar = AvatarId::new("a1").unwrap();
     list.pictured(bob, Some(&avatar));
     let known = list.get(place(10)).unwrap();
-    let other = known.other(UserId::new(ME).unwrap()).unwrap();
+    let other = known.others(UserId::new(ME).unwrap()).next().unwrap();
     assert_eq!(other.nickname.as_str(), "robert");
     assert_eq!(other.avatar, Some(avatar));
     assert_eq!(

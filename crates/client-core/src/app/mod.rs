@@ -191,6 +191,8 @@ pub use view::{
     ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsView, SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
+/// Groups and the member picker (F318 to F321).
+pub use view::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
 pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,

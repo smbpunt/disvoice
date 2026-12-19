@@ -25,7 +25,8 @@ impl AppModel {
             Asked::Profile(ticket) => self.card_answered(server, ticket, result),
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
             Asked::Conversations => self.conversations_answered(server, result, states),
-            Asked::OpenDirect => self.direct_opened(server, result, states),
+            Asked::OpenDirect | Asked::CreateGroup => self.direct_opened(server, result, states),
+            Asked::Members(ticket) => self.members_found(ticket, result),
         };
         commands.extend(self.settle_photos(states));
         commands

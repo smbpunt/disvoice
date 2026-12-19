@@ -317,34 +317,32 @@ impl AppModel {
         error: &RequestError,
     ) {
         let failed: fn(String) -> ChatText = match purpose {
-            Purpose::Share(why) => {
-                // Share refusal: passed through `request_answered`.
-                tracing::debug!("share request refused ({why:?}): {error}");
+            // Share refusal: passed through `request_answered`; speech and
+            // typing are only announcements.
+            quiet @ (Purpose::Share(_) | Purpose::Speaking | Purpose::Typing) => {
+                tracing::debug!("request not acknowledged ({quiet:?}): {error}");
                 return;
             }
-            Purpose::Speaking => {
-                tracing::debug!("speech start or end not announced: {error}");
-                return;
-            }
-            // Jump refused: passed through `jump_refused`.
-            Purpose::Jump(..) => return,
-            // Pinned: passed through `pins_refused`.
-            Purpose::Pin(_) | Purpose::Pins(..) => return,
-            // Passed through `search_refused`, `gif_answered`, `profile_answered`.
-            Purpose::Search(_) | Purpose::Gif(_) | Purpose::Profile(_) => return,
+            // Passed through their own handlers (`jump_refused`…).
+            Purpose::Jump(..)
+            | Purpose::Pin(_)
+            | Purpose::Pins(..)
+            | Purpose::Search(_)
+            | Purpose::Gif(_)
+            | Purpose::Profile(_)
+            | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Nickname => return self.nickname_failed(error),
             Purpose::HideConversation => return self.direct_failed(error),
+            Purpose::Group => return self.group_failed(error),
             Purpose::Card(why) => return self.card_failed(why, error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {
                 tracing::debug!("who reacted: request refused: {error}");
                 return self.reactors_failed(server, message, emoji);
             }
-            // Reply: passed through `reply_failed`.
-            Purpose::Reply(_) => return,
             Purpose::Send(body) => {
                 self.composer.restore(&body, &mut self.revisions);
                 ChatText::SendFailed
@@ -360,6 +358,11 @@ impl AppModel {
                 ChatText::HistoryFailed
             }
         };
+        self.chat_failed(failed, error);
+    }
+
+    /// The banner of a failed request of the chat.
+    fn chat_failed(&mut self, failed: fn(String) -> ChatText, error: &RequestError) {
         let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
             failed(ConnectionText::Request(error.clone(), zone).text(lang)).text(lang)

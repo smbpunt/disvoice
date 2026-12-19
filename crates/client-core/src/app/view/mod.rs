@@ -17,11 +17,13 @@ mod excerpt;
 mod fields;
 mod gif_types;
 mod gifs;
+mod groups;
 mod home;
 mod home_busy;
 mod home_calm;
 mod home_types;
 mod library;
+mod marks;
 pub(crate) mod member_card;
 mod mentions;
 mod modal;
@@ -69,6 +71,7 @@ pub use excerpt::{ExcerptLook, ExcerptPart};
 pub use gif_types::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
+pub use groups::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,

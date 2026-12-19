@@ -23,6 +23,7 @@ mod direct;
 pub(crate) mod emoji_picker;
 mod fit;
 mod gif_picker;
+mod groups;
 pub(crate) mod home;
 pub(crate) mod home_calm;
 pub(crate) mod home_cards;

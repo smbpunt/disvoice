@@ -262,6 +262,8 @@ impl AppModel {
             | Purpose::Card(_)
             | Purpose::Profile(_)
             | Purpose::HideConversation
+            | Purpose::Typing
+            | Purpose::Group
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

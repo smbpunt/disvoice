@@ -3,7 +3,11 @@
 
 mod chat;
 mod counts;
+mod group_edges;
+mod groups;
+mod marks;
 mod pages;
+mod picker_edges;
 mod rights;
 
 use disvoice_protocol::{

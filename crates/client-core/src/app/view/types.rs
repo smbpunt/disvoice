@@ -221,6 +221,10 @@ pub struct ChatView {
     pub picker: Option<EmojiPickerView>,
     /// The image viewer, open on an image of the thread (F242).
     pub viewer: Option<super::ImageViewerView>,
+    /// Discreet lines of a group before its loaded messages (F320).
+    pub notices: Vec<String>,
+    /// « {pseudo} écrit… » under the thread of a conversation (F327).
+    pub typing: Option<String>,
 }
 
 /// History above the loaded messages.
@@ -284,6 +288,12 @@ pub struct MessageView {
     pub pin: super::MessagePinView,
     /// Its images and other files (F240 to F243).
     pub attachments: super::AttachmentsView,
+    /// « Vu » or « Vu par … » under the last of my messages another read
+    /// (F328).
+    pub seen: Option<String>,
+    /// Discreet lines of a group under this message, never kept in the
+    /// history (F320).
+    pub notices: Vec<String>,
 }
 
 /// Nickname proposed under the composer (F113).

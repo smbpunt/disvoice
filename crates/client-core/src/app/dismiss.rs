@@ -48,7 +48,7 @@ pub(crate) fn shown(
         return Some(match modal {
             Modal::Fingerprint(_) | Modal::InviteMismatch(_) => Popup::CertificateAlert,
             Modal::Password(prompt) => Popup::Window(prompt.password.changes()),
-            Modal::ConfirmRemoval(_) => Popup::Window(Changes::Untouched),
+            Modal::ConfirmRemoval(_) | Modal::ConfirmLeave(..) => Popup::Window(Changes::Untouched),
         });
     }
     if let Some(form) = form {
@@ -59,6 +59,7 @@ pub(crate) fn shown(
         Panel::Admin(admin) => Popup::Window(admin.changes()),
         Panel::Token(token) => Popup::Window(token_changes(token)),
         Panel::MemberCard(card) => Popup::Window(card.changes()),
+        Panel::Group(group) => Popup::Window(group.changes()),
     })
 }
 

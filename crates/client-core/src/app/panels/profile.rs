@@ -330,7 +330,9 @@ impl ProfileField {
             Field::ProfileNickname => Some(Self::Nickname),
             Field::ProfileTagline => Some(Self::Tagline),
             Field::ProfileLink => Some(Self::Link),
-            Field::Host
+            Field::MemberQuery
+            | Field::GroupName
+            | Field::Host
             | Field::Port
             | Field::Nickname
             | Field::Password

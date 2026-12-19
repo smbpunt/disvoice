@@ -116,7 +116,9 @@ impl AddServerForm {
             Field::Port => &mut self.port,
             Field::Nickname => &mut self.nickname,
             Field::Password => &mut self.password,
-            Field::PromptPassword
+            Field::MemberQuery
+            | Field::GroupName
+            | Field::PromptPassword
             | Field::Composer
             | Field::IdentityPath
             | Field::AdminToken

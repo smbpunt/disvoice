@@ -43,7 +43,7 @@ fn the_place_is_a_channel_a_conversation_or_nothing() {
     state.apply(&page(vec![direct(BOB_PLACE, with_bob(), 2_000, (None, 0))]));
     assert!(matches!(state.place(place(1)), Some(PlaceInfo::Channel(info)) if info.id == place(1)));
     assert!(
-        matches!(state.place(place(BOB_PLACE)), Some(PlaceInfo::Direct(known)) if known.id() == place(BOB_PLACE))
+        matches!(state.place(place(BOB_PLACE)), Some(PlaceInfo::Conversation(known)) if known.id() == place(BOB_PLACE))
     );
     assert!(state.place(place(99)).is_none());
     assert!(!state.has_place(place(99)));
@@ -195,9 +195,9 @@ fn a_late_page_brings_no_hidden_conversation_back() {
     assert!(!state.has_place(place(BOB_PLACE)));
 }
 
-/// The whole server's unread leave the groups aside, as the list does.
+/// F324: the whole server's unread count the groups, as the list does.
 #[test]
-fn the_total_leaves_the_groups_aside() {
+fn the_total_counts_the_groups() {
     let mut state = ServerState::from_welcome(&welcome());
     let before = state.total_unread();
     let group_place = 50;
@@ -206,7 +206,7 @@ fn the_total_leaves_the_groups_aside() {
         message: said(77, group_place, (2, "bob"), 3_000),
     });
     assert_eq!(state.unread(place(group_place)), 1);
-    assert_eq!(state.total_unread(), before);
+    assert_eq!(state.total_unread(), before + 1);
 }
 
 /// F33, F34, F217, F316, F326: in a channel an admin pins and moderates,

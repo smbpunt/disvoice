@@ -47,6 +47,14 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T125.5** — Bouton « Envoyer un message privé » sur la fiche d'un autre, absent sur la mienne ; la fiche se ferme et la conversation s'affiche.
 - [ ] **T125.6** — Chiffre « messages privés » en corail sur l'accueil, et entrée « {serveur} · {pseudo} » dans « On parle de vous ».
 - [ ] **T125.7** — Pastille de l'application (Dock ou barre des tâches) avec un message privé non lu, fenêtre en arrière-plan.
+- [ ] **T127.1** — « + » montre la phrase sur le chiffrement et les membres en ligne ; un coché puis « Écrire » ouvre le message privé ; deux cochés puis « Créer le groupe » affichent le groupe « A, B » avec deux avatars.
+- [ ] **T127.2** — Neuf membres cochés puis un dixième : la phrase de refus apparaît ; une recherche par pseudo liste les membres, la vider ramène ceux en ligne ; un coché hors ligne reste en tête.
+- [ ] **T127.3** — Le gestionnaire voit « Ajouter », « Renommer » et « Retirer », un autre participant seulement « Quitter le groupe » ; renommer en « Raid » change le titre et ajoute la ligne discrète.
+- [ ] **T127.4** — « Quitter le groupe » pose « Quitter ce groupe ? » ; « Annuler » ne fait rien ; « Quitter » retire le groupe chez moi et ajoute « X a quitté le groupe. » chez les autres.
+- [ ] **T127.5** — Taper dans un groupe affiche « X écrit… » chez l'autre, qui disparaît environ 6 s après l'arrêt ou à l'envoi ; en Invisible hors vocal, rien n'apparaît.
+- [ ] **T127.6** — « Vu » sous mon dernier message lu en message privé ; « Vu par a, b, c et 2 autres » en groupe ; un renommage met à jour « Vu par ».
+- [ ] **T127.7** — Être retiré d'un groupe affiché ferme le fil, et la fenêtre de renommage ou d'ajout si elle était ouverte.
+- [ ] **T127.8** — Les lignes discrètes disparaissent après une reconnexion ou un changement de lieu ; l'extrait d'un groupe commence par « pseudo : ».
 
 ## Choix à valider (V1.8)
 

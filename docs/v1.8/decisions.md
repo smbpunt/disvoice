@@ -509,6 +509,16 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T127, nom à 12 participants** : le test de la fiche est fait à 2, 3 et 10, un groupe comptant 10 participants au plus.
+- **T127, « et 1 autre »** : singulier quand une seule personne reste, la spec ne donnant que « et {n} autres ».
+- **T127, textes hors spec** (à valider par Bastien) : « Nouvelle conversation », « Ajouter au groupe », « Rechercher un membre », « Aucun membre trouvé. », « Recherche… », « Personne d'autre n'est en ligne : cherchez un pseudo. », « Écrire », « Créer le groupe », « Ajouter », « Retirer », « Renommer », « Nom du groupe », « Sans nom », « Le nom tient sur une ligne, sans caractère spécial. », « Quitter le groupe », « Quitter », « Action réservée à la personne qui gère le groupe. » (refus `forbidden` d'une action de groupe).
+- **T127, nom retiré** : aucune ligne discrète quand le nom d'un groupe est retiré, la spec ne donnant pas ce texte.
+- **T127, lignes discrètes** : elles gardent le pseudo du moment où elles arrivent, même après un renommage (F333 ne les cite pas).
+- **T127, ordre des participants** : arrivés au même instant à la création, ils sont rangés par identifiant par le serveur ; le nom affiché suit cet ordre.
+- **T127, cochés hors liste** : un membre coché qui n'est plus dans la liste affichée passe en tête, pour rester visible et décochable.
+- **T127, mise à jour puis page tardive** : une conversation qui a reçu un `conversation_updated` dans la session garde participants, nom, gestionnaire et état connus face à une page lue ensuite ; le protocole n'a pas de numéro de révision.
+- **T127, « écrit… » dans le modèle** : gardé dans le modèle et non dans l'état, parce qu'il dépend de l'horloge. L'écran est rafraîchi toutes les 500 ms tant que quelqu'un écrit.
+- **T127, photos du choix des membres** : celles des résultats hors ligne ne sont pas demandées, leurs initiales s'affichent.
 - **T126, purge longue** : la passe tourne dans la session de l'admin qui la demande ; sur une très grosse purge (≈ 6 s pour 20 000 messages), sa boîte d'envoi n'est plus vidée et il peut être déconnecté avant `cleanup_applied`, la purge allant au bout. La sortir de la session demanderait un message d'échec différé, donc un changement de protocole : non fait, limite connue.
 - **T126, rien n'est diffusé pendant la désactivation** : la rétention continue quand les messages privés (ou les groupes) sont désactivés, mais `chat/audience.rs` ne rend alors personne ; les clients retrouvent l'état à la réactivation ou à la reconnexion.
 - **T126, non-lus des canaux** : la comparaison avant/après est retirée ; à la fin d'une passe, toute session connectée qui lit un canal touché reçoit `view_refreshed`. Vaut aussi pour la rétention des canaux, désormais par lots de 100 avec pause.

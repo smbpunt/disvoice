@@ -9,6 +9,7 @@ use disvoice_client_core::app::{
     ChannelKindView, ChatKindView, ChatView, HistoryView, Intent, ServerView,
 };
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     Styled as _, div, list,
@@ -17,7 +18,7 @@ use gpui::{
 use super::controls::{accent_button, chip};
 use super::message::Painter;
 use super::widgets::link;
-use super::{Ctx, composer, composer_files, message, pins};
+use super::{Ctx, composer, composer_files, groups, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
@@ -42,6 +43,9 @@ pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoEleme
         .on_drop(composer_files::on_drop(ctx.intents.clone()))
         .child(header(chat, ctx))
         .child(messages(chat, ctx))
+        .when(chat.kind == ChatKindView::Direct, |column| {
+            column.child(groups::typing(chat.typing.as_ref(), t))
+        })
         .child(composer::render(chat, ctx, cx))
 }
 
@@ -118,6 +122,7 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
     let menu = ctx.chat_list.menu_anchor().clone();
     let (pictures, near) = (ctx.pictures.clone(), ctx.near.clone());
     let channel = chat.id;
+    let lead: Arc<[String]> = chat.notices.clone().into();
     let thread = list(ctx.chat_list.state().clone(), move |index, _, cx| {
         let theme = theme::current(cx);
         let painter = Painter {
@@ -129,14 +134,21 @@ fn messages(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
             near: &near,
         };
         match index.checked_sub(1) {
-            None => history_row(history, &title, &painter),
+            None if lead.is_empty() => history_row(history, &title, &painter),
+            None => div()
+                .flex()
+                .flex_col()
+                .child(history_row(history, &title, &painter))
+                .child(groups::lead(&lead, &theme))
+                .into_any_element(),
             Some(index) if index == shown.len() => newer_row(newer, &painter),
             Some(index) => shown.get(index).map_or_else(
                 || gpui::Empty.into_any_element(),
                 |shown| {
                     near.saw_row(channel, shown.id);
                     let row = message::render(shown, &painter).into_any_element();
-                    pins::with_notices(row, shown, &painter)
+                    let row = pins::with_notices(row, shown, &painter);
+                    groups::with_marks(row, shown, &painter)
                 },
             ),
         }

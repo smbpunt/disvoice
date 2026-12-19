@@ -73,7 +73,9 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::StorageMemberQuota
         | Field::StorageAlertPercent
         | Field::CleanupDays => true,
-        Field::Host
+        Field::MemberQuery
+        | Field::GroupName
+        | Field::Host
         | Field::Port
         | Field::Nickname
         | Field::Password
@@ -126,7 +128,9 @@ impl AdminPanel {
             Field::StorageMemberQuota => Some(&mut self.storage.member_quota),
             Field::StorageAlertPercent => Some(&mut self.storage.alert_percent),
             Field::CleanupDays => Some(&mut self.storage.days),
-            Field::Host
+            Field::MemberQuery
+            | Field::GroupName
+            | Field::Host
             | Field::Port
             | Field::Nickname
             | Field::Password

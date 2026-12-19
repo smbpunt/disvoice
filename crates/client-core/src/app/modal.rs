@@ -64,6 +64,8 @@ pub(crate) enum Modal {
     Password(PasswordPrompt),
     /// Removal of a server of the list, to confirm (F70).
     ConfirmRemoval(ServerId),
+    /// "Leave this group?" (F319).
+    ConfirmLeave(ServerId, disvoice_protocol::ChannelId),
 }
 
 impl Modal {
@@ -71,7 +73,7 @@ impl Modal {
         match self {
             Self::Fingerprint(alert) | Self::InviteMismatch(alert) => alert.server,
             Self::Password(prompt) => prompt.server,
-            Self::ConfirmRemoval(server) => *server,
+            Self::ConfirmRemoval(server) | Self::ConfirmLeave(server, _) => *server,
         }
     }
 }
@@ -158,6 +160,11 @@ impl Modals {
     /// Closes the displayed window.
     pub(crate) fn pop(&mut self) -> Option<Modal> {
         self.queue.pop_front()
+    }
+
+    /// Withdraws a window, displayed or waiting.
+    pub(crate) fn withdraw(&mut self, modal: &Modal) {
+        self.queue.retain(|queued| queued != modal);
     }
 
     /// Forgets the windows of a server.

@@ -102,12 +102,14 @@ pub(super) fn members(
                     user.status
                 },
                 name,
+                remove: None,
             }
         })
         .collect();
     MembersView {
         title: VoiceText::OnlineTitle(members.len()).text(lang),
         members,
+        group: None,
     }
 }
 

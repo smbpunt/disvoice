@@ -16,6 +16,7 @@ use super::super::states::ServerStates;
 use super::bodies::excerpts::Excerpts;
 use super::bodies::marked::marked;
 use super::member_card::rights::CardAction;
+use super::member_picker::PickFor;
 use super::{AppModel, Pane};
 use crate::i18n::{ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
@@ -31,6 +32,11 @@ pub(crate) struct DirectMemory {
     /// Excerpts of the last messages of the displayed server's rows
     /// (F193, F323).
     pub(crate) excerpts: Excerpts,
+    /// Who writes, and my last signals (F327).
+    pub(crate) typing: super::typing::Typing,
+    /// Discreet lines of the displayed group (F320), forgotten when it
+    /// is no longer displayed or its history is read again.
+    pub(crate) notices: Vec<super::groups::Notice>,
 }
 
 impl AppModel {
@@ -39,6 +45,12 @@ impl AppModel {
     pub(super) fn conversations_synchronized(&mut self, server: ServerId) -> Vec<Command> {
         self.direct.awaiting.insert(server);
         self.direct.asking.remove(&server);
+        // The history is read again: the discreet lines go (F320), and
+        // who wrote before is unknown.
+        self.direct.typing.forget(server);
+        if self.current().is_some_and(|(shown, _)| shown == server) {
+            self.direct.notices.clear();
+        }
         self.fetch_conversations(server, None)
     }
 
@@ -48,12 +60,44 @@ impl AppModel {
         self.direct.awaiting.contains(&server)
     }
 
-    /// Action of the "Direct messages" section of the displayed server.
+    /// Action of the "Direct messages" section of the displayed server,
+    /// of its groups or of the member picker.
     pub(super) fn direct_intent(
         &mut self,
         action: DirectIntent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        match action {
+            DirectIntent::More | DirectIntent::Hide(_) => self.section_intent(action, states),
+            DirectIntent::NewConversation => {
+                self.open_member_picker(PickFor::New, states);
+                Vec::new()
+            }
+            DirectIntent::AddParticipants(channel) => {
+                self.open_member_picker(PickFor::Add(channel), states);
+                Vec::new()
+            }
+            DirectIntent::Pick(user) => {
+                self.picker_pick(user, states);
+                Vec::new()
+            }
+            DirectIntent::ConfirmPick => self.picker_confirmed(),
+            DirectIntent::Remove(channel, user) => self.remove_participant(channel, user, states),
+            DirectIntent::Rename(channel) => {
+                self.open_rename(channel, states);
+                Vec::new()
+            }
+            DirectIntent::ConfirmRename => self.rename_confirmed(),
+            DirectIntent::Leave(channel) => {
+                self.ask_leave(channel, states);
+                Vec::new()
+            }
+            DirectIntent::ConfirmLeave => self.leave_confirmed(),
+        }
+    }
+
+    /// "See more" and "Hide" of the section.
+    fn section_intent(&mut self, action: DirectIntent, states: &dyn ServerStates) -> Vec<Command> {
         let Some(server) = self.selected() else {
             return Vec::new();
         };
@@ -78,7 +122,16 @@ impl AppModel {
                     purpose: Purpose::HideConversation,
                 }]
             }
-            DirectIntent::Hide(_) => Vec::new(),
+            DirectIntent::Hide(_)
+            | DirectIntent::NewConversation
+            | DirectIntent::AddParticipants(_)
+            | DirectIntent::Pick(_)
+            | DirectIntent::ConfirmPick
+            | DirectIntent::Remove(..)
+            | DirectIntent::Rename(_)
+            | DirectIntent::ConfirmRename
+            | DirectIntent::Leave(_)
+            | DirectIntent::ConfirmLeave => Vec::new(),
         }
     }
 
@@ -215,8 +268,32 @@ impl AppModel {
         } else {
             Vec::new()
         };
-        if let ServerMessage::Direct(DirectEvent::ConversationClosed { channel_id }) = message {
-            commands.extend(self.conversation_closed(server, *channel_id, states));
+        let me = state.user_id();
+        if let ServerMessage::MessageCreated { message } = message {
+            let place = (server, message.channel_id);
+            self.direct.typing.sent_message(place, message.author_id);
+        }
+        let ServerMessage::Direct(event) = message else {
+            return commands;
+        };
+        match event {
+            DirectEvent::ConversationClosed { channel_id } => {
+                commands.extend(self.conversation_closed(server, *channel_id, states));
+            }
+            DirectEvent::ConversationUpdated(update) => self.group_updated(server, update, states),
+            DirectEvent::Typing {
+                channel_id,
+                user_id,
+            } if *user_id != me => self.typing_received(server, *channel_id, *user_id),
+            DirectEvent::Typing { .. }
+            | DirectEvent::Conversation { .. }
+            | DirectEvent::Conversations { .. }
+            | DirectEvent::ConversationOpened { .. }
+            | DirectEvent::ReadReceipt { .. }
+            | DirectEvent::BlockedUsers { .. }
+            | DirectEvent::Members { .. }
+            | DirectEvent::ServerPhotoChanged { .. }
+            | DirectEvent::ServerFeaturesChanged { .. } => {}
         }
         commands
     }
@@ -232,6 +309,7 @@ impl AppModel {
             slot.fetched.remove(&channel);
             slot.loading.remove(&channel);
         }
+        self.group_closed(server, channel);
         self.ensure_channel(server, states);
         if self.selected() == Some(server) {
             self.refresh_current(states)

@@ -94,6 +94,12 @@ pub(crate) enum Purpose {
     /// "Hide" of a conversation (F325): its `conversation_closed` removes
     /// it, a refusal is said in the banner.
     HideConversation,
+    /// "Typing…" (F327): nothing follows, a refusal is only logged.
+    Typing,
+    /// Management of a group or leaving it (F318, F319): what follows
+    /// comes by `conversation_updated` and `conversation_closed`, a
+    /// refusal is said in the banner.
+    Group,
 }
 
 /// Request on the GIF library.
@@ -157,8 +163,13 @@ pub(crate) enum Asked {
     MyProfile(u64),
     /// A page of my conversations (F323).
     Conversations,
-    /// Our direct message, from a card (F322, F378): shown on its answer.
+    /// Our direct message, from a card or the member picker (F322, F378):
+    /// shown on its answer.
     OpenDirect,
+    /// A group created from the member picker (F318): shown on its answer.
+    CreateGroup,
+    /// Members searched by the member picker (F321), by its ticket.
+    Members(u64),
 }
 
 /// Screen share request.

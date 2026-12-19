@@ -18,7 +18,7 @@ use crate::state::{PlaceInfo, ServerState};
 /// conversation, its other participants only, never `all` (F316).
 pub(crate) fn candidates(state: &ServerState, channel: ChannelId) -> Vec<String> {
     let me = state.user_id();
-    if let Some(PlaceInfo::Direct(conversation)) = state.place(channel) {
+    if let Some(PlaceInfo::Conversation(conversation)) = state.place(channel) {
         return conversation
             .participants()
             .iter()

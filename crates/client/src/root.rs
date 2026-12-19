@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    AppHandle, AppView, Field, FocusArrival, Intent, MainView, TitleBarView,
+    AppHandle, AppView, Field, FocusArrival, Intent, MainView, ModalView, TitleBarView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -167,6 +167,15 @@ impl Root {
                 if let (Field::Search, TitleBarView::Search(bar)) = (input.field(), &view.title_bar)
                 {
                     input.set_placeholder(&bar.placeholder, cx);
+                }
+                match (input.field(), &view.modal) {
+                    (Field::MemberQuery, Some(ModalView::MemberPicker(picker))) => {
+                        input.set_placeholder(&picker.placeholder, cx);
+                    }
+                    (Field::GroupName, Some(ModalView::GroupName(name))) => {
+                        input.set_placeholder(&name.placeholder, cx);
+                    }
+                    _ => {}
                 }
             });
         }

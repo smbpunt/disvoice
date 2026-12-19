@@ -69,7 +69,9 @@ impl StorageView {
             Field::StorageMemberQuota => self.limits.as_ref().map(|limits| &limits.member_quota),
             Field::StorageAlertPercent => self.limits.as_ref().map(|limits| &limits.alert_percent),
             Field::CleanupDays => Some(&self.days),
-            Field::Host
+            Field::MemberQuery
+            | Field::GroupName
+            | Field::Host
             | Field::Port
             | Field::Nickname
             | Field::Password

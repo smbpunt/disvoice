@@ -33,7 +33,7 @@ pub(crate) fn last_unread_notice(
     channel: ChannelId,
     notice: ReplyNotice,
 ) -> Option<&ChatMessage> {
-    if let Some(PlaceInfo::Direct(conversation)) = state.place(channel) {
+    if let Some(PlaceInfo::Conversation(conversation)) = state.place(channel) {
         let unread = state.unread(channel) > 0;
         return conversation
             .last_message()

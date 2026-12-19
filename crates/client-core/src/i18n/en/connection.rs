@@ -104,6 +104,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::ShareLimitReached => "Three screen shares are already running in this channel",
         ErrorCode::ReactionLimitReached => "This message already has 5 different reactions.",
         ErrorCode::PinLimitReached => "This channel already has 50 pinned messages.",
+        // Texts of F318.
+        ErrorCode::ConversationFull => "A group has 10 participants at most.",
+        ErrorCode::ConversationLimitReached => "Limit of 100 groups reached.",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
@@ -123,8 +126,6 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::ConversationReadOnly
         | ErrorCode::DirectMessagesDisabled
         | ErrorCode::GroupsDisabled
-        | ErrorCode::ConversationFull
-        | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled => "Request refused by the server",
     };

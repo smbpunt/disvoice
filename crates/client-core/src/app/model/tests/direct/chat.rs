@@ -9,8 +9,7 @@ use disvoice_protocol::{
 use super::super::member_card::{card, open_card, open_with, profile};
 use super::super::{ANNONCES, BOB, DISCUSSION, Harness, ME, channel, user};
 use super::{
-    BOB_PLACE, SERVER, answer, asked_page, listed, listed_as, names, open, place, said, section,
-    with_bob,
+    BOB_PLACE, SERVER, answer, listed, listed_as, names, open, place, said, section, with_bob,
 };
 use crate::app::command::{Asked, Command, Purpose};
 use crate::app::intent::{Intent, MemberCardIntent};
@@ -224,41 +223,6 @@ fn a_rename_shows_in_the_list_and_the_title() {
     let state = harness.states.servers.get(&SERVER).unwrap();
     let listed = state.conversations().get(place(BOB_PLACE)).unwrap();
     assert_eq!(listed.participants()[1].avatar, Some(avatar));
-}
-
-/// T127 is not there: a group received is neither listed nor shown, asks
-/// nothing and plays no sound, even when it mentions me.
-#[test]
-fn a_group_is_neither_listed_nor_shown() {
-    let mut harness = listed(Vec::new());
-    let group = crate::state::conversations::fixtures::group(
-        50,
-        crate::state::conversations::fixtures::participant(ME, "alice"),
-    );
-    harness.message(
-        SERVER,
-        ServerMessage::Direct(DirectEvent::ConversationOpened {
-            conversation: group,
-        }),
-    );
-    let mut mention = said(92, 50, (80, "chloe"), 3_000);
-    mention.mentions = disvoice_protocol::MentionSet::Users {
-        users: disvoice_protocol::MentionedUsers::new(vec![user(ME)]).unwrap(),
-    };
-    let commands = harness.message(SERVER, ServerMessage::MessageCreated { message: mention });
-    assert_eq!(asked_page(&commands), None, "a group is known");
-    assert!(
-        !commands
-            .iter()
-            .any(|command| matches!(command, Command::Cue(_))),
-        "no sound for a place I cannot see"
-    );
-    assert!(section(&harness).rows.is_empty());
-    open(&mut harness, 50);
-    assert_ne!(
-        harness.server_view().chat().map(|chat| chat.id),
-        Some(place(50))
-    );
 }
 
 /// F316: `@all` received in a conversation is not highlighted: the

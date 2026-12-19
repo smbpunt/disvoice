@@ -26,6 +26,12 @@ pub(crate) fn list(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
         .min_h_0()
         .overflow_y_scroll()
         .children(members.members.iter().map(|member| row(member, ctx)))
+        .children(
+            members
+                .group
+                .as_ref()
+                .map(|group| super::groups::actions(group, ctx)),
+        )
 }
 
 /// A member: avatar with their status badge, nickname, voice channel;
@@ -63,6 +69,12 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
                         .clone()
                         .map(|activity| caption(activity, t).truncate()),
                 ),
+        )
+        .children(
+            member
+                .remove
+                .as_ref()
+                .map(|remove| super::groups::remove(member.user, remove, ctx)),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
         .on_click(ctx.intents.on_open_card(member.card))

@@ -14,7 +14,9 @@ use std::path::PathBuf;
 use disvoice_protocol::Role;
 
 use super::field_text::FieldText;
+use super::intent::DirectIntent;
 use super::intent::{AdminIntent, Field, Intent, Slider};
+use super::model::groups::GroupPanel;
 use super::model::member_card::MemberCard;
 use super::view::ServerMenuItem;
 use crate::i18n::{SettingsLabel, Translated};
@@ -40,6 +42,8 @@ pub(crate) enum Panel {
     Token(TokenPanel),
     /// Card of a member (F306), floating near the click.
     MemberCard(Box<MemberCard>),
+    /// Member picker or name of a group (F318, F321).
+    Group(Box<GroupPanel>),
 }
 
 impl Panel {
@@ -47,7 +51,7 @@ impl Panel {
     pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
         match self {
             Self::Settings(settings) => Some(settings),
-            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) => None,
+            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) | Self::Group(_) => None,
         }
     }
 
@@ -80,6 +84,13 @@ impl Panel {
                         | Intent::Submit(Field::MemberNickname)
                 ),
             },
+            Self::Group(_) => matches!(
+                intent,
+                Intent::Direct(
+                    DirectIntent::Pick(_) | DirectIntent::ConfirmPick | DirectIntent::ConfirmRename
+                ) | Intent::Edit(Field::MemberQuery | Field::GroupName, _)
+                    | Intent::Submit(Field::MemberQuery | Field::GroupName)
+            ),
             Self::Token(_) => matches!(
                 intent,
                 Intent::Edit(Field::AdminToken, _)

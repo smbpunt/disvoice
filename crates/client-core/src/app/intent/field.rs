@@ -65,11 +65,15 @@ pub enum Field {
     ProfileTagline,
     /// "Profile" tab: address or account name of a link (F294).
     ProfileLink,
+    /// Member picker: nickname searched (F321).
+    MemberQuery,
+    /// Name of a group, typed by its manager (F318).
+    GroupName,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 27] = [
+    pub const ALL: [Field; 29] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -97,6 +101,8 @@ impl Field {
         Field::ProfileNickname,
         Field::ProfileTagline,
         Field::ProfileLink,
+        Field::MemberQuery,
+        Field::GroupName,
     ];
 
     /// Maximum number of characters that can be typed.
@@ -126,6 +132,8 @@ impl Field {
             Field::ProfileNickname => Some(MAX_NICKNAME_CHARS),
             Field::ProfileTagline => Some(MAX_TAGLINE_CHARS),
             Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
+            Field::MemberQuery => Some(disvoice_protocol::MAX_MEMBER_QUERY_CHARS),
+            Field::GroupName => Some(MAX_NAME_CHARS),
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -159,7 +167,9 @@ impl Field {
             | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
-            | Field::ProfileLink => false,
+            | Field::ProfileLink
+            | Field::MemberQuery
+            | Field::GroupName => false,
         }
     }
 
@@ -205,7 +215,9 @@ impl Field {
             | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
-            | Field::ProfileLink => false,
+            | Field::ProfileLink
+            | Field::MemberQuery
+            | Field::GroupName => false,
         }
     }
 }

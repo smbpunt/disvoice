@@ -29,6 +29,10 @@ const TRANSFER_REFRESH: Duration = Duration::from_millis(200);
 /// (F300); each is tried again 30 s after it failed at the earliest.
 const PHOTO_RETRY_CHECK: Duration = Duration::from_secs(5);
 
+/// Refresh of "typing…" while someone is shown writing (F327): the line
+/// goes at most this long after its 6 s.
+const TYPING_REFRESH: Duration = Duration::from_millis(500);
+
 /// What woke the engine.
 enum Woken {
     /// An action, an event, an answer: anything may have changed.
@@ -54,6 +58,7 @@ pub(super) struct Inbox {
     logs: Interval,
     moved: Interval,
     photos: Interval,
+    typing: Interval,
 }
 
 impl Inbox {
@@ -70,6 +75,7 @@ impl Inbox {
             logs: ticker(LOG_REFRESH),
             moved: ticker(TRANSFER_REFRESH),
             photos: ticker(PHOTO_RETRY_CHECK),
+            typing: ticker(TYPING_REFRESH),
         }
     }
 }
@@ -146,6 +152,10 @@ impl Engine {
             _ = inbox.moved.tick(), if self.transfers.active() => Woken::Refresh(self.transfers_moved()),
             _ = inbox.photos.tick(), if self.model.photo_retry_waiting() => {
                 Woken::Refresh(self.model.settle_photos(&self.manager))
+            }
+            _ = inbox.typing.tick(), if self.model.typing_shown() => {
+                self.model.typing_tick();
+                Woken::Refresh(Vec::new())
             }
             _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
             _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),

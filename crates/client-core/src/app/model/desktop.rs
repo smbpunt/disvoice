@@ -135,7 +135,8 @@ impl AppModel {
     fn appearance_shown(&self) -> bool {
         match &self.panel {
             Some(Panel::Settings(settings)) => settings.tab() == SettingsTab::Appearance,
-            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_)) | None => false,
+            Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
+            | None => false,
         }
     }
 

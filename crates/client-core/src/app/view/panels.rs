@@ -35,6 +35,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
         Panel::MemberCard(card) => {
             member_card::view(model, card, states).map(|view| ModalView::MemberCard(Box::new(view)))
         }
+        Panel::Group(group) => super::groups::panel(model, group, states),
     }
 }
 

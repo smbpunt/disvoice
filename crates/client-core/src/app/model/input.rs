@@ -5,11 +5,12 @@ use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{Field, Intent};
+use super::super::intent::{DirectIntent, Field, Intent};
 use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
 use super::super::states::ServerStates;
+use super::groups::GroupPanel;
 use super::{AppModel, Screen, share_viewer};
 
 impl AppModel {
@@ -58,25 +59,22 @@ impl AppModel {
     }
 
     /// The text of a field changed.
-    pub(super) fn edit(&mut self, field: Field, text: String) -> Vec<Command> {
-        self.edit_text(field, text);
-        Vec::new()
-    }
-
-    fn edit_text(&mut self, field: Field, text: String) {
+    pub(super) fn edit(
+        &mut self,
+        field: Field,
+        text: String,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         match field {
-            Field::Composer => self.composer.edited(text),
-            Field::PromptPassword => {
-                if let Some(Modal::Password(prompt)) = self.modals.front_mut() {
-                    prompt.password.edited(text);
-                }
+            Field::Composer => {
+                let before = self.composer.draft().text().to_owned();
+                self.composer.edited(text);
+                return self.draft_typed(&before, states);
             }
+            Field::MemberQuery => return self.picker_typed(text),
+            Field::PromptPassword => self.prompt_typed(text),
             Field::Host | Field::Port | Field::Nickname | Field::Password => {
-                if let Some(form) = self.form.as_mut()
-                    && form.stage == FormStage::Editing
-                {
-                    form.edit(field, text, &mut self.revisions);
-                }
+                self.form_typed(field, text);
             }
             Field::IdentityPath
             | Field::ProfileNickname
@@ -98,17 +96,38 @@ impl AppModel {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => {
-                if let Some(Panel::Admin(panel)) = self.panel.as_mut()
-                    && let Some(target) = panel.field_mut(field)
-                {
-                    target.edited(text);
-                }
-            }
+            | Field::CleanupDays => self.admin_typed(field, text),
             Field::MemberNickname => self.edit_card_nickname(text),
             Field::FolderName => self.shelf.edit_name(text),
+            Field::GroupName => self.group_name_typed(text),
             Field::EmojiSearch => self.search_emoji(text),
             Field::Search => self.side.search.bar.edited(text),
+        }
+        Vec::new()
+    }
+
+    /// The password asked again changed (F66).
+    fn prompt_typed(&mut self, text: String) {
+        if let Some(Modal::Password(prompt)) = self.modals.front_mut() {
+            prompt.password.edited(text);
+        }
+    }
+
+    /// A field of the add-server form changed, while it is edited.
+    fn form_typed(&mut self, field: Field, text: String) {
+        if let Some(form) = self.form.as_mut()
+            && form.stage == FormStage::Editing
+        {
+            form.edit(field, text, &mut self.revisions);
+        }
+    }
+
+    /// A field of the administration panel changed.
+    fn admin_typed(&mut self, field: Field, text: String) {
+        if let Some(Panel::Admin(panel)) = self.panel.as_mut()
+            && let Some(target) = panel.field_mut(field)
+        {
+            target.edited(text);
         }
     }
 
@@ -125,7 +144,12 @@ impl AppModel {
         match (self.modals.front(), &self.form) {
             (Some(Modal::Password(_)), _) => Some(Form::Password),
             (
-                Some(Modal::Fingerprint(_) | Modal::InviteMismatch(_) | Modal::ConfirmRemoval(_)),
+                Some(
+                    Modal::Fingerprint(_)
+                    | Modal::InviteMismatch(_)
+                    | Modal::ConfirmRemoval(_)
+                    | Modal::ConfirmLeave(..),
+                ),
                 _,
             ) => None,
             (None, Some(_)) => Some(Form::AddServer),
@@ -143,6 +167,10 @@ impl AppModel {
                 Some(Panel::Admin(admin)) => Some(admin.form()),
                 Some(Panel::Token(_)) => Some(Form::AdminToken),
                 Some(Panel::MemberCard(card)) => card.form(),
+                Some(Panel::Group(group)) => Some(match group.as_ref() {
+                    GroupPanel::Pick(_) => Form::MemberPicker,
+                    GroupPanel::Name(_) => Form::GroupName,
+                }),
             },
         }
     }
@@ -195,8 +223,12 @@ impl AppModel {
         if self.share.picker_open() {
             return self.cancel_picker();
         }
-        if let Some(Modal::Password(_) | Modal::ConfirmRemoval(_) | Modal::InviteMismatch(_)) =
-            self.modals.front()
+        if let Some(
+            Modal::Password(_)
+            | Modal::ConfirmRemoval(_)
+            | Modal::ConfirmLeave(..)
+            | Modal::InviteMismatch(_),
+        ) = self.modals.front()
         {
             self.modals.pop();
             return Vec::new();
@@ -207,16 +239,8 @@ impl AppModel {
                 FormStage::Editing | FormStage::Submitted => Vec::new(),
             };
         }
-        if let Some(panel) = self.panel.as_mut() {
-            let handled = match panel {
-                Panel::Admin(admin) => admin.cancel(),
-                Panel::Settings(settings) => settings.cancel(),
-                Panel::MemberCard(card) => card.cancel(),
-                Panel::Token(_) => false,
-            };
-            if !handled {
-                self.close_panel();
-            }
+        if self.panel.is_some() {
+            self.cancel_panel();
             return Vec::new();
         }
         if self.viewer_open() {
@@ -237,6 +261,19 @@ impl AppModel {
             self.composer.cancel_reply();
         }
         Vec::new()
+    }
+
+    /// Esc in a panel: first what it has in progress, then the panel.
+    fn cancel_panel(&mut self) {
+        let handled = match self.panel.as_mut() {
+            Some(Panel::Admin(admin)) => admin.cancel(),
+            Some(Panel::Settings(settings)) => settings.cancel(),
+            Some(Panel::MemberCard(card)) => card.cancel(),
+            Some(Panel::Token(_) | Panel::Group(_)) | None => false,
+        };
+        if !handled {
+            self.close_panel();
+        }
     }
 
     /// Closes the open panel; if it was the audio tab, the microphone test
@@ -293,6 +330,10 @@ fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
         Modal::ConfirmRemoval(_) => matches!(
             intent,
             Intent::ConfirmRemoveServer | Intent::Cancel | Intent::DismissOutside
+        ),
+        Modal::ConfirmLeave(..) => matches!(
+            intent,
+            Intent::Direct(DirectIntent::ConfirmLeave) | Intent::Cancel | Intent::DismissOutside
         ),
     }
 }

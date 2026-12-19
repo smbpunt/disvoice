@@ -151,7 +151,10 @@ impl AppView {
                 | ModalView::RemoveServer(_)
                 | ModalView::Admin(_)
                 | ModalView::AdminToken(_)
-                | ModalView::MemberCard(_),
+                | ModalView::MemberCard(_)
+                | ModalView::MemberPicker(_)
+                | ModalView::GroupName(_)
+                | ModalView::LeaveGroup(_),
             )
             | None => false,
         }

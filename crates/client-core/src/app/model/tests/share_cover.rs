@@ -12,7 +12,7 @@ use super::share::{A, in_voice, started};
 use super::share_picker::window;
 use super::share_watch::{two_shares, watch};
 use super::{BOB, open_card};
-use crate::app::intent::{AdminIntent, Intent, ShareIntent};
+use crate::app::intent::{AdminIntent, DirectIntent, Intent, ShareIntent};
 use crate::app::model::ShareEvent;
 use crate::app::view::{ModalView, ShareStage};
 use crate::fingerprint::Fingerprint;
@@ -59,6 +59,7 @@ fn open(kind: usize) -> Harness {
         6 => Intent::Admin(AdminIntent::Open),
         7 => Intent::OpenAdminToken,
         8 => open_card(BOB),
+        9 => Intent::Direct(DirectIntent::NewConversation),
         _ => return open_by_event(harness, kind),
     };
     harness.intent(intent);
@@ -102,13 +103,18 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::Admin(_) => 6,
         ModalView::AdminToken(_) => 7,
         ModalView::MemberCard(_) => 8,
+        ModalView::MemberPicker(_) => 9,
+        ModalView::GroupName(_) => 10,
+        ModalView::LeaveGroup(_) => 11,
     }
 }
 
 /// F185: each blocking window or panel covers the image.
 #[test]
 fn every_popup_covers_the_picture() {
-    for kind in 0..9 {
+    // The name of a group and its leaving need a displayed group: their
+    // windows are modal like the others.
+    for kind in 0..10 {
         let harness = open(kind);
         let modal = harness.view().modal.expect("open window");
         assert_eq!(rank(&modal), kind, "{modal:?}");

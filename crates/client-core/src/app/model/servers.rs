@@ -292,16 +292,11 @@ impl AppModel {
 
     /// Confirmed removal.
     pub(super) fn confirm_removal(&mut self) -> Vec<Command> {
-        match self.modals.front() {
-            Some(Modal::ConfirmRemoval(id)) => {
-                let id = *id;
-                self.modals.pop();
-                self.remove_server(id)
-            }
-            Some(Modal::Fingerprint(_) | Modal::InviteMismatch(_) | Modal::Password(_)) | None => {
-                Vec::new()
-            }
-        }
+        let Some(Modal::ConfirmRemoval(id)) = self.modals.front().cloned() else {
+            return Vec::new();
+        };
+        self.modals.pop();
+        self.remove_server(id)
     }
 
     fn remove_server(&mut self, id: ServerId) -> Vec<Command> {

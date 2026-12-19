@@ -1,82 +1,45 @@
-//! My conversations on a server, as the client knows them (F315, F322 to
-//! F325), as pure logic: the direct messages listed, newest activity
-//! first, with their participants and their last message. Their messages,
-//! their unread and their window live in the `ChannelChat` of their
-//! `ChannelId`, like a channel's.
-//!
-//! Groups are only remembered by their identifier: the client neither
-//! lists nor counts them until they are shown (T127).
+//! My conversations on a server, as the client knows them (F315, F318 to
+//! F325, F328), as pure logic: direct messages and groups listed, newest
+//! activity first, with their participants, their receipts and their
+//! last message. Their messages, their unread and their window live in
+//! the `ChannelChat` of their `ChannelId`, like a channel's.
 
-use std::collections::BTreeSet;
+mod listed;
+
+use std::collections::{BTreeSet, HashMap};
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, Conversation, ConversationCursor, ConversationKind,
-    HistoryState, MessageId, Nickname, Participant, Timestamp, UserId,
+    AvatarId, ChannelId, ChatMessage, Conversation, ConversationCursor, ConversationUpdate,
+    HistoryState, MessageId, Nickname, UserId,
 };
 
-/// A direct message between two members, as listed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DirectConversation {
-    id: ChannelId,
-    /// The two participants, nicknames and pictures of the moment (F333).
-    participants: Vec<Participant>,
-    /// Last message sent, or creation: never moves back.
-    activity_at: Timestamp,
-    /// Last message I can read; `None`: none.
-    last_message: Option<ChatMessage>,
-}
-
-impl DirectConversation {
-    /// Place of chat of the conversation.
-    pub(crate) fn id(&self) -> ChannelId {
-        self.id
-    }
-
-    /// The participants, me included.
-    pub(crate) fn participants(&self) -> &[Participant] {
-        &self.participants
-    }
-
-    /// The other participant, as `me` sees them; `None` only for a
-    /// malformed conversation, which the protocol refuses.
-    pub(crate) fn other(&self, me: UserId) -> Option<&Participant> {
-        self.participants
-            .iter()
-            .find(|participant| participant.user_id != me)
-    }
-
-    /// Last message I can read.
-    pub(crate) fn last_message(&self) -> Option<&ChatMessage> {
-        self.last_message.as_ref()
-    }
-
-    /// Position in the list: newest activity first, then the newest place
-    /// on a tie, as the server pages them.
-    fn rank(&self) -> (Timestamp, ChannelId) {
-        (self.activity_at, self.id)
-    }
-}
+pub(crate) use listed::ListedConversation;
 
 /// What a conversation received from the server is for the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entered {
-    /// A direct message the list did not have: its unread are taken from
+    /// A conversation the list did not have: its unread are taken from
     /// the server.
     New(ChannelId),
     /// Already listed: its fields are updated, its unread stay the live
     /// ones.
     Known,
-    /// A group, left aside (T127).
-    Group,
 }
 
 /// My conversations on a server.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Conversations {
-    /// Direct messages not hidden, newest activity first.
-    list: Vec<DirectConversation>,
-    /// Groups met, neither listed nor counted (T127).
-    groups: BTreeSet<ChannelId>,
+    /// Conversations not hidden, newest activity first.
+    list: Vec<ListedConversation>,
+    /// Nicknames of the participants who left one of my groups, for the
+    /// line that says so (F320).
+    former: HashMap<UserId, Nickname>,
+    /// Conversations changed by a `conversation_updated` in this session:
+    /// a page or an answer read later may be older, their shape stays.
+    reshaped: BTreeSet<ChannelId>,
+    /// The last update of a conversation not listed yet, applied when it
+    /// enters.
+    early: HashMap<ChannelId, ConversationUpdate>,
     /// Conversations whose unread `welcome` announced and that no page
     /// has brought yet (F324).
     announced: BTreeSet<ChannelId>,
@@ -101,24 +64,25 @@ impl Conversations {
         }
     }
 
-    /// The direct messages listed, newest activity first.
-    pub(crate) fn list(&self) -> &[DirectConversation] {
+    /// The conversations listed, newest activity first.
+    pub(crate) fn list(&self) -> &[ListedConversation] {
         &self.list
     }
 
-    /// A listed direct message.
-    pub(crate) fn get(&self, id: ChannelId) -> Option<&DirectConversation> {
+    /// A listed conversation.
+    pub(crate) fn get(&self, id: ChannelId) -> Option<&ListedConversation> {
         self.list.iter().find(|conversation| conversation.id == id)
     }
 
-    /// Is this place one of my conversations, listed or a group?
+    /// Is this place one of my listed conversations?
     pub(crate) fn knows(&self, id: ChannelId) -> bool {
-        self.get(id).is_some() || self.groups.contains(&id)
+        self.get(id).is_some()
     }
 
-    /// Is this place a group, set aside (T127)?
-    pub(crate) fn is_group(&self, id: ChannelId) -> bool {
-        self.groups.contains(&id)
+    /// Nickname of a participant who left one of my groups, as it was
+    /// then or renamed since (F320, F333).
+    pub(crate) fn former(&self, user: UserId) -> Option<&Nickname> {
+        self.former.get(&user)
     }
 
     /// Is this place one of my conversations, known or announced?
@@ -178,43 +142,71 @@ impl Conversations {
 
     /// A conversation given by the server (answer, page, appearance).
     pub(crate) fn entered(&mut self, conversation: &Conversation) -> Entered {
-        let parts = conversation.parts();
-        self.announced.remove(&parts.channel_id);
-        self.closed.remove(&parts.channel_id);
-        if parts.kind == ConversationKind::Group {
-            self.groups.insert(parts.channel_id);
-            return Entered::Group;
+        let mut entry = ListedConversation::of(conversation);
+        let id = entry.id;
+        self.announced.remove(&id);
+        self.closed.remove(&id);
+        if let Some(update) = self.early.remove(&id) {
+            entry.update(&update);
+            self.reshaped.insert(id);
         }
-        let entry = DirectConversation {
-            id: parts.channel_id,
-            participants: parts.participants.as_slice().to_vec(),
-            activity_at: parts.activity_at,
-            last_message: parts.last_message.clone(),
-        };
-        let entered = match self.list.iter_mut().find(|known| known.id == entry.id) {
-            // A page read before a live message never moves it back.
-            Some(known) if known.rank() > entry.rank() => {
-                known.participants = entry.participants;
-                Entered::Known
-            }
+        let reshaped = self.reshaped.contains(&id);
+        let entered = match self.list.iter_mut().find(|known| known.id == id) {
+            // A page read before a live message or update never moves it
+            // back.
             Some(known) => {
-                *known = entry;
+                let live = known.rank() > entry.rank();
+                if reshaped {
+                    entry.keep_shape(known);
+                }
+                known.refresh(entry, live);
                 Entered::Known
             }
             None => {
                 self.list.push(entry);
-                Entered::New(parts.channel_id)
+                Entered::New(id)
             }
         };
         self.sort();
         entered
     }
 
+    /// Participants, name, manager or state of a listed conversation
+    /// changed (F318 to F320, F332): those who left are remembered by
+    /// their nickname. The update of a conversation not listed yet waits
+    /// for it.
+    pub(crate) fn updated(&mut self, update: &ConversationUpdate) {
+        let parts = update.parts();
+        let id = parts.channel_id;
+        let Some(known) = self.find_mut(id) else {
+            self.early.insert(id, update.clone());
+            return;
+        };
+        let staying = parts.participants.as_slice();
+        let gone: Vec<(UserId, Nickname)> = known
+            .participants()
+            .iter()
+            .filter(|old| !staying.iter().any(|new| new.user_id == old.user_id))
+            .map(|old| (old.user_id, old.nickname.clone()))
+            .collect();
+        known.update(update);
+        self.former.extend(gone);
+        self.reshaped.insert(id);
+    }
+
+    /// `user` read up to `message` in `place` (F328).
+    pub(crate) fn read_receipt(&mut self, place: ChannelId, user: UserId, message: MessageId) {
+        if let Some(known) = self.find_mut(place) {
+            known.seen(user, message);
+        }
+    }
+
     /// The conversation left my list: hidden, or left (F325).
     pub(crate) fn closed(&mut self, id: ChannelId) {
         self.list.retain(|conversation| conversation.id != id);
-        self.groups.remove(&id);
         self.announced.remove(&id);
+        self.reshaped.remove(&id);
+        self.early.remove(&id);
         self.closed.insert(id);
     }
 
@@ -268,6 +260,9 @@ impl Conversations {
     /// A member renamed (F333): the participants and the last messages
     /// follow.
     pub(crate) fn renamed(&mut self, user: UserId, nickname: &Nickname) {
+        if let Some(former) = self.former.get_mut(&user) {
+            former.clone_from(nickname);
+        }
         for known in &mut self.list {
             for participant in known
                 .participants
@@ -298,7 +293,7 @@ impl Conversations {
         }
     }
 
-    fn find_mut(&mut self, id: ChannelId) -> Option<&mut DirectConversation> {
+    fn find_mut(&mut self, id: ChannelId) -> Option<&mut ListedConversation> {
         self.list
             .iter_mut()
             .find(|conversation| conversation.id == id)
@@ -312,5 +307,7 @@ impl Conversations {
 
 #[cfg(test)]
 pub(crate) mod fixtures;
+#[cfg(test)]
+mod group_tests;
 #[cfg(test)]
 mod tests;

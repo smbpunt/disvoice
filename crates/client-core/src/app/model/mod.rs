@@ -20,6 +20,7 @@ mod dispatch;
 mod events;
 mod follow;
 pub(crate) mod gifs;
+pub(crate) mod groups;
 mod home;
 mod identity;
 mod input;
@@ -27,6 +28,7 @@ mod interface;
 mod jump;
 mod library;
 pub(crate) mod member_card;
+pub(crate) mod member_picker;
 mod mentions;
 mod message_menu;
 mod moderation;
@@ -50,6 +52,7 @@ mod side;
 mod slot;
 pub(crate) mod storage;
 pub(crate) mod transfers;
+pub(crate) mod typing;
 mod voice;
 
 #[cfg(test)]

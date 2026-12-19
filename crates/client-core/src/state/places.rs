@@ -1,7 +1,7 @@
 //! Places of chat: the one function that tells what a `ChannelId` is to
-//! the client, a channel of my layout or one of my direct messages
-//! (F323), and the events of protocol 9 that change my conversations
-//! (F322, F325).
+//! the client, a channel of my layout or one of my conversations (F323),
+//! and the events of protocol 9 that change my conversations (F318 to
+//! F325, F328).
 
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ChannelInfo, ChatMessage, Conversation, DirectEvent, FilePolicy,
@@ -10,15 +10,15 @@ use disvoice_protocol::{
 
 use super::ServerState;
 use super::chat::ChannelChat;
-use super::conversations::{Conversations, DirectConversation, Entered};
+use super::conversations::{Conversations, Entered, ListedConversation};
 
 /// What a place of chat is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlaceInfo<'a> {
     /// A channel of my layout.
     Channel(&'a ChannelInfo),
-    /// One of my direct messages.
-    Direct(&'a DirectConversation),
+    /// One of my conversations, direct message or group.
+    Conversation(&'a ListedConversation),
 }
 
 impl PlaceInfo<'_> {
@@ -26,7 +26,7 @@ impl PlaceInfo<'_> {
     pub(crate) fn formatting(self) -> ChannelFormatting {
         match self {
             PlaceInfo::Channel(info) => info.formatting,
-            PlaceInfo::Direct(_) => ChannelFormatting::Enabled,
+            PlaceInfo::Conversation(_) => ChannelFormatting::Enabled,
         }
     }
 
@@ -35,7 +35,7 @@ impl PlaceInfo<'_> {
     pub(crate) fn files(self) -> FilePolicy {
         match self {
             PlaceInfo::Channel(info) => info.files,
-            PlaceInfo::Direct(_) => FilePolicy::Everyone,
+            PlaceInfo::Conversation(_) => FilePolicy::Everyone,
         }
     }
 }
@@ -57,7 +57,7 @@ impl Authority {
     /// The authority of `role` in `place`.
     pub(crate) fn of(role: Role, place: Option<PlaceInfo<'_>>) -> Self {
         match (place, role) {
-            (Some(PlaceInfo::Direct(_)), Role::Admin | Role::Member) => Self::Participant,
+            (Some(PlaceInfo::Conversation(_)), Role::Admin | Role::Member) => Self::Participant,
             (Some(PlaceInfo::Channel(_)) | None, Role::Admin) => Self::Admin,
             (Some(PlaceInfo::Channel(_)) | None, Role::Member) => Self::Member,
         }
@@ -87,11 +87,11 @@ impl ServerState {
     }
 
     /// The place of chat `id`, if I see it: a channel of my layout, or a
-    /// listed direct message.
+    /// listed conversation.
     pub(crate) fn place(&self, id: ChannelId) -> Option<PlaceInfo<'_>> {
         self.channel(id)
             .map(PlaceInfo::Channel)
-            .or_else(|| self.conversations.get(id).map(PlaceInfo::Direct))
+            .or_else(|| self.conversations.get(id).map(PlaceInfo::Conversation))
     }
 
     /// `@all` exists only in the channels (F316): a message of any other
@@ -113,9 +113,9 @@ impl ServerState {
         &self.conversations
     }
 
-    /// An event of protocol 9. Groups and their changes, "typing" and the
-    /// read receipts are left to T127; blocking, member search and the
-    /// features of the server to T129; the picture of the server to T132.
+    /// An event of protocol 9. "Typing" is followed by the model, which
+    /// has the clock (F327); blocking, member search and the features of
+    /// the server are left to T129; the picture of the server to T132.
     pub(super) fn direct_event(&mut self, event: &DirectEvent) {
         match event {
             DirectEvent::Conversation { conversation, .. }
@@ -141,9 +141,15 @@ impl ServerState {
                 // loaded would grow stale (F325).
                 self.chats.remove(channel_id);
             }
-            DirectEvent::ConversationUpdated(_)
-            | DirectEvent::Typing { .. }
-            | DirectEvent::ReadReceipt { .. }
+            DirectEvent::ConversationUpdated(update) => self.conversations.updated(update),
+            DirectEvent::ReadReceipt {
+                channel_id,
+                user_id,
+                message_id,
+            } => self
+                .conversations
+                .read_receipt(*channel_id, *user_id, *message_id),
+            DirectEvent::Typing { .. }
             | DirectEvent::BlockedUsers { .. }
             | DirectEvent::Members { .. }
             | DirectEvent::ServerPhotoChanged { .. }

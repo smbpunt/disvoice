@@ -37,7 +37,9 @@ impl AppView {
                 TitleBarView::Navigation(_) | TitleBarView::Blank => None,
             },
             (
-                Field::Host
+                Field::MemberQuery
+                | Field::GroupName
+                | Field::Host
                 | Field::Port
                 | Field::Nickname
                 | Field::Password
@@ -82,8 +84,12 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
         (Field::AdminToken, ModalView::AdminToken(token)) => Some(&token.token),
         (field, ModalView::Admin(admin)) => admin_field(admin, field),
         (Field::MemberNickname, ModalView::MemberCard(card)) => card.nickname_field(),
+        (Field::MemberQuery, ModalView::MemberPicker(picker)) => Some(&picker.query),
+        (Field::GroupName, ModalView::GroupName(name)) => Some(&name.name),
         (
-            Field::Host
+            Field::MemberQuery
+            | Field::GroupName
+            | Field::Host
             | Field::Port
             | Field::Nickname
             | Field::Password
@@ -133,7 +139,9 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
             .storage
             .as_ref()
             .and_then(|storage| storage.field(field)),
-        Field::Host
+        Field::MemberQuery
+        | Field::GroupName
+        | Field::Host
         | Field::Port
         | Field::Nickname
         | Field::Password

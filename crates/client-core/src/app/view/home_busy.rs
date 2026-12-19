@@ -123,7 +123,7 @@ fn mention_entry(
     let place = state.place(channel);
     let formatting = place.map_or(ChannelFormatting::Enabled, PlaceInfo::formatting);
     let place = match place {
-        Some(PlaceInfo::Direct(conversation)) => {
+        Some(PlaceInfo::Conversation(conversation)) => {
             DirectText::Place(server.clone(), super::direct::name(state, conversation)).text(lang)
         }
         Some(PlaceInfo::Channel(info)) => {

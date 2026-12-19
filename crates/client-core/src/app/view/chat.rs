@@ -20,7 +20,7 @@ use super::channels::kind;
 use super::rich::{Marks, RichText, rich_text};
 use super::{
     ChatCall, ChatKindView, ChatView, ComposerView, FieldView, HistoryView, MessageView,
-    ToolbarButtonView, field_view, mentions, reactions, replies,
+    ToolbarButtonView, field_view, marks, mentions, reactions, replies,
 };
 use crate::i18n::{ChatText, DirectText, FormattingLabel, Lang};
 use crate::servers::ServerId;
@@ -41,6 +41,8 @@ pub(super) fn view(
     let place = (slot.id, channel_id, info.formatting());
     let online = slot.is_online();
     let (history, newer) = edges(slot, state, channel_id);
+    let loaded = state.messages(channel_id);
+    let marks = marks::marks(model, state, (slot.id, channel_id), &loaded);
     Some(ChatView {
         id: channel_id,
         title,
@@ -48,10 +50,9 @@ pub(super) fn view(
         call: ChatCall::of((slot.id, channel_id), voice),
         history,
         newer,
-        messages: state
-            .messages(channel_id)
-            .into_iter()
-            .map(|message| message_view(model, state, message, place, online))
+        messages: loaded
+            .iter()
+            .map(|message| message_view(model, state, message, (place, online), &marks))
             .collect(),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
@@ -59,6 +60,8 @@ pub(super) fn view(
         composer: composer_view(model, slot, placeholder, state, place),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
         viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
+        notices: marks.lead.clone(),
+        typing: marks.typing.clone(),
     })
 }
 
@@ -75,7 +78,7 @@ fn heading(info: PlaceInfo<'_>, state: &ServerState, lang: Lang) -> (String, Cha
                 placeholder,
             )
         }
-        PlaceInfo::Direct(conversation) => {
+        PlaceInfo::Conversation(conversation) => {
             let name = super::direct::name(state, conversation);
             let placeholder = DirectText::WritePlaceholder(name.clone()).text(lang);
             (name, ChatKindView::Direct, placeholder)
@@ -110,8 +113,8 @@ fn message_view(
     model: &AppModel,
     state: &ServerState,
     message: &ChatMessage,
-    place: Place,
-    online: bool,
+    (place, online): (Place, bool),
+    marks: &marks::Marks,
 ) -> MessageView {
     let content = &message.content;
     let shown = state.shown(content.body_text(), content.mention_spans());
@@ -151,6 +154,8 @@ fn message_view(
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
         pin: super::pins::message_pin(model, state, place, message),
         attachments: super::attachments::attachments(model, (place.0, place.1), message),
+        seen: marks.seen_under(message.id),
+        notices: marks.lines_under(message.id),
     }
 }
 

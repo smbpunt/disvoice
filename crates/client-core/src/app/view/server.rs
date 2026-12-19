@@ -68,8 +68,8 @@ impl AppModel {
     fn members(&self, slot: &Slot, state: &ServerState, states: &dyn ServerStates) -> MembersView {
         let me = self.status_now(states);
         match slot.channel.and_then(|channel| state.place(channel)) {
-            Some(PlaceInfo::Direct(conversation)) => {
-                direct::participants(self, state, (slot.id, conversation), me)
+            Some(PlaceInfo::Conversation(conversation)) => {
+                direct::participants(self, state, (slot, conversation), me)
             }
             Some(PlaceInfo::Channel(_)) | None => call::members(self, state, slot.id, me),
         }

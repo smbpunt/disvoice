@@ -205,6 +205,14 @@ fn enter_submits_each_form() {
             Field::MemberNickname,
             Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         ),
+        (
+            Field::MemberQuery,
+            Some(Intent::Direct(DirectIntent::ConfirmPick)),
+        ),
+        (
+            Field::GroupName,
+            Some(Intent::Direct(DirectIntent::ConfirmRename)),
+        ),
     ];
     assert_eq!(cases.len(), Field::ALL.len());
     for (field, intent) in cases {

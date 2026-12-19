@@ -4,8 +4,8 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, CleanupChoice, Field, GifIntent, Intent, LibraryIntent, MemberCardIntent,
-    ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
+    AdminIntent, CleanupChoice, DirectIntent, Field, GifIntent, Intent, LibraryIntent,
+    MemberCardIntent, ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -33,6 +33,10 @@ pub(crate) enum Form {
     FolderName,
     /// Administration, "GIF" tab (F251).
     AdminGifs(GifRenaming),
+    /// Member picker: the search (F321).
+    MemberPicker,
+    /// Name of a group (F318).
+    GroupName,
 }
 
 /// Fields of the "Profile" tab: those of the server shown and of the parts
@@ -148,6 +152,8 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         ],
         Form::FolderName => &[Field::FolderName],
         Form::MemberNickname => &[Field::MemberNickname],
+        Form::MemberPicker => &[Field::MemberQuery],
+        Form::GroupName => &[Field::GroupName],
         Form::AdminGifs(GifRenaming::Hidden) => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
     }
@@ -172,7 +178,9 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::Password
         | Form::AdminToken
         | Form::FolderName
-        | Form::MemberNickname => fields(form).first().copied(),
+        | Form::MemberNickname
+        | Form::MemberPicker
+        | Form::GroupName => fields(form).first().copied(),
         Form::AdminChannels(Renaming::Category | Renaming::Channel) => Some(Field::Rename),
         Form::AdminMembers(BanEntry::Shown) => Some(Field::BanDuration),
         Form::AdminGifs(GifRenaming::Shown) => Some(Field::GifName),
@@ -241,6 +249,8 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
             CleanupChoice::OlderThan,
         ))),
         Field::MemberNickname => Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
+        Field::MemberQuery => Some(Intent::Direct(DirectIntent::ConfirmPick)),
+        Field::GroupName => Some(Intent::Direct(DirectIntent::ConfirmRename)),
         Field::ProfileNickname => Some(Intent::Profile(ProfileIntent::SaveNickname)),
         Field::ProfileTagline => Some(Intent::Profile(ProfileIntent::SaveTagline)),
         Field::ProfileLink => Some(Intent::Profile(ProfileIntent::AddLink)),

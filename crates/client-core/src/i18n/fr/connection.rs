@@ -106,6 +106,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         // Textes de F209 et F217.
         ErrorCode::ReactionLimitReached => "Ce message a déjà 5 réactions différentes.",
         ErrorCode::PinLimitReached => "Ce canal a déjà 50 messages épinglés.",
+        // Texts of F318.
+        ErrorCode::ConversationFull => "Un groupe compte 10 participants au plus.",
+        ErrorCode::ConversationLimitReached => "Limite de 100 groupes atteinte.",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
@@ -125,8 +128,6 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::ConversationReadOnly
         | ErrorCode::DirectMessagesDisabled
         | ErrorCode::GroupsDisabled
-        | ErrorCode::ConversationFull
-        | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled => "Requête refusée par le serveur",
     };
