@@ -37,6 +37,19 @@ Essais des prototypes, qu'aucun agent ne peut faire :
 - [ ] **T109.4** — Absence automatique sur macOS : délai réel écoulé, verrouillage, écran en veille ; retour « En ligne » au premier geste.
 - [ ] **T109.5** — Absence automatique sous Windows : délai écoulé et verrouillage.
 - [ ] **T109.6** — Premier ajout d'un serveur : le formulaire se ferme, et l'empreinte est toujours connue après avoir quitté le client aussitôt.
+- [ ] **T110.1** — Onglet « Profil » : ordre des parties (serveur, photo, pseudo, accroche, liens, statut, absence automatique, identité), en français et en anglais ; « Aucun serveur connecté » quand aucun ne l'est.
+- [ ] **T110.2** — Photo : sélecteur du système (PNG, JPEG, WebP), « Préparation de la photo… », aperçu recadré et rond, « Enregistrer », « Annuler », « Retirer ma photo » ; une photo de téléphone prise en portrait s'affiche droite.
+- [ ] **T110.3** — Refus affichés : fichier de plus de 2 Mo, GIF, pseudo déjà pris, quota atteint ; « Enregistrer » grisé avec « Une photo est déjà en cours d'envoi. ».
+- [ ] **T110.4** — Liens : coller l'adresse d'un profil, la ligne montre le site, l'identifiant et l'adresse ; sixième lien et doublon refusés.
+- [ ] **T110.5** — Absence automatique et son délai ; grisés avec « Indisponible sur ce système. » là où le système ne donne pas l'inactivité.
+- [ ] **T110.6** — Un admin désactive une partie pendant que l'onglet est ouvert : elle disparaît, puis revient à la réactivation. « Lecture du profil… », puis l'erreur et « Réessayer » serveur coupé.
+- [ ] **T111.1** — La fiche s'ouvre contre le clic depuis la liste des membres, les participants d'un canal, la vue d'appel et le partage ; près de chaque bord et coin ; petite fenêtre (défilement).
+- [ ] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche.
+- [ ] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement.
+- [ ] **T111.4** — « Ouvrir » ouvre le navigateur du système à la bonne adresse ; « Annuler » n'ouvre rien.
+- [ ] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ».
+- [ ] **T111.6** — Admin, depuis la fiche : expulser et bannir (confirmation), promouvoir, rétrograder, changer le pseudo, retirer l'accroche, un lien, la photo ; la cible lit chaque bandeau et entend le son.
+- [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
 
 ## Choix à valider (V1.7)
 
@@ -96,3 +109,7 @@ Choix de cadrage du 18/12/2026, détail dans [decisions.md](decisions.md#v17--ch
 | X4 | Le nombre de messages d'une fiche compte tous les messages du membre, canaux réservés compris : un membre peut y lire l'activité d'un admin dans un canal qu'il ne voit pas. | |
 | X5 | Messages d'avant la V1.7 : une ancienne mention suit celui qui porte le pseudo aujourd'hui si deux mentionnés du même message ont échangé leurs pseudos ; elle perd sa mise en évidence si un pseudo plus long qui commence pareil est apparu depuis. | |
 | X6 | Un pseudo peut contenir `@` : une mention qui commencerait à l'intérieur d'une autre n'est plus retenue (`@ab @cd` avec les pseudos « ab @cd » et « cd » ne mentionne que le premier). | |
+| X7 | Lien saisi : l'adresse d'un autre site de la liste prend ce site, au lieu d'être refusée (`github.com/alice` avec Twitch choisi donne un lien GitHub). | |
+| X8 | Icônes de site : onze formes simples dessinées pour Disvoice, à la place des icônes de Simple Icons prévues par L7 (les prendre demande un téléchargement, non fait sans accord). | |
+| X9 | Fiche d'un membre : un clic à côté ferme la fiche et rien d'autre ; passer à la fiche d'un autre membre demande donc deux clics. | |
+| X10 | Fiche d'un membre : couper et rétablir le micro d'un membre restent offerts hors vocal, tant qu'il est vu connecté ; les autres actions vocales demandent qu'il soit en vocal. | |

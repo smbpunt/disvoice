@@ -258,3 +258,32 @@ Tour 3 (dernier) : 9 remarques, toutes corrigées, sans nouvelle relecture. Une 
 - Empreintes de certificat : écrites par une tâche à part, dans l'ordre, pour que `next_event` ne perde aucun événement ; `record_visit` (fermeture) et `shutdown` attendent l'écriture ; un import d'identité repart des empreintes en mémoire, sans relire le fichier. L'erreur d'écriture reste un avertissement du journal, comme avant.
 - Accepté : une lecture d'inactivité qui ne reviendrait jamais laisse un fil bloquant par arrêt et reprise.
 - `tcp::connect` pose `TCP_NODELAY` sur la connexion WebSocket et sur les transferts.
+
+### Latence sous Linux (étapes 62 et 63)
+
+- Le test de la fiche à 100 000 messages répondait en 52 ms constants sur la CI Linux (0,04 ms d'écart sur cinq réponses) : l'algorithme de Nagle combiné à l'accusé retardé de Linux, invisible sur macOS. `TCP_NODELAY` est posé sur chaque connexion acceptée par le serveur et sur les deux connexions du client ; la CI de l'étape 63 est verte. Chaque requête d'un serveur Linux payait environ 40 ms.
+
+### T110 — page de profil
+
+- `SettingsTab::Identity` devient `SettingsTab::Profile` ; l'identité (export, import) en est la dernière partie.
+- Tant que mon profil n'a pas été lu sur ce serveur, rien n'est modifiable ni enregistrable (« Lecture du profil… », ou l'erreur et « Réessayer ») ; une relecture en échec bloque aussi, même après une première lecture réussie. La garde est dans le modèle.
+- Une saisie n'est tenue pour acceptée qu'à l'`ack` ; refusée, elle reste et une relecture ne l'écrase pas. Les champs non modifiés suivent la valeur relue.
+- Le profil est relu à l'ouverture, au changement de serveur, à la reconnexion, sur `profile_changed` me concernant et sur `profile_moderated`.
+- Les refus s'affichent dans la partie concernée ; onglet fermé ou partie désactivée entre-temps : bandeau « Non enregistré : … ».
+- Lien saisi : table par site (hôtes exacts, préfixes de chemin), égalité stricte. Une adresse d'un autre site de la liste prend ce site (choix X7). Une saisie sans `/` est un identifiant, sauf un nom d'hôte de la liste saisi seul, refusé. Formes acceptées en plus : `m.youtube.com`, pages après l'identifiant YouTube, `old.` et `new.reddit.com`, `/u/`, `twitter.com`, hôtes mobiles, hôtes LinkedIn de onze pays, port `:443`.
+- « 2 Mo » est lu 2 Mio ; le fichier est lu au plus jusqu'à 2 Mio + 1 octet.
+- Préparation : refus si l'image décodée prendrait trop de mémoire (lu sur l'en-tête) ; recadrage carré au centre, réduction à 256 px, orientation ; réencodage depuis les pixels (PNG s'il y a de la transparence, sinon JPEG de qualité 90 à 40, puis côté réduit par pas de 32 px) ; première image d'un WebP animé. Elle tourne dans `spawn_blocking`, sous le sémaphore des fichiers joints, avec un ticket.
+- Un seul envoi de photo à la fois, tous serveurs confondus ; il continue onglet fermé. Après un `set_avatar` refusé ou coupé, `cancel_upload` part (sauf `not_an_image` et `unknown_upload`).
+- L'accroche est débarrassée de ses espaces avant l'envoi ; vide, elle est retirée.
+
+### T111 — fiche d'un membre
+
+- La fiche est un panneau du modèle (`Panel::MemberCard`), dessinée flottante : à droite du clic sinon à gauche, vers le bas sinon vers le haut, sinon repoussée dans la fenêtre ; largeur 320, hauteur au plus 560, marge 8.
+- Un clic à côté ferme la fiche, quelle que soit l'étape, et n'atteint rien d'autre : il faut un second clic pour ouvrir la fiche d'un autre membre. Un pseudo en cours de saisie et modifié retient la fiche. Échap annule l'étape, puis ferme.
+- Droits à un seul endroit (`card_actions`), revérifiés avant chaque envoi. « Expulser » demande un membre vu connecté ; déplacer et retirer du vocal demandent qu'il soit en vocal ; couper et rétablir le micro sont offerts pour tout membre vu connecté (la coupure survit à la sortie du vocal, F109).
+- Expulsion et bannissement passent par une confirmation ; la fiche n'offre pas de durée libre (elle reste dans « Membres »). Une étape dont l'action n'est plus offerte est annulée.
+- Le profil est redemandé sur `profile_changed`, `profile_features_changed`, à la reconnexion et après l'`ack` d'une action d'admin ; pseudo, photo et rôle reçus s'appliquent sans redemander. Accepté : une demande par événement, sans regroupement.
+- Le lien à ouvrir ou à retirer est porté par l'intention (site et identifiant), retrouvé par `same_as` ; l'adresse ouverte est celle de l'avertissement.
+- La fiche reste ouverte quand le membre se déconnecte (« Hors ligne », volume gardé) et se ferme à l'arrêt de son serveur.
+- « Membre depuis » : `%d/%m/%Y` en français, `%B %-d, %Y` en anglais.
+- Icônes de site : formes dessinées pour Disvoice, à la place de Simple Icons (choix X8).
