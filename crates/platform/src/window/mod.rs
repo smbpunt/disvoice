@@ -65,7 +65,7 @@ impl MainWindow {
         }
         #[cfg(not(any(target_os = "macos", windows)))]
         {
-            drop((handle, badge));
+            let _ = (handle, badge);
             None
         }
     }
