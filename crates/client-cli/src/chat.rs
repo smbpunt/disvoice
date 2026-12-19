@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, bail};
 use clap::Subcommand;
-use disvoice_client_core::Connection;
+use disvoice_client_core::{Connection, ServerState, UtcDateTime};
 use disvoice_protocol::{ChannelId, ChatMessage, MessageBody, ServerMessage, Timestamp};
 
 use crate::ServerArgs;
@@ -32,7 +32,8 @@ pub(crate) enum ChatCommand {
         /// Identifiant du message.
         message: u64,
     },
-    /// Affiche une page de 50 messages, en remontant depuis `--before`.
+    /// Affiche une page de 50 messages, en remontant depuis `--before`,
+    /// avec les pseudos actuels joints par le serveur à la lecture.
     History {
         /// Identifiant du canal.
         channel: u64,
@@ -79,8 +80,11 @@ async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::R
         ChatCommand::History { channel, before } => {
             let before = before.map(id).transpose()?;
             let page = connection.fetch_history(id(channel)?, before).await?;
+            // No rename received yet: the nicknames are those the server
+            // joins when it reads the page, the current ones.
+            let state = ServerState::from_welcome(connection.welcome());
             for message in page.messages.iter().rev() {
-                println!("{}", describe(message));
+                println!("{}", describe(message, &state));
             }
             match page.next_before() {
                 Some(next) => println!("… suite avec --before {next}"),
@@ -102,6 +106,8 @@ async fn execute(connection: &mut Connection, command: ChatCommand) -> anyhow::R
 /// Prints chat events until Ctrl+C or close.
 async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow::Result<()> {
     let shown = |channel: ChannelId| only.is_none_or(|only| only == channel);
+    // Follows the renames, for the authors and the mentions (F280, F281).
+    let mut state = ServerState::from_welcome(connection.welcome());
     loop {
         let message = tokio::select! {
             _ = tokio::signal::ctrl_c() => return Ok(()),
@@ -110,7 +116,8 @@ async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow:
         if let ServerMessage::Disconnected { reason } = message {
             bail!("disconnected by the server: {reason:?}");
         }
-        if let Some((channel, line)) = chat_event(&message)
+        state.apply(&message);
+        if let Some((channel, line)) = chat_event(&message, &state)
             && shown(channel)
         {
             println!("{line}");
@@ -120,11 +127,11 @@ async fn listen(connection: &mut Connection, only: Option<ChannelId>) -> anyhow:
 
 /// Line to print for a chat event; `None` for other messages (presence,
 /// layout, voice).
-fn chat_event(message: &ServerMessage) -> Option<(ChannelId, String)> {
+fn chat_event(message: &ServerMessage, state: &ServerState) -> Option<(ChannelId, String)> {
     if let ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } =
         message
     {
-        return Some((message.channel_id, describe(message)));
+        return Some((message.channel_id, describe(message, state)));
     }
     if let ServerMessage::MessageDeleted {
         channel_id,
@@ -137,8 +144,10 @@ fn chat_event(message: &ServerMessage) -> Option<(ChannelId, String)> {
     None
 }
 
-/// One line per message: channel, number, date, author, text (F31, F33).
-fn describe(message: &ChatMessage) -> String {
+/// One line per message: channel, number, date, author, text (F31, F33),
+/// with the current nicknames of the author and of the mentioned members
+/// (F280, F281).
+fn describe(message: &ChatMessage, state: &ServerState) -> String {
     let edited = if message.edited_at.is_some() {
         " (modifié)"
     } else {
@@ -149,34 +158,17 @@ fn describe(message: &ChatMessage) -> String {
         message.channel_id,
         message.id,
         format_utc(message.created_at),
-        message.author_nickname,
-        message.content.body_text()
+        state.author_nickname(message),
+        state.shown_text(message.content.body_text(), message.content.mention_spans())
     )
 }
 
 /// Readable UTC date and time, `YYYY-MM-DD hh:mm`.
 fn format_utc(timestamp: Timestamp) -> String {
-    let seconds = timestamp.0.div_euclid(1000);
-    let (days, of_day) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
-    // Days → civil date conversion (H. Hinnant's algorithm).
-    let shifted = days + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let day_of_era = shifted.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = if month_index < 10 {
-        month_index + 3
-    } else {
-        month_index - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let at = UtcDateTime::of(timestamp);
     format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
-        of_day / 3600,
-        of_day % 3600 / 60
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        at.year, at.month, at.day, at.hour, at.minute
     )
 }
 

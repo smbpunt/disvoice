@@ -6,6 +6,7 @@ mod chat;
 mod config;
 mod loadtest;
 mod online;
+mod profile;
 mod screen;
 mod synthetic;
 mod voice;
@@ -34,7 +35,13 @@ struct Args {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Se connecte à un serveur et affiche ses événements jusqu'à Ctrl+C.
-    Connect(ServerArgs),
+    Connect {
+        #[command(flatten)]
+        server: ServerArgs,
+        /// Statut de la session (F285) ; « en ligne » si absent.
+        #[arg(long, value_enum, default_value = "online")]
+        status: profile::StatusArg,
+    },
     /// Saisit le jeton admin affiché dans les logs du serveur (F42).
     RedeemAdminToken {
         #[command(flatten)]
@@ -71,6 +78,13 @@ enum Command {
         server: ServerArgs,
         #[command(subcommand)]
         command: admin::AdminCommand,
+    },
+    /// Son propre profil sur ce serveur : pseudo.
+    Profile {
+        #[command(flatten)]
+        server: ServerArgs,
+        #[command(subcommand)]
+        command: profile::ProfileCommand,
     },
     /// Configuration complète du serveur en TOML : lire, planifier,
     /// appliquer (admins).
@@ -130,17 +144,18 @@ fn main() -> anyhow::Result<()> {
     match args.command {
         Command::Identity(command) => identity_command(&dir, command),
         Command::ForgetServer { address } => forget_server(&dir, &address),
-        Command::Connect(server) => run_online(&dir, &server, None),
+        Command::Connect { server, status } => run_online(&dir, &server, Online::Follow(status)),
         Command::Voice(args) => voice::run(&dir, args),
         Command::Loadtest(args) => loadtest::run(&dir, *args),
         Command::RedeemAdminToken { server, token } => {
             let token = AdminToken::from_hex(&token).context("invalid token")?;
-            run_online(&dir, &server, Some(token))
+            run_online(&dir, &server, Online::Redeem(token))
         }
         Command::Channels { server, command } => channels::run(&dir, &server, command),
         Command::Chat { server, command } => chat::run(&dir, &server, command),
         Command::Admin { server, command } => admin::run(&dir, &server, command),
         Command::Config { server, command } => config::run(&dir, &server, command),
+        Command::Profile { server, command } => profile::run(&dir, &server, command),
     }
 }
 
@@ -191,9 +206,17 @@ fn forget_server(dir: &Path, address: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// What a long connection does once connected.
+enum Online {
+    /// Prints the events with this status, until Ctrl+C.
+    Follow(profile::StatusArg),
+    /// Redeems an admin token, then leaves.
+    Redeem(AdminToken),
+}
+
 /// Loads identity and known servers (files, synchronously), then runs the
 /// network part in a Tokio runtime.
-fn run_online(dir: &Path, server: &ServerArgs, token: Option<AdminToken>) -> anyhow::Result<()> {
+fn run_online(dir: &Path, server: &ServerArgs, then: Online) -> anyhow::Result<()> {
     let identity = load_identity(dir)?;
     let mut known = KnownServers::load(dir)?;
     let request = ConnectRequest {
@@ -213,16 +236,23 @@ fn run_online(dir: &Path, server: &ServerArgs, token: Option<AdminToken>) -> any
             Err(error) => return Err(explain(error, &request.address)),
         };
         print_welcome(&connection);
-        if let Some(token) = token {
-            let role = connection
-                .redeem_admin_token(token)
-                .await
-                .context("token rejected")?;
-            println!("Rôle désormais : {role:?}");
-            connection.close().await?;
-            return Ok(());
+        match then {
+            Online::Redeem(token) => {
+                let role = connection
+                    .redeem_admin_token(token)
+                    .await
+                    .context("token rejected")?;
+                println!("Rôle désormais : {role:?}");
+                connection.close().await?;
+                Ok(())
+            }
+            Online::Follow(status) => {
+                for message in profile::send_status(&mut connection, status).await? {
+                    println!("{}", serde_json::to_string(&message)?);
+                }
+                follow(&mut connection).await
+            }
         }
-        follow(&mut connection).await
     })
 }
 

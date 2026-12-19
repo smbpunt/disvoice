@@ -11,7 +11,9 @@ use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ManagerOptions, ServerAddress, ServerId,
     ServerManager, connect,
 };
-use disvoice_protocol::{DisconnectReason, Nickname, PublicKey, ServerMessage};
+use disvoice_protocol::{
+    DisconnectReason, FeatureState, Nickname, ProfileEvent, PublicKey, ServerMessage,
+};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -193,6 +195,53 @@ async fn deletions_are_refused_without_allow() {
         "{}",
         applied.text()
     );
+    server.shutdown().await;
+}
+
+/// F312, F313: `[profile]` is read and set through the file; disabling a
+/// part is a change, never a deletion: applied without `allow_deletions`,
+/// and followed live by the connected members.
+#[tokio::test]
+async fn profile_parts_are_disabled_without_allow_deletions() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = server(&data, &admin).await;
+    let mut member = Client::new().connect(&server, "membre").await;
+    let (mut manager, id) = admin.manager(&server, "mcp");
+    let mut link = ManagerLink::new(&mut manager, id, admin.key());
+
+    let read = tool(&mut link, "read_config", json!({})).await;
+    let (header, toml) = read.text().split_once("\n\n").unwrap();
+    let base = header
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("Révision : ")
+        .unwrap();
+    assert!(toml.contains("[profile]"), "{toml}");
+    assert!(toml.contains("photos = true"), "{toml}");
+    let wanted = toml.replace("photos = true", "photos = false");
+    let arguments = json!({ "toml": wanted, "base_revision": base });
+    let plan = tool(&mut link, "plan_config", arguments.clone()).await;
+    assert!(plan.text().contains("[modification]"), "{}", plan.text());
+    assert!(!plan.text().contains("[suppression]"), "{}", plan.text());
+    assert!(!plan.text().contains("allow_deletions"), "{}", plan.text());
+
+    let applied = tool(&mut link, "apply_config", arguments).await;
+    assert!(!applied.is_refused(), "{}", applied.text());
+    let read = tool(&mut link, "read_config", json!({})).await;
+    assert!(read.text().contains("photos = false"), "{}", read.text());
+    let features = loop {
+        let message = tokio::time::timeout(WAIT, member.next_message())
+            .await
+            .unwrap()
+            .unwrap();
+        if let ServerMessage::Profile(ProfileEvent::ProfileFeaturesChanged { features }) = message {
+            break features;
+        }
+    };
+    assert_eq!(features.photos, FeatureState::Disabled);
+    assert_eq!(features.links, FeatureState::Enabled);
     server.shutdown().await;
 }
 

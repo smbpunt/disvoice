@@ -14,6 +14,7 @@ use super::{Gate, Heard, Incoming, classify, heard, heard_event};
 use crate::config::{ConfirmationDelay, ContextLimits};
 use crate::confirm::{Answer, ConfirmationCode, Confirmations, Proposal};
 use crate::conversation::Conversation;
+use crate::conversation::tests::AsWritten;
 use crate::llm::LlmMessage;
 
 fn channel(id: u64) -> ChannelId {
@@ -58,10 +59,7 @@ fn sort(channel_id: u64, gate: Gate, author: u64, role: Option<Role>) -> Incomin
 #[test]
 fn only_admins_of_the_bot_channel_are_heard() {
     let admin = Some(Role::Admin);
-    assert_eq!(
-        sort(OURS, Gate::Ready, 2, admin),
-        Incoming::FromAdmin("alice".into())
-    );
+    assert_eq!(sort(OURS, Gate::Ready, 2, admin), Incoming::FromAdmin);
     assert_eq!(
         sort(OURS, Gate::Ready, 2, Some(Role::Member)),
         Incoming::NotAdmin
@@ -141,7 +139,7 @@ fn files_of_a_heard_message_enter_the_context() {
         &mut conversation,
         &mut confirmations,
         &message,
-        "alice".into(),
+        &AsWritten,
         Instant::now(),
     );
     assert_eq!(
@@ -150,9 +148,9 @@ fn files_of_a_heard_message_enter_the_context() {
         "an ordinary message asks a turn"
     );
     assert_eq!(
-        conversation.context(),
+        conversation.context(&AsWritten),
         vec![LlmMessage::User(
-            "alice : regarde\n[image : capture.png]\n[fichier : notes.pdf]".into()
+            "« alice » : regarde\n[image : capture.png]\n[fichier : notes.pdf]".into()
         )]
     );
 }
@@ -172,19 +170,22 @@ fn a_file_name_never_confirms() {
         &mut conversation,
         &mut confirmations,
         &message,
-        "alice".into(),
+        &AsWritten,
         now,
     );
     assert_eq!(answer, Answer::NotACommand);
-    let context = format!("alice : [image : {command}]");
-    assert_eq!(conversation.context(), vec![LlmMessage::User(context)]);
+    let context = format!("« alice » : [image : {command}]");
+    assert_eq!(
+        conversation.context(&AsWritten),
+        vec![LlmMessage::User(context)]
+    );
 
     let typed = with_files(13, Some(&command), Vec::new());
     let answer = heard(
         &mut conversation,
         &mut confirmations,
         &typed,
-        "alice".into(),
+        &AsWritten,
         now,
     );
     assert_eq!(answer, Answer::Confirmed(kick), "the typed text confirms");
@@ -212,4 +213,10 @@ fn server_messages_are_sorted_for_the_conversation() {
     assert_eq!(heard_event(created), Heard::Created(message(OURS, 2)));
     let left = ServerMessage::UserDisconnected { user_id: user(2) };
     assert_eq!(heard_event(left), Heard::Ignored);
+    let robert = Nickname::new("robert").unwrap();
+    let renamed = ServerMessage::Profile(disvoice_protocol::ProfileEvent::NicknameChanged {
+        user_id: user(2),
+        nickname: robert.clone(),
+    });
+    assert_eq!(heard_event(renamed), Heard::Renamed(user(2), robert));
 }

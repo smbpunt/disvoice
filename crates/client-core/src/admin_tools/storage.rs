@@ -204,7 +204,7 @@ pub fn count_text(count: CleanupCount) -> String {
 }
 
 /// French plural: singular for 0 and 1.
-fn plural(count: u64, one: &str, many: &str) -> String {
+pub(crate) fn plural(count: u64, one: &str, many: &str) -> String {
     let word = if count > 1 { many } else { one };
     format!("{count} {word}")
 }

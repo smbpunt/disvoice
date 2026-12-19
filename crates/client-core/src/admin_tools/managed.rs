@@ -12,12 +12,16 @@ use std::time::Duration;
 use disvoice_protocol::{
     ApplyCleanup, BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupReport,
     CleanupTarget, ClientMessage, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode,
-    FileRequest, PublicKey, Role, ServerMessage, StorageReport, UserId,
+    FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role, ServerMessage,
+    StorageReport, UserId,
 };
 use tokio::time::Instant;
 
-use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink, StorageLink};
+use super::link::{
+    ConfigLink, LinkError, MemberLink, ModerationLink, Presence, PresenceLink, StorageLink,
+};
 use crate::requests::{ConfigOutcome, ServerConfig};
+use crate::servers::replies::PendingReply;
 use crate::servers::{
     ConnectionStatus, PendingRequest, RequestError, ServerEvent, ServerEventKind, ServerId,
     ServerManager, StopReason,
@@ -84,6 +88,25 @@ impl<'a> ManagerLink<'a> {
             .map_err(|error| self.request_error(error))?;
         let answer = self.answer(pending).await;
         answer.map_err(|error| self.request_error(error))
+    }
+
+    /// Waits for the message that answers an [`ServerManager::ask`], at
+    /// most [`CONNECT_WAIT`], while continuing to read events.
+    async fn reply(&mut self, mut pending: PendingReply) -> Result<ServerMessage, LinkError> {
+        let deadline = Instant::now() + CONNECT_WAIT;
+        loop {
+            tokio::select! {
+                biased;
+                answer = &mut pending => {
+                    return answer.map_err(|error| self.request_error(error));
+                }
+                event = self.manager.next_event() => match event {
+                    Some(event) => self.seen.push(event),
+                    None => return Err(LinkError::Interrupted),
+                },
+                () = tokio::time::sleep_until(deadline) => return Err(LinkError::NoResponse),
+            }
+        }
     }
 
     async fn answer(&mut self, mut pending: PendingRequest) -> Result<(), RequestError> {
@@ -262,7 +285,30 @@ impl PresenceLink for ManagerLink<'_> {
         Ok(Presence {
             me: state.user_id(),
             users: state.users().to_vec(),
+            features: state.profile_features(),
         })
+    }
+}
+
+impl MemberLink for ManagerLink<'_> {
+    async fn profile(&mut self, user_id: UserId) -> Result<Profile, LinkError> {
+        self.ready().await?;
+        let message = ClientMessage::Profile(ProfileRequest::FetchProfile { user_id });
+        // The connection hands over the `profile` that carries the
+        // `request_id` of this request: a late answer to an earlier one is
+        // never taken for it.
+        let pending = self
+            .manager
+            .ask(self.server, message)
+            .map_err(|error| self.request_error(error))?;
+        let answer = self.reply(pending).await?;
+        if let ServerMessage::Profile(ProfileEvent::Profile { profile, .. }) = answer
+            && profile.user_id == user_id
+        {
+            Ok(profile)
+        } else {
+            Err(LinkError::NoResponse)
+        }
     }
 }
 
@@ -329,32 +375,4 @@ fn cleanup_count(report: &CleanupReport, target: CleanupTarget) -> Option<Cleanu
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_protocol::{Id, RequestId};
-
-    use super::*;
-
-    /// A cleanup report is recognised by its target, not by its type alone.
-    #[test]
-    fn cleanup_reports_are_matched_by_target() {
-        let channel = |id| CleanupTarget::ChannelMessages {
-            channel_id: Id::new(id).unwrap(),
-        };
-        let count = CleanupCount {
-            messages: 3,
-            files: 0,
-            bytes: 0,
-        };
-        let report = CleanupReport {
-            request_id: RequestId(4),
-            target: channel(1),
-            count,
-        };
-        assert_eq!(cleanup_count(&report, channel(1)), Some(count));
-        assert_eq!(cleanup_count(&report, channel(2)), None);
-        let files = CleanupTarget::ChannelFiles {
-            channel_id: Id::new(1).unwrap(),
-        };
-        assert_eq!(cleanup_count(&report, files), None);
-    }
-}
+mod tests;

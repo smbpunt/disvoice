@@ -18,10 +18,10 @@ impl ServerState {
     }
 
     /// Nickname to show for the author of a message kept outside the
-    /// state (pinned, search results): the latest received if the author
-    /// was renamed during the session, otherwise the message's own.
-    #[cfg(feature = "share")]
-    pub(crate) fn author_nickname<'a>(&'a self, message: &'a ChatMessage) -> &'a Nickname {
+    /// state (pinned, search results, the bot's conversation): the latest
+    /// received if the author was renamed during the session, otherwise
+    /// the message's own (F280).
+    pub fn author_nickname<'a>(&'a self, message: &'a ChatMessage) -> &'a Nickname {
         self.renamed
             .get(message.author_id)
             .unwrap_or(&message.author_nickname)
@@ -46,8 +46,7 @@ impl ServerState {
 
     /// Parts of the profile the server enables (F305, F312): those of
     /// `welcome`, then of `profile_features_changed`.
-    #[cfg(feature = "share")]
-    pub(crate) fn profile_features(&self) -> disvoice_protocol::ProfileFeatures {
+    pub fn profile_features(&self) -> disvoice_protocol::ProfileFeatures {
         self.profile_features
     }
 

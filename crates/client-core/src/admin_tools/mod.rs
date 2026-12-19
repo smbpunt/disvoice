@@ -20,6 +20,7 @@ mod preview;
 mod quote;
 mod spec;
 mod storage;
+mod users;
 
 #[cfg(test)]
 mod fake;
@@ -27,13 +28,16 @@ mod fake;
 mod storage_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "files"))]
+mod users_tests;
 
 pub use call::{ToolCall, ToolError};
 pub use describe::ToolReply;
 pub use execute::{call_tool, execute};
 pub use human::Refusal;
 pub use link::{
-    AdminLink, ConfigLink, LinkError, ModerationLink, Presence, PresenceLink, StorageLink,
+    AdminLink, ConfigLink, LinkError, MemberLink, ModerationLink, Presence, PresenceLink,
+    StorageLink,
 };
 pub use managed::ManagerLink;
 pub use preview::{
@@ -42,3 +46,4 @@ pub use preview::{
 pub use quote::{quoted, visible};
 pub use spec::{ToolName, ToolSpec, tool_specs};
 pub use storage::count_text;
+pub use users::status_text;

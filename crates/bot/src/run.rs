@@ -14,16 +14,18 @@ use disvoice_client_core::{
     ConnectRequest, ConnectionStatus, Identity, KnownServers, ManagerOptions, ServerEvent,
     ServerEventKind, ServerManager, ServerState,
 };
-use disvoice_protocol::{
-    ChannelAudience, ChannelId, ChatMessage, MessageId, Role, ServerMessage, UserId,
-};
+use disvoice_protocol::{ChannelAudience, ChannelId, ChatMessage, Role, ServerMessage, UserId};
 
 use crate::config::{ApiKey, Limits};
 use crate::confirm::{Answer, Confirmations};
-use crate::conversation::{Conversation, Speaker, context_text};
+use crate::conversation::{Conversation, Reading, Speaker};
 use crate::limiter::RequestLimiter;
 use crate::llm::LlmProvider;
 use crate::session::Session;
+
+mod heard;
+
+pub(crate) use heard::{Heard, heard_event};
 
 /// What is needed to start the bot.
 pub struct BotSetup {
@@ -74,8 +76,8 @@ pub(crate) enum Incoming {
     NotAdmin,
     /// Message from the bot itself.
     FromBot,
-    /// Message from an admin, with their nickname.
-    FromAdmin(String),
+    /// Message from an admin.
+    FromAdmin,
 }
 
 /// Channel and role filter: runs before everything else. `author_role`
@@ -98,105 +100,23 @@ pub(crate) fn classify(
         return Incoming::FromBot;
     }
     match author_role {
-        Some(Role::Admin) => Incoming::FromAdmin(message.author_nickname.as_str().to_owned()),
+        Some(Role::Admin) => Incoming::FromAdmin,
         Some(Role::Member) | None => Incoming::NotAdmin,
     }
 }
 
 /// An admin's message, heard: it enters the context with its files read by
-/// their name (F261), and only its text can be a confirmation, never the
-/// name of a file.
+/// their name (F261), and only its displayed text can be a confirmation,
+/// never the name of a file.
 pub(crate) fn heard(
     conversation: &mut Conversation,
     confirmations: &mut Confirmations,
     message: &ChatMessage,
-    nickname: String,
+    reading: &impl Reading,
     now: Instant,
 ) -> Answer {
-    let text = context_text(&message.content);
-    conversation.record(message.id, Speaker::Admin(nickname), &text);
-    confirmations.answer(message.content.body_text(), now)
-}
-
-/// What a server message means for the bot's conversation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Heard {
-    /// A message was posted, in any channel (filtered afterwards).
-    Created(ChatMessage),
-    /// A message was edited.
-    Edited(ChatMessage),
-    /// A message was deleted.
-    Deleted(ChannelId, MessageId),
-    /// A channel was emptied (`history_reset`).
-    Reset(ChannelId),
-    /// The channels changed: the bot's channel is checked again.
-    Layout,
-    /// Nothing for the bot.
-    Ignored,
-}
-
-/// Sorts a server message. An exhaustive table of the protocol (no
-/// `_ =>`, so a new message is a compile error here): its length is that
-/// of the protocol, not logic to split.
-pub(crate) fn heard_event(message: ServerMessage) -> Heard {
-    match message {
-        ServerMessage::MessageCreated { message } => Heard::Created(message),
-        ServerMessage::MessageEdited { message } => Heard::Edited(message),
-        ServerMessage::MessageDeleted {
-            channel_id,
-            message_id,
-        } => Heard::Deleted(channel_id, message_id),
-        ServerMessage::HistoryReset { channel_id } => Heard::Reset(channel_id),
-        ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => Heard::Layout,
-        ServerMessage::Hello { .. }
-        | ServerMessage::Welcome { .. }
-        | ServerMessage::Ack { .. }
-        | ServerMessage::Error { .. }
-        | ServerMessage::Disconnected { .. }
-        | ServerMessage::UserConnected { .. }
-        | ServerMessage::UserDisconnected { .. }
-        | ServerMessage::RoleChanged { .. }
-        | ServerMessage::ServerRenamed { .. }
-        | ServerMessage::ServerAccessChanged { .. }
-        | ServerMessage::DefaultBitrateChanged { .. }
-        | ServerMessage::VoiceJoined { .. }
-        | ServerMessage::VoiceLeft { .. }
-        | ServerMessage::SelfVoiceChanged { .. }
-        | ServerMessage::SdpOffer { .. }
-        | ServerMessage::SdpAnswer { .. }
-        | ServerMessage::IceCandidate { .. }
-        | ServerMessage::VoiceTrack { .. }
-        | ServerMessage::SpeakingChanged { .. }
-        | ServerMessage::History { .. }
-        // The bot reads only messages, as plain text: reactions,
-        // pins and search do not concern it.
-        | ServerMessage::ReactionChanged { .. }
-        | ServerMessage::ReactionCleared { .. }
-        | ServerMessage::Reactors { .. }
-        | ServerMessage::MessagePinned { .. }
-        | ServerMessage::MessageUnpinned { .. }
-        | ServerMessage::Pins { .. }
-        | ServerMessage::SearchResults { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
-        // Protocol 6: the bot neither sends nor downloads a file
-        // (F261); storage answers are read by the tools.
-        | ServerMessage::UploadReady { .. }
-        | ServerMessage::Gifs { .. }
-        | ServerMessage::FileLimitsChanged { .. }
-        | ServerMessage::GifLibraryChanged { .. }
-        | ServerMessage::Storage { .. }
-        | ServerMessage::CleanupPlan { .. }
-        | ServerMessage::CleanupApplied { .. }
-        | ServerMessage::StorageAlert { .. }
-        | ServerMessage::Profile(_)
-        | ServerMessage::ServerMuteChanged { .. }
-        | ServerMessage::VoiceMoved { .. }
-        | ServerMessage::ShareStarted { .. }
-        | ServerMessage::ShareStopped { .. }
-        | ServerMessage::ShareBitrateChanged { .. } => Heard::Ignored,
-    }
+    conversation.record(Speaker::Admin, message);
+    confirmations.answer(&reading.body(&message.content), now)
 }
 
 /// The bot: its connection, its provider and its memory.
@@ -286,13 +206,13 @@ impl<P: LlmProvider> Bot<P> {
         match heard_event(message) {
             Heard::Created(message) => self.on_created(&message).await,
             Heard::Edited(message) if ours(message.channel_id) => {
-                self.conversation
-                    .edited(message.id, &context_text(&message.content));
+                self.conversation.edited(&message);
             }
             Heard::Deleted(channel_id, message_id) if ours(channel_id) => {
                 self.conversation.deleted(message_id);
             }
             Heard::Reset(channel_id) if ours(channel_id) => self.conversation.clear(),
+            Heard::Renamed(user_id, nickname) => self.conversation.renamed(user_id, &nickname),
             Heard::Layout => self.refresh_gate().await,
             Heard::Edited(_) | Heard::Deleted(..) | Heard::Reset(_) | Heard::Ignored => {}
         }
@@ -313,19 +233,16 @@ impl<P: LlmProvider> Bot<P> {
             Incoming::NotAdmin => {
                 tracing::info!(
                     "message from {} ignored: not admin",
-                    message.author_nickname
+                    state.author_nickname(message)
                 )
             }
-            Incoming::FromBot => {
-                let text = context_text(&message.content);
-                self.conversation.record(message.id, Speaker::Bot, &text);
-            }
-            Incoming::FromAdmin(nickname) => {
+            Incoming::FromBot => self.conversation.record(Speaker::Bot, message),
+            Incoming::FromAdmin => {
                 let answer = heard(
                     &mut self.conversation,
                     &mut self.confirmations,
                     message,
-                    nickname,
+                    state,
                     Instant::now(),
                 );
                 self.on_admin(answer).await;

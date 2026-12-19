@@ -1,0 +1,100 @@
+//! What a server message means for the bot's conversation: an exhaustive
+//! table of the protocol.
+
+use disvoice_protocol::{
+    ChannelId, ChatMessage, MessageId, Nickname, ProfileEvent, ServerMessage, UserId,
+};
+
+/// What a server message means for the bot's conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Heard {
+    /// A message was posted, in any channel (filtered afterwards).
+    Created(ChatMessage),
+    /// A message was edited.
+    Edited(ChatMessage),
+    /// A message was deleted.
+    Deleted(ChannelId, MessageId),
+    /// A channel was emptied (`history_reset`).
+    Reset(ChannelId),
+    /// A member was renamed (`nickname_changed`).
+    Renamed(UserId, Nickname),
+    /// The channels changed: the bot's channel is checked again.
+    Layout,
+    /// Nothing for the bot.
+    Ignored,
+}
+
+/// Sorts a server message. An exhaustive table of the protocol (no
+/// `_ =>`, so a new message is a compile error here): its length is that
+/// of the protocol, not logic to split.
+pub(crate) fn heard_event(message: ServerMessage) -> Heard {
+    match message {
+        ServerMessage::MessageCreated { message } => Heard::Created(message),
+        ServerMessage::MessageEdited { message } => Heard::Edited(message),
+        ServerMessage::MessageDeleted {
+            channel_id,
+            message_id,
+        } => Heard::Deleted(channel_id, message_id),
+        ServerMessage::HistoryReset { channel_id } => Heard::Reset(channel_id),
+        ServerMessage::Profile(ProfileEvent::NicknameChanged { user_id, nickname }) => {
+            Heard::Renamed(user_id, nickname)
+        }
+        ServerMessage::LayoutChanged { .. } | ServerMessage::ViewRefreshed { .. } => Heard::Layout,
+        ServerMessage::Hello { .. }
+        | ServerMessage::Welcome { .. }
+        | ServerMessage::Ack { .. }
+        | ServerMessage::Error { .. }
+        | ServerMessage::Disconnected { .. }
+        | ServerMessage::UserConnected { .. }
+        | ServerMessage::UserDisconnected { .. }
+        | ServerMessage::RoleChanged { .. }
+        | ServerMessage::ServerRenamed { .. }
+        | ServerMessage::ServerAccessChanged { .. }
+        | ServerMessage::DefaultBitrateChanged { .. }
+        | ServerMessage::VoiceJoined { .. }
+        | ServerMessage::VoiceLeft { .. }
+        | ServerMessage::SelfVoiceChanged { .. }
+        | ServerMessage::SdpOffer { .. }
+        | ServerMessage::SdpAnswer { .. }
+        | ServerMessage::IceCandidate { .. }
+        | ServerMessage::VoiceTrack { .. }
+        | ServerMessage::SpeakingChanged { .. }
+        | ServerMessage::History { .. }
+        // The bot reads only messages, as plain text: reactions,
+        // pins and search do not concern it.
+        | ServerMessage::ReactionChanged { .. }
+        | ServerMessage::ReactionCleared { .. }
+        | ServerMessage::Reactors { .. }
+        | ServerMessage::MessagePinned { .. }
+        | ServerMessage::MessageUnpinned { .. }
+        | ServerMessage::Pins { .. }
+        | ServerMessage::SearchResults { .. }
+        | ServerMessage::Config { .. }
+        | ServerMessage::ConfigPlan { .. }
+        | ServerMessage::ConfigApplied { .. }
+        // Protocol 6: the bot neither sends nor downloads a file
+        // (F261); storage answers are read by the tools.
+        | ServerMessage::UploadReady { .. }
+        | ServerMessage::Gifs { .. }
+        | ServerMessage::FileLimitsChanged { .. }
+        | ServerMessage::GifLibraryChanged { .. }
+        | ServerMessage::Storage { .. }
+        | ServerMessage::CleanupPlan { .. }
+        | ServerMessage::CleanupApplied { .. }
+        | ServerMessage::StorageAlert { .. }
+        | ServerMessage::Profile(
+            ProfileEvent::StatusChanged { .. }
+            | ProfileEvent::ProfileChanged { .. }
+            | ProfileEvent::ProfileModerated { .. }
+            | ProfileEvent::AvatarChanged { .. }
+            | ProfileEvent::Profile { .. }
+            | ProfileEvent::ProfileFeaturesChanged { .. }
+            | ProfileEvent::MemberCountChanged { .. },
+        )
+        | ServerMessage::ServerMuteChanged { .. }
+        | ServerMessage::VoiceMoved { .. }
+        | ServerMessage::ShareStarted { .. }
+        | ServerMessage::ShareStopped { .. }
+        | ServerMessage::ShareBitrateChanged { .. } => Heard::Ignored,
+    }
+}

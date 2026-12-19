@@ -125,6 +125,27 @@ pub(crate) fn shown<'a>(
     }
 }
 
+/// `shown` with the nickname of each span, after its `@`, through `mark`.
+pub(crate) fn marked<'a>(shown: Shown<'a>, mark: impl Fn(&str) -> String) -> Cow<'a, str> {
+    if shown.mentions.is_empty() {
+        return shown.text;
+    }
+    let mut text = String::with_capacity(shown.text.len());
+    let mut done = 0;
+    for mention in &shown.mentions {
+        // Each range starts on the `@` (one byte) and lies on character
+        // boundaries of the displayed text.
+        text.push_str(&shown.text[done..mention.range.start]);
+        text.push('@');
+        text.push_str(&mark(
+            &shown.text[mention.range.start + 1..mention.range.end],
+        ));
+        done = mention.range.end;
+    }
+    text.push_str(&shown.text[done..]);
+    Cow::Owned(text)
+}
+
 impl ServerState {
     /// Displayed text of a message or of a quoted message (F281): its
     /// `body` with each of its `spans` replaced by `@` and the current
@@ -134,6 +155,19 @@ impl ServerState {
     /// span stay as written.
     pub fn shown_text<'a>(&'a self, body: &'a str, spans: &'a MentionSpans) -> Cow<'a, str> {
         self.shown(body, spans).text
+    }
+
+    /// The displayed text of [`Self::shown_text`], in which the nickname
+    /// of each span goes through `mark` after its `@`: for a reader that
+    /// must tell a nickname from the text around it (the bot quotes it as
+    /// data). Nothing else of the text changes.
+    pub fn shown_text_marked<'a>(
+        &'a self,
+        body: &'a str,
+        spans: &'a MentionSpans,
+        mark: impl Fn(&str) -> String,
+    ) -> Cow<'a, str> {
+        marked(self.shown(body, spans), mark)
     }
 
     /// Displayed text and place of each span, for the screen.

@@ -3,11 +3,9 @@
 
 use std::fmt::Write as _;
 
-use disvoice_protocol::{BanDuration, ChangeAction, ConfigChange, PublicKey, Role, UserId};
+use disvoice_protocol::{BanDuration, ChangeAction, ConfigChange, PublicKey, UserId};
 
 use super::call::ToolError;
-use super::link::Presence;
-use super::quote::quoted;
 use super::spec::ToolName;
 use crate::requests::{ConfigOutcome, ServerConfig};
 
@@ -104,29 +102,6 @@ fn push_changes(text: &mut String, changes: &[ConfigChange]) {
         // Writing into a `String` cannot fail.
         let _ = writeln!(text, "- [{action}] {}", change.summary.as_str());
     }
-}
-
-/// Result of `list_users`.
-pub(crate) fn users(presence: &Presence) -> String {
-    let mut text = format!("{} utilisateur(s) connecté(s) :\n", presence.users.len());
-    for user in &presence.users {
-        let role = match user.role {
-            Role::Admin => "admin",
-            Role::Member => "membre",
-        };
-        let me = if user.user_id == presence.me {
-            ", cette session"
-        } else {
-            ""
-        };
-        let _ = writeln!(
-            text,
-            "- user_id {} : {} ({role}{me})",
-            user.user_id,
-            quoted(user.nickname.as_str())
-        );
-    }
-    text
 }
 
 /// Result of `kick`.

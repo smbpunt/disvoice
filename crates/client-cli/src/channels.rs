@@ -5,6 +5,7 @@ use std::path::Path;
 
 use anyhow::Context;
 use clap::{Subcommand, ValueEnum};
+use disvoice_client_core::admin_tools::status_text;
 use disvoice_client_core::{Connection, ServerState};
 use disvoice_protocol::{
     Bitrate, CategoryName, ChannelAudience, ChannelKind, ChannelName, ChannelType, HistoryMode,
@@ -298,6 +299,12 @@ fn print_server(state: &ServerState) {
     }
     println!("En ligne :");
     for user in state.users() {
-        println!("  #{} {} ({:?})", user.user_id, user.nickname, user.role);
+        println!(
+            "  #{} {} ({:?}, {})",
+            user.user_id,
+            user.nickname,
+            user.role,
+            status_text(user.status)
+        );
     }
 }

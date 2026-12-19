@@ -83,6 +83,8 @@ pub struct Bench {
     pub public_channel: ChannelId,
     pub admin_key: PublicKey,
     pub bot_key: PublicKey,
+    admin_identity: Identity,
+    bot_audience: String,
     stop: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<anyhow::Result<()>>>,
 }
@@ -178,8 +180,69 @@ impl Bench {
             public_channel,
             admin_key,
             bot_key,
+            admin_identity,
+            bot_audience: bot_audience.to_owned(),
             stop: Some(stop),
             task: Some(task),
+        }
+    }
+
+    /// Stops the server and starts it again on the same port and data:
+    /// every session is cut. The admin reconnects, and the bot is back
+    /// when this returns.
+    pub async fn restart(self) -> Self {
+        let Bench {
+            _data,
+            _bot_dir,
+            server,
+            admin,
+            bot_channel,
+            public_channel,
+            admin_key,
+            bot_key,
+            admin_identity,
+            bot_audience,
+            stop,
+            task,
+        } = self;
+        let port = server.local_addr().port();
+        drop(admin);
+        server.shutdown().await;
+        let toml = server_toml(&[admin_key, bot_key], &bot_audience)
+            .replace("websocket_port = 0", &format!("websocket_port = {port}"));
+        let config = Config::from_toml(&toml).unwrap();
+        let server = start(ServerOptions::new(config, _data.path().to_path_buf()))
+            .await
+            .unwrap();
+        let mut admin = connect_as(&server, &admin_identity, "alice").await;
+        let back = |connection: &Connection| {
+            let users = &connection.welcome().server.users;
+            users
+                .iter()
+                .any(|user| user.nickname.as_str() == BOT_NICKNAME)
+        };
+        if !back(&admin) {
+            wait_for(&mut admin, |message| match message {
+                ServerMessage::UserConnected { user } if user.nickname.as_str() == BOT_NICKNAME => {
+                    Some(())
+                }
+                _ => None,
+            })
+            .await;
+        }
+        Self {
+            _data,
+            _bot_dir,
+            server,
+            admin,
+            bot_channel,
+            public_channel,
+            admin_key,
+            bot_key,
+            admin_identity,
+            bot_audience,
+            stop,
+            task,
         }
     }
 

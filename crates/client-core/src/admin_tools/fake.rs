@@ -3,11 +3,13 @@
 
 use disvoice_protocol::{
     BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupTarget, ConfigChange,
-    ConfigRevision, ConfigText, DeletionPolicy, Nickname, OnlineUser, PublicKey, Role,
-    StorageReport, UserId,
+    ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, MemberCount, Nickname, OnlineUser,
+    Profile, ProfileFeatures, ProfileLinks, PublicKey, Role, StorageReport, Timestamp, UserId,
 };
 
-use super::link::{ConfigLink, LinkError, ModerationLink, Presence, PresenceLink, StorageLink};
+use super::link::{
+    ConfigLink, LinkError, MemberLink, ModerationLink, Presence, PresenceLink, StorageLink,
+};
 use crate::requests::{ConfigOutcome, ServerConfig};
 
 /// Request received by the fake link.
@@ -17,6 +19,7 @@ pub(super) enum Sent {
     Plan(ConfigText, ConfigRevision),
     Apply(ConfigText, ConfigRevision, DeletionPolicy),
     Presence,
+    FetchProfile(UserId),
     Kick(UserId),
     Ban(UserId, BanDuration),
     Unban(PublicKey),
@@ -33,6 +36,8 @@ pub(super) struct FakeLink {
     pub(super) changes: Vec<ConfigChange>,
     pub(super) config: ServerConfig,
     pub(super) presence: Presence,
+    /// Returned by `profile`; an absent member is `not_found`.
+    pub(super) profiles: Vec<Profile>,
     /// Returned by `fetch_storage`.
     pub(super) storage: StorageReport,
     /// Returned by the plan and the application of a cleanup.
@@ -51,12 +56,28 @@ pub(super) fn user(id: u64, nickname: &str, role: Role) -> OnlineUser {
     }
 }
 
+/// Profile of an online user: no tagline, link nor picture.
+pub(super) fn profile(user: &OnlineUser) -> Profile {
+    Profile {
+        user_id: user.user_id,
+        nickname: user.nickname.clone(),
+        role: user.role,
+        status: Some(user.status),
+        tagline: None,
+        links: ProfileLinks::default(),
+        avatar: None,
+        member_since: Timestamp(1_795_804_200_000),
+        message_count: MemberCount::new(0).unwrap(),
+    }
+}
+
 pub(super) fn key() -> PublicKey {
     PublicKey::from_hex(&"ab".repeat(32)).unwrap()
 }
 
 impl FakeLink {
     pub(super) fn new() -> Self {
+        let users = vec![user(1, "alice", Role::Admin), user(2, "mcp", Role::Admin)];
         Self {
             sent: Vec::new(),
             refusal: None,
@@ -65,9 +86,11 @@ impl FakeLink {
                 toml: ConfigText::new("config_version = 2\nname = \"Test\"\n").unwrap(),
                 revision: ConfigRevision::from_bytes([7; 32]),
             },
+            profiles: users.iter().map(profile).collect(),
             presence: Presence {
                 me: UserId::new(2).unwrap(),
-                users: vec![user(1, "alice", Role::Admin), user(2, "mcp", Role::Admin)],
+                users,
+                features: ProfileFeatures::default(),
             },
             storage: super::storage_tests::report(),
             cleanup: CleanupCount::default(),
@@ -142,6 +165,22 @@ impl PresenceLink for FakeLink {
     async fn presence(&mut self) -> Result<Presence, LinkError> {
         let presence = self.presence.clone();
         self.answer(Sent::Presence, presence)
+    }
+}
+
+impl MemberLink for FakeLink {
+    async fn profile(&mut self, user_id: UserId) -> Result<Profile, LinkError> {
+        let found = self
+            .profiles
+            .iter()
+            .find(|profile| profile.user_id == user_id)
+            .cloned();
+        self.sent.push(Sent::FetchProfile(user_id));
+        match (&self.refusal, found) {
+            (Some(error), _) => Err(error.clone()),
+            (None, Some(profile)) => Ok(profile),
+            (None, None) => Err(LinkError::Rejected(ErrorCode::NotFound)),
+        }
     }
 }
 

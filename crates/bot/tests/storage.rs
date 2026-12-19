@@ -73,7 +73,7 @@ async fn an_emptied_channel_leaves_the_context() {
     let requests = scenario.received();
     assert_eq!(
         requests[0].messages[0],
-        LlmMessage::User("alice : retiens 42".into()),
+        LlmMessage::User("« alice » : retiens 42".into()),
         "another channel emptied: the context stays"
     );
 
@@ -85,7 +85,7 @@ async fn an_emptied_channel_leaves_the_context() {
     let requests = scenario.received();
     assert_eq!(
         requests[0].messages,
-        vec![LlmMessage::User("alice : quel nombre ?".into())],
+        vec![LlmMessage::User("« alice » : quel nombre ?".into())],
         "nothing from before the reset"
     );
     bench.stop().await;

@@ -122,7 +122,10 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     total_quota_mb refusé s'il est fixé par la variable DISVOICE_TOTAL_QUOTA_MB \
     du serveur), le seuil de l'alerte de stockage (alert_percent, de 1 à 100) et la \
     banque de GIF (gif_library = \"enabled\" ou \"disabled\"). Le contenu de la \
-    banque de GIF ne se gère pas par ces outils.";
+    banque de GIF ne se gère pas par ces outils. [profile] active ou désactive \
+    les parties du profil des membres (photos, links, taglines = true ou \
+    false) ; désactiver une partie ne supprime rien et ne demande pas \
+    allow_deletions. Aucun outil ne modifie le profil d'un membre.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \
@@ -138,8 +141,10 @@ const APPLY_CONFIG: &str = "Applique ce TOML (configuration complète voulue), e
     qu'après avoir montré le plan à l'utilisateur et obtenu son accord. \
     Refusé si la configuration a changé depuis la révision lue.";
 
-const LIST_USERS: &str =
-    "Liste les utilisateurs connectés au serveur : identifiant, pseudo et rôle.";
+const LIST_USERS: &str = "Liste les utilisateurs connectés au serveur, avec leur profil : \
+    identifiant, pseudo, rôle, statut, accroche, liens, photo (présente ou non), \
+    date d'arrivée et nombre de messages. Un membre Invisible hors vocal n'y \
+    figure pas ; en vocal, il y figure « en ligne ». Ne modifie rien.";
 
 const KICK: &str = "Expulse un utilisateur connecté (identifiant donné par list_users) ; il \
     peut revenir aussitôt.";

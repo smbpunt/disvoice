@@ -12,9 +12,14 @@ use super::explain;
 use super::link::{AdminLink, LinkError, StorageLink};
 use super::preview::cleanup_what;
 use super::storage;
+use super::users;
 
 /// Executes a validated call.
 pub async fn execute<L: AdminLink>(link: &mut L, call: ToolCall) -> ToolReply {
+    // `list_users` names the member whose profile failed.
+    if let ToolCall::ListUsers = call {
+        return users::reply(link).await;
+    }
     let tool = call.tool();
     match outcome(link, call).await {
         Ok(text) => ToolReply::Done(text),
@@ -48,10 +53,7 @@ pub(crate) async fn outcome<L: AdminLink>(
             .apply_config(toml, base_revision, deletions)
             .await
             .map(|applied| describe::applied(&applied)),
-        ToolCall::ListUsers => link
-            .presence()
-            .await
-            .map(|presence| describe::users(&presence)),
+        ToolCall::ListUsers => users::list(link).await.map_err(|failure| failure.error),
         ToolCall::Kick { user_id } => link.kick(user_id).await.map(|()| describe::kicked(user_id)),
         ToolCall::Ban { user_id, duration } => link
             .ban(user_id, duration)

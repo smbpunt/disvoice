@@ -6,8 +6,8 @@ use std::future::Future;
 
 use disvoice_protocol::{
     BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupTarget,
-    ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, OnlineUser, PublicKey, StorageReport,
-    UserId,
+    ConfigRevision, ConfigText, DeletionPolicy, ErrorCode, OnlineUser, Profile, ProfileFeatures,
+    PublicKey, StorageReport, UserId,
 };
 
 use crate::requests::{ConfigOutcome, ServerConfig};
@@ -37,6 +37,8 @@ pub struct Presence {
     pub me: UserId,
     /// Connected users, by identifier.
     pub users: Vec<OnlineUser>,
+    /// Parts of the profile the server enables (F312).
+    pub features: ProfileFeatures,
 }
 
 /// Server configuration as TOML (F87 to F89).
@@ -89,6 +91,16 @@ pub trait PresenceLink {
     fn presence(&mut self) -> impl Future<Output = Result<Presence, LinkError>> + Send;
 }
 
+/// Profiles, read only (F313): no tool writes in a profile.
+pub trait MemberLink {
+    /// Profile of a member (`fetch_profile`), as the server shows it to
+    /// this session.
+    fn profile(
+        &mut self,
+        user_id: UserId,
+    ) -> impl Future<Output = Result<Profile, LinkError>> + Send;
+}
+
 /// Storage and cleanups (F255, F256, F262).
 pub trait StorageLink {
     /// View of the storage.
@@ -113,6 +125,6 @@ pub trait StorageLink {
 }
 
 /// Everything the administration tools need.
-pub trait AdminLink: ConfigLink + ModerationLink + PresenceLink + StorageLink {}
+pub trait AdminLink: ConfigLink + ModerationLink + PresenceLink + MemberLink + StorageLink {}
 
-impl<T: ConfigLink + ModerationLink + PresenceLink + StorageLink> AdminLink for T {}
+impl<T: ConfigLink + ModerationLink + PresenceLink + MemberLink + StorageLink> AdminLink for T {}

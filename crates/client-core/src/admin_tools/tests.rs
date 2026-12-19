@@ -2,8 +2,9 @@
 //! returned to the LLM for each response or refusal.
 
 use disvoice_protocol::{
-    BanDuration, BanSeconds, ChangeAction, ChangeSummary, ConfigChange, ConfigRevision, ConfigText,
-    DeletionPolicy, ErrorCode, UserId,
+    AvatarId, BanDuration, BanSeconds, ChangeAction, ChangeSummary, ConfigChange, ConfigRevision,
+    ConfigText, DeletionPolicy, ErrorCode, FeatureState, LinkHandle, LinkSite, MemberCount,
+    ProfileLink, ProfileLinks, Status, Tagline, UserId,
 };
 use serde_json::{Value, json};
 
@@ -146,15 +147,132 @@ async fn non_admin_refusal_names_the_key_to_declare() {
     assert!(reply.text().contains(&format!("admins = [\"{}\"]", key())));
 }
 
-/// F90: connected users, with their identifier and this session marked.
+/// F90, F313: connected users, with their identifier, this session marked,
+/// and their profile read one after the other, one request per user.
 #[tokio::test]
-async fn users_are_listed() {
+async fn users_are_listed_with_their_profile() {
     let mut link = FakeLink::new();
+    let alice = UserId::new(1).unwrap();
+    link.profiles[0].tagline = Some(Tagline::new("Toujours « là »\u{200B}").unwrap());
+    link.profiles[0].links = ProfileLinks::new(vec![ProfileLink {
+        site: LinkSite::Github,
+        handle: LinkHandle::new("alice.dev").unwrap(),
+    }])
+    .unwrap();
+    link.profiles[0].avatar = Some(AvatarId::new("photo_1").unwrap());
+    link.profiles[0].status = Some(Status::DoNotDisturb);
+    link.profiles[0].message_count = MemberCount::new(12).unwrap();
     let reply = run(&mut link, "list_users", json!({})).await;
     let text = reply.text();
-    assert!(text.starts_with("2 utilisateur(s)"));
-    assert!(text.contains("- user_id 1 : « alice » (admin)"));
-    assert!(text.contains("- user_id 2 : « mcp » (admin, cette session)"));
+    assert!(text.starts_with("2 utilisateur(s)"), "{text}");
+    assert!(text.contains("- user_id 1 : « alice » (admin)\n"), "{text}");
+    assert!(
+        text.contains("  statut : ne pas déranger ; photo : oui ; membre depuis le 27/11/2026 (UTC) ; 12 messages\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  accroche : « Toujours ‹ là › »\n"),
+        "{text}"
+    );
+    assert!(text.contains("  liens : GitHub « alice.dev »\n"), "{text}");
+    assert!(text.contains("- user_id 2 : « mcp » (admin, cette session)\n"));
+    assert!(text.contains("photo : non ; membre depuis le 27/11/2026 (UTC) ; 0 message\n"));
+    assert!(
+        text.contains("  accroche : aucune\n  liens : aucun\n"),
+        "{text}"
+    );
+    let mcp = UserId::new(2).unwrap();
+    assert_eq!(
+        link.sent,
+        [
+            Sent::Presence,
+            Sent::FetchProfile(alice),
+            Sent::FetchProfile(mcp)
+        ]
+    );
+}
+
+/// F286, F313: a user gone or invisible between the list and their
+/// profile (status `null`) is not listed.
+#[tokio::test]
+async fn a_user_no_longer_seen_is_not_listed() {
+    let mut link = FakeLink::new();
+    link.profiles[0].status = None;
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(
+        reply.text().starts_with("1 utilisateur(s)"),
+        "{}",
+        reply.text()
+    );
+    assert!(!reply.text().contains("alice"), "{}", reply.text());
+}
+
+/// F313: one profile that cannot be read refuses the whole list, and
+/// says whose.
+#[tokio::test]
+async fn a_profile_not_read_refuses_the_list_and_names_the_member() {
+    let mut link = FakeLink::new();
+    link.profiles.remove(0);
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(reply.is_refused());
+    let text = reply.text();
+    assert!(
+        text.starts_with("Profil de user_id 1 (« alice ») non lu, aucune liste donnée."),
+        "{text}"
+    );
+    assert!(!text.contains("utilisateur(s) connecté(s)"), "{text}");
+}
+
+/// F312, F313: the parts the server disables are named once, and marked
+/// on the fields an admin still reads.
+#[tokio::test]
+async fn disabled_parts_are_told_and_marked() {
+    let mut link = FakeLink::new();
+    link.presence.features.photos = FeatureState::Disabled;
+    link.presence.features.taglines = FeatureState::Disabled;
+    link.profiles[0].avatar = Some(AvatarId::new("photo_1").unwrap());
+    let reply = run(&mut link, "list_users", json!({})).await;
+    let text = reply.text();
+    assert!(
+        text.contains("Parties du profil désactivées sur ce serveur : photos, accroches."),
+        "{text}"
+    );
+    assert!(text.contains("photo (partie désactivée) : oui"), "{text}");
+    assert!(
+        text.contains("accroche (partie désactivée) : aucune"),
+        "{text}"
+    );
+    assert!(text.contains("\n  liens : aucun"), "{text}");
+
+    let mut link = FakeLink::new();
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(!reply.text().contains("désactivée"), "{}", reply.text());
+}
+
+/// F286: "invisible" is only read about this session itself.
+#[tokio::test]
+async fn this_session_reads_itself_invisible() {
+    let mut link = FakeLink::new();
+    link.profiles[1].status = Some(Status::Invisible);
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(
+        reply
+            .text()
+            .contains("(admin, cette session)\n  statut : invisible ;"),
+        "{}",
+        reply.text()
+    );
+}
+
+/// F85, F313: a member is refused before any profile is asked.
+#[tokio::test]
+async fn a_refused_list_asks_no_profile() {
+    let mut link = FakeLink::new();
+    link.refusal = Some(LinkError::Rejected(ErrorCode::Forbidden));
+    let reply = run(&mut link, "list_users", json!({})).await;
+    assert!(reply.is_refused());
+    assert!(reply.text().contains("n'est pas admin"), "{}", reply.text());
+    assert_eq!(link.sent, [Sent::Presence]);
 }
 
 /// F90: kick, ban and unban send the right request.

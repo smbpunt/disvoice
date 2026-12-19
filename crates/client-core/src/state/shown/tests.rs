@@ -104,3 +104,15 @@ fn a_span_beyond_the_text_is_ignored() {
     let list = vec![span(0, 2, 2, "anne"), span(3, 4, 3, "bob")];
     assert_eq!(display("@a @b", list).0, "@anne @b");
 }
+
+/// The bot's reading: each nickname of a span marked, the rest of the
+/// text untouched; no span, the text as written.
+#[test]
+fn marked_nicknames_keep_the_rest_of_the_text() {
+    let two = spans(vec![span(0, 4, 2, "bob"), span(8, 4, 3, "eve")]);
+    let mark = |name: &str| format!("[{name}]");
+    let text = marked(shown("@bob et @eve !", &two, |_| None), mark);
+    assert_eq!(text, "@[bob] et @[eve] !");
+    let none = spans(Vec::new());
+    assert_eq!(marked(shown("@bob", &none, |_| None), mark), "@bob");
+}

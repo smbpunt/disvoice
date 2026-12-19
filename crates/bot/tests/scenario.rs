@@ -75,7 +75,7 @@ async fn reply_is_edited_as_it_streams_with_the_mcp_tools() {
     assert_eq!(request.system, SYSTEM_PROMPT);
     assert_eq!(
         request.messages,
-        vec![LlmMessage::User("alice : salut".into())]
+        vec![LlmMessage::User("« alice » : salut".into())]
     );
     assert_eq!(request.tools, tool_specs(), "same tools as the MCP");
     bench.stop().await;
@@ -147,7 +147,7 @@ async fn other_channels_and_members_are_ignored() {
     assert_eq!(requests.len(), 1, "a single request");
     assert_eq!(
         requests[0].messages,
-        vec![LlmMessage::User("alice : ping".into())]
+        vec![LlmMessage::User("« alice » : ping".into())]
     );
     bench.stop().await;
 }

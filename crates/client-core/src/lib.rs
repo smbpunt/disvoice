@@ -31,6 +31,7 @@ pub mod admin_tools;
 pub mod app;
 #[cfg(feature = "audio")]
 mod audio;
+mod civil_date;
 mod connection;
 #[cfg(feature = "files")]
 #[cfg_attr(
@@ -74,6 +75,7 @@ pub use audio::{
 };
 #[cfg(feature = "deepfilter")]
 pub use audio::{DeepFilter, HostedDeepFilter};
+pub use civil_date::UtcDateTime;
 pub use connection::{ConnectError, ConnectRequest, Connection, ConnectionError, Welcome, connect};
 pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
