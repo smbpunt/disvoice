@@ -17,6 +17,8 @@ pub(super) mod connection;
 #[cfg(feature = "share")]
 pub(super) mod cues;
 #[cfg(feature = "share")]
+pub(super) mod desktop;
+#[cfg(feature = "share")]
 pub(super) mod format;
 #[cfg(feature = "share")]
 pub(super) mod formatting;

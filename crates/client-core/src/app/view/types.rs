@@ -77,6 +77,9 @@ pub struct AppView {
     /// The profile pictures in memory, by key (F300): what the screen's
     /// picture cache may decode for the avatars that name one.
     pub photos: Vec<(PhotoKey, Arc<[u8]>)>,
+    /// The window's life: close button, launch, quitting (F350, F355,
+    /// F356).
+    pub desktop: super::DesktopView,
 }
 
 /// Voice link state.

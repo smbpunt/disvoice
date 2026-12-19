@@ -155,6 +155,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::SetLanguage(_) | Intent::PathChosen(_) | Intent::ExportIdentity => false,
         Intent::ImportIdentity | Intent::ConfirmImport | Intent::OpenAdminToken => false,
         Intent::RedeemToken | Intent::Admin(_) | Intent::Moderate(_) => false,
-        Intent::Storage(_) | Intent::Profile(_) => false,
+        Intent::Storage(_) | Intent::Profile(_) | Intent::Quit => false,
+        Intent::Desktop(_) => intent.reports_drawing(),
     }
 }

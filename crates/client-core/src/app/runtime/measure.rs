@@ -122,6 +122,7 @@ struct Bench {
 impl Bench {
     fn new(case: MeasureCase) -> Option<Self> {
         let mut model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0));
+        model.desktop.foreground = true;
         let mut table = Table(None);
         let saved = SavedServer {
             address: ServerAddress::new("mesure.invalid", 4433).ok()?,

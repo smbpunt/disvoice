@@ -2,7 +2,8 @@
 //! chosen theme and language, "Notify me when my messages are replied to",
 //! download folder, "Play GIFs automatically", "Hide profile pictures"
 //! (F301), "Go away automatically" and
-//! its delay, storage alert banners
+//! its delay, "The close button minimizes to the notification area" and
+//! "Start minimized" (F350, F355), storage alert banners
 //! closed by server, and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
@@ -141,6 +142,51 @@ impl ProfilePhotos {
     }
 }
 
+/// "The close button minimizes to the notification area" (F350), checked
+/// by default: closing the window hides it, the client stays connected.
+/// Unchecked, closing the window quits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CloseToTray {
+    /// The close button hides the window. Default.
+    #[default]
+    On,
+    /// The close button quits.
+    Off,
+}
+
+impl CloseToTray {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::On => Self::Off,
+            Self::Off => Self::On,
+        }
+    }
+}
+
+/// "Start minimized" (F355), unchecked by default. Checked, a client
+/// launched by the session starts without showing its window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum StartMinimized {
+    /// The window shows at every launch. Default.
+    #[default]
+    Off,
+    /// Launched by the session, the client shows only its icon.
+    On,
+}
+
+impl StartMinimized {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::On => Self::Off,
+            Self::Off => Self::On,
+        }
+    }
+}
+
 /// Error reading or writing the interface settings.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InterfacePrefsError {
@@ -188,6 +234,14 @@ pub(crate) struct InterfacePrefs {
     /// not a proposed delay: 15 minutes.
     #[serde(deserialize_with = "lenient")]
     pub(crate) away_delay: AwayDelay,
+    /// The close button hides the window (F350); unreadable or absent:
+    /// checked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) close_to_tray: CloseToTray,
+    /// Start minimized when launched by the session (F355); unreadable or
+    /// absent: unchecked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) start_minimized: StartMinimized,
     /// Storage alert banners closed (F267), by server address;
     /// unreadable or absent: none closed.
     #[serde(

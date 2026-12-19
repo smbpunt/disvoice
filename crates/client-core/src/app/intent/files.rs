@@ -49,12 +49,17 @@ pub enum FilesIntent {
 
 impl super::Intent {
     /// A report of what the screen drew (the thread's position, the
-    /// pictures and rows near the visible zone, the GIFs of a list), not a
-    /// gesture of the user: it closes no menu and passes every panel.
+    /// pictures and rows near the visible zone, the GIFs of a list) or of
+    /// the window's state (in the foreground or not, F324) or of the icon
+    /// (in place or not, F350), not a gesture of the user: it closes no
+    /// menu and passes every panel.
     pub(crate) fn reports_drawing(&self) -> bool {
         matches!(
             self,
             Self::ThreadScrolled(_)
+                | Self::Desktop(
+                    super::DesktopIntent::Foreground(_) | super::DesktopIntent::TrayAvailable(_)
+                )
                 | Self::Gifs(super::GifIntent::Near(_))
                 | Self::Files(FilesIntent::Pictures(
                     PictureIntent::Near(_) | PictureIntent::Rows { .. }

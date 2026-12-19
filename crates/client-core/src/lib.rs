@@ -9,7 +9,9 @@
 //! contract of the push-to-talk key and global shortcut listening
 //! ([`InputListener`]),
 //! implemented for each system by `disvoice-platform`, as is the system idle
-//! reading of the automatic "Away" ([`presence`]).
+//! reading of the automatic "Away" ([`presence`]), and the icon near the
+//! clock, the Dock or taskbar badge and the launch at session start
+//! ([`desktop`]).
 //!
 //! The audio chain depends on the `audio` feature, on by default: without
 //! it, the library builds without cpal, Opus or
@@ -33,12 +35,7 @@ pub mod app;
 mod audio;
 mod civil_date;
 mod connection;
-#[cfg(feature = "files")]
-#[cfg_attr(
-    not(feature = "share"),
-    allow(dead_code, reason = "read by `app` (`share`)")
-)]
-mod desktop;
+pub mod desktop;
 mod files;
 mod fingerprint;
 pub mod i18n;

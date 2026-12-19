@@ -10,6 +10,7 @@ mod call;
 mod call_types;
 mod channels;
 mod chat;
+mod desktop;
 mod draft_files;
 mod excerpt;
 mod fields;
@@ -58,6 +59,7 @@ pub use attachments::{
     WholeView,
 };
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
+pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
@@ -164,6 +166,7 @@ impl AppModel {
             lang: self.lang(),
             appearance: self.appearance(),
             photos: self.photo_bytes(),
+            desktop: desktop::view(self),
         }
     }
 

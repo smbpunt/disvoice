@@ -71,7 +71,8 @@ impl AppModel {
 
     /// Displayed channel: first history page if it has not been
     /// requested, then marking as read, except behind the call view, which
-    /// hides its chat (F181).
+    /// hides its chat (F181), or with the window out of the foreground
+    /// (F324).
     pub(super) fn refresh_current(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some((server, channel)) = self.current() else {
             return Vec::new();
@@ -91,7 +92,7 @@ impl AppModel {
             slot.loading.insert(channel);
             commands.push(fetch_older(server, channel, state));
         }
-        if !hidden && self.sees_latest(server, channel, state) {
+        if !hidden && self.desktop.foreground && self.sees_latest(server, channel, state) {
             commands.extend(mark_read(server, channel, state));
         }
         commands

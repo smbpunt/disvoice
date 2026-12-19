@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 mod admin;
+mod desktop;
 mod field;
 mod files;
 mod gifs;
@@ -30,6 +31,7 @@ use crate::i18n::LanguageChoice;
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
+pub use desktop::DesktopIntent;
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use gifs::GifIntent;
@@ -340,4 +342,10 @@ pub enum Intent {
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).
     MemberCard(MemberCardIntent),
+    /// The main window and the settings that touch the system (F324,
+    /// F350, F355).
+    Desktop(DesktopIntent),
+    /// Quits the client for real, whatever the close button does: the
+    /// voice is left and every server disconnected first (F356).
+    Quit,
 }

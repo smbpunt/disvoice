@@ -11,8 +11,11 @@ mod admin;
 mod alerts;
 mod asked;
 pub(crate) mod attach;
+pub(crate) mod autostart;
 pub(crate) mod bodies;
 mod chat;
+pub(crate) mod desktop;
+mod dispatch;
 mod events;
 mod follow;
 pub(crate) mod gifs;
@@ -59,9 +62,9 @@ use disvoice_protocol::{ChannelId, SpeakingState};
 use super::about::AboutInfo;
 use super::audio_prefs::AudioPrefs;
 use super::command::Command;
-use super::composer::{Arrow, Composer};
+use super::composer::Composer;
 use super::field_text::Revisions;
-use super::focus::{Direction, FocusMove};
+use super::focus::FocusMove;
 use super::form::AddServerForm;
 use super::intent::Intent;
 use super::interface_prefs::{Appearance, InterfacePrefs};
@@ -182,6 +185,8 @@ pub(crate) struct AppModel {
     pub(crate) presence: presence::Presence,
     /// My picture being sent from the "Profile" tab (F298).
     pub(crate) profile: profile::ProfileWork,
+    /// The window and the system's desktop integration (F324, F350).
+    pub(crate) desktop: desktop::DesktopState,
 }
 
 impl AppModel {
@@ -233,6 +238,7 @@ impl AppModel {
             files: transfers::FilesState::default(),
             presence: presence::Presence::default(),
             profile: profile::ProfileWork::default(),
+            desktop: desktop::DesktopState::default(),
         }
     }
 
@@ -288,107 +294,6 @@ impl AppModel {
         if !keeps && !intent.reports_drawing() {
             self.server_menu = None;
             self.shelf.close_menu_unless(intent);
-        }
-    }
-
-    fn dispatch(&mut self, intent: Intent, states: &dyn ServerStates) -> Vec<Command> {
-        if self.handled_by_suggestions(&intent, states) {
-            return Vec::new();
-        }
-        match intent {
-            Intent::Edit(field, text) => self.edit(field, text),
-            Intent::Submit(field) => self.submit(field, states),
-            Intent::Cancel => self.cancel(states),
-            Intent::DismissOutside => self.dismiss_outside(states),
-            Intent::FocusNext(field) => self.move_focus(field, Direction::Next),
-            Intent::FocusPrevious(field) => self.move_focus(field, Direction::Previous),
-            Intent::ArrowUp(field) => self.arrow(field, Arrow::Up, states),
-            Intent::ArrowDown(field) => self.arrow(field, Arrow::Down, states),
-            Intent::PickSuggestion(index) => self.pick_suggestion(index, states),
-            Intent::Caret(field, caret) => self.caret(field, caret),
-            Intent::Format(button, selection) => self.format(button, selection, states),
-            Intent::OpenAddServer => self.open_add_server(),
-            Intent::ConfirmAddServer => self.confirm_add_server(states),
-            Intent::OpenInvite(link) => self.open_invite(&link, states),
-            Intent::InviteCopied => self.invite_copied(),
-            Intent::ConfirmPassword => self.confirm_password(),
-            Intent::SelectServer(id) => self.select_server(id, states),
-            Intent::OpenHome => self.open_home(),
-            Intent::OpenServers => self.open_servers(),
-            Intent::OpenCall => self.open_call(states),
-            Intent::OpenHomeCard(id) => self.open_home_card(id, states),
-            Intent::Reconnect(id) => self.reconnect(id),
-            Intent::RemoveServer(id) => self.ask_removal(id),
-            Intent::ConfirmRemoveServer => self.confirm_removal(),
-            Intent::SelectChannel(channel) => self.select_channel(channel, states),
-            Intent::LoadOlder => self.load_older(states),
-            Intent::LoadNewer => self.load_newer(states),
-            Intent::JumpToMessage(channel, message) => {
-                self.jump_to_message(channel, message, states)
-            }
-            Intent::BackToLatest => self.back_to_latest(states),
-            Intent::ThreadScrolled(reading) => self.thread_scrolled(reading, states),
-            Intent::SendDraft => self.send_draft(states),
-            Intent::StartEdit(id) => self.start_edit(id, states),
-            Intent::DeleteMessage(id) => self.delete_message(id, states),
-            Intent::RevealSpoiler(id, spoiler) => self.reveal_spoiler(id, spoiler, states),
-            Intent::TrustCertificate => self.trust_certificate(),
-            Intent::RejectCertificate => self.reject_certificate(),
-            Intent::DismissNotice => self.dismiss_notice(),
-            Intent::JoinVoice(channel) => self.join_voice(channel, states),
-            Intent::LeaveVoice => self.leave_voice(states),
-            Intent::ToggleMic => self.toggle_mic(states),
-            Intent::ToggleDeafen => self.toggle_deafen(),
-            Intent::Slide(slider, point) => self.slide(slider, point),
-            Intent::ReleaseSlider(slider) => self.release_slider(slider),
-            Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
-            Intent::OpenSettings => self.open_settings(),
-            Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab, states),
-            Intent::FilterLogs(filter) => self.filter_logs(filter),
-            Intent::ToggleAdvancedAudio => self.toggle_advanced_audio(),
-            Intent::ClickVersion(clicks) => self.click_version(clicks),
-            Intent::ExportLogs(dir) => self.export_logs(dir),
-            Intent::ToggleServerMenu => self.toggle_server_menu(states),
-            Intent::SelectInput(choice) => self.select_input(choice),
-            Intent::SelectOutput(choice) => self.select_output(choice),
-            Intent::SetNoiseReduction(level) => self.set_noise_reduction(level),
-            Intent::SetActivation(activation) => self.set_activation(activation),
-            Intent::StartKeyCapture => self.start_key_capture(),
-            Intent::CaptureKey(press) => self.capture_key(&press),
-            Intent::CaptureMouse(button, modifiers) => self.capture_mouse(button, modifiers),
-            Intent::ModifiersChanged(held) => self.modifiers_changed(&held),
-            Intent::EditShortcut(line) => self.edit_shortcut(line),
-            Intent::ClearShortcut(line) => self.clear_shortcut(line),
-            Intent::StartMicTest => vec![Command::MicTest(MicTestAction::Start)],
-            Intent::StopMicTest => vec![Command::MicTest(MicTestAction::Stop)],
-            Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
-            Intent::Cues(action) => self.cues_intent(action),
-            Intent::SetTheme(theme) => self.set_theme(theme),
-            Intent::SetLanguage(language) => self.set_language(language),
-            Intent::SystemAppearance(appearance) => self.system_appearance_changed(appearance),
-            Intent::PathChosen(path) => self.path_chosen(&path),
-            Intent::ExportIdentity => self.export_identity(),
-            Intent::ImportIdentity => self.import_identity(),
-            Intent::ConfirmImport => self.confirm_import(),
-            Intent::OpenAdminToken => self.open_token(states),
-            Intent::RedeemToken => self.redeem_token(),
-            Intent::Admin(action) => self.admin(action, states),
-            Intent::Moderate(action) => self.moderate(action, states),
-            Intent::Share(action) => self.share_intent(action, states),
-            Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
-            Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
-            Intent::ShowAllMentions => self.show_all_mentions(),
-            Intent::Library(action) => self.library_intent(action),
-            Intent::React(action) => self.react(action, states),
-            Intent::Pins(action) => self.pins_intent(action, states),
-            Intent::Reply(action) => self.reply_intent(action, states),
-            Intent::Search(action) => self.search_intent(action, states),
-            Intent::MessageMenu(action) => self.message_menu_intent(action, states),
-            Intent::Files(action) => self.files_intent(action, states),
-            Intent::Gifs(action) => self.gifs_intent(action, states),
-            Intent::Storage(action) => self.storage_intent(action, states),
-            Intent::Profile(action) => self.profile_intent(action, states),
-            Intent::MemberCard(action) => self.member_card_intent(action, states),
         }
     }
 

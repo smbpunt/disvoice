@@ -198,6 +198,17 @@ pub(crate) enum ShareCommand {
     Close,
 }
 
+/// Effect on the launch at session start (F355).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DesktopCommand {
+    /// Read whether the client is registered for the launch at session
+    /// start, outside the engine task.
+    ReadAutostart,
+    /// Register the client for the launch at session start (`true`) or
+    /// remove it, then read the registration again.
+    SetAutostart(bool),
+}
+
 /// Effect to execute.
 #[derive(Debug, Clone)]
 pub(crate) enum Command {
@@ -330,4 +341,6 @@ pub(crate) enum Command {
     /// Fetch a profile picture into memory, or stop fetching one no
     /// longer shown (F300).
     Photo(crate::files::photos::PhotoChange),
+    /// Launch at session start (F355).
+    Desktop(DesktopCommand),
 }

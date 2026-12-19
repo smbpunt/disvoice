@@ -10,6 +10,7 @@ mod attach;
 mod call;
 mod cue_deafened;
 mod cue_listen;
+mod desktop;
 mod fetches;
 mod fingerprints;
 mod formatting;
@@ -54,9 +55,9 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::watch;
 
-use super::{AppConfig, AppHandle, ShareBackend, launch_full};
+use super::{AppConfig, AppHandle, DesktopBackend, ShareBackend, launch_full};
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::intent::{CardAnchor, Field, Intent, MemberCardIntent};
+use crate::app::intent::{CardAnchor, DesktopIntent, Field, Intent, MemberCardIntent};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, ChannelItem, MainView, ModalView, ServerView};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
@@ -136,14 +137,21 @@ impl Client {
     ) -> Self {
         let transport = Arc::new(crate::files::transfer::HttpTransport::default());
         let idle = Box::new(FakeIdle::unsupported());
-        Self::start(dir, prefs, (input, share), transport, idle).await
+        Self::start(dir, prefs, (input, share), transport, (idle, None)).await
     }
 
     /// Launches a client whose file transfers go through `transport`.
     async fn launch_transport(transport: Arc<dyn FileTransport>) -> Self {
         let dir = tempfile::tempdir().expect("dossier temporaire");
         let idle = Box::new(FakeIdle::unsupported());
-        Self::start(dir, AudioPrefs::default(), (None, None), transport, idle).await
+        Self::start(
+            dir,
+            AudioPrefs::default(),
+            (None, None),
+            transport,
+            (idle, None),
+        )
+        .await
     }
 
     /// Launches a client whose system idle time is read on `idle`
@@ -152,7 +160,14 @@ impl Client {
         let dir = tempfile::tempdir().expect("dossier temporaire");
         let transport = Arc::new(crate::files::transfer::HttpTransport::default());
         let idle = Box::new(idle);
-        Self::start(dir, AudioPrefs::default(), (None, None), transport, idle).await
+        Self::start(
+            dir,
+            AudioPrefs::default(),
+            (None, None),
+            transport,
+            (idle, None),
+        )
+        .await
     }
 
     async fn start(
@@ -160,8 +175,9 @@ impl Client {
         mut prefs: AudioPrefs,
         (input, share): (Option<Box<dyn InputListener>>, Option<ShareBackend>),
         transport: Arc<dyn FileTransport>,
-        idle: Box<dyn IdleSource>,
+        (idle, desktop): (Box<dyn IdleSource>, Option<DesktopBackend>),
     ) -> Self {
+        let with_desktop = desktop.is_some();
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("test settings");
         let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
@@ -185,10 +201,16 @@ impl Client {
             appearance: crate::app::interface_prefs::Appearance::Dark,
             idle,
             idle_period: IDLE_PERIOD,
+            desktop,
         };
         let app = launch_full(config, devices, input, transport)
             .await
             .expect("application launch");
+        // The window in the foreground, as the interface says at opening;
+        // with a desktop, the test says it as the interface would.
+        if !with_desktop {
+            app.send(Intent::Desktop(DesktopIntent::Foreground(true)));
+        }
         let views = app.views();
         Self {
             app,

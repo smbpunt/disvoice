@@ -2,12 +2,14 @@
 //! each as a row of exclusive choices, then the "Me prévenir
 //! quand on répond à mes messages" checkbox (F216), then the download
 //! folder with a folder picker (F243), then the "Animer les GIF
-//! automatiquement" checkbox (F273). The texts and choices
-//! come from the view; the chosen theme applies to all windows
-//! as soon as clicked (T47).
+//! automatiquement" checkbox (F273), then the window settings (F350,
+//! F355), greyed with a note where the system does not offer them. The
+//! texts and choices come from the view; the chosen theme applies to all
+//! windows as soon as clicked (T47).
 
 use disvoice_client_core::app::{
-    AppearanceOption, AppearanceView, DownloadFolderView, FilesIntent, Intent,
+    AppearanceOption, AppearanceView, DesktopSettingsView, DownloadFolderView, FilesIntent, Intent,
+    SettingToggleView,
 };
 use gpui::{
     App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
@@ -15,7 +17,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::controls::{chip, toggle};
+use super::controls::{chip, toggle, toggle_disabled};
 use super::settings::section;
 use super::widgets::section_label;
 use crate::intents::Intents;
@@ -52,6 +54,42 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             view.hide_photos.intent.clone(),
             ctx,
         ))
+        .child(window_settings(&view.desktop, ctx))
+}
+
+/// The close button, then the launch at session start and "Start
+/// minimized" under it (F350, F355).
+fn window_settings(view: &DesktopSettingsView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.md)
+        .child(setting("close-to-tray", &view.close_to_tray, ctx))
+        .child(setting("autostart", &view.autostart, ctx))
+        .child(
+            div()
+                .pl(t.space.x2l)
+                .child(setting("start-minimized", &view.start_minimized, ctx)),
+        )
+}
+
+/// A setting the system may not allow: greyed, its note under it.
+fn setting(id: &'static str, view: &SettingToggleView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let note = view.note.as_ref().map(|note| {
+        div()
+            .text_size(t.text.sm)
+            .text_color(t.color.secondary)
+            .child(SharedString::from(note.clone()))
+    });
+    let row = div().flex().flex_col().gap(t.space.xs);
+    if view.enabled {
+        row.child(toggle(id, &view.label, view.on, view.intent.clone(), ctx))
+    } else {
+        row.child(toggle_disabled(id, &view.label, view.on, t))
+    }
+    .children(note)
 }
 
 /// Download folder: where it is, "Choose…", "Default" (F243).

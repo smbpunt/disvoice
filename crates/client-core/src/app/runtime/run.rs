@@ -29,6 +29,15 @@ const TRANSFER_REFRESH: Duration = Duration::from_millis(200);
 /// (F300); each is tried again 30 s after it failed at the earliest.
 const PHOTO_RETRY_CHECK: Duration = Duration::from_secs(5);
 
+/// What woke the engine.
+enum Woken {
+    /// An action, an event, an answer: anything may have changed.
+    Event(Vec<Command>),
+    /// A refresh of the screen (level, logs, transfers, pictures to try
+    /// again): the icon and the badge cannot change.
+    Refresh(Vec<Command>),
+}
+
 /// Timer that skips the missed ticks.
 pub(super) fn ticker(period: Duration) -> Interval {
     let mut ticker = tokio::time::interval(period);
@@ -66,56 +75,79 @@ impl Inbox {
 }
 
 impl Engine {
-    /// Runs until the interface lets go of the engine.
+    /// Runs until the interface lets go of the engine, or "Quit" (F356).
     pub(super) async fn run(mut self, mut inbox: Inbox) {
         let mut start = self.model.visit_started(now());
         start.extend(self.model.start());
         self.execute(start).await;
         self.follow_presence();
+        self.follow_desktop();
         self.publish_view();
-        while let Some(commands) = self.next_commands(&mut inbox).await {
-            self.settle(commands).await;
+        while let Some(woken) = self.next_commands(&mut inbox).await {
+            match woken {
+                Woken::Event(commands) => {
+                    self.settle(commands).await;
+                    self.follow_desktop();
+                    self.publish_view();
+                }
+                // The icon and the badge cannot change on a refresh: they
+                // are not computed again 20 times a second.
+                Woken::Refresh(commands) => {
+                    self.settle(commands).await;
+                    self.publish_view();
+                }
+            }
+            if self.model.quitting() {
+                self.finish_quit().await;
+                break;
+            }
         }
         self.stop().await;
     }
 
     /// Waits for the next thing to handle; `None` once the interface is
     /// gone.
-    async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Vec<Command>> {
-        let commands = tokio::select! {
-            intent = inbox.intents.recv() => self.model.handle_intent(intent?, &self.manager),
-            Some(event) = self.manager.next_event() => self.server_event(&event).await,
-            Some(done) = inbox.visits.recv() => self.record_visit(done).await,
-            Some((server, purpose, result)) = inbox.answered.recv() => {
+    async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
+        let woken = tokio::select! {
+            intent = inbox.intents.recv() => {
+                Woken::Event(self.model.handle_intent(intent?, &self.manager))
+            }
+            Some(event) = self.manager.next_event() => Woken::Event(self.server_event(&event).await),
+            Some(done) = inbox.visits.recv() => Woken::Event(self.record_visit(done).await),
+            Some((server, purpose, result)) = inbox.answered.recv() => Woken::Event(
                 self.model.request_answered(server, purpose, result, &self.manager)
-            }
-            Some((server, asked, result)) = self.asks.next() => {
+            ),
+            Some((server, asked, result)) = self.asks.next() => Woken::Event(
                 self.model.reply_arrived(server, (asked, result), &self.manager)
-            }
+            ),
             Some(action) = self.input.next_hit() => {
-                self.model.shortcut_pressed(action, &self.manager)
+                Woken::Event(self.model.shortcut_pressed(action, &self.manager))
             }
-            Some(result) = self.exports.next() => self.logs_exported(result),
-            Some(done) = self.preparations.next() => match done {
+            Some(result) = self.exports.next() => Woken::Event(self.logs_exported(result)),
+            Some(done) = self.preparations.next() => Woken::Event(match done {
                 Prepared::File(done) => self.model.file_prepared(done, &self.manager),
                 Prepared::Photo((ticket, outcome)) => self.model.photo_prepared(ticket, outcome),
-            },
+            }),
             Some(event) = self.transfers.next() => {
                 let commands = self.model.transfer_event(event, &self.manager);
                 self.start_waiting();
-                commands
+                Woken::Event(commands)
             }
-            _ = inbox.moved.tick(), if self.transfers.active() => self.transfers_moved(),
+            wake = self.share.next_wake() => Woken::Event(self.share_wake(wake).await),
+            event = self.audio.next_event() => Woken::Event(self.audio_event(event)),
+            reading = self.idle.next(), if self.idle.is_on() => Woken::Event(self.idle_read(reading)),
+            outcome = self.desktop.next(), if self.desktop.reading() => {
+                self.model.autostart_done(outcome);
+                Woken::Event(Vec::new())
+            }
+            _ = inbox.moved.tick(), if self.transfers.active() => Woken::Refresh(self.transfers_moved()),
             _ = inbox.photos.tick(), if self.model.photo_retry_waiting() => {
-                self.model.settle_photos(&self.manager)
+                Woken::Refresh(self.model.settle_photos(&self.manager))
             }
-            wake = self.share.next_wake() => self.share_wake(wake).await,
-            event = self.audio.next_event() => self.audio_event(event),
-            reading = self.idle.next(), if self.idle.is_on() => self.idle_read(reading),
-            _ = inbox.level.tick(), if self.model.wants_level() => self.level_tick(),
-            _ = inbox.logs.tick(), if self.model.wants_logs() => self.logs_tick().await,
+            _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
+            _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),
         };
-        Some(commands)
+        Some(woken)
     }
 
     /// A server event, for the model and the screen share.
@@ -153,13 +185,13 @@ impl Engine {
     }
 
     /// After each wake-up: effects executed, audio chain set,
-    /// logs forgotten if no longer displayed, screen published.
+    /// logs forgotten if no longer displayed, presence followed; the
+    /// screen is published by the caller.
     async fn settle(&mut self, commands: Vec<Command>) {
         self.execute(commands).await;
         self.drive_audio().await;
         self.forget_logs();
         self.follow_presence();
-        self.publish_view();
     }
 
     /// The system is read only while the rule can change something; the

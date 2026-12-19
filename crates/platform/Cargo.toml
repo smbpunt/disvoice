@@ -33,6 +33,9 @@ disvoice-client-core = { path = "../client-core", default-features = false }
 disvoice-protocol = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
+# `NSView` or `HWND` of the main window, as GPUI gives it (T123); the
+# version GPUI already pulls in.
+raw-window-handle = "=0.6.2"
 
 # Versions pinned as in the T20 prototype.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -44,6 +47,44 @@ dispatch2 = "=0.3.1"
 # AppKit messages (window dragging, F228): version already pulled in
 # by `dispatch2` and `objc2-core-foundation`, no new dependency.
 objc2 = "=0.6.5"
+# Icon in the menu bar, its menu, the main window and the Dock badge
+# (T123, measured by T116). Without the default features, which pull in
+# all of AppKit; `NSCell` (check marks, image position) and `NSEvent`
+# (left and right click on the icon) come in addition to T116's list.
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSDockTile",
+    "NSEvent",
+    "NSImage",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWindow",
+    "objc2-core-foundation",
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSBundle",
+    "NSError",
+    "NSGeometry",
+    "NSString",
+    "objc2-core-foundation",
+] }
+# Launch at session start, `SMAppService.mainApp` (macOS 13 and later).
+objc2-service-management = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "SMAppService",
+    "objc2",
+    "objc2-foundation",
+] }
 # Screen sharing (T29), `share` feature: versions of the T20 prototype.
 libc = { version = "=0.2.191", optional = true }
 objc2-core-audio-types = { version = "=0.3.2", optional = true }

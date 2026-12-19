@@ -1,7 +1,8 @@
 //! Keyboard actions and shortcuts.
 
-use disvoice_client_core::app::FormatButton;
+use disvoice_client_core::app::{FormatButton, Intent};
 use gpui::{Action, App, KeyBinding, actions};
+use tokio::sync::mpsc::UnboundedSender;
 
 actions!(
     disvoice,
@@ -75,10 +76,11 @@ pub(crate) fn format_button(action: &dyn Action) -> Option<FormatButton> {
     }
 }
 
-/// Application shortcuts.
-pub(crate) fn bind(cx: &mut App) {
+/// Application shortcuts; "Quit" quits for real, the voice left and every
+/// server disconnected first (F356).
+pub(crate) fn bind(intents: UnboundedSender<Intent>, cx: &mut App) {
     cx.bind_keys(bindings());
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(move |_: &Quit, cx| crate::desktop::quit(&intents, cx));
 }
 
 fn bindings() -> Vec<KeyBinding> {

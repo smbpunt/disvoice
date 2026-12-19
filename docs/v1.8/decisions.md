@@ -497,4 +497,10 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T122, `typing` hors conversation** : tout identifiant qui n'est pas une conversation dont le demandeur est participant répond `not_found`, canal visible compris, pour ne rien dire des canaux réservés. Un `typing` ignoré par la limite de fréquence reçoit `ack` sans lecture en base.
 - **T122, 100 groupes** : la limite est comptée pour le créateur, pour chaque invité et pour la cible d'un ajout.
 - **T122, activité d'un groupe** : un ajout pousse `last_activity` à l'instant de l'arrivée, pour que la date ne trahisse pas un message d'avant.
+- **T123, fenêtre sans trait** : `MainWindow` (`crates/platform/src/window/`) est un type concret, appelé par `crates/client` sur le fil principal ; un trait n'aurait qu'une implémentation. Sous Windows, fenêtre cachée (principal) ou réduite (repli) par la constante `HIDING`, à valider par Bastien (T116.6, T123.6).
+- **T123, dépendances** : `crates/platform` gagne `objc2-app-kit` 0.3.2 (features de T116 moins `NSScreen`, plus `NSCell` pour les coches du menu et `NSEvent` pour distinguer clic gauche et clic droit), `objc2-service-management` 0.3.2, `objc2-foundation` 0.3.2 et `raw-window-handle` 0.6.2 (déjà tirée par GPUI). Aucune feature de `windows` en plus.
+- **T123, « Quitter » du Dock** : il passe par la fin d'AppKit ; seule la visite est enregistrée, les connexions tombent avec le processus. « Quitter » du menu de l'icône et la commande de l'application quittent le vocal et déconnectent avant de sortir, avec un délai de 3 s si le moteur ne répond pas.
+- **T123, Dock avec un partage visible** : non corrigé, il faudrait un second chemin de réouverture ; essai T123.11.
+- **T123, premier plan** : le modèle part « en arrière-plan » et l'interface dit l'état réel à l'ouverture ; cacher la fenêtre le dit explicitement.
+- **T123 poussée après T122** : les deux tâches de l'étape 71 ont été poussées séparément, pour lancer T124 sans attendre.
 

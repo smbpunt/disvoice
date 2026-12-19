@@ -12,6 +12,8 @@ mod call_chat;
 mod call_follow;
 mod chat;
 mod cue_settings;
+mod desktop;
+mod desktop_system;
 mod focus_arrival;
 mod formatting;
 mod gif_autoplay;
@@ -261,9 +263,12 @@ pub(super) struct Harness {
 }
 
 impl Harness {
+    /// The window in the foreground, as the interface says at opening.
     pub(super) fn new() -> Self {
+        let mut model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0));
+        model.desktop.foreground = true;
         Self {
-            model: AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0)),
+            model,
             states: TestStates::default(),
         }
     }

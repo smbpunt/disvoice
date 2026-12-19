@@ -137,15 +137,30 @@ pub(crate) fn toggle(
     intent: Intent,
     ctx: &Ctx,
 ) -> impl IntoElement {
-    let t = ctx.theme;
+    switch(id.into(), label, on, ctx.theme)
+        .cursor_pointer()
+        .on_click(ctx.intents.on_click(intent))
+}
+
+/// Toggle that cannot be clicked, dimmed (F129 extended).
+pub(crate) fn toggle_disabled(
+    id: impl Into<ElementId>,
+    label: &str,
+    on: bool,
+    t: &Theme,
+) -> impl IntoElement {
+    switch(id.into(), label, on, t).opacity(t.opacity.disabled)
+}
+
+/// The switch and its label.
+fn switch(id: ElementId, label: &str, on: bool, t: &Theme) -> Stateful<Div> {
     let (width, height) = t.size.switch;
     let knob = height - t.space.xs;
     div()
-        .id(id.into())
+        .id(id)
         .flex()
         .items_center()
         .gap(t.space.md)
-        .cursor_pointer()
         .child(
             div()
                 .flex()
@@ -166,7 +181,6 @@ pub(crate) fn toggle(
                 ),
         )
         .child(SharedString::from(label.to_owned()))
-        .on_click(ctx.intents.on_click(intent))
 }
 
 /// Microphone and headset buttons (F21, F139), side by side; `place` tells

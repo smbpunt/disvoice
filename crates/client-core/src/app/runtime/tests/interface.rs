@@ -37,6 +37,7 @@ pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
         appearance: crate::app::interface_prefs::Appearance::Dark,
         idle: Box::new(crate::presence::FakeIdle::unsupported()),
         idle_period: super::super::IDLE_PERIOD,
+        desktop: None,
     };
     launch_with(config, devices, None)
         .await

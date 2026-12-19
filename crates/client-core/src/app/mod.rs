@@ -18,6 +18,7 @@ mod command;
 mod composer;
 mod debug_export;
 mod describe;
+mod desktop;
 mod dismiss;
 mod emoji;
 mod field_text;
@@ -67,6 +68,8 @@ pub use buttons_fit::ButtonsFit;
 pub use caret_blink::{CaretBlink, CaretFrame, CaretScene};
 /// Toolbar buttons of the writing area (F195).
 pub use composer::{COMPOSER_LINES, FormatButton};
+/// The close button and the icon's menu (F350, F352).
+pub use desktop::{CloseAction, tray_intent};
 /// Emojis and reactions (F203 to F210).
 pub use disvoice_protocol::Emoji;
 /// Site of a profile link, whose icon the member card draws (F295).
@@ -96,9 +99,9 @@ pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
 pub use intent::ReplyIntent;
 pub use intent::{
-    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, Field, Intent, KeyPress,
-    LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction,
-    ShortcutLine, Slider, Step, TrackPoint,
+    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, Field, Intent,
+    KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent,
+    ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -124,8 +127,8 @@ pub use monogram::{Monogram, Tint};
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
-    AppConfig, AppHandle, Closing, IDLE_PERIOD, LaunchError, ShareBackend, VideoFeed, launch,
-    launch_with_input,
+    AppConfig, AppHandle, Closing, DesktopBackend, IDLE_PERIOD, LaunchError, ShareBackend,
+    VideoFeed, launch, launch_with_input,
 };
 pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
@@ -179,6 +182,8 @@ pub use view::{
 };
 /// Interface sounds of the settings (F357 to F359).
 pub use view::{CueCategoryView, CueRowView};
+/// The window's life and its settings (F350, F355, F356).
+pub use view::{DesktopSettingsView, DesktopView, SettingToggleView};
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Pinned and right column (F183, F217 to F219).

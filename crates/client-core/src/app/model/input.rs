@@ -25,9 +25,15 @@ impl AppModel {
         // of a slider too: it only records a value already
         // applied, a popup opened in the meantime must not lose it.
         // The thread's position (F214) is a fact, reported at any time.
+        // Quitting (F356) and the icon's menu (F352) always go through: the
+        // window may be hidden behind its popups.
         if matches!(
             intent,
-            Intent::OpenInvite(_) | Intent::SystemAppearance(_) | Intent::ReleaseSlider(_)
+            Intent::OpenInvite(_)
+                | Intent::SystemAppearance(_)
+                | Intent::ReleaseSlider(_)
+                | Intent::Quit
+                | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
         ) || intent.reports_drawing()
             || share_viewer::from_viewer_windows(intent)
         {

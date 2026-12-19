@@ -331,6 +331,7 @@ impl SettingsPanel {
                                 | FilesIntent::ToggleGifAutoplay
                                 | FilesIntent::ToggleProfilePhotos
                         )
+                        | Intent::Desktop(_)
                 )
             }
             SettingsPage::Profile(_) => profile_accepts(intent),

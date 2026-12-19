@@ -75,6 +75,8 @@ fn choices_survive_a_restart() {
         profile_photos: ProfilePhotos::Hidden,
         auto_away: AutoAway::Off,
         away_delay: AwayDelay::Minutes30,
+        close_to_tray: CloseToTray::Off,
+        start_minimized: StartMinimized::On,
         storage_alerts: AlertClosings::new(),
     };
     chosen.save(dir.path()).unwrap();
@@ -202,4 +204,24 @@ fn profile_photos_are_shown_unless_saved_hidden() {
         InterfacePrefs::load(dir.path()).unwrap().profile_photos,
         ProfilePhotos::Shown
     );
+}
+
+/// F350, F355: the close button hides and the client does not start
+/// minimized until changed; both choices are kept in `interface.json`.
+#[test]
+fn the_window_settings_have_their_defaults_and_are_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.close_to_tray, CloseToTray::On);
+    assert_eq!(read.start_minimized, StartMinimized::Off);
+    let changed = InterfacePrefs {
+        close_to_tray: CloseToTray::On.toggled(),
+        start_minimized: StartMinimized::Off.toggled(),
+        ..read
+    };
+    changed.save(dir.path()).unwrap();
+    let text = std::fs::read_to_string(dir.path().join(INTERFACE_FILE)).unwrap();
+    assert!(text.contains(r#""close_to_tray": "off""#), "{text}");
+    assert!(text.contains(r#""start_minimized": "on""#), "{text}");
+    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), changed);
 }

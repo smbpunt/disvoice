@@ -67,6 +67,10 @@ impl AppModel {
         if tab == SettingsTab::Profile && left != tab {
             return self.profile_opened_on(server, states);
         }
+        // The launch at session start box shows the system's state (F355).
+        if tab == SettingsTab::Appearance && left != tab {
+            return self.read_autostart();
+        }
         Vec::new()
     }
 

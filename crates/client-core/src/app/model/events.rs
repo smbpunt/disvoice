@@ -248,15 +248,16 @@ impl AppModel {
     }
 
     /// The displayed channel receives messages: they are read (F35), except
-    /// behind the call view (F181), and only with the thread at the bottom on the
-    /// latest messages (F214).
+    /// behind the call view (F181) or out of the foreground (F324), and only
+    /// with the thread at the bottom on the latest messages (F214).
     pub(super) fn mark_current_read(
         &self,
         server: ServerId,
         channel: disvoice_protocol::ChannelId,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let shown = self.current() == Some((server, channel))
+        let shown = self.desktop.foreground
+            && self.current() == Some((server, channel))
             && !self.call_shown(states)
             && self.slot(server).is_some_and(Slot::is_online);
         match states.state(server) {

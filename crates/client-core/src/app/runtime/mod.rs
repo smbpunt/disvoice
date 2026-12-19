@@ -10,6 +10,7 @@
 mod asks;
 mod audio;
 mod bridge;
+mod desktop;
 mod execute;
 mod files;
 mod idle;
@@ -52,6 +53,8 @@ use crate::presence::IdleSource;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
 use bridge::VoiceBridge;
+pub use desktop::DesktopBackend;
+use desktop::DesktopDriver;
 pub use idle::IDLE_PERIOD;
 use idle::IdleDriver;
 use input::InputDriver;
@@ -90,6 +93,9 @@ pub struct AppConfig {
     pub idle: Box<dyn IdleSource>,
     /// Time between two readings of `idle`: [`IDLE_PERIOD`] in the client.
     pub idle_period: Duration,
+    /// Icon near the clock, badge and launch at session start (F350 to
+    /// F356); `None`: none of them, and the close button quits.
+    pub desktop: Option<DesktopBackend>,
 }
 
 /// Interface access to the engine.
@@ -207,6 +213,8 @@ struct Engine {
     share: ShareDriver,
     /// Requests answered to their sender alone (storage, F255).
     asks: asks::Asks,
+    /// Icon, badge and launch at session start (F350 to F356).
+    desktop: DesktopDriver,
 }
 
 impl Engine {

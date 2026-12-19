@@ -1,0 +1,48 @@
+//! The desktop system the client runs on.
+//!
+//! - The rules that differ from one system to the other: what the window's
+//!   title bar covers (F268), how a downloaded file is shown in the
+//!   system's file browser (F269). The rules take [`DesktopSystem`] as a
+//!   value, so that each system's is tested on any.
+//! - The contracts of the system's desktop integration (F129 extended):
+//!   the icon near the clock and its menu ([`TrayIcon`], F351, F352), the
+//!   Dock or taskbar badge ([`AppBadge`], F354) and the launch at session
+//!   start ([`Autostart`], F355). Each system's implementation lives in
+//!   `disvoice-platform`, a test one here; the rules that decide what they
+//!   show are pure functions of the application model.
+
+mod autostart;
+mod badge;
+#[cfg(all(test, feature = "share"))]
+pub(crate) mod fake;
+mod tray;
+
+pub use autostart::{Autostart, AutostartError, LaunchOrigin};
+pub use badge::{AppBadge, Badge};
+pub use tray::{
+    TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
+};
+
+/// Desktop system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DesktopSystem {
+    /// macOS: system buttons at the top left, Finder.
+    MacOs,
+    /// Windows: window buttons at the top right, File Explorer.
+    Windows,
+    /// Any other (Linux): native title bar, the desktop's file manager.
+    Other,
+}
+
+impl DesktopSystem {
+    /// The system this client was built for.
+    pub const fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(target_os = "windows") {
+            Self::Windows
+        } else {
+            Self::Other
+        }
+    }
+}

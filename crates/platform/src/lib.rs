@@ -2,8 +2,10 @@
 //! global shortcuts ([`input`]), `disvoice://` URL scheme and single instance ([`url`]),
 //! and, with the `share` feature, screen sharing (`share`: picker,
 //! capture, sound, video encoder and decoder), and the system idle reading
-//! of the automatic "Away" ([`idle`]). On macOS only,
-//! window dragging by its drawn title bar (`window`).
+//! of the automatic "Away" ([`idle`]). The icon near the clock ([`tray`]),
+//! the application badge ([`badge`]), the launch at session start
+//! ([`autostart`]) and the main window hidden and brought back
+//! ([`window`], with, on macOS only, its move by the drawn title bar).
 //!
 //! One file per system (`macos`, `windows`) and an "unavailable"
 //! implementation for the others: the Linux client is not developed,
@@ -18,10 +20,12 @@
 #![warn(missing_docs)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod autostart;
+pub mod badge;
 pub mod idle;
 pub mod input;
 #[cfg(feature = "share")]
 pub mod share;
+pub mod tray;
 pub mod url;
-#[cfg(target_os = "macos")]
 pub mod window;

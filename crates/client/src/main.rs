@@ -17,6 +17,7 @@
 
 mod backdrop;
 mod chat_list;
+mod desktop;
 mod fonts;
 mod icons;
 mod intents;
@@ -39,8 +40,8 @@ use anyhow::Context as _;
 use clap::Parser;
 use disvoice_client_core::ManagerOptions;
 use disvoice_client_core::app::{
-    AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, IDLE_PERIOD, Intent, ShareBackend,
-    SystemInfo, TimeZoneChoice, launch_with_input,
+    AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, DesktopBackend, IDLE_PERIOD, Intent,
+    ShareBackend, SystemInfo, TimeZoneChoice, launch_with_input,
 };
 use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
@@ -69,6 +70,10 @@ struct Args {
     /// holds, it is never read as an option.
     #[arg(last = true)]
     link: Option<String>,
+    /// Launched by the session (`disvoice_platform::autostart::ARGUMENT`,
+    /// written in the `Run` key under Windows), not by the user (F355).
+    #[arg(long, hide = true)]
+    autostart: bool,
     /// Picture memory measure (T83), without a server or any input; only
     /// in a binary built with the `measure` feature.
     #[cfg(feature = "measure")]
@@ -114,7 +119,10 @@ fn main() -> anyhow::Result<()> {
             let _ = links.send(Received::Link(link));
         }
     });
+    // A click on the Dock icon, window hidden (F353).
+    app.on_reopen(desktop::reopen);
     let launch = Launch {
+        autostart: args.autostart,
         data_dir,
         log_guard,
         log_file,
@@ -127,6 +135,7 @@ fn main() -> anyhow::Result<()> {
 
 /// What the launch passes to the interface loop.
 struct Launch {
+    autostart: bool,
     data_dir: PathBuf,
     log_guard: Option<WorkerGuard>,
     log_file: PathBuf,
@@ -141,7 +150,8 @@ impl Launch {
         // System appearance (F162), read before the engine: its first
         // view already has the right theme, without a flash of the default dark theme.
         let system = appearance(cx.window_appearance());
-        let (runtime, handle) = match start_engine(self.data_dir, system) {
+        let (desktop, icon) = desktop::open(self.autostart, cx);
+        let (runtime, handle) = match start_engine(self.data_dir, system, desktop) {
             Ok(started) => started,
             Err(error) => {
                 tracing::error!("{error:#}");
@@ -157,8 +167,9 @@ impl Launch {
             _logs: self.log_guard,
         });
         let intents = handle.sender();
+        desktop::follow(icon, &handle, cx);
         open_window(cx, handle, self.log_file, self.started);
-        follow_links(cx, self.received, intents);
+        desktop::follow_links(cx, self.received, intents);
     }
 }
 
@@ -176,6 +187,7 @@ impl gpui::Global for Engine {}
 fn start_engine(
     data_dir: PathBuf,
     appearance: Appearance,
+    desktop: DesktopBackend,
 ) -> anyhow::Result<(tokio::runtime::Runtime, AppHandle)> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -203,6 +215,7 @@ fn start_engine(
         // engine outside the interface.
         idle: disvoice_platform::idle::idle_source(),
         idle_period: IDLE_PERIOD,
+        desktop: Some(desktop),
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime
@@ -245,31 +258,6 @@ fn claim_instance(link: Option<&str>, data_dir: &Path, links: &UnboundedSender<R
             true
         }
     }
-}
-
-/// Brings the window to the front on every link or relaunch received, and
-/// forwards the link text to the engine.
-fn follow_links(
-    cx: &mut App,
-    mut received: UnboundedReceiver<Received>,
-    intents: UnboundedSender<Intent>,
-) {
-    cx.spawn(async move |cx| {
-        while let Some(received) = received.recv().await {
-            let _ = cx.update(|cx| {
-                cx.activate(true);
-                if let Some(window) = cx.windows().first() {
-                    let _ = window.update(cx, |_, window, _| window.activate_window());
-                }
-            });
-            if let Received::Link(link) = received
-                && intents.send(Intent::OpenInvite(link)).is_err()
-            {
-                break;
-            }
-        }
-    })
-    .detach();
 }
 
 /// Logs to the console and to the file in the client folder,
@@ -341,30 +329,39 @@ fn appearance(system: WindowAppearance) -> Appearance {
 /// Size of the main window when it opens.
 const WINDOW_SIZE: (f32, f32) = (1100., 720.);
 
-/// Opens the main window; the delay since launch is logged
-/// (requirement: client startup < 2 s).
-fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Instant) {
-    keys::bind(cx);
-    // Embedded font (F159) and theme, before the first window (F156).
-    fonts::load(cx);
-    theme::install(handle.views().borrow().appearance, cx);
+/// The main window, centred; not shown when launched by the session with
+/// "Start minimized", the icon only (F355).
+fn window_options(shown: bool, cx: &App) -> WindowOptions {
     let (width, height) = WINDOW_SIZE;
     let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     let theme = theme::current(cx);
     let (min_width, min_height) = theme.size.window_min;
-    let options = WindowOptions {
+    WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(min_width, min_height)),
         // The top row stands in for the title bar (F228).
         titlebar: views::window_controls::titlebar(&theme),
+        show: shown,
         ..WindowOptions::default()
-    };
+    }
+}
+
+/// Opens the main window; the delay since launch is logged
+/// (requirement: client startup < 2 s).
+fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Instant) {
+    keys::bind(handle.sender(), cx);
+    // Embedded font (F159) and theme, before the first window (F156).
+    fonts::load(cx);
+    theme::install(handle.views().borrow().appearance, cx);
+    let shown = handle.views().borrow().desktop.show_at_launch;
+    let options = window_options(shown, cx);
     let intents = handle.sender();
     // Last visit (F167): written by the engine before exiting.
     let closing = handle.closing();
     cx.on_app_quit(move |_| closing.record_visit()).detach();
     let opened = cx.open_window(options, |window, cx| {
         follow_appearance(window, intents);
+        desktop::window_opened(window, &handle, shown, cx);
         cx.new(|cx| Shell::new(handle, log_file, window, cx))
     });
     let main = match opened {
@@ -383,7 +380,9 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
         }
     })
     .detach();
-    cx.activate(true);
+    if shown {
+        cx.activate(true);
+    }
     tracing::info!(
         "window opened {} ms after launch",
         started.elapsed().as_millis()

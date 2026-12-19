@@ -1,8 +1,8 @@
 //! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
 //! each with its choices, in the displayed language, then the "Notify
 //! me when someone replies to my messages" checkbox, the download
-//! folder (F243), "Play GIFs automatically" (F273) and "Hide profile
-//! pictures" (F301).
+//! folder (F243), "Play GIFs automatically" (F273), "Hide profile
+//! pictures" (F301), and the window settings (F350, F355).
 
 use super::super::intent::{FilesIntent, Intent, SettingsTab};
 use super::super::interface_prefs::{GifAutoplay, ProfilePhotos, ThemeChoice};
@@ -42,6 +42,8 @@ pub struct AppearanceView {
     pub gif_autoplay: CheckboxView,
     /// "Hide profile pictures" (F301).
     pub hide_photos: CheckboxView,
+    /// The close button and the launch at session start (F350, F355).
+    pub desktop: super::DesktopSettingsView,
 }
 
 /// A checkbox of the tab: "Play GIFs automatically" (F273), "Hide
@@ -106,6 +108,7 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             on: chosen.profile_photos == ProfilePhotos::Hidden,
             intent: Intent::Files(FilesIntent::ToggleProfilePhotos),
         },
+        desktop: super::desktop::settings(model),
     }
 }
 

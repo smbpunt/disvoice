@@ -7,6 +7,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::audio::AudioDriver;
 use super::bridge::VoiceBridge;
+use super::desktop::DesktopDriver;
 use super::idle::IdleDriver;
 use super::input::InputDriver;
 use super::logs::Exports;
@@ -14,67 +15,42 @@ use super::prepare::Preparations;
 use super::run::Inbox;
 use super::share::ShareDriver;
 use super::transfers::Transfers;
-use super::{AppConfig, AppHandle, Engine, ShareBackend, files};
+use super::{Answer, AppConfig, AppHandle, Engine, ShareBackend, files};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::model::AppModel;
+use crate::app::view::AppView;
 use crate::audio::{Devices, InputListener};
 use crate::files::transfer::FileTransport;
 use crate::files::transfer::system_downloads;
-use crate::identity::IdentityError;
+use crate::identity::{Identity, IdentityError};
 use crate::known_servers::KnownServersError;
 use crate::media::ShareSupport;
 use crate::server_list::ServerList;
 use crate::server_list::ServerListError;
-use crate::servers::ServerManager;
+use crate::servers::{ServerManager, VoiceIo};
 
 /// Launch on given audio devices, key listener and file transport.
 pub(crate) async fn launch_full(
-    config: AppConfig,
+    mut config: AppConfig,
     devices: Arc<Devices>,
     input: Option<Box<dyn InputListener>>,
     transport: Arc<dyn FileTransport>,
 ) -> Result<AppHandle, LaunchError> {
-    let dir = config.data_dir.clone();
-    let loaded = tokio::task::spawn_blocking(move || files::load_files(&dir))
-        .await
-        .map_err(|_| LaunchError::Interrupted)??;
-    let identity = Arc::new(loaded.identity);
-    let (mut manager, voice) =
-        ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
-    manager.keep_passwords(loaded.passwords);
-    let mut model = initial_model(&config, loaded.saved, loaded.interface).await?;
-    model.set_library(loaded.library);
-    let key = identity.public_key().to_string();
-    model.loaded(loaded.prefs, loaded.prefs_error, key);
-    let (publish, views) = watch::channel(Arc::new(model.view(&manager)));
+    let started = start_model(&mut config).await?;
+    let (publish, views) = watch::channel(Arc::new(started.model.view(&started.manager)));
     let (intents, received) = mpsc::unbounded_channel();
     let (answers, answered) = mpsc::unbounded_channel();
     let (visits, visit_requests) = mpsc::unbounded_channel();
-    let input = InputDriver::new(input);
-    let idle = IdleDriver::new(config.idle, config.idle_period);
-    model.set_idle_supported(idle.supported());
-    let (share, video) = ShareDriver::new(config.share);
+    let (share, video) = ShareDriver::new(config.share.take());
     #[cfg(test)]
     let share_probe = share.inbox.clone();
-    let engine = Engine {
-        model,
-        manager,
-        identity,
-        options: config.manager,
-        audio: AudioDriver::new(devices, input.key()),
+    let drivers = Drivers {
+        devices,
         input,
-        idle,
-        bridge: VoiceBridge::new(voice),
-        data_dir: config.data_dir,
-        publish,
-        answers,
-        log_tail: None,
-        exports: Exports::new(),
-        preparations: Preparations::new(),
-        transfers: Transfers::new(transport),
+        transport,
         share,
-        asks: super::asks::Asks::new(),
     };
+    let engine = Engine::new(started, config, drivers, (publish, answers));
     let task = tokio::spawn(engine.run(Inbox::new(received, answered, visit_requests)));
     Ok(AppHandle {
         intents,
@@ -85,6 +61,90 @@ pub(crate) async fn launch_full(
         #[cfg(test)]
         share_probe,
     })
+}
+
+/// What the files and the system give before the first screen.
+struct Started {
+    model: AppModel,
+    manager: ServerManager,
+    identity: Arc<Identity>,
+    voice: VoiceIo,
+    desktop: DesktopDriver,
+}
+
+/// Reads the files, connects nothing yet, and learns what the system
+/// offers: whether the window shows at launch is known before the first
+/// screen.
+async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
+    let dir = config.data_dir.clone();
+    let loaded = tokio::task::spawn_blocking(move || files::load_files(&dir))
+        .await
+        .map_err(|_| LaunchError::Interrupted)??;
+    let identity = Arc::new(loaded.identity);
+    let (mut manager, voice) =
+        ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
+    manager.keep_passwords(loaded.passwords);
+    let mut model = initial_model(config, loaded.saved, loaded.interface).await?;
+    model.set_library(loaded.library);
+    let key = identity.public_key().to_string();
+    model.loaded(loaded.prefs, loaded.prefs_error, key);
+    let (desktop, offered) = DesktopDriver::new(config.desktop.take());
+    model.set_desktop(offered.tray, offered.autostart, offered.launch);
+    Ok(Started {
+        model,
+        manager,
+        identity,
+        voice,
+        desktop,
+    })
+}
+
+/// The devices and the system services given to the engine.
+struct Drivers {
+    devices: Arc<Devices>,
+    input: Option<Box<dyn InputListener>>,
+    transport: Arc<dyn FileTransport>,
+    share: ShareDriver,
+}
+
+impl Engine {
+    fn new(
+        started: Started,
+        config: AppConfig,
+        drivers: Drivers,
+        (publish, answers): (watch::Sender<Arc<AppView>>, mpsc::UnboundedSender<Answer>),
+    ) -> Self {
+        let Started {
+            mut model,
+            manager,
+            identity,
+            voice,
+            desktop,
+        } = started;
+        let input = InputDriver::new(drivers.input);
+        let idle = IdleDriver::new(config.idle, config.idle_period);
+        model.set_idle_supported(idle.supported());
+        Self {
+            model,
+            manager,
+            identity,
+            options: config.manager,
+            audio: AudioDriver::new(drivers.devices, input.key()),
+            input,
+            idle,
+            bridge: VoiceBridge::new(voice),
+            data_dir: config.data_dir,
+            publish,
+            answers,
+            log_tail: None,
+            exports: Exports::new(),
+            preparations: Preparations::new(),
+            transfers: Transfers::new(drivers.transport),
+            share: drivers.share,
+            asks: super::asks::Asks::new(),
+            desktop,
+        }
+    }
 }
 
 /// Starting model: saved servers, screen share, interface and

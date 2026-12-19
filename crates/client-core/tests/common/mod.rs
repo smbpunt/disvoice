@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppConfig, AppHandle, AppView, ConnectionBadge, MainView, ServerView, TimeZoneChoice, launch,
+    AppConfig, AppHandle, AppView, ConnectionBadge, DesktopIntent, Intent, MainView, ServerView,
+    TimeZoneChoice, launch,
 };
 use disvoice_client_core::{ManagerOptions, ReconnectPolicy};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
@@ -67,7 +68,7 @@ pub async fn app(dir: &Path) -> AppHandle {
         },
         ..ManagerOptions::default()
     };
-    launch(AppConfig {
+    let app = launch(AppConfig {
         data_dir: dir.to_path_buf(),
         zone: TimeZoneChoice::Fixed(0),
         manager,
@@ -77,9 +78,13 @@ pub async fn app(dir: &Path) -> AppHandle {
         appearance: disvoice_client_core::app::Appearance::Dark,
         idle: Box::new(NoIdle),
         idle_period: disvoice_client_core::app::IDLE_PERIOD,
+        desktop: None,
     })
     .await
-    .expect("app launch")
+    .expect("app launch");
+    // The window in the foreground, as the interface says at opening.
+    app.send(Intent::Desktop(DesktopIntent::Foreground(true)));
+    app
 }
 
 /// Waits for a screen satisfying `done`.

@@ -8,10 +8,10 @@
 
 use std::path::PathBuf;
 
-use disvoice_client_core::app::AppHandle;
+use disvoice_client_core::app::{AppHandle, DesktopIntent, Intent};
 use gpui::{
     AnyView, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
-    StyleRefinement, Styled as _, Window, div,
+    StyleRefinement, Styled as _, Subscription, Window, div,
 };
 
 use crate::backdrop::Backdrop;
@@ -25,6 +25,8 @@ pub(crate) struct Shell {
     backdrop: Entity<Backdrop>,
     root: Entity<Root>,
     viewer: Entity<ShareViewer>,
+    /// The window in the foreground or not, for the engine (F324).
+    _activation: Subscription,
 }
 
 impl Shell {
@@ -35,6 +37,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         let views = engine.views();
+        let sender = engine.sender();
         let feed = engine.video();
         let intents = Intents::new(engine.sender());
         let slot = VideoSlot::default();
@@ -42,10 +45,15 @@ impl Shell {
         let viewer = cx.new(|cx| ShareViewer::new(views, feed, intents, shown, window, cx));
         let root = cx.new(|cx| Root::new(engine, log_file, slot, window, cx));
         let backdrop = cx.new(|cx| Backdrop::new(window, cx));
+        let activation = cx.observe_window_activation(window, move |_, window, _| {
+            let active = window.is_window_active();
+            let _ = sender.send(Intent::Desktop(DesktopIntent::Foreground(active)));
+        });
         Self {
             backdrop,
             root,
             viewer,
+            _activation: activation,
         }
     }
 

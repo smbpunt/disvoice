@@ -322,11 +322,17 @@ impl ServerManager {
     /// Closes all connections, and waits for the kept passwords to be
     /// written.
     pub async fn shutdown(mut self) {
-        for (_, entry) in std::mem::take(&mut self.servers) {
-            entry.link.stop().await;
-        }
+        self.disconnect_all().await;
         if let Some(store) = self.passwords.take() {
             store.close().await;
+        }
+    }
+
+    /// Closes every connection, the voice with it, and forgets the servers
+    /// (F356); the pinned fingerprints are written.
+    pub async fn disconnect_all(&mut self) {
+        for (_, entry) in std::mem::take(&mut self.servers) {
+            entry.link.stop().await;
         }
         self.flush_known().await;
     }
