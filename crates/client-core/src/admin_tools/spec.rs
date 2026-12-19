@@ -294,4 +294,32 @@ mod tests {
                 .contains("rétention")
         );
     }
+
+    /// F313: the MCP and the bot share this list, and V1.7 adds no tool
+    /// to it. `[profile]` goes through the configuration tools, and no
+    /// tool changes the profile of a member.
+    #[test]
+    fn no_tool_writes_a_profile() {
+        let names: Vec<&str> = ToolName::ALL.iter().map(|tool| tool.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "read_config",
+                "plan_config",
+                "apply_config",
+                "list_users",
+                "kick",
+                "ban",
+                "unban",
+                "read_storage",
+                "plan_cleanup",
+                "apply_cleanup",
+            ]
+        );
+        let read = ToolName::ReadConfig.spec().description;
+        for key in ["[profile]", "photos", "links", "taglines"] {
+            assert!(read.contains(key), "{key}");
+        }
+        assert!(read.contains("Aucun outil ne modifie le profil d'un membre."));
+    }
 }

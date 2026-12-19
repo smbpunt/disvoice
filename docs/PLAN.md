@@ -64,7 +64,7 @@ T74 à T92 et T94 à T98 sont faites. Version `0.6.0-beta.4` dans `Cargo.toml`, 
 
 ## V1.7
 
-Profil des membres : page de profil, pseudo, statut, accroche, liens, photo, fiche d'un membre. Exigences F277 à F314 de [SPEC.md](SPEC.md), F01, F04, F24, F60, F61, F63, F76, F90, F112, F115, F116, F134, F135, F138, F141, F160, F169, F183, F233, F255 et F259 étendues. Choix fonctionnels arrêtés : `docs/v1.7/spec.md`, qui fait foi. Protocole 8 : [PROTOCOL.md](PROTOCOL.md), « V1.7 — prévu (protocole 8) ». Choix techniques et choix de cadrage à valider : [v1.7/decisions.md](v1.7/decisions.md). Version visée à la fin : `0.7.0-beta.1`.
+Profil des membres : page de profil, pseudo, statut, accroche, liens, photo, fiche d'un membre. Exigences F277 à F314 de [SPEC.md](SPEC.md), F01, F04, F24, F60, F61, F63, F76, F90, F112, F115, F116, F134, F135, F138, F141, F160, F169, F183, F233, F255 et F259 étendues. Choix fonctionnels arrêtés : `docs/v1.7/spec.md`, qui fait foi. Protocole 8 : [PROTOCOL.md](PROTOCOL.md), « Profil (F277 à F314) ». Choix techniques et choix de cadrage à valider : [v1.7/decisions.md](v1.7/decisions.md). Version visée à la fin : `0.7.0-beta.1`.
 
 La V1.6 est dans [v1.6/plan.md](v1.6/plan.md).
 

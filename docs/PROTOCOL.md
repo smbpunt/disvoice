@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **8** (`PROTOCOL_VERSION`, V1.7). Les types, messages et erreurs de la version 8 (profil, statut, photo) sont décrits dans « V1.7 — prévu (protocole 8) » et sont dans `crates/protocol` et servis par le serveur depuis T108 (« Ordre de livraison »). Un client en version 7 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **8** (`PROTOCOL_VERSION`, V1.7). Un client en version 7 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 8 a ajouté le profil des membres : pseudo modifiable, statut et visibilité, accroche, liens, photo de profil, fiche, nombre de membres, et les plages de mention qui suivent les renommages (F277 à F314 ; « Profil », « Plages de mention »). La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -99,6 +99,15 @@ Toutes les valeurs sont validées à la désérialisation, côté client comme c
 | `Percent` | entier | 0 à 100 |
 | `AlertPercent` | entier | seuil de l'alerte de stockage, 1 à 100 ; 80 par défaut (F267) |
 | `QuotaSource` | chaîne | `"settings"` (réglé par les admins) ou `"environment"` (fixé par la variable d'environnement `DISVOICE_TOTAL_QUOTA_MB` du serveur, F271) |
+| `Status` | chaîne | `"online"`, `"away"`, `"do_not_disturb"` ou `"invisible"` (F284). Une session ne lit `"invisible"` que sur elle-même |
+| `Tagline` | chaîne | accroche, 1 à 100 caractères, une ligne, sans espace au début ni à la fin, sans caractère de contrôle ; séparateurs de ligne (U+2028, U+2029) et contrôles bidirectionnels (U+202A à U+202E, U+2066 à U+2069) refusés, comme dans `FileName`. « Pas d'accroche » s'écrit `null` (F293) |
+| `LinkSite` | chaîne | `"github"`, `"gitlab"`, `"twitch"`, `"youtube"`, `"x"`, `"bluesky"`, `"instagram"`, `"tiktok"`, `"steam"`, `"reddit"` ou `"linkedin"` (F294) |
+| `LinkHandle` | chaîne | identifiant sur le site, 1 à 64 caractères parmi `A-Z a-z 0-9 . _ -`, qui ne commence ni ne finit par un point |
+| `AvatarId` | chaîne | identifiant opaque d'une photo de profil, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -` ; il change à chaque nouvelle photo et n'est jamais un `FileId` |
+| `AvatarSize` | entier | taille d'une photo en octets, 1 à 262 144 (256 Kio) (F298) |
+| `MemberCount` | entier | 0 à 2³²−1 : nombre de membres du serveur (F314) ou de messages d'un membre (F307) |
+| `FeatureState` | chaîne | `"enabled"` (par défaut) ou `"disabled"` : partie du profil activée par le serveur (F312) |
+| `ProfileModeration` | chaîne | `"nickname_changed"`, `"tagline_cleared"`, `"link_removed"` ou `"avatar_removed"` : ce qu'un admin vient de faire à mon profil (F283, F296, F302) |
 
 Types composés :
 
@@ -108,23 +117,24 @@ Types composés :
 - **`DisconnectReason`** : `{"kind": "kicked"}`, `{"kind": "banned", "expiry": <BanExpiry>}`, `{"kind": "session_replaced"}`, `{"kind": "server_shutdown"}`.
 - **`CategoryInfo`** : `{"id", "name", "position"}`.
 - **`ChannelInfo`** : `{"id", "category_id" (null = hors catégorie), "name", "kind": <ChannelKind>, "position", "history": <HistoryMode>, "audience": <ChannelAudience>, "formatting": <ChannelFormatting>, "files": <FilePolicy>, "keep_files": <Retention>, "keep_messages": <Retention>}`. `formatting`, `files` et la rétention valent pour un canal texte comme pour le chat d'un canal vocal.
-- **`OnlineUser`** : `{"user_id", "nickname", "role"}`.
+- **`OnlineUser`** : `{"user_id", "nickname", "role", "status": <Status>, "avatar": <AvatarId> | null}`. Un utilisateur connecté et visible de la session (« Statut et visibilité ») ; `status` est le statut montré à la session, `avatar` sa photo (F300).
 - **`VoiceState`** : `{"user_id", "channel_id", "server_mute": <ServerMute>, "self_voice": <SelfVoice>}` (F12, F109, F140).
 - **`UnreadCount`** : `{"channel_id", "count", "mentions", "everyone_mentions", "replies"}` (F35). Parmi les non-lus, `mentions` compte ceux qui mentionnent la session par `@pseudo` (F115), `everyone_mentions` ceux qui portent `@tous` (F116, F152) et `replies` ceux qui répondent à un message de la session sans la mentionner (F215). Un message compte dans un seul des trois, dans cet ordre de priorité.
 - **`MentionSet`** : `{"kind": "users", "users": [<UserId>…]}` (0 à 50 utilisateurs, sans doublon, par identifiant croissant) ou `{"kind": "everyone"}` (F112, F114).
-- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "body", "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>, "reply" (null = pas une réponse, sinon <Reply>), "pin": <PinState>, "attachments": [<Attachment>…]}` (F31, F33, F112, F211, F219). `body` est un `MessageBody`, ou `null` seulement s'il y a au moins un fichier (F30) ; `attachments` en porte 0 à 5, sans doublon, dans l'ordre d'envoi. Une trame qui porte un message sans texte ni fichier est invalide. `mentions` et `reply` sont calculés par le serveur. Il ne porte pas les réactions.
-- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody> | null, "attachment": <FileName> | null}` ou `{"state": "unavailable"}`. `attachment` est le nom du premier fichier du message cité (F193) ; au moins l'un des deux n'est pas `null`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
+- **`MentionSpan`** (F281) : `{"start", "length", "user_id", "nickname"}`. Dans le texte du message, les `length` caractères à partir du caractère `start` (comptés en points de code Unicode, `@` compris) désignent `user_id`, dont `nickname` est le pseudo actuel. `start` va de 0 à 1 998, `length` de 2 à 2 000. Une plage n'est une mention que si `user_id` est dans `mentions.users` (voir « Plages de mention »).
+- **`ChatMessage`** : `{"id", "channel_id", "author_id", "author_nickname", "author_avatar": <AvatarId> | null, "body", "attachments": [<Attachment>…], "mention_spans": [<MentionSpan>…], "created_at", "edited_at" (null = jamais modifié), "mentions": <MentionSet>, "reply" (null = pas une réponse, sinon <Reply>), "pin": <PinState>}` (F31, F33, F112, F211, F219, F281, F300). `body` est un `MessageBody`, ou `null` seulement s'il y a au moins un fichier (F30) ; `attachments` en porte 0 à 5, sans doublon, dans l'ordre d'envoi. Une trame qui porte un message sans texte ni fichier est invalide. `mention_spans` en porte 0 à 100 (`MAX_MENTION_SPANS`), triées par `start`, sans recouvrement, toutes dans `body` ; aucune quand `body` est `null` ; sinon la trame est invalide. `author_avatar` est la photo de l'auteur. `mentions`, `mention_spans` et `reply` sont calculés par le serveur. Il ne porte pas les réactions.
+- **`Reply`** (F211 à F213) : `{"state": "available", "message_id", "author_id", "author_nickname", "body": <MessageBody> | null, "attachment": <FileName> | null, "mention_spans": [<MentionSpan>…]}` ou `{"state": "unavailable"}`. `attachment` est le nom du premier fichier du message cité (F193) ; au moins l'un des deux n'est pas `null`. `mention_spans` sont celles du message cité, aux mêmes règles sur son `body`. `body` est le texte entier du message cité : c'est le client qui en tire l'extrait sur une ligne, pour ne jamais couper un spoiler. `unavailable` : le message cité est supprimé, ou le destinataire ne peut pas le lire.
 - **`MessageReaction`** : `{"message_id", "emoji": <Emoji>, "count": <ReactionCount>, "own": <OwnReaction>}`, `count` d'au moins 1. Propre au demandeur : n'existe que dans `history`.
 - **`Reactor`** : `{"user_id", "nickname"}`.
 - **`HistoryAnchor`** (F214) : `{"kind": "latest"}`, `{"kind": "before", "message_id"}`, `{"kind": "after", "message_id"}` ou `{"kind": "around", "message_id"}`.
 - **`SearchScope`** (F220) : `{"kind": "channel", "channel_id"}` ou `{"kind": "server"}`.
 - **`ShareInfo`** : `{"user_id", "channel_id", "source": <ShareSource>, "audio": <ShareAudio>}` (F120).
 - **`ConfigChange`** : `{"action": <ChangeAction>, "summary"}`. `summary` est une phrase en clair d'une ligne, 1 à 512 caractères, par exemple « supprime #général et ses 340 messages » (F88).
-- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>, "file_limits": <FileLimits>, "gif_library": <GifLibraryState>, "storage_alert": <StorageAlert>}` (`storage_alert` vaut `none` pour un membre). Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
+- **`ServerSnapshot`** : `{"name", "access", "default_bitrate", "categories", "channels", "users", "voice_states", "unread", "shares": [<ShareInfo>…], "share_max_bitrate": <VideoBitrate>, "file_limits": <FileLimits>, "gif_library": <GifLibraryState>, "storage_alert": <StorageAlert>, "member_count": <MemberCount>, "profile_features": <ProfileFeatures>}` (`storage_alert` vaut `none` pour un membre ; `member_count` (F314) et `profile_features` (F312) : voir « Parties du profil et nombre de membres »). `users` ne porte que les utilisateurs connectés visibles de la session, elle-même comprise (« Statut et visibilité »). Catégories triées par position ; canaux triés hors catégorie d'abord, puis par position de catégorie, puis par position. Il ne contient que ce que la session voit : un canal réservé est absent pour un membre, avec ses présences, ses partages et ses non-lus (sauf pour un membre qui y est invité, voir « Modération vocale »).
 - **`FileKind`** : `{"type": "file"}` ou `{"type": "image", "format": <ImageFormat>, "width": <PixelSize>, "height": <PixelSize>}`. Déclaré par le client qui envoie (pour un GIF déposé dans le dossier du serveur, F274 : `240` × `240`, quelle que soit sa vraie taille) ; le serveur le garde et le rend tel quel, sans ouvrir le fichier. Un client ne s'y fie que pour réserver la place d'une miniature.
 - **`Attachment`** : `{"id": <FileId>, "name": <FileName>, "size": <FileSize>, "kind": <FileKind>}`. Une image a toujours une miniature, un autre fichier jamais.
-- **`UploadTarget`** : `{"kind": "channel", "channel_id"}` (pièce jointe d'un futur message de ce canal) ou `{"kind": "gif_library"}` (import par un admin, F251).
-- **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. `thumbnail_size` est donné si et seulement si `kind` est une image.
+- **`UploadTarget`** : `{"kind": "channel", "channel_id"}` (pièce jointe d'un futur message de ce canal), `{"kind": "gif_library"}` (import par un admin, F251) ou `{"kind": "avatar"}` (sa photo de profil, F298).
+- **`UploadSpec`** : `{"name": <FileName>, "size": <FileSize>, "kind": <FileKind>, "thumbnail_size": <ThumbnailSize> | null}`. Pour les cibles `channel` et `gif_library`, `thumbnail_size` est donné si et seulement si `kind` est une image. Pour la cible `avatar`, et pour elle seule, `kind` est une image `png`, `jpeg` ou `webp`, carrée (`width` égale `height`), de 256 px de côté au plus, et `thumbnail_size` vaut `null` ; le `name` est ignoré. Toute autre forme rend la trame invalide.
 - **`FileLimits`** : `{"max_file_bytes": <MaxFileSize>}`.
 - **`GifItem`** : `{"id": <GifId>, "name": <GifName>, "size": <FileSize>, "width": <PixelSize>, "height": <PixelSize>}`.
 - **`StorageAlert`** : `{"kind": "none"}` ou `{"kind": "near_limit", "quota": <Percent> | null, "disk": <Percent> | null, "threshold": <AlertPercent>}` (au moins un des deux à `threshold` ou plus, F260 ; `threshold` est le seuil en vigueur, F267).
@@ -132,8 +142,13 @@ Types composés :
 - **`StoredFile`** : `{"file_id", "channel_id", "message_id", "name", "size", "author_nickname", "created_at"}`.
 - **`CleanupTarget`** (F256, F258) : `{"kind": "channel_messages", "channel_id"}`, `{"kind": "channel_files", "channel_id"}`, `{"kind": "files_older_than", "days": <Days>}`, `{"kind": "file", "file_id"}` ou `{"kind": "retention", "channel_id", "keep_files": <Retention>, "keep_messages": <Retention>}` (ce que ces réglages retireraient tout de suite ; seulement pour `plan_cleanup`).
 - **`CleanupCount`** : `{"messages", "files", "bytes"}`.
+- **`ProfileLink`** (F294) : `{"site": <LinkSite>, "handle": <LinkHandle>}`. L'adresse n'est pas dans le protocole : le client la reconstruit d'après le site (voir « Accroche et liens »). Deux liens sont le même s'ils ont le même site et le même identifiant, casse ASCII ignorée.
+- **`ProfileFeatures`** (F312) : `{"photos": <FeatureState>, "links": <FeatureState>, "taglines": <FeatureState>}`.
+- **`Profile`** (F277, F307) : `{"user_id", "nickname", "role", "status": <Status> | null, "tagline": <Tagline> | null, "links": [<ProfileLink>…], "avatar": <AvatarId> | null, "member_since": <Timestamp>, "message_count": <MemberCount>}`. `status` est le statut montré au demandeur, `null` pour un membre hors ligne ou caché (« Statut et visibilité »). `links` en porte 0 à 5, sans doublon, dans l'ordre choisi par le membre. `member_since` est la première connexion de l'identité ; `message_count` compte ses messages encore présents, tous canaux confondus.
 
-Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »). Version 6 : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `DEFAULT_STORAGE_ALERT_PERCENT = 80` (F260, F267 : seuil par défaut, réglable), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`.
+Constantes : `MAX_REACTION_EMOJIS = 5` (F209), `MAX_PINS_PER_CHANNEL = 50` (F217), `SEARCH_PAGE_SIZE = 25` (F222), `MAX_REACTORS = 50` (F208), `MAX_SEARCH_CHARS = 100` (F221), `MAX_PAGE_BYTES = 48 * 1024` (voir « Taille des pages »). Version 6 : `MAX_ATTACHMENTS = 5` (F234), `MAX_FILE_BYTES = 1024 * 1024 * 1024`, `MIN_MAX_FILE_BYTES = 1024 * 1024` (F259), `DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024`, `MAX_THUMBNAIL_BYTES = 256 * 1024`, `MAX_PIXEL_SIZE = 32_767`, `MAX_FILE_NAME_CHARS = 255`, `MAX_PENDING_UPLOADS = 10` par session, `UPLOAD_TTL_SECS = 600` (F233), `FILE_TOKEN_BYTES = 32` (F230), `MAX_GIF_ID_CHARS = 128` (F254), `MAX_GIF_CURSOR_CHARS = 256`, `GIF_PAGE_SIZE = 24`, `LARGEST_FILES = 20` (F255), `DEFAULT_STORAGE_ALERT_PERCENT = 80` (F260, F267 : seuil par défaut, réglable), `MAX_STORAGE_CHANNELS = 200`, `MAX_CLEANUP_DAYS = 3_650`. Version 8 : `MAX_TAGLINE_CHARS = 100` (F293), `MAX_PROFILE_LINKS = 5`, `MAX_LINK_HANDLE_CHARS = 64` (F294), `MAX_AVATAR_BYTES = 256 * 1024`, `MAX_AVATAR_PIXELS = 256` (F298), `MAX_AVATAR_ID_CHARS = 128`, `MAX_MENTION_SPANS = 100` (F281).
+
+Un champ de la version 8 qui peut valoir `null` doit être présent : `avatar` d'`OnlineUser`, `author_avatar`, `status`, `tagline` et `avatar` de `Profile`, `tagline` de `set_tagline`, `avatar` d'`avatar_changed`.
 
 ## Connexion et authentification
 
@@ -141,14 +156,16 @@ Il n'y a pas de compte : l'utilisateur est identifié par une paire de clés Ed2
 
 1. Le client ouvre le WebSocket TLS.
 2. Le serveur envoie `hello` avec un défi aléatoire propre à la connexion.
-3. Le client répond par `auth` : sa clé publique, son pseudo, le mot de passe serveur éventuel et la signature du défi. Le contenu signé est `"disvoice-auth-v1:"` (octets ASCII) suivi des 32 octets bruts du défi (`auth_payload`).
-4. Le serveur vérifie, dans l'ordre : version de protocole, signature, mot de passe, pseudo (F04), bannissement (F41), nombre maximum d'utilisateurs. En cas de succès il répond `welcome`, sinon `error` puis ferme.
+3. Le client répond par `auth` : sa clé publique, son pseudo, le mot de passe serveur éventuel, la signature du défi et son statut. Le contenu signé est `"disvoice-auth-v1:"` (octets ASCII) suivi des 32 octets bruts du défi (`auth_payload`).
+4. Le serveur vérifie, dans l'ordre : version de protocole, signature, mot de passe, pseudo (F04, identité nouvelle seulement), bannissement (F41), nombre maximum d'utilisateurs. En cas de succès il répond `welcome`, sinon `error` puis ferme.
 
 Avant `welcome`, seul `auth` est accepté (sinon `auth_required`). Le client a 10 secondes pour répondre au défi (sinon `handshake_timeout`).
 
 Règles :
 
-- **Pseudo (F04)** : refusé (`nickname_taken`) s'il est déjà lié à une autre identité, connectée ou non, sans tenir compte de la casse. Une identité peut changer de pseudo à la connexion ; l'ancien est alors libéré.
+- **Pseudo (F04, F279)** : `auth.nickname` ne sert qu'à la première connexion d'une identité ; il est refusé (`nickname_taken`) s'il est déjà lié à une autre identité, connectée ou non, sans tenir compte de la casse. Pour une identité que le serveur connaît, il est ignoré, même s'il est pris par quelqu'un d'autre : une connexion ne renomme personne, et seul le bannissement est vérifié. On change de pseudo par `set_nickname` (« Pseudo »).
+- **Statut (F287)** : `auth.status` est le statut de la session dès son ouverture. Une session ouverte en `invisible` n'est annoncée à personne (« Statut et visibilité »).
+- **Version** : un `auth` d'une autre version qui ne se lit pas en version 8 (celui de la version 7 n'a pas `status`) reçoit quand même `unsupported_version` avec son `request_id` ; il compte comme un échec dans la limite par IP.
 - **Mot de passe** : un serveur protégé exige `password` ; absent, il répond `password_required` (F66) ; faux, `wrong_password`. Le serveur ne garde qu'un haché Argon2.
 - **Limite par IP** : 5 échecs (`authentication_failed`, `wrong_password`, `malformed_message`, `auth_required`, `handshake_timeout`) en une minute bloquent l'adresse IP. `password_required` n'en est pas un : ne rien saisir n'est pas une tentative d'intrusion (F67). Chaque `auth` est compté comme un échec avant toute vérification, puis pardonné s'il réussit ou échoue pour une autre raison : des connexions parallèles ne permettent pas plus de 5 essais. Une adresse bloquée reçoit `too_many_attempts` (avec le délai en secondes) dès l'ouverture, avant `hello`, ou en réponse à `auth`.
 - **Nombre maximum d'utilisateurs** : au-delà, `server_full`. La limite est relue à chaque connexion : un changement s'applique sans redémarrage, sans déconnecter personne.
@@ -161,24 +178,24 @@ Règles :
 Client → serveur :
 
 ```json
-{"request_id": 1, "type": "auth", "protocol_version": 7,
+{"request_id": 1, "type": "auth", "protocol_version": 8,
  "public_key": "3d40…660c", "nickname": "alice", "password": null,
- "signature": "9a1f…0b02"}
+ "signature": "9a1f…0b02", "status": "online"}
 ```
 
-`password` peut être omis pour un serveur public.
+`password` peut être omis pour un serveur public ; `status` (`Status`) est obligatoire.
 
 Serveur → client :
 
 ```json
-{"type": "hello", "protocol_version": 7, "server_name": "Chez nous",
+{"type": "hello", "protocol_version": 8, "server_name": "Chez nous",
  "access": "password_protected", "challenge": "5c0e…77aa"}
 
-{"type": "welcome", "user_id": 7, "role": "member", "server": <ServerSnapshot>,
- "file_token": "q3Vh…Xw8"}
+{"type": "welcome", "user_id": 7, "nickname": "Alice", "role": "member",
+ "server": <ServerSnapshot>, "file_token": "q3Vh…Xw8"}
 ```
 
-`file_token` (`FileToken`) est le jeton des requêtes de fichier de cette session (F230, voir « Fichiers »).
+`nickname` est le pseudo de l'identité sur ce serveur (F279) : le client le garde à la place de celui qu'il avait envoyé. Une connexion ouverte pendant un renommage ou un changement de photo reçoit dans `welcome` le pseudo et la photo à jour. `file_token` (`FileToken`) est le jeton des requêtes de fichier de cette session (F230, voir « Fichiers »).
 
 ## Jeton admin du premier démarrage (F42)
 
@@ -188,7 +205,7 @@ Au premier démarrage, le serveur génère un jeton à usage unique et l'affiche
 | --- | --- | --- |
 | C → S | `redeem_admin_token` | `token: AdminToken` |
 
-Succès : `ack`, `role_changed` diffusé à l'auteur et aux sessions qui le voient (toutes, sauf s'il est Invisible hors vocal, V1.7), puis `view_refreshed` à l'auteur. Échec : `invalid_admin_token` (jeton faux ou déjà utilisé).
+Succès : `ack`, `role_changed` à l'auteur et aux sessions qui le voient (toutes, sauf s'il est Invisible hors vocal, « Statut et visibilité »), puis `view_refreshed` à l'auteur. Échec : `invalid_admin_token` (jeton faux ou déjà utilisé).
 
 ## Droits
 
@@ -226,18 +243,25 @@ Les droits sont vérifiés côté serveur, à un seul endroit (module `rights` d
 | Importer, renommer, retirer un GIF ; activer la banque | non | oui |
 | Régler fichiers, rétention, quotas | non | oui |
 | Voir le stockage, nettoyer | non | oui |
+| Lire le profil de tout membre connu du serveur | oui | oui |
+| Changer son pseudo, son statut, son accroche, ses liens, sa photo | oui | oui |
+| Changer le pseudo d'un autre | non | oui |
+| Retirer l'accroche, un lien ou la photo d'un autre | non | oui |
+| Retirer sa propre accroche ou un de ses liens par `clear_tagline`, `remove_link` | non (il a `set_tagline`, `set_links`) | oui |
+| Lire l'accroche et les liens quand la partie est désactivée | non (lus vides) | oui |
+| Dépasser le quota par membre avec sa photo | non | oui |
 
-Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit.
+Une action interdite reçoit `forbidden`. Une requête d'un membre sur un canal réservé reçoit `not_found` : le canal n'existe pas pour lui ; sur le canal réservé où il est invité au vocal, les requêtes de chat qui nomment le canal reçoivent `forbidden`, et celles qui visent un de ses messages par son identifiant `not_found`, comme un identifiant inconnu (sinon la différence lui dirait quels messages existent dans ce chat). Pour `clear_reaction`, `pin_message` et `unpin_message`, le droit de lire le message passe avant le rôle : un membre reçoit `not_found` pour un message qu'il ne lit pas, `forbidden` pour un message qu'il lit. Pour les requêtes de profil, c'est l'inverse : le droit passe avant l'existence de la cible (`forbidden` pour un membre qui vise un autre, même inconnu). Une partie du profil désactivée par le serveur refuse sa modification à tous, admins compris (`profile_part_disabled`) ; les retraits par un admin sur un autre restent permis (F312).
 
 ## Utilisateurs et serveur
 
-Serveur → client, diffusés à tous les connectés :
+Serveur → client, diffusés à tous les connectés (les trois premiers suivent la visibilité, voir « Statut et visibilité ») :
 
 | Message | Champs | Quand |
 | --- | --- | --- |
-| `user_connected` | `user: OnlineUser` | connexion d'un utilisateur ; peut concerner un utilisateur déjà connu (session remplacée) et met alors à jour ses informations |
-| `user_disconnected` | `user_id` | déconnexion ; un utilisateur en vocal en est d'abord sorti (`voice_left`) |
-| `role_changed` | `user_id`, `role` | promotion, rétrogradation, jeton admin |
+| `user_connected` | `user: OnlineUser` | un utilisateur devient visible de la session : connexion, sortie d'`invisible`, Invisible qui rejoint un canal vocal ; peut concerner un utilisateur déjà connu (session remplacée) et met alors à jour ses informations |
+| `user_disconnected` | `user_id` | un utilisateur cesse d'être visible : déconnexion, entrée en `invisible` hors vocal, Invisible qui quitte le vocal ; un utilisateur en vocal en est d'abord sorti (`voice_left`) |
+| `role_changed` | `user_id`, `role` | promotion, rétrogradation, jeton admin ; à la cible et aux sessions qui la voient |
 | `server_renamed` | `name` | après `set_server_name` |
 | `server_access_changed` | `access` | après `set_server_password` |
 | `default_bitrate_changed` | `bitrate` | le débit par défaut des nouveaux canaux vocaux a changé (remplace `default_bitrate` du `welcome`) |
@@ -249,6 +273,111 @@ Serveur → client, à une seule session :
 | Message | Champs | Quand |
 | --- | --- | --- |
 | `view_refreshed` | `server: <ServerSnapshot>` | ce que la session a le droit de voir a changé : promotion, rétrogradation, jeton admin, canal réservé rendu à tous. Remplace l'état local du serveur, non-lus et présences compris |
+
+Les messages du profil (pseudo, statut, accroche, liens, photo, nombre de membres) sont dans « Profil ».
+
+## Profil (F277 à F314)
+
+Deux règles traversent cette section :
+
+- **le serveur fait foi pour le pseudo** : un pseudo ne voyage jamais seul, toujours à côté d'un `user_id`, et c'est le pseudo actuel au moment de l'envoi ;
+- **un membre Invisible est hors ligne pour les autres** : aucun message, aucune liste et aucune réponse ne dit à une autre session qu'il est connecté, sauf pendant qu'il est dans un canal vocal (« Statut et visibilité »).
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `set_nickname` | `user_id`, `nickname` | change son pseudo, ou celui d'un autre pour un admin (F278, F283) |
+| C → S | `set_status` | `status: <Status>` | change le statut de sa session (F284) |
+| C → S | `set_tagline` | `tagline: <Tagline> \| null` (obligatoire) | change ou retire sa propre accroche (F293) |
+| C → S | `set_links` | `links: [<ProfileLink>…]` | remplace sa propre liste de liens, dans cet ordre (F294) |
+| C → S | `clear_tagline` | `user_id` | admin : retire l'accroche d'un membre (F296) |
+| C → S | `remove_link` | `user_id`, `link: <ProfileLink>` | admin : retire ce lien d'un membre (F296) |
+| C → S | `set_avatar` | `upload_id` | fait de cet envoi sa photo de profil ; l'ancienne est effacée (F298) |
+| C → S | `remove_avatar` | `user_id` | retire sa photo, ou celle d'un membre pour un admin (F302) |
+| C → S | `fetch_profile` | `user_id` | demande le profil d'un membre connu du serveur, connecté ou non (F307) |
+| S → C | `nickname_changed` | `user_id`, `nickname` | diffusé à toutes les sessions, que le membre soit connecté, hors ligne ou Invisible |
+| S → C | `status_changed` | `user_id`, `status` | aux autres sessions, quand le statut montré d'un membre visible change ; jamais `invisible` |
+| S → C | `profile_changed` | `user_id` | diffusé à toutes les sessions : l'accroche ou les liens de ce membre ont changé ; un client qui affiche sa fiche la redemande |
+| S → C | `avatar_changed` | `user_id`, `avatar: <AvatarId> \| null` | diffusé à toutes les sessions, auteur compris |
+| S → C | `profile_moderated` | `action: <ProfileModeration>` | à la cible seule, si elle est connectée et n'est pas l'admin lui-même : un admin vient de toucher à son profil. Rien n'est gardé pour une cible hors ligne |
+| S → C | `profile` | `request_id`, `profile: <Profile>` | réponse à `fetch_profile`, au seul demandeur, juste après l'`ack` |
+| S → C | `profile_features_changed` | `features: <ProfileFeatures>` | diffusé à tous : remplace `profile_features` du `welcome` (F312) |
+| S → C | `member_count_changed` | `count: <MemberCount>` | aux autres sessions : remplace `member_count` du `welcome` (F314) |
+
+Ce qui n'est pas une présence est diffusé pour un Invisible ou un membre hors ligne comme pour un autre : `nickname_changed`, `profile_changed`, `avatar_changed`, ses messages et ses réactions.
+
+### Pseudo (F278 à F283)
+
+- Droits, puis cible, puis unicité : un membre qui vise un autre reçoit `forbidden` ; `user_id` inconnu, `not_found` ; pseudo lié à une autre identité, sans tenir compte de la casse, `nickname_taken` (sans fermer la session).
+- Le pseudo qu'on porte déjà, à la casse près : accepté et diffusé ; à l'identique : `ack`, rien n'est diffusé.
+- L'ancien pseudo est libre dès l'`ack`. Le contrôle et l'écriture se font dans la même transaction : de deux demandes simultanées du même pseudo, une seule passe.
+- À la réception de `nickname_changed`, un client met à jour ce qu'il a chargé : `users`, `author_nickname` des messages et des messages cités, `nickname` des plages de mention, des réacteurs et des fichiers du stockage.
+- Quand un admin change le pseudo d'un autre, la cible connectée reçoit `profile_moderated` (`nickname_changed`) après `nickname_changed`. Hors ligne, elle ne reçoit rien : son client compare `welcome.nickname` à celui qu'il gardait (F283). Un admin qui change son propre pseudo ne reçoit pas `profile_moderated`.
+- Les renommages sont appliqués dans l'ordre de leur écriture en base : un `nickname_changed` plus ancien que le dernier envoyé pour ce membre n'est pas diffusé (son `profile_moderated` part quand même à la cible).
+
+### Statut et visibilité (F284 à F287)
+
+Le statut est tenu en mémoire, par session ; il n'est pas gardé d'une session à l'autre ni en base. Le serveur ne décide jamais d'un statut : l'absence automatique est l'affaire du client, qui envoie `away` puis `online`.
+
+Un utilisateur connecté est **visible** d'une autre session s'il n'est pas `invisible`, ou s'il est dans un canal vocal. Il est toujours visible de lui-même, avec son vrai statut. Son **statut montré** aux autres est son statut, ou `online` s'il est `invisible` (donc en vocal). Ces deux règles sont une seule fonction du serveur ; un admin y est traité comme un membre.
+
+- `ServerSnapshot.users` (dans `welcome` et `view_refreshed`) ne porte que les utilisateurs visibles de la session, elle-même comprise.
+- Un utilisateur qui devient visible des autres leur est annoncé par `user_connected` (avec le statut montré et le rôle à jour) ; un utilisateur qui cesse de l'être, par `user_disconnected`. C'est le cas à la connexion et à la déconnexion (rien pour une session `invisible` hors vocal), à un `set_status` qui entre dans `invisible` ou en sort hors vocal, et quand un Invisible rejoint ou quitte le vocal : `user_connected` part avant son `voice_joined`, `user_disconnected` après son `voice_left` ; un changement de canal ne le fait pas disparaître.
+- `status_changed` part aux autres sessions chaque fois que le statut montré change sans que la visibilité change. En vocal : `invisible` → `away` diffuse `away` ; `do_not_disturb` → `invisible` diffuse `online` ; `online` → `invisible` et l'inverse ne diffusent rien.
+- Une session qui en remplace une autre est annoncée à partir de ce que les autres voyaient : rien si c'est la même chose, `status_changed` si seul le statut montré change, `user_connected` ou `user_disconnected` si la visibilité change. Un `set_status` d'une session remplacée est ignoré.
+- `role_changed` ne part qu'aux sessions qui voient la cible, et toujours à la cible : pour un Invisible hors vocal, à lui seul.
+- `kick` d'un Invisible hors vocal répond `not_found`, sans effet, comme pour un membre hors ligne : un admin ne peut pas s'en servir pour savoir qui est là. `ban` agit comme d'ordinaire.
+- `fetch_profile` d'un Invisible hors vocal, par un autre que lui, rend `status: null`.
+- Le nombre maximum d'utilisateurs compte les Invisibles. Les droits, les mentions, les non-lus et les messages d'un Invisible ne changent pas.
+- `set_status` avec le statut déjà porté : `ack`, rien n'est diffusé.
+
+### Accroche et liens (F293 à F296)
+
+- Une liste de plus de 5 liens ou avec un doublon rend la trame invalide (`malformed_message`).
+- `set_tagline` et `set_links` : taglines ou liens désactivés, `profile_part_disabled` ; valeur inchangée, `ack` sans rien diffuser ; sinon `profile_changed` à tous.
+- `clear_tagline` et `remove_link` : réservés aux admins, même sur eux-mêmes (`forbidden` pour un membre) ; permis quelle que soit la partie désactivée. Droits, puis utilisateur inconnu (`not_found`), puis pour `remove_link` lien absent (`not_found` ; même site et même identifiant, casse ASCII ignorée). `clear_tagline` sans accroche : `ack`, rien n'est diffusé. Sinon `profile_changed` à tous, puis `profile_moderated` (`tagline_cleared`, `link_removed`) à la cible connectée si ce n'est pas l'admin lui-même.
+
+Adresse d'un lien, reconstruite par le client :
+
+| `site` | Adresse |
+| --- | --- |
+| `github` | `https://github.com/{handle}` |
+| `gitlab` | `https://gitlab.com/{handle}` |
+| `twitch` | `https://www.twitch.tv/{handle}` |
+| `youtube` | `https://www.youtube.com/@{handle}` |
+| `x` | `https://x.com/{handle}` |
+| `bluesky` | `https://bsky.app/profile/{handle}` |
+| `instagram` | `https://www.instagram.com/{handle}` |
+| `tiktok` | `https://www.tiktok.com/@{handle}` |
+| `steam` | `https://steamcommunity.com/id/{handle}` |
+| `reddit` | `https://www.reddit.com/user/{handle}` |
+| `linkedin` | `https://www.linkedin.com/in/{handle}` |
+
+### Photo de profil (F297 à F303)
+
+La photo passe par le transport de fichiers (« Fichiers ») : ses octets ne sont jamais dans le WebSocket.
+
+1. `begin_upload` avec `target: {"kind": "avatar"}` et un `file` de photo (`UploadSpec`) → `upload_ready`.
+2. `PUT /uploads/<UploadId>` : les octets. Il n'y a pas de miniature (`PUT …/thumbnail` : `404`).
+3. `set_avatar` attache l'envoi au profil → `avatar_changed` à toutes les sessions.
+
+Règles :
+
+- **`begin_upload`** (cible `avatar`), dans l'ordre : photos désactivées (`profile_part_disabled`), taille au-dessus de 256 Kio (`avatar_too_large`, quelle que soit la taille maximale de fichier réglée par les admins), envois en attente (`too_many_uploads`), quota total (`scope: "server"`), quota par membre (`scope: "member"`). Pour le quota par membre, la photo actuelle du membre n'est pas comptée : elle va être remplacée ; pour le quota total, elle l'est. Un admin n'a pas de quota par membre.
+- **`set_avatar`**, dans l'ordre et dans une transaction : envoi inconnu, d'une autre session, d'une autre cible ou expiré (`unknown_upload`), pas encore reçu en entier (`upload_incomplete`), photos désactivées (`profile_part_disabled`), début du fichier qui n'est ni PNG, ni JPEG, ni WebP (`not_an_image` ; l'envoi est effacé). Le serveur ne lit que les douze premiers octets reçus : `89 50 4E 47 0D 0A 1A 0A` (PNG), `FF D8 FF` (JPEG), `RIFF`, quatre octets, `WEBP` (WebP), quel que soit le format annoncé. Il ne décode rien et ne vérifie pas les dimensions annoncées. Chaque photo reçoit un nouvel identifiant tiré au hasard, même pour un contenu déjà vu.
+- **`remove_avatar`**, dans l'ordre : droits (`forbidden` pour un membre sur un autre), photos désactivées pour sa propre photo (`profile_part_disabled`, admin compris), utilisateur inconnu ou sans photo (`not_found`). Un admin retire la photo d'un autre même photos désactivées ; la cible connectée reçoit `profile_moderated` (`avatar_removed`) après `avatar_changed`.
+- Les changements de photo suivent l'ordre de leur écriture en base, comme les renommages : un `avatar_changed` plus ancien que le dernier envoyé pour ce membre n'est pas diffusé (son `profile_moderated` part quand même).
+- **`GET /avatars/<AvatarId>`** : jeton de session comme pour tout fichier ; toute session ouverte lit toute photo. `404` pour un identifiant inconnu, une photo remplacée ou retirée, et pour toutes les photos, admins compris, quand les photos sont désactivées. Mêmes en-têtes, limites et coupures que `/files/` ; une photo prend l'un des 4 transferts de la session.
+- Les identifiants de photo (`OnlineUser.avatar`, `ChatMessage.author_avatar`, `Profile.avatar`) sont donnés même quand les photos sont désactivées : c'est le client qui les ignore alors.
+- L'ancienne photo quitte le disque dès que plus rien ne la référence (un même contenu peut servir à une pièce jointe). Un envoi jamais attaché est effacé à 10 minutes ou au redémarrage, comme tout envoi. Aucun nettoyage ni aucune rétention ne touche à une photo ; `storage` donne leur poids dans `avatars_bytes` (« Stockage et nettoyage »).
+
+### Fiche (F277, F307, F309)
+
+`fetch_profile` : `user_id` inconnu, `not_found`. Un membre banni garde son profil. `status` est celui que le demandeur voit (`null` hors ligne ou caché). Une partie désactivée se lit vide (`tagline: null`, `links: []`), sauf par un admin, qui lit toujours l'accroche et les liens pour pouvoir les retirer ; la photo est toujours donnée. `message_count` compte tous les messages du membre encore présents, canaux réservés compris.
+
+### Parties du profil et nombre de membres (F312, F314)
+
+- **Parties** : `profile_features` dit quelles parties (photos, liens, accroches) le serveur active. Une partie désactivée refuse sa modification (`set_tagline`, `set_links`, `begin_upload` de cible `avatar`, `set_avatar`, `remove_avatar` sur soi : `profile_part_disabled`, admin compris), se lit vide pour un membre, reste en base et revient à la réactivation. Elle se règle par le fichier de configuration (section `[profile]`, voir « Configuration ») ; un changement diffuse `profile_features_changed` à tous.
+- **Nombre de membres** : `member_count` compte les identités qui se sont connectées au moins une fois, bannies comprises. `member_count_changed` part aux autres sessions quand une connexion est admise et que le nombre a monté depuis le dernier envoyé, jamais plus petit : à la première connexion d'une identité, même ouverte en `invisible` (le nombre monte alors sans que personne n'apparaisse). Le nouveau venu lit le nombre dans son `welcome`. Une connexion refusée (`server_full`) n'annonce rien ; l'identité qu'elle a créée est comptée à la prochaine connexion admise.
 
 ## Catégories et canaux (F10, F11, F13)
 
@@ -345,7 +474,7 @@ Les identifiants de message croissent avec le temps : un client remonte l'histor
 
 ### Taille des pages
 
-`history`, `pins` et `search_results` portent des messages entiers. Une page s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES` (48 Kio) ; elle contient toujours au moins un message, et son état dit qu'il en reste (`more`). Les textes cités et les réactions de la page comptent dans ce budget. Pour l'ancre `around`, la page contient toujours le message visé : le serveur retire d'abord les messages les plus éloignés de lui, le côté le plus long d'abord, le côté récent à égalité. Un message avec le texte qu'il cite tient toujours dans une trame de 64 Kio. Une page coupée garde les messages les plus proches de la borne : les plus récents pour `latest` et `before` (et pour `pins` et `search_results`), ceux qui suivent immédiatement l'ancre pour `after`. (En version 4, une page de 50 longs messages pouvait dépasser 64 Kio : limite relevée par le calcul en préparant la V1.5, pas par un essai.)
+`history`, `pins` et `search_results` portent des messages entiers. Une page s'arrête avant que sa trame, une fois en JSON, dépasse `MAX_PAGE_BYTES` (48 Kio) ; elle contient toujours au moins un message, et son état dit qu'il en reste (`more`). Les textes cités, les plages de mention et les réactions de la page comptent dans ce budget ; un message qui dépasse seul `MAX_PAGE_BYTES` (2 000 caractères et une citation du même genre, avec leurs plages) part seul dans sa page. Pour l'ancre `around`, la page contient toujours le message visé : le serveur retire d'abord les messages les plus éloignés de lui, le côté le plus long d'abord, le côté récent à égalité. Un message avec le texte qu'il cite tient toujours dans une trame de 64 Kio (version 8, pire message réel mesuré sur un vrai serveur, plages, fichiers et réactions compris : 58 254 octets dans `history`). Une page coupée garde les messages les plus proches de la borne : les plus récents pour `latest` et `before` (et pour `pins` et `search_results`), ceux qui suivent immédiatement l'ancre pour `after`. (En version 4, une page de 50 longs messages pouvait dépasser 64 Kio : limite relevée par le calcul en préparant la V1.5, pas par un essai.)
 
 ### Historique autour d'un message (F214, F32)
 
@@ -375,6 +504,18 @@ Les identifiants de message croissent avec le temps : un client remonte l'histor
 - `@tous` donne `{"kind": "everyone"}` si l'auteur est admin. Pour un membre, il ne mentionne personne. `@tous` passe avant un utilisateur dont le pseudo serait « tous » (mais pas avant un pseudo plus long, « tous les jours »).
 - Une modification recalcule les mentions, avec le rôle de l'auteur au moment de la modification ; `message_edited` porte le nouveau `MentionSet`. Un message antérieur à l'arrivée d'un utilisateur, en « depuis l'arrivée », ne le mentionne jamais.
 - `unread.mentions` compte les messages non lus qui mentionnent la session par `@pseudo`, `unread.everyone_mentions` ceux qui portent `@tous` (F152), dans `welcome` comme dans `view_refreshed` ; `mark_read` les fait baisser comme `count`. Un utilisateur hors ligne retrouve ses mentions dans `welcome`.
+- Le texte se lit de gauche à droite : un `@` placé dans la plage d'un pseudo déjà trouvé (un pseudo peut contenir `@` et des espaces) n'est pas examiné. Avec les pseudos « ab @cd » et « cd », `@ab @cd` ne mentionne que « ab @cd ». Seuls les 100 premiers `@` examinables d'un message sont examinés ; au-delà, ni mention ni plage. Une fois 50 utilisateurs mentionnés ou `@tous` retenu, plus aucune mention n'est retenue : seules les plages continuent.
+
+### Plages de mention (F281, F282)
+
+Le texte d'un message reste tel qu'écrit, `@pseudo` compris : le serveur ne le réécrit jamais. `ChatMessage.mention_spans` dit où chaque `@pseudo` est écrit et quelle identité il désigne.
+
+- À l'envoi et à la modification, la résolution des mentions retient aussi la place de chaque `@pseudo` d'un utilisateur connu du serveur, hors des plages de code, dans la transaction du message : toutes les occurrences, y compris celles qui ne comptent pas comme une mention (l'auteur lui-même, quelqu'un qui ne peut pas lire le message, au-delà de 50 mentionnés, après un `@tous` retenu). `@tous` n'a pas de plage. `mentions` ne change pas de sens. Les plages ne se recouvrent jamais.
+- Une plage désigne une identité, jamais un pseudo : à chaque lecture (`message_created`, `message_edited`, `history`, `pins`, `search_results`, message cité), le serveur donne chaque plage avec le pseudo actuel de son identité. Un pseudo repris par quelqu'un d'autre ne déplace aucune mention (F282).
+- Le client affiche `@` suivi de `nickname` à la place des caractères de la plage, et met en évidence les plages dont l'utilisateur est dans `mentions.users` ; il ne cherche plus les pseudos dans le texte. `@tous` reste trouvé par le client dans le texte.
+- Pour modifier un message, le client part du texte affiché (plages remplacées) ; le serveur résout de nouveau les mentions de ce texte. Un texte affiché plus long que `MessageBody` ne peut pas être renvoyé tel quel : la limite ordinaire s'applique.
+- Les plages comptent dans `MAX_PAGE_BYTES`. La recherche porte toujours sur le texte tel qu'écrit.
+- Messages antérieurs au protocole 8 : la migration `0014` ne calcule de plages que pour les mentions déjà retenues (`message_mentions`), en cherchant dans le texte, parmi tous les pseudos du moment de la migration (le plus long l'emporte), celui de chaque utilisateur retenu. Une mention retenue dont le pseudo a changé depuis reste une mention sans plage : elle compte, et son texte s'affiche tel qu'écrit, sans mise en évidence. Aucune plage n'est donnée à quelqu'un que le message ne mentionnait pas, ni à l'auteur.
 
 ### Historique « depuis l'arrivée » (F53–F56)
 
@@ -464,7 +605,7 @@ Règles :
 Deux règles valent pour tous les fichiers :
 
 - les octets d'un fichier ne passent jamais par le WebSocket : il porte les demandes, typées et vérifiées comme les autres, et le HTTP ne porte que des octets ;
-- toute réponse des versions 6 et 7 faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
+- toute réponse des versions 6 à 8 faite au seul demandeur porte le `request_id` de sa demande (leçon de `pins` et `search_results`, « Limites connues (V1.5) »).
 
 ### Transport HTTP (F229, F230)
 
@@ -478,11 +619,12 @@ Sur le port TCP du serveur, après la poignée de main TLS, le serveur lit chaqu
 | `GET /files/<FileId>/thumbnail` | | `200`, les octets de la miniature |
 | `GET /gifs/<GifId>` | | `200`, les octets du GIF |
 | `GET /gifs/<GifId>/thumbnail` | | `200`, les octets de sa miniature |
+| `GET /avatars/<AvatarId>` | | `200`, les octets de la photo de profil (F303, voir « Photo de profil ») |
 
 Règles :
 
 - **Jeton** : chaque requête porte `Authorization: Bearer <FileToken>`. Jeton absent, inconnu ou d'une session fermée : `401`. Le jeton ne se met jamais dans l'adresse. Une requête au jeton refusé compte comme un échec dans la limite par IP.
-- **Droits** : relus à chaque requête, par `rights`, pour l'utilisateur de la session. `GET /files/…` : `404` pour un fichier inconnu comme pour le fichier d'un message que la session ne peut pas lire (F232). `PUT /uploads/…` : `404` si l'envoi n'est pas celui de cette session. `GET /gifs/…` : `404` si la banque est désactivée ou le GIF inconnu.
+- **Droits** : relus à chaque requête, par `rights`, pour l'utilisateur de la session. `GET /files/…` : `404` pour un fichier inconnu comme pour le fichier d'un message que la session ne peut pas lire (F232). `PUT /uploads/…` : `404` si l'envoi n'est pas celui de cette session. `GET /gifs/…` : `404` si la banque est désactivée ou le GIF inconnu. `GET /avatars/…` : toute session ouverte lit toute photo ; `404` si les photos sont désactivées ou l'identifiant inconnu, remplacé ou retiré.
 - **Réponses** : `Content-Length`, `Content-Type: application/octet-stream`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, quel que soit le fichier : un navigateur ne l'afficherait pas. Pas de requêtes partielles (`Range` ignoré).
 - **Refus** : `400` requête illisible, ou demande de passage en WebSocket qui n'est pas un `GET`, sans `Sec-WebSocket-Key` ou sans version 13 ; `404` chemin inconnu ; `405` autre méthode ; `409` partie déjà reçue ; `411` sans `Content-Length` ; `413` longueur différente de la taille annoncée ; `429` adresse bloquée par la limite par IP ; `431` en-tête de plus de 8 Kio ou de plus de 32 lignes ; `503` trop de transferts à la fois pour cette session (4). Le corps d'un refus est vide, et un refus ferme la connexion : la raison d'un refus d'envoyer a déjà été donnée sur le WebSocket par `begin_upload`.
 - **Délais** : 10 s pour l'en-tête, 30 s sans un octet de corps ; au-delà la connexion est fermée et un envoi en cours est abandonné (ce qui a été reçu est effacé, la partie peut être renvoyée).
@@ -509,7 +651,7 @@ Précisions :
 
 Règles :
 
-- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; invité du vocal d'un canal réservé, qui ne lit pas son chat, `forbidden` ; `FilePolicy` et rôle, sinon `files_not_allowed` ; `gif_library` : admin, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif`), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
+- **`begin_upload`** vérifie, dans l'ordre : le droit (`target` `channel` : canal visible, sinon `not_found` ; invité du vocal d'un canal réservé, qui ne lit pas son chat, `forbidden` ; `FilePolicy` et rôle, sinon `files_not_allowed` ; `gif_library` : admin, sinon `forbidden`, banque activée, sinon `gif_library_disabled`, image de format `gif`, sinon `not_a_gif` ; `avatar` : voir « Photo de profil »), la taille (`file_too_large`), le nombre d'envois en attente de la session (`too_many_uploads`), les quotas (`storage_quota_reached`). Les envois en attente comptent dans les quotas : deux envois simultanés ne passent pas tous deux sous un quota qui n'en accepte qu'un.
 - **Un envoi est complet** quand le fichier, et sa miniature s'il en a une, sont reçus à la bonne longueur. Il est effacé s'il n'est joint à rien dans les 10 minutes, si la session se ferme, ou par `cancel_upload`. Les 10 minutes comptent depuis son `begin_upload` et sont relues à l'usage : passé ce délai, l'envoi est inconnu (`unknown_upload`, `404` pour un `PUT`), qu'il ait été balayé ou non ; les envois expirés sont effacés à chaque `begin_upload` et toutes les minutes ; aucun envoi ne survit à un arrêt du serveur.
 - **`send_message`** avec `attachments` vérifie dans l'ordre le canal et le message cité (`not_found`), le droit d'envoyer des fichiers, relu (`files_not_allowed`), puis chaque envoi : complet, de cette session et de ce canal (`unknown_upload`, `upload_incomplete`). Le message et ses fichiers sont écrits dans une seule transaction. Un message sans texte ni fichier : `malformed_message`. Dans `send_message`, `body` omis vaut `null` ; dans `edit_message`, le champ `body` est obligatoire, même à `null`.
 - **`edit_message`** : un fichier qui n'est pas de ce message : `not_found`. Retirer tous les fichiers d'un message dont le texte est ou devient `null` : `invalid_state`. Les fichiers retirés sont effacés du disque avant la réponse. `message_edited` porte les fichiers restants.
@@ -575,7 +717,7 @@ Réservé aux admins (`forbidden` sinon).
 | Sens | Message | Champs | Rôle |
 | --- | --- | --- | --- |
 | C → S | `fetch_storage` | | demande la vue du stockage |
-| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `alert_percent: <AlertPercent>`, `total_quota_source: <QuotaSource>`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
+| S → C | `storage` | `request_id`, `database_bytes`, `files_bytes`, `gif_library_bytes`, `avatars_bytes`, `disk_free_bytes`, `disk_total_bytes`, `max_file_bytes`, `total_quota_bytes`, `member_quota_bytes`, `alert_percent: <AlertPercent>`, `total_quota_source: <QuotaSource>`, `channels: [<ChannelStorage>…]`, `largest: [<StoredFile>…]` | réponse : les 200 canaux les plus lourds au plus, les 20 plus gros fichiers |
 | C → S | `plan_cleanup` | `target: <CleanupTarget>` | demande ce que ce nettoyage retirerait, sans rien toucher |
 | S → C | `cleanup_plan` | `request_id`, `target`, `count: <CleanupCount>` | réponse |
 | C → S | `apply_cleanup` | `target`, `deletions: <DeletionPolicy>` | fait le nettoyage ; `deletions: "refuse"` : `deletions_not_allowed` ; cible `retention` : `malformed_message` |
@@ -588,9 +730,9 @@ Règles :
 - **Ce qui part** : `channel_messages` retire tous les messages du canal, épinglés compris, et leurs fichiers, après une sauvegarde de la base (F257). `channel_files`, `files_older_than` et `file` retirent des fichiers et laissent les messages, sauf un message sans texte qui perd son dernier fichier (F247). L'âge d'un fichier est celui de son message.
 - **Diffusion** : un seul message touché donne `message_edited` (sans changer `edited_at`) ou `message_deleted` ; plusieurs dans un canal donnent un `history_reset` pour ce canal. Les non-lus sont recalculés et envoyés par `view_refreshed` à ceux dont le compte change.
 - **Rétention** (F258) : au démarrage, puis toutes les heures, et aussitôt après un changement de réglage, le serveur retire d'un canal les messages plus vieux que `keep_messages` et les fichiers des messages plus vieux que `keep_files`. Un message épinglé et ses fichiers sont épargnés. Mêmes diffusions qu'un nettoyage. Une ligne dans les journaux par passe qui retire quelque chose.
-- **Quotas** (F259) : `storage_quota_reached` porte `scope`. Le quota total compte les octets sur le disque (fichiers, miniatures, banque) ; le quota par membre compte la taille des fichiers de ses messages, que le disque les partage ou non. Un admin n'a pas de quota par membre.
+- **Quotas** (F259, F299) : `storage_quota_reached` porte `scope`. Le quota total compte les octets sur le disque (fichiers, miniatures, banque, photos de profil) ; le quota par membre compte la taille des fichiers de ses messages, que le disque les partage ou non, sa photo de profil et ses envois en attente. Un admin n'a pas de quota par membre.
 - **Alerte** (F260, F267) : à partir du seuil `alert_percent` (80 % par défaut) du quota total ou du disque. Calculée après chaque écriture ou suppression de fichier, après un `set_storage_limits` ou une configuration qui change les limites, et à chaque passe de rétention. `disk` est la part occupée du disque qui porte le dossier de données. L'alerte porte le seuil en vigueur : un changement de seuil pendant une alerte la diffuse de nouveau.
-- Le contenu de la banque de GIF n'est touché par aucun nettoyage (F253).
+- Le contenu de la banque de GIF n'est touché par aucun nettoyage (F253), une photo de profil non plus (F299).
 
 Précisions :
 
@@ -599,7 +741,7 @@ Précisions :
 - la sauvegarde de la base n'est faite que si `channel_messages` retire réellement au moins un message ; une rétention raccourcie par le fichier qui retire des messages ou des fichiers est une suppression du plan (`deletions_not_allowed` sans `allow`) et passe par la même sauvegarde ;
 - un message retiré par un nettoyage (rétention comprise) ne laisse pas de `view_refreshed` aux sessions dont le compte de non-lus ne change pas ;
 - `storage_alert` part aux admins connectés à chaque changement de sa valeur (une part qui passe de 80 à 81 % compte ; la ligne des journaux, elle, n'est écrite que quand le seuil est franchi, dans un sens ou dans l'autre), et dans `welcome` (`none` pour un membre). La part est arrondie à l'entier inférieur et plafonnée à 100. Sur un système où la place du disque ne se lit pas, `disk_free_bytes` et `disk_total_bytes` valent `0` et `disk` est absent de l'alerte ;
-- `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. Un contenu partagé par la banque et des messages ne quitte le disque qu'avec sa dernière référence ;
+- `storage` : canaux triés par octets puis par messages décroissants ; `gif_library_bytes` compte le contenu et la miniature des GIF de la banque, même partagés avec des messages ; `files_bytes` les compte aussi. `avatars_bytes` compte une fois chaque contenu tenu par une photo de profil ; un contenu partagé avec une pièce jointe compte aussi dans `files_bytes`. Un contenu partagé par la banque, des messages ou des photos ne quitte le disque qu'avec sa dernière référence ;
 - les passes de rétention tournent une à la fois dans une seule tâche ; `set_channel_retention` et une configuration qui change une rétention demandent une passe, lancée avant l'`ack` : ses diffusions (`history_reset`, `message_deleted`…) peuvent arriver avant ou après lui (les demandes arrivées pendant une passe n'en font qu'une). Une passe travaille par pages de 1000 messages, une transaction chacune ; « vider un canal » reste une seule transaction, après sa sauvegarde. L'arrêt du serveur attend la passe en cours ;
 - une diffusion qui échoue après le nettoyage est journalisée, les autres partent, et `cleanup_applied` dit ce qui est parti.
 
@@ -674,10 +816,10 @@ Réservé aux admins.
 
 | Message (C → S) | Champs | Effet |
 | --- | --- | --- |
-| `kick` | `user_id` | la cible quitte le vocal (`voice_left`, `kicked`), reçoit `disconnected` (`kicked`) puis est déconnectée ; elle peut revenir |
+| `kick` | `user_id` | la cible quitte le vocal (`voice_left`, `kicked`), reçoit `disconnected` (`kicked`) puis est déconnectée ; elle peut revenir. Cible hors ligne, ou Invisible hors vocal : `not_found`, sans effet |
 | `ban` | `user_id`, `duration: BanDuration` | bannit l'identité (pas l'IP) ; si elle est connectée, elle quitte le vocal (`voice_left`, `banned`) et reçoit `disconnected` (`banned`) ; ses connexions suivantes reçoivent `banned` avec la date de fin |
 | `unban` | `public_key: PublicKey` | lève le bannissement de cette identité, connue ou non ; elle peut revenir aussitôt. Clé non bannie : `not_found` |
-| `set_role` | `user_id`, `role` | promotion ou rétrogradation : la clé de la cible entre dans les admins ou en sort ; `role_changed` diffusé, `view_refreshed` à la cible. Rétrograder le dernier admin : `invalid_state` |
+| `set_role` | `user_id`, `role` | promotion ou rétrogradation : la clé de la cible entre dans les admins ou en sort ; `role_changed` à la cible et aux sessions qui la voient, `view_refreshed` à la cible. Rétrograder le dernier admin : `invalid_state` |
 | `set_server_name` | `name` | `server_renamed` diffusé |
 | `set_server_password` | `password` (null = serveur public) | `server_access_changed` diffusé ; les sessions ouvertes restent connectées |
 
@@ -714,7 +856,8 @@ Règles :
 - **Absent = supprimé** (F83) : un canal ou une catégorie absent du TOML est supprimé ; un canal supprimé perd son historique et ses fichiers. La sauvegarde de F84 copie la base, pas les fichiers. Un élément sans `id` est créé. Garder l'`id` et changer le nom renomme sans perte.
 - **Sauvegarde** (F84) : avant une application qui supprime un canal ou une catégorie, le serveur copie la base (`VACUUM INTO`) dans `backups/` de son dossier de données, sous un nom horodaté, garde les 10 copies les plus récentes et l'indique dans ses logs.
 - **Tout ou rien** : l'application se fait dans une seule transaction ; un échec n'écrit rien.
-- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
+- **Parties du profil** (F312) : section `[profile]`, champs `photos`, `links`, `taglines` (booléens, `true` si absents ; toujours écrits dans un fichier rendu). Un changement est un seul `ConfigChange` `modify`, jamais un `delete` ; `config_version` reste à 2.
+- **Effets** : les sessions reçoivent les événements habituels, filtrés comme d'ordinaire : `server_renamed`, `default_bitrate_changed`, `share_bitrate_changed`, `profile_features_changed`, `layout_changed` (mise en forme comprise ; et `voice_left` pour un canal vocal supprimé ou devenu réservé, `deleted` ou `restricted`, `view_refreshed` pour un canal rendu à tous, `share_stopped` pour un partage que le nouveau droit ne permet plus), `role_changed` puis `view_refreshed` pour une clé entrée dans les admins ou sortie, `voice_left` (`banned`) puis `disconnected` (`banned`) pour une identité bannie connectée. Le maximum d'utilisateurs s'applique aux connexions suivantes, sans déconnecter personne.
 
 ## Erreurs
 
@@ -733,13 +876,13 @@ Règles :
 | `authentication_failed` | | signature ou clé publique invalide |
 | `wrong_password` | | mot de passe faux |
 | `password_required` | | serveur protégé, aucun mot de passe fourni (F66) ; ne compte pas dans la limite par IP |
-| `nickname_taken` | | pseudo lié à une autre identité (F04) |
+| `nickname_taken` | | pseudo lié à une autre identité, sans tenir compte de la casse : à la première connexion d'une identité (F04), ou à `set_nickname`, sans fermer la session (F278) |
 | `banned` | `expiry: BanExpiry` | identité bannie (F41) |
 | `server_full` | | nombre maximum d'utilisateurs atteint |
 | `too_many_attempts` | `retry_after_secs` | trop d'échecs depuis cette IP |
 | `handshake_timeout` | | pas de réponse au défi dans les 10 s |
-| `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action réservée aux admins tentée par un membre (canaux et catégories, dont `set_channel_formatting` ; `set_server_name`, `set_server_password` ; configuration ; `set_role` ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
-| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible |
+| `forbidden` | | action refusée par les droits, sur une cible que l'appelant voit : action réservée aux admins tentée par un membre (canaux et catégories, dont `set_channel_formatting` ; `set_server_name`, `set_server_password` ; configuration ; `set_role` ; `kick`, `ban`, `unban` ; supprimer le message d'un autre ; couper, déplacer ou sortir un autre du vocal ; arrêter le partage d'un autre ; `clear_reaction`, `pin_message`, `unpin_message` sur un message qu'il lit ; `set_nickname` ou `remove_avatar` sur un autre ; `clear_tagline`, `remove_link`, même sur lui-même) ; modifier le message d'un autre, admin compris ; se couper, se déplacer ou se sortir soi-même du vocal ; partage d'écran refusé par le réglage du canal ; requête qui nomme le chat du canal réservé où l'on est invité. Une cible invisible répond `not_found` |
+| `not_found` | | canal, catégorie, message ou utilisateur inconnu, canal réservé pour un membre, message antérieur à l'arrivée en « depuis l'arrivée » ; message visé par une réponse, une réaction, une épingle ou un saut (`around`) quand il est inconnu ou illisible ; lien absent (`remove_link`), membre sans photo (`remove_avatar`) ; `kick` d'un membre hors ligne ou Invisible hors vocal |
 | `invalid_state` | | action impossible dans l'état courant |
 | `invalid_admin_token` | | jeton faux ou déjà utilisé (F42) |
 | `invalid_config` | `line` (null si inconnue), `message` | TOML refusé, avec la raison en clair |
@@ -758,225 +901,18 @@ Règles :
 | `gif_library_disabled` | | la banque de GIF est désactivée (F252) |
 | `not_a_gif` | | le fichier importé n'est pas un GIF (F251) |
 | `total_quota_locked` | | le quota total est fixé par l'environnement du serveur : `set_storage_limits` ne peut pas le changer (F271) |
+| `profile_part_disabled` | | la partie du profil visée est désactivée par le serveur (F312) |
+| `avatar_too_large` | `max_bytes: <AvatarSize>` | photo de profil au-dessus de 256 Kio (F298) |
+| `not_an_image` | | le fichier reçu n'est ni un PNG, ni un JPEG, ni un WebP (F298) ; l'envoi est effacé |
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
 
-## V1.7 — prévu (protocole 8)
-
-Ce qui suit est la cible de la V1.7 (F277 à F314), livrée par T101 pour `crates/protocol`, puis par les tâches du serveur et du client de [PLAN.md](PLAN.md) (« Ordre de livraison »). `PROTOCOL_VERSION` passe à **8** ; un client en version 7 reçoit `unsupported_version`. Tous les champs ajoutés sont obligatoires : aucune compatibilité n'est gardée. La dernière tâche de la V1.7 fond cette section dans le corps du document.
-
-Deux règles traversent toute la section :
-
-- **le serveur fait foi pour le pseudo** : un pseudo ne voyage jamais seul, toujours à côté d'un `user_id`, et c'est le pseudo actuel au moment de l'envoi ;
-- **un membre Invisible est hors ligne pour les autres** : aucun message, aucune liste et aucune réponse ne dit à une autre session qu'il est connecté, sauf pendant qu'il est dans un canal vocal (« Statut et visibilité »).
-
-### Types ajoutés
-
-| Type | JSON | Règle |
-| --- | --- | --- |
-| `Status` | chaîne | `"online"`, `"away"`, `"do_not_disturb"` ou `"invisible"` (F284). Une session ne lit `"invisible"` que sur elle-même |
-| `Tagline` | chaîne | 1 à 100 caractères, une ligne, sans espace au début ni à la fin, sans caractère de contrôle, ni séparateur de ligne (U+2028, U+2029) ni contrôle bidirectionnel (U+202A à U+202E, U+2066 à U+2069), comme `FileName` ; « pas d'accroche » s'écrit `null` (F293) |
-| `LinkSite` | chaîne | `"github"`, `"gitlab"`, `"twitch"`, `"youtube"`, `"x"`, `"bluesky"`, `"instagram"`, `"tiktok"`, `"steam"`, `"reddit"` ou `"linkedin"` (F294) |
-| `LinkHandle` | chaîne | 1 à 64 caractères parmi `A-Z a-z 0-9 . _ -`, qui ne commence ni ne finit par un point |
-| `AvatarId` | chaîne | identifiant opaque d'une photo de profil, 1 à 128 caractères parmi `A-Z a-z 0-9 _ -` ; il change à chaque nouvelle photo et n'est jamais un `FileId` |
-| `AvatarSize` | entier | taille en octets, 1 à 262 144 (256 Kio) |
-| `MemberCount` | entier | 0 à 2³²−1 : nombre de membres (au moins 1 dans `member_count`) ou de messages |
-| `FeatureState` | chaîne | `"enabled"` (par défaut) ou `"disabled"` (F312) |
-| `ProfileModeration` | chaîne | `"nickname_changed"`, `"tagline_cleared"`, `"link_removed"` ou `"avatar_removed"` : ce qu'un admin vient de faire à mon profil (F283, F296, F302) |
-
-Types composés :
-
-- **`ProfileLink`** : `{"site": <LinkSite>, "handle": <LinkHandle>}`. L'adresse n'est pas dans le protocole : le client la reconstruit d'après le site (tableau de « Accroche et liens »).
-- **`ProfileFeatures`** : `{"photos": <FeatureState>, "links": <FeatureState>, "taglines": <FeatureState>}`.
-- **`Profile`** : `{"user_id", "nickname", "role", "status": <Status> | null, "tagline": <Tagline> | null, "links": [<ProfileLink>…], "avatar": <AvatarId> | null, "member_since": <Timestamp>, "message_count": <MemberCount>}`. `status` vaut `null` pour un membre hors ligne, et pour un membre Invisible hors vocal lu par un autre que lui ; en vocal, les autres lisent `online` (« Statut et visibilité »). `links` en porte 0 à 5, sans doublon, dans l'ordre choisi par le membre. `member_since` est la première connexion de l'identité ; `message_count` compte ses messages encore présents, tous canaux confondus.
-- **`MentionSpan`** : `{"start", "length", "user_id", "nickname"}` : dans le texte du message, les `length` caractères à partir du caractère `start` (comptés en points de code Unicode, `@` compris) désignent `user_id`, dont `nickname` est le pseudo actuel. `length` vaut au moins 2. Une plage n'est pas forcément une mention : elle l'est si `user_id` figure dans `mentions.users`.
-
-Types modifiés :
-
-- **`OnlineUser`** : `{"user_id", "nickname", "role", "status": <Status>, "avatar": <AvatarId> | null}`.
-- **`ChatMessage`** : gagne `"author_avatar": <AvatarId> | null` et `"mention_spans": [<MentionSpan>…]`. Les plages sont triées par `start`, ne se recouvrent pas, tiennent dans `body` ; il y en a 100 au plus (`MAX_MENTION_SPANS`). Toujours vide quand `body` est `null`. Une trame qui ne respecte pas ces règles est invalide.
-- **`Reply`** (`available`) : gagne `"mention_spans"`, celles du message cité, avec les mêmes règles sur son `body`.
-- **`ServerSnapshot`** : gagne `"member_count": <MemberCount>` (F314) et `"profile_features": <ProfileFeatures>` (F312). `users` ne porte que les utilisateurs visibles de la session (« Statut et visibilité »).
-- **`UploadTarget`** : gagne `{"kind": "avatar"}` (F298).
-- **`UploadSpec`** : `thumbnail_size` est donné si et seulement si `kind` est une image **et** que la cible n'est pas `avatar`.
-
-Constantes : `MAX_TAGLINE_CHARS = 100`, `MAX_PROFILE_LINKS = 5`, `MAX_LINK_HANDLE_CHARS = 64`, `MAX_AVATAR_BYTES = 256 * 1024`, `MAX_AVATAR_PIXELS = 256`, `MAX_AVATAR_ID_CHARS = 128`, `MAX_MENTION_SPANS = 100`.
-
-### Connexion
-
-```json
-{"request_id": 1, "type": "auth", "protocol_version": 8,
- "public_key": "3d40…660c", "nickname": "alice", "password": null,
- "signature": "9a1f…0b02", "status": "online"}
-
-{"type": "welcome", "user_id": 7, "nickname": "Alice", "role": "member",
- "server": <ServerSnapshot>, "file_token": "q3Vh…Xw8"}
-```
-
-- **`auth.status`** : le statut de la session dès son ouverture (F287). Une session ouverte en `invisible` n'est annoncée à personne.
-- **`auth.nickname`** : ne sert qu'à la première connexion d'une identité (F279). Pour une identité que le serveur connaît, il est ignoré, même s'il est pris par quelqu'un d'autre : `nickname_taken` ne répond plus qu'à une identité nouvelle. Une connexion ne renomme donc plus personne.
-- **`welcome.nickname`** : le pseudo de l'identité sur ce serveur. Le client le garde à la place de celui qu'il avait.
-
-### Pseudo (F278 à F283)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `set_nickname` | `user_id`, `nickname` | change son pseudo, ou celui d'un autre pour un admin |
-| S → C | `nickname_changed` | `user_id`, `nickname` | diffusé à toutes les sessions, que le membre soit connecté, hors ligne ou Invisible |
-
-Règles :
-
-- membre sur un autre que lui : `forbidden` ; `user_id` inconnu : `not_found` ; pseudo lié à une autre identité, sans tenir compte de la casse : `nickname_taken`. Les droits passent avant l'existence de la cible, puis vient l'unicité ;
-- le pseudo qu'on porte déjà, à la casse près ou à l'identique : accepté ; à l'identique, rien n'est diffusé ;
-- l'ancien pseudo est libre dès l'`ack` ; le contrôle et l'écriture se font dans la même transaction : deux demandes simultanées du même pseudo n'en acceptent qu'une ;
-- à la réception de `nickname_changed`, un client met à jour ce qu'il a chargé : `users`, `author_nickname` des messages et des messages cités, `nickname` des plages de mention, des réacteurs et des fichiers du stockage ;
-- quand un admin change le pseudo d'un autre, la cible connectée reçoit en plus `profile_moderated` (`nickname_changed`), après `nickname_changed`. Hors ligne, elle ne reçoit rien : son client compare `welcome.nickname` à celui qu'il gardait (F283). Un admin qui change son propre pseudo ne reçoit pas `profile_moderated`.
-
-### Mentions qui suivent (F281, F282)
-
-Le texte d'un message reste tel qu'écrit, `@pseudo` compris : le serveur ne le réécrit jamais.
-
-- À l'envoi et à la modification, la résolution des mentions (« Mentions ») retient aussi la place de chaque `@pseudo` d'un utilisateur connu du serveur, hors des plages de code : toutes les occurrences, y compris celles qui ne comptent pas comme une mention (l'auteur lui-même, quelqu'un qui ne peut pas lire le message, au-delà de 50 utilisateurs, `@pseudo` voisin d'un `@tous`). 100 plages au plus par message ; au-delà, le reste du texte n'a pas de plage. `mentions` ne change pas de sens.
-- Le texte se lit de gauche à droite et le plus long pseudo l'emporte : un `@` placé dans la plage précédente (un pseudo peut contenir `@` et des espaces) n'est pas examiné, ni plage ni mention. Avec « ab @cd » et « cd », `@ab @cd` désigne « ab @cd » seul ; les plages ne se recouvrent donc jamais.
-- Une fois 50 utilisateurs mentionnés, plus aucune mention n'est retenue, `@tous` compris (comme avant la V1.7) ; seules les plages continuent, jusqu'au 100ᵉ `@` examiné.
-- À chaque lecture (`message_created`, `message_edited`, `history`, `pins`, `search_results`, message cité), le serveur donne les plages avec le pseudo actuel de chaque identité. Un client affiche `@` suivi de `nickname` à la place des caractères de la plage, et met en évidence les plages dont l'utilisateur est dans `mentions.users` ; il ne cherche plus les pseudos dans le texte. `@tous` reste trouvé par le client, comme aujourd'hui.
-- Une plage désigne une identité, jamais un pseudo : un pseudo repris par quelqu'un d'autre ne déplace aucune mention (F282).
-- Pour modifier un message, le client part du texte affiché (plages remplacées) ; le serveur résout de nouveau les mentions de ce texte. Un texte affiché plus long que `MessageBody` ne peut pas être renvoyé tel quel : la limite ordinaire s'applique.
-- Les plages comptent dans `MAX_PAGE_BYTES`. La recherche porte toujours sur le texte tel qu'écrit.
-- Messages antérieurs au protocole 8 : la migration ne calcule de plages que pour les mentions déjà retenues (`message_mentions`), en cherchant dans le texte le pseudo que porte chaque utilisateur retenu au moment de la migration, comme le faisait le client. Une mention retenue dont le pseudo a changé depuis reste une mention sans plage : elle compte, et son texte s'affiche tel qu'écrit, sans mise en évidence. Aucune plage n'est donnée à quelqu'un que le message ne mentionnait pas.
-
-### Statut et visibilité (F284 à F287)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `set_status` | `status: <Status>` | change le statut de sa session |
-| S → C | `status_changed` | `user_id`, `status` | diffusé aux autres sessions quand le statut montré d'un membre visible change ; `status` n'y vaut jamais `invisible` |
-
-Le statut est tenu en mémoire, par session ; il n'est pas gardé d'une session à l'autre. Le serveur ne décide jamais d'un statut : l'absence automatique est l'affaire du client, qui envoie `away` puis `online`.
-
-Un utilisateur connecté est **visible** d'une autre session s'il n'est pas `invisible`, ou s'il est dans un canal vocal. Il est toujours visible de lui-même. Son **statut montré** aux autres est son statut, ou `online` s'il est `invisible` (donc en vocal). Ces deux règles sont une seule fonction du serveur.
-
-- `ServerSnapshot.users` (dans `welcome` et `view_refreshed`) ne porte que les utilisateurs visibles de la session, elle-même comprise.
-- Un utilisateur qui devient visible des autres leur est annoncé par `user_connected` ; un utilisateur qui cesse de l'être, par `user_disconnected`. C'est le cas à la connexion et à la déconnexion (rien pour une session `invisible` hors vocal), à un `set_status` qui entre dans `invisible` ou en sort, et quand un Invisible rejoint ou quitte un canal vocal. `user_connected` part avant `voice_joined`, `user_disconnected` après `voice_left`.
-- `status_changed` part aux autres sessions chaque fois que le statut montré d'un utilisateur change sans que sa visibilité change. En vocal : `invisible` → `away` diffuse `away` ; `do_not_disturb` → `invisible` diffuse `online` ; `online` → `invisible` et l'inverse ne diffusent rien. `user_connected` porte le statut montré.
-- Ce qui n'est pas une présence reste diffusé pour un Invisible comme pour un membre hors ligne : ses messages, ses réactions, `nickname_changed`, `avatar_changed`, `profile_changed`.
-- `role_changed` ne part qu'aux sessions qui voient la cible, et toujours à la cible elle-même : pour un Invisible hors vocal, à lui seul, comme rien ne part pour un membre hors ligne. Quand il redevient visible, son `user_connected` porte le rôle à jour.
-- `kick` d'un Invisible hors vocal répond `not_found`, comme pour un membre hors ligne aujourd'hui, sans effet : un admin ne peut pas s'en servir pour savoir qui est là. `ban` agit comme d'ordinaire.
-- `fetch_profile` d'un Invisible hors vocal, par un autre que lui, rend `status: null`, comme pour un membre hors ligne.
-- Le nombre maximum d'utilisateurs compte les Invisibles. Les droits, les mentions, les non-lus et les messages d'un Invisible ne changent pas.
-- `set_status` avec le statut déjà porté : `ack`, rien n'est diffusé.
-
-### Accroche et liens (F293 à F296)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `set_tagline` | `tagline: <Tagline> \| null` | change ou retire sa propre accroche |
-| C → S | `set_links` | `links: [<ProfileLink>…]` | remplace sa propre liste de liens (0 à 5, sans doublon) |
-| C → S | `clear_tagline` | `user_id` | retire l'accroche d'un membre (admin) |
-| C → S | `remove_link` | `user_id`, `link: <ProfileLink>` | retire ce lien d'un membre (admin) ; lien absent : `not_found` |
-| S → C | `profile_changed` | `user_id` | diffusé à toutes les sessions : l'accroche ou les liens de ce membre ont changé ; un client qui affiche sa fiche la redemande |
-| S → C | `profile_moderated` | `action: <ProfileModeration>` | à la cible seule, si elle est connectée et n'est pas l'admin lui-même : un admin vient de toucher à son profil. Rien n'est gardé pour une cible hors ligne |
-
-Une liste de plus de 5 liens ou avec un doublon rend la trame invalide (`malformed_message`). `clear_tagline` et `remove_link` par un membre : `forbidden`, même sur lui-même (il a `set_tagline` et `set_links`).
-
-Adresse d'un lien, reconstruite par le client :
-
-| `site` | Adresse |
-| --- | --- |
-| `github` | `https://github.com/{handle}` |
-| `gitlab` | `https://gitlab.com/{handle}` |
-| `twitch` | `https://www.twitch.tv/{handle}` |
-| `youtube` | `https://www.youtube.com/@{handle}` |
-| `x` | `https://x.com/{handle}` |
-| `bluesky` | `https://bsky.app/profile/{handle}` |
-| `instagram` | `https://www.instagram.com/{handle}` |
-| `tiktok` | `https://www.tiktok.com/@{handle}` |
-| `steam` | `https://steamcommunity.com/id/{handle}` |
-| `reddit` | `https://www.reddit.com/user/{handle}` |
-| `linkedin` | `https://www.linkedin.com/in/{handle}` |
-
-### Photo de profil (F297 à F303)
-
-La photo passe par le transport de fichiers (« Fichiers ») : ses octets ne sont jamais dans le WebSocket.
-
-1. `begin_upload` avec `target: {"kind": "avatar"}` et un `file` dont `kind` est une image `png`, `jpeg` ou `webp`, carrée, de 256 px de côté au plus, sans `thumbnail_size`. Toute autre forme rend la trame invalide. Le `name` est ignoré.
-2. `PUT /uploads/<UploadId>` : les octets.
-3. `set_avatar` attache l'envoi au profil.
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `set_avatar` | `upload_id` | fait de cet envoi sa photo de profil ; l'ancienne est effacée |
-| C → S | `remove_avatar` | `user_id` | retire sa photo, ou celle d'un membre pour un admin ; pas de photo : `not_found` |
-| S → C | `avatar_changed` | `user_id`, `avatar: <AvatarId> \| null` | diffusé à toutes les sessions |
-
-| Requête | Corps | Réponse |
-| --- | --- | --- |
-| `GET /avatars/<AvatarId>` | | `200`, les octets de la photo |
-
-Règles :
-
-- `begin_upload` (cible `avatar`), dans l'ordre : photos désactivées (`profile_part_disabled`), taille au-dessus de 256 Kio (`avatar_too_large`), envois en attente (`too_many_uploads`), quota total, quota par membre. Pour le quota par membre, la photo actuelle du membre n'est pas comptée : elle va être remplacée. Un admin n'a pas de quota par membre.
-- `set_avatar` : envoi inconnu, d'une autre session ou d'une autre cible (`unknown_upload`), pas encore reçu en entier (`upload_incomplete`), photos désactivées (`profile_part_disabled`), début du fichier qui n'est ni PNG, ni JPEG, ni WebP (`not_an_image` ; l'envoi est effacé). Le serveur ne lit que les douze premiers octets : `89 50 4E 47 0D 0A 1A 0A` (PNG), `FF D8 FF` (JPEG), `RIFF`, quatre octets, `WEBP` (WebP). Il ne décode rien et ne vérifie pas les dimensions annoncées.
-- `remove_avatar` par un membre sur un autre : `forbidden`. Par un admin sur un autre : la cible connectée reçoit `profile_moderated` (`avatar_removed`). Sur soi-même, photos désactivées : `profile_part_disabled`.
-- `GET /avatars/…` : jeton de session comme pour tout fichier ; `404` pour un identifiant inconnu, une photo remplacée ou retirée, ou des photos désactivées. Toute session connectée peut lire toute photo. Mêmes en-têtes de réponse que les autres fichiers. Une photo prend l'un des 4 transferts de la session, partagés avec les fichiers et les GIF : au-delà, `503`.
-- Le quota par membre compte désormais la taille des fichiers de ses messages, sa photo et ses envois en attente. Le quota total compte les octets sur le disque, photos comprises.
-- `storage` gagne `avatars_bytes` : le poids des photos de profil. Aucun nettoyage ni aucune rétention ne touche à une photo.
-- Les identifiants de photo (`OnlineUser.avatar`, `ChatMessage.author_avatar`, `Profile.avatar`) sont donnés même quand les photos sont désactivées : c'est le client qui les ignore alors.
-
-### Fiche (F277, F307, F309)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| C → S | `fetch_profile` | `user_id` | demande le profil d'un membre connu du serveur, connecté ou non |
-| S → C | `profile` | `request_id`, `profile: <Profile>` | réponse, au seul demandeur |
-
-`user_id` inconnu : `not_found`. Une partie désactivée se lit vide (`tagline: null`, `links: []`), sauf par un admin, qui lit toujours l'accroche et les liens pour pouvoir les retirer. Un membre banni garde son profil.
-
-### Serveur (F312, F314)
-
-| Sens | Message | Champs | Rôle |
-| --- | --- | --- | --- |
-| S → C | `profile_features_changed` | `features: <ProfileFeatures>` | diffusé à tous : remplace `profile_features` du `welcome` |
-| S → C | `member_count_changed` | `count: <MemberCount>` | diffusé à tous : remplace `member_count` du `welcome` |
-
-- `set_tagline`, `set_links`, `begin_upload` (cible `avatar`), `set_avatar` et `remove_avatar` sur soi-même, pour une partie désactivée : `profile_part_disabled`. `clear_tagline`, `remove_link` et `remove_avatar` par un admin sur un autre restent permis.
-- Fichier de configuration : section `[profile]`, champs `photos`, `links`, `taglines` (booléens, `true` par défaut). Un changement est un `modify` du plan, jamais un `delete`. `config_version` reste à 2.
-- `member_count` compte les identités qui se sont connectées au moins une fois, bannies comprises. `member_count_changed` part aux autres sessions quand une connexion est admise et que le nombre a monté depuis le dernier envoyé : à la première connexion d'une identité, même ouverte en `invisible` (le nombre monte alors sans que personne n'apparaisse). Une connexion refusée (serveur plein) n'annonce rien ; l'identité qu'elle a créée est comptée à la prochaine connexion admise, la sienne ou celle d'un autre (fuite acceptée, [v1.7/decisions.md](v1.7/decisions.md), S12).
-
-### Droits ajoutés
-
-| Action | Membre | Admin |
-| --- | --- | --- |
-| Lire un profil | oui | oui |
-| Changer son pseudo, son statut, son accroche, ses liens, sa photo | oui | oui |
-| Changer le pseudo d'un autre | non | oui |
-| Retirer l'accroche, un lien ou la photo d'un autre | non | oui |
-| Dépasser le quota par membre avec sa photo | non | oui |
-
-### Erreurs ajoutées
-
-| `code` | Champs | Sens |
-| --- | --- | --- |
-| `profile_part_disabled` | | la partie du profil visée est désactivée par le serveur (F312) |
-| `avatar_too_large` | `max_bytes: <AvatarSize>` | photo de profil au-dessus de 256 Kio (F298) |
-| `not_an_image` | | le fichier reçu n'est ni un PNG, ni un JPEG, ni un WebP (F298) |
-
-`nickname_taken` répond désormais aussi à `set_nickname`, après `welcome`, sans fermer la session.
-
-### Ordre de livraison
-
-- **T101** (livré) : tout ce qui précède dans `crates/protocol`, version 8. Le serveur rend les valeurs par défaut (`auth.status` lu puis ignoré : `online` pour tous ; `avatar` et `author_avatar` à `null` ; `mention_spans` vides, message cité compris ; `member_count` à 1 ; `profile_features` tout activé ; `avatars_bytes` à 0 ; `welcome.nickname` celui de la connexion) et répond `invalid_state` aux neuf requêtes nouvelles et à `begin_upload` de cible `avatar`. Un `auth` d'une autre version qui ne se lit pas dans celle-ci (celui de la version 7 n'a pas `status`) reçoit quand même `unsupported_version` avec son `request_id`. Il n'envoie aucun des huit messages nouveaux. `client-core` envoie `status: "online"`, ignore `welcome.nickname` et les messages nouveaux, et n'envoie aucune requête nouvelle ; le bot, le MCP et la ligne de commande aussi. Précisions de forme : un champ qui peut valoir `null` (`tagline` de `set_tagline`, `avatar`, `author_avatar`, `status` et `tagline` de `Profile`) doit être présent ; deux liens sont un doublon s'ils ont le même site et le même identifiant, à la casse près ; `start` d'une plage va de 0 à 1 998 et `length` de 2 à 2 000 ; pour la cible `avatar`, `kind` est une image dont `width` égale `height`, et toute autre forme rend la trame invalide (`malformed_message`).
-- **T102** (livré) : `auth.nickname` ignoré pour une identité connue (une connexion ne renomme plus personne, `nickname_taken` ne répond qu'à une identité nouvelle), `welcome.nickname` lu dans la base ; `set_nickname`, `nickname_changed`, `profile_moderated` (`nickname_changed`) ; `fetch_profile` et `profile` (pseudo, rôle, `member_since`, `message_count` compté par l'index `messages_by_author` de la migration `0013`) ; `member_count` compté dans la base et `member_count_changed`. En attendant T106 et T108, `profile.status` vaut `online` pour un membre connecté et `null` sinon, `tagline`, `links` et `avatar` sont vides, et les sept autres requêtes nouvelles répondent toujours `invalid_state`. `member_count_changed` part une fois la connexion admise, jamais plus petit que le dernier envoyé (deux premières connexions simultanées). Les renommages sont appliqués dans l'ordre de la base : un `nickname_changed` plus ancien que le dernier envoyé pour ce membre n'est pas diffusé (son `profile_moderated` part quand même à la cible), et une connexion ouverte pendant un renommage reçoit le nouveau pseudo dans `welcome`.
-- **T104** (livré) : `mention_spans` rempli à l'envoi et à la modification, dans la transaction du message, et rendu avec le pseudo actuel dans `message_created`, `message_edited`, `history`, `pins`, `search_results` et le message cité (`Reply`) ; table `mention_spans` (message, rang, début, longueur, utilisateur ; aucun pseudo) et calcul des plages des mentions déjà retenues par la migration `0014`. Les plages comptent dans `MAX_PAGE_BYTES` comme le reste du message : un message qui dépasse seul `MAX_PAGE_BYTES` (texte et citation de 2 000 caractères, 100 plages chacun vers un pseudo long) part seul dans sa page, qui tient dans `MAX_FRAME_BYTES`, pour `history`, `pins` et `search_results`. Les 100 premiers `@` d'un message sont examinés, comme pour les mentions : au-delà, ni mention ni plage ; un `@` dans la plage précédente n'est pas examiné ; au-delà de 50 utilisateurs mentionnés, ni les suivants ni `@tous` ne sont retenus, ils n'ont qu'une plage. Pire message réel mesuré sur un vrai serveur (2 000 caractères de 4 octets, plages vers un pseudo de 32 caractères de 4 octets, auteur au pseudo de même taille, 5 images aux noms de 255 caractères de 4 octets, citation du même genre, 5 réactions de 35 octets) : 58 254 octets au plus (`history`), sous `MAX_FRAME_BYTES`. La migration met en concurrence tous les pseudos actuels (le plus long l'emporte, comme à l'envoi) et ne garde que les plages des utilisateurs de `message_mentions` ; un pseudo stocké hors règle n'est pas candidat et un message dont les plages seraient refusées n'en reçoit aucune, sans arrêter la migration.
-- **T106** (livré) : `auth.status` et `set_status` (statut gardé en mémoire avec la session, jamais en base, oublié à la déconnexion), `status_changed` ; la visibilité passe par une seule fonction du serveur : `users` de `welcome` et de `view_refreshed`, `user_connected`, `user_disconnected`, `status_changed`, `profile.status` et `kick` la suivent. Un Invisible hors vocal n'existe pour aucune autre session, admin compris : absent des listes, aucun `user_connected` (le premier `member_count_changed` part seul), `profile.status` à `null`, `kick` répond `not_found` sans l'expulser ; il se voit lui-même `invisible`. En vocal, les autres le voient `online` : `user_connected` avant son `voice_joined`, `user_disconnected` après son `voice_left` (un changement de canal ne le fait pas disparaître) ; passer d'`invisible` à `away` diffuse `away`, de `do_not_disturb` à `invisible` diffuse `online`, d'`online` à `invisible` ne diffuse rien. Hors vocal, devenir Invisible diffuse `user_disconnected`, en sortir `user_connected`. Le même statut renvoyé ne diffuse rien ; un `set_status` d'une session remplacée est ignoré. Une session qui en remplace une autre est annoncée à partir de ce que les autres voyaient : rien si c'est la même chose (plus de second `user_connected`), `status_changed` si le statut montré change, `user_connected` ou `user_disconnected` si la visibilité change. `role_changed` ne part qu'aux sessions qui voient la cible, et à la cible. `set_tagline` et `set_links` (une valeur inchangée ne diffuse rien), `clear_tagline` et `remove_link` réservés aux admins, même sur eux-mêmes (`forbidden` pour un membre ; `not_found` pour un utilisateur inconnu ou un lien absent, comparé au site et à l'identifiant à la casse près ; `clear_tagline` sans accroche répond `ack` sans rien diffuser) ; `profile_changed` part à tous, puis `profile_moderated` à la cible connectée si ce n'est pas l'admin lui-même. Section `[profile]` du fichier (`photos`, `links`, `taglines`, booléens, `true` si absents ; toujours réécrite), comparée en un changement `modify` qui ne supprime rien, appliquée à chaud avec `profile_features_changed` ; `welcome.profile_features` la suit. Une partie désactivée refuse sa modification par `profile_part_disabled` (admin compris), se lit vide pour un membre et entière pour un admin, reste en base et revient à la réactivation ; les retraits par un admin restent permis. Migration `0015` (colonne `users.tagline`, table `profile_links`, trois colonnes `settings.profile_*`). Photo : `invalid_state` jusqu'à T108.
-- **T108** (livré) : photo de profil. `begin_upload` de cible `avatar` et ses refus dans l'ordre ci-dessus ; la signature se lit sur les douze premiers octets reçus, sans décodeur (PNG, JPEG ou WebP acceptés quel que soit le format annoncé ; GIF, PDF ou fichier trop court : `not_an_image`, l'envoi et son contenu sont effacés). `set_avatar` (un envoi de cible `avatar` de la même session seulement ; chaque photo reçoit un nouvel identifiant, même pour un contenu déjà vu) et `remove_avatar` (droits, puis photos désactivées pour soi, puis utilisateur inconnu ou sans photo : `not_found`) ; `avatar_changed` part à toutes les sessions (ce n'est pas une présence : un Invisible en reçoit et en cause aussi), puis `profile_moderated` (`avatar_removed`) à la cible connectée quand un admin retire la photo d'un autre. Les changements de photo suivent l'ordre de la base, comme les renommages : un `avatar_changed` plus ancien que le dernier envoyé pour ce membre n'est pas diffusé, et une connexion ouverte pendant un changement reçoit la nouvelle photo dans `welcome`. `GET /avatars/<AvatarId>` en flux, jeton d'une session ouverte exigé ; `404` pour tous, admins compris, quand les photos sont désactivées, alors que les identifiants restent donnés dans `users`, `author_avatar` et `profile`. La photo compte dans le quota par membre (avec les fichiers des messages et les envois en attente, sauf pour un admin) et dans le quota total ; `avatars_bytes` compte chaque contenu une fois. L'ancienne photo quitte le disque dès que plus rien ne la référence (un même contenu peut servir à une pièce jointe) ; un envoi jamais attaché est effacé à 10 minutes ou au redémarrage ; aucun nettoyage ni aucune rétention ne touche à une photo. Migration `0016` (colonnes `users.avatar`, `avatar_id`, `avatar_size`, compte des références par déclencheurs ; table `uploads` refaite avec `target` et `file_signature`, envois en attente vidés).
-
 ## État d'implémentation
 
-Le protocole ci-dessus (version 7, V1.6) est implémenté par le serveur : fichiers (transport HTTP, envois, pièces jointes, téléchargements), banque de GIF, stockage, nettoyages, rétention, quotas et alerte (migrations `0009` à `0012`) ; connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. En V1.6, `client-core` envoie toutes les requêtes du protocole 6 et suit tous ses messages (T81, T83 à T85), et ses transferts de fichiers sont derrière sa feature `files` ; il envoie et lit aussi les champs du protocole 7 (`alert_percent`, `threshold`, `total_quota_source`) et montre `total_quota_locked` (T91). Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche ; ils ne transfèrent aucun fichier. Le MCP et le bot envoient `fetch_storage`, `plan_cleanup` et `apply_cleanup` (T86) ; le bot lit les noms des fichiers d'un message.
+Le protocole ci-dessus (version 8, V1.7) est implémenté par le serveur : profil des membres (pseudo, fiche, nombre de membres, statut et visibilité, accroche, liens, parties du profil, photo de profil et route `/avatars/`, migrations `0013`, `0015` et `0016`), plages de mention (migration `0014`) ; fichiers (transport HTTP, envois, pièces jointes, téléchargements), banque de GIF, stockage, nettoyages, rétention, quotas et alerte (migrations `0009` à `0012`) ; connexion, authentification et jeton admin, catégories et canaux, débit, historique (ancré, pages bornées en octets), accès, droit de partager et mise en forme par canal, chat, réponses, réactions, messages épinglés, recherche (index FTS5, migration `0008`), non-lus, mentions (hors du code) et réponses comptées à part, modération, débannissement et administration, modération vocale (coupure, déplacement, sortie, invité d'un canal réservé), état micro/casque de chacun, raisons des arrivées et départs du vocal, mentions `@pseudo` et `@tous` comptées à part, configuration en TOML, vocal (présence, relais WebRTC, renégociation, `speaking_changed`), partages d'écran (annonce, arrêts, spectateurs, limites, relais de la session `screen` et plafond de débit), cadence par session. `client-core` implémente tout, dont la session `screen` et la chaîne de partage (T27), et l'interface s'en sert (T31). En V1.3, `client-core` garde `self_voice` et les deux compteurs de mentions dans l'état connu (T34) ; il envoie l'état micro/casque choisi dans chaque `join_voice`, reconnexion comprise, et `set_self_voice` à chaque bascule en vocal, jusqu'à ce que l'état annoncé par le serveur soit celui choisi ; l'interface le montre par des icônes à côté de chaque participant (T38). `VoiceSession::join` (ligne de commande, test de charge) envoie toujours `"open"`. En V1.5, `client-core` envoie toutes les requêtes du protocole 5 et suit tous ses messages (T65 à T69) ; il n'a qu'une recherche en route à la fois, tous serveurs confondus, et tient ses demandes d'épinglés en file par connexion, parce que `search_results` et `pins` ne disent pas à quelle demande ils répondent. En V1.6, `client-core` envoie toutes les requêtes du protocole 6 et suit tous ses messages (T81, T83 à T85), et ses transferts de fichiers sont derrière sa feature `files` ; il envoie et lit aussi les champs du protocole 7 (`alert_percent`, `threshold`, `total_quota_source`) et montre `total_quota_locked` (T91). En V1.7, `client-core` envoie toutes les requêtes du protocole 8 et suit tous ses messages : pseudo et `welcome.nickname` (T105), texte affiché par les plages de mention (T107), statut dans `auth` et par `set_status`, absence automatique (T103, T109), page de profil avec accroche, liens et envoi de la photo (T110), fiche d'un membre avec `fetch_profile` et les retraits d'un admin (T111, T112), `member_count` (T112), photos téléchargées par `GET /avatars/…` et `avatar_changed` (T114). Le MCP, le bot et la ligne de commande passent par `client-core`, n'ajoutent aucun message, ne demandent que les ancres `latest` et `before`, envoient `reply_to` à `null` et n'envoient ni réaction, ni épingle, ni recherche ; ils ne transfèrent aucun fichier, photos comprises. Le MCP et le bot envoient `fetch_storage`, `plan_cleanup` et `apply_cleanup` (T86) ; le bot lit les noms des fichiers d'un message. En V1.7, le MCP et le bot s'annoncent `online` ; `list_users` du MCP envoie un `fetch_profile` par connecté visible ; le bot lit les messages par leurs plages avec les pseudos du moment ; la ligne de commande envoie `set_nickname` et choisit le statut de connexion, sans `invisible` (T113).
 
-Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3, V1.5 et V1.6 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole). Pour les versions 6 et 7, ce qui n'a pas de test contre un vrai serveur est listé dans la recette V1.6.
+Chaque requête, chaque message du serveur et chaque code d'erreur a un test d'intégration contre un vrai serveur (`crates/server/tests`, `crates/client-core`), avec trois exceptions : le serveur n'envoie jamais `ice_candidate` (il est ICE-lite et annonce son candidat dans le SDP), il n'envoie jamais `sdp_offer` dans la session `screen` (c'est toujours le client qui offre), et `internal` ne se produit que sur une panne de la base. La table message → test est dans les recettes V1.1, V1.2, V1.3, V1.5, V1.6 et V1.7 de [RECETTE.md](RECETTE.md) (la V1.4 ne change pas le protocole). Pour les versions 6 et 7, ce qui n'a pas de test contre un vrai serveur est listé dans la recette V1.6 ; pour la version 8, dans la recette V1.7.
 
 Historique des versions :
 
@@ -1004,11 +940,13 @@ Historique des versions :
 - **V1.6, T81, T83 à T86** : `client-core` envoie et suit tout le protocole 6 (T81 envois et téléchargements, T83 miniatures et visionneuse, T84 banque de GIF, T85 stockage) ; le MCP et le bot, le stockage et les nettoyages (T86).
 - **V1.6, T88** : la section « V1.6 — prévu (protocole 6) » est fondue dans le corps du document ; corrections faites à cette occasion d'après le code (exemples en version 6, lecture de chaque requête d'une connexion, refus `429` et `431`, ordre des vérifications HTTP et de `send_message`, refus de l'invité par `begin_upload`, entrée d'un GIF annoncé `gif`, alerte recalculée après `set_storage_limits`, passe de rétention lancée avant l'`ack`) ; ses limites connues sont dans « Limites connues (V1.6) ».
 - **V1.6, T89** (retours du 15/12/2026) : version 7 ; seuil d'alerte réglable (`alert_percent` de `set_storage_limits`, de `storage` et de `[storage]`, `threshold` de `StorageAlert`, migration `0012`), quota total fixé par l'environnement (`DISVOICE_TOTAL_QUOTA_MB`, `total_quota_source` de `storage`, erreur `total_quota_locked`).
-- **V1.7, T101** : version 8 ; tous les types, messages et erreurs de « V1.7 — prévu (protocole 8) » sont dans `crates/protocol`, servis avec leurs valeurs par défaut (voir « Ordre de livraison »).
+- **V1.7, T101** : version 8 ; types `Status`, `Tagline`, `LinkSite`, `LinkHandle`, `AvatarId`, `AvatarSize`, `MemberCount`, `FeatureState`, `ProfileModeration`, `ProfileLink`, `ProfileFeatures`, `Profile`, `MentionSpan` ; champs ajoutés à `auth` (`status`), `welcome` (`nickname`), `OnlineUser` (`status`, `avatar`), `ChatMessage` (`author_avatar`, `mention_spans`), `Reply` (`mention_spans`), `ServerSnapshot` (`member_count`, `profile_features`), `storage` (`avatars_bytes`) ; cible `avatar` de `UploadTarget` ; requêtes `set_nickname`, `set_status`, `set_tagline`, `set_links`, `clear_tagline`, `remove_link`, `set_avatar`, `remove_avatar`, `fetch_profile` ; messages `nickname_changed`, `status_changed`, `profile_changed`, `profile_moderated`, `avatar_changed`, `profile`, `profile_features_changed`, `member_count_changed` ; erreurs `profile_part_disabled`, `avatar_too_large`, `not_an_image`. Le serveur rendait les valeurs par défaut et répondait `invalid_state` aux requêtes nouvelles, servies ensuite par T102 à T108.
 - **V1.7, T102** : le serveur sert le pseudo (`set_nickname`, `nickname_changed`, `profile_moderated` pour un pseudo changé par un admin, `welcome.nickname`, `auth.nickname` ignoré pour une identité connue), `fetch_profile` et `profile` sans statut ni accroche, liens ou photo, `member_count` et `member_count_changed` ; migration `0013` (index `messages_by_author`).
 - **V1.7, T104** : le serveur sert les plages de mention (`mention_spans` du message et du message cité, pseudo actuel joint à chaque lecture) ; migration `0014` (table `mention_spans`, plages des mentions déjà retenues).
 - **V1.7, T106** : le serveur sert le statut et la visibilité (`auth.status`, `set_status`, `status_changed`, Invisible absent hors vocal et `online` en vocal), l'accroche et les liens (`set_tagline`, `set_links`, `clear_tagline`, `remove_link`, `profile_changed`, `profile_moderated`), la section `[profile]` et `profile_features_changed` ; migration `0015` (accroche, liens, parties du profil).
 - **V1.7, T108** : le serveur sert la photo de profil (`begin_upload` de cible `avatar`, `set_avatar`, `remove_avatar`, `avatar_changed`, `profile_moderated` pour une photo retirée par un admin, `GET /avatars/<AvatarId>`, `avatar` de `users` et de `profile`, `author_avatar`, `avatars_bytes`) ; migration `0016` (photo des utilisateurs, cible des envois).
+- **V1.7, T103, T105, T107, T109 à T114** : `client-core` envoie et suit tout le protocole 8 (T105 pseudo, T107 plages de mention, T103 et T109 statut, T110 page de profil, T111 et T112 fiche et nombre de membres, T114 photos) ; le MCP, le bot et la ligne de commande (T113).
+- **V1.7, T115** : la section « V1.7 — prévu (protocole 8) » est fondue dans le corps du document (section « Profil », « Plages de mention ») ; corrections faites à cette occasion d'après le code ; ses limites connues sont dans « Limites connues (V1.7) ».
 
 Limites connues de la V1 :
 
@@ -1018,7 +956,7 @@ Limites connues de la V1 :
 Précisions de comportement (T2a) :
 
 - **Non-lus** : ses propres messages ne comptent jamais ; `mark_read` vers un message plus ancien que le dernier lu est sans effet ; un message d'un autre canal donne `not_found`.
-- **`kick`** : vise un utilisateur connecté ; hors ligne, `not_found`.
+- **`kick`** : vise un utilisateur connecté et visible de l'admin ; hors ligne ou Invisible hors vocal, `not_found`.
 - **`kick` et `ban` de soi-même** : `invalid_state`.
 - **`ban`** : une identité connue hors ligne peut être bannie ; un nouveau `ban` remplace le précédent.
 - **`set_role` sur un utilisateur hors ligne** : rien n'est diffusé ; il reçoit son rôle dans `welcome`.
@@ -1065,3 +1003,14 @@ Points tranchés par le prototype de relais (T19, voir « V1.2 — mesures des p
 - **Banque désactivée** (T82) : `fetch_gifs` est refusé à tous, admins compris, et `/gifs/` répond `404` : un admin ne peut ni lister ni voir ce qu'il retirerait (à trancher par Bastien, [v1.6/decisions.md](v1.6/decisions.md)).
 - **Jeton refusé = tentative ratée** (T78) : au 6ᵉ jeton refusé en une minute, l'adresse est bloquée 60 s, WebSocket compris. Un client doit arrêter ses transferts dès que sa session tombe.
 - **Dimensions et format d'une image** : annoncés par le client qui envoie, jamais vérifiés par le serveur, qui ne décode rien de ce qui arrive par le protocole (seuls les GIF du dossier de dépôt, F274, ont leur première image décodée).
+
+## Limites connues (V1.7)
+
+- **Pseudo en retard** (T102) : un `message_created` ou une page lus en base juste avant un renommage peuvent arriver après `nickname_changed`, avec l'ancien pseudo. Le client affiche le pseudo qu'il tient par `user_id`.
+- **Ce qui trahit un Invisible** (S12) : ses actions restent visibles comme celles d'un membre hors ligne (messages, réactions, pseudo, accroche, liens, photo) ; il compte dans le nombre maximum d'utilisateurs, donc un serveur « plein » peut trahir une présence cachée ; sa toute première connexion fait monter `member_count` sans que personne n'apparaisse.
+- **Nombre de messages d'une fiche** (T102) : `message_count` compte tous les messages du membre, canaux réservés et messages sous le plancher du demandeur compris ; un membre peut y lire l'activité d'un admin dans un canal qu'il ne voit pas (à valider par Bastien, X4).
+- **Mentions d'avant la V1.7** (T104) : si deux mentionnés d'un même message ont échangé leurs pseudos depuis, la plage va à celui qui porte le pseudo au moment de la migration ; une mention perd sa plage, donc sa mise en évidence, quand un pseudo plus long qui commence pareil existait à la migration (à valider par Bastien, X5).
+- **Recherche et pseudos** (T107) : la recherche porte sur le texte écrit, le client surligne dans le texte affiché ; un message trouvé par un ancien pseudo n'a pas de mot surligné.
+- **Photo non décodée** (T108) : le serveur ne lit que la signature des douze premiers octets ; le format et les dimensions annoncés ne sont pas vérifiés, et un fichier qui commence comme une image peut ne pas en être une. Le client vérifie l'en-tête et borne le décodage.
+- **Photos désactivées** (T108) : `GET /avatars/…` répond `404` à tous, admins compris, alors que les identifiants restent donnés ; un admin ne voit pas la photo qu'il retire.
+- **Pseudo et caractères trompeurs** (T101) : l'accroche refuse les séparateurs de ligne et les contrôles bidirectionnels, le pseudo les accepte toujours.

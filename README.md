@@ -26,6 +26,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Fichiers et images dans le chat : 5 par message, 10 Mo chacun par défaut ; images en miniature, visionneuse, métadonnées (EXIF, GPS) retirées avant l'envoi ; fichiers transmis sur le port du serveur, lisibles seulement par ceux qui lisent le message.
 - Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ou déposés dans le dossier `data/gifs/` ; onglet « GIF » du sélecteur d'emojis. Aucun site extérieur n'est contacté.
 - Stockage vu et nettoyé par les admins (par canal, plus gros fichiers), rétention automatique par canal, quotas (taille d'un fichier, total, par membre) et alerte à un seuil réglable (80 % par défaut).
+- Profil par serveur : pseudo changeable à tout moment (les anciens messages et mentions suivent), photo, accroche courte, 5 liens vers des sites connus (GitHub, Twitch, YouTube…), statut (En ligne, Absent, Ne pas déranger, Invisible), absence automatique quand l'ordinateur ne sert plus ; fiche d'un membre ouverte d'un clic sur son nom ou son avatar, avec les actions d'admin.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
@@ -44,7 +45,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.6.0-beta.3
+    image: smbpunt/disvoice-server:0.7.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -65,7 +66,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.6.0-beta.3. La 0.6 change le protocole (version 6, puis 7 avec la 0.6.0-beta.3) : un client 0.6.0-beta.3 ne se connecte ni à un serveur 0.5 ni à un serveur 0.6.0-beta.1 ou beta.2, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.7.0-beta.1. La 0.7 change le protocole (version 8) : un client 0.7 ne se connecte pas à un serveur 0.6, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Après la mise à jour, le serveur garde le pseudo que chacun avait : il ne change plus qu'à la page de profil. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -101,6 +102,7 @@ docker compose up -d --build
 - `formatting = "enabled" | "disabled"` active ou non la mise en forme des messages d'un canal (activée par défaut).
 - `files = "everyone" | "admins" | "nobody"` règle qui peut envoyer des fichiers dans un canal ; `keep_files` et `keep_messages` (`"forever"`, 7, 30, 90 ou 365 jours) règlent sa rétention. Raccourcir une rétention dans le fichier est une suppression : elle n'est appliquée que si le plan l'autorise.
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.
+- La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
 ### Débit sortant pour le partage d'écran
@@ -135,7 +137,7 @@ cargo run --release -p disvoice-client
 - **Ajouter un serveur** : « Ajouter un serveur » sur l'accueil ou dans « Vos serveurs », puis hôte, port (7443), pseudo et mot de passe éventuel ; ou un lien d'invitation, cliqué ou collé à la place de l'adresse. Un mot de passe accepté est gardé en clair dans un fichier du client, et n'est plus demandé. Ce fichier est lisible par vous seul sous macOS ; sous Windows, ses droits ne sont pas restreints.
 - **Inviter** : menu sur le nom du serveur › « Copier le lien d'invitation ». Le lien contient l'adresse et l'empreinte du certificat, jamais de mot de passe.
 - **Devenir admin** : menu sur le nom du serveur › « Jeton admin ».
-- **Réglages** : engrenage de la barre du haut, ou en bas de la liste des canaux dans un serveur (audio, raccourcis, apparence, identité, à propos). Exportez votre identité pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
+- **Réglages** : engrenage de la barre du haut, ou en bas de la liste des canaux dans un serveur (audio, raccourcis, apparence, profil, à propos). Exportez votre identité (onglet « Profil ») pour la retrouver sur un autre poste. « À propos » › « Exporter les journaux » écrit un `.zip` à joindre à un signalement de bug, sans clé ni mot de passe.
 - **Vos serveurs** : l'étoile met un serveur en favori ; « Nouveau dossier » et le glisser-déposer rangent les cartes. Ce rangement reste sur votre poste (`library.json`), aucun serveur ne le reçoit.
 - **Raccourcis** par défaut : « ⌘⇧M » (micro) et « ⌘⇧D » (son) sous macOS, « Ctrl+Maj+M » et « Ctrl+Maj+D » sous Windows. Ils ne marchent que pendant qu'on est en vocal.
 - **Écrire** : `**gras**`, `*italique*`, `~~barré~~`, `` `code` ``, ` ``` ` pour un bloc de code, `> ` pour une citation, `- ` ou `1. ` pour une liste, `||spoiler||` ; ou la barre au-dessus de la zone d'écriture. « ⌘B » et « ⌘I » (« Ctrl+B » et « Ctrl+I » sous Windows) mettent la sélection en gras ou en italique. Entrée envoie, Maj+Entrée passe à la ligne. Un admin peut couper la mise en forme d'un canal (Administration › canal).
@@ -146,6 +148,8 @@ cargo run --release -p disvoice-client
 - **Fichiers** : bouton « + » à côté des emojis, glisser-déposer sur le chat, ou coller une capture d'écran ; 5 fichiers au plus par message. Un clic sur une miniature ouvre la visionneuse (flèches, « Enregistrer sous », Échap). « Télécharger » écrit dans le dossier Téléchargements, ou celui choisi dans Réglages › Apparence ; une fois téléchargé, la flèche de la carte montre le fichier dans le Finder ou l'Explorateur. Le client n'ouvre jamais un fichier lui-même. Les GIF s'animent dans le fil ; décocher « Animer les GIF automatiquement » (Réglages › Apparence) pour ne les animer qu'au survol.
 - **GIF** : onglet « GIF » du sélecteur d'emojis, les plus envoyés puis la recherche par nom ; un clic envoie le GIF. Un admin importe, renomme ou retire des GIF dans Administration › GIF.
 - **Stockage** (admins) : Administration › Stockage pour les chiffres, les nettoyages (chaque suppression est montrée puis confirmée), les quotas et le seuil de l'alerte ; rétention d'un canal dans Administration › Canaux. Le bandeau d'alerte se ferme pour 7 jours, ou jusqu'à un changement de seuil.
+- **Profil** : Réglages › Profil, pour le serveur choisi : photo (PNG, JPEG ou WebP, recadrée et réduite par le client, sans ses métadonnées), pseudo, accroche, liens ; puis, pour tous les serveurs, le statut et l'absence automatique (15 minutes par défaut). Le statut se change aussi d'un clic sur son avatar, en bas à gauche. « Masquer les photos de profil » (Réglages › Apparence) affiche les initiales partout.
+- **Fiche d'un membre** : clic sur son nom ou son avatar (liste des membres, fil, mention, vocal, accueil) : profil, volume local, et pour un admin les actions (couper, déplacer, expulser, bannir, rôle, pseudo, retirer l'accroche, un lien ou la photo). Un lien demande confirmation avant d'ouvrir le navigateur.
 - **Réponses** : on est prévenu quand quelqu'un répond à un de ses messages ; décocher « Me prévenir quand on répond à mes messages » dans Réglages › Apparence pour ne plus l'être.
 
 ### Systèmes
@@ -186,6 +190,7 @@ SERVER=127.0.0.1:7443
 
 $CLI identity show
 $CLI connect $SERVER --nickname alice
+$CLI profile $SERVER --nickname alice set-nickname alicia
 $CLI redeem-admin-token $SERVER --nickname alice --token <jeton>
 $CLI channels $SERVER --nickname alice list
 $CLI chat $SERVER --nickname alice send 1 "Salut"
@@ -210,7 +215,7 @@ Les deux programmes se connectent comme un client, avec leur propre identité, �
 
 ### MCP
 
-`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration, lister les connectés, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage (refusé sans `allow_deletions`).
+`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage (refusé sans `allow_deletions`).
 
 ```bash
 cargo build --release -p disvoice-mcp
@@ -248,14 +253,15 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
-- Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote) n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
+- Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.
+- L'absence automatique n'a jamais attendu 15 vraies minutes, ni vu un vrai écran verrouillé : seule sa règle est testée. Sous Windows, l'écran mis en veille sans verrouillage ne fait pas passer « Absent » tout de suite. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
-- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, avatars, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
+- Hors périmètre : client web, client Linux, messages privés, webcam, mosaïque de partages, notifications système, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, aperçu des liens, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
 

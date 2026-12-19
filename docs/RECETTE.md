@@ -9,6 +9,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.4](v1.4/recette.md)
 - [V1.5](v1.5/recette.md)
 - [V1.6](v1.6/recette.md)
+- [V1.7](v1.7/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -60,3 +61,12 @@ V1.6, retours du 15/12/2026 (`0.6.0-beta.3`, recette T94 dans [v1.6/recette.md](
 - Le rendu des retours R1 à R11 : bouton « + », visionneuse (image centrée, barre sous la bande du haut), flèche « afficher dans le dossier », bandeau fermé, seuil et quota verrouillé de l'onglet « Stockage », lignes sans débordement, GIF animés, curseur qui clignote, Tab qui sélectionne (T91.1 à T91.10, T92.1 à T92.9, T94.1 à T94.3, T95.1 à T95.9). Les tests de F266, F268 (clic) et F272 ne lisent que le texte source.
 - La mémoire des GIF animés par défaut (T93, non faite) et la consommation du curseur (T95.10), non mesurées.
 - Un vrai dossier `gifs/` et `DISVOICE_TOTAL_QUOTA_MB` sur le serveur livré, sous Docker (T89.1, T90.1 à T90.4).
+
+V1.7, à tester à la main (essais de [v1.7/essais.md](v1.7/essais.md) entre parenthèses ; recette T115 dans [v1.7/recette.md](v1.7/recette.md)) :
+
+- Le rendu de tout le profil : page « Profil », sélecteur de photo du système et aperçu, fiche d'un membre ouverte de partout, menu et pastilles de statut, avatars ronds partout, ligne « Photos de profil » de l'onglet « Stockage » (T109.1, T109.2, T110.1 à T110.6, T111.1 à T111.5, T112.2 à T112.4, T114.2 à T114.11).
+- Le dessin et la mémoire du fil avec avatars, en initiales puis avec photos, dans une vraie fenêtre : non mesurés (T112.1, T114.1, T100.3).
+- L'absence automatique sur un vrai système : durée réelle, écran verrouillé, écran en veille, lecture sans permission, Windows (T99.1 à T99.8, T109.4, T109.5).
+- Les sons : « Profil modifié par un admin » à l'oreille, « Ne pas déranger » sans aucun son d'interface mais avec les voix et les partages (T105.2, T109.3, T115.1).
+- Un lien de profil ouvert dans le vrai navigateur (T111.4) ; `list_users` lu par un vrai modèle (T113.1).
+- Le code Windows de la lecture de l'inactivité, compilé et testé sans matériel par la CI seulement.

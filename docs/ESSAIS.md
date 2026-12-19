@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.6.0-beta.4`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.7.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours).
 
@@ -8,7 +8,7 @@ Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la 
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.6.0-beta.4` ; client et serveur dans la même version, protocole 7) :
+**Binaires** (commit de `main`, version `0.7.0-beta.1` ; client et serveur dans la même version, protocole 8 : un client ou un serveur `0.6` ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -270,6 +270,24 @@ Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0
 | T98.1 à T98.5 | Retour B2, banque vide : GIF déposés qui montrent leur première image (petit, large, transparent, grand) ; grand GIF envoyé ; faux GIF et GIF trop grand en carré gris avec une ligne de journal ; place de la banque. | |
 | T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
 
+## 11 ter. Profil V1.7 (alice et bob)
+
+Rien de la V1.7 n'a été vu à l'écran, entendu, ni lancé sous Windows. Ordre de la séance, préparation (photos PNG, JPEG en portrait, WebP, GIF, image de plus de 2 Mo ; un second serveur) et texte entier de chaque essai : [V1.7](v1.7/essais.md). Les mesures sont dans la section 12.
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T109.6, T110.1 à T110.5 | Premier ajout d'un serveur (formulaire fermé, empreinte gardée) ; onglet « Profil » : ordre des parties en français et en anglais, sélecteur de photo du système, aperçu, photo de téléphone droite, refus (plus de 2 Mo, GIF, pseudo pris, quota), liens collés, absence automatique grisée là où le système ne la donne pas. | |
+| T114.3, T114.10, T109.1 | « Masquer les photos de profil » coché puis décoché ; photo transparente sur fond gris ; menu de statut sur mon avatar. | |
+| T105.3, T105.4, T107.1 à T107.3 | Un membre se renomme : anciens messages, citations, épinglés, bande « Réponse à », mentions (gras, spoiler, pseudo long), copie et modification d'un message suivent sans recharger. | |
+| T109.2, T109.3, T115.1, T106.1 | Pastilles de statut ; « Ne pas déranger » sans aucun son, bandeaux gardés, voix et son d'un partage gardés ; Invisible qui part, réapparaît en vocal, disparaît en sortant. | |
+| T108.1, T114.4, T114.9, T114.2, T100.1, T100.2 | Photos PNG, JPEG, WebP vues par l'autre ; changées et retirées sans relancer ; au lancement et à la reconnexion ; rondes et nettes partout (écran intégré et externe) ; fil de 200 messages défilé. | |
+| T114.6, T114.11, T114.8, T114.7 | Défilement rapide (initiales, jamais de rond vide), menu ouvert qui reste ouvert, serveur retiré, serveur qui répond 503. | |
+| T111.1 à T111.5, T112.2, T112.3, T115.2, T112.4 | Fiche d'un membre : ouverte près du clic depuis chaque endroit, fermeture (clic à côté, Échap, croix), clic droit qui garde le menu, aspect clair et sombre, accroche affichée telle quelle, lien ouvert après l'avertissement, « Modifier mon profil », deux serveurs et « {n} en ligne · {m} membres ». | |
+| T105.1, T105.2, T111.6, T111.7, T108.2, T108.3, T110.6 | Admin : renommage hors ligne et en ligne (ligne, bandeau, son), actions de la fiche (expulser, bannir, rôle, pseudo, accroche, lien, photo), micro hors vocal, photos et autres parties désactivées puis réactivées. | |
+| T99.1 à T99.3, T99.5, T99.6, T99.8, T109.4 | macOS : absent après la durée, écran verrouillé, écran en veille, rien en vocal, aucune permission demandée (client lancé depuis le Finder), `caffeinate -u`. | |
+| T113.1 | MCP dans Claude Code : `list_users` rend les profils, une accroche qui contient une consigne reste une donnée. | |
+| T99.4, T99.7, T109.5, T100.4, T114.5 | Windows : absence automatique (durée, verrouillage, écran éteint sans verrouillage), photos rondes et nettes, mesure du dessin. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
@@ -287,6 +305,8 @@ Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0
 | M6 | En vocal avec deux autres, 5 min : mémoire < 150 Mo. | |
 | M7 | Deux spectateurs : débit sortant du serveur ≈ 2 × un spectateur, sous 8 Mbit/s chacun. | |
 | T70.2 | Fil de 300 messages et sélecteur d'emojis (A à D) : B − A < 30 Mo, C − B < 20 Mo, C < 150 Mo. | |
+| T114.1, T100.3 | Machine libre, fenêtre visible, binaire `--features measure` : `--measure-pictures initials`, puis `photos` ([V1.7](v1.7/essais.md)). p95 entre deux dessins < 16,7 ms ; pic des photos < 20 Mo au-dessus des initiales, retour à moins de 5 Mo ; aucune photo absente. Ferme T100. | |
+| T112.1 | Machine libre : `--measure-pictures witness` (fil avec avatars en initiales) : `p95_ms` < 16,7 ; de 16,7 à 20,0 à valider. | |
 | T22.1 | Windows, `deepfilter_bench.exe` : médiane < 2 ms, p99 < 4 ms, `hosted.abandoned` à `null`, latence ≤ 40 ms ; sinon « Avancée » retirée sous Windows. | |
 
 ## Choix à valider
@@ -298,7 +318,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.4 : 56 choix, [« Choix à valider (V1.4) »](v1.4/essais.md#choix-à-valider-v14).
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
 - V1.6 : 189 choix ouverts (X7 tranché le 18/12/2026 ; X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1, Z1 à Z10), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
-- V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X14), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md) ; à lire avant de lancer l'étape 59 (protocole 8), surtout N1, N2, S1, S4 et L3.
+- V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X14 ; X1 à X3 validés le 18/12/2026, X4 à X14 en attente), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md).
 
 ## Annexe — essais retirés
 

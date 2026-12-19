@@ -4,68 +4,107 @@ Partie V1.7 de [ESSAIS.md](../ESSAIS.md).
 
 ## 12. V1.7
 
-Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T115 les range dans l'ordre d'une séance.
+Rangés par T115 dans l'ordre d'une séance, par montage. Aucun n'est fait. Les numéros sont ceux des tâches ; T115.1 et T115.2 sont ajoutés par la recette ([recette.md](recette.md)).
 
-Essais des prototypes, qu'aucun agent ne peut faire :
+### Préparation
 
-- [ ] **T99.1** — macOS : laisser le Mac 15 minutes sans y toucher, Disvoice en arrière-plan : je passe « Absent » ; toucher la souris : « En ligne ».
-- [ ] **T99.2** — macOS : verrouiller l'écran (Ctrl+⌘+Q) : « Absent » en quelques secondes chez un second client ; déverrouiller : « En ligne ».
-- [ ] **T99.3** — macOS : laisser l'écran se mettre en veille sans verrouillage : « Absent ».
-- [ ] **T99.4** — Windows : les trois mêmes essais (Win+L pour verrouiller).
-- [ ] **T99.5** — Dans un appel vocal, 15 minutes sans toucher à rien, puis écran verrouillé : toujours « En ligne ».
-- [ ] **T99.6** — macOS : la lecture de l'inactivité ne demande aucune permission (aucune boîte du système, rien dans « Surveillance de l'entrée »). Le prototype n'a tourné qu'avec la permission héritée du terminal : à essayer avec le client lancé depuis le Finder.
-- [ ] **T99.7** — Windows : écran éteint par sa mise en veille, sans verrouillage : rien n'est détecté, « Absent » n'arrive qu'après la durée (repli X2).
-- [ ] **T99.8** — macOS : un outil qui envoie des entrées par logiciel (`caffeinate -u`, prise en main à distance) garde « En ligne » : à savoir, pas à corriger.
-- [ ] **T100.1** — Fil de 200 messages avec photos, défilé de bout en bout : fluide, aucun avatar vide ou carré une fois arrêté.
-- [ ] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue.
+Version `0.7.0-beta.1` construite depuis `main` (client, serveur, `disvoice-mcp`). Un serveur avec un compte admin ; deux clients sur deux identités (deux Mac, ou un Mac et le poste Windows) ; un second serveur pour T112.4. Sous la main : une photo PNG transparente, un JPEG pris en portrait par un téléphone, un WebP, un GIF, une image de plus de 2 Mo. Les mesures se font d'abord, machine libre, avant de toucher au reste.
+
+### Mesures, machine libre
+
+Fenêtre visible, sans toucher à rien pendant chaque mesure.
+
+- [ ] **T114.1** — Dessin avec les photos (non mesuré). Machine libre, fenêtre visible, binaire construit avec `--features measure` : `disvoice --measure-pictures initials --measure-out initiales.txt`, puis `disvoice --measure-pictures photos --measure-out photos.txt`, chacun dans un processus neuf. Vérifier d'abord que la fenêtre a bien été dessinée (`window_active`, `front_app`, nombre de dessins). Seuils de T100 : p95 entre deux dessins sous 16,7 ms, pic de `photos` à moins de 20 Mo au-dessus de celui d'`initials`, retour à moins de 5 Mo du témoin, `no_photo_missing = true`. Ferme aussi T100.
+- [ ] **T112.1** — Dessin du fil avec les avatars en initiales (non mesuré). Machine libre, sans rien toucher pendant 30 s : `cargo build -p disvoice-client --release --features measure`, puis `./target/release/disvoice --measure-pictures witness --measure-out /tmp/t112-fil.txt`. La fenêtre (900 × 860) s'ouvre en (40, 40), doit rester visible et se ferme seule. Lire `gaps` (> 0, sinon rien n'a été dessiné) et `p95_ms` : sous 16,7 c'est bon ; de 16,7 à 20,0, à valider ; au-delà, à reprendre.
 - [ ] **T100.3** — Machine libre, fenêtre visible, sur la branche `proto/v1.7` : `proto_avatars --avatars initials --shot temoin.png`, puis `--avatars photos --small 72 --shared --shot photos.png` ; relever le p95 entre deux dessins et la mémoire (pic, retour).
-- [ ] **T100.4** — Windows : T100.1 et T100.2.
-- [ ] **T105.1** — Renommé par un admin pendant que je suis hors ligne : à la reconnexion, une ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » au-dessus du contenu, avec « Fermer » ; une ligne par serveur concerné.
-- [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
-- [ ] **T105.3** — Un membre se renomme : ses anciens messages, les citations, les épinglés et la liste des connectés changent chez moi sans recharger ni scintiller.
-- [ ] **T105.4** — Je commence une réponse à un membre, il se renomme : la bande « Réponse à » suit.
-- [ ] **T106.1** — Deux clients (après T109) : l'un passe Invisible, l'autre le voit partir ; il entre en vocal, il réapparaît « En ligne » ; il sort, il disparaît.
-- [ ] **T107.1** — Un membre mentionné se renomme : la mention affichée change sans recharger, garde sa mise en évidence, ne casse ni l'interligne ni le retour à la ligne (pseudo long, dans du gras, dans un spoiler révélé).
-- [ ] **T107.2** — « Copier le texte » d'un message dont un pseudo a changé : le presse-papiers contient le pseudo actuel.
-- [ ] **T107.3** — Modifier un message dont un pseudo a changé : la saisie montre le pseudo actuel, et le compteur passe au rouge au-delà de 2 000 caractères.
-- [ ] **T108.1** — (après T110) Envoyer une photo PNG, puis JPEG, puis WebP : elle s'affiche chez un autre membre.
-- [ ] **T108.2** — Un admin retire la photo d'un membre connecté : bandeau chez le membre, photo par défaut chez tous.
-- [ ] **T108.3** — Photos désactivées dans la configuration : elles disparaissent chez tous, puis reviennent à la réactivation.
-- [ ] **T109.1** — Menu de statut sur mon avatar du panneau du bas : place, quatre choix avec pastille, coche sur le choix actuel, Échap le ferme.
-- [ ] **T109.2** — Pastilles verte, ambre, rouge dans la liste des membres et la barre du haut ; anneau gris creux pour moi en Invisible.
-- [ ] **T109.3** — « Ne pas déranger » : aucun son (mention comprise), les bandeaux restent.
-- [ ] **T109.4** — Absence automatique sur macOS : délai réel écoulé, verrouillage, écran en veille ; retour « En ligne » au premier geste.
-- [ ] **T109.5** — Absence automatique sous Windows : délai écoulé et verrouillage.
+
+### Un client : premier lancement et page de profil
+
 - [ ] **T109.6** — Premier ajout d'un serveur : le formulaire se ferme, et l'empreinte est toujours connue après avoir quitté le client aussitôt.
 - [ ] **T110.1** — Onglet « Profil » : ordre des parties (serveur, photo, pseudo, accroche, liens, statut, absence automatique, identité), en français et en anglais ; « Aucun serveur connecté » quand aucun ne l'est.
 - [ ] **T110.2** — Photo : sélecteur du système (PNG, JPEG, WebP), « Préparation de la photo… », aperçu recadré et rond, « Enregistrer », « Annuler », « Retirer ma photo » ; une photo de téléphone prise en portrait s'affiche droite.
 - [ ] **T110.3** — Refus affichés : fichier de plus de 2 Mo, GIF, pseudo déjà pris, quota atteint ; « Enregistrer » grisé avec « Une photo est déjà en cours d'envoi. ».
 - [ ] **T110.4** — Liens : coller l'adresse d'un profil, la ligne montre le site, l'identifiant et l'adresse ; sixième lien et doublon refusés.
 - [ ] **T110.5** — Absence automatique et son délai ; grisés avec « Indisponible sur ce système. » là où le système ne donne pas l'inactivité.
-- [ ] **T110.6** — Un admin désactive une partie pendant que l'onglet est ouvert : elle disparaît, puis revient à la réactivation. « Lecture du profil… », puis l'erreur et « Réessayer » serveur coupé.
+- [ ] **T114.3** — « Masquer les photos de profil » coché : initiales partout ; décoché : les photos reviennent sans relancer. Coché, choisir une photo : pas d'aperçu, la ligne « masquées sur cet appareil » est là, l'enregistrement fonctionne.
+- [ ] **T114.10** — Une photo PNG transparente apparaît sur fond gris, en clair et en sombre.
+- [ ] **T109.1** — Menu de statut sur mon avatar du panneau du bas : place, quatre choix avec pastille, coche sur le choix actuel, Échap le ferme.
+
+### Deux clients : pseudo et mentions
+
+- [ ] **T105.3** — Un membre se renomme : ses anciens messages, les citations, les épinglés et la liste des connectés changent chez moi sans recharger ni scintiller.
+- [ ] **T105.4** — Je commence une réponse à un membre, il se renomme : la bande « Réponse à » suit.
+- [ ] **T107.1** — Un membre mentionné se renomme : la mention affichée change sans recharger, garde sa mise en évidence, ne casse ni l'interligne ni le retour à la ligne (pseudo long, dans du gras, dans un spoiler révélé).
+- [ ] **T107.2** — « Copier le texte » d'un message dont un pseudo a changé : le presse-papiers contient le pseudo actuel.
+- [ ] **T107.3** — Modifier un message dont un pseudo a changé : la saisie montre le pseudo actuel, et le compteur passe au rouge au-delà de 2 000 caractères.
+
+### Deux clients : statut et Invisible
+
+- [ ] **T109.2** — Pastilles verte, ambre, rouge dans la liste des membres et la barre du haut ; anneau gris creux pour moi en Invisible.
+- [ ] **T109.3** — « Ne pas déranger » : aucun son (mention comprise), les bandeaux restent.
+- [ ] **T115.1** — « Ne pas déranger » pendant un appel vocal avec un partage regardé : les voix et le son du partage restent entendus, seuls les sons d'interface se taisent (F291).
+- [ ] **T106.1** — Deux clients (après T109) : l'un passe Invisible, l'autre le voit partir ; il entre en vocal, il réapparaît « En ligne » ; il sort, il disparaît.
+
+### Deux clients : photos
+
+- [ ] **T108.1** — (après T110) Envoyer une photo PNG, puis JPEG, puis WebP : elle s'affiche chez un autre membre.
+- [ ] **T114.4** — Une photo changée chez l'un apparaît chez l'autre sans relancer ; une photo retirée par un admin disparaît partout, y compris pour un membre hors ligne.
+- [ ] **T114.9** — Lancer le client alors qu'un membre a déjà une photo : elle s'affiche ; après une reconnexion aussi, sans clignotement.
+- [ ] **T114.2** — Avatars ronds et nets partout (fil, membres, fiche, barre du haut, appel), sur l'écran intégré et un écran externe.
+- [ ] **T100.1** — Fil de 200 messages avec photos, défilé de bout en bout : fluide, aucun avatar vide ou carré une fois arrêté.
+- [ ] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue.
+- [ ] **T114.6** — Défilement rapide dans un long fil avec beaucoup d'auteurs : initiales pendant le décodage, jamais de rond vide ; l'auteur d'une ligne visible arrive avant la colonne.
+- [ ] **T114.11** — Un menu ouvert reste ouvert quand quelqu'un poste ou qu'on fait défiler le fil.
+- [ ] **T114.8** — Retirer un serveur : ses photos disparaissent.
+- [ ] **T114.7** — Serveur qui répond 503 à une photo : elle arrive environ 30 s plus tard.
+
+### Fiche d'un membre
+
 - [ ] **T111.1** — La fiche s'ouvre contre le clic depuis la liste des membres, les participants d'un canal, la vue d'appel et le partage ; près de chaque bord et coin ; petite fenêtre (défilement).
 - [ ] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche.
-- [ ] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement.
-- [ ] **T111.4** — « Ouvrir » ouvre le navigateur du système à la bonne adresse ; « Annuler » n'ouvre rien.
-- [ ] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ».
-- [ ] **T111.6** — Admin, depuis la fiche : expulser et bannir (confirmation), promouvoir, rétrograder, changer le pseudo, retirer l'accroche, un lien, la photo ; la cible lit chaque bandeau et entend le son.
-- [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
-- [ ] **T112.1** — Dessin du fil avec les avatars en initiales (non mesuré). Machine libre, sans rien toucher pendant 30 s : `cargo build -p disvoice-client --release --features measure`, puis `./target/release/disvoice --measure-pictures witness --measure-out /tmp/t112-fil.txt`. La fenêtre (900 × 860) s'ouvre en (40, 40), doit rester visible et se ferme seule. Lire `gaps` (> 0, sinon rien n'a été dessiné) et `p95_ms` : sous 16,7 c'est bon ; de 16,7 à 20,0, à valider ; au-delà, à reprendre.
 - [ ] **T112.2** — Clic gauche sur l'avatar ou le pseudo d'un auteur (fil, épinglés, résultats), sur une mention, sur un pseudo de « qui a réagi » (l'infobulle disparaît), sur un avatar de l'accueil : la fiche s'ouvre près du clic. Clic droit aux mêmes endroits : menu du message, pas de fiche. Clic sur l'auteur d'un épinglé ou d'un résultat : pas de saut au message. Alignement de l'avatar, avec et sans citation.
 - [ ] **T112.3** — Fiche ouverte, clic droit sur une mention puis clic gauche sur la même : la fiche se ferme, rien d'autre ; un second clic ouvre l'autre fiche.
+- [ ] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement.
+- [ ] **T115.2** — Une accroche qui contient `**gras**`, `@pseudo` d'un membre et une adresse `https://…` s'affiche telle quelle dans la fiche : ni gras, ni mention, ni lien cliquable (F293).
+- [ ] **T111.4** — « Ouvrir » ouvre le navigateur du système à la bonne adresse ; « Annuler » n'ouvre rien.
+- [ ] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ».
 - [ ] **T112.4** — Deux serveurs : depuis l'accueil, ma fiche sur le second, « Modifier mon profil » arrive sur le profil de ce serveur. « {n} en ligne · {m} membres » sous le nom du serveur et sur sa carte.
+
+### Admin
+
+Un client admin, l'autre membre.
+
+- [ ] **T105.2** — Renommé par un admin pendant que je suis connecté : bandeau « Un admin a changé votre pseudo en {pseudo}. » et un son à trois notes, distinct des autres ; muet quand « Sons d'interface » est décoché.
+- [ ] **T105.1** — Renommé par un admin pendant que je suis hors ligne : à la reconnexion, une ligne « Votre pseudo sur {serveur} est maintenant {pseudo}. » au-dessus du contenu, avec « Fermer » ; une ligne par serveur concerné.
+- [ ] **T111.6** — Admin, depuis la fiche : expulser et bannir (confirmation), promouvoir, rétrograder, changer le pseudo, retirer l'accroche, un lien, la photo ; la cible lit chaque bandeau et entend le son.
+- [ ] **T111.7** — Couper puis rétablir le micro d'un membre connecté hors vocal ; « Expulser » absent pour un membre hors ligne ; fiche gardée ouverte quand le membre se déconnecte.
+- [ ] **T108.2** — Un admin retire la photo d'un membre connecté : bandeau chez le membre, photo par défaut chez tous.
+- [ ] **T108.3** — Photos désactivées dans la configuration : elles disparaissent chez tous, puis reviennent à la réactivation.
+- [ ] **T110.6** — Un admin désactive une partie pendant que l'onglet est ouvert : elle disparaît, puis revient à la réactivation. « Lecture du profil… », puis l'erreur et « Réessayer » serveur coupé.
+
+### Absence automatique sous macOS
+
+Longues attentes : à faire en fin de séance.
+
+- [ ] **T99.6** — macOS : la lecture de l'inactivité ne demande aucune permission (aucune boîte du système, rien dans « Surveillance de l'entrée »). Le prototype n'a tourné qu'avec la permission héritée du terminal : à essayer avec le client lancé depuis le Finder.
+- [ ] **T99.1** — macOS : laisser le Mac 15 minutes sans y toucher, Disvoice en arrière-plan : je passe « Absent » ; toucher la souris : « En ligne ».
+- [ ] **T99.2** — macOS : verrouiller l'écran (Ctrl+⌘+Q) : « Absent » en quelques secondes chez un second client ; déverrouiller : « En ligne ».
+- [ ] **T99.3** — macOS : laisser l'écran se mettre en veille sans verrouillage : « Absent ».
+- [ ] **T99.5** — Dans un appel vocal, 15 minutes sans toucher à rien, puis écran verrouillé : toujours « En ligne ».
+- [ ] **T99.8** — macOS : un outil qui envoie des entrées par logiciel (`caffeinate -u`, prise en main à distance) garde « En ligne » : à savoir, pas à corriger.
+- [ ] **T109.4** — Absence automatique sur macOS : délai réel écoulé, verrouillage, écran en veille ; retour « En ligne » au premier geste.
+
+### MCP
+
 - [ ] **T113.1** — MCP dans Claude Code : `list_users` rend les profils, et le modèle les traite comme des données (essayer une accroche qui contient une consigne).
-- [ ] **T114.1** — Dessin avec les photos (non mesuré). Machine libre, fenêtre visible, binaire construit avec `--features measure` : `disvoice --measure-pictures initials --measure-out initiales.txt`, puis `disvoice --measure-pictures photos --measure-out photos.txt`, chacun dans un processus neuf. Vérifier d'abord que la fenêtre a bien été dessinée (`window_active`, `front_app`, nombre de dessins). Seuils de T100 : p95 entre deux dessins sous 16,7 ms, pic de `photos` à moins de 20 Mo au-dessus de celui d'`initials`, retour à moins de 5 Mo du témoin, `no_photo_missing = true`. Ferme aussi T100.
-- [ ] **T114.2** — Avatars ronds et nets partout (fil, membres, fiche, barre du haut, appel), sur l'écran intégré et un écran externe.
-- [ ] **T114.3** — « Masquer les photos de profil » coché : initiales partout ; décoché : les photos reviennent sans relancer. Coché, choisir une photo : pas d'aperçu, la ligne « masquées sur cet appareil » est là, l'enregistrement fonctionne.
-- [ ] **T114.4** — Une photo changée chez l'un apparaît chez l'autre sans relancer ; une photo retirée par un admin disparaît partout, y compris pour un membre hors ligne.
+
+### Windows
+
+- [ ] **T99.4** — Windows : les trois mêmes essais (Win+L pour verrouiller).
+- [ ] **T99.7** — Windows : écran éteint par sa mise en veille, sans verrouillage : rien n'est détecté, « Absent » n'arrive qu'après la durée (repli X2).
+- [ ] **T109.5** — Absence automatique sous Windows : délai écoulé et verrouillage.
+- [ ] **T100.4** — Windows : T100.1 et T100.2.
 - [ ] **T114.5** — Windows : refaire T114.1 et T114.2.
-- [ ] **T114.6** — Défilement rapide dans un long fil avec beaucoup d'auteurs : initiales pendant le décodage, jamais de rond vide ; l'auteur d'une ligne visible arrive avant la colonne.
-- [ ] **T114.7** — Serveur qui répond 503 à une photo : elle arrive environ 30 s plus tard.
-- [ ] **T114.8** — Retirer un serveur : ses photos disparaissent.
-- [ ] **T114.9** — Lancer le client alors qu'un membre a déjà une photo : elle s'affiche ; après une reconnexion aussi, sans clignotement.
-- [ ] **T114.10** — Une photo PNG transparente apparaît sur fond gris, en clair et en sombre.
-- [ ] **T114.11** — Un menu ouvert reste ouvert quand quelqu'un poste ou qu'on fait défiler le fil.
 
 ## Choix à valider (V1.7)
 
