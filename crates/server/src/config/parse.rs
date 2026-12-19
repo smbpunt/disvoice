@@ -175,6 +175,7 @@ fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), Pars
 
 /// Content of the document, field by field.
 fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
+    let (direct, direct_keep) = direct_messages(root)?;
     let settings = ServerSettings {
         name: root.required(word::NAME, convert::<ServerName>)?,
         max_users: root.required(word::MAX_USERS, |item| {
@@ -187,7 +188,8 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         storage: storage(root)?,
         gif_library: gif_library(root)?,
         profile: profile(root)?,
-        direct: direct_messages(root)?,
+        direct,
+        direct_keep,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -280,16 +282,18 @@ fn switch(fields: &Fields, key: &'static str) -> Result<FeatureState, ParseError
 }
 
 /// `[direct_messages]` section, optional: direct messages and groups
-/// enabled when absent (F367).
-fn direct_messages(root: &Fields) -> Result<DirectFeatures, ParseError> {
+/// enabled and kept forever when absent (F367).
+fn direct_messages(root: &Fields) -> Result<(DirectFeatures, Retention), ParseError> {
     let Some(table) = root.optional_table(word::DIRECT_MESSAGES)? else {
-        return Ok(DirectFeatures::default());
+        return Ok((DirectFeatures::default(), Retention::Forever));
     };
     let fields = Fields::new(root.text(), table, word::DIRECT_MESSAGES_KEYS)?;
-    Ok(DirectFeatures {
+    let features = DirectFeatures {
         messages: switch(&fields, word::ENABLED)?,
         groups: switch(&fields, word::GROUPS)?,
-    })
+    };
+    let keep = fields.optional(word::KEEP, convert::<Retention>)?;
+    Ok((features, keep.unwrap_or_default()))
 }
 
 /// `[[bans]]` block; without `expires`, the ban is permanent.

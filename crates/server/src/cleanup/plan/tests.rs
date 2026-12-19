@@ -200,3 +200,33 @@ fn files_and_messages_kept_for_different_delays() {
         None
     );
 }
+
+/// F368, F370: the purge of the direct messages of N days (and the
+/// retention built from `keep`) removes the messages older than N days
+/// with their files, pinned spared, read among the conversations only.
+#[test]
+fn what_leaves_the_conversations_for_a_given_duration() {
+    let target = direct_retention(Retention::Days7).unwrap();
+    assert_eq!(
+        target,
+        CleanupTarget::DirectMessagesOlderThan {
+            days: Days::new(7).unwrap()
+        }
+    );
+    assert_eq!(
+        reach(target, NOW),
+        Reach::Conversations(Timestamp(NOW.0 - 7 * DAY_MS))
+    );
+    let messages = [
+        message(1, 5, 8 * DAY_MS, &[(1, 10), (2, 5)]),
+        message(2, 6, 7 * DAY_MS + HOUR, &[]),
+        message(3, 5, 6 * DAY_MS, &[(3, 7)]),
+        pinned(message(4, 6, 30 * DAY_MS, &[(4, 100)])),
+        without_text(message(5, 5, 7 * DAY_MS - HOUR, &[(5, 1)])),
+    ];
+    let selection = plan(target, NOW, &messages);
+    assert_eq!(ids(&selection), (vec![1, 2], Vec::new()));
+    assert_eq!(selection.count, count(2, 2, 15));
+    assert_eq!(direct_retention(Retention::Forever), None);
+    assert_eq!(batch_size(target), Some(RETENTION_BATCH));
+}

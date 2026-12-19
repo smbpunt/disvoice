@@ -98,6 +98,10 @@ impl MessageCounts for NoMessages {
     fn retention_cut(&self, _channel: ChannelId) -> disvoice_protocol::CleanupCount {
         disvoice_protocol::CleanupCount::default()
     }
+
+    fn direct_cut(&self) -> disvoice_protocol::CleanupCount {
+        disvoice_protocol::CleanupCount::default()
+    }
 }
 
 impl Mirror {

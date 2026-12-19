@@ -2,7 +2,7 @@
 //! `channels.place`, migration 0017), the seats of the participants of a
 //! conversation and its activity.
 
-use disvoice_protocol::{ChannelId, Timestamp, UserId};
+use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
 use rusqlite::{OptionalExtension, Row, params};
 
 use super::layout::{audience_from_sql, history_from_sql};
@@ -48,7 +48,8 @@ impl ChannelLookup for SqliteStore {
                     history: history_from_sql(&history)?,
                     place: Place::Layout,
                 })),
-                "direct" | "group" => Ok(ChatPlace::Conversation),
+                "direct" => Ok(ChatPlace::Conversation(ConversationKind::Direct)),
+                "group" => Ok(ChatPlace::Conversation(ConversationKind::Group)),
                 other => Err(StoreError::Corrupt(format!("unknown place {other}"))),
             })
             .transpose()

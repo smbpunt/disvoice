@@ -51,6 +51,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             gif_library: stored.gif_library,
             profile: stored.profile_features,
             direct: stored.direct,
+            direct_keep: stored.direct_keep,
         },
         network: network.clone(),
         admins: store.admin_keys()?,
@@ -101,11 +102,13 @@ fn channel_entry(channel: &ChannelInfo) -> ChannelEntry {
 }
 
 /// Number of messages per channel, and what each retention changed by the
-/// target removes at once, read once from the database.
+/// target removes at once, that of the direct messages included (F368),
+/// read once from the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ChannelCounts {
     messages: HashMap<ChannelId, u64>,
     cuts: HashMap<ChannelId, CleanupCount>,
+    direct: CleanupCount,
 }
 
 impl ChannelCounts {
@@ -126,7 +129,18 @@ impl ChannelCounts {
             cuts.insert(id, crate::cleanup::preview(store, retention, now)?.count);
         }
         let messages = store.message_counts()?.into_iter().collect();
-        Ok(Self { messages, cuts })
+        let (before, after) = (current.settings(), target.settings());
+        let direct = match crate::cleanup::direct_retention(after.direct_keep) {
+            Some(purge) if before.direct_keep != after.direct_keep => {
+                crate::cleanup::preview(store, purge, now)?.count
+            }
+            Some(_) | None => CleanupCount::default(),
+        };
+        Ok(Self {
+            messages,
+            cuts,
+            direct,
+        })
     }
 }
 
@@ -158,6 +172,10 @@ impl MessageCounts for ChannelCounts {
 
     fn retention_cut(&self, channel: ChannelId) -> CleanupCount {
         self.cuts.get(&channel).copied().unwrap_or_default()
+    }
+
+    fn direct_cut(&self) -> CleanupCount {
+        self.direct
     }
 }
 
@@ -216,6 +234,7 @@ mod tests {
         let counts = ChannelCounts {
             messages: HashMap::from([(id, 3)]),
             cuts: HashMap::new(),
+            direct: CleanupCount::default(),
         };
         assert_eq!(counts.message_count(id), 3);
         assert_eq!(counts.message_count(ChannelId::new(5).unwrap()), 0);

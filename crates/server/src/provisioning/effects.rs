@@ -6,16 +6,46 @@
 
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
-    DisconnectReason, ErrorCode, GifLibraryState, ProfileEvent, ProfileFeatures, PublicKey,
-    ServerMessage, StorageLimits, UserId,
+    Bitrate, DisconnectReason, ErrorCode, GifLibraryState, ProfileEvent, ProfileFeatures,
+    PublicKey, Role, ServerMessage, ServerName, StorageLimits, UserId, VideoBitrate,
 };
 
-use super::apply::Effects;
 use crate::auth::login::UserLookup;
 use crate::config::BanEntry;
 use crate::hub::{LayoutRevision, Scope};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
+
+/// What an application changed and that the sessions must learn.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Effects {
+    /// Layout before and after, if it changed.
+    pub(crate) layout: Option<Applied>,
+    /// New server name.
+    pub(crate) server_name: Option<ServerName>,
+    /// New maximum number of users.
+    pub(crate) max_users: Option<crate::config::MaxUsers>,
+    /// New default bitrate.
+    pub(crate) default_bitrate: Option<Bitrate>,
+    /// New bitrate ceiling of a screen share (F125).
+    pub(crate) share_max_bitrate: Option<VideoBitrate>,
+    /// New maximum size of a file and quotas (F259).
+    pub(crate) storage_limits: Option<StorageLimits>,
+    /// New state of the GIF library (F252).
+    pub(crate) gif_library: Option<GifLibraryState>,
+    /// New parts of the profile enabled (F312).
+    pub(crate) profile_features: Option<ProfileFeatures>,
+    /// Direct messages and groups newly enabled or disabled (F367).
+    pub(crate) direct_features: Option<DirectFeatures>,
+    /// New retention of the direct messages (F368): applied right away.
+    pub(crate) direct_keep: Option<disvoice_protocol::Retention>,
+    /// Keys entered into or left from the admins, and their new role.
+    pub(crate) roles: Vec<(PublicKey, Role)>,
+    /// Bans set or extended.
+    pub(crate) bans: Vec<BanEntry>,
+    /// Bans lifted.
+    pub(crate) unbans: Vec<PublicKey>,
+}
 
 /// Broadcasts the effects of an application. `revision` numbers the new
 /// layout, taken in the database thread right after the write.
@@ -34,6 +64,7 @@ pub(crate) async fn publish(
         gif_library,
         profile_features,
         direct_features,
+        direct_keep,
         roles,
         bans,
         unbans,
@@ -61,13 +92,22 @@ pub(crate) async fn publish(
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
     }
+    if direct_keep.is_some() {
+        context.retention.request();
+    }
+    change_roles(context, roles).await?;
+    disconnect_banned(context, bans).await?;
+    reopen_unbanned(context, unbans).await
+}
+
+/// Keys entered into or left from the admins get their new role.
+async fn change_roles(context: &Context, roles: Vec<(PublicKey, Role)>) -> Result<(), ErrorCode> {
     for (key, role) in roles {
         if let Some(user) = user_of(context, key).await? {
             crate::view::change_role(context, user, role).await?;
         }
     }
-    disconnect_banned(context, bans).await?;
-    reopen_unbanned(context, unbans).await
+    Ok(())
 }
 
 /// The conversations of the identities whose ban was lifted open again

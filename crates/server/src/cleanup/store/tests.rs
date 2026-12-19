@@ -47,7 +47,6 @@ fn run<S: Store>(
     let job = Job {
         target,
         now: NOW,
-        watchers: &[],
         batch,
     };
     clean(store, &job, backups)
@@ -194,8 +193,9 @@ fn files_of_a_channel_and_of_a_message<S: Store>(store: S) {
         !f.exists(bare),
         "a message without text loses its last file"
     );
-    let reset = BTreeMap::from([(channel_id, Notice::Reset)]);
+    let reset = BTreeMap::from([(channel_id, Notice::Reset(bare))]);
     assert_eq!(removed.notices, reset, "several messages: a reset");
+    assert_eq!(removed.emptied, BTreeSet::from([channel_id]));
     // One file of a message without text that keeps another.
     let file_id = f.files_of(other)[0];
     let removed = plan_then_clean(&mut f, CleanupTarget::File { file_id }, backups.path());
@@ -332,7 +332,8 @@ fn retention_by_pages<S: Store>(store: S) {
     assert_eq!(removed.count, count(4, 4, 20));
     assert!(old.iter().all(|message| !f.exists(*message)));
     assert!(f.exists(young));
-    let reset = BTreeMap::from([(f.channels[0], Notice::Reset)]);
+    let newest = *old.last().unwrap();
+    let reset = BTreeMap::from([(f.channels[0], Notice::Reset(newest))]);
     assert_eq!(removed.notices, reset);
 }
 
@@ -342,44 +343,28 @@ fn retention_by_pages_on_both_stores() {
     retention_by_pages(SqliteStore::open_in_memory().unwrap());
 }
 
-/// The readers whose unread counts change are named; the others, and the
-/// channels they do not read, are not.
-fn unread_counts_that_change<S: Store>(store: S) {
+/// The channels where messages left are named, for their readers to get
+/// their unread counts again; a channel only stripped of its files is not.
+fn channels_whose_unread_counts_change<S: Store>(store: S) {
     let backups = tempfile::tempdir().unwrap();
     let mut f = fixture(store);
-    let key = PublicKey::from_bytes([2; 32]);
-    let nickname = Nickname::new("bob").unwrap();
-    let bob = f
-        .store
-        .create_user(&key, &nickname, Timestamp(0))
-        .unwrap()
-        .id;
     f.post(0, 0, true, &[]);
-    f.post(1, 0, true, &[]);
-    let watcher = |user, channels: Vec<ChannelId>| Watcher {
-        user,
-        floor: HistoryFloor::new(0),
-        channels,
+    f.post(1, 0, true, &[7]);
+    let target = CleanupTarget::ChannelMessages {
+        channel_id: f.channels[0],
     };
-    let watchers = [
-        watcher(bob, vec![f.channels[0]]),
-        watcher(f.author, f.channels.to_vec()),
-        watcher(bob, vec![f.channels[1]]),
-    ];
-    let job = Job {
-        target: CleanupTarget::ChannelMessages {
-            channel_id: f.channels[0],
-        },
-        now: NOW,
-        watchers: &watchers,
-        batch: None,
+    let removed = run(&mut f.store, target, None, backups.path()).unwrap();
+    assert_eq!(removed.emptied, BTreeSet::from([f.channels[0]]));
+    let target = CleanupTarget::ChannelFiles {
+        channel_id: f.channels[1],
     };
-    let removed = clean(&mut f.store, &job, backups.path()).unwrap();
-    assert_eq!(removed.refreshed, [bob], "only the reader of the channel");
+    let removed = run(&mut f.store, target, None, backups.path()).unwrap();
+    assert_eq!(removed.count.messages, 0);
+    assert!(removed.emptied.is_empty(), "files only: nothing to count");
 }
 
 #[test]
-fn unread_counts_that_change_on_both_stores() {
-    unread_counts_that_change(MemoryStore::default());
-    unread_counts_that_change(SqliteStore::open_in_memory().unwrap());
+fn channels_whose_unread_counts_change_on_both_stores() {
+    channels_whose_unread_counts_change(MemoryStore::default());
+    channels_whose_unread_counts_change(SqliteStore::open_in_memory().unwrap());
 }

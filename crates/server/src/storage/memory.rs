@@ -212,6 +212,7 @@ impl BootstrapStore for MemoryStore {
             gif_library: disvoice_protocol::GifLibraryState::Enabled,
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             direct: crate::server_info::DirectFeatures::default(),
+            direct_keep: disvoice_protocol::Retention::Forever,
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

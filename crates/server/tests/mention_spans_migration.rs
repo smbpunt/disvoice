@@ -23,7 +23,8 @@ use rusqlite::{Connection, params};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Takes a database back to version 13.
-const DOWNGRADE: &str = "DROP TABLE blocks;
+const DOWNGRADE: &str = "ALTER TABLE settings DROP COLUMN direct_keep;
+     DROP TABLE blocks;
      ALTER TABLE users DROP COLUMN direct_policy;
      ALTER TABLE settings DROP COLUMN direct_messages;
      ALTER TABLE settings DROP COLUMN direct_groups;
@@ -47,7 +48,8 @@ const DOWNGRADE: &str = "DROP TABLE blocks;
 
 /// Brings the database back to version 13 (before the mention spans, the
 /// profile parts of migration 0015, the pictures of migration 0016, the
-/// conversations of migration 0017 and the blocks of migration 0018) and
+/// conversations of migration 0017, the blocks of migration 0018 and
+/// the retention of the direct messages of migration 0019) and
 /// writes messages and their kept mentions without going through the
 /// server, like a V1.6 database in use. `messages`: (text, mentioned
 /// users).

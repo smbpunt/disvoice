@@ -206,11 +206,18 @@ pub(crate) fn apply_profile(table: &mut Table, features: ProfileFeatures, style:
 }
 
 /// `[direct_messages]` section (F367).
-pub(crate) fn direct_table(features: DirectFeatures, style: Style) -> Table {
+pub(crate) fn direct_table(features: DirectFeatures, keep: Retention, style: Style) -> Table {
     let mut table = Table::new();
     header_decor(&mut table, comments::DIRECT_MESSAGES, style);
     apply_direct(&mut table, features, style);
+    apply_direct_keep(&mut table, keep, style);
     table
+}
+
+/// `keep` of `[direct_messages]`, always written (F368).
+pub(crate) fn apply_direct_keep(table: &mut Table, keep: Retention, style: Style) {
+    let value = retention_value(keep);
+    set_field(table, word::KEEP, value, comments::DIRECT_KEEP, style);
 }
 
 /// Writes both switches, always: `true` when enabled.

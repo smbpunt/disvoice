@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use disvoice_protocol::{
-    ChannelId, ChannelStorage, LARGEST_FILES, MAX_STORAGE_CHANNELS, StoredFile, UserId,
+    ChannelId, ChannelStorage, DirectStorage, LARGEST_FILES, MAX_STORAGE_CHANNELS, StoredFile,
+    UserId,
 };
 
 use super::MemoryStore;
@@ -67,6 +68,8 @@ impl CleanupReader for MemoryStore {
             Reach::File(file) => all
                 .filter(|c| c.files.iter().any(|(id, _)| *id == file))
                 .collect(),
+            // No conversation in memory: they are tested on SQLite.
+            Reach::Conversations(_) => Vec::new(),
         };
         Ok(chosen
             .into_iter()
@@ -116,6 +119,14 @@ impl UsageReader for MemoryStore {
     }
 }
 
+/// The storage of the direct messages in memory, which has no conversation.
+const NO_CONVERSATION: DirectStorage = DirectStorage {
+    conversations: 0,
+    messages: 0,
+    files: 0,
+    bytes: 0,
+};
+
 impl StorageReader for MemoryStore {
     fn storage_usage(&self) -> Result<StorageUsage, StoreError> {
         let files = self.channel_files();
@@ -158,6 +169,7 @@ impl StorageReader for MemoryStore {
             files_bytes: self.stored_bytes()?,
             gif_library_bytes: self.library_bytes(),
             avatars_bytes: self.avatars_bytes(),
+            direct: NO_CONVERSATION,
             channels,
             largest,
         })

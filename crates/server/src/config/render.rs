@@ -8,9 +8,9 @@ use super::document::{ConfigDocument, SUPPORTED_VERSION};
 use super::vocabulary as word;
 
 pub(crate) use blocks::{
-    Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_direct, apply_gif_library,
-    apply_network, apply_profile, apply_storage, ban_table, category_table, channel_table,
-    direct_table, prepend_id, profile_table, set_field, storage_table,
+    Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_direct, apply_direct_keep,
+    apply_gif_library, apply_network, apply_profile, apply_storage, ban_table, category_table,
+    channel_table, direct_table, prepend_id, profile_table, set_field, storage_table,
 };
 
 mod blocks;
@@ -40,7 +40,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     root.insert(word::STORAGE, Item::Table(storage));
     let profile = profile_table(document.settings().profile, style);
     root.insert(word::PROFILE, Item::Table(profile));
-    let direct = direct_table(document.settings().direct, style);
+    let settings = document.settings();
+    let direct = direct_table(settings.direct, settings.direct_keep, style);
     root.insert(word::DIRECT_MESSAGES, Item::Table(direct));
     let bans = document.bans().iter().map(|ban| ban_table(ban, style));
     insert_tables(root, word::BANS, bans);

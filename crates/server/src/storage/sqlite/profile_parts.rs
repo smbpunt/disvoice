@@ -155,6 +155,14 @@ impl crate::direct::DirectFeaturesWriter for SqliteStore {
         )?;
         Ok(())
     }
+
+    fn set_direct_keep(&mut self, keep: disvoice_protocol::Retention) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET direct_keep = ?1 WHERE id = 1",
+            [super::layout::retention_to_sql(keep)],
+        )?;
+        Ok(())
+    }
 }
 
 impl ProfileFeaturesWriter for SqliteStore {

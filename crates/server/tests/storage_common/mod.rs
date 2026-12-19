@@ -11,7 +11,7 @@ use std::time::Duration;
 use disvoice_protocol::{
     ApplyCleanup, ChannelId, ChatMessage, CleanupAction, CleanupCount, CleanupTarget,
     ClientMessage, DeletionPolicy, ErrorCode, FileRequest, MaxFileSize, MessageId, QuotaBytes,
-    Retention, ServerMessage, StorageLimits, StorageReport, Timestamp,
+    Retention, ServerMessage, StorageLimits, StorageReport, Timestamp, UserId,
 };
 use disvoice_server::{Config, ManualClock, RunningServer, ServerOptions, start};
 
@@ -216,4 +216,26 @@ pub async fn messages_until(admin: &mut Session, channel: ChannelId, count: u64)
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("channel {channel} never reached {count} messages");
+}
+
+/// Writes `count` messages of `author` into `place`, sent at the start of
+/// the test clock, straight into the database, server stopped.
+pub fn seed_messages(data: &Path, place: ChannelId, author: UserId, count: usize) {
+    let mut connection = rusqlite::Connection::open(data.join("disvoice.sqlite")).unwrap();
+    let transaction = connection.transaction().unwrap();
+    for index in 0..count {
+        transaction
+            .execute(
+                "INSERT INTO messages (channel_id, author_id, body, created_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![
+                    i64::try_from(place.get()).unwrap(),
+                    i64::try_from(author.get()).unwrap(),
+                    format!("m{index}"),
+                    START.0,
+                ],
+            )
+            .unwrap();
+    }
+    transaction.commit().unwrap();
 }

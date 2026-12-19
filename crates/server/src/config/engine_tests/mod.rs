@@ -142,12 +142,13 @@ pub(super) fn assert_fully_commented(text: &str) {
     }
 }
 
-/// Number of messages per channel, and what a retention removes, in
-/// memory.
+/// Number of messages per channel, what a retention removes, and what
+/// the retention of the direct messages removes, in memory.
 #[derive(Default)]
 pub(super) struct Counts(
     pub(super) HashMap<ChannelId, u64>,
     pub(super) HashMap<ChannelId, CleanupCount>,
+    pub(super) CleanupCount,
 );
 
 impl MessageCounts for Counts {
@@ -157,6 +158,10 @@ impl MessageCounts for Counts {
 
     fn retention_cut(&self, channel: ChannelId) -> CleanupCount {
         self.1.get(&channel).copied().unwrap_or_default()
+    }
+
+    fn direct_cut(&self) -> CleanupCount {
+        self.2
     }
 }
 

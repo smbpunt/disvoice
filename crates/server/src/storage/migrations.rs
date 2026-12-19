@@ -53,6 +53,7 @@ const MIGRATIONS: &[Migration] = &[
     script(include_str!("../../migrations/0016_avatars.sql")),
     script(include_str!("../../migrations/0017_conversations.sql")),
     script(include_str!("../../migrations/0018_blocks.sql")),
+    script(include_str!("../../migrations/0019_direct_keep.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.

@@ -2,9 +2,9 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState, FileLimits,
-    GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, ServerFeatures, ServerName,
-    ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount, VideoBitrate,
-    VoiceState,
+    GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, Retention, ServerFeatures,
+    ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount,
+    VideoBitrate, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -34,6 +34,9 @@ pub(crate) struct ServerSettings {
     /// Direct messages and groups enabled, section `[direct_messages]`
     /// (F340, F367).
     pub(crate) direct: DirectFeatures,
+    /// How long the direct messages are kept, `keep` of section
+    /// `[direct_messages]` (F367, F368).
+    pub(crate) direct_keep: Retention,
 }
 
 /// Direct messages and groups switched on or off by the server (F340,
@@ -98,6 +101,8 @@ pub(crate) struct ServerView {
     /// Unread counts of the conversations of the session, already bounded
     /// and read for them (F324).
     pub(crate) conversation_unread: Vec<UnreadCount>,
+    /// Members the session wrote to the most in direct messages (F373).
+    pub(crate) direct_peers: DirectPeers,
     /// Current storage alert, before filtering by role (F260).
     pub(crate) alert: StorageAlert,
     /// Identities that connected at least once (F314).
@@ -151,10 +156,10 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
-        // Provisional (T119): filled by T128 and T126.
+        // Provisional (T119): filled by T128.
         photo: None,
         features: view.settings.direct.server_features(),
-        direct_peers: DirectPeers::default(),
+        direct_peers: view.direct_peers,
     }
 }
 
@@ -201,6 +206,7 @@ mod tests {
                 gif_library: GifLibraryState::Enabled,
                 profile_features: ProfileFeatures::default(),
                 direct: DirectFeatures::default(),
+                direct_keep: Retention::Forever,
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -236,6 +242,7 @@ mod tests {
                 })
                 .to_vec(),
             conversation_unread: Vec::new(),
+            direct_peers: DirectPeers::default(),
             alert: StorageAlert::None,
             member_count: MemberCount::new(1).unwrap(),
         }

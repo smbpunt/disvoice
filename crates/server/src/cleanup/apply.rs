@@ -1,17 +1,20 @@
 //! A cleanup or a retention pass, from the database to the sessions: the
 //! database first, the disk after (`files::collect`), then the broadcasts
-//! (F256, F258). One message touched in a channel gives `message_edited`
-//! or `message_deleted`; several give one `history_reset`. The unread
-//! counts that change are sent again by `view_refreshed`. Once the database
-//! changed, each broadcast is tried and a failure only logged: what left is
-//! always reported.
+//! (F256, F258, F368, F370). A retention or a purge of the direct messages
+//! runs one page per call to the database, with a pause between two. One
+//! message touched in a channel gives `message_edited` or
+//! `message_deleted`; several give one `history_reset`. At the end, every
+//! session that reads a channel where messages left gets its unread
+//! counts again by `view_refreshed`. Once the database changed, each
+//! broadcast is tried and a failure only logged: what left is always
+//! reported.
 
-use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use disvoice_protocol::{ChannelId, CleanupCount, CleanupTarget, ErrorCode, ServerMessage};
 
-use super::plan::batch_size;
-use super::store::{self, CleanError, Job, Notice, Removed, Watcher};
+use super::plan::{BATCH_PAUSE, batch_size};
+use super::store::{self, CleanError, Job, Notice, Progress, Removed};
 use crate::chat::{self, About};
 use crate::hub::ChatEvent;
 use crate::net::{Context, internal};
@@ -51,44 +54,85 @@ pub(crate) async fn run(
     context: &Context,
     target: CleanupTarget,
 ) -> Result<CleanupCount, ErrorCode> {
-    let watchers = watchers(context).await?;
-    let now = context.clock.now();
+    let job = Job {
+        target,
+        now: context.clock.now(),
+        batch: batch_size(target),
+    };
     let backup_dir = context.data_dir.join(BACKUP_DIR);
-    let removed = context
-        .database
-        .call(move |db| {
-            let job = Job {
-                target,
-                now,
-                watchers: &watchers,
-                batch: batch_size(target),
-            };
-            store::clean(db, &job, &backup_dir)
-        })
-        .await
-        .map_err(internal)??;
+    let removed = match job.batch {
+        None => context
+            .database
+            .call(move |db| store::clean(db, &job, &backup_dir))
+            .await
+            .map_err(internal)??,
+        Some(_) => by_pages(context, job, backup_dir).await?,
+    };
     spread(context, &removed).await;
     Ok(removed.count)
 }
 
-/// Online users and the channels whose chat they read.
-async fn watchers(context: &Context) -> Result<Vec<Watcher>, ErrorCode> {
+/// Runs `job` one page per call to the database, with a pause between two,
+/// so that the sessions are served during a long pass (T117). A failure
+/// after a committed page stops there: what left is still spread.
+async fn by_pages(context: &Context, job: Job, backup_dir: PathBuf) -> Result<Removed, ErrorCode> {
+    let first = job.clone();
+    context
+        .database
+        .call(move |db| store::begin(db, &first, &backup_dir))
+        .await
+        .map_err(internal)??;
+    let mut progress = Progress::new(&job);
+    loop {
+        let (page, job) = (progress.page(), job.clone());
+        let done = match context
+            .database
+            .call(move |db| store::step(db, &job, page))
+            .await
+        {
+            Ok(done) => done,
+            Err(error) if progress.started() => {
+                tracing::warn!("cleanup stopped midway: {error}");
+                break;
+            }
+            Err(error) => return Err(internal(error)),
+        };
+        if !progress.absorb(done).map_err(internal)? {
+            break;
+        }
+        tokio::time::sleep(BATCH_PAUSE).await;
+    }
+    Ok(progress.finish())
+}
+
+/// Sends `view_refreshed` to every online user who reads a channel of the
+/// layout in `emptied`, read now: whoever connected during the pass is
+/// included. A conversation is no channel of the layout: nobody is
+/// refreshed for it (the client reloads the conversation).
+async fn refresh_readers(context: &Context, removed: &Removed) -> Result<(), ErrorCode> {
+    if removed.emptied.is_empty() {
+        return Ok(());
+    }
     let layout = context.database.call(|db| db.layout()).await;
     let layout = layout.map_err(internal)?.map_err(internal)?;
+    let emptied: Vec<_> = layout
+        .channels
+        .iter()
+        .filter(|c| removed.emptied.contains(&c.id))
+        .collect();
     let sessions = context.hub.sessions().await.map_err(internal)?;
-    let watcher = |session: &crate::hub::OnlineSession| {
+    for session in sessions {
         let viewer = session.viewer();
-        let readable = layout
-            .channels
-            .iter()
-            .filter(|c| rights::can_read_chat(viewer, ChannelPolicy::of(c)));
-        Watcher {
-            user: session.user.user_id,
-            floor: viewer.history_floor,
-            channels: readable.map(|c| c.id).collect(),
+        let reads = |c: &&_| rights::can_read_chat(viewer, ChannelPolicy::of(c));
+        if !emptied.iter().any(reads) {
+            continue;
         }
-    };
-    Ok(sessions.iter().map(watcher).collect())
+        let user = session.user.user_id;
+        if let Err(error) = crate::view::refresh(context, user).await {
+            tracing::warn!("unread counts of user {user} not sent again: {error:?}");
+        }
+    }
+    Ok(())
 }
 
 /// Erases the freed contents, broadcasts the changes, then sends the unread
@@ -99,14 +143,12 @@ async fn spread(context: &Context, removed: &Removed) {
     }
     for (channel, notice) in &removed.notices {
         if let Err(error) = announce(context, *channel, notice).await {
-            tracing::warn!("cleanup of channel {channel} not announced: {error:?}");
+            // The place is not named: it may be a conversation (F330).
+            tracing::warn!("cleanup not announced to a place: {error:?}");
         }
     }
-    let users: BTreeSet<_> = removed.refreshed.iter().collect();
-    for user in users {
-        if let Err(error) = crate::view::refresh(context, *user).await {
-            tracing::warn!("unread counts of user {user} not sent again: {error:?}");
-        }
+    if let Err(error) = refresh_readers(context, removed).await {
+        tracing::warn!("unread counts not sent again after a cleanup: {error:?}");
     }
 }
 
@@ -123,11 +165,11 @@ async fn announce(context: &Context, channel: ChannelId, notice: &Notice) -> Res
             };
             chat::broadcast(context, channel, About::Message(*id), message).await
         }
-        Notice::Reset => {
+        Notice::Reset(newest) => {
             let message = ServerMessage::HistoryReset {
                 channel_id: channel,
             };
-            chat::broadcast(context, channel, About::Place, message).await
+            chat::broadcast(context, channel, About::Through(*newest), message).await
         }
     }
 }

@@ -139,8 +139,9 @@ async fn server_photo_upload_answers_invalid_state() {
     server.shutdown().await;
 }
 
-/// The cleanup of the direct messages answers `invalid_state` to an admin
-/// and `forbidden` to a member; `storage` counts nothing for them.
+/// The cleanup of the direct messages is served to an admin (T126) and
+/// answers `forbidden` to a member; on a new server, `storage` counts
+/// nothing for them and no picture of the server.
 #[tokio::test]
 async fn direct_messages_cleanup_and_storage() {
     let data = tempfile::tempdir().unwrap();
@@ -151,14 +152,9 @@ async fn direct_messages_cleanup_and_storage() {
     let days = Days::new(30).unwrap();
     let target = CleanupTarget::DirectMessagesOlderThan { days };
     let action = CleanupAction::DirectMessagesOlderThan { days };
-    assert_eq!(
-        storage_common::plan(&mut root, target).await,
-        Err(ErrorCode::InvalidState)
-    );
-    assert_eq!(
-        storage_common::apply(&mut root, action).await,
-        Err(ErrorCode::InvalidState)
-    );
+    let nothing = disvoice_protocol::CleanupCount::default();
+    assert_eq!(storage_common::plan(&mut root, target).await, Ok(nothing));
+    assert_eq!(storage_common::apply(&mut root, action).await, Ok(nothing));
     assert_eq!(
         storage_common::plan(&mut alice, target).await,
         Err(ErrorCode::Forbidden)

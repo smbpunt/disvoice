@@ -2,7 +2,7 @@
 //! designated by a `ChannelId`. What a requester may do there is decided by
 //! `rights`, from what the storage says of the place and of their seat.
 
-use disvoice_protocol::{ChannelId, ChatMessage, MessageId, Timestamp, UserId};
+use disvoice_protocol::{ChannelId, ChatMessage, ConversationKind, MessageId, Timestamp, UserId};
 
 use super::store::{ChatError, MessageReader, Requester};
 use crate::rights::direct::{DirectRefusal, Seat, Standing, Use};
@@ -14,8 +14,9 @@ use crate::storage::StoreError;
 pub(crate) enum ChatPlace {
     /// Channel of the layout, with its policy.
     Channel(ChannelPolicy),
-    /// Conversation: only its participants reach it (`rights::direct`).
-    Conversation,
+    /// Conversation of this kind: only its participants reach it
+    /// (`rights::direct`).
+    Conversation(ConversationKind),
 }
 
 /// Places of chat and the seats of their participants.
@@ -63,7 +64,7 @@ pub(crate) fn policy_for<S: ChannelLookup>(
     Ok(match store.chat_place(channel)? {
         None => None,
         Some(ChatPlace::Channel(policy)) => Some(policy),
-        Some(ChatPlace::Conversation) => rights::direct::policy(store.seat(channel, user)?),
+        Some(ChatPlace::Conversation(_)) => rights::direct::policy(store.seat(channel, user)?),
     })
 }
 

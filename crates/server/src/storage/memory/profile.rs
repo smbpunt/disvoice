@@ -85,6 +85,11 @@ impl crate::direct::DirectFeaturesWriter for MemoryStore {
         self.settings_mut()?.direct = features;
         Ok(())
     }
+
+    fn set_direct_keep(&mut self, keep: disvoice_protocol::Retention) -> Result<(), StoreError> {
+        self.settings_mut()?.direct_keep = keep;
+        Ok(())
+    }
 }
 
 impl ProfileFeaturesWriter for MemoryStore {

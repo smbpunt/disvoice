@@ -106,6 +106,10 @@ pub(crate) const DIRECT_ENABLED: &str =
     "Messages privés, groupes compris : true (activés) ou false.";
 pub(crate) const DIRECT_GROUPS: &str =
     "Groupes de messages privés (3 à 10 membres) : true (activés) ou false.";
+pub(crate) const DIRECT_KEEP: &str = "Durée de garde des messages privés, la même pour toutes les conversations :\n\
+     « forever » (toujours) ou 7, 30, 90 ou 365 jours. Les messages plus vieux\n\
+     sont supprimés avec leurs fichiers, sauf les épinglés, même quand les\n\
+     messages privés sont désactivés.";
 
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";

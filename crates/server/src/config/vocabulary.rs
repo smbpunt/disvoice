@@ -33,6 +33,7 @@ pub(crate) const TAGLINES: &str = "taglines";
 
 pub(crate) const ENABLED: &str = "enabled";
 pub(crate) const GROUPS: &str = "groups";
+pub(crate) const KEEP: &str = "keep";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -89,7 +90,7 @@ pub(crate) const STORAGE_KEYS: &[&str] = &[
 /// Fields allowed in `[profile]` (F312).
 pub(crate) const PROFILE_KEYS: &[&str] = &[PHOTOS, LINKS, TAGLINES];
 /// Fields allowed in `[direct_messages]` (F367).
-pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS];
+pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS, KEEP];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.

@@ -73,6 +73,7 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetGifLibrary { .. }
             | Change::SetProfileFeatures { .. }
             | Change::SetDirectFeatures { .. }
+            | Change::SetDirectKeep { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)

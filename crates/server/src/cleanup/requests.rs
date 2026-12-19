@@ -32,7 +32,6 @@ pub(crate) async fn plan_cleanup(
     target: CleanupTarget,
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageStorage)?;
-    served(target)?;
     let count = apply::preview(context, target).await?;
     let report = CleanupReport {
         request_id,
@@ -61,7 +60,6 @@ pub(crate) async fn apply_cleanup(
         DeletionPolicy::Allow => {}
     }
     let target = CleanupTarget::from(request.target);
-    served(target)?;
     let count = apply::run(context, target).await?;
     let report = CleanupReport {
         request_id,
@@ -74,16 +72,6 @@ pub(crate) async fn apply_cleanup(
         .send_to(caller.user_id, message)
         .await
         .map_err(internal)
-}
-
-/// Provisional (T119): the cleanup of the direct messages comes with T126;
-/// until then it answers `invalid_state`, after the right.
-fn served(target: CleanupTarget) -> Result<(), ErrorCode> {
-    if matches!(target, CleanupTarget::DirectMessagesOlderThan { .. }) {
-        Err(ErrorCode::InvalidState)
-    } else {
-        Ok(())
-    }
 }
 
 /// `set_storage_limits`: stores, broadcasts `file_limits_changed` to

@@ -1,10 +1,11 @@
 //! Conversations (F315 to F340): direct messages between two members and
 //! groups, opened, created, managed, left, hidden and listed; "typing" and
-//! read receipts; blocking, the refusal of the direct messages, the member
-//! search, a banned member, the switches of the server. Their chat goes
-//! through `chat`, with the `ChannelId` of the conversation. The rights are
-//! decided by `rights::direct`, who receives what by `rules`; the storage
-//! types are in `store`. Nothing of a conversation (text, file name, name,
+//! read receipts; the members most written to (`direct_peers`); blocking,
+//! the refusal of the direct messages, the member search, a banned member,
+//! the switches of the server. Their chat goes through `chat`, with the
+//! `ChannelId` of the conversation. The rights are decided by
+//! `rights::direct`, who receives what by `rules`; the storage types are in
+//! `store`. Nothing of a conversation (text, file name, name,
 //! participants) is ever written to the log, nor who blocked whom.
 
 mod activity;
@@ -15,6 +16,7 @@ mod groups;
 mod list;
 mod members;
 mod open;
+mod peers;
 mod reach;
 mod rules;
 mod search;
@@ -31,6 +33,7 @@ pub(crate) use bans::{banned, unbanned};
 pub(crate) use blocking::welcome_parts;
 pub(crate) use features::{DirectFeaturesWriter, publish_features};
 pub(crate) use list::{announce_opened, unread_for};
+pub(crate) use peers::peers_for;
 pub(crate) use reach::availability;
 pub(crate) use rules::{Candidate, Pair, readers};
 pub(crate) use store::{ConversationRow, Head, MemberRow};

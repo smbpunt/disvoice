@@ -5,8 +5,16 @@
 //!
 //! The age of a file is that of its message; a message is older than N days
 //! when more than N days passed since it was sent. A pinned message and its
-//! files are spared by the retention, not by the cleanups of an admin. A
-//! message without text that loses its last file leaves with it.
+//! files are spared by the retention and by the purge of the direct
+//! messages, not by the other cleanups of an admin. A message without text
+//! that loses its last file leaves with it.
+//!
+//! The retention of the direct messages (F368) and their purge (F370) are
+//! one target, `DirectMessagesOlderThan`: the retention builds it from
+//! `keep` ([`direct_retention`]). Which messages are in a conversation is
+//! said by [`reach`] alone, as for the files of the channels.
+
+use std::time::Duration;
 
 use disvoice_protocol::{
     ChannelId, CleanupCount, CleanupTarget, Days, FileId, MessageId, Retention, Timestamp,
@@ -45,6 +53,8 @@ pub(crate) enum Reach {
     FilesBefore(Timestamp),
     /// The message of this file.
     File(FileId),
+    /// The messages of every conversation, sent before this instant.
+    Conversations(Timestamp),
 }
 
 /// Window over the messages of a reach, in the order of their ids: a
@@ -117,8 +127,9 @@ pub(crate) fn reach(target: CleanupTarget, now: Timestamp) -> Reach {
             Reach::FilesBefore(cutoff(now, cleanup_days(days)))
         }
         CleanupTarget::File { file_id } => Reach::File(file_id),
-        // Provisional (T119): refused before planning until T126.
-        CleanupTarget::DirectMessagesOlderThan { .. } => Reach::Nothing,
+        CleanupTarget::DirectMessagesOlderThan { days } => {
+            Reach::Conversations(cutoff(now, cleanup_days(days)))
+        }
         CleanupTarget::Retention {
             channel_id,
             keep_files,
@@ -148,22 +159,35 @@ pub(crate) fn backs_up(target: CleanupTarget) -> bool {
     }
 }
 
-/// Messages read per transaction by a retention: a long channel does not
-/// hold the database.
-pub(crate) const RETENTION_BATCH: usize = 1000;
+/// Messages read per transaction by a retention or a purge of the direct
+/// messages: a long pass does not hold the database (measure (c) of T117).
+pub(crate) const RETENTION_BATCH: usize = 100;
 
-/// Messages read per transaction for `target`; `None`: all in one. Only the
-/// retention works by pages; emptying a channel stays one transaction,
-/// after its backup.
+/// Pause between two transactions of a pass by pages, for the requests of
+/// the sessions to go in between (measure (c) of T117).
+pub(crate) const BATCH_PAUSE: Duration = Duration::from_millis(5);
+
+/// Messages read per transaction for `target`; `None`: all in one. The
+/// retention and the purge of the direct messages work by pages; emptying
+/// a channel stays one transaction, after its backup.
 pub(crate) fn batch_size(target: CleanupTarget) -> Option<usize> {
     match target {
-        CleanupTarget::Retention { .. } => Some(RETENTION_BATCH),
+        CleanupTarget::Retention { .. } | CleanupTarget::DirectMessagesOlderThan { .. } => {
+            Some(RETENTION_BATCH)
+        }
         CleanupTarget::ChannelMessages { .. }
         | CleanupTarget::ChannelFiles { .. }
         | CleanupTarget::FilesOlderThan { .. }
-        | CleanupTarget::File { .. }
-        | CleanupTarget::DirectMessagesOlderThan { .. } => None,
+        | CleanupTarget::File { .. } => None,
     }
+}
+
+/// Target of the retention of the direct messages kept `keep` (F368): the
+/// purge of the messages older than that; `None`: kept forever.
+pub(crate) fn direct_retention(keep: Retention) -> Option<CleanupTarget> {
+    let days = retention_days(keep)?;
+    let days = Days::new(u64::try_from(days).ok()?).ok()?;
+    Some(CleanupTarget::DirectMessagesOlderThan { days })
 }
 
 /// What happens to one message.
@@ -188,6 +212,11 @@ fn fate(target: CleanupTarget, now: Timestamp, message: &Candidate) -> Fate {
         CleanupTarget::File { file_id } => {
             let own = message.files.iter().filter(|(id, _)| *id == file_id);
             own.map(|(id, _)| *id).collect()
+        }
+        CleanupTarget::DirectMessagesOlderThan { days }
+            if !message.pinned && older(Some(cutoff(now, cleanup_days(days)))) =>
+        {
+            return Fate::Deleted;
         }
         CleanupTarget::Retention {
             channel_id,

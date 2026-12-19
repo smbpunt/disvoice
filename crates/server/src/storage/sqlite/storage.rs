@@ -2,8 +2,8 @@
 //! view of the storage (F255 to F259).
 
 use disvoice_protocol::{
-    ChannelStorage, FileName, FileSize, LARGEST_FILES, MAX_STORAGE_CHANNELS, Nickname, StoredFile,
-    Timestamp, UserId,
+    ChannelStorage, DirectStorage, FileName, FileSize, LARGEST_FILES, MAX_STORAGE_CHANNELS,
+    Nickname, StoredFile, Timestamp, UserId,
 };
 use rusqlite::{OptionalExtension, Row, named_params};
 
@@ -12,12 +12,17 @@ use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, Stora
 use crate::files::UsageReader;
 use crate::storage::StoreError;
 
+/// Reach of the old messages of the conversations.
+const CONVERSATIONS_BEFORE: &str =
+    "m.channel_id IN (SELECT id FROM channels WHERE place <> 'layout')
+     AND m.created_at < :before";
+
 fn bytes(value: i64) -> Result<u64, StoreError> {
     decode(u64::try_from(value))
 }
 
-/// Messages chosen by a reach condition (`{reach}`), within a page, with
-/// their pin and text, one row per file (or one row without file).
+/// Messages `m` chosen by a reach (`{reach}`, a condition), within a page,
+/// with their pin and text, one row per file (or one row without file).
 fn candidates_sql(reach: &str) -> String {
     format!(
         "WITH chosen AS (
@@ -111,6 +116,12 @@ impl CleanupReader for SqliteStore {
                 "m.id = (SELECT message_id FROM attachments WHERE id = :file)",
                 named_params! { ":file": id_to_sql(file)?, ":after": after, ":size": size },
             )?,
+            // The reach chosen by T117 (c): the old messages of every
+            // conversation, page after page, through `messages_by_channel_date`.
+            Reach::Conversations(before) => self.candidate_rows(
+                CONVERSATIONS_BEFORE,
+                named_params! { ":before": before.0, ":after": after, ":size": size },
+            )?,
         };
         group(rows)
     }
@@ -176,6 +187,30 @@ impl SqliteStore {
             |row| row.get(0),
         )?;
         bytes(sum)
+    }
+
+    /// Conversations, their messages, their files and the size of these
+    /// files, all conversations together (F369).
+    fn direct_storage(&self) -> Result<DirectStorage, StoreError> {
+        let (conversations, messages, files, size): (i64, i64, i64, i64) =
+            self.connection.query_row(
+                "SELECT (SELECT COUNT(*) FROM conversations),
+                        (SELECT COUNT(*) FROM messages m
+                         JOIN channels c ON c.id = m.channel_id AND c.place <> 'layout'),
+                        COUNT(a.id), COALESCE(SUM(a.size), 0)
+                 FROM attachments a
+                 JOIN messages m ON m.id = a.message_id
+                 JOIN channels c ON c.id = m.channel_id AND c.place <> 'layout'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )?;
+        let number = |value: i64| decode(u64::try_from(value));
+        Ok(DirectStorage {
+            conversations: number(conversations)?,
+            messages: number(messages)?,
+            files: number(files)?,
+            bytes: bytes(size)?,
+        })
     }
 
     fn heaviest_channels(&self) -> Result<Vec<ChannelStorage>, StoreError> {
@@ -254,8 +289,12 @@ impl StorageReader for SqliteStore {
             files_bytes: self.stored_bytes()?,
             gif_library_bytes: self.library_bytes()?,
             avatars_bytes: self.avatars_bytes()?,
+            direct: self.direct_storage()?,
             channels: self.heaviest_channels()?,
             largest: self.largest_files()?,
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

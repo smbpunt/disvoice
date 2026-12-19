@@ -5,6 +5,7 @@
 mod access;
 mod blocks;
 mod groups;
+mod peers;
 mod read;
 mod receipts;
 

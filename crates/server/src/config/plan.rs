@@ -19,15 +19,21 @@ pub(crate) trait MessageCounts {
     /// right away when it differs from the current one (F258); nothing for
     /// an unknown channel.
     fn retention_cut(&self, channel: ChannelId) -> CleanupCount;
+    /// What the retention of the direct messages in the target document
+    /// removes right away when it differs from the current one (F368).
+    fn direct_cut(&self) -> CleanupCount;
 }
 
 /// Does `change` lose data: a deleted channel or category, or a retention
-/// that removes messages or files right away (F258)?
+/// that removes messages or files right away (F258, F367)?
 fn loses_data(change: &Change, counts: &dyn MessageCounts) -> bool {
     if let Change::UpdateChannel { id, from, to, .. } = change
         && (from.keep_files, from.keep_messages) != (to.keep_files, to.keep_messages)
     {
         return counts.retention_cut(*id) != CleanupCount::default();
+    }
+    if let Change::SetDirectKeep { .. } = change {
+        return counts.direct_cut() != CleanupCount::default();
     }
     change.is_deletion()
 }

@@ -6,12 +6,12 @@ use crate::direct::DirectFeaturesWriter;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, PublicKey, Role,
-    ServerName, StorageLimits, Timestamp, UserId, VideoBitrate,
+    CategoryId, CategoryInfo, ChannelId, ChannelInfo, Position, Role, Timestamp, UserId,
 };
 
+use super::effects::Effects;
 use crate::administration::{LimitsWriter, SettingsWriter};
-use crate::config::{BanEntry, Change, ChannelEntry, ConfigDocument, MaxUsers, Parent, Plan};
+use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan};
 use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::profile::ProfileFeaturesWriter;
@@ -63,35 +63,6 @@ pub(crate) struct Stamp {
     pub(crate) now: Timestamp,
     /// Author of the bans.
     pub(crate) author: Option<UserId>,
-}
-
-/// What an application changed and that the sessions must learn.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Effects {
-    /// Layout before and after, if it changed.
-    pub(crate) layout: Option<Applied>,
-    /// New server name.
-    pub(crate) server_name: Option<ServerName>,
-    /// New maximum number of users.
-    pub(crate) max_users: Option<MaxUsers>,
-    /// New default bitrate.
-    pub(crate) default_bitrate: Option<Bitrate>,
-    /// New bitrate ceiling of a screen share (F125).
-    pub(crate) share_max_bitrate: Option<VideoBitrate>,
-    /// New maximum size of a file and quotas (F259).
-    pub(crate) storage_limits: Option<StorageLimits>,
-    /// New state of the GIF library (F252).
-    pub(crate) gif_library: Option<disvoice_protocol::GifLibraryState>,
-    /// New parts of the profile enabled (F312).
-    pub(crate) profile_features: Option<disvoice_protocol::ProfileFeatures>,
-    /// Direct messages and groups newly enabled or disabled (F367).
-    pub(crate) direct_features: Option<crate::server_info::DirectFeatures>,
-    /// Keys entered into or left from the admins, and their new role.
-    pub(crate) roles: Vec<(PublicKey, Role)>,
-    /// Bans set or extended.
-    pub(crate) bans: Vec<BanEntry>,
-    /// Bans lifted.
-    pub(crate) unbans: Vec<PublicKey>,
 }
 
 /// Failure of an application; the caller's transaction is cancelled.
@@ -176,6 +147,10 @@ fn execute<S: ConfigWriter>(
             store.set_direct_features(*to)?;
             effects.direct_features = Some(*to);
         }
+        Change::SetDirectKeep { to, .. } => {
+            store.set_direct_keep(*to)?;
+            effects.direct_keep = Some(*to);
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -233,6 +208,7 @@ fn execute_setting<S: ConfigWriter>(
         }
         Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
+        | Change::SetDirectKeep { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
@@ -288,6 +264,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
+        | Change::SetDirectKeep { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

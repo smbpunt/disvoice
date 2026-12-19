@@ -123,7 +123,7 @@ pub(super) fn retention_to_sql(retention: Retention) -> &'static str {
     }
 }
 
-fn retention_from_sql(text: &str) -> Result<Retention, StoreError> {
+pub(super) fn retention_from_sql(text: &str) -> Result<Retention, StoreError> {
     match text {
         "forever" => Ok(Retention::Forever),
         "days_7" => Ok(Retention::Days7),

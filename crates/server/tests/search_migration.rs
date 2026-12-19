@@ -20,7 +20,8 @@ use search_common::{SERVER, bodies, first_page};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Takes a database back to version 7.
-const DOWNGRADE: &str = "DROP TABLE blocks;
+const DOWNGRADE: &str = "ALTER TABLE settings DROP COLUMN direct_keep;
+     DROP TABLE blocks;
      ALTER TABLE users DROP COLUMN direct_policy;
      ALTER TABLE settings DROP COLUMN direct_messages;
      ALTER TABLE settings DROP COLUMN direct_groups;
@@ -63,7 +64,8 @@ const DOWNGRADE: &str = "DROP TABLE blocks;
 /// library of migration 0011, the alert threshold of migration 0012, the
 /// author index of migration 0013, the mention spans of migration 0014,
 /// the profile parts of migration 0015, the pictures of migration 0016,
-/// the conversations of migration 0017 and the blocks of migration 0018)
+/// the conversations of migration 0017, the blocks of migration 0018 and
+/// the retention of the direct messages of migration 0019)
 /// and writes into it
 /// messages without going through the server, like a V1.5 database in
 /// use before T64.

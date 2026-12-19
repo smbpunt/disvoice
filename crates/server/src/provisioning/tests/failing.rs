@@ -151,6 +151,11 @@ impl<S: crate::direct::DirectFeaturesWriter> crate::direct::DirectFeaturesWriter
         self.spend()?;
         self.inner.set_direct_features(features)
     }
+
+    fn set_direct_keep(&mut self, keep: disvoice_protocol::Retention) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_direct_keep(keep)
+    }
 }
 
 impl<S: crate::profile::ProfileFeaturesWriter> crate::profile::ProfileFeaturesWriter

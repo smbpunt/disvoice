@@ -2,7 +2,8 @@
 //! event reaches a third member or an admin who take no part, whatever
 //! happens there; its messages are unknown to the requests of a channel;
 //! the cleanup of old files leaves its files; a conversation that takes the
-//! identifier of a deleted channel reaches none of its old readers.
+//! identifier of a deleted channel reaches none of its old readers, nor
+//! does its purge.
 
 mod common;
 mod direct_common;
@@ -174,24 +175,20 @@ fn mentions_place(message: &ServerMessage, place: ChannelId) -> bool {
     text.contains(&format!("\"channel_id\":{place}"))
 }
 
-/// F330: a conversation that takes the identifier of a deleted channel
-/// reaches none of the readers of that channel.
-#[tokio::test]
-async fn a_conversation_on_a_reused_channel_id_reaches_no_old_reader() {
-    let data = tempfile::tempdir().unwrap();
-    let admin = Client::new();
-    let (server, _clock) = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
-    let address = server.local_addr();
-    let mut root = Session::open(address, &admin, "root").await;
-    let mut alice = Session::open(address, &Client::new(), "alice").await;
-    let mut bob = Session::open(address, &Client::new(), "bob").await;
-    let mut carol = Session::open(address, &Client::new(), "carol").await;
+/// Creates then deletes a channel, seen by `carol`, and opens a direct
+/// message between `alice` and `bob`, which takes its identifier.
+async fn reused_place(
+    root: &mut Session,
+    alice: &mut Session,
+    bob: &Session,
+    carol: &mut Session,
+) -> ChannelId {
     let create = ClientMessage::CreateChannel {
         category_id: None,
         name: ChannelName::new("éphémère").unwrap(),
         channel_type: ChannelType::Text,
     };
-    assert_eq!(ask(&mut root, create).await, Ok(()));
+    assert_eq!(ask(root, create).await, Ok(()));
     let created = carol
         .wait_for(|m| matches!(m, ServerMessage::LayoutChanged { .. }))
         .await;
@@ -204,13 +201,67 @@ async fn a_conversation_on_a_reused_channel_id_reaches_no_old_reader() {
         .unwrap()
         .id;
     let delete = ClientMessage::DeleteChannel { channel_id: old };
-    assert_eq!(ask(&mut root, delete).await, Ok(()));
-    let place = direct_with(&mut alice, bob.user_id).await;
+    assert_eq!(ask(root, delete).await, Ok(()));
+    let place = direct_with(alice, bob.user_id).await;
     assert_eq!(place, old, "the identifier is taken again");
+    place
+}
+
+/// F330: a conversation that takes the identifier of a deleted channel
+/// reaches none of the readers of that channel.
+#[tokio::test]
+async fn a_conversation_on_a_reused_channel_id_reaches_no_old_reader() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let (server, _clock) = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    let mut alice = Session::open(address, &Client::new(), "alice").await;
+    let mut bob = Session::open(address, &Client::new(), "bob").await;
+    let mut carol = Session::open(address, &Client::new(), "carol").await;
+    let place = reused_place(&mut root, &mut alice, &bob, &mut carol).await;
     whole_life(&mut alice, &mut bob, place).await;
     for reader in [&mut carol, &mut root] {
         let seen = received(reader).await;
         assert!(chat_events(&seen).is_empty(), "{seen:?}");
+    }
+    server.shutdown().await;
+}
+
+/// F330, F370: the purge of the direct messages of a conversation that
+/// took the identifier of a deleted channel reaches neither the old reader
+/// of that channel nor the admin who runs it: bob, participant, learns
+/// it; both receive a message of the channel alice sends after.
+#[tokio::test]
+async fn a_purge_on_a_reused_channel_id_reaches_no_old_reader() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let (server, clock) = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    let mut alice = Session::open(address, &Client::new(), "alice").await;
+    let mut bob = Session::open(address, &Client::new(), "bob").await;
+    let mut carol = Session::open(address, &Client::new(), "carol").await;
+    let place = reused_place(&mut root, &mut alice, &bob, &mut carol).await;
+    for text in ["un", "deux"] {
+        alice.send(place, Some(text), &[]).await.unwrap();
+    }
+    received(&mut carol).await;
+    received(&mut root).await;
+    clock.advance_seconds(10 * DAY);
+    let days = Days::new(7).unwrap();
+    let purge = CleanupAction::DirectMessagesOlderThan { days };
+    assert_eq!(apply(&mut root, purge).await.unwrap().messages, 2);
+    let reset = |m: &ServerMessage| matches!(m, ServerMessage::HistoryReset { channel_id } if *channel_id == place);
+    bob.wait_for(reset).await;
+    let general = root.channel("général");
+    let witness = alice.send(general, Some("témoin"), &[]).await.unwrap();
+    for reader in [&mut carol, &mut root] {
+        let seen = received(reader).await;
+        let witnessed = |m: &&ServerMessage| matches!(m, ServerMessage::MessageCreated { message } if message.id == witness.id);
+        assert!(seen.iter().any(|m| witnessed(&m)), "{seen:?}");
+        let leaks: Vec<_> = seen.iter().filter(|m| mentions_place(m, place)).collect();
+        assert!(leaks.is_empty(), "{leaks:?}");
     }
     server.shutdown().await;
 }

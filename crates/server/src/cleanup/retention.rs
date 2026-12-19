@@ -1,5 +1,7 @@
-//! Retention (F258): at startup, every hour and right after a setting
-//! change, each channel loses the messages and files older than it keeps.
+//! Retention (F258, F368): at startup, every hour and right after a setting
+//! change, each channel loses the messages and files older than it keeps,
+//! and the conversations the messages older than `keep` of
+//! `[direct_messages]`.
 //! What leaves is decided by `plan::plan` with a `retention` target; a
 //! pinned message and its files are spared. One log line per pass that
 //! removes something.
@@ -19,7 +21,8 @@ use tokio::time::{Instant, Interval, MissedTickBehavior};
 use super::apply;
 use super::plan::{self, Reach};
 use crate::net::Context;
-use crate::server_info::LayoutStore;
+use crate::server_info::{LayoutStore, SettingsStore};
+use crate::storage::StoreError;
 
 /// Asks the retention task for a pass.
 #[derive(Debug, Clone)]
@@ -110,18 +113,21 @@ fn target_of(channel: &ChannelInfo) -> CleanupTarget {
     }
 }
 
-/// Applies the retention of `channels`; returns what left. A channel that
-/// keeps everything is not read: `plan::reach` says so.
-async fn retain(context: &Context, channels: &[ChannelInfo]) -> CleanupCount {
+/// Applies `targets`, each read only if it may remove something (`plan::
+/// reach`); returns what left.
+async fn retain(context: &Context, targets: Vec<CleanupTarget>) -> CleanupCount {
     let mut total = CleanupCount::default();
     let now = context.clock.now();
-    let targets = channels.iter().map(target_of);
-    for target in targets.filter(|target| plan::reach(*target, now) != Reach::Nothing) {
+    for target in targets
+        .into_iter()
+        .filter(|t| plan::reach(*t, now) != Reach::Nothing)
+    {
         match apply::run(context, target).await {
             Ok(count) => plan::add(&mut total, count),
             // Channel deleted meanwhile.
             Err(ErrorCode::NotFound) => {}
-            Err(error) => tracing::warn!("retention not applied to {target:?}: {error:?}"),
+            // The target of a conversation is never logged (F330).
+            Err(error) => tracing::warn!("retention not fully applied: {error:?}"),
         }
     }
     if total != CleanupCount::default() {
@@ -135,12 +141,19 @@ async fn retain(context: &Context, channels: &[ChannelInfo]) -> CleanupCount {
     total
 }
 
-/// Retention pass on every channel, then the storage alert is computed
-/// again (F260).
+/// Retention pass on every channel, then on the direct messages with the
+/// one duration of the server, whether they are enabled or not (F368);
+/// then the storage alert is computed again (F260).
 async fn retention_pass(context: &Context) {
-    match context.database.call(|db| db.layout()).await {
-        Ok(Ok(layout)) => {
-            retain(context, &layout.channels).await;
+    let read = context
+        .database
+        .call(|db| Ok::<_, StoreError>((db.layout()?, db.server_settings()?.direct_keep)))
+        .await;
+    match read {
+        Ok(Ok((layout, keep))) => {
+            let channels = layout.channels.iter().map(target_of);
+            let targets = channels.chain(plan::direct_retention(keep)).collect();
+            retain(context, targets).await;
         }
         Ok(Err(error)) | Err(error) => tracing::warn!("retention pass skipped: {error}"),
     }

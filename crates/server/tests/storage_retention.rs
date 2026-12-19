@@ -20,7 +20,7 @@ use disvoice_protocol::{
 use files_common::Session;
 use storage_common::{
     DAY, HOUR, PASS, apply, apply_seen, fetch, has_reset, messages_of, messages_until, pin, post,
-    quotas, set_limits, set_retention, start_server, until,
+    quotas, seed_messages, set_limits, set_retention, start_server, until,
 };
 
 const CHANNELS: &str = "\
@@ -274,5 +274,45 @@ async fn shortened_retention_in_the_configuration() {
     // The retention task runs the pass the application asked for.
     messages_until(&mut admin, general, 0).await;
     assert_written(&mut admin, &mut chief).await;
+    server.shutdown().await;
+}
+
+/// F258, T117: a retention over several pages of 100; at the end, the
+/// member connected gets their unread counts again by `view_refreshed`,
+/// with only the message that stays.
+#[tokio::test]
+async fn a_long_retention_sends_the_unread_counts_again_at_the_end() {
+    let data = tempfile::tempdir().unwrap();
+    let config = |admin: &Client| config_with_admin(admin, CHANNELS);
+    let (admin, alice_client) = (Client::new(), Client::new());
+    let (server, _clock) = start_server(config(&admin), data.path()).await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    let general = root.channel("général");
+    post(&mut root, address, general, Some("premier"), &[]).await;
+    let author = root.user_id;
+    server.shutdown().await;
+    seed_messages(data.path(), general, author, 249);
+    let (server, clock) = start_server(config(&admin), data.path()).await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    let mut alice = Session::open(address, &alice_client, "alice").await;
+    clock.advance_seconds(10 * DAY);
+    post(&mut root, address, general, Some("récent"), &[]).await;
+    set_retention(&mut root, general, WEEK).await.unwrap();
+    let unread_of_general = |m: &ServerMessage| match m {
+        ServerMessage::ViewRefreshed { server } => server
+            .unread
+            .iter()
+            .find(|unread| unread.channel_id == general)
+            .map(|unread| unread.count),
+        _ => None,
+    };
+    let refreshed = until(&mut alice, |m| unread_of_general(m) == Some(1));
+    let seen = tokio::time::timeout(Duration::from_secs(5), refreshed)
+        .await
+        .expect("unread counts sent again with the message that stays");
+    assert!(has_reset(&seen, general));
+    assert_eq!(messages_of(&mut root, general).await, 1);
     server.shutdown().await;
 }

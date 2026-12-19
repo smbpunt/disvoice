@@ -12,7 +12,7 @@ use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
 /// What the database tells of the storage.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StorageUsage {
     /// Size of the database, in bytes.
     pub(crate) database_bytes: u64,
@@ -25,6 +25,8 @@ pub(crate) struct StorageUsage {
     /// Bytes of the contents held by profile pictures, each content once
     /// (F255, F299).
     pub(crate) avatars_bytes: u64,
+    /// Weight of the direct messages, all conversations together (F369).
+    pub(crate) direct: DirectStorage,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels, heaviest first.
     pub(crate) channels: Vec<ChannelStorage>,
     /// The `LARGEST_FILES` largest files, largest first.
@@ -58,14 +60,9 @@ pub(crate) async fn send(
         files_bytes: usage.files_bytes,
         gif_library_bytes: usage.gif_library_bytes,
         avatars_bytes: usage.avatars_bytes,
-        // Provisional (T119): counted by T126 and T128.
+        // Provisional (T119): counted by T128.
         server_photo_bytes: 0,
-        direct_messages: DirectStorage {
-            conversations: 0,
-            messages: 0,
-            files: 0,
-            bytes: 0,
-        },
+        direct_messages: usage.direct,
         disk_free_bytes,
         disk_total_bytes,
         limits: settings.limits,

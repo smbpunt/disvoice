@@ -6,23 +6,21 @@
 //! the backup before emptying a channel reads them once more, before. A
 //! retention works by pages of messages, one transaction each, so that a
 //! long channel does not hold the database. Only what will be broadcast is
-//! kept: one message per channel, a reset beyond.
+//! kept: one message per channel, a reset beyond, and the channels where
+//! messages left, whose readers get their unread counts again (`apply`).
 
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, CleanupCount, CleanupTarget, MessageId, Timestamp, UnreadCount, UserId,
+    ChannelId, ChatMessage, CleanupCount, CleanupTarget, MessageId, Timestamp,
 };
 
 use super::plan::{self, Candidate, Page, Reach, Selection, backs_up, reach};
-use crate::chat::{
-    AttachmentWriter, ChannelLookup, ChatPlace, MessageReader, MessageWriter, ReadStateStore,
-};
+use crate::chat::{AttachmentWriter, ChannelLookup, ChatPlace, MessageReader, MessageWriter};
 use crate::files::FileReader;
 use crate::provisioning::{Atomic, BackupError, Snapshot, back_up};
-use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
 
 /// Reading of the messages a cleanup may remove.
@@ -40,7 +38,6 @@ pub(crate) trait CleanupStore:
     + AttachmentWriter
     + MessageWriter
     + MessageReader
-    + ReadStateStore
     + Atomic
     + Snapshot
 {
@@ -53,7 +50,6 @@ impl<S> CleanupStore for S where
         + AttachmentWriter
         + MessageWriter
         + MessageReader
-        + ReadStateStore
         + Atomic
         + Snapshot
 {
@@ -122,18 +118,6 @@ pub(crate) fn preview<S: CleanupReader>(
     Ok(plan::plan(target, now, &candidates))
 }
 
-/// An online user whose unread counts may change, and the channels whose
-/// chat they read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Watcher {
-    /// User.
-    pub(crate) user: UserId,
-    /// Their history floor.
-    pub(crate) floor: HistoryFloor,
-    /// Channels whose chat they read.
-    pub(crate) channels: Vec<ChannelId>,
-}
-
 /// What the readers of a channel learn of a cleanup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Notice {
@@ -142,8 +126,19 @@ pub(crate) enum Notice {
     Edited(Box<ChatMessage>),
     /// One message is deleted.
     Deleted(MessageId),
-    /// Several messages changed: the channel is to be reloaded.
-    Reset,
+    /// Several messages changed, the newest being this one: the channel is
+    /// to be reloaded.
+    Reset(MessageId),
+}
+
+impl Notice {
+    /// Newest message the notice is about.
+    fn newest(&self) -> MessageId {
+        match self {
+            Notice::Edited(message) => message.id,
+            Notice::Deleted(id) | Notice::Reset(id) => *id,
+        }
+    }
 }
 
 /// What a cleanup removed and what it tells the sessions.
@@ -153,28 +148,27 @@ pub(crate) struct Removed {
     pub(crate) count: CleanupCount,
     /// What each channel touched learns.
     pub(crate) notices: BTreeMap<ChannelId, Notice>,
-    /// Users whose unread counts changed.
-    pub(crate) refreshed: Vec<UserId>,
+    /// Channels where messages were deleted: their unread counts change.
+    pub(crate) emptied: BTreeSet<ChannelId>,
 }
 
-/// A cleanup to run: what, when, for whom, and by pages of how many
-/// messages (`None`: all in one transaction).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Job<'a> {
+/// A cleanup to run: what, when, and by pages of how many messages
+/// (`None`: all in one transaction).
+#[derive(Debug, Clone)]
+pub(crate) struct Job {
     /// Target.
     pub(crate) target: CleanupTarget,
     /// Instant the ages are measured from.
     pub(crate) now: Timestamp,
-    /// Online users whose unread counts may change.
-    pub(crate) watchers: &'a [Watcher],
     /// Messages read per transaction.
     pub(crate) batch: Option<usize>,
 }
 
-/// Notes what the readers of `channel` learn: one message, or a reset.
+/// Notes what the readers of `channel` learn of message `id`: that
+/// message, or a reset up to the newest message touched.
 fn note(
     notices: &mut BTreeMap<ChannelId, Notice>,
-    channel: ChannelId,
+    (channel, id): (ChannelId, MessageId),
     notice: impl FnOnce() -> Result<Notice, StoreError>,
 ) -> Result<(), StoreError> {
     match notices.entry(channel) {
@@ -182,35 +176,23 @@ fn note(
             entry.insert(notice()?);
         }
         Entry::Occupied(mut entry) => {
-            entry.insert(Notice::Reset);
+            let newest = entry.get().newest().max(id);
+            entry.insert(Notice::Reset(newest));
         }
     }
     Ok(())
-}
-
-/// Unread counts of the watchers, on the channels they read.
-fn unread<S: ReadStateStore>(
-    store: &S,
-    watchers: &[Watcher],
-) -> Result<Vec<Vec<UnreadCount>>, StoreError> {
-    let read = |watcher: &Watcher| {
-        let counts = store.unread_counts(watcher.user, watcher.floor)?;
-        let readable = |count: &UnreadCount| watcher.channels.contains(&count.channel_id);
-        Ok(counts.into_iter().filter(readable).collect())
-    };
-    watchers.iter().map(read).collect()
 }
 
 /// Removes `selection`, noting what the sessions learn.
 fn remove<S: CleanupStore>(
     store: &mut S,
     selection: &Selection,
-    notices: &mut BTreeMap<ChannelId, Notice>,
+    done: &mut Batch,
 ) -> Result<(), StoreError> {
     for (channel, id, files) in &selection.stripped {
         store.detach(*id, files)?;
         let read = &*store;
-        note(notices, *channel, || {
+        note(&mut done.notices, (*channel, *id), || {
             let message = read.message(*id)?;
             let message = message.ok_or_else(|| StoreError::Corrupt(format!("{id} vanished")))?;
             Ok(Notice::Edited(Box::new(message)))
@@ -218,25 +200,31 @@ fn remove<S: CleanupStore>(
     }
     for (channel, id) in &selection.deleted {
         store.delete_message(*id)?;
-        note(notices, *channel, || Ok(Notice::Deleted(*id)))?;
+        note(&mut done.notices, (*channel, *id), || {
+            Ok(Notice::Deleted(*id))
+        })?;
+        done.emptied.insert(*channel);
     }
     Ok(())
 }
 
 /// What one transaction did.
 #[derive(Debug, Default)]
-struct Batch {
+pub(crate) struct Batch {
     count: CleanupCount,
     notices: BTreeMap<ChannelId, Notice>,
-    /// Unread counts before its first deletion, if it deleted.
-    before: Option<Vec<Vec<UnreadCount>>>,
+    emptied: BTreeSet<ChannelId>,
     /// Messages read, and the last of them.
     read: usize,
     last: Option<MessageId>,
 }
 
 /// One transaction: reads `page`, removes what `plan` selects among it.
-fn batch<S: CleanupStore>(store: &mut S, job: &Job<'_>, page: Page) -> Result<Batch, StoreError> {
+pub(crate) fn step<S: CleanupStore>(
+    store: &mut S,
+    job: &Job,
+    page: Page,
+) -> Result<Batch, StoreError> {
     store.atomically(|store| {
         let candidates = candidates(store, job.target, job.now, page)?;
         let selection = plan::plan(job.target, job.now, &candidates);
@@ -246,78 +234,101 @@ fn batch<S: CleanupStore>(store: &mut S, job: &Job<'_>, page: Page) -> Result<Ba
             last: candidates.last().map(|c| c.id),
             ..Batch::default()
         };
-        if !selection.deleted.is_empty() {
-            done.before = Some(unread(store, job.watchers)?);
-        }
-        remove(store, &selection, &mut done.notices)?;
+        remove(store, &selection, &mut done)?;
         Ok(done)
     })
 }
 
-/// Cleanup asked by an admin or run by the retention: checks the target,
-/// backs up the database first if the target asks for it and something
-/// leaves (F257), then removes, page by page if `job.batch` says so. A
-/// failure after a committed page stops there: what left is returned.
-pub(crate) fn clean<S: CleanupStore>(
+/// Checks the target and backs up the database first if the target asks
+/// for it and something leaves (F257).
+pub(crate) fn begin<S: CleanupStore>(
     store: &mut S,
-    job: &Job<'_>,
+    job: &Job,
     backup_dir: &Path,
-) -> Result<Removed, CleanError> {
+) -> Result<(), CleanError> {
     check_target(store, job.target)?;
     if backs_up(job.target) && !preview(store, job.target, job.now)?.deleted.is_empty() {
         back_up(store, backup_dir, job.now)?;
     }
-    let mut removed = Removed::default();
-    let mut before = None;
-    let mut page = Page {
-        after: None,
-        size: job.batch,
-    };
-    loop {
-        let done = match batch(store, job, page) {
-            Ok(done) => done,
-            Err(error) if page.after.is_some() => {
-                tracing::warn!("cleanup {:?} stopped midway: {error}", job.target);
-                break;
-            }
-            Err(error) => return Err(error.into()),
-        };
-        plan::add(&mut removed.count, done.count);
-        for (channel, notice) in done.notices {
-            note(&mut removed.notices, channel, || Ok(notice))?;
-        }
-        before = before.or(done.before);
-        // A full page: there may be more.
-        if job.batch != Some(done.read) || done.last.is_none() {
-            break;
-        }
-        page.after = done.last;
-    }
-    if let Some(before) = before {
-        removed.refreshed = changed(store, job.watchers, &before);
-    }
-    Ok(removed)
+    Ok(())
 }
 
-/// Users whose unread counts differ from `before`; after the commit, a
-/// failure to read them is logged and nobody is refreshed.
-fn changed<S: ReadStateStore>(
-    store: &S,
-    watchers: &[Watcher],
-    before: &[Vec<UnreadCount>],
-) -> Vec<UserId> {
-    match unread(store, watchers) {
-        Ok(after) => watchers
-            .iter()
-            .zip(before.iter().zip(&after))
-            .filter(|(_, (before, after))| before != after)
-            .map(|(watcher, _)| watcher.user)
-            .collect(),
-        Err(error) => {
-            tracing::warn!("unread counts not read after a cleanup: {error}");
-            Vec::new()
+/// Where a cleanup stands between two transactions: what left so far, the
+/// next page.
+#[derive(Debug)]
+pub(crate) struct Progress {
+    removed: Removed,
+    page: Page,
+}
+
+impl Progress {
+    /// Nothing done yet.
+    pub(crate) fn new(job: &Job) -> Self {
+        Self {
+            removed: Removed::default(),
+            page: Page {
+                after: None,
+                size: job.batch,
+            },
         }
     }
+
+    /// Next page to read.
+    pub(crate) fn page(&self) -> Page {
+        self.page
+    }
+
+    /// Has a page been committed already?
+    pub(crate) fn started(&self) -> bool {
+        self.page.after.is_some()
+    }
+
+    /// Takes in what a transaction did; `true` if another page follows. A
+    /// failure after a committed page stops there and keeps what left; a
+    /// failure of the first page is returned.
+    pub(crate) fn absorb(&mut self, done: Result<Batch, StoreError>) -> Result<bool, StoreError> {
+        let done = match done {
+            Ok(done) => done,
+            Err(error) if self.started() => {
+                tracing::warn!("cleanup stopped midway: {error}");
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
+        plan::add(&mut self.removed.count, done.count);
+        for (channel, notice) in done.notices {
+            note(
+                &mut self.removed.notices,
+                (channel, notice.newest()),
+                || Ok(notice),
+            )?;
+        }
+        self.removed.emptied.extend(done.emptied);
+        // A full page: there may be more.
+        let more = self.page.size == Some(done.read) && done.last.is_some();
+        self.page.after = done.last;
+        Ok(more)
+    }
+
+    /// What left.
+    pub(crate) fn finish(self) -> Removed {
+        self.removed
+    }
+}
+
+/// Cleanup in one call: checks the target, backs up if needed, then
+/// removes, page by page if `job.batch` says so. The retention and the
+/// purge of the direct messages run their pages one call each instead
+/// (`apply`).
+pub(crate) fn clean<S: CleanupStore>(
+    store: &mut S,
+    job: &Job,
+    backup_dir: &Path,
+) -> Result<Removed, CleanError> {
+    begin(store, job, backup_dir)?;
+    let mut progress = Progress::new(job);
+    while progress.absorb(step(store, job, progress.page()))? {}
+    Ok(progress.finish())
 }
 
 #[cfg(test)]

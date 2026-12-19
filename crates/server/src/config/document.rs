@@ -36,6 +36,9 @@ pub(crate) struct ServerSettings {
     /// Direct messages and groups enabled, section `[direct_messages]`
     /// (F367).
     pub(crate) direct: DirectFeatures,
+    /// How long the direct messages are kept, `keep` of section
+    /// `[direct_messages]` (F367, F368).
+    pub(crate) direct_keep: Retention,
 }
 
 /// Ban of a public key.

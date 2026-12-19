@@ -7,7 +7,7 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, GifLibraryState, Position,
-    ProfileFeatures, PublicKey, ServerName, StorageLimits, VideoBitrate,
+    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -63,6 +63,9 @@ pub(crate) enum Change {
         from: DirectFeatures,
         to: DirectFeatures,
     },
+    /// New retention of the direct messages (F368). Shortened so that
+    /// messages leave right away, it is a deletion for the plan.
+    SetDirectKeep { from: Retention, to: Retention },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
     /// Key added to the admins.
@@ -139,6 +142,7 @@ impl Change {
             | Change::SetGifLibrary { .. }
             | Change::SetProfileFeatures { .. }
             | Change::SetDirectFeatures { .. }
+            | Change::SetDirectKeep { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -225,6 +229,12 @@ fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetDirectFeatures {
             from: before.direct,
             to: after.direct,
+        });
+    }
+    if before.direct_keep != after.direct_keep {
+        changes.push(Change::SetDirectKeep {
+            from: before.direct_keep,
+            to: after.direct_keep,
         });
     }
     changes

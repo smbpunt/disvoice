@@ -2,7 +2,7 @@
 //! `[direct_messages]`, each switch `true` when absent, read, rendered,
 //! compared, planned without deletion, described and patched.
 
-use disvoice_protocol::FeatureState;
+use disvoice_protocol::{CleanupCount, FeatureState, Retention};
 use toml_edit::DocumentMut;
 
 use super::super::diff::{Change, diff};
@@ -36,9 +36,17 @@ fn the_direct_switches_are_read_and_rendered() {
     }
     assert_eq!(doc(&rendered), read);
     assert_fully_commented(&rendered);
-    // `keep` is refused until T126 adds the retention of direct messages,
-    // which changes this case.
-    for refused in ["enabled = \"false\"", "groups = 0", "keep = true"] {
+    assert!(rendered.contains("keep = \"forever\""), "{rendered}");
+    let kept = doc(&with_direct("keep = 30"));
+    assert_eq!(kept.settings().direct_keep, Retention::Days30);
+    assert_eq!(doc(&render(&kept)), kept);
+    for refused in [
+        "enabled = \"false\"",
+        "groups = 0",
+        "keep = true",
+        "keep = 8",
+        "keep = \"never\"",
+    ] {
         let bad = with_direct(refused);
         assert!(super::super::parse::parse(&bad).is_err(), "{refused}");
     }
@@ -73,4 +81,47 @@ fn a_direct_change_is_planned_without_deletion_and_patched() {
     let restored = toml.to_string();
     assert_eq!(doc(&restored), before);
     assert!(restored.contains("groups = true"), "{restored}");
+}
+
+/// F367: `keep` shortened so that messages leave right away is a deletion
+/// with its count; shortened without effect or lengthened, it is not; the
+/// file is patched with the new value.
+#[test]
+fn a_shortened_direct_keep_is_a_deletion_only_when_messages_leave() {
+    let (week, month) = (
+        doc(&with_direct("keep = 7")),
+        doc(&with_direct("keep = 30")),
+    );
+    let cut = CleanupCount {
+        messages: 4,
+        files: 1,
+        bytes: 9,
+    };
+    let losing = Counts(Default::default(), Default::default(), cut);
+    let shortened = Plan::new(&month, &week, &losing).unwrap();
+    assert_eq!(
+        shortened.changes(),
+        [Change::SetDirectKeep {
+            from: Retention::Days30,
+            to: Retention::Days7,
+        }]
+    );
+    assert!(shortened.has_deletions());
+    assert_eq!(
+        shortened.lines(),
+        ["messages privés gardés 7 jours : supprime 4 messages et 1 fichier"]
+    );
+    assert!(
+        !Plan::new(&month, &week, &Counts::default())
+            .unwrap()
+            .has_deletions()
+    );
+    let lengthened = Plan::new(&week, &month, &Counts::default()).unwrap();
+    assert!(!lengthened.has_deletions());
+    assert_eq!(lengthened.lines(), ["messages privés gardés 30 jours"]);
+    let mut toml: DocumentMut = FIXTURE.parse().unwrap();
+    patch(&mut toml, shortened.changes()).unwrap();
+    let patched = toml.to_string();
+    assert_eq!(doc(&patched).settings().direct_keep, Retention::Days7);
+    assert_fully_commented(&patched);
 }

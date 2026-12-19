@@ -59,6 +59,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
+        | Change::SetDirectKeep { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

@@ -111,6 +111,12 @@ enabled = true
 # Groupes de messages privés : true (activés) ou false.
 groups = true
 
+# Durée de garde des messages privés, la même pour toutes les conversations :
+# « forever » (toujours) ou 7, 30, 90 ou 365 jours. Les messages plus vieux
+# sont supprimés avec leurs fichiers, sauf les épinglés, même quand les
+# messages privés sont désactivés.
+keep = "forever"
+
 # -----------------------------------------------------------------------------
 # Bannissements : un bloc [[bans]] par clé bannie, par exemple :
 #

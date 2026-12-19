@@ -25,8 +25,9 @@ use disvoice_protocol::{
     ChangeAction, ConfigChange, ConfigText, DeletionPolicy, ErrorCode, Timestamp, ValidationError,
 };
 
-pub(crate) use apply::{Atomic, ConfigWriter, Effects, Stamp};
+pub(crate) use apply::{Atomic, ConfigWriter, Stamp};
 pub(crate) use backup::{BackupError, Snapshot, back_up};
+pub(crate) use effects::Effects;
 pub(crate) use effects::publish;
 pub(crate) use quota_lock::check_total_quota;
 pub(crate) use requests::{apply_config, get_config, plan_config};

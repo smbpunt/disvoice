@@ -1,8 +1,8 @@
 //! Plain-language text of the parts of the server that are switched on or
 //! off: GIF library (F252), parts of the profile (F312), direct messages
-//! and groups (F367).
+//! and groups and their retention (F367).
 
-use disvoice_protocol::{FeatureState, GifLibraryState, ProfileFeatures};
+use disvoice_protocol::{CleanupCount, FeatureState, GifLibraryState, ProfileFeatures, Retention};
 
 use crate::server_info::DirectFeatures;
 
@@ -35,6 +35,17 @@ pub(super) fn direct_text(from: DirectFeatures, to: DirectFeatures) -> String {
     format!("messages privés : {} (rien n'est effacé)", changed(&parts))
 }
 
+/// « messages privés gardés 7 jours : supprime 1240 messages et 85
+/// fichiers », what the new retention removes right away included (F368).
+pub(super) fn direct_keep_text(keep: Retention, cut: CleanupCount) -> String {
+    let kept = super::kept_text("messages privés", keep);
+    if cut == CleanupCount::default() {
+        kept
+    } else {
+        format!("{kept} : supprime {}", super::removed_text(cut))
+    }
+}
+
 /// « active X, désactive Y », the parts whose state changes.
 fn changed(parts: &[(&str, FeatureState, FeatureState)]) -> String {
     let changed: Vec<String> = parts
@@ -61,6 +72,27 @@ mod tests {
         assert_eq!(
             direct_text(DirectFeatures::default(), to),
             "messages privés : désactive les groupes (rien n'est effacé)"
+        );
+    }
+
+    #[test]
+    fn a_direct_retention_says_what_it_removes_right_away() {
+        assert_eq!(
+            direct_keep_text(Retention::Days30, CleanupCount::default()),
+            "messages privés gardés 30 jours"
+        );
+        let cut = CleanupCount {
+            messages: 3,
+            files: 1,
+            bytes: 10,
+        };
+        assert_eq!(
+            direct_keep_text(Retention::Days7, cut),
+            "messages privés gardés 7 jours : supprime 3 messages et 1 fichier"
+        );
+        assert_eq!(
+            direct_keep_text(Retention::Forever, CleanupCount::default()),
+            "messages privés gardés pour toujours"
         );
     }
 

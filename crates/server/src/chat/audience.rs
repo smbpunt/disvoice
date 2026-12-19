@@ -3,7 +3,8 @@
 //! participants of a conversation who have it in their list, from their
 //! floor (F316, F325). Every event of the chat goes through here, cleanup
 //! included: a conversation never reaches the scopes of the registry, which
-//! know only the layout.
+//! know only the layout. While its kind is disabled (F340), a conversation
+//! reaches nobody, the retention included.
 
 use disvoice_protocol::{ChannelId, ChatMessage, ErrorCode, MessageId, ServerMessage};
 
@@ -11,7 +12,8 @@ use super::place::{ChannelLookup, ChatPlace};
 use super::run;
 use crate::hub::{ChatEvent, Delivery, Scope};
 use crate::net::{Context, internal};
-use crate::rights::direct::Seat;
+use crate::rights::direct::{self, Seat};
+use crate::server_info::SettingsStore;
 
 /// Readers of a place of chat.
 enum Audience {
@@ -28,15 +30,24 @@ enum Audience {
 pub(crate) enum About {
     /// One message: those who can read it.
     Message(MessageId),
-    /// The whole chat of the place (`history_reset`): those who read it.
-    Place,
+    /// Several messages, up to this one (`history_reset`): those who read
+    /// the chat of the channel; in a conversation, the participants who
+    /// could read this one, not those who arrived after (F320).
+    Through(MessageId),
 }
 
-/// Audience of `channel`, read on the database thread.
+/// Audience of `channel`, read on the database thread. A conversation
+/// whose kind the server disables reaches nobody.
 async fn audience(context: &Context, channel: ChannelId) -> Result<Audience, ErrorCode> {
     run(context, move |db| {
         Ok(match db.chat_place(channel)? {
-            Some(ChatPlace::Conversation) => Audience::Conversation(db.seats(channel)?),
+            Some(ChatPlace::Conversation(kind)) => {
+                let features = db.server_settings()?.direct;
+                match direct::enabled(features, kind) {
+                    Ok(()) => Audience::Conversation(db.seats(channel)?),
+                    Err(_) => Audience::Nobody,
+                }
+            }
             Some(ChatPlace::Channel(_)) => Audience::Channel,
             None => Audience::Nobody,
         })
@@ -75,16 +86,13 @@ pub(crate) async fn broadcast(
         Audience::Channel => {
             let scope = match about {
                 About::Message(id) => Scope::Message { channel, id },
-                About::Place => Scope::Chat(channel),
+                About::Through(_) => Scope::Chat(channel),
             };
             context.hub.broadcast(scope, message).await
         }
         Audience::Conversation(seats) => {
-            let about = match about {
-                About::Message(id) => Some(id),
-                About::Place => None,
-            };
-            let readers = crate::direct::readers(&seats, about);
+            let (About::Message(id) | About::Through(id)) = about;
+            let readers = crate::direct::readers(&seats, Some(id));
             context.hub.deliver(readers, Delivery::Event(message)).await
         }
         Audience::Nobody => Ok(()),
