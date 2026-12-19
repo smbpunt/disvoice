@@ -49,11 +49,14 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 
 | Fonctionnalité         | En bref                                                                                   | Version |
 | ---------------------- | ----------------------------------------------------------------------------------------- | ------- |
-| Messages privés        | Discussion entre deux membres d'un serveur                                                | 1.8     |
+| Messages privés        | Discussion entre deux membres d'un serveur, ou en groupe de 2 à 10 ; chat complet, « écrit… » et « Vu » | 1.8     |
+| Blocage                | Bloquer un membre du serveur ; refuser les messages privés d'un serveur                   | 1.8     |
 | Notifications système  | Alerte du système pour une mention ou un message privé, réglable par serveur et par canal | 1.8     |
 | Rester en arrière-plan | Choix : la croix ferme l'appli ou la laisse tourner (icône près de l'horloge)             | 1.8     |
 | Amis en ligne          | Sur l'accueil, les membres en ligne, triés par nombre de messages privés échangés         | 1.8     |
 | Réglage des sons       | Activer ou couper chaque son d'interface un par un                                        | 1.8     |
+| Photo du serveur       | Image choisie par un admin, affichée sur la carte du serveur à l'accueil et dans le client ; même traitement que les photos de profil | 1.8     |
+| Profil plus fluide     | Confirmation avant de retirer sa photo ; sauvegarde automatique des champs de la page de profil | 1.8     |
 
 ## 1.9 — Vocal et rôles
 
@@ -86,6 +89,17 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Client Linux               |                                                     | 1.11    |
 | Client web                 | Disvoice depuis un navigateur                       | 1.11    |
 | Invitations à usage limité | Lien d'invitation qui expire ou ne sert qu'une fois | 1.11    |
+
+## 1.12 — Thèmes
+
+Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https://claude.ai/artifact/RbtZPqKYHWgujaxbRdQ2Ag). Elles s'ajoutent à « Système », « Clair » et « Sombre » (F161) et reposent sur le thème unique du client (F156).
+
+| Fonctionnalité     | En bref                                                                                   | Version |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------- |
+| Thème Cyberpunk    | Fond sombre bleuté, jaune discret, traits fins, titres de section en police à chasse fixe | 1.12    |
+| Thème Noir et rouge | Noir chaud élégant, rouge rare (salon actif, parole, « Quitter »), titres en serif        | 1.12    |
+| Thème Lignes de lumière | Fond nuit, grille discrète, contours fins cyan lumineux, halo autour de qui parle    | 1.12    |
+| Choix du thème     | Les trois thèmes sont proposés dans l'onglet « Apparence », appliqués tout de suite       | 1.12    |
 
 ## Plus tard (non prioritaire)
 

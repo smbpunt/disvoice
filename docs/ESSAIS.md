@@ -1,8 +1,8 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.7.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.7.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (préparée le 19/12/2026 : neuf essais déjà connus, à faire quand T123 et T130 seront livrées ; ses choix à valider y sont).
 
 ## Préparation
 
@@ -276,13 +276,13 @@ Rien de la V1.7 n'a été vu à l'écran, entendu, ni lancé sous Windows. Ordre
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
-| T109.6, T110.1 à T110.5 | Premier ajout d'un serveur (formulaire fermé, empreinte gardée) ; onglet « Profil » : ordre des parties en français et en anglais, sélecteur de photo du système, aperçu, photo de téléphone droite, refus (plus de 2 Mo, GIF, pseudo pris, quota), liens collés, absence automatique grisée là où le système ne la donne pas. | |
-| T114.3, T114.10, T109.1 | « Masquer les photos de profil » coché puis décoché ; photo transparente sur fond gris ; menu de statut sur mon avatar. | |
+| T109.6, T110.1 à T110.5 | Premier ajout d'un serveur (formulaire fermé, empreinte gardée) ; onglet « Profil » : ordre des parties en français et en anglais, sélecteur de photo du système, aperçu, photo de téléphone droite, refus (plus de 2 Mo, GIF, pseudo pris, quota), liens collés, absence automatique grisée là où le système ne la donne pas. | T110.1 à T110.4 faits le 19/12 (Windows) ; reste T109.6 et T110.5 |
+| T114.3, T114.10, T109.1 | « Masquer les photos de profil » coché puis décoché ; photo transparente sur fond gris ; menu de statut sur mon avatar. | faits le 19/12 (Windows) |
 | T105.3, T105.4, T107.1 à T107.3 | Un membre se renomme : anciens messages, citations, épinglés, bande « Réponse à », mentions (gras, spoiler, pseudo long), copie et modification d'un message suivent sans recharger. | |
-| T109.2, T109.3, T115.1, T106.1 | Pastilles de statut ; « Ne pas déranger » sans aucun son, bandeaux gardés, voix et son d'un partage gardés ; Invisible qui part, réapparaît en vocal, disparaît en sortant. | |
-| T108.1, T114.4, T114.9, T114.2, T100.1, T100.2 | Photos PNG, JPEG, WebP vues par l'autre ; changées et retirées sans relancer ; au lancement et à la reconnexion ; rondes et nettes partout (écran intégré et externe) ; fil de 200 messages défilé. | |
+| T109.2, T109.3, T115.1, T106.1 | Pastilles de statut ; « Ne pas déranger » sans aucun son, bandeaux gardés, voix et son d'un partage gardés ; Invisible qui part, réapparaît en vocal, disparaît en sortant. | T109.2, T109.3 faits le 19/12 (Windows) ; reste T115.1 et T106.1 |
+| T108.1, T114.4, T114.9, T114.2, T100.1, T100.2 | Photos PNG, JPEG, WebP vues par l'autre ; changées et retirées sans relancer ; au lancement et à la reconnexion ; rondes et nettes partout (écran intégré et externe) ; fil de 200 messages défilé. | T114.9, T114.2, T100.2 faits le 19/12 (Windows) ; reste le reste (deux clients, T100.1) |
 | T114.6, T114.11, T114.8, T114.7 | Défilement rapide (initiales, jamais de rond vide), menu ouvert qui reste ouvert, serveur retiré, serveur qui répond 503. | |
-| T111.1 à T111.5, T112.2, T112.3, T115.2, T112.4 | Fiche d'un membre : ouverte près du clic depuis chaque endroit, fermeture (clic à côté, Échap, croix), clic droit qui garde le menu, aspect clair et sombre, accroche affichée telle quelle, lien ouvert après l'avertissement, « Modifier mon profil », deux serveurs et « {n} en ligne · {m} membres ». | |
+| T111.1 à T111.5, T112.2, T112.3, T115.2, T112.4 | Fiche d'un membre : ouverte près du clic depuis chaque endroit, fermeture (clic à côté, Échap, croix), clic droit qui garde le menu, aspect clair et sombre, accroche affichée telle quelle, lien ouvert après l'avertissement, « Modifier mon profil », deux serveurs et « {n} en ligne · {m} membres ». | faits le 19/12 (Windows), sauf T112.3 et T112.4 |
 | T105.1, T105.2, T111.6, T111.7, T108.2, T108.3, T110.6 | Admin : renommage hors ligne et en ligne (ligne, bandeau, son), actions de la fiche (expulser, bannir, rôle, pseudo, accroche, lien, photo), micro hors vocal, photos et autres parties désactivées puis réactivées. | |
 | T99.1 à T99.3, T99.5, T99.6, T99.8, T109.4 | macOS : absent après la durée, écran verrouillé, écran en veille, rien en vocal, aucune permission demandée (client lancé depuis le Finder), `caffeinate -u`. | |
 | T113.1 | MCP dans Claude Code : `list_users` rend les profils, une accroche qui contient une consigne reste une donnée. | |
@@ -319,6 +319,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
 - V1.6 : 189 choix ouverts (X7 tranché le 18/12/2026 ; X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1, Z1 à Z10), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
 - V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X14 ; X1 à X3 validés le 18/12/2026, X4 à X14 en attente), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md).
+- V1.8 : 59 choix de cadrage (M1 à M20, B1 à B8, N1 à N8, A1 à A5, S1 à S4, P1 à P5, G1 à G5, H1 à H4), [« Choix à valider (V1.8) »](v1.8/essais.md#choix-à-valider-v18), détail dans [v1.8/decisions.md](v1.8/decisions.md).
 
 ## Annexe — essais retirés
 

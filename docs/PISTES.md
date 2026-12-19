@@ -88,8 +88,8 @@ Par intérêt estimé :
 **Indispensables**
 
 - **Mise à jour automatique du client** : aujourd'hui chaque version se réinstalle à la main.
-- **Messages privés** entre membres d'un même serveur.
-- **Notifications système** (mention, message privé), avec réglage par serveur et par canal (muet, mentions seulement).
+- **Messages privés** entre membres d'un même serveur. Repris en V1.8.
+- **Notifications système** (mention, message privé), avec réglage par serveur et par canal (muet, mentions seulement). Repris en V1.8.
 - **Recherche dans l'historique** : SQLite FTS5, peu coûteux.
 - **Sauvegarde du serveur** : une commande qui produit une archive (base + pièces jointes + configuration) et sa restauration.
 

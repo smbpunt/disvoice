@@ -4,7 +4,7 @@ Partie V1.7 de [ESSAIS.md](../ESSAIS.md).
 
 ## 12. V1.7
 
-Rangés par T115 dans l'ordre d'une séance, par montage. Aucun n'est fait. Les numéros sont ceux des tâches ; T115.1 et T115.2 sont ajoutés par la recette ([recette.md](recette.md)).
+Rangés par T115 dans l'ordre d'une séance, par montage. Séance du 19/12/2026 sous Windows, un seul client : les essais cochés sont faits ; restent ceux à deux clients, d'admin, de mesure, de macOS, de MCP, T110.5, T114.8, T110.6 et T108.3. Les numéros sont ceux des tâches ; T115.1 et T115.2 sont ajoutés par la recette ([recette.md](recette.md)).
 
 ### Préparation
 
@@ -21,14 +21,14 @@ Fenêtre visible, sans toucher à rien pendant chaque mesure.
 ### Un client : premier lancement et page de profil
 
 - [ ] **T109.6** — Premier ajout d'un serveur : le formulaire se ferme, et l'empreinte est toujours connue après avoir quitté le client aussitôt.
-- [ ] **T110.1** — Onglet « Profil » : ordre des parties (serveur, photo, pseudo, accroche, liens, statut, absence automatique, identité), en français et en anglais ; « Aucun serveur connecté » quand aucun ne l'est.
-- [ ] **T110.2** — Photo : sélecteur du système (PNG, JPEG, WebP), « Préparation de la photo… », aperçu recadré et rond, « Enregistrer », « Annuler », « Retirer ma photo » ; une photo de téléphone prise en portrait s'affiche droite.
-- [ ] **T110.3** — Refus affichés : fichier de plus de 2 Mo, GIF, pseudo déjà pris, quota atteint ; « Enregistrer » grisé avec « Une photo est déjà en cours d'envoi. ».
-- [ ] **T110.4** — Liens : coller l'adresse d'un profil, la ligne montre le site, l'identifiant et l'adresse ; sixième lien et doublon refusés.
+- [x] **T110.1** — Onglet « Profil » : ordre des parties (serveur, photo, pseudo, accroche, liens, statut, absence automatique, identité), en français et en anglais ; « Aucun serveur connecté » quand aucun ne l'est. *(fait le 19/12, Windows)*
+- [x] **T110.2** — Photo : sélecteur du système (PNG, JPEG, WebP), « Préparation de la photo… », aperçu recadré et rond, « Enregistrer », « Annuler », « Retirer ma photo » ; une photo de téléphone prise en portrait s'affiche droite. *(fait le 19/12, Windows)*
+- [x] **T110.3** — Refus affichés : fichier de plus de 2 Mo, GIF, pseudo déjà pris, quota atteint ; « Enregistrer » grisé avec « Une photo est déjà en cours d'envoi. ». *(fait le 19/12, Windows)*
+- [x] **T110.4** — Liens : coller l'adresse d'un profil, la ligne montre le site, l'identifiant et l'adresse ; sixième lien et doublon refusés. *(fait le 19/12, Windows)*
 - [ ] **T110.5** — Absence automatique et son délai ; grisés avec « Indisponible sur ce système. » là où le système ne donne pas l'inactivité.
-- [ ] **T114.3** — « Masquer les photos de profil » coché : initiales partout ; décoché : les photos reviennent sans relancer. Coché, choisir une photo : pas d'aperçu, la ligne « masquées sur cet appareil » est là, l'enregistrement fonctionne.
-- [ ] **T114.10** — Une photo PNG transparente apparaît sur fond gris, en clair et en sombre.
-- [ ] **T109.1** — Menu de statut sur mon avatar du panneau du bas : place, quatre choix avec pastille, coche sur le choix actuel, Échap le ferme.
+- [x] **T114.3** — « Masquer les photos de profil » coché : initiales partout ; décoché : les photos reviennent sans relancer. Coché, choisir une photo : pas d'aperçu, la ligne « masquées sur cet appareil » est là, l'enregistrement fonctionne. *(fait le 19/12, Windows)*
+- [x] **T114.10** — Une photo PNG transparente apparaît sur fond gris, en clair et en sombre. *(fait le 19/12, Windows)*
+- [x] **T109.1** — Menu de statut sur mon avatar du panneau du bas : place, quatre choix avec pastille, coche sur le choix actuel, Échap le ferme. *(fait le 19/12, Windows)*
 
 ### Deux clients : pseudo et mentions
 
@@ -40,8 +40,8 @@ Fenêtre visible, sans toucher à rien pendant chaque mesure.
 
 ### Deux clients : statut et Invisible
 
-- [ ] **T109.2** — Pastilles verte, ambre, rouge dans la liste des membres et la barre du haut ; anneau gris creux pour moi en Invisible.
-- [ ] **T109.3** — « Ne pas déranger » : aucun son (mention comprise), les bandeaux restent.
+- [x] **T109.2** — Pastilles verte, ambre, rouge dans la liste des membres et la barre du haut ; anneau gris creux pour moi en Invisible. *(fait le 19/12, Windows)*
+- [x] **T109.3** — « Ne pas déranger » : aucun son (mention comprise), les bandeaux restent. *(fait le 19/12, Windows)*
 - [ ] **T115.1** — « Ne pas déranger » pendant un appel vocal avec un partage regardé : les voix et le son du partage restent entendus, seuls les sons d'interface se taisent (F291).
 - [ ] **T106.1** — Deux clients (après T109) : l'un passe Invisible, l'autre le voit partir ; il entre en vocal, il réapparaît « En ligne » ; il sort, il disparaît.
 
@@ -49,10 +49,10 @@ Fenêtre visible, sans toucher à rien pendant chaque mesure.
 
 - [ ] **T108.1** — (après T110) Envoyer une photo PNG, puis JPEG, puis WebP : elle s'affiche chez un autre membre.
 - [ ] **T114.4** — Une photo changée chez l'un apparaît chez l'autre sans relancer ; une photo retirée par un admin disparaît partout, y compris pour un membre hors ligne.
-- [ ] **T114.9** — Lancer le client alors qu'un membre a déjà une photo : elle s'affiche ; après une reconnexion aussi, sans clignotement.
-- [ ] **T114.2** — Avatars ronds et nets partout (fil, membres, fiche, barre du haut, appel), sur l'écran intégré et un écran externe.
+- [x] **T114.9** — Lancer le client alors qu'un membre a déjà une photo : elle s'affiche ; après une reconnexion aussi, sans clignotement. *(fait le 19/12, Windows)*
+- [x] **T114.2** — Avatars ronds et nets partout (fil, membres, fiche, barre du haut, appel), sur l'écran intégré et un écran externe. *(fait le 19/12, Windows)*
 - [ ] **T100.1** — Fil de 200 messages avec photos, défilé de bout en bout : fluide, aucun avatar vide ou carré une fois arrêté.
-- [ ] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue.
+- [x] **T100.2** — Avatars ronds nets dans le fil et la liste des membres, sur l'écran intégré et sur un écran externe : bord sans crénelage, photo non floue. *(fait le 19/12, Windows)*
 - [ ] **T114.6** — Défilement rapide dans un long fil avec beaucoup d'auteurs : initiales pendant le décodage, jamais de rond vide ; l'auteur d'une ligne visible arrive avant la colonne.
 - [ ] **T114.11** — Un menu ouvert reste ouvert quand quelqu'un poste ou qu'on fait défiler le fil.
 - [ ] **T114.8** — Retirer un serveur : ses photos disparaissent.
@@ -60,14 +60,14 @@ Fenêtre visible, sans toucher à rien pendant chaque mesure.
 
 ### Fiche d'un membre
 
-- [ ] **T111.1** — La fiche s'ouvre contre le clic depuis la liste des membres, les participants d'un canal, la vue d'appel et le partage ; près de chaque bord et coin ; petite fenêtre (défilement).
-- [ ] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche.
-- [ ] **T112.2** — Clic gauche sur l'avatar ou le pseudo d'un auteur (fil, épinglés, résultats), sur une mention, sur un pseudo de « qui a réagi » (l'infobulle disparaît), sur un avatar de l'accueil : la fiche s'ouvre près du clic. Clic droit aux mêmes endroits : menu du message, pas de fiche. Clic sur l'auteur d'un épinglé ou d'un résultat : pas de saut au message. Alignement de l'avatar, avec et sans citation.
+- [x] **T111.1** — La fiche s'ouvre contre le clic depuis la liste des membres, les participants d'un canal, la vue d'appel et le partage ; près de chaque bord et coin ; petite fenêtre (défilement). *(fait le 19/12, Windows)*
+- [x] **T111.2** — Un clic à côté ferme la fiche sans rien déclencher dessous ; Échap et la croix ferment ; un pseudo en cours de saisie retient la fiche. *(fait le 19/12, Windows)*
+- [x] **T112.2** — Clic gauche sur l'avatar ou le pseudo d'un auteur (fil, épinglés, résultats), sur une mention, sur un pseudo de « qui a réagi » (l'infobulle disparaît), sur un avatar de l'accueil : la fiche s'ouvre près du clic. Clic droit aux mêmes endroits : menu du message, pas de fiche. Clic sur l'auteur d'un épinglé ou d'un résultat : pas de saut au message. Alignement de l'avatar, avec et sans citation. *(fait le 19/12, Windows)*
 - [ ] **T112.3** — Fiche ouverte, clic droit sur une mention puis clic gauche sur la même : la fiche se ferme, rien d'autre ; un second clic ouvre l'autre fiche.
-- [ ] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement.
-- [ ] **T115.2** — Une accroche qui contient `**gras**`, `@pseudo` d'un membre et une adresse `https://…` s'affiche telle quelle dans la fiche : ni gras, ni mention, ni lien cliquable (F293).
-- [ ] **T111.4** — « Ouvrir » ouvre le navigateur du système à la bonne adresse ; « Annuler » n'ouvre rien.
-- [ ] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ».
+- [x] **T111.3** — Aspect en clair et en sombre : pastille de statut (mon « Invisible »), icônes de site lisibles et distinctes, adresse entière dans l'avertissement. *(fait le 19/12, Windows)*
+- [x] **T115.2** — Une accroche qui contient `**gras**`, `@pseudo` d'un membre et une adresse `https://…` s'affiche telle quelle dans la fiche : ni gras, ni mention, ni lien cliquable (F293). *(fait le 19/12, Windows)*
+- [x] **T111.4** — « Ouvrir » ouvre le navigateur du système à la bonne adresse ; « Annuler » n'ouvre rien. *(fait le 19/12, Windows)*
+- [x] **T111.5** — « Modifier mon profil » ouvre les réglages sur l'onglet « Profil ». *(fait le 19/12, Windows)*
 - [ ] **T112.4** — Deux serveurs : depuis l'accueil, ma fiche sur le second, « Modifier mon profil » arrive sur le profil de ce serveur. « {n} en ligne · {m} membres » sous le nom du serveur et sur sa carte.
 
 ### Admin
@@ -105,6 +105,12 @@ Longues attentes : à faire en fin de séance.
 - [ ] **T109.5** — Absence automatique sous Windows : délai écoulé et verrouillage.
 - [ ] **T100.4** — Windows : T100.1 et T100.2.
 - [ ] **T114.5** — Windows : refaire T114.1 et T114.2.
+
+## Retours de la séance du 19/12/2026
+
+- Retirer sa photo de profil : demander une confirmation.
+- Page de profil : sauvegarde automatique des champs (ajout d'un lien compris), sans bouton « Enregistrer » ; à décider pour la photo, dont l'aperçu garde son « Enregistrer ».
+- Ajouté à la [feuille de route](../FEUILLE-DE-ROUTE.md) : photo du serveur, choisie par un admin.
 
 ## Choix à valider (V1.7)
 

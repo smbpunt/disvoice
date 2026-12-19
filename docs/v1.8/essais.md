@@ -1,0 +1,85 @@
+# Disvoice V1.8 — Essais à la main
+
+Partie V1.8 de [ESSAIS.md](../ESSAIS.md).
+
+## 13. V1.8
+
+Rien à essayer pour l'instant : aucune tâche de la V1.8 n'est livrée. Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T134 les range dans l'ordre d'une séance.
+
+Essais déjà connus, qu'aucun agent ne peut faire :
+
+- [ ] **T116.1** — macOS : l'icône est dans la barre des menus ; clic : la fenêtre revient ; clic droit : le menu.
+- [ ] **T116.2** — macOS : fermer la fenêtre par la croix pendant un appel : l'appel continue ; clic sur l'icône du Dock : la fenêtre revient à sa place.
+- [ ] **T116.3** — Windows : les deux mêmes essais (zone de notification, barre des tâches), sur un second écran aussi.
+- [ ] **T116.4** — macOS et Windows : la pastille de l'icône du Dock ou de la barre des tâches montre un nombre, « 99+ », un point, puis rien.
+- [ ] **T116.5** — macOS et Windows : « Lancer Disvoice au démarrage de la session » coché, fermer puis rouvrir la session : le client démarre ; avec « Démarrer réduit » : icône seule. Retirer le lancement dans les réglages du système : la case se décoche.
+- [ ] **T118.1** — macOS : au premier lancement, le système demande l'autorisation de notifier ; refusée, l'onglet « Notifications » le dit et ouvre les réglages du système.
+- [ ] **T118.2** — macOS et Windows : une notification s'affiche pour un message privé, fenêtre cachée ; un clic ramène la fenêtre sur la conversation.
+- [ ] **T118.3** — macOS et Windows : mode « Concentration » ou « Ne pas déranger » du système : rien ne s'affiche, et le client ne plante pas.
+- [ ] **T118.4** — Windows : la notification porte le nom et l'icône de Disvoice, client lancé depuis le zip.
+
+## Choix à valider (V1.8)
+
+Choix de cadrage du 19/12/2026, détail dans [decisions.md](decisions.md#v18--choix-du-cadrage). Dans « Réponse » : « ok », ou ce qu'il faut changer.
+
+| Réf. | Choix | Réponse |
+| --- | --- | --- |
+| M1 | Expulsé : la spec dit « expulsé ou banni ». Une expulsion ne fait que déconnecter et ne laisse aucune trace : le membre revient quand il veut. Seul le bannissement met un message privé en lecture seule. | |
+| M2 | Banni dans un groupe : les autres continuent ; si le banni était le gestionnaire, le plus ancien des autres le devient. Banni, il reste participant et compte dans les 10. Débanni, il retrouve le groupe, sans redevenir gestionnaire. | |
+| M3 | Dernier participant : quand le dernier participant quitte, le groupe est supprimé avec ses messages et ses fichiers. | |
+| M4 | Groupe réduit : un groupe à un ou deux participants reste un groupe ; il ne se fond pas dans le message privé de la même paire. | |
+| M5 | Conversation vide : un message privé à deux n'apparaît chez l'autre qu'au premier message. Un groupe apparaît chez tous dès sa création. | |
+| M6 | `@tous` : du texte ordinaire dans une conversation. | |
+| M7 | Épingler : tout participant épingle et désépingle, 50 au plus par conversation. | |
+| M8 | Admin : aucun droit en plus dans une conversation : il ne supprime pas le message d'un autre et ne retire pas la réaction d'un autre. | |
+| M9 | GIF : un GIF envoyé dans une conversation n'entre pas dans la banque du serveur ; on envoie depuis la banque. | |
+| M10 | Recherche : « Tout le serveur » ne parcourt aucune conversation. | |
+| M11 | Choix des membres : le « + » montre les connectés ; les membres hors ligne se trouvent par une recherche par pseudo, 25 résultats au plus. | |
+| M12 | Limites : 100 groupes au plus par membre, pour borner ce qu'un seul membre peut créer ; nom d'un groupe de 64 caractères au plus. | |
+| M13 | Lignes d'un groupe : arrivée, départ, retrait et renommage s'affichent chez ceux qui ont le groupe ouvert et ne sont pas gardés dans l'historique. | |
+| M14 | Accusés : pas de réglage pour ne pas envoyer d'accusé de lecture (la spec n'en demande pas) ; un Invisible hors vocal n'en publie pas, ni de « écrit… ». | |
+| M15 | Fin d'un bannissement temporaire : rien ne l'annonce aux connectés ; la conversation redevient ouverte à la reconnexion ou en la rouvrant. Limite connue, écrite dans `docs/PROTOCOL.md`. | |
+| M16 | Non-lus à la connexion : le serveur envoie les non-lus des 100 conversations les plus récentes ; au-delà, ils arrivent avec les pages de la liste, et la pastille peut donc sous-compter chez un membre qui a plus de 100 conversations non lues. | |
+| M17 | Quota d'un participant parti : ses fichiers restent comptés dans son quota tant que le groupe les garde, alors qu'il ne peut plus les supprimer. | |
+| M18 | Fichiers et mise en forme : dans une conversation, la mise en forme est toujours activée et tout participant envoie des fichiers, quel que soit le réglage des canaux. | |
+| M19 | Rajouté à un groupe : il ne voit que depuis sa nouvelle arrivée, pas ce qu'il avait lu avant de partir. | |
+| M20 | Groupe masqué : il ne revient qu'au message suivant d'un autre ; seul un message privé à deux se rouvre à la main (fiche, « + »). | |
+| B1 | Page : la liste « Membres bloqués » est dans la page de profil, par serveur ; 100 bloqués au plus. | |
+| B2 | Bloquer un admin : permis. | |
+| B3 | Celui qui bloque : il ne peut plus écrire non plus dans ce message privé ; sa saisie est remplacée par « Vous avez bloqué {pseudo}. » et « Débloquer ». | |
+| B4 | « écrit… » et « Vu » : coupés dans les deux sens entre deux membres dont l'un a bloqué l'autre. | |
+| B5 | Groupe partagé : les messages du membre bloqué s'y affichent, sans notification, sans son et sans non-lu ; ils ne font pas revenir un groupe que j'ai masqué. | |
+| B6 | « Refuser les messages privés » : gardé par le serveur, par serveur ; vaut aussi pour l'ajout à un groupe ; un message privé ouvert mais resté vide ne permet pas de passer outre ; un admin passe outre, d'après son rôle au moment de la requête ; celui qui refuse peut toujours écrire le premier. | |
+| B7 | Désactivation : messages privés ou groupes désactivés = cachés, refusés et gardés, comme les parties du profil en V1.7 (F312) ; la rétention continue de s'appliquer pendant ce temps. | |
+| B8 | Ce qui laisse deviner un blocage : le bloqué reçoit « MP impossible. », le même refus que pour un membre qui refuse les messages privés ; mais la fiche qui propose encore « Envoyer un message privé », et les « Vu » qui s'arrêtent, peuvent le lui faire deviner. | |
+| N1 | Niveaux : gardés par le client seul ; défaut « Mentions seulement » ; une conversation sans réglage vaut « Tout », sauf serveur réglé sur « Rien ». | |
+| N2 | Premier plan : ni notification ni son quand la fenêtre est devant et que le lieu est affiché ; à l'inverse, un lieu n'est marqué lu que dans ce cas (F324), canaux compris. C'est un changement pour le son de mention (F115), qui jouait toujours. | |
+| N3 | `@tous` : case « Me notifier pour @tous », cochée par défaut. | |
+| N4 | Onglet : un onglet « Notifications » dans les réglages ; la case de F216 y déménage. | |
+| N5 | Aperçu : 100 caractères au plus. | |
+| N6 | Répondre : pas de réponse depuis la notification ; un clic ouvre le lieu. | |
+| N7 | Historique : seuls les messages reçus en direct préviennent ; rien pour ce qui est arrivé pendant que le client était fermé. | |
+| N8 | Case générale : « Notifications système », cochée par défaut, coupe toutes les notifications du système sans toucher aux sons. | |
+| A1 | Icône : présente tant que le client tourne, que la croix réduise ou non. | |
+| A2 | Clics : clic gauche = ouvrir, clic droit = menu. Repli du prototype : le menu au clic. | |
+| A3 | Pastille : le nombre compte mentions personnelles, réponses et messages privés ; un point pour de simples non-lus. | |
+| A4 | Démarrage : la case montre l'état du système, pas un réglage gardé par le client. | |
+| A5 | Pas d'icône : là où le système n'offre pas l'icône, la croix quitte. | |
+| S1 | « Écouter » : joue quels que soient les interrupteurs et le statut. | |
+| S2 | Priorité : un seul son par message : « Message privé », sinon « Mention », sinon « Message ». | |
+| S3 | « Message » : à la moitié du volume des autres. | |
+| S4 | Rangement : « déplacé dans mon salon » et « déplacé hors de mon salon » dans « Arrivées et départs » ; « partage arrêté par un admin » dans « Partage d'écran » ; « profil modifié par un admin » dans « Actions d'admin ». | |
+| P1 | Forme : la spec dit « ronde » et « barre des serveurs ». Il n'y a plus de barre des serveurs depuis la V1.4, et les initiales d'un serveur sont un carré aux coins arrondis : la photo garde cette forme, là où les initiales sont dessinées. | |
+| P2 | Serveur hors ligne : le client garde sur son disque la dernière photo reçue de chaque serveur, pour l'accueil. | |
+| P3 | Quota : dans le quota total seulement ; une ligne à elle dans la vue du stockage. | |
+| P4 | Réglage : « Masquer les photos de profil » devient « Masquer les photos ». | |
+| P5 | Désactivation : par le fichier de configuration seulement, comme `[profile]`. | |
+| G1 | Rétention : mêmes durées que F258 ; les épinglés sont épargnés. Comme tout participant épingle, un membre peut ainsi soustraire jusqu'à 50 messages par conversation à la rétention et à la purge. | |
+| G2 | Sauvegarde : pas de copie de la base avant une purge de messages privés. | |
+| G3 | Autres nettoyages : « vider un canal » et « fichiers anciens » ne touchent à aucune conversation. | |
+| G4 | Outils : le MCP, le bot et la ligne de commande n'ouvrent ni ne lisent aucune conversation. | |
+| G5 | Ligne du stockage : la spec dit « poids global » ; la ligne donne aussi le nombre de conversations, de messages et de fichiers, sans rien d'autre. | |
+| H1 | Tri : le serveur donne, à la connexion, les 200 membres avec qui j'ai le plus échangé en message privé à deux ; les groupes ne comptent pas. | |
+| H2 | Deux serveurs : une même personne présente sur deux serveurs apparaît deux fois. | |
+| H3 | Clic : ouvre le message privé ; la fiche si les messages privés sont désactivés ou refusés. | |
+| H4 | Enregistrement : à la sortie du champ ou sur Entrée ; la photo garde son aperçu et son « Enregistrer ». | |

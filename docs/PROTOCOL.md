@@ -2,7 +2,7 @@
 
 Ce document décrit tout ce qui circule entre un client et un serveur Disvoice. Le code de référence est le crate `crates/protocol` : toute évolution du protocole se fait dans ce crate et dans ce fichier, dans le même changement.
 
-Version du protocole : **8** (`PROTOCOL_VERSION`, V1.7). Un client en version 7 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 8 a ajouté le profil des membres : pseudo modifiable, statut et visibilité, accroche, liens, photo de profil, fiche, nombre de membres, et les plages de mention qui suivent les renommages (F277 à F314 ; « Profil », « Plages de mention »). La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
+Version du protocole : **8** (`PROTOCOL_VERSION`, V1.7). La version **9** (V1.8 : messages privés, blocage, photo du serveur) est décrite dans « V1.8 — prévu (protocole 9) » et n'est pas encore dans le code. Un client en version 7 ou plus ancienne reçoit `unsupported_version` : client et serveur se mettent à jour ensemble. La version 8 a ajouté le profil des membres : pseudo modifiable, statut et visibilité, accroche, liens, photo de profil, fiche, nombre de membres, et les plages de mention qui suivent les renommages (F277 à F314 ; « Profil », « Plages de mention »). La version 7 a ajouté le seuil réglable de l'alerte de stockage et le quota total fixé par l'environnement (F267, F271 ; « Réglages des fichiers et du stockage », « Stockage et nettoyage »). La version 6 a ajouté les fichiers, la banque de GIF et le stockage (F229 à F262 ; « Fichiers », « Banque de GIF », « Stockage et nettoyage »). La version 5 a ajouté la mise en forme par canal, les réponses, l'historique autour d'un message, les réactions, les messages épinglés et la recherche (F190 à F224) ; « État d'implémentation » retrace les versions.
 
 ## Transport
 
@@ -907,6 +907,209 @@ Règles :
 | `internal` | | erreur interne du serveur (détails dans ses logs) |
 
 Pendant l'authentification, toute erreur est suivie de la fermeture de la connexion. Après, une erreur ne ferme pas la session.
+
+## V1.8 — prévu (protocole 9)
+
+Ce qui suit n'est pas encore dans le code : c'est la cible de la V1.8 (F315 à F378), livrée par T119 pour `crates/protocol`, puis par les tâches du serveur et du client de [PLAN.md](PLAN.md). `PROTOCOL_VERSION` passe à **9** ; un client en version 8 reçoit `unsupported_version`. Tous les champs ajoutés sont obligatoires : aucune compatibilité n'est gardée. La dernière tâche de la V1.8 fond cette section dans le corps du document.
+
+Quatre règles traversent toute la section :
+
+- **une conversation est un lieu de chat** : elle est désignée par un `ChannelId`, pris dans la même suite que ceux des canaux, et toutes les requêtes et tous les messages du chat (« Chat », « Réactions », « Messages épinglés », « Recherche », « Fichiers ») s'y appliquent sans changer de forme. Elle n'est jamais dans `categories` ni `channels` ;
+- **une conversation n'existe que pour ses participants** : pour toute autre session, admin compris, son `ChannelId` répond `not_found`, comme un identifiant inconnu, et aucun message ne la nomme ;
+- **une conversation n'est qu'un lieu de chat** : toute requête qui n'est pas du chat ou de cette section (vocal, vidéo, partage d'écran, modération vocale, gestion et réglages d'un canal) répond `not_found` sur son `ChannelId`, participant compris ;
+- **le serveur ne dit jamais à quelqu'un qu'il est bloqué** : le refus d'écrire est `direct_unavailable`, le même que pour un membre qui refuse les messages privés, et aucun message n'est envoyé au bloqué.
+
+### Types ajoutés
+
+| Type | JSON | Règle |
+| --- | --- | --- |
+| `ConversationKind` | chaîne | `"direct"` (message privé à deux) ou `"group"` (F315) |
+| `ConversationName` | chaîne | nom d'un groupe, 1 à 64 caractères, une ligne, sans espace au début ni à la fin, mêmes caractères refusés que `Tagline`. « Sans nom » s'écrit `null` (F318) |
+| `ConversationState` | chaîne | `"open"` ou `"read_only"` : message privé à deux dont l'autre membre est banni (F332) |
+| `DirectPolicy` | chaîne | `"everyone"` (par défaut) ou `"nobody"` : le membre refuse les nouveaux messages privés (F339) |
+| `DirectAvailability` | chaîne | `"available"`, `"refused"` (le membre refuse les messages privés, le demandeur n'est pas admin et n'a pas déjà avec lui un message privé à deux où un message a déjà été envoyé (état gardé avec la conversation, même si ses messages ont disparu depuis) ; un groupe partagé ne compte pas) ou `"banned"` : ce que le demandeur peut faire depuis une fiche (F378). Un blocage ne s'y lit jamais |
+| `MemberQuery` | chaîne | recherche d'un membre, 1 à 32 caractères, une ligne, pas uniquement des blancs (F321) |
+| `ConversationCursor` | objet | `{"activity_at": <Timestamp>, "channel_id"}` : la dernière conversation d'une page, pour demander la suivante |
+
+Types composés :
+
+- **`Participant`** : `{"user_id", "nickname", "avatar": <AvatarId> | null, "joined_at": <Timestamp>, "seen": <MessageId> | null}`. `seen` est le dernier message dont la lecture est publiée (F328), `null` si aucun ; entre deux membres dont l'un a bloqué l'autre, chacun lit `null` pour l'autre. Le pseudo et la photo sont ceux du moment ; `nickname_changed` et `avatar_changed`, déjà diffusés à toutes les sessions, les tiennent à jour.
+- **`Conversation`** : `{"channel_id", "kind": <ConversationKind>, "name": <ConversationName> | null, "manager": <UserId> | null, "participants": [<Participant>…], "state": <ConversationState>, "created_at": <Timestamp>, "activity_at": <Timestamp>, "last_message": <ChatMessage> | null, "unread": <UnreadCount>}`. Telle que la session la voit. `direct` : `name` et `manager` valent `null`, deux participants. `group` : `manager` est un participant, 1 à 10 participants (`MAX_CONVERSATION_PARTICIPANTS`, bannis compris : un banni reste participant), triés par `joined_at` puis par identifiant, et `state` vaut `open` ; toute autre forme rend la trame invalide. `activity_at` est la date du dernier message envoyé, ou de la création ; il ne recule pas quand un message est supprimé. `last_message` est le dernier message que la session peut lire (`null` : aucun, ou tous sous son plancher). `unread` suit « Non-lus d'une conversation ».
+- **`ConversationChange`** : `{"kind": "joined", "user_id"}`, `{"kind": "left", "user_id"}`, `{"kind": "removed", "user_id"}`, `{"kind": "renamed"}`, `{"kind": "manager_changed"}` ou `{"kind": "state_changed"}` : ce qui vient de changer, pour la ligne discrète de F320.
+- **`MemberMatch`** : `{"user_id", "nickname", "avatar": <AvatarId> | null, "direct": <DirectAvailability>}`.
+- **`BlockedUser`** : `{"user_id", "nickname", "avatar": <AvatarId> | null}`.
+- **`DirectPeer`** : `{"user_id", "messages"}` : nombre de messages présents dans le message privé à deux de la session avec `user_id`, au moins 1 (F373).
+- **`ServerFeatures`** : `{"direct_messages": <FeatureState>, "groups": <FeatureState>, "server_photo": <FeatureState>}` (F340, F366).
+- **`DirectStorage`** : `{"conversations", "messages", "files", "bytes"}` (F369).
+
+Types modifiés :
+
+- **`ServerSnapshot`** : gagne `"photo": <AvatarId> | null` (photo du serveur, F363), `"features": <ServerFeatures>` et `"direct_peers": [<DirectPeer>…]` (les 200 membres avec qui la session a le plus de messages privés, par nombre décroissant, `MAX_DIRECT_PEERS`). `unread` porte aussi une entrée par conversation non masquée de la session qui a des non-lus, les 100 d'activité la plus récente au plus (`MAX_UNREAD_CONVERSATIONS`). Messages privés désactivés : `direct_peers` et ces entrées sont vides.
+- **`welcome`** : gagne `"direct_policy": <DirectPolicy>` (le réglage de la session, F339) et `"blocked": [<UserId>…]` (les membres qu'elle a bloqués, 100 au plus, par identifiant croissant, F335).
+- **`Profile`** : gagne `"direct": <DirectAvailability>`, calculé pour le demandeur ; `available` sur sa propre fiche.
+- **`UploadTarget`** : gagne `{"kind": "server_photo"}` (F361). Son `UploadSpec` suit les règles de la cible `avatar`. La cible `channel` accepte le `ChannelId` d'une conversation.
+- **`CleanupTarget`** : gagne `{"kind": "direct_messages_older_than", "days": <Days>}` (F370).
+- **`storage`** : gagne `"direct_messages": <DirectStorage>` et `"server_photo_bytes"`. `channels` et `largest` ne portent aucune conversation ni aucun de leurs fichiers (F330, F369).
+- **`ChatMessage`**, **`UnreadCount`**, **`history`**, **`pins`**, **`search_results`** : inchangés ; leur `channel_id` peut être celui d'une conversation. Dans une conversation, `mentions` ne vaut jamais `everyone`.
+- **`SearchScope`** : `channel` accepte une conversation ; `server` n'en parcourt aucune (F316).
+
+Constantes : `MAX_CONVERSATION_PARTICIPANTS = 10` (F315), `MAX_GROUPS_PER_MEMBER = 100`, `CONVERSATION_PAGE_SIZE = 50` (F323), `MAX_UNREAD_CONVERSATIONS = 100`, `MAX_DIRECT_PEERS = 200`, `MAX_BLOCKED = 100` (F335), `MEMBER_SEARCH_SIZE = 25`, `MAX_MEMBER_QUERY_CHARS = 32` (F321), `TYPING_TTL_SECS = 6`, `TYPING_INTERVAL_SECS = 3` (F327).
+
+Un champ de la version 9 qui peut valoir `null` doit être présent : `name`, `manager`, `last_message` de `Conversation`, `seen` et `avatar` de `Participant`, `photo` de `ServerSnapshot`, `name` de `create_group` et de `rename_conversation`, `before` de `fetch_conversations`, `photo` de `server_photo_changed`.
+
+### Conversations (F315 à F325)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `open_direct` | `user_id` | ouvre le message privé à deux avec ce membre : l'existant, ou un nouveau (F322) |
+| C → S | `create_group` | `user_ids: [<UserId>…]`, `name: <ConversationName> \| null` | crée un groupe avec ces 2 à 9 autres membres ; le demandeur en est le gestionnaire (F318) |
+| C → S | `add_participant` | `channel_id`, `user_id` | gestionnaire : ajoute un membre au groupe |
+| C → S | `remove_participant` | `channel_id`, `user_id` | gestionnaire : retire un autre participant |
+| C → S | `rename_conversation` | `channel_id`, `name: <ConversationName> \| null` | gestionnaire : renomme le groupe, ou retire son nom |
+| C → S | `leave_conversation` | `channel_id` | quitte un groupe (F319) |
+| C → S | `hide_conversation` | `channel_id` | masque la conversation dans sa liste (F325) |
+| C → S | `fetch_conversations` | `before: <ConversationCursor> \| null` | demande une page de ses conversations non masquées, par activité décroissante |
+| S → C | `conversation` | `request_id`, `conversation: <Conversation>` | réponse à `open_direct` et à `create_group`, au seul demandeur, juste après l'`ack` |
+| S → C | `conversations` | `request_id`, `conversations: [<Conversation>…]`, `state: <HistoryState>` | réponse à `fetch_conversations` : 50 au plus, bornées par `MAX_PAGE_BYTES` ; `more` s'il en reste |
+| S → C | `conversation_opened` | `conversation: <Conversation>` | à un participant chez qui la conversation apparaît : groupe créé, ajout à un groupe, premier message d'un message privé, message arrivé dans une conversation masquée. Part avant le `message_created` qui la fait apparaître |
+| S → C | `conversation_updated` | `channel_id`, `name`, `manager`, `participants`, `state`, `change: <ConversationChange>` | aux participants connectés (sauf, pour une conversation à deux, celui chez qui elle est masquée ou n'est pas encore apparue) : participants, nom, gestionnaire ou état ont changé |
+| S → C | `conversation_closed` | `channel_id` | au participant chez qui elle disparaît : il a quitté, il a été retiré, il l'a masquée |
+
+Règles :
+
+- **Ordre des vérifications** de `open_direct` : messages privés désactivés (`direct_messages_disabled`) ; `user_id` égal au demandeur (`invalid_state`) ; membre inconnu (`not_found`) ; puis, s'il existe déjà une conversation entre les deux où un message a déjà été envoyé, elle est rendue telle quelle, masquage levé pour le demandeur, quels que soient le blocage, le refus ou un bannissement (elle est alors `read_only`) ; sinon, cible bannie, cible qui a bloqué le demandeur, ou cible en `nobody` alors que le demandeur n'est pas admin : `direct_unavailable` ; sinon la conversation est créée, ou la conversation existante où rien n'a jamais été envoyé est rendue. Deux `open_direct` simultanés de la même paire rendent la même conversation : l'unicité est tenue par la base, dans la transaction qui crée.
+- **Conversation neuve** : elle est masquée chez l'autre membre jusqu'au premier message (F322). `conversation_opened` lui arrive alors, puis `message_created`.
+- **`create_group`** : une liste de moins de 2 ou de plus de 9 membres, avec un doublon ou avec le demandeur rend la trame invalide. Dans l'ordre : messages privés désactivés (`direct_messages_disabled`), groupes désactivés (`groups_disabled`), membre inconnu (`not_found`), puis pour chaque cible la règle de `open_direct` sans conversation existante (`direct_unavailable`, sans dire quelle cible), puis la limite de 100 groupes du demandeur ou d'une cible (`conversation_limit_reached`). Chaque participant connecté reçoit `conversation_opened`.
+- **`add_participant`** : dans l'ordre, conversation inconnue, dont le demandeur n'est pas participant, ou à deux (`not_found`) ; groupes désactivés (`groups_disabled`) ; demandeur qui n'est pas le gestionnaire (`forbidden`) ; membre inconnu (`not_found`) ; déjà participant (`ack`, rien n'est diffusé) ; cible indisponible (`direct_unavailable`, mêmes règles) ; 10 participants (`conversation_full`), limite de la cible (`conversation_limit_reached`). L'ajout se fait dans la transaction qui vérifie : de deux ajouts simultanés du dixième, un seul passe. L'ajouté reçoit `conversation_opened`, les autres `conversation_updated` (`joined`). Son **plancher** est le dernier message qui existait à son ajout : il ne lit rien d'avant, selon les règles de « Historique "depuis l'arrivée" », avec ce plancher à la place de celui de l'utilisateur.
+- **`remove_participant`** : mêmes premières vérifications ; se viser soi-même : `invalid_state` (on quitte par `leave_conversation`) ; cible qui n'est pas participante : `not_found`. Le retiré reçoit `conversation_closed`, les autres `conversation_updated` (`removed`).
+- **`leave_conversation`** : conversation à deux : `invalid_state`. Le partant reçoit `conversation_closed`, les autres `conversation_updated` (`left`, et le nouveau `manager` si c'était lui : le plus ancien participant non banni, par `joined_at` puis par identifiant ; s'il ne reste que des bannis, le plus ancien d'entre eux). Le dernier participant qui part supprime le groupe, ses messages et ses fichiers. Un participant retiré ou parti perd tout de suite la lecture : ses envois en attente vers la conversation sont effacés, ses téléchargements en cours coupés.
+- **`rename_conversation`** : nom identique : `ack`, rien n'est diffusé ; sinon `conversation_updated` (`renamed`).
+- **`hide_conversation`** : `ack`, puis `conversation_closed` au demandeur seul. Le masquage tombe au premier `send_message` ou `send_gif` d'un autre participant que la session n'a pas bloqué, ou à un `open_direct` du demandeur ; un groupe masqué se retrouve au message suivant.
+- **`fetch_conversations`** : messages privés désactivés : page vide, `complete`. Groupes désactivés : la page ne porte aucun groupe. `before` n'est qu'une borne.
+- **Membre banni** (F332) : au bannissement et au débannissement d'un membre, les participants connectés de ses conversations reçoivent `conversation_updated` (`state_changed` pour une conversation à deux, au bannissement et au débannissement ; `manager_changed` pour un groupe dont il était gestionnaire, au bannissement seulement : débanni, il ne le redevient pas, et rien n'est envoyé). La fin d'un bannissement temporaire n'envoie rien : l'état est relu à chaque `fetch_conversations`, `open_direct` et `send_message`.
+- **Fonctionnalités** : `features` du `welcome` dit ce que le serveur active. Un changement diffuse `server_features_changed` à tous (« Serveur ») ; le client vide ou redemande alors sa liste.
+
+### Chat dans une conversation (F316, F317, F326)
+
+Les requêtes du chat prennent le `ChannelId` d'une conversation. Ce qui diffère d'un canal :
+
+- **Droit** : il faut être participant. Sinon `not_found`, pour toute requête et pour un `message_id` de la conversation. Aucun rôle ne donne de droit en plus : `delete_message` sur le message d'un autre, `forbidden` pour tous ; `clear_reaction`, `forbidden` pour tous ; `pin_message` et `unpin_message`, permis à tout participant.
+- **Écriture** (`send_message`, `send_gif`, `edit_message`, `begin_upload`, `add_reaction`, `pin_message`) : messages privés désactivés, `direct_messages_disabled` (et `groups_disabled` pour un groupe) ; conversation à deux `read_only`, `conversation_read_only` ; conversation à deux dont l'un a bloqué l'autre, dans un sens ou dans l'autre, `direct_unavailable`. `delete_message` de son propre message, `remove_reaction` et `unpin_message` restent permis dans les deux derniers cas (`read_only`, blocage) ; fonction désactivée, tout est refusé. Le premier `send_message` ou `send_gif` d'une conversation à deux où rien n'a jamais été envoyé revérifie le refus de la cible (`direct_unavailable` si elle est en `nobody` et que l'auteur n'est pas admin).
+- **Lecture** : `fetch_history`, `fetch_pins`, `search_messages` (portée `channel`), `fetch_reactors` et les téléchargements restent permis en `read_only` et entre deux membres bloqués ; ils répondent `direct_messages_disabled` ou `groups_disabled` quand la fonction est désactivée, et `/files/` répond alors `404`. `/files/` répond aussi `404` à un non-participant, admin compris, à un participant pour un fichier sous son plancher, et à un participant parti ou retiré.
+- **Diffusion** : `message_created`, `message_edited`, `message_deleted`, `reaction_changed`, `reaction_cleared`, `message_pinned`, `message_unpinned` et `history_reset` vont aux participants connectés qui peuvent lire le message (plancher), et à eux seuls. Rien d'une conversation n'est diffusé vers un participant chez qui elle est masquée, sauf ce qui la fait réapparaître (`conversation_opened`, puis le message) : ni message d'un auteur bloqué, ni modification, ni réaction, ni épinglé, ni `read_receipt`, ni `conversation_updated`.
+- **Mentions** : seuls les participants qui peuvent lire le message sont retenus et reçoivent une plage ; `@tous` n'est jamais retenu, quel que soit le rôle.
+- **Réglages** : `formatting` vaut `enabled`, les fichiers sont permis à tout participant (`files_not_allowed` ne s'y produit pas), l'historique est complet au-dessus du plancher du participant. `set_channel_*` sur une conversation : `not_found`.
+- **Fichiers** : taille maximale et quotas comme dans un canal (`member` : l'auteur ; `server`). Un GIF envoyé n'entre pas dans la banque (F317).
+- **Recherche** : portée `server` : aucune conversation.
+
+### Non-lus d'une conversation (F324)
+
+`UnreadCount` d'une conversation : `count` compte les messages des autres au-dessus du dernier lu et du plancher du participant, sauf ceux d'un auteur que la session a bloqué (F337) ; `mentions` et `replies` suivent leurs règles ordinaires, avec la même exception ; `everyone_mentions` vaut 0. Le client traite tout `count` d'une conversation comme personnel. `mark_read` le fait baisser. Une conversation masquée n'a pas d'entrée : le masquage tombe au premier message.
+
+### « écrit… » et accusé de lecture (F327, F328)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `typing` | `channel_id` | la session écrit dans cette conversation |
+| S → C | `typing` | `channel_id`, `user_id` | aux autres participants connectés chez qui la conversation n'est pas masquée : ce membre écrit |
+| S → C | `read_receipt` | `channel_id`, `user_id`, `message_id` | aux autres participants connectés : ce membre a lu jusqu'à ce message |
+
+- `typing` : conversation inconnue ou dont on n'est pas participant, `not_found` ; `ChannelId` d'un canal, `invalid_state` ; cas où l'écriture est refusée (ci-dessus) : `ack`, rien n'est relayé. Le client en envoie un au plus toutes les 3 secondes tant que la saisie change (`TYPING_INTERVAL_SECS`) ; le serveur ignore les autres. Le destinataire efface l'indicateur 6 secondes après le dernier reçu (`TYPING_TTL_SECS`), ou à `message_created` de ce membre. Rien n'est gardé.
+- Accusé : dans une conversation, un `mark_read` qui avance le dernier lu publie la lecture : `read_receipt` aux autres participants, et `seen` du participant dans `Conversation`. Un `mark_read` sans effet ne publie rien.
+- **Invisible** : une session `invisible` hors vocal ne relaie pas `typing`, et ses `mark_read` avancent ses non-lus sans publier ; la lecture est publiée à son retour à un statut visible, à sa connexion suivante sous un statut visible, ou à son entrée en vocal (« Statut et visibilité ») : un `read_receipt` par conversation où elle a avancé.
+- **Blocage** : entre un membre et celui qu'il a bloqué, `typing` et `read_receipt` ne sont relayés dans aucun sens, et `seen` vaut `null` de l'un pour l'autre ; dans un groupe, les autres participants les reçoivent.
+
+### Blocage et refus des messages privés (F335 à F339)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `block_user` | `user_id` | bloque ce membre |
+| C → S | `unblock_user` | `user_id` | le débloque |
+| C → S | `fetch_blocked` | | demande la liste de ses bloqués |
+| S → C | `blocked_users` | `request_id`, `users: [<BlockedUser>…]` | réponse, au seul demandeur : 100 au plus, par pseudo |
+| C → S | `set_direct_policy` | `policy: <DirectPolicy>` | accepte ou refuse les nouveaux messages privés |
+| C → S | `search_members` | `query: <MemberQuery>` | cherche un membre du serveur par son pseudo |
+| S → C | `members` | `request_id`, `members: [<MemberMatch>…]` | réponse : 25 au plus, par pseudo |
+
+- `block_user` : soi-même, `invalid_state` ; membre inconnu, `not_found` ; déjà bloqué, `ack` ; 100 bloqués, `block_limit_reached`. `unblock_user` d'un membre non bloqué : `ack`. Ces requêtes restent permises quand les messages privés sont désactivés. Rien n'est envoyé au bloqué ni à personne d'autre : la session tient sa liste à jour par l'`ack`.
+- Le blocage ne joue que sur les messages privés (« Conversations », « Chat dans une conversation », « Non-lus », « écrit… »). Dans les canaux, rien ne change (F338) ; `fetch_profile` rend au bloqué le même profil qu'avant, et `direct` n'y dit rien du blocage.
+- `set_direct_policy` : valeur inchangée, `ack` ; sinon `profile_changed` à toutes les sessions, pour que les fiches ouvertes relisent `direct`. `nobody` ne ferme aucune conversation existante ; un admin n'y est jamais soumis, d'après son rôle au moment de la requête.
+- `search_members` : messages privés désactivés, `direct_messages_disabled`. La correspondance est celle de `text::matches` sur le pseudo (F221) ; une requête sans mot d'au moins deux caractères cherche par préfixe du pseudo plié (F321). La réponse ne porte ni le demandeur ni les bannis, et ne dit rien de la présence : un membre connecté, hors ligne ou Invisible y figure de la même façon.
+
+### Photo du serveur (F361 à F366)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| C → S | `set_server_photo` | `upload_id` | admin : fait de cet envoi la photo du serveur ; l'ancienne est effacée |
+| C → S | `remove_server_photo` | | admin : retire la photo du serveur |
+| S → C | `server_photo_changed` | `photo: <AvatarId> \| null` | diffusé à toutes les sessions : remplace `photo` du `welcome` |
+
+- Le transport est celui de la photo de profil : `begin_upload` avec `target: {"kind": "server_photo"}`, `PUT /uploads/<UploadId>`, puis `set_server_photo`.
+- **`begin_upload`** (cible `server_photo`), dans l'ordre : droits (`forbidden` pour un membre), photo du serveur désactivée (`server_photo_disabled`), taille (`avatar_too_large`), envois en attente (`too_many_uploads`), quota total (`scope: "server"`). Aucun quota de membre.
+- **`set_server_photo`** : droits, envoi inconnu, d'une autre session ou d'une autre cible (`unknown_upload`), incomplet (`upload_incomplete`), désactivée (`server_photo_disabled`), signature (`not_an_image`, envoi effacé), comme `set_avatar`. Chaque photo reçoit un nouvel `AvatarId`.
+- **`remove_server_photo`** : droits, désactivée (`server_photo_disabled`), pas de photo (`not_found`).
+- **Téléchargement** : `GET /avatars/<AvatarId>`, la route des photos de profil, sert aussi la photo du serveur, avec le jeton de session ; `404` quand elle est désactivée, remplacée ou retirée. L'état des photos de profil (`profile_features.photos`) ne joue pas sur elle, et l'inverse non plus.
+- Photo désactivée : `photo` vaut `null` dans `ServerSnapshot`, et le changement du réglage diffuse `server_photo_changed` avec `null`, ou avec la photo gardée à la réactivation. Aucun nettoyage ni aucune rétention ne la touche ; `storage` donne son poids dans `server_photo_bytes`. Elle compte dans le quota total seulement.
+
+### Serveur : configuration, rétention, stockage (F340, F367 à F371)
+
+| Sens | Message | Champs | Rôle |
+| --- | --- | --- | --- |
+| S → C | `server_features_changed` | `features: <ServerFeatures>` | diffusé à tous : remplace `features` du `welcome` |
+
+- **Configuration** : section `[direct_messages]`, champs `enabled`, `groups` (booléens, `true` si absents) et `keep` (`"forever"` si absent, ou `7`, `30`, `90`, `365`, comme `keep_messages` d'un canal) ; champ `server_photo` (booléen, `true` si absent) à côté de `name`. Toujours écrits dans un fichier rendu ; `config_version` reste à 2. Un changement de `enabled`, `groups` ou `server_photo` est un `ConfigChange` `modify`, jamais un `delete`. Un `keep` raccourci qui retirerait tout de suite des messages est un `delete` (`deletions_not_allowed` sans `allow`), comme la rétention d'un canal. Aucune conversation n'apparaît dans le fichier.
+- **Désactivation** : rien n'est effacé. Les requêtes de « Conversations » (sauf `fetch_conversations`, qui rend une page vide) et l'écriture répondent `direct_messages_disabled` ou `groups_disabled` ; aucun événement de conversation n'est diffusé ; `unread` et `direct_peers` du `welcome` sont vides (pour les groupes seuls : sans les groupes). `block_user`, `unblock_user`, `fetch_blocked` et `set_direct_policy` restent servis.
+- **Rétention** (F368) : la passe de rétention des canaux traite aussi les conversations, avec `keep` pour toutes : les messages plus vieux partent avec leurs fichiers, épinglés épargnés, que les messages privés soient activés ou non. Diffusion comme pour un canal (`message_deleted` ou `history_reset`, aux participants), `view_refreshed` exclu : le client recharge la conversation.
+- **Nettoyage** (F370) : `plan_cleanup` et `apply_cleanup` avec `direct_messages_older_than` comptent et retirent ce qu'une rétention de `days` jours retirerait, par la même fonction ; `cleanup_plan` et `cleanup_applied` ne portent que `count` (`CleanupCount` : messages, fichiers, octets). Pas de sauvegarde de la base avant. Les cibles `files_older_than` et `file` ne touchent à aucune conversation ; `channel_messages`, `channel_files` et `retention` sur une conversation : `not_found`.
+- **Stockage** (F369) : `direct_messages` compte les conversations qui existent, leurs messages, leurs fichiers et leur poids ; `files_bytes` les compte aussi.
+
+### Droits ajoutés
+
+| Action | Membre | Admin |
+| --- | --- | --- |
+| Ouvrir un message privé, créer un groupe | oui | oui |
+| Lire, écrire, épingler, envoyer un fichier dans une conversation dont on est participant | oui | oui |
+| Toute requête sur une conversation dont on n'est pas participant | non (`not_found`) | non (`not_found`) |
+| Ouvrir une conversation avec un membre en `nobody` | non | oui |
+| Écrire à un membre qui a bloqué l'appelant | non | non |
+| Ajouter, retirer, renommer dans un groupe | son gestionnaire | son gestionnaire |
+| Supprimer le message d'un autre, `clear_reaction`, dans une conversation | non | non |
+| Bloquer, débloquer, régler `direct_policy`, chercher un membre | oui | oui |
+| Choisir, retirer la photo du serveur | non | oui |
+| Purger les anciens messages privés | non | oui |
+
+### Erreurs ajoutées
+
+| `code` | Champs | Sens |
+| --- | --- | --- |
+| `direct_unavailable` | | message privé impossible avec ce membre : il a bloqué l'appelant, l'appelant l'a bloqué, il refuse les messages privés, ou il est banni (F336, F337, F339). Le code ne dit pas lequel |
+| `conversation_read_only` | | message privé à deux dont l'autre membre est banni (F332) |
+| `direct_messages_disabled` | | les messages privés sont désactivés par le serveur (F340) |
+| `groups_disabled` | | les groupes sont désactivés par le serveur (F340) |
+| `conversation_full` | | le groupe a déjà 10 participants (F318) |
+| `conversation_limit_reached` | | un membre participerait à plus de 100 groupes (F318) |
+| `block_limit_reached` | | 100 membres déjà bloqués (F335) |
+| `server_photo_disabled` | | la photo du serveur est désactivée (F366) |
+
+`forbidden` gagne : gérer un groupe sans en être le gestionnaire ; supprimer le message d'un autre ou `clear_reaction` dans une conversation ; `set_server_photo`, `remove_server_photo` et la cible `server_photo` par un membre. `not_found` gagne : conversation dont on n'est pas participant. `invalid_state` gagne : `open_direct` ou `block_user` sur soi-même, `leave_conversation` d'une conversation à deux, `remove_participant` de soi-même, `typing` dans un canal.
+
+### Ce qui ne passe pas par le protocole
+
+Les niveaux de notification (F342), les notifications du système, l'icône, la pastille, le lancement au démarrage, les interrupteurs des sons et « Amis en ligne » sont l'affaire du client : ils ne s'appuient que sur les messages existants (`message_created`, `users`, `voice_states`) et sur `direct_peers`.
+
+### Limites connues (prévues)
+
+- **Fin d'un bannissement temporaire** : aucun message ne l'annonce ; une conversation `read_only` ne redevient `open` chez un client connecté qu'à son prochain `fetch_conversations` ou `open_direct`.
+- **Ce qui laisse deviner un blocage** : le bloqué ne reçoit plus « écrit… » ni accusé de lecture du bloqueur ; `direct_unavailable` répond aussi pour un refus des messages privés, mais une fiche qui affiche `available` suivie d'un refus d'écrire le laisse deviner.
+- **`direct_peers`** : borné à 200 et tenu par le client entre deux connexions (il compte les `message_created` et `message_deleted` qu'il reçoit) ; une purge par la rétention ne le corrige qu'à la reconnexion.
+- **Identifiants** : les conversations prennent leur `ChannelId` dans la suite des canaux ; un membre qui crée un canal ou une conversation peut en déduire combien de lieux ont été créés entre-temps, sans rien savoir d'eux.
+- **Membre bloqué** : un « Vu » déjà affiché chez lui disparaît à sa reconnexion (`seen` à `null`).
+- **Non-lus au-delà de 100 conversations** : les conversations non lues plus anciennes ne sont connues du client qu'en chargeant leurs pages.
+
+### Ordre de livraison
+
+- **T119** : tout ce qui précède dans `crates/protocol`, version 9. Le serveur rend les valeurs par défaut (`photo` à `null`, `features` tout activé, `direct_peers` et `blocked` vides, `direct_policy` à `everyone`, `direct` à `available`, `direct_messages` et `server_photo_bytes` à zéro) et répond `invalid_state` aux requêtes nouvelles.
+- **T120** : messages privés à deux, chat dans une conversation, liste, non-lus, masquage. **T122** : groupes, « écrit… », accusés de lecture. **T124** : blocage, refus, recherche de membres, membre banni, `[direct_messages]`. **T126** : rétention, stockage, nettoyage, `direct_peers`. **T128** : photo du serveur.
 
 ## État d'implémentation
 
