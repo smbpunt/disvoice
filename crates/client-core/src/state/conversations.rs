@@ -9,8 +9,8 @@ mod listed;
 use std::collections::{BTreeSet, HashMap};
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, Conversation, ConversationCursor, ConversationUpdate,
-    HistoryState, MessageId, Nickname, UserId,
+    AvatarId, ChannelId, ChatMessage, Conversation, ConversationCursor, ConversationKind,
+    ConversationUpdate, HistoryState, MessageId, Nickname, UserId,
 };
 
 pub(crate) use listed::ListedConversation;
@@ -101,6 +101,31 @@ impl Conversations {
         Self { announced, ..self }
     }
 
+    /// The server changed what it serves (F340): the conversations of a
+    /// kind it no longer serves leave, those announced too (their kind is
+    /// unknown), without being taken for closed; the pages start over.
+    /// Returns the places that left.
+    pub(crate) fn restarted(
+        &mut self,
+        serves: impl Fn(ConversationKind) -> bool,
+    ) -> Vec<ChannelId> {
+        let mut gone: Vec<ChannelId> = std::mem::take(&mut self.announced).into_iter().collect();
+        self.list.retain(|conversation| {
+            let kept = serves(conversation.kind());
+            if !kept {
+                gone.push(conversation.id);
+            }
+            kept
+        });
+        for id in &gone {
+            self.reshaped.remove(id);
+            self.early.remove(id);
+        }
+        self.pages = None;
+        self.oldest = None;
+        gone
+    }
+
     /// What the pages said so far: `None` before the first one, then
     /// whether older conversations are left to request (F323).
     pub(crate) fn pages(&self) -> Option<HistoryState> {
@@ -138,6 +163,13 @@ impl Conversations {
             }
         });
         self.oldest = self.oldest.into_iter().chain(received).min_by_key(rank);
+    }
+
+    /// A conversation given whole by the server after everything received
+    /// so far (the answer to my request, an appearance): it says the
+    /// truth of its shape, a page next takes it as is.
+    pub(crate) fn given_whole(&mut self, id: ChannelId) {
+        self.reshaped.remove(&id);
     }
 
     /// A conversation given by the server (answer, page, appearance).

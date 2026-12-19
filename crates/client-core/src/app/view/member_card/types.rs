@@ -44,8 +44,11 @@ pub struct MemberCardView {
     pub volume: Option<SliderView>,
     /// "Edit my profile", on my own card (F310).
     pub edit_mine: Option<CardButtonView>,
-    /// "Send a direct message", on another's card (F378).
-    pub direct: Option<CardButtonView>,
+    /// "Send a direct message", on another's card (F378), greyed with
+    /// its reason when the member refuses or is banned (F332, F339).
+    pub direct: Option<CardDirectView>,
+    /// « Bloquer » or « Débloquer », on another's card (F335).
+    pub block: Option<CardButtonView>,
     /// Voice actions, for an admin, on a member in voice (F310).
     pub voice: Option<ModerationView>,
     /// Other admin actions, under their title (F310).
@@ -82,6 +85,18 @@ pub struct CardLinkView {
     pub open: Intent,
     /// "Remove this link", for an admin (F296).
     pub remove: Option<CardButtonView>,
+}
+
+/// "Send a direct message" of a card (F378).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardDirectView {
+    /// Label.
+    pub label: String,
+    /// Click action; `None` when greyed.
+    pub intent: Option<Intent>,
+    /// Why it is greyed: « {pseudo} n'accepte pas les messages privés. »
+    /// or « Vous ne pouvez plus écrire à {pseudo}. ».
+    pub why: Option<String>,
 }
 
 /// A button: its label and its action.

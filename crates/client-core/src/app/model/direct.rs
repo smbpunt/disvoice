@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 
 use disvoice_protocol::{
-    ChannelFormatting, ChannelId, ClientMessage, ConversationCursor, DirectEvent, DirectRequest,
-    HistoryState, ServerMessage,
+    ChannelFormatting, ChannelId, ClientMessage, ConversationCursor, ConversationKind,
+    DirectAvailability, DirectEvent, DirectRequest, HistoryState, ServerMessage,
 };
 
 use super::super::command::{Asked, Command, Purpose};
@@ -15,11 +15,12 @@ use super::super::intent::DirectIntent;
 use super::super::states::ServerStates;
 use super::bodies::excerpts::Excerpts;
 use super::bodies::marked::marked;
-use super::member_card::rights::CardAction;
+use super::member_card::rights::{CardAction, direct_availability};
 use super::member_picker::PickFor;
 use super::{AppModel, Pane};
 use crate::i18n::{ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
+use crate::state::{DirectChoice, ServerState};
 
 /// What the model follows of the direct messages.
 #[derive(Debug, Clone, Default)]
@@ -93,6 +94,12 @@ impl AppModel {
                 Vec::new()
             }
             DirectIntent::ConfirmLeave => self.leave_confirmed(),
+            DirectIntent::Block(server, user) => {
+                self.choose_block(server, DirectChoice::Block(user), states)
+            }
+            DirectIntent::Unblock(server, user) => {
+                self.choose_block(server, DirectChoice::Unblock(user), states)
+            }
         }
     }
 
@@ -131,14 +138,19 @@ impl AppModel {
             | DirectIntent::Rename(_)
             | DirectIntent::ConfirmRename
             | DirectIntent::Leave(_)
-            | DirectIntent::ConfirmLeave => Vec::new(),
+            | DirectIntent::ConfirmLeave
+            | DirectIntent::Block(..)
+            | DirectIntent::Unblock(..) => Vec::new(),
         }
     }
 
     /// "Send a direct message" of another's card (F378): the card closes,
-    /// our conversation is asked, shown on its answer.
+    /// our conversation is asked, shown on its answer; greyed, nothing.
     pub(super) fn send_direct(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if !self.card_offers(CardAction::SendDirect, states) {
+        let open = self
+            .card()
+            .is_some_and(|card| direct_availability(card) == DirectAvailability::Available);
+        if !open || !self.card_offers(CardAction::SendDirect, states) {
             return Vec::new();
         }
         let Some((server, user)) = self.card().map(|card| (card.server, card.user)) else {
@@ -258,12 +270,7 @@ impl AppModel {
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
-        let unknown = if let ServerMessage::MessageCreated { message } = message {
-            !state.has_place(message.channel_id) && !state.conversations().knows(message.channel_id)
-        } else {
-            matches!(message, ServerMessage::Direct(_)) && state.conversations().pages().is_none()
-        };
-        let mut commands = if unknown && !self.awaits_conversations(server) {
+        let mut commands = if unknown(state, message) && !self.awaits_conversations(server) {
             self.fetch_conversations(server, None)
         } else {
             Vec::new()
@@ -281,6 +288,9 @@ impl AppModel {
                 commands.extend(self.conversation_closed(server, *channel_id, states));
             }
             DirectEvent::ConversationUpdated(update) => self.group_updated(server, update, states),
+            DirectEvent::ServerFeaturesChanged { .. } => {
+                commands.extend(self.features_changed(server, states));
+            }
             DirectEvent::Typing {
                 channel_id,
                 user_id,
@@ -292,8 +302,7 @@ impl AppModel {
             | DirectEvent::ReadReceipt { .. }
             | DirectEvent::BlockedUsers { .. }
             | DirectEvent::Members { .. }
-            | DirectEvent::ServerPhotoChanged { .. }
-            | DirectEvent::ServerFeaturesChanged { .. } => {}
+            | DirectEvent::ServerPhotoChanged { .. } => {}
         }
         commands
     }
@@ -341,6 +350,13 @@ impl AppModel {
         );
     }
 
+    /// My list started over (F340): its first page is asked again, even
+    /// with an older one on its way, whose answer comes first.
+    pub(super) fn conversations_again(&mut self, server: ServerId) -> Vec<Command> {
+        self.direct.asking.remove(&server);
+        self.fetch_conversations(server, None)
+    }
+
     /// Asks a page of my conversations, unless one is on its way.
     fn fetch_conversations(
         &mut self,
@@ -356,4 +372,21 @@ impl AppModel {
             asked: Asked::Conversations,
         }]
     }
+}
+
+/// Does `message` call for the first page of my conversations? A message
+/// in a place I do not know, or any event of direct messages while that
+/// page is missing; not a change of the features, which asks its own
+/// (F340), nor anything where direct messages are disabled.
+fn unknown(state: &ServerState, message: &ServerMessage) -> bool {
+    if let ServerMessage::MessageCreated { message } = message {
+        let place = message.channel_id;
+        return !state.has_place(place) && !state.conversations().knows(place);
+    }
+    let ServerMessage::Direct(event) = message else {
+        return false;
+    };
+    !matches!(event, DirectEvent::ServerFeaturesChanged { .. })
+        && state.serves(ConversationKind::Direct)
+        && state.conversations().pages().is_none()
 }

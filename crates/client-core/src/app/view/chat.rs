@@ -58,6 +58,7 @@ pub(super) fn view(
         scroll: model.thread.order(),
         pins_open: model.side.shown.pins().is_some(),
         composer: composer_view(model, slot, placeholder, state, place),
+        closed: super::direct::entry_closed(slot, state, channel_id, model.lang()),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
         viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
         notices: marks.lead.clone(),
@@ -123,6 +124,7 @@ fn message_view(
         online,
         own,
         authority: state.authority(place.1),
+        entry: state.entry(place.1),
         pin: message.pin,
     };
     let menu_open = model

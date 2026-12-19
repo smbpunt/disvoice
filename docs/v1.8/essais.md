@@ -55,6 +55,11 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T127.6** — « Vu » sous mon dernier message lu en message privé ; « Vu par a, b, c et 2 autres » en groupe ; un renommage met à jour « Vu par ».
 - [ ] **T127.7** — Être retiré d'un groupe affiché ferme le fil, et la fenêtre de renommage ou d'ajout si elle était ouverte.
 - [ ] **T127.8** — Les lignes discrètes disparaissent après une reconnexion ou un changement de lieu ; l'extrait d'un groupe commence par « pseudo : ».
+- [ ] **T129.1** — Fiche d'un membre qui refuse les messages privés, puis d'un membre banni : bouton grisé, texte dessous lisible.
+- [ ] **T129.2** — Message privé avec un membre bloqué : le bandeau remplace la saisie, « Débloquer » est bien aligné, glisser un fichier ne fait rien, le menu d'un message n'offre ni « Répondre » ni « Modifier ».
+- [ ] **T129.3** — Onglet Profil : case « Refuser les messages privés », phrase sur le chiffrement, liste « Membres bloqués » avec avatars et « Débloquer », « Aucun membre bloqué. ».
+- [ ] **T129.4** — Choix des membres : lignes grisées avec leur raison.
+- [ ] **T129.5** — Désactivation à chaud par la configuration, messages privés puis groupes seuls : section, « + » et conversation affichée partent ; réactivation : la liste revient.
 
 ## Choix à valider (V1.8)
 

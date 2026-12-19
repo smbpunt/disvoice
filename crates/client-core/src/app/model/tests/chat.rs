@@ -171,9 +171,11 @@ fn failed_send_gives_the_draft_back() {
     harness.intent(Intent::Edit(Field::Composer, "perdu ?".into()));
     harness.intent(Intent::SendDraft);
     let body = MessageBody::new("perdu ?").unwrap();
-    harness
-        .model
-        .request_failed(SERVER, Purpose::Send(body), &RequestError::NotConnected);
+    harness.model.request_failed(
+        SERVER,
+        Purpose::Send(channel(ANNONCES), body),
+        &RequestError::NotConnected,
+    );
     let view = harness.view();
     assert_eq!(chat(&harness).composer.draft.text, "perdu ?");
     assert!(view.notice.unwrap().starts_with("Message non envoyé"));

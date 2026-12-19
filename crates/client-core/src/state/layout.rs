@@ -20,11 +20,15 @@ impl ServerState {
             .map_or(self.role, |user| user.role);
         let renamed = std::mem::take(&mut self.renamed);
         let conversations = std::mem::take(&mut self.conversations);
+        let controls = std::mem::take(&mut self.controls);
         *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server);
         self.renamed = renamed;
         // My conversations are not in the layout: they stay, their unread
         // those of the snapshot.
         self.conversations = conversations.refreshed(std::mem::take(&mut self.conversations));
+        // My blocks and my refusal are not in the snapshot; its features
+        // are the server's.
+        self.keep_controls(controls);
         self.follow_renamed_users();
     }
 

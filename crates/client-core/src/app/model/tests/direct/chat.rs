@@ -211,7 +211,7 @@ fn a_rename_shows_in_the_list_and_the_title() {
         }),
     );
     let view = harness.server_view();
-    assert_eq!(view.direct.rows[0].name, "robert");
+    assert_eq!(view.direct.as_ref().unwrap().rows[0].name, "robert");
     assert_eq!(view.chat().unwrap().title, "robert");
     let names: Vec<&str> = view
         .members

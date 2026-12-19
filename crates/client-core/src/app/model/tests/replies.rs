@@ -110,7 +110,7 @@ fn the_band_is_set_cancelled_and_sent() {
     assert_eq!(band(&harness), None);
     type_draft(&mut harness, "ensuite");
     let commands = harness.intent(Intent::SendDraft);
-    assert!(matches!(sent(&commands), Some((None, Purpose::Send(_)))));
+    assert!(matches!(sent(&commands), Some((None, Purpose::Send(..)))));
 }
 
 /// F211: the band belongs to the channel, it disappears when one

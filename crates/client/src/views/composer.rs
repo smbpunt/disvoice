@@ -6,7 +6,7 @@
 //! it (F235 to F238).
 
 use disvoice_client_core::app::{
-    ActionView, ChatView, ComposerView, Field, SuggestionView, ToolbarButtonView,
+    ActionView, ChatView, ComposerView, EntryClosedView, Field, SuggestionView, ToolbarButtonView,
 };
 use disvoice_client_core::i18n::ChatText;
 use gpui::prelude::FluentBuilder as _;
@@ -16,14 +16,58 @@ use gpui::{
 };
 
 use super::controls::tool_button;
-use super::widgets::{error_text, keep_focus, raised};
+use super::widgets::{ButtonKind, button, error_text, keep_focus, raised};
 use super::{Ctx, composer_files, emoji_picker, replies};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Composer under the messages.
-pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+/// Composer under the messages; replaced in a direct message with a
+/// member I blocked or who is banned (F332, F336).
+pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> gpui::AnyElement {
+    match &chat.closed {
+        Some(closed) => closed_entry(closed, ctx).into_any_element(),
+        None => open_entry(chat, ctx, cx).into_any_element(),
+    }
+}
+
+/// « Vous avez bloqué {pseudo}. » and « Débloquer », or « Vous ne pouvez
+/// plus écrire à {pseudo}. », where the field was.
+fn closed_entry(closed: &EntryClosedView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex()
+        .items_center()
+        .gap(t.space.lg)
+        .flex_shrink_0()
+        .mx(t.space.x2l)
+        .mb(t.space.x2l)
+        .px(t.space.xl)
+        .py(t.space.md)
+        .rounded(t.radius.lg)
+        .border(t.size.border)
+        .border_color(t.color.border_strong)
+        .bg(t.color.field)
+        .child(
+            div()
+                .flex_1()
+                .text_color(t.color.muted)
+                .child(SharedString::from(closed.text.clone())),
+        )
+        .children(closed.unblock.as_ref().map(|unblock| {
+            let handler = ctx.intents.on_click(unblock.intent.clone());
+            button(
+                "composer-unblock",
+                unblock.label.clone(),
+                ButtonKind::Secondary,
+                Some(handler),
+                t,
+            )
+        }))
+}
+
+/// The composer itself.
+fn open_entry(chat: &ChatView, ctx: &Ctx, cx: &App) -> impl IntoElement {
     let t = ctx.theme;
     let composer = &chat.composer;
     let field = if composer.enabled {

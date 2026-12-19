@@ -44,6 +44,7 @@ impl AppModel {
                 Vec::new()
             }
             page @ (ProfileIntent::RetryProfile
+            | ProfileIntent::ToggleRefuseDirect
             | ProfileIntent::ChooseServer(_)
             | ProfileIntent::SaveNickname
             | ProfileIntent::SaveTagline

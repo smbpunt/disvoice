@@ -31,7 +31,9 @@ impl AppModel {
             // No server shown: the first one connected is.
             (ServerEventKind::Synchronized, None) => self.profile_opened(states),
             (ServerEventKind::Synchronized, Some(server)) if server == event.server => {
-                self.read_mine_again(server, states)
+                let mut commands = self.read_mine_again(server, states);
+                commands.extend(self.read_blocked(server));
+                commands
             }
             (ServerEventKind::Status(_), Some(server)) if server == event.server => {
                 self.shown_server_moved(server, states)

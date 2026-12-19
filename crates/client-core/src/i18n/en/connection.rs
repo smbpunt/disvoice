@@ -3,8 +3,8 @@
 use disvoice_protocol::{BanExpiry, ErrorCode};
 
 use crate::app::TimeZoneChoice;
-use crate::i18n::Lang;
 use crate::i18n::connection::ConnectionText;
+use crate::i18n::{CommonLabel, Lang};
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, StopReason, UnusableAddress};
 
 /// Pseudo refusé (F04).
@@ -107,6 +107,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         // Texts of F318.
         ErrorCode::ConversationFull => "A group has 10 participants at most.",
         ErrorCode::ConversationLimitReached => "Limit of 100 groups reached.",
+        // Texts of F335 and F336, without any other detail.
+        ErrorCode::DirectUnavailable => CommonLabel::DirectUnavailable.text(Lang::En),
+        ErrorCode::BlockLimitReached => "You have already blocked 100 members.",
         ErrorCode::MalformedMessage
         | ErrorCode::AuthRequired
         | ErrorCode::AlreadyAuthenticated
@@ -122,11 +125,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
-        | ErrorCode::DirectUnavailable
         | ErrorCode::ConversationReadOnly
         | ErrorCode::DirectMessagesDisabled
         | ErrorCode::GroupsDisabled
-        | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled => "Request refused by the server",
     };
     text.to_owned()

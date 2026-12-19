@@ -1,5 +1,6 @@
 //! Chat requests that also touch the local state: marking as read
-//! (F35) and anchored history page (F32, F214).
+//! (F35), anchored history page (F32, F214), and a choice of mine the
+//! server acknowledged (F335, F339).
 
 use disvoice_protocol::{ChannelId, ClientMessage, HistoryAnchor, MessageId};
 
@@ -36,6 +37,15 @@ impl ServerManager {
     ) -> Result<PendingRequest, RequestError> {
         self.state_mut(id)?.history_requested(channel_id, anchor);
         self.submit(id, ClientMessage::FetchHistory { channel_id, anchor })
+    }
+
+    /// A choice of mine the server acknowledged enters its state (F335,
+    /// F339); a server gone or disconnected since has nothing to keep.
+    #[cfg(feature = "share")]
+    pub(crate) fn chosen(&mut self, id: ServerId, choice: crate::state::DirectChoice) {
+        if let Ok(state) = self.state_mut(id) {
+            state.chosen(choice);
+        }
     }
 
     fn state_mut(&mut self, id: ServerId) -> Result<&mut ServerState, RequestError> {

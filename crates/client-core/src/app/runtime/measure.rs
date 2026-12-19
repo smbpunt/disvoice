@@ -353,5 +353,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
             unread: Vec::new(),
         },
         file_token: FileToken::from_bytes([7; 32]),
+        direct_policy: disvoice_protocol::DirectPolicy::Everyone,
+        blocked: disvoice_protocol::BlockedIds::default(),
     })
 }

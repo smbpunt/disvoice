@@ -5,6 +5,7 @@ use crate::i18n::common::CommonLabel;
 pub(crate) fn label(label: CommonLabel) -> &'static str {
     match label {
         CommonLabel::Cancel => "Annuler",
+        CommonLabel::DirectUnavailable => "MP impossible.",
         CommonLabel::Close => "Fermer",
         CommonLabel::Confirm => "Confirmer",
         CommonLabel::Validate => "Valider",

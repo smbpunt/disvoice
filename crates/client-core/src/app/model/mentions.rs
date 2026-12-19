@@ -122,14 +122,15 @@ impl AppModel {
 
     /// Short sound for a received message that mentions me, or that replies to one
     /// of my messages if the box of F216 is ticked, if the rule of the
-    /// interface sounds allows it (F115, F215, F291).
+    /// interface sounds allows it (F115, F215, F291); never for a member
+    /// I blocked in a conversation (F337).
     pub(super) fn mention_cue(
         &self,
         state: &ServerState,
         message: &ChatMessage,
     ) -> Option<Command> {
         // A place I cannot see (a group, until T127) plays nothing.
-        let seen = state.has_place(message.channel_id);
+        let seen = state.has_place(message.channel_id) && state.counts(message);
         (seen && super::replies::notifies_me(state, message, self.interface.reply_notice))
             .then(|| self.cue_command(CueKind::Mention))
             .flatten()

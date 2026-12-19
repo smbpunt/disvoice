@@ -2,12 +2,15 @@
 //! message or a new group, or by "Add" of a group's manager. It shows
 //! first the members online I see, and a search by nickname finds the
 //! others (25 at most, the server's answer). One member ticked opens our
-//! direct message; several create a group; a tenth is refused. The pure
-//! rules come first, then the model's side.
+//! direct message; several create a group; a tenth is refused. A member
+//! the server says I cannot write to is not ticked (F332, F339); without
+//! groups, one member at most (F340). The pure rules come first, then the
+//! model's side.
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ClientMessage, DirectEvent, DirectRequest, GroupInvitees,
-    MAX_CONVERSATION_PARTICIPANTS, MemberMatch, MemberQuery, Nickname, ServerMessage, UserId,
+    AvatarId, ChannelId, ClientMessage, ConversationKind, DirectAvailability, DirectEvent,
+    DirectRequest, GroupInvitees, MAX_CONVERSATION_PARTICIPANTS, MemberMatch, MemberQuery,
+    Nickname, ServerMessage, UserId,
 };
 
 use super::super::command::{Asked, Command, Purpose};
@@ -33,6 +36,20 @@ pub(crate) struct Candidate {
     pub(crate) user: UserId,
     pub(crate) nickname: Nickname,
     pub(crate) avatar: Option<AvatarId>,
+    /// Can I write to them, as the search said; `None` for an online
+    /// member, whom the server will judge.
+    pub(crate) direct: Option<DirectAvailability>,
+}
+
+impl Candidate {
+    /// Can this member be ticked? Not when the server said they refuse
+    /// direct messages or are banned.
+    pub(crate) fn tickable(&self) -> bool {
+        match self.direct {
+            None | Some(DirectAvailability::Available) => true,
+            Some(DirectAvailability::Refused | DirectAvailability::Banned) => false,
+        }
+    }
 }
 
 /// What the list shows.
@@ -55,6 +72,8 @@ pub(crate) enum Picked {
     Unticked,
     /// One more would be too many (F318).
     Full,
+    /// The server said I cannot write to them (F332, F339).
+    Closed,
 }
 
 /// The open picker.
@@ -79,6 +98,9 @@ pub(crate) fn pick(chosen: &mut Vec<Candidate>, candidate: Candidate, room: usiz
         chosen.remove(index);
         return Picked::Unticked;
     }
+    if !candidate.tickable() {
+        return Picked::Closed;
+    }
     if chosen.len() >= room {
         return Picked::Full;
     }
@@ -87,10 +109,14 @@ pub(crate) fn pick(chosen: &mut Vec<Candidate>, candidate: Candidate, room: usiz
 }
 
 impl MemberPicker {
-    /// How many members may be ticked: 9 others for a new group, the
-    /// places left for an addition.
+    /// How many members may be ticked: 9 others for a new group, one
+    /// when the server disables groups (F340), the places left for an
+    /// addition.
     pub(crate) fn room(&self, state: &ServerState) -> usize {
+        let groups = state.serves(ConversationKind::Group);
         let taken = match self.purpose {
+            // Only a direct message: one other member (F340).
+            PickFor::New if !groups => MAX_CONVERSATION_PARTICIPANTS - 1,
             PickFor::New => 1,
             PickFor::Add(channel) => state
                 .conversations()
@@ -122,6 +148,7 @@ impl MemberPicker {
                         user: user.user_id,
                         nickname: user.nickname.clone(),
                         avatar: user.avatar.clone(),
+                        direct: None,
                     })
                     .collect();
                 online.sort_by_key(|candidate| candidate.nickname.as_str().to_lowercase());
@@ -134,6 +161,7 @@ impl MemberPicker {
                     user: found.user_id,
                     nickname: found.nickname.clone(),
                     avatar: found.avatar.clone(),
+                    direct: Some(found.direct),
                 })
                 .collect(),
         };
@@ -167,6 +195,14 @@ impl AppModel {
             return;
         };
         if !self.connected(states).contains(&server) {
+            return;
+        }
+        // Nothing to open where the server disables it (F340).
+        let kind = match purpose {
+            PickFor::New => ConversationKind::Direct,
+            PickFor::Add(_) => ConversationKind::Group,
+        };
+        if !states.state(server).is_some_and(|state| state.serves(kind)) {
             return;
         }
         if let PickFor::Add(channel) = purpose {
@@ -261,6 +297,8 @@ impl AppModel {
             return;
         };
         let room = picker.room(state);
+        // Without groups, a second member is no group too large: no text.
+        let groups = state.serves(ConversationKind::Group);
         let Some(candidate) = picker
             .candidates(state)
             .into_iter()
@@ -270,7 +308,7 @@ impl AppModel {
             return;
         };
         if let Some(picker) = self.picker_mut() {
-            picker.full = pick(&mut picker.chosen, candidate, room) == Picked::Full;
+            picker.full = pick(&mut picker.chosen, candidate, room) == Picked::Full && groups;
         }
     }
 
@@ -328,6 +366,7 @@ mod tests {
             user: UserId::new(id).unwrap(),
             nickname: Nickname::new(format!("m{id}")).unwrap(),
             avatar: None,
+            direct: None,
         }
     }
 

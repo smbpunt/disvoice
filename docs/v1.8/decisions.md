@@ -509,6 +509,13 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T129, état d'une conversation** : il vient toujours de la dernière réponse ou page du serveur, jamais gardé contre elle ; une page antérieure à un bannissement peut le dire « ouvert » un instant, et le serveur refuse alors l'envoi. Participants, nom et gestionnaire restent protégés d'une page tardive (T127).
+- **T129, banni et bloqué à la fois** : la saisie dit « Vous ne pouvez plus écrire à {pseudo}. », sans « Débloquer », qui reste dans la fiche.
+- **T129, saisie remplacée** : restent possibles copier, supprimer son message, retirer sa réaction, désépingler ; le reste est retiré du menu et refusé par le modèle.
+- **T129, onglet Profil quand les messages privés sont désactivés** : la case et la liste des bloqués restent, le serveur les servant encore.
+- **T129, envoi refusé après un changement de lieu** : le texte retourne dans le brouillon de son lieu, jamais dans la saisie d'un autre.
+- **T129, limites connues** : un blocage ou un refus changé depuis un autre poste, les non-lus rendus par un déblocage et les non-lus annoncés au-delà de la première page après une réactivation ne se voient qu'à la reconnexion (aucun événement du protocole).
+- **T129, textes hors spec** (à valider par Bastien) : « Aucun membre bloqué. » ; `conversation_read_only`, `direct_messages_disabled` et `groups_disabled` gardent le texte générique « Requête refusée par le serveur ».
 - **T128, photo dans `settings`** : colonnes `photo`, `photo_id`, `photo_size`, sans table à part ni `REFERENCES` (comme `users.avatar`) ; un déclencheur tient le compte des références du blob.
 - **T128, quota au remplacement** : l'ancienne photo compte encore pendant l'envoi de la nouvelle, comme pour une photo de profil ; au plafond, il faut retirer avant de remplacer.
 - **T128, migration `0020`** : `uploads` est reconstruite et vidée ; les envois en cours à la mise à jour sont perdus, leurs contenus ramassés au démarrage.

@@ -35,6 +35,7 @@ fn write(app: &AppHandle, text: &str) {
 fn row_unread(view: &AppView, name: &str) -> Option<Option<String>> {
     let row = shown_server(view)?
         .direct
+        .as_ref()?
         .rows
         .iter()
         .find(|row| row.name == name)?;
@@ -101,7 +102,7 @@ async fn alice_opens_bob(alice: &AppHandle) {
         unreachable!("waited for");
     };
     let button = card.direct.clone().expect("button");
-    alice.send(button.intent);
+    alice.send(button.intent.expect("available"));
     wait(&mut views, "our conversation shown", |view| {
         view.modal.is_none() && conversation(view, "bob").is_some()
     })
@@ -111,7 +112,7 @@ async fn alice_opens_bob(alice: &AppHandle) {
 /// Bob opens the conversation of his list, reads it and answers.
 async fn bob_answers(bob: &AppHandle, views: &mut watch::Receiver<Arc<AppView>>) {
     let channel = shown_server(&views.borrow())
-        .and_then(|server| server.direct.rows.first().map(|row| row.channel))
+        .and_then(|server| server.direct.as_ref()?.rows.first().map(|row| row.channel))
         .expect("row");
     bob.send(Intent::SelectChannel(channel));
     wait(views, "read by bob", |view| {
@@ -134,7 +135,12 @@ async fn two_clients_write_to_each_other_and_find_their_unread() {
     add_server(&bob, port, "bob");
     let mut bob_views = bob.views();
     wait(&mut bob_views, "bob connected", |view| {
-        shown_server(view).is_some_and(|server| server.direct.empty.is_some())
+        shown_server(view).is_some_and(|server| {
+            server
+                .direct
+                .as_ref()
+                .is_some_and(|direct| direct.empty.is_some())
+        })
     })
     .await;
     add_server(&alice, port, "alice");

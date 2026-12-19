@@ -29,15 +29,24 @@ fn search(harness: &mut Harness, text: &str) -> u64 {
         .expect("search asked")
 }
 
-/// The server's answer: these members.
+/// The server's answer: these members, who accept direct messages.
 fn found(harness: &mut Harness, ticket: u64, members: &[(u64, &str)]) {
+    let members: Vec<_> = members
+        .iter()
+        .map(|(id, nickname)| (*id, *nickname, DirectAvailability::Available))
+        .collect();
+    found_with(harness, ticket, &members);
+}
+
+/// The server's answer: these members, with what I can do.
+fn found_with(harness: &mut Harness, ticket: u64, members: &[(u64, &str, DirectAvailability)]) {
     let members = members
         .iter()
-        .map(|(id, nickname)| MemberMatch {
+        .map(|(id, nickname, direct)| MemberMatch {
             user_id: user(*id),
             nickname: Nickname::new(*nickname).unwrap(),
             avatar: None,
-            direct: DirectAvailability::Available,
+            direct: *direct,
         })
         .collect();
     answer(
@@ -113,4 +122,44 @@ fn a_ticked_member_out_of_the_list_stays_first() {
     let shown = picker(&harness);
     assert_eq!(rows(&shown), ["zoe", "bob"]);
     assert!(shown.rows[0].ticked);
+}
+
+/// F332, F339: a member found who refuses direct messages, or is
+/// banned, is greyed with the reason and not ticked; one who accepts is.
+#[test]
+fn a_member_i_cannot_write_to_is_greyed_and_not_ticked() {
+    let mut harness = new_picker();
+    let ticket = search(&mut harness, "m");
+    found_with(
+        &mut harness,
+        ticket,
+        &[
+            (30, "mia", DirectAvailability::Refused),
+            (31, "max", DirectAvailability::Banned),
+            (32, "mo", DirectAvailability::Available),
+        ],
+    );
+    let shown = picker(&harness);
+    let why: Vec<_> = shown.rows.iter().map(|row| row.why.as_deref()).collect();
+    assert_eq!(
+        why,
+        [
+            Some("mia n'accepte pas les messages privés."),
+            Some("Vous ne pouvez plus écrire à max."),
+            None
+        ]
+    );
+    assert_eq!(shown.rows[0].action, None);
+    assert_eq!(shown.rows[1].action, None);
+    assert!(shown.rows[2].action.is_some());
+    for id in [30, 31, 32] {
+        pick(&mut harness, id);
+    }
+    let ticked: Vec<_> = picker(&harness)
+        .rows
+        .iter()
+        .filter(|row| row.ticked)
+        .map(|row| row.name.clone())
+        .collect();
+    assert_eq!(ticked, ["mo"]);
 }

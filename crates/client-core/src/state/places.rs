@@ -114,13 +114,20 @@ impl ServerState {
     }
 
     /// An event of protocol 9. "Typing" is followed by the model, which
-    /// has the clock (F327); blocking, member search and the features of
-    /// the server are left to T129; the picture of the server to T132.
+    /// has the clock (F327); the list of my blocked members and the
+    /// member search by the model too; the picture of the server is left
+    /// to T132. A conversation of a kind the server no longer serves,
+    /// read in an answer older than that change, does not come back
+    /// (F340).
     pub(super) fn direct_event(&mut self, event: &DirectEvent) {
         match event {
             DirectEvent::Conversation { conversation, .. }
             | DirectEvent::ConversationOpened { conversation } => {
-                self.conversation_entered(conversation);
+                if self.serves(conversation.parts().kind) {
+                    self.conversations
+                        .given_whole(conversation.parts().channel_id);
+                    self.conversation_entered(conversation);
+                }
             }
             DirectEvent::Conversations {
                 conversations,
@@ -129,12 +136,14 @@ impl ServerState {
             } => {
                 let page = conversations.as_slice();
                 for conversation in page {
-                    if self.conversations.page_brings(conversation) {
+                    let served = self.serves(conversation.parts().kind);
+                    if served && self.conversations.page_brings(conversation) {
                         self.conversation_entered(conversation);
                     }
                 }
                 self.conversations.paged(*state, page);
             }
+            DirectEvent::ServerFeaturesChanged { features } => self.features_changed(*features),
             DirectEvent::ConversationClosed { channel_id } => {
                 self.conversations.closed(*channel_id);
                 // Nothing of a hidden conversation is broadcast: what was
@@ -152,8 +161,7 @@ impl ServerState {
             DirectEvent::Typing { .. }
             | DirectEvent::BlockedUsers { .. }
             | DirectEvent::Members { .. }
-            | DirectEvent::ServerPhotoChanged { .. }
-            | DirectEvent::ServerFeaturesChanged { .. } => {}
+            | DirectEvent::ServerPhotoChanged { .. } => {}
         }
     }
 

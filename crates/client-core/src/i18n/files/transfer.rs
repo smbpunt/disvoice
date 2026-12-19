@@ -5,6 +5,7 @@
 use disvoice_protocol::{ErrorCode, FilePolicy, QuotaScope};
 
 use super::{FilesText, Lang, size};
+use crate::i18n::CommonLabel;
 
 /// Label of the transfers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +149,8 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         ErrorCode::FilesNotAllowed => FilesText::NotAllowed.text(lang),
         ErrorCode::FileTooLarge { max_bytes } => FilesText::TooLarge(max_bytes.get()).text(lang),
         ErrorCode::StorageQuotaReached { scope } => quota(*scope, lang).to_owned(),
+        // F336: the refusal, without any other detail.
+        ErrorCode::DirectUnavailable => CommonLabel::DirectUnavailable.text(lang).to_owned(),
         ErrorCode::TooManyUploads => match lang {
             Lang::Fr => "trop d'envois en attente, réessayez dans un instant".to_owned(),
             Lang::En => "too many uploads pending, try again in a moment".to_owned(),
@@ -183,7 +186,6 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::ProfilePartDisabled
         | ErrorCode::AvatarTooLarge { .. }
         | ErrorCode::NotAnImage
-        | ErrorCode::DirectUnavailable
         | ErrorCode::ConversationReadOnly
         | ErrorCode::DirectMessagesDisabled
         | ErrorCode::GroupsDisabled

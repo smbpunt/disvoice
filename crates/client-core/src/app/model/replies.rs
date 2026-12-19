@@ -27,7 +27,7 @@ pub(crate) fn notifies_me(state: &ServerState, message: &ChatMessage, notice: Re
 /// Last unread message of a channel that notifies me, received during the
 /// session (F170): mention, or reply if the box is ticked. In one of my
 /// direct messages, every message is personal (F324): its last message,
-/// from the other, while it is unread.
+/// from the other, while it is unread, unless I blocked its author (F337).
 pub(crate) fn last_unread_notice(
     state: &ServerState,
     channel: ChannelId,
@@ -37,7 +37,7 @@ pub(crate) fn last_unread_notice(
         let unread = state.unread(channel) > 0;
         return conversation
             .last_message()
-            .filter(|last| unread && last.author_id != state.user_id());
+            .filter(|last| unread && last.author_id != state.user_id() && state.counts(last));
     }
     let mention = state.last_unread_mention(channel);
     let reply = match notice {
@@ -131,6 +131,10 @@ impl AppModel {
         error: &RequestError,
         states: &dyn ServerStates,
     ) {
+        // Shown elsewhere now: the text goes back to its own place.
+        if self.current() != Some((server, sent.channel)) {
+            return self.send_failed((server, sent.channel), &sent.body, error);
+        }
         if target_gone(error) {
             self.composer
                 .restore_reply(&sent.body, None, &mut self.revisions);
@@ -147,6 +151,6 @@ impl AppModel {
         let target = shown.then_some(sent.target);
         self.composer
             .restore_reply(&sent.body, target, &mut self.revisions);
-        self.request_failed(server, Purpose::Send(sent.body), error);
+        self.request_failed(server, Purpose::Send(sent.channel, sent.body), error);
     }
 }

@@ -66,13 +66,15 @@ impl ListedConversation {
         self.state = parts.state;
     }
 
-    /// Keeps the participants, name, manager and state of `known`: an
-    /// update arrived live since, newer than what a page says.
+    /// Keeps the participants, name and manager of `known`: an update
+    /// arrived live since, newer than what a page says. Not its state:
+    /// a ban may end without any event, and only an answer tells it
+    /// (F332); a page older than a ban that says "open" lets a message
+    /// go, which the server refuses.
     pub(super) fn keep_shape(&mut self, known: &Self) {
         self.name.clone_from(&known.name);
         self.manager = known.manager;
         self.participants.clone_from(&known.participants);
-        self.state = known.state;
     }
 
     /// What `self` knew of the readings, kept in `participants`.

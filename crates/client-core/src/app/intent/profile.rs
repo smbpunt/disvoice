@@ -61,4 +61,7 @@ pub enum ProfileIntent {
     SetAwayDelay(AwayDelay),
     /// "Profile" tab: reads my profile again after a failed reading.
     RetryProfile,
+    /// "Profile" tab: checks or unchecks « Refuser les messages privés »
+    /// on the chosen server (F339).
+    ToggleRefuseDirect,
 }

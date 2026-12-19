@@ -139,6 +139,10 @@ impl AppModel {
         let Some(chip) = chip(state, channel, message, emoji) else {
             return Vec::new();
         };
+        // Only mine goes where the composer is replaced (F332, F336).
+        if !chip.mine && state.entry(channel) != crate::state::Entry::Open {
+            return Vec::new();
+        }
         let request = if chip.mine {
             ClientMessage::RemoveReaction {
                 message_id: message,

@@ -2,7 +2,8 @@
 //! section under the channels with its "+", its rows with the other
 //! participant (two for a group), an excerpt of the last message and the
 //! unread badge, and the right column of a conversation, its participants
-//! and what a group offers.
+//! and what a group offers; the composer replaced (F332, F336). Hidden
+//! when the server disables direct messages (F340).
 
 use disvoice_protocol::{ChannelId, ConversationKind, Participant, Status, UserId};
 
@@ -11,10 +12,10 @@ use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::excerpt::{ExcerptLook, ExcerptPart, first_file, or_file, parts, shown_of};
-use super::{MemberView, MembersView, badge, call, groups};
+use super::{ActionView, MemberView, MembersView, badge, call, groups};
 use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
-use crate::state::ServerState;
 use crate::state::conversations::ListedConversation;
+use crate::state::{Entry, ServerState};
 
 /// "Direct messages" section of the displayed server (F323).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,14 +61,63 @@ pub struct DirectRowView {
     pub hide: (String, Intent),
 }
 
+/// In place of the composer of a direct message (F332, F336).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryClosedView {
+    /// « Vous avez bloqué {pseudo}. » or « Vous ne pouvez plus écrire à
+    /// {pseudo}. ».
+    pub text: String,
+    /// « Débloquer », after a block of mine.
+    pub unblock: Option<ActionView>,
+}
+
+/// The composer of `channel`, replaced, as [`ServerState::entry`] says.
+pub(super) fn entry_closed(
+    slot: &Slot,
+    state: &ServerState,
+    channel: ChannelId,
+    lang: crate::i18n::Lang,
+) -> Option<EntryClosedView> {
+    // The other participant's nickname, as the conversation follows it.
+    let nickname = |user| {
+        let conversation = state.conversations().get(channel);
+        conversation
+            .and_then(|conversation| conversation.participant(user))
+            .map(|participant| participant.nickname.to_string())
+            .unwrap_or_default()
+    };
+    match state.entry(channel) {
+        Entry::Open => None,
+        Entry::Blocked(user) => Some(EntryClosedView {
+            text: DirectText::YouBlocked(nickname(user)).text(lang),
+            unblock: Some(ActionView {
+                label: DirectLabel::Unblock.text(lang).to_owned(),
+                intent: Intent::Direct(DirectIntent::Unblock(slot.id, user)),
+            }),
+        }),
+        Entry::ReadOnly(user) => Some(EntryClosedView {
+            text: DirectText::CannotWrite(nickname(user)).text(lang),
+            unblock: None,
+        }),
+    }
+}
+
 /// Name of a conversation: the nickname of the other participant, or the
 /// group's, as they are now (F318, F333).
 pub(super) fn name(state: &ServerState, conversation: &ListedConversation) -> String {
     conversation.title(state.user_id())
 }
 
-/// The section of the displayed server.
-pub(super) fn section(model: &AppModel, slot: &Slot, state: &ServerState) -> DirectSectionView {
+/// The section of the displayed server; none when it disables direct
+/// messages (F340).
+pub(super) fn section(
+    model: &AppModel,
+    slot: &Slot,
+    state: &ServerState,
+) -> Option<DirectSectionView> {
+    if !state.serves(ConversationKind::Direct) {
+        return None;
+    }
     let lang = model.lang();
     let conversations = state.conversations();
     let rows: Vec<DirectRowView> = conversations
@@ -76,7 +126,7 @@ pub(super) fn section(model: &AppModel, slot: &Slot, state: &ServerState) -> Dir
         .map(|conversation| row(model, slot, state, conversation))
         .collect();
     let read = conversations.pages().is_some();
-    DirectSectionView {
+    Some(DirectSectionView {
         title: DirectLabel::Section.text(lang).to_owned(),
         empty: (read && rows.is_empty()).then(|| DirectLabel::Empty.text(lang).to_owned()),
         more: (conversations.pages() == Some(disvoice_protocol::HistoryState::More)).then(|| {
@@ -92,7 +142,7 @@ pub(super) fn section(model: &AppModel, slot: &Slot, state: &ServerState) -> Dir
             )
         }),
         rows,
-    }
+    })
 }
 
 fn row(

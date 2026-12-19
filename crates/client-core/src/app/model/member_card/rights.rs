@@ -1,13 +1,14 @@
 //! What a card offers (F310, F378), decided in one place from what the
 //! client sees, with the server's rules: my own card offers "Edit my
-//! profile" only; another's offers "Send a direct message" and the local
-//! volume, and the admin actions to an admin. Moving and removing from
+//! profile" only; another's offers "Send a direct message" (unless the
+//! server disables direct messages, F340), « Bloquer » or « Débloquer »
+//! and the local volume, and the admin actions to an admin. Moving and removing from
 //! voice need the member in voice; the microphone cut and the kick need
 //! them seen connected: an Invisible
 //! out of voice is not, and nothing tells them apart from an offline
 //! member (F286, F309). The server stays the judge.
 
-use disvoice_protocol::{Profile, Role, UserId};
+use disvoice_protocol::{DirectAvailability, FeatureState, Profile, Role, UserId};
 
 use super::MemberCard;
 use crate::state::ServerState;
@@ -17,8 +18,11 @@ use crate::state::ServerState;
 pub(crate) enum CardAction {
     /// "Edit my profile", on my own card.
     EditMine,
-    /// "Send a direct message", on another's card (F378).
+    /// "Send a direct message", on another's card (F378), greyed as
+    /// [`direct_availability`] says.
     SendDirect,
+    /// « Bloquer » or « Débloquer », on another's card (F335).
+    Block,
     /// Local volume of another member (F24), even offline (C7).
     Volume,
     /// Cut or restore the microphone: the cut outlives voice (F109).
@@ -91,7 +95,17 @@ pub(crate) fn card_actions(card: &MemberCard, state: &ServerState) -> Vec<CardAc
     let seen = Seen::of(state, card.user);
     let profile = card.profile.profile();
     let their_role = role_of(card.user, profile, state);
-    offered(state.role(), (whose, seen, their_role), profile)
+    let direct = state.features().direct_messages;
+    offered(state.role(), (whose, seen, their_role), profile, direct)
+}
+
+/// What "Send a direct message" can do (F339, F378): what the server
+/// computed for me in the profile read; before it has come, the server
+/// will judge.
+pub(crate) fn direct_availability(card: &MemberCard) -> DirectAvailability {
+    card.profile
+        .profile()
+        .map_or(DirectAvailability::Available, |profile| profile.direct)
 }
 
 /// Role of `user`: the profile's, otherwise the online list's.
@@ -104,16 +118,22 @@ fn role_of(user: UserId, profile: Option<&Profile>, state: &ServerState) -> Opti
 
 /// Actions offered, in the order of the card, from whose card it is, what
 /// is seen of the member and their role if known; `profile` is the one
-/// read by `fetch_profile`, if it has come.
+/// read by `fetch_profile`, if it has come; `direct`, whether the server
+/// enables direct messages.
 fn offered(
     my_role: Role,
     (whose, seen, their_role): (Whose, Seen, Option<Role>),
     profile: Option<&Profile>,
+    direct: FeatureState,
 ) -> Vec<CardAction> {
     if whose == Whose::Mine {
         return vec![CardAction::EditMine];
     }
-    let mut actions = vec![CardAction::SendDirect, CardAction::Volume];
+    let mut actions = match direct {
+        FeatureState::Enabled => vec![CardAction::SendDirect],
+        FeatureState::Disabled => Vec::new(),
+    };
+    actions.extend([CardAction::Block, CardAction::Volume]);
     if my_role != Role::Admin {
         return actions;
     }
@@ -157,30 +177,48 @@ mod tests {
     /// and what is seen of the member, never more.
     #[test]
     fn actions_follow_role_owner_and_presence() {
-        use CardAction::{Ban, EditMine, Kick, Mute, Rename, SendDirect, Voice, Volume};
+        use CardAction::{Ban, Block, EditMine, Kick, Mute, Rename, SendDirect, Voice, Volume};
+        use FeatureState::Enabled;
         for role in [Role::Member, Role::Admin] {
             for seen in [Seen::Offline, Seen::Online, Seen::InVoice] {
-                assert_eq!(offered(role, (Whose::Mine, seen, None), None), [EditMine]);
+                let mine = offered(role, (Whose::Mine, seen, None), None, Enabled);
+                assert_eq!(mine, [EditMine]);
             }
         }
         let other = (Whose::Other, Seen::InVoice, Some(Role::Member));
-        assert_eq!(offered(Role::Member, other, None), [SendDirect, Volume]);
-        let admin = |seen| offered(Role::Admin, (Whose::Other, seen, None), None);
+        assert_eq!(
+            offered(Role::Member, other, None, Enabled),
+            [SendDirect, Block, Volume]
+        );
+        let admin = |seen| offered(Role::Admin, (Whose::Other, seen, None), None, Enabled);
         assert_eq!(
             admin(Seen::InVoice),
-            [SendDirect, Volume, Mute, Voice, Kick, Ban, Rename]
+            [SendDirect, Block, Volume, Mute, Voice, Kick, Ban, Rename]
         );
         assert_eq!(
             admin(Seen::Online),
-            [SendDirect, Volume, Mute, Kick, Ban, Rename]
+            [SendDirect, Block, Volume, Mute, Kick, Ban, Rename]
         );
-        assert_eq!(admin(Seen::Offline), [SendDirect, Volume, Ban, Rename]);
+        assert_eq!(
+            admin(Seen::Offline),
+            [SendDirect, Block, Volume, Ban, Rename]
+        );
         // The role known, even without the profile, gives its opposite.
         let known = offered(
             Role::Admin,
             (Whose::Other, Seen::Online, Some(Role::Admin)),
             None,
+            Enabled,
         );
         assert!(known.contains(&CardAction::Role(Role::Member)));
+    }
+
+    /// F340, F378: direct messages disabled, "Send a direct message" is
+    /// absent; « Bloquer » stays, the server still serves it.
+    #[test]
+    fn disabled_direct_messages_take_the_button_away() {
+        let other = (Whose::Other, Seen::Online, Some(Role::Member));
+        let offered = offered(Role::Member, other, None, FeatureState::Disabled);
+        assert_eq!(offered, [CardAction::Block, CardAction::Volume]);
     }
 }

@@ -67,6 +67,7 @@ impl Engine {
                 channel,
                 anchor,
             } => self.fetch_history(server, channel, anchor),
+            Command::Chosen { server, choice } => self.manager.chosen(server, choice),
             Command::MarkRead {
                 server,
                 channel,

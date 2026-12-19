@@ -5,6 +5,8 @@
 
 use disvoice_protocol::{ChannelId, UserId};
 
+use crate::servers::ServerId;
+
 /// Action on the direct messages of the displayed server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DirectIntent {
@@ -31,4 +33,9 @@ pub enum DirectIntent {
     Leave(ChannelId),
     /// "Leave" of the question.
     ConfirmLeave,
+    /// « Bloquer » this member of this server, from their card (F335).
+    Block(ServerId, UserId),
+    /// « Débloquer » this member of this server: from their card, the
+    /// composer of our direct message or the "Profile" tab (F335, F336).
+    Unblock(ServerId, UserId),
 }

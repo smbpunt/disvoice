@@ -15,7 +15,9 @@ use disvoice_protocol::{AvatarId, Profile, ProfileLink, UserId};
 use super::super::command::Command;
 use super::super::field_text::{Changes, FieldText};
 use super::super::focus::Form;
-use super::super::intent::{BanChoice, CardAnchor, CardTarget, MemberCardIntent};
+use super::super::intent::{
+    BanChoice, CardAnchor, CardTarget, DirectIntent, Field, Intent, MemberCardIntent, Slider,
+};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::{AppModel, Screen};
@@ -105,6 +107,24 @@ pub(crate) enum CardPurpose {
 }
 
 impl MemberCard {
+    /// Its own actions, on its member only: moderation, volume, blocking
+    /// (F335), the card's buttons and its nickname input.
+    pub(crate) fn accepts(&self, intent: &Intent) -> bool {
+        match intent {
+            Intent::Moderate(action) => action.target() == self.user,
+            Intent::Slide(Slider::UserVolume(user), _) => *user == self.user,
+            Intent::Direct(
+                DirectIntent::Block(server, user) | DirectIntent::Unblock(server, user),
+            ) => (*server, *user) == (self.server, self.user),
+            other => matches!(
+                other,
+                Intent::MemberCard(_)
+                    | Intent::Edit(Field::MemberNickname, _)
+                    | Intent::Submit(Field::MemberNickname)
+            ),
+        }
+    }
+
     /// The picture of the profile read, once read in the current session:
     /// after a reconnection, a member the online list does not confirm
     /// shows their picture only once their profile is read again (F311).

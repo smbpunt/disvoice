@@ -4,8 +4,8 @@
 //! drawn comes from [`MemberCardView`]: no right is decided here.
 
 use disvoice_client_core::app::{
-    CardAdminView, CardButtonView, CardEdge, CardLinkView, CardStepView, Field, Intent,
-    MemberCardView,
+    CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView, Field,
+    Intent, MemberCardView,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Corner, Div, InteractiveElement as _, IntoElement as _,
@@ -81,14 +81,7 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
                 .text_color(t.color.danger_text)
                 .child(SharedString::from(text.clone()))
         }))
-        .children(card.direct.as_ref().map(|direct| {
-            div().child(action_button(
-                "card-direct",
-                direct,
-                ButtonKind::Primary,
-                ctx,
-            ))
-        }))
+        .children(direct_actions(card, ctx))
         .children(
             card.volume
                 .as_ref()
@@ -349,6 +342,47 @@ fn action_button(
 ) -> gpui::Stateful<Div> {
     let handler = ctx.intents.on_click(action.intent.clone());
     button(id, action.label.clone(), kind, Some(handler), ctx.theme)
+}
+
+/// "Send a direct message" and « Bloquer » or « Débloquer », on
+/// another's card (F335, F378).
+fn direct_actions(card: &MemberCardView, ctx: &Ctx) -> Vec<Div> {
+    let direct = card
+        .direct
+        .as_ref()
+        .map(|direct| direct_button(direct, ctx));
+    let block = card.block.as_ref().map(|block| {
+        div().child(action_button(
+            "card-block",
+            block,
+            ButtonKind::Secondary,
+            ctx,
+        ))
+    });
+    direct.into_iter().chain(block).collect()
+}
+
+/// "Send a direct message", greyed with its reason under it (F332,
+/// F339, F378).
+fn direct_button(direct: &CardDirectView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let handler = direct
+        .intent
+        .as_ref()
+        .map(|intent| ctx.intents.on_click(intent.clone()));
+    let label = direct.label.clone();
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xs)
+        .child(button(
+            "card-direct",
+            label,
+            ButtonKind::Primary,
+            handler,
+            t,
+        ))
+        .children(direct.why.as_ref().map(|why| caption(why.clone(), t)))
 }
 
 fn row(t: &Theme) -> Div {

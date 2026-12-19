@@ -217,6 +217,9 @@ pub struct ChatView {
     pub pins_open: bool,
     /// Composer.
     pub composer: ComposerView,
+    /// What replaces the composer of a direct message with a member I
+    /// blocked, or who is banned (F332, F336).
+    pub closed: Option<super::EntryClosedView>,
     /// Emoji picker open (F203, F206).
     pub picker: Option<EmojiPickerView>,
     /// The image viewer, open on an image of the thread (F242).

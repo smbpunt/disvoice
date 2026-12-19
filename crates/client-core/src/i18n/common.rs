@@ -35,6 +35,9 @@ pub enum CommonLabel {
     /// Nom de l'application à côté du logo, en minuscules comme sur la
     /// maquette (F163, F164).
     AppName,
+    /// A direct message refused by the server, without any other detail
+    /// (F336): for a message and for a file.
+    DirectUnavailable,
 }
 
 impl CommonLabel {

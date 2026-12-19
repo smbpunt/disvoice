@@ -4,6 +4,7 @@
 //! server name (F65), which depends on the role.
 
 pub(crate) mod admin;
+pub(crate) mod direct;
 pub(crate) mod identity;
 pub(crate) mod profile;
 pub(crate) mod settings;
@@ -74,16 +75,7 @@ impl Panel {
         }
         match self {
             Self::Settings(settings) => settings.accepts(intent),
-            Self::MemberCard(card) => match intent {
-                Intent::Moderate(action) => action.target() == card.user,
-                Intent::Slide(Slider::UserVolume(user), _) => *user == card.user,
-                other => matches!(
-                    other,
-                    Intent::MemberCard(_)
-                        | Intent::Edit(Field::MemberNickname, _)
-                        | Intent::Submit(Field::MemberNickname)
-                ),
-            },
+            Self::MemberCard(card) => card.accepts(intent),
             Self::Group(_) => matches!(
                 intent,
                 Intent::Direct(

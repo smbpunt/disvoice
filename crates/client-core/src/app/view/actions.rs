@@ -8,7 +8,7 @@ use disvoice_protocol::{ChatMessage, PinState};
 use super::super::intent::{Intent, PinIntent, ReactIntent, ReplyIntent};
 use super::MessageView;
 use crate::i18n::{ActionLabel, CommonLabel, Lang, PinsLabel, ReactionText, ReplyLabel};
-use crate::state::Authority;
+use crate::state::{Authority, Entry};
 
 /// Action offered on a message, in the order of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -87,6 +87,9 @@ pub(super) struct Standing {
     pub(super) own: bool,
     /// What the reader may do to others' messages in this place.
     pub(super) authority: Authority,
+    /// Can the place take more: not where its composer is replaced
+    /// (F332, F336).
+    pub(super) entry: Entry,
     /// Pin of the message.
     pub(super) pin: PinState,
 }
@@ -101,17 +104,22 @@ pub(super) fn permitted(standing: Standing) -> Vec<MessageAction> {
         online,
         own,
         authority,
+        entry,
         pin,
     } = standing;
+    let open = entry == Entry::Open;
     let pin = match pin {
         PinState::Pinned => MessageAction::Unpin,
         PinState::Unpinned => MessageAction::Pin,
     };
     [
-        (MessageAction::React, online),
-        (MessageAction::Reply, online),
-        (MessageAction::Edit, own),
-        (pin, authority.pins()),
+        (MessageAction::React, online && open),
+        (MessageAction::Reply, online && open),
+        (MessageAction::Edit, own && open),
+        (
+            pin,
+            authority.pins() && (open || pin == MessageAction::Unpin),
+        ),
         (MessageAction::CopyText, true),
         (MessageAction::Delete, own || authority.moderates()),
     ]
@@ -196,6 +204,7 @@ mod tests {
             } else {
                 Authority::Member
             },
+            entry: Entry::Open,
             pin: if pinned {
                 PinState::Pinned
             } else {
@@ -264,6 +273,24 @@ mod tests {
                 permitted(direct(true, false)),
                 [React, Reply, Edit, Pin, CopyText, Delete]
             );
+        }
+    }
+
+    /// F332, F336: where the composer is replaced, nothing adds to the
+    /// place: no reaction, reply, edit nor pin; unpinning, copying and
+    /// deleting my message stay.
+    #[test]
+    fn a_replaced_composer_leaves_only_what_removes() {
+        let user = disvoice_protocol::UserId::new(2).unwrap();
+        for entry in [Entry::Blocked(user), Entry::ReadOnly(user)] {
+            let closed = |own, pinned| Standing {
+                authority: Authority::Participant,
+                entry,
+                ..standing(true, own, false, pinned)
+            };
+            assert_eq!(permitted(closed(false, false)), [CopyText]);
+            assert_eq!(permitted(closed(false, true)), [Unpin, CopyText]);
+            assert_eq!(permitted(closed(true, false)), [CopyText, Delete]);
         }
     }
 

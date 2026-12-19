@@ -344,5 +344,5 @@ fn removed_from_the_displayed_group_its_thread_closes() {
     );
     let view = harness.server_view();
     assert_ne!(view.chat().map(|chat| chat.id), Some(place(GROUP)));
-    assert!(view.direct.rows.is_empty());
+    assert!(view.direct.as_ref().unwrap().rows.is_empty());
 }

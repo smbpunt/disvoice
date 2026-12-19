@@ -5,6 +5,7 @@ use disvoice_protocol::{
 
 use super::*;
 
+mod blocking;
 mod direct;
 mod group_updates;
 mod mentions;
@@ -72,6 +73,8 @@ fn welcome() -> Welcome {
             }],
         },
         file_token: disvoice_protocol::FileToken::from_bytes([7; 32]),
+        direct_policy: disvoice_protocol::DirectPolicy::Everyone,
+        blocked: disvoice_protocol::BlockedIds::default(),
     }
 }
 

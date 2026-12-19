@@ -34,7 +34,7 @@ pub(crate) enum Origin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Purpose {
     /// Sending a message; the text is returned to the draft on failure.
-    Send(MessageBody),
+    Send(ChannelId, MessageBody),
     /// Sending a reply (F211); the text is returned to the draft on
     /// failure, with the strip unless the targeted message no longer exists.
     Reply(SentReply),
@@ -100,6 +100,9 @@ pub(crate) enum Purpose {
     /// comes by `conversation_updated` and `conversation_closed`, a
     /// refusal is said in the banner.
     Group,
+    /// Block, unblock, refuse direct messages (F335, F339): its `ack`
+    /// enters the state, a refusal is said in the banner or the tab.
+    Choice(crate::state::DirectChoice),
 }
 
 /// Request on the GIF library.
@@ -135,6 +138,7 @@ impl Purpose {
                 | Self::Gif(_)
                 | Self::Card(_)
                 | Self::Profile(_)
+                | Self::Choice(_)
         )
     }
 
@@ -170,6 +174,8 @@ pub(crate) enum Asked {
     CreateGroup,
     /// Members searched by the member picker (F321), by its ticket.
     Members(u64),
+    /// My blocked members, for the "Profile" tab (F335), by its ticket.
+    Blocked(u64),
 }
 
 /// Screen share request.
@@ -257,6 +263,12 @@ pub(crate) enum Command {
         server: ServerId,
         channel: ChannelId,
         anchor: HistoryAnchor,
+    },
+    /// A choice the server acknowledged enters the server's state (F335,
+    /// F339).
+    Chosen {
+        server: ServerId,
+        choice: crate::state::DirectChoice,
     },
     /// Mark a channel read up to this message (F35).
     MarkRead {

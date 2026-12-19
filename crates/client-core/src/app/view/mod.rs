@@ -63,7 +63,7 @@ pub use attachments::{
 };
 pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
 pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
-pub use direct::{DirectRowView, DirectSectionView};
+pub use direct::{DirectRowView, DirectSectionView, EntryClosedView};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};

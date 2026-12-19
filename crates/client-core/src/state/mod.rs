@@ -9,6 +9,11 @@ mod chat;
     not(feature = "share"),
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
+mod controls;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
 pub(crate) mod conversations;
 #[cfg(feature = "files")]
 #[cfg_attr(
@@ -47,6 +52,9 @@ use disvoice_protocol::{
 use crate::connection::Welcome;
 use crate::requests::HistoryPage;
 use chat::ChannelChat;
+use controls::DirectControls;
+#[cfg(feature = "share")]
+pub(crate) use controls::{DirectChoice, Entry};
 use conversations::Conversations;
 use nicknames::Renamed;
 #[cfg(feature = "share")]
@@ -77,6 +85,9 @@ pub struct ServerState {
     chats: HashMap<ChannelId, ChannelChat>,
     /// My direct messages (F323).
     conversations: Conversations,
+    /// The members I blocked, my refusal, what the server enables (F335
+    /// to F340).
+    controls: DirectControls,
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
     share_max_bitrate: VideoBitrate,
@@ -92,7 +103,13 @@ impl ServerState {
     /// Initial state, taken from the server's welcome.
     pub fn from_welcome(welcome: &Welcome) -> Self {
         let me = (welcome.user_id, welcome.nickname.clone());
-        Self::from_snapshot(me, welcome.role, &welcome.server)
+        let mut state = Self::from_snapshot(me, welcome.role, &welcome.server);
+        state.controls = DirectControls::new(
+            welcome.blocked.as_slice(),
+            welcome.direct_policy,
+            welcome.server.features,
+        );
+        state
     }
 
     fn from_snapshot(
@@ -114,6 +131,7 @@ impl ServerState {
             users: near::by_id(&server.users),
             chats,
             conversations,
+            controls: DirectControls::served(server.features),
             voice: VoicePresence::new(&server.voice_states),
             shares: server.shares.clone(),
             share_max_bitrate: server.share_max_bitrate,
@@ -295,7 +313,7 @@ impl ServerState {
         &self.channels
     }
 
-    /// Utilisateurs en ligne, par identifiant.
+    /// Online users, by identifier.
     pub fn users(&self) -> &[OnlineUser] {
         &self.users
     }
@@ -317,7 +335,13 @@ impl ServerState {
         self.admit(&mut message);
         // A conversation listed follows its last message (F323).
         self.conversations.message_created(&message);
-        self.chat_mut(message.channel_id).created(message, me);
+        let counts = self.counts(&message);
+        let chat = self.chat_mut(message.channel_id);
+        if counts {
+            chat.created(message, me);
+        } else {
+            chat.shown_only(message);
+        }
     }
 
     fn role_changed(&mut self, user_id: UserId, role: Role) {

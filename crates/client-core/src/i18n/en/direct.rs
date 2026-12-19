@@ -10,6 +10,11 @@ pub(crate) fn label(label: DirectLabel) -> &'static str {
         DirectLabel::Hide => "Hide",
         DirectLabel::SendDirect => "Send a direct message",
         DirectLabel::YouPrefix => "You: ",
+        DirectLabel::Block => "Block",
+        DirectLabel::Unblock => "Unblock",
+        DirectLabel::BlockedTitle => "Blocked members",
+        DirectLabel::NoneBlocked => "No blocked members.",
+        DirectLabel::RefuseDirect => "Refuse direct messages",
     }
 }
 
@@ -18,5 +23,8 @@ pub(crate) fn text(text: &DirectText) -> String {
         DirectText::Participants(count) => format!("Participants · {count}"),
         DirectText::WritePlaceholder(nickname) => format!("Message {nickname}"),
         DirectText::Place(server, conversation) => format!("{server} · {conversation}"),
+        DirectText::YouBlocked(nickname) => format!("You blocked {nickname}."),
+        DirectText::CannotWrite(nickname) => format!("You can no longer write to {nickname}."),
+        DirectText::Refuses(nickname) => format!("{nickname} does not accept direct messages."),
     }
 }

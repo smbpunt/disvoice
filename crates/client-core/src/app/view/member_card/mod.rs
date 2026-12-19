@@ -7,22 +7,26 @@ mod types;
 #[cfg(test)]
 pub(crate) use place::CARD_WIDTH;
 pub use place::CardEdge;
-pub use types::{CardAdminView, CardButtonView, CardLinkView, CardStepView, MemberCardView};
+pub use types::{
+    CardAdminView, CardButtonView, CardDirectView, CardLinkView, CardStepView, MemberCardView,
+};
 
 use chrono::{DateTime, Utc};
-use disvoice_protocol::{Profile, Status, UserId};
+use disvoice_protocol::{DirectAvailability, Profile, Status, UserId};
 
-use super::super::intent::{BanChoice, Intent, MemberCardIntent, Slider};
+use super::super::intent::{BanChoice, DirectIntent, Intent, MemberCardIntent, Slider};
 use super::super::model::AppModel;
-use super::super::model::member_card::rights::{CardAction, Whose, card_actions};
+use super::super::model::member_card::rights::{
+    CardAction, Whose, card_actions, direct_availability,
+};
 use super::super::model::member_card::{CardStep, Fetched, MemberCard};
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::moderation::ModerationView;
 use super::{field_view, moderation, panels};
 use crate::i18n::{
-    AdminLabel, AdminText, CommonLabel, DirectLabel, Lang, MemberCardLabel, MemberCardText,
-    PresenceLabel, SettingsLabel, VoiceLabel,
+    AdminLabel, AdminText, CommonLabel, DirectLabel, DirectText, Lang, MemberCardLabel,
+    MemberCardText, PresenceLabel, SettingsLabel, VoiceLabel,
 };
 use crate::profile::link_address;
 use crate::state::ServerState;
@@ -43,6 +47,7 @@ pub(super) fn view(
         Whose::Mine => Some(model.status_now(states)),
         Whose::Other => shown_status(state, card.user),
     };
+    let (direct, block) = direct_actions(state, card, (&actions, &nickname), lang);
     let volume = actions.contains(&CardAction::Volume).then(|| {
         let label = SettingsLabel::UserVolumeSlider.text(lang);
         panels::slider(model, Slider::UserVolume(card.user), label)
@@ -68,16 +73,62 @@ pub(super) fn view(
             let label = MemberCardLabel::EditMine.text(lang);
             button(label, MemberCardIntent::EditMine)
         }),
-        direct: actions.contains(&CardAction::SendDirect).then(|| {
-            let label = DirectLabel::SendDirect.text(lang);
-            button(label, MemberCardIntent::SendDirect)
-        }),
+        direct,
+        block,
         voice: voice(state, card.user, &actions, lang),
         admin: admin(&actions, lang),
         step: step(card, &nickname, lang),
         close: button(MemberCardLabel::Close.text(lang), MemberCardIntent::Close),
         nickname,
     })
+}
+
+/// "Send a direct message" and « Bloquer », as `actions` offers them.
+fn direct_actions(
+    state: &ServerState,
+    card: &MemberCard,
+    (actions, nickname): (&[CardAction], &str),
+    lang: Lang,
+) -> (Option<CardDirectView>, Option<CardButtonView>) {
+    let offers = |action| actions.contains(&action);
+    (
+        offers(CardAction::SendDirect).then(|| direct(card, nickname, lang)),
+        offers(CardAction::Block).then(|| block(state, card, lang)),
+    )
+}
+
+/// "Send a direct message", greyed with its reason as the server
+/// computed it for me (F332, F339, F378); a block is never shown.
+fn direct(card: &MemberCard, nickname: &str, lang: Lang) -> CardDirectView {
+    let why = match direct_availability(card) {
+        DirectAvailability::Available => None,
+        DirectAvailability::Refused => Some(DirectText::Refuses(nickname.to_owned())),
+        DirectAvailability::Banned => Some(DirectText::CannotWrite(nickname.to_owned())),
+    };
+    CardDirectView {
+        label: DirectLabel::SendDirect.text(lang).to_owned(),
+        intent: why
+            .is_none()
+            .then_some(Intent::MemberCard(MemberCardIntent::SendDirect)),
+        why: why.map(|why| why.text(lang)),
+    }
+}
+
+/// « Bloquer », or « Débloquer » for a member I blocked (F335).
+fn block(state: &ServerState, card: &MemberCard, lang: Lang) -> CardButtonView {
+    let target = (card.server, card.user);
+    let (label, intent) = if state.blocks(card.user) {
+        (
+            DirectLabel::Unblock,
+            DirectIntent::Unblock(target.0, target.1),
+        )
+    } else {
+        (DirectLabel::Block, DirectIntent::Block(target.0, target.1))
+    };
+    CardButtonView {
+        label: label.text(lang).to_owned(),
+        intent: Intent::Direct(intent),
+    }
 }
 
 /// Voice actions: the microphone cut for a member seen connected, moving
@@ -196,6 +247,7 @@ fn admin(actions: &[CardAction], lang: Lang) -> Option<CardAdminView> {
                 ),
                 CardAction::EditMine
                 | CardAction::SendDirect
+                | CardAction::Block
                 | CardAction::Volume
                 | CardAction::Mute
                 | CardAction::Voice

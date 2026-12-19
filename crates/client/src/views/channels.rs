@@ -47,7 +47,12 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .px(t.space.md)
                 .py(t.space.xl)
                 .children(server.groups.iter().map(|group| group_view(group, ctx)))
-                .child(super::direct::section(&server.direct, ctx)),
+                .children(
+                    server
+                        .direct
+                        .as_ref()
+                        .map(|direct| super::direct::section(direct, ctx)),
+                ),
         )
         .child(user_panel::render(server, view, ctx))
         .children(

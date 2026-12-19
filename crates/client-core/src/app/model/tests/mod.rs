@@ -247,6 +247,8 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             }],
         },
         file_token: disvoice_protocol::FileToken::from_bytes([7; 32]),
+        direct_policy: disvoice_protocol::DirectPolicy::Everyone,
+        blocked: disvoice_protocol::BlockedIds::default(),
     }
 }
 
@@ -364,36 +366,8 @@ impl Harness {
         }
     }
 
-    /// Local effects of the engine: marking as read and the requested history
-    /// page touch the state right away, the active voice channel
-    /// follows the model's orders (F07).
+    /// Local effects of the engine, as [`TestStates::apply_local`].
     pub(super) fn apply_local(&mut self, commands: &[Command]) {
-        for command in commands {
-            match command {
-                Command::FetchHistory {
-                    server,
-                    channel,
-                    anchor,
-                } => {
-                    if let Some(state) = self.states.servers.get_mut(server) {
-                        state.history_requested(*channel, *anchor);
-                    }
-                }
-                Command::MarkRead {
-                    server,
-                    channel,
-                    message,
-                } => {
-                    if let Some(state) = self.states.servers.get_mut(server) {
-                        state.mark_read(*channel, *message);
-                    }
-                }
-                Command::JoinVoice { server, channel } => {
-                    self.states.voice = Some((*server, *channel));
-                }
-                Command::LeaveVoice => self.states.voice = None,
-                _ => {}
-            }
-        }
+        self.states.apply_local(commands);
     }
 }

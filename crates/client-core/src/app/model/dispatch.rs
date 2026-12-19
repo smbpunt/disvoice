@@ -6,6 +6,7 @@ use super::super::focus::Direction;
 use super::super::intent::Intent;
 use super::super::states::ServerStates;
 use super::AppModel;
+use super::blocking::adds_content;
 use crate::audio::MicTestAction;
 
 impl AppModel {
@@ -38,6 +39,7 @@ impl AppModel {
             Intent::Reconnect(id) => self.reconnect(id),
             Intent::RemoveServer(id) => self.ask_removal(id),
             Intent::ConfirmRemoveServer => self.confirm_removal(),
+            closed if adds_content(&closed) && self.entry_closed(states) => Vec::new(),
             Intent::SelectChannel(channel) => self.select_channel(channel, states),
             Intent::LoadOlder => self.load_older(states),
             Intent::LoadNewer => self.load_newer(states),

@@ -12,6 +12,7 @@ mod alerts;
 mod asked;
 pub(crate) mod attach;
 pub(crate) mod autostart;
+mod blocking;
 pub(crate) mod bodies;
 mod chat;
 pub(crate) mod desktop;

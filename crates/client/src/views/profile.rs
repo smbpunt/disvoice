@@ -1,9 +1,11 @@
 //! "Profile" tab of the settings (F304): the connected server whose profile
 //! is set, my picture, nickname, tagline and links on it (only the parts
-//! it enables, F305), my status (F284), the automatic absence (F288,
+//! it enables, F305), my refusal of direct messages and my blocked
+//! members (F335, F339), my status (F284), the automatic absence (F288,
 //! F292), then the identity (F63). Every rule is the model's: this file
 //! only draws the view and sends the clicks.
 
+mod direct;
 mod identity;
 mod links;
 mod photo;
@@ -28,6 +30,12 @@ pub(crate) fn render(view: &ProfileView, ctx: &Ctx, cx: &App) -> Div {
     section(SettingsTab::Profile.text(ctx.lang), ctx)
         .child(servers(view, ctx))
         .children(view.mine.as_ref().map(|mine| mine_parts(mine, ctx, cx)))
+        .children(
+            view.mine
+                .as_ref()
+                .and_then(|mine| mine.direct.as_ref())
+                .map(|part| direct::render(part, ctx)),
+        )
         .child(statuses(view, ctx))
         .child(auto_away(&view.auto_away, ctx))
         .child(identity::render(&view.identity, ctx, cx))

@@ -27,6 +27,7 @@ impl AppModel {
             Asked::Conversations => self.conversations_answered(server, result, states),
             Asked::OpenDirect | Asked::CreateGroup => self.direct_opened(server, result, states),
             Asked::Members(ticket) => self.members_found(ticket, result),
+            Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
         };
         commands.extend(self.settle_photos(states));
         commands
@@ -49,6 +50,7 @@ impl AppModel {
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
             (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
+            (Purpose::Choice(choice), result) => self.choice_answered(server, choice, result),
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };

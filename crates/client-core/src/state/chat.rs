@@ -179,6 +179,12 @@ impl ChannelChat {
         self.window.created(message);
     }
 
+    /// New real-time message that counts nowhere: that of a member I
+    /// blocked, in a conversation (F337). It is shown all the same.
+    pub(crate) fn shown_only(&mut self, message: ChatMessage) {
+        self.window.created(message);
+    }
+
     /// Files an unread message among the `@nickname` or `@all` mentions, otherwise among
     /// the replies to my messages, or nowhere (F215: a message counts
     /// only once, as for the server).

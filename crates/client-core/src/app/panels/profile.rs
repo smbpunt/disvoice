@@ -7,7 +7,7 @@ use disvoice_protocol::{FeatureState, LinkSite, Nickname, Profile, ProfileFeatur
 
 use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::ProfileEntry;
-use super::super::intent::{Field, Intent};
+use super::super::intent::{DirectIntent, Field, Intent};
 use super::identity::IdentityPanel;
 use crate::i18n::Translated;
 use crate::profile::{LinkRefusal, PhotoRefusal, PreparedPhoto};
@@ -116,6 +116,8 @@ pub(crate) struct MyProfile {
     pub(crate) link_error: Option<LinkRefusal>,
     pub(crate) photo: PhotoStage,
     pub(crate) parts: Parts,
+    /// My blocked members and my refusal of direct messages (F335, F339).
+    pub(crate) direct: super::direct::DirectPart,
 }
 
 impl MyProfile {
@@ -138,6 +140,7 @@ impl MyProfile {
             link_error: None,
             photo: PhotoStage::Idle,
             parts: Parts::default(),
+            direct: super::direct::DirectPart::default(),
         }
     }
 
@@ -379,5 +382,6 @@ pub(crate) fn profile_accepts(intent: &Intent) -> bool {
             | Intent::ImportIdentity
             | Intent::ConfirmImport
             | Intent::Profile(_)
+            | Intent::Direct(DirectIntent::Unblock(..))
     )
 }

@@ -49,6 +49,7 @@ impl AppModel {
             ProfileIntent::ToggleAutoAway => self.set_away(None),
             ProfileIntent::SetAwayDelay(delay) => self.set_away(Some(delay)),
             ProfileIntent::RetryProfile => self.retry_profile(states),
+            ProfileIntent::ToggleRefuseDirect => self.toggle_refuse_direct(states),
             ProfileIntent::SetNickname { .. }
             | ProfileIntent::DismissNicknameNote(_)
             | ProfileIntent::ToggleStatusMenu
@@ -109,7 +110,9 @@ impl AppModel {
         let ticket = self.revisions.next();
         let shown = (state.nickname().as_str(), state.profile_features());
         page.mine = Some((server, MyProfile::new(ticket, shown, &mut self.revisions)));
-        vec![fetch_mine(server, state.user_id(), ticket)]
+        let mut commands = vec![fetch_mine(server, state.user_id(), ticket)];
+        commands.extend(self.read_blocked(server));
+        commands
     }
 
     /// Reads my profile on the shown server again, if it is `server`.
@@ -133,8 +136,12 @@ impl AppModel {
             return Vec::new();
         }
         mine.reading = Reading::Pending;
-        let server = profile_page(&mut self.panel).and_then(|page| page.server());
-        server.map_or_else(Vec::new, |server| self.read_mine_again(server, states))
+        let Some(server) = profile_page(&mut self.panel).and_then(|page| page.server()) else {
+            return Vec::new();
+        };
+        let mut commands = self.read_mine_again(server, states);
+        commands.extend(self.read_blocked(server));
+        commands
     }
 
     /// The text of a field of the tab changed.

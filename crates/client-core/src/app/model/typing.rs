@@ -7,15 +7,14 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ConversationState, DirectRequest, Status, TYPING_INTERVAL_SECS,
-    TYPING_TTL_SECS, UserId,
+    ChannelId, ClientMessage, DirectRequest, Status, TYPING_INTERVAL_SECS, TYPING_TTL_SECS, UserId,
 };
 
 use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::servers::ServerId;
-use crate::state::PlaceInfo;
+use crate::state::{Entry, PlaceInfo};
 
 /// How long a signal received stays shown.
 const SHOWN_FOR: Duration = Duration::from_secs(TYPING_TTL_SECS);
@@ -120,16 +119,12 @@ impl AppModel {
             return Vec::new();
         };
         let online = self.slot(server).is_some_and(super::Slot::is_online);
-        // Nothing is relayed from a read-only conversation anyway.
-        let conversation = states
-            .state(server)
-            .and_then(|state| state.place(channel))
-            .is_some_and(|place| match place {
-                PlaceInfo::Conversation(conversation) => {
-                    conversation.state() == ConversationState::Open
-                }
-                PlaceInfo::Channel(_) => false,
-            });
+        // Nothing is relayed where the composer is replaced anyway (F332,
+        // F336).
+        let conversation = states.state(server).is_some_and(|state| {
+            matches!(state.place(channel), Some(PlaceInfo::Conversation(_)))
+                && state.entry(channel) == Entry::Open
+        });
         let in_voice_here = states
             .active_voice()
             .is_some_and(|(voice, _)| voice == server);

@@ -1,8 +1,13 @@
 //! Direct messages between two members (F315 to F326, F378): the
 //! section of the server column, the displayed conversation, the counts.
 
+mod blocked_counts;
+mod blocked_list;
+mod blocking;
 mod chat;
+mod closed_entry;
 mod counts;
+mod features;
 mod group_edges;
 mod groups;
 mod marks;
@@ -109,7 +114,7 @@ fn listed_as(role: Role, conversations: Vec<Conversation>) -> Harness {
 }
 
 fn section(harness: &Harness) -> DirectSectionView {
-    harness.server_view().direct
+    harness.server_view().direct.expect("section shown")
 }
 
 fn names(section: &DirectSectionView) -> Vec<String> {
@@ -241,7 +246,7 @@ fn a_row_shows_its_conversation() {
     let chat = view.chat().expect("conversation shown");
     assert_eq!(chat.title, "bob");
     assert_eq!(chat.kind, crate::app::view::ChatKindView::Direct);
-    assert!(view.direct.rows[0].selected);
+    assert!(view.direct.as_ref().unwrap().rows[0].selected);
     assert_eq!(view.members.title, "Participants · 2");
     open(&mut harness, 999);
     assert_eq!(

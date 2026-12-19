@@ -1,6 +1,7 @@
 //! "Profile" tab of the settings, as shown (F304): the connected servers
 //! to choose from, my profile on the chosen one (only the parts it
-//! enables, F305), my status, the automatic absence (F288, F292) and the
+//! enables, F305), my refusal of direct messages and my blocked members
+//! (F335, F339), my status, the automatic absence (F288, F292) and the
 //! identity (F63). Fixed labels are read by the interface from
 //! [`crate::i18n::ProfileLabel`].
 
@@ -22,8 +23,10 @@ use crate::presence::{AutoAway, AwayDelay};
 use crate::profile::{LinkRefusal, SITES, link_address};
 use crate::servers::ServerId;
 
+mod direct;
 mod photo;
 
+pub use direct::{BlockedRowView, BlockedView, DirectPartView, RefuseView};
 pub use photo::{PhotoStageView, PhotoView};
 
 /// The "Profile" tab.
@@ -64,6 +67,9 @@ pub struct MyProfileView {
     pub photo: Option<crate::app::PhotoKey>,
     /// My profile read, or not yet.
     pub reading: ReadingView,
+    /// My refusal of direct messages and my blocked members (F335,
+    /// F339).
+    pub direct: Option<DirectPartView>,
 }
 
 impl MyProfileView {
@@ -257,11 +263,17 @@ fn mine_view(
         Reading::Failed(why) => ReadingView::Failed(why.text(lang).to_owned()),
         Reading::Read(_) => ReadingView::Read(Box::new(parts_view(model, server, mine, lang))),
     };
+    let online = model
+        .slot(server)
+        .is_some_and(super::super::model::Slot::is_online);
     MyProfileView {
         server,
         monogram: Monogram::of(mine.nickname.text()),
         photo,
         reading,
+        direct: states
+            .state(server)
+            .map(|state| direct::view(model, (server, state), &mine.direct, online)),
     }
 }
 

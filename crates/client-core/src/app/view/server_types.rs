@@ -40,7 +40,7 @@ pub struct ServerView {
     /// Channels by categories (F10, F180).
     pub groups: Vec<ChannelGroup>,
     /// "Direct messages" section, under the channels (F323).
-    pub direct: super::DirectSectionView,
+    pub direct: Option<super::DirectSectionView>,
     /// What the centre shows: chat of the displayed channel or call view.
     pub center: CenterView,
     /// Online members column (F183), or the participants of the

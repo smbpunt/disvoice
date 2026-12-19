@@ -63,13 +63,14 @@ pub(crate) fn picker(view: &MemberPickerView, ctx: &Ctx, cx: &App) -> Div {
         )
 }
 
-/// A member of the picker: avatar, nickname, tick.
+/// A member of the picker: avatar, nickname, tick; greyed with its
+/// reason when they cannot be written to (F332, F339).
 fn pick_row(row: &PickRowView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let hover = t.color.hover;
     let face = Face::new(&row.monogram, row.photo.as_ref());
     let size = AvatarSize::new(t.size.avatar_md, t.text.caption);
-    div()
+    let line = div()
         .id(SharedString::from(format!("pick-{}", row.user)))
         .flex()
         .items_center()
@@ -77,23 +78,39 @@ fn pick_row(row: &PickRowView, ctx: &Ctx) -> impl IntoElement {
         .px(t.space.md)
         .py(t.space.sm)
         .rounded(t.radius.md)
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover))
         .when(row.ticked, |line| line.bg(t.color.selected))
         .child(avatar(face, size, ctx.pictures, t))
         .child(
             div()
                 .flex_1()
-                .truncate()
-                .text_size(t.text.md)
-                .child(SharedString::from(row.name.clone())),
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(t.text.md)
+                        .child(SharedString::from(row.name.clone())),
+                )
+                .children(row.why.as_ref().map(|why| {
+                    div()
+                        .text_size(t.text.caption)
+                        .text_color(t.color.muted)
+                        .child(SharedString::from(why.clone()))
+                })),
         )
         .child(
             div()
                 .text_color(t.color.accent)
                 .child(if row.ticked { "\u{2713}" } else { "" }),
-        )
-        .on_click(ctx.intents.on_click_here(row.action.clone()))
+        );
+    match &row.action {
+        Some(action) => line
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .on_click(ctx.intents.on_click_here(action.clone())),
+        None => line.opacity(t.opacity.disabled),
+    }
 }
 
 /// The window of a group's name (F318).

@@ -264,10 +264,11 @@ impl AppModel {
             | Purpose::HideConversation
             | Purpose::Typing
             | Purpose::Group
+            | Purpose::Choice(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)
-            | Purpose::Send(_)
+            | Purpose::Send(..)
             | Purpose::Edit
             | Purpose::Delete
             | Purpose::History(_) => {}

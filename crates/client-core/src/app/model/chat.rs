@@ -146,7 +146,7 @@ impl AppModel {
                     content: OutgoingContent::text(body.clone()),
                     reply_to: None,
                 },
-                Purpose::Send(body),
+                Purpose::Send(channel, body),
             ),
             Some(Outgoing::Reply(body, target)) => (
                 ClientMessage::SendMessage {
@@ -169,7 +169,7 @@ impl AppModel {
                 Purpose::Edit,
             ),
         };
-        let sending = matches!(purpose, Purpose::Send(_) | Purpose::Reply(_));
+        let sending = matches!(purpose, Purpose::Send(..) | Purpose::Reply(_));
         let mut commands = vec![Command::Request {
             server,
             message,
@@ -330,6 +330,7 @@ impl AppModel {
             | Purpose::Search(_)
             | Purpose::Gif(_)
             | Purpose::Profile(_)
+            | Purpose::Choice(_)
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
@@ -343,9 +344,8 @@ impl AppModel {
                 tracing::debug!("who reacted: request refused: {error}");
                 return self.reactors_failed(server, message, emoji);
             }
-            Purpose::Send(body) => {
-                self.composer.restore(&body, &mut self.revisions);
-                ChatText::SendFailed
+            Purpose::Send(channel, body) => {
+                return self.send_failed((server, channel), &body, error);
             }
             Purpose::Edit => ChatText::EditFailed,
             files @ (Purpose::RemoveFiles { .. }
@@ -362,7 +362,7 @@ impl AppModel {
     }
 
     /// The banner of a failed request of the chat.
-    fn chat_failed(&mut self, failed: fn(String) -> ChatText, error: &RequestError) {
+    pub(super) fn chat_failed(&mut self, failed: fn(String) -> ChatText, error: &RequestError) {
         let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
             failed(ConnectionText::Request(error.clone(), zone).text(lang)).text(lang)

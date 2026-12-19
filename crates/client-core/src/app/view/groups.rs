@@ -2,7 +2,7 @@
 //! of a group's name, the question before leaving, and what the right
 //! column of a group offers (add, rename, remove, leave).
 
-use disvoice_protocol::{ConversationKind, UserId};
+use disvoice_protocol::{ConversationKind, DirectAvailability, UserId};
 
 use super::super::intent::{DirectIntent, Intent};
 use super::super::model::AppModel;
@@ -12,7 +12,7 @@ use super::super::model::photos::PhotoKey;
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::{FieldView, ModalView, field_view};
-use crate::i18n::{CommonLabel, ConnectionText, GroupLabel, Lang};
+use crate::i18n::{CommonLabel, ConnectionText, DirectText, GroupLabel, Lang};
 use crate::state::ServerState;
 use crate::state::conversations::ListedConversation;
 
@@ -53,8 +53,12 @@ pub struct PickRowView {
     pub photo: Option<PhotoKey>,
     /// Ticked.
     pub ticked: bool,
-    /// A click ticks or unticks.
-    pub action: Intent,
+    /// A click ticks or unticks; `None` when the member cannot be
+    /// written to (F332, F339).
+    pub action: Option<Intent>,
+    /// Why they cannot: « {pseudo} n'accepte pas les messages privés. »
+    /// or « Vous ne pouvez plus écrire à {pseudo}. ».
+    pub why: Option<String>,
 }
 
 /// The window of a group's name (F318).
@@ -162,6 +166,11 @@ fn pick_rows(model: &AppModel, picker: &MemberPicker, state: &ServerState) -> Ve
         .into_iter()
         .map(|candidate| {
             let name = candidate.nickname.to_string();
+            let why = match candidate.direct {
+                None | Some(DirectAvailability::Available) => None,
+                Some(DirectAvailability::Refused) => Some(DirectText::Refuses(name.clone())),
+                Some(DirectAvailability::Banned) => Some(DirectText::CannotWrite(name.clone())),
+            };
             PickRowView {
                 user: candidate.user,
                 monogram: Monogram::of(&name),
@@ -172,7 +181,10 @@ fn pick_rows(model: &AppModel, picker: &MemberPicker, state: &ServerState) -> Ve
                 ),
                 name,
                 ticked: picker.ticked(candidate.user),
-                action: Intent::Direct(DirectIntent::Pick(candidate.user)),
+                action: candidate
+                    .tickable()
+                    .then_some(Intent::Direct(DirectIntent::Pick(candidate.user))),
+                why: why.map(|why| why.text(model.lang())),
             }
         })
         .collect()

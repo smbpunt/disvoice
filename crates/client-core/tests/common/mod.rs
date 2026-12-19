@@ -12,7 +12,13 @@ use disvoice_client_core::app::{
     AppConfig, AppHandle, AppView, ConnectionBadge, DesktopIntent, Intent, MainView, ServerView,
     TimeZoneChoice, launch,
 };
-use disvoice_client_core::{ManagerOptions, ReconnectPolicy};
+use disvoice_client_core::{
+    ConnectRequest, Connection, Identity, KnownServers, ManagerOptions, ReconnectPolicy,
+    ServerAddress, connect,
+};
+use disvoice_protocol::{
+    ClientMessage, ConfigRequest, ConfigText, DeletionPolicy, Nickname, ServerMessage,
+};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tokio::sync::watch;
 
@@ -124,4 +130,51 @@ pub fn listed_and_connected(view: &AppView, name: &str) -> bool {
             .servers
             .first()
             .is_some_and(|server| server.badge == ConnectionBadge::Online && server.name == name)
+}
+
+/// The admin switches `key` (`enabled` or `groups`) of
+/// `[direct_messages]` off in the file, live.
+pub async fn switch_direct_off(admin: &mut Connection, key: &str) {
+    admin
+        .send(ClientMessage::Config(ConfigRequest::GetConfig))
+        .await
+        .expect("get_config");
+    let (toml, revision) = loop {
+        if let ServerMessage::Config { toml, revision } = admin.next_message().await.unwrap() {
+            break (toml.as_str().to_owned(), revision);
+        }
+    };
+    let start = toml.find("[direct_messages]").expect("section written");
+    let (head, tail) = toml.split_at(start);
+    let edited = format!(
+        "{head}{}",
+        tail.replacen(&format!("{key} = true"), &format!("{key} = false"), 1)
+    );
+    assert_ne!(edited, toml, "switched");
+    admin
+        .send(ClientMessage::Config(ConfigRequest::ApplyConfig {
+            toml: ConfigText::new(edited).unwrap(),
+            base_revision: revision,
+            deletions: DeletionPolicy::Refuse,
+        }))
+        .await
+        .expect("apply_config");
+    loop {
+        match admin.next_message().await.unwrap() {
+            ServerMessage::ConfigApplied { .. } => return,
+            ServerMessage::Error { error, .. } => panic!("refused: {error:?}"),
+            _ => {}
+        }
+    }
+}
+
+/// The admin's identity and its raw connection, like the MCP.
+pub async fn admin_connection(dir: &Path, identity: &Identity, port: u16) -> Connection {
+    let mut known = KnownServers::load(dir).unwrap();
+    let request = ConnectRequest {
+        address: ServerAddress::new("127.0.0.1", port).unwrap(),
+        nickname: Nickname::new("root").unwrap(),
+        password: None,
+    };
+    connect(&request, identity, &mut known).await.unwrap()
 }

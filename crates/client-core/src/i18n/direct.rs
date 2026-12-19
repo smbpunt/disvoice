@@ -1,6 +1,7 @@
-//! Direct messages (F315 to F326, F378): the section of the channels
-//! column, the right column of a conversation, its composer and the
-//! button of a member's card.
+//! Direct messages (F315 to F326, F332 to F339, F378): the section of
+//! the channels column, the right column of a conversation, its composer
+//! and the buttons of a member's card, the blocked members and the
+//! refusal of the "Profile" tab.
 
 use super::{Lang, en, fr};
 
@@ -19,6 +20,18 @@ pub enum DirectLabel {
     SendDirect,
     /// Before the excerpt of my own last message (F323).
     YouPrefix,
+    /// Button of another member's card (F335, F378).
+    Block,
+    /// Button of a blocked member's card, of the composer of our direct
+    /// message and of the list of my blocked members (F335, F336).
+    Unblock,
+    /// Title of the list of my blocked members, in the "Profile" tab
+    /// (F335).
+    BlockedTitle,
+    /// That list, empty (not given by the specification).
+    NoneBlocked,
+    /// Box of the "Profile" tab (F339).
+    RefuseDirect,
 }
 
 impl DirectLabel {
@@ -42,6 +55,15 @@ pub enum DirectText {
     /// Place of a conversation in "Talking about you": server, then the
     /// conversation (F324).
     Place(String, String),
+    /// In place of the composer of a direct message with a member I
+    /// blocked (F336).
+    YouBlocked(String),
+    /// In place of the composer of a direct message whose other member is
+    /// banned, and beside the greyed button of their card (F332, F378).
+    CannotWrite(String),
+    /// Beside the greyed button of the card of a member who refuses
+    /// direct messages (F339).
+    Refuses(String),
 }
 
 impl DirectText {
@@ -77,6 +99,23 @@ mod tests {
                 "Send a direct message",
             ),
             (DirectLabel::YouPrefix, "Vous : ", "You: "),
+            (DirectLabel::Block, "Bloquer", "Block"),
+            (DirectLabel::Unblock, "Débloquer", "Unblock"),
+            (
+                DirectLabel::BlockedTitle,
+                "Membres bloqués",
+                "Blocked members",
+            ),
+            (
+                DirectLabel::NoneBlocked,
+                "Aucun membre bloqué.",
+                "No blocked members.",
+            ),
+            (
+                DirectLabel::RefuseDirect,
+                "Refuser les messages privés",
+                "Refuse direct messages",
+            ),
         ];
         for (label, fr, en) in labels {
             assert_eq!(label.text(Lang::Fr), fr);
@@ -103,10 +142,46 @@ mod tests {
                 "Chez nous · bob",
                 "Chez nous · bob",
             ),
+            (
+                DirectText::YouBlocked("bob".into()),
+                "Vous avez bloqué bob.",
+                "You blocked bob.",
+            ),
+            (
+                DirectText::CannotWrite("bob".into()),
+                "Vous ne pouvez plus écrire à bob.",
+                "You can no longer write to bob.",
+            ),
+            (
+                DirectText::Refuses("bob".into()),
+                "bob n'accepte pas les messages privés.",
+                "bob does not accept direct messages.",
+            ),
         ];
         for (text, fr, en) in texts {
             assert_eq!(text.text(Lang::Fr), fr);
             assert_eq!(text.text(Lang::En), en);
+        }
+    }
+
+    /// F336: a message and a file refused by `direct_unavailable` say the
+    /// same words, without any other detail (the file's inside its sentence).
+    #[test]
+    fn a_refused_direct_message_or_file_says_mp_impossible() {
+        use disvoice_protocol::ErrorCode;
+
+        use crate::app::TimeZoneChoice;
+        use crate::i18n::{ConnectionText, TransferWhy};
+        let code = ErrorCode::DirectUnavailable;
+        for (lang, words) in [
+            (Lang::Fr, "MP impossible."),
+            (Lang::En, "Direct message unavailable."),
+        ] {
+            let refusal = ConnectionText::Refusal(code.clone(), TimeZoneChoice::Fixed(0));
+            assert_eq!(refusal.text(lang), words);
+            // Inside a sentence of its own: without the final stop.
+            let file = TransferWhy::Refused(code.clone()).text(lang);
+            assert_eq!(file, words.trim_end_matches('.'));
         }
     }
 }

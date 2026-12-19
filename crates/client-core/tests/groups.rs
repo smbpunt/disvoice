@@ -26,7 +26,10 @@ async fn connected(app: &AppHandle, others: &[&str]) {
     let mut views = app.views();
     wait(&mut views, "the others online", |view| {
         shown_server(view).is_some_and(|server| {
-            server.direct.empty.is_some()
+            server
+                .direct
+                .as_ref()
+                .is_some_and(|direct| direct.empty.is_some())
                 && others.iter().all(|other| {
                     server
                         .members
@@ -57,7 +60,7 @@ async fn alice_creates_the_group(alice: &AppHandle) {
         unreachable!("waited for");
     };
     for row in &picker.rows {
-        alice.send(row.action.clone());
+        alice.send(row.action.clone().expect("tickable"));
     }
     let view = wait(&mut views, "both ticked", |view| {
         matches!(&view.modal, Some(ModalView::MemberPicker(picker)) if picker.confirm.is_some()
@@ -102,14 +105,18 @@ async fn three_clients_create_a_group_read_it_and_leave_it() {
     let mut bob_views = bob.views();
     let view = wait(&mut bob_views, "the group in bob's list", |view| {
         shown_server(view).is_some_and(|server| {
-            server.direct.rows.iter().any(|row| {
-                (row.name == "alice, carl" || row.name == "carl, alice") && row.unread.is_some()
-            })
+            server
+                .direct
+                .iter()
+                .flat_map(|direct| &direct.rows)
+                .any(|row| {
+                    (row.name == "alice, carl" || row.name == "carl, alice") && row.unread.is_some()
+                })
         })
     })
     .await;
     let row = shown_server(&view)
-        .and_then(|server| server.direct.rows.first())
+        .and_then(|server| server.direct.as_ref()?.rows.first())
         .expect("row");
     let (channel, title) = (row.channel, row.name.clone());
     bob.send(Intent::SelectChannel(channel));
@@ -136,7 +143,11 @@ async fn three_clients_create_a_group_read_it_and_leave_it() {
     bob.send(Intent::Direct(DirectIntent::ConfirmLeave));
     wait(&mut bob_views, "the group gone for bob", |view| {
         shown_server(view).is_some_and(|server| {
-            server.direct.rows.is_empty() && server.chat().is_none_or(|chat| chat.id != channel)
+            server
+                .direct
+                .as_ref()
+                .is_some_and(|direct| direct.rows.is_empty())
+                && server.chat().is_none_or(|chat| chat.id != channel)
         })
     })
     .await;
