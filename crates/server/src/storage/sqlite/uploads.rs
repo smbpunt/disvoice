@@ -8,7 +8,7 @@ use disvoice_protocol::{
 use rusqlite::{OptionalExtension, Row, params, params_from_iter};
 
 use super::files::{count_to_sql, format_from_sql, format_to_sql, optional_hash, unsigned};
-use super::{SqliteStore, decode, id_from_sql, id_to_sql};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql, size_from_sql};
 use crate::files::{
     BlobHash, Destination, Part, PendingUpload, Signature, UploadDraft, UploadFilter, UploadReader,
     UploadWriter,
@@ -165,7 +165,7 @@ impl UploadReader for SqliteStore {
             params![id_to_sql(owner.user)?, count_to_sql(owner.serial)?],
             |row| row.get(0),
         )?;
-        decode(usize::try_from(count))
+        size_from_sql(count)
     }
 }
 
@@ -249,6 +249,10 @@ impl UploadWriter for SqliteStore {
                 vec![id_to_sql(owner.user)?, count_to_sql(owner.serial)?],
             ),
             UploadFilter::ExpiredAt(now) => ("expires_at <= ?1", vec![now.0]),
+            UploadFilter::Departure { user, channel } => (
+                "user_id = ?1 AND channel_id = ?2",
+                vec![id_to_sql(user)?, id_to_sql(channel)?],
+            ),
             UploadFilter::All => ("1", Vec::new()),
         };
         let sql = format!("DELETE FROM uploads WHERE {condition} RETURNING id");

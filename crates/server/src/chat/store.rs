@@ -338,13 +338,14 @@ pub(crate) enum Holding {
 }
 
 /// Marks the channel read up to `message`, which must belong to it and be
-/// readable by the caller (F35, F55).
+/// readable by the caller (F35, F55); returns where the place lives, a
+/// conversation publishing the reading (F328).
 pub(crate) fn mark_read<S>(
     store: &mut S,
     requester: Requester,
     channel: ChannelId,
     message: MessageId,
-) -> Result<(), ChatError>
+) -> Result<Place, ChatError>
 where
     S: ChannelLookup + MessageReader + ReadStateStore,
 {
@@ -359,7 +360,7 @@ where
     if let Some(read) = advance_read(store.last_read(user, channel)?, message) {
         store.set_last_read(user, channel, read)?;
     }
-    Ok(())
+    Ok(policy.place)
 }
 
 #[cfg(test)]

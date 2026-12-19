@@ -10,8 +10,8 @@ use disvoice_protocol::{
 use super::MemoryStore;
 use crate::chat::{AttachmentWriter, Contents, StoredGif};
 use crate::files::{
-    BlobHash, BlobIndex, FileReader, Part, PendingUpload, Signature, StoredBlob, UploadDraft,
-    UploadFilter, UploadReader, UploadWriter,
+    BlobHash, BlobIndex, Destination, FileReader, Part, PendingUpload, Signature, StoredBlob,
+    UploadDraft, UploadFilter, UploadReader, UploadWriter,
 };
 use crate::rights::SessionKey;
 use crate::storage::StoreError;
@@ -130,6 +130,9 @@ impl UploadWriter for MemoryStore {
             UploadFilter::One(id) => upload.id == id,
             UploadFilter::Session(owner) => upload.owner == owner,
             UploadFilter::ExpiredAt(now) => upload.expires_at <= now,
+            UploadFilter::Departure { user, channel } => {
+                upload.owner.user == user && upload.destination == Destination::Channel(channel)
+            }
             UploadFilter::All => true,
         };
         let removed = self.files.uploads.iter().filter(|entry| selected(entry));

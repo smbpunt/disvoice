@@ -42,6 +42,9 @@ pub(crate) async fn join(
         context.voice.leave(caller.user_id, reason).await?;
         return Err(error);
     }
+    // Seated, an invisible member is shown: their readings kept back go out
+    // (F328, F286 extended).
+    crate::direct::publish_kept_reads(context, caller.user_id).await;
     Ok(())
 }
 

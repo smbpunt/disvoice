@@ -1,8 +1,9 @@
 //! What the server logs of a direct message (F330): neither its text nor
-//! the name of its files, at any level, whatever the request, refused ones
-//! included. The logs of this binary are captured whole; the lines of the
-//! server's crates are checked (the WebSocket library dumps the frames at
-//! the `trace` level, which the server leaves off by default: `info`).
+//! the name of its files, nor the name or the participants of a group, at
+//! any level, whatever the request, refused ones included. The logs of
+//! this binary are captured whole; the lines of the server's crates are
+//! checked (the WebSocket library dumps the frames at the `trace` level,
+//! which the server leaves off by default: `info`).
 
 mod common;
 mod direct_common;
@@ -13,7 +14,7 @@ use std::io::Write;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use common::{Client, config_with_admin, start_server};
-use direct_common::{direct_with, hide, list};
+use direct_common::{add, create_group, direct_with, hide, leave, list, remove, rename, typing};
 use disvoice_protocol::{ClientMessage, Emoji, SearchQuery, SearchScope};
 use files_common::Session;
 
@@ -21,6 +22,9 @@ const GENERAL: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"";
 const TEXT: &str = "chuchotement-unique-42";
 const EDITED: &str = "murmure-modifie-42";
 const FILE: &str = "fichier-intime-42.bin";
+const GROUP: &str = "groupe-discret-42";
+const RENAMED: &str = "groupe-renomme-42";
+const PARTICIPANT: &str = "participante-cachee-42";
 
 fn log_buffer() -> Arc<Mutex<Vec<u8>>> {
     static BUFFER: OnceLock<Arc<Mutex<Vec<u8>>>> = OnceLock::new();
@@ -54,7 +58,8 @@ impl Write for Capture {
     }
 }
 
-/// F330: a whole conversation leaves no text and no file name in the logs.
+/// F330: a whole conversation, and the life of a group, leave no text, no
+/// file name, no group name and no participant in the logs.
 #[tokio::test]
 async fn the_logs_hold_neither_text_nor_file_name() {
     let buffer = log_buffer();
@@ -86,6 +91,7 @@ async fn the_logs_hold_neither_text_nor_file_name() {
     assert!(root.send(place, Some(TEXT), &[]).await.is_err());
     hide(&mut bob, place).await.unwrap();
     list(&mut alice).await;
+    group_life(&mut alice, &mut bob, address).await;
     let logs = {
         let bytes = buffer.lock().unwrap_or_else(PoisonError::into_inner);
         String::from_utf8_lossy(&bytes).into_owned()
@@ -96,11 +102,32 @@ async fn the_logs_hold_neither_text_nor_file_name() {
             let target = line.split_whitespace().nth(2).unwrap_or_default();
             target.starts_with("disvoice")
         })
+        // A member's own connection names them: no conversation in it.
+        .filter(|line| !line.contains("connected (user "))
         .collect();
     assert!(!ours.is_empty(), "the capture works");
-    for secret in [TEXT, EDITED, FILE] {
+    for secret in [TEXT, EDITED, FILE, GROUP, RENAMED, PARTICIPANT] {
         let found: Vec<&&str> = ours.iter().filter(|line| line.contains(secret)).collect();
         assert!(found.is_empty(), "{secret} in the logs: {found:?}");
     }
     server.shutdown().await;
+}
+
+/// A group named, renamed, grown, shrunk, written in and left, refusals
+/// included.
+async fn group_life(alice: &mut Session, bob: &mut Session, address: std::net::SocketAddr) {
+    let carol = Session::open(address, &Client::new(), PARTICIPANT).await;
+    let dave = Session::open(address, &Client::new(), "dave").await;
+    let invitees = [bob.user_id, carol.user_id];
+    let group = create_group(alice, &invitees, Some(GROUP)).await.unwrap();
+    let place = group.parts().channel_id;
+    rename(alice, place, Some(RENAMED)).await.unwrap();
+    assert!(rename(bob, place, Some(GROUP)).await.is_err());
+    add(alice, place, dave.user_id).await.unwrap();
+    typing(bob, place).await.unwrap();
+    remove(alice, place, carol.user_id).await.unwrap();
+    assert!(remove(alice, place, carol.user_id).await.is_err());
+    for member in [alice, bob] {
+        leave(member, place).await.unwrap();
+    }
 }

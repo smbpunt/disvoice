@@ -13,12 +13,14 @@ mod avatar;
 mod files;
 mod presence;
 mod profile;
+mod typing;
 mod visibility;
 
 pub(crate) use avatar::{AvatarChange, AvatarUpdate};
 use files::FileAccess;
 pub(crate) use files::FileSession;
 pub(crate) use profile::{ProfileRevision, ProfileRevisions, Rename};
+use typing::TypingSlots;
 use visibility::{Presence, Watcher};
 
 use super::chat::ChatEvent;
@@ -103,6 +105,8 @@ struct Entry {
     files: Option<FileAccess>,
     /// Seated in a voice channel, as the voice task announced (F286).
     in_voice: bool,
+    /// Its last "typing" relayed (F327).
+    typing: TypingSlots,
 }
 
 impl Entry {
@@ -171,6 +175,7 @@ impl Roster {
             outbox,
             files: None,
             in_voice,
+            typing: TypingSlots::default(),
         };
         self.entries.insert(user_id, entry);
         let replaced = old.map(|old| old.outbox);

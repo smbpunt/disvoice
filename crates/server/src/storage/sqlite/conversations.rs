@@ -2,9 +2,11 @@
 //! of their participants, listed by activity, and their unread at the
 //! connection, with the queries measured by T117.
 
+mod groups;
 mod read;
+mod receipts;
 
-use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
+use disvoice_protocol::{ChannelId, ConversationKind, ConversationName, Timestamp, UserId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{SqliteStore, id_from_sql, id_to_sql};
@@ -31,16 +33,30 @@ fn kind_from_sql(text: &str) -> Result<ConversationKind, StoreError> {
     }
 }
 
-/// Creates a conversation of `kind` at `now`: its row in `channels`, whose
-/// place is its kind, then its row in `conversations`, in the transaction of
-/// the caller. The only writer of `channels.place` other than the layout
+/// What a new conversation is founded on.
+pub(super) enum Founding<'a> {
+    /// A direct message, unique for its pair (F315).
+    Direct(Pair),
+    /// A group, its manager and its name (F318).
+    Group {
+        manager: UserId,
+        name: Option<&'a ConversationName>,
+    },
+}
+
+/// Creates a conversation at `now`: its row in `channels`, whose place is
+/// its kind, then its row in `conversations`, in the transaction of the
+/// caller. The only writer of `channels.place` other than the layout
 /// (whose place is the default one).
 fn insert_conversation(
     connection: &Connection,
-    kind: ConversationKind,
+    founding: &Founding<'_>,
     now: Timestamp,
-    pair: Option<Pair>,
 ) -> Result<i64, StoreError> {
+    let kind = match founding {
+        Founding::Direct(_) => ConversationKind::Direct,
+        Founding::Group { .. } => ConversationKind::Group,
+    };
     let place = kind_to_sql(kind);
     connection.execute(
         "INSERT INTO channels (category_id, name, kind, position, place)
@@ -48,15 +64,25 @@ fn insert_conversation(
         [place],
     )?;
     let channel = connection.last_insert_rowid();
-    let (low, high) = match pair {
-        Some(pair) => (Some(id_to_sql(pair.low)?), Some(id_to_sql(pair.high)?)),
-        None => (None, None),
+    let (low, high, manager, name) = match founding {
+        Founding::Direct(pair) => (
+            Some(id_to_sql(pair.low)?),
+            Some(id_to_sql(pair.high)?),
+            None,
+            None,
+        ),
+        Founding::Group { manager, name } => (
+            None,
+            None,
+            Some(id_to_sql(*manager)?),
+            name.map(|name| name.as_str()),
+        ),
     };
     connection.execute(
-        "INSERT INTO conversations
-             (channel_id, kind, created_at, last_activity, low_user_id, high_user_id)
-         VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
-        params![channel, place, now.0, low, high],
+        "INSERT INTO conversations (channel_id, kind, name, manager_id, created_at,
+                                    last_activity, low_user_id, high_user_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7)",
+        params![channel, place, name, manager, now.0, low, high],
     )?;
     Ok(channel)
 }
@@ -90,8 +116,7 @@ impl SqliteStore {
                 channel
             }
             None => {
-                let channel =
-                    insert_conversation(&transaction, ConversationKind::Direct, now, Some(pair))?;
+                let channel = insert_conversation(&transaction, &Founding::Direct(pair), now)?;
                 // The other member sees it only at its first message (F322).
                 for member in [pair.low, pair.high] {
                     transaction.execute(

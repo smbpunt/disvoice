@@ -2,7 +2,9 @@
 //! and who receives an event of a conversation. The rights come from
 //! `rights::direct`.
 
-use disvoice_protocol::{MessageId, UserId};
+use disvoice_protocol::{
+    MAX_CONVERSATION_PARTICIPANTS, MAX_GROUPS_PER_MEMBER, MessageId, Timestamp, UserId,
+};
 
 use crate::hub::Reader;
 use crate::rights::direct::{self, Seat};
@@ -49,6 +51,50 @@ pub(crate) fn readers(seats: &[Seat], about: Option<MessageId>) -> Vec<Reader> {
         .collect()
 }
 
+/// Participants other than `actor` who receive what `actor` does there:
+/// their "typing" (`about` is `None`), their reading of a message, a change
+/// to the group (F320, F327, F328).
+pub(crate) fn others(seats: &[Seat], actor: UserId, about: Option<MessageId>) -> Vec<Reader> {
+    let mut readers = readers(seats, about);
+    readers.retain(|reader| reader.user != actor);
+    readers
+}
+
+/// Can a group of `participants` take one more (F318)?
+pub(crate) fn has_room(participants: usize) -> bool {
+    participants < MAX_CONVERSATION_PARTICIPANTS
+}
+
+/// Can a member who takes part in `groups` groups join one more (F318)?
+pub(crate) fn within_group_limit(groups: usize) -> bool {
+    groups < MAX_GROUPS_PER_MEMBER
+}
+
+/// A participant who could manage the group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Candidate {
+    /// Participant.
+    pub(crate) user: UserId,
+    /// Arrival in the group.
+    pub(crate) joined_at: Timestamp,
+    /// Banned from the server now.
+    pub(crate) banned: bool,
+}
+
+/// Next manager of a group among the remaining participants (F319): the
+/// oldest who is not banned, by arrival then identifier; if only banned
+/// members remain, the oldest of them; `None` if nobody remains.
+pub(crate) fn next_manager(remaining: &[Candidate]) -> Option<UserId> {
+    let oldest = |banned: bool| {
+        remaining
+            .iter()
+            .filter(|candidate| candidate.banned == banned)
+            .min_by_key(|candidate| (candidate.joined_at, candidate.user))
+            .map(|candidate| candidate.user)
+    };
+    oldest(false).or_else(|| oldest(true))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,5 +136,40 @@ mod tests {
         assert_eq!(users(Some(MessageId::new(5).unwrap())), [user(1)]);
         assert_eq!(users(Some(MessageId::new(10).unwrap())), [user(1), user(3)]);
         assert_eq!(users(None), [user(1), user(3)]);
+        let others: Vec<UserId> = others(&seats, user(1), None)
+            .into_iter()
+            .map(|reader| reader.user)
+            .collect();
+        assert_eq!(others, [user(3)], "never the actor");
+    }
+
+    /// F318: 10 participants at most, 100 groups per member.
+    #[test]
+    fn a_group_is_full_at_ten_and_a_member_at_a_hundred_groups() {
+        assert!(has_room(9));
+        assert!(!has_room(10));
+        assert!(within_group_limit(99));
+        assert!(!within_group_limit(100));
+    }
+
+    /// F319: the oldest participant not banned, by arrival then identifier;
+    /// the oldest banned one when only banned ones remain.
+    #[test]
+    fn the_oldest_participant_becomes_manager() {
+        let candidate = |id, at, banned| Candidate {
+            user: user(id),
+            joined_at: Timestamp(at),
+            banned,
+        };
+        assert_eq!(next_manager(&[]), None);
+        let group = [
+            candidate(5, 20, false),
+            candidate(4, 10, true),
+            candidate(9, 10, false),
+            candidate(3, 10, false),
+        ];
+        assert_eq!(next_manager(&group), Some(user(3)));
+        let banned = [candidate(5, 20, true), candidate(4, 30, true)];
+        assert_eq!(next_manager(&banned), Some(user(5)));
     }
 }

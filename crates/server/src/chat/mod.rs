@@ -45,7 +45,7 @@ pub(crate) use store::{
 use crate::hub::{ChatEvent, OnlineSession};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::{HistoryFloor, Viewer};
+use crate::rights::{HistoryFloor, Place, Viewer};
 use crate::storage::SqliteStore;
 pub(crate) use audience::{About, broadcast, broadcast_chat};
 use store::{ChatError, Requester};
@@ -280,7 +280,8 @@ pub(crate) async fn history(
     send_to_caller(context, caller, page).await
 }
 
-/// `mark_read`: advances the last read message of the channel (F35).
+/// `mark_read`: advances the last read message of the channel (F35); in a
+/// conversation, the reading is published if it moved (F328).
 pub(crate) async fn mark_read(
     context: &Context,
     caller: Caller,
@@ -288,10 +289,16 @@ pub(crate) async fn mark_read(
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
     let requester = current_requester(context, caller).await?;
-    run(context, move |db| {
+    let place = run(context, move |db| {
         store::mark_read(db, requester, channel_id, message_id)
     })
-    .await
+    .await?;
+    match place {
+        Place::Layout => Ok(()),
+        Place::Conversation(_) => {
+            crate::direct::publish_reads(context, caller.user_id, Some(channel_id)).await
+        }
+    }
 }
 
 /// Unread counts of the user, posterior to their arrival (F35, F56), before

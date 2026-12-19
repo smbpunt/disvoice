@@ -4,8 +4,9 @@
 #![allow(dead_code)]
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, Conversation, ConversationCursor, DirectEvent, DirectRequest,
-    ErrorCode, HistoryState, ServerMessage, UserId,
+    ChannelId, ClientMessage, Conversation, ConversationCursor, ConversationName,
+    ConversationUpdateParts, DirectEvent, DirectRequest, ErrorCode, GroupInvitees, HistoryState,
+    MessageId, ServerMessage, UserId,
 };
 
 use crate::files_common::Session;
@@ -124,4 +125,161 @@ fn is_chat(message: &ServerMessage) -> bool {
             | ServerMessage::HistoryReset { .. }
             | ServerMessage::Direct(_)
     )
+}
+
+/// A request of protocol 9; its `ack` or its refusal.
+pub async fn ask_direct(session: &mut Session, request: DirectRequest) -> Result<(), ErrorCode> {
+    session.ask(ClientMessage::Direct(request)).await.0
+}
+
+/// `create_group` with `user_ids`: the conversation that follows the
+/// `ack`.
+pub async fn create_group(
+    session: &mut Session,
+    user_ids: &[UserId],
+    name: Option<&str>,
+) -> Result<Conversation, ErrorCode> {
+    let request = DirectRequest::CreateGroup {
+        user_ids: GroupInvitees::new(user_ids.to_vec()).unwrap(),
+        name: name.map(|name| ConversationName::new(name).unwrap()),
+    };
+    ask_direct(session, request).await?;
+    let answer = session
+        .wait_for(|m| matches!(m, ServerMessage::Direct(DirectEvent::Conversation { .. })))
+        .await;
+    let ServerMessage::Direct(DirectEvent::Conversation { conversation, .. }) = answer else {
+        unreachable!()
+    };
+    Ok(conversation)
+}
+
+/// Place of a new group of `session` with `user_ids`, without name.
+pub async fn group_with(session: &mut Session, user_ids: &[UserId]) -> ChannelId {
+    create_group(session, user_ids, None)
+        .await
+        .unwrap()
+        .parts()
+        .channel_id
+}
+
+/// `add_participant`.
+pub async fn add(
+    session: &mut Session,
+    channel_id: ChannelId,
+    user_id: UserId,
+) -> Result<(), ErrorCode> {
+    let request = DirectRequest::AddParticipant {
+        channel_id,
+        user_id,
+    };
+    ask_direct(session, request).await
+}
+
+/// `remove_participant`.
+pub async fn remove(
+    session: &mut Session,
+    channel_id: ChannelId,
+    user_id: UserId,
+) -> Result<(), ErrorCode> {
+    let request = DirectRequest::RemoveParticipant {
+        channel_id,
+        user_id,
+    };
+    ask_direct(session, request).await
+}
+
+/// `rename_conversation`.
+pub async fn rename(
+    session: &mut Session,
+    channel_id: ChannelId,
+    name: Option<&str>,
+) -> Result<(), ErrorCode> {
+    let name = name.map(|name| ConversationName::new(name).unwrap());
+    let request = DirectRequest::RenameConversation { channel_id, name };
+    ask_direct(session, request).await
+}
+
+/// `leave_conversation`.
+pub async fn leave(session: &mut Session, channel_id: ChannelId) -> Result<(), ErrorCode> {
+    ask_direct(session, DirectRequest::LeaveConversation { channel_id }).await
+}
+
+/// `typing`.
+pub async fn typing(session: &mut Session, channel_id: ChannelId) -> Result<(), ErrorCode> {
+    ask_direct(session, DirectRequest::Typing { channel_id }).await
+}
+
+/// `mark_read`.
+pub async fn mark_read(
+    session: &mut Session,
+    channel_id: ChannelId,
+    message_id: MessageId,
+) -> Result<(), ErrorCode> {
+    let request = ClientMessage::MarkRead {
+        channel_id,
+        message_id,
+    };
+    session.ask(request).await.0
+}
+
+/// The `conversation_updated` of a list, as their parts.
+pub fn updates(messages: &[ServerMessage]) -> Vec<ConversationUpdateParts> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            ServerMessage::Direct(DirectEvent::ConversationUpdated(update)) => {
+                Some(update.parts().clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `typing` of a list: (place, writer).
+pub fn typings(messages: &[ServerMessage]) -> Vec<(ChannelId, UserId)> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            ServerMessage::Direct(DirectEvent::Typing {
+                channel_id,
+                user_id,
+            }) => Some((*channel_id, *user_id)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `read_receipt` of a list: (place, reader, message).
+pub fn receipts(messages: &[ServerMessage]) -> Vec<(ChannelId, UserId, MessageId)> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            ServerMessage::Direct(DirectEvent::ReadReceipt {
+                channel_id,
+                user_id,
+                message_id,
+            }) => Some((*channel_id, *user_id, *message_id)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Identifiers of the participants of a conversation, in their order.
+pub fn members(conversation: &Conversation) -> Vec<UserId> {
+    conversation
+        .parts()
+        .participants
+        .as_slice()
+        .iter()
+        .map(|participant| participant.user_id)
+        .collect()
+}
+
+/// The conversation `channel` in the first page of the list of `session`.
+pub async fn listed(session: &mut Session, channel: ChannelId) -> Option<Conversation> {
+    list(session)
+        .await
+        .conversations
+        .into_iter()
+        .find(|conversation| conversation.parts().channel_id == channel)
 }

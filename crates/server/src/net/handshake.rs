@@ -199,6 +199,9 @@ async fn admit(
     let (ticket, outbox) = register(context, &mut user, joining).await?;
     let serial = ticket.serial;
     welcome(context, ws, &user, ticket, file_token).await?;
+    // Connected under a visible status: the readings kept back while
+    // invisible go out (F328, F286 extended).
+    crate::direct::publish_kept_reads(context, user.user_id).await;
     Ok(Authenticated {
         user,
         serial,

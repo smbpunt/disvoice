@@ -12,7 +12,7 @@ use super::kind_from_sql;
 use crate::chat::MessageReader;
 use crate::direct::ConversationRow;
 use crate::rights::HistoryFloor;
-use crate::rights::direct::{Listing, Seat};
+use crate::rights::direct::{self, Listing, Seat};
 use crate::storage::StoreError;
 
 /// Columns of a conversation for participant `?1`, its seat, and the last
@@ -109,6 +109,7 @@ impl SqliteStore {
                 Listing::Shown
             },
         };
+        let participants = direct::seen_from(seat.floor, self.participants(channel)?);
         Ok(ConversationRow {
             channel,
             kind: kind_from_sql(&kind)?,
@@ -116,7 +117,7 @@ impl SqliteStore {
             manager: manager.map(id_from_sql).transpose()?,
             created_at: Timestamp(created_at),
             activity_at: Timestamp(activity_at),
-            participants: self.participants(channel)?,
+            participants,
             last_message: self.last_message(channel, seat.floor)?,
             unread: self.unread_above(channel, user, floor(seen)?)?,
             seat,
@@ -125,7 +126,7 @@ impl SqliteStore {
 
     /// Participants of a conversation, by arrival then identifier, with
     /// their nickname and picture of the moment.
-    fn participants(&self, channel: ChannelId) -> Result<Vec<Participant>, StoreError> {
+    pub(crate) fn participants(&self, channel: ChannelId) -> Result<Vec<Participant>, StoreError> {
         let mut statement = self.connection.prepare_cached(
             "SELECT cm.user_id, u.nickname, u.avatar_id, cm.joined_at,
                     cm.published_read_message_id

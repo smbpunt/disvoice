@@ -112,6 +112,14 @@ pub(crate) enum UploadFilter {
     Session(SessionKey),
     /// Those whose life ended at this instant.
     ExpiredAt(Timestamp),
+    /// Those of a member towards a conversation they left or were removed
+    /// from (F320).
+    Departure {
+        /// Member who left.
+        user: UserId,
+        /// Conversation.
+        channel: ChannelId,
+    },
     /// All of them (start of the server: no session survives).
     All,
 }

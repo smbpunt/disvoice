@@ -12,10 +12,10 @@ mod support;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
-    BeginUpload, BlockedIds, ChannelId, CleanupAction, CleanupTarget, ClientMessage,
-    ConversationName, Days, DirectAvailability, DirectPolicy, DirectRequest, DirectStorage,
-    ErrorCode, FileRequest, GroupInvitees, MemberQuery, PROTOCOL_VERSION, ProfileEvent,
-    ProfileRequest, RequestId, ServerFeatures, ServerMessage, UploadId, UploadTarget, UserId,
+    BeginUpload, BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
+    DirectPolicy, DirectRequest, DirectStorage, ErrorCode, FileRequest, MemberQuery,
+    PROTOCOL_VERSION, ProfileEvent, ProfileRequest, RequestId, ServerFeatures, ServerMessage,
+    UploadId, UploadTarget, UserId,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -84,27 +84,9 @@ async fn profiles_say_available() {
     server.shutdown().await;
 }
 
-/// Every request of protocol 9, on existing targets.
-fn direct_requests(member: UserId, place: ChannelId) -> Vec<DirectRequest> {
+/// The requests of protocol 9 not served yet, on existing targets.
+fn direct_requests(member: UserId) -> Vec<DirectRequest> {
     vec![
-        DirectRequest::CreateGroup {
-            user_ids: GroupInvitees::new(vec![member, UserId::new(99).unwrap()]).unwrap(),
-            name: Some(ConversationName::new("Raid").unwrap()),
-        },
-        DirectRequest::AddParticipant {
-            channel_id: place,
-            user_id: member,
-        },
-        DirectRequest::RemoveParticipant {
-            channel_id: place,
-            user_id: member,
-        },
-        DirectRequest::RenameConversation {
-            channel_id: place,
-            name: None,
-        },
-        DirectRequest::LeaveConversation { channel_id: place },
-        DirectRequest::Typing { channel_id: place },
         DirectRequest::BlockUser { user_id: member },
         DirectRequest::UnblockUser { user_id: member },
         DirectRequest::FetchBlocked,
@@ -121,10 +103,10 @@ fn direct_requests(member: UserId, place: ChannelId) -> Vec<DirectRequest> {
     ]
 }
 
-/// Not served yet (groups, blocking, policy, member search, picture of the
-/// server: `open_direct`, `hide_conversation` and `fetch_conversations` are
-/// served since T120): `invalid_state` for a member and for an admin, and
-/// the session stays open.
+/// Not served yet (blocking, policy, member search, picture of the server:
+/// conversations since T120, groups, `typing` and receipts since T122):
+/// `invalid_state` for a member and for an admin, and the session stays
+/// open.
 #[tokio::test]
 async fn new_requests_answer_invalid_state() {
     let data = tempfile::tempdir().unwrap();
@@ -133,9 +115,8 @@ async fn new_requests_answer_invalid_state() {
     let bob = Session::open(server.local_addr(), &Client::new(), "bob").await;
     let mut alice = Session::open(server.local_addr(), &Client::new(), "alice").await;
     let mut root = Session::open(server.local_addr(), &admin, "root").await;
-    let general = alice.channel("général");
     for session in [&mut alice, &mut root] {
-        for request in direct_requests(bob.user_id, general) {
+        for request in direct_requests(bob.user_id) {
             let (result, _) = session.ask(ClientMessage::Direct(request.clone())).await;
             assert_eq!(result, Err(ErrorCode::InvalidState), "{request:?}");
         }

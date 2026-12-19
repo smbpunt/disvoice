@@ -4,7 +4,7 @@ use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
 use rusqlite::params;
 
 use super::chat::{MESSAGE_COLUMNS, floor_to_sql, message_from_row, read_row};
-use super::{SqliteStore, decode, id_to_sql};
+use super::{SqliteStore, decode, id_to_sql, size_from_sql};
 use crate::chat::{PinReader, PinWriter};
 use crate::rights::HistoryFloor;
 use crate::storage::StoreError;
@@ -17,7 +17,7 @@ impl PinReader for SqliteStore {
             [id_to_sql(channel)?],
             |row| row.get(0),
         )?;
-        decode(usize::try_from(count))
+        size_from_sql(count)
     }
 
     fn pinned_before(

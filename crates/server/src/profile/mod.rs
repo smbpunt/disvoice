@@ -41,7 +41,11 @@ pub(crate) async fn handle(
             let set = context
                 .hub
                 .set_status(caller.user_id, caller.serial, status);
-            set.await.map_err(internal)
+            set.await.map_err(internal)?;
+            // Back to a visible status: the readings kept back go out
+            // (F328, F286 extended).
+            crate::direct::publish_kept_reads(context, caller.user_id).await;
+            Ok(())
         }
         ProfileRequest::SetTagline { tagline } => edit::set_tagline(context, caller, tagline).await,
         ProfileRequest::SetLinks { links } => edit::set_links(context, caller, links).await,

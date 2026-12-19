@@ -492,4 +492,9 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T120, compteur de messages** : le nombre de messages d'une fiche, de `list_users` et du plan de configuration ne compte que les canaux, pour qu'un compteur qui monte ne trahisse pas une activité privée.
 - **T120, réapparition** : une conversation masquée revient à tout message qui y arrive, celui de son auteur compris (F325) ; `PROTOCOL.md` disait « d'un autre participant », corrigé. `conversation_opened` porte déjà le message déclencheur : le client ne compte pas deux fois le `message_created` qui suit.
 - **T120, pas de trait pour les conversations** : `SqliteStore` porte les lectures et écritures des conversations en méthodes propres (un trait n'aurait qu'une implémentation).
+- **T122, téléchargement commencé** : un téléchargement déjà commencé n'est pas coupé quand un participant est retiré ou part ; le droit est relu à chaque requête, comme pour un canal. `PROTOCOL.md` disait « coupés » : corrigé, et écrit dans ses limites connues.
+- **T122, limites connues acceptées** : un accusé peut sortir si un tiers fait quitter le vocal à un Invisible entre la lecture de sa visibilité et l'écriture ; `conversation_updated` n'a pas de numéro de révision (deux changements de deux sessions peuvent arriver dans le désordre) ; les destinataires sont lus juste avant l'envoi.
+- **T122, `typing` hors conversation** : tout identifiant qui n'est pas une conversation dont le demandeur est participant répond `not_found`, canal visible compris, pour ne rien dire des canaux réservés. Un `typing` ignoré par la limite de fréquence reçoit `ack` sans lecture en base.
+- **T122, 100 groupes** : la limite est comptée pour le créateur, pour chaque invité et pour la cible d'un ajout.
+- **T122, activité d'un groupe** : un ajout pousse `last_activity` à l'instant de l'arrivée, pour que la date ne trahisse pas un message d'avant.
 

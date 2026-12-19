@@ -3,6 +3,7 @@
 //! of the channels, and broadcasts events by filtering them per recipient.
 //! The sessions talk to it by messages, without shared state.
 
+mod activity;
 mod chat;
 mod conversation;
 mod files;
@@ -58,6 +59,7 @@ enum Command {
         user_id: UserId,
         serial: u64,
     },
+    Activity(activity::ActivityCommand),
     Files(files::FileCommand),
     Presence(presence::PresenceCommand),
     Profile(profile::ProfileCommand),
@@ -297,6 +299,7 @@ fn handle(roster: &mut Roster, command: Command) {
         Command::Leave { user_id, serial } => {
             roster.leave(user_id, serial);
         }
+        Command::Activity(command) => activity::handle(roster, command),
         Command::Files(command) => files::handle(roster, command),
         Command::Presence(command) => presence::handle(roster, command),
         Command::Profile(command) => profile::handle(roster, command),

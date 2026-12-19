@@ -66,6 +66,11 @@ fn decode<T, E: std::fmt::Display>(result: Result<T, E>) -> Result<T, StoreError
     result.map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
+/// Converts a `COUNT(*)` read from SQLite.
+fn size_from_sql(count: i64) -> Result<usize, StoreError> {
+    decode(usize::try_from(count))
+}
+
 /// Converts an SQLite integer into a strictly positive `u64` identifier.
 fn id_from_sql<M>(value: i64) -> Result<disvoice_protocol::Id<M>, StoreError> {
     let unsigned = decode(u64::try_from(value))?;

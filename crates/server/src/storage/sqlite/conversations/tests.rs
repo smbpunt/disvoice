@@ -1,12 +1,14 @@
 //! Conversations on SQLite: one per pair, shown and hidden, listed by
 //! activity, their unread apart from those of the channels (T117).
 
-use disvoice_protocol::{MessageBody, MessageId, Nickname, PublicKey, Timestamp, UserId};
+use disvoice_protocol::{
+    ConversationKind, MessageBody, MessageId, Nickname, PublicKey, Timestamp, UserId,
+};
 
 use super::*;
 use crate::auth::login::UserWriter;
 use crate::chat::{
-    ChannelLookup, ConversationActivity, MessageDraft, MessageWriter, ReadStateStore,
+    ChannelLookup, ConversationActivity, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
 };
 use crate::rights::HistoryFloor;
 use crate::rights::direct::Listing;
@@ -128,4 +130,61 @@ fn message_counts_leave_conversations_out() {
     say(&mut store, place, alice, 2);
     assert_eq!(store.message_count(alice).unwrap().get(), 0);
     assert!(store.message_counts().unwrap().is_empty());
+}
+
+/// F320: an added member reads from the last message that exists; removed,
+/// their reading leaves with them; a group deleted takes its messages and
+/// unread with it, and leaves the channels of the layout alone.
+#[test]
+fn a_group_floors_its_new_members_and_goes_whole() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let carol = user(&mut store, 3, "carol");
+    let place = store
+        .insert_group(alice, &[bob], None, Timestamp(1))
+        .unwrap();
+    assert_eq!(store.group_count(alice).unwrap(), 1);
+    assert_eq!(store.participant_count(place).unwrap(), 2);
+    let head = store.head(place).unwrap().unwrap();
+    assert_eq!(
+        (head.kind, head.manager),
+        (ConversationKind::Group, Some(alice))
+    );
+    let old = say(&mut store, place, alice, 2);
+    store.add_member(place, carol, Timestamp(3)).unwrap();
+    let seat = store.seat(place, carol).unwrap().unwrap();
+    assert_eq!(seat.floor, HistoryFloor::new(old.get()));
+    store.set_last_read(bob, place, old).unwrap();
+    store.remove_member(place, bob).unwrap();
+    assert_eq!(store.last_read(bob, place).unwrap(), None);
+    store.delete_conversation(place).unwrap();
+    assert!(store.head(place).unwrap().is_none());
+    assert!(store.seats(place).unwrap().is_empty());
+    assert!(store.message(old).unwrap().is_none());
+}
+
+/// F328: a reading is published once, when it moved past the last one
+/// published; the participants read it as `seen`.
+#[test]
+fn a_reading_is_published_when_it_moves() {
+    let mut store = SqliteStore::open_in_memory().unwrap();
+    let (alice, bob) = (user(&mut store, 1, "alice"), user(&mut store, 2, "bob"));
+    let place = store
+        .insert_group(alice, &[bob], None, Timestamp(1))
+        .unwrap();
+    let first = say(&mut store, place, alice, 2);
+    assert!(store.publish_reads(bob, None).unwrap().is_empty());
+    store.set_last_read(bob, place, first).unwrap();
+    assert_eq!(
+        store.publish_reads(bob, Some(place)).unwrap(),
+        [(place, first)]
+    );
+    assert!(store.publish_reads(bob, None).unwrap().is_empty(), "once");
+    let seen: Vec<Option<MessageId>> = store
+        .participants(place)
+        .unwrap()
+        .into_iter()
+        .map(|participant| participant.seen)
+        .collect();
+    assert!(seen.contains(&Some(first)) && seen.contains(&None));
 }

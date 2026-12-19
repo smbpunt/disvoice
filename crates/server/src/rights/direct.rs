@@ -3,7 +3,10 @@
 //! nothing more, admins included; nobody opens a direct message with
 //! themselves.
 
-use disvoice_protocol::{ChannelAudience, ChatMessage, HistoryMode, MessageId, Role, UserId};
+use disvoice_protocol::{
+    ChannelAudience, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, Role,
+    UserId,
+};
 
 use super::{Action, ChannelPolicy, HistoryFloor, Ownership, Place, Viewer};
 
@@ -91,6 +94,19 @@ pub(crate) fn receives(seat: Seat, about: Option<MessageId>) -> bool {
     seat.listing == Listing::Shown && about.is_none_or(|id| seat.floor.admits(id))
 }
 
+/// The participants as a reader from `floor` sees them: a reading (`seen`)
+/// of a message under their floor is not shown, like the message (F320,
+/// F328).
+pub(crate) fn seen_from(
+    floor: HistoryFloor,
+    mut participants: Vec<Participant>,
+) -> Vec<Participant> {
+    for participant in &mut participants {
+        participant.seen = participant.seen.filter(|id| floor.admits(*id));
+    }
+    participants
+}
+
 /// Can `user` read message `id` of the conversation whose participants are
 /// `seats` (F116: only them are mentioned)?
 fn can_read(seats: &[Seat], user: UserId, id: MessageId) -> bool {
@@ -119,6 +135,68 @@ pub(crate) fn can_read_in(
 /// (F315, `invalid_state`).
 pub(crate) fn can_open_direct(caller: UserId, target: UserId) -> bool {
     caller != target
+}
+
+/// What a participant asks to do to a conversation as a group (F318, F319).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GroupAction {
+    /// Add a member.
+    Add,
+    /// Remove this participant.
+    Remove(UserId),
+    /// Rename the group, or remove its name.
+    Rename,
+    /// Leave the group.
+    Leave,
+}
+
+/// Why a group action is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GroupRefusal {
+    /// Not a group to manage: answered as an unknown identifier.
+    NotFound,
+    /// Not its manager (F318).
+    Forbidden,
+    /// Leaving a direct message (F319), or removing oneself.
+    InvalidState,
+}
+
+/// May participant `caller` do `action` in a conversation of `kind`
+/// managed by `manager`? Only the manager adds, removes and renames, and
+/// never removes themselves (they leave); everyone leaves a group, nobody
+/// leaves a direct message (it is hidden instead, F325). The role gives
+/// nothing (F326).
+pub(crate) fn authorize_group(
+    caller: UserId,
+    (kind, manager): (ConversationKind, Option<UserId>),
+    action: GroupAction,
+) -> Result<(), GroupRefusal> {
+    match (kind, action) {
+        (ConversationKind::Direct, GroupAction::Leave) => Err(GroupRefusal::InvalidState),
+        (ConversationKind::Direct, GroupAction::Add)
+        | (ConversationKind::Direct, GroupAction::Remove(_))
+        | (ConversationKind::Direct, GroupAction::Rename) => Err(GroupRefusal::NotFound),
+        (ConversationKind::Group, GroupAction::Leave) => Ok(()),
+        (ConversationKind::Group, GroupAction::Add)
+        | (ConversationKind::Group, GroupAction::Remove(_))
+        | (ConversationKind::Group, GroupAction::Rename)
+            if manager != Some(caller) =>
+        {
+            Err(GroupRefusal::Forbidden)
+        }
+        (ConversationKind::Group, GroupAction::Remove(target)) if target == caller => {
+            Err(GroupRefusal::InvalidState)
+        }
+        (ConversationKind::Group, GroupAction::Add)
+        | (ConversationKind::Group, GroupAction::Remove(_))
+        | (ConversationKind::Group, GroupAction::Rename) => Ok(()),
+    }
+}
+
+/// May `creator` start a group with `invitees`? Never with themselves in
+/// the list, which the protocol cannot check (F318: an invalid frame).
+pub(crate) fn can_create_group(creator: UserId, invitees: &[UserId]) -> bool {
+    !invitees.contains(&creator)
 }
 
 #[cfg(test)]
@@ -210,5 +288,58 @@ mod tests {
     fn nobody_opens_a_direct_message_with_themselves() {
         assert!(can_open_direct(user(1), user(2)));
         assert!(!can_open_direct(user(1), user(1)));
+        assert!(can_create_group(user(1), &[user(2), user(3)]));
+        assert!(!can_create_group(user(1), &[user(2), user(1)]));
+    }
+
+    /// F318, F319: only the manager adds, removes and renames; everyone
+    /// leaves a group; a direct message is neither managed nor left.
+    #[test]
+    fn only_the_manager_manages_a_group() {
+        let group = (ConversationKind::Group, Some(user(1)));
+        let actions = [
+            GroupAction::Add,
+            GroupAction::Remove(user(2)),
+            GroupAction::Rename,
+        ];
+        for action in actions {
+            assert_eq!(authorize_group(user(1), group, action), Ok(()));
+            let refused = authorize_group(user(2), group, action);
+            assert_eq!(refused, Err(GroupRefusal::Forbidden), "{action:?}");
+        }
+        for caller in [user(1), user(2)] {
+            assert_eq!(authorize_group(caller, group, GroupAction::Leave), Ok(()));
+        }
+        let oneself = authorize_group(user(1), group, GroupAction::Remove(user(1)));
+        assert_eq!(oneself, Err(GroupRefusal::InvalidState));
+        let direct = (ConversationKind::Direct, None);
+        for action in actions {
+            let refused = authorize_group(user(1), direct, action);
+            assert_eq!(refused, Err(GroupRefusal::NotFound), "{action:?}");
+        }
+        let leave = authorize_group(user(1), direct, GroupAction::Leave);
+        assert_eq!(leave, Err(GroupRefusal::InvalidState));
+    }
+
+    /// F320, F328: a reading under the floor of the reader is not shown.
+    #[test]
+    fn a_reading_under_the_floor_is_not_shown() {
+        let participant = |seen: Option<u64>| Participant {
+            user_id: user(1),
+            nickname: disvoice_protocol::Nickname::new("alice").unwrap(),
+            avatar: None,
+            joined_at: disvoice_protocol::Timestamp(0),
+            seen: seen.map(id),
+        };
+        let all = vec![
+            participant(Some(4)),
+            participant(Some(5)),
+            participant(None),
+        ];
+        let seen: Vec<Option<MessageId>> = seen_from(HistoryFloor::new(4), all)
+            .into_iter()
+            .map(|participant| participant.seen)
+            .collect();
+        assert_eq!(seen, [None, Some(id(5)), None]);
     }
 }

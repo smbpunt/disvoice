@@ -3,9 +3,8 @@
 use disvoice_protocol::{ChannelId, DirectEvent, ErrorCode, RequestId, UserId};
 
 use super::rules::Pair;
-use super::store::DirectError;
+use super::store::{ConversationRow, DirectError};
 use super::{run, send_to, view};
-use crate::chat::ChannelLookup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
@@ -38,6 +37,17 @@ pub(super) async fn open_direct(
         })
     })
     .await?;
+    respond(context, requester, request_id, row).await
+}
+
+/// `conversation`, the answer to `open_direct` and `create_group`, to the
+/// requester alone: it follows the `ack`.
+pub(super) async fn respond(
+    context: &Context,
+    requester: UserId,
+    request_id: RequestId,
+    row: ConversationRow,
+) -> Result<(), ErrorCode> {
     let conversation = view::conversation(row).map_err(internal)?;
     let event = DirectEvent::Conversation {
         request_id,
@@ -57,7 +67,7 @@ pub(super) async fn hide(
 ) -> Result<(), ErrorCode> {
     let user = caller.user_id;
     run(context, move |db| {
-        direct::policy(db.seat(channel_id, user)?).ok_or(DirectError::NotFound)?;
+        super::participant(db, channel_id, user)?;
         Ok(db.hide(channel_id, user)?)
     })
     .await?;

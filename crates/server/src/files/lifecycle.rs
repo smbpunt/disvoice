@@ -209,7 +209,7 @@ pub(crate) async fn complete_part(
 
 /// Removes these uploads from the registry of transfers and erases what
 /// they leave unreferenced.
-async fn forget_uploads(context: &Context, removed: &[UploadId]) {
+pub(crate) async fn forget_uploads(context: &Context, removed: &[UploadId]) {
     if removed.is_empty() {
         return;
     }
