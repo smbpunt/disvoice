@@ -21,6 +21,8 @@ mod chat;
 mod common;
 #[cfg(feature = "share")]
 mod connection;
+#[cfg(feature = "share")]
+mod cues;
 mod en;
 #[cfg(feature = "share")]
 mod errors;
@@ -59,6 +61,8 @@ pub use chat::ChatText;
 pub use common::CommonLabel;
 #[cfg(feature = "share")]
 pub use connection::ConnectionText;
+#[cfg(feature = "share")]
+pub use cues::CueLabel;
 #[cfg(feature = "share")]
 pub(crate) use errors::ErrorText;
 #[cfg(feature = "share")]

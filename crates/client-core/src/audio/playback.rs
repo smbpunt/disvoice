@@ -19,7 +19,7 @@ use super::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder, VoiceDecoder};
 use super::cue::{CueKind, CuePlayer};
 use super::jitter::{JitterBuffer, Playout};
 use super::mixer::{add_share, add_voice, limit, spread};
-use super::settings::{CueVolume, MuteState, Toggle, UserVolume};
+use super::settings::{CueVolume, MuteState, UserVolume};
 use super::{AudioError, FRAME_SAMPLES, IncomingFrame};
 
 /// A speaker silent for this delay is forgotten (buffer and decoder).
@@ -75,22 +75,15 @@ impl PlaybackPipeline {
         }
     }
 
-    /// "Interface sounds" checkbox (F60).
-    pub(crate) fn set_cues(&mut self, enabled: Toggle) {
-        self.cues.set_enabled(enabled);
-    }
-
     /// Volume of the interface sounds (F60).
     pub(crate) fn set_cue_volume(&mut self, volume: CueVolume) {
         self.cues.set_volume(volume);
     }
 
-    /// Starts an interface sound (F58); headset muted, nothing is played, except
-    /// "Headset muted" itself (F138).
+    /// Starts an interface sound (F58), already allowed by the model
+    /// (`cue_allowed`, F138) or asked through "Listen" (F359).
     pub(crate) fn play_cue(&mut self, kind: CueKind) {
-        if self.mute.plays() || kind.plays_when_deafened() {
-            self.cues.start(kind);
-        }
+        self.cues.start(kind);
     }
 
     /// Is an interface sound in progress?

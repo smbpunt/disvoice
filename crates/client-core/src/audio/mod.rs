@@ -44,9 +44,10 @@ mod worker;
 pub(crate) use crate::input::{FakeInput, InputEvent, KeyName, KeyPosition};
 #[cfg(feature = "share")]
 pub use crate::input::{InputBinding, InputError, InputListener, KeyState, MouseButton};
-pub use cue::CueKind;
+pub(crate) use cue::CueSwitches;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
+pub use cue::{CueCategory, CueKind};
 #[cfg(feature = "share")]
 pub(crate) use cue_output::LoneCue;
 pub(crate) use denoise::NoiseStatus;

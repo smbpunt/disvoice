@@ -23,7 +23,7 @@ use super::audio_prefs::AudioPrefs;
 use super::intent::Slider;
 use super::sliders;
 use super::time::TimeZoneChoice;
-use crate::audio::{AudioSettings, DeviceChoice, DeviceInfo, Toggle};
+use crate::audio::{DeviceChoice, DeviceInfo, Toggle};
 use crate::i18n::Lang;
 use crate::input::{KeyboardStyle, ShortcutAction};
 
@@ -118,10 +118,7 @@ fn devices(devices: &DeviceLists) -> String {
 
 fn audio(prefs: &AudioPrefs) -> String {
     let mut text = String::from("Réglages audio\n");
-    for (label, value) in sound_lines(&prefs.audio)
-        .into_iter()
-        .chain(key_lines(prefs))
-    {
+    for (label, value) in sound_lines(prefs).into_iter().chain(key_lines(prefs)) {
         // Writing to a `String` cannot fail.
         let _ = writeln!(text, "  {label} : {value}");
     }
@@ -129,7 +126,8 @@ fn audio(prefs: &AudioPrefs) -> String {
 }
 
 /// Devices, activation mode and sound settings.
-fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
+fn sound_lines(prefs: &AudioPrefs) -> [(&'static str, String); 9] {
+    let audio = &prefs.audio;
     let choice = |choice: &DeviceChoice| match choice {
         DeviceChoice::SystemDefault => "Par défaut du système".to_owned(),
         DeviceChoice::Device(id) => id.clone(),
@@ -151,7 +149,7 @@ fn sound_lines(audio: &AudioSettings) -> [(&'static str, String); 9] {
             audio.noise_reduction.label().to_owned(),
         ),
         ("Annulation d'écho", yes_no(audio.echo_cancellation)),
-        ("Sons d'interface", yes_no(audio.cues)),
+        ("Sons d'interface", yes_no(prefs.cues.enabled())),
         (
             "Volume des sons",
             sliders::text_in(

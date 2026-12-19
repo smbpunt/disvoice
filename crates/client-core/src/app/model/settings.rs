@@ -1,10 +1,13 @@
 //! Tabbed settings page (F61): audio settings (F20, F22, F23), activation
 //! mode (F99; the key and shortcuts are in
 //! [`super::shortcuts`]), noise reduction (F126), microphone test (F127),
-//! interface sounds (F60), folded advanced settings (F146), logs (F64;
+//! interface sounds (F60, F357 to F359, in [`cues`]), folded advanced
+//! settings (F146), logs (F64;
 //! "About" is in [`super::about`]); and per-user volume
 //! (F24). Each setting change is validated (bounded values),
 //! applied and saved.
+
+mod cues;
 
 use super::super::audio_prefs::Disclosure;
 use super::super::command::Command;
@@ -299,12 +302,6 @@ impl AppModel {
     /// Echo cancellation (F23).
     pub(super) fn toggle_echo_cancellation(&mut self) -> Vec<Command> {
         self.prefs.audio.echo_cancellation = flip(self.prefs.audio.echo_cancellation);
-        vec![self.save_audio()]
-    }
-
-    /// "Interface sounds" checkbox (F60).
-    pub(super) fn toggle_cues(&mut self) -> Vec<Command> {
-        self.prefs.audio.cues = flip(self.prefs.audio.cues);
         vec![self.save_audio()]
     }
 

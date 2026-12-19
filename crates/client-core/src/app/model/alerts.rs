@@ -6,6 +6,10 @@
 //! a banner; nothing for the rest. A specific sound replaces the arrival or
 //! departure one. Texts: table of § 2 of `docs/v1.3/spec.md`, word for word.
 
+// The message triggers (and so the callers of this rule) arrive with T130,
+// which removes this expectation.
+#[cfg_attr(not(test), expect(dead_code))]
+mod message;
 mod profile;
 
 use std::collections::HashMap;
@@ -16,7 +20,7 @@ use disvoice_protocol::{
 };
 
 use super::super::time::TimeZoneChoice;
-use crate::audio::{CueKind, MuteState, Toggle};
+use crate::audio::{CueKind, CueSwitches, MuteState};
 use crate::i18n::AlertText;
 use crate::servers::{ServerId, StopReason};
 use crate::state::ServerState;
@@ -131,12 +135,16 @@ pub(crate) fn channel_info(state: &ServerState, channel: ChannelId) -> Option<&C
 }
 
 /// Is a sound played? The only rule of the interface sounds: "Interface
-/// sounds" ticked, "Do not disturb" not chosen (F291, every sound), and
-/// headset open, except for "Headset muted" itself (F138).
-pub(crate) fn cue_allowed(kind: CueKind, cues: Toggle, mute: MuteState, chosen: Status) -> bool {
-    cues == Toggle::On
-        && chosen != Status::DoNotDisturb
-        && (mute.plays() || kind.plays_when_deafened())
+/// sounds" ticked, its category and its own switch on (F358), "Do not
+/// disturb" not chosen (F291, every sound), and headset open, except for
+/// "Headset muted" itself (F138). "Listen" does not go through here (F359).
+pub(crate) fn cue_allowed(
+    kind: CueKind,
+    switches: &CueSwitches,
+    mute: MuteState,
+    chosen: Status,
+) -> bool {
+    switches.allows(kind) && chosen != Status::DoNotDisturb && kind.heard_with(mute)
 }
 
 /// Sound and banner of a server message (F134 to F136).

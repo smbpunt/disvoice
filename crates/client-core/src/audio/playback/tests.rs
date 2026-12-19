@@ -15,9 +15,9 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
-/// Interface sounds active, at the default volume.
+/// Interface sound player, at the default volume.
 fn cues() -> CuePlayer {
-    CuePlayer::new(Toggle::On, CueVolume::default())
+    CuePlayer::new(CueVolume::default())
 }
 
 /// Opus packets of a sine, one second.
@@ -193,9 +193,6 @@ fn the_deafened_cue_is_played_in_full() {
         let cue = crate::audio::CUE_SAMPLES;
         assert_eq!(output[..cue], expected[..], "sound muted ({cue_first})");
         assert_eq!(rms(&output[cue..]), 0.0, "voice muted ({cue_first})");
-        // Headset muted, no other sound.
-        playback.play_cue(CueKind::Undeafened);
-        assert!(!playback.cue_playing());
     }
 }
 

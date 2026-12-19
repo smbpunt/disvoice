@@ -1,5 +1,6 @@
-//! Tabs of the settings page and log filter.
+//! Tabs of the settings page, interface sounds and log filter.
 
+use crate::audio::{CueCategory, CueKind};
 use crate::i18n::{Lang, SettingsLabel};
 
 /// Tab of the settings page (F61, F142, F147, F161, F186).
@@ -63,4 +64,19 @@ impl LogLevelFilter {
     pub fn text(self, lang: Lang) -> &'static str {
         SettingsLabel::LogFilter(self).text(lang)
     }
+}
+
+/// Interface sounds of the "Audio and microphone" tab (F60, F357 to
+/// F359).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CueIntent {
+    /// Checks or unchecks "Interface sounds" (F60).
+    ToggleAll,
+    /// Switch of a category (F358).
+    ToggleCategory(CueCategory),
+    /// Switch of a sound (F357).
+    ToggleCue(CueKind),
+    /// "Listen": plays the sound once, whatever the switches and the
+    /// status (F359).
+    Listen(CueKind),
 }

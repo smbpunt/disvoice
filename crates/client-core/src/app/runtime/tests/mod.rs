@@ -8,6 +8,8 @@ mod alert_moderation;
 mod alerts;
 mod attach;
 mod call;
+mod cue_deafened;
+mod cue_listen;
 mod fetches;
 mod fingerprints;
 mod formatting;

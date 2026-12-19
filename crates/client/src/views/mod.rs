@@ -43,6 +43,7 @@ pub(crate) mod rich_text;
 pub(crate) mod search_results;
 pub(crate) mod servers;
 pub(crate) mod settings;
+mod settings_cues;
 pub(crate) mod share_picker;
 pub(crate) mod share_window;
 pub(crate) mod shortcuts;

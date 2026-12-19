@@ -100,6 +100,7 @@ impl Engine {
             }
             Command::LeaveVoice => self.manager.leave_voice(),
             Command::Cue(kind) => self.audio.cue(kind, &self.model.prefs.audio),
+            Command::ListenCue(kind) => self.audio.listen(kind, &self.model.prefs.audio),
             Command::SaveAudio(prefs) => self.save_audio(*prefs).await,
             Command::SaveInterface(prefs) => self.save_interface(prefs).await,
             Command::MicTest(action) => self.audio.mic_test(action),

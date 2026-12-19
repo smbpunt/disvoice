@@ -126,6 +126,8 @@ pub struct AudioView {
     pub cues: bool,
     /// Interface sounds volume.
     pub cue_volume: SliderView,
+    /// Each sound and its switches, by category (F357 to F359).
+    pub sounds: Vec<super::CueCategoryView>,
 }
 
 impl AppView {

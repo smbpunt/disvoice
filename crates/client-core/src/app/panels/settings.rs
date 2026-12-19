@@ -352,7 +352,7 @@ fn audio_accepts(intent: &Intent) -> bool {
             | Intent::SelectOutput(_)
             | Intent::SetNoiseReduction(_)
             | Intent::ToggleEchoCancellation
-            | Intent::ToggleCues
+            | Intent::Cues(_)
             | Intent::SetActivation(_)
             | Intent::ToggleAdvancedAudio
             | Intent::StartMicTest

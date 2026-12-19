@@ -41,7 +41,7 @@ pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
-pub use settings::{LogLevelFilter, SettingsTab};
+pub use settings::{CueIntent, LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 pub use storage::{CleanupChoice, StorageIntent};
 
@@ -278,8 +278,9 @@ pub enum Intent {
     StopMicTest,
     /// Enables or disables echo cancellation (F23).
     ToggleEchoCancellation,
-    /// Checks or unchecks "Interface sounds" (F60).
-    ToggleCues,
+    /// Interface sounds: general checkbox, switches and "Listen" (F60,
+    /// F357 to F359).
+    Cues(CueIntent),
     /// Theme chosen in the "Appearance" tab (F161).
     SetTheme(ThemeChoice),
     /// Language chosen in the "Appearance" tab (F186).

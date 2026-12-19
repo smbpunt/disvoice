@@ -367,8 +367,6 @@ pub struct AudioSettings {
     pub echo_cancellation: Toggle,
     /// Microphone and headset (F21).
     pub mute: MuteState,
-    /// Interface sounds of the voice channel (F58, F60).
-    pub cues: Toggle,
     /// Volume of the interface sounds (F60).
     pub cue_volume: CueVolume,
     /// Per-user volume of the server where one speaks (F24); absent:

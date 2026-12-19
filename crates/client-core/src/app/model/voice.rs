@@ -75,13 +75,11 @@ impl AppModel {
         }
     }
 
-    /// Interface sound, if it must be played: "Interface sounds" ticked,
-    /// not in "Do not disturb" (F291), headset open except for "Headset
-    /// muted" (F138).
+    /// Interface sound, if the rule of the sounds allows it
+    /// ([`cue_allowed`]).
     pub(super) fn cue_command(&self, kind: CueKind) -> Option<Command> {
-        let audio = &self.prefs.audio;
-        let chosen = self.presence.chosen;
-        cue_allowed(kind, audio.cues, audio.mute, chosen).then_some(Command::Cue(kind))
+        let (switches, mute) = (&self.prefs.cues, self.prefs.audio.mute);
+        cue_allowed(kind, switches, mute, self.presence.chosen).then_some(Command::Cue(kind))
     }
 
     /// Microphone muted or open; with the headset muted, reopens everything (F21).

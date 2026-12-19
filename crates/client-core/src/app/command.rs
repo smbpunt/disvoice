@@ -261,6 +261,9 @@ pub(crate) enum Command {
     LeaveVoice,
     /// Play an interface sound, locally (F58).
     Cue(CueKind),
+    /// "Listen" to an interface sound from the settings (F359): played
+    /// whatever the switches and the status.
+    ListenCue(CueKind),
     /// Save the audio settings.
     SaveAudio(Box<AudioPrefs>),
     /// Save the interface settings (F161, F186).

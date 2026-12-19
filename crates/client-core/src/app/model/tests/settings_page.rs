@@ -40,8 +40,12 @@ fn settings_page_opens_without_a_server() {
         assert_eq!(page(&harness).tab(), tab);
     }
     // The actions of another tab are ignored.
-    assert!(harness.intent(Intent::ToggleCues).is_empty());
-    assert_eq!(harness.model.prefs.audio.cues, crate::audio::Toggle::On);
+    assert!(
+        harness
+            .intent(Intent::Cues(crate::app::intent::CueIntent::ToggleAll))
+            .is_empty()
+    );
+    assert_eq!(harness.model.prefs.cues.enabled(), crate::audio::Toggle::On);
     harness.intent(Intent::Cancel);
     assert!(harness.view().modal.is_none());
 }

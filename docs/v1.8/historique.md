@@ -23,3 +23,8 @@ La préparation du 19/12/2026 (exigences F315 à F378, protocole 9 décrit, plan
   - **Fait le 19/12/2026** : `crates/client/examples/notify_probe/` sur la branche `proto/v1.8` ; mesures et consignes pour T130 dans [decisions.md](decisions.md).
   - **Mesuré** (macOS, machine libre) : hors paquet, « indisponible » sans plantage ; depuis le `.app` signé ad hoc ouvert par `open`, la demande d'autorisation est émise.
   - **Non mesuré** : autorisation accordée et 20 notifications (personne n'a répondu à la demande, l'agent n'y répond pas) : essais T118.5 et T118.6 ; ouverture d'une notification ; tout Windows (T118.7, T118.8).
+- [x] **T121** — Client : réglage des sons.
+  - **Fait le 19/12/2026** : sons « Message privé » et « Message » (à demi-amplitude), 21 sons en cinq catégories, un interrupteur par son et par catégorie gardés dans `audio.json`, « Écouter », fonction pure du son d'un message (branchée par T130). `cue_allowed` est la seule règle ; la copie de `CuePlayer` et la garde de `PlaybackPipeline` sont retirées.
+  - **Relecture** indépendante : aucun constat bloquant ; corrigés : test de « Écouter » hors vocal, test de demi-amplitude contre une référence, son en attente abandonné si le casque se coupe avant le démarrage de la chaîne, champs morts du moteur audio.
+  - **Vérification** par le chef d'orchestre : `cargo fmt --all --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 260 réussis, 0 échec, 1 ignoré.
+  - **Non vérifié** : rien n'a été entendu ni vu à l'écran (essais T121.1 et T121.2).

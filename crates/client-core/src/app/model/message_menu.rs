@@ -151,7 +151,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::SetActivation(_) | Intent::StartKeyCapture | Intent::CaptureKey(_) => false,
         Intent::CaptureMouse(..) | Intent::ModifiersChanged(_) | Intent::EditShortcut(_) => false,
         Intent::ClearShortcut(_) | Intent::StartMicTest | Intent::StopMicTest => false,
-        Intent::ToggleEchoCancellation | Intent::ToggleCues | Intent::SetTheme(_) => false,
+        Intent::ToggleEchoCancellation | Intent::Cues(_) | Intent::SetTheme(_) => false,
         Intent::SetLanguage(_) | Intent::PathChosen(_) | Intent::ExportIdentity => false,
         Intent::ImportIdentity | Intent::ConfirmImport | Intent::OpenAdminToken => false,
         Intent::RedeemToken | Intent::Admin(_) | Intent::Moderate(_) => false,

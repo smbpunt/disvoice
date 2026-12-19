@@ -38,6 +38,7 @@ mod search;
 mod server;
 mod server_items;
 mod server_types;
+mod settings_cues;
 mod share;
 mod share_types;
 mod shortcuts;
@@ -96,6 +97,7 @@ pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ConnectionBadge, ServerItem,
     ServerMenuItem, ServerView,
 };
+pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
     SourceItemView, ViewerView,

@@ -255,7 +255,7 @@ fn the_mention_cue_follows_the_interface_sounds_setting() {
     let own = harness.message(SERVER, ServerMessage::MessageCreated { message: own });
     assert!(cues(&own).is_empty());
     harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::ToggleCues);
+    harness.intent(Intent::Cues(crate::app::intent::CueIntent::ToggleAll));
     harness.intent(Intent::Cancel);
     let muted = harness.message(SERVER, mentioning(44, ANNONCES, "@alice", users(&[ME])));
     assert!(cues(&muted).is_empty());

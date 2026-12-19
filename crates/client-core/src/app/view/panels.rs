@@ -14,7 +14,9 @@ use super::panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
     SettingsView, SliderView, TokenView,
 };
-use super::{ModalView, about, admin, appearance, field_view, member_card, profile, shortcuts};
+use super::{
+    ModalView, about, admin, appearance, field_view, member_card, profile, settings_cues, shortcuts,
+};
 use crate::audio::{Activation, DeviceChoice, DeviceInfo, MicTestPhase, NoiseStatus, Toggle};
 use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::InputError;
@@ -84,12 +86,13 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
         noise_notice: noise_notice(model.noise_status, lang),
         mic_test: mic_test_view(model.mic_test, lang),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
-        cues: audio.cues == Toggle::On,
+        cues: model.prefs.cues.enabled() == Toggle::On,
         cue_volume: slider(
             model,
             Slider::CueVolume,
             SettingsLabel::CueVolumeSlider.text(lang),
         ),
+        sounds: settings_cues::cue_sections(model),
     }
 }
 

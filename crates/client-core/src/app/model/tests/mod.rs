@@ -11,6 +11,7 @@ mod call;
 mod call_chat;
 mod call_follow;
 mod chat;
+mod cue_settings;
 mod focus_arrival;
 mod formatting;
 mod gif_autoplay;

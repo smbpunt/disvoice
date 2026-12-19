@@ -35,19 +35,20 @@ fn a_cue_is_played_locally_and_never_sent() {
     }
 }
 
-/// F60: checkbox unchecked or headset muted, no sound; the volume applies.
+/// F60: the headset muted silences the sound in progress (whether a
+/// sound is played is decided before, by the model's rule); the volume
+/// applies.
 #[test]
-fn no_cue_when_cues_are_off_or_deafened() {
+fn deafening_silences_the_cue_and_the_volume_applies() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
-    rig.commands
-        .send(Command::CuesEnabled(Toggle::Off))
-        .unwrap();
-    assert_eq!(rms(&cue_heard(&mut rig, CueKind::Joined).0), 0.0);
-    rig.commands.send(Command::CuesEnabled(Toggle::On)).unwrap();
+    rig.commands.send(Command::Cue(CueKind::Joined)).unwrap();
     rig.commands
         .send(Command::Mute(MuteState::Deafened))
         .unwrap();
-    assert_eq!(rms(&cue_heard(&mut rig, CueKind::Left).0), 0.0);
+    for _ in 0..30 {
+        rig.tick(&[0.0; 480]);
+    }
+    assert_eq!(rms(&rig.played), 0.0);
     rig.commands
         .send(Command::Mute(MuteState::MicMuted))
         .unwrap();

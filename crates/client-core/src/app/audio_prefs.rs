@@ -1,5 +1,5 @@
 //! Persisted audio settings (F20–F24, F60, F99, F100, F126, F144):
-//! personal settings (interface sounds, activation mode, push-to-talk
+//! personal settings (interface sounds and their switches, activation mode, push-to-talk
 //! key and microphone and headset shortcuts included) and per-user volumes, kept per server
 //! since user identifiers are specific to each server.
 //! The volume of the call bar's voices (F182) is there too.
@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use super::viewer_window::WindowPlacement;
 use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
-use crate::audio::{AudioSettings, InputBinding, UserVolume};
+use crate::audio::{AudioSettings, CueSwitches, InputBinding, UserVolume};
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::{Lang, SettingsLabel};
 use crate::input::Shortcuts;
@@ -78,6 +78,9 @@ pub(crate) struct AudioPrefs {
     /// Personal settings; their per-user volumes stay empty,
     /// those of each server are in `volumes`.
     pub(crate) audio: AudioSettings,
+    /// Switches of the interface sounds (F60, F357, F358): read by the
+    /// model's rule only, never given to the audio engine.
+    pub(crate) cues: CueSwitches,
     /// Push-to-talk key (F100), as long as none is chosen: none.
     pub(crate) push_to_talk: Option<InputBinding>,
     /// Microphone and headset shortcuts (F143, F144); the system's by

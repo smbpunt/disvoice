@@ -123,17 +123,32 @@ impl AudioDriver {
                 | CueKind::MicUnmuted
                 | CueKind::Deafened
                 | CueKind::Undeafened
-                | CueKind::ProfileModerated,
-            ) => {
-                // A sound is already playing: this one is dropped.
-                self.lone_cue.play(
-                    Arc::clone(&self.devices),
-                    settings.output.clone(),
-                    settings.cue_volume,
-                    kind,
-                );
-            }
+                | CueKind::ProfileModerated
+                | CueKind::DirectMessage
+                | CueKind::Message,
+            ) => self.play_alone(kind, settings),
         }
+    }
+
+    /// "Listen" (F359): the sound once, at the chosen volume, on the chosen
+    /// output, whatever the switches and the status. In voice, through the
+    /// audio chain; otherwise alone, even arrival and departure.
+    pub(super) fn listen(&mut self, kind: CueKind, settings: &AudioSettings) {
+        match self.running.as_ref() {
+            Some(running) => play_cue(&running.engine, kind),
+            None => self.play_alone(kind, settings),
+        }
+    }
+
+    /// Sound played alone on the chosen output; a sound is already
+    /// playing: this one is dropped.
+    fn play_alone(&self, kind: CueKind, settings: &AudioSettings) {
+        self.lone_cue.play(
+            Arc::clone(&self.devices),
+            settings.output.clone(),
+            settings.cue_volume,
+            kind,
+        );
     }
 
     /// Devices, to enumerate them (F22).
@@ -216,7 +231,12 @@ impl AudioDriver {
 
     async fn start(&mut self, plan: AudioPlan, bridge: &mut VoiceBridge) -> Option<AudioReport> {
         let wanted = (plan.settings.input.clone(), plan.settings.output.clone());
-        let cue = self.pending_cue.take();
+        // Headset muted since the sound was accepted: it is dropped, as
+        // the one in progress would be (F138).
+        let cue = self
+            .pending_cue
+            .take()
+            .filter(|kind| kind.heard_with(plan.settings.mute));
         if self.refused.as_ref() == Some(&wanted) {
             return None;
         }
@@ -320,9 +340,6 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     }
     if wanted.user_volumes != current.user_volumes {
         engine.set_user_volumes(wanted.user_volumes.clone())?;
-    }
-    if wanted.cues != current.cues {
-        engine.set_cues(wanted.cues)?;
     }
     if wanted.cue_volume != current.cue_volume {
         engine.set_cue_volume(wanted.cue_volume)?;

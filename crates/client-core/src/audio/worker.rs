@@ -72,8 +72,6 @@ pub(crate) enum Command {
     Output(PlaybackLink),
     /// Interface sound to play locally (F58).
     Cue(CueKind),
-    /// "Interface sounds" checkbox (F60).
-    CuesEnabled(Toggle),
     /// Volume of the interface sounds (F60).
     CueVolume(CueVolume),
     /// Stop as soon as the current sound has played: nothing is captured or
@@ -129,7 +127,7 @@ impl Worker {
         clock: Box<dyn Clock>,
         links: WorkerLinks,
     ) -> Result<Self, AudioError> {
-        let cues = CuePlayer::new(settings.cues, settings.cue_volume);
+        let cues = CuePlayer::new(settings.cue_volume);
         let mut playback =
             PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues);
         playback.set_share_volume(settings.share_volume);
@@ -227,7 +225,6 @@ impl Worker {
             Command::Input(link) => self.input = InputPath::new(link),
             Command::Output(link) => self.output = OutputPath::new(link),
             Command::Cue(kind) => self.playback.play_cue(kind),
-            Command::CuesEnabled(toggle) => self.playback.set_cues(toggle),
             Command::CueVolume(volume) => self.playback.set_cue_volume(volume),
             Command::Finish => {
                 self.playback.forget_voices();

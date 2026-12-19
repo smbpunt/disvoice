@@ -13,7 +13,7 @@ use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::intent::{Intent, ProfileIntent};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::model::alerts::cue_allowed;
-use crate::audio::{CueKind, MuteState, Toggle};
+use crate::audio::{CueKind, CueSwitches, MuteState};
 use crate::presence::{
     AutoAway, AwaySettings, IdleReading, SessionState, VoicePresence, effective,
 };
@@ -70,17 +70,20 @@ fn wants_idle(harness: &mut Harness) -> bool {
 fn every_cue_is_silent_in_do_not_disturb() {
     for kind in CueKind::ALL {
         for mute in [MuteState::Open, MuteState::MicMuted, MuteState::Deafened] {
+            let mut switches = CueSwitches::default();
             assert!(
-                !cue_allowed(kind, Toggle::On, mute, Status::DoNotDisturb),
+                !cue_allowed(kind, &switches, mute, Status::DoNotDisturb),
                 "{kind:?} {mute:?}"
             );
             for status in [Status::Online, Status::Away, Status::Invisible] {
                 assert_eq!(
-                    cue_allowed(kind, Toggle::On, mute, status),
+                    cue_allowed(kind, &switches, mute, status),
                     mute.plays() || kind.plays_when_deafened(),
                     "{kind:?} {mute:?} {status:?}"
                 );
-                assert!(!cue_allowed(kind, Toggle::Off, mute, status));
+                switches.flip_enabled();
+                assert!(!cue_allowed(kind, &switches, mute, status));
+                switches.flip_enabled();
             }
         }
     }

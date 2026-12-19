@@ -12,7 +12,7 @@ use super::alerts::{cues, notice};
 use super::{BOB, Harness, ME, user, welcome};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Intent, ProfileIntent};
-use crate::audio::{CueKind, Toggle};
+use crate::audio::CueKind;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
@@ -191,7 +191,7 @@ fn someone_else_renamed_gives_no_banner_nor_sound() {
 fn the_sound_is_muted_when_cues_are_off() {
     let mut harness = Harness::new();
     harness.connect(1, "Un", Role::Member);
-    harness.model.prefs.audio.cues = Toggle::Off;
+    harness.model.prefs.cues.flip_enabled();
     let commands = harness.message(SERVER, moderated());
     assert!(cues(&commands).is_empty());
     assert!(notice(&harness).is_some());

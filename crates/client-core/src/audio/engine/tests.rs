@@ -138,7 +138,6 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         .set_user_volume(user, UserVolume::from_percent(150).unwrap())
         .unwrap();
     engine.set_bitrate(Bitrate::from_kbps(96).unwrap()).unwrap();
-    engine.set_cues(Toggle::Off).unwrap();
     engine
         .set_cue_volume(CueVolume::from_percent(30).unwrap())
         .unwrap();
@@ -154,7 +153,6 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         noise_reduction: NoiseReduction::Off,
         echo_cancellation: Toggle::Off,
         mute: MuteState::Deafened,
-        cues: Toggle::Off,
         cue_volume: CueVolume::from_percent(30).unwrap(),
         user_volumes: [(user, UserVolume::from_percent(150).unwrap())].into(),
         share_volume: UserVolume::from_percent(70).unwrap(),

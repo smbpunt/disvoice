@@ -4,7 +4,7 @@ use super::*;
 use crate::audio::FRAME_SAMPLES;
 use crate::audio::test_signals::{rising_zero_crossings, rms};
 
-/// Joue un son entier par trames de 20 ms.
+/// Plays a whole sound in 20 ms frames.
 fn play(player: &mut CuePlayer) -> Vec<f32> {
     let mut output = Vec::new();
     while player.is_playing() {
@@ -41,16 +41,23 @@ fn waveforms_are_bounded_short_and_distinct() {
     assert!(top > high, "{top} / {high}");
 }
 
-/// F138: each event has its own sound, of the same length, bounded,
-/// without click; no two sounds ever resemble each other (clearly
-/// audible gap on the generated samples). V1.7: "Profile changed by an
-/// admin" is one of them.
+/// Waveform of the melody of a sound generated at [`PEAK`], the level
+/// of the others: the reference to compare the melodies.
+fn at_full_level(kind: CueKind) -> Box<[f32]> {
+    melody_at(kind.melody(), PEAK)
+}
+
+/// F138, F360: each of the 21 events has its own sound, of the same
+/// length, bounded, without click; no two sounds ever resemble each other
+/// (clearly audible gap on the generated samples, at the same level).
+/// V1.7: "Profile changed by an admin"; V1.8: "Direct message" and
+/// "Message".
 #[test]
 fn every_cue_is_distinct_from_every_other() {
-    assert_eq!(CueKind::ALL.last(), Some(&CueKind::ProfileModerated));
+    assert_eq!(CueKind::ALL.len(), 21);
     let all: Vec<(CueKind, Box<[f32]>)> = CueKind::ALL
         .into_iter()
-        .map(|kind| (kind, waveform(kind)))
+        .map(|kind| (kind, at_full_level(kind)))
         .collect();
     for (rank, (kind, samples)) in all.iter().enumerate() {
         assert_eq!(kind.index(), rank, "{kind:?}");
@@ -74,7 +81,7 @@ fn every_cue_is_distinct_from_every_other() {
 /// any other sound in progress goes quiet.
 #[test]
 fn only_the_deafened_cue_survives_deafening() {
-    let mut player = CuePlayer::new(Toggle::On, CueVolume::from_percent(100).unwrap());
+    let mut player = CuePlayer::new(CueVolume::from_percent(100).unwrap());
     player.start(CueKind::Left);
     player.deafen();
     assert!(!player.is_playing());
@@ -84,10 +91,30 @@ fn only_the_deafened_cue_survives_deafening() {
     assert_eq!(output[..CUE_SAMPLES], waveform(CueKind::Deafened)[..]);
 }
 
+/// F360, S3: "Message" is played at half the amplitude of its melody
+/// generated at the level of the others, sample for sample; every other
+/// sound is that reference itself.
+#[test]
+fn the_message_cue_is_at_half_amplitude() {
+    let message = waveform(CueKind::Message);
+    let reference = at_full_level(CueKind::Message);
+    let peak = |samples: &[f32]| samples.iter().fold(0.0_f32, |top, s| top.max(s.abs()));
+    assert!(peak(&reference) > 0.7 * PEAK, "{}", peak(&reference));
+    for (half, whole) in message.iter().zip(reference.iter()) {
+        assert!((half - whole * 0.5).abs() < 1e-6, "{half} / {whole}");
+    }
+    assert!((peak(&message) - peak(&reference) / 2.0).abs() < 1e-6);
+    for kind in CueKind::ALL {
+        if kind != CueKind::Message {
+            assert_eq!(waveform(kind), at_full_level(kind), "{kind:?}");
+        }
+    }
+}
+
 #[test]
 fn a_cue_is_played_once_in_full_at_its_volume() {
     let volume = CueVolume::from_percent(40).unwrap();
-    let mut player = CuePlayer::new(Toggle::On, volume);
+    let mut player = CuePlayer::new(volume);
     assert!(play(&mut player).is_empty());
     player.start(CueKind::Left);
     let output = play(&mut player);
@@ -98,16 +125,4 @@ fn a_cue_is_played_once_in_full_at_its_volume() {
     }
     assert!(output[CUE_SAMPLES..].iter().all(|sample| *sample == 0.0));
     assert!(play(&mut player).is_empty());
-}
-
-#[test]
-fn nothing_is_played_when_cues_are_off() {
-    let mut player = CuePlayer::new(Toggle::Off, CueVolume::default());
-    player.start(CueKind::Joined);
-    assert!(!player.is_playing());
-    player.set_enabled(Toggle::On);
-    player.start(CueKind::Joined);
-    assert!(player.is_playing());
-    player.set_enabled(Toggle::Off);
-    assert!(!player.is_playing());
 }

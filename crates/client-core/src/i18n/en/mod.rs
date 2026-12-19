@@ -15,6 +15,8 @@ pub(super) mod common;
 #[cfg(feature = "share")]
 pub(super) mod connection;
 #[cfg(feature = "share")]
+pub(super) mod cues;
+#[cfg(feature = "share")]
 pub(super) mod errors;
 #[cfg(feature = "share")]
 pub(super) mod format;

@@ -169,7 +169,9 @@ fn interface_sounds_are_kept_across_launches() {
     let view = settings(&harness);
     assert!(view.cues);
     assert_eq!(view.cue_volume.value, "50 %");
-    assert!(saved(&harness.intent(Intent::ToggleCues)));
+    assert!(saved(
+        &harness.intent(Intent::Cues(crate::app::intent::CueIntent::ToggleAll))
+    ));
     harness.intent(slide(Slider::CueVolume, 1000));
     let commands = harness.click(Slider::CueVolume, 900);
     let view = settings(&harness);
@@ -182,14 +184,12 @@ fn interface_sounds_are_kept_across_launches() {
     let dir = tempfile::tempdir().unwrap();
     prefs.save(dir.path()).unwrap();
     let reloaded = AudioPrefs::load(dir.path()).unwrap();
-    assert_eq!(reloaded.audio.cues, Toggle::Off);
+    assert_eq!(reloaded.cues.enabled(), Toggle::Off);
     assert_eq!(reloaded.audio.cue_volume.percent(), 90);
-    // The settings read back go to the audio engine.
+    // The volume read back goes to the audio engine; the checkbox stays
+    // with the model's rule.
     let engine = reloaded.engine_settings(None);
-    assert_eq!(
-        (engine.cues, engine.cue_volume.percent()),
-        (Toggle::Off, 90)
-    );
+    assert_eq!(engine.cue_volume.percent(), 90);
 }
 
 fn press(key: &str, modifiers: Modifiers) -> Intent {

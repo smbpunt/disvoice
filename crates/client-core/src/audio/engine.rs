@@ -251,17 +251,10 @@ impl AudioEngine {
         self.command(Command::Bitrate(bitrate))
     }
 
-    /// Plays an interface sound, locally (F58, F59); nothing if the sounds
-    /// are off or the headset muted (F60).
+    /// Plays an interface sound, locally (F58, F59). Whether it must be
+    /// played is decided before, by the application model (F60, F358).
     pub fn play_cue(&self, kind: CueKind) -> Result<(), AudioError> {
         self.command(Command::Cue(kind))
-    }
-
-    /// "Interface sounds" checkbox (F60).
-    pub fn set_cues(&mut self, toggle: Toggle) -> Result<(), AudioError> {
-        self.command(Command::CuesEnabled(toggle))?;
-        self.settings.cues = toggle;
-        Ok(())
     }
 
     /// Volume of the interface sounds (F60).

@@ -35,7 +35,7 @@ fn saved_then_reloaded() {
     prefs.audio.activation = Activation::PushToTalk;
     prefs.push_to_talk = Some(InputBinding::Key(KeyName::new("f13").unwrap()));
     prefs.audio.mute = MuteState::MicMuted;
-    prefs.audio.cues = Toggle::Off;
+    prefs.cues.flip_enabled();
     prefs.audio.cue_volume = CueVolume::from_percent(70).unwrap();
     let user = UserId::new(3).unwrap();
     prefs.set_volume(
@@ -220,7 +220,6 @@ fn a_complete_v1_1_file_is_taken_over() {
 "noise_suppression": "off",
 "echo_cancellation": "on",
 "mute": "mic_muted",
-"cues": "off",
 "cue_volume": 70,
 "user_volumes": {{}}
   }},
@@ -241,7 +240,6 @@ fn a_complete_v1_1_file_is_taken_over() {
     assert_eq!(audio.noise_reduction, NoiseReduction::Off);
     assert_eq!(audio.echo_cancellation, Toggle::On);
     assert_eq!(audio.mute, MuteState::MicMuted);
-    assert_eq!(audio.cues, Toggle::Off);
     assert_eq!(audio.cue_volume.percent(), 70);
     assert_eq!(audio.activation, Activation::Voice);
     assert_eq!(prefs.push_to_talk, None);

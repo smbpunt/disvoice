@@ -13,7 +13,7 @@ use super::alerts::{
 };
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::intent::Intent;
-use crate::audio::{CueKind, MuteState, Toggle};
+use crate::audio::{CueKind, MuteState};
 use crate::servers::{ConnectionStatus, ServerEventKind, StopReason};
 
 /// Carol, third user.
@@ -273,7 +273,7 @@ fn my_toggles_play_their_cue() {
 #[test]
 fn no_cue_when_interface_sounds_are_off() {
     let mut harness = witness();
-    harness.model.prefs.audio.cues = Toggle::Off;
+    harness.model.prefs.cues.flip_enabled();
     assert!(cues(&harness.message(A, mute(ME, ServerMute::Muted))).is_empty());
     assert!(notice(&harness).is_some());
     harness.intent(Intent::DismissNotice);

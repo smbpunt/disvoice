@@ -69,9 +69,9 @@ mod voice;
 pub use address::{AddressError, ServerAddress};
 #[cfg(feature = "audio")]
 pub use audio::{
-    Activation, AudioEngine, AudioError, AudioSettings, BoundedSetting, CueKind, CueVolume,
-    DeviceChoice, DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
-    VoiceLink, VoiceThreshold,
+    Activation, AudioEngine, AudioError, AudioSettings, BoundedSetting, CueCategory, CueKind,
+    CueVolume, DeviceChoice, DeviceInfo, Level, MicGain, MuteState, NoiseReduction, Toggle,
+    UserVolume, VoiceLink, VoiceThreshold,
 };
 #[cfg(feature = "deepfilter")]
 pub use audio::{DeepFilter, HostedDeepFilter};

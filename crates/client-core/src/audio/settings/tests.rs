@@ -34,7 +34,6 @@ fn settings_round_trip_and_reject_invalid_values() {
         noise_reduction: NoiseReduction::Off,
         activation: Activation::PushToTalk,
         mute: MuteState::Deafened,
-        cues: Toggle::Off,
         cue_volume: CueVolume::from_percent(80).unwrap(),
         share_volume: UserVolume::from_percent(40).unwrap(),
         ..AudioSettings::default()
@@ -58,7 +57,6 @@ fn settings_round_trip_and_reject_invalid_values() {
     let partial: AudioSettings = serde_json::from_str("{\"mute\":\"mic_muted\"}").unwrap();
     assert_eq!(partial.mute, MuteState::MicMuted);
     assert_eq!(partial.threshold, VoiceThreshold::default());
-    assert_eq!(partial.cues, Toggle::On);
     assert_eq!(partial.cue_volume, CueVolume::default());
     assert_eq!(partial.share_volume, UserVolume::NORMAL);
     assert!(serde_json::from_str::<AudioSettings>("{\"cue_volume\":101}").is_err());

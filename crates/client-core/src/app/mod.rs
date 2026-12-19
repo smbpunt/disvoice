@@ -96,9 +96,9 @@ pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
 pub use intent::ReplyIntent;
 pub use intent::{
-    AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, KeyPress, LogLevelFilter,
-    Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction, ShortcutLine,
-    Slider, Step, TrackPoint,
+    AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, Field, Intent, KeyPress,
+    LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent, ShortcutAction,
+    ShortcutLine, Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -177,6 +177,8 @@ pub use view::{
     CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,
     DraftFileView, EditFileView, MessageFileView, OutgoingFileView, OutgoingView,
 };
+/// Interface sounds of the settings (F357 to F359).
+pub use view::{CueCategoryView, CueRowView};
 /// Message text formatted (F190 to F202).
 pub use view::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Pinned and right column (F183, F217 to F219).

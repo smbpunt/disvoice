@@ -149,7 +149,7 @@ mod tests {
         let mut revisions = Revisions::default();
         let mut settings = SettingsPanel::new();
         let intents = [
-            Intent::ToggleCues,
+            Intent::Cues(crate::app::intent::CueIntent::ToggleAll),
             Intent::EditShortcut(crate::input::ShortcutLine::PushToTalk),
             Intent::SetTheme(crate::app::ThemeChoice::Light),
             Intent::ExportIdentity,

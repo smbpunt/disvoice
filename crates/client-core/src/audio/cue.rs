@@ -7,15 +7,26 @@
 //!
 //! Each sound is a short melody of two or three notes, all of the
 //! same total duration; no two events ever have the same melody
-//! (F138).
+//! (F138). Each sound belongs to one category of the settings (F357,
+//! see [`category`]). Whether a sound is played is decided by a single
+//! rule, outside the player (`cue_allowed`, in the application model).
+
+mod category;
+mod switches;
 
 use std::f32::consts::TAU;
 
+use serde::{Deserialize, Serialize};
+
+pub use category::CueCategory;
+pub(crate) use switches::CueSwitches;
+
 use super::SAMPLE_RATE;
-use super::settings::{CueVolume, Toggle};
+use super::settings::{CueVolume, MuteState};
 
 /// Interface sound: one per event (F138).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CueKind {
     /// Arrival in the channel: two rising notes.
     Joined,
@@ -56,11 +67,16 @@ pub enum CueKind {
     /// An admin changed my profile: nickname, tagline, link or picture
     /// (F134, F135, V1.7).
     ProfileModerated,
+    /// Message of a direct conversation that notifies me (F360).
+    DirectMessage,
+    /// Ordinary message of a channel set to "All" (F360): more discreet,
+    /// at half the level of the others.
+    Message,
 }
 
 impl CueKind {
     /// All the sounds, in the order of their declaration.
-    pub(crate) const ALL: [CueKind; 19] = [
+    pub(crate) const ALL: [CueKind; 21] = [
         Self::Joined,
         Self::Left,
         Self::Mention,
@@ -80,6 +96,8 @@ impl CueKind {
         Self::Deafened,
         Self::Undeafened,
         Self::ProfileModerated,
+        Self::DirectMessage,
+        Self::Message,
     ];
 
     /// Rank in [`Self::ALL`].
@@ -90,6 +108,14 @@ impl CueKind {
     /// Is the sound played with the headset muted (F138)? Only "Headset muted".
     pub(crate) fn plays_when_deafened(self) -> bool {
         self == Self::Deafened
+    }
+
+    /// Can the sound be heard in this headset state (F138)? Headset open,
+    /// or "Headset muted" itself. The same rule decides a sound
+    /// (`cue_allowed`), drops a sound waiting for the audio chain and
+    /// silences the one in progress when the headset is muted.
+    pub(crate) fn heard_with(self, mute: MuteState) -> bool {
+        mute.plays() || self.plays_when_deafened()
     }
 
     /// Notes of the melody, in Hz.
@@ -114,6 +140,36 @@ impl CueKind {
             Self::Deafened => &[B5, E5],
             Self::Undeafened => &[E5, B5],
             Self::ProfileModerated => &[G5, B5, G5],
+            Self::DirectMessage => &[FS5, A5, D6],
+            Self::Message => &[B5, E6],
+        }
+    }
+
+    /// Level of the sound, relative to the others (F360): "Message" is
+    /// played at half of it.
+    fn level(self) -> f32 {
+        match self {
+            Self::Message => 0.5,
+            Self::Joined
+            | Self::Left
+            | Self::Mention
+            | Self::MovedIn
+            | Self::MovedOut
+            | Self::AdminMuted
+            | Self::AdminUnmuted
+            | Self::Removed
+            | Self::Kicked
+            | Self::Banned
+            | Self::ShareStarted
+            | Self::ShareStoppedByAdmin
+            | Self::Promoted
+            | Self::Demoted
+            | Self::MicMuted
+            | Self::MicUnmuted
+            | Self::Deafened
+            | Self::Undeafened
+            | Self::ProfileModerated
+            | Self::DirectMessage => 1.0,
         }
     }
 }
@@ -179,10 +235,14 @@ impl CueBank {
     }
 }
 
-/// Waveform of a sound, at 48 kHz, peak [`PEAK`], [`CUE_SAMPLES`]
-/// long.
+/// Waveform of a sound, at 48 kHz, peak [`PEAK`] times its level,
+/// [`CUE_SAMPLES`] long.
 pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
-    let melody = kind.melody();
+    melody_at(kind.melody(), PEAK * kind.level())
+}
+
+/// Waveform of a melody, at 48 kHz, peak `peak`, [`CUE_SAMPLES`] long.
+fn melody_at(melody: &[f32], peak: f32) -> Box<[f32]> {
     let (note_ms, gap_ms) = match melody.len() {
         2 => (NOTE_MS, GAP_MS),
         _ => (SHORT_NOTE_MS, SHORT_GAP_MS),
@@ -192,51 +252,42 @@ pub(crate) fn waveform(kind: CueKind) -> Box<[f32]> {
         if rank > 0 {
             samples.extend(std::iter::repeat_n(0.0, gap_ms * PER_MS));
         }
-        samples.extend(note(*frequency, note_ms * PER_MS));
+        samples.extend(note(*frequency, note_ms * PER_MS, peak));
     }
     samples.resize(CUE_SAMPLES, 0.0);
     samples.into_boxed_slice()
 }
 
-/// A note of `len` samples: fundamental and two harmonics
+/// A note of `len` samples, of peak `peak`: fundamental and two harmonics
 /// (softer timbre than a pure sine), under a rising then
 /// fading envelope.
-fn note(frequency: f32, len: usize) -> impl Iterator<Item = f32> {
+fn note(frequency: f32, len: usize, peak: f32) -> impl Iterator<Item = f32> {
     (0..len).map(move |index| {
         let attack = index as f32 / (ATTACK_MS * PER_MS) as f32;
         let release = (len - 1 - index) as f32 / (RELEASE_MS * PER_MS) as f32;
         let envelope = attack.min(release).min(1.0);
         let phase = TAU * frequency * index as f32 / SAMPLE_RATE as f32;
         let timbre = (phase.sin() + 0.5 * (2.0 * phase).sin() + 0.25 * (3.0 * phase).sin()) / 1.75;
-        PEAK * envelope * timbre
+        peak * envelope * timbre
     })
 }
 
 /// Sound player, held by the receive chain. It allocates only at its
-/// creation.
+/// creation. It plays what it is asked: the model has already decided
+/// (`cue_allowed`), or the user asked to listen (F359).
 pub(crate) struct CuePlayer {
     bank: CueBank,
-    enabled: Toggle,
     volume: CueVolume,
     /// Sound in progress and position in its waveform.
     playing: Option<(CueKind, usize)>,
 }
 
 impl CuePlayer {
-    pub(crate) fn new(enabled: Toggle, volume: CueVolume) -> Self {
+    pub(crate) fn new(volume: CueVolume) -> Self {
         Self {
             bank: CueBank::new(),
-            enabled,
             volume,
             playing: None,
-        }
-    }
-
-    /// "Interface sounds" checkbox (F60); unchecked, the current sound goes quiet.
-    pub(crate) fn set_enabled(&mut self, enabled: Toggle) {
-        self.enabled = enabled;
-        if enabled == Toggle::Off {
-            self.stop();
         }
     }
 
@@ -245,13 +296,9 @@ impl CuePlayer {
         self.volume = volume;
     }
 
-    /// Starts a sound from its beginning; it replaces the current one. Nothing if
-    /// the sounds are off.
+    /// Starts a sound from its beginning; it replaces the current one.
     pub(crate) fn start(&mut self, kind: CueKind) {
-        match self.enabled {
-            Toggle::On => self.playing = Some((kind, 0)),
-            Toggle::Off => {}
-        }
+        self.playing = Some((kind, 0));
     }
 
     /// Interrupts the current sound.
@@ -264,7 +311,7 @@ impl CuePlayer {
     pub(crate) fn deafen(&mut self) {
         if self
             .playing
-            .is_some_and(|(kind, _)| !kind.plays_when_deafened())
+            .is_some_and(|(kind, _)| !kind.heard_with(MuteState::Deafened))
         {
             self.stop();
         }

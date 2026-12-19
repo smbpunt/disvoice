@@ -1,13 +1,13 @@
 //! "Audio et micro" tab (F20, F22, F23, F60, F62, F99, F100, F126,
-//! F127) in two parts (F146): always displayed, the devices, the
+//! F127, F357) in two parts (F146): always displayed, the devices, the
 //! activation mode, then the threshold and level or the key with
 //! "Changer la touche"; collapsed under "Afficher les réglages avancés",
 //! the gain, noise reduction, echo cancellation, "Tester mon
-//! micro" and the interface sounds.
+//! micro" and the interface sounds with their list (`settings_cues`).
 
 use disvoice_client_core::app::{
-    AudioView, DeviceOption, DevicesView, Disclosure, Intent, MicTestView, PushToTalkView,
-    SettingsTab,
+    AudioView, CueIntent, DeviceOption, DevicesView, Disclosure, Intent, MicTestView,
+    PushToTalkView, SettingsTab,
 };
 use disvoice_client_core::i18n::{AudioLabel, SettingsText};
 use disvoice_client_core::{Activation, NoiseReduction};
@@ -16,6 +16,7 @@ use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 use super::Ctx;
 use super::controls::{chip, toggle};
 use super::settings::{section, system_settings};
+use super::settings_cues;
 use super::slider::{meter, slider};
 use super::widgets::{ButtonKind, button, caption, error_text, link, section_label};
 
@@ -89,10 +90,11 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
             "cues",
             AudioLabel::InterfaceSounds.text(ctx.lang),
             audio.cues,
-            Intent::ToggleCues,
+            Intent::Cues(CueIntent::ToggleAll),
             ctx,
         ))
         .child(slider(&audio.cue_volume, "cue-volume", ctx.intents, t))
+        .child(settings_cues::render(&audio.sounds, ctx))
 }
 
 /// Settings of the chosen mode: threshold and level (voice activation) or
