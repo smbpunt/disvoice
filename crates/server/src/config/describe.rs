@@ -31,6 +31,7 @@ pub(crate) fn describe(
         Change::SetStorageLimits { from, to } => storage_text(from, to),
         Change::SetGifLibrary { to, .. } => features::gif_library_text(*to).to_owned(),
         Change::SetProfileFeatures { from, to } => features::profile_text(*from, *to),
+        Change::SetDirectFeatures { from, to } => features::direct_text(*from, *to),
         Change::SetNetwork(_) => NETWORK.to_owned(),
         Change::AddAdmin(key) => format!("ajoute l'admin {}", short_key(key)),
         Change::RemoveAdmin(key) => format!("retire l'admin {}", short_key(key)),

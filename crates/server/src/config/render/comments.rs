@@ -98,6 +98,15 @@ pub(crate) const LINKS: &str =
     "Liens du profil (5 au plus, sites de la liste du client) : true ou false.";
 pub(crate) const TAGLINES: &str = "Accroche du profil (texte court) : true ou false.";
 
+pub(crate) const DIRECT_MESSAGES: &str = "Messages privés entre membres. « false » : ils disparaissent des clients et toute\n\
+     requête est refusée ; rien n'est effacé, tout revient avec « true ». Ils ne\n\
+     sont pas chiffrés : celui qui héberge le serveur peut les lire sur le disque.\n\
+     Appliqué à chaud.";
+pub(crate) const DIRECT_ENABLED: &str =
+    "Messages privés, groupes compris : true (activés) ou false.";
+pub(crate) const DIRECT_GROUPS: &str =
+    "Groupes de messages privés (3 à 10 membres) : true (activés) ou false.";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =

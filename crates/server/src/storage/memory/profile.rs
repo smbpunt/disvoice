@@ -77,6 +77,16 @@ impl ProfilePartsWriter for MemoryStore {
     }
 }
 
+impl crate::direct::DirectFeaturesWriter for MemoryStore {
+    fn set_direct_features(
+        &mut self,
+        features: crate::server_info::DirectFeatures,
+    ) -> Result<(), StoreError> {
+        self.settings_mut()?.direct = features;
+        Ok(())
+    }
+}
+
 impl ProfileFeaturesWriter for MemoryStore {
     fn set_profile_features(&mut self, features: ProfileFeatures) -> Result<(), StoreError> {
         self.settings_mut()?.profile_features = features;

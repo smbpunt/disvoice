@@ -7,10 +7,11 @@ use disvoice_protocol::{
 };
 
 use super::{Destination, FileReader, UploadDraft, UploadReader, UploadWriter, UsageReader};
-use crate::chat::{ChannelLookup, policy_for};
+use crate::chat::{ChannelLookup, admit_use, policy_for};
 use crate::files::quota::{self, Asked, LimitRefusal, SizeBound, Usage};
 use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
+use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{self, Denied, PartDisabled, SessionKey, Viewer};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
@@ -31,6 +32,9 @@ pub(crate) enum BeginError {
     /// Profile pictures are disabled by the server (F312).
     #[error(transparent)]
     PartDisabled(#[from] PartDisabled),
+    /// The conversation refuses writing (F332, F336, F339, F340).
+    #[error("conversation refused: {0:?}")]
+    Direct(DirectRefusal),
     /// Size or number of uploads.
     #[error("limit reached: {0:?}")]
     Limit(LimitRefusal),
@@ -46,6 +50,7 @@ impl From<BeginError> for ErrorCode {
             BeginError::Library(refusal) => refusal.into(),
             BeginError::Denied(denied) => denied.into(),
             BeginError::PartDisabled(disabled) => disabled.into(),
+            BeginError::Direct(refusal) => refusal.into(),
             BeginError::Limit(refusal) => refusal.into(),
             BeginError::Store(error) => crate::net::internal(error),
         }
@@ -79,7 +84,8 @@ where
         let settings = store.server_settings()?;
         let (target, file) = request.into_parts();
         let parts = (settings.gif_library, settings.profile_features);
-        let destination = destination(store, (owner.user, viewer), target, &file, parts)?;
+        let requester = (owner.user, viewer, now);
+        let destination = destination(store, requester, target, &file, parts)?;
         let asked = Asked {
             size: file.size,
             bound: bound_of(destination),
@@ -125,14 +131,15 @@ fn member_usage<S: UsageReader>(
     }
 }
 
-/// Where `user`, seen as `viewer`, may send the upload of `file`: a channel
-/// where they may send files (F236) or a conversation they take part in
-/// (F317), the library if they manage it, it is enabled
+/// Where `user`, seen as `viewer`, may send the upload of `file` at `now`:
+/// a channel where they may send files (F236) or a conversation they take
+/// part in and may write to (F317, F332, F336, F340), the library if they
+/// manage it, it is enabled
 /// and the file is announced as a GIF (F251), or their profile picture
 /// while pictures are enabled (F298, F312).
 fn destination<S: ChannelLookup + FileReader>(
     store: &S,
-    (user, viewer): (UserId, Viewer),
+    (user, viewer, now): (UserId, Viewer, Timestamp),
     target: UploadTarget,
     file: &UploadSpec,
     (library, profile): (GifLibraryState, ProfileFeatures),
@@ -142,6 +149,8 @@ fn destination<S: ChannelLookup + FileReader>(
             let policy = policy_for(store, channel_id, user)?.ok_or(BeginError::NotFound)?;
             let files = store.file_policy(channel_id)?.ok_or(BeginError::NotFound)?;
             rights::authorize_files(viewer, channel_id, policy, files)?;
+            admit_use(store, (channel_id, policy), (user, now), Use::Write)?
+                .map_err(BeginError::Direct)?;
             Ok(Destination::Channel(channel_id))
         }
         UploadTarget::GifLibrary => {

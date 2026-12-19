@@ -58,6 +58,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
+        | Change::SetDirectFeatures { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

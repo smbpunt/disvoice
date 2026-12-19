@@ -12,6 +12,7 @@ pub(crate) use store::{
     AdminKeys, BanList, BanRecord, BanWriter, KeyBan, MuteStore, UserDirectory,
 };
 
+use crate::auth::login::UserLookup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{self, Action, authorize};
@@ -95,7 +96,8 @@ pub(crate) async fn expel(
 
 /// `ban`: bans the identity (F41), permanently or for a duration; if
 /// they are connected, they receive `disconnected` (`banned`). The refusal at
-/// reconnection is done by `auth::login`, from the key.
+/// reconnection is done by `auth::login`, from the key. Then their
+/// conversations learn it (F332).
 pub(crate) async fn ban(
     context: &Context,
     caller: Caller,
@@ -120,23 +122,32 @@ pub(crate) async fn ban(
         expiry: terms.expiry,
     };
     // An offline target will be refused at their next connection.
-    expel(context, target, reason).await.map(|_| ())
+    expel(context, target, reason).await?;
+    crate::direct::banned(context, target).await;
+    Ok(())
 }
 
 /// `unban`: lifts the ban of this identity (F90); they can
-/// come back right away. Key not banned: `not_found`.
+/// come back right away, and their conversations open again (F332). Key not
+/// banned: `not_found`.
 pub(crate) async fn unban(
     context: &Context,
     caller: Caller,
     key: PublicKey,
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::Moderate)?;
-    context
+    let user = context
         .database
-        .call(move |db| store::unban(db, &key))
+        .call(move |db| {
+            store::unban(db, &key)?;
+            Ok::<_, ModerationError>(db.user_by_key(&key)?.map(|record| record.id))
+        })
         .await
         .map_err(internal)??;
     tracing::info!("ban of {} lifted by {}", key.to_hex(), caller.user_id);
+    if let Some(user) = user {
+        crate::direct::unbanned(context, user).await;
+    }
     Ok(())
 }
 

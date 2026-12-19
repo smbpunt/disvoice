@@ -50,6 +50,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             storage: stored.limits,
             gif_library: stored.gif_library,
             profile: stored.profile_features,
+            direct: stored.direct,
         },
         network: network.clone(),
         admins: store.admin_keys()?,

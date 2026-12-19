@@ -2,6 +2,8 @@
 //! of their participants, listed by activity, and their unread at the
 //! connection, with the queries measured by T117.
 
+mod access;
+mod blocks;
 mod groups;
 mod read;
 mod receipts;
@@ -31,6 +33,22 @@ fn kind_from_sql(text: &str) -> Result<ConversationKind, StoreError> {
             "unknown conversation kind {other}"
         ))),
     }
+}
+
+/// SQL condition: member `user` (an expression) is banned at `now` (an
+/// expression, in milliseconds).
+fn banned_sql(user: &str, now: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM bans b JOIN users bu ON bu.public_key = b.public_key
+            WHERE bu.id = {user} AND (b.expires_at IS NULL OR b.expires_at > {now}))"
+    )
+}
+
+/// SQL condition: member `user` blocked member `blocked` (expressions).
+pub(super) fn blocked_sql(user: &str, blocked: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM blocks bl WHERE bl.user_id = {user} AND bl.blocked_id = {blocked})"
+    )
 }
 
 /// What a new conversation is founded on.

@@ -4,6 +4,7 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
+use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
     DisconnectReason, ErrorCode, GifLibraryState, ProfileEvent, ProfileFeatures, PublicKey,
     ServerMessage, StorageLimits, UserId,
@@ -32,8 +33,10 @@ pub(crate) async fn publish(
         storage_limits,
         gif_library,
         profile_features,
+        direct_features,
         roles,
         bans,
+        unbans,
     } = effects;
     if let Some(name) = server_name {
         broadcast(context, ServerMessage::ServerRenamed { name }).await?;
@@ -53,7 +56,8 @@ pub(crate) async fn publish(
     if let Some(limits) = storage_limits {
         publish_limits(context, limits).await?;
     }
-    publish_features(context, gif_library, profile_features).await?;
+    let features = (gif_library, profile_features, direct_features);
+    publish_features(context, features).await?;
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
     }
@@ -62,16 +66,34 @@ pub(crate) async fn publish(
             crate::view::change_role(context, user, role).await?;
         }
     }
-    disconnect_banned(context, bans).await
+    disconnect_banned(context, bans).await?;
+    reopen_unbanned(context, unbans).await
+}
+
+/// The conversations of the identities whose ban was lifted open again
+/// (F332).
+async fn reopen_unbanned(context: &Context, unbans: Vec<PublicKey>) -> Result<(), ErrorCode> {
+    for key in unbans {
+        if let Some(user) = user_of(context, key).await? {
+            crate::direct::unbanned(context, user).await;
+        }
+    }
+    Ok(())
 }
 
 /// Parts of the server switched on or off, to everyone: GIF library
-/// (F252), parts of the profile (F312).
+/// (F252), parts of the profile (F312), direct messages and groups (F367).
 async fn publish_features(
     context: &Context,
-    gif_library: Option<GifLibraryState>,
-    profile_features: Option<ProfileFeatures>,
+    (gif_library, profile_features, direct_features): (
+        Option<GifLibraryState>,
+        Option<ProfileFeatures>,
+        Option<DirectFeatures>,
+    ),
 ) -> Result<(), ErrorCode> {
+    if let Some(features) = direct_features {
+        crate::direct::publish_features(context, features).await?;
+    }
     if let Some(state) = gif_library {
         broadcast(context, ServerMessage::GifLibraryChanged { state }).await?;
     }
@@ -122,7 +144,8 @@ async fn broadcast(context: &Context, message: ServerMessage) -> Result<(), Erro
 }
 
 /// Banned and connected identities receive `disconnected`; the
-/// others will be refused at their next connection.
+/// others will be refused at their next connection. Their conversations
+/// learn it (F332).
 async fn disconnect_banned(context: &Context, bans: Vec<BanEntry>) -> Result<(), ErrorCode> {
     let now = context.clock.now();
     for ban in bans {
@@ -132,6 +155,7 @@ async fn disconnect_banned(context: &Context, bans: Vec<BanEntry>) -> Result<(),
         if let Some(user) = user_of(context, ban.public_key).await? {
             let reason = DisconnectReason::Banned { expiry: ban.expiry };
             crate::moderation::expel(context, user, reason).await?;
+            crate::direct::banned(context, user).await;
         }
     }
     Ok(())

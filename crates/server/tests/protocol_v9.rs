@@ -13,9 +13,8 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BeginUpload, BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
-    DirectPolicy, DirectRequest, DirectStorage, ErrorCode, FileRequest, MemberQuery,
-    PROTOCOL_VERSION, ProfileEvent, ProfileRequest, RequestId, ServerFeatures, ServerMessage,
-    UploadId, UploadTarget, UserId,
+    DirectPolicy, DirectRequest, DirectStorage, ErrorCode, FileRequest, PROTOCOL_VERSION,
+    ProfileEvent, ProfileRequest, RequestId, ServerFeatures, ServerMessage, UploadId, UploadTarget,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -84,18 +83,9 @@ async fn profiles_say_available() {
     server.shutdown().await;
 }
 
-/// The requests of protocol 9 not served yet, on existing targets.
-fn direct_requests(member: UserId) -> Vec<DirectRequest> {
+/// The requests of protocol 9 not served yet: the picture of the server.
+fn direct_requests() -> Vec<DirectRequest> {
     vec![
-        DirectRequest::BlockUser { user_id: member },
-        DirectRequest::UnblockUser { user_id: member },
-        DirectRequest::FetchBlocked,
-        DirectRequest::SetDirectPolicy {
-            policy: DirectPolicy::Nobody,
-        },
-        DirectRequest::SearchMembers {
-            query: MemberQuery::new("bo").unwrap(),
-        },
         DirectRequest::SetServerPhoto {
             upload_id: UploadId::new(1).unwrap(),
         },
@@ -103,8 +93,9 @@ fn direct_requests(member: UserId) -> Vec<DirectRequest> {
     ]
 }
 
-/// Not served yet (blocking, policy, member search, picture of the server:
-/// conversations since T120, groups, `typing` and receipts since T122):
+/// Not served yet (picture of the server: conversations since T120, groups,
+/// `typing` and receipts since T122, blocking, policy and member search
+/// since T124):
 /// `invalid_state` for a member and for an admin, and the session stays
 /// open.
 #[tokio::test]
@@ -116,7 +107,7 @@ async fn new_requests_answer_invalid_state() {
     let mut alice = Session::open(server.local_addr(), &Client::new(), "alice").await;
     let mut root = Session::open(server.local_addr(), &admin, "root").await;
     for session in [&mut alice, &mut root] {
-        for request in direct_requests(bob.user_id) {
+        for request in direct_requests() {
             let (result, _) = session.ask(ClientMessage::Direct(request.clone())).await;
             assert_eq!(result, Err(ErrorCode::InvalidState), "{request:?}");
         }

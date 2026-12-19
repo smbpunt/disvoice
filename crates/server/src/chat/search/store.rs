@@ -5,7 +5,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChatMessage, HistoryState, MAX_PAGE_BYTES, MessageId, SEARCH_PAGE_SIZE, SearchQuery,
-    SearchScope, UserId,
+    SearchScope,
 };
 use disvoice_text::Query;
 
@@ -14,6 +14,7 @@ use crate::chat::place::{ChannelLookup, require_policy};
 use crate::chat::rules::page;
 use crate::chat::searchable_text;
 use crate::chat::store::{ChatError, Requester};
+use crate::rights::direct::Use;
 use crate::rights::{self, ChannelPolicy, Searchable, Viewer};
 use crate::server_info::{Layout, LayoutStore};
 use crate::storage::StoreError;
@@ -69,7 +70,7 @@ where
     S: LayoutStore + ChannelLookup + SearchReader,
 {
     let viewer = requester.viewer;
-    let places = Places::of(store, requester.user_id, scope)?;
+    let places = Places::of(store, requester, scope)?;
     let within = places.searchable(viewer)?;
     let query = Query::new(query.as_str());
     if query.is_empty() || within.is_empty() {
@@ -98,12 +99,13 @@ impl Places {
     /// Places of `scope` for `user`; an unknown targeted place is not found.
     fn of<S: LayoutStore + ChannelLookup>(
         store: &S,
-        user: UserId,
+        requester: Requester,
         scope: SearchScope,
     ) -> Result<Self, ChatError> {
         Ok(match scope {
             SearchScope::Channel { channel_id } => {
-                Places::One(channel_id, require_policy(store, user, channel_id)?)
+                let policy = require_policy(store, requester, channel_id, Use::Read)?;
+                Places::One(channel_id, policy)
             }
             SearchScope::Server => Places::Server(store.layout()?),
         })

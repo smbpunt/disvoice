@@ -2,8 +2,8 @@
 //! of their list, their unread at the connection (queries of T117).
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, ConversationCursor, ConversationName, Nickname, Participant,
-    Timestamp, UnreadCount, UserId,
+    AvatarId, ChannelId, ChatMessage, ConversationCursor, ConversationKind, ConversationName,
+    Nickname, Participant, Timestamp, UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -27,31 +27,43 @@ const HEAD_COLUMNS: &str = "SELECT c.channel_id, c.kind, c.name, c.manager_id, c
 /// Order of the list: by decreasing activity, then decreasing identifier.
 const LIST_ORDER: &str = "ORDER BY c.last_activity DESC, c.channel_id DESC LIMIT ?2";
 
+/// Messages of `m` that count for reader `?1`: not theirs, and not written by
+/// a member they blocked (rule « silenced author » of `rights::direct::Blocks`,
+/// F337).
+fn counted() -> String {
+    format!(
+        "m.author_id <> ?1 AND NOT {}",
+        super::blocked_sql("?1", "m.author_id")
+    )
+}
+
 /// Unread of participant `?1` in conversation `?2` above `?3`; among them,
 /// those that mention them, and those that reply to one of their messages
-/// without mentioning them. `@tous` does not exist there (F316).
-const UNREAD_SQL: &str = "SELECT COUNT(*),
+/// without mentioning them. `@tous` does not exist there (F316); a member
+/// they blocked counts for nothing (F337).
+const UNREAD_HEAD: &str = "SELECT COUNT(*),
         COALESCE(SUM(EXISTS (SELECT 1 FROM message_mentions mm
             WHERE mm.message_id = m.id AND mm.user_id = ?1)), 0),
         COALESCE(SUM(NOT EXISTS (SELECT 1 FROM message_mentions mm
             WHERE mm.message_id = m.id AND mm.user_id = ?1)
             AND EXISTS (SELECT 1 FROM messages q
             WHERE q.id = m.reply_to AND q.channel_id = m.channel_id AND q.author_id = ?1)), 0)
-     FROM messages m WHERE m.channel_id = ?2 AND m.id > ?3 AND m.author_id <> ?1";
+     FROM messages m WHERE m.channel_id = ?2 AND m.id > ?3 AND ";
 
 /// Unread at the connection (T117): the `?2` most recently active
-/// conversations of the list of `?1` that have some.
+/// conversations of the list of `?1` that have some, groups only if `?3`
+/// (F340); `{COUNTED}` stands for the messages that count.
 const CONNECTION_UNREAD_SQL: &str = "WITH mine AS (
         SELECT cm.channel_id, c.last_activity,
                MAX(cm.floor_message_id, COALESCE(r.last_read_message_id, 0)) AS seen
         FROM conversation_members cm
         JOIN conversations c ON c.channel_id = cm.channel_id
         LEFT JOIN read_states r ON r.user_id = cm.user_id AND r.channel_id = cm.channel_id
-        WHERE cm.user_id = ?1 AND cm.hidden = 0),
+        WHERE cm.user_id = ?1 AND cm.hidden = 0 AND (?3 OR c.kind = 'direct')),
     unread AS (
         SELECT channel_id, seen FROM mine
         WHERE EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = mine.channel_id
-                      AND m.id > mine.seen AND m.author_id <> ?1)
+                      AND m.id > mine.seen AND {COUNTED})
         ORDER BY last_activity DESC, channel_id DESC LIMIT ?2)
     SELECT u.channel_id, COUNT(*),
            SUM(EXISTS (SELECT 1 FROM message_mentions mm
@@ -62,7 +74,7 @@ const CONNECTION_UNREAD_SQL: &str = "WITH mine AS (
                WHERE q.id = m.reply_to AND q.channel_id = m.channel_id AND q.author_id = ?1))
     FROM unread u
     JOIN messages m ON m.channel_id = u.channel_id AND m.id > u.seen
-    WHERE m.author_id <> ?1
+    WHERE {COUNTED}
     GROUP BY u.channel_id";
 
 /// What a row of `HEAD_COLUMNS` holds.
@@ -95,11 +107,20 @@ fn floor(value: i64) -> Result<HistoryFloor, StoreError> {
 }
 
 impl SqliteStore {
-    /// The conversation of a head row, completed for participant `user`.
-    fn complete(&self, user: UserId, head: HeadRow) -> Result<ConversationRow, StoreError> {
+    /// The conversation of a head row, completed for participant `user` at
+    /// `now`: the readings of members with whom a block stands are not shown
+    /// (F336), a direct message whose other member is banned is read only
+    /// (F332).
+    fn complete(
+        &self,
+        user: UserId,
+        head: HeadRow,
+        now: Timestamp,
+    ) -> Result<ConversationRow, StoreError> {
         let (channel, kind, name, manager, (created_at, activity_at), (floor_id, hidden, seen)) =
             head;
         let channel: ChannelId = id_from_sql(channel)?;
+        let kind = kind_from_sql(&kind)?;
         let seat = Seat {
             user,
             floor: floor(floor_id)?,
@@ -110,14 +131,26 @@ impl SqliteStore {
             },
         };
         let participants = direct::seen_from(seat.floor, self.participants(channel)?);
+        let blocks = self.blocks_among(channel)?;
+        let peer_banned = match kind {
+            ConversationKind::Direct => participants
+                .iter()
+                .filter(|participant| participant.user_id != user)
+                .map(|participant| self.is_banned(participant.user_id, now))
+                .next()
+                .transpose()?
+                .unwrap_or(false),
+            ConversationKind::Group => false,
+        };
         Ok(ConversationRow {
             channel,
-            kind: kind_from_sql(&kind)?,
+            kind,
+            state: direct::state(kind, peer_banned),
             name: decode(name.map(ConversationName::new).transpose())?,
             manager: manager.map(id_from_sql).transpose()?,
             created_at: Timestamp(created_at),
             activity_at: Timestamp(activity_at),
-            participants,
+            participants: direct::seen_by(user, &blocks, participants),
             last_message: self.last_message(channel, seat.floor)?,
             unread: self.unread_above(channel, user, floor(seen)?)?,
             seat,
@@ -181,8 +214,9 @@ impl SqliteStore {
         user: UserId,
         seen: HistoryFloor,
     ) -> Result<UnreadCount, StoreError> {
+        let sql = format!("{UNREAD_HEAD}{}", counted());
         let (total, mentions, replies): (i64, i64, i64) =
-            self.connection.prepare_cached(UNREAD_SQL)?.query_row(
+            self.connection.prepare_cached(&sql)?.query_row(
                 params![
                     id_to_sql(user)?,
                     id_to_sql(channel)?,
@@ -212,11 +246,13 @@ impl SqliteStore {
         Ok(found.is_some())
     }
 
-    /// Conversation `id` as `user` sees it; `None` if they do not take part.
+    /// Conversation `id` as `user` sees it at `now`; `None` if they do not
+    /// take part.
     pub(crate) fn conversation(
         &self,
         id: ChannelId,
         user: UserId,
+        now: Timestamp,
     ) -> Result<Option<ConversationRow>, StoreError> {
         let sql = format!("{HEAD_COLUMNS} WHERE cm.user_id = ?1 AND cm.channel_id = ?2");
         let head = self
@@ -224,54 +260,61 @@ impl SqliteStore {
             .prepare_cached(&sql)?
             .query_row(params![id_to_sql(user)?, id_to_sql(id)?], head_row)
             .optional()?;
-        head.map(|head| self.complete(user, head)).transpose()
+        head.map(|head| self.complete(user, head, now)).transpose()
     }
 
-    /// At most `limit` conversations in the list of `user`, after `before`
-    /// (from the most recent if `None`), by decreasing activity then
-    /// decreasing identifier (F323).
+    /// At most `limit` conversations in the list of `user` at `now`, after
+    /// `before` (from the most recent if `None`), by decreasing activity then
+    /// decreasing identifier (F323); the groups only if `groups` (F340).
     pub(crate) fn conversations(
         &self,
         user: UserId,
-        before: Option<ConversationCursor>,
-        limit: usize,
+        (before, limit): (Option<ConversationCursor>, usize),
+        groups: bool,
+        now: Timestamp,
     ) -> Result<Vec<ConversationRow>, StoreError> {
         let limit = decode(i64::try_from(limit))?;
         let heads: Vec<HeadRow> = match before {
             None => {
-                let sql =
-                    format!("{HEAD_COLUMNS} WHERE cm.user_id = ?1 AND cm.hidden = 0 {LIST_ORDER}");
+                let sql = format!(
+                    "{HEAD_COLUMNS} WHERE cm.user_id = ?1 AND cm.hidden = 0
+                     AND (?3 OR c.kind = 'direct') {LIST_ORDER}"
+                );
                 let mut statement = self.connection.prepare_cached(&sql)?;
-                let rows = statement.query_map(params![id_to_sql(user)?, limit], head_row)?;
+                let values = params![id_to_sql(user)?, limit, groups];
+                let rows = statement.query_map(values, head_row)?;
                 rows.collect::<rusqlite::Result<_>>()?
             }
             Some(cursor) => {
                 let sql = format!(
                     "{HEAD_COLUMNS} WHERE cm.user_id = ?1 AND cm.hidden = 0
-                     AND (c.last_activity, c.channel_id) < (?3, ?4) {LIST_ORDER}"
+                     AND (c.last_activity, c.channel_id) < (?3, ?4)
+                     AND (?5 OR c.kind = 'direct') {LIST_ORDER}"
                 );
                 let mut statement = self.connection.prepare_cached(&sql)?;
                 let after = (cursor.activity_at.0, id_to_sql(cursor.channel_id)?);
-                let values = params![id_to_sql(user)?, limit, after.0, after.1];
+                let values = params![id_to_sql(user)?, limit, after.0, after.1, groups];
                 let rows = statement.query_map(values, head_row)?;
                 rows.collect::<rusqlite::Result<_>>()?
             }
         };
         heads
             .into_iter()
-            .map(|head| self.complete(user, head))
+            .map(|head| self.complete(user, head, now))
             .collect()
     }
 
     /// Unread of the `limit` most recently active conversations in the list
-    /// of `user` that have some (F324).
+    /// of `user` that have some (F324), the groups only if `groups` (F340).
     pub(crate) fn conversation_unread(
         &self,
         user: UserId,
         limit: usize,
+        groups: bool,
     ) -> Result<Vec<UnreadCount>, StoreError> {
-        let mut statement = self.connection.prepare_cached(CONNECTION_UNREAD_SQL)?;
-        let values = params![id_to_sql(user)?, decode(i64::try_from(limit))?];
+        let sql = CONNECTION_UNREAD_SQL.replace("{COUNTED}", &counted());
+        let mut statement = self.connection.prepare_cached(&sql)?;
+        let values = params![id_to_sql(user)?, decode(i64::try_from(limit))?, groups];
         let rows = statement.query_map(values, |row| {
             Ok((
                 row.get::<_, i64>(0)?,

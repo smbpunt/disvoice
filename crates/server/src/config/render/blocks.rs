@@ -2,6 +2,7 @@
 //! shared by the rendering of a new file and the patching of an
 //! existing file.
 
+use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
     BanExpiry, CategoryId, CategoryName, ChannelKind, FeatureState, GifLibraryState,
     ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
@@ -201,6 +202,32 @@ pub(crate) fn apply_profile(table: &mut Table, features: ProfileFeatures, style:
         (word::LINKS, features.links, comments::LINKS),
         (word::TAGLINES, features.taglines, comments::TAGLINES),
     ];
+    write_switches(table, parts, style);
+}
+
+/// `[direct_messages]` section (F367).
+pub(crate) fn direct_table(features: DirectFeatures, style: Style) -> Table {
+    let mut table = Table::new();
+    header_decor(&mut table, comments::DIRECT_MESSAGES, style);
+    apply_direct(&mut table, features, style);
+    table
+}
+
+/// Writes both switches, always: `true` when enabled.
+pub(crate) fn apply_direct(table: &mut Table, features: DirectFeatures, style: Style) {
+    let parts = [
+        (word::ENABLED, features.messages, comments::DIRECT_ENABLED),
+        (word::GROUPS, features.groups, comments::DIRECT_GROUPS),
+    ];
+    write_switches(table, parts, style);
+}
+
+/// One boolean field per switch, with its comment.
+fn write_switches<const N: usize>(
+    table: &mut Table,
+    parts: [(&str, FeatureState, &str); N],
+    style: Style,
+) {
     for (key, state, comment) in parts {
         let enabled = match state {
             FeatureState::Enabled => true,

@@ -1,7 +1,10 @@
 //! Plain-language text of the parts of the server that are switched on or
-//! off: GIF library (F252), parts of the profile (F312).
+//! off: GIF library (F252), parts of the profile (F312), direct messages
+//! and groups (F367).
 
 use disvoice_protocol::{FeatureState, GifLibraryState, ProfileFeatures};
+
+use crate::server_info::DirectFeatures;
 
 /// « désactive la banque de GIF ».
 pub(super) fn gif_library_text(state: GifLibraryState) -> &'static str {
@@ -19,20 +22,47 @@ pub(super) fn profile_text(from: ProfileFeatures, to: ProfileFeatures) -> String
         ("les liens", from.links, to.links),
         ("les accroches", from.taglines, to.taglines),
     ];
+    format!("profil : {} (rien n'est effacé)", changed(&parts))
+}
+
+/// « messages privés : désactive les groupes (rien n'est effacé) », the
+/// switches that change only, conversations kept.
+pub(super) fn direct_text(from: DirectFeatures, to: DirectFeatures) -> String {
+    let parts = [
+        ("les messages privés", from.messages, to.messages),
+        ("les groupes", from.groups, to.groups),
+    ];
+    format!("messages privés : {} (rien n'est effacé)", changed(&parts))
+}
+
+/// « active X, désactive Y », the parts whose state changes.
+fn changed(parts: &[(&str, FeatureState, FeatureState)]) -> String {
     let changed: Vec<String> = parts
-        .into_iter()
+        .iter()
         .filter(|(_, before, after)| before != after)
         .map(|(name, _, after)| match after {
             FeatureState::Enabled => format!("active {name}"),
             FeatureState::Disabled => format!("désactive {name}"),
         })
         .collect();
-    format!("profil : {} (rien n'est effacé)", changed.join(", "))
+    changed.join(", ")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_switches_of_direct_messages_that_change_are_named() {
+        let to = DirectFeatures {
+            groups: FeatureState::Disabled,
+            ..DirectFeatures::default()
+        };
+        assert_eq!(
+            direct_text(DirectFeatures::default(), to),
+            "messages privés : désactive les groupes (rien n'est effacé)"
+        );
+    }
 
     #[test]
     fn only_the_parts_that_change_are_named() {

@@ -2,6 +2,7 @@
 //! list of what must be announced to the sessions. Knows only traits:
 //! the same scenarios run in memory and in SQLite.
 
+use crate::direct::DirectFeaturesWriter;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
@@ -38,6 +39,7 @@ pub(crate) trait ConfigWriter:
     + SettingsWriter
     + LimitsWriter
     + ProfileFeaturesWriter
+    + DirectFeaturesWriter
 {
 }
 
@@ -50,6 +52,7 @@ impl<S> ConfigWriter for S where
         + SettingsWriter
         + LimitsWriter
         + ProfileFeaturesWriter
+        + DirectFeaturesWriter
 {
 }
 
@@ -81,10 +84,14 @@ pub(crate) struct Effects {
     pub(crate) gif_library: Option<disvoice_protocol::GifLibraryState>,
     /// New parts of the profile enabled (F312).
     pub(crate) profile_features: Option<disvoice_protocol::ProfileFeatures>,
+    /// Direct messages and groups newly enabled or disabled (F367).
+    pub(crate) direct_features: Option<crate::server_info::DirectFeatures>,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
     pub(crate) bans: Vec<BanEntry>,
+    /// Bans lifted.
+    pub(crate) unbans: Vec<PublicKey>,
 }
 
 /// Failure of an application; the caller's transaction is cancelled.
@@ -165,6 +172,10 @@ fn execute<S: ConfigWriter>(
             store.set_profile_features(*to)?;
             effects.profile_features = Some(*to);
         }
+        Change::SetDirectFeatures { to, .. } => {
+            store.set_direct_features(*to)?;
+            effects.direct_features = Some(*to);
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -221,6 +232,7 @@ fn execute_setting<S: ConfigWriter>(
             effects.gif_library = Some(*to);
         }
         Change::SetProfileFeatures { .. }
+        | Change::SetDirectFeatures { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
@@ -266,6 +278,7 @@ fn execute_access<S: ConfigWriter>(
         }
         Change::Unban(key) => {
             store.remove_ban(key)?;
+            effects.unbans.push(*key);
         }
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
@@ -274,6 +287,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
+        | Change::SetDirectFeatures { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

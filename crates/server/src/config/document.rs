@@ -11,6 +11,7 @@ use disvoice_protocol::{
 };
 
 use super::{MaxUsers, NetworkConfig};
+use crate::server_info::DirectFeatures;
 
 /// Only version of the file format accepted by the engine.
 pub(crate) const SUPPORTED_VERSION: i64 = 2;
@@ -32,6 +33,9 @@ pub(crate) struct ServerSettings {
     pub(crate) gif_library: GifLibraryState,
     /// Parts of the profile enabled, section `[profile]` (F312).
     pub(crate) profile: ProfileFeatures,
+    /// Direct messages and groups enabled, section `[direct_messages]`
+    /// (F367).
+    pub(crate) direct: DirectFeatures,
 }
 
 /// Ban of a public key.

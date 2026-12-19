@@ -3,19 +3,21 @@
 //! connection.
 
 use disvoice_protocol::{
-    CONVERSATION_PAGE_SIZE, ChannelId, Conversation, ConversationCursor, ConversationList,
-    DirectEvent, ErrorCode, HistoryState, MAX_PAGE_BYTES, MAX_UNREAD_CONVERSATIONS, RequestId,
-    ServerMessage, UnreadCount, UserId,
+    CONVERSATION_PAGE_SIZE, ChannelId, Conversation, ConversationCursor, ConversationKind,
+    ConversationList, DirectEvent, ErrorCode, HistoryState, MAX_PAGE_BYTES,
+    MAX_UNREAD_CONVERSATIONS, RequestId, ServerMessage, UnreadCount, UserId,
 };
 
-use super::{run, send_to, view};
+use super::{features, run, send_to, view};
 use crate::chat::{Keep, fit, split_page};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
+use crate::rights::direct;
 
 /// `fetch_conversations`: the 50 conversations of the list of the
 /// requester after `before`, by decreasing activity, bounded by
-/// `MAX_PAGE_BYTES`; `more` if some remain (F323).
+/// `MAX_PAGE_BYTES`; `more` if some remain (F323). Direct messages
+/// disabled: an empty page; groups disabled: no group (F340).
 pub(super) async fn fetch(
     context: &Context,
     caller: Caller,
@@ -23,8 +25,15 @@ pub(super) async fn fetch(
     before: Option<ConversationCursor>,
 ) -> Result<(), ErrorCode> {
     let user = caller.user_id;
+    let now = context.clock.now();
     let rows = run(context, move |db| {
-        Ok(db.conversations(user, before, CONVERSATION_PAGE_SIZE + 1)?)
+        let features = features(db)?;
+        if direct::enabled(features, ConversationKind::Direct).is_err() {
+            return Ok(Vec::new());
+        }
+        let groups = direct::enabled(features, ConversationKind::Group).is_ok();
+        let page = (before, CONVERSATION_PAGE_SIZE + 1);
+        Ok(db.conversations(user, page, groups, now)?)
     })
     .await?;
     let (rows, state) = split_page(rows, CONVERSATION_PAGE_SIZE);
@@ -83,7 +92,8 @@ pub(crate) async fn announce_opened(
     user: UserId,
     channel: ChannelId,
 ) -> Result<(), ErrorCode> {
-    let row = run(context, move |db| Ok(db.conversation(channel, user)?)).await?;
+    let now = context.clock.now();
+    let row = run(context, move |db| Ok(db.conversation(channel, user, now)?)).await?;
     let Some(row) = row else {
         return Ok(());
     };
@@ -97,13 +107,20 @@ pub(crate) async fn announce_opened(
 }
 
 /// Unread of the 100 most recently active conversations of the list of
-/// `user` that have some, for `welcome` and `view_refreshed` (F324).
+/// `user` that have some, for `welcome` and `view_refreshed` (F324): none
+/// while direct messages are disabled, and no group while groups are
+/// (F340).
 pub(crate) async fn unread_for(
     context: &Context,
     user: UserId,
 ) -> Result<Vec<UnreadCount>, ErrorCode> {
     run(context, move |db| {
-        Ok(db.conversation_unread(user, MAX_UNREAD_CONVERSATIONS)?)
+        let features = features(db)?;
+        if direct::enabled(features, ConversationKind::Direct).is_err() {
+            return Ok(Vec::new());
+        }
+        let groups = direct::enabled(features, ConversationKind::Group).is_ok();
+        Ok(db.conversation_unread(user, MAX_UNREAD_CONVERSATIONS, groups)?)
     })
     .await
 }

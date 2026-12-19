@@ -20,6 +20,7 @@ use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
 use crate::gifs::GifIntake;
 use crate::gifs::LibraryRefusal;
 use crate::provisioning::Atomic;
+use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{
     self, Action, ChannelPolicy, Denied, HistoryFloor, Place, Viewer, authorize, authorize_in,
     authorize_on_message,
@@ -160,18 +161,24 @@ pub(crate) enum ChatError {
     /// The change would leave a message without text nor file (F238).
     #[error("message without text nor file")]
     InvalidState,
+    /// Refused by the conversation: blocked, read only, refused or
+    /// disabled (F332, F336, F339, F340).
+    #[error("refused by the conversation: {0:?}")]
+    Direct(DirectRefusal),
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
 }
 
-/// Who makes the request.
+/// Who makes the request, and when.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Requester {
     /// User.
     pub(crate) user_id: UserId,
     /// Current role and history floor.
     pub(crate) viewer: Viewer,
+    /// Instant of the request: a ban is read at it (F332).
+    pub(crate) now: Timestamp,
 }
 
 /// Mentions of `body`, message `id` of place `channel` set by `policy`,
@@ -246,18 +253,7 @@ where
         + GifIntake
         + Atomic,
 {
-    let requester = Requester {
-        user_id: draft.author_id,
-        viewer,
-    };
-    let policy = require_policy(store, draft.author_id, draft.channel_id)?;
-    authorize(
-        viewer.role,
-        rights::chat_action(viewer, draft.channel_id, policy),
-    )?;
-    if let Some(target) = draft.reply_to {
-        require_target(store, requester, draft.channel_id, target)?;
-    }
+    let policy = require_post(store, viewer, draft)?;
     let author = (draft.author_id, viewer.role);
     let place = (draft.channel_id, policy);
     store.atomically(|store| {
@@ -269,11 +265,38 @@ where
         store.set_mentions(id, &mentions)?;
         let revealed = match policy.place {
             Place::Layout => Vec::new(),
-            Place::Conversation(_) => store.record_message(draft.channel_id, draft.created_at)?,
+            Place::Conversation(_) => {
+                let post = (draft.created_at, draft.author_id);
+                store.record_message(draft.channel_id, post)?
+            }
         };
         let message = require_message(store, id)?;
         Ok(Posted { message, revealed })
     })
+}
+
+/// Policy of the place of `draft` once its author, seen as `viewer`, may
+/// post there, and the message it replies to is readable.
+fn require_post<S: ChannelLookup + MessageReader>(
+    store: &S,
+    viewer: Viewer,
+    draft: &MessageDraft,
+) -> Result<ChannelPolicy, ChatError> {
+    let requester = Requester {
+        user_id: draft.author_id,
+        viewer,
+        now: draft.created_at,
+    };
+    let post = Use::Post(viewer.role);
+    let policy = require_policy(store, requester, draft.channel_id, post)?;
+    authorize(
+        viewer.role,
+        rights::chat_action(viewer, draft.channel_id, policy),
+    )?;
+    if let Some(target) = draft.reply_to {
+        require_target(store, requester, draft.channel_id, target)?;
+    }
+    Ok(policy)
 }
 
 /// Edits the text of a message of `requester` and removes files from it
@@ -289,7 +312,7 @@ pub(crate) fn edit<S>(
 where
     S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + AttachmentWriter + Atomic,
 {
-    let (message, policy) = require_readable(store, requester, id)?;
+    let (message, policy) = require_readable(store, requester, id, Use::Write)?;
     let caller = (requester.viewer.role, requester.user_id);
     authorize_on_message(caller, policy, message.author_id, Action::EditMessage)?;
     let author = (requester.user_id, requester.viewer.role);
@@ -316,7 +339,7 @@ pub(crate) fn delete<S>(
 where
     S: ChannelLookup + MessageReader + MessageWriter,
 {
-    let (message, policy) = require_readable(store, requester, id)?;
+    let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
     let caller = (requester.viewer.role, requester.user_id);
     authorize_on_message(caller, policy, message.author_id, Action::DeleteMessage)?;
     store.delete_message(id)?;
@@ -349,10 +372,10 @@ pub(crate) fn mark_read<S>(
 where
     S: ChannelLookup + MessageReader + ReadStateStore,
 {
-    let policy = require_policy(store, requester.user_id, channel)?;
+    let policy = require_policy(store, requester, channel, Use::Read)?;
     let viewer = requester.viewer;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
-    let (found, _) = require_readable(store, requester, message)?;
+    let (found, _) = require_readable(store, requester, message, Use::Read)?;
     if found.channel_id != channel {
         return Err(ChatError::NotFound);
     }

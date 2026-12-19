@@ -39,9 +39,10 @@ pub(crate) async fn download(
     cut: Arc<Notify>,
 ) -> Result<Response<Body>, std::io::Error> {
     let reader = (grant.session.key.user, grant.session.viewer);
+    let now = context.clock.now();
     let found = context
         .database
-        .call(move |store| readable_file(store, reader, id, part))
+        .call(move |store| readable_file(store, reader, (id, part), now))
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;

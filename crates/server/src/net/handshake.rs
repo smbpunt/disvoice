@@ -4,9 +4,9 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    AvatarId, BlockedIds, Challenge, ClientMessage, DirectPolicy, ErrorCode, FileToken, Nickname,
-    OnlineUser, PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature,
-    Status, Welcome,
+    AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
+    PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status,
+    Welcome,
 };
 use tokio::sync::mpsc;
 
@@ -221,8 +221,9 @@ async fn welcome(
 ) -> Result<(), ErrorCode> {
     let viewer = Viewer::new(user.role, user.history_floor);
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
-    let server = match server {
-        Ok(server) => server,
+    let direct = crate::direct::welcome_parts(context, user.user_id).await;
+    let (server, (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
+        Ok(read) => read,
         Err(error) => {
             // Registry stopped: the session is no longer there anyway.
             let _ = context.hub.leave(user.user_id, ticket.serial).await;
@@ -235,9 +236,8 @@ async fn welcome(
         role: user.role,
         server,
         file_token,
-        // Provisional (T119): read from the database by T124.
-        direct_policy: DirectPolicy::default(),
-        blocked: BlockedIds::default(),
+        direct_policy,
+        blocked,
     });
     if send(ws, &welcome).await.is_err() {
         let _ = context.hub.leave(user.user_id, ticket.serial).await;

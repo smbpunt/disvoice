@@ -22,6 +22,7 @@ fn as_member(user: &UserRecord) -> Requester {
     Requester {
         user_id: user.id,
         viewer: viewer(Role::Member, user.history_floor),
+        now: Timestamp(0),
     }
 }
 
@@ -79,6 +80,7 @@ fn old_messages_do_not_exist_for_the_newcomer<S: Setup>(mut store: S) {
     let carol_admin = Requester {
         user_id: carol.id,
         viewer: viewer(Role::Admin, carol.history_floor),
+        now: Timestamp(0),
     };
     let edit_error = edit(
         &mut store,

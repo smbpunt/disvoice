@@ -1,0 +1,287 @@
+//! Tests of who may write to whom: each couple (blocked, blocker, refusal,
+//! admin, banned, disabled) for opening and for writing.
+
+use disvoice_protocol::{ConversationKind, ConversationState, Participant, Role, UserId};
+
+use super::*;
+
+fn user(id: u64) -> UserId {
+    UserId::new(id).unwrap()
+}
+
+const NOBODY: Peer = Peer {
+    banned: false,
+    blocked: false,
+    refuses: false,
+};
+
+fn direct(peer: Peer, written: bool) -> Standing {
+    Standing {
+        kind: ConversationKind::Direct,
+        features: DirectFeatures::default(),
+        peer: Some(peer),
+        written,
+    }
+}
+
+const ALL_WRITES: [Use; 3] = [Use::Write, Use::Post(Role::Member), Use::Post(Role::Admin)];
+
+/// F336: a block, either way, refuses writing with the same code as a
+/// refusal; reading and taking back stay allowed.
+#[test]
+fn a_block_either_way_refuses_writing_only() {
+    let blocked = direct(
+        Peer {
+            blocked: true,
+            ..NOBODY
+        },
+        true,
+    );
+    for what in ALL_WRITES {
+        assert_eq!(admit(blocked, what), Err(DirectRefusal::Unavailable));
+    }
+    assert_eq!(admit(blocked, Use::Read), Ok(()));
+    assert_eq!(admit(blocked, Use::Withdraw), Ok(()));
+    assert_eq!(
+        ErrorCode::from(DirectRefusal::Unavailable),
+        ErrorCode::DirectUnavailable
+    );
+}
+
+/// F339: the refusal closes the first message of a direct message never
+/// written to, but not to an admin, and not once a message was sent there.
+#[test]
+fn a_refusal_closes_the_first_message_but_not_to_an_admin() {
+    let refuses = Peer {
+        refuses: true,
+        ..NOBODY
+    };
+    let fresh = direct(refuses, false);
+    assert_eq!(
+        admit(fresh, Use::Post(Role::Member)),
+        Err(DirectRefusal::Unavailable)
+    );
+    assert_eq!(admit(fresh, Use::Post(Role::Admin)), Ok(()));
+    let open = direct(refuses, true);
+    assert_eq!(admit(open, Use::Post(Role::Member)), Ok(()));
+    assert_eq!(admit(open, Use::Write), Ok(()));
+}
+
+/// F332: the other member banned makes the direct message read only,
+/// admin or not, before any block.
+#[test]
+fn a_banned_peer_makes_the_direct_message_read_only() {
+    let banned = direct(
+        Peer {
+            banned: true,
+            blocked: true,
+            refuses: true,
+        },
+        true,
+    );
+    for what in ALL_WRITES {
+        assert_eq!(admit(banned, what), Err(DirectRefusal::ReadOnly));
+    }
+    assert_eq!(admit(banned, Use::Withdraw), Ok(()));
+    assert_eq!(
+        state(ConversationKind::Direct, true),
+        ConversationState::ReadOnly
+    );
+    assert_eq!(
+        state(ConversationKind::Direct, false),
+        ConversationState::Open
+    );
+    assert_eq!(
+        state(ConversationKind::Group, true),
+        ConversationState::Open
+    );
+}
+
+/// F340: disabled direct messages refuse everything, reading and taking
+/// back included; disabled groups refuse the groups only.
+#[test]
+fn disabled_features_refuse_everything_of_their_kind() {
+    let off = DirectFeatures {
+        messages: FeatureState::Disabled,
+        groups: FeatureState::Enabled,
+    };
+    let no_groups = DirectFeatures {
+        messages: FeatureState::Enabled,
+        groups: FeatureState::Disabled,
+    };
+    for kind in [ConversationKind::Direct, ConversationKind::Group] {
+        let standing = Standing {
+            kind,
+            features: off,
+            peer: None,
+            written: true,
+        };
+        for what in [Use::Read, Use::Withdraw, Use::Write, Use::Post(Role::Admin)] {
+            assert_eq!(admit(standing, what), Err(DirectRefusal::MessagesDisabled));
+        }
+    }
+    let group = Standing {
+        kind: ConversationKind::Group,
+        features: no_groups,
+        peer: None,
+        written: true,
+    };
+    assert_eq!(admit(group, Use::Read), Err(DirectRefusal::GroupsDisabled));
+    assert_eq!(enabled(no_groups, ConversationKind::Direct), Ok(()));
+}
+
+/// F337: in a group, a block or a ban changes nothing for the others.
+#[test]
+fn a_group_lets_everyone_write() {
+    let group = Standing {
+        kind: ConversationKind::Group,
+        features: DirectFeatures::default(),
+        peer: None,
+        written: false,
+    };
+    for what in ALL_WRITES {
+        assert_eq!(admit(group, what), Ok(()));
+    }
+}
+
+/// F332, F336, F337, F339: opening a new conversation, or adding to a
+/// group, for each couple.
+#[test]
+fn reaching_a_member_for_each_couple() {
+    let free = Target {
+        banned: false,
+        blocks_requester: false,
+        refuses: false,
+    };
+    let cases = [
+        (free, Role::Member, Ok(())),
+        (
+            Target {
+                banned: true,
+                ..free
+            },
+            Role::Admin,
+            Err(DirectRefusal::Unavailable),
+        ),
+        (
+            Target {
+                blocks_requester: true,
+                ..free
+            },
+            Role::Admin,
+            Err(DirectRefusal::Unavailable),
+        ),
+        (
+            Target {
+                refuses: true,
+                ..free
+            },
+            Role::Member,
+            Err(DirectRefusal::Unavailable),
+        ),
+        (
+            Target {
+                refuses: true,
+                ..free
+            },
+            Role::Admin,
+            Ok(()),
+        ),
+    ];
+    for (target, role, expected) in cases {
+        assert_eq!(
+            can_reach(target, false, role),
+            expected,
+            "{target:?} {role:?}"
+        );
+        assert_eq!(can_reach(target, true, role), Ok(()), "written: {target:?}");
+    }
+}
+
+/// F378: the profile says banned, refused or available; a block never
+/// shows there; a conversation written to stays available.
+#[test]
+fn availability_never_shows_a_block() {
+    let free = Target {
+        banned: false,
+        blocks_requester: false,
+        refuses: false,
+    };
+    let blocks = Target {
+        blocks_requester: true,
+        ..free
+    };
+    assert_eq!(
+        availability(blocks, false, Role::Member),
+        DirectAvailability::Available
+    );
+    let banned = Target {
+        banned: true,
+        ..free
+    };
+    assert_eq!(
+        availability(banned, true, Role::Admin),
+        DirectAvailability::Banned
+    );
+    let refuses = Target {
+        refuses: true,
+        ..free
+    };
+    assert_eq!(
+        availability(refuses, false, Role::Member),
+        DirectAvailability::Refused
+    );
+    assert_eq!(
+        availability(refuses, true, Role::Member),
+        DirectAvailability::Available
+    );
+    assert_eq!(
+        availability(refuses, false, Role::Admin),
+        DirectAvailability::Available
+    );
+}
+
+/// F335: never oneself, an admin may be blocked, 100 at most.
+#[test]
+fn blocks_are_bounded() {
+    assert_eq!(can_block(user(1), user(1)), Err(BlockRefusal::Oneself));
+    assert_eq!(can_block(user(1), user(2)), Ok(()));
+    assert_eq!(within_block_limit(MAX_BLOCKED - 1), Ok(()));
+    assert_eq!(within_block_limit(MAX_BLOCKED), Err(BlockRefusal::Limit));
+    assert_eq!(
+        ErrorCode::from(BlockRefusal::Oneself),
+        ErrorCode::InvalidState
+    );
+    assert_eq!(
+        ErrorCode::from(BlockRefusal::Limit),
+        ErrorCode::BlockLimitReached
+    );
+}
+
+/// F321: neither oneself nor a banned member.
+#[test]
+fn a_search_finds_neither_oneself_nor_the_banned() {
+    assert!(can_find(user(1), user(2), false));
+    assert!(!can_find(user(1), user(1), false));
+    assert!(!can_find(user(1), user(2), true));
+}
+
+/// F336: the "typing" and readings stop both ways between a blocker and
+/// the blocked, not with the others.
+#[test]
+fn activity_and_readings_stop_between_blocked_members() {
+    let blocks = Blocks::new(vec![(user(1), user(2))]);
+    assert!(!shares_activity(&blocks, user(1), user(2)));
+    assert!(!shares_activity(&blocks, user(2), user(1)));
+    assert!(shares_activity(&blocks, user(2), user(3)));
+    let seen = |id| Participant {
+        user_id: user(id),
+        nickname: disvoice_protocol::Nickname::new("anna").unwrap(),
+        avatar: None,
+        joined_at: disvoice_protocol::Timestamp(0),
+        seen: Some(disvoice_protocol::MessageId::new(5).unwrap()),
+    };
+    let participants = seen_by(user(1), &blocks, vec![seen(2), seen(3)]);
+    assert_eq!(participants[0].seen, None);
+    assert!(participants[1].seen.is_some());
+}

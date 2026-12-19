@@ -4,23 +4,27 @@
 //! registry decides whether a session is shown to the others: an invisible
 //! member out of voice publishes neither.
 
-use disvoice_protocol::{ChannelId, DirectEvent, ErrorCode, MessageId, ServerMessage, UserId};
+use disvoice_protocol::{
+    ChannelId, ConversationKind, DirectEvent, ErrorCode, ServerMessage, UserId,
+};
 
 use super::rules::others;
 use super::store::DirectError;
-use super::{participant, run};
+use super::{features, participant, run};
 use crate::chat::ChannelLookup;
 use crate::hub::Delivery;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::direct::Seat;
+use crate::rights::direct::{self, Use};
 
 /// `typing`: ignored at once (`ack`), before anything is read, when the
 /// requester is hidden from the others or typed there less than 3 s before
-/// (the same for any identifier); otherwise a
-/// conversation the requester takes part in, anything else (channel
-/// included) answered like an unknown identifier (F74, F330); relayed to
-/// the other participants who show it, connected (F327).
+/// (the same for any identifier); otherwise a conversation the requester
+/// takes part in, anything else (channel included) answered like an
+/// unknown identifier (F74, F330); refused while the server switches it
+/// off (F340); where they may not write (blocked, read only), an `ack` and
+/// nothing relayed; otherwise relayed to the other participants who show
+/// it, connected, but not to one with whom a block stands (F327, F336).
 pub(super) async fn typing(
     context: &Context,
     caller: Caller,
@@ -36,16 +40,30 @@ pub(super) async fn typing(
     {
         return Ok(());
     }
-    let seats = run(context, move |db| {
+    let readers = run(context, move |db| {
         participant(db, channel, user)?;
-        Ok(db.seats(channel)?)
+        let standing = db.conversation_standing(channel, user, at)?;
+        let Some(standing) = standing else {
+            return Err(DirectError::NotFound);
+        };
+        direct::enabled(standing.features, standing.kind)?;
+        // Blocked or read only: nothing relayed, and nothing said either.
+        if direct::admit(standing, Use::Write).is_err() {
+            return Ok(Vec::new());
+        }
+        let blocks = db.blocks_among(channel)?;
+        let mut readers = others(&db.seats(channel)?, user, None);
+        readers.retain(|reader| direct::shares_activity(&blocks, user, reader.user));
+        Ok(readers)
     })
     .await?;
+    if readers.is_empty() {
+        return Ok(());
+    }
     let event = ServerMessage::Direct(DirectEvent::Typing {
         channel_id: channel,
         user_id: user,
     });
-    let readers = others(&seats, user, None);
     context
         .hub
         .deliver(readers, Delivery::Event(event))
@@ -55,9 +73,11 @@ pub(super) async fn typing(
 
 /// Publishes the readings of `user` that moved since the last published,
 /// in conversation `only` or in all of theirs (`None`): `read_receipt` to
-/// the other participants who show the conversation and read the message
-/// (F328). Nothing while `user` is hidden from the others; their readings
-/// wait for their return (F286 extended).
+/// the other participants who show the conversation and read the message,
+/// but not to one with whom a block stands (F328, F336), and not in a
+/// conversation the server switched off (F340). Nothing while `user` is
+/// hidden from the others; their readings wait for their return (F286
+/// extended).
 pub(crate) async fn publish_reads(
     context: &Context,
     user: UserId,
@@ -68,20 +88,28 @@ pub(crate) async fn publish_reads(
         return Ok(());
     }
     let published = run(context, move |db| {
-        let reads = db.publish_reads(user, only)?;
-        reads
-            .into_iter()
-            .map(|(channel, message)| Ok((channel, message, db.seats(channel)?)))
-            .collect::<Result<Vec<(ChannelId, MessageId, Vec<Seat>)>, DirectError>>()
+        let features = features(db)?;
+        let mut published = Vec::new();
+        // Switched off: nothing is published, nor marked as published.
+        if direct::enabled(features, ConversationKind::Direct).is_err() {
+            return Ok(published);
+        }
+        let groups = direct::enabled(features, ConversationKind::Group).is_ok();
+        for (channel, message) in db.publish_reads(user, only, groups)? {
+            let blocks = db.blocks_among(channel)?;
+            published.push((channel, message, db.seats(channel)?, blocks));
+        }
+        Ok::<_, DirectError>(published)
     })
     .await?;
-    for (channel, message, seats) in published {
+    for (channel, message, seats, blocks) in published {
         let event = ServerMessage::Direct(DirectEvent::ReadReceipt {
             channel_id: channel,
             user_id: user,
             message_id: message,
         });
-        let readers = others(&seats, user, Some(message));
+        let mut readers = others(&seats, user, Some(message));
+        readers.retain(|reader| direct::shares_activity(&blocks, user, reader.user));
         let delivery = Delivery::Event(event);
         context
             .hub

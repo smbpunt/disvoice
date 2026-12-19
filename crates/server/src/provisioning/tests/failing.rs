@@ -141,6 +141,18 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
     }
 }
 
+impl<S: crate::direct::DirectFeaturesWriter> crate::direct::DirectFeaturesWriter
+    for Failing<'_, S>
+{
+    fn set_direct_features(
+        &mut self,
+        features: crate::server_info::DirectFeatures,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_direct_features(features)
+    }
+}
+
 impl<S: crate::profile::ProfileFeaturesWriter> crate::profile::ProfileFeaturesWriter
     for Failing<'_, S>
 {

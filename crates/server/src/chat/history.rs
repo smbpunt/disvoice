@@ -16,6 +16,7 @@ use super::place::{ChannelLookup, require_policy, require_readable};
 use super::reactions::{ReactionReader, summary};
 use super::rules::page;
 use super::store::{ChatError, MessageReader, Requester};
+use crate::rights::direct::Use;
 use crate::rights::{self, HistoryFloor, authorize};
 
 /// Messages taken before the message targeted by `around`.
@@ -64,7 +65,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader,
 {
     let viewer = requester.viewer;
-    let policy = require_policy(store, requester.user_id, channel)?;
+    let policy = require_policy(store, requester, channel, Use::Read)?;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let source = Source {
         channel,
@@ -75,7 +76,7 @@ where
         HistoryAnchor::Before { message_id } => before(store, source, Some(message_id))?,
         HistoryAnchor::After { message_id } => after(store, source, message_id)?,
         HistoryAnchor::Around { message_id } => {
-            let (target, _) = require_readable(store, requester, message_id)?;
+            let (target, _) = require_readable(store, requester, message_id, Use::Read)?;
             if target.channel_id != channel {
                 return Err(ChatError::NotFound);
             }

@@ -28,7 +28,9 @@ fn say(store: &mut SqliteStore, channel: ChannelId, author: UserId, at: i64) -> 
         reply_to: None,
     };
     let id = store.insert_message(&draft).unwrap();
-    store.record_message(channel, Timestamp(at)).unwrap();
+    store
+        .record_message(channel, (Timestamp(at), author))
+        .unwrap();
     id
 }
 
@@ -80,7 +82,9 @@ fn the_list_follows_the_activity() {
         .open_direct(Pair::of(alice, carol).unwrap(), alice, Timestamp(2))
         .unwrap();
     let order = |store: &SqliteStore| -> Vec<ChannelId> {
-        let rows = store.conversations(alice, None, 10).unwrap();
+        let rows = store
+            .conversations(alice, (None, 10), true, Timestamp(0))
+            .unwrap();
         rows.into_iter().map(|row| row.channel).collect()
     };
     assert_eq!(order(&store), [with_carol, with_bob]);
@@ -88,7 +92,12 @@ fn the_list_follows_the_activity() {
     assert_eq!(order(&store), [with_bob, with_carol]);
     store.hide(with_bob, alice).unwrap();
     assert_eq!(order(&store), [with_carol]);
-    assert!(store.conversations(carol, None, 10).unwrap().is_empty());
+    assert!(
+        store
+            .conversations(carol, (None, 10), true, Timestamp(0))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// F324: unread of a conversation counted for its participants only, never
@@ -104,16 +113,32 @@ fn the_unread_of_a_conversation_stay_apart() {
     say(&mut store, place, alice, 3);
     let floor = HistoryFloor::default();
     assert!(store.unread_counts(bob, floor).unwrap().is_empty());
-    let unread = store.conversation_unread(bob, 100).unwrap();
+    let unread = store.conversation_unread(bob, 100, true).unwrap();
     assert_eq!(unread.len(), 1);
     assert_eq!((unread[0].channel_id, unread[0].count), (place, 2));
-    assert!(store.conversation_unread(alice, 100).unwrap().is_empty());
+    assert!(
+        store
+            .conversation_unread(alice, 100, true)
+            .unwrap()
+            .is_empty()
+    );
     store.set_last_read(bob, place, first).unwrap();
-    assert_eq!(store.conversation_unread(bob, 100).unwrap()[0].count, 1);
-    let row = store.conversation(place, bob).unwrap().unwrap();
+    assert_eq!(
+        store.conversation_unread(bob, 100, true).unwrap()[0].count,
+        1
+    );
+    let row = store
+        .conversation(place, bob, Timestamp(0))
+        .unwrap()
+        .unwrap();
     assert_eq!(row.unread.count, 1);
     store.hide(place, bob).unwrap();
-    assert!(store.conversation_unread(bob, 100).unwrap().is_empty());
+    assert!(
+        store
+            .conversation_unread(bob, 100, true)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// F330: the number of messages of a member, and those of each place the
@@ -173,13 +198,16 @@ fn a_reading_is_published_when_it_moves() {
         .insert_group(alice, &[bob], None, Timestamp(1))
         .unwrap();
     let first = say(&mut store, place, alice, 2);
-    assert!(store.publish_reads(bob, None).unwrap().is_empty());
+    assert!(store.publish_reads(bob, None, true).unwrap().is_empty());
     store.set_last_read(bob, place, first).unwrap();
     assert_eq!(
-        store.publish_reads(bob, Some(place)).unwrap(),
+        store.publish_reads(bob, Some(place), true).unwrap(),
         [(place, first)]
     );
-    assert!(store.publish_reads(bob, None).unwrap().is_empty(), "once");
+    assert!(
+        store.publish_reads(bob, None, true).unwrap().is_empty(),
+        "once"
+    );
     let seen: Vec<Option<MessageId>> = store
         .participants(place)
         .unwrap()

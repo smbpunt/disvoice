@@ -1,7 +1,10 @@
 //! Rights in a conversation (F315, F316, F322, F326, F330): only its
 //! participants read and write there, each from their floor; the role gives
 //! nothing more, admins included; nobody opens a direct message with
-//! themselves.
+//! themselves. Who may write to whom (blocking, refusal, ban, switches of
+//! the server, F332, F334 to F340) is decided in `access`.
+
+mod access;
 
 use disvoice_protocol::{
     ChannelAudience, ChatMessage, ConversationKind, HistoryMode, MessageId, Participant, Role,
@@ -9,6 +12,11 @@ use disvoice_protocol::{
 };
 
 use super::{Action, ChannelPolicy, HistoryFloor, Ownership, Place, Viewer};
+
+pub(crate) use access::{
+    BlockRefusal, Blocks, DirectRefusal, Peer, Standing, Target, Use, admit, availability,
+    can_block, can_find, can_reach, enabled, seen_by, shares_activity, state, within_block_limit,
+};
 
 /// Is the conversation in the list of a participant (F322, F325)?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,146 +208,4 @@ pub(crate) fn can_create_group(creator: UserId, invitees: &[UserId]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_protocol::{ErrorCode, FilePolicy};
-
-    use super::*;
-    use crate::rights::{Denied, authorize_in};
-
-    fn user(id: u64) -> UserId {
-        UserId::new(id).unwrap()
-    }
-
-    fn id(value: u64) -> MessageId {
-        MessageId::new(value).unwrap()
-    }
-
-    fn seat(user_id: u64, floor: u64, listing: Listing) -> Seat {
-        Seat {
-            user: user(user_id),
-            floor: HistoryFloor::new(floor),
-            listing,
-        }
-    }
-
-    /// F330: a participant reaches the conversation from their floor; a
-    /// non-participant, admin or not, does not reach it at all.
-    #[test]
-    fn only_participants_reach_a_conversation() {
-        let policy = policy(Some(seat(1, 4, Listing::Hidden))).unwrap();
-        assert_eq!(policy.place, Place::Conversation(HistoryFloor::new(4)));
-        for role in [Role::Member, Role::Admin] {
-            let viewer = crate::rights::Viewer::new(role, HistoryFloor::new(0));
-            assert!(!crate::rights::can_read_message(viewer, policy, id(4)));
-            assert!(crate::rights::can_read_message(viewer, policy, id(5)));
-        }
-        assert_eq!(super::policy(None), None);
-        // The global floor of the user does not count: a direct message is
-        // read from its own floor.
-        let late = crate::rights::Viewer::new(Role::Member, HistoryFloor::new(100));
-        let direct = super::policy(Some(seat(1, 0, Listing::Shown))).unwrap();
-        assert!(crate::rights::can_read_message(late, direct, id(1)));
-    }
-
-    /// F316, F326: an admin participant has no more right than a member;
-    /// every participant pins and sends files.
-    #[test]
-    fn the_role_gives_nothing_in_a_conversation() {
-        let policy = policy(Some(seat(1, 0, Listing::Shown))).unwrap();
-        for role in [Role::Member, Role::Admin] {
-            let refused = |action| {
-                matches!(authorize_in(role, policy, action),
-                    Err(denied @ Denied { .. }) if ErrorCode::from(denied) == ErrorCode::Forbidden)
-            };
-            assert!(refused(Action::DeleteMessage(Ownership::Others)));
-            assert!(refused(Action::EditMessage(Ownership::Others)));
-            assert!(refused(Action::ClearReaction));
-            assert!(refused(Action::MentionEveryone));
-            assert!(authorize_in(role, policy, Action::DeleteMessage(Ownership::Own)).is_ok());
-            assert!(authorize_in(role, policy, Action::Pin).is_ok());
-            let files = Action::SendFiles(FilePolicy::Nobody);
-            assert!(authorize_in(role, policy, files).is_ok());
-            assert!(authorize_in(role, policy, Action::Chat(policy)).is_ok());
-        }
-        // In a channel, the role still decides.
-        let channel = ChannelPolicy::default();
-        assert!(authorize_in(Role::Admin, channel, Action::Pin).is_ok());
-        assert!(authorize_in(Role::Member, channel, Action::Pin).is_err());
-    }
-
-    /// F322, F325: hidden participants receive nothing; a participant
-    /// receives only what is above their floor (F320).
-    #[test]
-    fn hidden_participants_and_old_messages_reach_nobody() {
-        assert!(receives(seat(1, 0, Listing::Shown), None));
-        assert!(receives(seat(1, 3, Listing::Shown), Some(id(4))));
-        assert!(!receives(seat(1, 3, Listing::Shown), Some(id(3))));
-        assert!(!receives(seat(1, 0, Listing::Hidden), Some(id(4))));
-        assert!(!receives(seat(1, 0, Listing::Hidden), None));
-        let seats = [seat(1, 0, Listing::Hidden), seat(2, 5, Listing::Shown)];
-        assert!(can_read(&seats, user(1), id(1)));
-        assert!(!can_read(&seats, user(2), id(5)));
-        assert!(can_read(&seats, user(2), id(6)));
-        assert!(!can_read(&seats, user(3), id(6)));
-    }
-
-    /// F315: nobody writes to themselves.
-    #[test]
-    fn nobody_opens_a_direct_message_with_themselves() {
-        assert!(can_open_direct(user(1), user(2)));
-        assert!(!can_open_direct(user(1), user(1)));
-        assert!(can_create_group(user(1), &[user(2), user(3)]));
-        assert!(!can_create_group(user(1), &[user(2), user(1)]));
-    }
-
-    /// F318, F319: only the manager adds, removes and renames; everyone
-    /// leaves a group; a direct message is neither managed nor left.
-    #[test]
-    fn only_the_manager_manages_a_group() {
-        let group = (ConversationKind::Group, Some(user(1)));
-        let actions = [
-            GroupAction::Add,
-            GroupAction::Remove(user(2)),
-            GroupAction::Rename,
-        ];
-        for action in actions {
-            assert_eq!(authorize_group(user(1), group, action), Ok(()));
-            let refused = authorize_group(user(2), group, action);
-            assert_eq!(refused, Err(GroupRefusal::Forbidden), "{action:?}");
-        }
-        for caller in [user(1), user(2)] {
-            assert_eq!(authorize_group(caller, group, GroupAction::Leave), Ok(()));
-        }
-        let oneself = authorize_group(user(1), group, GroupAction::Remove(user(1)));
-        assert_eq!(oneself, Err(GroupRefusal::InvalidState));
-        let direct = (ConversationKind::Direct, None);
-        for action in actions {
-            let refused = authorize_group(user(1), direct, action);
-            assert_eq!(refused, Err(GroupRefusal::NotFound), "{action:?}");
-        }
-        let leave = authorize_group(user(1), direct, GroupAction::Leave);
-        assert_eq!(leave, Err(GroupRefusal::InvalidState));
-    }
-
-    /// F320, F328: a reading under the floor of the reader is not shown.
-    #[test]
-    fn a_reading_under_the_floor_is_not_shown() {
-        let participant = |seen: Option<u64>| Participant {
-            user_id: user(1),
-            nickname: disvoice_protocol::Nickname::new("alice").unwrap(),
-            avatar: None,
-            joined_at: disvoice_protocol::Timestamp(0),
-            seen: seen.map(id),
-        };
-        let all = vec![
-            participant(Some(4)),
-            participant(Some(5)),
-            participant(None),
-        ];
-        let seen: Vec<Option<MessageId>> = seen_from(HistoryFloor::new(4), all)
-            .into_iter()
-            .map(|participant| participant.seen)
-            .collect();
-        assert_eq!(seen, [None, Some(id(5)), None]);
-    }
-}
+mod tests;

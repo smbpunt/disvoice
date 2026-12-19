@@ -4,11 +4,11 @@
 //! second implementation.
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ConversationKind, ConversationName, ErrorCode, Participant, Timestamp,
-    UnreadCount, UserId,
+    AvatarId, ChannelId, ChatMessage, ConversationKind, ConversationName, ConversationState,
+    ErrorCode, Nickname, Participant, Timestamp, UnreadCount, UserId,
 };
 
-use crate::rights::direct::{GroupRefusal, Seat};
+use crate::rights::direct::{BlockRefusal, DirectRefusal, GroupRefusal, Seat};
 use crate::storage::StoreError;
 
 /// A conversation as stored, seen by one of its participants.
@@ -22,12 +22,15 @@ pub(crate) struct ConversationRow {
     pub(crate) name: Option<ConversationName>,
     /// Manager of a group.
     pub(crate) manager: Option<UserId>,
+    /// Read only for its reader: the other member of a direct message is
+    /// banned (F332).
+    pub(crate) state: ConversationState,
     /// Creation.
     pub(crate) created_at: Timestamp,
     /// Last message sent, or creation.
     pub(crate) activity_at: Timestamp,
     /// Participants, by arrival then identifier, with their nickname and
-    /// picture of the moment.
+    /// picture of the moment, and their reading as the reader may see it.
     pub(crate) participants: Vec<Participant>,
     /// Seat of the participant who reads.
     pub(crate) seat: Seat,
@@ -47,6 +50,23 @@ pub(crate) struct Head {
     pub(crate) name: Option<ConversationName>,
     /// Manager of a group.
     pub(crate) manager: Option<UserId>,
+}
+
+/// A member as a search could find them (F321).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MemberRow {
+    /// Member.
+    pub(crate) user_id: UserId,
+    /// Nickname of the moment.
+    pub(crate) nickname: Nickname,
+    /// Picture of the moment.
+    pub(crate) avatar: Option<AvatarId>,
+    /// Banned now.
+    pub(crate) banned: bool,
+    /// Refuses new direct messages.
+    pub(crate) refuses: bool,
+    /// Their direct message with the requester was written to once.
+    pub(crate) written: bool,
 }
 
 /// Refused request on a conversation.
@@ -71,6 +91,12 @@ pub(crate) enum DirectError {
     /// invitees of a group (F318).
     #[error("invalid frame")]
     Malformed,
+    /// Blocked, refused, banned, read only or disabled (F332 to F340).
+    #[error("refused: {0:?}")]
+    Refused(DirectRefusal),
+    /// Blocking oneself, or more than 100 members (F335).
+    #[error("block refused: {0:?}")]
+    Block(BlockRefusal),
     /// Storage error.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -86,6 +112,18 @@ impl From<GroupRefusal> for DirectError {
     }
 }
 
+impl From<DirectRefusal> for DirectError {
+    fn from(refusal: DirectRefusal) -> Self {
+        DirectError::Refused(refusal)
+    }
+}
+
+impl From<BlockRefusal> for DirectError {
+    fn from(refusal: BlockRefusal) -> Self {
+        DirectError::Block(refusal)
+    }
+}
+
 impl From<DirectError> for ErrorCode {
     fn from(error: DirectError) -> Self {
         match error {
@@ -95,6 +133,8 @@ impl From<DirectError> for ErrorCode {
             DirectError::Full => ErrorCode::ConversationFull,
             DirectError::LimitReached => ErrorCode::ConversationLimitReached,
             DirectError::Malformed => ErrorCode::MalformedMessage,
+            DirectError::Refused(refusal) => refusal.into(),
+            DirectError::Block(refusal) => refusal.into(),
             DirectError::Store(error) => crate::net::internal(error),
         }
     }

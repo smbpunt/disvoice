@@ -7,10 +7,11 @@
 use disvoice_protocol::{ChannelId, ConversationChange, DirectEvent, ErrorCode, UploadId, UserId};
 
 use super::groups::announce_quietly;
+use super::reach::check_reach;
 use super::rules::{has_room, next_manager, within_group_limit};
 use super::store::DirectError;
 use super::updates::{Changed, allowed, announce, changed};
-use super::{run, send_to};
+use super::{current_role, run, send_to};
 use crate::chat::ChannelLookup;
 use crate::files::{self, UploadFilter, UploadWriter};
 use crate::net::dispatch::Caller;
@@ -20,12 +21,14 @@ use crate::rights::direct::GroupAction;
 use crate::storage::SqliteStore;
 
 /// `add_participant`: in this order, a group the requester takes part in
-/// (`not_found`), its manager (`forbidden`), a known member (`not_found`),
-/// already there (`ack`, nothing broadcast), 10 participants
-/// (`conversation_full`), the limit of the member (`conversation_limit_reached`),
-/// checked and written in one transaction. The added member reads from the
-/// last message that exists (F320) and receives `conversation_opened`; the
-/// others `conversation_updated` (`joined`).
+/// (`not_found`), groups switched on (F340), its manager (`forbidden`), a
+/// known member (`not_found`), already there (`ack`, nothing broadcast), a
+/// member who cannot be reached (`direct_unavailable`, F337, F339), 10
+/// participants (`conversation_full`), the limit of the member
+/// (`conversation_limit_reached`), checked and written in one transaction.
+/// The added member reads from the last message that exists (F320) and
+/// receives `conversation_opened`; the others `conversation_updated`
+/// (`joined`).
 pub(super) async fn add(
     context: &Context,
     caller: Caller,
@@ -33,6 +36,7 @@ pub(super) async fn add(
     member: UserId,
 ) -> Result<(), ErrorCode> {
     let manager = caller.user_id;
+    let role = current_role(context, caller).await?;
     let now = context.clock.now();
     let added = run(context, move |db| {
         db.atomically(|db| {
@@ -43,6 +47,7 @@ pub(super) async fn add(
             if db.seat(channel, member)?.is_some() {
                 return Ok(None);
             }
+            check_reach(db, (manager, role), (member, false), now)?;
             if !has_room(db.participant_count(channel)?) {
                 return Err(DirectError::Full);
             }
@@ -50,7 +55,7 @@ pub(super) async fn add(
                 return Err(DirectError::LimitReached);
             }
             db.add_member(channel, member, now)?;
-            Ok(Some(changed(db, channel)?))
+            Ok(Some(changed(db, channel, now)?))
         })
     })
     .await?;
@@ -73,6 +78,7 @@ pub(super) async fn remove(
     member: UserId,
 ) -> Result<(), ErrorCode> {
     let manager = caller.user_id;
+    let now = context.clock.now();
     let (changed, uploads) = run(context, move |db| {
         db.atomically(|db| {
             allowed(db, (channel, manager), GroupAction::Remove(member))?;
@@ -80,7 +86,7 @@ pub(super) async fn remove(
                 return Err(DirectError::NotFound);
             }
             let uploads = take_out(db, channel, member)?;
-            Ok((changed(db, channel)?, uploads))
+            Ok((changed(db, channel, now)?, uploads))
         })
     })
     .await?;
@@ -122,7 +128,7 @@ pub(super) async fn leave(
             if head.manager == Some(user) {
                 db.set_manager(channel, successor)?;
             }
-            Ok((Left::Remains(changed(db, channel)?), uploads))
+            Ok((Left::Remains(changed(db, channel, now)?), uploads))
         })
     })
     .await?;

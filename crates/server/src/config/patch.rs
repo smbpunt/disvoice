@@ -9,8 +9,9 @@ use super::NetworkConfig;
 use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
-    Style, admins_value, apply_ban_expiry, apply_gif_library, apply_network, apply_profile,
-    apply_storage, ban_table, comments, integer, profile_table, renumber, set_field, storage_table,
+    Style, admins_value, apply_ban_expiry, apply_direct, apply_gif_library, apply_network,
+    apply_profile, apply_storage, ban_table, comments, direct_table, integer, profile_table,
+    renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -76,6 +77,7 @@ fn apply<'a>(
         Change::SetStorageLimits { to, .. } => set_storage(root, to),
         Change::SetGifLibrary { to, .. } => set_gif_library(root, *to),
         Change::SetProfileFeatures { to, .. } => set_profile(root, *to),
+        Change::SetDirectFeatures { to, .. } => set_direct(root, *to),
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
         Change::RemoveAdmin(key) => remove_admin(root, *key),
@@ -137,6 +139,16 @@ fn set_profile(root: &mut Table, features: disvoice_protocol::ProfileFeatures) {
         .or_insert_with(|| Item::Table(profile_table(features, Style::Commented)));
     if let Some(table) = section.as_table_mut() {
         apply_profile(table, features, Style::Commented);
+    }
+}
+
+/// `[direct_messages]` section, created if absent.
+fn set_direct(root: &mut Table, features: crate::server_info::DirectFeatures) {
+    let section = root
+        .entry(word::DIRECT_MESSAGES)
+        .or_insert_with(|| Item::Table(direct_table(features, Style::Commented)));
+    if let Some(table) = section.as_table_mut() {
+        apply_direct(table, features, Style::Commented);
     }
 }
 

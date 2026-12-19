@@ -10,6 +10,7 @@ use disvoice_protocol::{ChannelId, MessageId};
 
 use super::place::{ChannelLookup, require_readable};
 use super::store::{ChatError, MessageReader, Requester};
+use crate::rights::direct::Use;
 
 /// Checks that `requester` can reply to message `target` from `channel`:
 /// it must exist, be in this channel and be readable by the author of the
@@ -24,7 +25,7 @@ pub(crate) fn require_target<S>(
 where
     S: ChannelLookup + MessageReader,
 {
-    let (quoted, _) = require_readable(store, requester, target)?;
+    let (quoted, _) = require_readable(store, requester, target, Use::Read)?;
     if quoted.channel_id == channel {
         Ok(())
     } else {

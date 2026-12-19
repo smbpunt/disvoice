@@ -1,34 +1,45 @@
-//! Conversations (F315 to F330): direct messages between two members and
+//! Conversations (F315 to F340): direct messages between two members and
 //! groups, opened, created, managed, left, hidden and listed; "typing" and
-//! read receipts. Their chat goes through `chat`, with the `ChannelId` of
-//! the conversation. The rights are decided by `rights::direct`, who
-//! receives what by `rules`; the storage types are in `store`. Nothing of a
-//! conversation (text, file name, name, participants) is ever written to
-//! the log.
+//! read receipts; blocking, the refusal of the direct messages, the member
+//! search, a banned member, the switches of the server. Their chat goes
+//! through `chat`, with the `ChannelId` of the conversation. The rights are
+//! decided by `rights::direct`, who receives what by `rules`; the storage
+//! types are in `store`. Nothing of a conversation (text, file name, name,
+//! participants) is ever written to the log, nor who blocked whom.
 
 mod activity;
+mod bans;
+mod blocking;
+mod features;
 mod groups;
 mod list;
 mod members;
 mod open;
+mod reach;
 mod rules;
+mod search;
 mod store;
 mod updates;
 mod view;
 
 use disvoice_protocol::{
-    ChannelId, DirectEvent, DirectRequest, ErrorCode, RequestId, ServerMessage, UserId,
+    ChannelId, DirectEvent, DirectRequest, ErrorCode, RequestId, Role, ServerMessage, UserId,
 };
 
 pub(crate) use activity::{publish_kept_reads, publish_reads};
+pub(crate) use bans::{banned, unbanned};
+pub(crate) use blocking::welcome_parts;
+pub(crate) use features::{DirectFeaturesWriter, publish_features};
 pub(crate) use list::{announce_opened, unread_for};
+pub(crate) use reach::availability;
 pub(crate) use rules::{Candidate, Pair, readers};
-pub(crate) use store::{ConversationRow, Head};
+pub(crate) use store::{ConversationRow, Head, MemberRow};
 
 use crate::chat::ChannelLookup;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::direct;
+use crate::server_info::{DirectFeatures, SettingsStore};
 use crate::storage::SqliteStore;
 use store::DirectError;
 
@@ -68,16 +79,19 @@ pub(crate) async fn handle(
             members::leave(context, caller, channel_id).await
         }
         DirectRequest::Typing { channel_id } => activity::typing(context, caller, channel_id).await,
-        // Provisional (T122): blocking, the direct message policy and the
-        // member search come with T124; the picture of the server with
-        // T128.
-        DirectRequest::BlockUser { .. }
-        | DirectRequest::UnblockUser { .. }
-        | DirectRequest::FetchBlocked
-        | DirectRequest::SetDirectPolicy { .. }
-        | DirectRequest::SearchMembers { .. }
-        | DirectRequest::SetServerPhoto { .. }
-        | DirectRequest::RemoveServerPhoto => Err(ErrorCode::InvalidState),
+        DirectRequest::BlockUser { user_id } => blocking::block(context, caller, user_id).await,
+        DirectRequest::UnblockUser { user_id } => blocking::unblock(context, caller, user_id).await,
+        DirectRequest::FetchBlocked => blocking::fetch(context, caller, request_id).await,
+        DirectRequest::SetDirectPolicy { policy } => {
+            blocking::set_policy(context, caller, policy).await
+        }
+        DirectRequest::SearchMembers { query } => {
+            search::search(context, caller, request_id, query).await
+        }
+        // Provisional (T119): the picture of the server comes with T128.
+        DirectRequest::SetServerPhoto { .. } | DirectRequest::RemoveServerPhoto => {
+            Err(ErrorCode::InvalidState)
+        }
     }
 }
 
@@ -106,4 +120,26 @@ async fn send_to(context: &Context, user: UserId, event: DirectEvent) -> Result<
 fn participant(db: &SqliteStore, channel: ChannelId, user: UserId) -> Result<(), DirectError> {
     direct::policy(db.seat(channel, user)?).ok_or(DirectError::NotFound)?;
     Ok(())
+}
+
+/// The head of conversation `channel`, which `user` takes part in
+/// (`not_found` otherwise, F330) and whose kind the server switches on
+/// (F340).
+fn usable(db: &SqliteStore, channel: ChannelId, user: UserId) -> Result<Head, DirectError> {
+    participant(db, channel, user)?;
+    let head = db.head(channel)?.ok_or(DirectError::NotFound)?;
+    direct::enabled(features(db)?, head.kind)?;
+    Ok(head)
+}
+
+/// Switches of the server (F340, F367), read at each request: they change
+/// live.
+fn features(db: &SqliteStore) -> Result<DirectFeatures, DirectError> {
+    Ok(db.server_settings()?.direct)
+}
+
+/// Role of the caller at the moment of the request, as the registry knows
+/// it: an admin passes the refusal of the direct messages (F339).
+async fn current_role(context: &Context, caller: Caller) -> Result<Role, ErrorCode> {
+    Ok(crate::chat::viewer_of(context, caller).await?.role)
 }

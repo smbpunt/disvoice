@@ -30,7 +30,7 @@ pub(crate) use attachments::{
 pub(crate) use mentions::{Mentionable, Resolution, SpanPlace, resolve};
 pub(crate) use page::{Keep, fit};
 pub(crate) use pins::{PinReader, PinWriter};
-pub(crate) use place::{ChannelLookup, ChatPlace, ConversationActivity, policy_for};
+pub(crate) use place::{ChannelLookup, ChatPlace, ConversationActivity, admit_use, policy_for};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
 #[cfg(test)]
 pub(crate) use replies::{Notice, notice};
@@ -62,6 +62,7 @@ impl From<ChatError> for ErrorCode {
             ChatError::Limit(refusal) => refusal.into(),
             ChatError::Library(refusal) => refusal.into(),
             ChatError::InvalidState => ErrorCode::InvalidState,
+            ChatError::Direct(refusal) => refusal.into(),
             ChatError::Store(error) => internal(error),
         }
     }
@@ -109,10 +110,11 @@ async fn send_to_caller(
         .map_err(internal)
 }
 
-fn requester(caller: Caller) -> Requester {
+fn requester(context: &Context, caller: Caller) -> Requester {
     Requester {
         user_id: caller.user_id,
         viewer: caller.viewer(),
+        now: context.clock.now(),
     }
 }
 
@@ -133,7 +135,7 @@ pub(crate) async fn viewer_of(context: &Context, caller: Caller) -> Result<Viewe
 async fn current_requester(context: &Context, caller: Caller) -> Result<Requester, ErrorCode> {
     Ok(Requester {
         viewer: viewer_of(context, caller).await?,
-        ..requester(caller)
+        ..requester(context, caller)
     })
 }
 
@@ -219,7 +221,8 @@ pub(crate) async fn edit(
     body: Option<MessageBody>,
     remove: FileIds,
 ) -> Result<(), ErrorCode> {
-    let (requester, now) = (requester(caller), context.clock.now());
+    let requester = requester(context, caller);
+    let now = requester.now;
     let change = MessageChange {
         body,
         remove: remove.as_slice().to_vec(),
@@ -242,7 +245,7 @@ pub(crate) async fn delete(
     caller: Caller,
     message_id: MessageId,
 ) -> Result<(), ErrorCode> {
-    let requester = requester(caller);
+    let requester = requester(context, caller);
     let deleted = run(context, move |db| store::delete(db, requester, message_id)).await?;
     let (channel_id, holding) = deleted;
     match holding {

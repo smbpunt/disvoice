@@ -236,6 +236,7 @@ fn unreadable_messages_take_no_reaction<S: Setup>(mut store: S) {
     let carol = Requester {
         user_id: carol.id,
         viewer: viewer(Role::Member, carol.history_floor),
+        now: Timestamp(0),
     };
     let thumbs = emoji("👍");
     let unknown = MessageId::new(999).unwrap();

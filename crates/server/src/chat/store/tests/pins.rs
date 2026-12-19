@@ -56,6 +56,7 @@ fn pinning_is_for_admins<S: Setup>(mut store: S) {
     let late_admin = Requester {
         user_id: late.id,
         viewer: viewer(Role::Admin, late.history_floor),
+        now: Timestamp(0),
     };
     let unknown = MessageId::new(999).unwrap();
     for target in [id, unknown] {

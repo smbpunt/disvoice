@@ -70,6 +70,7 @@ fn reply_targets_are_checked<S: Setup>(mut store: S) {
     let carol = Requester {
         user_id: carol.id,
         viewer: viewer(Role::Member, carol.history_floor),
+        now: Timestamp(0),
     };
     let refused = reply(&mut store, carol, channel, "non", old.id);
     assert!(matches!(refused, Err(ChatError::NotFound)));

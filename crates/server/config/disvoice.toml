@@ -98,6 +98,20 @@ audio_port = 7444
 # public_audio_address = "203.0.113.7"
 
 # -----------------------------------------------------------------------------
+# Messages privés entre membres et groupes (3 à 10 membres). « false » : ils
+# disparaissent des clients et toute requête est refusée ; rien n'est effacé,
+# tout revient avec « true ». Appliqué à chaud. Ils ne sont pas chiffrés :
+# celui qui héberge le serveur peut les lire sur le disque.
+# -----------------------------------------------------------------------------
+[direct_messages]
+
+# Messages privés, groupes compris : true (activés) ou false.
+enabled = true
+
+# Groupes de messages privés : true (activés) ou false.
+groups = true
+
+# -----------------------------------------------------------------------------
 # Bannissements : un bloc [[bans]] par clé bannie, par exemple :
 #
 #   [[bans]]

@@ -1,9 +1,10 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FileLimits, GifLibraryState,
-    MemberCount, OnlineUser, ProfileFeatures, ServerFeatures, ServerName, ServerSnapshot,
-    ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount, VideoBitrate, VoiceState,
+    Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState, FileLimits,
+    GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, ServerFeatures, ServerName,
+    ServerSnapshot, ShareInfo, SharePolicy, StorageAlert, StorageLimits, UnreadCount, VideoBitrate,
+    VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -30,6 +31,32 @@ pub(crate) struct ServerSettings {
     pub(crate) gif_library: GifLibraryState,
     /// Parts of the profile enabled, section `[profile]` (F312).
     pub(crate) profile_features: ProfileFeatures,
+    /// Direct messages and groups enabled, section `[direct_messages]`
+    /// (F340, F367).
+    pub(crate) direct: DirectFeatures,
+}
+
+/// Direct messages and groups switched on or off by the server (F340,
+/// F367): both enabled by default. Disabling erases nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct DirectFeatures {
+    /// Direct messages, groups included.
+    pub(crate) messages: FeatureState,
+    /// Groups, inside the direct messages.
+    pub(crate) groups: FeatureState,
+}
+
+impl DirectFeatures {
+    /// Features as the protocol carries them, in `welcome` and
+    /// `server_features_changed`.
+    pub(crate) fn server_features(self) -> ServerFeatures {
+        ServerFeatures {
+            direct_messages: self.messages,
+            groups: self.groups,
+            // Provisional (T119): the picture of the server comes with T128.
+            server_photo: FeatureState::Enabled,
+        }
+    }
 }
 
 /// Categories and channels, sorted for display.
@@ -124,9 +151,9 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         storage_alert: rights::storage_alert_for(viewer.role, view.alert),
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
-        // Provisional (T119): filled by T128, T124 and T126.
+        // Provisional (T119): filled by T128 and T126.
         photo: None,
-        features: ServerFeatures::default(),
+        features: view.settings.direct.server_features(),
         direct_peers: DirectPeers::default(),
     }
 }
@@ -173,6 +200,7 @@ mod tests {
                 limits: crate::files::default_limits(),
                 gif_library: GifLibraryState::Enabled,
                 profile_features: ProfileFeatures::default(),
+                direct: DirectFeatures::default(),
             },
             layout: Layout {
                 categories: Vec::new(),

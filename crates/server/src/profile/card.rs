@@ -1,9 +1,7 @@
 //! `fetch_profile` (F277, F307): the profile of a known member, connected
 //! or not, to the requester alone.
 
-use disvoice_protocol::{
-    DirectAvailability, ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId,
-};
+use disvoice_protocol::{ErrorCode, Profile, ProfileEvent, RequestId, ServerMessage, UserId};
 
 use super::{AvatarReader, parts, store};
 use crate::net::dispatch::Caller;
@@ -15,20 +13,27 @@ use crate::rights::parts_for;
 /// the one the registry shows the caller: `null` for an offline member, and
 /// for an invisible one outside voice, whoever asks but themselves (F286).
 /// A disabled part reads empty, except for an admin (F312); the picture is
-/// always given (F303).
+/// always given (F303). `direct` says what the caller can do from it,
+/// never a block (F378).
 pub(super) async fn fetch(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
     target: UserId,
 ) -> Result<(), ErrorCode> {
-    let (stored, details, avatar) = context
+    let reader = (
+        caller.user_id,
+        crate::chat::viewer_of(context, caller).await?.role,
+    );
+    let now = context.clock.now();
+    let (stored, details, avatar, direct) = context
         .database
         .call(move |db| {
             let stored = store::read_profile(db, target)?;
             let details = parts::read_parts(db, target)?;
             let avatar = db.avatar_of(target)?;
-            Ok::<_, store::ProfileError>((stored, details, avatar))
+            let direct = crate::direct::availability(db, reader, target, now)?;
+            Ok::<_, store::ProfileError>((stored, details, avatar, direct))
         })
         .await
         .map_err(internal)??;
@@ -50,8 +55,7 @@ pub(super) async fn fetch(
         avatar,
         member_since: stored.member_since,
         message_count: stored.message_count,
-        // Provisional (T119): computed for the requester by T124.
-        direct: DirectAvailability::Available,
+        direct,
     };
     let answer = ServerMessage::Profile(ProfileEvent::Profile {
         request_id,

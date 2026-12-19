@@ -12,6 +12,7 @@ use crate::chat::place::{ChannelLookup, require_policy, require_readable};
 use crate::chat::rules::page;
 use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
+use crate::rights::direct::Use;
 use crate::rights::{self, Action, HistoryFloor, authorize, authorize_in};
 use crate::storage::StoreError;
 
@@ -58,7 +59,7 @@ where
     S: ChannelLookup + MessageReader + PinReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let (message, policy) = require_readable(store, requester, id)?;
+        let (message, policy) = require_readable(store, requester, id, Use::Write)?;
         authorize_in(requester.viewer.role, policy, Action::Pin)?;
         if message.pin == PinState::Pinned {
             return Ok(None);
@@ -82,7 +83,7 @@ where
     S: ChannelLookup + MessageReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let (message, policy) = require_readable(store, requester, id)?;
+        let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
         authorize_in(requester.viewer.role, policy, Action::Pin)?;
         Ok(store.delete_pin(id)?.then_some(message.channel_id))
     })
@@ -111,7 +112,7 @@ where
     S: ChannelLookup + PinReader,
 {
     let viewer = requester.viewer;
-    let policy = require_policy(store, requester.user_id, channel)?;
+    let policy = require_policy(store, requester, channel, Use::Read)?;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
     let floor = rights::readable_floor(viewer, policy);
     let rows = store.pinned_before(channel, before, floor, HISTORY_PAGE_SIZE + 1)?;

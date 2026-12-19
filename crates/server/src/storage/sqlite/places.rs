@@ -8,7 +8,7 @@ use rusqlite::{OptionalExtension, Row, params};
 use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::chat::{ChannelLookup, ChatPlace, ConversationActivity};
-use crate::rights::direct::{Listing, Seat};
+use crate::rights::direct::{Listing, Seat, Standing};
 use crate::rights::{ChannelPolicy, HistoryFloor, Place};
 use crate::storage::StoreError;
 
@@ -70,21 +70,42 @@ impl ChannelLookup for SqliteStore {
         let rows = statement.query_map([id_to_sql(id)?], seat_row)?;
         rows.map(|row| seat_from_row(row?)).collect()
     }
+
+    fn standing(
+        &self,
+        id: ChannelId,
+        user: UserId,
+        now: Timestamp,
+    ) -> Result<Option<Standing>, StoreError> {
+        self.conversation_standing(id, user, now)
+    }
 }
 
 impl ConversationActivity for SqliteStore {
-    fn record_message(&mut self, id: ChannelId, at: Timestamp) -> Result<Vec<UserId>, StoreError> {
+    /// A hidden conversation comes back for each participant but one who
+    /// blocked the author (rule « silenced author » of
+    /// `rights::direct::Blocks`, F337).
+    fn record_message(
+        &mut self,
+        id: ChannelId,
+        (at, author): (Timestamp, UserId),
+    ) -> Result<Vec<UserId>, StoreError> {
         let channel = id_to_sql(id)?;
         self.connection.execute(
-            "UPDATE conversations SET last_activity = MAX(last_activity, ?2)
+            "UPDATE conversations SET last_activity = MAX(last_activity, ?2), written = 1
              WHERE channel_id = ?1",
             params![channel, at.0],
         )?;
-        let mut statement = self.connection.prepare_cached(
+        let sql = format!(
             "UPDATE conversation_members SET hidden = 0
-             WHERE channel_id = ?1 AND hidden = 1 RETURNING user_id",
-        )?;
-        let rows = statement.query_map([channel], |row| row.get::<_, i64>(0))?;
+             WHERE channel_id = ?1 AND hidden = 1 AND NOT {}
+             RETURNING user_id",
+            super::conversations::blocked_sql("conversation_members.user_id", "?2"),
+        );
+        let mut statement = self.connection.prepare_cached(&sql)?;
+        let rows = statement.query_map(params![channel, id_to_sql(author)?], |row| {
+            row.get::<_, i64>(0)
+        })?;
         let mut revealed = rows
             .map(|row| id_from_sql(row?))
             .collect::<Result<Vec<UserId>, StoreError>>()?;

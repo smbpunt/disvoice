@@ -10,6 +10,7 @@ use super::summary::{self, Reaction};
 use crate::chat::place::{ChannelLookup, require_readable};
 use crate::chat::store::{ChatError, MessageReader, Requester};
 use crate::provisioning::Atomic;
+use crate::rights::direct::Use;
 use crate::rights::{Action, authorize_in};
 use crate::storage::StoreError;
 
@@ -69,7 +70,9 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester, id)?.0.channel_id;
+        let channel = require_readable(store, requester, id, Use::Write)?
+            .0
+            .channel_id;
         let present = store.reactions_of(id)?;
         let reaction = Reaction {
             emoji,
@@ -97,7 +100,9 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester, id)?.0.channel_id;
+        let channel = require_readable(store, requester, id, Use::Withdraw)?
+            .0
+            .channel_id;
         let reaction = Reaction {
             emoji,
             user_id: requester.user_id,
@@ -137,7 +142,7 @@ where
     S: ChannelLookup + MessageReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let (message, policy) = require_readable(store, requester, id)?;
+        let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
         authorize_in(requester.viewer.role, policy, Action::ClearReaction)?;
         let channel = message.channel_id;
         Ok(store.clear_reaction(id, emoji)?.then_some(channel))
@@ -155,7 +160,7 @@ pub(crate) fn reactors<S>(
 where
     S: ChannelLookup + MessageReader + ReactionReader,
 {
-    require_readable(store, requester, id)?;
+    require_readable(store, requester, id, Use::Read)?;
     let users = store.reactors(id, emoji, MAX_REACTORS)?;
     let total = summary::count(&store.reactions_of(id)?, emoji);
     Ok((users, total))

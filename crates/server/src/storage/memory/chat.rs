@@ -133,13 +133,22 @@ impl ChannelLookup for MemoryStore {
     fn seats(&self, _id: ChannelId) -> Result<Vec<Seat>, StoreError> {
         Ok(Vec::new())
     }
+
+    fn standing(
+        &self,
+        _id: ChannelId,
+        _user: UserId,
+        _now: Timestamp,
+    ) -> Result<Option<crate::rights::direct::Standing>, StoreError> {
+        Ok(None)
+    }
 }
 
 impl ConversationActivity for MemoryStore {
     fn record_message(
         &mut self,
         _id: ChannelId,
-        _at: Timestamp,
+        _post: (Timestamp, UserId),
     ) -> Result<Vec<UserId>, StoreError> {
         Ok(Vec::new())
     }

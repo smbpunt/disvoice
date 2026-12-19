@@ -19,6 +19,7 @@ pub(crate) const CHANNELS: &str = "channels";
 pub(crate) const CATEGORIES: &str = "categories";
 pub(crate) const STORAGE: &str = "storage";
 pub(crate) const PROFILE: &str = "profile";
+pub(crate) const DIRECT_MESSAGES: &str = "direct_messages";
 
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
 pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
@@ -29,6 +30,9 @@ pub(crate) const GIF_LIBRARY: &str = "gif_library";
 pub(crate) const PHOTOS: &str = "photos";
 pub(crate) const LINKS: &str = "links";
 pub(crate) const TAGLINES: &str = "taglines";
+
+pub(crate) const ENABLED: &str = "enabled";
+pub(crate) const GROUPS: &str = "groups";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -62,6 +66,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     NETWORK,
     STORAGE,
     PROFILE,
+    DIRECT_MESSAGES,
     BANS,
     CHANNELS,
     CATEGORIES,
@@ -83,6 +88,8 @@ pub(crate) const STORAGE_KEYS: &[&str] = &[
 ];
 /// Fields allowed in `[profile]` (F312).
 pub(crate) const PROFILE_KEYS: &[&str] = &[PHOTOS, LINKS, TAGLINES];
+/// Fields allowed in `[direct_messages]` (F367).
+pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.

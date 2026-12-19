@@ -16,6 +16,7 @@ use super::document::{
 };
 use super::vocabulary as word;
 use super::{MaxUsers, NetworkConfig};
+use crate::server_info::DirectFeatures;
 use fields::{Fields, convert};
 
 mod fields;
@@ -186,6 +187,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         storage: storage(root)?,
         gif_library: gif_library(root)?,
         profile: profile(root)?,
+        direct: direct_messages(root)?,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -262,16 +264,31 @@ fn profile(root: &Fields) -> Result<ProfileFeatures, ParseError> {
         return Ok(ProfileFeatures::default());
     };
     let fields = Fields::new(root.text(), table, word::PROFILE_KEYS)?;
-    let part = |key| -> Result<FeatureState, ParseError> {
-        Ok(match fields.optional(key, convert::<bool>)? {
-            Some(false) => FeatureState::Disabled,
-            Some(true) | None => FeatureState::Enabled,
-        })
-    };
     Ok(ProfileFeatures {
-        photos: part(word::PHOTOS)?,
-        links: part(word::LINKS)?,
-        taglines: part(word::TAGLINES)?,
+        photos: switch(&fields, word::PHOTOS)?,
+        links: switch(&fields, word::LINKS)?,
+        taglines: switch(&fields, word::TAGLINES)?,
+    })
+}
+
+/// A switch of the file: `true` or absent is enabled.
+fn switch(fields: &Fields, key: &'static str) -> Result<FeatureState, ParseError> {
+    Ok(match fields.optional(key, convert::<bool>)? {
+        Some(false) => FeatureState::Disabled,
+        Some(true) | None => FeatureState::Enabled,
+    })
+}
+
+/// `[direct_messages]` section, optional: direct messages and groups
+/// enabled when absent (F367).
+fn direct_messages(root: &Fields) -> Result<DirectFeatures, ParseError> {
+    let Some(table) = root.optional_table(word::DIRECT_MESSAGES)? else {
+        return Ok(DirectFeatures::default());
+    };
+    let fields = Fields::new(root.text(), table, word::DIRECT_MESSAGES_KEYS)?;
+    Ok(DirectFeatures {
+        messages: switch(&fields, word::ENABLED)?,
+        groups: switch(&fields, word::GROUPS)?,
     })
 }
 

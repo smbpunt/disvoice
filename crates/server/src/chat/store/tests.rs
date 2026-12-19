@@ -140,6 +140,7 @@ fn reading(viewer: Viewer) -> Requester {
     Requester {
         user_id: UserId::new(u64::MAX >> 1).unwrap(),
         viewer,
+        now: Timestamp(0),
     }
 }
 
@@ -151,6 +152,7 @@ fn member(user_id: UserId) -> Requester {
     Requester {
         user_id,
         viewer: viewer(Role::Member, HistoryFloor::default()),
+        now: Timestamp(0),
     }
 }
 
@@ -158,6 +160,7 @@ fn admin(user_id: UserId) -> Requester {
     Requester {
         user_id,
         viewer: viewer(Role::Admin, HistoryFloor::default()),
+        now: Timestamp(0),
     }
 }
 

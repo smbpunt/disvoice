@@ -12,6 +12,7 @@ use disvoice_protocol::{
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
 use super::{MaxUsers, NetworkConfig};
+use crate::server_info::DirectFeatures;
 
 mod layout;
 
@@ -55,6 +56,12 @@ pub(crate) enum Change {
     SetProfileFeatures {
         from: ProfileFeatures,
         to: ProfileFeatures,
+    },
+    /// Direct messages or groups enabled or disabled (F340, F367): never a
+    /// deletion, the conversations are kept.
+    SetDirectFeatures {
+        from: DirectFeatures,
+        to: DirectFeatures,
     },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
@@ -131,6 +138,7 @@ impl Change {
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
             | Change::SetProfileFeatures { .. }
+            | Change::SetDirectFeatures { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -193,6 +201,14 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
             to: after.storage,
         });
     }
+    changes.extend(features(before, after));
+    changes
+}
+
+/// Parts of the server switched on or off: GIF library, profile, direct
+/// messages.
+fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
+    let mut changes = Vec::new();
     if before.gif_library != after.gif_library {
         changes.push(Change::SetGifLibrary {
             from: before.gif_library,
@@ -203,6 +219,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetProfileFeatures {
             from: before.profile,
             to: after.profile,
+        });
+    }
+    if before.direct != after.direct {
+        changes.push(Change::SetDirectFeatures {
+            from: before.direct,
+            to: after.direct,
         });
     }
     changes

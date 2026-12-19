@@ -44,7 +44,7 @@ fn site_from_sql(text: &str) -> Result<LinkSite, StoreError> {
     }
 }
 
-/// Word of a part state in `settings.profile_*`.
+/// Word of a part state in `settings.profile_*` and `settings.direct_*`.
 fn feature_to_sql(state: FeatureState) -> &'static str {
     match state {
         FeatureState::Enabled => "enabled",
@@ -57,9 +57,20 @@ fn feature_from_sql(text: &str) -> Result<FeatureState, StoreError> {
         "enabled" => Ok(FeatureState::Enabled),
         "disabled" => Ok(FeatureState::Disabled),
         other => Err(StoreError::Corrupt(format!(
-            "unknown profile part state: {other}"
+            "unknown feature state: {other}"
         ))),
     }
+}
+
+/// Direct messages and groups enabled, from `direct_messages` and
+/// `direct_groups` (F367).
+pub(super) fn direct_from_sql(
+    [messages, groups]: [String; 2],
+) -> Result<crate::server_info::DirectFeatures, StoreError> {
+    Ok(crate::server_info::DirectFeatures {
+        messages: feature_from_sql(&messages)?,
+        groups: feature_from_sql(&groups)?,
+    })
 }
 
 /// Parts enabled, from `profile_photos`, `profile_links` and
@@ -126,6 +137,22 @@ impl ProfilePartsWriter for SqliteStore {
             )?;
         }
         transaction.commit()?;
+        Ok(())
+    }
+}
+
+impl crate::direct::DirectFeaturesWriter for SqliteStore {
+    fn set_direct_features(
+        &mut self,
+        features: crate::server_info::DirectFeatures,
+    ) -> Result<(), StoreError> {
+        self.connection.execute(
+            "UPDATE settings SET direct_messages = ?1, direct_groups = ?2 WHERE id = 1",
+            [
+                feature_to_sql(features.messages),
+                feature_to_sql(features.groups),
+            ],
+        )?;
         Ok(())
     }
 }

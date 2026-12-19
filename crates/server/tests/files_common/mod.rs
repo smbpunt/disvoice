@@ -9,10 +9,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    BeginUpload, ChannelId, ChatMessage, ClientMessage, ErrorCode, FileId, FileIds, FileName,
-    FileRequest, FileSize, FileToken, ImageFormat, MessageBody, MessageId, Nickname,
-    OutgoingContent, PixelSize, ServerMessage, ServerSnapshot, Status, ThumbnailSize,
-    UploadContent, UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
+    BeginUpload, BlockedIds, ChannelId, ChatMessage, ClientMessage, DirectPolicy, ErrorCode,
+    FileId, FileIds, FileName, FileRequest, FileSize, FileToken, ImageFormat, MessageBody,
+    MessageId, Nickname, OutgoingContent, PixelSize, ServerMessage, ServerSnapshot, Status,
+    ThumbnailSize, UploadContent, UploadId, UploadIds, UploadSpec, UploadTarget, UserId, Welcome,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -30,6 +30,10 @@ pub struct Session {
     /// Nickname given by `welcome` (F279).
     pub nickname: Nickname,
     pub server: ServerSnapshot,
+    /// Policy of direct messages and members blocked, of `welcome` (F335,
+    /// F339).
+    pub direct_policy: DirectPolicy,
+    pub blocked: BlockedIds,
     next_request: u32,
 }
 
@@ -46,18 +50,38 @@ impl Session {
         nickname: &str,
         status: Status,
     ) -> Self {
+        Self::open_framed(server, client, nickname, status).await.0
+    }
+
+    /// Same, with the `welcome` frame as the server sent it.
+    pub async fn open_framed(
+        server: SocketAddr,
+        client: &Client,
+        nickname: &str,
+        status: Status,
+    ) -> (Self, String) {
         let mut raw = Raw::open(server).await;
         raw.auth_as(&client.identity, nickname, status).await;
-        let Received::Message(message) = raw.receive().await else {
-            panic!("welcome expected, connection closed");
-        };
+        let frame = raw
+            .receive_frame()
+            .await
+            .expect("welcome, not a closed connection");
+        let message: ServerMessage = serde_json::from_str(&frame).expect("server frame");
+        let session = Self::welcomed(raw, message);
+        (session, frame)
+    }
+
+    /// The session of `raw`, which just received `message`, its `welcome`.
+    fn welcomed(raw: Raw, message: ServerMessage) -> Self {
         let ServerMessage::Welcome(Welcome {
             user_id,
             nickname,
             server,
             file_token,
+            direct_policy,
+            blocked,
             ..
-        }) = *message
+        }) = message
         else {
             panic!("welcome expected, got {message:?}");
         };
@@ -67,6 +91,8 @@ impl Session {
             user_id,
             nickname,
             server,
+            direct_policy,
+            blocked,
             next_request: 10,
         }
     }

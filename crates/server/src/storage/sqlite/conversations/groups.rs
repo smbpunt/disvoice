@@ -144,13 +144,12 @@ impl SqliteStore {
         id: ChannelId,
         now: Timestamp,
     ) -> Result<Vec<Candidate>, StoreError> {
-        let mut statement = self.connection.prepare_cached(
-            "SELECT cm.user_id, cm.joined_at,
-                    EXISTS (SELECT 1 FROM bans b JOIN users u ON u.public_key = b.public_key
-                            WHERE u.id = cm.user_id
-                              AND (b.expires_at IS NULL OR b.expires_at > ?2))
+        let sql = format!(
+            "SELECT cm.user_id, cm.joined_at, {}
              FROM conversation_members cm WHERE cm.channel_id = ?1",
-        )?;
+            super::banned_sql("cm.user_id", "?2"),
+        );
+        let mut statement = self.connection.prepare_cached(&sql)?;
         let rows = statement.query_map(params![id_to_sql(id)?, now.0], |row| {
             Ok((
                 row.get::<_, i64>(0)?,

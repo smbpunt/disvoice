@@ -129,15 +129,22 @@ impl Raw {
 
     /// Next message of the server (control frames are ignored).
     pub async fn receive(&mut self) -> Received {
+        match self.receive_frame().await {
+            Some(text) => {
+                let message = serde_json::from_str(&text).expect("server frame");
+                Received::Message(Box::new(message))
+            }
+            None => Received::Closed,
+        }
+    }
+
+    /// Next text frame of the server, as sent; `None`: connection closed.
+    pub async fn receive_frame(&mut self) -> Option<String> {
         let waiting = async {
             loop {
                 match self.ws.next().await {
-                    None | Some(Err(_)) => return Received::Closed,
-                    Some(Ok(Message::Close(_))) => return Received::Closed,
-                    Some(Ok(Message::Text(text))) => {
-                        let message = serde_json::from_str(text.as_str()).expect("server frame");
-                        return Received::Message(Box::new(message));
-                    }
+                    None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return None,
+                    Some(Ok(Message::Text(text))) => return Some(text.as_str().to_owned()),
                     Some(Ok(_)) => {}
                 }
             }
