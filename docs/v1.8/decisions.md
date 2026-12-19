@@ -509,6 +509,12 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T126, purge longue** : la passe tourne dans la session de l'admin qui la demande ; sur une très grosse purge (≈ 6 s pour 20 000 messages), sa boîte d'envoi n'est plus vidée et il peut être déconnecté avant `cleanup_applied`, la purge allant au bout. La sortir de la session demanderait un message d'échec différé, donc un changement de protocole : non fait, limite connue.
+- **T126, rien n'est diffusé pendant la désactivation** : la rétention continue quand les messages privés (ou les groupes) sont désactivés, mais `chat/audience.rs` ne rend alors personne ; les clients retrouvent l'état à la réactivation ou à la reconnexion.
+- **T126, non-lus des canaux** : la comparaison avant/après est retirée ; à la fin d'une passe, toute session connectée qui lit un canal touché reçoit `view_refreshed`. Vaut aussi pour la rétention des canaux, désormais par lots de 100 avec pause.
+- **T126, `history_reset` dans un groupe** : envoyé aux seuls participants dont le plancher d'arrivée admet le message le plus récent retiré.
+- **T126, limites connues** : `direct_peers` et les non-lus de conversation ne sont pas rafraîchis après une rétention (pas de `view_refreshed` aux participants), ils le sont à la reconnexion ; l'aperçu `plan_cleanup` lit tous les candidats en un seul travail ; `direct_storage` parcourt l'index des messages à chaque `fetch_storage` (52 ms pour un million, mesure de la relecture).
+- **T126, `Effects`** : déplacé de `provisioning/apply.rs` vers `provisioning/effects.rs` pour tenir les 400 lignes.
 - **T125, pages demandées d'office** : tant qu'une conversation non lue annoncée par `welcome` manque à la liste, le client demande la page suivante de lui-même ; il s'arrête à la dernière page.
 - **T125, groupes laissés de côté** : un groupe reçu est gardé dans l'état mais ni affiché ni compté dans les non-lus, jusqu'à T127.
 - **T125, participant hors ligne** : affiché comme un Invisible, le client ne sachant pas les distinguer.
