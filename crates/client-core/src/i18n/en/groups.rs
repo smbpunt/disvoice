@@ -17,6 +17,7 @@ pub(crate) fn label(label: GroupLabel) -> &'static str {
         GroupLabel::Write => "Write",
         GroupLabel::CreateGroup => "Create the group",
         GroupLabel::Add => "Add",
+        GroupLabel::RemoveFromGroup => "Remove from the group",
         GroupLabel::Remove => "Remove",
         GroupLabel::Rename => "Rename",
         GroupLabel::NameTitle => "Group name",
@@ -36,6 +37,7 @@ pub(crate) fn text(text: &GroupText) -> String {
         GroupText::Left(nickname) => format!("{nickname} left the group."),
         GroupText::Removed(nickname) => format!("{nickname} was removed from the group."),
         GroupText::Renamed(name) => format!("The group is now called {name}."),
+        GroupText::RemoveQuestion(nickname) => format!("Remove {nickname} from the group?"),
         GroupText::AuthorPrefix(nickname) => format!("{nickname}: "),
         GroupText::Typing(writers) => match writers.as_slice() {
             [one] => format!("{one} is typing…"),

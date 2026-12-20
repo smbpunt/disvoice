@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ClientMessage, ConversationCursor, ConversationKind,
-    DirectAvailability, DirectEvent, DirectRequest, HistoryState, ServerMessage,
+    DirectAvailability, DirectEvent, DirectRequest, HistoryState, ServerMessage, UserId,
 };
 
 use super::super::command::{Asked, Command, Purpose};
@@ -38,6 +38,8 @@ pub(crate) struct DirectMemory {
     /// Discreet lines of the displayed group (F320), forgotten when it
     /// is no longer displayed or its history is read again.
     pub(crate) notices: Vec<super::groups::Notice>,
+    /// The menu of a participant, open on a server's group (F380).
+    pub(crate) participant_menu: Option<(ServerId, ChannelId, UserId)>,
 }
 
 impl AppModel {
@@ -83,7 +85,7 @@ impl AppModel {
                 Vec::new()
             }
             DirectIntent::ConfirmPick => self.picker_confirmed(),
-            DirectIntent::Remove(channel, user) => self.remove_participant(channel, user, states),
+            DirectIntent::Participant(action) => self.participant_intent(action, states),
             DirectIntent::Rename(channel) => {
                 self.open_rename(channel, states);
                 Vec::new()
@@ -134,7 +136,7 @@ impl AppModel {
             | DirectIntent::AddParticipants(_)
             | DirectIntent::Pick(_)
             | DirectIntent::ConfirmPick
-            | DirectIntent::Remove(..)
+            | DirectIntent::Participant(_)
             | DirectIntent::Rename(_)
             | DirectIntent::ConfirmRename
             | DirectIntent::Leave(_)

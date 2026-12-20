@@ -23,8 +23,8 @@ pub enum DirectIntent {
     /// Validates the picker: one member opens our direct message, several
     /// create a group, or are added to the group.
     ConfirmPick,
-    /// Removes a participant from this group (F318, its manager).
-    Remove(ChannelId, UserId),
+    /// Action on a participant of a group (F380).
+    Participant(ParticipantIntent),
     /// "Rename": the window of the name of this group (its manager).
     Rename(ChannelId),
     /// Validates the name typed; empty, the group has none.
@@ -38,4 +38,17 @@ pub enum DirectIntent {
     /// « Débloquer » this member of this server: from their card, the
     /// composer of our direct message or the "Profile" tab (F335, F336).
     Unblock(ServerId, UserId),
+}
+
+/// Action on a participant of a group, for its manager (F380).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ParticipantIntent {
+    /// Right click on a participant: the menu that removes them.
+    OpenMenu(ChannelId, UserId),
+    /// A press outside the menu: it closes.
+    CloseMenu,
+    /// « Retirer du groupe »: the question first.
+    Remove(ChannelId, UserId),
+    /// « Retirer » of the question: removes the participant (F318).
+    ConfirmRemove,
 }

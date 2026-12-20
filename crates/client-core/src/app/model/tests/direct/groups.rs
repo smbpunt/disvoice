@@ -197,42 +197,37 @@ fn a_search_shows_twenty_five_members_then_empty_the_online_ones() {
     assert_eq!(rows(&picker(&harness)), ["bob"]);
 }
 
-/// F318: the manager adds, renames and removes; the others only leave,
-/// and see no "Remove".
+/// F318, F379: the manager adds and renames, from the header; the others
+/// only leave.
 #[test]
-fn only_the_manager_adds_renames_and_removes() {
-    let mine = in_group(ME).server_view().members;
-    let actions = mine.group.expect("group actions");
+fn only_the_manager_adds_and_renames() {
+    let harness = in_group(ME);
+    let view = harness.server_view();
+    let actions = view.chat().and_then(|chat| chat.group.clone());
+    let actions = actions.expect("group actions");
     assert!(actions.add.is_some() && actions.rename.is_some());
-    let removable: Vec<bool> = mine.members.iter().map(|m| m.remove.is_some()).collect();
-    assert_eq!(removable, [false, true, true], "never myself");
+    assert_eq!(
+        actions.rename.map(|rename| rename.0).as_deref(),
+        Some("Renommer")
+    );
+    assert_eq!(actions.leave.0, "Quitter le groupe");
 
-    let theirs = in_group(BOB).server_view().members;
-    let actions = theirs.group.expect("group actions");
+    let harness = in_group(BOB);
+    let view = harness.server_view();
+    let actions = view.chat().and_then(|chat| chat.group.clone());
+    let actions = actions.expect("group actions");
     assert_eq!((actions.add, actions.rename), (None, None));
     assert_eq!(actions.leave.0, "Quitter le groupe");
-    assert!(theirs.members.iter().all(|member| member.remove.is_none()));
 
     let mut harness = in_group(BOB);
     harness.intent(Intent::Direct(DirectIntent::AddParticipants(place(GROUP))));
     assert!(harness.view().modal.is_none(), "no picker for another");
 }
 
-/// F318: "Remove" and the name are sent to the server, which decides.
+/// F318: the name is sent to the server, which decides.
 #[test]
-fn the_manager_removes_and_renames() {
+fn the_manager_renames() {
     let mut harness = in_group(ME);
-    let commands = harness.intent(Intent::Direct(DirectIntent::Remove(
-        place(GROUP),
-        user(BOB),
-    )));
-    assert!(matches!(
-        commands.as_slice(),
-        [Command::Request {
-            message: ClientMessage::Direct(DirectRequest::RemoveParticipant { user_id, .. }),
-            ..
-        }] if *user_id == user(BOB)
-    ));
     harness.intent(Intent::Direct(DirectIntent::Rename(place(GROUP))));
     harness.intent(Intent::Edit(Field::GroupName, "Raid".into()));
     let commands = harness.intent(Intent::Direct(DirectIntent::ConfirmRename));

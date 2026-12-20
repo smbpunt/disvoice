@@ -34,6 +34,8 @@ pub enum ModalView {
     GroupName(super::GroupNameView),
     /// "Leave this group?" (F319).
     LeaveGroup(super::LeaveGroupView),
+    /// "Remove {nickname} from the group?" (F380).
+    RemoveParticipant(super::RemoveParticipantView),
     /// The picture of the server, for an admin (F361, F362, F377).
     ServerPhoto(Box<super::ServerPhotoView>),
 }

@@ -82,6 +82,12 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
                 .text_color(t.color.text)
                 .child(SharedString::from(chat.title.clone())),
         )
+        .children(
+            chat.group
+                .as_ref()
+                .and_then(|group| group.rename.as_ref())
+                .map(|rename| groups::rename_pencil(rename, ctx)),
+        )
         .child(
             div()
                 .flex_1()
@@ -90,6 +96,11 @@ fn header(chat: &ChatView, ctx: &Ctx) -> impl IntoElement {
                 .text_size(t.text.sm)
                 .text_color(t.color.muted)
                 .children(note),
+        )
+        .children(
+            chat.group
+                .as_ref()
+                .map(|group| groups::header_actions(group, ctx)),
         )
         .child(pins::header_button(chat, ctx))
         .children(back_to_call(chat, ctx))

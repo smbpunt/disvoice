@@ -1,18 +1,21 @@
 //! Groups on screen (F318 to F321, F331): the member picker, the window
-//! of a group's name, the question before leaving, and what the right
-//! column of a group offers (add, rename, remove, leave).
+//! of a group's name, the questions before leaving and before removing
+//! someone, what the header of a group offers (add, rename, leave) and
+//! the menu of a participant (remove).
 
 use disvoice_protocol::{ConversationKind, DirectAvailability, UserId};
 
-use super::super::intent::{DirectIntent, Intent};
+use super::super::intent::{DirectIntent, Intent, ParticipantIntent};
 use super::super::model::AppModel;
 use super::super::model::groups::{GroupName, GroupPanel};
 use super::super::model::member_picker::{Found, MemberPicker, PickFor};
+use super::super::model::participant_menu::may_remove;
 use super::super::model::photos::PhotoKey;
 use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
-use super::{FieldView, ModalView, field_view};
-use crate::i18n::{CommonLabel, ConnectionText, DirectText, GroupLabel, Lang};
+use super::{FieldView, MemberMenuView, ModalView, field_view};
+use crate::i18n::{CommonLabel, ConnectionText, DirectText, GroupLabel, GroupText, Lang};
+use crate::servers::ServerId;
 use crate::state::ServerState;
 use crate::state::conversations::ListedConversation;
 
@@ -89,12 +92,24 @@ pub struct LeaveGroupView {
     pub confirm: (String, Intent),
 }
 
-/// What the right column of a displayed group offers.
+/// "Remove {nickname} from the group?" (F380).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoveParticipantView {
+    /// The question.
+    pub question: String,
+    /// « Annuler »: nothing is sent.
+    pub cancel: (String, Intent),
+    /// « Retirer ».
+    pub confirm: (String, Intent),
+}
+
+/// What the header of a displayed group offers (F379).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupActionsView {
     /// « Ajouter », to its manager while the group has room.
     pub add: Option<(String, Intent)>,
-    /// « Renommer », to its manager.
+    /// The pencil beside the name, to its manager: its tooltip,
+    /// « Renommer », and the intent that opens the name window.
     pub rename: Option<(String, Intent)>,
     /// « Quitter le groupe », to everyone.
     pub leave: (String, Intent),
@@ -222,7 +237,7 @@ fn cancel(lang: Lang) -> (String, Intent) {
     (CommonLabel::Cancel.text(lang).to_owned(), Intent::Cancel)
 }
 
-/// What the column of a displayed group offers; `None` for a direct
+/// What the header of a displayed group offers; `None` for a direct
 /// message. The manager's actions only for them (F318): the server
 /// refuses them to anyone else anyway.
 pub(super) fn actions(
@@ -257,22 +272,42 @@ pub(super) fn actions(
     })
 }
 
-/// « Retirer » of a participant, to the manager, never on themself.
-pub(super) fn remove(
-    lang: Lang,
-    state: &ServerState,
-    (conversation, user): (&ListedConversation, UserId),
-    online: bool,
-) -> Option<(String, Intent)> {
-    let me = state.user_id();
-    let shown = online
-        && conversation.kind() == ConversationKind::Group
-        && conversation.managed_by(me)
-        && user != me;
-    shown.then(|| {
-        (
+/// "Remove {nickname} from the group?" (F380); « Annuler » sends nothing.
+pub(super) fn remove_question(lang: Lang, nickname: String) -> RemoveParticipantView {
+    RemoveParticipantView {
+        question: GroupText::RemoveQuestion(nickname).text(lang),
+        cancel: cancel(lang),
+        confirm: (
             GroupLabel::Remove.text(lang).to_owned(),
-            Intent::Direct(DirectIntent::Remove(conversation.id(), user)),
-        )
+            Intent::Direct(DirectIntent::Participant(ParticipantIntent::ConfirmRemove)),
+        ),
+    }
+}
+
+/// The menu of a participant, for the manager, never on themself
+/// (F380): open by a right click, then « Retirer du groupe ».
+pub(super) fn participant_menu(
+    model: &AppModel,
+    state: &ServerState,
+    (server, conversation, user): (ServerId, &ListedConversation, UserId),
+    online: bool,
+) -> Option<MemberMenuView> {
+    if !online || !may_remove(state, conversation, user) {
+        return None;
+    }
+    let id = conversation.id();
+    let open = model.direct.participant_menu == Some((server, id, user));
+    Some(MemberMenuView {
+        open: Intent::Direct(DirectIntent::Participant(ParticipantIntent::OpenMenu(
+            id, user,
+        ))),
+        remove: open.then(|| {
+            (
+                GroupLabel::RemoveFromGroup.text(model.lang()).to_owned(),
+                Intent::Direct(DirectIntent::Participant(ParticipantIntent::Remove(
+                    id, user,
+                ))),
+            )
+        }),
     })
 }

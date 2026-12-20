@@ -35,6 +35,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::MemberPicker(view) => groups::picker(view, ctx, cx),
         ModalView::GroupName(view) => groups::name(view, ctx, cx),
         ModalView::LeaveGroup(view) => groups::leave(view, ctx),
+        ModalView::RemoveParticipant(view) => groups::remove_participant(view, ctx),
         ModalView::ServerPhoto(view) => server_photo::render(view, ctx),
     };
     let intents = ctx.intents.clone();

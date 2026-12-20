@@ -247,7 +247,7 @@ fn excerpt(
 
 /// Right column of a displayed conversation: its participants, me
 /// included, with their status if they are seen connected (F323), and
-/// what a group offers (F318, F319).
+/// the menu of a group's participant to its manager (F380).
 pub(super) fn participants(
     model: &AppModel,
     state: &ServerState,
@@ -273,14 +273,13 @@ pub(super) fn participants(
                     .and_then(|channel| call::in_voice(state, channel, lang)),
                 status: status(state, user, me),
                 name,
-                remove: groups::remove(lang, state, (conversation, user), online),
+                menu: groups::participant_menu(model, state, (server, conversation, user), online),
             }
         })
         .collect();
     MembersView {
         title: DirectText::Participants(members.len()).text(lang),
         members,
-        group: groups::actions(lang, state, conversation, online),
     }
 }
 

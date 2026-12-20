@@ -65,7 +65,9 @@ pub use attachments::{
     AttachmentsView, ImageViewerView, Motion as PictureMotion, PictureView, ThumbnailView,
     WholeView,
 };
-pub use call_types::{CallShareView, CallView, MemberView, MembersView, ShareStage};
+pub use call_types::{
+    CallShareView, CallView, MemberMenuView, MemberView, MembersView, ShareStage,
+};
 pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
 pub use direct::{DirectRowView, DirectSectionView, EntryClosedView};
 pub use draft_files::DraftFileView;
@@ -76,7 +78,10 @@ pub use friends::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 pub use gif_types::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
-pub use groups::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
+pub use groups::{
+    GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
+    RemoveParticipantView,
+};
 pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,

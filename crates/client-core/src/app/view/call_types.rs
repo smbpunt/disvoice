@@ -4,7 +4,7 @@
 use disvoice_protocol::{ChannelId, UserId};
 
 use super::{ParticipantView, ViewerView};
-use crate::app::intent::CardTarget;
+use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 
@@ -59,8 +59,6 @@ pub struct MembersView {
     pub title: String,
     /// Membres en ligne, par pseudo.
     pub members: Vec<MemberView>,
-    /// What a displayed group offers (F318, F319); `None` elsewhere.
-    pub group: Option<super::GroupActionsView>,
 }
 
 /// Membre en ligne (F183).
@@ -81,6 +79,16 @@ pub struct MemberView {
     /// Status shown by their badge (F285): the one the server gives, mine
     /// being my status of the moment ("Invisible" only for me).
     pub status: disvoice_protocol::Status,
-    /// « Retirer », to the manager of a displayed group (F318).
-    pub remove: Option<(String, super::super::intent::Intent)>,
+    /// The menu of a right click, to the manager of a displayed group
+    /// (F380); `None` for anyone else, and on myself.
+    pub menu: Option<MemberMenuView>,
+}
+
+/// The menu of a participant of a group (F380).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberMenuView {
+    /// The right click on the participant.
+    pub open: Intent,
+    /// « Retirer du groupe », while the menu is open on them.
+    pub remove: Option<(String, Intent)>,
 }

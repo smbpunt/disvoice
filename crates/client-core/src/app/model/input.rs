@@ -5,7 +5,7 @@ use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{DirectIntent, Field, Intent, NotifyIntent};
+use super::super::intent::{DirectIntent, Field, Intent, NotifyIntent, ParticipantIntent};
 use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
@@ -151,6 +151,7 @@ impl AppModel {
                     | Modal::InviteMismatch(_)
                     | Modal::ConfirmRemoval(_)
                     | Modal::ConfirmLeave(..)
+                    | Modal::ConfirmRemove(..)
                     | Modal::ServerPhoto(_),
                 ),
                 _,
@@ -231,6 +232,7 @@ impl AppModel {
             Modal::Password(_)
             | Modal::ConfirmRemoval(_)
             | Modal::ConfirmLeave(..)
+            | Modal::ConfirmRemove(..)
             | Modal::InviteMismatch(_),
         ) = self.modals.front()
         {
@@ -341,6 +343,12 @@ fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
         Modal::ConfirmLeave(..) => matches!(
             intent,
             Intent::Direct(DirectIntent::ConfirmLeave) | Intent::Cancel | Intent::DismissOutside
+        ),
+        Modal::ConfirmRemove(..) => matches!(
+            intent,
+            Intent::Direct(DirectIntent::Participant(ParticipantIntent::ConfirmRemove))
+                | Intent::Cancel
+                | Intent::DismissOutside
         ),
         Modal::ServerPhoto(_) => matches!(
             intent,

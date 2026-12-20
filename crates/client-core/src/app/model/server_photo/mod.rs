@@ -221,7 +221,8 @@ impl AppModel {
             | Modal::InviteMismatch(_)
             | Modal::Password(_)
             | Modal::ConfirmRemoval(_)
-            | Modal::ConfirmLeave(..) => true,
+            | Modal::ConfirmLeave(..)
+            | Modal::ConfirmRemove(..) => true,
         });
     }
 }

@@ -47,7 +47,7 @@ impl MenuAnchor {
     }
 
     /// Point and corner of the menu on it.
-    fn get(&self) -> (Point<Pixels>, Corner) {
+    pub(crate) fn get(&self) -> (Point<Pixels>, Corner) {
         let (at, opener) = self.0.get();
         let corner = match opener {
             Opener::Pointer => Corner::TopLeft,
@@ -62,11 +62,21 @@ impl MenuAnchor {
         id: MessageId,
         intents: &Intents,
     ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+        self.on_right_click_sending(Intent::MessageMenu(MessageMenuIntent::Open(id)), intents)
+    }
+
+    /// Right click that opens a menu of the model at the pointer: the
+    /// point is kept, `open` goes to the model, the click goes no further.
+    pub(crate) fn on_right_click_sending(
+        &self,
+        open: Intent,
+        intents: &Intents,
+    ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
         let (anchor, intents) = (self.clone(), intents.clone());
         move |event, _, cx| {
             cx.stop_propagation();
             anchor.set(event.position, Opener::Pointer);
-            intents.send(Intent::MessageMenu(MessageMenuIntent::Open(id)));
+            intents.send(open.clone());
         }
     }
 }

@@ -228,6 +228,9 @@ pub struct ChatView {
     pub notices: Vec<String>,
     /// « {pseudo} écrit… » under the thread of a conversation (F327).
     pub typing: Option<String>,
+    /// What the header of a displayed group offers (F379); `None` for a
+    /// channel and a direct message.
+    pub group: Option<super::GroupActionsView>,
 }
 
 /// History above the loaded messages.

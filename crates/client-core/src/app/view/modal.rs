@@ -2,6 +2,8 @@
 //! confirmation of a removal first, in order of arrival, then the
 //! add form.
 
+use disvoice_protocol::{ChannelId, UserId};
+
 use super::super::form::FormStage;
 use super::super::modal::{FingerprintAlert, Modal};
 use super::super::model::AppModel;
@@ -33,6 +35,12 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
                 ModalView::RemoveServer(removal(model, *server, states))
             }
             Modal::ConfirmLeave(..) => ModalView::LeaveGroup(super::groups::leave(model.lang())),
+            Modal::ConfirmRemove(server, channel, user) => {
+                ModalView::RemoveParticipant(super::groups::remove_question(
+                    model.lang(),
+                    removed_nickname(states, (*server, *channel, *user)),
+                ))
+            }
             Modal::ServerPhoto(dialog) => {
                 ModalView::ServerPhoto(Box::new(super::server_photo::view(model, dialog, states)))
             }
@@ -73,4 +81,17 @@ fn removal(model: &AppModel, server: ServerId, states: &dyn ServerStates) -> Rem
     RemoveServerView {
         question: ServersText::ConfirmRemoval(name).text(model.lang()),
     }
+}
+
+/// Nickname of the participant the manager is about to remove (F380).
+fn removed_nickname(
+    states: &dyn ServerStates,
+    (server, channel, user): (ServerId, ChannelId, UserId),
+) -> String {
+    states
+        .state(server)
+        .and_then(|state| state.conversations().get(channel))
+        .and_then(|group| group.participant(user))
+        .map(|participant| participant.nickname.to_string())
+        .unwrap_or_default()
 }

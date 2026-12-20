@@ -36,7 +36,7 @@ pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use desktop::DesktopIntent;
-pub use direct::DirectIntent;
+pub use direct::{DirectIntent, ParticipantIntent};
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use friends::FriendsIntent;

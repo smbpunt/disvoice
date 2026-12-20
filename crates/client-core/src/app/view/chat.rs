@@ -63,7 +63,22 @@ pub(super) fn view(
         viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
         notices: marks.lead.clone(),
         typing: marks.typing.clone(),
+        group: group_actions(info, state, (model.lang(), online)),
     })
+}
+
+/// What the header of a displayed group offers (F379).
+fn group_actions(
+    info: PlaceInfo<'_>,
+    state: &ServerState,
+    (lang, online): (Lang, bool),
+) -> Option<super::GroupActionsView> {
+    match info {
+        PlaceInfo::Conversation(conversation) => {
+            super::groups::actions(lang, state, conversation, online)
+        }
+        PlaceInfo::Channel(_) => None,
+    }
 }
 
 /// Title, kind and placeholder of the composer of a place: a channel by

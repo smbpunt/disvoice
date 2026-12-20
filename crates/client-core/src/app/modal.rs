@@ -68,6 +68,12 @@ pub(crate) enum Modal {
     ConfirmRemoval(ServerId),
     /// "Leave this group?" (F319).
     ConfirmLeave(ServerId, disvoice_protocol::ChannelId),
+    /// "Remove {nickname} from the group?" (F380).
+    ConfirmRemove(
+        ServerId,
+        disvoice_protocol::ChannelId,
+        disvoice_protocol::UserId,
+    ),
     /// The picture of the server, for an admin (F361, F362).
     ServerPhoto(Box<ServerPhotoDialog>),
 }
@@ -77,7 +83,9 @@ impl Modal {
         match self {
             Self::Fingerprint(alert) | Self::InviteMismatch(alert) => alert.server,
             Self::Password(prompt) => prompt.server,
-            Self::ConfirmRemoval(server) | Self::ConfirmLeave(server, _) => *server,
+            Self::ConfirmRemoval(server)
+            | Self::ConfirmLeave(server, _)
+            | Self::ConfirmRemove(server, ..) => *server,
             Self::ServerPhoto(dialog) => dialog.server,
         }
     }
@@ -148,6 +156,11 @@ impl Modals {
     /// Window displayed.
     pub(crate) fn front(&self) -> Option<&Modal> {
         self.queue.front()
+    }
+
+    /// The windows, displayed first.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Modal> {
+        self.queue.iter()
     }
 
     /// Window displayed, modifiable.

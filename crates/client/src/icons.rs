@@ -79,7 +79,9 @@ pub(crate) const STOP_WATCHING: &str = EYE_OFF;
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
 /// drawing of [`WINDOW_RESTORE`], embedded once.
 const REPLY: &str = "icons/reply.svg";
-const PENCIL: &str = "icons/pencil.svg";
+/// Pencil of the edit of a message (F226) and of the rename of a group
+/// (F379).
+pub(crate) const PENCIL: &str = "icons/pencil.svg";
 const PIN_OFF: &str = "icons/pin-off.svg";
 const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";

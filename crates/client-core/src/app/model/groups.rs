@@ -146,25 +146,6 @@ impl AppModel {
         (online && manages).then_some(server)
     }
 
-    /// "Remove" of the manager (F318).
-    pub(super) fn remove_participant(
-        &mut self,
-        channel: ChannelId,
-        user: UserId,
-        states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        let Some(server) = self.managed(channel, states) else {
-            return Vec::new();
-        };
-        vec![group_request(
-            server,
-            DirectRequest::RemoveParticipant {
-                channel_id: channel,
-                user_id: user,
-            },
-        )]
-    }
-
     /// "Rename" of the manager: the window opens on the current name.
     pub(super) fn open_rename(&mut self, channel: ChannelId, states: &dyn ServerStates) {
         let Some(server) = self.managed(channel, states) else {
@@ -266,7 +247,7 @@ impl AppModel {
 }
 
 /// A request of the groups, whose refusal is said in the banner.
-fn group_request(server: ServerId, request: DirectRequest) -> Command {
+pub(super) fn group_request(server: ServerId, request: DirectRequest) -> Command {
     Command::Request {
         server,
         message: ClientMessage::Direct(request),

@@ -1,23 +1,26 @@
-//! Groups on screen (F318 to F321, F327, F328, F331): the member picker,
-//! the window of a group's name, "Leave this group?", what the right
-//! column of a group offers, the discreet lines and "Seen" in the thread,
-//! and "typing…" under it. Nothing is decided here.
+//! Groups on screen (F318 to F321, F327, F328, F331, F379, F380): the member
+//! picker, the window of a group's name, "Leave this group?", "Remove
+//! {pseudo} from the group?", what the header of a group offers, the
+//! discreet lines and "Seen" in the thread, and "typing…" under it. Nothing
+//! is decided here.
 
 use disvoice_client_core::app::{
     Field, GroupActionsView, GroupNameView, Intent, LeaveGroupView, MemberPickerView, MessageView,
-    PickRowView,
+    PickRowView, RemoveParticipantView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    StatefulInteractiveElement as _, Styled as _, div, svg,
 };
 
 use super::Ctx;
 use super::message::Painter;
 use super::modals::{buttons, card, paragraph};
 use super::widgets::{AvatarSize, ButtonKind, Face, avatar, button, caption, error_text, link};
+use crate::icons;
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 /// The member picker: the sentence on encryption, the search, the
 /// members with their tick, the refusal of a tenth (F318, F321, F331).
@@ -138,21 +141,36 @@ pub(crate) fn name(view: &GroupNameView, ctx: &Ctx, cx: &App) -> Div {
 
 /// "Leave this group?": « Annuler » sends nothing (F319).
 pub(crate) fn leave(view: &LeaveGroupView, ctx: &Ctx) -> Div {
+    question(
+        &view.question,
+        (&view.cancel, &view.confirm),
+        ("leave-cancel", "leave-confirm"),
+        ctx,
+    )
+}
+
+/// "Remove {nickname} from the group?": « Annuler » sends nothing (F380).
+pub(crate) fn remove_participant(view: &RemoveParticipantView, ctx: &Ctx) -> Div {
+    question(
+        &view.question,
+        (&view.cancel, &view.confirm),
+        ("remove-cancel", "remove-confirm"),
+        ctx,
+    )
+}
+
+/// A question with its two buttons, the second one dangerous.
+fn question(
+    text: &str,
+    (cancel, confirm): (&(String, Intent), &(String, Intent)),
+    (cancel_id, confirm_id): (&'static str, &'static str),
+    ctx: &Ctx,
+) -> Div {
     let t = ctx.theme;
-    card(&view.question, t).child(
+    card(text, t).child(
         buttons(t)
-            .child(action(
-                "leave-cancel",
-                &view.cancel,
-                ButtonKind::Secondary,
-                ctx,
-            ))
-            .child(action(
-                "leave-confirm",
-                &view.confirm,
-                ButtonKind::Danger,
-                ctx,
-            )),
+            .child(action(cancel_id, cancel, ButtonKind::Secondary, ctx))
+            .child(action(confirm_id, confirm, ButtonKind::Danger, ctx)),
     )
 }
 
@@ -171,20 +189,19 @@ fn action(
     )
 }
 
-/// What the column of a group offers, under its participants.
-pub(crate) fn actions(group: &GroupActionsView, ctx: &Ctx) -> impl IntoElement {
+/// « Ajouter » and « Quitter le groupe », in the header of a group,
+/// beside the pinned button (F379).
+pub(crate) fn header_actions(group: &GroupActionsView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let links = [
         group.add.as_ref().map(|add| ("group-add", add)),
-        group.rename.as_ref().map(|rename| ("group-rename", rename)),
         Some(("group-leave", &group.leave)),
     ];
     div()
         .flex()
-        .flex_col()
-        .gap(t.space.xs)
-        .px(t.space.md)
-        .py(t.space.md)
+        .flex_none()
+        .items_center()
+        .gap(t.space.lg)
         .children(links.into_iter().flatten().map(|(id, (label, intent))| {
             link(
                 id,
@@ -195,21 +212,28 @@ pub(crate) fn actions(group: &GroupActionsView, ctx: &Ctx) -> impl IntoElement {
         }))
 }
 
-/// « Retirer » beside a participant, for the manager.
-pub(crate) fn remove(
-    user: impl std::fmt::Display,
-    (label, intent): &(String, Intent),
-    ctx: &Ctx,
-) -> gpui::Stateful<Div> {
+/// The pencil at the right of a group's name, for its manager: opens the
+/// window of the name (F379).
+pub(crate) fn rename_pencil((label, intent): &(String, Intent), ctx: &Ctx) -> gpui::Stateful<Div> {
     let t = ctx.theme;
+    let hover = t.color.hover;
     div()
-        .id(SharedString::from(format!("remove-{user}")))
+        .id("group-rename")
+        .flex()
         .flex_none()
-        .px(t.space.xs)
-        .text_size(t.text.caption)
-        .text_color(t.color.faint)
+        .items_center()
+        .justify_center()
+        .p(t.space.xs)
+        .rounded(t.radius.sm)
         .cursor_pointer()
-        .child(SharedString::from(label.clone()))
+        .hover(move |style| style.bg(hover))
+        .child(
+            svg()
+                .path(icons::PENCIL)
+                .size(t.size.icon_sm)
+                .text_color(t.color.muted),
+        )
+        .tooltip(Tooltip::text(label.clone()))
         .on_click(ctx.intents.on_click_here(intent.clone()))
 }
 

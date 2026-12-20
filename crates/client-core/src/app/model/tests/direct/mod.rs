@@ -13,6 +13,7 @@ mod groups;
 mod marks;
 mod notifications;
 mod pages;
+mod participants;
 mod picker_edges;
 mod rights;
 

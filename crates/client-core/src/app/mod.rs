@@ -107,8 +107,8 @@ pub use intent::ReplyIntent;
 pub use intent::ServerPhotoIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
-    Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent,
-    ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
+    Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent,
+    SettingsTab, ShareIntent, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -161,14 +161,14 @@ pub use view::{
     ChannelSettingView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
     ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView,
-    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView, MemberView,
-    MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
-    NicknameNoteView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
-    ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
-    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView,
-    ShareButtonView, ShareItemView, ShareStage, ShareView, ShortcutRowView, ShortcutsView,
-    SliderView, SourceItemView, StatusTone, SuggestionView, TitleBarView, TokenView,
-    ToolbarButtonView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
+    MemberMenuView, MemberView, MembersView, MessageView, MicTestView, ModalView, ModerationAction,
+    ModerationView, NavTab, NicknameNoteView, NotificationsView, OfflineView, ParentOption,
+    ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView,
+    RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem, ServerPhotoView,
+    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage, ShareView,
+    ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone, SuggestionView,
+    TitleBarView, TokenView, ToolbarButtonView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -206,7 +206,10 @@ pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 /// "Amis en ligne" of the home (F372 to F375).
 pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 /// Groups and the member picker (F318 to F321).
-pub use view::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
+pub use view::{
+    GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
+    RemoveParticipantView,
+};
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,

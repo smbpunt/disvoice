@@ -37,6 +37,7 @@ mod moderation;
 mod navigation;
 mod nickname;
 pub(crate) mod notifications;
+pub(crate) mod participant_menu;
 pub(crate) mod photo_wants;
 pub(crate) mod photos;
 pub(crate) mod pins;
@@ -293,6 +294,7 @@ impl AppModel {
         commands.extend(self.settle_thread(states));
         commands.extend(self.profile_left(profile_draft, states));
         self.settle_message_menu(states);
+        self.settle_removal(states);
         // Audio tab left (closing, other tab): the microphone test
         // stops, even if the audio chain continues for voice (F127).
         if audio_tab && !self.wants_level() && self.mic_test != MicTestPhase::Idle {
@@ -311,7 +313,8 @@ impl AppModel {
 
     /// Any other action closes the server menu (F65), the
     /// "Notifications" menu (F342; a level chosen in it closes it
-    /// itself, once it has read its server) and the library's;
+    /// itself, once it has read its server), the menu of a participant
+    /// (F380) and the library's;
     /// the share window that moves, what the system says and the reports
     /// of what the screen drew are not one.
     fn close_menus_for(&mut self, intent: &Intent) {
@@ -325,6 +328,7 @@ impl AppModel {
         if !keeps && !intent.reports_drawing() {
             self.server_menu = None;
             self.notifications.menu = None;
+            self.direct.participant_menu = None;
             self.shelf.close_menu_unless(intent);
         }
     }
