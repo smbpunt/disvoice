@@ -1,6 +1,6 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.8.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.8.0-beta.2`, sans tag ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
 Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont).
 
@@ -317,6 +317,10 @@ Rien de la V1.8 n'a été vu à l'écran, entendu, ni lancé sous Windows, et au
 | C3, T47.9 | « taches du fond calculées en N ms » et « grain du fond calculé en N ms », au lancement et sur l'écran externe : < 100 ms chacun. | |
 | C5, T47.8 | Fenêtre au repos sur l'accueil, 1 min : processeur proche de zéro. | |
 | C4, T52.3, T31.11 | Partage animé regardé 1 min, chat qui défile : fluide, charge de Disvoice (% d'un cœur). | |
+| T137.1 à T137.4 | Passe de fixes, Windows et macOS : icône « je parle » en vocal, appuyer-pour-parler, point de non-lus gardé, micro et casque coupés qui l'emportent. | |
+| T138.1 à T138.4 | Passe de fixes, Windows : « Ne pas déranger » actif, aucun son de message (Windows 11 d'abord), case décochée, sons du vocal gardés ; macOS : case grisée. | |
+| T135.1 à T135.5 | Passe de fixes : groupe invisible des invités jusqu'au premier message, groupe vide quitté ; « Refuser les messages privés » ferme la saisie de l'autre à chaud, admin épargné, groupes gardés. | |
+| T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | |
 | M1, M2 | Partage 1080p à 30 images/s, 10 min : mémoire < 300 Mo ; sur le Mac, Disvoice, `VTEncoderXPCService` et `replayd` < 15 % d'un cœur. | |
 | T30.5 | Windows : processeur de `disvoice.exe` en partage 1080p < 10 % ; un jeu perd au plus 10 % d'images/s. | |
 | M3 | Partage « Fluide » regardé en fenêtre puis en plein écran : 60 images/s à l'œil, < 15 % d'un cœur. | |

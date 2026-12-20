@@ -105,3 +105,28 @@ La préparation du 19/12/2026 (exigences F315 à F378, protocole 9 décrit, plan
   - **Vérification** par l'agent : `cargo fmt --all -- --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 726 réussis, 0 échec, 1 ignoré ; 713 citations de tests (520 noms) toutes trouvées par le script de la recette ; 67 essais avant, 67 après, aucun coché ; `Cargo.lock` : seuls les neuf crates du projet changent.
   - **Mesuré** : image Docker de 21 342 527 octets (`linux/arm64`).
   - **Non vérifié** : aucun essai à la main n'est fait ; aucune notification réelle émise ; liste des conversations livrée non mesurée sur la base du prototype.
+
+## Passe de fixes (étapes 78 et 79)
+
+Retours de la séance Windows du 20/12/2026 ([essais.md](essais.md)).
+
+- [x] **T135** — Groupe visible au premier message, refus des messages privés étendu (Sensible, dev senior).
+  - **Fait le 20/12/2026** : un groupe sans message n'existe que pour son créateur (`rights::direct::listing`, état `Listing::Pending`) : pour les invités ni liste, ni non-lu, ni événement, et toute requête répond comme pour un identifiant inconnu ; il apparaît au premier message ; un ajouté le voit tout de suite si le groupe a déjà un message ; un créateur qui quitte un groupe vide le supprime, et un groupe vide ne change jamais de gestionnaire (`rules::successor`). « Refuser les messages privés » ferme aussi l'écriture dans un message privé déjà ouvert (envoi, modification, réaction, épinglage, fichier, « écrit… »), sauf pour un admin ; `set_direct_policy` envoie `conversation_updated` (`state_changed`, état `refused`) à l'autre membre de chaque message privé ; côté client, la saisie est remplacée par « {pseudo} n'accepte pas les messages privés. » et revient à chaud ; sur la fiche, l'exception « déjà échangé » disparaît. `Use::Post` et `Use::Write` fusionnés en `Use::Write(Role)`. Protocole toujours 9 (une valeur `refused` de plus), `PROTOCOL.md` à jour.
+  - **Revue** par le dev (`code-review`) : conversion « clé admin → rôle » factorisée, règle du gestionnaire d'un groupe vide regroupée dans une fonction pure.
+  - **Vérification** par l'orchestrateur : diff lu contre F319, F322 et F339 ; sur `main` avec T137 et T138 : `cargo fmt --all --check`, les trois `clippy`, `cargo test --workspace --no-fail-fast` : 3 743 réussis, 1 échec, 1 ignoré ; l'échec est `software_delay_of_the_voice_chain_stays_under_80_ms` (instable sous charge), réussi relancé seul.
+  - **Non vérifié** : rien n'a été vu à l'écran (essais T135.1 à T135.5).
+- [x] **T137** — Icône « je parle » (Simple ; faite par un dev senior, lancée avant le changement des niveaux).
+  - **Fait le 20/12/2026** : cinquième état `TrayVoice::Speaking`, pris sur mon propre indicateur de parole du salon (écho du serveur, appuyer-pour-parler compris) ; priorité casque coupé, micro coupé, je parle, en vocal, hors vocal, par une fonction pure ; image macOS : le symbole « en vocal » en vert ; image Windows : disque vert clair à trois barres blanches ; point de non-lus gardé ; redessin au changement d'état seulement.
+  - **Non vérifié** : rien n'a été vu à l'écran (essais T137.1 à T137.4).
+- [x] **T138** — « Ne pas déranger » du système et sons de messages (Normale, dev senior).
+  - **Fait le 20/12/2026** : `notify::decide` reçoit le mode du système et la case « Couper les sons de messages quand le système est en « Ne pas déranger » » (onglet « Notifications », cochée par défaut, gardée dans `notifications.json`) : mode actif et case cochée, aucun son « Message privé », « Mention » ni « Message » ; la notification reste remise au système ; les sons du vocal ne changent pas. Trait `desktop::QuietHours`, relu toutes les 2 s hors du chemin temps réel ; `crates/platform/src/quiet/` : Windows par l'état WNF de Focus assist (`NtQueryWnfStateData`, résolue à l'exécution), macOS indisponible (case grisée).
+  - **Vérification** par l'orchestrateur : liste des fichiers et rapport lus ; vérification complète de l'étape (voir T135).
+  - **Non vérifié** : le code Windows n'a jamais tourné ; il n'est pas prouvé que Windows 11 publie encore cet état WNF (essais T138.1 à T138.4).
+- [x] **T136** — Gestion du groupe dans l'en-tête, retrait par clic droit (Simple, dev junior).
+  - **Fait le 20/12/2026** : « Ajouter » (gestionnaire) et « Quitter le groupe » dans l'en-tête de la conversation, avant les épinglés ; crayon de renommage à droite du nom, gestionnaire seulement ; les boutons du bas de la colonne de droite disparaissent ; clic droit sur un participant : « Retirer du groupe » (gestionnaire, pas sur moi-même), puis la boîte « Retirer {pseudo} du groupe ? » (« Annuler », « Retirer », Échap) ; menu et boîte fermés si le participant, le groupe ou la gestion disparaît, ou si une fenêtre s'ouvre par-dessus (`model/participant_menu.rs`).
+  - **Revue** par un agent Opus (effort moyen) : rien de bloquant ; corrigés par le dev junior : `model/direct.rs` repassé sous 400 lignes, une fonction redevenue privée, menu fermé sous une boîte, commentaire de module.
+  - **Non vérifié** : rien n'a été vu à l'écran, placement dans l'en-tête compris (essais T136.1 à T136.4).
+- [x] **T139** — Version `0.8.0-beta.2`, documents (orchestrateur).
+  - **Fait le 20/12/2026** : `Cargo.toml`, `Cargo.lock`, `README.md` ; exigences, historique, décisions, essais.
+  - **Vérification** : voir « Reprise » de [PLAN.md](../PLAN.md).
+

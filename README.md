@@ -49,7 +49,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.8.0-beta.1
+    image: smbpunt/disvoice-server:0.8.0-beta.2
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -70,7 +70,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.8.0-beta.1. La 0.8 change le protocole (version 9) : un client 0.8 ne se connecte pas à un serveur 0.7, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour : les envois de fichiers en cours sont perdus (ceux déjà joints à un message restent). Les messages privés sont activés et gardés sans limite par défaut ; la section `[direct_messages]` du fichier les désactive ou règle leur rétention. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.8.0-beta.2. La beta.2 se met à jour avec ses clients : serveur et clients beta.1 et beta.2 ne se mélangent pas. La 0.8 change le protocole (version 9) : un client 0.8 ne se connecte pas à un serveur 0.7, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour : les envois de fichiers en cours sont perdus (ceux déjà joints à un message restent). Les messages privés sont activés et gardés sans limite par défaut ; la section `[direct_messages]` du fichier les désactive ou règle leur rétention. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 

@@ -571,3 +571,20 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T125, extrait après une suppression** : l'extrait d'une ligne ne change que si le message précédent est connu ; sinon l'ancien reste jusqu'au message ou à la page suivante.
 - **T125, réponse lue en retard** : une réponse du serveur lue après un événement plus récent ne défait rien (non-lu reçu en direct gardé, conversation masquée entre-temps non ramenée par une page).
 
+## V1.8 — passe de fixes (20/12/2026)
+
+Choix pris par l'orchestrateur et les devs, à valider par Bastien.
+
+- **T135, protocole** : la version reste 9 ; l'état `refused` d'une conversation s'ajoute sans changer de version (aucune compatibilité à garder). Un client `0.8.0-beta.1` n'est pas refusé à la connexion.
+- **T135, groupe vide** : les invités comptent dans les 10 participants, et le groupe dans leurs 100 groupes, avant même de le voir. Un groupe vide que son créateur quitte est supprimé ; il ne change jamais de gestionnaire, même si son créateur est banni. Un invité retiré d'un groupe vide n'en apprend rien.
+- **T135, invité qui bloque le créateur avant le premier message** : il ne voit le groupe qu'au message suivant d'un autre participant (règle F337).
+- **T135, refus des messages privés** : les groupes déjà partagés restent actifs (comme pour un blocage, F337) ; celui qui refuse peut toujours écrire, et l'autre ne peut pas répondre. L'état montré suit le rôle au moment de l'envoi : un changement de rôle ne le met pas à jour avant la reconnexion ou la réouverture (limite écrite dans `PROTOCOL.md`).
+- **T137, source de « je parle »** : l'écho du serveur, comme l'anneau du salon, plutôt que la détection locale : l'icône et l'anneau vont du même pas.
+- **T138, lecture du mode sous Windows** : état WNF `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` par `NtQueryWnfStateData`, API non documentée : `SHQueryUserNotificationState` ne voit pas Focus assist, et aucune API publique ne suit ce mode. La fonction est cherchée à l'exécution : absente, la case est grisée. Un échec de lecture vaut « inactif ».
+- **T138, macOS** : la case est grisée (« Indisponible sur ce système. ») : l'état de « Concentration » demande un entitlement et l'accord de l'utilisateur.
+- **T138, délai** : le mode est relu toutes les 2 s ; un son peut encore jouer jusqu'à 2 s après son activation.
+- **T138, case** : cochée par défaut, dans l'onglet « Notifications ».
+- **T136, emplacement d'origine** : les boutons étaient en bas de la colonne de droite, pas en bas du fil ; ils en sont retirés.
+- **T136, hors ligne** : les actions de l'en-tête, « Quitter le groupe » compris, sont masquées quand le serveur est hors ligne, comme avant.
+- **T136, textes hors spec** : « Retirer du groupe », « Retirer {pseudo} du groupe ? », bulle « Renommer » du crayon.
+

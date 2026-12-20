@@ -10,16 +10,38 @@ Séance menée avec Bastien sur Windows seulement, fonctionnalité par fonctionn
 
 Non testés : liste des messages privés (aspect, « Voir plus », « × »), aspect de « Amis en ligne », désactivation à chaud des messages privés, exemples du prototype (sautés : le client final fonctionne).
 
-À corriger (passe de fixes) :
+Corrigés par la passe de fixes du 20/12/2026 (T135 à T138, version `0.8.0-beta.2`), à revoir à l'écran (essais ci-dessous) :
 
-- [ ] **Icône « je parle »** — comme TeamSpeak : micro activé et en vocal, l'icône s'allume quand la voix est détectée. Nouvel état de F351 (cinquième image, macOS et Windows), toujours en moins d'une seconde.
-- [ ] **« Ne pas déranger » et sons** — quand le mode de Windows est actif, couper les sons de messages (message privé, mention, message) ; un réglage active ou désactive ce comportement. Les sons du vocal restent.
-- [ ] **Groupe créé** — il n'apparaît chez les invités qu'au premier message du créateur (change M5 : aujourd'hui un groupe apparaît chez tous dès sa création).
-- [ ] **Retirer un participant** — demande une confirmation et passe dans le clic droit de sa fiche.
-- [ ] **Gestion du groupe** — « Ajouter » et « Quitter le groupe » quittent le bas de la conversation : en haut à droite, près du bouton des épinglés ; le renommage se fait par un crayon à droite du nom du groupe.
-- [ ] **« Refuser les messages privés »** — bloque aussi les conversations déjà ouvertes (change F339 et la spec § « Les conversations déjà ouvertes restent actives »), sauf pour les admins.
+- [x] **Icône « je parle »** — T137 : cinquième état de F351, macOS et Windows.
+- [x] **« Ne pas déranger » et sons** — T138 : sons de messages coupés quand le mode de Windows est actif, case dans l'onglet « Notifications » (F344, F349). Sous macOS, la case est grisée.
+- [x] **Groupe créé** — T135 : il n'apparaît chez les invités qu'au premier message du créateur (F322, change M5).
+- [x] **Retirer un participant** — T136 : clic droit sur le participant, « Retirer du groupe », avec confirmation (F380).
+- [x] **Gestion du groupe** — T136 : « Ajouter » et « Quitter le groupe » dans l'en-tête, près des épinglés ; crayon à droite du nom (F379).
+- [x] **« Refuser les messages privés »** — T135 : ferme aussi les messages privés déjà ouverts, sauf pour les admins (F339).
 
-Aucun n'est fait côté macOS. Rangés par T134 dans l'ordre d'une seule séance : macOS d'abord (un client, deux clients, l'admin, puis client fermé et prototypes), Windows ensuite. Les numéros `TNNN.n` sont ceux des tâches. T116.6, T116.7, T118.5 à T118.9 se font avec les exemples du prototype (branche `proto/v1.8`) ; les autres avec le client `0.8.0-beta.1`.
+### Essais de la passe de fixes
+
+Client `0.8.0-beta.2`, Windows d'abord (là où les retours ont été faits), deux ou trois clients sur le même serveur.
+
+- [ ] **T137.1** — Windows et macOS : en vocal, parler : l'icône s'allume (Windows : disque vert clair à onde blanche ; macOS : symbole vert) et revient en moins d'une seconde, au rythme de l'anneau du salon ; elle se distingue de « en vocal » à 16 px, en thème clair et sombre.
+- [ ] **T137.2** — En appuyer-pour-parler : l'icône ne s'allume que touche enfoncée.
+- [ ] **T137.3** — Parler avec des non-lus : le point reste visible.
+- [ ] **T137.4** — Couper le micro en parlant (moi, puis un admin) : « micro coupé » ; couper le casque : « casque coupé ».
+- [ ] **T138.1** — Windows 11, « Ne pas déranger » actif : aucun son de message (message privé, mention, message), la notification est retenue par Windows. À faire en premier : il n'est pas prouvé que Windows 11 publie encore l'état lu par le client. Windows 10 : Focus assist « Priorité seulement » ou « Alarmes seulement ».
+- [ ] **T138.2** — Windows : décocher « Couper les sons de messages quand le système est en « Ne pas déranger » » : les sons de messages reviennent malgré le mode.
+- [ ] **T138.3** — Windows, mode actif : rejoindre le vocal, les sons du vocal jouent toujours.
+- [ ] **T138.4** — macOS : la case est grisée avec « Indisponible sur ce système. ».
+- [ ] **T135.1** — Créer un groupe sans écrire : il n'apparaît pas chez les invités ; il apparaît chez eux au premier message du créateur, avec ce message.
+- [ ] **T135.2** — Quitter un groupe vide qu'on a créé : il disparaît, sans trace chez les autres.
+- [ ] **T135.3** — Cocher « Refuser les messages privés » : chez l'autre, la saisie du message privé ouvert passe à « {pseudo} n'accepte pas les messages privés. » sans relancer, et le bouton de la fiche est grisé ; elle revient quand on décoche.
+- [ ] **T135.4** — Avec un compte admin : la saisie reste ouverte face à quelqu'un qui refuse, et le bouton de la fiche reste actif.
+- [ ] **T135.5** — Celui qui refuse écrit le premier : l'autre lit le message mais ne peut pas répondre ; les groupes partagés restent actifs.
+- [ ] **T136.1** — En-tête d'un groupe : « Ajouter » et « Quitter le groupe » avant les épinglés, avec un titre long ou une fenêtre étroite ; plus rien en bas de la colonne de droite.
+- [ ] **T136.2** — Crayon à droite du nom du groupe : position, bulle « Renommer », visible du gestionnaire seulement ; il ouvre le renommage.
+- [ ] **T136.3** — Clic droit sur un participant : « Retirer du groupe », menu bien placé, fermé par un clic dehors ; absent sur moi-même et chez un autre que le gestionnaire.
+- [ ] **T136.4** — « Retirer {pseudo} du groupe ? » : Échap, « Annuler », « Retirer » ; à trois clients, la boîte se ferme quand le participant part pendant qu'elle est ouverte.
+
+T127.3 ne vaut plus pour l'emplacement des boutons (voir T136.1 à T136.3). Les essais qui suivent sont ceux de la recette T134. Aucun n'est fait côté macOS. Rangés par T134 dans l'ordre d'une seule séance : macOS d'abord (un client, deux clients, l'admin, puis client fermé et prototypes), Windows ensuite. Les numéros `TNNN.n` sont ceux des tâches. T116.6, T116.7, T118.5 à T118.9 se font avec les exemples du prototype (branche `proto/v1.8`) ; les autres avec le client `0.8.0-beta.1`.
 
 ### 1. macOS, client en paquet, un seul client
 
