@@ -60,7 +60,7 @@ Lis d'abord `CLAUDE.md` et ce fichier. Ce qui n'est pas écrit ici n'est pas dan
   - Le bloqué ne peut plus écrire en MP au bloqueur : il reçoit « MP impossible », sans plus de détail. Il n'est pas prévenu qu'il est bloqué en dehors de cela.
   - Un bloqué ne peut pas ajouter le bloqueur à un groupe. Les groupes existants restent, mais les notifications du bloqué sont coupées.
   - Dans les canaux, **rien ne change** : ses messages restent visibles.
-- Réglage **« Refuser les messages privés »** (profil ou réglages) : ferme les **nouvelles** conversations des autres membres. Les conversations déjà ouvertes restent actives, et **les admins peuvent toujours écrire**. Sur la fiche, le bouton est grisé avec une explication.
+- Réglage **« Refuser les messages privés »** (profil ou réglages) : ferme les messages privés des autres membres, **conversations déjà ouvertes comprises** (retour de la séance Windows du 20/12/2026 ; elles restent lisibles), et **les admins peuvent toujours écrire**. Sur la fiche, le bouton est grisé avec une explication.
 - Le fichier de configuration du serveur peut **désactiver les MP**, **désactiver les groupes** (§ 6).
 
 ## 3. Notifications système

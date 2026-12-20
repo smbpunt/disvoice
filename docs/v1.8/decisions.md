@@ -28,7 +28,7 @@ Conversations :
 - **M2 — Banni dans un groupe (F332)** : les autres continuent ; si le banni était le gestionnaire, le plus ancien des autres le devient. Banni, il reste participant et compte dans les 10. Débanni, il retrouve le groupe, sans redevenir gestionnaire.
 - **M3 — Dernier participant (F319)** : quand le dernier participant quitte, le groupe est supprimé avec ses messages et ses fichiers.
 - **M4 — Groupe réduit (F319)** : un groupe à un ou deux participants reste un groupe ; il ne se fond pas dans le message privé de la même paire.
-- **M5 — Conversation vide (F322)** : un message privé à deux n'apparaît chez l'autre qu'au premier message. Un groupe apparaît chez tous dès sa création.
+- **M5 — Conversation vide (F322)** : un message privé à deux n'apparaît chez l'autre qu'au premier message. Un groupe apparaît chez tous dès sa création. **Changé le 20/12/2026** (retour de Bastien) : un groupe n'apparaît chez les invités qu'au premier message du créateur.
 - **M6 — `@tous` (F316)** : du texte ordinaire dans une conversation.
 - **M7 — Épingler (F316)** : tout participant épingle et désépingle, 50 au plus par conversation.
 - **M8 — Admin (F316, F326)** : aucun droit en plus dans une conversation : il ne supprime pas le message d'un autre et ne retire pas la réaction d'un autre.

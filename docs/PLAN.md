@@ -75,6 +75,20 @@ Décisions :
 
 La V1.8 est dans [v1.8/plan.md](v1.8/plan.md). La V1.7 est dans [v1.7/plan.md](v1.7/plan.md).
 
+## Passe de fixes V1.8 (étapes 78 et 79)
+
+Les six points « À corriger » de la séance Windows du 20/12/2026 ([v1.8/essais.md](v1.8/essais.md)). Exigences mises à jour dans [v1.8/exigences.md](v1.8/exigences.md) : F319, F322, F339, F344, F349, F351, F358 modifiées, F379 et F380 ajoutées. Version visée : `0.8.0-beta.2`.
+
+| Étape | Tâche | Niveau | Dev |
+| --- | --- | --- | --- |
+| 78 | **T135** — groupe visible chez les invités au premier message (F322, F319) ; « Refuser les messages privés » ferme aussi les conversations ouvertes, sauf aux admins (F339) : serveur, protocole, client | Sensible | Dev senior |
+| 78 | **T137** — icône « je parle » (F351) : cinquième image, macOS et Windows | Normale | Dev senior |
+| 78 | **T138** — « Ne pas déranger » du système et sons de messages (F344, F349, F358) : lecture du mode dans `crates/platform`, réglage | Normale | Dev senior |
+| 79 | **T136** — gestion du groupe dans l'en-tête, crayon de renommage, retrait par clic droit avec confirmation (F379, F380) | Simple | Dev junior |
+| 79 | **T139** — version `0.8.0-beta.2`, documents | — | Orchestrateur |
+
+T136 part après T135 : les deux touchent les vues d'une conversation.
+
 ## Boucle de travail
 
 Trois rôles : l'**orchestrateur** (session principale, Fable), le **dev senior** (Opus) et le **dev junior** (Sonnet, tâches simples). L'orchestrateur ne code pas les tâches lui-même. Chaque tâche du plan porte un niveau, fixé quand la version est préparée, qui décide du modèle et des relectures :
