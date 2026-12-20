@@ -10,6 +10,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.5](v1.5/recette.md)
 - [V1.6](v1.6/recette.md)
 - [V1.7](v1.7/recette.md)
+- [V1.8](v1.8/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -70,3 +71,12 @@ V1.7, à tester à la main (essais de [v1.7/essais.md](v1.7/essais.md) entre par
 - Les sons : « Profil modifié par un admin » à l'oreille, « Ne pas déranger » sans aucun son d'interface mais avec les voix et les partages (T105.2, T109.3, T115.1).
 - Un lien de profil ouvert dans le vrai navigateur (T111.4) ; `list_users` lu par un vrai modèle (T113.1).
 - Le code Windows de la lecture de l'inactivité, compilé et testé sans matériel par la CI seulement.
+
+V1.8, à tester à la main (essais de [v1.8/essais.md](v1.8/essais.md) entre parenthèses ; recette T134 dans [v1.8/recette.md](v1.8/recette.md)) :
+
+- Le rendu des messages privés : section « Messages privés », choix des membres, groupes, « écrit… », « Vu », bandeaux du blocage et de la lecture seule, fiche (T125.1 à T125.6, T127.1 à T127.8, T129.1 à T129.4).
+- Les notifications du système : autorisation, notification muette, clic qui ouvre le lieu, « Concentration » ; aucune n'a jamais été émise par le client (T118.1 à T118.4, T130.1 à T130.3) ; temps d'affichage non mesuré (T118.5, T118.7).
+- L'icône, son menu, la pastille, la fenêtre cachée puis ramenée, le lancement au démarrage, dans le client livré (T116.1 à T116.5, T116.8, T116.9, T123.1 à T123.12).
+- Les deux nouveaux sons à l'oreille et les interrupteurs par catégorie (T121.1, T121.2) ; niveaux de notification et cloche barrée (T130.4).
+- La photo du serveur sur les tuiles, la purge des messages privés, « Amis en ligne », le profil enregistré à la sortie du champ (T132.1 à T132.4, T133.1 à T133.7).
+- Le code Windows de l'icône, de la pastille, du toast, de la bulle et du lancement au démarrage, compilé et testé sans matériel par la CI seulement (T116.3, T116.6, T118.7, T118.8, T123.6 à T123.9, T130.2, T130.3).

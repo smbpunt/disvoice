@@ -4,49 +4,46 @@ Partie V1.8 de [ESSAIS.md](../ESSAIS.md).
 
 ## 13. V1.8
 
-Aucune tâche du client de la V1.8 n'est encore livrée ; T116.6 et T116.7 se font avec l'exemple du prototype (branche `proto/v1.8`). Chaque tâche ajoute ici ses essais (`TNNN.n`) ; T134 les range dans l'ordre d'une séance.
+Aucun n'est fait. Rangés par T134 dans l'ordre d'une seule séance : macOS d'abord (un client, deux clients, l'admin, puis client fermé et prototypes), Windows ensuite. Les numéros `TNNN.n` sont ceux des tâches. T116.6, T116.7, T118.5 à T118.9 se font avec les exemples du prototype (branche `proto/v1.8`) ; les autres avec le client `0.8.0-beta.1`.
 
-Essais déjà connus, qu'aucun agent ne peut faire :
+### 1. macOS, client en paquet, un seul client
 
-- [ ] **T116.1** — macOS : l'icône est dans la barre des menus ; clic : la fenêtre revient ; clic droit : le menu.
-- [ ] **T116.2** — macOS : fermer la fenêtre par la croix pendant un appel : l'appel continue ; clic sur l'icône du Dock : la fenêtre revient à sa place.
-- [ ] **T116.3** — Windows : les deux mêmes essais (zone de notification, barre des tâches), sur un second écran aussi.
-- [ ] **T116.4** — macOS et Windows : la pastille de l'icône du Dock ou de la barre des tâches montre un nombre, « 99+ », un point, puis rien.
-- [ ] **T116.5** — macOS et Windows : « Lancer Disvoice au démarrage de la session » coché, fermer puis rouvrir la session : le client démarre ; avec « Démarrer réduit » : icône seule. Retirer le lancement dans les réglages du système : la case se décoche.
-- [ ] **T116.6** — Windows, exemple du prototype : `cargo run -p disvoice-client --example tray_probe` sur la branche `proto/v1.8`, machine libre ; relever (a) à (d) comme sous macOS ((d) sans relecture : regarder la pastille de la barre des tâches pendant la mesure). Pendant les 60 s de (c), un clic sur l'icône écrit « icon: click », un clic droit « icon: menu ». Refaire avec `-- --minimize` (repli : fenêtre réduite) et comparer ; si la fenêtre cachée ne revient pas à sa place ou pas devant, choisir le repli. Puis `-- --login-item` : les trois appels réussissent et l'état suit (valeur `DisvoiceTrayProbe` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` absente à la fin).
-- [ ] **T116.7** — macOS : `crates/client/examples/tray_probe/bundle.sh` puis `target/tray_probe/TrayProbe.app/Contents/MacOS/tray_probe --login-item` : noter si le système affiche une notification « élément de connexion ajouté » et si « TrayProbe » apparaît un instant dans Réglages > Général > Ouverture ; à la fin, il n'y figure plus.
-- [ ] **T116.8** — Windows : redémarrer l'Explorateur (Gestionnaire des tâches) client caché : l'icône revient dans la zone de notification.
-- [ ] **T116.9** — Windows : fenêtre cachée, la pastille des non-lus est visible sur l'icône de la zone de notification (le bouton de la barre des tâches n'existe plus).
+Client construit en paquet (`.app`), premier lancement sur ce Mac, un serveur local où l'on est admin.
+
 - [ ] **T118.1** — macOS : au premier lancement, le système demande l'autorisation de notifier ; refusée, l'onglet « Notifications » le dit et ouvre les réglages du système.
-- [ ] **T118.2** — macOS et Windows : une notification s'affiche pour un message privé, fenêtre cachée ; un clic ramène la fenêtre sur la conversation.
-- [ ] **T118.3** — macOS et Windows : mode « Concentration » ou « Ne pas déranger » du système : rien ne s'affiche, et le client ne plante pas.
-- [ ] **T118.4** — Windows : la notification porte le nom et l'icône de Disvoice, client lancé depuis le zip.
-- [ ] **T118.5** — macOS, exemple du prototype (branche `proto/v1.8`), machine libre : ouvrir le centre de notifications et répondre « Autoriser » à la demande de « NotifyProbe » laissée par l'agent (sinon : Réglages > Notifications > NotifyProbe, activer). Puis (si `target/notify_probe/NotifyProbe.app` n'existe plus : `crates/client/examples/notify_probe/bundle.sh`) `open -W -n --stdout /tmp/notify_probe.out target/notify_probe/NotifyProbe.app`, et lire `/tmp/notify_probe.out` : (a) état `authorized` avant et après, (b) ligne « (b) add: p50 …, p95 … » (critère : moins de 1 s au p95, 20 ok, 0 erreur) et « (b) delivered: 20 » ; les 20 bannières s'affichent sans son et disparaissent du centre de notifications à la fin. Si l'autorisation accordée n'affiche rien avec la signature ad hoc : le repli « Indisponible sur ce système. » est choisi.
-- [ ] **T118.6** — macOS, après T118.5 : `open -W -n --stdout /tmp/notify_probe.out target/notify_probe/NotifyProbe.app --args --click 120`, cliquer la notification « Click this notification » dans les 120 s : la sortie contient « (d) delegate: opened notify_probe.20 » ; noter la valeur « main thread ».
-- [ ] **T118.7** — Windows, exemple du prototype, machine libre : `cargo run -p disvoice-client --example notify_probe -- --click 60` : noter « (a) setting », la ligne « (b) show » (moins de 1 s au p95, 20 sur 20), que les toasts sont muets et portent « Disvoice (notify_probe) » ; cliquer « Click this notification » : la sortie contient « (d) toast: activated notify_probe.20 ». À la fin, plus aucun toast de l'exemple dans le centre de notifications, et la clé `HKCU\Software\Classes\AppUserModelId\Disvoice.NotifyProbe` absente. Si un toast ne s'affiche pas ou que le clic n'arrive pas : repli bulle (T118.8).
-- [ ] **T118.8** — Windows, repli : `cargo run -p disvoice-client --example notify_probe -- --balloon --click 30` : les bulles s'affichent sans son au-dessus de l'icône ; un clic sur la dernière écrit « (d) balloon: clicked » ; l'icône a disparu à la fin. Comparer à T118.7 et choisir.
-- [ ] **T118.9** — macOS et Windows, exemple du prototype, « Ne pas déranger » ou « Concentration » du système actif : relancer T118.5 (ou T118.7) ; noter ce que le système affiche (rien à l'écran, notifications rangées dans le centre de notifications ou non, résumé à la sortie du mode), que les temps de (b) ne changent pas et que l'exemple ne plante pas. Puis `--click 120` pendant le mode : noter si la notification peut encore être ouverte depuis le centre et si le délégué la reçoit.
+- [ ] **T130.1** — macOS, client en paquet : la demande d'autorisation n'apparaît qu'une fois, au premier lancement ; refusée : « Ouvrir les réglages du système » ouvre le bon volet, et l'état se relit au retour ; une notification muette arrive fenêtre cachée ; un clic ramène la fenêtre et ouvre le lieu, réglages ouverts compris.
+- [ ] **T123.1** — macOS, client en paquet : l'icône est dans la barre des menus ; son image suit hors vocal, en vocal, micro coupé, casque coupé ; son point suit les non-lus ; clic gauche : la fenêtre revient ; clic droit ou Contrôle-clic : le menu s'ouvre sous l'icône ; chaque entrée agit, même avec un panneau de réglages ou une demande de mot de passe ouverts.
+- [ ] **T116.1** — macOS : l'icône est dans la barre des menus ; clic : la fenêtre revient ; clic droit : le menu.
+- [ ] **T123.2** — macOS : fermer la fenêtre par la croix pendant un appel : l'appel continue et les messages restent non lus ; le Dock, l'icône, un second `open` et un lien `disvoice://` ramènent chacun la fenêtre à sa place, et le lieu affiché est alors marqué lu.
+- [ ] **T116.2** — macOS : fermer la fenêtre par la croix pendant un appel : l'appel continue ; clic sur l'icône du Dock : la fenêtre revient à sa place.
+- [ ] **T123.11** — macOS : fenêtre principale cachée et fenêtre d'un partage regardé visible : le clic du Dock ne ramène pas la fenêtre principale (limite connue de GPUI 0.2.2) ; l'icône et « Ouvrir Disvoice » la ramènent.
+- [ ] **T123.4** — macOS : la pastille du Dock montre un nombre, « 99+ », « • », puis rien.
+- [ ] **T116.4** — macOS et Windows : la pastille de l'icône du Dock ou de la barre des tâches montre un nombre, « 99+ », un point, puis rien.
+- [ ] **T125.7** — Pastille de l'application (Dock ou barre des tâches) avec un message privé non lu, fenêtre en arrière-plan.
+- [ ] **T123.5** — macOS, client en paquet : « Lancer au démarrage » inscrit et retire le client (Réglages > Général > Ouverture) ; après une réouverture de session avec « Démarrer réduit », seule l'icône apparaît (à vérifier : le lancement par `SMAppService` porte bien `keyAELaunchedAsLogInItem`, sinon « Démarrer réduit » ne s'applique jamais sous macOS) ; retiré dans les réglages du système, la case se décoche quand l'onglet est rouvert.
+- [ ] **T116.5** — macOS et Windows : « Lancer Disvoice au démarrage de la session » coché, fermer puis rouvrir la session : le client démarre ; avec « Démarrer réduit » : icône seule. Retirer le lancement dans les réglages du système : la case se décoche.
+- [ ] **T123.12** — macOS et Windows : un changement de « Lancer au démarrage » refusé par le système affiche « Le système a refusé ce changement. » à côté de la case, qui revient.
+- [ ] **T123.10** — macOS et Windows : sans icône disponible, les réglages sont grisés avec « Indisponible sur ce système. », et la croix quitte.
 - [ ] **T121.1** — Les deux nouveaux sons, à l'oreille (« Écouter ») : « Message privé » se distingue de « Mention », « Message » est nettement plus discret que les autres.
 - [ ] **T121.2** — Onglet « Audio et micro », réglages avancés : les cinq catégories et les 21 sons sont lisibles en français et en anglais ; les sons d'une catégorie coupée sont atténués ; « Écouter » joue sur la sortie choisie, au volume réglé, en vocal et hors vocal, tout coupé et casque coupé.
-- [ ] **T123.1** — macOS, client en paquet : l'icône est dans la barre des menus ; son image suit hors vocal, en vocal, micro coupé, casque coupé ; son point suit les non-lus ; clic gauche : la fenêtre revient ; clic droit ou Contrôle-clic : le menu s'ouvre sous l'icône ; chaque entrée agit, même avec un panneau de réglages ou une demande de mot de passe ouverts.
-- [ ] **T123.2** — macOS : fermer la fenêtre par la croix pendant un appel : l'appel continue et les messages restent non lus ; le Dock, l'icône, un second `open` et un lien `disvoice://` ramènent chacun la fenêtre à sa place, et le lieu affiché est alors marqué lu.
-- [ ] **T123.3** — macOS : « Quitter » du menu de l'icône et Cmd+Q quittent le vocal, les autres voient le membre hors ligne, et le processus sort ; noter ce que fait Cmd+Q fenêtre cachée ; « Quitter » du Dock et la fermeture de session ferment le client.
-- [ ] **T123.4** — macOS : la pastille du Dock montre un nombre, « 99+ », « • », puis rien.
-- [ ] **T123.5** — macOS, client en paquet : « Lancer au démarrage » inscrit et retire le client (Réglages > Général > Ouverture) ; après une réouverture de session avec « Démarrer réduit », seule l'icône apparaît (à vérifier : le lancement par `SMAppService` porte bien `keyAELaunchedAsLogInItem`, sinon « Démarrer réduit » ne s'applique jamais sous macOS) ; retiré dans les réglages du système, la case se décoche quand l'onglet est rouvert.
-- [ ] **T123.6** — Windows : les essais T123.1 à T123.3 dans la zone de notification, sur un second écran aussi ; l'icône disparaît aussitôt après « Quitter » (pas d'icône fantôme) ; bulle d'aide au survol ; menu au clavier (Maj+F10) bien placé ; puis passer `HIDING` à `Minimize` et comparer (choix à valider par Bastien, avec T116.6).
-- [ ] **T123.7** — Windows : la pastille de la barre des tâches montre un nombre, « 99+ », un point, rien ; elle revient après avoir caché puis rouvert ; fenêtre cachée, le point est sur l'icône de la zone de notification.
-- [ ] **T123.8** — Windows : « Lancer au démarrage » écrit la valeur `Run` avec `--autostart` ; le démarrage réduit marche, icône présente même si l'Explorateur tarde ; désactivé dans « Applications de démarrage » ou le Gestionnaire des tâches, la case se décoche ; la recocher lève la marque `StartupApproved`.
-- [ ] **T123.9** — Windows : après un redémarrage de l'Explorateur, l'icône revient.
-- [ ] **T123.10** — macOS et Windows : sans icône disponible, les réglages sont grisés avec « Indisponible sur ce système. », et la croix quitte.
-- [ ] **T123.11** — macOS : fenêtre principale cachée et fenêtre d'un partage regardé visible : le clic du Dock ne ramène pas la fenêtre principale (limite connue de GPUI 0.2.2) ; l'icône et « Ouvrir Disvoice » la ramènent.
-- [ ] **T123.12** — macOS et Windows : un changement de « Lancer au démarrage » refusé par le système affiche « Le système a refusé ce changement. » à côté de la case, qui revient.
+- [ ] **T130.4** — Cloche barrée sur un lieu réglé sur « Rien », menu au clic droit d'un canal et d'une conversation, entrée du menu du serveur, onglet « Notifications », sons « Message » et « Message privé ».
+- [ ] **T133.1** — Profil : taper un pseudo puis cliquer ailleurs ou Tab : enregistré, « Enregistré ✓ » 2 s à côté du champ ; passer à une autre application avec un pseudo à moitié tapé : rien n'est envoyé.
+- [ ] **T133.2** — Accroche puis Entrée ; fermer les réglages avec un champ modifié : la valeur est enregistrée.
+- [ ] **T133.3** — Pseudo déjà pris : le texte du refus à côté du champ, l'ancien pseudo revenu.
+- [ ] **T133.6** — Boîte « Retirer la photo ? » dans le profil et dans la fiche d'un membre (admin), Échap compris.
+- [ ] **T129.3** — Onglet Profil : case « Refuser les messages privés », phrase sur le chiffrement, liste « Membres bloqués » avec avatars et « Débloquer », « Aucun membre bloqué. ».
+- [ ] **T132.4** — « Masquer les photos » coché : initiales partout ; décoché : les tuiles reviennent sans relancer.
+
+### 2. macOS, deux clients sur le même serveur
+
+Deux identités (deux machines, ou un second client avec un autre dossier de données), puis une troisième pour les groupes.
+
 - [ ] **T125.1** — Section « Messages privés » sous les salons : aspect des lignes (photo, extrait sur une ligne, pastille couleur mention), défilement avec plus de 50 conversations, « Voir plus ».
 - [ ] **T125.2** — « × » de « Masquer » : visible, cliquable sans ouvrir la conversation, bulle « Masquer ».
 - [ ] **T125.3** — En-tête « @ pseudo » et texte d'appel « Écrire à … » d'une conversation affichée.
 - [ ] **T125.4** — Colonne de droite d'une conversation : les deux participants, avec leur statut.
 - [ ] **T125.5** — Bouton « Envoyer un message privé » sur la fiche d'un autre, absent sur la mienne ; la fiche se ferme et la conversation s'affiche.
 - [ ] **T125.6** — Chiffre « messages privés » en corail sur l'accueil, et entrée « {serveur} · {pseudo} » dans « On parle de vous ».
-- [ ] **T125.7** — Pastille de l'application (Dock ou barre des tâches) avec un message privé non lu, fenêtre en arrière-plan.
 - [ ] **T127.1** — « + » montre la phrase sur le chiffrement et les membres en ligne ; un coché puis « Écrire » ouvre le message privé ; deux cochés puis « Créer le groupe » affichent le groupe « A, B » avec deux avatars.
 - [ ] **T127.2** — Neuf membres cochés puis un dixième : la phrase de refus apparaît ; une recherche par pseudo liste les membres, la vider ramène ceux en ligne ; un coché hors ligne reste en tête.
 - [ ] **T127.3** — Le gestionnaire voit « Ajouter », « Renommer » et « Retirer », un autre participant seulement « Quitter le groupe » ; renommer en « Raid » change le titre et ajoute la ligne discrète.
@@ -57,25 +54,54 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T127.8** — Les lignes discrètes disparaissent après une reconnexion ou un changement de lieu ; l'extrait d'un groupe commence par « pseudo : ».
 - [ ] **T129.1** — Fiche d'un membre qui refuse les messages privés, puis d'un membre banni : bouton grisé, texte dessous lisible.
 - [ ] **T129.2** — Message privé avec un membre bloqué : le bandeau remplace la saisie, « Débloquer » est bien aligné, glisser un fichier ne fait rien, le menu d'un message n'offre ni « Répondre » ni « Modifier ».
-- [ ] **T129.3** — Onglet Profil : case « Refuser les messages privés », phrase sur le chiffrement, liste « Membres bloqués » avec avatars et « Débloquer », « Aucun membre bloqué. ».
 - [ ] **T129.4** — Choix des membres : lignes grisées avec leur raison.
-- [ ] **T129.5** — Désactivation à chaud par la configuration, messages privés puis groupes seuls : section, « + » et conversation affichée partent ; réactivation : la liste revient.
-- [ ] **T130.1** — macOS, client en paquet : la demande d'autorisation n'apparaît qu'une fois, au premier lancement ; refusée : « Ouvrir les réglages du système » ouvre le bon volet, et l'état se relit au retour ; une notification muette arrive fenêtre cachée ; un clic ramène la fenêtre et ouvre le lieu, réglages ouverts compris.
-- [ ] **T130.2** — Windows, toast : muet, au nom « Disvoice » ; un clic, depuis la bannière et depuis le centre de notifications, rouvre la fenêtre cachée et ouvre le lieu ; notifications coupées dans les réglages de Windows : « bloquées » ; centre vide après « Quitter ».
-- [ ] **T130.3** — Windows, repli : passer `DELIVERY` à `Balloon`, la bulle est muette et son clic ouvre le lieu (choix à valider par Bastien).
-- [ ] **T130.4** — Cloche barrée sur un lieu réglé sur « Rien », menu au clic droit d'un canal et d'une conversation, entrée du menu du serveur, onglet « Notifications », sons « Message » et « Message privé ».
+- [ ] **T133.4** — Aspect de « Amis en ligne » sur l'accueil calme et sur l'accueil chargé : photos, pastilles, « en vocal dans », « Voir tout ».
+- [ ] **T133.5** — Clic sur un ami : le message privé s'ouvre ; messages privés désactivés : la fiche s'ouvre près du clic.
+- [ ] **T133.7** — Clic sur « en vocal dans … » : rejoint le salon sans ouvrir le message privé.
+- [ ] **T118.2** — macOS et Windows : une notification s'affiche pour un message privé, fenêtre cachée ; un clic ramène la fenêtre sur la conversation.
+- [ ] **T118.3** — macOS et Windows : mode « Concentration » ou « Ne pas déranger » du système : rien ne s'affiche, et le client ne plante pas.
+
+### 3. macOS, l'admin
+
+Le client admin, le fichier de configuration du serveur ouvert à côté.
+
 - [ ] **T132.1** — Tuile d'un serveur avec photo (coins arrondis, recadrage) : cartes de l'accueil, accueil calme, « Vos serveurs » (carte glissée comprise), en-tête du panneau des salons ; serveur hors ligne : sa dernière photo.
 - [ ] **T132.2** — Fenêtre « Photo du serveur » (aperçu, boutons, « Retirer la photo ? ») en clair et en sombre, avec le sélecteur de fichiers du système ; absente pour un membre.
 - [ ] **T132.3** — Onglet « Stockage » : lignes « Messages privés » et « Photo du serveur », les deux nettoyages côte à côte, aperçu puis confirmation de la purge.
-- [ ] **T132.4** — « Masquer les photos » coché : initiales partout ; décoché : les tuiles reviennent sans relancer.
-- [ ] **T133.1** — Profil : taper un pseudo puis cliquer ailleurs ou Tab : enregistré, « Enregistré ✓ » 2 s à côté du champ ; passer à une autre application avec un pseudo à moitié tapé : rien n'est envoyé.
-- [ ] **T133.2** — Accroche puis Entrée ; fermer les réglages avec un champ modifié : la valeur est enregistrée.
-- [ ] **T133.3** — Pseudo déjà pris : le texte du refus à côté du champ, l'ancien pseudo revenu.
-- [ ] **T133.4** — Aspect de « Amis en ligne » sur l'accueil calme et sur l'accueil chargé : photos, pastilles, « en vocal dans », « Voir tout ».
-- [ ] **T133.5** — Clic sur un ami : le message privé s'ouvre ; messages privés désactivés : la fiche s'ouvre près du clic.
-- [ ] **T133.6** — Boîte « Retirer la photo ? » dans le profil et dans la fiche d'un membre (admin), Échap compris.
-- [ ] **T133.7** — Clic sur « en vocal dans … » : rejoint le salon sans ouvrir le message privé.
+- [ ] **T129.5** — Désactivation à chaud par la configuration, messages privés puis groupes seuls : section, « + » et conversation affichée partent ; réactivation : la liste revient.
 
+### 4. macOS, client fermé : « Quitter », puis les exemples du prototype
+
+Machine libre (rien d'autre ne tourne), branche `proto/v1.8`.
+
+- [ ] **T123.3** — macOS : « Quitter » du menu de l'icône et Cmd+Q quittent le vocal, les autres voient le membre hors ligne, et le processus sort ; noter ce que fait Cmd+Q fenêtre cachée ; « Quitter » du Dock et la fermeture de session ferment le client.
+- [ ] **T116.7** — macOS : `crates/client/examples/tray_probe/bundle.sh` puis `target/tray_probe/TrayProbe.app/Contents/MacOS/tray_probe --login-item` : noter si le système affiche une notification « élément de connexion ajouté » et si « TrayProbe » apparaît un instant dans Réglages > Général > Ouverture ; à la fin, il n'y figure plus.
+- [ ] **T118.5** — macOS, exemple du prototype (branche `proto/v1.8`), machine libre : ouvrir le centre de notifications et répondre « Autoriser » à la demande de « NotifyProbe » laissée par l'agent (sinon : Réglages > Notifications > NotifyProbe, activer). Puis (si `target/notify_probe/NotifyProbe.app` n'existe plus : `crates/client/examples/notify_probe/bundle.sh`) `open -W -n --stdout /tmp/notify_probe.out target/notify_probe/NotifyProbe.app`, et lire `/tmp/notify_probe.out` : (a) état `authorized` avant et après, (b) ligne « (b) add: p50 …, p95 … » (critère : moins de 1 s au p95, 20 ok, 0 erreur) et « (b) delivered: 20 » ; les 20 bannières s'affichent sans son et disparaissent du centre de notifications à la fin. Si l'autorisation accordée n'affiche rien avec la signature ad hoc : le repli « Indisponible sur ce système. » est choisi.
+- [ ] **T118.6** — macOS, après T118.5 : `open -W -n --stdout /tmp/notify_probe.out target/notify_probe/NotifyProbe.app --args --click 120`, cliquer la notification « Click this notification » dans les 120 s : la sortie contient « (d) delegate: opened notify_probe.20 » ; noter la valeur « main thread ».
+- [ ] **T118.9** — macOS et Windows, exemple du prototype, « Ne pas déranger » ou « Concentration » du système actif : relancer T118.5 (ou T118.7) ; noter ce que le système affiche (rien à l'écran, notifications rangées dans le centre de notifications ou non, résumé à la sortie du mode), que les temps de (b) ne changent pas et que l'exemple ne plante pas. Puis `--click 120` pendant le mode : noter si la notification peut encore être ouverte depuis le centre et si le délégué la reçoit.
+
+### 5. Windows, client du zip
+
+Client lancé depuis le zip de la CI, deux écrans si possible, un second client (Mac) pour envoyer des messages. Refaire aussi sous Windows ce qui vaut pour les deux systèmes : T116.4, T116.5, T118.2, T118.3, T123.10, T123.12, et T125.7 dans la barre des tâches.
+
+- [ ] **T123.6** — Windows : les essais T123.1 à T123.3 dans la zone de notification, sur un second écran aussi ; l'icône disparaît aussitôt après « Quitter » (pas d'icône fantôme) ; bulle d'aide au survol ; menu au clavier (Maj+F10) bien placé ; puis passer `HIDING` à `Minimize` et comparer (choix à valider par Bastien, avec T116.6).
+- [ ] **T116.3** — Windows : les deux mêmes essais (zone de notification, barre des tâches), sur un second écran aussi.
+- [ ] **T123.7** — Windows : la pastille de la barre des tâches montre un nombre, « 99+ », un point, rien ; elle revient après avoir caché puis rouvert ; fenêtre cachée, le point est sur l'icône de la zone de notification.
+- [ ] **T116.9** — Windows : fenêtre cachée, la pastille des non-lus est visible sur l'icône de la zone de notification (le bouton de la barre des tâches n'existe plus).
+- [ ] **T123.8** — Windows : « Lancer au démarrage » écrit la valeur `Run` avec `--autostart` ; le démarrage réduit marche, icône présente même si l'Explorateur tarde ; désactivé dans « Applications de démarrage » ou le Gestionnaire des tâches, la case se décoche ; la recocher lève la marque `StartupApproved`.
+- [ ] **T123.9** — Windows : après un redémarrage de l'Explorateur, l'icône revient.
+- [ ] **T116.8** — Windows : redémarrer l'Explorateur (Gestionnaire des tâches) client caché : l'icône revient dans la zone de notification.
+- [ ] **T118.4** — Windows : la notification porte le nom et l'icône de Disvoice, client lancé depuis le zip.
+- [ ] **T130.2** — Windows, toast : muet, au nom « Disvoice » ; un clic, depuis la bannière et depuis le centre de notifications, rouvre la fenêtre cachée et ouvre le lieu ; notifications coupées dans les réglages de Windows : « bloquées » ; centre vide après « Quitter ».
+- [ ] **T130.3** — Windows, repli : passer `DELIVERY` à `Balloon`, la bulle est muette et son clic ouvre le lieu (choix à valider par Bastien).
+
+### 6. Windows, exemples du prototype
+
+Machine libre, branche `proto/v1.8`. T118.9 se refait ici avec T118.7.
+
+- [ ] **T116.6** — Windows, exemple du prototype : `cargo run -p disvoice-client --example tray_probe` sur la branche `proto/v1.8`, machine libre ; relever (a) à (d) comme sous macOS ((d) sans relecture : regarder la pastille de la barre des tâches pendant la mesure). Pendant les 60 s de (c), un clic sur l'icône écrit « icon: click », un clic droit « icon: menu ». Refaire avec `-- --minimize` (repli : fenêtre réduite) et comparer ; si la fenêtre cachée ne revient pas à sa place ou pas devant, choisir le repli. Puis `-- --login-item` : les trois appels réussissent et l'état suit (valeur `DisvoiceTrayProbe` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` absente à la fin).
+- [ ] **T118.7** — Windows, exemple du prototype, machine libre : `cargo run -p disvoice-client --example notify_probe -- --click 60` : noter « (a) setting », la ligne « (b) show » (moins de 1 s au p95, 20 sur 20), que les toasts sont muets et portent « Disvoice (notify_probe) » ; cliquer « Click this notification » : la sortie contient « (d) toast: activated notify_probe.20 ». À la fin, plus aucun toast de l'exemple dans le centre de notifications, et la clé `HKCU\Software\Classes\AppUserModelId\Disvoice.NotifyProbe` absente. Si un toast ne s'affiche pas ou que le clic n'arrive pas : repli bulle (T118.8).
+- [ ] **T118.8** — Windows, repli : `cargo run -p disvoice-client --example notify_probe -- --balloon --click 30` : les bulles s'affichent sans son au-dessus de l'icône ; un clic sur la dernière écrit « (d) balloon: clicked » ; l'icône a disparu à la fin. Comparer à T118.7 et choisir.
 ## Choix à valider (V1.8)
 
 Choix de cadrage du 19/12/2026, détail dans [decisions.md](decisions.md#v18--choix-du-cadrage). Dans « Réponse » : « ok », ou ce qu'il faut changer.

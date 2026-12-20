@@ -7,6 +7,7 @@ use disvoice_protocol::{
 };
 
 use super::super::home::{busy, figures, home};
+use super::super::library::library;
 use super::super::{DISCUSSION, Harness, ME, message_id};
 use super::{BOB, BOB_PLACE, SERVER, listed, place, said, section, with, with_bob};
 use crate::app::intent::Intent;
@@ -158,4 +159,24 @@ fn a_single_direct_message_sorts_its_server_first() {
     let order: Vec<_> = cards.iter().map(|card| card.server).collect();
     assert_eq!(order, [SERVER, other]);
     assert_eq!(cards[1].unread, "2 non lus");
+}
+
+/// F174, F177, F324: on "Your servers", the card counts the unread direct
+/// message with the mentions, and the "Activity" sort puts its server ahead
+/// of one with more unread messages but no mention.
+#[test]
+fn your_servers_counts_it_and_sorts_its_server_first() {
+    let mut harness = one_direct_unread();
+    harness.connect_in_background(2, "Ailleurs", disvoice_protocol::Role::Member);
+    harness.intent(Intent::OpenServers);
+    let view = library(&harness);
+    let cards: Vec<(&str, &str)> = view
+        .unfiled
+        .iter()
+        .map(|card| (card.name.as_str(), card.meta.as_str()))
+        .collect();
+    assert_eq!(
+        cards,
+        [("Chez nous", "1 non lu · @ 1"), ("Ailleurs", "2 non lus")]
+    );
 }

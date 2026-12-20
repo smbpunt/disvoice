@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.7.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.8.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (préparée le 19/12/2026 : soixante-sept essais déjà connus, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes, à faire quand T123 et T130 seront livrées ; ses choix à valider y sont).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont).
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.7.0-beta.1` ; client et serveur dans la même version, protocole 8 : un client ou un serveur `0.6` ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.8.0-beta.1` ; client et serveur dans la même version, protocole 9 : un client ou un serveur `0.7` ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -288,6 +288,26 @@ Rien de la V1.7 n'a été vu à l'écran, entendu, ni lancé sous Windows. Ordre
 | T113.1 | MCP dans Claude Code : `list_users` rend les profils, une accroche qui contient une consigne reste une donnée. | |
 | T99.4, T99.7, T109.5, T100.4, T114.5 | Windows : absence automatique (durée, verrouillage, écran éteint sans verrouillage), photos rondes et nettes, mesure du dessin. | |
 
+## 11 quater. Rester joignable V1.8 (alice et bob)
+
+Rien de la V1.8 n'a été vu à l'écran, entendu, ni lancé sous Windows, et aucune notification réelle n'a été émise. Ordre de la séance, préparation et texte entier de chaque essai : [V1.8](v1.8/essais.md). Les essais qui valent pour macOS et Windows se refont sous Windows (ligne « Windows, client »).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T118.1, T130.1 | macOS, client en paquet, premier lancement : demande d'autorisation une seule fois ; refusée, « Ouvrir les réglages du système » ; notification muette fenêtre cachée, clic qui ouvre le lieu. | |
+| T123.1, T116.1, T123.2, T116.2, T123.11 | macOS : icône de la barre des menus (image, point, clic, menu) ; croix pendant un appel, fenêtre ramenée par le Dock, l'icône, un second `open`, un lien ; Dock et partage regardé (limite connue). | |
+| T123.4, T116.4, T125.7, T123.5, T116.5, T123.12, T123.10 | macOS : pastille du Dock (nombre, « 99+ », point, rien ; message privé non lu) ; lancement au démarrage et « Démarrer réduit » ; refus du système ; sans icône. | |
+| T121.1, T121.2, T130.4 | Sons « Message privé » et « Message » à l'oreille ; cinq catégories et 21 sons ; cloche barrée, menus des niveaux, onglet « Notifications ». | |
+| T133.1 à T133.3, T133.6, T129.3, T132.4 | Profil enregistré à la sortie du champ, refus, « Retirer la photo ? » ; « Refuser les messages privés » et « Membres bloqués » ; « Masquer les photos ». | |
+| T125.1 à T125.6 | Deux clients : section « Messages privés », « Masquer », en-tête, participants, bouton de la fiche, accueil. | |
+| T127.1 à T127.8 | Trois clients : choix des membres, groupe, gestionnaire, quitter, « écrit… », « Vu », retrait, lignes discrètes. | |
+| T129.1, T129.2, T129.4, T133.4, T133.5, T133.7, T118.2, T118.3 | Refus et bannissement sur la fiche, bloqué, lignes grisées ; « Amis en ligne » ; notification d'un message privé et « Concentration ». | |
+| T132.1 à T132.3, T129.5 | Admin : photo du serveur sur les tuiles, fenêtre « Photo du serveur », onglet « Stockage » et purge ; désactivation à chaud. | |
+| T123.3 | macOS : « Quitter » du menu, Cmd+Q, Dock, fermeture de session. | |
+| T116.7, T118.5, T118.6, T118.9 | macOS, machine libre, exemples du prototype (`proto/v1.8`) : élément de connexion ; autorisation et 20 notifications (< 1 s au p95), clic, « Concentration ». | |
+| T123.6, T116.3, T123.7, T116.9, T123.8, T123.9, T116.8, T118.4, T130.2, T130.3 | Windows, client : zone de notification (deux écrans, `HIDING`), pastille, `Run` et `StartupApproved`, Explorateur redémarré, toast (nom, clic, centre), repli bulle (`DELIVERY`) ; et les essais des deux systèmes : T116.4, T116.5, T118.2, T118.3, T123.10, T123.12, T125.7. | |
+| T116.6, T118.7, T118.8 | Windows, machine libre, exemples du prototype : icône (a) à (d), `--minimize`, `--login-item` ; toasts (< 1 s au p95, clic) puis bulles, à comparer ; T118.9 sous Windows. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
@@ -319,7 +339,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.5 : 95 choix (V1 à V7, M1 à M16, S1 à S7, L1 à L2, E1 à E17, R1 à R12, P1 à P9, C1 à C15, J1 à J6, X1 à X4), [« Choix à valider (V1.5) »](v1.5/essais.md#choix-à-valider-v15) ; R10, C1 et C13 changés par T71 et T73 ; s'y ajoutent les choix de T71 à T73 dans [v1.5/decisions.md](v1.5/decisions.md).
 - V1.6 : 189 choix ouverts (X7 tranché le 18/12/2026 ; X1 à X8, K1 à K28, A1 à A8, P1 à P7, S1 à S9, I1 à I13, Q1 à Q12, E1 à E9, G1 à G9, V1 à V9, H1 à H7, C1 à C6, B1 à B6, W1 à W5, N1 à N7, D1 à D12, L1 à L9, M1 à M10, U1 à U5, Y1, Z1 à Z10), [« Choix à valider (V1.6) »](v1.6/essais.md#choix-à-valider-v16), détail dans [v1.6/decisions.md](v1.6/decisions.md) ; en premier, les trois points des retours du 15/12 (X6 protocole 7, X7 miniature grise des GIF déposés, X8 redessin deux fois par seconde), puis les deux points sur la banque de GIF (X1, X2).
 - V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X14 ; X1 à X3 validés le 18/12/2026, X4 à X14 en attente), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md).
-- V1.8 : 59 choix de cadrage (M1 à M20, B1 à B8, N1 à N8, A1 à A5, S1 à S4, P1 à P5, G1 à G5, H1 à H4), [« Choix à valider (V1.8) »](v1.8/essais.md#choix-à-valider-v18), détail dans [v1.8/decisions.md](v1.8/decisions.md).
+- V1.8 : 59 choix de cadrage (M1 à M20, B1 à B8, N1 à N8, A1 à A5, S1 à S4, P1 à P5, G1 à G5, H1 à H4), [« Choix à valider (V1.8) »](v1.8/essais.md#choix-à-valider-v18), détail dans [v1.8/decisions.md](v1.8/decisions.md) ; s'y ajoutent les choix pris en route, notés « à valider par Bastien » dans [v1.8/decisions.md](v1.8/decisions.md) : replis Windows `HIDING` (T123) et `DELIVERY` (T130), menu des niveaux sans « hériter » et conversation sur « Rien » avec son serveur (T130), textes hors spec de T127, T129, T130, T132 et T133.
 
 ## Annexe — essais retirés
 
