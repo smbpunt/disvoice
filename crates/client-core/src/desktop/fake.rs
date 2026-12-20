@@ -4,6 +4,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use tokio::sync::watch;
+
 use super::{
     AppBadge, Autostart, AutostartError, Badge, Notifier, SystemNotification, TrayIcon, TrayLook,
     TrayMenu,
@@ -123,11 +125,13 @@ impl Notifier for FakeNotifier {
 }
 
 /// Test registration: a flag the client sets, and the test too (as the
-/// system's settings would).
+/// system's settings would). Its changes can be awaited: the client sets
+/// it outside the engine task, and the screen does not always change
+/// after (the box already shows the click).
 #[derive(Clone)]
 pub(crate) struct FakeAutostart {
     available: bool,
-    registered: Arc<Mutex<bool>>,
+    registered: Arc<watch::Sender<bool>>,
 }
 
 impl FakeAutostart {
@@ -136,18 +140,25 @@ impl FakeAutostart {
     pub(crate) fn new(available: bool) -> Self {
         Self {
             available,
-            registered: Arc::default(),
+            registered: Arc::new(watch::Sender::new(false)),
         }
     }
 
     /// Whether the client is registered.
     pub(crate) fn registered(&self) -> bool {
-        *lock(&self.registered)
+        *self.registered.borrow()
+    }
+
+    /// Waits until the registration is `on`.
+    pub(crate) async fn wait_registered(&self, on: bool) {
+        let mut registered = self.registered.subscribe();
+        // The sender lives in `self`: the channel cannot close.
+        let _ = registered.wait_for(|registered| *registered == on).await;
     }
 
     /// The registration changed outside the client.
     pub(crate) fn set_by_system(&self, on: bool) {
-        *lock(&self.registered) = on;
+        self.registered.send_replace(on);
     }
 }
 

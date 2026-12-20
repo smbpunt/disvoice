@@ -13,7 +13,7 @@ use disvoice_protocol::Status;
 
 use super::presence::status_of;
 use super::voice::connected;
-use super::{Client, DesktopBackend, channel, server};
+use super::{Client, DesktopBackend, WAIT, channel, server};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::desktop::tray_intent;
 use crate::app::intent::{DesktopIntent, Field, Intent, SettingsTab};
@@ -68,9 +68,20 @@ pub(super) async fn launch_at(dir: TempDir) -> (Client, System) {
 }
 
 /// Waits until `done` holds on what the fakes recorded; the engine sets
-/// them before it publishes the screen.
+/// them before it publishes the screen. Not for the registration, set
+/// outside the engine task: see `wait_autostart`.
 pub(super) async fn wait_system(client: &mut Client, what: &str, done: impl Fn() -> bool) {
     client.wait(what, |_| done()).await;
+}
+
+/// Waits until the fake registration is `on`.
+async fn wait_autostart(autostart: &FakeAutostart, on: bool, what: &str) {
+    if tokio::time::timeout(WAIT, autostart.wait_registered(on))
+        .await
+        .is_err()
+    {
+        panic!("expected: {what}");
+    }
 }
 
 fn autostart_box(view: &AppView) -> Option<(bool, bool)> {
@@ -270,17 +281,11 @@ async fn the_autostart_box_reads_and_sets_the_system() {
     alice
         .wait("removed", |view| autostart_box(view) == Some((false, true)))
         .await;
-    let autostart = system.autostart.clone();
-    wait_system(&mut alice, "removed from the system", move || {
-        !autostart.registered()
-    })
-    .await;
+    // The system is set outside the engine, the box already unchecked:
+    // no new screen follows, the fake itself is awaited.
+    wait_autostart(&system.autostart, false, "removed from the system").await;
     alice.send(Intent::Desktop(DesktopIntent::ToggleAutostart));
-    let autostart = system.autostart.clone();
-    wait_system(&mut alice, "registered again", move || {
-        autostart.registered()
-    })
-    .await;
+    wait_autostart(&system.autostart, true, "registered again").await;
     alice
         .wait("box checked", |view| {
             autostart_box(view) == Some((true, true))
