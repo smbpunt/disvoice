@@ -2,7 +2,7 @@
 
 La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent (aucune : la V1.8, T116 à T134, est faite). Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
 
-Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
+Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `exigences.md` (exigences F numérotées), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Les exigences numérotées (F) sont dans `exigences.md` du dossier de leur version ; [SPEC.md](SPEC.md) ne garde que l'objectif, les principes, les choix techniques, les exigences non fonctionnelles et le périmètre. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
 | Fichier | Contenu |
 | --- | --- |
@@ -50,22 +50,7 @@ Décisions :
 
 **Branche `proto/v1.8`** (exemples des prototypes T116 à T118) : non fusionnée, PR brouillon [smbpunt/disvoice#5](https://github.com/smbpunt/disvoice/pull/5) ; sa dernière CI est verte (run 50504991007, relue le 20/12/2026).
 
-**Limites connues** (détail dans [v1.8/decisions.md](v1.8/decisions.md), et dans « Limites connues (V1.8) » de [PROTOCOL.md](PROTOCOL.md)) :
-
-- fin d'un bannissement temporaire : rien ne l'annonce, la conversation se rouvre à la reconnexion (M15) ;
-- un téléchargement commencé n'est pas coupé quand un participant part ou est retiré (T122) ;
-- un accusé peut sortir pour un Invisible qu'un tiers fait quitter le vocal au même moment ; `conversation_updated` sans révision ; destinataires lus juste avant l'envoi (T122) ;
-- un admin bloqué peut deviner le blocage ; les messages reçus pendant un blocage redeviennent non lus au déblocage (T124) ;
-- une très grosse purge tourne dans la session de l'admin (≈ 6 s pour 20 000 messages) : il peut être déconnecté avant la réponse (T126) ;
-- `direct_peers` et les non-lus de conversation ne sont pas rafraîchis après une rétention ; `plan_cleanup` lit tout en un travail ; `direct_storage` relit l'index à chaque `fetch_storage` (52 ms pour un million) (T126) ;
-- un blocage ou un refus changé d'un autre poste, les non-lus rendus par un déblocage et ceux au-delà de la première page après une réactivation ne se voient qu'à la reconnexion (T129) ;
-- une conversation hors de la page chargée ne donne ni notification ni son, seulement son non-lu (T130) ;
-- un désépinglage dans une conversation invisible de l'admin ne périme pas l'aperçu de la purge (T132) ;
-- les compteurs d'« Amis en ligne » ne suivent pas une conversation hors de la page chargée ni un `history_reset` avant la reconnexion (T133) ;
-- « Quitter » avec une saisie en cours dans le profil la perd (T133) ;
-- fenêtre cachée et partage regardé visible : le Dock ne ramène pas la fenêtre principale (GPUI 0.2.2, T123) ;
-- `disvoice-cli chat edit` et `chat delete` agissent sur un message privé de leur auteur (T131, `README.md`) ;
-- la migration `0020` vide les envois de fichiers en cours (T128).
+**Limites connues de la V1.8** : listées dans [v1.8/decisions.md](v1.8/decisions.md) et dans « Limites connues (V1.8) » de [PROTOCOL.md](PROTOCOL.md).
 
 **La V1.7** : tag `v0.7.0-beta.1` posé sur son commit de recette ; recette [v1.7/recette.md](v1.7/recette.md). **Tags plus anciens** : `v0.6.0-beta.3` sur `2e4f814` (release complète). `0.6.0-beta.4` n'a jamais eu de tag. **T93** (mémoire des GIF animés, R8 de la V1.6) reste à lancer à part, machine libre. T100 reste ouverte jusqu'à l'essai T114.1.
 
@@ -77,12 +62,12 @@ Décisions :
 - `[profile] photos = false` du fichier : le code l'applique à chaud (`provisioning/apply.rs`, relevé du 19/12/2026), contrairement à la note T108 de [v1.7/decisions.md](v1.7/decisions.md) ; l'essai T108.3 le confirmera pour le fichier ;
 - les icônes de site sont dessinées à la main (X8 de la V1.7) : les remplacer par celles de Simple Icons demande son accord pour le téléchargement.
 
-**Script de vérification** du chef d'orchestre : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
+**Script de vérification** de l'orchestrateur : `.claude/verify.sh <worktree> <journal>` (hors dépôt), à lancer par `zsh`.
 
 **À savoir pour la suite** :
 
 - après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations ;
-- un worktree d'agent part de `origin/main`, pas du `main` local : pousser `main` avant de lancer un agent ;
+- le worktree d'un dev part de `origin/main`, pas du `main` local : pousser `main` avant de lancer un dev ;
 - la CI ne se lance pas pour un push qui ne touche que `docs/` ou des `.md` (`paths-ignore` de `ci.yml`) : la CI à lire est alors celle du dernier commit de code ;
 - le code Windows de `crates/platform` et de `crates/client` ne se compile pas sur le Mac : seule la CI le vérifie ;
 - aucune mesure du client ne peut tourner pendant que Bastien utilise la machine (fenêtre recouverte non dessinée) ;
@@ -92,10 +77,17 @@ La V1.8 est dans [v1.8/plan.md](v1.8/plan.md). La V1.7 est dans [v1.7/plan.md](v
 
 ## Boucle de travail
 
-Le chef d'orchestre (session principale) ne code pas les tâches lui-même :
+Trois rôles : l'**orchestrateur** (session principale, Fable), le **dev senior** (Opus) et le **dev junior** (Sonnet, tâches très simples). L'orchestrateur ne code pas les tâches lui-même. Chaque tâche du plan porte un niveau, fixé quand la version est préparée, qui décide du modèle et des relectures :
 
-1. Il lance un agent Opus par tâche (deux en parallèle quand l'étape le prévoit), avec la tâche, les exigences F concernées et les fichiers autorisés.
-2. L'agent implémente, fait passer `cargo fmt`, `cargo clippy` et `cargo test`, lance le skill `code-review` sur ses changements (depuis `HEAD`), corrige ce qu'il juge fondé, puis rend la main avec un rapport : ce qui est fait, ce qui ne l'est pas, les remarques de revue écartées et pourquoi. Il ne commite pas.
-3. Pour une grosse tâche seulement (protocole, serveur ou droits touchés, plusieurs crates, ou plus de 300 lignes de diff), un sous-agent Fable relit le diff sans voir ce rapport : exigences F, `CLAUDE.md`, « Refus à la relecture » de la version en cours. Ce qu'il trouve de fondé retourne à l'agent Opus. Sinon, le chef d'orchestre passe directement au point 4.
-4. Le chef d'orchestre vérifie : relit le diff, relance build, lint et tests lui-même, compare aux exigences F. Si c'est insuffisant, il renvoie l'agent corriger.
-5. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, avec une ligne dans la liste vivante [ESSAIS.md](ESSAIS.md), commite le code et ses documents ensemble, pousse sur `main` une seule fois par tâche (une seule fois par étape quand deux agents travaillent en parallèle), supprime le worktree de l'agent (`git worktree remove`, la branche reste), puis lance la tâche suivante. Filet de sécurité : `scripts/clean-worktrees.sh`, lancé par un hook Claude local, retire les worktrees propres déjà fusionnés et vide le `target/` des autres après une heure sans activité.
+| Niveau | Quand | Dev | Revue par le dev | Vérification de l'orchestrateur |
+| --- | --- | --- | --- | --- |
+| **Simple** | Petite tâche dans un seul crate, sans protocole, serveur ni droits (interface, texte, catalogue i18n, doc, test) | Dev junior (Sonnet) | Non ; un agent Opus en effort `medium` lance `code-review` sur son diff, et ce qui est fondé retourne au dev junior | Aucune |
+| **Normale** | Le reste | Dev senior (Opus) | `code-review`, axe règles du dépôt | Lit la liste des fichiers modifiés (`git diff --stat`) et le rapport du dev ; build, lint et tests complets ; n'ouvre le diff que si un fichier, le rapport ou un test l'inquiète |
+| **Sensible** | Protocole, serveur ou droits touchés, plusieurs crates, ou une tâche étendue | Dev senior (Opus) | `code-review`, axe règles du dépôt | Lit le diff contre les exigences F et « Refus à la relecture » ; build, lint et tests complets |
+
+Chaque vérification ne se fait qu'une fois : le dev vérifie les règles de `CLAUDE.md`, l'orchestrateur vérifie la spec et que tout tient ensemble. Pas d'autre relecture. La taille s'apprécie, sans chiffre, à tous les niveaux. Le périmètre, lui, est strict : un doute sur le crate, le protocole, le serveur ou les droits, et la tâche est Normale. Une tâche qui sort de son périmètre en cours de route, ou devient nettement plus grosse que prévu, est reprise au niveau au-dessus.
+
+1. L'orchestrateur lance un dev par tâche (deux en parallèle quand l'étape le prévoit), avec la tâche, les exigences F concernées et les fichiers autorisés. Deux tâches simples d'une même étape qui touchent les mêmes fichiers vont au même dev junior.
+2. Le dev implémente (pour une tâche simple, la revue est faite par l'agent Opus `medium` lancé par l'orchestrateur, pas par le dev junior), fait passer `cargo fmt`, `cargo clippy` et les tests, lance la revue prévue par le niveau, corrige ce qu'il juge fondé, puis rend la main avec un rapport court : ce qui est fait, ce qui ne l'est pas, les remarques de revue écartées et pourquoi. Il ne commite pas.
+3. L'orchestrateur vérifie selon le niveau. Si c'est insuffisant, il renvoie le dev corriger. Les tests complets du workspace et les deux `clippy` à part tournent au moins une fois par étape, même si elle ne contient que des tâches simples.
+4. Il coche la tâche, la déplace dans `historique.md` du dossier de la version en cours, note les décisions dans son `decisions.md` et les essais à la main dans son `essais.md`, avec une ligne dans la liste vivante [ESSAIS.md](ESSAIS.md), commite le code et ses documents ensemble, pousse sur `main` une seule fois par tâche (une seule fois par étape quand deux agents travaillent en parallèle), supprime le worktree du dev (`git worktree remove`, la branche reste), puis lance la tâche suivante. Filet de sécurité : `scripts/clean-worktrees.sh`, lancé par un hook Claude local, retire les worktrees propres déjà fusionnés et vide le `target/` des autres après une heure sans activité.
