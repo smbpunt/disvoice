@@ -186,7 +186,8 @@ fn the_profile_tab_with_the_pictures_hidden() {
     let mut harness = Harness::new();
     harness.intent(Intent::Files(FilesIntent::ToggleProfilePhotos));
     chosen(&mut harness);
-    let removed = harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
+    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
+    let removed = harness.intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto));
     assert!(!removed.is_empty(), "removing stays possible");
 }
 

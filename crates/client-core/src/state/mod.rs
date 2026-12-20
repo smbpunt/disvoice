@@ -25,6 +25,11 @@ mod layout;
 mod lookup;
 mod near;
 mod nicknames;
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+mod peers;
 #[cfg(feature = "share")]
 mod pins;
 #[cfg_attr(
@@ -58,6 +63,7 @@ use controls::DirectControls;
 pub(crate) use controls::{DirectChoice, Entry};
 use conversations::Conversations;
 use nicknames::Renamed;
+use peers::{Counted, Peers};
 #[cfg(feature = "share")]
 pub(crate) use pins::{PinAnswer, PinCursor, PinList, PinRefusal, PinRequests, Pinned};
 use voice::VoicePresence;
@@ -100,6 +106,8 @@ pub struct ServerState {
     member_count: MemberCount,
     /// Picture of the server, as it last said (F363).
     photo: Option<AvatarId>,
+    /// Messages in my direct message with each member (F373).
+    peers: Peers,
 }
 
 impl ServerState {
@@ -144,6 +152,7 @@ impl ServerState {
             profile_features: server.profile_features,
             member_count: server.member_count,
             photo: server.photo.clone(),
+            peers: Peers::new(&server.direct_peers),
         }
     }
 
@@ -169,6 +178,7 @@ impl ServerState {
             } => {
                 self.chat_mut(*channel_id).deleted(*message_id);
                 self.conversation_deleted(*channel_id, *message_id);
+                self.count_peer(*channel_id, Counted::Deleted);
             }
             // Taken only if it is the expected page (F214).
             ServerMessage::History {
@@ -339,6 +349,7 @@ impl ServerState {
         self.admit(&mut message);
         // A conversation listed follows its last message (F323).
         self.conversations.message_created(&message);
+        self.count_peer(message.channel_id, Counted::Created);
         let counts = self.counts(&message);
         let chat = self.chat_mut(message.channel_id);
         if counts {

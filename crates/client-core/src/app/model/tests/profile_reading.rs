@@ -33,10 +33,10 @@ fn nothing_is_saved(harness: &mut Harness) {
         ProfileIntent::SaveNickname,
         ProfileIntent::SaveTagline,
         ProfileIntent::AddLink,
-        ProfileIntent::SaveLinks,
         ProfileIntent::PhotoChosen(path),
         ProfileIntent::SavePhoto,
         ProfileIntent::RemovePhoto,
+        ProfileIntent::ConfirmRemovePhoto,
     ] {
         let commands = profile_intent(harness, intent.clone());
         assert!(commands.is_empty(), "{intent:?}: {commands:?}");
@@ -96,8 +96,7 @@ fn nothing_is_saved_before_my_profile_is_read() {
 
     profile_intent(&mut harness, ProfileIntent::ChooseSite(LinkSite::Steam));
     harness.intent(Intent::Edit(Field::ProfileLink, "e".into()));
-    profile_intent(&mut harness, ProfileIntent::AddLink);
-    let commands = profile_intent(&mut harness, ProfileIntent::SaveLinks);
+    let commands = profile_intent(&mut harness, ProfileIntent::AddLink);
     let requests = sent(&commands);
     let [(disvoice_protocol::ProfileRequest::SetLinks { links }, _)] = requests.as_slice() else {
         panic!("set_links expected: {commands:?}");
@@ -130,10 +129,11 @@ fn links_of(parts: &MyPartsView) -> Vec<(String, String)> {
         .collect()
 }
 
-/// F278, F305: a refused nickname, tagline or list of links stays as
-/// typed, with its refusal, when my profile is read again.
+/// F278, F305, F376: a refused nickname, tagline or list of links gives
+/// back the value read, with its refusal next to its field; the next
+/// reading is followed.
 #[test]
-fn a_refused_entry_is_not_overwritten_by_a_reading() {
+fn a_refused_entry_gives_back_the_value_read() {
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);
     let commands = open(&mut harness);
@@ -146,7 +146,6 @@ fn a_refused_entry_is_not_overwritten_by_a_reading() {
     profile_intent(&mut harness, ProfileIntent::ChooseSite(LinkSite::Twitch));
     harness.intent(Intent::Edit(Field::ProfileLink, "alice_live".into()));
     profile_intent(&mut harness, ProfileIntent::AddLink);
-    profile_intent(&mut harness, ProfileIntent::SaveLinks);
     let taken = RequestError::Rejected(ErrorCode::NicknameTaken);
     refuse(&mut harness, ProfilePart::Nickname, taken);
     refuse(
@@ -156,21 +155,29 @@ fn a_refused_entry_is_not_overwritten_by_a_reading() {
     );
     refuse(&mut harness, ProfilePart::Links, RequestError::Interrupted);
 
+    let parts = mine(&harness);
+    assert_eq!(parts.nickname.text, "alice");
+    assert_eq!(
+        parts.nickname_state,
+        PartView::Failed("Ce pseudo est déjà pris sur ce serveur.".into())
+    );
+    let tagline = parts.tagline.clone().unwrap();
+    assert_eq!(tagline.field.text, "Avant");
+    assert!(matches!(tagline.state, PartView::Failed(_)));
+    let expected = vec![("GitHub".to_owned(), "alice".to_owned())];
+    assert_eq!(links_of(&parts), expected);
+    assert!(matches!(
+        parts.links.as_ref().map(|links| &links.state),
+        Some(PartView::Failed(_))
+    ));
+
     read_again(
         &mut harness,
         profile(Some("Serveur"), &[(LinkSite::Gitlab, "x")]),
     );
     let parts = mine(&harness);
-    assert_eq!(parts.nickname.text, "bob");
-    assert!(matches!(parts.nickname_state, PartView::Failed(_)));
-    let tagline = parts.tagline.clone().unwrap();
-    assert_eq!(tagline.field.text, "Après");
-    assert!(matches!(tagline.state, PartView::Failed(_)));
-    let expected = [("GitHub", "alice"), ("Twitch", "alice_live")];
-    let expected: Vec<_> = expected
-        .iter()
-        .map(|(site, handle)| ((*site).to_owned(), (*handle).to_owned()))
-        .collect();
+    assert_eq!(parts.tagline.as_ref().unwrap().field.text, "Serveur");
+    let expected = vec![("GitLab".to_owned(), "x".to_owned())];
     assert_eq!(links_of(&parts), expected);
 }
 

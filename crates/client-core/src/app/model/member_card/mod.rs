@@ -92,6 +92,8 @@ pub(crate) enum CardStep {
     Ban,
     /// Ban for this duration, to confirm.
     ConfirmBan(BanChoice),
+    /// « Retirer la photo ? » (F302, F377).
+    RemoveAvatar,
 }
 
 /// What a request of the card is for: its `ack` reads the profile again,
@@ -151,7 +153,8 @@ impl MemberCard {
             | CardStep::Link(_)
             | CardStep::Kick
             | CardStep::Ban
-            | CardStep::ConfirmBan(_) => Changes::Untouched,
+            | CardStep::ConfirmBan(_)
+            | CardStep::RemoveAvatar => Changes::Untouched,
         }
     }
 
@@ -169,7 +172,8 @@ impl MemberCard {
             | CardStep::Link(_)
             | CardStep::Kick
             | CardStep::Ban
-            | CardStep::ConfirmBan(_) => None,
+            | CardStep::ConfirmBan(_)
+            | CardStep::RemoveAvatar => None,
         }
     }
 
@@ -181,7 +185,8 @@ impl MemberCard {
             | CardStep::Link(_)
             | CardStep::Kick
             | CardStep::Ban
-            | CardStep::ConfirmBan(_) => None,
+            | CardStep::ConfirmBan(_)
+            | CardStep::RemoveAvatar => None,
         }
     }
 }
@@ -216,17 +221,10 @@ impl AppModel {
                 Vec::new()
             }
             MemberCardIntent::ConfirmRename => self.confirm_rename(states),
-            MemberCardIntent::Kick => {
-                self.enter_step(CardStep::Kick, CardAction::Kick, states);
-                Vec::new()
-            }
-            MemberCardIntent::StartBan => {
-                self.enter_step(CardStep::Ban, CardAction::Ban, states);
-                Vec::new()
-            }
+            MemberCardIntent::Kick => self.ask_step(CardStep::Kick, CardAction::Kick, states),
+            MemberCardIntent::StartBan => self.ask_step(CardStep::Ban, CardAction::Ban, states),
             MemberCardIntent::Ban(choice) => {
-                self.enter_step(CardStep::ConfirmBan(choice), CardAction::Ban, states);
-                Vec::new()
+                self.ask_step(CardStep::ConfirmBan(choice), CardAction::Ban, states)
             }
             MemberCardIntent::ConfirmKick => self.card_request(CardRequest::Kick, states),
             MemberCardIntent::ConfirmBan => self.card_request(CardRequest::Ban, states),
@@ -235,8 +233,22 @@ impl AppModel {
             MemberCardIntent::RemoveLink(link) => {
                 self.card_request(CardRequest::Link(link), states)
             }
-            MemberCardIntent::RemoveAvatar => self.card_request(CardRequest::Avatar, states),
+            MemberCardIntent::RemoveAvatar => {
+                self.ask_step(CardStep::RemoveAvatar, CardAction::RemoveAvatar, states)
+            }
+            MemberCardIntent::ConfirmRemoveAvatar => self.card_request(CardRequest::Avatar, states),
         }
+    }
+
+    /// A step that asks before acting: nothing is sent yet.
+    fn ask_step(
+        &mut self,
+        step: CardStep,
+        action: CardAction,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        self.enter_step(step, action, states);
+        Vec::new()
     }
 
     /// Nickname typed in the card (F283).

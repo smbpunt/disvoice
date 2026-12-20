@@ -134,6 +134,6 @@ fn error(dialog: &ServerPhotoDialog, lang: Lang) -> Option<String> {
     }
     match &dialog.state {
         PartState::Failed(why) => Some(why.text(lang).to_owned()),
-        PartState::Idle | PartState::Saving | PartState::Saved => None,
+        PartState::Idle | PartState::Saving | PartState::Saved(_) => None,
     }
 }

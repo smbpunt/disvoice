@@ -147,7 +147,7 @@ impl AppModel {
             commands.push(cancel_upload(server, upload));
         }
         let state = match result {
-            Ok(()) => PartState::Saved,
+            Ok(()) => PartState::Saved(self.storage.clock.now()),
             Err(error) => PartState::Failed(refusal_text(&error, self.zone)),
         };
         self.photo_step_ended(server, state);
@@ -161,7 +161,7 @@ impl AppModel {
             .server_photo_dialog()
             .filter(|dialog| dialog.server == server);
         match (shown, state) {
-            (Some(_), PartState::Saved) => {
+            (Some(_), PartState::Saved(_)) => {
                 self.modals.pop();
             }
             (Some(dialog), state) => dialog.state = state,
@@ -170,7 +170,7 @@ impl AppModel {
                     ServerPhotoText::NotSaved(why.text(lang).to_owned()).text(lang)
                 }));
             }
-            (None, PartState::Idle | PartState::Saving | PartState::Saved) => {}
+            (None, PartState::Idle | PartState::Saving | PartState::Saved(_)) => {}
         }
     }
 }

@@ -1,16 +1,16 @@
 //! Links part of the "Profile" tab (F294, F295): the links of the list with
 //! their rebuilt address, the site to choose, the field for an address or
-//! an account name, "Add", then "Save" of the list. The model judges what
-//! is typed.
+//! an account name and "Add"; the list is saved as soon as a link is added
+//! or removed (F376). The model judges what is typed.
 
-use disvoice_client_core::app::{Field, Intent, LinkView, LinksView, PartView, ProfileIntent};
+use disvoice_client_core::app::{Field, Intent, LinkView, LinksView, ProfileIntent};
 use disvoice_client_core::i18n::ProfileLabel;
 use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::super::Ctx;
 use super::super::controls::chip;
 use super::super::modals::labeled;
-use super::super::widgets::{ButtonKind, button, caption};
+use super::super::widgets::caption;
 use super::{group, part_state};
 
 /// The links part.
@@ -26,25 +26,10 @@ pub(super) fn render(view: &LinksView, ctx: &Ctx, cx: &App) -> Div {
                 .map(|(rank, link)| row(rank, link, ctx)),
         )
     };
-    let saving = view.state == PartView::Saving;
-    let save = Intent::Profile(ProfileIntent::SaveLinks);
     group(ProfileLabel::Links.text(ctx.lang), ctx)
         .child(list)
+        .children(part_state(&view.state, ctx))
         .children(view.can_add.then(|| new_link(view, ctx, cx)))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(t.space.md)
-                .child(button(
-                    "profile-links-save",
-                    ProfileLabel::Save.text(ctx.lang),
-                    ButtonKind::Primary,
-                    (!saving).then(|| ctx.intents.on_click(save)),
-                    t,
-                ))
-                .children(part_state(&view.state, ctx)),
-        )
 }
 
 /// A link of the list: site, account name, address, "Remove".

@@ -44,6 +44,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> HomeView {
         unreachable: (summary.unreachable > 0)
             .then(|| ServersText::Unreachable(summary.unreachable).text(model.lang())),
         page: page(model, states, &listed, &online, summary),
+        friends: super::friends::view(model, states),
     }
 }
 

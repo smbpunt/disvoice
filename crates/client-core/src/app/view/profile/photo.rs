@@ -6,7 +6,7 @@ use super::super::super::interface_prefs::ProfilePhotos;
 use super::super::super::model::AppModel;
 use super::super::super::panels::profile::{MyProfile, PhotoStage};
 use super::{PartView, part};
-use crate::i18n::{Lang, ProfileLabel};
+use crate::i18n::{CommonLabel, Lang, ProfileLabel};
 use crate::profile::PhotoRefusal;
 use crate::servers::ServerId;
 
@@ -24,6 +24,21 @@ pub struct PhotoView {
     /// "Hide profile pictures" is ticked (F301): this line says the
     /// pictures are hidden on this device, and no preview is shown.
     pub hidden: Option<String>,
+    /// « Retirer la photo ? », while it is asked (F377): « Annuler »
+    /// sends [`ProfileIntent::CancelRemovePhoto`](crate::app::ProfileIntent),
+    /// « Retirer » `ConfirmRemovePhoto`.
+    pub removal: Option<RemovalQuestionView>,
+}
+
+/// The small box « Retirer la photo ? » (F377).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovalQuestionView {
+    /// « Retirer la photo ? ».
+    pub question: String,
+    /// « Annuler ».
+    pub cancel: String,
+    /// « Retirer », in red.
+    pub remove: String,
 }
 
 /// The chosen picture.
@@ -53,7 +68,7 @@ pub(super) fn view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: L
         state: if sending {
             PartView::Saving
         } else {
-            part(&mine.parts.photo, lang)
+            part(model, &mine.parts.photo)
         },
         blocked: (model.profile.sending() && !sending)
             .then(|| ProfileLabel::PhotoBusy.text(lang).to_owned()),
@@ -61,6 +76,11 @@ pub(super) fn view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: L
             ProfilePhotos::Hidden => Some(ProfileLabel::PhotosHidden.text(lang).to_owned()),
             ProfilePhotos::Shown => None,
         },
+        removal: mine.confirm_removal.then(|| RemovalQuestionView {
+            question: ProfileLabel::RemovePhotoQuestion.text(lang).to_owned(),
+            cancel: CommonLabel::Cancel.text(lang).to_owned(),
+            remove: ProfileLabel::Remove.text(lang).to_owned(),
+        }),
     }
 }
 

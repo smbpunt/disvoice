@@ -262,14 +262,15 @@ fn chosen_again(harness: &mut Harness) -> u64 {
     *ticket
 }
 
-/// F302: "Remove my picture" sends `remove_avatar` of my own; without a
-/// picture (`not_found`), it is said.
+/// F302, F377: « Retirer » of « Retirer la photo ? » sends
+/// `remove_avatar` of my own; without a picture (`not_found`), it is said.
 #[test]
 fn remove_my_picture() {
     let mut harness = Harness::new();
     chosen(&mut harness);
     assert!(mine(&harness).photo.unwrap().has_photo);
-    let commands = harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
+    harness.intent(Intent::Profile(ProfileIntent::RemovePhoto));
+    let commands = harness.intent(Intent::Profile(ProfileIntent::ConfirmRemovePhoto));
     let removed = ProfileRequest::RemoveAvatar {
         user_id: super::user(super::ME),
     };

@@ -36,6 +36,8 @@ mod format;
 mod formatting;
 mod fr;
 #[cfg(feature = "share")]
+mod friends;
+#[cfg(feature = "share")]
 mod groups;
 mod identity;
 mod input;
@@ -83,6 +85,8 @@ pub use format::FormatText;
 pub(crate) use format::percent;
 #[cfg(feature = "share")]
 pub use formatting::FormattingLabel;
+#[cfg(feature = "share")]
+pub use friends::{FriendsLabel, FriendsText};
 #[cfg(feature = "share")]
 pub use groups::{GroupLabel, GroupText};
 pub use identity::{IdentityLabel, IdentityText};

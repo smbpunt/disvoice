@@ -153,7 +153,7 @@ pub(super) enum CardRequest {
 }
 
 /// Request of an action of the card, if it is offered (and confirmed,
-/// for a kick or a ban).
+/// for a kick, a ban or the removal of the picture).
 fn request(
     card: &MemberCard,
     asked: CardRequest,
@@ -206,6 +206,7 @@ fn removal_request(
             let request = ProfileRequest::RemoveLink { user_id, link };
             (CardAction::RemoveLink, request, CardRemoval::Link)
         }
+        CardRequest::Avatar if card.step != CardStep::RemoveAvatar => return None,
         CardRequest::Avatar => (
             CardAction::RemoveAvatar,
             ProfileRequest::RemoveAvatar { user_id },

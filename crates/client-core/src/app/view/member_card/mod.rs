@@ -26,7 +26,7 @@ use super::moderation::ModerationView;
 use super::{field_view, moderation, panels};
 use crate::i18n::{
     AdminLabel, AdminText, CommonLabel, DirectLabel, DirectText, Lang, MemberCardLabel,
-    MemberCardText, PresenceLabel, SettingsLabel, VoiceLabel,
+    MemberCardText, PresenceLabel, ProfileLabel, SettingsLabel, VoiceLabel,
 };
 use crate::profile::link_address;
 use crate::state::ServerState;
@@ -295,6 +295,14 @@ fn step(card: &MemberCard, nickname: &str, lang: Lang) -> Option<CardStepView> {
         }),
         CardStep::Ban => Some(ban_choices(nickname, cancel(), lang)),
         CardStep::ConfirmBan(choice) => Some(ban_confirm(*choice, nickname, cancel(), lang)),
+        CardStep::RemoveAvatar => Some(CardStepView::Confirm {
+            question: ProfileLabel::RemovePhotoQuestion.text(lang).to_owned(),
+            confirm: button(
+                ProfileLabel::Remove.text(lang),
+                MemberCardIntent::ConfirmRemoveAvatar,
+            ),
+            cancel: cancel(),
+        }),
     }
 }
 

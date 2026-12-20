@@ -109,6 +109,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
         // The menu of the server opens the dialog: a window, like the others.
         Intent::ServerPhoto(_) => false,
+        Intent::FieldLeft(_) => true,
         Intent::PlaceViewerWindow(_) | Intent::Share(_) | Intent::Slide(..) => {
             share_viewer::from_viewer_windows(intent)
         }
@@ -142,6 +143,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::DeleteMessage(_) | Intent::RevealSpoiler(..) | Intent::TrustCertificate => false,
         Intent::RejectCertificate | Intent::DismissNotice | Intent::OpenHomeChannel(..) => false,
         Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
+        Intent::Friends(_) => false,
         Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) | Intent::Direct(_) => false,
         Intent::Files(_) | Intent::Gifs(_) => intent.reports_drawing(),
         // Voice, settings and administration.

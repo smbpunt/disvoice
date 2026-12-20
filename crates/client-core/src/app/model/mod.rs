@@ -20,6 +20,7 @@ pub(crate) mod direct;
 mod dispatch;
 mod events;
 mod follow;
+pub(crate) mod friends;
 pub(crate) mod gifs;
 pub(crate) mod groups;
 mod home;
@@ -171,6 +172,8 @@ pub(crate) struct AppModel {
     system_appearance: Appearance,
     /// Expanded mentions and last visit of the home (F167, F170).
     pub(crate) home: home::HomeMemory,
+    /// "Amis en ligne" of the home (F375).
+    pub(crate) friends: friends::FriendsMemory,
     /// Arrangement of "Your servers" and what the tab has in progress (F173).
     pub(crate) shelf: library::Shelf,
     /// Parsed text of the messages of the displayed channel and revealed spoilers
@@ -244,6 +247,7 @@ impl AppModel {
             system_lang: Lang::Fr,
             system_appearance: Appearance::Dark,
             home: home::HomeMemory::default(),
+            friends: friends::FriendsMemory::default(),
             shelf: library::Shelf::default(),
             bodies: bodies::Bodies::default(),
             thread: Thread::default(),
@@ -279,6 +283,7 @@ impl AppModel {
         let shown = self.current();
         let form = self.keyboard_form();
         let audio_tab = self.wants_level();
+        let profile_draft = self.profile_draft(states);
         // The thread's position changes no avatar: its rows drawn do.
         let scrolled = matches!(intent, Intent::ThreadScrolled(_));
         let mut commands = self.dispatch(intent, states);
@@ -286,6 +291,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
+        commands.extend(self.profile_left(profile_draft, states));
         self.settle_message_menu(states);
         // Audio tab left (closing, other tab): the microphone test
         // stops, even if the audio chain continues for voice (F127).

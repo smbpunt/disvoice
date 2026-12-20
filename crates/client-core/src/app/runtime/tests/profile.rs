@@ -114,7 +114,6 @@ async fn what_the_tab_saves_another_client_reads() {
     alice.send(profile(ProfileIntent::ChooseSite(LinkSite::Twitch)));
     alice.send(Intent::Edit(Field::ProfileLink, "@alice_live".into()));
     alice.send(profile(ProfileIntent::AddLink));
-    alice.send(profile(ProfileIntent::SaveLinks));
     alice
         .wait("nickname, tagline and links saved", |view| {
             mine(view).is_some_and(|mine| {
@@ -168,6 +167,7 @@ async fn what_the_tab_saves_another_client_reads() {
     assert!(read.avatar.is_some());
 
     alice.send(profile(ProfileIntent::RemovePhoto));
+    alice.send(profile(ProfileIntent::ConfirmRemovePhoto));
     alice
         .wait("picture removed", |view| {
             let photo = mine(view).and_then(|mine| mine.photo.as_ref());

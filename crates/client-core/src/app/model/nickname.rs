@@ -51,11 +51,12 @@ impl AppModel {
             | ProfileIntent::ChooseSite(_)
             | ProfileIntent::AddLink
             | ProfileIntent::RemoveLink(_)
-            | ProfileIntent::SaveLinks
             | ProfileIntent::PhotoChosen(_)
             | ProfileIntent::SavePhoto
             | ProfileIntent::CancelPhoto
             | ProfileIntent::RemovePhoto
+            | ProfileIntent::ConfirmRemovePhoto
+            | ProfileIntent::CancelRemovePhoto
             | ProfileIntent::ToggleAutoAway
             | ProfileIntent::SetAwayDelay(_)) => self.profile_page_intent(page, states),
         }

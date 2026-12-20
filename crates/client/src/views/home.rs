@@ -4,6 +4,8 @@
 //! draws. The settings are in the top bar, voice in the
 //! call bar (F164, F166).
 
+mod friends;
+
 use disvoice_client_core::app::{BusyHomeView, FigureView, HomePage, HomeView};
 use disvoice_client_core::i18n::WelcomeLabel;
 use gpui::{
@@ -23,6 +25,8 @@ pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
         HomePage::Busy(busy) => busy_page(home, busy, ctx),
         HomePage::Calm(calm) => home_calm::render(home, calm, ctx),
     };
+    // « Amis en ligne », under either home (F372).
+    let body = body.children(home.friends.as_ref().map(|view| friends::render(view, ctx)));
     panel(t).flex().flex_1().min_w_0().h_full().child(
         div()
             .id("home-page")

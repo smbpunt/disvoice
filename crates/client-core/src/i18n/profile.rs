@@ -24,6 +24,10 @@ pub enum ProfileLabel {
     PreviewHint,
     /// Removes my picture (F302).
     RemovePhoto,
+    /// The question before removing a picture (F377).
+    RemovePhotoQuestion,
+    /// Confirms the removal of a picture (F377).
+    Remove,
     /// Title of the nickname part (F278).
     Nickname,
     /// Title of the tagline part (F293).
@@ -44,7 +48,7 @@ pub enum ProfileLabel {
     Save,
     /// A part is being saved.
     Saving,
-    /// A part was saved.
+    /// A part was saved, shown two seconds (F376).
     Saved,
     /// Title of the status part (F284).
     Status,

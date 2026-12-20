@@ -240,6 +240,7 @@ async fn an_admin_moderates_a_profile_from_the_card() {
     })
     .await;
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveAvatar));
+    alice.send(Intent::MemberCard(MemberCardIntent::ConfirmRemoveAvatar));
     let unpictured = "Un admin a retiré votre photo de profil.";
     told((&mut alice, &mut bob), unpictured, |card| {
         !offers(card, "Retirer la photo")

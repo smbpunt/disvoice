@@ -219,7 +219,8 @@ fn disabled_parts_are_absent_and_follow_the_server() {
     harness.message(ALPHA, changed(features(Disabled, Disabled, Disabled)));
     let shown = mine(&harness);
     assert!(shown.tagline.is_none() && shown.links.is_none() && shown.photo.is_none());
-    assert!(sent(&harness.intent(Intent::Profile(ProfileIntent::SaveLinks))).is_empty());
+    harness.intent(Intent::Edit(Field::ProfileLink, "alice".into()));
+    assert!(sent(&harness.intent(Intent::Profile(ProfileIntent::AddLink))).is_empty());
     assert!(sent(&harness.intent(Intent::Profile(ProfileIntent::RemovePhoto))).is_empty());
     // Only the nickname and the identity remain for the keyboard.
     harness.intent(Intent::FocusNext(Field::ProfileNickname));
@@ -228,7 +229,8 @@ fn disabled_parts_are_absent_and_follow_the_server() {
     harness.message(ALPHA, changed(features(Enabled, Enabled, Enabled)));
     let shown = mine(&harness);
     assert!(shown.tagline.is_some() && shown.links.is_some() && shown.photo.is_some());
-    let requests = sent(&harness.intent(Intent::Profile(ProfileIntent::SaveLinks)));
+    harness.intent(Intent::Edit(Field::ProfileLink, "alice".into()));
+    let requests = sent(&harness.intent(Intent::Profile(ProfileIntent::AddLink)));
     assert_eq!(requests.len(), 1);
 }
 
@@ -261,6 +263,14 @@ fn the_tagline_is_trimmed_and_spaces_remove_it() {
         &harness.states,
     );
     assert_eq!(mine(&harness).tagline.unwrap().state, PartView::Saved);
+    harness.intent(Intent::Edit(
+        Field::ProfileTagline,
+        "Toujours en vocal ".into(),
+    ));
+    assert!(
+        sent(&harness.intent(Intent::Profile(ProfileIntent::SaveTagline))).is_empty(),
+        "unchanged once trimmed"
+    );
 
     harness.intent(Intent::Edit(Field::ProfileTagline, "    ".into()));
     let commands = harness.intent(Intent::Profile(ProfileIntent::SaveTagline));

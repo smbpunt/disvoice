@@ -1,14 +1,15 @@
 //! Picture part of the "Profile" tab (F297, F298, F300, F302): my picture
 //! or my initials, or the preview of the chosen picture, prepared by the
 //! model, all through the one avatar; the system picker
-//! to choose a file; "Save", "Cancel", "Remove my picture". Nothing here
-//! reads or decodes the file: the cache draws the prepared bytes.
+//! to choose a file; "Save", "Cancel", « Retirer la photo » and its small
+//! box « Retirer la photo ? » (F377). Nothing here reads or decodes the
+//! file: the cache draws the prepared bytes.
 
 use std::collections::HashMap;
 
 use disvoice_client_core::app::{
     AppView, Intent, ModalView, MyProfileView, PhotoKey, PhotoStageView, PhotoView, ProfileIntent,
-    SettingsView,
+    RemovalQuestionView, SettingsView,
 };
 use disvoice_client_core::i18n::{CommonLabel, ProfileLabel};
 use gpui::{
@@ -51,14 +52,52 @@ pub(super) fn render(view: &PhotoView, face: Face<'_>, ctx: &Ctx) -> Div {
                     .children(view.hidden.as_ref().map(|line| caption(line, t)))
                     .children(said)
                     .child(actions(view, ctx))
+                    .children(view.removal.as_ref().map(|question| removal(question, ctx)))
                     .children(part_state(&view.state, ctx))
                     .children(view.blocked.as_ref().map(|why| caption(why, t))),
             ),
     )
 }
 
+/// « Retirer la photo ? » with « Annuler » and « Retirer »; Escape
+/// cancels too (F377).
+fn removal(question: &RemovalQuestionView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let cancel = Intent::Profile(ProfileIntent::CancelRemovePhoto);
+    let remove = Intent::Profile(ProfileIntent::ConfirmRemovePhoto);
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.md)
+        .p(t.space.lg)
+        .rounded(t.radius.md)
+        .border(t.size.border)
+        .border_color(t.color.border)
+        .bg(t.color.card)
+        .child(SharedString::from(question.question.clone()))
+        .child(
+            buttons(t)
+                .mt_0()
+                .justify_start()
+                .child(button(
+                    "profile-photo-removal-cancel",
+                    question.cancel.clone(),
+                    ButtonKind::Secondary,
+                    Some(ctx.intents.on_click(cancel)),
+                    t,
+                ))
+                .child(button(
+                    "profile-photo-removal-confirm",
+                    question.remove.clone(),
+                    ButtonKind::Danger,
+                    Some(ctx.intents.on_click(remove)),
+                    t,
+                )),
+        )
+}
+
 /// "Choose a picture…", then "Save" and "Cancel" of a preview, and
-/// "Remove my picture" when the server holds one.
+/// « Retirer la photo » when the server holds one.
 fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let busy = view.state == disvoice_client_core::app::PartView::Saving;
@@ -97,7 +136,7 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
         }),
         t,
     ));
-    row.children(view.has_photo.then(|| {
+    row.children((view.has_photo && view.removal.is_none()).then(|| {
         button(
             "profile-photo-remove",
             ProfileLabel::RemovePhoto.text(ctx.lang),

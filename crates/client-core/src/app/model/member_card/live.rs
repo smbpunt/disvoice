@@ -143,6 +143,7 @@ fn step_action(step: &CardStep) -> Option<CardAction> {
         CardStep::Rename(_) => Some(CardAction::Rename),
         CardStep::Kick => Some(CardAction::Kick),
         CardStep::Ban | CardStep::ConfirmBan(_) => Some(CardAction::Ban),
+        CardStep::RemoveAvatar => Some(CardAction::RemoveAvatar),
     }
 }
 

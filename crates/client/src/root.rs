@@ -115,6 +115,19 @@ impl Root {
             .iter()
             .map(|input| cx.subscribe(input, Self::input_event))
             .collect();
+        // The focus leaving a field (Tab, a click, the field no longer
+        // drawn): a field of the profile saves (F376). Not when the window
+        // itself goes to the background: GPUI then empties the focus path,
+        // the window already marked inactive when it calls back.
+        for input in inputs {
+            let field = input.read(cx).field();
+            let handle = input.read(cx).focus_handle(cx);
+            subscriptions.push(cx.on_blur(&handle, window, move |root, window, _| {
+                if window.is_window_active() {
+                    root.intents.send(Intent::FieldLeft(field));
+                }
+            }));
+        }
         // Full screen, maximised or restored window: the top row changes
         // (room for the system buttons, « restore » icon, F228). The root
         // is drawn cached, it redraws here.

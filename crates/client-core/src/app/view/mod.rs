@@ -15,6 +15,7 @@ mod direct;
 mod draft_files;
 mod excerpt;
 mod fields;
+mod friends;
 mod gif_types;
 mod gifs;
 mod groups;
@@ -70,6 +71,7 @@ pub use direct::{DirectRowView, DirectSectionView, EntryClosedView};
 pub use draft_files::DraftFileView;
 /// Pinned and right column (F183, F217 to F219).
 pub use excerpt::{ExcerptLook, ExcerptPart};
+pub use friends::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 /// GIF library (F250 to F252).
 pub use gif_types::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,

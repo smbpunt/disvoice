@@ -5,10 +5,13 @@
 //! rooms, the authors of the rows the thread drew (the latest first) and
 //! of the [`MARGIN`] rows on each side, the other participants of my
 //! direct messages (F323), then the members column in its order; on the
-//! home screen, the voice participants of every server and the authors
-//! of "Talking about you". Only the servers online and whose
+//! home screen, the voice participants of every server, the authors
+//! of "Talking about you" and the members shown in "Amis en ligne"
+//! (F372). Only the servers online and whose
 //! pictures are enabled count. The pass reads at most the rows near the
 //! visible zone, whatever the length of the thread.
+
+use std::collections::BTreeSet;
 
 use disvoice_protocol::{AvatarId, ChannelId, ChannelKind, ChatMessage, MessageId};
 
@@ -47,6 +50,8 @@ pub(crate) struct PhotoInputs {
     channel: Option<ChannelId>,
     card: Option<(Member, Option<AvatarId>)>,
     rows: u64,
+    /// Servers unfolded by « Voir tout » (F375).
+    friends: BTreeSet<ServerId>,
 }
 
 /// Members shown, with their picture, in order.
@@ -117,6 +122,7 @@ impl AppModel {
                 .card()
                 .map(|card| ((card.server, card.user), card.read_avatar().cloned())),
             rows: self.files.rows.revision,
+            friends: self.friends.expanded.clone(),
         }
     }
 
@@ -154,6 +160,11 @@ impl AppModel {
                 }
                 for (server, state) in &servers {
                     self.mention_wants(&mut wants, *server, state);
+                }
+                for (server, state) in &servers {
+                    for friend in self.shown_friends(*server, state).0 {
+                        wants.push(state, (*server, friend.user.user_id), None);
+                    }
                 }
             }
             Screen::Servers => {}

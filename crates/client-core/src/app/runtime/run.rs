@@ -153,7 +153,7 @@ impl Engine {
             _ = inbox.photos.tick(), if self.model.photo_retry_waiting() => {
                 Woken::Refresh(self.model.settle_photos(&self.manager))
             }
-            _ = inbox.typing.tick(), if self.model.typing_shown() => {
+            _ = inbox.typing.tick(), if self.model.typing_shown() || self.model.saved_shown() => {
                 self.model.typing_tick();
                 Woken::Refresh(Vec::new())
             }

@@ -118,9 +118,10 @@ impl AppModel {
         match (choice, result) {
             (DirectChoice::Policy(_), result) => {
                 let zone = self.zone;
+                let now = self.storage.clock.now();
                 let shown = profile_page(&mut self.panel).and_then(|page| page.mine_on(server));
                 match (shown, &result) {
-                    (Some(mine), Ok(())) => mine.direct.policy = PartState::Saved,
+                    (Some(mine), Ok(())) => mine.direct.policy = PartState::Saved(now),
                     (Some(mine), Err(error)) => {
                         mine.direct.policy = PartState::Failed(refusal(error, zone));
                     }

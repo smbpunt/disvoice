@@ -8,6 +8,7 @@ mod desktop;
 mod direct;
 mod field;
 mod files;
+mod friends;
 mod gifs;
 mod library;
 mod member_card;
@@ -38,6 +39,7 @@ pub use desktop::DesktopIntent;
 pub use direct::DirectIntent;
 pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
+pub use friends::FriendsIntent;
 pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
 pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
@@ -134,6 +136,9 @@ pub enum Intent {
     FocusNext(Field),
     /// Shift+Tab in a field: goes back to the previous field (F71).
     FocusPrevious(Field),
+    /// The keyboard focus left a field (Tab, a click elsewhere, the field
+    /// no longer drawn): a field of the profile is saved (F376).
+    FieldLeft(Field),
     /// Up arrow in a field: previous nickname of the list offered
     /// by the writing area (F113); without a list, nothing.
     ArrowUp(Field),
@@ -325,6 +330,8 @@ pub enum Intent {
     /// "See the {n} other mentions": unfolds "Talking about you"
     /// (F170).
     ShowAllMentions,
+    /// "Amis en ligne" of the home (F372 to F375).
+    Friends(FriendsIntent),
     /// Arrangement of the "Your servers" tab (F173 to F179).
     Library(LibraryIntent),
     /// Emojis and reactions (F203 to F210).

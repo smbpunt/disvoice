@@ -26,6 +26,9 @@ impl AppModel {
             Asked::MyProfile(ticket) => self.my_profile_arrived(server, ticket, result),
             Asked::Conversations => self.conversations_answered(server, result, states),
             Asked::OpenDirect | Asked::CreateGroup => self.direct_opened(server, result, states),
+            Asked::FriendDirect(target, anchor) => {
+                self.friend_direct_answered((target, anchor), result, states)
+            }
             Asked::Members(ticket) => self.members_found(ticket, result),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
         };
@@ -46,7 +49,7 @@ impl AppModel {
         let mut commands = match (purpose, result) {
             (Purpose::SendFiles(send), result) => self.files_posted(send, result),
             (Purpose::Gif(why), result) => self.gif_answered(server, why, result),
-            (Purpose::Profile(part), result) => self.profile_answered(server, part, result),
+            (Purpose::Profile(part), result) => self.profile_answered(server, part, result, states),
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
             (Purpose::Card(why), Ok(())) => self.card_acked(server, why),

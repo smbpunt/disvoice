@@ -34,27 +34,33 @@ pub enum ProfileIntent {
     ChooseStatus(Status),
     /// "Profile" tab: the connected server whose profile is shown (F304).
     ChooseServer(ServerId),
-    /// "Profile" tab: saves the typed nickname (F278).
+    /// "Profile" tab: saves the typed nickname, if it changed: Enter in
+    /// its field, or the field left (F278, F376).
     SaveNickname,
-    /// "Profile" tab: saves the typed tagline, trimmed; empty, it is
-    /// removed (F293).
+    /// "Profile" tab: saves the typed tagline, trimmed, if it changed;
+    /// empty, it is removed: Enter in its field, or the field left (F293,
+    /// F376).
     SaveTagline,
     /// "Profile" tab: site of the link being typed (F294).
     ChooseSite(LinkSite),
-    /// "Profile" tab: adds the typed link to the list (F294).
+    /// "Profile" tab: adds the typed link to the list, which is saved at
+    /// once (F294, F376).
     AddLink,
-    /// "Profile" tab: removes the link at this rank from the list.
+    /// "Profile" tab: removes the link at this rank from the list, which
+    /// is saved at once (F376).
     RemoveLink(usize),
-    /// "Profile" tab: saves the list of links (F294).
-    SaveLinks,
     /// "Profile" tab: file chosen in the system picker, to prepare (F297).
     PhotoChosen(PathBuf),
     /// "Profile" tab: sends the previewed picture (F298).
     SavePhoto,
     /// "Profile" tab: gives up the previewed picture; nothing is sent.
     CancelPhoto,
-    /// "Profile" tab: removes my picture (F302).
+    /// "Profile" tab: « Retirer la photo ? » first (F302, F377).
     RemovePhoto,
+    /// « Retirer » of the question: removes my picture.
+    ConfirmRemovePhoto,
+    /// « Annuler » of the question: nothing is sent.
+    CancelRemovePhoto,
     /// "Profile" tab: checks or unchecks "Go away automatically" (F288).
     ToggleAutoAway,
     /// "Profile" tab: delay of the automatic absence (F288).

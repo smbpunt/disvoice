@@ -3,15 +3,23 @@
 //! chosen picture until it is sent, the state of each saved part, and the
 //! identity export and import (F63). Pure state: the model sends.
 
-use disvoice_protocol::{FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink};
+use std::time::{Duration, Instant};
+
+use disvoice_protocol::{
+    FeatureState, LinkSite, Nickname, Profile, ProfileFeatures, ProfileLink, Tagline,
+};
 
 use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::ProfileEntry;
-use super::super::intent::{DirectIntent, Field, Intent};
 use super::identity::IdentityPanel;
 use crate::i18n::Translated;
 use crate::profile::{LinkRefusal, PhotoRefusal, PreparedPhoto};
 use crate::servers::ServerId;
+pub(crate) use field::{ProfileField, profile_accepts};
+pub(crate) use sent::{InFlight, Next, Value};
+
+mod field;
+mod sent;
 
 /// A part of my profile saved from the tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +36,9 @@ pub(crate) enum ProfilePart {
     RemovePhoto,
 }
 
+/// How long « Enregistré ✓ » stays next to a saved part (F376).
+pub(crate) const SAVED_SHOWN: Duration = Duration::from_secs(2);
+
 /// Where a saved part stands.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) enum PartState {
@@ -36,8 +47,9 @@ pub(crate) enum PartState {
     Idle,
     /// Sent, answer awaited.
     Saving,
-    /// Accepted by the server.
-    Saved,
+    /// Accepted by the server, at this instant: « Enregistré ✓ » for
+    /// [`SAVED_SHOWN`] (F376).
+    Saved(Instant),
     /// Refused, or not sent, and why.
     Failed(Translated),
 }
@@ -115,7 +127,11 @@ pub(crate) struct MyProfile {
     /// Last typed link refused.
     pub(crate) link_error: Option<LinkRefusal>,
     pub(crate) photo: PhotoStage,
+    /// « Retirer la photo ? » is asked (F377).
+    pub(crate) confirm_removal: bool,
     pub(crate) parts: Parts,
+    /// Nickname, tagline and links on their way (F376).
+    pub(crate) sent: InFlight,
     /// My blocked members and my refusal of direct messages (F335, F339).
     pub(crate) direct: super::direct::DirectPart,
 }
@@ -139,7 +155,9 @@ impl MyProfile {
             links_changes: Changes::Untouched,
             link_error: None,
             photo: PhotoStage::Idle,
+            confirm_removal: false,
             parts: Parts::default(),
+            sent: InFlight::default(),
             direct: super::direct::DirectPart::default(),
         }
     }
@@ -188,16 +206,68 @@ impl MyProfile {
         self.read().is_some() && feature == FeatureState::Enabled
     }
 
-    /// `part` accepted by the server: what was sent is no longer a
-    /// modification in progress, unless it was edited again since.
-    pub(crate) fn accepted(&mut self, part: ProfilePart) {
-        if *self.parts.get_mut(part) != PartState::Saving {
-            return;
+    /// `part` accepted by the server: the value sent is my profile now,
+    /// whatever was typed since; its field is no longer modified if it
+    /// still shows that value (F376).
+    pub(crate) fn accepted(&mut self, part: ProfilePart) -> Next {
+        let Some(sent) = self.sent.answered(part) else {
+            return match part {
+                ProfilePart::Photo | ProfilePart::RemovePhoto => Next::Saved,
+                ProfilePart::Nickname | ProfilePart::Tagline | ProfilePart::Links => Next::Keep,
+            };
+        };
+        let shown = sent.value.shown_in(self);
+        if let Some(profile) = self.read_mut() {
+            sent.value.apply(profile);
         }
+        if shown {
+            match part {
+                ProfilePart::Nickname => self.nickname.accept(),
+                ProfilePart::Tagline => self.tagline.accept(),
+                ProfilePart::Links => self.links_changes = Changes::Untouched,
+                ProfilePart::Photo | ProfilePart::RemovePhoto => {}
+            }
+            Next::Saved
+        } else if sent.again {
+            Next::Again
+        } else {
+            Next::Idle
+        }
+    }
+
+    /// `part` refused by the server: the value read comes back if the tab
+    /// still shows the one sent, and always for the links (F376); what was
+    /// typed and saved since goes instead.
+    pub(crate) fn rejected(&mut self, part: ProfilePart, revisions: &mut Revisions) -> Next {
+        let Some(sent) = self.sent.answered(part) else {
+            return Next::Keep;
+        };
+        if part != ProfilePart::Links && !sent.value.shown_in(self) && sent.again {
+            return Next::Again;
+        }
+        if part == ProfilePart::Links || sent.value.shown_in(self) {
+            self.refused(part, revisions);
+        }
+        Next::Keep
+    }
+
+    /// `part` refused, by the server or before leaving: the value read
+    /// comes back into its field (F376), unless it was edited again since
+    /// it was sent.
+    pub(crate) fn refused(&mut self, part: ProfilePart, revisions: &mut Revisions) {
+        let Reading::Read(profile) = &self.reading else {
+            return;
+        };
         match part {
-            ProfilePart::Nickname => self.nickname.accept(),
-            ProfilePart::Tagline => self.tagline.accept(),
-            ProfilePart::Links => self.links_changes = Changes::Untouched,
+            ProfilePart::Nickname => self.nickname.write(profile.nickname.as_str(), revisions),
+            ProfilePart::Tagline => {
+                let tagline = profile.tagline.as_ref().map_or("", Tagline::as_str);
+                self.tagline.write(tagline, revisions);
+            }
+            ProfilePart::Links => {
+                self.links = profile.links.as_slice().to_vec();
+                self.links_changes = Changes::Untouched;
+            }
             ProfilePart::Photo | ProfilePart::RemovePhoto => {}
         }
     }
@@ -266,10 +336,15 @@ impl ProfilePage {
         }
     }
 
-    /// Escape: gives up the confirmation of an import, then the previewed
-    /// picture; `false` if there was nothing (the page then closes).
+    /// Escape: gives up the confirmation of an import, then « Retirer la
+    /// photo ? » (F377), then the previewed picture; `false` if there was
+    /// nothing (the page then closes).
     pub(crate) fn cancel(&mut self) -> bool {
         if self.identity.cancel() {
+            return true;
+        }
+        if let Some((_, mine)) = self.mine.as_mut().filter(|(_, mine)| mine.confirm_removal) {
+            mine.confirm_removal = false;
             return true;
         }
         match self.mine.as_mut().map(|(_, mine)| &mut mine.photo) {
@@ -310,79 +385,4 @@ impl ProfilePage {
             }
         }
     }
-}
-
-/// A field of the "Profile" tab.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ProfileField {
-    /// Path of the identity file.
-    IdentityPath,
-    /// My nickname on the shown server.
-    Nickname,
-    /// My tagline.
-    Tagline,
-    /// The link being typed.
-    Link,
-}
-
-impl ProfileField {
-    /// The field of the tab that `field` is, if any.
-    pub(crate) fn of(field: Field) -> Option<Self> {
-        match field {
-            Field::IdentityPath => Some(Self::IdentityPath),
-            Field::ProfileNickname => Some(Self::Nickname),
-            Field::ProfileTagline => Some(Self::Tagline),
-            Field::ProfileLink => Some(Self::Link),
-            Field::MemberQuery
-            | Field::GroupName
-            | Field::Host
-            | Field::Port
-            | Field::Nickname
-            | Field::Password
-            | Field::PromptPassword
-            | Field::Composer
-            | Field::AdminToken
-            | Field::NewCategory
-            | Field::NewChannel
-            | Field::Rename
-            | Field::ServerName
-            | Field::ServerPassword
-            | Field::BanDuration
-            | Field::FolderName
-            | Field::EmojiSearch
-            | Field::Search
-            | Field::GifName
-            | Field::StorageMaxFile
-            | Field::StorageTotalQuota
-            | Field::StorageMemberQuota
-            | Field::StorageAlertPercent
-            | Field::CleanupDays
-            | Field::CleanupDirectDays
-            | Field::MemberNickname => None,
-        }
-    }
-}
-
-/// Actions of the "Profile" tab.
-pub(crate) fn profile_accepts(intent: &Intent) -> bool {
-    matches!(
-        intent,
-        Intent::Edit(
-            Field::IdentityPath
-                | Field::ProfileNickname
-                | Field::ProfileTagline
-                | Field::ProfileLink,
-            _
-        ) | Intent::Submit(
-            Field::IdentityPath
-                | Field::ProfileNickname
-                | Field::ProfileTagline
-                | Field::ProfileLink
-        ) | Intent::PathChosen(_)
-            | Intent::ExportIdentity
-            | Intent::ImportIdentity
-            | Intent::ConfirmImport
-            | Intent::Profile(_)
-            | Intent::Direct(DirectIntent::Unblock(..))
-    )
 }

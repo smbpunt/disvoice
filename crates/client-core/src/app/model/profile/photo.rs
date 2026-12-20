@@ -139,7 +139,18 @@ impl AppModel {
         vec![Command::Upload(Box::new(order))]
     }
 
-    /// "Remove my picture" (F302).
+    /// "Remove my picture": « Retirer la photo ? » first (F302, F377).
+    pub(super) fn ask_my_photo_removal(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if let Some(Editing { mine, .. }) = self.editing(states, |features| features.photos)
+            && mine.has_photo()
+            && mine.parts.photo != PartState::Saving
+        {
+            mine.confirm_removal = true;
+        }
+        Vec::new()
+    }
+
+    /// « Retirer » of the question: removes my picture (F302).
     pub(super) fn remove_photo(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(Editing {
             server, me, mine, ..
@@ -147,7 +158,8 @@ impl AppModel {
         else {
             return Vec::new();
         };
-        if !mine.has_photo() || mine.parts.photo == PartState::Saving {
+        let asked = std::mem::take(&mut mine.confirm_removal);
+        if !asked || !mine.has_photo() || mine.parts.photo == PartState::Saving {
             return Vec::new();
         }
         mine.parts.photo = PartState::Saving;

@@ -72,6 +72,7 @@ fn a_member_sees_no_admin_action() {
         MemberCardIntent::ClearTagline,
         MemberCardIntent::RemoveLink(link(LinkSite::Github, "bob.dev")),
         MemberCardIntent::RemoveAvatar,
+        MemberCardIntent::ConfirmRemoveAvatar,
     ] {
         assert_eq!(
             request(&harness.intent(act(action.clone()))),
@@ -288,7 +289,12 @@ fn an_admin_removes_tagline_link_and_picture() {
         request(&harness.intent(unlink.intent)),
         removed(link, CardRemoval::Link)
     );
-    let picture = request(&harness.intent(act(MemberCardIntent::RemoveAvatar)));
+    assert_eq!(
+        request(&harness.intent(act(MemberCardIntent::RemoveAvatar))),
+        None,
+        "« Retirer la photo ? » first (F377)"
+    );
+    let picture = request(&harness.intent(act(MemberCardIntent::ConfirmRemoveAvatar)));
     let avatar = ProfileRequest::RemoveAvatar { user_id: bob };
     assert_eq!(picture, removed(avatar, CardRemoval::Avatar));
     harness.model.request_failed(

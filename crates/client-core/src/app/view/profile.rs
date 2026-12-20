@@ -11,7 +11,7 @@ use super::super::intent::Field;
 use super::super::model::{AppModel, STATUSES};
 use super::super::monogram::Monogram;
 use super::super::panels::profile::{
-    MyProfile, PartState, ProfileField, ProfilePage, ProfilePart, Reading,
+    MyProfile, PartState, ProfileField, ProfilePage, ProfilePart, Reading, SAVED_SHOWN,
 };
 use super::super::states::ServerStates;
 use super::panel_types::{IdentityView, SettingsView};
@@ -27,7 +27,7 @@ mod direct;
 mod photo;
 
 pub use direct::{BlockedRowView, BlockedView, DirectPartView, RefuseView};
-pub use photo::{PhotoStageView, PhotoView};
+pub use photo::{PhotoStageView, PhotoView, RemovalQuestionView};
 
 /// The "Profile" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -282,17 +282,17 @@ fn parts_view(model: &AppModel, server: ServerId, mine: &MyProfile, lang: Lang) 
     let shows = |part| mine.shows(part);
     MyPartsView {
         nickname: field_view(&mine.nickname),
-        nickname_state: part(&mine.parts.nickname, lang),
+        nickname_state: part(model, &mine.parts.nickname),
         photo: shows(ProfilePart::Photo).then(|| photo::view(model, server, mine, lang)),
         tagline: shows(ProfilePart::Tagline).then(|| TaglineView {
             field: field_view(&mine.tagline),
-            state: part(&mine.parts.tagline, lang),
+            state: part(model, &mine.parts.tagline),
         }),
-        links: shows(ProfilePart::Links).then(|| links(mine, lang)),
+        links: shows(ProfilePart::Links).then(|| links(model, mine, lang)),
     }
 }
 
-fn links(mine: &MyProfile, lang: Lang) -> LinksView {
+fn links(model: &AppModel, mine: &MyProfile, lang: Lang) -> LinksView {
     let links = mine
         .links
         .iter()
@@ -321,16 +321,19 @@ fn links(mine: &MyProfile, lang: Lang) -> LinksView {
             .collect(),
         field: field_view(&mine.handle),
         error,
-        state: part(&mine.parts.links, lang),
+        state: part(model, &mine.parts.links),
     }
 }
 
-fn part(state: &PartState, lang: Lang) -> PartView {
+/// How a part stands: « Enregistré ✓ » for two seconds after its `ack`
+/// (F376), on the model's clock.
+fn part(model: &AppModel, state: &PartState) -> PartView {
     match state {
         PartState::Idle => PartView::Idle,
         PartState::Saving => PartView::Saving,
-        PartState::Saved => PartView::Saved,
-        PartState::Failed(why) => PartView::Failed(why.text(lang).to_owned()),
+        PartState::Saved(at) if model.storage.clock.now() < *at + SAVED_SHOWN => PartView::Saved,
+        PartState::Saved(_) => PartView::Idle,
+        PartState::Failed(why) => PartView::Failed(why.text(model.lang()).to_owned()),
     }
 }
 

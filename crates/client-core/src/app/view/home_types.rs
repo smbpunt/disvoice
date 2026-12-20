@@ -18,6 +18,8 @@ pub struct HomeView {
     pub unreachable: Option<String>,
     /// Ordinary or calm home (F171).
     pub page: HomePage,
+    /// « Amis en ligne », under either home (F372).
+    pub friends: Option<super::FriendsView>,
 }
 
 /// Ordinary or calm home.

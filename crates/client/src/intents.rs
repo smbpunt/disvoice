@@ -1,6 +1,6 @@
 //! Sending the user's actions to the application engine.
 
-use disvoice_client_core::app::{CardAnchor, CardTarget, Intent, MemberCardIntent};
+use disvoice_client_core::app::{CardAnchor, CardTarget, FriendView, Intent, MemberCardIntent};
 use gpui::{App, ClickEvent, MouseDownEvent, Pixels, Point, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -72,13 +72,32 @@ impl Intents {
     /// Opens the card of `target` near `at`, a point of `window`: for a
     /// clickable range of a text, which gives no click event.
     pub(crate) fn open_card(&self, target: CardTarget, at: Point<Pixels>, window: &Window) {
-        let size = window.viewport_size();
-        let anchor = CardAnchor::new(
-            u32::from(at.x),
-            u32::from(at.y),
-            u32::from(size.width),
-            u32::from(size.height),
-        );
+        let anchor = anchor(at, window);
         self.send(Intent::MemberCard(MemberCardIntent::Open(target, anchor)));
     }
+
+    /// Click handler on a member of "Amis en ligne": our direct message,
+    /// or their card near the click (F375).
+    pub(crate) fn on_open_friend(
+        &self,
+        friend: &FriendView,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let intents = self.clone();
+        let friend = friend.clone();
+        move |event, window, cx| {
+            cx.stop_propagation();
+            intents.send(friend.open(anchor(event.position(), window)));
+        }
+    }
+}
+
+/// The point `at` of `window`, for a card placed near it.
+fn anchor(at: Point<Pixels>, window: &Window) -> CardAnchor {
+    let size = window.viewport_size();
+    CardAnchor::new(
+        u32::from(at.x),
+        u32::from(at.y),
+        u32::from(size.width),
+        u32::from(size.height),
+    )
 }

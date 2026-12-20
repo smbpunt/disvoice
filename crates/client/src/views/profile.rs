@@ -96,11 +96,10 @@ fn mine_parts(mine: &MyProfileView, ctx: &Ctx, cx: &App) -> Div {
         )
         .child(nickname(parts, ctx, cx))
         .children(parts.tagline.as_ref().map(|tagline| {
-            let save = Intent::Profile(ProfileIntent::SaveTagline);
             text_part(
                 Field::ProfileTagline,
                 ProfileLabel::Tagline,
-                (save, &tagline.state),
+                &tagline.state,
                 ctx,
                 cx,
             )
@@ -115,47 +114,25 @@ fn mine_parts(mine: &MyProfileView, ctx: &Ctx, cx: &App) -> Div {
 }
 
 fn nickname(mine: &MyPartsView, ctx: &Ctx, cx: &App) -> Div {
-    let save = Intent::Profile(ProfileIntent::SaveNickname);
-    let state = (save, &mine.nickname_state);
     text_part(
         Field::ProfileNickname,
         ProfileLabel::Nickname,
-        state,
+        &mine.nickname_state,
         ctx,
         cx,
     )
 }
 
-/// A one-field part: its field, "Save" and how its saving stands.
-fn text_part(
-    field: Field,
-    title: ProfileLabel,
-    (save, state): (Intent, &PartView),
-    ctx: &Ctx,
-    cx: &App,
-) -> Div {
+/// A one-field part: its field, saved on Enter or when left, and how its
+/// saving stands next to it (F376).
+fn text_part(field: Field, title: ProfileLabel, state: &PartView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let id = SharedString::from(format!("profile-save-{field:?}"));
-    let saving = *state == PartView::Saving;
     div()
         .flex()
         .flex_col()
         .gap(t.space.sm)
         .child(labeled(title.text(ctx.lang), ctx.input(field, cx), None, t))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(t.space.md)
-                .child(button(
-                    id,
-                    ProfileLabel::Save.text(ctx.lang),
-                    ButtonKind::Primary,
-                    (!saving).then(|| ctx.intents.on_click(save)),
-                    t,
-                ))
-                .children(part_state(state, ctx)),
-        )
+        .children(part_state(state, ctx))
 }
 
 /// How a saved part stands, if there is something to say.

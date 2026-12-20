@@ -174,6 +174,8 @@ pub(crate) enum Asked {
     /// Our direct message, from a card or the member picker (F322, F378):
     /// shown on its answer.
     OpenDirect,
+    /// Our direct message, from "Amis en ligne" (F375); refused: the card.
+    FriendDirect(super::intent::CardTarget, super::intent::CardAnchor),
     /// A group created from the member picker (F318): shown on its answer.
     CreateGroup,
     /// Members searched by the member picker (F321), by its ticket.

@@ -25,6 +25,8 @@ pub(super) mod format;
 #[cfg(feature = "share")]
 pub(super) mod formatting;
 #[cfg(feature = "share")]
+pub(super) mod friends;
+#[cfg(feature = "share")]
 pub(super) mod groups;
 pub(super) mod identity;
 pub(super) mod input;

@@ -1,11 +1,12 @@
 //! Answers of the server to the "Profile" tab: my profile read, each part
-//! accepted or refused (F305). A refusal is said in the tab, or in the
+//! accepted or refused (F305, F376). A refusal is said in the tab, or in the
 //! banner once the tab is closed.
 
 use disvoice_protocol::{ErrorCode, ProfileEvent, ServerMessage};
 
 use super::super::super::command::Command;
-use super::super::super::panels::profile::{PartState, ProfilePart, Reading};
+use super::super::super::panels::profile::{Next, PartState, ProfilePart, Reading};
+use super::super::super::states::ServerStates;
 use super::super::AppModel;
 use super::shown;
 use crate::app::model::transfers::sending::cancel_upload;
@@ -41,12 +42,14 @@ impl AppModel {
         Vec::new()
     }
 
-    /// `ack` or refusal of a saved part.
+    /// `ack` or refusal of a saved part, matched to the value sent; what
+    /// was saved meanwhile is sent now (F376).
     pub(crate) fn profile_answered(
         &mut self,
         server: ServerId,
         part: ProfilePart,
         result: Result<(), RequestError>,
+        states: &dyn ServerStates,
     ) -> Vec<Command> {
         let mut commands = Vec::new();
         if part == ProfilePart::Photo {
@@ -58,19 +61,27 @@ impl AppModel {
                 commands.push(cancel_upload(server, upload));
             }
         }
-        let state = match result {
-            Ok(()) => {
-                if let Some(mine) = shown(&mut self.panel, server) {
-                    mine.accepted(part);
-                    if part == ProfilePart::RemovePhoto
-                        && let Some(profile) = mine.read_mut()
-                    {
-                        profile.avatar = None;
-                    }
+        let next = match (shown(&mut self.panel, server), &result) {
+            (Some(mine), Ok(())) => {
+                if part == ProfilePart::RemovePhoto
+                    && let Some(profile) = mine.read_mut()
+                {
+                    profile.avatar = None;
                 }
-                PartState::Saved
+                mine.accepted(part)
             }
-            Err(error) => PartState::Failed(request_text(&error, self.zone)),
+            (Some(mine), Err(_)) => mine.rejected(part, &mut self.revisions),
+            (None, _) => Next::Keep,
+        };
+        let state = match (next, result) {
+            (Next::Again, _) => {
+                commands.extend(self.save_again(part, states));
+                return commands;
+            }
+            (Next::Saved, _) => PartState::Saved(self.storage.clock.now()),
+            (Next::Idle, _) => PartState::Idle,
+            (Next::Keep, Ok(())) => return commands,
+            (Next::Keep, Err(error)) => PartState::Failed(request_text(&error, self.zone)),
         };
         self.part_answered(server, part, state);
         commands

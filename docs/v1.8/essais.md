@@ -68,6 +68,13 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T132.2** — Fenêtre « Photo du serveur » (aperçu, boutons, « Retirer la photo ? ») en clair et en sombre, avec le sélecteur de fichiers du système ; absente pour un membre.
 - [ ] **T132.3** — Onglet « Stockage » : lignes « Messages privés » et « Photo du serveur », les deux nettoyages côte à côte, aperçu puis confirmation de la purge.
 - [ ] **T132.4** — « Masquer les photos » coché : initiales partout ; décoché : les tuiles reviennent sans relancer.
+- [ ] **T133.1** — Profil : taper un pseudo puis cliquer ailleurs ou Tab : enregistré, « Enregistré ✓ » 2 s à côté du champ ; passer à une autre application avec un pseudo à moitié tapé : rien n'est envoyé.
+- [ ] **T133.2** — Accroche puis Entrée ; fermer les réglages avec un champ modifié : la valeur est enregistrée.
+- [ ] **T133.3** — Pseudo déjà pris : le texte du refus à côté du champ, l'ancien pseudo revenu.
+- [ ] **T133.4** — Aspect de « Amis en ligne » sur l'accueil calme et sur l'accueil chargé : photos, pastilles, « en vocal dans », « Voir tout ».
+- [ ] **T133.5** — Clic sur un ami : le message privé s'ouvre ; messages privés désactivés : la fiche s'ouvre près du clic.
+- [ ] **T133.6** — Boîte « Retirer la photo ? » dans le profil et dans la fiche d'un membre (admin), Échap compris.
+- [ ] **T133.7** — Clic sur « en vocal dans … » : rejoint le salon sans ouvrir le message privé.
 
 ## Choix à valider (V1.8)
 

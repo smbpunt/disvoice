@@ -95,6 +95,9 @@ pub enum MemberCardIntent {
     /// Removes this link of the member (F296); nothing leaves if it is no
     /// longer in their profile.
     RemoveLink(ProfileLink),
-    /// Removes the member's picture (F302).
+    /// Asks « Retirer la photo ? » before removing the member's picture
+    /// (F302, F377).
     RemoveAvatar,
+    /// « Retirer » of the question: removes the member's picture.
+    ConfirmRemoveAvatar,
 }

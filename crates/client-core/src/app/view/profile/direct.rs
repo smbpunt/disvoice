@@ -90,7 +90,7 @@ pub(super) fn view(
             toggle: (online && !saving)
                 .then_some(Intent::Profile(ProfileIntent::ToggleRefuseDirect)),
             notice: GroupLabel::NotEncrypted.text(lang).to_owned(),
-            state: part(&direct.policy, lang),
+            state: part(model, &direct.policy),
         },
         blocked_title: DirectLabel::BlockedTitle.text(lang).to_owned(),
         blocked: blocked(model, (server, state), &direct.blocked, lang),

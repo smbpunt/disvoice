@@ -6,6 +6,7 @@
 
 mod answers;
 mod events;
+mod leave;
 mod photo;
 mod save;
 
@@ -14,7 +15,10 @@ use disvoice_protocol::{ClientMessage, ProfileFeatures, ProfileRequest, UserId};
 use super::super::command::{Asked, Command};
 use super::super::intent::{Field, ProfileIntent};
 use super::super::panels::Panel;
-use super::super::panels::profile::{MyProfile, ProfileField, ProfilePage, Reading};
+use super::super::panels::profile::{
+    MyProfile, PartState, ProfileField, ProfilePage, Reading, SAVED_SHOWN,
+};
+use super::super::panels::settings::SettingsPage;
 use super::super::states::ServerStates;
 use super::AppModel;
 use crate::presence::{AutoAway, AwayDelay};
@@ -43,11 +47,17 @@ impl AppModel {
             }
             ProfileIntent::AddLink => self.add_link(states),
             ProfileIntent::RemoveLink(rank) => self.remove_link(rank, states),
-            ProfileIntent::SaveLinks => self.save_links(states),
             ProfileIntent::PhotoChosen(path) => self.photo_chosen(path, states),
             ProfileIntent::SavePhoto => self.save_photo(states),
             ProfileIntent::CancelPhoto => self.cancel_photo(),
-            ProfileIntent::RemovePhoto => self.remove_photo(states),
+            ProfileIntent::RemovePhoto => self.ask_my_photo_removal(states),
+            ProfileIntent::ConfirmRemovePhoto => self.remove_photo(states),
+            ProfileIntent::CancelRemovePhoto => {
+                if let Some(mine) = profile_page(&mut self.panel).and_then(shown_mut) {
+                    mine.confirm_removal = false;
+                }
+                Vec::new()
+            }
             ProfileIntent::ToggleAutoAway => self.set_away(None),
             ProfileIntent::SetAwayDelay(delay) => self.set_away(Some(delay)),
             ProfileIntent::RetryProfile => self.retry_profile(states),
@@ -154,6 +164,26 @@ impl AppModel {
         }
     }
 
+    /// Is « Enregistré ✓ » shown next to a part? While so, the engine
+    /// refreshes the screen, which takes it away after two seconds (F376).
+    pub(crate) fn saved_shown(&self) -> bool {
+        let now = self.storage.clock.now();
+        let Some((_, mine)) = page_shown(self.panel.as_ref()).and_then(|page| page.mine.as_ref())
+        else {
+            return false;
+        };
+        let parts = &mine.parts;
+        [
+            &parts.nickname,
+            &parts.tagline,
+            &parts.links,
+            &parts.photo,
+            &mine.direct.policy,
+        ]
+        .into_iter()
+        .any(|state| matches!(state, PartState::Saved(at) if now < *at + SAVED_SHOWN))
+    }
+
     /// Checks or unchecks "Go away automatically" (`None`), or sets its
     /// delay (F288); impossible without an idle source (F292).
     fn set_away(&mut self, delay: Option<AwayDelay>) -> Vec<Command> {
@@ -179,6 +209,21 @@ fn fetch_mine(server: ServerId, me: UserId, ticket: u64) -> Command {
         server,
         message: ClientMessage::Profile(ProfileRequest::FetchProfile { user_id: me }),
         asked: Asked::MyProfile(ticket),
+    }
+}
+
+/// The "Profile" tab, if it is the one displayed, to read.
+fn page_shown(panel: Option<&Panel>) -> Option<&ProfilePage> {
+    let Some(Panel::Settings(settings)) = panel else {
+        return None;
+    };
+    match &settings.page {
+        SettingsPage::Profile(page) => Some(page),
+        SettingsPage::Audio
+        | SettingsPage::Shortcuts(_)
+        | SettingsPage::Notifications
+        | SettingsPage::Appearance
+        | SettingsPage::About => None,
     }
 }
 

@@ -5,13 +5,14 @@ use disvoice_protocol::{LinkSite, ProfileRequest, Role};
 
 use super::Harness;
 use super::profile_page::{ALPHA, answer, mine, open, page, profile, sent};
-use crate::app::command::Command;
+use crate::app::command::{Command, Purpose};
 use crate::app::intent::{Field, Intent, ProfileIntent};
 use crate::app::panels::profile::ProfilePart;
 use crate::presence::AutoAway;
 
-/// F294: links typed are added to the list as a site and an account name,
-/// refusals said, then the list is sent as is.
+/// F294, F376: links typed are added to the list as a site and an account
+/// name, refusals said; the list is sent as soon as a link is added or
+/// removed.
 #[test]
 fn links_are_added_then_saved() {
     let mut harness = Harness::new();
@@ -43,12 +44,28 @@ fn links_are_added_then_saved() {
         Some("Identifiant invalide pour Twitch.")
     );
     harness.intent(Intent::Edit(Field::ProfileLink, "@alice_live".into()));
-    harness.intent(Intent::Profile(ProfileIntent::AddLink));
+    let added = sent(&harness.intent(Intent::Profile(ProfileIntent::AddLink)));
+    assert!(matches!(
+        added.as_slice(),
+        [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] if links.as_slice().len() == 2
+    ));
     harness.intent(Intent::Edit(
         Field::ProfileLink,
         "www.youtube.com/@AliceTube?si=1".into(),
     ));
-    harness.intent(Intent::Profile(ProfileIntent::AddLink));
+    let meanwhile = harness.intent(Intent::Profile(ProfileIntent::AddLink));
+    assert!(sent(&meanwhile).is_empty(), "one list on its way at a time");
+    let links_part = Purpose::Profile(ProfilePart::Links);
+    let then = harness
+        .model
+        .request_answered(ALPHA, links_part.clone(), Ok(()), &harness.states);
+    assert!(matches!(
+        sent(&then).as_slice(),
+        [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] if links.as_slice().len() == 3
+    ));
+    harness
+        .model
+        .request_answered(ALPHA, links_part, Ok(()), &harness.states);
     let links = mine(&harness).links.unwrap();
     assert_eq!(links.error, None);
     assert_eq!(links.field.text, "");
@@ -65,8 +82,7 @@ fn links_are_added_then_saved() {
             "https://www.youtube.com/@AliceTube"
         ]
     );
-    harness.intent(Intent::Profile(ProfileIntent::RemoveLink(0)));
-    let commands = harness.intent(Intent::Profile(ProfileIntent::SaveLinks));
+    let commands = harness.intent(Intent::Profile(ProfileIntent::RemoveLink(0)));
     let requests = sent(&commands);
     let [(ProfileRequest::SetLinks { links }, ProfilePart::Links)] = requests.as_slice() else {
         panic!("set_links expected: {commands:?}");

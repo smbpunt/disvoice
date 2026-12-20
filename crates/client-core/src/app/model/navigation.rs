@@ -103,6 +103,7 @@ impl AppModel {
     pub(super) fn open_home(&mut self) -> Vec<Command> {
         self.screen = Screen::Home;
         self.home.expanded = false;
+        self.friends.expanded.clear();
         Vec::new()
     }
 

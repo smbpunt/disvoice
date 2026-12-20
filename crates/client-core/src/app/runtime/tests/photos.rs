@@ -160,6 +160,7 @@ async fn a_picture_removed_by_an_admin_leaves_every_screen() {
         })
         .await;
     alice.send(Intent::MemberCard(MemberCardIntent::RemoveAvatar));
+    alice.send(Intent::MemberCard(MemberCardIntent::ConfirmRemoveAvatar));
     alice
         .wait("picture gone", |view| {
             let card =

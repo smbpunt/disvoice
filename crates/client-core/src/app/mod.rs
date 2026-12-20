@@ -91,6 +91,8 @@ pub use emoji::EmojiCategory;
 pub use field_text::Rewrite;
 /// How the focus reached a field (F276).
 pub use focus::FocusArrival;
+/// "Amis en ligne" of the home (F375).
+pub use intent::FriendsIntent;
 /// GIF library (F250 to F252).
 pub use intent::GifIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
@@ -150,7 +152,7 @@ pub use view::member_card::{
 pub use view::profile::{
     AutoAwayView, BlockedRowView, BlockedView, DelayChoiceView, DirectPartView, LinkView,
     LinksView, MyPartsView, MyProfileView, PartView, PhotoStageView, PhotoView, ProfileView,
-    ReadingView, RefuseView, ServerChoiceView, SiteChoiceView, TaglineView,
+    ReadingView, RefuseView, RemovalQuestionView, ServerChoiceView, SiteChoiceView, TaglineView,
 };
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
@@ -201,6 +203,8 @@ pub use view::{
     ExcerptLook, ExcerptPart, MessagePinView, PinItemView, PinsBody, PinsView, SideView,
 };
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
+/// "Amis en ligne" of the home (F372 to F375).
+pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 /// Groups and the member picker (F318 to F321).
 pub use view::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
 pub use view::{QuoteView, ReplyBandView};
