@@ -9,6 +9,7 @@ use super::Level;
 use super::prefs::{ReplyNotice, Switch};
 use crate::app::{Addressing, MessagePlace, message_cue};
 use crate::audio::CueKind;
+use crate::desktop::QuietMode;
 
 /// Who wrote the message, as I see them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +51,8 @@ pub(crate) struct Settings {
     pub(crate) everyone: Switch,
     /// "Notify me when someone replies to my messages" (F216).
     pub(crate) replies: ReplyNotice,
+    /// "Mute message sounds when the system is in "Do not disturb"" (F344).
+    pub(crate) quiet_sounds: Switch,
 }
 
 /// A message received live, and what it meets.
@@ -63,6 +66,9 @@ pub(crate) struct Incoming {
     pub(crate) sight: Sight,
     /// My chosen status.
     pub(crate) status: Status,
+    /// The system's "Do not disturb" mode, as last read; inactive where
+    /// the client cannot read it.
+    pub(crate) quiet: QuietMode,
     pub(crate) settings: Settings,
 }
 
@@ -85,7 +91,9 @@ pub(crate) struct Decision {
 /// `@all`" governs the notification only: `@all` keeps its "Mention"
 /// sound (F115, F358). The notification also needs "System
 /// notifications" ticked and a status other than "Do not disturb"; one
-/// message, one notification at most, and one sound.
+/// message, one notification at most, and one sound. The system's "Do not
+/// disturb" mode, with its box ticked, stops the sound alone: the
+/// notification is still handed to the system, which holds it back.
 pub(crate) fn decide(incoming: &Incoming) -> Decision {
     let blocked = match (incoming.author, incoming.place) {
         (Author::Me, _) | (Author::Blocked, MessagePlace::Conversation) => true,
@@ -99,9 +107,10 @@ pub(crate) fn decide(incoming: &Incoming) -> Decision {
     let heard = addressed(incoming.calls, Switch::On, settings.replies);
     let shown = addressed(incoming.calls, settings.everyone, settings.replies);
     let notify = settings.system == Switch::On && incoming.status != Status::DoNotDisturb;
+    let muted = settings.quiet_sounds == Switch::On && incoming.quiet == QuietMode::Active;
     Decision {
         notify: notify && warns(incoming.level, shown),
-        cue: warns(incoming.level, heard).then(|| message_cue(incoming.place, heard)),
+        cue: (!muted && warns(incoming.level, heard)).then(|| message_cue(incoming.place, heard)),
     }
 }
 

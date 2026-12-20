@@ -19,6 +19,7 @@ mod logs;
 #[cfg(feature = "measure")]
 pub(crate) mod measure;
 mod prepare;
+mod quiet;
 mod run;
 mod share;
 mod share_exec;
@@ -60,6 +61,7 @@ use idle::IdleDriver;
 use input::InputDriver;
 use logs::Exports;
 use prepare::Preparations;
+use quiet::QuietDriver;
 use run::ticker;
 use share::ShareDriver;
 pub use share::{ShareBackend, VideoFeed};
@@ -215,6 +217,8 @@ struct Engine {
     asks: asks::Asks,
     /// Icon, badge and launch at session start (F350 to F356).
     desktop: DesktopDriver,
+    /// Reading of the system's "Do not disturb" mode (F344).
+    quiet: QuietDriver,
 }
 
 impl Engine {

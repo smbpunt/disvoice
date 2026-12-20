@@ -27,6 +27,8 @@ pub enum NotifyIntent {
     ToggleReplies,
     /// "Hide the preview" (F345).
     TogglePreview,
+    /// "Mute message sounds when the system is in "Do not disturb"" (F344).
+    ToggleQuietSounds,
     /// "Default level" (F342).
     DefaultLevel(Level),
     /// "Open the system's settings" (F348).

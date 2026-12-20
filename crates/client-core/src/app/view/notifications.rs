@@ -42,6 +42,10 @@ pub struct NotificationsView {
     pub replies: CheckboxView,
     /// « Masquer l'aperçu ».
     pub hide_preview: CheckboxView,
+    /// « Couper les sons de messages quand le système est en « Ne pas
+    /// déranger » », greyed with « Indisponible sur ce système. » where
+    /// the client cannot read that mode (F344).
+    pub quiet_sounds: SettingToggleView,
 }
 
 /// "Notifications" menu of the displayed server or one of its places.
@@ -96,6 +100,19 @@ pub(super) fn view(model: &AppModel) -> NotificationsView {
             prefs.preview == Preview::Hidden,
             NotifyIntent::TogglePreview,
         ),
+        quiet_sounds: quiet_sounds(model, lang),
+    }
+}
+
+/// The box of the system's "Do not disturb" mode (F344, F349).
+fn quiet_sounds(model: &AppModel, lang: Lang) -> SettingToggleView {
+    let available = model.quiet_available();
+    SettingToggleView {
+        label: NotifyLabel::QuietSounds.text(lang).to_owned(),
+        on: model.notifications.prefs.quiet_sounds == Switch::On,
+        enabled: available,
+        note: (!available).then(|| NotifyLabel::Unavailable.text(lang).to_owned()),
+        intent: Intent::Notify(NotifyIntent::ToggleQuietSounds),
     }
 }
 

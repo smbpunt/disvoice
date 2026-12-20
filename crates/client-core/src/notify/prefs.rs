@@ -122,6 +122,10 @@ pub(crate) struct NotificationPrefs {
     /// "Hide the preview"; unticked by default.
     #[serde(deserialize_with = "lenient")]
     pub(crate) preview: Preview,
+    /// "Mute message sounds when the system is in "Do not disturb""
+    /// (F344); ticked by default.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) quiet_sounds: Switch,
     /// Levels set, by server address.
     #[serde(
         deserialize_with = "lenient_entries",
@@ -138,6 +142,7 @@ impl Default for NotificationPrefs {
             everyone: Switch::On,
             replies: ReplyNotice::On,
             preview: Preview::Shown,
+            quiet_sounds: Switch::On,
             servers: BTreeMap::new(),
         }
     }
@@ -249,6 +254,7 @@ mod tests {
         assert_eq!(read.everyone, Switch::On);
         assert_eq!(read.replies, ReplyNotice::On);
         assert_eq!(read.preview, Preview::Shown);
+        assert_eq!(read.quiet_sounds, Switch::On);
         assert!(read.servers.is_empty());
     }
 
@@ -263,6 +269,7 @@ mod tests {
             everyone: Switch::Off,
             replies: ReplyNotice::Off,
             preview: Preview::Hidden,
+            quiet_sounds: Switch::Off,
             servers: BTreeMap::new(),
         };
         prefs.set("a.example:7000", Setting::Server, Level::Nothing);

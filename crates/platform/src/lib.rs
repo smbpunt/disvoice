@@ -5,7 +5,8 @@
 //! of the automatic "Away" ([`idle`]). The icon near the clock ([`tray`]),
 //! the application badge ([`badge`]), the launch at session start
 //! ([`autostart`]) and the main window hidden and brought back
-//! ([`window`], with, on macOS only, its move by the drawn title bar).
+//! ([`window`], with, on macOS only, its move by the drawn title bar),
+//! and the system's "Do not disturb" mode ([`quiet`]).
 //!
 //! One file per system (`macos`, `windows`) and an "unavailable"
 //! implementation for the others: the Linux client is not developed,
@@ -25,6 +26,7 @@ pub mod badge;
 pub mod idle;
 pub mod input;
 pub mod notify;
+pub mod quiet;
 #[cfg(feature = "share")]
 pub mod share;
 pub mod tray;

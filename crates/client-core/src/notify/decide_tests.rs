@@ -1,6 +1,7 @@
 use disvoice_protocol::{ChannelId, Status};
 
 use super::*;
+use crate::desktop::QuietMode;
 use crate::notify::level::{Levels, PlaceKind, ServerLevels};
 
 /// The kinds of message of the table (F341).
@@ -108,28 +109,41 @@ fn settings_cases() -> Vec<Settings> {
     for system in [Switch::On, Switch::Off] {
         for everyone in [Switch::On, Switch::Off] {
             for replies in [ReplyNotice::On, ReplyNotice::Off] {
-                cases.push(Settings {
-                    system,
-                    everyone,
-                    replies,
-                });
+                for quiet_sounds in [Switch::On, Switch::Off] {
+                    cases.push(Settings {
+                        system,
+                        everyone,
+                        replies,
+                        quiet_sounds,
+                    });
+                }
             }
         }
     }
     cases
 }
 
-/// The specification, read as a list: which messages warn me (F341,
-/// F343), when nothing does (F344), what the notification needs, which
-/// sound plays (F360).
-fn expected(
-    kind: Kind,
-    level: Level,
+/// What a message meets, besides its kind and level.
+#[derive(Debug, Clone, Copy)]
+struct Context {
     sight: Sight,
     status: Status,
     author: Author,
+    quiet: QuietMode,
     settings: Settings,
-) -> Decision {
+}
+
+/// The specification, read as a list: which messages warn me (F341,
+/// F343), when nothing does (F344), what the notification needs, which
+/// sound plays (F360), when the system's "Do not disturb" mutes it (F344).
+fn expected(kind: Kind, level: Level, context: Context) -> Decision {
+    let Context {
+        sight,
+        status,
+        author,
+        quiet,
+        settings,
+    } = context;
     let in_view = sight.foreground && sight.displayed;
     let blocked_here = author == Author::Blocked && kind.place() == MessagePlace::Conversation;
     if author == Author::Me || in_view || blocked_here || level == Level::Nothing {
@@ -152,11 +166,14 @@ fn expected(
     } else {
         CueKind::Message
     };
+    // The system's mode mutes the sound alone; the notification goes to
+    // the system, which holds it back.
+    let muted = quiet == QuietMode::Active && settings.quiet_sounds == Switch::On;
     Decision {
         notify: (level == Level::All || shown)
             && settings.system == Switch::On
             && status != Status::DoNotDisturb,
-        cue: (level == Level::All || heard).then_some(cue),
+        cue: (!muted && (level == Level::All || heard)).then_some(cue),
     }
 }
 
@@ -168,7 +185,8 @@ const STATUSES: [Status; 4] = [
 ];
 
 /// The whole table: kind of message × level, inherited or not × window
-/// and place displayed × status × author (blocked or not) × the boxes.
+/// and place displayed × status × author (blocked or not) × the system's
+/// "Do not disturb" mode × the boxes.
 #[test]
 fn the_whole_table_follows_the_specification() {
     let mut cases = 0;
@@ -185,29 +203,39 @@ fn the_whole_table_follows_the_specification() {
                 };
                 for status in STATUSES {
                     for author in [Author::Other, Author::Blocked] {
-                        for settings in settings_cases() {
-                            let incoming = Incoming {
-                                place: kind.place(),
-                                author,
-                                calls: kind.calls(),
-                                level,
-                                sight,
-                                status,
-                                settings,
-                            };
-                            assert_eq!(
-                                decide(&incoming),
-                                expected(kind, level, sight, status, author, settings),
-                                "{incoming:?}"
-                            );
-                            cases += 1;
+                        for quiet in [QuietMode::Inactive, QuietMode::Active] {
+                            for settings in settings_cases() {
+                                let incoming = Incoming {
+                                    place: kind.place(),
+                                    author,
+                                    calls: kind.calls(),
+                                    level,
+                                    sight,
+                                    status,
+                                    quiet,
+                                    settings,
+                                };
+                                let context = Context {
+                                    sight,
+                                    status,
+                                    author,
+                                    quiet,
+                                    settings,
+                                };
+                                assert_eq!(
+                                    decide(&incoming),
+                                    expected(kind, level, context),
+                                    "{incoming:?}"
+                                );
+                                cases += 1;
+                            }
                         }
                     }
                 }
             }
         }
     }
-    assert_eq!(cases, 7 * 6 * 4 * 4 * 2 * 8);
+    assert_eq!(cases, 7 * 6 * 4 * 4 * 2 * 2 * 16);
 }
 
 fn incoming(kind: Kind) -> Incoming {
@@ -221,10 +249,12 @@ fn incoming(kind: Kind) -> Incoming {
             displayed: false,
         },
         status: Status::Online,
+        quiet: QuietMode::Inactive,
         settings: Settings {
             system: Switch::On,
             everyone: Switch::On,
             replies: ReplyNotice::On,
+            quiet_sounds: Switch::On,
         },
     }
 }
@@ -315,8 +345,7 @@ fn the_system_box_stops_the_notification_only() {
     let off = Incoming {
         settings: Settings {
             system: Switch::Off,
-            everyone: Switch::On,
-            replies: ReplyNotice::On,
+            ..incoming(Kind::Mention).settings
         },
         ..incoming(Kind::Mention)
     };
@@ -327,4 +356,37 @@ fn the_system_box_stops_the_notification_only() {
             cue: Some(CueKind::Mention)
         }
     );
+}
+
+/// F344, F349: the system's "Do not disturb" mode, its box ticked, mutes
+/// "Direct message", "Mention" and "Message" and leaves the notification
+/// to the system; unticked, or the mode off, the sounds play.
+#[test]
+fn the_system_quiet_mode_mutes_the_message_sounds_only() {
+    let all = |kind, quiet, quiet_sounds| Incoming {
+        level: Level::All,
+        quiet,
+        settings: Settings {
+            quiet_sounds,
+            ..incoming(kind).settings
+        },
+        ..incoming(kind)
+    };
+    let cases = [
+        (Kind::Direct, CueKind::DirectMessage),
+        (Kind::Mention, CueKind::Mention),
+        (Kind::Ordinary, CueKind::Message),
+    ];
+    for (kind, cue) in cases {
+        let quiet = decide(&all(kind, QuietMode::Active, Switch::On));
+        assert_eq!(quiet.cue, None, "{kind:?}");
+        assert!(quiet.notify, "{kind:?}: left to the system");
+        for (mode, ticked) in [
+            (QuietMode::Active, Switch::Off),
+            (QuietMode::Inactive, Switch::On),
+            (QuietMode::Inactive, Switch::Off),
+        ] {
+            assert_eq!(decide(&all(kind, mode, ticked)).cue, Some(cue), "{kind:?}");
+        }
+    }
 }

@@ -10,6 +10,7 @@ pub(crate) fn label(label: NotifyLabel) -> &'static str {
         NotifyLabel::Everyone => "Notify me for @tous",
         NotifyLabel::Replies => "Notify me when someone replies to my messages",
         NotifyLabel::HidePreview => "Hide the preview",
+        NotifyLabel::QuietSounds => "Mute message sounds when the system is in \"Do not disturb\"",
         NotifyLabel::Granted => "Allowed by the system.",
         NotifyLabel::Undetermined => "Not allowed by the system yet.",
         NotifyLabel::Denied => "Notifications are blocked by the system.",

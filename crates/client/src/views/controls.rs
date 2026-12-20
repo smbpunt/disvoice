@@ -3,7 +3,7 @@
 //! draw what the model computed and pass the clicks along; the
 //! style comes from the theme. Sliders are in [`super::slider`].
 
-use disvoice_client_core::app::{ControlsView, Intent, VoiceIcon};
+use disvoice_client_core::app::{ControlsView, Intent, SettingToggleView, VoiceIcon};
 use disvoice_client_core::i18n::CommonLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -150,6 +150,24 @@ pub(crate) fn toggle_disabled(
     t: &Theme,
 ) -> impl IntoElement {
     switch(id.into(), label, on, t).opacity(t.opacity.disabled)
+}
+
+/// A setting the system may not allow: greyed, its note under it.
+pub(crate) fn setting(id: &'static str, view: &SettingToggleView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let note = view.note.as_ref().map(|note| {
+        div()
+            .text_size(t.text.sm)
+            .text_color(t.color.secondary)
+            .child(SharedString::from(note.clone()))
+    });
+    let row = div().flex().flex_col().gap(t.space.xs);
+    if view.enabled {
+        row.child(toggle(id, &view.label, view.on, view.intent.clone(), ctx))
+    } else {
+        row.child(toggle_disabled(id, &view.label, view.on, t))
+    }
+    .children(note)
 }
 
 /// The switch and its label.

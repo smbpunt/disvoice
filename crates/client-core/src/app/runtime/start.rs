@@ -12,6 +12,7 @@ use super::idle::IdleDriver;
 use super::input::InputDriver;
 use super::logs::Exports;
 use super::prepare::Preparations;
+use super::quiet::QuietDriver;
 use super::run::Inbox;
 use super::share::ShareDriver;
 use super::transfers::Transfers;
@@ -70,6 +71,7 @@ struct Started {
     identity: Arc<Identity>,
     voice: VoiceIo,
     desktop: DesktopDriver,
+    quiet: QuietDriver,
 }
 
 /// Reads the files, connects nothing yet, and learns what the system
@@ -90,7 +92,10 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
     model.server_photos = loaded.server_photos;
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
-    let (desktop, offered) = DesktopDriver::new(config.desktop.take());
+    let backend = config.desktop.take();
+    let quiet = QuietDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.quiet)));
+    model.set_quiet_available(quiet.available());
+    let (desktop, offered) = DesktopDriver::new(backend);
     model.set_desktop(offered.tray, offered.autostart, offered.launch);
     Ok(Started {
         model,
@@ -98,6 +103,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
         identity,
         voice,
         desktop,
+        quiet,
     })
 }
 
@@ -122,6 +128,7 @@ impl Engine {
             identity,
             voice,
             desktop,
+            quiet,
         } = started;
         let input = InputDriver::new(drivers.input);
         let idle = IdleDriver::new(config.idle, config.idle_period);
@@ -145,6 +152,7 @@ impl Engine {
             share: drivers.share,
             asks: super::asks::Asks::new(),
             desktop,
+            quiet,
         }
     }
 }

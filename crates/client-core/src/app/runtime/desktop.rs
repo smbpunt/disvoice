@@ -15,7 +15,9 @@ use crate::app::command::DesktopCommand;
 use crate::app::command::NotifyCommand;
 use crate::app::model::autostart::AutostartOutcome;
 use crate::app::model::desktop::DesktopShown;
-use crate::desktop::{AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, TrayIcon};
+use crate::desktop::{
+    AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, QuietHours, TrayIcon,
+};
 
 /// The system's desktop integration given at launch.
 pub struct DesktopBackend {
@@ -30,6 +32,9 @@ pub struct DesktopBackend {
     /// The system's notifications (F341); asked for its authorization
     /// when the engine starts (F348).
     pub notifier: Box<dyn Notifier>,
+    /// The system's "Do not disturb" mode (F344), read by the engine
+    /// outside its tasks.
+    pub quiet: Arc<dyn QuietHours>,
 }
 
 /// What the system offers, for the model at launch.

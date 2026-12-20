@@ -87,6 +87,7 @@ impl Engine {
         start.extend(self.model.start());
         self.execute(start).await;
         self.follow_presence();
+        self.quiet.follow(self.model.wants_quiet());
         self.follow_desktop();
         self.publish_view();
         while let Some(woken) = self.next_commands(&mut inbox).await {
@@ -145,6 +146,10 @@ impl Engine {
             wake = self.share.next_wake() => Woken::Event(self.share_wake(wake).await),
             event = self.audio.next_event() => Woken::Event(self.audio_event(event)),
             reading = self.idle.next(), if self.idle.is_on() => Woken::Event(self.idle_read(reading)),
+            mode = self.quiet.next(), if self.quiet.is_on() => {
+                self.model.quiet_read(mode);
+                Woken::Refresh(Vec::new())
+            }
             outcome = self.desktop.next(), if self.desktop.reading() => {
                 self.model.autostart_done(outcome);
                 Woken::Event(Vec::new())
@@ -198,13 +203,15 @@ impl Engine {
     }
 
     /// After each wake-up: effects executed, audio chain set,
-    /// logs forgotten if no longer displayed, presence followed; the
-    /// screen is published by the caller.
+    /// logs forgotten if no longer displayed, presence and the system's
+    /// "Do not disturb" mode followed; the screen is published by the
+    /// caller.
     async fn settle(&mut self, commands: Vec<Command>) {
         self.execute(commands).await;
         self.drive_audio().await;
         self.forget_logs();
         self.follow_presence();
+        self.quiet.follow(self.model.wants_quiet());
     }
 
     /// The system is read only while the rule can change something; the
