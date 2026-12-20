@@ -35,6 +35,7 @@ mod monogram;
 mod panels;
 mod reactions;
 mod runtime;
+mod server_photos;
 mod sliders;
 mod states;
 mod storage_alert;
@@ -100,6 +101,8 @@ pub use intent::PinIntent;
 pub use intent::ProfileIntent;
 /// Replies (F211 to F216).
 pub use intent::ReplyIntent;
+/// Picture of the server (F361, F362).
+pub use intent::ServerPhotoIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
     Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, SettingsTab, ShareIntent,
@@ -160,10 +163,10 @@ pub use view::{
     MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
     NicknameNoteView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
     ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
-    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
-    ShareItemView, ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView,
-    SourceItemView, StatusTone, SuggestionView, TitleBarView, TokenView, ToolbarButtonView,
-    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView,
+    ShareButtonView, ShareItemView, ShareStage, ShareView, ShortcutRowView, ShortcutsView,
+    SliderView, SourceItemView, StatusTone, SuggestionView, TitleBarView, TokenView,
+    ToolbarButtonView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

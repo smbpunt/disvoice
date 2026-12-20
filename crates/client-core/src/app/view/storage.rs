@@ -48,8 +48,10 @@ pub(super) fn tab(
             save: storage(StorageIntent::SaveLimits),
         }),
         days: field_view(&tab.days),
+        direct_days: field_view(&tab.direct_days),
         refresh: storage(StorageIntent::Refresh),
         older_than: storage(StorageIntent::Plan(CleanupChoice::OlderThan)),
+        direct_older_than: storage(StorageIntent::Plan(CleanupChoice::DirectOlderThan)),
     }
 }
 
@@ -116,29 +118,47 @@ fn figures(
     }
 }
 
-/// Database, files, GIF library and profile pictures (already counted in
-/// the files), disk and quotas (F255, F259).
+/// Database, files, GIF library, profile pictures and the picture of the
+/// server (already counted in the files), direct messages, disk and
+/// quotas (F255, F259, F365, F369).
 fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
-    let line = |label: StorageLabel, value: String| StorageLineView {
+    let line = |(label, value): (StorageLabel, String)| StorageLineView {
         label: label.text(lang).to_owned(),
         value,
     };
-    let limits = report.limits;
-    vec![
-        line(
+    sizes(report, lang)
+        .into_iter()
+        .chain(limits(report, lang))
+        .map(line)
+        .collect()
+}
+
+/// What the server holds on its disk.
+fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 7] {
+    [
+        (
             StorageLabel::Database,
             file_size(report.database_bytes, lang),
         ),
-        line(StorageLabel::Files, file_size(report.files_bytes, lang)),
-        line(
+        (StorageLabel::Files, file_size(report.files_bytes, lang)),
+        (
             StorageLabel::GifLibrary,
             included(report.gif_library_bytes, StorageLabel::GifIncluded, lang),
         ),
-        line(
+        (
             StorageLabel::Photos,
             included(report.avatars_bytes, StorageLabel::PhotosIncluded, lang),
         ),
-        line(
+        (StorageLabel::ServerPhoto, server_photo(report, lang)),
+        (
+            StorageLabel::DirectMessages,
+            format!(
+                "{} ({})",
+                StorageText::Direct(report.direct_messages).text(lang),
+                StorageLabel::DirectIncluded.text(lang)
+            ),
+        ),
+        (
             StorageLabel::Disk,
             StorageText::Disk {
                 free: report.disk_free_bytes,
@@ -146,11 +166,18 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
             }
             .text(lang),
         ),
-        line(
+    ]
+}
+
+/// The limits and what is used of them.
+fn limits(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 3] {
+    let limits = report.limits;
+    [
+        (
             StorageLabel::MaxFile,
             file_size(limits.max_file_bytes.get(), lang),
         ),
-        line(
+        (
             StorageLabel::TotalQuota,
             StorageText::QuotaUse {
                 used: report.files_bytes,
@@ -158,7 +185,7 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
             }
             .text(lang),
         ),
-        line(
+        (
             StorageLabel::MemberQuota,
             StorageText::Quota(limits.member_quota_bytes.map(|quota| quota.get())).text(lang),
         ),
@@ -166,6 +193,15 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
 }
 
 /// Weight of a part already counted in the files, said so.
+/// The picture of the server: « aucune » without one, otherwise its size
+/// already counted in the files (F369).
+fn server_photo(report: &StorageReport, lang: Lang) -> String {
+    match report.server_photo_bytes {
+        0 => StorageLabel::NoServerPhoto.text(lang).to_owned(),
+        bytes => included(bytes, StorageLabel::ServerPhotoIncluded, lang),
+    }
+}
+
 fn included(bytes: u64, note: StorageLabel, lang: Lang) -> String {
     format!("{} ({})", file_size(bytes, lang), note.text(lang))
 }
@@ -214,12 +250,10 @@ fn removed(removal: Removal, panel: &AdminPanel, state: &ServerState) -> Removed
         Removal::Cleanup(CleanupAction::ChannelFiles { channel_id }) => {
             Removed::ChannelFiles(channel_name(state, channel_id))
         }
-        // Provisional (T119): the client does not ask for the cleanup of the
-        // direct messages before T132.
-        Removal::Cleanup(
-            CleanupAction::FilesOlderThan { days }
-            | CleanupAction::DirectMessagesOlderThan { days },
-        ) => Removed::OlderThan(days.get()),
+        Removal::Cleanup(CleanupAction::FilesOlderThan { days }) => Removed::OlderThan(days.get()),
+        Removal::Cleanup(CleanupAction::DirectMessagesOlderThan { days }) => {
+            Removed::DirectOlderThan(days.get())
+        }
         Removal::Cleanup(CleanupAction::File { file_id }) => Removed::File(
             panel
                 .storage

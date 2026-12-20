@@ -334,6 +334,7 @@ impl AppModel {
         }
         // Its notification levels are forgotten with it (F342).
         commands.extend(self.forget_levels(&slot.saved.address.to_string()));
+        commands.extend(self.forget_server_photo(&slot));
         commands
     }
 

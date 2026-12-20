@@ -96,6 +96,13 @@ fn plan(panel: &mut AdminPanel, storage: &mut StorageState, choice: CleanupChoic
                 return Vec::new();
             }
         },
+        CleanupChoice::DirectOlderThan => match parse_days(panel.storage.direct_days.text()) {
+            Ok(days) => CleanupAction::DirectMessagesOlderThan { days },
+            Err(label) => {
+                panel.error = Some(rule(label));
+                return Vec::new();
+            }
+        },
     };
     preview(panel, storage, Removal::Cleanup(action), None)
 }

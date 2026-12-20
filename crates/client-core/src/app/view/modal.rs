@@ -33,6 +33,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
                 ModalView::RemoveServer(removal(model, *server, states))
             }
             Modal::ConfirmLeave(..) => ModalView::LeaveGroup(super::groups::leave(model.lang())),
+            Modal::ServerPhoto(dialog) => {
+                ModalView::ServerPhoto(Box::new(super::server_photo::view(model, dialog, states)))
+            }
         });
     }
     let form = model.form.as_ref()?;

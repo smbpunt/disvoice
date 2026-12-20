@@ -21,10 +21,14 @@ pub struct StorageView {
     pub limits: Option<StorageLimitsView>,
     /// Days of "files older than".
     pub days: FieldView,
+    /// Days of "direct messages older than" (F370).
+    pub direct_days: FieldView,
     /// "Refresh".
     pub refresh: Intent,
     /// "Delete" of the files older than the days typed.
     pub older_than: Intent,
+    /// "Delete" of the direct messages older than the days typed (F370).
+    pub direct_older_than: Intent,
 }
 
 /// Limits of the server, starting from its current values (F259, F267,
@@ -69,6 +73,7 @@ impl StorageView {
             Field::StorageMemberQuota => self.limits.as_ref().map(|limits| &limits.member_quota),
             Field::StorageAlertPercent => self.limits.as_ref().map(|limits| &limits.alert_percent),
             Field::CleanupDays => Some(&self.days),
+            Field::CleanupDirectDays => Some(&self.direct_days),
             Field::MemberQuery
             | Field::GroupName
             | Field::Host

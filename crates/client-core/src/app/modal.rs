@@ -1,13 +1,15 @@
 //! Blocking windows, one at a time and in order of arrival: fingerprint
 //! alert (certificate changed, like SSH, or invitation link that does not
 //! carry the known fingerprint, F107), password asked again (missing or
-//! wrong, F66) and confirmation of a server removal (F70).
+//! wrong, F66), confirmation of a server removal (F70) and the picture of
+//! the server (F361).
 
 use std::collections::VecDeque;
 
 use disvoice_protocol::ErrorCode;
 
 use super::field_text::{FieldText, Revisions};
+use super::model::server_photo::ServerPhotoDialog;
 use crate::address::ServerAddress;
 use crate::fingerprint::Fingerprint;
 use crate::i18n::Translated;
@@ -66,6 +68,8 @@ pub(crate) enum Modal {
     ConfirmRemoval(ServerId),
     /// "Leave this group?" (F319).
     ConfirmLeave(ServerId, disvoice_protocol::ChannelId),
+    /// The picture of the server, for an admin (F361, F362).
+    ServerPhoto(Box<ServerPhotoDialog>),
 }
 
 impl Modal {
@@ -74,6 +78,7 @@ impl Modal {
             Self::Fingerprint(alert) | Self::InviteMismatch(alert) => alert.server,
             Self::Password(prompt) => prompt.server,
             Self::ConfirmRemoval(server) | Self::ConfirmLeave(server, _) => *server,
+            Self::ServerPhoto(dialog) => dialog.server,
         }
     }
 }
@@ -165,6 +170,11 @@ impl Modals {
     /// Withdraws a window, displayed or waiting.
     pub(crate) fn withdraw(&mut self, modal: &Modal) {
         self.queue.retain(|queued| queued != modal);
+    }
+
+    /// Keeps only the windows for which `keep` is true.
+    pub(crate) fn retain(&mut self, keep: impl Fn(&Modal) -> bool) {
+        self.queue.retain(keep);
     }
 
     /// Forgets the windows of a server.

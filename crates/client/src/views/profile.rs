@@ -23,7 +23,7 @@ use super::modals::{labeled, paragraph};
 use super::settings::section;
 use super::widgets::{ButtonKind, Face, button, caption, error_text, section_label};
 pub(crate) use identity::token;
-pub(crate) use photo::preview_source;
+pub(crate) use photo::{pick_photo, preview_source};
 
 /// Content of the tab.
 pub(crate) fn render(view: &ProfileView, ctx: &Ctx, cx: &App) -> Div {

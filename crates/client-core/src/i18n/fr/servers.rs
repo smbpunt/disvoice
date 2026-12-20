@@ -29,6 +29,7 @@ pub(crate) fn label(label: ServersLabel) -> &'static str {
         ServersLabel::Role(Role::Member) => "membre",
         ServersLabel::MenuItem(ServerMenuItem::CopyInvite) => "Copier le lien d'invitation",
         ServersLabel::MenuItem(ServerMenuItem::Administration) => "Administration",
+        ServersLabel::MenuItem(ServerMenuItem::ServerPhoto) => "Photo du serveur",
         ServersLabel::MenuItem(ServerMenuItem::AdminToken) => "Jeton admin",
         ServersLabel::MenuItem(ServerMenuItem::Notifications) => "Notifications",
         ServersLabel::MenuItem(ServerMenuItem::Remove) => "Retirer ce serveur",

@@ -265,6 +265,7 @@ impl AppModel {
             | Purpose::Typing
             | Purpose::Group
             | Purpose::Choice(_)
+            | Purpose::ServerPhoto(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

@@ -44,9 +44,10 @@ mod window;
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits, GifLibraryState,
-    MemberCount, MessageId, Nickname, OnlineUser, ProfileFeatures, Role, ServerAccess,
-    ServerMessage, ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoBitrate,
+    AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
+    GifLibraryState, MemberCount, MessageId, Nickname, OnlineUser, ProfileFeatures, Role,
+    ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId,
+    VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -97,6 +98,8 @@ pub struct ServerState {
     profile_features: ProfileFeatures,
     /// Identities ever connected, bans included (F314).
     member_count: MemberCount,
+    /// Picture of the server, as it last said (F363).
+    photo: Option<AvatarId>,
 }
 
 impl ServerState {
@@ -140,6 +143,7 @@ impl ServerState {
             storage_alert: server.storage_alert,
             profile_features: server.profile_features,
             member_count: server.member_count,
+            photo: server.photo.clone(),
         }
     }
 

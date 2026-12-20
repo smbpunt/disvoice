@@ -155,7 +155,8 @@ impl AppView {
                 | ModalView::MemberCard(_)
                 | ModalView::MemberPicker(_)
                 | ModalView::GroupName(_)
-                | ModalView::LeaveGroup(_),
+                | ModalView::LeaveGroup(_)
+                | ModalView::ServerPhoto(_),
             )
             | None => false,
         }

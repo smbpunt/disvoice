@@ -105,6 +105,7 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
         [
             ServerMenuItem::CopyInvite,
             ServerMenuItem::Administration,
+            ServerMenuItem::ServerPhoto,
             ServerMenuItem::Notifications,
             ServerMenuItem::Remove
         ]

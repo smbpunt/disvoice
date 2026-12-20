@@ -19,7 +19,7 @@ use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
     MentionMessageView, badge, server_items,
 };
-use crate::i18n::{DirectText, Lang, WelcomeText};
+use crate::i18n::{DirectText, WelcomeText};
 use crate::state::{PlaceInfo, ServerState};
 
 /// Ordinary home, under the title `title`.
@@ -40,7 +40,7 @@ pub(super) fn view(
         figures: figures(online, summary),
         cards: home::most_active(active)
             .into_iter()
-            .map(|((slot, state), activity)| card(slot, state, activity, lang))
+            .map(|((slot, state), activity)| card(model, (slot, state), activity))
             .collect(),
         mentions,
         more_mentions: (hidden > 0).then(|| WelcomeText::MoreMentions(hidden).text(lang)),
@@ -73,11 +73,17 @@ fn figures(online: &[Online], summary: Summary) -> Vec<FigureView> {
 }
 
 /// Card of an active server (F169).
-fn card(slot: &Slot, state: &ServerState, activity: Activity, lang: Lang) -> HomeCardView {
+fn card(
+    model: &AppModel,
+    (slot, state): (&Slot, &ServerState),
+    activity: Activity,
+) -> HomeCardView {
+    let lang = model.lang();
     let name = server_items::name(slot, Some(state));
     HomeCardView {
         server: slot.id,
         monogram: Monogram::of(&name),
+        photo: model.server_photo_key(slot, Some(state)),
         name,
         online: super::server::online(state, lang),
         unread: WelcomeText::Unread(activity.unread).text(lang),
@@ -132,13 +138,16 @@ fn mention_entry(
         None => WelcomeText::Place(server.clone(), String::new()).text(lang),
     };
     let notice = last_unread_notice(state, channel, model.notifications.prefs.replies);
-    let photo = notice.and_then(|message| {
-        model.photo_key(
+    // The author's picture, or the server's tile when the message is not
+    // known (F363).
+    let photo = match notice {
+        Some(message) => model.photo_key(
             state,
             (slot.id, message.author_id),
             message.author_avatar.as_ref(),
-        )
-    });
+        ),
+        None => model.server_photo_key(slot, Some(state)),
+    };
     let message = notice.map(|message| {
         let content = &message.content;
         let source = marked(content.body_text(), content.mention_spans());

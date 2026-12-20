@@ -10,6 +10,7 @@ mod direct;
 mod group_updates;
 mod mentions;
 mod nicknames;
+mod server_photo;
 
 fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
     disvoice_protocol::Id::new(value).unwrap()

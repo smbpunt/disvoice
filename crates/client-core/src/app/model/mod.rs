@@ -44,6 +44,7 @@ pub(crate) mod profile;
 mod reactions;
 pub(crate) mod replies;
 pub(crate) mod search;
+pub(crate) mod server_photo;
 mod servers;
 mod settings;
 pub(crate) mod share;
@@ -198,6 +199,10 @@ pub(crate) struct AppModel {
     pub(crate) direct: direct::DirectMemory,
     /// Notification settings, levels and authorization (F341 to F349).
     pub(crate) notifications: notifications::NotificationsState,
+    /// The last picture of each server of the list (F363).
+    pub(crate) server_photos: super::server_photos::ServerPhotos,
+    /// The picture of a server being sent (F361).
+    pub(crate) server_photo_work: server_photo::ServerPhotoWork,
 }
 
 impl AppModel {
@@ -252,6 +257,8 @@ impl AppModel {
             desktop: desktop::DesktopState::default(),
             direct: direct::DirectMemory::default(),
             notifications: notifications::NotificationsState::default(),
+            server_photos: super::server_photos::ServerPhotos::default(),
+            server_photo_work: server_photo::ServerPhotoWork::default(),
         }
     }
 

@@ -97,7 +97,7 @@ impl AppModel {
 
 /// A refusal of the server in the words of the profile: those the
 /// profile expects said in full, the others as the connection says them.
-pub(super) fn request_text(
+pub(crate) fn request_text(
     error: &RequestError,
     zone: crate::app::time::TimeZoneChoice,
 ) -> Translated {
@@ -111,7 +111,7 @@ pub(super) fn request_text(
 
 /// Why the upload of my picture failed (`None`: the server never granted
 /// it).
-pub(super) fn transfer_text(why: Option<TransferWhy>) -> Translated {
+pub(crate) fn transfer_text(why: Option<TransferWhy>) -> Translated {
     Translated::new(move |lang| match &why {
         Some(TransferWhy::Refused(code)) => {
             code_text(code, lang).unwrap_or_else(|| TransferWhy::Refused(code.clone()).text(lang))
@@ -177,7 +177,7 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
 
 /// After this refusal of `set_avatar`, the upload no longer exists on the
 /// server: nothing to cancel.
-fn upload_gone(error: &RequestError) -> bool {
+pub(crate) fn upload_gone(error: &RequestError) -> bool {
     matches!(
         error,
         RequestError::Rejected(ErrorCode::NotAnImage | ErrorCode::UnknownUpload)

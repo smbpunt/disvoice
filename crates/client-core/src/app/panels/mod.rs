@@ -12,7 +12,7 @@ pub(crate) mod storage;
 
 use std::path::PathBuf;
 
-use disvoice_protocol::Role;
+use disvoice_protocol::{FeatureState, Role};
 
 use super::field_text::FieldText;
 use super::intent::DirectIntent;
@@ -109,21 +109,24 @@ impl Panel {
     }
 }
 
-/// Entries of the menu on the server name (F65): administration for an
-/// admin, admin token input for a member, then "Notifications" (F342)
-/// and "Remove this server" for everyone.
-pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
+/// Entries of the menu on the server name (F65): administration, and the
+/// picture of the server when the server enables it (F361, F366), for an
+/// admin; admin token input for a member; then "Notifications" (F342) and
+/// "Remove this server" for everyone.
+pub(crate) fn server_menu(role: Role, invite: bool, photo: FeatureState) -> Vec<ServerMenuItem> {
     let copy = invite.then_some(ServerMenuItem::CopyInvite);
     let by_role = match role {
         Role::Admin => ServerMenuItem::Administration,
         Role::Member => ServerMenuItem::AdminToken,
     };
+    let photo = match (role, photo) {
+        (Role::Admin, FeatureState::Enabled) => Some(ServerMenuItem::ServerPhoto),
+        (Role::Admin, FeatureState::Disabled) | (Role::Member, _) => None,
+    };
     copy.into_iter()
-        .chain([
-            by_role,
-            ServerMenuItem::Notifications,
-            ServerMenuItem::Remove,
-        ])
+        .chain([by_role])
+        .chain(photo)
+        .chain([ServerMenuItem::Notifications, ServerMenuItem::Remove])
         .collect()
 }
 
@@ -151,21 +154,36 @@ mod tests {
     #[test]
     fn server_menu_follows_the_role() {
         use ServerMenuItem::{AdminToken, Administration, CopyInvite, Notifications, Remove};
+        let off = FeatureState::Disabled;
         assert_eq!(
-            server_menu(Role::Admin, false),
+            server_menu(Role::Admin, false, off),
             [Administration, Notifications, Remove]
         );
         assert_eq!(
-            server_menu(Role::Member, false),
+            server_menu(Role::Member, false, off),
             [AdminToken, Notifications, Remove]
         );
         // F104: every member copies the link, as soon as the fingerprint is known.
         for (role, own) in [(Role::Admin, Administration), (Role::Member, AdminToken)] {
             assert_eq!(
-                server_menu(role, true),
+                server_menu(role, true, off),
                 [CopyInvite, own, Notifications, Remove]
             );
         }
+    }
+
+    /// F65, F361, F366: "Server picture" is in the menu of an admin of a
+    /// server that enables it, never in a member's.
+    #[test]
+    fn the_server_picture_is_in_the_menu_of_an_admin_only() {
+        use ServerMenuItem::{AdminToken, Administration, Notifications, Remove, ServerPhoto};
+        let on = FeatureState::Enabled;
+        let admin = server_menu(Role::Admin, false, on);
+        assert_eq!(admin, [Administration, ServerPhoto, Notifications, Remove]);
+        let member = server_menu(Role::Member, false, on);
+        assert_eq!(member, [AdminToken, Notifications, Remove]);
+        let disabled = server_menu(Role::Admin, false, FeatureState::Disabled);
+        assert!(!disabled.contains(&ServerPhoto));
     }
 
     /// F61, F142, F147: each tab lets through only its actions;

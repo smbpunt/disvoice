@@ -118,6 +118,7 @@ fn server_menu_follows_the_role() {
         menu,
         [
             ServerMenuItem::Administration,
+            ServerMenuItem::ServerPhoto,
             ServerMenuItem::Notifications,
             ServerMenuItem::Remove,
         ]

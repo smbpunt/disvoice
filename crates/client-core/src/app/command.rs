@@ -103,6 +103,9 @@ pub(crate) enum Purpose {
     /// Block, unblock, refuse direct messages (F335, F339): its `ack`
     /// enters the state, a refusal is said in the banner or the tab.
     Choice(crate::state::DirectChoice),
+    /// The picture of the server set or removed (F361, F362): its `ack`
+    /// closes the dialog, a refusal is said in it or in the banner.
+    ServerPhoto(super::model::server_photo::ServerPhotoStep),
 }
 
 /// Request on the GIF library.
@@ -139,6 +142,7 @@ impl Purpose {
                 | Self::Card(_)
                 | Self::Profile(_)
                 | Self::Choice(_)
+                | Self::ServerPhoto(_)
         )
     }
 
@@ -380,8 +384,11 @@ pub(crate) enum Command {
         part: super::model::transfers::pictures::FetchPart,
     },
     /// Fetch a profile picture into memory, or stop fetching one no
-    /// longer shown (F300).
+    /// longer shown (F300); also the picture of a server (F363).
     Photo(crate::files::photos::PhotoChange),
+    /// Write or erase the last picture of a server in the client folder
+    /// (F363): a failure is only logged.
+    ServerPhotoDisk(super::server_photos::DiskChange),
     /// Launch at session start (F355).
     Desktop(DesktopCommand),
     /// The system's notifications (F341, F348).

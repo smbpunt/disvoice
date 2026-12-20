@@ -204,6 +204,7 @@ fn cards_are_ranked_and_show_their_figures() {
         HomeCardView {
             server: ServerId(2),
             monogram: Monogram::of("Deux"),
+            photo: None,
             name: "Deux".to_owned(),
             online: "2 en ligne · 12 membres".to_owned(),
             unread: "2 non lus".to_owned(),

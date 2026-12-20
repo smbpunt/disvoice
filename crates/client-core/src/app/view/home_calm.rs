@@ -44,7 +44,7 @@ pub(super) fn view(
     let others: Vec<ServerChipView> = listed
         .iter()
         .filter(|(slot, _)| !busy.contains(&slot.id))
-        .map(|(slot, online)| chip(slot, *online))
+        .map(|(slot, online)| chip(model, slot, *online))
         .collect();
     CalmHomeView {
         title,
@@ -75,6 +75,7 @@ fn live_room(
         server: slot.id,
         channel,
         monogram: Monogram::of(&server_name),
+        photo: model.server_photo_key(slot, Some(state)),
         room,
         server_name,
         faces,
@@ -85,11 +86,13 @@ fn live_room(
 
 /// Pill of a server: initials, name and, if connected, its
 /// unreads.
-fn chip(slot: &Slot, online: Option<(&ServerState, Activity)>) -> ServerChipView {
-    let name = server_items::name(slot, online.map(|(state, _)| state));
+fn chip(model: &AppModel, slot: &Slot, online: Option<(&ServerState, Activity)>) -> ServerChipView {
+    let state = online.map(|(state, _)| state);
+    let name = server_items::name(slot, state);
     ServerChipView {
         server: slot.id,
         monogram: Monogram::of(&name),
+        photo: model.server_photo_key(slot, state),
         name,
         unread: online.and_then(|(_, activity)| badge(activity.unread)),
     }

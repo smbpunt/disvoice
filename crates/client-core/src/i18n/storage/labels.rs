@@ -25,6 +25,16 @@ pub enum StorageLabel {
     Photos,
     /// The profile pictures are already counted in the files.
     PhotosIncluded,
+    /// The picture of the server is in the files (F369).
+    ServerPhotoIncluded,
+    /// The server has no picture (F369).
+    NoServerPhoto,
+    /// The files of the direct messages are in the files (F369).
+    DirectIncluded,
+    /// Weight of the direct messages (F369).
+    DirectMessages,
+    /// Size of the picture of the server (F365).
+    ServerPhoto,
     /// Disk of the data folder.
     Disk,
     /// Title of the limits, in capitals.
@@ -49,6 +59,10 @@ pub enum StorageLabel {
     OlderThan,
     /// After the days of "files older than".
     Days,
+    /// Before the days of "direct messages older than" (F370).
+    DirectOlderThan,
+    /// After the days of "direct messages older than".
+    DirectDays,
     /// Button removing files.
     Remove,
     /// Button emptying a channel.
@@ -113,6 +127,11 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::GifIncluded => "déjà comptée dans les fichiers",
         L::Photos => "Photos de profil",
         L::PhotosIncluded => "déjà comptées dans les fichiers",
+        L::ServerPhotoIncluded => "déjà comptée dans les fichiers",
+        L::NoServerPhoto => "aucune",
+        L::DirectIncluded => "déjà comptés dans les fichiers",
+        L::DirectMessages => "Messages privés",
+        L::ServerPhoto => "Photo du serveur",
         L::Disk => "Disque",
         L::Limits => "Limites",
         L::MaxFile => "Taille maximale d'un fichier",
@@ -125,6 +144,8 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::Cleanups => "Nettoyage",
         L::OlderThan => "Fichiers de plus de",
         L::Days => "jours, sur tout le serveur",
+        L::DirectOlderThan => "Messages privés de plus de",
+        L::DirectDays => "jours",
         L::Remove => "Supprimer",
         L::Empty => "Vider",
         L::RemoveFiles => "Supprimer les fichiers",
@@ -172,6 +193,11 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::GifIncluded => "already counted in the files",
         L::Photos => "Profile pictures",
         L::PhotosIncluded => "already counted in the files",
+        L::ServerPhotoIncluded => "already counted in the files",
+        L::NoServerPhoto => "none",
+        L::DirectIncluded => "already counted in the files",
+        L::DirectMessages => "Direct messages",
+        L::ServerPhoto => "Server picture",
         L::Disk => "Disk",
         L::Limits => "Limits",
         L::MaxFile => "Maximum size of a file",
@@ -184,6 +210,8 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::Cleanups => "Cleanup",
         L::OlderThan => "Files older than",
         L::Days => "days, on the whole server",
+        L::DirectOlderThan => "Direct messages older than",
+        L::DirectDays => "days",
         L::Remove => "Delete",
         L::Empty => "Empty",
         L::RemoveFiles => "Delete the files",

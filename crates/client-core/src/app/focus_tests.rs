@@ -190,6 +190,12 @@ fn enter_submits_each_form() {
             ))),
         ),
         (
+            Field::CleanupDirectDays,
+            Some(Intent::Storage(StorageIntent::Plan(
+                CleanupChoice::DirectOlderThan,
+            ))),
+        ),
+        (
             Field::ProfileNickname,
             Some(Intent::Profile(ProfileIntent::SaveNickname)),
         ),

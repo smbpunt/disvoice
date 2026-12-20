@@ -90,7 +90,11 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
         "profile-photo-choose",
         ProfileLabel::ChoosePhoto.text(ctx.lang),
         ButtonKind::Secondary,
-        (!busy && !preparing).then(|| pick_photo(ctx.intents.clone())),
+        (!busy && !preparing).then(|| {
+            pick_photo(ctx.intents.clone(), |path| {
+                Intent::Profile(ProfileIntent::PhotoChosen(path))
+            })
+        }),
         t,
     ));
     row.children(view.has_photo.then(|| {
@@ -104,8 +108,12 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
     }))
 }
 
-/// System picker of one file; the model prepares and judges it.
-fn pick_photo(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+/// System picker of one file, sent as `chosen`; the model prepares and
+/// judges it. Also for the picture of the server (F361).
+pub(crate) fn pick_photo(
+    intents: Intents,
+    chosen: fn(std::path::PathBuf) -> Intent,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
         let answer = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -118,7 +126,7 @@ fn pick_photo(intents: Intents) -> impl Fn(&ClickEvent, &mut Window, &mut App) +
             if let Ok(Ok(Some(paths))) = answer.await
                 && let Some(path) = paths.into_iter().next()
             {
-                intents.send(Intent::Profile(ProfileIntent::PhotoChosen(path)));
+                intents.send(chosen(path));
             }
         })
         .detach();

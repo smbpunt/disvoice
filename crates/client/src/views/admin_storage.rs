@@ -146,35 +146,54 @@ fn locked(value: &str, note: &str, ctx: &Ctx) -> Div {
         .child(caption(note.to_owned(), t))
 }
 
-/// Files older than N days, on the whole server (F256).
+/// Files older than N days, on the whole server (F256), and direct
+/// messages older than N days (F370).
 fn older_than(view: &StorageView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
+    let files = (StorageLabel::OlderThan, StorageLabel::Days);
+    let direct = (StorageLabel::DirectOlderThan, StorageLabel::DirectDays);
     div()
         .flex()
         .flex_col()
         .gap(t.space.xs)
         .child(caption(StorageLabel::Cleanups.text(ctx.lang), t).mt(t.space.md))
-        .child(
-            row(ctx)
-                .flex_wrap()
-                .child(caption(StorageLabel::OlderThan.text(ctx.lang), t))
-                .child(
-                    div()
-                        .w(t.size.port_field)
-                        .child(ctx.input(Field::CleanupDays, cx)),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .child(caption(StorageLabel::Days.text(ctx.lang), t)),
-                )
-                .child(danger_chip(
-                    "storage-older-than",
-                    StorageLabel::Remove.text(ctx.lang),
-                    ctx.intents.on_click(view.older_than.clone()),
-                    t,
-                )),
-        )
+        .child(age_row(
+            ("storage-older-than", files, Field::CleanupDays),
+            &view.older_than,
+            ctx,
+            cx,
+        ))
+        .child(age_row(
+            (
+                "storage-direct-older-than",
+                direct,
+                Field::CleanupDirectDays,
+            ),
+            &view.direct_older_than,
+            ctx,
+            cx,
+        ))
+}
+
+/// « {before} [N] {after} [Supprimer] ».
+fn age_row(
+    (id, (before, after), field): (&'static str, (StorageLabel, StorageLabel), Field),
+    action: &Intent,
+    ctx: &Ctx,
+    cx: &App,
+) -> Div {
+    let t = ctx.theme;
+    row(ctx)
+        .flex_wrap()
+        .child(caption(before.text(ctx.lang), t))
+        .child(div().w(t.size.port_field).child(ctx.input(field, cx)))
+        .child(div().flex_1().child(caption(after.text(ctx.lang), t)))
+        .child(danger_chip(
+            id,
+            StorageLabel::Remove.text(ctx.lang),
+            ctx.intents.on_click(action.clone()),
+            t,
+        ))
 }
 
 /// Weight of each channel, with its cleanups (F255, F256).

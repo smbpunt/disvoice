@@ -51,8 +51,8 @@ impl PictureLabel {
             (Self::Close, Lang::En) => "Close",
             (Self::Autoplay, Lang::Fr) => "Animer les GIF automatiquement",
             (Self::Autoplay, Lang::En) => "Play GIFs automatically",
-            (Self::HidePhotos, Lang::Fr) => "Masquer les photos de profil",
-            (Self::HidePhotos, Lang::En) => "Hide profile pictures",
+            (Self::HidePhotos, Lang::Fr) => "Masquer les photos",
+            (Self::HidePhotos, Lang::En) => "Hide pictures",
         }
     }
 }

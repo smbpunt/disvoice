@@ -158,10 +158,10 @@ impl ServerState {
             } => self
                 .conversations
                 .read_receipt(*channel_id, *user_id, *message_id),
+            DirectEvent::ServerPhotoChanged { photo } => self.photo = photo.clone(),
             DirectEvent::Typing { .. }
             | DirectEvent::BlockedUsers { .. }
-            | DirectEvent::Members { .. }
-            | DirectEvent::ServerPhotoChanged { .. } => {}
+            | DirectEvent::Members { .. } => {}
         }
     }
 

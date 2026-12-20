@@ -64,6 +64,10 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T130.2** — Windows, toast : muet, au nom « Disvoice » ; un clic, depuis la bannière et depuis le centre de notifications, rouvre la fenêtre cachée et ouvre le lieu ; notifications coupées dans les réglages de Windows : « bloquées » ; centre vide après « Quitter ».
 - [ ] **T130.3** — Windows, repli : passer `DELIVERY` à `Balloon`, la bulle est muette et son clic ouvre le lieu (choix à valider par Bastien).
 - [ ] **T130.4** — Cloche barrée sur un lieu réglé sur « Rien », menu au clic droit d'un canal et d'une conversation, entrée du menu du serveur, onglet « Notifications », sons « Message » et « Message privé ».
+- [ ] **T132.1** — Tuile d'un serveur avec photo (coins arrondis, recadrage) : cartes de l'accueil, accueil calme, « Vos serveurs » (carte glissée comprise), en-tête du panneau des salons ; serveur hors ligne : sa dernière photo.
+- [ ] **T132.2** — Fenêtre « Photo du serveur » (aperçu, boutons, « Retirer la photo ? ») en clair et en sombre, avec le sélecteur de fichiers du système ; absente pour un membre.
+- [ ] **T132.3** — Onglet « Stockage » : lignes « Messages privés » et « Photo du serveur », les deux nettoyages côte à côte, aperçu puis confirmation de la purge.
+- [ ] **T132.4** — « Masquer les photos » coché : initiales partout ; décoché : les tuiles reviennent sans relancer.
 
 ## Choix à valider (V1.8)
 

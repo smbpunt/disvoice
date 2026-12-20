@@ -21,6 +21,10 @@ pub(super) fn french_preview(removed: &Removed, count: CleanupCount) -> String {
             let days = counted(*days, ("jour", "jours"), Lang::Fr);
             format!("Supprimer les fichiers de plus de {days} : {what}.")
         }
+        Removed::DirectOlderThan(days) => {
+            let days = counted(*days, ("jour", "jours"), Lang::Fr);
+            format!("Supprimer les messages privés de plus de {days} : {what}.")
+        }
         Removed::File(name) => format!("Supprimer « {name} » : {what}."),
         Removed::Retention {
             channel,
@@ -46,6 +50,10 @@ pub(super) fn english_preview(removed: &Removed, count: CleanupCount) -> String 
         Removed::OlderThan(days) => {
             let days = counted(*days, ("day", "days"), Lang::En);
             format!("Delete the files older than {days}: {what}.")
+        }
+        Removed::DirectOlderThan(days) => {
+            let days = counted(*days, ("day", "days"), Lang::En);
+            format!("Delete the direct messages older than {days}: {what}.")
         }
         Removed::File(name) => format!("Delete “{name}”: {what}."),
         Removed::Retention {

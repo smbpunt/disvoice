@@ -106,6 +106,7 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::MemberPicker(_) => 9,
         ModalView::GroupName(_) => 10,
         ModalView::LeaveGroup(_) => 11,
+        ModalView::ServerPhoto(_) => 12,
     }
 }
 

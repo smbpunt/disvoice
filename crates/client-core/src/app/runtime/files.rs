@@ -5,6 +5,7 @@ use super::LaunchError;
 use crate::app::audio_prefs::{AudioPrefs, AudioPrefsError};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::library::Library;
+use crate::app::server_photos::{ServerPhotos, disk};
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
 use crate::notify::NotificationPrefs;
@@ -26,6 +27,8 @@ pub(super) struct Loaded {
     pub(super) library: Library,
     /// Notification settings and levels (F342, F349).
     pub(super) notifications: NotificationPrefs,
+    /// The last picture of each server of the list (F363).
+    pub(super) server_photos: ServerPhotos,
 }
 
 /// Reads the client files (blocking call); unreadable audio settings
@@ -37,10 +40,13 @@ pub(super) fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
         Ok(prefs) => (prefs, None),
         Err(error) => (AudioPrefs::default(), Some(error)),
     };
+    let saved = ServerList::load(dir)?;
+    let listed: Vec<_> = saved.iter().map(|server| server.address.clone()).collect();
     Ok(Loaded {
         identity,
         known: KnownServers::load(dir)?,
-        saved: ServerList::load(dir)?,
+        server_photos: ServerPhotos::loaded(disk::load(dir, &listed)),
+        saved,
         passwords: load_passwords(dir),
         prefs,
         prefs_error,

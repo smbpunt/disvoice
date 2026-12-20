@@ -18,6 +18,7 @@ mod profile;
 mod react;
 mod reply;
 mod search;
+mod server_photo;
 mod settings;
 mod share;
 mod storage;
@@ -47,6 +48,7 @@ pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
+pub use server_photo::ServerPhotoIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab};
 pub use share::ShareIntent;
 pub use storage::{CleanupChoice, StorageIntent};
@@ -342,6 +344,8 @@ pub enum Intent {
     Gifs(GifIntent),
     /// Storage of the server, its cleanups and retention (F255 to F260).
     Storage(StorageIntent),
+    /// Picture of the server, for an admin (F361, F362).
+    ServerPhoto(ServerPhotoIntent),
     /// Profile: nickname (F278 to F283).
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).

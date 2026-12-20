@@ -509,6 +509,13 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T132, fenêtre** : « Photo du serveur » est une fenêtre modale, pas un panneau.
+- **T132, copie sur disque** : un fichier par serveur dans `server-photos/`, nommé par le SHA-256 de l'adresse, l'adresse en première ligne ; un fichier abîmé, temporaire ou d'un serveur retiré est effacé au lancement. Un serveur qui désactive sa photo fait effacer la copie.
+- **T132, téléchargement** : par `GET /avatars/<id>` comme une photo de profil, hors du budget de F300.
+- **T132, un envoi ou un retrait à la fois** : tant qu'il est en cours, même fenêtre fermée, « Choisir » et « Retirer » sont grisés.
+- **T132, aperçu de purge** : un épinglage ou un désépinglage reçu le périme ; un désépinglage dans une conversation que l'admin ne voit pas ne le périme pas (le serveur ne recompte pas à l'application) : limite connue.
+- **T132, textes hors spec** (à valider par Bastien) : « Messages privés de plus de » / « jours » (365 par défaut), « {n} conversations · {n} messages · {n} fichiers · poids (déjà comptés dans les fichiers) », « aucune », « Les photos sont masquées sur cet appareil. », « La photo du serveur est désactivée sur ce serveur. », « Ce serveur n'a pas de photo. », « Seul un admin change la photo du serveur. », « Photo du serveur non enregistrée : {raison} », bouton « Fermer ».
+- **T132 lancée avec T130** : pour gagner du temps ; les conflits (menu du serveur, modèle, accueil) ont été résolus par l'agent de T132 après le push de T130.
 - **T130, dépendances** : `crates/platform` gagne `block2` 0.6.2 et `objc2-user-notifications` 0.3.2 (macOS), et les features `Data_Xml_Dom` et `UI_Notifications` de `windows` 0.62.2.
 - **T130, Windows** : toast (principal) et bulle de l'icône (repli) derrière la constante `DELIVERY`, à valider par Bastien (T130.2, T130.3) ; identifiant d'application `Disvoice.Client` inscrit sous HKCU.
 - **T130, `@tous` décoché** : seule la notification s'arrête ; le son « Mention » garde son déclencheur (F358).

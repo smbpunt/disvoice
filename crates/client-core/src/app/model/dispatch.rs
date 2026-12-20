@@ -107,6 +107,7 @@ impl AppModel {
             Intent::Files(action) => self.files_intent(action, states),
             Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),
+            Intent::ServerPhoto(action) => self.server_photo_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
             Intent::MemberCard(action) => self.member_card_intent(action, states),
             Intent::Direct(action) => self.direct_intent(action, states),

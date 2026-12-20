@@ -16,6 +16,10 @@ pub enum CleanupChoice {
     OlderThan,
     /// One file of the list of the largest.
     File(FileId),
+    /// The direct messages older than the days typed in
+    /// [`Field::CleanupDirectDays`](super::Field::CleanupDirectDays),
+    /// pinned spared (F370).
+    DirectOlderThan,
 }
 
 /// Action on the storage of the server whose admin menu is open.

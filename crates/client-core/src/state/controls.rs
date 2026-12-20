@@ -8,8 +8,8 @@
 use std::collections::BTreeSet;
 
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ConversationKind, ConversationState, DirectPolicy, DirectRequest,
-    FeatureState, ServerFeatures, UserId,
+    AvatarId, ChannelId, ChatMessage, ConversationKind, ConversationState, DirectPolicy,
+    DirectRequest, FeatureState, ServerFeatures, UserId,
 };
 
 use super::ServerState;
@@ -95,6 +95,15 @@ impl ServerState {
     /// What the server enables (F340, F366).
     pub(crate) fn features(&self) -> ServerFeatures {
         self.controls.features
+    }
+
+    /// The picture of the server (F363): none while the server disables
+    /// it (F366).
+    pub(crate) fn server_photo(&self) -> Option<&AvatarId> {
+        match self.controls.features.server_photo {
+            FeatureState::Enabled => self.photo.as_ref(),
+            FeatureState::Disabled => None,
+        }
     }
 
     /// Does the server serve conversations of this kind (F340)?

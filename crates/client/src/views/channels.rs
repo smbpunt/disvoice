@@ -21,8 +21,8 @@ use gpui::{
 
 use super::controls::{chip, danger_chip};
 use super::widgets::{
-    caption, floating_menu, link, mention_pill, monogram_tile, panel, raised, section_label,
-    unread_pill,
+    Face, caption, floating_menu, link, mention_pill, panel, raised, section_label, server_tile,
+    tile_size, unread_pill,
 };
 use super::{Ctx, notifications, participants, top_bar, user_panel};
 use crate::theme::Theme;
@@ -83,7 +83,12 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         .px(t.space.x2l)
         .border_b(t.size.border)
         .border_color(t.color.divider)
-        .child(monogram_tile(&server.monogram, t))
+        .child(server_tile(
+            Face::new(&server.monogram, server.photo.as_ref()),
+            tile_size(t),
+            ctx.pictures,
+            t,
+        ))
         .child(
             div()
                 .flex()
@@ -146,6 +151,7 @@ fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div 
             let copied = match item {
                 ServerMenuItem::CopyInvite => server.invite.clone(),
                 ServerMenuItem::Administration
+                | ServerMenuItem::ServerPhoto
                 | ServerMenuItem::AdminToken
                 | ServerMenuItem::Notifications
                 | ServerMenuItem::Remove => None,

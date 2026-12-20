@@ -351,7 +351,11 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
     let commands = harness.intent(Intent::ConfirmRemoveServer);
     assert!(matches!(
         commands.as_slice(),
-        [Command::Remove(ServerId(1)), Command::SaveServers(list)] if list.iter().count() == 1
+        [
+            Command::Remove(ServerId(1)),
+            Command::SaveServers(list),
+            Command::ServerPhotoDisk(_),
+        ] if list.iter().count() == 1
     ));
     // The displayed server removed, the home returns (F150).
     let view = harness.view();

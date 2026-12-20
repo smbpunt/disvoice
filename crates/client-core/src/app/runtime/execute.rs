@@ -12,6 +12,7 @@ use super::bridge::VoiceBridge;
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::library::Library;
+use crate::app::server_photos::{DiskChange, disk};
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsLabel, SettingsText, Translated};
 use disvoice_protocol::{ChannelId, ClientMessage, HistoryAnchor};
 
@@ -116,6 +117,7 @@ impl Engine {
             Command::ExportLogs(request) => self.export_logs(*request),
             Command::SaveVisit(prefs) => self.save_visit(prefs).await,
             Command::SaveLibrary(library) => self.save_library(*library).await,
+            Command::ServerPhotoDisk(change) => self.server_photo_disk(change).await,
             Command::PrepareFile(request) => self.preparations.start(*request),
             Command::PreparePhoto { ticket, path } => self.preparations.start_photo(ticket, path),
             Command::Upload(order) => self.upload(*order),
@@ -273,6 +275,22 @@ impl Engine {
         );
         if let Err(error) = saved.await {
             self.model.save_failed(SavedFile::Library, &error);
+        }
+    }
+
+    /// The last picture of a server written or erased (F363); a failure
+    /// costs only the picture shown before the next connection.
+    async fn server_photo_disk(&mut self, change: DiskChange) {
+        let dir = self.data_dir.clone();
+        let written = tokio::task::spawn_blocking(move || match change {
+            DiskChange::Save(address, kept) => disk::save(&dir, &address, &kept),
+            DiskChange::Forget(address) => disk::forget(&dir, &address),
+        })
+        .await;
+        match written {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => tracing::warn!("server picture file not written: {error}"),
+            Err(error) => tracing::warn!("server picture file task stopped: {error}"),
         }
     }
 

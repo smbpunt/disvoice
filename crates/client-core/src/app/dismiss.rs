@@ -49,6 +49,7 @@ pub(crate) fn shown(
             Modal::Fingerprint(_) | Modal::InviteMismatch(_) => Popup::CertificateAlert,
             Modal::Password(prompt) => Popup::Window(prompt.password.changes()),
             Modal::ConfirmRemoval(_) | Modal::ConfirmLeave(..) => Popup::Window(Changes::Untouched),
+            Modal::ServerPhoto(dialog) => Popup::Window(dialog.changes()),
         });
     }
     if let Some(form) = form {

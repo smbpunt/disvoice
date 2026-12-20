@@ -1,9 +1,9 @@
 //! Common components (F158, F160): translucent panel, buttons, link,
-//! badges, initials tile, avatar (`avatar`), two-tone title, caption and
+//! badges, server tile (`tile`), avatar (`avatar`), two-tone title, caption and
 //! error text. They carry all the style, taken from the theme; the
 //! views assemble them.
 
-use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Monogram, Status};
+use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Status};
 use gpui::{
     App, ClickEvent, Corner, Deferred, Div, ElementId, Hsla, InteractiveElement as _,
     MouseDownEvent, ParentElement as _, Pixels, Point, SharedString, Stateful,
@@ -13,10 +13,12 @@ use gpui::{
 use crate::theme::Theme;
 
 mod avatar;
+mod tile;
 
 #[cfg(feature = "measure")]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
+pub(crate) use tile::{server_tile, tile_size};
 
 /// Appearance of a button.
 #[derive(Clone, Copy)]
@@ -234,24 +236,6 @@ pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
         ConnectionBadge::Connecting | ConnectionBadge::Reconnecting => t.color.pending,
         ConnectionBadge::Offline => t.color.danger,
     }
-}
-
-/// Initials tile of a server (F160): rounded square, background and ink of
-/// its tint.
-pub(crate) fn monogram_tile(monogram: &Monogram, t: &Theme) -> Div {
-    let tint = t.color.tint(monogram.tint);
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(t.size.tile)
-        .rounded(t.radius.xl)
-        .bg(tint.fill)
-        .text_color(tint.ink)
-        .text_size(t.text.lg)
-        .font_weight(t.weight.semibold)
-        .child(SharedString::from(monogram.initials.clone()))
 }
 
 /// Badge of a status (F285): green, amber, red; "Invisible", which only I

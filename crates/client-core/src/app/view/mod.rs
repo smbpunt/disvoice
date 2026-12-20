@@ -43,6 +43,7 @@ mod rich;
 mod search;
 mod server;
 mod server_items;
+mod server_photo;
 mod server_types;
 mod settings_cues;
 mod share;
@@ -103,6 +104,7 @@ pub use search::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
 };
+pub use server_photo::ServerPhotoView;
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ChatKindView,
     ConnectionBadge, ServerItem, ServerMenuItem, ServerView,

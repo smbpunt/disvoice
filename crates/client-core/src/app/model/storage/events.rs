@@ -2,8 +2,9 @@
 //! preview shown becomes outdated when an event can make more leave than
 //! shown (messages only age with time, which the age of the preview
 //! covers; a new message counts for the cleanups of its channel, a pin
-//! for the retention of its channel, a reconnection for every deletion,
-//! events may have been missed), and a retention choice closes once the
+//! for the retention of its channel or for the purge of the direct
+//! messages, a reconnection for every deletion, events may have been
+//! missed), and a retention choice closes once the
 //! layout shows it applied.
 
 use disvoice_protocol::{ChannelId, ChannelInfo, CleanupAction, ServerMessage};
@@ -83,7 +84,19 @@ fn message_outdates(removal: Removal, message: &ServerMessage) -> bool {
     if let ServerMessage::MessagePinned { channel_id, .. }
     | ServerMessage::MessageUnpinned { channel_id, .. } = message
     {
-        return retention_of(removal) == Some(*channel_id);
+        // The purge of the direct messages spares the pinned (F370); the
+        // event does not say whether the place is a conversation.
+        let purge = match removal {
+            Removal::Cleanup(CleanupAction::DirectMessagesOlderThan { .. }) => true,
+            Removal::Cleanup(
+                CleanupAction::ChannelMessages { .. }
+                | CleanupAction::ChannelFiles { .. }
+                | CleanupAction::FilesOlderThan { .. }
+                | CleanupAction::File { .. },
+            )
+            | Removal::Retention(_) => false,
+        };
+        return purge || retention_of(removal) == Some(*channel_id);
     }
     false
 }

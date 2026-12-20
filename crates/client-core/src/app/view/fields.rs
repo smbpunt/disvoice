@@ -59,6 +59,7 @@ impl AppView {
                 | Field::StorageMemberQuota
                 | Field::StorageAlertPercent
                 | Field::CleanupDays
+                | Field::CleanupDirectDays
                 | Field::MemberNickname
                 | Field::ProfileNickname
                 | Field::ProfileTagline
@@ -109,6 +110,7 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
             | Field::CleanupDays
+            | Field::CleanupDirectDays
             | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
@@ -135,7 +137,8 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
         | Field::StorageTotalQuota
         | Field::StorageMemberQuota
         | Field::StorageAlertPercent
-        | Field::CleanupDays => admin
+        | Field::CleanupDays
+        | Field::CleanupDirectDays => admin
             .storage
             .as_ref()
             .and_then(|storage| storage.field(field)),

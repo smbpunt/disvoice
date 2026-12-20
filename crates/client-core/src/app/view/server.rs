@@ -38,6 +38,7 @@ impl AppModel {
         ServerView {
             id: slot.id,
             monogram: Monogram::of(&name),
+            photo: self.server_photo_key(slot, Some(state)),
             name,
             online: online(state, lang),
             banner: self.reconnecting_banner(slot),
@@ -56,8 +57,13 @@ impl AppModel {
             admin: state.role() == Role::Admin,
             role: ServersLabel::Role(state.role()).text(lang).to_owned(),
             status_menu: presence::menu(self, lang),
-            menu: (self.server_menu == Some(slot.id))
-                .then(|| server_menu(state.role(), invite.is_some())),
+            menu: (self.server_menu == Some(slot.id)).then(|| {
+                server_menu(
+                    state.role(),
+                    invite.is_some(),
+                    state.features().server_photo,
+                )
+            }),
             level_menu: super::notifications::menu(self, state),
             invite,
             storage_alert: self.storage_alert(slot, state, lang),

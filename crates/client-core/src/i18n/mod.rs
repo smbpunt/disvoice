@@ -138,6 +138,10 @@ pub use replies::{ReplyLabel, ReplyText};
 mod search;
 #[cfg(feature = "share")]
 pub use search::{SearchLabel, SearchText};
+#[cfg(feature = "share")]
+mod server_photo;
+#[cfg(feature = "share")]
+pub use server_photo::{ServerPhotoLabel, ServerPhotoText};
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "files")]

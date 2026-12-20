@@ -5,17 +5,21 @@
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    ConnectionBadge, DropTarget, Intent, LibraryCard, LibraryIntent, Monogram, Section,
+    ConnectionBadge, DropTarget, Intent, LibraryCard, LibraryIntent, Monogram, PhotoKey, Section,
 };
 use disvoice_client_core::i18n::LibraryLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AppContext as _, Context, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
+    AppContext as _, Context, Div, Entity, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Window, div, svg,
 };
 
 use super::super::Ctx;
-use super::super::widgets::{badge_color, card_surface, clickable_card, monogram_tile, status_dot};
+use super::super::attachments::PictureCache;
+use super::super::widgets::{
+    Face, badge_color, card_surface, clickable_card, server_tile, status_dot, tile_size,
+};
 use crate::icons;
 use crate::theme;
 use crate::tooltip::Tooltip;
@@ -26,6 +30,8 @@ pub(super) struct DraggedCard {
     pub(super) server: ServerId,
     name: String,
     monogram: Monogram,
+    photo: Option<PhotoKey>,
+    pictures: Entity<PictureCache>,
 }
 
 impl Render for DraggedCard {
@@ -39,7 +45,12 @@ impl Render for DraggedCard {
             .w(t.size.library_card)
             .font_family(t.font.ui)
             .opacity(t.opacity.hover)
-            .child(monogram_tile(&self.monogram, &t))
+            .child(server_tile(
+                Face::new(&self.monogram, self.photo.as_ref()),
+                tile_size(&t),
+                &self.pictures,
+                &t,
+            ))
             .child(
                 div()
                     .truncate()
@@ -58,6 +69,8 @@ pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl In
         server: card.server,
         name: card.name.clone(),
         monogram: card.monogram.clone(),
+        photo: card.photo.clone(),
+        pictures: ctx.pictures.clone(),
     };
     let server = card.server;
     let id = SharedString::from(format!("library-{section:?}-{server}"));
@@ -77,7 +90,12 @@ pub(super) fn render(card: &LibraryCard, section: Section, ctx: &Ctx) -> impl In
             drop_target(surface, server, section, accent, ctx)
         })
         .on_click(ctx.intents.on_click(Intent::SelectServer(server)))
-        .child(monogram_tile(&card.monogram, t))
+        .child(server_tile(
+            Face::new(&card.monogram, card.photo.as_ref()),
+            tile_size(t),
+            ctx.pictures,
+            t,
+        ))
         .child(text(card, ctx))
         // Offline or connecting, the status badge is added to the
         // line that says so.

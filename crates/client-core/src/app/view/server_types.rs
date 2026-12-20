@@ -33,6 +33,8 @@ pub struct ServerView {
     pub name: String,
     /// Initials and tint of the server tile (F160, F180).
     pub monogram: Monogram,
+    /// Picture of the server, once in memory (F363).
+    pub photo: Option<PhotoKey>,
     /// « {n} en ligne · {m} membres » (F180, F314).
     pub online: String,
     /// Reconnection in progress: the displayed state may be late.
@@ -97,6 +99,9 @@ pub enum ServerMenuItem {
     CopyInvite,
     /// Open the administration menu (F40), for an admin.
     Administration,
+    /// Open the dialog of the picture of the server (F361), for an admin
+    /// of a server that enables it (F366).
+    ServerPhoto,
     /// Enter the first-start admin token (F42), for a member.
     AdminToken,
     /// Its "Notifications" menu (F342), for every member.
@@ -118,6 +123,9 @@ impl ServerMenuItem {
         match self {
             ServerMenuItem::CopyInvite => Intent::InviteCopied,
             ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
+            ServerMenuItem::ServerPhoto => {
+                Intent::ServerPhoto(super::super::intent::ServerPhotoIntent::Open(server))
+            }
             ServerMenuItem::AdminToken => Intent::OpenAdminToken,
             ServerMenuItem::Notifications => {
                 Intent::Notify(NotifyIntent::OpenMenu(LevelTarget::Server))

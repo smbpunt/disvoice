@@ -19,7 +19,9 @@ use super::super::states::ServerStates;
 use super::AppModel;
 use crate::presence::{AutoAway, AwayDelay};
 use crate::servers::ServerId;
+pub(super) use answers::{request_text, transfer_text, upload_gone};
 pub(crate) use photo::ProfileWork;
+pub(super) use photo::upload_order;
 
 impl AppModel {
     /// Actions of the "Profile" tab.

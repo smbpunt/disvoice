@@ -135,6 +135,8 @@ pub(crate) struct StoragePanel {
     pub(crate) member_quota: FieldText,
     pub(crate) alert_percent: FieldText,
     pub(crate) days: FieldText,
+    /// Age of the direct messages to purge (F370).
+    pub(crate) direct_days: FieldText,
 }
 
 impl StoragePanel {
@@ -150,6 +152,7 @@ impl StoragePanel {
             member_quota: FieldText::written("", revisions),
             alert_percent: FieldText::written("", revisions),
             days: FieldText::written("30", revisions),
+            direct_days: FieldText::written("365", revisions),
         }
     }
 
@@ -374,7 +377,8 @@ pub(crate) fn parse_alert_percent(text: &str) -> Result<AlertPercent, StorageLab
         .ok_or(StorageLabel::AlertRule)
 }
 
-/// Age typed for "files older than N days" (1 to 3,650).
+/// Age typed for "files older than N days" or "direct messages older
+/// than N days" (1 to 3,650).
 pub(crate) fn parse_days(text: &str) -> Result<Days, StorageLabel> {
     text.trim()
         .parse()

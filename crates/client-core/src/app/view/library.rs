@@ -3,6 +3,7 @@
 
 use super::super::home::{self, Activity, Reach};
 use super::super::library::{Entry, Folder, FolderId, Library, SortMode};
+use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::{Monogram, Tint};
 use super::super::states::ServerStates;
@@ -64,6 +65,9 @@ pub struct LibraryCard {
     pub server: ServerId,
     /// Initials and tint (F160).
     pub monogram: Monogram,
+    /// Picture of the server, once in memory; the last one kept for a
+    /// server not connected (F363).
+    pub photo: Option<PhotoKey>,
     /// Name, or address before the first connection.
     pub name: String,
     /// "{n} unread · @ {m}", "Up to date", or the state of a server that
@@ -175,6 +179,7 @@ fn card(
     LibraryCard {
         server: slot.id,
         monogram: Monogram::of(&entry.name),
+        photo: model.server_photo_key(slot, online),
         name: entry.name.clone(),
         meta,
         mentioned,

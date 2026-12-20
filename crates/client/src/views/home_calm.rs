@@ -14,9 +14,8 @@ use super::Ctx;
 use super::home::{dot_mark, greeting};
 use super::widgets::{
     AvatarSize, ButtonKind, Face, avatar, button, caption, card_surface, clickable_card, heading,
-    link, monogram_tile, speaking_ring, unread_pill,
+    link, server_tile, speaking_ring, tile_size, unread_pill,
 };
-use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Calm home: greeting, "En direct", then the other servers.
@@ -75,7 +74,7 @@ fn live_room(room: &LiveRoomView, ctx: &Ctx) -> impl IntoElement {
         .min_w(t.size.live_card)
         .gap(t.space.x3l)
         .p(t.space.x4l)
-        .child(room_title(room, t))
+        .child(room_title(room, ctx))
         .child(
             div()
                 .flex()
@@ -100,12 +99,14 @@ fn live_room(room: &LiveRoomView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Initials of the server, name of the channel and of the server.
-fn room_title(room: &LiveRoomView, t: &Theme) -> Div {
+fn room_title(room: &LiveRoomView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&room.monogram, room.photo.as_ref());
     div()
         .flex()
         .items_center()
         .gap(t.space.xl)
-        .child(monogram_tile(&room.monogram, t))
+        .child(server_tile(face, tile_size(t), ctx.pictures, t))
         .child(
             div()
                 .flex()
@@ -214,9 +215,12 @@ fn others(calm: &CalmHomeView, ctx: &Ctx) -> Div {
 /// Badge of a server: initials, name, unread; a click opens it.
 fn server_chip(chip: &ServerChipView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    let tile = monogram_tile(&chip.monogram, t)
-        .size(t.size.avatar_md)
-        .text_size(t.text.caption);
+    let tile = server_tile(
+        Face::new(&chip.monogram, chip.photo.as_ref()),
+        AvatarSize::new(t.size.avatar_md, t.text.caption),
+        ctx.pictures,
+        t,
+    );
     clickable_card(SharedString::from(format!("home-chip-{}", chip.server)), t)
         .flex()
         .items_center()

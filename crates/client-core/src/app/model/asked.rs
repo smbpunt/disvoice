@@ -51,6 +51,9 @@ impl AppModel {
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
             (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
             (Purpose::Choice(choice), result) => self.choice_answered(server, choice, result),
+            (Purpose::ServerPhoto(step), result) => {
+                self.server_photo_answered(server, step, result)
+            }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };

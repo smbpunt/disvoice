@@ -36,6 +36,11 @@ impl PhotoKey {
         Self(format!("disvoice-avatar/{}/{}", server.0, avatar.as_str()).into())
     }
 
+    /// Key of the picture `avatar` of the server `server` (F363).
+    pub(crate) fn server(server: ServerId, avatar: &AvatarId) -> Self {
+        Self(format!("disvoice-server-photo/{}/{}", server.0, avatar.as_str()).into())
+    }
+
     /// Key of the preview of a chosen picture (F298), new for each one:
     /// drawn by the same avatar as the others.
     pub fn preview(ticket: u64) -> Self {
@@ -77,6 +82,13 @@ impl AppModel {
     /// shown have theirs fetched, the most important first, within the
     /// budget. Nothing happens when nothing that counts changed.
     pub(crate) fn settle_photos(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = self.settle_server_photos(states);
+        commands.extend(self.settle_member_photos(states));
+        commands
+    }
+
+    /// The profile pictures follow the screen.
+    fn settle_member_photos(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         match self.interface.profile_photos {
             ProfilePhotos::Hidden => return orders(self.files.photos.clear()),
             ProfilePhotos::Shown => {}
@@ -141,12 +153,15 @@ impl AppModel {
         let photos = &mut self.files.photos;
         let server = event.server;
         let changes = match &event.kind {
-            ServerEventKind::Synchronized => match states.state(server) {
-                Some(state) => photos.session_began(server, |user| {
-                    state.online_user(user).map(|known| known.avatar.clone())
-                }),
-                None => Vec::new(),
-            },
+            ServerEventKind::Synchronized => {
+                self.server_photos.session_began(server);
+                match states.state(server) {
+                    Some(state) => photos.session_began(server, |user| {
+                        state.online_user(user).map(|known| known.avatar.clone())
+                    }),
+                    None => Vec::new(),
+                }
+            }
             ServerEventKind::Status(ConnectionStatus::Connected) => {
                 photos.resumed(server);
                 Vec::new()
@@ -263,7 +278,8 @@ impl AppModel {
         }
     }
 
-    /// The pictures in memory, by key, for the screen's picture cache.
+    /// The pictures in memory, by key, for the screen's picture cache:
+    /// the members' and the servers' (F363).
     pub(crate) fn photo_bytes(&self) -> Vec<(PhotoKey, Arc<[u8]>)> {
         match self.interface.profile_photos {
             ProfilePhotos::Hidden => return Vec::new(),
@@ -273,6 +289,7 @@ impl AppModel {
             .photos
             .loaded()
             .map(|(key, bytes)| (key.clone(), Arc::clone(bytes)))
+            .chain(self.server_photo_bytes())
             .collect()
     }
 

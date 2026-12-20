@@ -64,7 +64,7 @@ fn hidden_pictures_are_neither_asked_for_nor_shown() {
     harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
     let shown = hide_setting(&harness);
     assert!(!shown.on);
-    assert_eq!(shown.label, "Masquer les photos de profil");
+    assert_eq!(shown.label, "Masquer les photos");
     let commands = harness.intent(shown.intent.clone());
     let saved = commands.iter().find_map(|command| match command {
         Command::SaveInterface(prefs) => Some(prefs.profile_photos),

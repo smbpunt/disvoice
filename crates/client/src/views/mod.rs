@@ -44,6 +44,7 @@ pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
+mod server_photo;
 pub(crate) mod servers;
 pub(crate) mod settings;
 mod settings_cues;

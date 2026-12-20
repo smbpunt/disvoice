@@ -79,6 +79,11 @@ impl AppModel {
         ticket: u64,
         outcome: Result<PreparedPhoto, PhotoRefusal>,
     ) -> Vec<Command> {
+        // The same preparation serves the picture of the server (F361).
+        if self.server_photo_awaits(ticket) {
+            self.server_photo_prepared(ticket, outcome);
+            return Vec::new();
+        }
         let mine = profile_page(&mut self.panel).and_then(shown_mut);
         if let Some(mine) = mine
             && mine.photo == PhotoStage::Preparing(ticket)
@@ -116,7 +121,7 @@ impl AppModel {
         let photo = photo.clone();
         // A send is reserved only for a previewed picture.
         let send = self.files.outbox.reserve();
-        let order = upload_order(server, send, &photo);
+        let order = upload_order((server, send), &photo, UploadTarget::Avatar);
         let Some(mine) = shown(&mut self.panel, server) else {
             return Vec::new();
         };
@@ -150,13 +155,15 @@ impl AppModel {
         vec![save(server, request, ProfilePart::RemovePhoto)]
     }
 
-    /// A step of a transfer of my picture, of the GIF library or of a
-    /// profile picture; any other is handed back.
+    /// A step of a transfer of my picture, of the picture of the server,
+    /// of the GIF library or of a profile picture; any other is handed
+    /// back.
     pub(crate) fn owned_transfer(
         &mut self,
         event: TransferEvent,
     ) -> Result<Vec<Command>, TransferEvent> {
         self.photo_transfer(event)
+            .or_else(|event| self.server_photo_transfer(event))
             .or_else(|event| self.import_transfer(event))
             .or_else(|event| self.avatar_transfer(event))
     }
@@ -209,9 +216,14 @@ impl AppModel {
     }
 }
 
-/// What `begin_upload` announces for this picture, and its bytes; the
-/// name is ignored by the server for a picture.
-fn upload_order(server: ServerId, send: SendId, photo: &PreparedPhoto) -> Option<UploadOrder> {
+/// What `begin_upload` announces for this picture, my profile's or the
+/// server's (`target`), and its bytes; the name is ignored by the server
+/// for a picture.
+pub(crate) fn upload_order(
+    (server, send): (ServerId, SendId),
+    photo: &PreparedPhoto,
+    target: UploadTarget,
+) -> Option<UploadOrder> {
     let name = match photo.format {
         AvatarFormat::Png => "avatar.png",
         AvatarFormat::Jpeg => "avatar.jpg",
@@ -222,7 +234,7 @@ fn upload_order(server: ServerId, send: SendId, photo: &PreparedPhoto) -> Option
         server,
         send,
         index: 0,
-        target: UploadTarget::Avatar,
+        target,
         spec: UploadSpec {
             name: FileName::new(name).ok()?,
             size: FileSize::new(size).ok()?,

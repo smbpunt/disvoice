@@ -143,12 +143,14 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
             Field::StorageMemberQuota,
             Field::StorageAlertPercent,
             Field::CleanupDays,
+            Field::CleanupDirectDays,
         ],
         Form::AdminStorage(TotalQuotaEntry::Locked) => &[
             Field::StorageMaxFile,
             Field::StorageMemberQuota,
             Field::StorageAlertPercent,
             Field::CleanupDays,
+            Field::CleanupDirectDays,
         ],
         Form::FolderName => &[Field::FolderName],
         Form::MemberNickname => &[Field::MemberNickname],
@@ -247,6 +249,9 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         | Field::StorageAlertPercent => Some(Intent::Storage(StorageIntent::SaveLimits)),
         Field::CleanupDays => Some(Intent::Storage(StorageIntent::Plan(
             CleanupChoice::OlderThan,
+        ))),
+        Field::CleanupDirectDays => Some(Intent::Storage(StorageIntent::Plan(
+            CleanupChoice::DirectOlderThan,
         ))),
         Field::MemberNickname => Some(Intent::MemberCard(MemberCardIntent::ConfirmRename)),
         Field::MemberQuery => Some(Intent::Direct(DirectIntent::ConfirmPick)),

@@ -14,9 +14,8 @@ use super::Ctx;
 use super::pins::excerpt;
 use super::widgets::{
     AvatarSize, ButtonKind, Face, avatar, button, caption, clickable_card, heading, link,
-    mention_pill, monogram_tile,
+    mention_pill, server_tile, tile_size,
 };
-use crate::theme::Theme;
 
 /// "Vos serveurs": title, links and cards of the active servers.
 pub(crate) fn servers(cards: &[HomeCardView], ctx: &Ctx) -> Div {
@@ -75,7 +74,7 @@ fn server_card(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
         .min_w(t.size.home_card)
         .gap(t.space.x2l)
         .p(t.space.x3l)
-        .child(card_header(card, t))
+        .child(card_header(card, ctx))
         .child(
             div()
                 .text_size(t.text.md)
@@ -92,12 +91,14 @@ fn server_card(card: &HomeCardView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Initials, name, "{n} en ligne" and mentions badge.
-fn card_header(card: &HomeCardView, t: &Theme) -> Div {
+fn card_header(card: &HomeCardView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let face = Face::new(&card.monogram, card.photo.as_ref());
     div()
         .flex()
         .items_center()
         .gap(t.space.xl)
-        .child(monogram_tile(&card.monogram, t))
+        .child(server_tile(face, tile_size(t), ctx.pictures, t))
         .child(
             div()
                 .flex()
@@ -244,20 +245,20 @@ fn mention(entry: &MentionEntryView, ctx: &Ctx) -> impl IntoElement {
 }
 
 /// Avatar of the entry: its author, whose card it opens (F308), when the
-/// message is known, otherwise the server.
+/// message is known, otherwise the tile of the server.
 fn mention_avatar(entry: &MentionEntryView, ctx: &Ctx) -> AnyElement {
     let t = ctx.theme;
     let face = Face::new(&entry.monogram, entry.photo.as_ref());
     let size = AvatarSize::new(t.size.avatar_md, t.text.sm);
-    let face = avatar(face, size, ctx.pictures, t);
     match &entry.message {
         Some(message) => {
             let id = format!("home-mention-face-{}-{}", entry.server, entry.channel);
-            face.id(SharedString::from(id))
+            avatar(face, size, ctx.pictures, t)
+                .id(SharedString::from(id))
                 .cursor_pointer()
                 .on_click(ctx.intents.on_open_card(message.author_card))
                 .into_any_element()
         }
-        None => face.into_any_element(),
+        None => server_tile(face, size, ctx.pictures, t).into_any_element(),
     }
 }

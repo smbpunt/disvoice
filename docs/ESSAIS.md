@@ -2,7 +2,7 @@
 
 Liste unique de ce qui reste à essayer sur la version actuelle (`0.7.0-beta.1`, sans tag), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (préparée le 19/12/2026 : cinquante-six essais déjà connus, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes, à faire quand T123 et T130 seront livrées ; ses choix à valider y sont).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (préparée le 19/12/2026 : soixante essais déjà connus, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes, à faire quand T123 et T130 seront livrées ; ses choix à valider y sont).
 
 ## Préparation
 

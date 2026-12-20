@@ -37,6 +37,8 @@ pub enum Removed {
     ChannelFiles(String),
     /// The files older than these days (F256).
     OlderThan(u64),
+    /// The direct messages older than these days, pinned spared (F370).
+    DirectOlderThan(u64),
     /// This file (F256).
     File(String),
     /// What this retention of this channel removes at once (F258).
@@ -86,6 +88,8 @@ pub enum StorageText {
         /// Bytes of its files.
         bytes: u64,
     },
+    /// Weight of the direct messages, nothing of their content (F369).
+    Direct(disvoice_protocol::DirectStorage),
     /// A file of the largest: channel, author, date.
     StoredFile {
         /// Channel name.
@@ -158,6 +162,7 @@ impl StorageText {
                 files,
                 bytes,
             } => weight([*messages, *files, *bytes], ("fichier", "fichiers"), fr),
+            Self::Direct(direct) => direct_weight(direct, fr),
             Self::StoredFile {
                 channel,
                 author,
@@ -213,6 +218,7 @@ impl StorageText {
                 files,
                 bytes,
             } => weight([*messages, *files, *bytes], ("file", "files"), en),
+            Self::Direct(direct) => direct_weight(direct, en),
             Self::StoredFile {
                 channel,
                 author,
@@ -280,6 +286,22 @@ fn weight([messages, files, bytes]: [u64; 3], file: (&str, &str), lang: Lang) ->
         counted(files, file, lang),
         size(bytes, lang)
     )
+}
+
+/// Weight of the direct messages: « 12 conversations · 1 240 messages ·
+/// 85 fichiers · 310 Mo » (F369).
+fn direct_weight(direct: &disvoice_protocol::DirectStorage, lang: Lang) -> String {
+    let file = match lang {
+        Lang::Fr => ("fichier", "fichiers"),
+        Lang::En => ("file", "files"),
+    };
+    let conversations = counted(
+        direct.conversations,
+        ("conversation", "conversations"),
+        lang,
+    );
+    let rest = weight([direct.messages, direct.files, direct.bytes], file, lang);
+    format!("{conversations} · {rest}")
 }
 
 /// What a cleanup removes: « 312 fichiers, 1,4 Go », messages first when

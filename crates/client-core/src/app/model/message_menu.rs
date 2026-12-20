@@ -107,6 +107,8 @@ fn shows(
 fn keeps_menu(intent: &Intent) -> bool {
     match intent {
         Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
+        // The menu of the server opens the dialog: a window, like the others.
+        Intent::ServerPhoto(_) => false,
         Intent::PlaceViewerWindow(_) | Intent::Share(_) | Intent::Slide(..) => {
             share_viewer::from_viewer_windows(intent)
         }

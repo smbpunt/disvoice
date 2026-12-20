@@ -79,10 +79,12 @@ pub struct FigureView {
 /// `Intent::OpenHomeCard`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeCardView {
-    /// Serveur.
+    /// Server.
     pub server: ServerId,
     /// Initials and tint of the server.
     pub monogram: Monogram,
+    /// Picture of the server, once in memory (F363).
+    pub photo: Option<PhotoKey>,
     /// Server name.
     pub name: String,
     /// « {n} en ligne · {m} membres » (F314).
@@ -109,13 +111,14 @@ pub struct CardVoiceView {
 /// `Intent::OpenHomeChannel`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MentionEntryView {
-    /// Serveur.
+    /// Server.
     pub server: ServerId,
-    /// Salon.
+    /// Channel.
     pub channel: ChannelId,
     /// Initials of the author of the known message, otherwise of the server.
     pub monogram: Monogram,
-    /// Picture of the author of the known message, once in memory (F300).
+    /// Picture of the author of the known message (F300), otherwise of the
+    /// server (F363), once in memory.
     pub photo: Option<PhotoKey>,
     /// « {serveur} · #{salon} ».
     pub place: String,
@@ -162,12 +165,14 @@ pub struct CalmHomeView {
 /// "Live" card of a busy voice room (F171).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveRoomView {
-    /// Serveur.
+    /// Server.
     pub server: ServerId,
     /// Salon vocal.
     pub channel: ChannelId,
     /// Initials and tint of the server.
     pub monogram: Monogram,
+    /// Picture of the server, once in memory (F363).
+    pub photo: Option<PhotoKey>,
     /// Room name.
     pub room: String,
     /// Server name.
@@ -184,11 +189,13 @@ pub struct LiveRoomView {
 /// sends `Intent::OpenHomeCard`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerChipView {
-    /// Serveur.
+    /// Server.
     pub server: ServerId,
     /// Initials and tint.
     pub monogram: Monogram,
-    /// Nom.
+    /// Picture of the server, once in memory (F363).
+    pub photo: Option<PhotoKey>,
+    /// Name.
     pub name: String,
     /// Unreads, if any (connected server only).
     pub unread: Option<String>,

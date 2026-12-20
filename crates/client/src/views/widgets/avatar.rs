@@ -46,7 +46,7 @@ impl AvatarSize {
 
 /// Key of a picture decoded for a circle of `diameter`: one image per
 /// member and per size (T100).
-fn sized_key(photo: &PhotoKey, diameter: Pixels) -> SharedString {
+pub(super) fn sized_key(photo: &PhotoKey, diameter: Pixels) -> SharedString {
     let side = photo_side(f32::from(diameter));
     SharedString::from(format!("{}@{side}", photo.as_str()))
 }

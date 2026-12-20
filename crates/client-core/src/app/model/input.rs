@@ -97,7 +97,8 @@ impl AppModel {
             | Field::StorageTotalQuota
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
-            | Field::CleanupDays => self.admin_typed(field, text),
+            | Field::CleanupDays
+            | Field::CleanupDirectDays => self.admin_typed(field, text),
             Field::MemberNickname => self.edit_card_nickname(text),
             Field::FolderName => self.shelf.edit_name(text),
             Field::GroupName => self.group_name_typed(text),
@@ -149,7 +150,8 @@ impl AppModel {
                     Modal::Fingerprint(_)
                     | Modal::InviteMismatch(_)
                     | Modal::ConfirmRemoval(_)
-                    | Modal::ConfirmLeave(..),
+                    | Modal::ConfirmLeave(..)
+                    | Modal::ServerPhoto(_),
                 ),
                 _,
             ) => None,
@@ -233,6 +235,9 @@ impl AppModel {
         ) = self.modals.front()
         {
             self.modals.pop();
+            return Vec::new();
+        }
+        if self.cancel_server_photo() {
             return Vec::new();
         }
         if let Some(form) = self.form.take() {
@@ -336,6 +341,10 @@ fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
         Modal::ConfirmLeave(..) => matches!(
             intent,
             Intent::Direct(DirectIntent::ConfirmLeave) | Intent::Cancel | Intent::DismissOutside
+        ),
+        Modal::ServerPhoto(_) => matches!(
+            intent,
+            Intent::ServerPhoto(_) | Intent::Cancel | Intent::DismissOutside
         ),
     }
 }
