@@ -111,6 +111,7 @@ impl AppModel {
             Intent::MemberCard(action) => self.member_card_intent(action, states),
             Intent::Direct(action) => self.direct_intent(action, states),
             Intent::Desktop(action) => self.desktop_intent(action, states),
+            Intent::Notify(action) => self.notify_intent(action, states),
             Intent::Quit => self.quit(states),
         }
     }

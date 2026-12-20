@@ -5,9 +5,10 @@
 use disvoice_protocol::{ChannelId, ChannelInfo, ChannelKind};
 
 use super::super::home;
-use super::super::intent::Intent;
+use super::super::intent::{Intent, LevelTarget, NotifyIntent};
 use super::super::model::{AppModel, Slot};
 use super::{ChannelGroup, ChannelItem, ChannelKindView, badge, share, voice};
+use crate::notify;
 use crate::state::ServerState;
 
 /// Channels outside a category first, then each category in order,
@@ -56,14 +57,13 @@ fn item(
 ) -> ChannelItem {
     let in_voice = active_voice == Some(channel.id);
     let participants = voice::participants(model, state, (slot.id, channel.id));
+    let activity = home::channel_activity(state, channel.id, model.counting(slot.id));
     ChannelItem {
         id: channel.id,
         name: channel.name.to_string(),
         kind: kind(&channel.kind),
-        unread: badge(state.unread(channel.id)),
-        mentions: badge(
-            home::channel_activity(state, channel.id, model.interface.reply_notice).mentions(),
-        ),
+        unread: badge(activity.unread),
+        mentions: badge(activity.mentions()),
         // Empty voice room: no number, rather than a "0" (F180).
         count: match channel.kind {
             ChannelKind::Text => None,
@@ -81,6 +81,8 @@ fn item(
             ChannelKind::Text => Intent::SelectChannel(channel.id),
             ChannelKind::Voice { .. } => Intent::JoinVoice(channel.id),
         },
+        muted: !notify::counts(model.place_level(slot.id, state, channel.id)),
+        level_menu: Intent::Notify(NotifyIntent::OpenMenu(LevelTarget::Place(channel.id))),
     }
 }
 

@@ -47,6 +47,8 @@ mod known_servers;
 mod logs;
 #[cfg(feature = "share")]
 pub mod media;
+#[cfg(feature = "share")]
+mod notify;
 mod passwords;
 pub mod presence;
 #[cfg(feature = "share")]

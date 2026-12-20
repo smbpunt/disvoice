@@ -1,6 +1,6 @@
 //! Full-screen settings page, tabs on the left (F61): audio and microphone
 //! ([`super::audio_settings`]), shortcuts ([`super::shortcuts`]),
-//! appearance ([`super::appearance`]), profile ([`super::profile`]), about
+//! notifications ([`super::notifications`]), appearance ([`super::appearance`]), profile ([`super::profile`]), about
 //! ([`super::about`]); key capture (F100, F143).
 
 use disvoice_client_core::MouseButton;
@@ -16,7 +16,10 @@ use gpui::{
 };
 
 use super::widgets::{ButtonKind, button, caption, heading, panel};
-use super::{Ctx, about, appearance, audio_settings, profile, shortcuts, top_bar, window_controls};
+use super::{
+    Ctx, about, appearance, audio_settings, notifications, profile, shortcuts, top_bar,
+    window_controls,
+};
 
 /// Full page, over the whole window: plain theme background, tabs
 /// and content on two panels.
@@ -25,6 +28,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
     let content = match settings {
         SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
         SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
+        SettingsView::Notifications(view) => notifications::render(view, ctx),
         SettingsView::Appearance(view) => appearance::render(view, ctx),
         SettingsView::Profile(view) => profile::render(view, ctx, cx),
         SettingsView::About(view) => about::render(view, ctx),

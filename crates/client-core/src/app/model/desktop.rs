@@ -126,17 +126,28 @@ impl AppModel {
             Some((server, channel)) => self.mark_current_read(server, channel, states),
             None => Vec::new(),
         };
-        if self.appearance_shown() {
-            commands.extend(self.read_autostart());
+        // What the system says may have changed meanwhile (F355, F348).
+        match self.settings_tab_shown() {
+            Some(SettingsTab::Appearance) => commands.extend(self.read_autostart()),
+            Some(SettingsTab::Notifications) => {
+                commands.extend(self.notifications_tab_opened());
+            }
+            Some(
+                SettingsTab::Audio
+                | SettingsTab::Shortcuts
+                | SettingsTab::Profile
+                | SettingsTab::About,
+            )
+            | None => {}
         }
         commands
     }
 
-    fn appearance_shown(&self) -> bool {
+    fn settings_tab_shown(&self) -> Option<SettingsTab> {
         match &self.panel {
-            Some(Panel::Settings(settings)) => settings.tab() == SettingsTab::Appearance,
+            Some(Panel::Settings(settings)) => Some(settings.tab()),
             Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))
-            | None => false,
+            | None => None,
         }
     }
 
@@ -187,8 +198,13 @@ impl AppModel {
             .slots
             .iter()
             .filter(|slot| slot.is_online())
-            .filter_map(|slot| states.state(slot.id))
-            .map(|state| Reach::Online(home::server_activity(state, self.interface.reply_notice)))
+            .filter_map(|slot| {
+                let state = states.state(slot.id)?;
+                Some(Reach::Online(home::server_activity(
+                    state,
+                    self.counting(slot.id),
+                )))
+            })
             .collect();
         let badge = rules::badge(home::summary(&reaches).total);
         let in_voice = states.active_voice().is_some();

@@ -26,6 +26,7 @@ mod moderation;
 mod nickname;
 #[cfg(feature = "deepfilter")]
 mod noise;
+mod notifications;
 mod photo_fetches;
 mod photo_sessions;
 mod photos;

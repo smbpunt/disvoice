@@ -45,6 +45,7 @@ mod moderation;
 mod navigation;
 mod nickname;
 mod nickname_views;
+mod notifications;
 mod outbox;
 mod photo_budget;
 mod photo_card;

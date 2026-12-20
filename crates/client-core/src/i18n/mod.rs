@@ -40,6 +40,8 @@ mod groups;
 mod identity;
 mod input;
 #[cfg(feature = "share")]
+mod notifications;
+#[cfg(feature = "share")]
 mod servers;
 #[cfg(feature = "share")]
 mod settings;
@@ -85,6 +87,8 @@ pub use formatting::FormattingLabel;
 pub use groups::{GroupLabel, GroupText};
 pub use identity::{IdentityLabel, IdentityText};
 pub use input::{InputLabel, InputText, NamedKey};
+#[cfg(feature = "share")]
+pub use notifications::{NotifyLabel, NotifyText};
 #[cfg(feature = "share")]
 pub use servers::{DialogLabel, HomeLabel, ServersLabel, ServersText};
 #[cfg(feature = "share")]

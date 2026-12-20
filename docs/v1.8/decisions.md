@@ -509,6 +509,16 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **T130, dépendances** : `crates/platform` gagne `block2` 0.6.2 et `objc2-user-notifications` 0.3.2 (macOS), et les features `Data_Xml_Dom` et `UI_Notifications` de `windows` 0.62.2.
+- **T130, Windows** : toast (principal) et bulle de l'icône (repli) derrière la constante `DELIVERY`, à valider par Bastien (T130.2, T130.3) ; identifiant d'application `Disvoice.Client` inscrit sous HKCU.
+- **T130, `@tous` décoché** : seule la notification s'arrête ; le son « Mention » garde son déclencheur (F358).
+- **T130, menu des niveaux** : trois niveaux explicites, sans « hériter » (F342 ne le demande pas) ; un lieu réglé une fois ne suit plus son serveur. À valider par Bastien.
+- **T130, conversation et serveur sur « Rien »** : une conversation vaut « Rien » dès que son serveur résout à « Rien », même par le niveau par défaut. À valider par Bastien.
+- **T130, niveaux et identifiants repris** : les niveaux sont rangés à part pour les canaux et les conversations ; ceux des canaux disparus sont retirés à chaque disposition reçue, celui d'une conversation à sa fermeture seulement.
+- **T130, lieu affiché** : la page de réglages couvre le fil : un message reçu derrière elle est notifié et reste non lu ; les autres panneaux (cartes sur un voile) ne le couvrent pas.
+- **T130, limites connues** : une conversation hors de la page chargée (au-delà des 50 premières, ou avant la première page) ne donne ni notification ni son, seulement son non-lu ; la règle « auteur bloqué » existe dans `decide` et dans `ServerState::counts`, cohérentes.
+- **T130, textes hors spec** (à valider par Bastien) : « Autorisées par le système. », « Pas encore autorisées par le système. », « Réglages des notifications non enregistrés ».
+- **T130, lancement macOS** : les notifications demandent le paquet `.app` (identifiant de paquet) ; hors paquet, l'onglet dit « Indisponible ».
 - **T131, `chat edit` et `chat delete`** : la ligne de commande peut modifier ou supprimer un message privé de son auteur par son identifiant ; rien n'en est lu ni affiché, et le protocole ne porte que `message_id`. Gardé tel quel, écrit dans les limites du `README.md`.
 - **T131, tests de groupes** : bob s'inscrit avant carl dans `tests/groups.rs` et `tests/direct_switches.rs` ; l'ordre des comptes fixe le nom du groupe, et la CI Linux a vu « carl, bob » une fois (push de T129).
 - **T129, état d'une conversation** : il vient toujours de la dernière réponse ou page du serveur, jamais gardé contre elle ; une page antérieure à un bannissement peut le dire « ouvert » un instant, et le serveur refuse alors l'envoi. Participants, nom et gestionnaire restent protégés d'une page tardive (T127).

@@ -20,6 +20,7 @@ use crate::audio::list_devices;
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
 use crate::identity::{Identity, ImportMode};
+use crate::notify::{NotificationPrefs, NotificationPrefsError};
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::{PendingRequest, RequestError, ServerId, ServerManager};
 
@@ -144,6 +145,8 @@ impl Engine {
             Command::CancelGifFetch { server, gif, part } => self.cancel_gif(server, gif, part),
             Command::Photo(change) => self.photo_order(change),
             Command::Desktop(command) => self.desktop_command(command),
+            Command::Notify(command) => self.desktop.notify(command),
+            Command::SaveNotifications(prefs) => self.save_notifications(prefs).await,
         }
         Vec::new()
     }
@@ -244,6 +247,19 @@ impl Engine {
         );
         if let Err(error) = saved.await {
             self.model.save_failed(SavedFile::Interface, &error);
+        }
+    }
+
+    /// Saves the notification settings and levels outside the async
+    /// task, in the client folder only: never sent to a server (F342).
+    async fn save_notifications(&mut self, prefs: NotificationPrefs) {
+        let dir = self.data_dir.clone();
+        let saved = translated(
+            move || prefs.save(&dir),
+            |error: &NotificationPrefsError, _| error.to_string(),
+        );
+        if let Err(error) = saved.await {
+            self.model.save_failed(SavedFile::Notifications, &error);
         }
     }
 

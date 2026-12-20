@@ -200,7 +200,7 @@ impl AppModel {
     /// The authors of the last messages that mention me, on the home
     /// screen (F170), those of my direct messages included (F324).
     fn mention_wants<'a>(&self, wants: &mut Wants<'a>, server: ServerId, state: &'a ServerState) {
-        let notice = self.interface.reply_notice;
+        let notice = self.notifications.prefs.replies;
         let channels = state.channels().iter().map(|channel| channel.id);
         let conversations = state.conversations().list().iter().map(|known| known.id());
         for place in channels.chain(conversations) {

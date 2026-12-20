@@ -9,19 +9,23 @@
 //! by the notification area (Explorer not ready at session start), the
 //! icon is tried again every [`RETRY_EVERY`] ms for a minute, and at each
 //! `TaskbarCreated`; the client learns when it is in place, or that it
-//! gave up.
+//! gave up. A notification may show as its balloon, without sound; a
+//! click on it gives the notification's key back (F346).
 
 use std::cell::RefCell;
 use std::sync::mpsc;
 
+use std::sync::Arc;
+
 use disvoice_client_core::desktop::{
-    TrayAction, TrayEvent, TrayEvents, TrayLook, TrayMenu, TrayVoice,
+    NotifierEvent, NotifierEvents, TrayAction, TrayEvent, TrayEvents, TrayLook, TrayMenu, TrayVoice,
 };
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
-    NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIIF_NOSOUND, NIM_ADD,
+    NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4,
+    NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, GWLP_USERDATA,
@@ -33,7 +37,8 @@ use windows::core::{PCWSTR, w};
 
 use super::super::notify::{self, IconEvent};
 use super::super::picture;
-use super::{Order, Shared, icon, menu};
+use super::{Balloon, Order, Shared, icon, menu};
+use crate::notify::copy_utf16;
 
 /// Message that wakes the window for the engine's orders.
 pub(super) const ORDER_MESSAGE: u32 = WM_APP + 2;
@@ -51,7 +56,11 @@ const RETRY_EVERY: u32 = 2_000;
 const RETRIES: u32 = 30;
 
 // The words of `notify`, tested on every system, are the system's.
-const _: () = assert!(notify::NIN_SELECT == NIN_SELECT && notify::WM_CONTEXTMENU == WM_CONTEXTMENU);
+const _: () = assert!(
+    notify::NIN_SELECT == NIN_SELECT
+        && notify::WM_CONTEXTMENU == WM_CONTEXTMENU
+        && notify::NIN_BALLOONUSERCLICK == NIN_BALLOONUSERCLICK
+);
 
 /// What the icon's window keeps, in its user data.
 pub(super) struct State {
@@ -66,6 +75,8 @@ pub(super) struct State {
     /// Tries left while the notification area refuses the icon; 0 when
     /// none is planned.
     left: u32,
+    /// Key of the last balloon, and where its click goes.
+    balloon: Option<(String, Arc<NotifierEvents>)>,
 }
 
 impl State {
@@ -89,6 +100,7 @@ impl State {
             // SAFETY: a static null-terminated name.
             taskbar_created: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
             left: 0,
+            balloon: None,
         };
         // Not in place yet: the image goes with the first `NIM_ADD`.
         state.show(TrayLook {
@@ -111,6 +123,25 @@ impl State {
         if let Some(old) = self.icon.replace(icon) {
             // SAFETY: an icon of ours, no longer shown nor in `data`.
             let _ = unsafe { DestroyIcon(old) };
+        }
+    }
+
+    /// Shows a notification as the icon's balloon, without sound (F347);
+    /// refused while the icon is not in place.
+    fn balloon(&mut self, balloon: Balloon) {
+        self.data.uFlags = NIF_INFO;
+        self.data.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+        copy_utf16(&mut self.data.szInfoTitle, &balloon.title);
+        copy_utf16(&mut self.data.szInfo, &balloon.text);
+        // SAFETY: `data` is filled, with its size.
+        let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.data) };
+        self.balloon = Some((balloon.key, balloon.events));
+    }
+
+    /// A click on the last balloon: its key goes to the client.
+    fn balloon_clicked(&mut self) {
+        if let Some((key, events)) = self.balloon.take() {
+            events(NotifierEvent::Clicked(key));
         }
     }
 
@@ -265,6 +296,9 @@ unsafe extern "system" fn icon_proc(
         TRAY_MESSAGE => match notify::decode(wparam.0, lparam.0) {
             IconEvent::Open => send(window, TrayEvent::Action(TrayAction::Open)),
             IconEvent::Menu { x, y } => menu::pop(window, x, y),
+            IconEvent::BalloonClicked => {
+                with_state(window, State::balloon_clicked);
+            }
             IconEvent::Other => {}
         },
         WM_TIMER if wparam.0 == RETRY_TIMER => {
@@ -297,6 +331,7 @@ fn follow_orders(window: HWND) {
             match order {
                 Order::Show(look) => state.show(look),
                 Order::Menu(menu) => state.menu = menu,
+                Order::Balloon(balloon) => state.balloon(balloon),
             }
         }
     });

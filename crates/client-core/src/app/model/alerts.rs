@@ -6,13 +6,12 @@
 //! a banner; nothing for the rest. A specific sound replaces the arrival or
 //! departure one. Texts: table of § 2 of `docs/v1.3/spec.md`, word for word.
 
-// The message triggers (and so the callers of this rule) arrive with T130,
-// which removes this expectation.
-#[cfg_attr(not(test), expect(dead_code))]
 mod message;
 mod profile;
 
 use std::collections::HashMap;
+
+pub(crate) use message::{Addressing, MessagePlace, message_cue};
 
 use disvoice_protocol::{
     ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason, Status,

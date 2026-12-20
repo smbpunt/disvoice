@@ -1,35 +1,12 @@
 use super::*;
 
-/// F216: a file from before V1.5, without the box, reads without an error
-/// and the box is checked there; unchecked, it is kept.
-#[test]
-fn the_reply_notice_is_on_unless_saved_off() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join(INTERFACE_FILE),
-        r#"{"theme":"dark","language":"fr","last_visit":null}"#,
-    )
-    .unwrap();
-    let read = InterfacePrefs::load(dir.path()).unwrap();
-    assert_eq!(read.reply_notice, ReplyNotice::On);
-    assert_eq!(read.theme, ThemeChoice::Dark);
-    let off = InterfacePrefs {
-        reply_notice: ReplyNotice::On.toggled(),
-        ..read
-    };
-    off.save(dir.path()).unwrap();
-    let text = std::fs::read_to_string(dir.path().join(INTERFACE_FILE)).unwrap();
-    assert!(text.contains(r#""reply_notice": "off""#), "{text}");
-    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), off);
-}
-
 /// F273: a file from before the setting, or with an unknown value,
 /// plays the GIFs; unticked, it is kept from one launch to the next.
 #[test]
 fn gifs_play_automatically_unless_saved_off() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(INTERFACE_FILE);
-    std::fs::write(&path, r#"{"theme":"dark","reply_notice":"off"}"#).unwrap();
+    std::fs::write(&path, r#"{"theme":"dark"}"#).unwrap();
     let read = InterfacePrefs::load(dir.path()).unwrap();
     assert_eq!(read.gif_autoplay, GifAutoplay::On);
     let off = InterfacePrefs {
@@ -69,7 +46,6 @@ fn choices_survive_a_restart() {
         theme: ThemeChoice::Light,
         language: LanguageChoice::En,
         last_visit: Some(Timestamp(1_796_161_200_000)),
-        reply_notice: ReplyNotice::Off,
         download_dir: Some(dir.path().join("downloads")),
         gif_autoplay: GifAutoplay::Off,
         profile_photos: ProfilePhotos::Hidden,
@@ -169,11 +145,6 @@ fn a_damaged_file_is_tolerated() {
     assert_eq!(
         InterfacePrefs::load_or_default(dir.path()),
         InterfacePrefs::default()
-    );
-    std::fs::write(&path, r#"{"reply_notice":"parfois"}"#).unwrap();
-    assert_eq!(
-        InterfacePrefs::load(dir.path()).unwrap().reply_notice,
-        ReplyNotice::On
     );
     std::fs::write(&path, r#"{"language":42}"#).unwrap();
     assert_eq!(

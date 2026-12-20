@@ -1,5 +1,5 @@
 //! Tabbed settings page (F61): audio and microphone (F62, F146),
-//! shortcuts (F142), appearance (F161, F186), profile and identity (F63, F304), about (F147, F148) with the
+//! shortcuts (F142), notifications (F349), appearance (F161, F186), profile and identity (F63, F304), about (F147, F148) with the
 //! hidden logs (F64, F149). Each tab lets through only its
 //! actions.
 
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use super::super::field_text::Revisions;
 use super::super::intent::{
-    FilesIntent, Intent, LogLevelFilter, ModifierKey, ReplyIntent, SettingsTab, ShortcutAction,
+    FilesIntent, Intent, LogLevelFilter, ModifierKey, NotifyIntent, SettingsTab, ShortcutAction,
     ShortcutLine, Slider,
 };
 use super::super::log_view::LogBuffer;
@@ -147,6 +147,7 @@ pub(crate) enum ExportState {
 pub(crate) enum SettingsPage {
     Audio,
     Shortcuts(ShortcutsPanel),
+    Notifications,
     Appearance,
     Profile(Box<ProfilePage>),
     About,
@@ -183,6 +184,7 @@ impl SettingsPanel {
         match self.page {
             SettingsPage::Audio => SettingsTab::Audio,
             SettingsPage::Shortcuts(_) => SettingsTab::Shortcuts,
+            SettingsPage::Notifications => SettingsTab::Notifications,
             SettingsPage::Appearance => SettingsTab::Appearance,
             SettingsPage::Profile(_) => SettingsTab::Profile,
             SettingsPage::About => SettingsTab::About,
@@ -198,6 +200,7 @@ impl SettingsPanel {
         self.page = match tab {
             SettingsTab::Audio => SettingsPage::Audio,
             SettingsTab::Shortcuts => SettingsPage::Shortcuts(ShortcutsPanel::default()),
+            SettingsTab::Notifications => SettingsPage::Notifications,
             SettingsTab::Appearance => SettingsPage::Appearance,
             SettingsTab::Profile => SettingsPage::Profile(Box::new(ProfilePage::new(revisions))),
             SettingsTab::About => {
@@ -229,6 +232,7 @@ impl SettingsPanel {
         match &self.page {
             SettingsPage::Shortcuts(panel) => Some(panel),
             SettingsPage::Audio
+            | SettingsPage::Notifications
             | SettingsPage::Appearance
             | SettingsPage::Profile(_)
             | SettingsPage::About => None,
@@ -240,6 +244,7 @@ impl SettingsPanel {
         match &mut self.page {
             SettingsPage::Shortcuts(panel) => Some(panel),
             SettingsPage::Audio
+            | SettingsPage::Notifications
             | SettingsPage::Appearance
             | SettingsPage::Profile(_)
             | SettingsPage::About => None,
@@ -257,6 +262,7 @@ impl SettingsPanel {
             SettingsPage::Profile(page) => Some(page),
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
+            | SettingsPage::Notifications
             | SettingsPage::Appearance
             | SettingsPage::About => None,
         }
@@ -268,6 +274,7 @@ impl SettingsPanel {
             SettingsPage::About => self.logs.as_ref(),
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
+            | SettingsPage::Notifications
             | SettingsPage::Appearance
             | SettingsPage::Profile(_) => None,
         }
@@ -284,6 +291,7 @@ impl SettingsPanel {
             SettingsPage::About => self.logs.as_mut(),
             SettingsPage::Audio
             | SettingsPage::Shortcuts(_)
+            | SettingsPage::Notifications
             | SettingsPage::Appearance
             | SettingsPage::Profile(_) => None,
         }
@@ -299,7 +307,10 @@ impl SettingsPanel {
                 shortcuts.capture = KeyCapture::Idle;
                 waiting
             }
-            SettingsPage::Audio | SettingsPage::Appearance | SettingsPage::About => false,
+            SettingsPage::Audio
+            | SettingsPage::Notifications
+            | SettingsPage::Appearance
+            | SettingsPage::About => false,
         }
     }
 
@@ -320,12 +331,22 @@ impl SettingsPanel {
                     | Intent::EditShortcut(_)
                     | Intent::ClearShortcut(_)
             ),
+            SettingsPage::Notifications => matches!(
+                intent,
+                Intent::Notify(
+                    NotifyIntent::ToggleSystem
+                        | NotifyIntent::ToggleEveryone
+                        | NotifyIntent::ToggleReplies
+                        | NotifyIntent::TogglePreview
+                        | NotifyIntent::DefaultLevel(_)
+                        | NotifyIntent::OpenSystemSettings
+                )
+            ),
             SettingsPage::Appearance => {
                 matches!(
                     intent,
                     Intent::SetTheme(_)
                         | Intent::SetLanguage(_)
-                        | Intent::Reply(ReplyIntent::ToggleNotice)
                         | Intent::Files(
                             FilesIntent::SetDownloadFolder(_)
                                 | FilesIntent::ToggleGifAutoplay
@@ -362,36 +383,4 @@ fn audio_accepts(intent: &Intent) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ModifierKey::{Control, Shift};
-
-    fn run(steps: &[&[ModifierKey]]) -> ChordStep {
-        let mut chord = Chord::Free;
-        let mut last = ChordStep::Pending(chord);
-        for held in steps {
-            last = chord.next(held);
-            if let ChordStep::Pending(next) = last {
-                chord = next;
-            }
-        }
-        last
-    }
-
-    /// F100: a modifier alone is kept on its release; two
-    /// modifiers, even released one after the other, are refused.
-    #[test]
-    fn a_lone_modifier_is_chosen_on_release_and_a_chord_is_refused() {
-        assert_eq!(run(&[&[Control], &[]]), ChordStep::Chosen(Control));
-        assert_eq!(
-            run(&[&[Control]]),
-            ChordStep::Pending(Chord::Single(Control))
-        );
-        assert_eq!(
-            run(&[&[Control], &[Control, Shift], &[Control], &[]]),
-            ChordStep::Refused
-        );
-        assert_eq!(run(&[&[Control], &[Shift], &[]]), ChordStep::Refused);
-        assert_eq!(run(&[&[]]), ChordStep::Pending(Chord::Free));
-    }
-}
+mod tests;

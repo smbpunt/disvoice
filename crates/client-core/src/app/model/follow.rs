@@ -14,15 +14,20 @@ use crate::state::{ServerState, WindowPlace};
 
 impl AppModel {
     /// Displayed chat: the chosen channel of the displayed server, except behind the
-    /// call view (same rule as the view).
+    /// call view (same rule as the view) or the settings page (I2).
     pub(super) fn chat_shown(&self, states: &dyn ServerStates) -> Option<(ServerId, ChannelId)> {
         let (server, channel) = self.current()?;
         let in_call = states.active_voice().is_some_and(|(at, _)| at == server);
-        if in_call && self.call_shown(states) {
+        if (in_call && self.call_shown(states)) || self.page_over_the_chat() {
             None
         } else {
             Some((server, channel))
         }
+    }
+
+    /// Is a page that hides the chat open (I2)?
+    fn page_over_the_chat(&self) -> bool {
+        self.panel.as_ref().is_some_and(super::Panel::covers_chat)
     }
 
     /// The interface says whether the thread is at the bottom (F35): on arriving there, the
@@ -101,6 +106,7 @@ impl AppModel {
         };
         self.desktop.foreground
             && self.current() == Some((server, channel))
+            && !self.page_over_the_chat()
             && state.has_place(channel)
             && !self.call_shown(states)
             && self.slot(server).is_some_and(Slot::is_online)

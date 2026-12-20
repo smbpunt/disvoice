@@ -94,7 +94,7 @@ fn mentions(model: &AppModel, online: &[Online]) -> (Vec<MentionEntryView>, usiz
     let channels = online
         .iter()
         .flat_map(|(slot, state, _)| {
-            home::places_in_list_order(state, model.interface.reply_notice)
+            home::places_in_list_order(state, model.counting(slot.id))
                 .into_iter()
                 .map(|(channel, activity)| ((*slot, *state, channel), activity))
         })
@@ -131,7 +131,7 @@ fn mention_entry(
         }
         None => WelcomeText::Place(server.clone(), String::new()).text(lang),
     };
-    let notice = last_unread_notice(state, channel, model.interface.reply_notice);
+    let notice = last_unread_notice(state, channel, model.notifications.prefs.replies);
     let photo = notice.and_then(|message| {
         model.photo_key(
             state,

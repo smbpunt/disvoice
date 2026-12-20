@@ -233,6 +233,17 @@ pub(crate) enum DesktopCommand {
     SetAutostart(bool),
 }
 
+/// Effect on the system's notifications (F341, F346, F348).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NotifyCommand {
+    /// Read the authorization again, without asking (F348).
+    Authorize,
+    /// Show this notification, without sound (F345, F347).
+    Show(crate::desktop::SystemNotification),
+    /// Open the system's notification settings (F348).
+    OpenSettings,
+}
+
 /// Effect to execute.
 #[derive(Debug, Clone)]
 pub(crate) enum Command {
@@ -373,4 +384,8 @@ pub(crate) enum Command {
     Photo(crate::files::photos::PhotoChange),
     /// Launch at session start (F355).
     Desktop(DesktopCommand),
+    /// The system's notifications (F341, F348).
+    Notify(NotifyCommand),
+    /// Save the notification settings and levels (F342, F349).
+    SaveNotifications(crate::notify::NotificationPrefs),
 }

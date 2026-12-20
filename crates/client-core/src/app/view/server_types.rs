@@ -3,7 +3,7 @@
 
 use disvoice_protocol::ChannelId;
 
-use super::super::intent::{AdminIntent, Intent};
+use super::super::intent::{AdminIntent, Intent, LevelTarget, NotifyIntent};
 use super::call_types::{CallView, MembersView};
 use super::{ChatView, ParticipantView, ShareItemView};
 use crate::app::model::photos::PhotoKey;
@@ -68,6 +68,9 @@ pub struct ServerView {
     pub status_menu: super::StatusMenuView,
     /// Menu on the server name (F65): its entries when it is open.
     pub menu: Option<Vec<ServerMenuItem>>,
+    /// The "Notifications" menu of the server or one of its places, open
+    /// (F342).
+    pub level_menu: Option<super::LevelMenuView>,
     /// Server invitation link (F104), as soon as its fingerprint is
     /// known.
     pub invite: Option<String>,
@@ -96,6 +99,8 @@ pub enum ServerMenuItem {
     Administration,
     /// Enter the first-start admin token (F42), for a member.
     AdminToken,
+    /// Its "Notifications" menu (F342), for every member.
+    Notifications,
     /// Remove the server from the list (F70), for all roles: the same
     /// confirmation as "Remove this server" of the offline screen.
     Remove,
@@ -114,6 +119,9 @@ impl ServerMenuItem {
             ServerMenuItem::CopyInvite => Intent::InviteCopied,
             ServerMenuItem::Administration => Intent::Admin(AdminIntent::Open),
             ServerMenuItem::AdminToken => Intent::OpenAdminToken,
+            ServerMenuItem::Notifications => {
+                Intent::Notify(NotifyIntent::OpenMenu(LevelTarget::Server))
+            }
             ServerMenuItem::Remove => Intent::RemoveServer(server),
         }
     }
@@ -207,6 +215,10 @@ pub struct ChannelItem {
     /// Action of a click on the channel: display a text channel, join
     /// a voice channel.
     pub action: Intent,
+    /// Set to "Nothing" (F343): a crossed bell, no unread pill.
+    pub muted: bool,
+    /// Right click: its "Notifications" menu (F342).
+    pub level_menu: Intent,
 }
 
 #[cfg(test)]

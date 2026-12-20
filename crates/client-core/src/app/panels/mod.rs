@@ -48,6 +48,16 @@ pub(crate) enum Panel {
 }
 
 impl Panel {
+    /// Does the panel hide the chat? Only the settings page, which takes
+    /// the whole window; the cards and boxes leave it in sight behind
+    /// their scrim (I2).
+    pub(crate) fn covers_chat(&self) -> bool {
+        match self {
+            Self::Settings(_) => true,
+            Self::Admin(_) | Self::Token(_) | Self::MemberCard(_) | Self::Group(_) => false,
+        }
+    }
+
     /// Settings page, if it is the one that is open.
     pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsPanel> {
         match self {
@@ -100,8 +110,8 @@ impl Panel {
 }
 
 /// Entries of the menu on the server name (F65): administration for an
-/// admin, admin token input for a member, then "Remove this
-/// server" for everyone.
+/// admin, admin token input for a member, then "Notifications" (F342)
+/// and "Remove this server" for everyone.
 pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
     let copy = invite.then_some(ServerMenuItem::CopyInvite);
     let by_role = match role {
@@ -109,7 +119,11 @@ pub(crate) fn server_menu(role: Role, invite: bool) -> Vec<ServerMenuItem> {
         Role::Member => ServerMenuItem::AdminToken,
     };
     copy.into_iter()
-        .chain([by_role, ServerMenuItem::Remove])
+        .chain([
+            by_role,
+            ServerMenuItem::Notifications,
+            ServerMenuItem::Remove,
+        ])
         .collect()
 }
 
@@ -136,12 +150,21 @@ mod tests {
     /// is there for everyone (R4).
     #[test]
     fn server_menu_follows_the_role() {
-        use ServerMenuItem::{AdminToken, Administration, CopyInvite, Remove};
-        assert_eq!(server_menu(Role::Admin, false), [Administration, Remove]);
-        assert_eq!(server_menu(Role::Member, false), [AdminToken, Remove]);
+        use ServerMenuItem::{AdminToken, Administration, CopyInvite, Notifications, Remove};
+        assert_eq!(
+            server_menu(Role::Admin, false),
+            [Administration, Notifications, Remove]
+        );
+        assert_eq!(
+            server_menu(Role::Member, false),
+            [AdminToken, Notifications, Remove]
+        );
         // F104: every member copies the link, as soon as the fingerprint is known.
         for (role, own) in [(Role::Admin, Administration), (Role::Member, AdminToken)] {
-            assert_eq!(server_menu(role, true), [CopyInvite, own, Remove]);
+            assert_eq!(
+                server_menu(role, true),
+                [CopyInvite, own, Notifications, Remove]
+            );
         }
     }
 
@@ -154,6 +177,7 @@ mod tests {
         let intents = [
             Intent::Cues(crate::app::intent::CueIntent::ToggleAll),
             Intent::EditShortcut(crate::input::ShortcutLine::PushToTalk),
+            Intent::Notify(crate::app::intent::NotifyIntent::TogglePreview),
             Intent::SetTheme(crate::app::ThemeChoice::Light),
             Intent::ExportIdentity,
             Intent::ExportLogs(PathBuf::from("/tmp")),
@@ -162,10 +186,13 @@ mod tests {
             let panel = Panel::Settings(Box::new(settings.clone()));
             intents.clone().map(|intent| panel.accepts(&intent))
         };
-        assert_eq!(accepted(&settings), [true, false, false, false, false]);
+        assert_eq!(
+            accepted(&settings),
+            [true, false, false, false, false, false]
+        );
         for (index, tab) in SettingsTab::ALL.into_iter().enumerate() {
             settings.show(tab, &mut revisions);
-            let expected: [bool; 5] = std::array::from_fn(|other| other == index);
+            let expected: [bool; 6] = std::array::from_fn(|other| other == index);
             assert_eq!(accepted(&settings), expected, "{tab:?}");
         }
         let logs = Intent::FilterLogs(LogLevelFilter::Warn);

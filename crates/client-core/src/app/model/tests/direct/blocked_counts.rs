@@ -45,13 +45,19 @@ fn mention_cue(commands: &[Command]) -> bool {
     cues(commands).contains(&CueKind::Mention)
 }
 
+/// The "Direct message" sound: that of any warning message of a
+/// conversation (F360).
+fn direct_cue(commands: &[Command]) -> bool {
+    cues(commands).contains(&CueKind::DirectMessage)
+}
+
 /// F337: bob's message naming me in the group: the home stays calm, the
 /// card, the app badge and the sound stay silent.
 #[test]
 fn a_blocked_members_message_counts_nowhere() {
     let mut harness = bob_blocked_in_group();
     let commands = harness.message(SERVER, naming_me(90, GROUP, (BOB, "bob")));
-    assert!(!mention_cue(&commands), "no sound");
+    assert!(cues(&commands).is_empty(), "no sound");
     assert!(matches!(home(&harness).page, HomePage::Calm(_)));
     let shown = harness.model.desktop_shown(&harness.states);
     assert_eq!(shown.badge, Badge::Nothing);
@@ -65,7 +71,7 @@ fn a_blocked_members_message_counts_nowhere() {
 fn another_members_message_counts_but_not_bobs_excerpt() {
     let mut harness = bob_blocked_in_group();
     let commands = harness.message(SERVER, naming_me(90, GROUP, (CARL, "carl")));
-    assert!(mention_cue(&commands));
+    assert!(direct_cue(&commands));
     harness.message(SERVER, naming_me(91, GROUP, (BOB, "bob")));
     let page = busy(&harness);
     assert_eq!(page.cards[0].mentions.as_deref(), Some("1"));

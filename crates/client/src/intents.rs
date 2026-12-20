@@ -1,7 +1,7 @@
 //! Sending the user's actions to the application engine.
 
 use disvoice_client_core::app::{CardAnchor, CardTarget, Intent, MemberCardIntent};
-use gpui::{App, ClickEvent, Pixels, Point, Window};
+use gpui::{App, ClickEvent, MouseDownEvent, Pixels, Point, Window};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Sender of actions; never blocks.
@@ -35,6 +35,19 @@ impl Intents {
         &self,
         intent: Intent,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let intents = self.clone();
+        move |_, _, cx| {
+            cx.stop_propagation();
+            intents.send(intent.clone());
+        }
+    }
+
+    /// Right click handler that forwards `intent`, the click going no
+    /// further (F342).
+    pub(crate) fn on_right_click(
+        &self,
+        intent: Intent,
+    ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
         let intents = self.clone();
         move |_, _, cx| {
             cx.stop_propagation();

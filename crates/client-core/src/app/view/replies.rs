@@ -4,11 +4,10 @@
 
 use disvoice_protocol::{ChatMessage, Reply};
 
-use super::super::intent::{Intent, ReplyIntent};
-use super::super::interface_prefs::ReplyNotice;
+use super::super::intent::Intent;
 use super::super::model::AppModel;
 use super::excerpt::{ExcerptPart, or_file, parts};
-use crate::i18n::{CommonLabel, ReplyLabel, ReplyText};
+use crate::i18n::{CommonLabel, ReplyText};
 use crate::state::ServerState;
 
 /// Quoted message line, above a reply (F212, F213).
@@ -36,17 +35,6 @@ pub struct ReplyBandView {
     /// "Cancel": cancel button, which sends
     /// `Intent::Reply(ReplyIntent::Cancel)` (Esc too).
     pub cancel_label: String,
-}
-
-/// "Notify me when someone replies to my messages" checkbox (F216).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReplyNoticeView {
-    /// Checkbox label.
-    pub label: String,
-    /// Ticked.
-    pub on: bool,
-    /// Click action.
-    pub intent: Intent,
 }
 
 /// Line of the message quoted by this message, if it is a reply. The excerpt
@@ -97,13 +85,4 @@ pub(super) fn band(model: &AppModel, state: &ServerState) -> Option<ReplyBandVie
         label: ReplyText::ReplyingTo(author).text(lang),
         cancel_label: CommonLabel::Cancel.text(lang).to_owned(),
     })
-}
-
-/// Checkbox of the "Appearance" tab.
-pub(super) fn notice(model: &AppModel) -> ReplyNoticeView {
-    ReplyNoticeView {
-        label: ReplyLabel::Notice.text(model.lang()).to_owned(),
-        on: model.interface.reply_notice == ReplyNotice::On,
-        intent: Intent::Reply(ReplyIntent::ToggleNotice),
-    }
 }

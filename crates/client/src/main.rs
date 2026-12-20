@@ -150,7 +150,7 @@ impl Launch {
         // System appearance (F162), read before the engine: its first
         // view already has the right theme, without a flash of the default dark theme.
         let system = appearance(cx.window_appearance());
-        let (desktop, icon) = desktop::open(self.autostart, cx);
+        let (desktop, events) = desktop::open(self.autostart, cx);
         let (runtime, handle) = match start_engine(self.data_dir, system, desktop) {
             Ok(started) => started,
             Err(error) => {
@@ -167,7 +167,7 @@ impl Launch {
             _logs: self.log_guard,
         });
         let intents = handle.sender();
-        desktop::follow(icon, &handle, cx);
+        desktop::follow(events, &handle, cx);
         open_window(cx, handle, self.log_file, self.started);
         desktop::follow_links(cx, self.received, intents);
     }

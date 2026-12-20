@@ -1,6 +1,5 @@
-//! "Appearance" tab (F161, F186, F216): "Theme" and "Language",
-//! each with its choices, in the displayed language, then the "Notify
-//! me when someone replies to my messages" checkbox, the download
+//! "Appearance" tab (F161, F186): "Theme" and "Language",
+//! each with its choices, in the displayed language, then the download
 //! folder (F243), "Play GIFs automatically" (F273), "Hide profile
 //! pictures" (F301), and the window settings (F350, F355).
 
@@ -33,9 +32,6 @@ pub struct AppearanceView {
     pub language_title: String,
     /// "System", "Français", "English".
     pub languages: Vec<AppearanceOption>,
-    /// "Notify me when someone replies to my messages" (F216), for lack
-    /// of a notifications tab.
-    pub reply_notice: super::ReplyNoticeView,
     /// Download folder (F243).
     pub downloads: DownloadFolderView,
     /// "Play GIFs automatically" (F273).
@@ -96,7 +92,6 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
                 intent: Intent::SetLanguage(language),
             })
             .collect(),
-        reply_notice: super::replies::notice(model),
         downloads: download_folder(model),
         gif_autoplay: CheckboxView {
             label: PictureLabel::Autoplay.text(lang).to_owned(),

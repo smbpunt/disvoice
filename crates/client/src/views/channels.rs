@@ -4,8 +4,9 @@
 //! voice channels and their count, who is speaking (F12, F25), their
 //! microphone/headset state and the mute by an admin as icons (F109, F140), unread
 //! per channel (F35) and mentions apart (F115), screen shares in progress
-//! (F120, F124), my direct messages under them (F323), and at the bottom
-//! the user panel.
+//! (F120, F124), my direct messages under them (F323), the « Notifications »
+//! menu of the server or of a place right clicked and the crossed bell of
+//! a place set to « Rien » (F342, F343), and at the bottom the user panel.
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
@@ -14,8 +15,8 @@ use disvoice_client_core::app::{
 use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    ClipboardItem, Div, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    ClipboardItem, Div, Hsla, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::controls::{chip, danger_chip};
@@ -23,7 +24,7 @@ use super::widgets::{
     caption, floating_menu, link, mention_pill, monogram_tile, panel, raised, section_label,
     unread_pill,
 };
-use super::{Ctx, participants, top_bar, user_panel};
+use super::{Ctx, notifications, participants, top_bar, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -60,6 +61,12 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .menu
                 .as_deref()
                 .map(|items| floating_menu(server_menu(items, server, ctx))),
+        )
+        .children(
+            server
+                .level_menu
+                .as_ref()
+                .map(|menu| floating_menu(notifications::level_menu(menu, ctx))),
         )
 }
 
@@ -140,6 +147,7 @@ fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div 
                 ServerMenuItem::CopyInvite => server.invite.clone(),
                 ServerMenuItem::Administration
                 | ServerMenuItem::AdminToken
+                | ServerMenuItem::Notifications
                 | ServerMenuItem::Remove => None,
             };
             let intent = item.intent(server.id);
@@ -260,10 +268,11 @@ fn channel_color(channel: &ChannelItem, t: &Theme) -> Hsla {
     }
 }
 
-/// Channel row: icon, name, mention and unread badges,
-/// participant count and link to the chat of a voice channel (F180).
-/// The voice channel one is in is highlighted on the soft background of
-/// the accent.
+/// Channel row: icon, name, crossed bell, mention and unread badges,
+/// participant count and link to the chat of a voice channel (F180,
+/// F343); a right click opens its « Notifications » menu (F342). The
+/// voice channel one is in is highlighted on the soft background of the
+/// accent.
 fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
@@ -298,6 +307,9 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
                 .truncate()
                 .child(SharedString::from(channel.name.clone())),
         )
+        .when(channel.muted, |row| {
+            row.child(notifications::muted_mark(ctx))
+        })
         .children(
             channel
                 .mentions
@@ -308,6 +320,10 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
         .children(channel.count.clone().map(|count| caption(count, t)))
         .children(chat)
         .on_click(ctx.intents.on_click(channel.action.clone()))
+        .on_mouse_down(
+            MouseButton::Right,
+            ctx.intents.on_right_click(channel.level_menu.clone()),
+        )
 }
 
 /// Sign of the channel ("#" or note), discreet, in accent ink in the

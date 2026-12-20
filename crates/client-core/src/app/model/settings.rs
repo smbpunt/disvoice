@@ -71,6 +71,10 @@ impl AppModel {
         if tab == SettingsTab::Appearance && left != tab {
             return self.read_autostart();
         }
+        // The tab shows the authorization as the system says it now (F348).
+        if tab == SettingsTab::Notifications && left != tab {
+            return self.notifications_tab_opened();
+        }
         Vec::new()
     }
 

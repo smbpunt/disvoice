@@ -237,11 +237,14 @@ fn mention_badge_is_distinct_from_the_unread_counter() {
 }
 
 /// F115: a short sound for a message that mentions me, `@all` included,
-/// never for one's own; subject to "Interface sounds".
+/// never for one's own; subject to "Interface sounds". The room displayed
+/// in front stays silent (F344).
 #[test]
 fn the_mention_cue_follows_the_interface_sounds_setting() {
     let mut harness = harness(Role::Admin);
-    let to_me = harness.message(SERVER, mentioning(40, ANNONCES, "@alice", users(&[ME])));
+    let in_view = harness.message(SERVER, mentioning(39, ANNONCES, "@alice", users(&[ME])));
+    assert!(cues(&in_view).is_empty());
+    let to_me = harness.message(SERVER, mentioning(40, DISCUSSION, "@alice", users(&[ME])));
     assert_eq!(cues(&to_me), [CueKind::Mention]);
     let everyone = harness.message(
         SERVER,
@@ -257,7 +260,7 @@ fn the_mention_cue_follows_the_interface_sounds_setting() {
     harness.intent(Intent::OpenSettings);
     harness.intent(Intent::Cues(crate::app::intent::CueIntent::ToggleAll));
     harness.intent(Intent::Cancel);
-    let muted = harness.message(SERVER, mentioning(44, ANNONCES, "@alice", users(&[ME])));
+    let muted = harness.message(SERVER, mentioning(44, DISCUSSION, "@alice", users(&[ME])));
     assert!(cues(&muted).is_empty());
 }
 

@@ -35,6 +35,7 @@ mod message_menu;
 mod moderation;
 mod navigation;
 mod nickname;
+pub(crate) mod notifications;
 pub(crate) mod photo_wants;
 pub(crate) mod photos;
 pub(crate) mod pins;
@@ -71,7 +72,7 @@ use super::composer::Composer;
 use super::field_text::Revisions;
 use super::focus::FocusMove;
 use super::form::AddServerForm;
-use super::intent::Intent;
+use super::intent::{Intent, NotifyIntent};
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
@@ -82,6 +83,7 @@ use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
 use crate::i18n::{Lang, Translated};
 use crate::server_list::ServerList;
 use crate::servers::{ServerId, VoiceStatus};
+pub(crate) use alerts::{Addressing, MessagePlace, message_cue};
 pub(crate) use bodies::Place;
 #[cfg(test)]
 pub(crate) use bodies::analyse;
@@ -194,6 +196,8 @@ pub(crate) struct AppModel {
     pub(crate) desktop: desktop::DesktopState,
     /// Pages of my conversations and excerpts of their rows (F323).
     pub(crate) direct: direct::DirectMemory,
+    /// Notification settings, levels and authorization (F341 to F349).
+    pub(crate) notifications: notifications::NotificationsState,
 }
 
 impl AppModel {
@@ -247,6 +251,7 @@ impl AppModel {
             profile: profile::ProfileWork::default(),
             desktop: desktop::DesktopState::default(),
             direct: direct::DirectMemory::default(),
+            notifications: notifications::NotificationsState::default(),
         }
     }
 
@@ -291,16 +296,22 @@ impl AppModel {
         commands
     }
 
-    /// Any other action closes the server menu (F65) and the library's;
+    /// Any other action closes the server menu (F65), the
+    /// "Notifications" menu (F342; a level chosen in it closes it
+    /// itself, once it has read its server) and the library's;
     /// the share window that moves, what the system says and the reports
     /// of what the screen drew are not one.
     fn close_menus_for(&mut self, intent: &Intent) {
         let keeps = matches!(
             intent,
-            Intent::ToggleServerMenu | Intent::PlaceViewerWindow(_) | Intent::SystemAppearance(_)
+            Intent::ToggleServerMenu
+                | Intent::PlaceViewerWindow(_)
+                | Intent::SystemAppearance(_)
+                | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::SetLevel(..))
         );
         if !keeps && !intent.reports_drawing() {
             self.server_menu = None;
+            self.notifications.menu = None;
             self.shelf.close_menu_unless(intent);
         }
     }

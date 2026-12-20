@@ -10,6 +10,9 @@ pub enum SettingsTab {
     Audio,
     /// Push-to-talk and microphone and headset shortcuts (F142).
     Shortcuts,
+    /// The system's notifications, the default level and the boxes of
+    /// F341, F345, F216 (F349).
+    Notifications,
     /// Theme and language (F161, F186).
     Appearance,
     /// My profile on a connected server, my status, the automatic absence
@@ -21,11 +24,12 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    /// All the tabs, in display order: "Appearance" between
-    /// "Shortcuts" and "Profile", "About" last (F61).
-    pub const ALL: [SettingsTab; 5] = [
+    /// All the tabs, in display order: "Notifications" between
+    /// "Shortcuts" and "Appearance", "About" last (F61).
+    pub const ALL: [SettingsTab; 6] = [
         SettingsTab::Audio,
         SettingsTab::Shortcuts,
+        SettingsTab::Notifications,
         SettingsTab::Appearance,
         SettingsTab::Profile,
         SettingsTab::About,

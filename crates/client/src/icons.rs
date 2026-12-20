@@ -47,6 +47,8 @@ pub(crate) const REVEAL: &str = "icons/arrow-up-right.svg";
 pub(crate) const PIN: &str = "icons/pin.svg";
 /// Magnifier of the search bar, in the top row (F220).
 pub(crate) const SEARCH: &str = "icons/search.svg";
+/// Crossed bell of a place set to « Rien » (F343).
+pub(crate) const BELL_OFF: &str = "icons/bell-off.svg";
 /// Window buttons drawn by the client on Windows (F228): minimise,
 /// maximise, restore, close.
 pub(crate) const WINDOW_MINIMIZE: &str = "icons/minus.svg";
@@ -83,7 +85,8 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 39] = [
+const EMBEDDED: [(&str, &[u8]); 40] = [
+    (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
     (PLUS, include_bytes!("../assets/icons/plus.svg")),
@@ -267,7 +270,7 @@ mod tests {
             .chain(FormatButton::ALL.map(format))
             .chain([REPLY, PENCIL, PIN_OFF, TRASH])
             .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
-            .chain([PLUS, REVEAL])
+            .chain([PLUS, REVEAL, BELL_OFF])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);

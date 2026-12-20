@@ -36,6 +36,7 @@ pub(crate) mod message;
 pub(crate) mod message_actions;
 pub(crate) mod modals;
 pub(crate) mod moderation;
+mod notifications;
 pub(crate) mod participants;
 pub(crate) mod pins;
 pub(crate) mod profile;

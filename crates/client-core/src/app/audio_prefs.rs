@@ -109,7 +109,7 @@ pub(crate) struct AudioPrefs {
 /// the window place, zero or negative size, missing field; for
 /// the advanced settings, anything other than `collapsed` or `expanded`; for
 /// the interface settings, an unknown choice) gives the default value.
-pub(super) fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(crate) fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: serde::de::DeserializeOwned + Default,

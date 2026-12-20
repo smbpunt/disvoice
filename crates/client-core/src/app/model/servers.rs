@@ -332,6 +332,8 @@ impl AppModel {
         if self.shelf.library.forget(&slot.saved.address) {
             commands.push(self.save_library());
         }
+        // Its notification levels are forgotten with it (F342).
+        commands.extend(self.forget_levels(&slot.saved.address.to_string()));
         commands
     }
 

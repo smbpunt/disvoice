@@ -7,13 +7,15 @@
 
 use disvoice_protocol::{ChannelId, ConversationKind, Participant, Status, UserId};
 
-use super::super::intent::{CardTarget, DirectIntent, Intent};
+use super::super::home;
+use super::super::intent::{CardTarget, DirectIntent, Intent, LevelTarget, NotifyIntent};
 use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
 use super::excerpt::{ExcerptLook, ExcerptPart, first_file, or_file, parts, shown_of};
 use super::{ActionView, MemberView, MembersView, badge, call, groups};
 use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
+use crate::notify;
 use crate::state::conversations::ListedConversation;
 use crate::state::{Entry, ServerState};
 
@@ -59,6 +61,10 @@ pub struct DirectRowView {
     pub action: Intent,
     /// « Masquer » and what it sends (F325).
     pub hide: (String, Intent),
+    /// Set to "Nothing" (F343): a crossed bell, no unread pill.
+    pub muted: bool,
+    /// Right click: its "Notifications" menu (F342).
+    pub level_menu: Intent,
 }
 
 /// In place of the composer of a direct message (F332, F336).
@@ -179,13 +185,15 @@ fn row(
         second,
         name,
         excerpt: excerpt(model, state, conversation),
-        unread: badge(state.unread(id)),
+        unread: badge(home::conversation_activity(state, id, model.counting(slot.id)).unread),
         selected: slot.channel == Some(id),
         action: Intent::SelectChannel(id),
         hide: (
             DirectLabel::Hide.text(model.lang()).to_owned(),
             Intent::Direct(DirectIntent::Hide(id)),
         ),
+        muted: !notify::counts(model.place_level(slot.id, state, id)),
+        level_menu: Intent::Notify(NotifyIntent::OpenMenu(LevelTarget::Place(id))),
     }
 }
 

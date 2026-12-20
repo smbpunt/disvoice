@@ -24,6 +24,7 @@ pub mod autostart;
 pub mod badge;
 pub mod idle;
 pub mod input;
+pub mod notify;
 #[cfg(feature = "share")]
 pub mod share;
 pub mod tray;

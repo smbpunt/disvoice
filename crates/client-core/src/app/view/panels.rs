@@ -49,6 +49,9 @@ fn settings_view(
         SettingsPage::Shortcuts(shortcuts) => {
             SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
         }
+        SettingsPage::Notifications => {
+            SettingsView::Notifications(Box::new(super::notifications::view(model)))
+        }
         SettingsPage::Appearance => SettingsView::Appearance(Box::new(appearance::view(model))),
         SettingsPage::Profile(page) => {
             SettingsView::Profile(Box::new(profile::view(model, page, states)))

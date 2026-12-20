@@ -1,4 +1,5 @@
-//! Actions on replies (F211, F216). A click on the quoted message is
+//! Actions on replies (F211); the box of F216 is in the
+//! "Notifications" tab. A click on the quoted message is
 //! an ordinary jump (`Intent::JumpToMessage`, F214); Escape cancels the
 //! strip like its button (`Intent::Cancel`).
 
@@ -12,7 +13,4 @@ pub enum ReplyIntent {
     Start(MessageId),
     /// Cancel button of the strip (F211).
     Cancel,
-    /// "Notify me when my messages are replied to" box of the
-    /// "Appearance" tab (F216).
-    ToggleNotice,
 }

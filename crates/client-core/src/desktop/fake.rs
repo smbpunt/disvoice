@@ -4,7 +4,10 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use super::{AppBadge, Autostart, AutostartError, Badge, TrayIcon, TrayLook, TrayMenu};
+use super::{
+    AppBadge, Autostart, AutostartError, Badge, Notifier, SystemNotification, TrayIcon, TrayLook,
+    TrayMenu,
+};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
@@ -76,6 +79,46 @@ impl FakeBadge {
 impl AppBadge for FakeBadge {
     fn show(&mut self, badge: Badge) {
         *lock(&self.shown) = Some(badge);
+    }
+}
+
+/// Test notifier: keeps every notification shown and every request; the
+/// test answers the authorization itself, as the system would.
+#[derive(Clone, Default)]
+pub(crate) struct FakeNotifier {
+    shown: Arc<Mutex<Vec<SystemNotification>>>,
+    asked: Arc<Mutex<Vec<bool>>>,
+    settings_opened: Arc<Mutex<usize>>,
+}
+
+impl FakeNotifier {
+    /// Notifications shown so far.
+    pub(crate) fn shown(&self) -> Vec<SystemNotification> {
+        lock(&self.shown).clone()
+    }
+
+    /// Each reading of the authorization, `true` when it asked first.
+    pub(crate) fn asked(&self) -> Vec<bool> {
+        lock(&self.asked).clone()
+    }
+
+    /// Times the system's settings were opened.
+    pub(crate) fn settings_opened(&self) -> usize {
+        *lock(&self.settings_opened)
+    }
+}
+
+impl Notifier for FakeNotifier {
+    fn authorize(&mut self, ask: bool) {
+        lock(&self.asked).push(ask);
+    }
+
+    fn show(&mut self, notification: &SystemNotification) {
+        lock(&self.shown).push(notification.clone());
+    }
+
+    fn open_settings(&mut self) {
+        *lock(&self.settings_opened) += 1;
     }
 }
 

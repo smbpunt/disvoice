@@ -320,11 +320,14 @@ impl AppModel {
         }
         self.group_closed(server, channel);
         self.ensure_channel(server, states);
+        let mut commands: Vec<Command> = self
+            .drop_conversation_level(server, channel)
+            .into_iter()
+            .collect();
         if self.selected() == Some(server) {
-            self.refresh_current(states)
-        } else {
-            Vec::new()
+            commands.extend(self.refresh_current(states));
         }
+        commands
     }
 
     /// Excerpts of the last messages of the displayed server's rows,

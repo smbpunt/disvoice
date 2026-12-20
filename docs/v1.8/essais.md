@@ -60,6 +60,10 @@ Essais déjà connus, qu'aucun agent ne peut faire :
 - [ ] **T129.3** — Onglet Profil : case « Refuser les messages privés », phrase sur le chiffrement, liste « Membres bloqués » avec avatars et « Débloquer », « Aucun membre bloqué. ».
 - [ ] **T129.4** — Choix des membres : lignes grisées avec leur raison.
 - [ ] **T129.5** — Désactivation à chaud par la configuration, messages privés puis groupes seuls : section, « + » et conversation affichée partent ; réactivation : la liste revient.
+- [ ] **T130.1** — macOS, client en paquet : la demande d'autorisation n'apparaît qu'une fois, au premier lancement ; refusée : « Ouvrir les réglages du système » ouvre le bon volet, et l'état se relit au retour ; une notification muette arrive fenêtre cachée ; un clic ramène la fenêtre et ouvre le lieu, réglages ouverts compris.
+- [ ] **T130.2** — Windows, toast : muet, au nom « Disvoice » ; un clic, depuis la bannière et depuis le centre de notifications, rouvre la fenêtre cachée et ouvre le lieu ; notifications coupées dans les réglages de Windows : « bloquées » ; centre vide après « Quitter ».
+- [ ] **T130.3** — Windows, repli : passer `DELIVERY` à `Balloon`, la bulle est muette et son clic ouvre le lieu (choix à valider par Bastien).
+- [ ] **T130.4** — Cloche barrée sur un lieu réglé sur « Rien », menu au clic droit d'un canal et d'une conversation, entrée du menu du serveur, onglet « Notifications », sons « Message » et « Message privé ».
 
 ## Choix à valider (V1.8)
 

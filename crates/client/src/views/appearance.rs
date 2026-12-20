@@ -1,6 +1,5 @@
 //! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
-//! each as a row of exclusive choices, then the "Me prévenir
-//! quand on répond à mes messages" checkbox (F216), then the download
+//! each as a row of exclusive choices, then the download
 //! folder with a folder picker (F243), then the "Animer les GIF
 //! automatiquement" checkbox (F273), then the window settings (F350,
 //! F355), greyed with a note where the system does not offer them. The
@@ -30,13 +29,6 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             &view.language_title,
             "language",
             &view.languages,
-            ctx,
-        ))
-        .child(toggle(
-            "reply-notice",
-            &view.reply_notice.label,
-            view.reply_notice.on,
-            view.reply_notice.intent.clone(),
             ctx,
         ))
         .child(download_folder(&view.downloads, ctx))

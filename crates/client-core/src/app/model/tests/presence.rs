@@ -116,7 +116,8 @@ fn banners_stay_and_sounds_go_in_do_not_disturb() {
 fn the_mention_cue_is_silent_in_do_not_disturb() {
     let mut harness = connected();
     let mentioning = |id| {
-        let mut message = super::message(id, super::ANNONCES, BOB);
+        // Another room than the displayed one: the one in view is silent (F344).
+        let mut message = super::message(id, super::DISCUSSION, BOB);
         message.mentions = MentionSet::Everyone;
         ServerMessage::MessageCreated { message }
     };

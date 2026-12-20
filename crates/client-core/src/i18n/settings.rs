@@ -134,6 +134,8 @@ pub enum SavedFile {
     Interface,
     /// Rangement de « Vos serveurs » (F179).
     Library,
+    /// Notification settings and levels (F342, F349).
+    Notifications,
 }
 
 /// Phrase de la page de réglages, avec ses paramètres.

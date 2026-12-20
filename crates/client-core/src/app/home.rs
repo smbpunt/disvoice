@@ -11,7 +11,7 @@ pub(crate) mod visit;
 
 use disvoice_protocol::ChannelId;
 
-use super::interface_prefs::ReplyNotice;
+use crate::notify::{self, Levels, PlaceKind, ReplyNotice};
 use crate::state::ServerState;
 
 /// Maximum number of "Most active servers" cards (F153).
@@ -132,17 +132,38 @@ pub(crate) fn best_channel<T>(channels: Vec<(T, Activity)>) -> Option<T> {
         .map(|(channel, _)| channel)
 }
 
+/// How the unreads of one server count: the replies to my messages
+/// (F216), and the level of each place (F343).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Counting<'a> {
+    /// "Notify me when someone replies to my messages".
+    pub(crate) replies: ReplyNotice,
+    /// The levels of the server's places.
+    pub(crate) levels: Levels<'a>,
+}
+
+impl Counting<'_> {
+    /// Does a place of this kind count (F343)?
+    pub(crate) fn counts(self, place: ChannelId, kind: PlaceKind) -> bool {
+        notify::counts(self.levels.place(place, kind))
+    }
+}
+
 /// Unreads of a channel; replies to my messages count with the
 /// personal mentions if they notify me (F215, F216). Like the
-/// server, the client never counts a message in both.
+/// server, the client never counts a message in both. A channel set to
+/// "Nothing" counts nothing (F343).
 pub(crate) fn channel_activity(
     state: &ServerState,
     channel: ChannelId,
-    replies: ReplyNotice,
+    counting: Counting<'_>,
 ) -> Activity {
+    if !counting.counts(channel, PlaceKind::Channel) {
+        return Activity::default();
+    }
     Activity {
         personal: state.unread_personal_mentions(channel)
-            + replies.counted(state.unread_replies(channel)),
+            + counting.replies.counted(state.unread_replies(channel)),
         everyone: state.unread_everyone_mentions(channel),
         unread: state.unread(channel),
         direct: 0,
@@ -150,8 +171,16 @@ pub(crate) fn channel_activity(
     }
 }
 
-/// Unreads of a direct message: each one is personal (F324).
-pub(crate) fn conversation_activity(state: &ServerState, conversation: ChannelId) -> Activity {
+/// Unreads of a direct message: each one is personal (F324); nothing for
+/// one set to "Nothing" (F343).
+pub(crate) fn conversation_activity(
+    state: &ServerState,
+    conversation: ChannelId,
+    counting: Counting<'_>,
+) -> Activity {
+    if !counting.counts(conversation, PlaceKind::Conversation) {
+        return Activity::default();
+    }
     let unread = state.unread(conversation);
     Activity {
         personal: unread,
@@ -168,12 +197,12 @@ pub(crate) fn conversation_activity(state: &ServerState, conversation: ChannelId
 /// (`ServerSnapshot` and `layout_changed`, docs/PROTOCOL.md).
 pub(crate) fn channels_in_list_order(
     state: &ServerState,
-    replies: ReplyNotice,
+    counting: Counting<'_>,
 ) -> Vec<(ChannelId, Activity)> {
     state
         .channels()
         .iter()
-        .map(|channel| (channel.id, channel_activity(state, channel.id, replies)))
+        .map(|channel| (channel.id, channel_activity(state, channel.id, counting)))
         .collect()
 }
 
@@ -182,20 +211,20 @@ pub(crate) fn channels_in_list_order(
 /// unreads.
 pub(crate) fn places_in_list_order(
     state: &ServerState,
-    replies: ReplyNotice,
+    counting: Counting<'_>,
 ) -> Vec<(ChannelId, Activity)> {
-    let mut places = channels_in_list_order(state, replies);
+    let mut places = channels_in_list_order(state, counting);
     places.extend(state.conversations().list().iter().map(|conversation| {
         let id = conversation.id();
-        (id, conversation_activity(state, id))
+        (id, conversation_activity(state, id, counting))
     }));
     places
 }
 
 /// Unreads of a server: the sum of those of its channels and of its
 /// direct messages (F324).
-pub(crate) fn server_activity(state: &ServerState, replies: ReplyNotice) -> Activity {
-    places_in_list_order(state, replies)
+pub(crate) fn server_activity(state: &ServerState, counting: Counting<'_>) -> Activity {
+    places_in_list_order(state, counting)
         .into_iter()
         .fold(Activity::default(), |total, (_, activity)| {
             total.plus(activity)

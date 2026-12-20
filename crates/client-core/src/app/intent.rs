@@ -12,6 +12,7 @@ mod gifs;
 mod library;
 mod member_card;
 mod message_menu;
+mod notify;
 mod pins;
 mod profile;
 mod react;
@@ -40,6 +41,7 @@ pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
 pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
+pub use notify::{LevelTarget, NotifyIntent};
 pub use pins::PinIntent;
 pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
@@ -349,6 +351,9 @@ pub enum Intent {
     /// The main window and the settings that touch the system (F324,
     /// F350, F355).
     Desktop(DesktopIntent),
+    /// The notifications: their settings, levels and what the system
+    /// says of them (F341 to F349).
+    Notify(NotifyIntent),
     /// Quits the client for real, whatever the close button does: the
     /// voice is left and every server disconnected first (F356).
     Quit,

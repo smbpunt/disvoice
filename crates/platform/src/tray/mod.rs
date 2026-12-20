@@ -48,6 +48,15 @@ impl TrayLink {
             shared.close();
         }
     }
+
+    /// Notifications as balloons of this icon (fallback of the toasts).
+    #[cfg(windows)]
+    pub(crate) fn balloons(
+        &self,
+        events: disvoice_client_core::desktop::NotifierEvents,
+    ) -> windows::Balloons {
+        windows::Balloons::new(self.shared.clone(), events)
+    }
 }
 
 /// The icon of this system and the interface's link to it; its events go

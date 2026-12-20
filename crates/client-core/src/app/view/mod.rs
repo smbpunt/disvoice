@@ -30,6 +30,8 @@ mod modal;
 mod modal_types;
 mod moderation;
 mod navigation;
+pub(crate) mod notification;
+mod notifications;
 mod panel_types;
 mod panels;
 mod pins;
@@ -82,6 +84,7 @@ pub use modal_types::{
 };
 pub use moderation::{ModerationAction, ModerationView};
 pub use navigation::{CallBarView, NavTab, TitleBarView};
+pub use notifications::{LevelMenuView, LevelOption, NotificationsView};
 pub use panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
     ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
@@ -93,7 +96,7 @@ pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
 };
-pub use replies::{QuoteView, ReplyBandView, ReplyNoticeView};
+pub use replies::{QuoteView, ReplyBandView};
 pub use rich::{Emphasis, Look, NumberedLine, RichBlock, RichLine, RichText, Run};
 /// Search (F220 to F224).
 pub use search::{

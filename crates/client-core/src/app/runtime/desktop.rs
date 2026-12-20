@@ -12,9 +12,10 @@ use tokio::task::JoinHandle;
 use super::Engine;
 use super::visit::now;
 use crate::app::command::DesktopCommand;
+use crate::app::command::NotifyCommand;
 use crate::app::model::autostart::AutostartOutcome;
 use crate::app::model::desktop::DesktopShown;
-use crate::desktop::{AppBadge, Autostart, AutostartError, LaunchOrigin, TrayIcon};
+use crate::desktop::{AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, TrayIcon};
 
 /// The system's desktop integration given at launch.
 pub struct DesktopBackend {
@@ -26,6 +27,9 @@ pub struct DesktopBackend {
     pub autostart: Arc<dyn Autostart>,
     /// How this run was started (F355).
     pub launch: LaunchOrigin,
+    /// The system's notifications (F341); asked for its authorization
+    /// when the engine starts (F348).
+    pub notifier: Box<dyn Notifier>,
 }
 
 /// What the system offers, for the model at launch.
@@ -49,7 +53,12 @@ pub(super) struct DesktopDriver {
 
 impl DesktopDriver {
     /// Without a backend, nothing is shown and nothing is available.
-    pub(super) fn new(backend: Option<DesktopBackend>) -> (Self, Offered) {
+    pub(super) fn new(mut backend: Option<DesktopBackend>) -> (Self, Offered) {
+        // First launch: the system asks the user; afterwards, its answer
+        // is only read again (F348).
+        if let Some(backend) = &mut backend {
+            backend.notifier.authorize(true);
+        }
         let offered = match &backend {
             Some(backend) => Offered {
                 tray: backend.tray.available(),
@@ -92,6 +101,18 @@ impl DesktopDriver {
             backend.badge.show(wanted.badge);
         }
         self.shown = Some(wanted);
+    }
+
+    /// The system's notifications (F341, F348): calls that never wait.
+    pub(super) fn notify(&mut self, command: NotifyCommand) {
+        let Some(backend) = &mut self.backend else {
+            return;
+        };
+        match command {
+            NotifyCommand::Authorize => backend.notifier.authorize(false),
+            NotifyCommand::Show(notification) => backend.notifier.show(&notification),
+            NotifyCommand::OpenSettings => backend.notifier.open_settings(),
+        }
     }
 
     /// Reads the registration (`None`), or changes it then reads it, outside

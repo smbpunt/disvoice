@@ -1,19 +1,21 @@
 //! "Direct messages" section under the channels (F323): its "+" (F321),
 //! a row per conversation with the other's picture or initials (two for
 //! a group, F318), its name, an excerpt of the last message and the
-//! unread badge in the colour of the mentions (F324), "Hide" (F325), "See
-//! more" and the empty state. Nothing is decided here.
+//! unread badge in the colour of the mentions (F324), the crossed bell of
+//! a conversation set to « Rien » and its « Notifications » menu on a
+//! right click (F342, F343), "Hide" (F325), "See more" and the empty
+//! state. Nothing is decided here.
 
 use disvoice_client_core::app::{DirectRowView, DirectSectionView, Intent};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::Ctx;
 use super::pins::excerpt;
 use super::widgets::{AvatarSize, Face, avatar, caption, direct_pill, link, section_label};
+use super::{Ctx, notifications};
 use crate::tooltip::Tooltip;
 
 /// The section, after the channel groups.
@@ -68,9 +70,14 @@ fn row_view(row: &DirectRowView, ctx: &Ctx) -> impl IntoElement {
         .when(row.selected, |line| line.bg(t.color.selected))
         .child(faces(row, ctx))
         .child(row_text(row, ctx))
+        .when(row.muted, |line| line.child(notifications::muted_mark(ctx)))
         .children(row.unread.as_deref().map(|count| direct_pill(count, t)))
         .child(hide_button(row, ctx))
         .on_click(ctx.intents.on_click(row.action.clone()))
+        .on_mouse_down(
+            MouseButton::Right,
+            ctx.intents.on_right_click(row.level_menu.clone()),
+        )
 }
 
 /// The other's avatar; a group's two first others, the second over the

@@ -61,10 +61,7 @@ impl AppModel {
         let Some(state) = states.state(id) else {
             return self.select_server(id, states);
         };
-        let best = home::best_channel(home::places_in_list_order(
-            state,
-            self.interface.reply_notice,
-        ));
+        let best = home::best_channel(home::places_in_list_order(state, self.counting(id)));
         let Some(slot) = self.slot_mut(id) else {
             return Vec::new();
         };

@@ -18,7 +18,10 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use disvoice_client_core::desktop::{TrayEvents, TrayIcon, TrayLook, TrayMenu};
+use disvoice_client_core::desktop::{
+    Authorization, Notifier, NotifierEvent, NotifierEvents, SystemNotification, TrayEvents,
+    TrayIcon, TrayLook, TrayMenu,
+};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, HICON, PostMessageW, WM_CLOSE};
 
@@ -31,6 +34,16 @@ const CLOSE_WAIT: Duration = Duration::from_millis(500);
 enum Order {
     Show(TrayLook),
     Menu(TrayMenu),
+    Balloon(Balloon),
+}
+
+/// A notification shown as the icon's balloon (F341, fallback of the
+/// toasts): a click on it gives its key back to `events`.
+pub(crate) struct Balloon {
+    title: String,
+    text: String,
+    key: String,
+    events: Arc<NotifierEvents>,
 }
 
 /// An `HICON` drawn from `picture`; `None` if the system refuses.
@@ -54,9 +67,19 @@ pub(crate) struct Shared {
     closing: AtomicBool,
     /// Disconnected when the thread ends.
     done: Mutex<mpsc::Receiver<()>>,
+    /// The orders of the engine and of the balloons, read by the thread
+    /// once its window exists.
+    orders: mpsc::Sender<Order>,
 }
 
 impl Shared {
+    /// Sends `order` to the icon's thread, and wakes its window.
+    fn send(&self, order: Order) {
+        if self.orders.send(order).is_ok() {
+            self.post(window::ORDER_MESSAGE);
+        }
+    }
+
     /// Posts `message` to the icon's window, if it exists; never waits.
     fn post(&self, message: u32) {
         let window = self.window.load(Ordering::SeqCst);
@@ -102,7 +125,6 @@ impl Shared {
 
 /// The handle of the engine on the icon's thread.
 pub(super) struct WindowsTray {
-    orders: mpsc::Sender<Order>,
     shared: Arc<Shared>,
     /// The thread started: the icon is expected until it says otherwise.
     started: bool,
@@ -118,6 +140,7 @@ impl WindowsTray {
             window: AtomicIsize::new(0),
             closing: AtomicBool::new(false),
             done: Mutex::new(done),
+            orders,
         });
         let thread_shared = Arc::clone(&shared);
         let started = std::thread::Builder::new()
@@ -131,7 +154,6 @@ impl WindowsTray {
             tracing::warn!("notification area icon not started: {error}");
         }
         Self {
-            orders,
             shared,
             started: started.is_ok(),
         }
@@ -140,12 +162,6 @@ impl WindowsTray {
     /// The interface's link to the icon.
     pub(super) fn shared(&self) -> Arc<Shared> {
         Arc::clone(&self.shared)
-    }
-
-    fn send(&self, order: Order) {
-        if self.orders.send(order).is_ok() {
-            self.shared.post(window::ORDER_MESSAGE);
-        }
     }
 }
 
@@ -157,11 +173,11 @@ impl TrayIcon for WindowsTray {
     }
 
     fn show(&mut self, look: TrayLook) {
-        self.send(Order::Show(look));
+        self.shared.send(Order::Show(look));
     }
 
     fn set_menu(&mut self, menu: &TrayMenu) {
-        self.send(Order::Menu(menu.clone()));
+        self.shared.send(Order::Menu(menu.clone()));
     }
 }
 
@@ -169,5 +185,47 @@ impl Drop for WindowsTray {
     /// The icon leaves the notification area with its window and thread.
     fn drop(&mut self) {
         self.shared.close();
+    }
+}
+
+/// Notifications as balloons of the icon (fallback of the toasts, F341):
+/// no authorization to ask; without an icon, unavailable.
+pub(crate) struct Balloons {
+    shared: Option<Arc<Shared>>,
+    events: Arc<NotifierEvents>,
+}
+
+impl Balloons {
+    pub(crate) fn new(shared: Option<Arc<Shared>>, events: NotifierEvents) -> Self {
+        Self {
+            shared,
+            events: Arc::new(events),
+        }
+    }
+}
+
+impl Notifier for Balloons {
+    fn authorize(&mut self, _ask: bool) {
+        let authorization = match self.shared {
+            Some(_) => Authorization::Granted,
+            None => Authorization::Unavailable,
+        };
+        (self.events)(NotifierEvent::Authorization(authorization));
+    }
+
+    /// The author as the title, the place then the preview as the text.
+    fn show(&mut self, notification: &SystemNotification) {
+        if let Some(shared) = &self.shared {
+            shared.send(Order::Balloon(Balloon {
+                title: notification.title.clone(),
+                text: format!("{}\n{}", notification.subtitle, notification.body),
+                key: notification.key.clone(),
+                events: Arc::clone(&self.events),
+            }));
+        }
+    }
+
+    fn open_settings(&mut self) {
+        crate::notify::open_settings_page();
     }
 }

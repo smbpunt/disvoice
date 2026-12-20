@@ -1,6 +1,5 @@
-//! Persisted interface settings (F161, F186, F216, F243, F267, F273, F288):
-//! chosen theme and language, "Notify me when my messages are replied to",
-//! download folder, "Play GIFs automatically", "Hide profile pictures"
+//! Persisted interface settings (F161, F186, F243, F267, F273, F288):
+//! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
 //! (F301), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
 //! "Start minimized" (F350, F355), storage alert banners
@@ -61,39 +60,6 @@ impl ThemeChoice {
             Self::System => system,
             Self::Light => Appearance::Light,
             Self::Dark => Appearance::Dark,
-        }
-    }
-}
-
-/// "Notify me when my messages are replied to" (F216), checked by
-/// default. Unchecked, a reply to one of my messages is neither highlighted,
-/// nor counted, nor announced by a sound; a reply that mentions me
-/// too remains a mention.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum ReplyNotice {
-    /// Replies notify me like a mention. Default.
-    #[default]
-    On,
-    /// Replies are ordinary messages.
-    Off,
-}
-
-impl ReplyNotice {
-    /// The other choice: a click on the box.
-    pub(crate) fn toggled(self) -> Self {
-        match self {
-            Self::On => Self::Off,
-            Self::Off => Self::On,
-        }
-    }
-
-    /// What `replies` unread replies count for: themselves if they
-    /// notify me, nothing otherwise.
-    pub(crate) fn counted(self, replies: u64) -> u64 {
-        match self {
-            Self::On => replies,
-            Self::Off => 0,
         }
     }
 }
@@ -212,10 +178,6 @@ pub(crate) struct InterfacePrefs {
     /// absent: none.
     #[serde(deserialize_with = "lenient")]
     pub(crate) last_visit: Option<Timestamp>,
-    /// Notify me of replies (F216); unreadable or absent (file
-    /// from before V1.5): checked.
-    #[serde(deserialize_with = "lenient")]
-    pub(crate) reply_notice: ReplyNotice,
     /// Download folder chosen (F243); absent: the system's Downloads
     /// folder.
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]

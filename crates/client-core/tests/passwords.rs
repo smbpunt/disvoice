@@ -326,6 +326,7 @@ fn identity_message(view: &AppView) -> Option<&str> {
             SettingsView::Profile(profile) => profile.identity.message.as_deref(),
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
+            | SettingsView::Notifications(_)
             | SettingsView::Appearance(_)
             | SettingsView::About(_) => None,
         },

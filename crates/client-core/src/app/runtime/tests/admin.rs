@@ -28,6 +28,7 @@ fn identity_view(view: &AppView) -> Option<&IdentityView> {
             SettingsView::Profile(profile) => Some(&profile.identity),
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
+            | SettingsView::Notifications(_)
             | SettingsView::Appearance(_)
             | SettingsView::About(_) => None,
         },
@@ -76,6 +77,7 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
         [
             ServerMenuItem::CopyInvite,
             ServerMenuItem::AdminToken,
+            ServerMenuItem::Notifications,
             ServerMenuItem::Remove
         ]
     );
@@ -103,6 +105,7 @@ pub(super) async fn redeem(client: &mut Client, token: &str) {
         [
             ServerMenuItem::CopyInvite,
             ServerMenuItem::Administration,
+            ServerMenuItem::Notifications,
             ServerMenuItem::Remove
         ]
     );
@@ -213,6 +216,7 @@ async fn token_then_channel_bitrate_and_timed_ban() {
         [
             ServerMenuItem::CopyInvite,
             ServerMenuItem::AdminToken,
+            ServerMenuItem::Notifications,
             ServerMenuItem::Remove
         ]
     );

@@ -54,9 +54,11 @@ pub use crate::files::display::{
     DisplayError, GifFrames, GifStream, Offered, PictureUse, Playback, Retention, THUMBNAIL_BOX,
     decode_photo, decode_still, frame_delay, photo_side, thumbnail_box,
 };
+/// Notification level of a server or a place (F342).
+pub use crate::notify::Level as NotifyLevel;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
-pub(crate) use audio_prefs::AudioPrefsError;
 pub use audio_prefs::Disclosure;
+pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
 pub use backdrop::{
     BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
@@ -112,6 +114,8 @@ pub use intent::{CleanupChoice, StorageIntent};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
+/// Notifications (F341 to F349).
+pub use intent::{LevelTarget, NotifyIntent};
 /// Recherche (F220, F222).
 pub use intent::{SearchIntent, SearchScopeChoice};
 pub(crate) use interface_prefs::InterfacePrefsError;
@@ -122,6 +126,7 @@ pub use log_view::{LogLevel, LogLine};
 /// Key of a profile picture in memory, named by the avatars (F300).
 pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
+pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
@@ -151,14 +156,14 @@ pub use view::{
     ChannelSettingView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
     ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
     ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView,
-    IconTone, IdentityView, LevelView, LogsView, MainView, MemberView, MembersView, MessageView,
-    MicTestView, ModalView, ModerationAction, ModerationView, NavTab, NicknameNoteView,
-    OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView,
-    PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
-    ServerMenuItem, ServerView, SettingsView, ShareButtonView, ShareItemView, ShareStage,
-    ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView, StatusTone,
-    SuggestionView, TitleBarView, TokenView, ToolbarButtonView, ViewerView, VoiceBarView,
-    VoiceIcon, VoiceLinkView,
+    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView, MemberView,
+    MembersView, MessageView, MicTestView, ModalView, ModerationAction, ModerationView, NavTab,
+    NicknameNoteView, NotificationsView, OfflineView, ParentOption, ParticipantIcon,
+    ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView, RemoveServerView,
+    RoleChange, SendingView, ServerItem, ServerMenuItem, ServerView, SettingsView, ShareButtonView,
+    ShareItemView, ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView,
+    SourceItemView, StatusTone, SuggestionView, TitleBarView, TokenView, ToolbarButtonView,
+    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -195,7 +200,7 @@ pub use view::{
 pub use view::{FolderView, LibraryCard, LibraryView, RenamingView};
 /// Groups and the member picker (F318 to F321).
 pub use view::{GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView};
-pub use view::{QuoteView, ReplyBandView, ReplyNoticeView};
+pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
     StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,

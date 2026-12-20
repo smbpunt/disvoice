@@ -139,6 +139,7 @@ impl AppView {
             Some(ModalView::Settings(settings)) => match settings.as_ref() {
                 SettingsView::Shortcuts(shortcuts) => shortcuts.capturing(),
                 SettingsView::Audio(_)
+                | SettingsView::Notifications(_)
                 | SettingsView::Appearance(_)
                 | SettingsView::Profile(_)
                 | SettingsView::About(_) => false,
@@ -168,6 +169,8 @@ pub enum SettingsView {
     Audio(Box<AudioView>),
     /// Raccourcis (F142).
     Shortcuts(ShortcutsView),
+    /// The system's notifications and their settings (F349).
+    Notifications(Box<super::NotificationsView>),
     /// Theme and language (F161, F186).
     Appearance(Box<AppearanceView>),
     /// My profile, my status and the identity (F63, F304).
@@ -182,6 +185,7 @@ impl SettingsView {
         match self {
             SettingsView::Audio(_) => SettingsTab::Audio,
             SettingsView::Shortcuts(_) => SettingsTab::Shortcuts,
+            SettingsView::Notifications(_) => SettingsTab::Notifications,
             SettingsView::Appearance(_) => SettingsTab::Appearance,
             SettingsView::Profile(_) => SettingsTab::Profile,
             SettingsView::About(_) => SettingsTab::About,

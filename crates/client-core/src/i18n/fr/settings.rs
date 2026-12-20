@@ -75,6 +75,7 @@ fn tab(choice: SettingsTab) -> &'static str {
     match choice {
         SettingsTab::Audio => "Audio et micro",
         SettingsTab::Shortcuts => "Raccourcis",
+        SettingsTab::Notifications => "Notifications",
         SettingsTab::Appearance => "Apparence",
         SettingsTab::Profile => "Profil",
         SettingsTab::About => "À propos",
@@ -134,6 +135,7 @@ fn saved_file(file: SavedFile) -> &'static str {
         SavedFile::Audio => "Réglages audio non enregistrés",
         SavedFile::Interface => "Réglages d'interface non enregistrés",
         SavedFile::Library => "Rangement des serveurs non enregistré",
+        SavedFile::Notifications => "Réglages des notifications non enregistrés",
     }
 }
 

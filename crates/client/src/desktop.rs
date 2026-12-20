@@ -1,9 +1,10 @@
 //! The window's life on the desktop (F350 to F356): the icon near the
-//! clock, the badge and the launch at session start, given to the engine;
+//! clock, the badge, the launch at session start and the system's
+//! notifications (F341), given to the engine;
 //! the close button that hides or quits; the one path that brings the
 //! window back, whatever asks for it (the icon, "Open Disvoice", the
-//! Dock, a second launch, an invitation link); quitting once the engine
-//! has disconnected every server.
+//! Dock, a second launch, an invitation link, a click on a notification);
+//! quitting once the engine has disconnected every server.
 //!
 //! The system is only called through `disvoice-platform`, and never waited
 //! on here: the icon and the badge take their orders on the system's own
@@ -12,11 +13,12 @@
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppHandle, CloseAction, DesktopBackend, DesktopIntent, Intent, tray_intent,
+    AppHandle, CloseAction, DesktopBackend, DesktopIntent, Intent, NotifyIntent, tray_intent,
 };
-use disvoice_client_core::desktop::TrayEvent;
+use disvoice_client_core::desktop::{NotifierEvent, TrayEvent};
 use disvoice_platform::autostart;
 use disvoice_platform::badge::{self, BadgeLink};
+use disvoice_platform::notify;
 use disvoice_platform::tray::{self, TrayLink};
 use disvoice_platform::url::Received;
 use disvoice_platform::window::MainWindow;
@@ -38,17 +40,30 @@ pub(crate) struct Desktop {
 
 impl gpui::Global for Desktop {}
 
-/// What the icon tells, received on the interface's side.
-pub(crate) type IconEvents = UnboundedReceiver<TrayEvent>;
+/// What the icon and the notifications tell, received on the
+/// interface's side.
+pub(crate) struct SystemEvents {
+    icon: UnboundedReceiver<TrayEvent>,
+    notifications: UnboundedReceiver<NotifierEvent>,
+}
 
-/// The system's icon, badge and registration for the engine, and what the
-/// icon tells. On the main thread, while the application finishes
-/// launching: on macOS, the launch by the session is only told then.
-pub(crate) fn open(autostart_argument: bool, cx: &mut App) -> (DesktopBackend, IconEvents) {
-    let (events, received) = unbounded_channel();
+/// The system's icon, badge, registration and notifications for the
+/// engine, and what they tell. On the main thread, while the application
+/// finishes launching and before the window opens: on macOS, the launch
+/// by the session is only told then, and the notifications' delegate must
+/// be set before a click can come.
+pub(crate) fn open(autostart_argument: bool, cx: &mut App) -> (DesktopBackend, SystemEvents) {
+    let (events, icon) = unbounded_channel();
     let (tray, tray_link) = tray::open(Box::new(move |event| {
         let _ = events.send(event);
     }));
+    let (events, notifications) = unbounded_channel();
+    let notifier = notify::open(
+        Box::new(move |event| {
+            let _ = events.send(event);
+        }),
+        &tray_link,
+    );
     let (badge, link) = badge::open();
     cx.set_global(Desktop {
         badge: link,
@@ -60,8 +75,15 @@ pub(crate) fn open(autostart_argument: bool, cx: &mut App) -> (DesktopBackend, I
         badge,
         autostart: autostart::system(),
         launch: autostart::launch_origin(autostart_argument),
+        notifier,
     };
-    (backend, received)
+    (
+        backend,
+        SystemEvents {
+            icon,
+            notifications,
+        },
+    )
 }
 
 /// The window is open: the system's handle on it, its close button, its
@@ -160,9 +182,12 @@ fn end(cx: &mut App) {
 
 /// What the icon tells: "Open Disvoice" and the click on the icon bring
 /// the window back, every other entry sends the action of its button, and
-/// the icon's arrival or departure goes to the engine; then the end, once
-/// the engine has disconnected every server.
-pub(crate) fn follow(mut events: IconEvents, engine: &AppHandle, cx: &mut App) {
+/// the icon's arrival or departure goes to the engine; what the
+/// notifications tell; then the end, once the engine has disconnected
+/// every server.
+pub(crate) fn follow(events: SystemEvents, engine: &AppHandle, cx: &mut App) {
+    follow_notifications(events.notifications, engine, cx);
+    let mut events = events.icon;
     let intents = engine.sender();
     cx.spawn(async move |cx| {
         while let Some(event) = events.recv().await {
@@ -201,6 +226,34 @@ pub(crate) fn follow(mut events: IconEvents, engine: &AppHandle, cx: &mut App) {
             }
         }
         let _ = cx.update(end);
+    })
+    .detach();
+}
+
+/// A click on a notification brings the window back, then the engine
+/// opens its server and place (F346); the authorization goes to the
+/// engine (F348).
+fn follow_notifications(
+    mut events: UnboundedReceiver<NotifierEvent>,
+    engine: &AppHandle,
+    cx: &mut App,
+) {
+    let intents = engine.sender();
+    cx.spawn(async move |cx| {
+        while let Some(event) = events.recv().await {
+            let intent = match event {
+                NotifierEvent::Clicked(key) => {
+                    let _ = cx.update(reopen);
+                    NotifyIntent::Clicked(key)
+                }
+                NotifierEvent::Authorization(authorization) => {
+                    NotifyIntent::Authorization(authorization)
+                }
+            };
+            if intents.send(Intent::Notify(intent)).is_err() {
+                break;
+            }
+        }
     })
     .detach();
 }

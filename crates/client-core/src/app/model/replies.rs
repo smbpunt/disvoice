@@ -10,10 +10,10 @@ use disvoice_protocol::{ChannelId, ChatMessage, ErrorCode, MessageId, QuotedCont
 use super::super::command::{Command, Purpose};
 use super::super::composer::{ReplyTarget, SentReply};
 use super::super::intent::ReplyIntent;
-use super::super::interface_prefs::ReplyNotice;
 use super::super::states::ServerStates;
 use super::{AppModel, Slot, mentions_me};
 use crate::i18n::{ReplyLabel, Translated};
+use crate::notify::ReplyNotice;
 use crate::servers::{RequestError, ServerId};
 use crate::state::{PlaceInfo, ServerState};
 
@@ -80,10 +80,6 @@ impl AppModel {
             ReplyIntent::Start(id) => self.start_reply(id, states),
             ReplyIntent::Cancel => {
                 self.composer.cancel_reply();
-            }
-            ReplyIntent::ToggleNotice => {
-                self.interface.reply_notice = self.interface.reply_notice.toggled();
-                return vec![Command::SaveInterface(self.interface.clone())];
             }
         }
         Vec::new()

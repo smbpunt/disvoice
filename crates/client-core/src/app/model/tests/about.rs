@@ -56,8 +56,9 @@ fn open(harness: &mut Harness, tab: SettingsTab) {
     harness.intent(Intent::ShowSettingsTab(tab));
 }
 
-/// F142, F147 and F161: "Audio et micro", "Raccourcis", "Apparence",
-/// "Profil", "À propos", in that order; no more "Journaux" tab.
+/// F142, F147, F161 and F61: "Audio et micro", "Raccourcis",
+/// "Notifications", "Apparence", "Profil", "À propos", in that order; no
+/// more "Journaux" tab.
 #[test]
 fn the_tabs_come_in_the_spec_order() {
     let labels = SettingsTab::ALL.map(|tab| tab.text(Lang::Fr));
@@ -66,6 +67,7 @@ fn the_tabs_come_in_the_spec_order() {
         [
             "Audio et micro",
             "Raccourcis",
+            "Notifications",
             "Apparence",
             "Profil",
             "À propos"

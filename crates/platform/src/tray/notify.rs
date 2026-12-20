@@ -10,6 +10,8 @@ pub(crate) const NIN_SELECT: u32 = 0x0400;
 pub(crate) const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 /// `WM_CONTEXTMENU`: right click, or the menu key, on the icon.
 pub(crate) const WM_CONTEXTMENU: u32 = 0x007B;
+/// `NIN_BALLOONUSERCLICK`: click on the icon's balloon (F346).
+pub(crate) const NIN_BALLOONUSERCLICK: u32 = NIN_SELECT | 5;
 
 /// What a message of the icon asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,7 +21,9 @@ pub(crate) enum IconEvent {
     /// The menu, anchored at this point of the screen (F352): the pointer
     /// for a click, the icon for the keyboard.
     Menu { x: i32, y: i32 },
-    /// Anything else (pointer moves, balloons).
+    /// A click on the last balloon (F346).
+    BalloonClicked,
+    /// Anything else (pointer moves, balloons shown or gone).
     Other,
 }
 
@@ -27,6 +31,7 @@ pub(crate) enum IconEvent {
 pub(crate) fn decode(wparam: usize, lparam: isize) -> IconEvent {
     match low_word(lparam as usize) {
         NIN_SELECT | NIN_KEYSELECT => IconEvent::Open,
+        NIN_BALLOONUSERCLICK => IconEvent::BalloonClicked,
         WM_CONTEXTMENU => IconEvent::Menu {
             x: signed(low_word(wparam)),
             y: signed(low_word(wparam >> 16)),
@@ -61,6 +66,15 @@ mod tests {
         assert_eq!(decode(0, (NIN_SELECT as isize) | icon), IconEvent::Open);
         assert_eq!(decode(0, (NIN_KEYSELECT as isize) | icon), IconEvent::Open);
         assert_eq!(decode(0, 0x0200 | icon), IconEvent::Other);
+    }
+
+    /// F346: a click on the balloon gives back its notification; a
+    /// balloon shown or gone gives nothing.
+    #[test]
+    fn a_click_on_the_balloon_is_told() {
+        let icon = 1 << 16;
+        assert_eq!(decode(0, 0x0405 | icon), IconEvent::BalloonClicked);
+        assert_eq!(decode(0, 0x0402 | icon), IconEvent::Other);
     }
 
     /// F352: the menu at the anchor given in `wParam`, negative on a screen

@@ -20,16 +20,15 @@ pub(super) fn items(model: &AppModel, states: &dyn ServerStates) -> Vec<ServerIt
         .map(|slot| {
             let state = states.state(slot.id);
             let name = name(slot, state);
+            let activity = state.map(|state| home::server_activity(state, model.counting(slot.id)));
             ServerItem {
                 id: slot.id,
                 monogram: Monogram::of(&name),
                 name,
                 badge: connection_badge(&slot.status),
                 status: ConnectionText::Status(slot.status.clone(), model.zone).text(model.lang()),
-                unread: state.and_then(|state| badge(state.total_unread())),
-                mentions: state.and_then(|state| {
-                    badge(home::server_activity(state, model.interface.reply_notice).mentions())
-                }),
+                unread: activity.and_then(|activity| badge(activity.unread)),
+                mentions: activity.and_then(|activity| badge(activity.mentions())),
                 in_voice: states
                     .active_voice()
                     .is_some_and(|(server, _)| server == slot.id),

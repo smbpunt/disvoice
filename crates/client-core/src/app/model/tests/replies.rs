@@ -251,10 +251,13 @@ fn no_reply_while_editing() {
 /// F212, F214, F193: the quoted message's line gives its author and a
 /// one-line excerpt, spoiler hidden as in the thread (emoji
 /// included); a click jumps to the message. A reply to my message is
-/// highlighted and rings (F215).
+/// highlighted and rings (F215), the window behind (F344).
 #[test]
 fn the_quote_shows_an_excerpt_and_jumps() {
     let mut harness = opened(Role::Member);
+    harness.intent(Intent::Desktop(
+        crate::app::intent::DesktopIntent::Foreground(false),
+    ));
     created(&mut harness, message(201, ANNONCES, ME));
     let commands = created(
         &mut harness,

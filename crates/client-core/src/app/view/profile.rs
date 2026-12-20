@@ -199,6 +199,7 @@ impl SettingsView {
             SettingsView::Profile(profile) => profile,
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
+            | SettingsView::Notifications(_)
             | SettingsView::Appearance(_)
             | SettingsView::About(_) => return None,
         };

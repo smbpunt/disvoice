@@ -27,6 +27,7 @@ fn about(view: &AppView) -> Option<&AboutView> {
             SettingsView::About(about) => Some(about),
             SettingsView::Audio(_)
             | SettingsView::Shortcuts(_)
+            | SettingsView::Notifications(_)
             | SettingsView::Appearance(_)
             | SettingsView::Profile(_) => None,
         },

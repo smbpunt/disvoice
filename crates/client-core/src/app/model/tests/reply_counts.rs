@@ -14,10 +14,10 @@ use super::pins::{SERVER, opened, shown};
 use super::replies::{created, reply};
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, user};
 use crate::app::command::Command;
-use crate::app::intent::{Intent, SettingsTab};
-use crate::app::interface_prefs::ReplyNotice;
-use crate::app::view::{AppearanceView, ExcerptLook, HomePage, ModalView, SettingsView};
+use crate::app::intent::Intent;
+use crate::app::view::{ExcerptLook, HomePage};
 use crate::audio::CueKind;
+use crate::notify::ReplyNotice;
 use crate::servers::ServerId;
 
 /// Unreads of `channel_id` of which `replies` reply to my messages.
@@ -39,27 +39,15 @@ fn two_servers() -> Harness {
     harness
 }
 
-/// Click on the checkbox of the "Appearance" tab, the settings page
+/// Click on the checkbox of the "Notifications" tab, the settings page
 /// closed afterwards; returns the saved setting.
 fn toggle_notice(harness: &mut Harness) -> ReplyNotice {
-    harness.intent(Intent::OpenSettings);
-    harness.intent(Intent::ShowSettingsTab(SettingsTab::Appearance));
-    let tab = appearance_tab(harness);
-    let commands = harness.intent(tab.reply_notice.intent);
+    let tab = super::notifications::tab(harness);
+    let commands = harness.intent(tab.replies.intent);
     harness.intent(Intent::Cancel);
     match commands.as_slice() {
-        [Command::SaveInterface(prefs)] => prefs.reply_notice,
-        other => panic!("saved interface settings expected, got {other:?}"),
-    }
-}
-
-fn appearance_tab(harness: &Harness) -> AppearanceView {
-    match harness.view().modal {
-        Some(ModalView::Settings(settings)) => match *settings {
-            SettingsView::Appearance(view) => *view,
-            other => panic!("appearance tab expected, got {other:?}"),
-        },
-        other => panic!("settings page expected, got {other:?}"),
+        [Command::SaveNotifications(prefs)] => prefs.replies,
+        other => panic!("saved notification settings expected, got {other:?}"),
     }
 }
 

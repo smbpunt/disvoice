@@ -95,6 +95,7 @@ impl AppModel {
             self.alerts.roles.insert(server, state.role());
         }
         let mut commands = self.conversations_synchronized(server);
+        commands.extend(self.drop_gone_channel_levels(server, states));
         self.ensure_channel(server, states);
         if self.selected() == Some(server) {
             commands.extend(self.refresh_current(states));
@@ -113,11 +114,9 @@ impl AppModel {
                 self.history_arrived(server, *channel_id, states)
             }
             server_message @ ServerMessage::MessageCreated { message } => {
-                let cue = states
-                    .state(server)
-                    .and_then(|state| self.mention_cue(state, message));
+                let notice = self.message_received(server, message, states);
                 let mut commands = self.mark_current_read(server, message.channel_id, states);
-                commands.extend(cue);
+                commands.extend(notice);
                 commands.extend(self.conversation_event(server, server_message, states));
                 commands
             }
@@ -127,8 +126,16 @@ impl AppModel {
                 self.reply_target_deleted(server, *message_id);
                 Vec::new()
             }
-            ServerMessage::LayoutChanged { .. } => self.layout_changed(server, states),
-            ServerMessage::ViewRefreshed { .. } => self.view_refreshed(server, states),
+            ServerMessage::LayoutChanged { .. } => {
+                let mut commands = self.layout_changed(server, states);
+                commands.extend(self.drop_gone_channel_levels(server, states));
+                commands
+            }
+            ServerMessage::ViewRefreshed { .. } => {
+                let mut commands = self.view_refreshed(server, states);
+                commands.extend(self.drop_gone_channel_levels(server, states));
+                commands
+            }
             ServerMessage::RoleChanged { user_id, role } => {
                 self.role_changed(server, *user_id, *role, states);
                 Vec::new()

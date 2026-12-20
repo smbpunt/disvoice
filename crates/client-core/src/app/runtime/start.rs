@@ -86,6 +86,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
     manager.keep_passwords(loaded.passwords);
     let mut model = initial_model(config, loaded.saved, loaded.interface).await?;
     model.set_library(loaded.library);
+    model.set_notifications(loaded.notifications);
     let key = identity.public_key().to_string();
     model.loaded(loaded.prefs, loaded.prefs_error, key);
     let (desktop, offered) = DesktopDriver::new(config.desktop.take());

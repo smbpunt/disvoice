@@ -50,6 +50,7 @@ fn the_server_menu_copies_the_invite_link() {
         Some(vec![
             ServerMenuItem::CopyInvite,
             ServerMenuItem::AdminToken,
+            ServerMenuItem::Notifications,
             ServerMenuItem::Remove
         ])
     );

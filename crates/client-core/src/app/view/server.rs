@@ -58,6 +58,7 @@ impl AppModel {
             status_menu: presence::menu(self, lang),
             menu: (self.server_menu == Some(slot.id))
                 .then(|| server_menu(state.role(), invite.is_some())),
+            level_menu: super::notifications::menu(self, state),
             invite,
             storage_alert: self.storage_alert(slot, state, lang),
         }

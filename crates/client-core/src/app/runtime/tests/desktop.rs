@@ -18,21 +18,22 @@ use crate::app::audio_prefs::AudioPrefs;
 use crate::app::desktop::tray_intent;
 use crate::app::intent::{DesktopIntent, Field, Intent, SettingsTab};
 use crate::app::view::{AppView, ModalView, SettingsView};
-use crate::desktop::fake::{FakeAutostart, FakeBadge, FakeTray};
+use crate::desktop::fake::{FakeAutostart, FakeBadge, FakeNotifier, FakeTray};
 use crate::desktop::{Badge, LaunchOrigin, TrayAction, TrayVoice};
 use crate::files::transfer::HttpTransport;
 use crate::presence::FakeIdle;
 
 /// The fakes, kept by the test to read what the engine showed.
-struct System {
+pub(super) struct System {
     tray: FakeTray,
     badge: FakeBadge,
     autostart: FakeAutostart,
+    pub(super) notifier: FakeNotifier,
 }
 
 /// A client on a system with the icon and the launch at session start,
 /// its window in the foreground.
-async fn launch() -> (Client, System) {
+pub(super) async fn launch() -> (Client, System) {
     let dir = tempfile::tempdir().expect("temporary folder");
     let (client, system) = launch_at(dir).await;
     client.send(Intent::Desktop(DesktopIntent::Foreground(true)));
@@ -40,17 +41,19 @@ async fn launch() -> (Client, System) {
 }
 
 /// The same on this data folder, the window's state not told yet.
-async fn launch_at(dir: TempDir) -> (Client, System) {
+pub(super) async fn launch_at(dir: TempDir) -> (Client, System) {
     let system = System {
         tray: FakeTray::new(true),
         badge: FakeBadge::default(),
         autostart: FakeAutostart::new(true),
+        notifier: FakeNotifier::default(),
     };
     let backend = DesktopBackend {
         tray: Box::new(system.tray.clone()),
         badge: Box::new(system.badge.clone()),
         autostart: Arc::new(system.autostart.clone()),
         launch: LaunchOrigin::User,
+        notifier: Box::new(system.notifier.clone()),
     };
     let idle = Box::new(FakeIdle::unsupported());
     let client = Client::start(
@@ -66,7 +69,7 @@ async fn launch_at(dir: TempDir) -> (Client, System) {
 
 /// Waits until `done` holds on what the fakes recorded; the engine sets
 /// them before it publishes the screen.
-async fn wait_system(client: &mut Client, what: &str, done: impl Fn() -> bool) {
+pub(super) async fn wait_system(client: &mut Client, what: &str, done: impl Fn() -> bool) {
     client.wait(what, |_| done()).await;
 }
 
@@ -213,7 +216,7 @@ async fn a_message_stays_unread_with_the_window_in_the_background() {
 }
 
 /// Bob writes `body` in `room`.
-fn post(bob: &mut Client, room: disvoice_protocol::ChannelId, body: &str) {
+pub(super) fn post(bob: &mut Client, room: disvoice_protocol::ChannelId, body: &str) {
     bob.send(Intent::SelectChannel(room));
     bob.send(Intent::Edit(Field::Composer, body.into()));
     bob.send(Intent::SendDraft);

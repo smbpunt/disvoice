@@ -11,6 +11,7 @@ mod features;
 mod group_edges;
 mod groups;
 mod marks;
+mod notifications;
 mod pages;
 mod picker_edges;
 mod rights;

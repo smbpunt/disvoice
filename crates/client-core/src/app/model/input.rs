@@ -5,7 +5,7 @@ use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{DirectIntent, Field, Intent};
+use super::super::intent::{DirectIntent, Field, Intent, NotifyIntent};
 use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
@@ -35,6 +35,7 @@ impl AppModel {
                 | Intent::ReleaseSlider(_)
                 | Intent::Quit
                 | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
+                | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))
         ) || intent.reports_drawing()
             || share_viewer::from_viewer_windows(intent)
         {
@@ -161,6 +162,7 @@ impl AppModel {
                     SettingsPage::Profile(ref page) => Some(Form::Profile(page.entry())),
                     SettingsPage::Audio
                     | SettingsPage::Shortcuts(_)
+                    | SettingsPage::Notifications
                     | SettingsPage::Appearance
                     | SettingsPage::About => None,
                 },

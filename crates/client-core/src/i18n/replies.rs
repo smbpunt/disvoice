@@ -1,6 +1,5 @@
 //! Réponses (F211 à F216) : action sur un message, bande au-dessus de la
-//! saisie, ligne du message cité, case de l'onglet « Apparence » et envoi
-//! refusé.
+//! saisie, ligne du message cité et envoi refusé.
 
 use super::{Lang, en, fr};
 
@@ -11,8 +10,6 @@ pub enum ReplyLabel {
     Reply,
     /// Ligne d'un message cité supprimé ou illisible (F213).
     Deleted,
-    /// Case de l'onglet « Apparence » (F216).
-    Notice,
     /// Envoi refusé parce que le message visé n'existe plus (F211).
     TargetGone,
 }
@@ -52,8 +49,8 @@ mod tests {
     /// Les textes des réponses existent dans les deux langues.
     #[test]
     fn reply_texts_are_translated() {
-        use ReplyLabel::{Deleted, Notice, Reply, TargetGone};
-        let english: Vec<&str> = [Reply, Deleted, Notice, TargetGone]
+        use ReplyLabel::{Deleted, Reply, TargetGone};
+        let english: Vec<&str> = [Reply, Deleted, TargetGone]
             .into_iter()
             .map(|label| label.text(Lang::En))
             .collect();
@@ -62,7 +59,6 @@ mod tests {
             [
                 "Reply",
                 "Message deleted",
-                "Notify me when someone replies to my messages",
                 "Reply not sent: the message you were replying to was deleted.",
             ]
         );

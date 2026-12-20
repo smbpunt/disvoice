@@ -145,7 +145,7 @@ fn message_view(
         time: model.zone.format_in(message.created_at, model.lang()),
         text: text(model, message, &shown, place),
         body: shown.text.into_owned(),
-        mentions_me: notifies_me(state, message, model.interface.reply_notice),
+        mentions_me: notifies_me(state, message, model.notifications.prefs.replies),
         quote: replies::quote(model, state, message),
         edited: message.edited_at.is_some(),
         own,

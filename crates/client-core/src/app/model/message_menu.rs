@@ -7,7 +7,7 @@
 use disvoice_protocol::{ChannelId, MessageId};
 
 use super::super::command::Command;
-use super::super::intent::{Intent, MessageMenuIntent, ReactIntent};
+use super::super::intent::{Intent, MessageMenuIntent, NotifyIntent, ReactIntent};
 use super::super::states::ServerStates;
 use super::{AppModel, share_viewer};
 use crate::servers::ServerId;
@@ -157,5 +157,6 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::RedeemToken | Intent::Admin(_) | Intent::Moderate(_) => false,
         Intent::Storage(_) | Intent::Profile(_) | Intent::Quit => false,
         Intent::Desktop(_) => intent.reports_drawing(),
+        Intent::Notify(action) => matches!(action, NotifyIntent::Authorization(_)),
     }
 }
