@@ -79,6 +79,10 @@ pub(crate) enum Entry {
     /// The other member of this direct message is banned, as the server
     /// says: « Vous ne pouvez plus écrire à {pseudo}. ».
     ReadOnly(UserId),
+    /// The other member of this direct message refuses direct messages, as
+    /// the server says: « {pseudo} n'accepte pas les messages privés. »
+    /// (F339).
+    Refused(UserId),
 }
 
 impl ServerState {
@@ -125,7 +129,8 @@ impl ServerState {
     }
 
     /// The composer of `place`: replaced in a direct message whose other
-    /// member is banned (the server's state, first) or blocked by me.
+    /// member is banned (the server's state, first), blocked by me, or
+    /// refuses direct messages (the server's state, F339).
     pub(crate) fn entry(&self, place: ChannelId) -> Entry {
         let Some(PlaceInfo::Conversation(conversation)) = self.place(place) else {
             return Entry::Open;
@@ -138,7 +143,10 @@ impl ServerState {
         };
         match conversation.state() {
             ConversationState::ReadOnly => Entry::ReadOnly(other.user_id),
-            ConversationState::Open if self.blocks(other.user_id) => Entry::Blocked(other.user_id),
+            ConversationState::Open | ConversationState::Refused if self.blocks(other.user_id) => {
+                Entry::Blocked(other.user_id)
+            }
+            ConversationState::Refused => Entry::Refused(other.user_id),
             ConversationState::Open => Entry::Open,
         }
     }

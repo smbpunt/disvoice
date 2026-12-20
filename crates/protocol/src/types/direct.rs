@@ -23,7 +23,8 @@ pub enum ConversationKind {
     Group,
 }
 
-/// State of a conversation (F332). In JSON: `"open"` or `"read_only"`.
+/// State of a conversation for the session (F332, F339). In JSON:
+/// `"open"`, `"read_only"` or `"refused"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConversationState {
@@ -31,6 +32,9 @@ pub enum ConversationState {
     Open,
     /// Direct message whose other member is banned: read only.
     ReadOnly,
+    /// Direct message whose other member refuses direct messages, for a
+    /// session that is not admin: it reads, but does not write (F339).
+    Refused,
 }
 
 /// Rule for group names: 1 to 64 characters, one line, no edge whitespace,

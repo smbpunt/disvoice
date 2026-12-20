@@ -10,7 +10,7 @@ use disvoice_protocol::{
 
 use super::rules::others;
 use super::store::DirectError;
-use super::{features, participant, run};
+use super::{current_role, features, participant, run};
 use crate::chat::ChannelLookup;
 use crate::hub::Delivery;
 use crate::net::dispatch::Caller;
@@ -22,9 +22,10 @@ use crate::rights::direct::{self, Use};
 /// (the same for any identifier); otherwise a conversation the requester
 /// takes part in, anything else (channel included) answered like an
 /// unknown identifier (F74, F330); refused while the server switches it
-/// off (F340); where they may not write (blocked, read only), an `ack` and
-/// nothing relayed; otherwise relayed to the other participants who show
-/// it, connected, but not to one with whom a block stands (F327, F336).
+/// off (F340); where they may not write (blocked, refused, read only), an
+/// `ack` and nothing relayed; otherwise relayed to the other participants
+/// who show it, connected, but not to one with whom a block stands (F327,
+/// F336, F339).
 pub(super) async fn typing(
     context: &Context,
     caller: Caller,
@@ -40,6 +41,7 @@ pub(super) async fn typing(
     {
         return Ok(());
     }
+    let role = current_role(context, caller).await?;
     let readers = run(context, move |db| {
         participant(db, channel, user)?;
         let standing = db.conversation_standing(channel, user, at)?;
@@ -47,8 +49,8 @@ pub(super) async fn typing(
             return Err(DirectError::NotFound);
         };
         direct::enabled(standing.features, standing.kind)?;
-        // Blocked or read only: nothing relayed, and nothing said either.
-        if direct::admit(standing, Use::Write).is_err() {
+        // Blocked, refused or read only: nothing relayed, nor said.
+        if direct::admit(standing, Use::Write(role)).is_err() {
             return Ok(Vec::new());
         }
         let blocks = db.blocks_among(channel)?;

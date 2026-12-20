@@ -87,7 +87,11 @@ async fn read_while_invisible(
         .await
         .unwrap()
         .id;
-    assert_eq!(listed(bob, group).await.unwrap().parts().unread.count, 1);
+    assert_eq!(
+        listed(bob, group).await.unwrap().parts().unread.count,
+        2,
+        "with the first message"
+    );
     assert_eq!(mark_read(bob, group, message).await, Ok(()));
     assert_eq!(listed(bob, group).await.unwrap().parts().unread.count, 0);
     assert!(receipts(&received(alice).await).is_empty());

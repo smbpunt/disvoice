@@ -90,7 +90,7 @@ pub enum DirectRequest {
     /// Requests the list of one's blocked members; answer
     /// `blocked_users`.
     FetchBlocked,
-    /// Accepts or refuses new direct messages.
+    /// Accepts or refuses direct messages.
     SetDirectPolicy {
         /// New policy.
         policy: DirectPolicy,

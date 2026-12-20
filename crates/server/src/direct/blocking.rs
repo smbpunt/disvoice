@@ -4,11 +4,12 @@
 //! its list by the `ack`. Who blocked whom is never written to the log.
 
 use disvoice_protocol::{
-    BlockedIds, BlockedUsers, DirectEvent, DirectPolicy, ErrorCode, ProfileEvent, RequestId,
-    ServerMessage, UserId,
+    BlockedIds, BlockedUsers, ConversationChange, ConversationKind, DirectEvent, DirectPolicy,
+    ErrorCode, ProfileEvent, RequestId, ServerMessage, UserId,
 };
 
 use super::store::DirectError;
+use super::updates::{announce_all, shown};
 use super::{run, send_to};
 use crate::hub::Scope;
 use crate::net::dispatch::Caller;
@@ -72,7 +73,9 @@ pub(super) async fn fetch(
 
 /// `set_direct_policy`: the same policy is an `ack`; otherwise
 /// `profile_changed` to every session, so that the open profiles read
-/// `direct` again (F339). Existing conversations stay open.
+/// `direct` again, and `conversation_updated` (`state_changed`) to the
+/// other member of each of their direct messages, refused or open again
+/// for them (F339). Their groups stay as they are.
 pub(super) async fn set_policy(
     context: &Context,
     caller: Caller,
@@ -84,11 +87,37 @@ pub(super) async fn set_policy(
         return Ok(());
     }
     let message = ServerMessage::Profile(ProfileEvent::ProfileChanged { user_id: user });
-    context
+    let broadcast = context
         .hub
         .broadcast(Scope::Everyone, message)
         .await
-        .map_err(internal)
+        .map_err(internal);
+    refusal_changed(context, user).await;
+    broadcast
+}
+
+/// `user` just started or stopped refusing direct messages (F339): the
+/// other member of each of their direct messages receives
+/// `conversation_updated` (`state_changed`), refused or open again for
+/// them. Their groups do not change. Failures go to the log, as for a
+/// ban.
+async fn refusal_changed(context: &Context, user: UserId) {
+    let now = context.clock.now();
+    let followed = run(context, move |db| {
+        let changes = db
+            .conversations_of(user)?
+            .into_iter()
+            .filter(|(_, kind, _)| *kind == ConversationKind::Direct)
+            .map(|(channel, kind, _)| (channel, kind, ConversationChange::StateChanged))
+            .collect();
+        shown(db, changes, now)
+    })
+    .await;
+    let announced = match followed {
+        Ok(changes) => announce_all(context, user, changes).await,
+        Err(error) => Err(error),
+    };
+    super::bans::logged(announced, user);
 }
 
 /// What `welcome` says of the direct messages of `user`: their policy and

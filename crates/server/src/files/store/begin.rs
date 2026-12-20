@@ -172,8 +172,13 @@ fn destination<S: ChannelLookup + FileReader>(
             let policy = policy_for(store, channel_id, user)?.ok_or(BeginError::NotFound)?;
             let files = store.file_policy(channel_id)?.ok_or(BeginError::NotFound)?;
             rights::authorize_files(viewer, channel_id, policy, files)?;
-            admit_use(store, (channel_id, policy), (user, now), Use::Write)?
-                .map_err(BeginError::Direct)?;
+            admit_use(
+                store,
+                (channel_id, policy),
+                (user, now),
+                Use::Write(viewer.role),
+            )?
+            .map_err(BeginError::Direct)?;
             Ok(Destination::Channel(channel_id))
         }
         UploadTarget::GifLibrary => {

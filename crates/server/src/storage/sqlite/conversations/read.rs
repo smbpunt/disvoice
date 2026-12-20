@@ -12,14 +12,14 @@ use super::kind_from_sql;
 use crate::chat::MessageReader;
 use crate::direct::ConversationRow;
 use crate::rights::HistoryFloor;
-use crate::rights::direct::{self, Listing, Seat};
+use crate::rights::direct::{self, Seat, Shelf};
 use crate::storage::StoreError;
 
 /// Columns of a conversation for participant `?1`, its seat, and the last
 /// message they read or that is under their floor (`seen`).
 const HEAD_COLUMNS: &str = "SELECT c.channel_id, c.kind, c.name, c.manager_id, c.created_at,
             c.last_activity, cm.floor_message_id, cm.hidden,
-            MAX(cm.floor_message_id, COALESCE(r.last_read_message_id, 0))
+            MAX(cm.floor_message_id, COALESCE(r.last_read_message_id, 0)), c.written
      FROM conversation_members cm
      JOIN conversations c ON c.channel_id = cm.channel_id
      LEFT JOIN read_states r ON r.user_id = cm.user_id AND r.channel_id = cm.channel_id";
@@ -85,6 +85,7 @@ type HeadRow = (
     Option<i64>,
     (i64, i64),
     (i64, bool, i64),
+    bool,
 );
 
 fn head_row(row: &Row<'_>) -> rusqlite::Result<HeadRow> {
@@ -95,6 +96,7 @@ fn head_row(row: &Row<'_>) -> rusqlite::Result<HeadRow> {
         row.get(3)?,
         (row.get(4)?, row.get(5)?),
         (row.get(6)?, row.get(7)?, row.get(8)?),
+        row.get(9)?,
     ))
 }
 
@@ -110,44 +112,45 @@ impl SqliteStore {
     /// The conversation of a head row, completed for participant `user` at
     /// `now`: the readings of members with whom a block stands are not shown
     /// (F336), a direct message whose other member is banned is read only
-    /// (F332).
+    /// (F332), and refused if they refuse direct messages, unless `user` is
+    /// an admin (F339).
     fn complete(
         &self,
         user: UserId,
         head: HeadRow,
         now: Timestamp,
     ) -> Result<ConversationRow, StoreError> {
-        let (channel, kind, name, manager, (created_at, activity_at), (floor_id, hidden, seen)) =
-            head;
+        let (channel, kind, name, manager, times, (floor_id, hidden, seen), written) = head;
+        let (created_at, activity_at) = times;
         let channel: ChannelId = id_from_sql(channel)?;
         let kind = kind_from_sql(&kind)?;
+        let manager = manager.map(id_from_sql).transpose()?;
+        let shelf = Shelf {
+            kind,
+            written,
+            manager,
+        };
         let seat = Seat {
             user,
             floor: floor(floor_id)?,
-            listing: if hidden {
-                Listing::Hidden
-            } else {
-                Listing::Shown
-            },
+            listing: direct::listing(user, hidden, shelf),
         };
         let participants = direct::seen_from(seat.floor, self.participants(channel)?);
         let blocks = self.blocks_among(channel)?;
-        let peer_banned = match kind {
+        let counterpart = match kind {
             ConversationKind::Direct => participants
                 .iter()
-                .filter(|participant| participant.user_id != user)
-                .map(|participant| self.is_banned(participant.user_id, now))
-                .next()
-                .transpose()?
-                .unwrap_or(false),
-            ConversationKind::Group => false,
+                .find(|participant| participant.user_id != user)
+                .map(|participant| self.counterpart(participant.user_id, now))
+                .transpose()?,
+            ConversationKind::Group => None,
         };
         Ok(ConversationRow {
             channel,
             kind,
-            state: direct::state(kind, peer_banned),
+            state: direct::state(counterpart, self.role_of_member(user)?),
             name: decode(name.map(ConversationName::new).transpose())?,
-            manager: manager.map(id_from_sql).transpose()?,
+            manager,
             created_at: Timestamp(created_at),
             activity_at: Timestamp(activity_at),
             participants: direct::seen_by(user, &blocks, participants),

@@ -6,7 +6,6 @@ use disvoice_protocol::{
     RequestId, Role, Timestamp, UserId,
 };
 
-use super::list::announce_opened;
 use super::open::respond;
 use super::reach::check_reach;
 use super::rules::within_group_limit;
@@ -26,8 +25,8 @@ use crate::storage::SqliteStore;
 /// F339), then the limit of 100 groups of the requester or of an invitee
 /// (`conversation_limit_reached`), checked and written in one
 /// transaction. The requester manages the group and receives
-/// `conversation` after the `ack`; every other participant connected
-/// receives `conversation_opened` (F318, M5).
+/// `conversation` after the `ack`; nobody else hears of it before its
+/// first message, which only the requester can write (F318, F322).
 pub(super) async fn create(
     context: &Context,
     caller: Caller,
@@ -41,36 +40,17 @@ pub(super) async fn create(
     }
     let role = current_role(context, caller).await?;
     let now = context.clock.now();
-    let members = invitees.clone();
     let row = run(context, move |db| {
         db.atomically(|db| {
             direct::enabled(features(db)?, ConversationKind::Group)?;
-            check_members(db, (creator, role), &members, now)?;
-            let channel = db.insert_group(creator, &members, name.as_ref(), now)?;
+            check_members(db, (creator, role), &invitees, now)?;
+            let channel = db.insert_group(creator, &invitees, name.as_ref(), now)?;
             db.conversation(channel, creator, now)?
                 .ok_or(DirectError::NotFound)
         })
     })
     .await?;
-    let channel = row.channel;
-    let responded = respond(context, creator, request_id, row).await;
-    announce_quietly(context, &invitees, channel).await;
-    responded
-}
-
-/// `conversation_opened` to each of `users`, whatever happens to the
-/// others: the change is stored. Failures are only logged, in one line
-/// that names nobody.
-pub(super) async fn announce_quietly(context: &Context, users: &[UserId], channel: ChannelId) {
-    let mut failed = 0;
-    for user in users {
-        if announce_opened(context, *user, channel).await.is_err() {
-            failed += 1;
-        }
-    }
-    if failed > 0 {
-        tracing::warn!("a new conversation was not announced to {failed} participants");
-    }
+    respond(context, creator, request_id, row).await
 }
 
 /// Every invitee exists and can be reached by the creator, of role

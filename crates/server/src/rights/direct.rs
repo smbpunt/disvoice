@@ -14,8 +14,9 @@ use disvoice_protocol::{
 use super::{Action, ChannelPolicy, HistoryFloor, Ownership, Place, Viewer};
 
 pub(crate) use access::{
-    BlockRefusal, Blocks, DirectRefusal, Peer, Standing, Target, Use, admit, availability,
-    can_block, can_find, can_reach, enabled, seen_by, shares_activity, state, within_block_limit,
+    BlockRefusal, Blocks, Counterpart, DirectRefusal, Peer, Standing, Target, Use, admit,
+    availability, can_block, can_find, can_reach, enabled, seen_by, shares_activity, state,
+    within_block_limit,
 };
 
 /// Is the conversation in the list of a participant (F322, F325)?
@@ -23,9 +24,40 @@ pub(crate) use access::{
 pub(crate) enum Listing {
     /// In their list: they receive what happens there.
     Shown,
-    /// Hidden by them, or not appeared yet: nothing reaches them but what
-    /// makes it appear again.
+    /// Hidden by them, or a direct message not appeared yet: nothing
+    /// reaches them but what makes it appear again.
     Hidden,
+    /// A group without any message, for a participant other than its
+    /// creator: it does not exist for them yet, every request answered as
+    /// for an unknown identifier, until its first message (F322).
+    Pending,
+}
+
+/// What a conversation is, as the listing of a participant depends on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Shelf {
+    /// Direct message or group.
+    pub(crate) kind: ConversationKind,
+    /// A message was sent there once.
+    pub(crate) written: bool,
+    /// Manager of a group: its creator as long as nothing is written there,
+    /// since an empty group never changes hands (F319, F332).
+    pub(crate) manager: Option<UserId>,
+}
+
+/// Listing of the conversation `shelf` for participant `user`, who `hidden`
+/// it or for whom it has not appeared yet: a group without any message is
+/// pending for all but its creator (F322); otherwise as stored (F325).
+pub(crate) fn listing(user: UserId, hidden: bool, shelf: Shelf) -> Listing {
+    let pending =
+        shelf.kind == ConversationKind::Group && !shelf.written && shelf.manager != Some(user);
+    if pending {
+        Listing::Pending
+    } else if hidden {
+        Listing::Hidden
+    } else {
+        Listing::Shown
+    }
 }
 
 /// A participant of a conversation, as stored.
@@ -40,10 +72,12 @@ pub(crate) struct Seat {
 }
 
 /// Policy of a conversation for whoever asks: a participant reads and writes
-/// there from their floor; for anyone else, admin included, it does not exist
+/// there from their floor; for anyone else, admin included, or a
+/// participant for whom it is still pending (F322), it does not exist
 /// (`None`, answered as an unknown identifier, F330).
 pub(crate) fn policy(seat: Option<Seat>) -> Option<ChannelPolicy> {
-    seat.map(seat_policy)
+    seat.filter(|seat| seat.listing != Listing::Pending)
+        .map(seat_policy)
 }
 
 /// Policy of a conversation for the participant of this seat.

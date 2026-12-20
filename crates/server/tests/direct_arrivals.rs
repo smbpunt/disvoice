@@ -174,7 +174,11 @@ async fn the_unread_at_the_connection_start_at_the_arrival() {
         unread.map(|u| u.count)
     };
     assert_eq!(count(&carol), Some(2), "from the arrival");
-    assert_eq!(count(&dave), Some(5), "from the creation");
+    assert_eq!(
+        count(&dave),
+        Some(6),
+        "from the creation, first message included"
+    );
     server.shutdown().await;
 }
 

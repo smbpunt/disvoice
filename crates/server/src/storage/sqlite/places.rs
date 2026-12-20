@@ -5,29 +5,43 @@
 use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
 use rusqlite::{OptionalExtension, Row, params};
 
+use super::conversations::kind_from_sql;
 use super::layout::{audience_from_sql, history_from_sql};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::chat::{ChannelLookup, ChatPlace, ConversationActivity};
-use crate::rights::direct::{Listing, Seat, Standing};
+use crate::rights::direct::{self, Seat, Shelf, Standing};
 use crate::rights::{ChannelPolicy, HistoryFloor, Place};
 use crate::storage::StoreError;
 
-/// Columns of a seat, in the order read by `seat_from_row`.
-const SEAT_COLUMNS: &str = "SELECT user_id, floor_message_id, hidden FROM conversation_members";
+/// Columns of a seat and of its conversation, in the order read by
+/// `seat_row`; `cm` is the seat, `c` the conversation.
+const SEAT_COLUMNS: &str = "SELECT cm.user_id, cm.floor_message_id, cm.hidden,
+            c.kind, c.written, c.manager_id
+     FROM conversation_members cm JOIN conversations c ON c.channel_id = cm.channel_id";
 
-fn seat_row(row: &Row<'_>) -> rusqlite::Result<(i64, i64, bool)> {
-    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+/// What a row of `SEAT_COLUMNS` holds.
+type SeatRow = ((i64, i64, bool), (String, bool, Option<i64>));
+
+fn seat_row(row: &Row<'_>) -> rusqlite::Result<SeatRow> {
+    Ok((
+        (row.get(0)?, row.get(1)?, row.get(2)?),
+        (row.get(3)?, row.get(4)?, row.get(5)?),
+    ))
 }
 
-fn seat_from_row((user, floor, hidden): (i64, i64, bool)) -> Result<Seat, StoreError> {
+fn seat_from_row(
+    ((user, floor, hidden), (kind, written, manager)): SeatRow,
+) -> Result<Seat, StoreError> {
+    let user = id_from_sql(user)?;
+    let shelf = Shelf {
+        kind: kind_from_sql(&kind)?,
+        written,
+        manager: manager.map(id_from_sql).transpose()?,
+    };
     Ok(Seat {
-        user: id_from_sql(user)?,
+        user,
         floor: HistoryFloor::new(decode(u64::try_from(floor))?),
-        listing: if hidden {
-            Listing::Hidden
-        } else {
-            Listing::Shown
-        },
+        listing: direct::listing(user, hidden, shelf),
     })
 }
 
@@ -56,7 +70,7 @@ impl ChannelLookup for SqliteStore {
     }
 
     fn seat(&self, id: ChannelId, user: UserId) -> Result<Option<Seat>, StoreError> {
-        let sql = format!("{SEAT_COLUMNS} WHERE channel_id = ?1 AND user_id = ?2");
+        let sql = format!("{SEAT_COLUMNS} WHERE cm.channel_id = ?1 AND cm.user_id = ?2");
         let row = self
             .connection
             .prepare_cached(&sql)?
@@ -66,7 +80,8 @@ impl ChannelLookup for SqliteStore {
     }
 
     fn seats(&self, id: ChannelId) -> Result<Vec<Seat>, StoreError> {
-        let sql = format!("{SEAT_COLUMNS} WHERE channel_id = ?1 ORDER BY joined_at, user_id");
+        let sql =
+            format!("{SEAT_COLUMNS} WHERE cm.channel_id = ?1 ORDER BY cm.joined_at, cm.user_id");
         let mut statement = self.connection.prepare_cached(&sql)?;
         let rows = statement.query_map([id_to_sql(id)?], seat_row)?;
         rows.map(|row| seat_from_row(row?)).collect()

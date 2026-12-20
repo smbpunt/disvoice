@@ -95,6 +95,14 @@ pub(crate) fn next_manager(remaining: &[Candidate]) -> Option<UserId> {
     oldest(false).or_else(|| oldest(true))
 }
 
+/// Who takes over group `written` to or not from a manager who leaves or
+/// is banned: `next_manager` among `remaining`; nobody for a group without
+/// any message, which exists for its creator only and never changes hands
+/// (F319, F322).
+pub(crate) fn successor(remaining: &[Candidate], written: bool) -> Option<UserId> {
+    next_manager(remaining).filter(|_| written)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,6 +158,18 @@ mod tests {
         assert!(!has_room(10));
         assert!(within_group_limit(99));
         assert!(!within_group_limit(100));
+    }
+
+    /// F322: an empty group never changes hands.
+    #[test]
+    fn an_empty_group_has_no_successor() {
+        let one = [Candidate {
+            user: user(2),
+            joined_at: Timestamp(0),
+            banned: false,
+        }];
+        assert_eq!(successor(&one, true), Some(user(2)));
+        assert_eq!(successor(&one, false), None);
     }
 
     /// F319: the oldest participant not banned, by arrival then identifier;

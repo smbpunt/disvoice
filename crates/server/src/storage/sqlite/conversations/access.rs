@@ -1,15 +1,16 @@
 //! What decides who may write to whom (F332, F336, F339, F340): the
 //! standing of a participant in a conversation, a member someone wants to
-//! reach, and whether a direct message was ever written to (F339). The
-//! decisions are in `rights::direct`; this module only reads.
+//! reach, the other member of a direct message as its state shows them, and
+//! whether a direct message was ever written to (F322). The decisions are in
+//! `rights::direct`; this module only reads.
 
-use disvoice_protocol::{ChannelId, ConversationKind, Timestamp, UserId};
+use disvoice_protocol::{ChannelId, ConversationKind, Role, Timestamp, UserId};
 use rusqlite::{OptionalExtension, params};
 
 use super::super::{SqliteStore, id_to_sql};
 use super::{banned_sql, blocked_sql, kind_from_sql};
 use crate::direct::Pair;
-use crate::rights::direct::{Peer, Standing, Target};
+use crate::rights::direct::{Counterpart, Peer, Standing, Target};
 use crate::server_info::SettingsStore;
 use crate::storage::StoreError;
 
@@ -22,10 +23,10 @@ impl SqliteStore {
         user: UserId,
         now: Timestamp,
     ) -> Result<Option<Standing>, StoreError> {
-        let head: Option<(String, bool, Option<i64>)> = self
+        let head: Option<(String, Option<i64>)> = self
             .connection
             .prepare_cached(
-                "SELECT c.kind, c.written, o.user_id
+                "SELECT c.kind, o.user_id
                  FROM conversation_members cm
                  JOIN conversations c ON c.channel_id = cm.channel_id
                  LEFT JOIN conversation_members o ON c.kind = 'direct'
@@ -33,10 +34,10 @@ impl SqliteStore {
                  WHERE cm.channel_id = ?1 AND cm.user_id = ?2",
             )?
             .query_row(params![id_to_sql(id)?, id_to_sql(user)?], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                Ok((row.get(0)?, row.get(1)?))
             })
             .optional()?;
-        let Some((kind, written, peer)) = head else {
+        let Some((kind, peer)) = head else {
             return Ok(None);
         };
         let peer = match peer {
@@ -47,8 +48,41 @@ impl SqliteStore {
             kind: kind_from_sql(&kind)?,
             features: self.server_settings()?.direct,
             peer,
-            written,
         }))
+    }
+
+    /// The other member `other` of a direct message, as its state shows
+    /// them at `now` (F332, F339).
+    pub(crate) fn counterpart(
+        &self,
+        other: UserId,
+        now: Timestamp,
+    ) -> Result<Counterpart, StoreError> {
+        let sql = format!(
+            "SELECT {}, direct_policy = 'nobody' FROM users WHERE id = ?1",
+            banned_sql("?1", "?2"),
+        );
+        let found = self
+            .connection
+            .prepare_cached(&sql)?
+            .query_row(params![id_to_sql(other)?, now.0], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .optional()?;
+        let (banned, refuses) = found.unwrap_or((false, false));
+        Ok(Counterpart { banned, refuses })
+    }
+
+    /// Role of member `user` now, as their admin key says.
+    pub(crate) fn role_of_member(&self, user: UserId) -> Result<Role, StoreError> {
+        let admin: bool = self
+            .connection
+            .prepare_cached(
+                "SELECT EXISTS (SELECT 1 FROM admin_keys a JOIN users u
+                     ON u.public_key = a.public_key WHERE u.id = ?1)",
+            )?
+            .query_row([id_to_sql(user)?], |row| row.get(0))?;
+        Ok(super::super::role_from_sql(admin))
     }
 
     /// The other member of a direct message of `user`, at `now`.

@@ -6,8 +6,8 @@ mod mentions;
 pub(in crate::storage) use mentions::insert_spans;
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Role,
-    Timestamp, UnreadCount, UserId,
+    AvatarId, ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Timestamp,
+    UnreadCount, UserId,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -280,7 +280,7 @@ impl MentionDirectory for SqliteStore {
         })?;
         rows.map(|row| {
             let (id, nickname, floor, admin) = row?;
-            let role = if admin { Role::Admin } else { Role::Member };
+            let role = super::role_from_sql(admin);
             let floor = HistoryFloor::new(decode(u64::try_from(floor))?);
             Ok(MentionProfile {
                 user_id: id_from_sql(id)?,

@@ -70,7 +70,7 @@ where
     S: ChannelLookup + MessageReader + ReactionReader + ReactionWriter + Atomic,
 {
     store.atomically(|store| {
-        let channel = require_readable(store, requester, id, Use::Write)?
+        let channel = require_readable(store, requester, id, Use::Write(requester.viewer.role))?
             .0
             .channel_id;
         let present = store.reactions_of(id)?;

@@ -217,9 +217,11 @@ async fn the_last_one_out_takes_the_group_away() {
             .iter()
             .all(|p| p.seen.is_none())
     );
+    assert!(listed(&mut bob, place).await.is_none(), "empty: not yet");
+    let first = alice.send(place, Some("neuf"), &[]).await.unwrap();
     let listed_again = listed(&mut bob, place).await.unwrap();
-    assert_eq!(listed_again.parts().unread.count, 0);
-    assert!(storage_common::history(&mut bob, place).await.is_empty());
+    assert_eq!(listed_again.parts().unread.count, 1);
+    assert_eq!(storage_common::history(&mut bob, place).await, [first]);
     received(&mut alice).await;
     assert_eq!(typing(&mut bob, place).await, Ok(()), "no old slot");
     assert_eq!(typings(&received(&mut alice).await), [(place, bob.user_id)]);

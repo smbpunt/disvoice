@@ -2,8 +2,9 @@
 //! participants who have it in their list (F320, F325, F332).
 
 use disvoice_protocol::{
-    ChannelId, ConversationChange, ConversationUpdate, ConversationUpdateParts, DirectEvent,
-    ErrorCode, Participant, Participants, ServerMessage, Timestamp, UserId,
+    ChannelId, ConversationChange, ConversationKind, ConversationState, ConversationUpdate,
+    ConversationUpdateParts, DirectEvent, ErrorCode, Participant, Participants, Role,
+    ServerMessage, Timestamp, UserId,
 };
 
 use super::rules::{others, readers};
@@ -11,7 +12,7 @@ use super::store::{DirectError, Head};
 use crate::chat::ChannelLookup;
 use crate::hub::Delivery;
 use crate::net::{Context, internal};
-use crate::rights::direct::{self, Blocks, GroupAction, GroupRefusal, Seat};
+use crate::rights::direct::{self, Blocks, Counterpart, GroupAction, GroupRefusal, Seat};
 use crate::storage::SqliteStore;
 
 /// A conversation as a change left it, read in the transaction that made
@@ -28,8 +29,40 @@ pub(super) struct Changed {
     pub(super) seats: Vec<Seat>,
     /// Blocks between them: their readings are not shown (F336).
     pub(super) blocks: Blocks,
-    /// Participants banned at the change (F332).
-    pub(super) banned: Vec<UserId>,
+    /// Each participant, as the state of a direct message depends on them
+    /// at the change (F332, F339).
+    pub(super) members: Vec<Member>,
+}
+
+/// A participant, as the state of a direct message depends on them.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Member {
+    /// Participant.
+    user: UserId,
+    /// As the other member sees them: banned, refusing direct messages.
+    counterpart: Counterpart,
+    /// Their role, which lifts the refusal of the other (F339).
+    role: Role,
+}
+
+impl Changed {
+    /// State of the conversation for `reader` (F332, F339).
+    fn state_for(&self, reader: UserId) -> ConversationState {
+        let counterpart = match self.head.kind {
+            ConversationKind::Direct => self
+                .members
+                .iter()
+                .find(|member| member.user != reader)
+                .map(|member| member.counterpart),
+            ConversationKind::Group => None,
+        };
+        let role = self
+            .members
+            .iter()
+            .find(|member| member.user == reader)
+            .map_or(Role::Member, |member| member.role);
+        direct::state(counterpart, role)
+    }
 }
 
 /// The conversation `channel` as it is at `now`.
@@ -39,11 +72,14 @@ pub(super) fn changed(
     now: Timestamp,
 ) -> Result<Changed, DirectError> {
     let participants = db.participants(channel)?;
-    let mut banned = Vec::new();
+    let mut members = Vec::with_capacity(participants.len());
     for participant in &participants {
-        if db.is_banned(participant.user_id, now)? {
-            banned.push(participant.user_id);
-        }
+        let user = participant.user_id;
+        members.push(Member {
+            user,
+            counterpart: db.counterpart(user, now)?,
+            role: db.role_of_member(user)?,
+        });
     }
     Ok(Changed {
         channel,
@@ -51,7 +87,7 @@ pub(super) fn changed(
         participants,
         seats: db.seats(channel)?,
         blocks: db.blocks_among(channel)?,
-        banned,
+        members,
     })
 }
 
@@ -80,7 +116,7 @@ pub(super) fn allowed(
 /// conversation in their list, but `except` (who received
 /// `conversation_opened`, or is banned); each sees the readings from their
 /// own floor, but not those of a member with whom a block stands (F336),
-/// and the state of the conversation for them (F332).
+/// and the state of the conversation for them (F332, F339).
 pub(super) async fn announce(
     context: &Context,
     changed: Changed,
@@ -97,13 +133,12 @@ pub(super) async fn announce(
         };
         let participants = direct::seen_from(seat.floor, changed.participants.clone());
         let participants = direct::seen_by(reader.user, &changed.blocks, participants);
-        let peer_banned = changed.banned.iter().any(|user| *user != reader.user);
         let update = ConversationUpdate::new(ConversationUpdateParts {
             channel_id: changed.channel,
             name: changed.head.name.clone(),
             manager: changed.head.manager,
             participants: Participants::new(participants).map_err(internal)?,
-            state: direct::state(changed.head.kind, peer_banned),
+            state: changed.state_for(reader.user),
             change,
         })
         .map_err(internal)?;
@@ -115,4 +150,39 @@ pub(super) async fn announce(
             .map_err(internal)?;
     }
     Ok(())
+}
+
+/// What a change of a member (ban, refusal) changed, in the conversations
+/// the server shows now (F340): a conversation switched off learns nothing.
+pub(super) type Changes = Vec<(Changed, ConversationChange)>;
+
+/// The conversations of `changes` the server shows, as they are at `now`.
+pub(super) fn shown(
+    db: &SqliteStore,
+    changes: Vec<(ChannelId, ConversationKind, ConversationChange)>,
+    now: Timestamp,
+) -> Result<Changes, DirectError> {
+    let features = super::features(db)?;
+    let mut shown = Changes::new();
+    for (channel, kind, change) in changes {
+        if direct::enabled(features, kind).is_ok() {
+            shown.push((changed(db, channel, now)?, change));
+        }
+    }
+    Ok(shown)
+}
+
+/// Announces each change to the participants but
+/// `user`; the first failure is returned once all were tried.
+pub(super) async fn announce_all(
+    context: &Context,
+    user: UserId,
+    changes: Changes,
+) -> Result<(), ErrorCode> {
+    let mut outcome = Ok(());
+    for (changed, change) in changes {
+        let sent = announce(context, changed, change, Some(user)).await;
+        outcome = outcome.and(sent);
+    }
+    outcome
 }

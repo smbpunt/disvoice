@@ -44,7 +44,7 @@ fn matches(
                 refuses: row.refuses,
             };
             MemberMatch {
-                direct: direct::availability(target, row.written, role),
+                direct: direct::availability(target, role),
                 user_id: row.user_id,
                 nickname: row.nickname,
                 avatar: row.avatar,
@@ -66,7 +66,7 @@ pub(super) async fn search(
     let now = context.clock.now();
     let rows = run(context, move |db| {
         direct::enabled(features(db)?, ConversationKind::Direct)?;
-        Ok(db.members_for(requester, now)?)
+        Ok(db.members_at(now)?)
     })
     .await?;
     let found = matches(rows, query.as_str(), (requester, role));
@@ -91,7 +91,6 @@ mod tests {
             avatar: None,
             banned,
             refuses: false,
-            written: false,
         }
     }
 

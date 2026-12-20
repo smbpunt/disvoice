@@ -59,7 +59,8 @@ where
     S: ChannelLookup + MessageReader + PinReader + PinWriter + Atomic,
 {
     store.atomically(|store| {
-        let (message, policy) = require_readable(store, requester, id, Use::Write)?;
+        let (message, policy) =
+            require_readable(store, requester, id, Use::Write(requester.viewer.role))?;
         authorize_in(requester.viewer.role, policy, Action::Pin)?;
         if message.pin == PinState::Pinned {
             return Ok(None);

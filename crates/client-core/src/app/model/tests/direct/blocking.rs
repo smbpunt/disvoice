@@ -207,6 +207,39 @@ fn a_banned_member_leaves_a_read_only_composer() {
     assert!(harness.intent(Intent::SendDraft).is_empty());
 }
 
+/// F339: our direct message refused, as the server says it while bob
+/// refuses direct messages: « bob n'accepte pas les messages privés. »,
+/// nothing to click, nothing sent; the composer comes back live when the
+/// server says it is open again.
+#[test]
+fn a_refusal_replaces_the_composer_until_it_is_lifted() {
+    let mut harness = listed(vec![bob_in(ConversationState::Refused)]);
+    open(&mut harness, BOB_PLACE);
+    let shown = closed(&harness).expect("replaced");
+    assert_eq!(shown.text, "bob n'accepte pas les messages privés.");
+    assert_eq!(shown.unblock, None);
+    harness.intent(Intent::Edit(Field::Composer, "salut".into()));
+    assert!(harness.intent(Intent::SendDraft).is_empty());
+    let open_again = with_bob(2_000, false);
+    let parts = open_again.parts();
+    let update =
+        disvoice_protocol::ConversationUpdate::new(disvoice_protocol::ConversationUpdateParts {
+            channel_id: parts.channel_id,
+            name: None,
+            manager: None,
+            participants: parts.participants.clone(),
+            state: ConversationState::Open,
+            change: disvoice_protocol::ConversationChange::StateChanged,
+        })
+        .unwrap();
+    harness.message(
+        SERVER,
+        ServerMessage::Direct(disvoice_protocol::DirectEvent::ConversationUpdated(update)),
+    );
+    assert_eq!(closed(&harness), None);
+    assert!(!harness.intent(Intent::SendDraft).is_empty());
+}
+
 /// F336: a message refused with `direct_unavailable` says « MP
 /// impossible. », without any other detail; so does a conversation the
 /// server refuses to open. F318: the limit of groups in its words.

@@ -1,42 +1,23 @@
 //! A member banned or unbanned, in their conversations (F332): a direct
 //! message turns read only for the other member, and open again at the
 //! unban; a group managed by a banned member passes to the oldest
-//! participant not banned, as soon as there is one, and never back. Nothing reaches the banned member, who
-//! is disconnected. The end of a temporary ban sends nothing: the state is
-//! read again at each request.
+//! participant not banned, as soon as there is one, and never back; a
+//! group without any message keeps its creator, the only one who sees it
+//! (F322). Nothing reaches the banned member, who is disconnected. The end
+//! of a temporary ban sends nothing: the state is read again at each
+//! request.
 
 use disvoice_protocol::{
     ChannelId, ConversationChange, ConversationKind, ErrorCode, Timestamp, UserId,
 };
 
-use super::rules::next_manager;
+use super::rules::successor;
+use super::run;
 use super::store::DirectError;
-use super::updates::{Changed, announce, changed};
-use super::{features, run};
+use super::updates::{announce_all, shown};
 use crate::net::Context;
 use crate::provisioning::Atomic;
-use crate::rights::direct;
 use crate::storage::SqliteStore;
-
-/// What a ban or an unban changed, in the conversations the server shows
-/// now (F340): a conversation switched off learns nothing.
-type Changes = Vec<(Changed, ConversationChange)>;
-
-/// The conversations of `changes` the server shows, as they are at `now`.
-fn shown(
-    db: &SqliteStore,
-    changes: Vec<(ChannelId, ConversationKind, ConversationChange)>,
-    now: Timestamp,
-) -> Result<Changes, DirectError> {
-    let features = features(db)?;
-    let mut shown = Changes::new();
-    for (channel, kind, change) in changes {
-        if direct::enabled(features, kind).is_ok() {
-            shown.push((changed(db, channel, now)?, change));
-        }
-    }
-    Ok(shown)
-}
 
 /// `user` was just banned (F332): the other member of each of their
 /// direct messages receives `conversation_updated` (`state_changed`), and
@@ -57,8 +38,9 @@ pub(crate) async fn unbanned(context: &Context, user: UserId) {
     logged(follow(context, user).await, user);
 }
 
-/// Logs a failure to follow a ban in the conversations of `user`.
-fn logged(outcome: Result<(), ErrorCode>, user: UserId) {
+/// Logs a failure to follow a ban or a refusal in the conversations of
+/// `user`.
+pub(super) fn logged(outcome: Result<(), ErrorCode>, user: UserId) {
     if let Err(error) = outcome {
         tracing::warn!("conversations of user {user} not updated: {error:?}");
     }
@@ -106,22 +88,11 @@ fn renew_manager(
     if !db.is_banned(manager, now)? {
         return Ok(false);
     }
-    match next_manager(&db.candidates(channel, now)?) {
+    match successor(&db.candidates(channel, now)?, head.written) {
         Some(successor) if successor != manager => {
             db.set_manager(channel, successor)?;
             Ok(true)
         }
         Some(_) | None => Ok(false),
     }
-}
-
-/// Announces each change to the participants but
-/// `user`; the first failure is returned once all were tried.
-async fn announce_all(context: &Context, user: UserId, changes: Changes) -> Result<(), ErrorCode> {
-    let mut outcome = Ok(());
-    for (changed, change) in changes {
-        let sent = announce(context, changed, change, Some(user)).await;
-        outcome = outcome.and(sent);
-    }
-    outcome
 }

@@ -18,11 +18,9 @@ pub(crate) enum Use {
     /// Take back what one put there: delete one's message, remove one's
     /// reaction, unpin.
     Withdraw,
-    /// Write: edit, react, pin, send a file.
-    Write,
-    /// Post a message (`send_message`, `send_gif`), by a requester of this
-    /// role.
-    Post(Role),
+    /// Write, by a requester of this role: post a message, edit, react,
+    /// pin, send a file.
+    Write(Role),
 }
 
 /// Why a conversation refuses a request, or a member cannot be reached.
@@ -58,7 +56,7 @@ pub(crate) struct Peer {
     pub(crate) banned: bool,
     /// One of the two blocked the other.
     pub(crate) blocked: bool,
-    /// They refuse new direct messages.
+    /// They refuse direct messages.
     pub(crate) refuses: bool,
 }
 
@@ -70,10 +68,9 @@ pub(crate) struct Standing {
     /// Switches of the server.
     pub(crate) features: DirectFeatures,
     /// The other member of a direct message; `None` for a group, where a
-    /// block or a ban changes nothing for the others (F332, F337).
+    /// block, a ban or a refusal changes nothing for the others (F332,
+    /// F337, F339).
     pub(crate) peer: Option<Peer>,
-    /// A message was sent there once (F339).
-    pub(crate) written: bool,
 }
 
 /// Is a conversation of `kind` switched on? Direct messages disabled
@@ -93,11 +90,10 @@ pub(crate) fn enabled(
 
 /// May a participant standing as `standing` do `what` there? A disabled
 /// feature refuses everything; a direct message whose other member is
-/// banned is read only, and one where either blocked the other refuses
-/// writing, both still letting one take back what one put there (F332,
-/// F336). The first message of a direct message never written to checks
-/// again that the other accepts direct messages, unless the author is an
-/// admin (F339).
+/// banned is read only, and one where either blocked the other, or whose
+/// other member refuses direct messages, refuses writing, unless the writer
+/// is an admin for the refusal; all still let one take back what one put
+/// there (F332, F336, F339).
 pub(crate) fn admit(standing: Standing, what: Use) -> Result<(), DirectRefusal> {
     enabled(standing.features, standing.kind)?;
     let Some(peer) = standing.peer else {
@@ -105,21 +101,32 @@ pub(crate) fn admit(standing: Standing, what: Use) -> Result<(), DirectRefusal> 
     };
     match what {
         Use::Read | Use::Withdraw => Ok(()),
-        Use::Write | Use::Post(_) if peer.banned => Err(DirectRefusal::ReadOnly),
-        Use::Write | Use::Post(_) if peer.blocked => Err(DirectRefusal::Unavailable),
-        Use::Post(role) if !standing.written && peer.refuses && role != Role::Admin => {
-            Err(DirectRefusal::Unavailable)
-        }
-        Use::Write | Use::Post(_) => Ok(()),
+        Use::Write(_) if peer.banned => Err(DirectRefusal::ReadOnly),
+        Use::Write(_) if peer.blocked => Err(DirectRefusal::Unavailable),
+        Use::Write(role) if peer.refuses && role != Role::Admin => Err(DirectRefusal::Unavailable),
+        Use::Write(_) => Ok(()),
     }
 }
 
-/// State of a conversation for its reader: a direct message whose other
-/// member is banned is read only; a group is always open (F332).
-pub(crate) fn state(kind: ConversationKind, peer_banned: bool) -> ConversationState {
-    match kind {
-        ConversationKind::Direct if peer_banned => ConversationState::ReadOnly,
-        ConversationKind::Direct | ConversationKind::Group => ConversationState::Open,
+/// The other member of a direct message, as its state shows them to the
+/// reader. A block never shows there (F336).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Counterpart {
+    /// Banned from the server now.
+    pub(crate) banned: bool,
+    /// They refuse direct messages.
+    pub(crate) refuses: bool,
+}
+
+/// State of a conversation for a reader of role `role`, whose other member
+/// in a direct message is `counterpart` (`None` for a group, always open):
+/// read only while they are banned (F332), refused while they refuse direct
+/// messages and the reader is not an admin (F339).
+pub(crate) fn state(counterpart: Option<Counterpart>, role: Role) -> ConversationState {
+    match counterpart {
+        Some(other) if other.banned => ConversationState::ReadOnly,
+        Some(other) if other.refuses && role != Role::Admin => ConversationState::Refused,
+        Some(_) | None => ConversationState::Open,
     }
 }
 
@@ -155,12 +162,12 @@ pub(crate) fn can_reach(target: Target, written: bool, role: Role) -> Result<(),
 }
 
 /// What a requester of role `role` can do from the profile of `target`
-/// (F378): banned, refused (unless admin or already written to in their
-/// direct message, `written`), or available. A block never shows there.
-pub(crate) fn availability(target: Target, written: bool, role: Role) -> DirectAvailability {
+/// (F339, F378): banned, refused (unless admin), or available. A block
+/// never shows there.
+pub(crate) fn availability(target: Target, role: Role) -> DirectAvailability {
     if target.banned {
         DirectAvailability::Banned
-    } else if target.refuses && !written && role != Role::Admin {
+    } else if target.refuses && role != Role::Admin {
         DirectAvailability::Refused
     } else {
         DirectAvailability::Available

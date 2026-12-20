@@ -106,7 +106,7 @@ impl RoleLookup for SqliteStore {
             [key.as_bytes().as_slice()],
             |row| row.get(0),
         )?;
-        Ok(if listed { Role::Admin } else { Role::Member })
+        Ok(super::role_from_sql(listed))
     }
 }
 

@@ -3,7 +3,6 @@
 
 use disvoice_protocol::{DirectAvailability, Role, Timestamp, UserId};
 
-use super::rules::Pair;
 use super::store::DirectError;
 use crate::rights::direct;
 use crate::storage::{SqliteStore, StoreError};
@@ -22,20 +21,9 @@ pub(super) fn check_reach(
     Ok(())
 }
 
-/// Was the direct message of `first` and `second` ever written to (F339)?
-pub(super) fn written_with(
-    db: &SqliteStore,
-    first: UserId,
-    second: UserId,
-) -> Result<bool, StoreError> {
-    let Some(pair) = Pair::of(first, second) else {
-        return Ok(false);
-    };
-    Ok(db.direct_of(pair)?.is_some_and(|(_, written)| written))
-}
-
 /// What `requester`, of role `role`, can do from the profile of `target`
-/// at `now` (F378); `available` on their own. A block never shows there.
+/// at `now` (F339, F378); `available` on their own. A block never shows
+/// there.
 pub(crate) fn availability(
     db: &SqliteStore,
     (requester, role): (UserId, Role),
@@ -45,7 +33,8 @@ pub(crate) fn availability(
     if requester == target {
         return Ok(DirectAvailability::Available);
     }
-    let facts = db.target(requester, target, now)?;
-    let written = written_with(db, requester, target)?;
-    Ok(direct::availability(facts, written, role))
+    Ok(direct::availability(
+        db.target(requester, target, now)?,
+        role,
+    ))
 }

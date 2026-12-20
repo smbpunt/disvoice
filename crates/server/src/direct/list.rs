@@ -12,7 +12,7 @@ use super::{features, run, send_to, view};
 use crate::chat::{Keep, fit, split_page};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
-use crate::rights::direct;
+use crate::rights::direct::{self, Listing};
 
 /// `fetch_conversations`: the 50 conversations of the list of the
 /// requester after `before`, by decreasing activity, bounded by
@@ -85,8 +85,9 @@ fn envelope_bytes(request_id: RequestId) -> usize {
 }
 
 /// `conversation_opened` to `user`, for whom conversation `channel` appears
-/// (first message of a direct message, message in a hidden conversation,
-/// F322, F325); nothing if they are offline.
+/// (first message of a conversation, message in a hidden conversation,
+/// arrival in a group, F322, F325); nothing if they are offline, nor while
+/// the group is still pending for them (F322).
 pub(crate) async fn announce_opened(
     context: &Context,
     user: UserId,
@@ -94,7 +95,7 @@ pub(crate) async fn announce_opened(
 ) -> Result<(), ErrorCode> {
     let now = context.clock.now();
     let row = run(context, move |db| Ok(db.conversation(channel, user, now)?)).await?;
-    let Some(row) = row else {
+    let Some(row) = row.filter(|row| row.seat.listing != Listing::Pending) else {
         return Ok(());
     };
     let conversation = view::conversation(row).map_err(internal)?;

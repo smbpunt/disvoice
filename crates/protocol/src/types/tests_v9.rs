@@ -202,11 +202,12 @@ fn direct_peers_bounds() {
 
 #[test]
 fn simple_enums_shapes() {
-    let pairs: [(Value, Value); 9] = [
+    let pairs: [(Value, Value); 10] = [
         (json!(ConversationKind::Direct), json!("direct")),
         (json!(ConversationKind::Group), json!("group")),
         (json!(ConversationState::Open), json!("open")),
         (json!(ConversationState::ReadOnly), json!("read_only")),
+        (json!(ConversationState::Refused), json!("refused")),
         (json!(DirectPolicy::Everyone), json!("everyone")),
         (json!(DirectPolicy::Nobody), json!("nobody")),
         (json!(DirectAvailability::Available), json!("available")),
