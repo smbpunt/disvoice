@@ -13,10 +13,10 @@ use super::super::intent::{LevelTarget, NotifyIntent};
 use super::super::states::ServerStates;
 use super::super::view::notification;
 use super::{AppModel, MessagePlace};
-use crate::desktop::Authorization;
+use crate::desktop::{Authorization, QuietMode};
 use crate::notify::{
     self, Author, Calls, Incoming, Level, Levels, NotificationPrefs, PlaceKind, Setting, Settings,
-    Sight, Target,
+    Sight, Switch, Target,
 };
 use crate::servers::ServerId;
 use crate::state::{PlaceInfo, ServerState};
@@ -30,12 +30,39 @@ pub(crate) struct NotificationsState {
     pub(crate) authorization: Authorization,
     /// The "Notifications" menu open, on a server and what it sets.
     pub(crate) menu: Option<(ServerId, LevelTarget)>,
+    /// The system's "Do not disturb" mode as last read (F344); `None`
+    /// where the client cannot read it (F349).
+    pub(crate) quiet: Option<QuietMode>,
 }
 
 impl AppModel {
     /// The settings read at launch.
     pub(crate) fn set_notifications(&mut self, prefs: NotificationPrefs) {
         self.notifications.prefs = prefs;
+    }
+
+    /// Whether the client can read the system's "Do not disturb" mode,
+    /// told at launch (F349).
+    pub(crate) fn set_quiet_available(&mut self, available: bool) {
+        self.notifications.quiet = available.then_some(QuietMode::Inactive);
+    }
+
+    /// Whether the client can read the system's mode (F349).
+    pub(crate) fn quiet_available(&self) -> bool {
+        self.notifications.quiet.is_some()
+    }
+
+    /// Whether the system's mode is worth reading: readable, and its box
+    /// ticked (F344).
+    pub(crate) fn wants_quiet(&self) -> bool {
+        self.quiet_available() && self.notifications.prefs.quiet_sounds == Switch::On
+    }
+
+    /// The system's mode, as just read.
+    pub(crate) fn quiet_read(&mut self, mode: QuietMode) {
+        if self.quiet_available() {
+            self.notifications.quiet = Some(mode);
+        }
     }
 
     /// The levels of a server, as they apply.
@@ -78,6 +105,12 @@ impl AppModel {
             NotifyIntent::ToggleEveryone => prefs.everyone = prefs.everyone.toggled(),
             NotifyIntent::TogglePreview => prefs.preview = prefs.preview.toggled(),
             NotifyIntent::ToggleReplies => prefs.replies = prefs.replies.toggled(),
+            NotifyIntent::ToggleQuietSounds => {
+                prefs.quiet_sounds = prefs.quiet_sounds.toggled();
+                // Forgotten either way: unticked it no longer counts,
+                // ticked anew it is read again at once.
+                self.quiet_read(QuietMode::Inactive);
+            }
             NotifyIntent::DefaultLevel(level) => prefs.default_level = level,
             NotifyIntent::OpenMenu(target) => return self.open_level_menu(target),
             NotifyIntent::SetLevel(target, level) => {
@@ -268,10 +301,12 @@ impl AppModel {
                 displayed: self.chat_shown(states) == Some((server, message.channel_id)),
             },
             status: self.presence.chosen,
+            quiet: self.notifications.quiet.unwrap_or_default(),
             settings: Settings {
                 system: prefs.system,
                 everyone: prefs.everyone,
                 replies: prefs.replies,
+                quiet_sounds: prefs.quiet_sounds,
             },
         })
     }

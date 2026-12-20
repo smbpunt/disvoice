@@ -1,15 +1,15 @@
-//! The click on a notification (F346) and the "Notifications" tab (F348,
-//! F349).
+//! The click on a notification (F346), the "Notifications" tab (F348,
+//! F349) and the system's "Do not disturb" mode (F344).
 
 use disvoice_protocol::MentionSet;
 
 use super::super::{DISCUSSION, Harness, channel};
-use super::{ADDRESS, SERVER, behind, cues, naming_me, said, shown, shown_tab, tab};
+use super::{ADDRESS, SERVER, behind, cues, naming_me, said, saved, shown, shown_tab, tab};
 use crate::app::command::{Command, NotifyCommand};
 use crate::app::intent::{DesktopIntent, Intent, NotifyIntent, SettingsTab};
 use crate::audio::CueKind;
-use crate::desktop::Authorization;
-use crate::notify::Target;
+use crate::desktop::{Authorization, QuietMode};
+use crate::notify::{Switch, Target};
 
 /// F346: a click opens the server on the place; on a place gone, the
 /// server alone; a foreign key opens nothing.
@@ -178,4 +178,59 @@ fn the_tab_reads_the_authorization_again_in_front() {
             .iter()
             .any(|command| matches!(command, Command::Notify(NotifyCommand::Authorize)))
     );
+}
+
+/// F349: where the system's "Do not disturb" mode cannot be read, its box
+/// is greyed with « Indisponible sur ce système. »; readable, it is
+/// enabled, ticked by default, and a click keeps it.
+#[test]
+fn the_quiet_box_is_greyed_where_the_mode_is_unreadable() {
+    let mut harness = behind();
+    let greyed = tab(&mut harness).quiet_sounds;
+    assert_eq!(
+        greyed.label,
+        "Couper les sons de messages quand le système est en « Ne pas déranger »"
+    );
+    assert!(greyed.on && !greyed.enabled);
+    assert_eq!(greyed.note.as_deref(), Some("Indisponible sur ce système."));
+    harness.model.set_quiet_available(true);
+    let shown = shown_tab(&harness).quiet_sounds;
+    assert!(shown.on && shown.enabled);
+    assert_eq!(shown.note, None);
+    let kept = saved(&harness.intent(shown.intent)).expect("kept");
+    assert_eq!(kept.quiet_sounds, Switch::Off);
+    assert!(!shown_tab(&harness).quiet_sounds.on);
+}
+
+/// F344, F358: the system in "Do not disturb", the box ticked: the
+/// message plays no sound, its notification still goes to the system;
+/// the other sounds play. The box unticked, the message sound plays.
+#[test]
+fn the_system_quiet_mode_mutes_the_message_sounds() {
+    let mut harness = behind();
+    harness.model.set_quiet_available(true);
+    assert!(harness.model.wants_quiet());
+    harness.model.quiet_read(QuietMode::Active);
+    let named = harness.message(SERVER, said(40, DISCUSSION, "@alice", naming_me()));
+    assert_eq!(shown(&named).len(), 1, "left to the system");
+    assert!(cues(&named).is_empty());
+    assert_eq!(
+        cues(&harness.intent(Intent::ToggleMic)),
+        [CueKind::MicMuted]
+    );
+    harness.intent(Intent::Notify(NotifyIntent::ToggleQuietSounds));
+    assert!(!harness.model.wants_quiet(), "no reading needed");
+    harness.model.quiet_read(QuietMode::Active);
+    let named = harness.message(SERVER, said(41, DISCUSSION, "@alice", naming_me()));
+    assert_eq!(cues(&named), [CueKind::Mention]);
+}
+
+/// F349: where the mode cannot be read, a reading changes nothing.
+#[test]
+fn an_unreadable_mode_never_mutes() {
+    let mut harness = behind();
+    assert!(!harness.model.wants_quiet());
+    harness.model.quiet_read(QuietMode::Active);
+    let named = harness.message(SERVER, said(40, DISCUSSION, "@alice", naming_me()));
+    assert_eq!(cues(&named), [CueKind::Mention]);
 }

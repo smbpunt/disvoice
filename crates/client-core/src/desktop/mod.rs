@@ -7,21 +7,24 @@
 //! - The contracts of the system's desktop integration (F129 extended):
 //!   the icon near the clock and its menu ([`TrayIcon`], F351, F352), the
 //!   Dock or taskbar badge ([`AppBadge`], F354), the launch at session
-//!   start ([`Autostart`], F355) and the notifications ([`Notifier`],
-//!   F341). Each system's implementation lives in `disvoice-platform`, a
-//!   test one here; the rules that decide what they show are pure
-//!   functions of the application model.
+//!   start ([`Autostart`], F355), the notifications ([`Notifier`], F341)
+//!   and the system's "Do not disturb" mode ([`QuietHours`], F344). Each
+//!   system's implementation lives in `disvoice-platform`, a test one
+//!   here; the rules that decide what they show are pure functions of
+//!   the application model.
 
 mod autostart;
 mod badge;
 #[cfg(all(test, feature = "share"))]
 pub(crate) mod fake;
 mod notifier;
+mod quiet;
 mod tray;
 
 pub use autostart::{Autostart, AutostartError, LaunchOrigin};
 pub use badge::{AppBadge, Badge};
 pub use notifier::{Authorization, Notifier, NotifierEvent, NotifierEvents, SystemNotification};
+pub use quiet::{QuietHours, QuietMode};
 pub use tray::{
     TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
 };

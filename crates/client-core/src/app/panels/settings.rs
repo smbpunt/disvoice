@@ -338,6 +338,7 @@ impl SettingsPanel {
                         | NotifyIntent::ToggleEveryone
                         | NotifyIntent::ToggleReplies
                         | NotifyIntent::TogglePreview
+                        | NotifyIntent::ToggleQuietSounds
                         | NotifyIntent::DefaultLevel(_)
                         | NotifyIntent::OpenSystemSettings
                 )

@@ -2,7 +2,9 @@
 //! with what the system says of its authorization and, under a refusal,
 //! « Ouvrir les réglages du système » (F348); « Niveau par défaut » as a
 //! row of exclusive choices; « Me notifier pour @tous »; « Me prévenir
-//! quand on répond à mes messages » (F216); « Masquer l'aperçu ». Also
+//! quand on répond à mes messages » (F216); « Masquer l'aperçu »; « Couper
+//! les sons de messages quand le système est en « Ne pas déranger » »,
+//! greyed where the system's mode cannot be read (F344). Also
 //! the « Notifications » menu of a server or a place (F342). Texts and
 //! choices come from the view.
 
@@ -13,7 +15,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::controls::{chip, toggle, toggle_disabled};
+use super::controls::{chip, setting, toggle, toggle_disabled};
 use super::settings::section;
 use super::widgets::{ButtonKind, button, raised, section_label};
 use crate::icons;
@@ -33,6 +35,11 @@ pub(crate) fn render(view: &NotificationsView, ctx: &Ctx) -> Div {
         .child(checkbox(
             "notifications-hide-preview",
             &view.hide_preview,
+            ctx,
+        ))
+        .child(setting(
+            "notifications-quiet-sounds",
+            &view.quiet_sounds,
             ctx,
         ))
 }

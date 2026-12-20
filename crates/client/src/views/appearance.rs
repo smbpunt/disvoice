@@ -8,7 +8,6 @@
 
 use disvoice_client_core::app::{
     AppearanceOption, AppearanceView, DesktopSettingsView, DownloadFolderView, FilesIntent, Intent,
-    SettingToggleView,
 };
 use gpui::{
     App, ClickEvent, Div, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window,
@@ -16,7 +15,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::controls::{chip, toggle, toggle_disabled};
+use super::controls::{chip, setting, toggle};
 use super::settings::section;
 use super::widgets::section_label;
 use crate::intents::Intents;
@@ -64,24 +63,6 @@ fn window_settings(view: &DesktopSettingsView, ctx: &Ctx) -> Div {
                 .pl(t.space.x2l)
                 .child(setting("start-minimized", &view.start_minimized, ctx)),
         )
-}
-
-/// A setting the system may not allow: greyed, its note under it.
-fn setting(id: &'static str, view: &SettingToggleView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let note = view.note.as_ref().map(|note| {
-        div()
-            .text_size(t.text.sm)
-            .text_color(t.color.secondary)
-            .child(SharedString::from(note.clone()))
-    });
-    let row = div().flex().flex_col().gap(t.space.xs);
-    if view.enabled {
-        row.child(toggle(id, &view.label, view.on, view.intent.clone(), ctx))
-    } else {
-        row.child(toggle_disabled(id, &view.label, view.on, t))
-    }
-    .children(note)
 }
 
 /// Download folder: where it is, "Choose…", "Default" (F243).

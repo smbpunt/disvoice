@@ -17,6 +17,8 @@ pub enum NotifyLabel {
     Replies,
     /// Box of the tab (F345).
     HidePreview,
+    /// Box of the tab (F344).
+    QuietSounds,
     /// The system lets the client notify.
     Granted,
     /// The system was not asked yet.
@@ -80,6 +82,10 @@ mod tests {
                 "Me prévenir quand on répond à mes messages",
             ),
             (NotifyLabel::HidePreview, "Masquer l'aperçu"),
+            (
+                NotifyLabel::QuietSounds,
+                "Couper les sons de messages quand le système est en « Ne pas déranger »",
+            ),
             (
                 NotifyLabel::Denied,
                 "Les notifications sont bloquées par le système.",

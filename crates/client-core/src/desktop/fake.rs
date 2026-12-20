@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::watch;
 
 use super::{
-    AppBadge, Autostart, AutostartError, Badge, Notifier, SystemNotification, TrayIcon, TrayLook,
-    TrayMenu,
+    AppBadge, Autostart, AutostartError, Badge, Notifier, QuietHours, QuietMode,
+    SystemNotification, TrayIcon, TrayLook, TrayMenu,
 };
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -180,5 +180,38 @@ impl Autostart for FakeAutostart {
         }
         self.set_by_system(on);
         Ok(())
+    }
+}
+
+/// Test "Do not disturb" mode of the system: set by the test, as the
+/// system's own switch would be.
+#[derive(Clone)]
+pub(crate) struct FakeQuiet {
+    available: bool,
+    mode: Arc<Mutex<QuietMode>>,
+}
+
+impl FakeQuiet {
+    /// Mode of a system that can tell it (`true`) or not, off.
+    pub(crate) fn new(available: bool) -> Self {
+        Self {
+            available,
+            mode: Arc::default(),
+        }
+    }
+
+    /// The mode changed on the system.
+    pub(crate) fn set(&self, mode: QuietMode) {
+        *lock(&self.mode) = mode;
+    }
+}
+
+impl QuietHours for FakeQuiet {
+    fn available(&self) -> bool {
+        self.available
+    }
+
+    fn read(&self) -> QuietMode {
+        *lock(&self.mode)
     }
 }
