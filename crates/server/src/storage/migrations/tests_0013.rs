@@ -1,6 +1,7 @@
 //! Migration 0013 on a database populated in version 12: the query that
-//! counts the messages of an author goes through the index
-//! `messages_by_author`, not through a scan of the whole table.
+//! counts the messages of an author is answered by the covering index
+//! `messages_by_author (author_id, channel_id)` alone: no scan of the table,
+//! no read of a row of `messages`.
 
 use rusqlite::Connection;
 
@@ -25,12 +26,22 @@ fn messages_are_counted_through_the_author_index() {
         .query_row(MESSAGE_COUNT_SQL, [1], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
-    let plan: String = connection
-        .query_row(
-            &format!("EXPLAIN QUERY PLAN {MESSAGE_COUNT_SQL}"),
-            [1],
-            |row| row.get(3),
-        )
+    let mut statement = connection
+        .prepare(&format!("EXPLAIN QUERY PLAN {MESSAGE_COUNT_SQL}"))
         .unwrap();
-    assert!(plan.contains("messages_by_author"), "{plan}");
+    let plan: Vec<String> = statement
+        .query_map([1], |row| row.get(3))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let on_messages: Vec<&String> = plan
+        .iter()
+        .filter(|step| step.contains(" messages "))
+        .collect();
+    assert_eq!(
+        on_messages,
+        ["SEARCH messages USING COVERING INDEX messages_by_author \
+             (author_id=? AND channel_id=?)"],
+        "{plan:?}"
+    );
 }

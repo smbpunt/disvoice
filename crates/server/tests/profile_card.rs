@@ -131,7 +131,8 @@ fn fill(data: &std::path::Path, author: UserId, channel: i64, count: usize) {
 }
 
 /// The profile of an author of 100 000 messages answers in less than
-/// 50 ms: the messages are counted through `messages_by_author`. The first
+/// 50 ms: the messages are counted by the covering index
+/// `messages_by_author`, without reading the rows of `messages`. The first
 /// answer warms the database cache and is left out; the median of the next
 /// ones is measured, so one slow answer on a shared runner does not fail
 /// the test. A full scan of the table is still excluded by the query plan

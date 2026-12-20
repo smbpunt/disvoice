@@ -509,6 +509,7 @@ Relecture par un sous-agent qui ne voit que `docs/v1.8/spec.md`, `CLAUDE.md` et 
 - **T124, coût de `search_members`** : laissé tel quel (recherche par début de pseudo, bornée), non mesuré.
 - **T124, limites connues** (écrites dans `PROTOCOL.md`) : un admin bloqué peut déduire le blocage ; les messages envoyés pendant un blocage redeviennent non lus au déblocage.
 - **T124 poussée après T125** : les deux tâches de l'étape 72 ont été poussées séparément.
+- **Compte de messages d'une fiche (régression de T120, corrigée le 20/12/2026)** : le compte limité aux canaux lisait chaque message et son canal (51 ms pour 100 000 messages sur la CI Linux, cible 50 ms ; échecs des pushs de T129 et T130). L'index `messages_by_author` de la migration `0013` couvre maintenant `(author_id, channel_id)` et la requête compte par l'index seul. Mesuré par l'agent sur 100 000 messages : médiane d'environ 21 ms avant, 5,8 ms après. Le seuil du test n'a pas bougé.
 - **T132, fenêtre** : « Photo du serveur » est une fenêtre modale, pas un panneau.
 - **T132, copie sur disque** : un fichier par serveur dans `server-photos/`, nommé par le SHA-256 de l'adresse, l'adresse en première ligne ; un fichier abîmé, temporaire ou d'un serveur retiré est effacé au lancement. Un serveur qui désactive sa photo fait effacer la copie.
 - **T132, téléchargement** : par `GET /avatars/<id>` comme une photo de profil, hors du budget de F300.

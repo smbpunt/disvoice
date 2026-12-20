@@ -8,13 +8,14 @@ use super::{SqliteStore, decode, id_to_sql};
 use crate::profile::{MemberCounter, MemberStats, NicknameWriter};
 use crate::storage::StoreError;
 
-/// Messages of an author in the channels, counted through the index
-/// `messages_by_author` (migration 0013) and not by a scan of all messages.
-/// Those of the conversations are left out: a count that grows would betray
-/// a private activity (F330).
-pub(in crate::storage) const MESSAGE_COUNT_SQL: &str = "SELECT COUNT(*) FROM messages m
-     JOIN channels c ON c.id = m.channel_id AND c.place = 'layout'
-     WHERE m.author_id = ?1";
+/// Messages of an author in the channels, counted through the covering index
+/// `messages_by_author (author_id, channel_id)` (migration 0013): one range of
+/// the index per channel of the layout, without reading a row of `messages`
+/// nor looking up `channels` once per message. Those of the conversations
+/// are left out: a count that grows would betray a private activity (F330).
+pub(in crate::storage) const MESSAGE_COUNT_SQL: &str = "SELECT COUNT(*) FROM messages
+     WHERE author_id = ?1
+       AND channel_id IN (SELECT id FROM channels WHERE place = 'layout')";
 
 /// Count read from the database, as a protocol value.
 fn count_from_sql(value: i64) -> Result<MemberCount, StoreError> {
