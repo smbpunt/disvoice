@@ -3,7 +3,8 @@
 //! of the "Appearance" tab that touch the system.
 
 use disvoice_protocol::{
-    MentionSet, MentionedUsers, Role, SelfVoice, ServerMessage, ServerMute, Status, VoiceJoinReason,
+    MentionSet, MentionedUsers, Role, SelfVoice, ServerMessage, ServerMute, SpeakingState, Status,
+    VoiceJoinReason,
 };
 
 use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, message_id, user};
@@ -285,6 +286,35 @@ fn the_icon_and_the_badge_follow_the_model() {
     let shown = harness.model.desktop_shown(&harness.states);
     assert_eq!(shown.badge, Badge::Nothing);
     assert!(!shown.look.dot);
+}
+
+/// F351: in voice, the icon lights up while my own speaking indicator in
+/// the channel does, and only mine; a muted microphone wins over it.
+#[test]
+fn the_icon_lights_up_while_i_speak() {
+    let mut harness = connected();
+    join_voice(&mut harness, ServerMute::Unmuted);
+    let voice = |harness: &Harness| harness.model.desktop_shown(&harness.states).look.voice;
+    let speaks = |harness: &mut Harness, who, state| {
+        harness.message(
+            SERVER,
+            ServerMessage::SpeakingChanged {
+                user_id: user(who),
+                channel_id: channel(SALON),
+                state,
+            },
+        );
+    };
+    speaks(&mut harness, BOB, SpeakingState::Speaking);
+    assert_eq!(voice(&harness), TrayVoice::InVoice, "someone else speaks");
+    speaks(&mut harness, ME, SpeakingState::Speaking);
+    assert_eq!(voice(&harness), TrayVoice::Speaking);
+    harness.intent(Intent::ToggleMic);
+    assert_eq!(voice(&harness), TrayVoice::MicMuted);
+    harness.intent(Intent::ToggleMic);
+    assert_eq!(voice(&harness), TrayVoice::Speaking);
+    speaks(&mut harness, ME, SpeakingState::Silent);
+    assert_eq!(voice(&harness), TrayVoice::InVoice);
 }
 
 /// F352: an entry of the menu does what its button does, even behind a

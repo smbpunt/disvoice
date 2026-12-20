@@ -22,21 +22,49 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSCellImagePosition, NSControlStateValueOff, NSControlStateValueOn, NSEventMask,
-    NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSStatusBar, NSStatusItem,
-    NSVariableStatusItemLength, NSView,
+    NSApplication, NSCellImagePosition, NSColor, NSControlStateValueOff, NSControlStateValueOn,
+    NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSImageSymbolConfiguration, NSMenu,
+    NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView,
 };
 use objc2_foundation::{NSPoint, NSString};
 
-/// System symbol of each voice state (macOS 11 and later), drawn as a
-/// template image.
-fn symbol(voice: TrayVoice) -> &'static str {
-    match voice {
-        TrayVoice::OutOfVoice => "waveform",
-        TrayVoice::InVoice => "waveform.circle.fill",
-        TrayVoice::MicMuted => "mic.slash.fill",
-        TrayVoice::SoundMuted => "speaker.slash.fill",
+/// Image of a voice state: a system symbol (macOS 11 and later), drawn
+/// as a template in the bar's colour, or lit in green while I speak.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Symbol {
+    name: &'static str,
+    lit: bool,
+}
+
+/// The image of each voice state (F351): "speaking" is the "in voice"
+/// disc lit in green, which stands out at the bar's size.
+fn symbol(voice: TrayVoice) -> Symbol {
+    let (name, lit) = match voice {
+        TrayVoice::OutOfVoice => ("waveform", false),
+        TrayVoice::InVoice => ("waveform.circle.fill", false),
+        TrayVoice::Speaking => ("waveform.circle.fill", true),
+        TrayVoice::MicMuted => ("mic.slash.fill", false),
+        TrayVoice::SoundMuted => ("speaker.slash.fill", false),
+    };
+    Symbol { name, lit }
+}
+
+/// The image of `symbol`, `None` if the system lacks it.
+fn image(symbol: Symbol) -> Option<Retained<NSImage>> {
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str(symbol.name),
+        Some(&NSString::from_str("Disvoice")),
+    )?;
+    if !symbol.lit {
+        image.setTemplate(true);
+        return Some(image);
     }
+    let green = NSImageSymbolConfiguration::configurationWithHierarchicalColor(
+        &NSColor::systemGreenColor(),
+    );
+    let lit = image.imageWithSymbolConfiguration(&green).unwrap_or(image);
+    lit.setTemplate(false);
+    Some(lit)
 }
 
 /// Title next to the image: the dot of the unreads (F354), or nothing.
@@ -126,13 +154,7 @@ impl Shown {
         let Some(button) = self.item.button(mtm) else {
             return;
         };
-        let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-            &NSString::from_str(symbol(look.voice)),
-            Some(&NSString::from_str("Disvoice")),
-        );
-        if let Some(image) = &image {
-            image.setTemplate(true);
-        }
+        let image = image(symbol(look.voice));
         button.setImage(image.as_deref());
         button.setImagePosition(NSCellImagePosition::ImageLeft);
         // Without a symbol (never seen), the name stands in for the image.
@@ -261,19 +283,23 @@ impl Drop for MacTray {
 mod tests {
     use super::*;
 
-    /// F351: one image per voice state, the dot as the title.
+    /// F351: one image per voice state, the dot as the title; only
+    /// "speaking" is lit.
     #[test]
     fn each_voice_state_has_its_symbol() {
         let symbols = [
             TrayVoice::OutOfVoice,
             TrayVoice::InVoice,
+            TrayVoice::Speaking,
             TrayVoice::MicMuted,
             TrayVoice::SoundMuted,
         ]
         .map(symbol);
-        for (index, name) in symbols.iter().enumerate() {
-            assert!(!symbols[index + 1..].contains(name), "{name}");
+        for (index, image) in symbols.iter().enumerate() {
+            assert!(!symbols[index + 1..].contains(image), "{image:?}");
         }
+        let lit: Vec<bool> = symbols.iter().map(|symbol| symbol.lit).collect();
+        assert_eq!(lit, [false, false, true, false, false]);
         assert_eq!(title(true), "•");
         assert_eq!(title(false), "");
     }

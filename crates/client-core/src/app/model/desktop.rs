@@ -4,6 +4,8 @@
 //! and the badge must show. The rules are pure functions of
 //! [`crate::app::desktop`]; the engine calls the system.
 
+use disvoice_protocol::SpeakingState;
+
 use super::super::command::Command;
 use super::super::desktop::{self as rules, MenuVoice};
 use super::super::home::{self, Reach};
@@ -207,14 +209,28 @@ impl AppModel {
             })
             .collect();
         let badge = rules::badge(home::summary(&reaches).total);
-        let in_voice = states.active_voice().is_some();
         DesktopShown {
             look: TrayLook {
-                voice: TrayVoice::of(in_voice, voice.mic_muted || admin, voice.deafened),
+                voice: TrayVoice::of(my_speech(states), voice.mic_muted || admin, voice.deafened),
                 dot: badge.dot(),
             },
             menu: rules::tray_menu(self.lang(), voice, self.status_now(states)),
             badge,
         }
     }
+}
+
+/// My speech state in voice, `None` out of voice (F351): the source of my
+/// own speaking indicator in the channel (F25), as the server relays it,
+/// push-to-talk included. The icon changes no faster than that indicator.
+fn my_speech(states: &dyn ServerStates) -> Option<SpeakingState> {
+    let (server, _) = states.active_voice()?;
+    let speaking = states
+        .state(server)
+        .is_some_and(|state| state.is_speaking(state.user_id()));
+    Some(if speaking {
+        SpeakingState::Speaking
+    } else {
+        SpeakingState::Silent
+    })
 }

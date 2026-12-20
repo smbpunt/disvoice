@@ -16,6 +16,7 @@ const CLEAR: Pixel = [0, 0, 0, 0];
 const WHITE: Pixel = [255, 255, 255, 255];
 const GREY: Pixel = [140, 140, 140, 255];
 const GREEN: Pixel = [80, 175, 35, 255];
+const BRIGHT_GREEN: Pixel = [110, 230, 60, 255];
 const ORANGE: Pixel = [0, 140, 240, 255];
 const RED: Pixel = [50, 50, 220, 255];
 
@@ -61,6 +62,20 @@ impl Picture {
         }
     }
 
+    /// Three white bars of a sound wave in the middle, the centre one
+    /// taller: drawn over a disc, they make "speaking" stand out of "in
+    /// voice" at 16 pixels.
+    fn wave(&mut self) {
+        let middle = SIDE / 2;
+        for (left, half) in [(middle - 8, 5), (middle - 2, 8), (middle + 4, 5)] {
+            for y in middle - half..middle + half {
+                for x in left..left + 4 {
+                    self.set(x, y, WHITE);
+                }
+            }
+        }
+    }
+
     /// Bar from the bottom left to the top right, across the disc.
     fn slash(&mut self, pixel: Pixel) {
         for step in 7..SIDE - 7 {
@@ -72,9 +87,10 @@ impl Picture {
 }
 
 /// The icon of the notification area: a disc per voice state (grey ring
-/// out of voice, green disc in voice, orange then red crossed disc for
-/// the microphone then the sound muted), a red dot at the top right for
-/// the unreads.
+/// out of voice, green disc in voice, a brighter green disc with a white
+/// sound wave while I speak, orange then red crossed disc for the
+/// microphone then the sound muted), a red dot at the top right for the
+/// unreads.
 pub(crate) fn tray(look: TrayLook) -> Picture {
     let mut picture = Picture::new();
     let centre = (SIDE as f32 / 2.0, SIDE as f32 / 2.0);
@@ -82,6 +98,10 @@ pub(crate) fn tray(look: TrayLook) -> Picture {
     match look.voice {
         TrayVoice::OutOfVoice => picture.disc(centre, radius, Some(radius - 4.0), GREY),
         TrayVoice::InVoice => picture.disc(centre, radius, None, GREEN),
+        TrayVoice::Speaking => {
+            picture.disc(centre, radius, None, BRIGHT_GREEN);
+            picture.wave();
+        }
         TrayVoice::MicMuted => {
             picture.disc(centre, radius, None, ORANGE);
             picture.slash(WHITE);
@@ -188,6 +208,7 @@ mod tests {
             TrayVoice::InVoice,
             TrayVoice::MicMuted,
             TrayVoice::SoundMuted,
+            TrayVoice::Speaking,
         ];
         let pictures = voices.map(|voice| tray(look(voice, false)));
         for (index, picture) in pictures.iter().enumerate() {
@@ -199,13 +220,20 @@ mod tests {
         assert_eq!(pictures[2].at(4, MIDDLE), ORANGE);
         assert_eq!(pictures[3].at(4, MIDDLE), RED);
         assert!(white_pixels(&pictures[2]) > 0, "crossed out");
+        assert_eq!(pictures[4].at(4, MIDDLE), BRIGHT_GREEN);
+        assert_eq!(pictures[4].at(MIDDLE, MIDDLE), WHITE, "the wave");
+        assert_eq!(white_pixels(&pictures[1]), 0, "no wave in voice");
         assert_eq!(pictures[0].bytes().len(), SIDE * SIDE * 4);
     }
 
     /// F354: the dot sits at the top right, on every state.
     #[test]
     fn the_dot_is_drawn_at_the_top_right() {
-        for voice in [TrayVoice::OutOfVoice, TrayVoice::SoundMuted] {
+        for voice in [
+            TrayVoice::OutOfVoice,
+            TrayVoice::Speaking,
+            TrayVoice::SoundMuted,
+        ] {
             let dotted = tray(look(voice, true));
             assert_eq!(dotted.at(SIDE - 7, 7), RED);
             // Its white rim stands out of the disc.

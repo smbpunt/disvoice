@@ -50,12 +50,14 @@ objc2 = "=0.6.5"
 # Icon in the menu bar, its menu, the main window and the Dock badge
 # (T123, measured by T116). Without the default features, which pull in
 # all of AppKit; `NSCell` (check marks, image position) and `NSEvent`
-# (left and right click on the icon) come in addition to T116's list.
+# (left and right click on the icon) come in addition to T116's list,
+# `NSColor` for the green of the "speaking" image (T137).
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSApplication",
     "NSButton",
     "NSCell",
+    "NSColor",
     "NSControl",
     "NSDockTile",
     "NSEvent",

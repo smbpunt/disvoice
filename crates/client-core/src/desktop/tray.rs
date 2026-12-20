@@ -2,15 +2,18 @@
 //! area on Windows. Its image says my voice state, its menu repeats the
 //! client's buttons, and a click on it brings the window back.
 
-use disvoice_protocol::Status;
+use disvoice_protocol::{SpeakingState, Status};
 
 /// Image of the icon, from my voice state (F351).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TrayVoice {
     /// Not in a voice channel, microphone and sound open.
     OutOfVoice,
-    /// In a voice channel, microphone and sound open.
+    /// In a voice channel, microphone and sound open, silent.
     InVoice,
+    /// In a voice channel, my voice detected and sent, as my own speaking
+    /// indicator in the channel shows it.
+    Speaking,
     /// Microphone muted, by me or by an admin.
     MicMuted,
     /// Sound muted (the microphone with it).
@@ -19,18 +22,21 @@ pub enum TrayVoice {
 
 impl TrayVoice {
     /// The image of my voice state: a muted sound wins over a muted
-    /// microphone, which wins over being in voice; a microphone muted by an
-    /// admin shows as muted (F351). The mute state is kept out of voice
-    /// (F21): it shows there too.
-    pub fn of(in_voice: bool, mic_muted: bool, deafened: bool) -> Self {
+    /// microphone, which wins over speaking, then over being in voice; a
+    /// microphone muted by an admin shows as muted (F351). `voice` is
+    /// `None` out of voice, my speech state in voice. The mute state is
+    /// kept out of voice (F21): it shows there too.
+    pub fn of(voice: Option<SpeakingState>, mic_muted: bool, deafened: bool) -> Self {
         if deafened {
             Self::SoundMuted
         } else if mic_muted {
             Self::MicMuted
-        } else if in_voice {
-            Self::InVoice
         } else {
-            Self::OutOfVoice
+            match voice {
+                Some(SpeakingState::Speaking) => Self::Speaking,
+                Some(SpeakingState::Silent) => Self::InVoice,
+                None => Self::OutOfVoice,
+            }
         }
     }
 }
@@ -126,23 +132,30 @@ mod tests {
     use super::*;
 
     /// F351: the sound muted wins, then the microphone muted (by me or by an
-    /// admin, both give `mic_muted`), then being in voice.
+    /// admin, both give `mic_muted`), then speaking, then being in voice.
     #[test]
     fn the_image_follows_the_voice_state() {
+        const OUT: Option<SpeakingState> = None;
+        const SILENT: Option<SpeakingState> = Some(SpeakingState::Silent);
+        const SPEAKING: Option<SpeakingState> = Some(SpeakingState::Speaking);
         let cases = [
-            ((false, false, false), TrayVoice::OutOfVoice),
-            ((true, false, false), TrayVoice::InVoice),
-            ((true, true, false), TrayVoice::MicMuted),
-            ((false, true, false), TrayVoice::MicMuted),
-            ((true, true, true), TrayVoice::SoundMuted),
-            ((false, true, true), TrayVoice::SoundMuted),
-            ((true, false, true), TrayVoice::SoundMuted),
+            ((OUT, false, false), TrayVoice::OutOfVoice),
+            ((SILENT, false, false), TrayVoice::InVoice),
+            ((SPEAKING, false, false), TrayVoice::Speaking),
+            ((SILENT, true, false), TrayVoice::MicMuted),
+            ((SPEAKING, true, false), TrayVoice::MicMuted),
+            ((OUT, true, false), TrayVoice::MicMuted),
+            ((SILENT, true, true), TrayVoice::SoundMuted),
+            ((SPEAKING, true, true), TrayVoice::SoundMuted),
+            ((SPEAKING, false, true), TrayVoice::SoundMuted),
+            ((OUT, true, true), TrayVoice::SoundMuted),
+            ((SILENT, false, true), TrayVoice::SoundMuted),
         ];
-        for ((in_voice, mic, deafened), image) in cases {
+        for ((voice, mic, deafened), image) in cases {
             assert_eq!(
-                TrayVoice::of(in_voice, mic, deafened),
+                TrayVoice::of(voice, mic, deafened),
                 image,
-                "{in_voice} {mic} {deafened}"
+                "{voice:?} {mic} {deafened}"
             );
         }
     }
