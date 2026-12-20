@@ -41,7 +41,7 @@ pub(crate) struct ConversationRow {
     pub(crate) unread: UnreadCount,
 }
 
-/// What decides who manages a conversation (F318).
+/// What decides who manages a conversation (F318, F322).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Head {
     /// Direct message or group.
@@ -50,6 +50,8 @@ pub(crate) struct Head {
     pub(crate) name: Option<ConversationName>,
     /// Manager of a group.
     pub(crate) manager: Option<UserId>,
+    /// A message was sent there once (F322).
+    pub(crate) written: bool,
 }
 
 /// A member as a search could find them (F321).
@@ -63,10 +65,8 @@ pub(crate) struct MemberRow {
     pub(crate) avatar: Option<AvatarId>,
     /// Banned now.
     pub(crate) banned: bool,
-    /// Refuses new direct messages.
+    /// Refuses direct messages.
     pub(crate) refuses: bool,
-    /// Their direct message with the requester was written to once.
-    pub(crate) written: bool,
 }
 
 /// Refused request on a conversation.

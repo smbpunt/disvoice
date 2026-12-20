@@ -13,7 +13,7 @@ mod retention_common;
 mod storage_common;
 
 use common::{Client, config_with_admin};
-use direct_common::{add, direct_with, group_with, listed};
+use direct_common::{add, create_group, direct_with, listed};
 use disvoice_protocol::{
     ChannelId, CleanupAction, CleanupCount, CleanupTarget, ClientMessage, Days, DirectStorage,
     ErrorCode, Retention, ServerMessage, StorageReport,
@@ -55,7 +55,7 @@ async fn the_purge_removes_what_its_plan_announced() {
     let general = root.channel("général");
     post(&mut root, address, general, Some("public"), &[&[9; 50]]).await;
     let place = direct_with(&mut alice, bob.user_id).await;
-    let group = group_with(&mut alice, &[bob.user_id, carol.user_id]).await;
+    let group = empty_group(&mut alice, &[bob.user_id, carol.user_id]).await;
     post(
         &mut alice,
         address,
@@ -167,7 +167,7 @@ async fn the_storage_counts_the_direct_messages_without_naming_them() {
     post(&mut root, address, general, Some("public"), &[&[9; 5]]).await;
     assert_eq!(direct_storage(&mut root).await, storage(0, 0, 0, 0));
     let place = direct_with(&mut alice, bob.user_id).await;
-    let group = group_with(&mut alice, &[bob.user_id, carol.user_id]).await;
+    let group = empty_group(&mut alice, &[bob.user_id, carol.user_id]).await;
     let big = post(&mut alice, address, place, Some("gros"), &[&[1; 4_000]]).await;
     post(
         &mut alice,
@@ -243,7 +243,7 @@ async fn a_participant_added_after_learns_nothing_of_the_purge() {
     let mut bob = Session::open(address, &Client::new(), "bob").await;
     let mut carol = Session::open(address, &Client::new(), "carol").await;
     let dave = Session::open(address, &Client::new(), "dave").await;
-    let group = group_with(&mut alice, &[bob.user_id, dave.user_id]).await;
+    let group = empty_group(&mut alice, &[bob.user_id, dave.user_id]).await;
     for text in ["un", "deux"] {
         alice.send(group, Some(text), &[]).await.unwrap();
     }
@@ -262,4 +262,11 @@ async fn a_participant_added_after_learns_nothing_of_the_purge() {
     .await;
     assert!(!seen.iter().any(reset), "{seen:?}");
     server.shutdown().await;
+}
+
+/// A group of `session` with `user_ids` where nothing is written yet: its
+/// first message, written by the test, makes it appear (F322).
+async fn empty_group(session: &mut Session, user_ids: &[disvoice_protocol::UserId]) -> ChannelId {
+    let group = create_group(session, user_ids, None).await.unwrap();
+    group.parts().channel_id
 }

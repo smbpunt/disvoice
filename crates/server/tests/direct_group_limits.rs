@@ -32,7 +32,8 @@ fn ids(sessions: &[Session]) -> Vec<UserId> {
     sessions.iter().map(|session| session.user_id).collect()
 }
 
-/// F318: a group of three appears at once for each, managed by its creator;
+/// F318, F322: a group of three appears for each at its first message,
+/// managed by its creator;
 /// it grows to ten; the eleventh is refused and hears nothing.
 #[tokio::test]
 async fn groups_of_three_and_ten_and_the_eleventh_is_refused() {
@@ -54,6 +55,14 @@ async fn groups_of_three_and_ten_and_the_eleventh_is_refused() {
     expected.sort();
     assert_eq!(members(&group), expected, "same arrival: by identifier");
     let place = parts.channel_id;
+    for invitee in &mut others[..2] {
+        let before = received(invitee).await;
+        assert!(
+            !before.iter().any(|m| matches!(m, ServerMessage::Direct(_))),
+            "empty: not yet (F322)"
+        );
+    }
+    alice.send(place, Some("bonjour"), &[]).await.unwrap();
     for invitee in &mut others[..2] {
         let opened = invitee
             .wait_for(|m| {

@@ -158,6 +158,9 @@ fn group_forms() {
     let mut read_only = group(3);
     read_only.state = ConversationState::ReadOnly;
     inconsistent(read_only, "state");
+    let mut refused = group(3);
+    refused.state = ConversationState::Refused;
+    inconsistent(refused, "state");
     let mut unsorted = group(3);
     unsorted.participants =
         Participants::new(vec![participant(1, 200), participant(2, 100)]).unwrap();

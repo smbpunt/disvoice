@@ -23,7 +23,7 @@ pub struct Welcome {
     pub server: ServerSnapshot,
     /// Token of the HTTP file requests of this session (F230).
     pub file_token: FileToken,
-    /// Does the identity accept new direct messages (F339)?
+    /// Does the identity accept direct messages (F339)?
     pub direct_policy: DirectPolicy,
     /// Members the identity blocked, by increasing identifier (F335).
     pub blocked: BlockedIds,

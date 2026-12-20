@@ -16,15 +16,16 @@ use crate::types::lists::{BoundedList, ListRule, ordered_by, unique_by};
 use crate::types::profile::FeatureState;
 use crate::types::text::{BoundedText, Edges, Lines, Nickname, TextRule};
 
-/// Does the member accept new direct messages (F339)? In JSON:
+/// Does the member accept direct messages (F339)? In JSON:
 /// `"everyone"` or `"nobody"`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DirectPolicy {
-    /// Every member can open a direct message; default value.
+    /// Every member can write to them; default value.
     #[default]
     Everyone,
-    /// Only admins can open a new direct message.
+    /// Only admins can write to them in a direct message, one already open
+    /// included; the groups already shared stay open.
     Nobody,
 }
 
@@ -36,8 +37,8 @@ pub enum DirectPolicy {
 pub enum DirectAvailability {
     /// A direct message can be opened; always on one's own profile.
     Available,
-    /// The member refuses direct messages, the requester is not an admin
-    /// and never wrote with them in a direct message.
+    /// The member refuses direct messages and the requester is not an
+    /// admin, whether they already wrote to each other or not.
     Refused,
     /// The member is banned.
     Banned,

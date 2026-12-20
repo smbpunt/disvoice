@@ -121,6 +121,7 @@ async fn group_life(alice: &mut Session, bob: &mut Session, address: std::net::S
     let invitees = [bob.user_id, carol.user_id];
     let group = create_group(alice, &invitees, Some(GROUP)).await.unwrap();
     let place = group.parts().channel_id;
+    alice.send(place, Some(TEXT), &[]).await.unwrap();
     rename(alice, place, Some(RENAMED)).await.unwrap();
     assert!(rename(bob, place, Some(GROUP)).await.is_err());
     add(alice, place, dave.user_id).await.unwrap();

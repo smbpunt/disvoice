@@ -276,13 +276,17 @@ mod tests {
         }
     }
 
-    /// F332, F336: where the composer is replaced, nothing adds to the
+    /// F332, F336, F339: where the composer is replaced, nothing adds to the
     /// place: no reaction, reply, edit nor pin; unpinning, copying and
     /// deleting my message stay.
     #[test]
     fn a_replaced_composer_leaves_only_what_removes() {
         let user = disvoice_protocol::UserId::new(2).unwrap();
-        for entry in [Entry::Blocked(user), Entry::ReadOnly(user)] {
+        for entry in [
+            Entry::Blocked(user),
+            Entry::ReadOnly(user),
+            Entry::Refused(user),
+        ] {
             let closed = |own, pinned| Standing {
                 authority: Authority::Participant,
                 entry,

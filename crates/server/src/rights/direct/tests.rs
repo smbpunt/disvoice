@@ -82,6 +82,39 @@ fn hidden_participants_and_old_messages_reach_nobody() {
     assert!(!can_read(&seats, user(3), id(6)));
 }
 
+/// F322, F325: a group without any message is pending for all but its
+/// creator, whatever they hid; once written to, the stored listing counts;
+/// a direct message is never pending.
+#[test]
+fn an_empty_group_is_pending_for_all_but_its_creator() {
+    let group = |written| Shelf {
+        kind: ConversationKind::Group,
+        written,
+        manager: Some(user(1)),
+    };
+    assert_eq!(listing(user(2), true, group(false)), Listing::Pending);
+    assert_eq!(listing(user(2), false, group(false)), Listing::Pending);
+    assert_eq!(listing(user(1), false, group(false)), Listing::Shown);
+    assert_eq!(listing(user(1), true, group(false)), Listing::Hidden);
+    assert_eq!(listing(user(2), true, group(true)), Listing::Hidden);
+    assert_eq!(listing(user(2), false, group(true)), Listing::Shown);
+    let direct = Shelf {
+        kind: ConversationKind::Direct,
+        written: false,
+        manager: None,
+    };
+    assert_eq!(listing(user(2), true, direct), Listing::Hidden);
+}
+
+/// F322, F330: a pending group does not exist for that participant, like
+/// an unknown identifier, and nothing of it reaches them.
+#[test]
+fn a_pending_group_does_not_exist_for_its_participant() {
+    assert_eq!(policy(Some(seat(2, 0, Listing::Pending))), None);
+    assert!(!receives(seat(2, 0, Listing::Pending), None));
+    assert!(!receives(seat(2, 0, Listing::Pending), Some(id(1))));
+}
+
 /// F315: nobody writes to themselves.
 #[test]
 fn nobody_opens_a_direct_message_with_themselves() {

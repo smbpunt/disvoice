@@ -67,6 +67,15 @@ fn decode<T, E: std::fmt::Display>(result: Result<T, E>) -> Result<T, StoreError
     result.map_err(|error| StoreError::Corrupt(error.to_string()))
 }
 
+/// Role of a member whose key is listed in `admin_keys` (`admin`) or not.
+fn role_from_sql(admin: bool) -> disvoice_protocol::Role {
+    if admin {
+        disvoice_protocol::Role::Admin
+    } else {
+        disvoice_protocol::Role::Member
+    }
+}
+
 /// Converts a `COUNT(*)` read from SQLite.
 fn size_from_sql(count: i64) -> Result<usize, StoreError> {
     decode(usize::try_from(count))

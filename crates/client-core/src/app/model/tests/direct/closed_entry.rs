@@ -1,6 +1,6 @@
-//! A direct message whose composer is replaced (F332, F336), for each
-//! state: blocked by me, read-only, both. Nothing adds to it, from the
-//! menu or otherwise; what removes stays.
+//! A direct message whose composer is replaced (F332, F336, F339), for
+//! each state: blocked by me, read-only, refused, two at once. Nothing
+//! adds to it, from the menu or otherwise; what removes stays.
 
 use disvoice_protocol::{
     Conversation, ConversationState, HistoryState, MessageId, PinState, ServerMessage, UserId,
@@ -62,7 +62,8 @@ fn menu(harness: &mut Harness, id: u64) -> Vec<MessageAction> {
     actions.iter().map(|action| action.action).collect()
 }
 
-/// F332, F336: blocked, read-only, or both (the server's state first):
+/// F332, F336, F339: blocked, read-only, refused, or two at once (read
+/// only first, then my block):
 /// the menu keeps unpin, copy and deleting mine; reacting, replying,
 /// editing and pinning send nothing.
 #[test]
@@ -72,6 +73,8 @@ fn nothing_adds_to_a_replaced_composer() {
         (ConversationState::Open, true, Entry::Blocked(bob)),
         (ConversationState::ReadOnly, false, Entry::ReadOnly(bob)),
         (ConversationState::ReadOnly, true, Entry::ReadOnly(bob)),
+        (ConversationState::Refused, false, Entry::Refused(bob)),
+        (ConversationState::Refused, true, Entry::Blocked(bob)),
     ] {
         let mut harness = shown(state, blocked);
         let server = harness.states.servers.get(&SERVER).unwrap();

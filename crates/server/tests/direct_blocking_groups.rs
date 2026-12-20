@@ -80,6 +80,11 @@ async fn the_messages_of_a_blocked_member_arrive_but_count_for_nothing() {
     let mut carol = Session::open(address, &Client::new(), "carol").await;
     let group = group_with(&mut carol, &[alice.user_id, bob.user_id]).await;
     let mine = alice.send(group, Some("coucou"), &[]).await.unwrap().id;
+    assert_eq!(
+        direct_common::mark_read(&mut alice, group, mine).await,
+        Ok(())
+    );
+    received(&mut alice).await;
     assert_eq!(block(&mut alice, bob.user_id).await, Ok(()));
     let mention = bob
         .send(group, Some("@alice tu es là ?"), &[])

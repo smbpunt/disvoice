@@ -26,7 +26,7 @@ fn kind_to_sql(kind: ConversationKind) -> &'static str {
 }
 
 /// Kind read from the database.
-fn kind_from_sql(text: &str) -> Result<ConversationKind, StoreError> {
+pub(super) fn kind_from_sql(text: &str) -> Result<ConversationKind, StoreError> {
     match text {
         "direct" => Ok(ConversationKind::Direct),
         "group" => Ok(ConversationKind::Group),

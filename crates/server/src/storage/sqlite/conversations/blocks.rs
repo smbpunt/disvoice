@@ -146,39 +146,30 @@ impl SqliteStore {
         Ok(changed > 0)
     }
 
-    /// Every known member, by nickname, as `requester` could find them at
-    /// `now` (F321): banned or not, refusing direct messages or not, and
-    /// whether their direct message with `requester` was ever written to.
-    pub(crate) fn members_for(
-        &self,
-        requester: UserId,
-        now: Timestamp,
-    ) -> Result<Vec<MemberRow>, StoreError> {
+    /// Every known member, by nickname, as a search could find them at `now`
+    /// (F321): banned or not, refusing direct messages or not.
+    pub(crate) fn members_at(&self, now: Timestamp) -> Result<Vec<MemberRow>, StoreError> {
         let sql = format!(
-            "SELECT u.id, u.nickname, u.avatar_id, {}, u.direct_policy = 'nobody',
-                    EXISTS (SELECT 1 FROM conversations c WHERE c.written = 1
-                            AND ((c.low_user_id = u.id AND c.high_user_id = ?1)
-                              OR (c.low_user_id = ?1 AND c.high_user_id = u.id)))
+            "SELECT u.id, u.nickname, u.avatar_id, {}, u.direct_policy = 'nobody'
              FROM users u ORDER BY u.nickname_key, u.id",
-            super::banned_sql("u.id", "?2"),
+            super::banned_sql("u.id", "?1"),
         );
         let mut statement = self.connection.prepare_cached(&sql)?;
-        let rows = statement.query_map(params![id_to_sql(requester)?, now.0], |row| {
+        let rows = statement.query_map(params![now.0], |row| {
             Ok((
                 (row.get::<_, i64>(0)?, row.get::<_, String>(1)?),
                 row.get::<_, Option<String>>(2)?,
-                (row.get(3)?, row.get(4)?, row.get(5)?),
+                (row.get(3)?, row.get(4)?),
             ))
         })?;
         rows.map(|row| {
-            let ((id, nickname), avatar, (banned, refuses, written)) = row?;
+            let ((id, nickname), avatar, (banned, refuses)) = row?;
             Ok(MemberRow {
                 user_id: id_from_sql(id)?,
                 nickname: decode(Nickname::new(nickname))?,
                 avatar: decode(avatar.map(AvatarId::new).transpose())?,
                 banned,
                 refuses,
-                written,
             })
         })
         .collect()

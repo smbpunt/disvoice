@@ -153,13 +153,17 @@ pub async fn create_group(
     Ok(conversation)
 }
 
-/// Place of a new group of `session` with `user_ids`, without name.
+/// Place of a new group of `session` with `user_ids`, without name, where
+/// the creator wrote a first message: it appears to every participant
+/// (F322). An empty group is made by `create_group`.
 pub async fn group_with(session: &mut Session, user_ids: &[UserId]) -> ChannelId {
-    create_group(session, user_ids, None)
+    let place = create_group(session, user_ids, None)
         .await
         .unwrap()
         .parts()
-        .channel_id
+        .channel_id;
+    session.send(place, Some("bienvenue"), &[]).await.unwrap();
+    place
 }
 
 /// `add_participant`.

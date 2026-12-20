@@ -6,9 +6,9 @@
 
 use disvoice_protocol::{ChannelId, ConversationChange, DirectEvent, ErrorCode, UploadId, UserId};
 
-use super::groups::announce_quietly;
+use super::list::announce_opened;
 use super::reach::check_reach;
-use super::rules::{has_room, next_manager, within_group_limit};
+use super::rules::{has_room, successor, within_group_limit};
 use super::store::DirectError;
 use super::updates::{Changed, allowed, announce, changed};
 use super::{current_role, run, send_to};
@@ -17,7 +17,7 @@ use crate::files::{self, UploadFilter, UploadWriter};
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::provisioning::Atomic;
-use crate::rights::direct::GroupAction;
+use crate::rights::direct::{GroupAction, Listing};
 use crate::storage::SqliteStore;
 
 /// `add_participant`: in this order, a group the requester takes part in
@@ -27,8 +27,9 @@ use crate::storage::SqliteStore;
 /// participants (`conversation_full`), the limit of the member
 /// (`conversation_limit_reached`), checked and written in one transaction.
 /// The added member reads from the last message that exists (F320) and
-/// receives `conversation_opened`; the others `conversation_updated`
-/// (`joined`).
+/// receives `conversation_opened`, unless the group has no message yet: it
+/// appears to them at its first one (F322); the others who show it receive
+/// `conversation_updated` (`joined`).
 pub(super) async fn add(
     context: &Context,
     caller: Caller,
@@ -62,15 +63,18 @@ pub(super) async fn add(
     let Some(changed) = added else {
         return Ok(());
     };
-    announce_quietly(context, &[member], channel).await;
+    if announce_opened(context, member, channel).await.is_err() {
+        tracing::warn!("a group was not announced to its new participant");
+    }
     let change = ConversationChange::Joined { user_id: member };
     announce(context, changed, change, Some(member)).await
 }
 
 /// `remove_participant`: the first checks of `add_participant`, then
 /// oneself (`invalid_state`: one leaves) and a member who takes no part
-/// (`not_found`). The removed member receives `conversation_closed`, the
-/// others `conversation_updated` (`removed`).
+/// (`not_found`). The removed member receives `conversation_closed`, unless
+/// the group had not appeared to them yet (F322); the others who show it
+/// `conversation_updated` (`removed`).
 pub(super) async fn remove(
     context: &Context,
     caller: Caller,
@@ -79,19 +83,20 @@ pub(super) async fn remove(
 ) -> Result<(), ErrorCode> {
     let manager = caller.user_id;
     let now = context.clock.now();
-    let (changed, uploads) = run(context, move |db| {
+    let (changed, uploads, listing) = run(context, move |db| {
         db.atomically(|db| {
             allowed(db, (channel, manager), GroupAction::Remove(member))?;
-            if db.seat(channel, member)?.is_none() {
-                return Err(DirectError::NotFound);
-            }
+            let seat = db.seat(channel, member)?.ok_or(DirectError::NotFound)?;
             let uploads = take_out(db, channel, member)?;
-            Ok((changed(db, channel, now)?, uploads))
+            Ok((changed(db, channel, now)?, uploads, seat.listing))
         })
     })
     .await?;
     // Stored: the others hear of it even if the removed member could not.
-    let closed = close_for(context, member, channel, &uploads).await;
+    let closed = match listing {
+        Listing::Pending => Ok(()),
+        Listing::Shown | Listing::Hidden => close_for(context, member, channel, &uploads).await,
+    };
     let change = ConversationChange::Removed { user_id: member };
     let announced = announce(context, changed, change, None).await;
     closed.and(announced)
@@ -108,7 +113,9 @@ enum Left {
 /// `leave_conversation`: a direct message is not left (`invalid_state`,
 /// F319). The leaver receives `conversation_closed`, the others
 /// `conversation_updated` (`left`) with the new manager if it was them;
-/// the last one deletes the group with its messages and their files.
+/// the last one deletes the group with its messages and their files, and
+/// so does the creator of a group without any message, the only one who
+/// sees it (F322).
 pub(super) async fn leave(
     context: &Context,
     caller: Caller,
@@ -121,7 +128,7 @@ pub(super) async fn leave(
             let head = allowed(db, (channel, user), GroupAction::Leave)?;
             let uploads = take_out(db, channel, user)?;
             let remaining = db.candidates(channel, now)?;
-            let Some(successor) = next_manager(&remaining) else {
+            let Some(successor) = successor(&remaining, head.written) else {
                 db.delete_conversation(channel)?;
                 return Ok((Left::Deleted, uploads));
             };

@@ -105,6 +105,10 @@ pub(super) fn entry_closed(
             text: DirectText::CannotWrite(nickname(user)).text(lang),
             unblock: None,
         }),
+        Entry::Refused(user) => Some(EntryClosedView {
+            text: DirectText::Refuses(nickname(user)).text(lang),
+            unblock: None,
+        }),
     }
 }
 

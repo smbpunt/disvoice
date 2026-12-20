@@ -61,8 +61,9 @@ pub enum DirectText {
     /// In place of the composer of a direct message whose other member is
     /// banned, and beside the greyed button of their card (F332, F378).
     CannotWrite(String),
-    /// Beside the greyed button of the card of a member who refuses
-    /// direct messages (F339).
+    /// In place of the composer of a direct message whose other member
+    /// refuses direct messages, and beside the greyed button of their card
+    /// (F339).
     Refuses(String),
 }
 

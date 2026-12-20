@@ -287,7 +287,7 @@ fn require_post<S: ChannelLookup + MessageReader>(
         viewer,
         now: draft.created_at,
     };
-    let post = Use::Post(viewer.role);
+    let post = Use::Write(viewer.role);
     let policy = require_policy(store, requester, draft.channel_id, post)?;
     authorize(
         viewer.role,
@@ -312,7 +312,8 @@ pub(crate) fn edit<S>(
 where
     S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + AttachmentWriter + Atomic,
 {
-    let (message, policy) = require_readable(store, requester, id, Use::Write)?;
+    let (message, policy) =
+        require_readable(store, requester, id, Use::Write(requester.viewer.role))?;
     let caller = (requester.viewer.role, requester.user_id);
     authorize_on_message(caller, policy, message.author_id, Action::EditMessage)?;
     let author = (requester.user_id, requester.viewer.role);

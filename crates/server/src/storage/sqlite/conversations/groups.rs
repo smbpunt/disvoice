@@ -9,25 +9,27 @@ use rusqlite::{OptionalExtension, params};
 use super::super::{SqliteStore, decode, id_from_sql, id_to_sql, size_from_sql};
 use super::{Founding, insert_conversation, kind_from_sql};
 use crate::direct::{Candidate, Head};
+use crate::rights::direct::{self, Listing, Shelf};
 use crate::storage::StoreError;
 
 impl SqliteStore {
-    /// Kind, name and manager of conversation `id`; `None` if it is not a
-    /// conversation.
+    /// Kind, name, manager of conversation `id`, and whether it was ever
+    /// written to; `None` if it is not a conversation.
     pub(crate) fn head(&self, id: ChannelId) -> Result<Option<Head>, StoreError> {
-        let row: Option<(String, Option<String>, Option<i64>)> = self
+        let row: Option<(String, Option<String>, Option<i64>, bool)> = self
             .connection
             .query_row(
-                "SELECT kind, name, manager_id FROM conversations WHERE channel_id = ?1",
+                "SELECT kind, name, manager_id, written FROM conversations WHERE channel_id = ?1",
                 [id_to_sql(id)?],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()?;
-        row.map(|(kind, name, manager)| {
+        row.map(|(kind, name, manager, written)| {
             Ok(Head {
                 kind: kind_from_sql(&kind)?,
                 name: decode(name.map(ConversationName::new).transpose())?,
                 manager: manager.map(id_from_sql).transpose()?,
+                written,
             })
         })
         .transpose()
@@ -56,7 +58,8 @@ impl SqliteStore {
     }
 
     /// Creates a group of `creator`, its manager, and `invitees` at `now`,
-    /// shown to all of them (F318): in the transaction of the caller.
+    /// in the transaction of the caller (F318). Only the creator shows it:
+    /// it appears to the invitees at its first message (F322).
     pub(crate) fn insert_group(
         &mut self,
         creator: UserId,
@@ -70,27 +73,41 @@ impl SqliteStore {
         };
         let channel = insert_conversation(&self.connection, &founding, now)?;
         let channel = id_from_sql(channel)?;
-        for member in std::iter::once(creator).chain(invitees.iter().copied()) {
-            self.add_member(channel, member, now)?;
+        self.add_member(channel, creator, now)?;
+        for invitee in invitees {
+            self.add_member(channel, *invitee, now)?;
         }
         Ok(channel)
     }
 
-    /// Adds `user` to group `id` at `now`, shown in their list: they read
-    /// nothing at or under the last message that exists (F320). The arrival
-    /// is the activity of the group, so that its activity does not date a
-    /// message they cannot read.
+    /// Adds `user` to group `id` at `now`: they read nothing at or under the
+    /// last message that exists (F320). The group shows in their list at
+    /// once if a message was ever written there or if they create it;
+    /// otherwise it appears at its first message, like a hidden
+    /// conversation (F322). The arrival is the activity of the group, so
+    /// that its activity does not date a message they cannot read.
     pub(crate) fn add_member(
         &mut self,
         id: ChannelId,
         user: UserId,
         now: Timestamp,
     ) -> Result<(), StoreError> {
+        let head = self
+            .head(id)?
+            .ok_or_else(|| StoreError::Corrupt(format!("conversation {id} without its row")))?;
+        let shelf = Shelf {
+            kind: head.kind,
+            written: head.written,
+            manager: head.manager,
+        };
+        // Pending: hidden until the first message makes it appear.
+        let hidden = direct::listing(user, false, shelf) == Listing::Pending;
         let channel = id_to_sql(id)?;
         self.connection.execute(
-            "INSERT INTO conversation_members (user_id, channel_id, joined_at, floor_message_id)
-             VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(id), 0) FROM messages))",
-            params![id_to_sql(user)?, channel, now.0],
+            "INSERT INTO conversation_members (user_id, channel_id, joined_at, floor_message_id,
+                                               hidden)
+             VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(id), 0) FROM messages), ?4)",
+            params![id_to_sql(user)?, channel, now.0, hidden],
         )?;
         self.connection.execute(
             "UPDATE conversations SET last_activity = MAX(last_activity, ?2)
