@@ -11,3 +11,4 @@ Tâches cochées, gardées pour mémoire, une page par version. Le travail en co
 - [V1.6](v1.6/historique.md)
 - [V1.7](v1.7/historique.md)
 - [V1.8](v1.8/historique.md)
+- [V1.9](v1.9/historique.md)

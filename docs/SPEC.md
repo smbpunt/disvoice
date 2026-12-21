@@ -22,7 +22,7 @@ Critères de validation :
 Une installation = un serveur. Le client ouvre plusieurs serveurs comme des communautés Discord.
 
 - **Hébergement** : une seule image Docker, aucune dépendance externe.
-- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté.
+- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400).
 - **Accès** : serveur public ou protégé par mot de passe.
 - **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement).
 - **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Client et serveur compilés en natif.
@@ -60,6 +60,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.6](v1.6/exigences.md)
 - [V1.7](v1.7/exigences.md)
 - [V1.8](v1.8/exigences.md)
+- [V1.9](v1.9/exigences.md) (en préparation)
 
 ## Exigences non fonctionnelles
 
@@ -105,3 +106,5 @@ La V1.6 fait entrer dans le périmètre le partage de fichiers : images et pièc
 La V1.7 fait entrer dans le périmètre le profil des membres : pseudo changé depuis le client, statut (quatre valeurs, absence automatique), accroche, liens vers une liste fixe de sites, photo de profil (les « avatars » écartés jusque-là), fiche d'un membre, nombre total de membres. Restent dehors : bannière, couleur d'accent, pronoms, fuseau horaire, activité en cours, texte libre de statut, statut automatique « en jeu », recadrage de la photo à la main, photo animée, liens vers un site hors de la liste, liste des membres hors ligne, copie d'un profil entre serveurs, modification d'un profil par le MCP ou le bot, et tout ce que la feuille de route place après la 1.7.
 
 La V1.8 fait entrer dans le périmètre les messages privés (écartés depuis la V1), à deux ou en groupe de 10 au plus, le blocage entre membres, les notifications système, l'arrière-plan avec icône de zone de notification, pastille et lancement au démarrage, la liste « Amis en ligne », le réglage son par son, la photo du serveur et la sauvegarde automatique du profil. Restent dehors : appels et vocal dans un message privé, chiffrement de bout en bout, demande d'accord avant un premier message privé, messages d'un membre bloqué repliés dans les canaux, notifications sur mobile, bannière de serveur, conversations entre serveurs, liste des membres hors ligne (hors recherche du « + »), accusés de lecture et « écrit… » dans les canaux, réglage de rétention par conversation, réponse depuis la notification, sons personnalisés, recadrage à la main, lecture ou envoi de messages privés par le MCP, le bot ou la ligne de commande, et tout ce que la feuille de route place après la 1.8.
+
+La V1.9 fait entrer dans le périmètre les aperçus de liens (écartés en V1.5), chargés par le serveur : carte d'une page, carte d'une vidéo YouTube, image d'un lien direct, retrait par l'auteur ou un admin, réglages d'admin. Restent dehors : lecture d'une vidéo dans le chat, plusieurs aperçus par message, GIF animé en aperçu, aperçu avant l'envoi, spoiler sur une image, aperçu des liens du profil, intégrations de services au-delà des balises standard et de YouTube, et tout ce que la feuille de route place après la 1.9.
