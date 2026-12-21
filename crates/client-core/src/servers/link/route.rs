@@ -113,6 +113,9 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             | DirectEvent::ServerPhotoChanged { .. }
             | DirectEvent::ServerFeaturesChanged { .. },
         )
+        // Protocol 10 broadcasts; `link_preview_settings` also answers
+        // `get_link_preview_settings`, after its `ack`.
+        | ServerMessage::LinkPreview(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

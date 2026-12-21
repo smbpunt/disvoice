@@ -70,6 +70,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
             | ProfileRequest::RemoveAvatar { .. }
             | ProfileRequest::FetchProfile { .. },
         )
-        | ClientMessage::Direct(_) => false,
+        | ClientMessage::Direct(_)
+        | ClientMessage::LinkPreview(_) => false,
     }
 }

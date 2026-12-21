@@ -94,6 +94,8 @@ impl AppModel {
             M::Profile(_) => Vec::new(),
             // Protocol 9 (direct messages): not followed yet.
             M::Direct(_) => Vec::new(),
+            // Protocol 10 (link previews): never shown in the pinned (F383).
+            M::LinkPreview(_) => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

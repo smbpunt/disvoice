@@ -33,6 +33,7 @@ pub(crate) fn said(id: u64, place: u64, (author, nickname): (u64, &str), at: i64
         edited_at: None,
         pin: disvoice_protocol::PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

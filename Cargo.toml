@@ -91,6 +91,8 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # (exact dependencies between them).
 tract-onnx = "=0.21.4"
 tract-pulse = "=0.21.4"
+# Unicode categories of the texts of a link preview (`crates/protocol`, F416).
+unicode-general-category = "1.1.0"
 # Accent folding of `crates/text` (NFD decomposition, F221).
 unicode-normalization = "0.1.26"
 unicode-segmentation = "1.13.3"

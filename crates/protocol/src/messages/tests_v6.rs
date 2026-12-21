@@ -90,6 +90,7 @@ fn storage_report(channels: usize, largest: Vec<StoredFile>) -> StorageReport {
         gif_library_bytes: 3,
         avatars_bytes: 4,
         server_photo_bytes: u64::MAX,
+        link_previews_bytes: u64::MAX,
         direct_messages: DirectStorage {
             conversations: u64::MAX,
             messages: u64::MAX,
@@ -345,7 +346,8 @@ fn new_messages_round_trip() {
 fn version_five_shapes_are_refused() {
     let message = json!({"id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
         "body": "a", "created_at": 0, "edited_at": null,
-        "mentions": {"kind": "users", "users": []}, "reply": null, "pin": "unpinned"});
+        "mentions": {"kind": "users", "users": []}, "reply": null,
+        "pin": "unpinned", "link_preview": null});
     assert!(serde_json::from_value::<ChatMessage>(message).is_err());
     let welcome = |extra: Option<&str>| {
         let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
@@ -355,7 +357,7 @@ fn version_five_shapes_are_refused() {
             "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},
             "photo": null, "direct_peers": [],
             "features": {"direct_messages": "enabled", "groups": "enabled",
-                         "server_photo": "enabled"}});
+                         "server_photo": "enabled", "link_previews": "enabled"}});
         let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
                    "direct_policy": "everyone", "blocked": []});
         if let Some(token) = extra {

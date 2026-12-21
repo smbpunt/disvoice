@@ -62,13 +62,13 @@ async fn serve_requires_init() {
     assert!(stderr.contains("disvoice-mcp init"), "{stderr}");
 }
 
-/// T59, T77, T89, T101, T119: the MCP speaks protocol version 9. The server
-/// refuses any other version (`unsupported_version`,
+/// T59, T77, T89, T101, T119, T141: the MCP speaks protocol version 10.
+/// The server refuses any other version (`unsupported_version`,
 /// `crates/server/tests/handshake.rs`): an admin session opened by the MCP
-/// proves the handshake in 9.
+/// proves the handshake in 10.
 #[tokio::test]
-async fn serve_connects_in_protocol_version_nine() {
-    assert_eq!(PROTOCOL_VERSION, 9);
+async fn serve_connects_in_protocol_version_ten() {
+    assert_eq!(PROTOCOL_VERSION, 10);
     let dir = tempfile::tempdir().unwrap();
     let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
     let data = tempfile::tempdir().unwrap();

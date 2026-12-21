@@ -214,7 +214,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
         // Protocol 9 (direct messages): not followed yet.
-        | ServerMessage::Direct(_) => Alert::default(),
+        | ServerMessage::Direct(_)
+        // Protocol 10 (link previews): banner of F395 at T149.
+        | ServerMessage::LinkPreview(_) => Alert::default(),
     }
 }
 

@@ -64,6 +64,8 @@ pub(crate) async fn send(
         gif_library_bytes: usage.gif_library_bytes,
         avatars_bytes: usage.avatars_bytes,
         server_photo_bytes: usage.server_photo_bytes,
+        // No preview picture is stored yet (T146).
+        link_previews_bytes: 0,
         direct_messages: usage.direct,
         disk_free_bytes,
         disk_total_bytes,

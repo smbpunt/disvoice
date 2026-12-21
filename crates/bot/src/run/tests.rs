@@ -40,6 +40,7 @@ fn message(channel_id: u64, author: u64) -> ChatMessage {
         edited_at: None,
         pin: disvoice_protocol::PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

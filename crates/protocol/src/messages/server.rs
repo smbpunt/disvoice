@@ -4,10 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
 use crate::messages::direct_events::DirectEvent;
-use crate::messages::gifs::GifPage;
-use crate::messages::profile_events::ProfileEvent;
+use crate::messages::link_preview::LinkPreviewEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
-use crate::messages::welcome::Welcome;
+use crate::messages::{gifs::GifPage, profile_events::ProfileEvent, welcome::Welcome};
 use crate::types::binary::{Challenge, ConfigRevision};
 use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
 use crate::types::config::{ConfigChange, ConfigText};
@@ -395,4 +394,7 @@ pub enum ServerMessage {
     /// Messages of protocol 9 (F315 to F366); in JSON, tagged by `type`.
     #[serde(untagged)]
     Direct(DirectEvent),
+    /// Messages of protocol 10 (F381 to F428); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    LinkPreview(LinkPreviewEvent),
 }

@@ -198,6 +198,7 @@ pub(crate) async fn dispatch(
         ClientMessage::Direct(request) => {
             crate::direct::handle(context, caller, request_id, request).await
         }
+        ClientMessage::LinkPreview(request) => crate::link_preview::handle(&request),
     }
 }
 

@@ -110,6 +110,7 @@ impl MemoryStore {
             } else {
                 PinState::Unpinned
             },
+            link_preview: None,
         })
     }
 }

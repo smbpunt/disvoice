@@ -20,6 +20,7 @@ fn changed(
                 direct_messages: direct,
                 groups,
                 server_photo: FeatureState::Enabled,
+                link_previews: FeatureState::Disabled,
             },
         }),
     )

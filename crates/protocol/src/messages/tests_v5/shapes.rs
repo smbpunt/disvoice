@@ -12,7 +12,8 @@ fn message_json(body: &str, reply: Value) -> Value {
     json!({"id": 9, "channel_id": 2, "author_id": 1, "author_nickname": "alice",
            "author_avatar": null, "body": body, "attachments": [], "mention_spans": [],
            "created_at": 0, "edited_at": null,
-           "mentions": {"kind": "users", "users": []}, "reply": reply, "pin": "pinned"})
+           "mentions": {"kind": "users", "users": []}, "reply": reply,
+           "pin": "pinned", "link_preview": null})
 }
 
 fn server(message: &ServerMessage) -> Value {

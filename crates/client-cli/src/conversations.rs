@@ -4,7 +4,8 @@
 //! output, even for a participant.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, DirectEvent, DirectPeers, ServerMessage, ServerSnapshot,
+    ChannelId, ChannelInfo, DirectEvent, DirectPeers, LinkPreviewEvent, ServerMessage,
+    ServerSnapshot,
 };
 
 /// Is `channel` among the channels of `layout`?
@@ -50,6 +51,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         // No channel to check, and never asked by the command line.
         ServerMessage::Reactors { .. } => false,
         ServerMessage::Direct(event) => kept_direct(event),
+        ServerMessage::LinkPreview(event) => kept_link_preview(event, layout),
         ServerMessage::Hello { .. }
         | ServerMessage::Ack { .. }
         | ServerMessage::Error { .. }
@@ -105,6 +107,19 @@ fn kept_direct(event: &DirectEvent) -> bool {
         | DirectEvent::Members { .. }
         | DirectEvent::ServerPhotoChanged { .. }
         | DirectEvent::ServerFeaturesChanged { .. } => true,
+    }
+}
+
+/// Events of protocol 10: the preview of a message of a conversation is
+/// dropped like the message; the settings concern the whole server.
+fn kept_link_preview(event: &LinkPreviewEvent, layout: &[ChannelInfo]) -> bool {
+    match event {
+        LinkPreviewEvent::LinkPreviewAdded { channel_id, .. }
+        | LinkPreviewEvent::LinkPreviewRemoved { channel_id, .. }
+        | LinkPreviewEvent::LinkPreviewModerated { channel_id, .. } => {
+            in_layout(layout, *channel_id)
+        }
+        LinkPreviewEvent::LinkPreviewSettings(_) => true,
     }
 }
 

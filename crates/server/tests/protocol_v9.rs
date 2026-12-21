@@ -11,8 +11,8 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BlockedIds, CleanupAction, CleanupTarget, ClientMessage, Days, DirectAvailability,
-    DirectPolicy, DirectStorage, ErrorCode, PROTOCOL_VERSION, ProfileEvent, ProfileRequest,
-    RequestId, ServerFeatures, ServerMessage,
+    DirectPolicy, DirectStorage, ErrorCode, FeatureState, PROTOCOL_VERSION, ProfileEvent,
+    ProfileRequest, RequestId, ServerFeatures, ServerMessage,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -20,7 +20,7 @@ use raw_common::{Raw, Received};
 const GENERAL: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"";
 
 /// A client speaking version 8 (0.7.0) receives `unsupported_version` with
-/// version 9, then the connection closes.
+/// the version of the server, then the connection closes.
 #[tokio::test]
 async fn version_eight_clients_are_refused() {
     let data = tempfile::tempdir().unwrap();
@@ -31,14 +31,14 @@ async fn version_eight_clients_are_refused() {
         unreachable!()
     };
     assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 9 });
-    assert_eq!(PROTOCOL_VERSION, 9);
+    let server_version = PROTOCOL_VERSION;
+    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version });
     assert!(matches!(raw.receive().await, Received::Closed));
     server.shutdown().await;
 }
 
-/// `welcome` gives no picture, every feature enabled, no peer, the policy
-/// `everyone` and no blocked member.
+/// `welcome` gives no picture, every feature of version 9 enabled, no
+/// peer, the policy `everyone` and no blocked member.
 #[tokio::test]
 async fn welcome_carries_the_defaults() {
     let data = tempfile::tempdir().unwrap();
@@ -55,7 +55,11 @@ async fn welcome_carries_the_defaults() {
     assert_eq!(welcome.direct_policy, DirectPolicy::Everyone);
     assert_eq!(welcome.blocked, BlockedIds::default());
     assert_eq!(welcome.server.photo, None);
-    assert_eq!(welcome.server.features, ServerFeatures::default());
+    let features = ServerFeatures {
+        link_previews: FeatureState::Disabled,
+        ..ServerFeatures::default()
+    };
+    assert_eq!(welcome.server.features, features);
     assert!(welcome.server.direct_peers.as_slice().is_empty());
     server.shutdown().await;
 }

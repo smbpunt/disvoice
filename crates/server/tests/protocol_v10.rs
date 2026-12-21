@@ -1,0 +1,107 @@
+//! Protocol 10 (T141), against a real server: a version 9 client is
+//! refused; link previews are spoken but not served yet: no preview on a
+//! message, the feature announced disabled, nothing stored, and the three
+//! requests answer `invalid_state` to a member as to an admin.
+
+mod common;
+mod files_common;
+mod raw_common;
+mod storage_common;
+mod support;
+
+use common::{Client, config, config_with_admin, start_server};
+use disvoice_protocol::{
+    ClientMessage, ErrorCode, FeatureState, LinkPreviewRequest, LinkPreviewSettings, MessageId,
+    PROTOCOL_VERSION, PreviewDomain, PreviewDomains, RequestId, ServerMessage,
+};
+use files_common::Session;
+use raw_common::{Raw, Received};
+
+const GENERAL: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"";
+
+/// A client speaking version 9 (0.8.0) receives `unsupported_version` with
+/// version 10, then the connection closes.
+#[tokio::test]
+async fn version_nine_clients_are_refused() {
+    assert_eq!(PROTOCOL_VERSION, 10);
+    let data = tempfile::tempdir().unwrap();
+    let server = start_server(config(""), data.path()).await;
+    let mut raw = Raw::open(server.local_addr()).await;
+    raw.auth(&Client::new().identity, "ancien", 9).await;
+    let ServerMessage::Error { request_id, error } = raw.error().await else {
+        unreachable!()
+    };
+    assert_eq!(request_id, Some(RequestId(1)));
+    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 10 });
+    assert!(matches!(raw.receive().await, Received::Closed));
+    server.shutdown().await;
+}
+
+/// The three requests of version 10, for any message, known or not.
+fn requests(message_id: MessageId) -> [ClientMessage; 3] {
+    let domains = PreviewDomains::new(vec![PreviewDomain::new("exemple.fr").unwrap()]).unwrap();
+    let settings = LinkPreviewSettings {
+        state: FeatureState::Enabled,
+        allowed_domains: PreviewDomains::default(),
+        blocked_domains: domains,
+    };
+    [
+        LinkPreviewRequest::RemoveLinkPreview { message_id },
+        LinkPreviewRequest::GetLinkPreviewSettings,
+        LinkPreviewRequest::SetLinkPreviewSettings(settings),
+    ]
+    .map(ClientMessage::LinkPreview)
+}
+
+/// A message with a link has no preview; the feature is disabled in
+/// `welcome`; every request answers `invalid_state` and sends nothing, to
+/// the author, another member and an admin, for a message that exists as
+/// for one that does not (F424: no answer tells anything).
+#[tokio::test]
+async fn previews_are_not_served_yet() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    let mut alice = Session::open(address, &Client::new(), "alice").await;
+    let mut bob = Session::open(address, &Client::new(), "bob").await;
+    for session in [&root, &alice, &bob] {
+        assert_eq!(
+            session.server.features.link_previews,
+            FeatureState::Disabled
+        );
+    }
+    let general = alice.channel("général");
+    let sent = alice
+        .send(general, Some("voir https://exemple.fr/page"), &[])
+        .await
+        .unwrap();
+    assert_eq!(sent.link_preview, None);
+    let unknown = MessageId::new(sent.id.get() + 1_000).unwrap();
+    for session in [&mut alice, &mut bob, &mut root] {
+        for message_id in [sent.id, unknown] {
+            for request in requests(message_id) {
+                let (answer, before) = session.ask(request).await;
+                assert_eq!(answer, Err(ErrorCode::InvalidState));
+                let previews = before
+                    .iter()
+                    .filter(|message| matches!(message, ServerMessage::LinkPreview(_)));
+                assert_eq!(previews.count(), 0);
+            }
+        }
+    }
+    server.shutdown().await;
+}
+
+/// `storage` counts no preview picture.
+#[tokio::test]
+async fn storage_counts_no_preview() {
+    let data = tempfile::tempdir().unwrap();
+    let admin = Client::new();
+    let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
+    let mut root = Session::open(server.local_addr(), &admin, "root").await;
+    let report = storage_common::fetch(&mut root).await.unwrap();
+    assert_eq!(report.link_previews_bytes, 0);
+    server.shutdown().await;
+}

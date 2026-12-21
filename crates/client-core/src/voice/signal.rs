@@ -92,6 +92,8 @@ impl VoiceSignal {
             | ServerMessage::Profile(_)
             // Protocol 9 (direct messages): not followed yet.
             | ServerMessage::Direct(_)
+            // Protocol 10 (link previews): nothing to do with voice.
+            | ServerMessage::LinkPreview(_)
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }

@@ -93,6 +93,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         )
         // Protocol 9: the bot reads no direct message.
         | ServerMessage::Direct(_)
+        // Protocol 10: a link preview is never given to the model (F383).
+        | ServerMessage::LinkPreview(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

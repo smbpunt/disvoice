@@ -31,6 +31,7 @@ fn message(message: u64, author: u64) -> ChatMessage {
         mentions: MentionSet::none(),
         pin: disvoice_protocol::PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

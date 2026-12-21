@@ -31,6 +31,7 @@ fn written(value: u64, body: &str) -> ChatMessage {
         edited_at: None,
         pin: PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

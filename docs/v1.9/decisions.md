@@ -193,3 +193,16 @@ Hôtes d'images contactés, une fois chacun (`i.ytimg.com` trois fois) : `thumb.
 - `url` : le port par défaut est effacé (`http://h:80` donne `port() == None`) ; le point final d'un nom reste, à retirer.
 - Pages : table d'entités nommées nécessaire (Latin-1 et ponctuation au moins) ; jeu de caractères lu dans l'en-tête HTTP, la marque d'ordre des octets, puis `<meta>`, sinon UTF-8 si valide, sinon windows-1252 ; réserver le tampon du corps d'avance.
 - File : la limite par adresse n'est connue qu'après la résolution. Une demande qui attend une adresse rend sa place globale, ou son attente compte dans les 30 s.
+
+## V1.9 — choix pris en route
+
+T141 (protocole 10) :
+
+- **Dépendance** : `unicode-general-category` 1.1 dans `crates/protocol` (déjà dans `Cargo.lock`, Rust pur), pour les catégories Cc, Cf, Zl, Zp et M.
+- **Les types refusent, ils ne nettoient pas** : le nettoyage est fait par le serveur (T143), qui réutilise `is_refused_in_preview` et `is_preview_mark` du protocole pour que les deux règles ne divergent pas.
+- **Adresse normalisée** : 4 096 caractères au plus, ASCII imprimable, aucun `@` avant le chemin ; `LinkPreview` vérifie que `host` est bien l'hôte de `address`, et qu'une miniature tient dans 400 × 400.
+- **Hôte** : minuscules, sans point final, IPv6 entre crochets ; un nom dont la dernière partie n'est faite que de chiffres doit être une IPv4 valide.
+- **Identifiant d'image** : 1 à 64 caractères opaques. `link_preview` est un champ obligatoire qui peut valoir `null`.
+- **Trame** : le message le plus lourd fait déjà 65 187 octets pour une trame de 65 536, et l'aperçu le plus lourd 14 687 octets. T146 mesure la trame avant d'y joindre l'aperçu.
+- **À valider par Bastien** : X1, tout caractère de format est refusé dans un titre, le liant U+200D compris (F416) : un emoji composé d'un titre s'affiche en ses parties ; X2, tout blanc autre que l'espace ordinaire est remplacé par une espace.
+

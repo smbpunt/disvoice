@@ -34,6 +34,7 @@ pub(crate) fn message_of(id: u64, author: &str, content: MessageContent) -> Chat
         edited_at: None,
         pin: PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

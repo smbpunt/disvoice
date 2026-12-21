@@ -106,8 +106,8 @@ pub struct DirectPeer {
     pub messages: PeerMessages,
 }
 
-/// Features of the server about direct messages and its picture (F340,
-/// F366). All enabled by default.
+/// Features of the server: direct messages, its picture and the link
+/// previews (F340, F366, F399). All enabled by default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ServerFeatures {
     /// Direct messages.
@@ -116,6 +116,8 @@ pub struct ServerFeatures {
     pub groups: FeatureState,
     /// Picture of the server.
     pub server_photo: FeatureState,
+    /// Link previews (F399).
+    pub link_previews: FeatureState,
 }
 
 /// Weight of the direct messages, in `storage` (F369).

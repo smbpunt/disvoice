@@ -10,6 +10,7 @@ use crate::constants::{
     MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS, MAX_SDP_CHARS, MAX_SEARCH_CHARS, MIN_NICKNAME_CHARS,
 };
 use crate::error::ValidationError;
+use crate::types::preview_text::check_preview;
 
 /// Whether line breaks are allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,9 @@ pub enum Alphabet {
     /// nor bidirectional control (U+202A to U+202E, U+2066 to U+2069), and
     /// neither `.` nor `..`: file names.
     FileName,
+    /// Plain text read from a web page (F416): see
+    /// [`crate::types::preview_text`].
+    Preview,
 }
 
 /// Validation rule of a bounded text.
@@ -96,21 +100,7 @@ impl<R: TextRule> BoundedText<R> {
 
 fn validate<R: TextRule>(value: &str) -> Result<(), ValidationError> {
     let field = R::FIELD;
-    let chars = value.chars().count();
-    if chars < R::MIN_CHARS {
-        return Err(ValidationError::TooShort {
-            field,
-            min: R::MIN_CHARS,
-            actual: chars,
-        });
-    }
-    if chars > R::MAX_CHARS {
-        return Err(ValidationError::TooLong {
-            field,
-            max: R::MAX_CHARS,
-            actual: chars,
-        });
-    }
+    check_chars(field, value, R::MIN_CHARS, R::MAX_CHARS)?;
     let allowed_control = |c: char| R::LINES == Lines::Multi && matches!(c, '\n' | '\r' | '\t');
     if value.chars().any(|c| c.is_control() && !allowed_control(c)) {
         return Err(ValidationError::ControlCharacter { field });
@@ -120,6 +110,23 @@ fn validate<R: TextRule>(value: &str) -> Result<(), ValidationError> {
         return Err(ValidationError::Untrimmed { field });
     }
     check_alphabet(R::ALPHABET, field, value)
+}
+
+/// Refuses a text shorter than `min` or longer than `max` characters.
+pub(crate) fn check_chars(
+    field: &'static str,
+    value: &str,
+    min: usize,
+    max: usize,
+) -> Result<(), ValidationError> {
+    let actual = value.chars().count();
+    if actual < min {
+        Err(ValidationError::TooShort { field, min, actual })
+    } else if actual > max {
+        Err(ValidationError::TooLong { field, max, actual })
+    } else {
+        Ok(())
+    }
 }
 
 fn check_alphabet(
@@ -153,6 +160,7 @@ fn check_alphabet(
                 Ok(())
             }
         }
+        Alphabet::Preview => check_preview(field, value),
         Alphabet::FileName => {
             if value.contains(['/', '\\']) || value.chars().any(misleading) {
                 Err(ValidationError::ForbiddenCharacter { field })
@@ -344,52 +352,5 @@ impl BoundedText<NicknameRule> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn nickname_bounds() {
-        assert!(Nickname::new("a").is_err());
-        assert!(Nickname::new("ab").is_ok());
-        assert!(Nickname::new("x".repeat(32)).is_ok());
-        assert!(Nickname::new("x".repeat(33)).is_err());
-        assert!(Nickname::new(" alice").is_err());
-        assert!(Nickname::new("ali\nce").is_err());
-        assert!(Nickname::new("Élodie").is_ok());
-    }
-
-    #[test]
-    fn nickname_key_ignores_case() {
-        let a = Nickname::new("Alice").unwrap();
-        let b = Nickname::new("aLICE").unwrap();
-        assert_eq!(a.key(), b.key());
-    }
-
-    #[test]
-    fn message_body_counts_characters_not_bytes() {
-        assert!(MessageBody::new("é".repeat(2000)).is_ok());
-        assert!(MessageBody::new("é".repeat(2001)).is_err());
-        assert!(MessageBody::new("").is_err());
-        assert!(MessageBody::new("   ").is_err());
-        assert!(MessageBody::new("ligne 1\nligne 2").is_ok());
-        assert!(MessageBody::new("bip\u{7}").is_err());
-    }
-
-    #[test]
-    fn search_query_bounds() {
-        assert!(SearchQuery::new("é".repeat(100)).is_ok());
-        assert!(SearchQuery::new("é".repeat(101)).is_err());
-        assert!(SearchQuery::new("").is_err());
-        assert!(SearchQuery::new("  ").is_err());
-        assert!(SearchQuery::new("deux\nlignes").is_err());
-        assert!(SearchQuery::new(" bord ").is_ok());
-    }
-
-    #[test]
-    fn deserialization_validates() {
-        assert!(serde_json::from_str::<ChannelName>("\"général\"").is_ok());
-        assert!(serde_json::from_str::<ChannelName>("\"\"").is_err());
-        let long = format!("\"{}\"", "x".repeat(65));
-        assert!(serde_json::from_str::<ChannelName>(&long).is_err());
-    }
-}
+#[path = "text_tests.rs"]
+mod tests;

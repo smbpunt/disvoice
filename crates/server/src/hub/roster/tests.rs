@@ -281,6 +281,7 @@ fn chat_broadcasts_choose_the_quote_for_each_reader() {
         mentions: disvoice_protocol::MentionSet::none(),
         reply: Some(quoted),
         pin: disvoice_protocol::PinState::Unpinned,
+        link_preview: None,
     };
     roster.broadcast_chat(ChatEvent::Created, &reply);
     let created = ServerMessage::MessageCreated {

@@ -151,6 +151,7 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
         } else {
             PinState::Unpinned
         },
+        link_preview: None,
     })
 }
 

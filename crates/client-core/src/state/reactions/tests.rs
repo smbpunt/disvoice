@@ -77,6 +77,7 @@ fn message(value: u64) -> ChatMessage {
         edited_at: None,
         pin: PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

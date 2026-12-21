@@ -23,6 +23,7 @@ pub(super) fn report() -> StorageReport {
         gif_library_bytes: 20 * MIB,
         avatars_bytes: 0,
         server_photo_bytes: 0,
+        link_previews_bytes: 0,
         direct_messages: disvoice_protocol::DirectStorage {
             conversations: 0,
             messages: 0,

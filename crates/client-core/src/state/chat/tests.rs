@@ -14,6 +14,7 @@ fn message(id: u64, author: u64) -> ChatMessage {
         mentions: disvoice_protocol::MentionSet::none(),
         pin: disvoice_protocol::PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

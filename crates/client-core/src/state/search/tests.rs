@@ -30,6 +30,7 @@ fn message(number: u64, body: &str) -> ChatMessage {
         mentions: MentionSet::none(),
         pin: PinState::Unpinned,
         reply: None,
+        link_preview: None,
     }
 }
 

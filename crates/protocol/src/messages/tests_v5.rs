@@ -43,6 +43,7 @@ fn message(body: &str, reply: Option<Reply>) -> ChatMessage {
         mentions: MentionSet::none(),
         reply,
         pin: PinState::Pinned,
+        link_preview: None,
     }
 }
 

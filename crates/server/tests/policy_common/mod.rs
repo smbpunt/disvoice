@@ -6,8 +6,8 @@
 
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
-    ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, MessageBody, MessageId,
-    ServerMessage, ServerSnapshot, Welcome,
+    ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, LinkPreviewEvent, MessageBody,
+    MessageId, ServerMessage, ServerSnapshot, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -158,6 +158,13 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         // Protocol 8: profiles name no channel.
         | ServerMessage::Profile(_) => false,
         ServerMessage::Direct(event) => direct_mentions(event, channel),
+        ServerMessage::LinkPreview(
+            LinkPreviewEvent::LinkPreviewAdded { channel_id, .. }
+            | LinkPreviewEvent::LinkPreviewRemoved { channel_id, .. }
+            | LinkPreviewEvent::LinkPreviewModerated { channel_id, .. },
+        ) => *channel_id == channel,
+        // To the admins, about the whole server.
+        ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewSettings(_)) => false,
         // Responses to the admins alone who request them: a member receives
         // `forbidden` (see `config_requests.rs`).
         ServerMessage::Config { .. }

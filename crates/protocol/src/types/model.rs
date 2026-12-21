@@ -9,6 +9,7 @@ use crate::types::direct_members::{DirectPeers, ServerFeatures};
 use crate::types::files::{FileLimits, FilePolicy};
 use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
+use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
@@ -274,6 +275,10 @@ pub struct ChatMessage {
     pub reply: Option<Reply>,
     /// Pinned or not (F219).
     pub pin: PinState,
+    /// Preview of its first link (F381); `null`: none, or not yet. The
+    /// field is required. Never in a quote (F383).
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub link_preview: Option<LinkPreview>,
 }
 
 /// Are there messages left on this side of a page (F32, F214)? In JSON:

@@ -45,6 +45,7 @@ async fn a_disabled_picture_is_hidden_kept_and_comes_back() {
     assert_eq!(actions, [ChangeAction::Modify]);
     let off = ServerFeatures {
         server_photo: FeatureState::Disabled,
+        link_previews: FeatureState::Disabled,
         ..ServerFeatures::default()
     };
     for session in [&mut bob, &mut root] {
@@ -64,7 +65,11 @@ async fn a_disabled_picture_is_hidden_kept_and_comes_back() {
     assert_eq!(stored_files(data.path()), 2, "nothing is erased");
 
     switch(&mut root, true).await;
-    assert_eq!(next_features(&mut bob).await, ServerFeatures::default());
+    let on = ServerFeatures {
+        server_photo: FeatureState::Enabled,
+        ..off
+    };
+    assert_eq!(next_features(&mut bob).await, on);
     assert_eq!(next_change(&mut bob, &[]).await, Some(photo.clone()));
     let dave = Session::open(address, &Client::new(), "dave").await;
     assert_eq!(dave.server.photo, Some(photo.clone()));

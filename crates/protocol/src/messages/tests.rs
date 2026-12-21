@@ -38,6 +38,7 @@ fn chat_message() -> ChatMessage {
         },
         reply: None,
         pin: PinState::Unpinned,
+        link_preview: None,
     }
 }
 fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {

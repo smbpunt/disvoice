@@ -66,6 +66,7 @@ fn features(direct_messages: FeatureState, groups: FeatureState) -> ServerMessag
             direct_messages,
             groups,
             server_photo: FeatureState::Enabled,
+            link_previews: FeatureState::Disabled,
         },
     })
 }

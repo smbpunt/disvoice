@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 9;
+pub const PROTOCOL_VERSION: u32 = 10;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -233,3 +233,39 @@ pub const TYPING_TTL_SECS: u64 = 6;
 
 /// Minimum delay between two `typing` of a session, in seconds (F327).
 pub const TYPING_INTERVAL_SECS: u64 = 3;
+
+/// Maximum length of the title of a link preview, in characters (F416).
+pub const MAX_PREVIEW_TITLE_CHARS: usize = 150;
+
+/// Maximum length of the description of a link preview, in characters
+/// (F416).
+pub const MAX_PREVIEW_DESCRIPTION_CHARS: usize = 300;
+
+/// Maximum length of the site name or channel name of a link preview, in
+/// characters (F416).
+pub const MAX_PREVIEW_LABEL_CHARS: usize = 64;
+
+/// Longest run of combining marks in a text of a link preview (F416).
+pub const MAX_PREVIEW_COMBINING_MARKS: usize = 4;
+
+/// Maximum length of the normalised address of a link preview, in
+/// characters (F417): percent-encoding makes it longer than the link.
+pub const MAX_PREVIEW_ADDRESS_CHARS: usize = 4096;
+
+/// Maximum length of a host name, in characters (F418, F398).
+pub const MAX_PREVIEW_HOST_CHARS: usize = 253;
+
+/// Maximum length of the identifier of a link preview picture, in
+/// characters (F388).
+pub const MAX_PREVIEW_PICTURE_ID_CHARS: usize = 64;
+
+/// Maximum side of the thumbnail of a link preview, in pixels (F388).
+pub const MAX_PREVIEW_THUMBNAIL_PIXELS: u64 = 400;
+
+/// Maximum side of the displayed picture of a direct image link, in pixels
+/// (F388).
+pub const MAX_PREVIEW_PICTURE_PIXELS: u64 = 1_600;
+
+/// Maximum number of domains in the allowed or blocked list of the link
+/// previews (F398).
+pub const MAX_PREVIEW_DOMAINS: usize = 100;

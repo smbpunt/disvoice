@@ -12,9 +12,13 @@ pub(crate) mod emoji;
 pub(crate) mod files;
 pub(crate) mod gifs;
 pub(crate) mod ids;
+pub(crate) mod link_preview;
 pub(crate) mod lists;
 pub(crate) mod mention;
 pub(crate) mod model;
+pub(crate) mod preview_address;
+pub(crate) mod preview_host;
+pub(crate) mod preview_text;
 pub(crate) mod profile;
 pub(crate) mod share;
 pub(crate) mod spans;
@@ -33,3 +37,6 @@ mod tests_v8;
 
 #[cfg(test)]
 mod tests_v9;
+
+#[cfg(test)]
+mod tests_v10;

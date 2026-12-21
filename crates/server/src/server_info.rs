@@ -50,6 +50,8 @@ impl ServerSettings {
             direct_messages: self.direct.messages,
             groups: self.direct.groups,
             server_photo: self.server_photo,
+            // No preview is loaded yet (T146).
+            link_previews: FeatureState::Disabled,
         }
     }
 }

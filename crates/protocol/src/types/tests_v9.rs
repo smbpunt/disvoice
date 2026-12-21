@@ -228,15 +228,16 @@ fn features_and_storage_shapes() {
         direct_messages: FeatureState::Enabled,
         groups: FeatureState::Disabled,
         server_photo: FeatureState::Enabled,
+        link_previews: FeatureState::Disabled,
     };
-    let expected =
-        json!({"direct_messages": "enabled", "groups": "disabled", "server_photo": "enabled"});
+    let expected = json!({"direct_messages": "enabled", "groups": "disabled",
+        "server_photo": "enabled", "link_previews": "disabled"});
     assert_eq!(serde_json::to_value(features).unwrap(), expected);
     assert_eq!(
         serde_json::from_value::<ServerFeatures>(expected.clone()).unwrap(),
         features
     );
-    for field in ["direct_messages", "groups", "server_photo"] {
+    for field in ["direct_messages", "groups", "server_photo", "link_previews"] {
         let mut without = expected.clone();
         without.as_object_mut().unwrap().remove(field);
         assert!(rejects::<ServerFeatures>(without), "{field}");
@@ -261,7 +262,6 @@ fn features_and_storage_shapes() {
 
 #[test]
 fn constants_of_version_nine() {
-    assert_eq!(PROTOCOL_VERSION, 9);
     assert_eq!(
         (MAX_CONVERSATION_PARTICIPANTS, MAX_GROUPS_PER_MEMBER),
         (10, 100)

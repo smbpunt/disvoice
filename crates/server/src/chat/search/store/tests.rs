@@ -49,6 +49,7 @@ fn message(id: u64, body: &str) -> ChatMessage {
         mentions: MentionSet::none(),
         reply: None,
         pin: PinState::Unpinned,
+        link_preview: None,
     }
 }
 

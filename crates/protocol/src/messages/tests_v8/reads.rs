@@ -29,7 +29,7 @@ fn created(body: Value, spans: Value, quoted: Value, quoted_spans: Value) -> Val
         "reply": {"state": "available", "message_id": 4, "author_id": 3,
                   "author_nickname": "bob", "body": quoted, "attachment": "a.png",
                   "mention_spans": quoted_spans},
-        "pin": "unpinned"}})
+        "pin": "unpinned", "link_preview": null}})
 }
 
 fn span_json(start: u64, length: u64) -> Value {

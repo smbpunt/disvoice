@@ -15,7 +15,8 @@ fn group_json() -> Value {
         "last_message": {"id": 9, "channel_id": 40, "author_id": 1, "author_nickname": "alice",
             "author_avatar": "a1", "body": "salut", "attachments": [], "mention_spans": [],
             "created_at": 300, "edited_at": null,
-            "mentions": {"kind": "users", "users": []}, "reply": null, "pin": "unpinned"},
+            "mentions": {"kind": "users", "users": []}, "reply": null,
+            "pin": "unpinned", "link_preview": null},
         "unread": {"channel_id": 40, "count": 1, "mentions": 0, "everyone_mentions": 0,
             "replies": 0}})
 }
@@ -223,9 +224,11 @@ fn server_photo_and_features() {
                 direct_messages: FeatureState::Disabled,
                 groups: FeatureState::Enabled,
                 server_photo: FeatureState::Disabled,
+                link_previews: FeatureState::Enabled,
             },
         }),
         json!({"type": "server_features_changed", "features": {
-            "direct_messages": "disabled", "groups": "enabled", "server_photo": "disabled"}}),
+            "direct_messages": "disabled", "groups": "enabled", "server_photo": "disabled",
+            "link_previews": "enabled"}}),
     );
 }

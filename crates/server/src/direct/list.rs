@@ -158,6 +158,7 @@ mod tests {
             mentions: MentionSet::none(),
             reply: None,
             pin: PinState::Unpinned,
+            link_preview: None,
         };
         Conversation::new(ConversationParts {
             channel_id,

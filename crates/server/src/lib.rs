@@ -18,6 +18,7 @@ mod files;
 mod gifs;
 mod hub;
 mod layout;
+mod link_preview;
 mod mirror;
 mod moderation;
 mod net;

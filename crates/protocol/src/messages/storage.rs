@@ -114,6 +114,9 @@ pub struct StorageReport {
     pub avatars_bytes: u64,
     /// Size of the picture of the server on the disk, in bytes (F369).
     pub server_photo_bytes: u64,
+    /// Size of the pictures of the link previews on the disk, in bytes
+    /// (F389).
+    pub link_previews_bytes: u64,
     /// Conversations, messages, files and bytes of the direct messages
     /// (F369); their files also count in `files_bytes`.
     pub direct_messages: DirectStorage,

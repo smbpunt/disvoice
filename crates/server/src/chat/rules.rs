@@ -58,6 +58,7 @@ mod tests {
             edited_at: None,
             reply: None,
             pin: disvoice_protocol::PinState::Unpinned,
+            link_preview: None,
         }
     }
 

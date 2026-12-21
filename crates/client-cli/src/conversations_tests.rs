@@ -35,7 +35,7 @@ fn chat_message(place: u64) -> Value {
     json!({"id": 5, "channel_id": place, "author_id": 2, "author_nickname": "plume",
         "author_avatar": null, "body": "texte", "attachments": [], "mention_spans": [],
         "created_at": 1, "edited_at": null, "mentions": {"kind": "users", "users": []},
-        "reply": null, "pin": "unpinned"})
+        "reply": null, "pin": "unpinned", "link_preview": null})
 }
 
 /// Each server message that names a place, in `place`.
@@ -55,6 +55,12 @@ fn placed(place: u64) -> Vec<Value> {
         json!({"type": "pins", "channel_id": place, "messages": [chat_message(place)],
             "state": "complete"}),
         json!({"type": "history_reset", "channel_id": place}),
+        json!({"type": "link_preview_added", "channel_id": place, "message_id": 5,
+            "preview": {"url": "https://a.fr", "address": "https://a.fr", "host": "a.fr",
+                "content": {"kind": "video", "title": "Clip", "author": null,
+                    "thumbnail": null}}}),
+        json!({"type": "link_preview_removed", "channel_id": place, "message_id": 5}),
+        json!({"type": "link_preview_moderated", "channel_id": place, "message_id": 5}),
     ]
 }
 
@@ -157,4 +163,12 @@ fn search_results_keep_the_channels_only() {
         .map(|found| found.channel_id.get())
         .collect();
     assert_eq!(places, [CHANNEL]);
+}
+
+/// The settings of the link previews name no place: kept.
+#[test]
+fn link_preview_settings_are_kept() {
+    let settings = message(json!({"type": "link_preview_settings", "state": "enabled",
+        "allowed_domains": [], "blocked_domains": ["a.fr"]}));
+    assert_eq!(shown(settings.clone(), &layout()), Some(settings));
 }

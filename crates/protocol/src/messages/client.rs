@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::messages::config_requests::ConfigRequest;
 use crate::messages::direct_requests::DirectRequest;
 use crate::messages::file_requests::FileRequest;
+use crate::messages::link_preview::LinkPreviewRequest;
 use crate::messages::profile_requests::ProfileRequest;
 use crate::types::binary::{AdminToken, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
@@ -387,4 +388,9 @@ pub enum ClientMessage {
     /// JSON, tagged by `type` like the others.
     #[serde(untagged)]
     Direct(DirectRequest),
+
+    // --- Protocol 10: link previews ---
+    /// Requests of protocol 10 (F394 to F399); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    LinkPreview(LinkPreviewRequest),
 }

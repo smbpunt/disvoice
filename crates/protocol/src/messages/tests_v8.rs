@@ -167,7 +167,7 @@ fn auth_carries_the_status() {
         signature: Signature::from_bytes([2; 64]),
         status: Status::Invisible,
     };
-    let expected = json!({"request_id": 1, "type": "auth", "protocol_version": 9,
+    let expected = json!({"request_id": 1, "type": "auth", "protocol_version": PROTOCOL_VERSION,
         "public_key": "01".repeat(32), "nickname": "alice", "password": null,
         "signature": "02".repeat(64), "status": "invisible"});
     let frame = ClientFrame {
@@ -299,7 +299,8 @@ fn welcome_carries_nickname_and_server_counters() {
         "storage_alert": {"kind": "none"}, "member_count": 41,
         "profile_features": {"photos": "enabled", "links": "disabled", "taglines": "enabled"},
         "photo": null, "direct_peers": [],
-        "features": {"direct_messages": "enabled", "groups": "enabled", "server_photo": "enabled"}});
+        "features": {"direct_messages": "enabled", "groups": "enabled", "server_photo": "enabled",
+                     "link_previews": "enabled"}});
     let welcome = json!({"type": "welcome", "user_id": 1, "nickname": "alice",
         "role": "member", "server": snapshot, "file_token": "A".repeat(43),
         "direct_policy": "everyone", "blocked": []});

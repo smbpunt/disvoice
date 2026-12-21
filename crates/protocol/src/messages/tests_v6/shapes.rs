@@ -26,6 +26,7 @@ fn chat_message(content: MessageContent, reply: Option<Reply>) -> ChatMessage {
         mentions: MentionSet::none(),
         reply,
         pin: PinState::Unpinned,
+        link_preview: None,
     }
 }
 
@@ -271,6 +272,7 @@ fn server_messages_shapes() {
         json!({"type": "gif_library_changed", "state": "enabled"}),
         json!({"type": "storage", "request_id": 3, "database_bytes": 1, "files_bytes": 2,
                "gif_library_bytes": 3, "avatars_bytes": 4, "server_photo_bytes": u64::MAX,
+               "link_previews_bytes": u64::MAX,
                "direct_messages": {"conversations": u64::MAX, "messages": u64::MAX,
                                    "files": u64::MAX, "bytes": u64::MAX},
                "disk_free_bytes": u64::MAX,

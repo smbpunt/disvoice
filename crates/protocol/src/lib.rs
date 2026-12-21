@@ -23,6 +23,7 @@ pub use messages::direct_requests::DirectRequest;
 pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
+pub use messages::link_preview::{LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings};
 pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
 pub use messages::server::ServerMessage;
@@ -67,12 +68,22 @@ pub use types::ids::{
     CategoryId, CategoryMarker, ChannelId, ChannelMarker, FileId, FileMarker, Id, MessageId,
     MessageMarker, UploadId, UploadMarker, UserId, UserMarker,
 };
+pub use types::link_preview::{
+    LinkPreview, PreviewContent, PreviewPicture, PreviewPictureId, PreviewPictureIdRule,
+    PreviewPixels, PreviewPixelsRule,
+};
 pub use types::lists::{BoundedList, ListRule};
 pub use types::mention::{MentionSet, MentionedUsers};
 pub use types::model::{
     CategoryInfo, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelType,
     ChatMessage, DisconnectReason, HistoryMode, HistoryState, OnlineUser, Role, ServerAccess,
     ServerSnapshot, SpeakingState, UnreadCount, VoiceState,
+};
+pub use types::preview_address::{PreviewAddress, PreviewUrl};
+pub use types::preview_host::{PreviewDomain, PreviewDomains, PreviewDomainsRule, PreviewHost};
+pub use types::preview_text::{
+    PreviewDescription, PreviewDescriptionRule, PreviewLabel, PreviewLabelRule, PreviewTitle,
+    PreviewTitleRule, is_preview_mark, is_refused_in_preview,
 };
 pub use types::profile::{
     FeatureState, LinkHandle, LinkHandleRule, LinkSite, MemberCount, MemberCountRule, Profile,

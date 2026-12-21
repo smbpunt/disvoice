@@ -202,7 +202,9 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. } => {}
+            | ServerMessage::CleanupApplied { .. }
+            // Protocol 10 (link previews): followed with the message at T145.
+            | ServerMessage::LinkPreview(_) => {}
             // Protocol 9 (direct messages): `places.rs`.
             ServerMessage::Direct(event) => self.direct_event(event),
             // Protocol 8 (profile): `profile.rs`.

@@ -116,7 +116,8 @@ impl LayoutEdit {
             | ClientMessage::Config(ConfigRequest::ApplyConfig { .. })
             | ClientMessage::Files(_)
             | ClientMessage::Profile(_)
-            | ClientMessage::Direct(_) => return None,
+            | ClientMessage::Direct(_)
+            | ClientMessage::LinkPreview(_) => return None,
         };
         Some(edit)
     }

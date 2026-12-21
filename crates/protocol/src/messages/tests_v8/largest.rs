@@ -80,6 +80,7 @@ fn heaviest_message() -> ChatMessage {
             content: quote,
         }),
         pin: PinState::Unpinned,
+        link_preview: None,
     }
 }
 

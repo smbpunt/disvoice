@@ -1,6 +1,7 @@
-//! T119: a version 9 client refuses a server that announces version 8 in
-//! its `hello`, before sending anything. The server side (a version 8
-//! client refused by the server) is in `crates/server/tests/protocol_v9.rs`.
+//! T119, T141: a version 10 client refuses a server that announces the
+//! previous version in its `hello`, before sending anything. The server
+//! side (an older client refused by the server) is in
+//! `crates/server/tests/protocol_v10.rs`.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -31,9 +32,9 @@ async fn real_server(data: &Path) -> RunningServer {
         .unwrap()
 }
 
-/// A server speaking version 8: TLS with the real certificate, WebSocket,
-/// `hello` with version 8, then whatever the client sends is kept.
-async fn version_eight_server(
+/// A server speaking version 9: TLS with the real certificate, WebSocket,
+/// `hello` with version 9, then whatever the client sends is kept.
+async fn version_nine_server(
     data: &Path,
 ) -> (std::net::SocketAddr, tokio::task::JoinHandle<usize>) {
     let certificate = CertificateDer::from_pem_file(data.join("cert.pem")).unwrap();
@@ -53,7 +54,7 @@ async fn version_eight_server(
         let tls = acceptor.accept(tcp).await.unwrap();
         let mut ws = tokio_tungstenite::accept_async(tls).await.unwrap();
         let hello = ServerMessage::Hello {
-            protocol_version: 8,
+            protocol_version: 9,
             server_name: ServerName::new("Ancien").unwrap(),
             access: ServerAccess::Public,
             challenge: Challenge::from_bytes([5; 32]),
@@ -73,11 +74,11 @@ async fn version_eight_server(
 }
 
 #[tokio::test]
-async fn a_version_eight_server_is_refused() {
-    assert_eq!(PROTOCOL_VERSION, 9);
+async fn a_version_nine_server_is_refused() {
+    assert_eq!(PROTOCOL_VERSION, 10);
     let data = tempfile::tempdir().unwrap();
     let real = real_server(data.path()).await;
-    let (address, serving) = version_eight_server(data.path()).await;
+    let (address, serving) = version_nine_server(data.path()).await;
     let dir = tempfile::tempdir().unwrap();
     let (identity, _) = Identity::load_or_create(dir.path()).unwrap();
     let request = ConnectRequest {
@@ -90,7 +91,7 @@ async fn a_version_eight_server_is_refused() {
     assert!(
         matches!(
             refused,
-            Some(ConnectError::UnsupportedVersion { server: 8 })
+            Some(ConnectError::UnsupportedVersion { server: 9 })
         ),
         "{refused:?}"
     );
