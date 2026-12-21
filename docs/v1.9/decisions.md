@@ -108,7 +108,7 @@ Serveur :
 Limites chiffrées (F388, F412, F416, F420 à F422) :
 
 - **L1** — Miniature : 400 px, 256 Kio (les valeurs des miniatures existantes).
-- **L2** — Décodage : 8 192 px de côté, 16 millions de pixels, 64 Mio décodés. Une photo d'appareil de plus de 16 mégapixels en lien direct n'a pas d'aperçu. Les plafonds du dossier de dépôt des GIF (T98) ne changent pas : ce sont d'autres constantes.
+- **L2** — Décodage : 8 192 px de côté, 8 millions de pixels (16 avant T140, voir P2), 64 Mio décodés. Une photo d'appareil de plus de 8 mégapixels en lien direct n'a pas d'aperçu. Les plafonds du dossier de dépôt des GIF (T98) ne changent pas : ce sont d'autres constantes.
 - **L3** — Textes : nom du site et chaîne 64, titre 150, description 300 caractères.
 - **L4** — Débit : 5 chargements par minute et par membre.
 - **L5** — Simultanés : 4 pour le serveur, 2 par domaine et par adresse, 32 en attente, 30 secondes d'attente au plus. Le « domaine » est fait des deux dernières parties du nom, sans liste des suffixes publics : tous les sites en `.co.uk` partagent donc les mêmes 2 places.
@@ -129,4 +129,67 @@ Limites chiffrées (F388, F412, F416, F420 à F422) :
 
 ## V1.9 — mesures du prototype (T140)
 
-À écrire par T140.
+Prototype : exemple `crates/server/examples/fetch_probe/`, branche `proto/v1.9` (commit `c43fe5d`, poussée, jamais fusionnée). Mesures du 21/12/2026, en `--release`, sur le Mac de développement. Mémoire : allocateur compteur (octets vivants du tas et pic au-dessus du départ de chaque cas, fils des faux sites exclus), pas le RSS. Processeur : temps du fil qui décode. Faux sites sur la boucle locale, atteints par un connecteur de test qui compte les connexions.
+
+Résultat : (a), (b), (c), (f) et (g) réussis sans repli. **(d) : 15 pages sur 20 au lieu de 16** (voir « tranché » plus bas). **(e) : 211,5 Mio au plafond de 16 millions de pixels au lieu de 128 ; repli appliqué, plafond à 8 millions de pixels.**
+
+**(a) Adresses — réussi.** 82 refus sur 82 et 0 connexion (44 adresses couvrant chaque plage, 15 écritures déguisées de `127.0.0.1`, 7 de `169.254.169.254`, l'adresse du serveur, 15 noms qui résolvent vers une adresse refusée, dont un nom à deux adresses dans chaque famille) ; 21 adresses publiques acceptées sur 21 ; exactement 1 résolution par requête ; 11 refus F402 sur 11. Résolveur qui change de réponse : 1 appel, connexion sur l'adresse publique. `url` ramène toutes les écritures déguisées à une adresse (décimal, octal, hexadécimal, formes courtes, `%31`, chiffres cerclés, point final) : le filet « hôte numérique refusé d'office » n'a jamais servi. Certificat d'un autre nom et autorité inconnue : échec. En-têtes reçus : `host`, `user-agent`, `accept`, `accept-encoding: gzip`, rien d'autre.
+
+**(b) Durées — réussi.** Une échéance unique de 10 s : un octet par seconde dans les en-têtes, puis dans le corps, site muet, résolveur muet : coupés à 10,004 s. 3 redirections aboutissent, la 4e échoue. Redirections vers une adresse privée, un autre port, `file:` : 0 connexion. Repli `reqwest` non utilisé.
+
+**(c) Tailles — réussi.** Corps sans fin coupé à 1 Mo (+1,04 Mio) ; `Content-Length` géant et 10 Mo de corps : coupé à 1 Mo (+1,54 Mio, doublement du tampon) ; bombe `gzip` de 1 Go : coupée à 1 Mo décompressé (+1,17 Mio) ; en-têtes de 1 Mo refusés (+0,03 Mio, borne à 16 Kio par `max_buf_size(16384)` de `hyper`) ; `1xx` sans fin coupés par l'échéance ; extension de bloc et en-têtes de fin de 1 Mo refusés ; `br` et `gzip, gzip` refusés. Pire cas 1,54 Mio pour 8 demandés.
+
+**(d) Pages.** Analyseur maison (une passe linéaire, arrêt à `</head>` ou `<body>` et à 8 192 balises, valeurs plafonnées à 4 Kio) : pire entrée hostile de 1 Mio en 1,95 ms (critère 20 ms), rapport au plus 2,01 quand l'entrée double (critère 2,5). Critère réussi. Pages réelles, chargées une fois chacune, miniature comprise (14 images, autorisées par l'orchestrateur pour mesurer l'aperçu complet : seul trafic réel en plus des 23 adresses) : p95 de 639 ms pour la page seule, 1 110 ms pour l'aperçu complet (maximum 3 256 ms, GitHub) : critère de 3 s réussi. Titres : 3 vidéos sur 3 ; **15 pages sur 20 en appliquant F390 à la lettre, critère de 16 non atteint**. Aucun titre n'est manqué par l'analyseur : 2 sites répondent `403` au serveur (StackOverflow, Légifrance) et 3 pages d'accueil de presse dépassent 1 Mo (Guardian, Figaro, New York Times ; lues sur leur premier Mo, on aurait 18 sur 20). Le repli `tl` / `html5ever` ne s'applique donc pas.
+
+| Adresse | Résultat | Page / aperçu complet |
+| --- | --- | --- |
+| `https://fr.wikipedia.org/wiki/Rust_(langage)` | titre | 200 / 314 ms |
+| `https://en.wikipedia.org/wiki/Voice_over_IP` | titre, pas d'image | 133 / 133 ms |
+| `https://github.com/rust-lang/rust` | titre | 639 / 3 256 ms |
+| `https://doc.rust-lang.org/book/` | titre | 69 / 69 ms |
+| `https://www.lemonde.fr/` | titre (949 Ko) | 108 / 153 ms |
+| `https://www.bbc.com/news` | titre | 83 / 136 ms |
+| `https://www.theguardian.com/international` | plus de 1 Mo | 58 / 59 ms |
+| `https://developer.mozilla.org/en-US/docs/Web/HTML` | titre | 58 / 95 ms |
+| `https://docs.python.org/3/` | titre | 46 / 82 ms |
+| `https://blog.rust-lang.org/` | titre | 45 / 266 ms |
+| `https://news.ycombinator.com/` | titre | 517 / 517 ms |
+| `https://www.lefigaro.fr/` | plus de 1 Mo | 125 / 181 ms |
+| `https://stackoverflow.com/questions` | `403` | 71 ms |
+| `https://www.nytimes.com/` | plus de 1 Mo | 348 / 493 ms |
+| `https://arstechnica.com/` | titre | 581 / 667 ms |
+| `https://www.legifrance.gouv.fr/` | `403` | 102 ms |
+| `https://www.debian.org/` | titre | 256 / 256 ms |
+| `https://www.aozora.gr.jp/` | titre (UTF-8) | 1 110 / 1 110 ms |
+| `http://lib.ru/` | titre (KOI8-R lu par `<meta>`) | 228 / 228 ms |
+| `https://www.service-public.fr/` | titre, 1 redirection | 280 / 377 ms |
+| `https://www.youtube.com/watch?v=dQw4w9WgXcQ` | titre et chaîne | 94 / 162 ms |
+| `https://youtu.be/jNQXAC9IVRw` | titre et chaîne | 70 / 139 ms |
+| `https://www.youtube.com/watch?v=9bZkp7q19f0` | titre et chaîne | 88 / 162 ms |
+
+Hôtes d'images contactés, une fois chacun (`i.ytimg.com` trois fois) : `thumb.wikimedia.org`, `opengraph.githubassets.com`, `asset.lemde.fr`, `ichef.bbci.co.uk`, `developer.mozilla.org`, `docs.python.org`, `www.rust-lang.org`, `i.f1g.fr`, `static01.nyt.com`, `cdn.arstechnica.net`, `www.service-public.gouv.fr`, `i.ytimg.com`.
+
+**(e) Images.** Refus avant décodage des quatre formats en 30 000 × 30 000 : moins de 0,03 ms et moins de 0,15 Mio (réussi). Au plafond de 16 millions de pixels : JPEG progressif CMYK +211,5 Mio, JPEG progressif 4:4:4 +168,4 Mio, PNG entrelacé RGBA et WebP sans perte RGBA +122,8 Mio, GIF +90,4 Mio ; temps au pire 1,08 s (critère 3 s réussi) ; **critère de 128 Mio non atteint**. **Repli appliqué : 8 millions de pixels pour tous les formats** : pire cas +106,0 Mio (JPEG progressif CMYK, 0,68 s), PNG et WebP +92,3 Mio, GIF +62,4 Mio : critère réussi. 40 fichiers corrompus ou tronqués et 10 000 mutations d'octets : 0 plantage, 0 panique ; mais 9 des 40 se décodent quand même (JPEG et GIF tronqués), et 3 967 mutations sur 10 000 donnent une image valide. Métadonnées : EXIF, GPS, commentaire, `tEXt`, `eXIf` et queue polyglotte absents des sorties, orientation appliquée. Miniatures toutes sous 256 Kio. SVG, HTML, PDF, BMP, ICO, TIFF, AVIF et fichier de moins de 12 octets refusés par la signature.
+
+**(f) Charge — réussi.** 200 demandes vers un faux site qui répond en 1,5 s : 4 connexions à la fois au plus (10 domaines), 2 au plus pour 200 sous-domaines d'un même domaine, 2 au plus pour 200 domaines sur une même adresse ; 32 en attente ; 164 à 166 abandonnées, chacune en moins de 0,001 ms.
+
+**(g) Poids — réussi.** `disvoice-server` en `--release`, avec le code du prototype réellement lié : 21 474 464 → 23 553 344 octets (+2,08 Mo ; +1,75 Mo après `strip`), pour 4 Mo demandés.
+
+**Dépendances retenues** (aucune nouvelle crate dans `Cargo.lock`, toutes en Rust pur) : `hyper` 1.13.0 avec `client`, `hyper-util` 0.1.21 (`tokio` seulement, pas de client à réserve), `http-body-util` 0.1.5, `tokio-rustls` 0.26.6, `rustls` 0.23.46 (`ring`), `webpki-roots` 1.0.12, `url` 2.5.9, `encoding_rs` 0.8.44, `flate2` 1.1.11, `image` 0.25.10 avec `webp`, `gif` 0.14.2.
+
+**Tranché par l'orchestrateur après T140** (à valider par Bastien, repris dans [essais.md](essais.md)) :
+
+- **P1 — Page de plus de 1 Mo** : la spec dit « page trop lourde » parmi les échecs (§ 4) ; F390 reste donc telle quelle, pas d'aperçu. Conséquence mesurée : 3 pages d'accueil de presse sur 20 n'ont pas d'aperçu. Autre choix possible : lire le premier Mo et s'y arrêter (le titre y est toujours).
+- **P2 — Plafond de décodage à 8 millions de pixels** (repli du plan) : F412 et L2 sont modifiées. Une photo de plus de 8 mégapixels en lien direct n'a pas d'aperçu. Autre choix possible : 16 millions hors JPEG, et le JPEG borné à part.
+- **P3 — `Limits::max_alloc` d'`image` ne borne pas la mémoire interne des décodeurs** : le plafond de F412 est calculé avant le décodage, sur les dimensions et le format.
+- **P4 — Fichiers tronqués (F414)** : un JPEG sans marqueur de fin et un GIF dont la première image est incomplète sont refusés par une vérification en plus, pour que le lot des 40 donne 40 erreurs. Pour le lot par mutation, « tous une erreur » est impossible (un octet de pixel changé reste une image valide) : le test exige zéro panique, et pour chaque fichier soit une erreur, soit une sortie dans les tailles de F388.
+- **P5 — Empreinte du fichier servi (F413)** : le test part d'une image faite par un autre encodeur que celui du serveur ; réencoder sa propre sortie rend les mêmes octets.
+- **P6 — Sites qui refusent le serveur** (`403` à `Disvoice/<version>`) : pas d'aperçu, on ne se fait pas passer pour un navigateur.
+
+**À savoir pour T142 à T146** :
+
+- `hyper` : écrire soi-même `Host` (avec `[…]` pour une IPv6) ; mener le futur `conn` dans une tâche annulée avec la requête ; `max_buf_size(16384)` borne les en-têtes ; le corps se compte trame par trame ; ses erreurs sont génériques, la cause de F425 se décide à l'endroit de l'échec.
+- `rustls` : passer le fournisseur `ring` au constructeur ; `ServerName::IpAddress` pour un `https` vers une adresse.
+- `url` : le port par défaut est effacé (`http://h:80` donne `port() == None`) ; le point final d'un nom reste, à retirer.
+- Pages : table d'entités nommées nécessaire (Latin-1 et ponctuation au moins) ; jeu de caractères lu dans l'en-tête HTTP, la marque d'ordre des octets, puis `<meta>`, sinon UTF-8 si valide, sinon windows-1252 ; réserver le tampon du corps d'avance.
+- File : la limite par adresse n'est connue qu'après la résolution. Une demande qui attend une adresse rend sa place globale, ou son attente compte dans les 30 s.

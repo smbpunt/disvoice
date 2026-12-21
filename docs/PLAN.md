@@ -167,7 +167,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-- [ ] **T140** — Prototype : chargement sortant. Voir « Prototype et replis ». Fini quand les sept mesures sont écrites dans les décisions, avec les replis retenus.
 - [ ] **T141** — Protocole 10 (sensible). Types, événements, requêtes, `ServerFeatures.link_previews`, `StorageReport.link_previews_bytes`, `PROTOCOL.md` dans le même changement, tests `tests_v10`. `crates/text` : fonction publique du premier lien et de son spoiler (F382). Le serveur répond `invalid_state` aux trois requêtes et n'envoie aucun aperçu. Exigences : F382, F415 à F418 (types), F424 (aucun message d'état). Fini quand un `LinkPreview` hors règles est refusé à la désérialisation.
 - [ ] **T142** — Serveur : connexions sortantes (sensible). Module `outbound/`, ses deux traits et les autorités de certification dans `ServerOptions` (le trait `Resolve` de `announce/resolver.rs` est réutilisé s'il convient, sinon le nouveau porte un autre nom), faux site et connecteur de test dans `tests/common/`. Exigences : F402 à F409, F426, et la partie « aucune connexion » de F424. Ne touche pas au chat. Fini quand tous les tests listés sous ces exigences passent.
 - [ ] **T143** — Serveur : page, YouTube, texte (sensible). `link_preview/page`, `youtube.rs`, `text.rs` : des octets et un type de contenu en entrée, un aperçu sans image ou rien en sortie. Exigences : F384, F385, F410 (construction de la requête et lecture de la réponse), F415 à F417, F419 (analyse bornée).
