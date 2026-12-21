@@ -49,6 +49,7 @@ fn choices_survive_a_restart() {
         download_dir: Some(dir.path().join("downloads")),
         gif_autoplay: GifAutoplay::Off,
         profile_photos: ProfilePhotos::Hidden,
+        link_previews: LinkPreviews::Hidden,
         auto_away: AutoAway::Off,
         away_delay: AwayDelay::Minutes30,
         close_to_tray: CloseToTray::Off,
@@ -174,6 +175,30 @@ fn profile_photos_are_shown_unless_saved_hidden() {
     assert_eq!(
         InterfacePrefs::load(dir.path()).unwrap().profile_photos,
         ProfilePhotos::Shown
+    );
+}
+
+/// F396: a file from before the setting, or with an unknown value, shows
+/// the previews; hidden, it is kept from one launch to the next.
+#[test]
+fn link_previews_are_shown_unless_saved_hidden() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    std::fs::write(&path, r#"{"theme":"dark"}"#).unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.link_previews, LinkPreviews::Shown);
+    let hidden = InterfacePrefs {
+        link_previews: LinkPreviews::Shown.toggled(),
+        ..read
+    };
+    hidden.save(dir.path()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(r#""link_previews": "hidden""#), "{text}");
+    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), hidden);
+    std::fs::write(&path, r#"{"link_previews":"parfois"}"#).unwrap();
+    assert_eq!(
+        InterfacePrefs::load(dir.path()).unwrap().link_previews,
+        LinkPreviews::Shown
     );
 }
 

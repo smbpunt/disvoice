@@ -223,3 +223,18 @@ T143 (page, YouTube, texte) :
 - **Lien avec un autre port** : il se normalise, mais `outbound/` le refuse (F402).
 - **À valider par Bastien** : X5, un `og:title` vide après nettoyage laisse la place au `<title>` (de même pour la description) ; X6, seule `og:image` est lue, pas `og:image:secure_url` ni `twitter:image` ; X7, un `<meta>` placé hors de l'en-tête dans une page sans `<body>` écrit est lu, dans la limite de 8 192 balises.
 
+T144 (images) :
+
+- **Dépendance** : fonctionnalité `webp` d'`image` (`image-webp` 0.2.4, déjà dans `Cargo.lock`, Rust pur).
+- **Preuve « sans décodage »** : le refus se fait dans `check`, seul à construire le `Checked` que `decode` exige ; pas d'allocateur compteur (il faudrait du `unsafe`).
+- **Plafond de pixels** : 8 000 000 (2 828 × 2 828 passe, 2 829 × 2 828 non).
+- **Miniature d'une carte** : faite à partir de l'image réduite à 1 600 px ; les pixels sont réduits avant d'être tournés selon l'EXIF.
+- **WebP avec perte non testé**, faute d'encodeur dans les dépendances ; le lot utilise du WebP sans perte.
+- **À valider par Bastien** : X8, « 64 Mio une fois décodée » compte les pixels à leur profondeur plus leur copie en 4 octets par pixel, tenues ensemble pendant la conversion : un PNG 16 bits de plus de 5,6 à 6,7 millions de pixels est refusé. X9, plafonds en plus de F412 : JPEG de 32 Mio et de 100 passes au plus, WebP de 32 Mio au plus, métadonnées d'un WebP de 1 Mio au plus chacune.
+
+T145 (carte client) :
+
+- **Message pas encore analysé** : son aperçu est caché jusqu'à l'analyse du texte (prudent pour F393).
+- **Boîte d'avertissement** : un clic dehors la ferme aussi ; une seule boîte par serveur, comme les autres fenêtres.
+- **Lien d'aperçu qui n'est pas le premier lien pour le client** : la règle A11 s'applique (caché tant qu'un spoiler du message est fermé).
+

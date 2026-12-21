@@ -4,7 +4,8 @@
 //! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
 //! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
 //! marks (F219), quoted message line (F212, F213), its images and files
-//! (F240 to F243), and its actions: hover bar, menu on a right click or
+//! (F240 to F243), the preview of its first link (F384 to F386), and its
+//! actions: hover bar, menu on a right click or
 //! on "…" (F226).
 //! Drawn by the virtualised thread list, outside the context of the other
 //! views: it only gets what it draws.
@@ -18,6 +19,7 @@ use gpui::{
 };
 
 use super::attachments::{self, NearPictures, PictureCache};
+use super::link_preview;
 use super::message_actions::{self, MenuAnchor};
 use super::pins;
 use super::reactions;
@@ -102,6 +104,13 @@ fn body(message: &MessageView, ctx: &Painter<'_>) -> Div {
         // Images and files under the text, also in a channel without
         // formatting (F240, F246).
         .children(attachments::render(&message.attachments, ctx))
+        // The preview of its first link (F384 to F386).
+        .children(
+            message
+                .link_preview
+                .as_ref()
+                .and_then(|preview| link_preview::render(message.id, preview, ctx)),
+        )
         .children(reactions::chips(message.id, &message.reactions, ctx))
 }
 

@@ -38,6 +38,8 @@ pub enum ModalView {
     RemoveParticipant(super::RemoveParticipantView),
     /// The picture of the server, for an admin (F361, F362, F377).
     ServerPhoto(Box<super::ServerPhotoView>),
+    /// "Open this link in your browser?" of a preview (F387).
+    OpenLink(super::LinkWarningView),
 }
 
 /// Add form.

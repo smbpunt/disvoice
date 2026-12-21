@@ -1,6 +1,8 @@
 //! Signature of a received file (F249, F251, F298): its twelve first bytes
 //! tell a GIF (`GIF87a`, `GIF89a`), a PNG, a JPEG or a WebP. Nothing else of
-//! a file is ever read, and nothing is decoded.
+//! a received file is read, and it is never decoded. The pictures of the
+//! link previews are recognized by the same rule (`link_preview::picture`),
+//! then decoded and re-encoded there.
 
 /// Number of bytes read to recognize a file.
 pub(crate) const SIGNATURE_BYTES: usize = 12;

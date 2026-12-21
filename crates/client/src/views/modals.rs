@@ -1,8 +1,9 @@
 //! Windows over the screen: adding a server (F01), fingerprint
 //! alert (SSH-style), password asked again (F66), removing a
 //! server (F70), invitation link contradicted by the known fingerprint
-//! (F107), and the panels (settings page, administration, admin
-//! token); the member card floats near the click (F306).
+//! (F107), the warning before opening the link of a preview (F387), and
+//! the panels (settings page, administration, admin token); the member
+//! card floats near the click (F306).
 
 use disvoice_client_core::app::{
     AddServerView, Field, FingerprintView, Intent, ModalView, PasswordView, RemoveServerView,
@@ -15,7 +16,7 @@ use gpui::{
 use disvoice_client_core::i18n::{CommonLabel, DialogLabel, ServersLabel, ServersText};
 
 use super::widgets::{ButtonKind, button, caption, error_text, raised};
-use super::{Ctx, admin, groups, member_card, profile, server_photo, settings};
+use super::{Ctx, admin, groups, link_warning, member_card, profile, server_photo, settings};
 use crate::theme::Theme;
 
 /// Scrim over the whole window and centered card; the settings page takes
@@ -37,6 +38,7 @@ pub(crate) fn render(modal: &ModalView, ctx: &Ctx, cx: &App) -> AnyElement {
         ModalView::LeaveGroup(view) => groups::leave(view, ctx),
         ModalView::RemoveParticipant(view) => groups::remove_participant(view, ctx),
         ModalView::ServerPhoto(view) => server_photo::render(view, ctx),
+        ModalView::OpenLink(view) => link_warning::dialog(view, ctx),
     };
     let intents = ctx.intents.clone();
     div()

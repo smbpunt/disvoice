@@ -8,9 +8,9 @@ use disvoice_client_core::app::{
     Intent, MemberCardView,
 };
 use gpui::{
-    AnyElement, App, ClickEvent, Corner, Div, InteractiveElement as _, IntoElement as _,
-    MouseButton, MouseDownEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, anchored, deferred, div, point, px, svg,
+    AnyElement, App, Corner, Div, InteractiveElement as _, IntoElement as _, MouseButton,
+    MouseDownEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    anchored, deferred, div, point, px, svg,
 };
 
 use super::controls::{chip, danger_chip};
@@ -18,7 +18,7 @@ use super::slider::slider;
 use super::widgets::{
     AvatarSize, ButtonKind, Face, TIP_LAYER, avatar, button, caption, raised, status_avatar,
 };
-use super::{Ctx, moderation};
+use super::{Ctx, link_warning, moderation};
 use crate::site_icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -225,12 +225,7 @@ fn step_view(step: &CardStepView, ctx: &Ctx, cx: &App) -> Div {
         .bg(t.color.field)
         .text_size(t.text.sm);
     match step {
-        CardStepView::Link {
-            question,
-            address,
-            open,
-            cancel,
-        } => frame.children(link_warning(question, address, (open, cancel), ctx)),
+        CardStepView::Link(warning) => frame.children(link_warning::content(warning, ctx)),
         CardStepView::Rename {
             placeholder,
             confirm,
@@ -282,28 +277,6 @@ fn danger_row(confirm: &CardButtonView, cancel: &CardButtonView, ctx: &Ctx) -> D
         .child(back(cancel, ctx))
 }
 
-/// Question, whole address, "Open" and "Cancel" (F295).
-fn link_warning(
-    question: &str,
-    address: &str,
-    (open, cancel): (&CardButtonView, &CardButtonView),
-    ctx: &Ctx,
-) -> [AnyElement; 3] {
-    let t = ctx.theme;
-    let address_line = div()
-        .font_family(t.font.mono)
-        .whitespace_normal()
-        .child(SharedString::from(address.to_owned()));
-    let buttons = row(t)
-        .child(open_link(open, address, ctx))
-        .child(back(cancel, ctx));
-    [
-        SharedString::from(question.to_owned()).into_any_element(),
-        address_line.into_any_element(),
-        buttons.into_any_element(),
-    ]
-}
-
 /// One button per ban duration, then "Cancel".
 fn ban_choices(choices: &[CardButtonView], cancel: &CardButtonView, ctx: &Ctx) -> Div {
     row(ctx.theme)
@@ -311,23 +284,6 @@ fn ban_choices(choices: &[CardButtonView], cancel: &CardButtonView, ctx: &Ctx) -
             action_button(("card-ban", index), choice, ButtonKind::Danger, ctx)
         }))
         .child(back(cancel, ctx))
-}
-
-/// "Open": the address goes to the system browser, then the warning
-/// closes (F295).
-fn open_link(open: &CardButtonView, address: &str, ctx: &Ctx) -> gpui::Stateful<Div> {
-    let (url, intents, done) = (address.to_owned(), ctx.intents.clone(), open.intent.clone());
-    let handler = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-        cx.open_url(&url);
-        intents.send(done.clone());
-    };
-    button(
-        "card-open-link",
-        open.label.clone(),
-        ButtonKind::Primary,
-        Some(handler),
-        ctx.theme,
-    )
 }
 
 fn back(cancel: &CardButtonView, ctx: &Ctx) -> gpui::Stateful<Div> {

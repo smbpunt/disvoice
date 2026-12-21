@@ -171,6 +171,7 @@ fn message_view(
         reactions: reactions::message(model, state, (place.0, place.1), message.id),
         pin: super::pins::message_pin(model, state, place, message),
         attachments: super::attachments::attachments(model, (place.0, place.1), message),
+        link_preview: super::link_preview::preview(model, state, message, place),
         seen: marks.seen_under(message.id),
         notices: marks.lines_under(message.id),
     }

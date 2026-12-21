@@ -222,7 +222,8 @@ impl AppModel {
             | Modal::Password(_)
             | Modal::ConfirmRemoval(_)
             | Modal::ConfirmLeave(..)
-            | Modal::ConfirmRemove(..) => true,
+            | Modal::ConfirmRemove(..)
+            | Modal::OpenLink(_) => true,
         });
     }
 }

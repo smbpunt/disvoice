@@ -24,6 +24,8 @@ mod home_busy;
 mod home_calm;
 mod home_types;
 mod library;
+mod link_preview;
+mod link_warning;
 mod marks;
 pub(crate) mod member_card;
 mod mentions;
@@ -87,6 +89,8 @@ pub use home_types::{
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
 };
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
+pub use link_preview::{LinkPreviewView, PreviewCardView, PreviewImageView};
+pub use link_warning::LinkWarningView;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };

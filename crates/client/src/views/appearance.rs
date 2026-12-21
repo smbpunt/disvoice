@@ -1,7 +1,8 @@
 //! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
 //! each as a row of exclusive choices, then the download
 //! folder with a folder picker (F243), then the "Animer les GIF
-//! automatiquement" checkbox (F273), then the window settings (F350,
+//! automatiquement" checkbox (F273), "Masquer les photos" (F301) and
+//! "Masquer les aperçus de liens" (F396), then the window settings (F350,
 //! F355), greyed with a note where the system does not offer them. The
 //! texts and choices come from the view; the chosen theme applies to all
 //! windows as soon as clicked (T47).
@@ -43,6 +44,13 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
             &view.hide_photos.label,
             view.hide_photos.on,
             view.hide_photos.intent.clone(),
+            ctx,
+        ))
+        .child(toggle(
+            "hide-previews",
+            &view.hide_previews.label,
+            view.hide_previews.on,
+            view.hide_previews.intent.clone(),
             ctx,
         ))
         .child(window_settings(&view.desktop, ctx))

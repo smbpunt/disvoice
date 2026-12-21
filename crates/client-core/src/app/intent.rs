@@ -11,6 +11,7 @@ mod files;
 mod friends;
 mod gifs;
 mod library;
+mod link_preview;
 mod member_card;
 mod message_menu;
 mod notify;
@@ -42,6 +43,7 @@ pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, Vie
 pub use friends::FriendsIntent;
 pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
+pub use link_preview::LinkPreviewIntent;
 pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};
@@ -357,6 +359,8 @@ pub enum Intent {
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).
     MemberCard(MemberCardIntent),
+    /// Link previews: warning before opening, "Hide" box (F387, F396).
+    LinkPreview(LinkPreviewIntent),
     /// "Direct messages" section of the displayed server (F323, F325).
     Direct(DirectIntent),
     /// The main window and the settings that touch the system (F324,

@@ -8,6 +8,7 @@ use super::*;
 mod blocking;
 mod direct;
 mod group_updates;
+mod link_previews;
 mod mentions;
 mod nicknames;
 mod peers;

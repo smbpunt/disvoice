@@ -143,7 +143,7 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::DeleteMessage(_) | Intent::RevealSpoiler(..) | Intent::TrustCertificate => false,
         Intent::RejectCertificate | Intent::DismissNotice | Intent::OpenHomeChannel(..) => false,
         Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
-        Intent::Friends(_) => false,
+        Intent::Friends(_) | Intent::LinkPreview(_) => false,
         Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) | Intent::Direct(_) => false,
         Intent::Files(_) | Intent::Gifs(_) => intent.reports_drawing(),
         // Voice, settings and administration.

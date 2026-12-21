@@ -29,6 +29,7 @@ mod input;
 mod interface;
 mod jump;
 mod library;
+mod link_previews;
 pub(crate) mod member_card;
 pub(crate) mod member_picker;
 mod mentions;

@@ -247,6 +247,16 @@ impl ChannelChat {
         self.window.pin_changed(id, pin);
     }
 
+    /// Preview of a message added or removed (F391): it follows, if the
+    /// message is loaded.
+    pub(crate) fn preview_changed(
+        &mut self,
+        id: MessageId,
+        preview: Option<disvoice_protocol::LinkPreview>,
+    ) {
+        self.window.preview_changed(id, preview);
+    }
+
     /// History page requested by the manager: the only one expected.
     pub(crate) fn requested(&mut self, anchor: HistoryAnchor) {
         self.window.requested(anchor);

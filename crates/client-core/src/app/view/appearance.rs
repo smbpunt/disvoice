@@ -1,12 +1,13 @@
 //! "Appearance" tab (F161, F186): "Theme" and "Language",
 //! each with its choices, in the displayed language, then the download
 //! folder (F243), "Play GIFs automatically" (F273), "Hide profile
-//! pictures" (F301), and the window settings (F350, F355).
+//! pictures" (F301), "Hide link previews" (F396), and the window settings
+//! (F350, F355).
 
-use super::super::intent::{FilesIntent, Intent, SettingsTab};
-use super::super::interface_prefs::{GifAutoplay, ProfilePhotos, ThemeChoice};
+use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, SettingsTab};
+use super::super::interface_prefs::{GifAutoplay, LinkPreviews, ProfilePhotos, ThemeChoice};
 use super::super::model::AppModel;
-use crate::i18n::{LanguageChoice, PictureLabel, SettingsLabel, TransferLabel};
+use crate::i18n::{LanguageChoice, LinkPreviewLabel, PictureLabel, SettingsLabel, TransferLabel};
 
 /// A choice of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +39,8 @@ pub struct AppearanceView {
     pub gif_autoplay: CheckboxView,
     /// "Hide profile pictures" (F301).
     pub hide_photos: CheckboxView,
+    /// "Hide link previews" (F396), under it.
+    pub hide_previews: CheckboxView,
     /// The close button and the launch at session start (F350, F355).
     pub desktop: super::DesktopSettingsView,
 }
@@ -102,6 +105,11 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             label: PictureLabel::HidePhotos.text(lang).to_owned(),
             on: chosen.profile_photos == ProfilePhotos::Hidden,
             intent: Intent::Files(FilesIntent::ToggleProfilePhotos),
+        },
+        hide_previews: CheckboxView {
+            label: LinkPreviewLabel::Hide.text(lang).to_owned(),
+            on: chosen.link_previews == LinkPreviews::Hidden,
+            intent: Intent::LinkPreview(LinkPreviewIntent::ToggleHidden),
         },
         desktop: super::desktop::settings(model),
     }

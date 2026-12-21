@@ -294,6 +294,8 @@ pub struct MessageView {
     pub pin: super::MessagePinView,
     /// Its images and other files (F240 to F243).
     pub attachments: super::AttachmentsView,
+    /// Preview of its first link, if it shows (F384 to F386, F393).
+    pub link_preview: Option<super::LinkPreviewView>,
     /// « Vu » or « Vu par … » under the last of my messages another read
     /// (F328).
     pub seen: Option<String>,

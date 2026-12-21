@@ -5,7 +5,9 @@ use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{DirectIntent, Field, Intent, NotifyIntent, ParticipantIntent};
+use super::super::intent::{
+    DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent,
+};
 use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
@@ -152,7 +154,8 @@ impl AppModel {
                     | Modal::ConfirmRemoval(_)
                     | Modal::ConfirmLeave(..)
                     | Modal::ConfirmRemove(..)
-                    | Modal::ServerPhoto(_),
+                    | Modal::ServerPhoto(_)
+                    | Modal::OpenLink(_),
                 ),
                 _,
             ) => None,
@@ -233,7 +236,8 @@ impl AppModel {
             | Modal::ConfirmRemoval(_)
             | Modal::ConfirmLeave(..)
             | Modal::ConfirmRemove(..)
-            | Modal::InviteMismatch(_),
+            | Modal::InviteMismatch(_)
+            | Modal::OpenLink(_),
         ) = self.modals.front()
         {
             self.modals.pop();
@@ -353,6 +357,12 @@ fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
         Modal::ServerPhoto(_) => matches!(
             intent,
             Intent::ServerPhoto(_) | Intent::Cancel | Intent::DismissOutside
+        ),
+        Modal::OpenLink(_) => matches!(
+            intent,
+            Intent::LinkPreview(LinkPreviewIntent::Opened)
+                | Intent::Cancel
+                | Intent::DismissOutside
         ),
     }
 }

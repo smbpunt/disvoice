@@ -1,6 +1,6 @@
 //! Persisted interface settings (F161, F186, F243, F267, F273, F288):
 //! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
-//! (F301), "Go away automatically" and
+//! (F301), "Hide link previews" (F396), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
 //! "Start minimized" (F350, F355), storage alert banners
 //! closed by server, and date of the
@@ -108,6 +108,29 @@ impl ProfilePhotos {
     }
 }
 
+/// "Hide link previews" (F396), unticked by default. Ticked, no preview
+/// is shown and none of its pictures fetched; the server knows nothing
+/// of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum LinkPreviews {
+    /// The previews show under their messages. Default.
+    #[default]
+    Shown,
+    /// No preview anywhere, nothing fetched.
+    Hidden,
+}
+
+impl LinkPreviews {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::Shown => Self::Hidden,
+            Self::Hidden => Self::Shown,
+        }
+    }
+}
+
 /// "The close button minimizes to the notification area" (F350), checked
 /// by default: closing the window hides it, the client stays connected.
 /// Unchecked, closing the window quits.
@@ -189,6 +212,9 @@ pub(crate) struct InterfacePrefs {
     /// "Hide profile pictures" (F301); unreadable or absent: unticked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) profile_photos: ProfilePhotos,
+    /// "Hide link previews" (F396); unreadable or absent: unticked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) link_previews: LinkPreviews,
     /// Go away automatically (F288); unreadable or absent: checked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) auto_away: AutoAway,

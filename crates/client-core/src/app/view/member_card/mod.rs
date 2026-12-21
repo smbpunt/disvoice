@@ -267,7 +267,7 @@ fn step(card: &MemberCard, nickname: &str, lang: Lang) -> Option<CardStepView> {
     let cancel = || button(CommonLabel::Cancel.text(lang), MemberCardIntent::Back);
     match &card.step {
         CardStep::Idle => None,
-        CardStep::Link(link) => Some(CardStepView::Link {
+        CardStep::Link(link) => Some(CardStepView::Link(super::LinkWarningView {
             question: MemberCardLabel::OpenLinkQuestion.text(lang).to_owned(),
             address: link_address(link),
             open: button(
@@ -275,7 +275,7 @@ fn step(card: &MemberCard, nickname: &str, lang: Lang) -> Option<CardStepView> {
                 MemberCardIntent::LinkOpened,
             ),
             cancel: cancel(),
-        }),
+        })),
         CardStep::Rename(field) => Some(CardStepView::Rename {
             field: field_view(field),
             placeholder: MemberCardLabel::NewNickname.text(lang).to_owned(),

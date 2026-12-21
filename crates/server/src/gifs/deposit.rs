@@ -4,8 +4,8 @@
 //! its file name preceded by its sub-folders, without a client. The file
 //! stays in the folder; the library remembers its content, so that it is
 //! not imported twice and that a GIF removed by an admin does not come back.
-//! Its thumbnail and dimensions come from its first frame (`first_frame`, `preview`), the
-//! only image the server decodes. What enters and what is left out is
+//! Its thumbnail and dimensions come from its first frame (`first_frame`, `preview`),
+//! decoded by the code shared with the pictures of the link previews. What enters and what is left out is
 //! decided in pure logic (`rules`, `first_frame`, `preview`); the walk (`scan`), the copy
 //! (`import`), the decoding on a blocking thread (`thumbnail`) and the
 //! database (`store`) are thin layers around it.

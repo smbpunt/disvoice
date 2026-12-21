@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use super::super::field_text::Revisions;
 use super::super::intent::{
-    FilesIntent, Intent, LogLevelFilter, ModifierKey, NotifyIntent, SettingsTab, ShortcutAction,
-    ShortcutLine, Slider,
+    FilesIntent, Intent, LinkPreviewIntent, LogLevelFilter, ModifierKey, NotifyIntent, SettingsTab,
+    ShortcutAction, ShortcutLine, Slider,
 };
 use super::super::log_view::LogBuffer;
 use super::identity::IdentityPanel;
@@ -353,6 +353,7 @@ impl SettingsPanel {
                                 | FilesIntent::ToggleGifAutoplay
                                 | FilesIntent::ToggleProfilePhotos
                         )
+                        | Intent::LinkPreview(LinkPreviewIntent::ToggleHidden)
                         | Intent::Desktop(_)
                 )
             }

@@ -26,11 +26,12 @@ hex.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["http1", "server", "client"] }
 hyper-util = { workspace = true, features = ["tokio"] }
-# First frame of a GIF of the drop folder, for its thumbnail (F274, T98):
-# `gif` decodes it row by row under its memory limit, `image` reduces it and
-# encodes the thumbnail in PNG or JPEG; pure Rust (no C).
+# First frame of a GIF of the drop folder, for its thumbnail (F274, T98),
+# and pictures of the link previews (F411 to F414, T144): `gif` decodes a
+# first frame row by row under its memory limit, `image` decodes PNG, JPEG
+# and WebP, reduces them and encodes in PNG or JPEG; pure Rust (no C).
 gif = { version = "0.14.2", default-features = false, features = ["std"] }
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 # Link previews (T143): `url` normalizes a link and resolves `og:image`,
 # `encoding_rs` decodes a page in its charset; pure Rust (no C).
 url = "2.5.9"

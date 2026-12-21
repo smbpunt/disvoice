@@ -132,7 +132,8 @@ impl AppModel {
                 | Modal::Password(_)
                 | Modal::ConfirmRemoval(_)
                 | Modal::ConfirmLeave(..)
-                | Modal::ServerPhoto(_) => false,
+                | Modal::ServerPhoto(_)
+                | Modal::OpenLink(_) => false,
             })
             .cloned()
             .collect();

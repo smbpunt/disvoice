@@ -120,7 +120,7 @@ pub(crate) fn analyse(body: &str, formatting: ChannelFormatting) -> Document {
 }
 
 /// Number of spoilers of a document.
-fn spoilers(document: &Document) -> usize {
+pub(crate) fn spoilers(document: &Document) -> usize {
     let in_line = |line: &Line| {
         line.pieces
             .iter()

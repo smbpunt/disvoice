@@ -120,18 +120,9 @@ pub struct CardAdminView {
 /// Step in progress inside the card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardStepView {
-    /// "Open this link in your browser?" with the whole address (F295).
-    Link {
-        /// Question.
-        question: String,
-        /// Address rebuilt from the site and the handle, handed to the
-        /// system browser by "Open".
-        address: String,
-        /// "Open".
-        open: CardButtonView,
-        /// "Cancel".
-        cancel: CardButtonView,
-    },
+    /// "Open this link in your browser?" with the whole address (F295),
+    /// rebuilt from the site and the handle.
+    Link(super::super::LinkWarningView),
     /// New nickname typed by an admin (F283).
     Rename {
         /// Input of [`crate::app::intent::Field::MemberNickname`].

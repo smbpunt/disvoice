@@ -1,6 +1,8 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
+mod outbound;
+
 /// R4: the server header no longer has the "Retirer" link; the channels
 /// column only removes a server through its menu entry, and
 /// "Retirer ce serveur" of the offline screen does not change.

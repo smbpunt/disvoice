@@ -22,6 +22,7 @@ pub(crate) mod conversations;
 )]
 pub(crate) mod draft_files;
 mod layout;
+mod link_previews;
 mod lookup;
 mod near;
 mod nicknames;
@@ -62,6 +63,8 @@ use controls::DirectControls;
 #[cfg(feature = "share")]
 pub(crate) use controls::{DirectChoice, Entry};
 use conversations::Conversations;
+#[cfg(test)]
+pub(crate) use link_previews::fixtures as preview_fixtures;
 use nicknames::Renamed;
 use peers::{Counted, Peers};
 #[cfg(feature = "share")]
@@ -202,9 +205,9 @@ impl ServerState {
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
-            | ServerMessage::CleanupApplied { .. }
-            // Protocol 10 (link previews): followed with the message at T145.
-            | ServerMessage::LinkPreview(_) => {}
+            | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 10 (link previews): `link_previews.rs`.
+            ServerMessage::LinkPreview(event) => self.link_preview_event(event),
             // Protocol 9 (direct messages): `places.rs`.
             ServerMessage::Direct(event) => self.direct_event(event),
             // Protocol 8 (profile): `profile.rs`.

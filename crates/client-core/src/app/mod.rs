@@ -95,6 +95,8 @@ pub use focus::FocusArrival;
 pub use intent::FriendsIntent;
 /// GIF library (F250 to F252).
 pub use intent::GifIntent;
+/// Link previews (F387, F396).
+pub use intent::LinkPreviewIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
 pub use intent::MessageMenuIntent;
 /// Pinned messages (F217, F218).
@@ -210,6 +212,8 @@ pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
 };
+/// Link previews and the warning before opening a link (F384 to F387).
+pub use view::{LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView};
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,

@@ -10,6 +10,19 @@ Partie V1.9 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par t
 - L'image Docker : résolution de noms et accès sortant depuis le conteneur.
 - La carte à l'écran : arrivée d'un aperçu sans saut de lecture, spoiler, croix, boîte d'avertissement, onglet d'admin.
 
+Essais (rien n'a été vu à l'écran) :
+
+- **T145.1** — Envoyer un lien de page avec des balises Open Graph : la carte apparaît sous le message au bout de quelques secondes ; la lecture ne bouge pas si l'on est remonté dans le fil.
+- **T145.2** — La carte montre le nom du site, le titre en gras, 3 lignes de description au plus et l'hôte en petit, entre les fichiers et les réactions.
+- **T145.3** — Un lien YouTube donne une carte « YouTube », avec le titre et la chaîne.
+- **T145.4** — Cliquer sur la carte ou sur son titre ouvre « Ouvrir ce lien dans votre navigateur ? » avec l'adresse entière. « Annuler », Échap et un clic dehors ferment sans rien ouvrir ; « Ouvrir » lance le navigateur.
+- **T145.5** — Un lien de profil dans la fiche de membre ouvre toujours sa boîte, inchangée.
+- **T145.6** — Avec `||lien||`, aucun aperçu ; un clic sur le spoiler révèle à la fois le texte et l'aperçu.
+- **T145.7** — Cocher « Masquer les aperçus de liens » (Apparence) fait disparaître tous les aperçus ; la case reste cochée après redémarrage ; décochée, ils reviennent.
+- **T145.8** — Un admin désactive les aperçus : ils disparaissent chez tous ; réactivés, ils reviennent sans rechargement.
+- **T145.9** — Un titre contenant `**gras** @tous :smile: <b>` s'affiche tel quel, sans gras, sans mention et sans notification.
+- **T145.10** — Dans un canal sans mise en forme, `||lien||` affiche l'aperçu.
+
 ## Choix à valider (V1.9)
 
 34 choix de cadrage, détaillés dans [decisions.md](decisions.md#v19--choix-du-cadrage). À regarder en premier : R1 (le seul qui départage la spec et une exigence existante), puis S4, A1, S1, A3.
@@ -21,3 +34,4 @@ Partie V1.9 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par t
 - **Pris après le prototype T140** ([decisions.md](decisions.md#v19--mesures-du-prototype-t140)) : P1 page de plus de 1 Mo sans aperçu (3 pages de presse sur 20) ; P2 plafond de décodage à 8 millions de pixels ; P4 fichiers tronqués refusés, lot par mutation sans panique ; P6 pas d'aperçu pour un site qui répond `403` au serveur.
 - **Pris en route** ([decisions.md](decisions.md#v19--choix-pris-en-route)) : X1 emoji composé d'un titre affiché en ses parties ; X2 blancs particuliers remplacés par une espace.
 - **T142 et T143** : X3 `Content-Length` court respecté ; X4 `identity` refusé ; X5 repli sur `<title>` ; X6 seule `og:image` ; X7 `<meta>` hors en-tête.
+- **T144** : X8 calcul des 64 Mio (PNG 16 bits refusé dès 5,6 millions de pixels) ; X9 plafonds en plus pour le JPEG et le WebP.

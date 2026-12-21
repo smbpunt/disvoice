@@ -16,7 +16,9 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(any(feature = "share", test))]
 use std::ops::Bound;
 
-use disvoice_protocol::{ChatMessage, HistoryAnchor, HistoryState, MessageId, PinState};
+use disvoice_protocol::{
+    ChatMessage, HistoryAnchor, HistoryState, LinkPreview, MessageId, PinState,
+};
 
 /// Where the window stands in the channel history.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -293,6 +295,14 @@ impl MessageWindow {
     pub(crate) fn pin_changed(&mut self, id: MessageId, pin: PinState) {
         if let Some(known) = self.messages.get_mut(&id) {
             known.pin = pin;
+        }
+    }
+
+    /// Preview of a loaded message added or removed (F391): it follows,
+    /// if loaded.
+    pub(crate) fn preview_changed(&mut self, id: MessageId, preview: Option<LinkPreview>) {
+        if let Some(known) = self.messages.get_mut(&id) {
+            known.link_preview = preview;
         }
     }
 

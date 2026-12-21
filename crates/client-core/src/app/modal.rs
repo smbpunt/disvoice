@@ -1,8 +1,9 @@
 //! Blocking windows, one at a time and in order of arrival: fingerprint
 //! alert (certificate changed, like SSH, or invitation link that does not
 //! carry the known fingerprint, F107), password asked again (missing or
-//! wrong, F66), confirmation of a server removal (F70) and the picture of
-//! the server (F361).
+//! wrong, F66), confirmation of a server removal (F70), the picture of
+//! the server (F361) and the warning before opening the link of a preview
+//! (F387).
 
 use std::collections::VecDeque;
 
@@ -55,6 +56,14 @@ pub(crate) struct PasswordPrompt {
     pub(crate) error: Option<Translated>,
 }
 
+/// Link of a preview waiting for "Open" (F387): the normalized address
+/// the server gave, read in the message when the card was clicked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PendingLink {
+    pub(crate) server: ServerId,
+    pub(crate) address: disvoice_protocol::PreviewAddress,
+}
+
 /// Blocking window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Modal {
@@ -76,6 +85,8 @@ pub(crate) enum Modal {
     ),
     /// The picture of the server, for an admin (F361, F362).
     ServerPhoto(Box<ServerPhotoDialog>),
+    /// "Open this link in your browser?" of a preview (F387).
+    OpenLink(PendingLink),
 }
 
 impl Modal {
@@ -87,6 +98,7 @@ impl Modal {
             | Self::ConfirmLeave(server, _)
             | Self::ConfirmRemove(server, ..) => *server,
             Self::ServerPhoto(dialog) => dialog.server,
+            Self::OpenLink(link) => link.server,
         }
     }
 }

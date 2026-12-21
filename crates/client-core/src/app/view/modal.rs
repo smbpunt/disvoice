@@ -44,6 +44,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             Modal::ServerPhoto(dialog) => {
                 ModalView::ServerPhoto(Box::new(super::server_photo::view(model, dialog, states)))
             }
+            Modal::OpenLink(link) => {
+                ModalView::OpenLink(super::link_warning::preview_warning(link, model.lang()))
+            }
         });
     }
     let form = model.form.as_ref()?;

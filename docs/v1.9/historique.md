@@ -25,4 +25,15 @@ La préparation du 21/12/2026 (exigences F381 à F428, protocole 10 décrit dans
   - **Exigences** : F384, F385, F410, F415 à F417, F418 (hôte), F419 (analyse bornée : chaque entrée hostile de 1 Mio sous 5 ms en release).
   - **Reste à T146** : le branchement et le compteur de requêtes du faux site (F419).
   - **Revues** : `code-review` et `security-review` par le dev (aucune faille trouvée) ; code relu par l'orchestrateur.
+- [x] **T144** — Serveur : images (dev senior, sensible).
+  - **Fait le 21/12/2026** : `link_preview/picture.rs` et `picture/` (`signature`, `decode`, `encode`, `gif_frame`, `jpeg_end`, `webp_chunks`, `worker`) ; dépôt des GIF factorisé sur le code partagé, plafonds et tests inchangés ; `image` avec `webp`. Un fichier téléchargé en entrée, une miniature (carte) ou une miniature et une version d'affichage (lien direct) en sortie ; le fichier est effacé quoi qu'il arrive.
+  - **Exigences** : F386 (formats, première image d'une image animée), F388 (tailles), F411 à F414 ; 40 fichiers corrompus ou tronqués = 40 erreurs, 10 000 mutations sans panique, décodeur qui panique, un décodage à la fois.
+  - **Reste à T146** : test « WebSocket servi en moins de 50 ms pendant un décodage », test « coupure et redémarrage » de F413 (le ménage de `files/tmp/` au démarrage existe déjà), écriture dans les blobs, identifiants, `GET /previews`.
+  - **Revues** : `code-review` (un JPEG était lu en mémoire avant le contrôle de ses côtés : corrigé, lecture en flux) et `security-review` (aucune faille) par le dev ; diff relu par l'orchestrateur.
+- [x] **T145** — Client : carte, spoiler, avertissement, « Masquer » (dev senior, normale).
+  - **Fait le 21/12/2026** : état de l'aperçu avec le message (`state/link_previews.rs`), décision « montré ou non » (`app/model/link_previews.rs`), vue `LinkPreviewView` (`app/view/link_preview.rs`), carte (`views/link_preview.rs`), boîte d'avertissement partagée avec la fiche de membre (`views/link_warning.rs`), case « Masquer les aperçus de liens », fonctionnalité désactivée, catalogue `i18n/link_previews.rs`.
+  - **Exigences** : F383, F384, F385, F387, F391, F393, F396, F415, F418, F427 (tests de structure : seuls la boîte et les liens du texte ouvrent un lien, aucune image par adresse).
+  - **Reste** : images (T147 : la carte est sans miniature, l'image directe n'est pas dessinée), croix et bandeau (T149), réglages (T150).
+  - **Non vérifié** : rien n'a été vu à l'écran (essais T145.1 à T145.10).
+  - **Revue** : `code-review` par le dev ; liste des fichiers et rapport lus par l'orchestrateur.
 

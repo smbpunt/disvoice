@@ -26,6 +26,7 @@ fn message(id: u64, body: &str) -> MessageView {
         reactions: disvoice_client_core::app::ReactionsView::default(),
         pin: MessagePinView::default(),
         attachments: disvoice_client_core::app::AttachmentsView::default(),
+        link_preview: None,
         seen: None,
         notices: Vec::new(),
     }
@@ -217,4 +218,30 @@ fn a_scroll_order_points_at_its_message_once() {
     );
     let gone = ScrollTo::Message(MessageId::new(8).unwrap());
     assert_eq!(target(&shown, order(5, gone), Some(4)), None);
+}
+
+/// F391: a preview that joins a displayed message replaces that message
+/// only, as an edit does; what is being read stays in place, above it, in
+/// it or below it, and the bottom is followed only if it was.
+#[test]
+fn an_arriving_preview_keeps_the_reading_place() {
+    use disvoice_client_core::app::{Intent, LinkPreviewView, PreviewCardView};
+    let base: Vec<MessageView> = (1..=10).map(|id| message(id, "x")).collect();
+    let mut with_preview = base.clone();
+    with_preview[4].link_preview = Some(LinkPreviewView::Card(PreviewCardView {
+        site: None,
+        title: "Un titre".to_owned(),
+        description: None,
+        author: None,
+        host: "exemple.fr".to_owned(),
+        thumbnail: None,
+        open: Intent::Cancel,
+    }));
+    let replaced = changed(&base, &with_preview);
+    assert_eq!(replaced, range(4, 5, 5));
+    // 10 messages, top and bottom rows: 12 items; message 5 = item 5.
+    for reading in [top(2, 10.), top(5, 30.), top(8, 0.)] {
+        assert_eq!(next_top(reading, 12, 12, &replaced, false), Some(reading));
+    }
+    assert_eq!(next_top(top(12, 0.), 12, 12, &replaced, false), None);
 }

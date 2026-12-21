@@ -14,7 +14,7 @@ use crate::app::intent::{
     CardAnchor, CardTarget, Intent, MemberCardIntent, ProfileIntent, SettingsTab, Slider,
 };
 use crate::app::view::ModalView;
-use crate::app::{CardEdge, CardStepView, MemberCardView};
+use crate::app::{CardEdge, CardStepView, LinkWarningView, MemberCardView};
 use crate::servers::{ConnectionStatus, ServerId, StopReason};
 
 pub(super) const SERVER: ServerId = ServerId(1);
@@ -237,12 +237,12 @@ fn a_link_asks_before_opening() {
     open_with(&mut harness, BOB, profile(BOB, "bob"));
     let steam = card(&harness).links[1].open.clone();
     assert!(harness.intent(steam).is_empty());
-    let Some(CardStepView::Link {
+    let Some(CardStepView::Link(LinkWarningView {
         question,
         address,
         open,
         cancel,
-    }) = card(&harness).step
+    })) = card(&harness).step
     else {
         panic!("warning expected");
     };
@@ -252,7 +252,8 @@ fn a_link_asks_before_opening() {
     harness.intent(cancel.intent);
     assert_eq!(card(&harness).step, None);
     harness.intent(card(&harness).links[0].open.clone());
-    let Some(CardStepView::Link { open, address, .. }) = card(&harness).step else {
+    let Some(CardStepView::Link(LinkWarningView { open, address, .. })) = card(&harness).step
+    else {
         panic!("warning expected");
     };
     assert_eq!(address, "https://github.com/bob.dev");
@@ -266,7 +267,7 @@ fn a_link_asks_before_opening() {
     assert_eq!(card(&harness).step, None);
     let upper = link(LinkSite::Steam, "BOBBY");
     harness.intent(Intent::MemberCard(MemberCardIntent::AskLink(upper)));
-    let Some(CardStepView::Link { address, .. }) = card(&harness).step else {
+    let Some(CardStepView::Link(LinkWarningView { address, .. })) = card(&harness).step else {
         panic!("warning expected");
     };
     assert_eq!(address, "https://steamcommunity.com/id/bobby");

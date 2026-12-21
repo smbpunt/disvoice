@@ -112,6 +112,7 @@ impl AppModel {
             Intent::ServerPhoto(action) => self.server_photo_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
             Intent::MemberCard(action) => self.member_card_intent(action, states),
+            Intent::LinkPreview(action) => self.link_preview_intent(action, states),
             Intent::Direct(action) => self.direct_intent(action, states),
             Intent::Desktop(action) => self.desktop_intent(action, states),
             Intent::Notify(action) => self.notify_intent(action, states),

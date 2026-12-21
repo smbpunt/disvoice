@@ -119,6 +119,10 @@ mod library;
 #[cfg(feature = "share")]
 pub use library::{LibraryLabel, LibraryText};
 #[cfg(feature = "share")]
+mod link_previews;
+#[cfg(feature = "share")]
+pub use link_previews::LinkPreviewLabel;
+#[cfg(feature = "share")]
 mod member_card;
 #[cfg(feature = "share")]
 pub use member_card::{CardRemoval, MemberCardLabel, MemberCardText};

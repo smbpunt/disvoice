@@ -32,6 +32,7 @@ mod invite;
 mod jump;
 mod library;
 mod library_edit;
+mod link_previews;
 mod member_card;
 mod member_card_admin;
 mod member_card_cross;

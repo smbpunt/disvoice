@@ -1,8 +1,9 @@
 //! Thumbnail of a GIF of the drop folder (F274), drawn from its first
-//! frame, composed on its logical screen as a client composes it. Only the
-//! drop folder is decoded by the server: whoever writes in it already
-//! controls the server machine. Uploads and imports by the protocol are
-//! never decoded here.
+//! frame, composed on its logical screen as a client composes it. Whoever
+//! writes in the drop folder already controls the server machine; the
+//! pictures of the link previews (`link_preview::picture`), the other
+//! images the server decodes, come from any site and have their own
+//! bounds. Uploads and imports by the protocol are never decoded.
 //!
 //! Same thumbnail as a client makes (`client-core`, `files::thumbnail`):
 //! 400 px on its longest side, never enlarged, a PNG when it has
@@ -14,20 +15,17 @@
 use std::io::Read;
 
 use disvoice_protocol::{MAX_THUMBNAIL_BYTES, PixelSize};
-use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::PngEncoder;
-use image::{DynamicImage, RgbImage, RgbaImage};
+use image::DynamicImage;
 
 use super::first_frame::{
     MAX_DECODED_BYTES, MAX_DECODED_SIDE, MAX_DECODER_BYTES, MAX_METADATA_BYTES, first_frame,
 };
+use crate::link_preview::picture::encode::{
+    JPEG_QUALITIES, encode_jpeg, encode_png, fit, flatten, is_translucent,
+};
 
 /// Longest side of a thumbnail, in pixels (the client's, T75).
 const THUMBNAIL_SIDE: u32 = 400;
-
-/// JPEG qualities tried in turn until the thumbnail fits in 256 KiB (the
-/// client's).
-const JPEG_QUALITIES: [u8; 3] = [80, 60, 40];
 
 /// What the first frame of a GIF gives.
 #[derive(Clone, PartialEq, Eq)]
@@ -94,69 +92,19 @@ fn thumbnail(image: &DynamicImage) -> Result<Vec<u8>, Unusable> {
     let small = image.thumbnail_exact(width, height).to_rgba8();
     let fits = |bytes: &Vec<u8>| bytes.len() as u64 <= MAX_THUMBNAIL_BYTES;
     if is_translucent(&small) {
-        let png = encode_png(&small)?;
+        let png = encode_png(&small).map_err(|_| Unusable::Thumbnail)?;
         if fits(&png) {
             return Ok(png);
         }
     }
     let flat = flatten(&small);
     for quality in JPEG_QUALITIES {
-        let jpeg = encode_jpeg(&flat, quality)?;
+        let jpeg = encode_jpeg(&flat, quality).map_err(|_| Unusable::Thumbnail)?;
         if fits(&jpeg) {
             return Ok(jpeg);
         }
     }
     Err(Unusable::Thumbnail)
-}
-
-/// Size of an image of `width` × `height` brought to `max` pixels on its
-/// longest side, proportions kept, never enlarged, never zero.
-pub(crate) fn fit(width: u32, height: u32, max: u32) -> (u32, u32) {
-    let longest = width.max(height);
-    if longest <= max {
-        return (width, height);
-    }
-    let scale = |side: u32| -> u32 {
-        let scaled =
-            (u64::from(side) * u64::from(max) + u64::from(longest) / 2) / u64::from(longest);
-        // At most `max`: it fits in a `u32`.
-        u32::try_from(scaled).unwrap_or(max).max(1)
-    };
-    (scale(width), scale(height))
-}
-
-fn is_translucent(image: &RgbaImage) -> bool {
-    image.pixels().any(|pixel| pixel.0[3] < u8::MAX)
-}
-
-/// Transparent pixels laid on white, for a JPEG.
-fn flatten(image: &RgbaImage) -> RgbImage {
-    RgbImage::from_fn(image.width(), image.height(), |x, y| {
-        let [r, g, b, a] = image.get_pixel(x, y).0;
-        let blend = |channel: u8| -> u8 {
-            let alpha = u16::from(a);
-            let mixed = (u16::from(channel) * alpha + 255 * (255 - alpha) + 127) / 255;
-            // A weighted mean of two bytes is a byte.
-            u8::try_from(mixed).unwrap_or(u8::MAX)
-        };
-        image::Rgb([blend(r), blend(g), blend(b)])
-    })
-}
-
-fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, Unusable> {
-    let mut out = Vec::new();
-    image
-        .write_with_encoder(PngEncoder::new(&mut out))
-        .map_err(|_| Unusable::Thumbnail)?;
-    Ok(out)
-}
-
-fn encode_jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>, Unusable> {
-    let mut out = Vec::new();
-    image
-        .write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))
-        .map_err(|_| Unusable::Thumbnail)?;
-    Ok(out)
 }
 
 #[cfg(test)]
