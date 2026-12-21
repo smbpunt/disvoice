@@ -7,7 +7,6 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | Fonctionnalité        | En bref                                                                                      | Version |
 | --------------------- | -------------------------------------------------------------------------------------------- | ------- |
 | Aperçu de lien        | Sous un message, titre, description et miniature du lien (YouTube, articles…), comme sur les réseaux sociaux ; réglage admin pour les couper | 1.9     |
-| Spoiler sur une image | Image floutée jusqu'au clic                                                                  | 1.9     |
 
 ## 1.10 — Rôles et salons
 
@@ -65,6 +64,7 @@ Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https:/
 
 | Fonctionnalité             | En bref                                                                       | Version   |
 | -------------------------- | ----------------------------------------------------------------------------- | --------- |
+| Spoiler sur une image      | Image ou GIF joint masqué jusqu'au clic, marqué par l'auteur à l'envoi (comme Discord) ; le spoiler de texte `\|\|…\|\|` existe déjà (F190) | Plus tard |
 | Client web                 | Disvoice depuis un navigateur ; un second client complet, à part             | Plus tard |
 | Soundboard                 | Petits sons joués dans le canal                                               | Plus tard |
 | Overlay en jeu             | Petite fenêtre par-dessus le jeu (qui parle, micro coupé), très peu gourmande | Plus tard |
