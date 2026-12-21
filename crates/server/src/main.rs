@@ -39,10 +39,54 @@ struct Args {
     total_quota: Option<QuotaBytes>,
 }
 
+// T140 prototype (proto/v1.9 only): the outbound loading code of the
+// `fetch_probe` example, linked into the binary to weigh its dependencies.
+#[allow(dead_code, unused_imports)]
+#[path = "../examples/fetch_probe/net.rs"]
+mod net;
+#[allow(dead_code, unused_imports)]
+#[path = "../examples/fetch_probe/page.rs"]
+mod page;
+#[allow(dead_code, unused_imports)]
+#[path = "../examples/fetch_probe/picture.rs"]
+mod picture;
+#[allow(dead_code, unused_imports)]
+#[path = "../examples/fetch_probe/rule.rs"]
+mod rule;
+
+/// T140 prototype: loads a link, reads the page, makes the thumbnail.
+fn proto_fetch(link: &str) -> anyhow::Result<()> {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(async {
+        let client = net::Client {
+            resolve: net::SystemResolver,
+            connect: net::TcpConnector,
+            tls: net::webpki_tls(),
+            own: vec![],
+            keep_truncated: false,
+        };
+        match client.load(link, net::PAGE_LIMIT, net::LOAD_TIME).await {
+            Ok(f) => {
+                let p = page::parse(&f.body, f.content_type.as_deref());
+                println!("{p:?}");
+                if let Ok(t) = picture::thumbnail(&f.body, 128 << 20) {
+                    println!("{} bytes", t.bytes.len());
+                }
+            }
+            Err(e) => println!("{e:?}"),
+        }
+    });
+    Ok(())
+}
+
 /// Variable holding the password of a new server (F78).
 const INITIAL_PASSWORD: &str = "DISVOICE_INITIAL_PASSWORD";
 
 fn main() -> anyhow::Result<()> {
+    if let Ok(link) = std::env::var("DISVOICE_PROTO_FETCH") {
+        return proto_fetch(&link);
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
