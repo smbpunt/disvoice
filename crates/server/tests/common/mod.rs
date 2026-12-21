@@ -3,6 +3,10 @@
 
 #![allow(dead_code)]
 
+pub mod fake_net;
+pub mod fake_site;
+pub mod fake_tls;
+
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;

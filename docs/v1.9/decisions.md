@@ -206,3 +206,20 @@ T141 (protocole 10) :
 - **Trame** : le message le plus lourd fait déjà 65 187 octets pour une trame de 65 536, et l'aperçu le plus lourd 14 687 octets. T146 mesure la trame avant d'y joindre l'aperçu.
 - **À valider par Bastien** : X1, tout caractère de format est refusé dans un titre, le liant U+200D compris (F416) : un emoji composé d'un titre s'affiche en ses parties ; X2, tout blanc autre que l'espace ordinaire est remplacé par une espace.
 
+T142 (connexions sortantes) :
+
+- **Module public** : `pub mod outbound`, parce que `ServerOptions`, public, porte ses traits et que les tests d'intégration l'appellent.
+- **Nouveau trait `ResolveName`** : celui d'`announce` ne s'utilise pas derrière un pointeur `dyn`.
+- **Statut** : toute réponse autre que `200`, hors redirection (`301`, `302`, `303`, `307`, `308`), échoue.
+- **Adresses d'un nom** : toutes vérifiées, essayées dans l'ordre, sans délai propre à chacune ; une adresse muette consomme l'échéance.
+- **L'échéance court dès sa création** : T146 la crée après l'attente dans la file.
+- **Faux site sur des tuyaux en mémoire**, pour des tests de durée déterministes en temps Tokio arrêté.
+- **À valider par Bastien** : X3, un `Content-Length: 100` suivi de 10 Mo donne une réponse de 100 octets (`hyper` s'arrête à la longueur annoncée, le reste n'est jamais lu) plutôt qu'un échec ; un `Content-Length` géant est bien coupé à la limite des octets reçus. X4, `Content-Encoding: identity` est refusé comme tout encodage non demandé.
+
+T143 (page, YouTube, texte) :
+
+- **Jeu de caractères** : la marque d'ordre des octets passe avant l'en-tête HTTP, comme dans les navigateurs (l'ordre inverse était noté après T140). Une page UTF-16 ou ISO-2022-JP est décodée en entier avant l'analyse.
+- **Page de 1 Mio au plus** (1 048 576 octets) : c'est la valeur de « 1 Mo » de F390, à reprendre telle quelle par T146.
+- **Lien avec un autre port** : il se normalise, mais `outbound/` le refuse (F402).
+- **À valider par Bastien** : X5, un `og:title` vide après nettoyage laisse la place au `<title>` (de même pour la description) ; X6, seule `og:image` est lue, pas `og:image:secure_url` ni `twitter:image` ; X7, un `<meta>` placé hors de l'en-tête dans une page sans `<body>` écrit est lu, dans la limite de 8 192 balises.
+

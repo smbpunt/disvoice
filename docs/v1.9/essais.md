@@ -20,3 +20,4 @@ Partie V1.9 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par t
 - **Limites chiffrées** : L1 miniature ; L2 décodage ; L3 textes ; L4 débit par membre ; L5 chargements simultanés ; L6 mémoire des échecs ; L7 domaines par liste.
 - **Pris après le prototype T140** ([decisions.md](decisions.md#v19--mesures-du-prototype-t140)) : P1 page de plus de 1 Mo sans aperçu (3 pages de presse sur 20) ; P2 plafond de décodage à 8 millions de pixels ; P4 fichiers tronqués refusés, lot par mutation sans panique ; P6 pas d'aperçu pour un site qui répond `403` au serveur.
 - **Pris en route** ([decisions.md](decisions.md#v19--choix-pris-en-route)) : X1 emoji composé d'un titre affiché en ses parties ; X2 blancs particuliers remplacés par une espace.
+- **T142 et T143** : X3 `Content-Length` court respecté ; X4 `identity` refusé ; X5 repli sur `<title>` ; X6 seule `og:image` ; X7 `<meta>` hors en-tête.

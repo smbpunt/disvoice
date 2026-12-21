@@ -24,13 +24,17 @@ getrandom.workspace = true
 hex.workspace = true
 # HTTP file transfers on the WebSocket port (F229, T76 track A).
 http-body-util.workspace = true
-hyper = { workspace = true, features = ["http1", "server"] }
+hyper = { workspace = true, features = ["http1", "server", "client"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 # First frame of a GIF of the drop folder, for its thumbnail (F274, T98):
 # `gif` decodes it row by row under its memory limit, `image` reduces it and
 # encodes the thumbnail in PNG or JPEG; pure Rust (no C).
 gif = { version = "0.14.2", default-features = false, features = ["std"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+# Link previews (T143): `url` normalizes a link and resolves `og:image`,
+# `encoding_rs` decodes a page in its charset; pure Rust (no C).
+url = "2.5.9"
+encoding_rs = "0.8.44"
 rcgen.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
@@ -45,6 +49,11 @@ tokio-tungstenite.workspace = true
 toml_edit.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# Outbound connections of the link previews (F402 to F409, F426, T142):
+# links parsed by `url`, gzip bounded after decompression by `flate2`,
+# certificates checked against the embedded `webpki-roots`; pure Rust.
+flate2 = "1.1.11"
+webpki-roots.workspace = true
 
 # Free space of the disk of the data folder (F255, F260).
 [target.'cfg(unix)'.dependencies]

@@ -15,3 +15,14 @@ La préparation du 21/12/2026 (exigences F381 à F428, protocole 10 décrit dans
   - **Exigences** : F382, F415 à F418 (types), F424 (aucun message d'état, test sur la liste des variantes).
   - **Revues** : `code-review` et `security-review` par le dev ; la seconde a trouvé une adresse `https://bank.example:x@evil.test/` acceptée avec l'hôte `bank.example`, corrigée (tout `@` avant le chemin est refusé). Diff relu par l'orchestrateur.
   - **Vérification** : `cargo fmt`, les trois `clippy`, `cargo test --workspace` : 3 786 réussis, 0 échec, 1 ignoré.
+- [x] **T142** — Serveur : connexions sortantes (dev senior, sensible).
+  - **Fait le 21/12/2026** : module `outbound/` (`target`, `address`, `resolve`, `connect`, `authorities`, `fetch`, `follow`, `body`, `deadline`, `error`), champ `outbound` de `ServerOptions` (résolveur, connecteur, autorités), pas encore branché au chat. Faux site, faux réseau et autorité de test dans `tests/common/` (`fake_site.rs`, `fake_net.rs`, `fake_tls.rs`).
+  - **Exigences** : F402 à F409, F426, partie « aucune connexion » de F424 ; tests dans `outbound/tests/` et `tests/outbound_{targets,addresses,redirects,limits,tls,structure}.rs` (table de 61 adresses refusées, 25 publiques acceptées, propriété sur 66 000 adresses).
+  - **Reste à T146** : passer l'adresse annoncée et les adresses d'écoute à `Rules` ; tests de bout en bout (`og:image` refusé, 1 Mo + 1 octet sans aperçu, requête identique quels que soient l'auteur et le lieu).
+  - **Revues** : `code-review` et `security-review` par le dev (aucune faille trouvée) ; diff relu par l'orchestrateur.
+- [x] **T143** — Serveur : page, YouTube, texte (dev senior, sensible).
+  - **Fait le 21/12/2026** : `link_preview/link.rs` (lien normalisé, hôte), `text.rs` (nettoyage de F416), `page.rs` et `page/` (analyseur de l'en-tête, jeu de caractères, entités), `youtube.rs` (quatre hôtes, requête oEmbed fixe, lecture du JSON, miniature `ytimg.com`), `reading.rs`. Code pur, sans entrée ni sortie.
+  - **Exigences** : F384, F385, F410, F415 à F417, F418 (hôte), F419 (analyse bornée : chaque entrée hostile de 1 Mio sous 5 ms en release).
+  - **Reste à T146** : le branchement et le compteur de requêtes du faux site (F419).
+  - **Revues** : `code-review` et `security-review` par le dev (aucune faille trouvée) ; code relu par l'orchestrateur.
+

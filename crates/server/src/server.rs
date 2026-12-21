@@ -28,6 +28,7 @@ use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
+use crate::outbound::Outbound;
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
@@ -91,6 +92,8 @@ pub struct ServerOptions {
     /// Period of the sweeps of `<data>/gifs/`, the first one at startup
     /// (F274); zero: only the startup sweep.
     pub gif_drop_interval: Duration,
+    /// Resolver, connector and authorities of the link previews (F403, F426).
+    pub outbound: Outbound,
 }
 
 impl ServerOptions {
@@ -116,6 +119,7 @@ impl ServerOptions {
             transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
             retention_interval: DEFAULT_RETENTION_INTERVAL,
             gif_drop_interval: DEFAULT_GIF_DROP_INTERVAL,
+            outbound: Outbound::system(),
         }
     }
 }

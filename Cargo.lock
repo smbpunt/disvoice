@@ -2045,6 +2045,8 @@ dependencies = [
  "disvoice-protocol",
  "disvoice-text",
  "ed25519-dalek",
+ "encoding_rs",
+ "flate2",
  "futures-util",
  "getrandom 0.4.3",
  "gif",
@@ -2068,6 +2070,8 @@ dependencies = [
  "toml_edit 0.25.21+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
+ "url",
+ "webpki-roots",
 ]
 
 [[package]]
