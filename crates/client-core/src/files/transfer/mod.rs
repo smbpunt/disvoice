@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, UploadId};
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use hyper::StatusCode;
@@ -59,15 +59,23 @@ pub(crate) fn system_downloads() -> Option<PathBuf> {
     std::env::home_dir().map(|home| home.join("Downloads"))
 }
 
-/// What a download or a thumbnail is asked for: a file of a message, or a
-/// GIF of the library by its opaque identifier (F254), never by a `FileId`.
+/// What a download or a thumbnail is asked for: a file of a message, a
+/// GIF of the library by its opaque identifier (F254), never by a
+/// `FileId`, or a picture of a link preview by its own (F388, F427), never
+/// by an address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Remote {
     /// `GET /files/<id>`.
     File(FileId),
     /// `GET /gifs/<id>`.
     Gif(GifId),
+    /// `GET /previews/<id>`.
+    Preview(PreviewPictureId),
 }
+
+/// Most bytes of the display version of a direct image link (F388); its
+/// thumbnail weighs at most `MAX_THUMBNAIL_BYTES`, like the others.
+pub(crate) const MAX_PREVIEW_PICTURE_BYTES: u64 = 1024 * 1024;
 
 impl Remote {
     /// Path of its bytes: identifiers only, never the token.
@@ -75,12 +83,28 @@ impl Remote {
         match self {
             Self::File(file) => format!("/files/{}", file.get()),
             Self::Gif(gif) => format!("/gifs/{}", gif.as_str()),
+            Self::Preview(picture) => format!("/previews/{}", picture.as_str()),
         }
     }
 
-    /// Path of its thumbnail.
+    /// Path of its thumbnail. A picture of a preview has none of its own:
+    /// its thumbnail is another picture, with its own identifier, so its
+    /// path is its own.
     pub(crate) fn thumbnail_path(&self) -> String {
-        format!("{}/thumbnail", self.path())
+        match self {
+            Self::File(_) | Self::Gif(_) => format!("{}/thumbnail", self.path()),
+            Self::Preview(_) => self.path(),
+        }
+    }
+
+    /// Is the size given to [`FileTransport::download`] the exact size of
+    /// the body? A file or a GIF announces its size; a picture of a preview
+    /// does not, and the size given is the most it may weigh.
+    pub(crate) fn exact_size(&self) -> bool {
+        match self {
+            Self::File(_) | Self::Gif(_) => true,
+            Self::Preview(_) => false,
+        }
     }
 }
 
@@ -192,7 +216,8 @@ pub(crate) trait FileTransport: Send + Sync {
 
     /// Asks for `remote`, of `size` bytes (its announced size): any other
     /// `Content-Length` is refused before anything is written; the pieces
-    /// follow in [`Incoming`].
+    /// follow in [`Incoming`]. For a picture of a preview, `size` is the
+    /// most it may weigh ([`Remote::exact_size`]).
     fn download(
         &self,
         access: FileAccess,
@@ -237,6 +262,9 @@ mod tests {
         let gif = Remote::Gif(GifId::new("a1b2".to_owned()).expect("identifier"));
         assert_eq!(gif.path(), "/gifs/a1b2");
         assert_eq!(gif.thumbnail_path(), "/gifs/a1b2/thumbnail");
+        let preview = Remote::Preview(PreviewPictureId::new("p_1-Z").expect("identifier"));
+        assert_eq!(preview.path(), "/previews/p_1-Z");
+        assert_eq!(preview.thumbnail_path(), "/previews/p_1-Z");
         let avatar = AvatarId::new("x_9-Z").expect("identifier");
         assert_eq!(photo_path(&avatar), "/avatars/x_9-Z");
     }

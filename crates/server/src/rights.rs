@@ -16,10 +16,12 @@ mod files;
 mod floor;
 mod gifs;
 mod layout;
+mod previews;
 mod profile;
 mod search;
 mod server_photo;
 mod storage;
+mod voice;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelId, ChannelInfo, ChatMessage, ErrorCode, FilePolicy, HistoryMode,
@@ -30,6 +32,7 @@ pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_uploa
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
 pub(crate) use layout::{visible_channels, visible_layout};
+pub(crate) use previews::can_read_preview;
 pub(crate) use profile::{
     PartDisabled, ProfileRefusal, authorize_avatar_removal, authorize_profile_change,
     authorize_profile_moderation, can_read_avatars, parts_for, require_part,
@@ -39,6 +42,7 @@ pub(crate) use server_photo::{
     ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
 };
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
+pub(crate) use voice::{authorize_voice_moderation, can_see_voice, guest_seat};
 
 /// Who owns the targeted message, from the caller's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -271,24 +275,6 @@ pub(crate) fn readable_floor(viewer: Viewer, policy: ChannelPolicy) -> Option<Hi
     }
 }
 
-/// Does `viewer` see this channel in the layout, with its voice presences
-/// and shares? An invited member sees the reserved channel where they
-/// were moved (F110).
-pub(crate) fn can_see_voice(viewer: Viewer, channel: ChannelId, audience: ChannelAudience) -> bool {
-    can_see_channel(viewer.role, audience) || viewer.guest == Some(channel)
-}
-
-/// Invitation of a user of this role moved into this channel (F110):
-/// a member in a reserved channel is invited there, an admin does not
-/// need one.
-pub(crate) fn guest_seat(
-    role: Role,
-    channel: ChannelId,
-    audience: ChannelAudience,
-) -> Option<ChannelId> {
-    (!can_see_channel(role, audience)).then_some(channel)
-}
-
 /// Does `viewer` read the chat (and the unread counts) of this channel? A voice guest of
 /// a reserved channel does not read its chat (F110).
 pub(crate) fn can_read_chat(viewer: Viewer, policy: ChannelPolicy) -> bool {
@@ -372,16 +358,6 @@ pub(crate) fn authorize_in(
     } else {
         Err(Denied { role, action })
     }
-}
-
-/// Authorizes `caller`, of role `role`, to moderate the voice of `target`
-/// (F108, F110, F111).
-pub(crate) fn authorize_voice_moderation(
-    role: Role,
-    caller: UserId,
-    target: UserId,
-) -> Result<(), Denied> {
-    authorize(role, Action::ModerateVoice(Ownership::of(caller, target)))
 }
 
 /// Authorizes an action on a message written by `author`, in a place set

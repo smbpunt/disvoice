@@ -185,6 +185,11 @@ async fn handle(
     let context = &connection.context;
     let grant = match access::authorize(context, request.headers(), connection.ip).await {
         Ok(grant) => grant,
+        // A picture of a preview answers as an unknown one, token or not
+        // (F428).
+        Err(Refusal::Unauthorized) if matches!(route, Target::Preview(_)) => {
+            return Ok(refused(Refusal::NotFound));
+        }
         Err(refusal) => return Ok(refused(refusal)),
     };
     match route {
@@ -200,6 +205,10 @@ async fn handle(
         Target::Avatar(id) => {
             let cut = Arc::clone(&connection.cut);
             download::avatar(context, grant, id, cut).await
+        }
+        Target::Preview(id) => {
+            let cut = Arc::clone(&connection.cut);
+            download::preview(context, grant, id, cut).await
         }
     }
 }

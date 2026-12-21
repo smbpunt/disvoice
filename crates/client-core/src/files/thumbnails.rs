@@ -1,4 +1,5 @@
-//! Thumbnails loaded for the displayed thread (F240, F244): their encoded
+//! Thumbnails loaded for the displayed thread (F240, F244), those of its
+//! attached images and of its link previews (F384 to F386): their encoded
 //! bytes, as the server sent them. The thread says which pictures are
 //! near its visible zone; those not yet asked for are fetched, once. The
 //! bytes of the pictures still shown are always kept, the others within
@@ -9,8 +10,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, FileId};
+use disvoice_protocol::ChannelId;
 
+use super::picture_id::PictureId;
 use crate::servers::ServerId;
 
 /// Bytes of thumbnails kept beyond those shown.
@@ -45,58 +47,59 @@ pub(crate) enum Loaded<'a> {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Thumbnails {
     place: Option<Place>,
-    entries: HashMap<FileId, Entry>,
+    entries: HashMap<PictureId, Entry>,
     /// Pictures near the visible zone, as the thread last said, kept while
     /// the thread is reloaded (reset, new session) or changes.
-    near: Vec<FileId>,
+    near: Vec<PictureId>,
     /// Those of them in the loaded messages.
-    shown: Vec<FileId>,
+    shown: Vec<PictureId>,
     clock: u64,
 }
 
 impl Thumbnails {
     /// The thread of `place` says which pictures are near its visible
     /// zone; [`Thumbnails::refresh`] fetches those it holds.
-    pub(crate) fn near(&mut self, place: Place, near: &[FileId]) {
+    pub(crate) fn near(&mut self, place: Place, near: &[PictureId]) {
         let _ = self.follow(Some(place));
         self.near = near.to_vec();
     }
 
     /// The pictures near the visible zone that are in the loaded messages
-    /// (`present`) and never asked for: to fetch. Called after every
-    /// change, so a reloaded thread asks again for what it shows.
+    /// and shown (`present`: a hidden preview is not) and never asked
+    /// for: to fetch. Called after every change, so a reloaded thread asks
+    /// again for what it shows.
     pub(crate) fn refresh(
         &mut self,
         place: Place,
-        present: impl Fn(FileId) -> bool,
-    ) -> Vec<FileId> {
+        present: impl Fn(&PictureId) -> bool,
+    ) -> Vec<PictureId> {
         if self.place != Some(place) {
             return Vec::new();
         }
-        let shown: Vec<FileId> = self
+        let shown: Vec<PictureId> = self
             .near
             .iter()
-            .copied()
-            .filter(|file| present(*file))
+            .filter(|picture| present(picture))
+            .cloned()
             .collect();
         self.show(place, &shown)
     }
 
     /// The thread of `place` shows these pictures: those never asked for
     /// are returned, to fetch, in the order given.
-    pub(crate) fn show(&mut self, place: Place, shown: &[FileId]) -> Vec<FileId> {
+    pub(crate) fn show(&mut self, place: Place, shown: &[PictureId]) -> Vec<PictureId> {
         // A change of thread is settled by the model, its fetches cancelled.
         let _ = self.follow(Some(place));
         self.clock += 1;
         self.shown = shown.to_vec();
         let mut fetch = Vec::new();
-        for file in shown {
-            match self.entries.get_mut(file) {
+        for picture in shown {
+            match self.entries.get_mut(picture) {
                 Some(Entry::Loaded { seen, .. }) => *seen = self.clock,
                 Some(Entry::Asked | Entry::Failed) => {}
                 None => {
-                    self.entries.insert(*file, Entry::Asked);
-                    fetch.push(*file);
+                    self.entries.insert(picture.clone(), Entry::Asked);
+                    fetch.push(picture.clone());
                 }
             }
         }
@@ -106,11 +109,11 @@ impl Thumbnails {
 
     /// The bytes of a thumbnail arrived; dropped if it is no longer
     /// awaited (another thread, a removed file).
-    pub(crate) fn arrived(&mut self, place: Place, file: FileId, bytes: Arc<[u8]>) {
+    pub(crate) fn arrived(&mut self, place: Place, picture: &PictureId, bytes: Arc<[u8]>) {
         if self.place != Some(place) {
             return;
         }
-        if let Some(entry @ Entry::Asked) = self.entries.get_mut(&file) {
+        if let Some(entry @ Entry::Asked) = self.entries.get_mut(picture) {
             *entry = Entry::Loaded {
                 bytes,
                 seen: self.clock,
@@ -120,18 +123,18 @@ impl Thumbnails {
     }
 
     /// A thumbnail could not be fetched.
-    pub(crate) fn failed(&mut self, place: Place, file: FileId) {
+    pub(crate) fn failed(&mut self, place: Place, picture: &PictureId) {
         if self.place != Some(place) {
             return;
         }
-        if let Some(entry @ Entry::Asked) = self.entries.get_mut(&file) {
+        if let Some(entry @ Entry::Asked) = self.entries.get_mut(picture) {
             *entry = Entry::Failed;
         }
     }
 
-    /// What the thread can draw for `file`.
-    pub(crate) fn get(&self, file: FileId) -> Loaded<'_> {
-        match self.entries.get(&file) {
+    /// What the thread can draw for `picture`.
+    pub(crate) fn get(&self, picture: &PictureId) -> Loaded<'_> {
+        match self.entries.get(picture) {
             None | Some(Entry::Asked) => Loaded::Waiting,
             Some(Entry::Loaded { bytes, .. }) => Loaded::Ready(bytes),
             Some(Entry::Failed) => Loaded::Missing,
@@ -141,7 +144,7 @@ impl Thumbnails {
     /// The displayed thread is `place` (or none): the thumbnails of
     /// another one are forgotten. Returns those still on their way, whose
     /// fetch is no longer wanted.
-    pub(crate) fn follow(&mut self, place: Option<Place>) -> Vec<FileId> {
+    pub(crate) fn follow(&mut self, place: Option<Place>) -> Vec<PictureId> {
         if self.place == place {
             return Vec::new();
         }
@@ -152,7 +155,7 @@ impl Thumbnails {
         self.entries
             .drain()
             .filter(|(_, entry)| matches!(entry, Entry::Asked))
-            .map(|(file, _)| file)
+            .map(|(picture, _)| picture)
             .collect()
     }
 
@@ -161,19 +164,20 @@ impl Thumbnails {
         self.entries.is_empty()
     }
 
-    /// Keeps only the files still in the loaded messages (one removed by
-    /// an edit, a cleanup or a reset leaves; it comes back with its
-    /// message). Returns those that were on their way, to cancel.
-    pub(crate) fn retain(&mut self, present: impl Fn(FileId) -> bool) -> Vec<FileId> {
+    /// Keeps only the pictures still in the loaded messages and shown (one
+    /// removed by an edit, a cleanup or a reset leaves, and so does a
+    /// preview hidden; it comes back with its message). Returns those that
+    /// were on their way, to cancel.
+    pub(crate) fn retain(&mut self, present: impl Fn(&PictureId) -> bool) -> Vec<PictureId> {
         let mut gone = Vec::new();
-        self.entries.retain(|file, entry| {
-            let kept = present(*file);
+        self.entries.retain(|picture, entry| {
+            let kept = present(picture);
             if !kept && matches!(entry, Entry::Asked) {
-                gone.push(*file);
+                gone.push(picture.clone());
             }
             kept
         });
-        self.shown.retain(|file| present(*file));
+        self.shown.retain(|picture| present(picture));
         gone
     }
 
@@ -188,7 +192,7 @@ impl Thumbnails {
 
     /// Pictures near the visible zone, as the thread last said (possibly
     /// of a former thread: check they are in the loaded messages).
-    pub(crate) fn near_files(&self) -> &[FileId] {
+    pub(crate) fn near_files(&self) -> &[PictureId] {
         &self.near
     }
 
@@ -210,22 +214,24 @@ impl Thumbnails {
 
     /// Beyond the budget, the oldest thumbnails not shown leave.
     fn trim(&mut self) {
-        let mut spare: Vec<(u64, FileId, usize)> = self
+        let mut spare: Vec<(u64, PictureId, usize)> = self
             .entries
             .iter()
-            .filter(|(file, _)| !self.shown.contains(file))
-            .filter_map(|(file, entry)| match entry {
-                Entry::Loaded { bytes, seen } => Some((*seen, *file, bytes.len())),
+            .filter(|(picture, _)| !self.shown.contains(picture))
+            .filter_map(|(picture, entry)| match entry {
+                Entry::Loaded { bytes, seen } => Some((*seen, picture.clone(), bytes.len())),
                 Entry::Asked | Entry::Failed => None,
             })
             .collect();
         let mut total = self.kept_bytes();
-        spare.sort_unstable_by_key(|(seen, file, _)| (*seen, *file));
-        for (_, file, bytes) in spare {
+        spare.sort_unstable_by(|(seen, picture, _), (other, beside, _)| {
+            (seen, picture).cmp(&(other, beside))
+        });
+        for (_, picture, bytes) in spare {
             if total <= BUDGET {
                 break;
             }
-            self.entries.remove(&file);
+            self.entries.remove(&picture);
             total -= bytes;
         }
     }

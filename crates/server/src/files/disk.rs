@@ -47,6 +47,20 @@ impl DiskBlobs {
     fn path(&self, hash: &BlobHash) -> PathBuf {
         self.root.join(hash.shard()).join(hash.as_str())
     }
+
+    /// Creates a new empty file in the temporary folder, for a picture
+    /// downloaded by a link preview (F413): erased by its owner, or at the
+    /// next start with the folder.
+    pub(crate) async fn download_file(&self) -> io::Result<(tokio::fs::File, PathBuf)> {
+        let number = self.next.fetch_add(1, Ordering::Relaxed);
+        let path = self.tmp.join(format!("{number}.download"));
+        let file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .await?;
+        Ok((file, path))
+    }
 }
 
 /// Space of the disk that carries `path`, as `statvfs` tells it: free bytes

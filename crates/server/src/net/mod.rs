@@ -57,6 +57,8 @@ pub(crate) struct Context {
     pub(crate) gifs: crate::gifs::Library,
     /// Who sets the total quota: the admins or the environment (F271).
     pub(crate) total_quota: crate::files::TotalQuota,
+    /// Where the chat asks the link previews (F381).
+    pub(crate) previews: crate::link_preview::Previews,
 }
 
 /// Login attempt event, addressed to the listening loop that

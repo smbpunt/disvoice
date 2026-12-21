@@ -13,6 +13,7 @@ pub(crate) mod downloads;
 pub(crate) mod edit_files;
 pub(crate) mod outbox;
 pub(crate) mod pictures;
+mod preview_pictures;
 pub(crate) mod sending;
 mod thread_gifs;
 pub(crate) mod viewer;
@@ -21,6 +22,7 @@ mod viewing;
 use super::AppModel;
 use crate::app::command::{Command, Purpose};
 use crate::app::states::ServerStates;
+use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Place;
 use crate::files::transfer::Saved;
 use crate::i18n::TransferWhy;
@@ -61,14 +63,14 @@ pub(crate) enum TransferEvent {
     /// A picture of the thread `place` is in memory.
     Fetched {
         place: Place,
-        file: FileId,
+        picture: PictureId,
         part: FetchPart,
         bytes: Arc<[u8]>,
     },
     /// A picture could not be fetched.
     FetchFailed {
         place: Place,
-        file: FileId,
+        picture: PictureId,
         part: FetchPart,
         why: TransferWhy,
     },
@@ -106,8 +108,8 @@ pub(crate) enum TransferKey {
     Upload(SendId, usize),
     /// Download of a file of a server.
     Download(ServerId, FileId),
-    /// A picture fetched into memory.
-    Fetch(ServerId, FileId, FetchPart),
+    /// A picture of the thread fetched into memory.
+    Fetch(ServerId, PictureId, FetchPart),
     /// A picture of a GIF of the library fetched into memory, by the text
     /// of its opaque identifier.
     Gif(ServerId, String, FetchPart),
@@ -151,11 +153,17 @@ impl TransferEvent {
                 Some(TransferKey::Download(*server, *file))
             }
             Self::Fetched {
-                place, file, part, ..
+                place,
+                picture,
+                part,
+                ..
             }
             | Self::FetchFailed {
-                place, file, part, ..
-            } => Some(TransferKey::Fetch(place.0, *file, *part)),
+                place,
+                picture,
+                part,
+                ..
+            } => Some(TransferKey::Fetch(place.0, picture.clone(), *part)),
             Self::GifFetched {
                 server, gif, part, ..
             }
@@ -218,17 +226,20 @@ impl AppModel {
             }
             TransferEvent::Fetched {
                 place,
-                file,
+                picture,
                 part,
                 bytes,
             } => {
-                self.picture_fetched(place, file, part, bytes);
+                self.picture_fetched(place, picture, part, bytes);
                 Vec::new()
             }
             TransferEvent::FetchFailed {
-                place, file, part, ..
+                place,
+                picture,
+                part,
+                ..
             } => {
-                self.picture_failed(place, file, part);
+                self.picture_failed(place, picture, part);
                 Vec::new()
             }
             // Passed through `owned_transfer`.

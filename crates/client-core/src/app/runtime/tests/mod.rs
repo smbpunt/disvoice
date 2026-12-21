@@ -33,6 +33,7 @@ mod photos;
 mod pictures;
 mod presence;
 mod presence_auth;
+mod preview_fetches;
 mod profile;
 mod push_to_talk;
 mod queue_restart;

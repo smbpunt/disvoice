@@ -20,15 +20,15 @@ pub(crate) mod search;
 mod store;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageId, OutgoingContent,
-    ServerMessage, UnreadCount, UserId,
+    ChannelId, ChatMessage, ErrorCode, FileIds, HistoryAnchor, MessageBody, MessageId,
+    OutgoingContent, ServerMessage, UnreadCount, UserId,
 };
 
 pub(crate) use attachments::{
     AttachmentWriter, Contents, MessageChange, MessageFiles, StoredGif, Uploads, searchable_text,
 };
 pub(crate) use mentions::{Mentionable, Resolution, SpanPlace, resolve};
-pub(crate) use page::{Keep, fit};
+pub(crate) use page::{Keep, fit, message_bytes};
 pub(crate) use pins::{PinReader, PinWriter};
 pub(crate) use place::{ChannelLookup, ChatPlace, ConversationActivity, admit_use, policy_for};
 pub(crate) use reactions::{Reaction, ReactionReader, ReactionWriter};
@@ -208,7 +208,22 @@ async fn post(
             tracing::warn!("conversation not announced to user {user}: {error:?}");
         }
     }
-    broadcast_chat(context, ChatEvent::Created, posted.message).await
+    let (id, may_link) = (posted.message.id, may_have_link(&posted.message));
+    broadcast_chat(context, ChatEvent::Created, posted.message).await?;
+    // The message is out: its preview, if any, comes after it (F391).
+    if may_link {
+        context.previews.request(id, caller.user_id);
+    }
+    Ok(())
+}
+
+/// May the text of `message` hold a link (F382)? A quick look, so that a
+/// message without one asks no preview; the link itself is decided later.
+fn may_have_link(message: &ChatMessage) -> bool {
+    message
+        .content
+        .body()
+        .is_some_and(|body| body.as_str().to_ascii_lowercase().contains("http"))
 }
 
 /// `edit_message`: edits their message, removes the files asked, recomputes

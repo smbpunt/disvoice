@@ -33,8 +33,10 @@ impl AppModel {
         let Some(found) = found else {
             return commands;
         };
-        let files = images(found).map(|attachment| attachment.id).collect();
-        let Some(mut viewer) = Viewer::open(message, files, file) else {
+        let files = images(found)
+            .map(|attachment| attachment.id.into())
+            .collect();
+        let Some(mut viewer) = Viewer::open(message, files, file.into()) else {
             return commands;
         };
         if let Some(attachment) = images(found).find(|attachment| attachment.id == file) {
@@ -55,12 +57,17 @@ impl AppModel {
             return Vec::new();
         };
         let mut commands = Vec::new();
-        let left = (viewer.current(), viewer.whole.clone());
+        let left = (viewer.current().clone(), viewer.whole.clone());
         if !viewer.step(step) {
             return commands;
         }
         drop_whole(place, left.0, &left.1, &mut commands);
-        match find_image(state, place, viewer.current()) {
+        // The image of a direct link is alone in its viewer: no step.
+        let found = viewer
+            .current()
+            .file()
+            .and_then(|file| find_image(state, place, file));
+        match found {
             Some((_, attachment)) => {
                 viewer.whole = start_whole(place, &attachment, PictureUse::Viewer, &mut commands)
             }
@@ -74,7 +81,12 @@ impl AppModel {
     pub(crate) fn close_viewer(&mut self) -> Vec<Command> {
         let mut commands = Vec::new();
         if let (Some(viewer), Some(place)) = (self.files.pictures.viewer.take(), self.current()) {
-            drop_whole(place, viewer.current(), &viewer.whole, &mut commands);
+            drop_whole(
+                place,
+                viewer.current().clone(),
+                &viewer.whole,
+                &mut commands,
+            );
         }
         commands
     }

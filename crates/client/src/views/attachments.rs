@@ -3,7 +3,9 @@
 //! cards (`card`). A GIF plays over its fixed thumbnail when the model
 //! gives its animation: by itself, or only under the pointer (F241,
 //! F273). Every image goes through the window's picture cache; nothing
-//! here decodes.
+//! here decodes. The image of a direct link (F386) is drawn here too, as
+//! an attached image, and so are the bytes of a card's thumbnail offered
+//! to the cache (`link_preview`).
 
 pub(crate) mod cache;
 mod card;
@@ -13,8 +15,9 @@ use std::collections::HashMap;
 
 use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
-    AppView, AttachmentsView, ChatView, DraftFileId, FileId, GifId, GifListBody, ImageViewerView,
-    MainView, ModalView, PictureMotion, PictureUse, PictureView, ThumbnailView, WholeView,
+    AppView, AttachmentsView, ChatView, DraftFileId, GifId, GifListBody, ImageViewerView,
+    LinkPreviewView, MainView, MessageView, ModalView, PictureId, PictureMotion, PictureUse,
+    PictureView, ThumbnailView, WholeView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -43,14 +46,26 @@ pub(crate) enum Part {
     Whole,
 }
 
-/// Key of a picture in the cache: file numbers are each server's own.
-pub(crate) fn key(part: Part, server: ServerId, file: FileId) -> SharedString {
+/// Key of a picture in the cache: identifiers are each server's own, and
+/// a file is told apart from a picture of a preview.
+pub(crate) fn key(part: Part, server: ServerId, picture: &PictureId) -> SharedString {
     let part = match part {
         Part::Thumbnail => "thumbnail",
         Part::Animation => "animation",
         Part::Whole => "whole",
     };
-    SharedString::from(format!("disvoice-picture/{server}/{part}/{}", file.get()))
+    SharedString::from(format!(
+        "disvoice-picture/{server}/{part}/{}",
+        name(picture)
+    ))
+}
+
+/// A picture of the thread in a key or an element id.
+fn name(picture: &PictureId) -> String {
+    match picture {
+        PictureId::File(file) => file.get().to_string(),
+        PictureId::Preview(preview) => format!("preview-{}", preview.as_str()),
+    }
 }
 
 /// Key of a picture of a GIF of the library in the cache: identifiers are
@@ -97,27 +112,8 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
         return sources;
     };
     draft_sources(chat, &mut sources);
-    let pictures = chat
-        .messages
-        .iter()
-        .flat_map(|message| &message.attachments.pictures);
-    for picture in pictures {
-        if let ThumbnailView::Ready(bytes) = &picture.thumbnail {
-            let kind = SourceKind::Still(PictureUse::Thumbnail);
-            let source = Source {
-                bytes: bytes.clone(),
-                kind,
-            };
-            sources.insert(key(Part::Thumbnail, picture.server, picture.file), source);
-        }
-        if let Some(bytes) = &picture.animation {
-            let source = Source {
-                bytes: bytes.clone(),
-                kind: SourceKind::Animated(PictureUse::Thumbnail),
-            };
-            sources.insert(key(Part::Animation, picture.server, picture.file), source);
-        }
-    }
+    thread_sources(chat, &mut sources);
+    super::link_preview::card_sources(chat, &mut sources);
     if let Some(viewer) = &chat.viewer
         && let WholeView::Ready(bytes) = &viewer.picture
     {
@@ -129,9 +125,48 @@ pub(crate) fn sources(view: &AppView) -> HashMap<SharedString, Source> {
             bytes: bytes.clone(),
             kind,
         };
-        sources.insert(key(Part::Whole, viewer.server, viewer.file), source);
+        sources.insert(whole_key(viewer), source);
     }
     sources
+}
+
+/// The thumbnails of the thread's images, attached or of a direct link,
+/// and the GIFs that play there.
+fn thread_sources(chat: &ChatView, sources: &mut HashMap<SharedString, Source>) {
+    let pictures = chat.messages.iter().flat_map(thread_pictures);
+    for picture in pictures {
+        if let ThumbnailView::Ready(bytes) = &picture.thumbnail {
+            let kind = SourceKind::Still(PictureUse::Thumbnail);
+            let source = Source {
+                bytes: bytes.clone(),
+                kind,
+            };
+            sources.insert(
+                key(Part::Thumbnail, picture.server, &picture.picture),
+                source,
+            );
+        }
+        if let Some(bytes) = &picture.animation {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Animated(PictureUse::Thumbnail),
+            };
+            sources.insert(
+                key(Part::Animation, picture.server, &picture.picture),
+                source,
+            );
+        }
+    }
+}
+
+/// The images a message draws in the box of the thread's images: its
+/// attached ones, then the image of its direct link (F386).
+fn thread_pictures(message: &MessageView) -> impl Iterator<Item = &PictureView> {
+    let link = match &message.link_preview {
+        Some(LinkPreviewView::Image(image)) => Some(&image.image),
+        Some(LinkPreviewView::Card(_)) | None => None,
+    };
+    message.attachments.pictures.iter().chain(link)
 }
 
 /// The profile pictures in memory (F300), each decoded at the size an
@@ -202,7 +237,7 @@ fn gif_sources(view: &AppView, sources: &mut HashMap<SharedString, Source>) {
 
 /// Key of the whole image of the viewer.
 pub(crate) fn whole_key(viewer: &ImageViewerView) -> SharedString {
-    key(Part::Whole, viewer.server, viewer.file)
+    key(Part::Whole, viewer.server, &viewer.shown)
 }
 
 /// Images then cards of a message; nothing without files.
@@ -218,16 +253,19 @@ pub(crate) fn render(files: &AttachmentsView, ctx: &Painter<'_>) -> Option<Div> 
             .gap(t.space.sm)
             .pt(t.space.xs)
             .when(!files.pictures.is_empty(), |column| {
-                column.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(t.space.sm)
-                        .children(files.pictures.iter().map(|shown| picture(shown, ctx))),
-                )
+                column.child(row(&files.pictures, ctx))
             })
             .children(files.cards.iter().map(|file| card(file, ctx))),
     )
+}
+
+/// The box of the thread's images (F240): a row that wraps.
+pub(crate) fn row(pictures: &[PictureView], ctx: &Painter<'_>) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(ctx.theme.space.sm)
+        .children(pictures.iter().map(|shown| picture(shown, ctx)))
 }
 
 /// A thumbnail in its reserved box: empty until it arrives, its name and
@@ -235,18 +273,25 @@ pub(crate) fn render(files: &AttachmentsView, ctx: &Painter<'_>) -> Option<Div> 
 /// over its still thumbnail, which shows until its first frame is ready.
 fn picture(shown: &PictureView, ctx: &Painter<'_>) -> AnyElement {
     let t = ctx.theme;
-    ctx.near.saw(shown.file);
+    ctx.near.saw(shown.picture.clone());
     let playing = shown.animation.as_ref().map(|_| {
-        let playing = key(Part::Animation, shown.server, shown.file);
+        let playing = key(Part::Animation, shown.server, &shown.picture);
         div()
             .absolute()
             .inset_0()
             .child(cached(playing, ctx.pictures, ObjectFit::Contain))
     });
-    let file = shown.file;
+    // Only an attached GIF plays under the pointer (F241).
+    let gif = shown
+        .picture
+        .file()
+        .filter(|_| shown.motion == PictureMotion::Animated);
     let (intents, near) = (ctx.intents.clone(), ctx.near.clone());
     div()
-        .id(SharedString::from(format!("picture-{}", file.get())))
+        .id(SharedString::from(format!(
+            "picture-{}",
+            name(&shown.picture)
+        )))
         .w(px(shown.width as f32))
         .h(px(shown.height as f32))
         .flex_none()
@@ -256,7 +301,7 @@ fn picture(shown: &PictureView, ctx: &Painter<'_>) -> AnyElement {
         .relative()
         .cursor_pointer()
         .on_click(ctx.intents.on_click_here(shown.open.clone()))
-        .when(shown.motion == PictureMotion::Animated, |frame| {
+        .when_some(gif, |frame, file| {
             frame.on_hover(move |hovered, _, cx| near.hover(file, *hovered, &intents, cx))
         })
         .child(still(shown, ctx))
@@ -269,7 +314,7 @@ fn still(shown: &PictureView, ctx: &Painter<'_>) -> AnyElement {
     match &shown.thumbnail {
         ThumbnailView::Ready(_) => {
             let missing = SharedString::from(shown.name.clone());
-            let thumbnail = key(Part::Thumbnail, shown.server, shown.file);
+            let thumbnail = key(Part::Thumbnail, shown.server, &shown.picture);
             cached(thumbnail, ctx.pictures, ObjectFit::Contain)
                 .with_fallback(move || missing.clone().into_any_element())
                 .into_any_element()

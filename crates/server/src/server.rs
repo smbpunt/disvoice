@@ -2,14 +2,14 @@
 
 mod environment;
 mod error;
+mod options;
 mod tasks;
 
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use disvoice_protocol::{AdminToken, QuotaBytes, ServerPassword};
+use disvoice_protocol::AdminToken;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -19,21 +19,21 @@ use crate::auth::admin_token::AdminTokenStore;
 use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::bootstrap::{BootstrapStore, seed};
 use crate::cleanup::RetentionTask;
-use crate::clock::{Clock, SystemClock};
-use crate::config::{Config, NetworkConfig, PublicAudioAddress, diff};
+use crate::config::{Config, NetworkConfig, diff};
 use crate::files::{DiskBlobs, Files};
 use crate::gifs::{DROP_FOLDER, RunningDeposit};
 use crate::hub::{HubHandle, LayoutRevisions};
+use crate::link_preview::{Loader, Previews};
 use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
-use crate::outbound::Outbound;
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
 use crate::voice::{VoiceHandle, VoiceTask};
 pub use error::StartError;
+pub use options::{ConfigSource, DEFAULT_POLL_INTERVAL, ServerOptions};
 use tasks::{link_mirror, spawn_gif_drop, spawn_mirror};
 
 /// Name of the database file in the data folder.
@@ -41,88 +41,6 @@ const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Capacity of the queue of connection attempts.
 const ATTEMPT_QUEUE: usize = 1024;
-
-/// Default polling period of the mirror file.
-pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(2);
-/// Delay without progress after which a file transfer is cut.
-pub const DEFAULT_TRANSFER_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-/// Period of the retention passes (F258).
-pub const DEFAULT_RETENTION_INTERVAL: Duration = Duration::from_secs(60 * 60);
-/// Period of the sweeps of the GIF drop folder (F274).
-pub const DEFAULT_GIF_DROP_INTERVAL: Duration = Duration::from_secs(30);
-
-/// Where the configuration comes from.
-#[derive(Debug, Clone)]
-pub enum ConfigSource {
-    /// Watched mirror file (F52): the file follows the state and the state
-    /// follows the file, live. Absent on an empty database, the default
-    /// file is written there.
-    Mirror(PathBuf),
-    /// Configuration fixed by the code (tests, integration), without a file:
-    /// it creates an empty database, and its network is served at each start.
-    Fixed(Config),
-}
-
-/// Startup parameters.
-pub struct ServerOptions {
-    /// Source of the configuration.
-    pub config: ConfigSource,
-    /// Data folder: SQLite database, TLS certificate, backups and
-    /// last synchronized version of the file.
-    pub data_dir: PathBuf,
-    /// Clock (system in production, manual in tests).
-    pub clock: Arc<dyn Clock>,
-    /// Password of a new database (`DISVOICE_INITIAL_PASSWORD`, F78);
-    /// ignored if the database already exists.
-    pub initial_password: Option<ServerPassword>,
-    /// Imposed public audio address (`DISVOICE_PUBLIC_AUDIO_ADDRESS`):
-    /// takes precedence over that of the file, without being written to it.
-    pub public_audio_address: Option<PublicAudioAddress>,
-    /// Imposed total quota (`DISVOICE_TOTAL_QUOTA_MB`, F271): written in
-    /// the settings at startup, over the file and the database; neither
-    /// the protocol nor the file can change it then.
-    pub total_quota: Option<QuotaBytes>,
-    /// Polling period of the mirror file (short in tests).
-    pub poll_interval: Duration,
-    /// Delay without progress after which a file transfer is cut.
-    pub transfer_idle_timeout: Duration,
-    /// Period of the retention passes, the first one at startup (F258);
-    /// zero: only the startup pass and those a setting change asks for.
-    pub retention_interval: Duration,
-    /// Period of the sweeps of `<data>/gifs/`, the first one at startup
-    /// (F274); zero: only the startup sweep.
-    pub gif_drop_interval: Duration,
-    /// Resolver, connector and authorities of the link previews (F403, F426).
-    pub outbound: Outbound,
-}
-
-impl ServerOptions {
-    /// Options of a configuration fixed by the code, system clock.
-    pub fn new(config: Config, data_dir: PathBuf) -> Self {
-        Self::with_source(ConfigSource::Fixed(config), data_dir)
-    }
-
-    /// Options of a watched mirror file, system clock.
-    pub fn mirrored(file: PathBuf, data_dir: PathBuf) -> Self {
-        Self::with_source(ConfigSource::Mirror(file), data_dir)
-    }
-
-    fn with_source(config: ConfigSource, data_dir: PathBuf) -> Self {
-        Self {
-            config,
-            data_dir,
-            clock: Arc::new(SystemClock),
-            initial_password: None,
-            public_audio_address: None,
-            total_quota: None,
-            poll_interval: DEFAULT_POLL_INTERVAL,
-            transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
-            retention_interval: DEFAULT_RETENTION_INTERVAL,
-            gif_drop_interval: DEFAULT_GIF_DROP_INTERVAL,
-            outbound: Outbound::system(),
-        }
-    }
-}
 
 /// Started server.
 pub struct RunningServer {
@@ -134,6 +52,8 @@ pub struct RunningServer {
     voice: VoiceTask,
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
+    previews: JoinHandle<()>,
+    database: Database,
 }
 
 impl RunningServer {
@@ -158,6 +78,18 @@ impl RunningServer {
         self.gif_drop.decodings()
     }
 
+    /// Enables or disables the link previews until the next start. Kept
+    /// in memory only until the setting of the admins exists (T148): for
+    /// the tests of the previews.
+    pub async fn set_link_previews(&self, state: disvoice_protocol::FeatureState) {
+        let set = self
+            .database
+            .call(move |store| store.set_link_previews(state));
+        if let Err(error) = set.await {
+            tracing::warn!("link previews not switched: {error}");
+        }
+    }
+
     /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token
@@ -172,6 +104,8 @@ impl RunningServer {
         if let Err(error) = self.task.await {
             tracing::warn!("listening loop stopped: {error}");
         }
+        // The loads of previews are cut, without waiting for them (F421).
+        self.previews.abort();
         // Listening is over: the sweep stops between two files.
         self.gif_drop.stop().await;
         if let Some(mirror) = self.mirror {
@@ -358,7 +292,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let fingerprint = prepared.tls.fingerprint();
     let (tcp, local_addr) = bind_websocket(&network, &fingerprint).await?;
     let (udp, announced) = bind_audio(&network).await?;
+    let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
+    let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
     let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
+    let (previews, demands) = Previews::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
@@ -379,7 +316,10 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         files: Files::new(prepared.blobs, options.transfer_idle_timeout),
         retention: trigger,
         total_quota: quota.total,
+        previews,
     });
+    let database = context.database.clone();
+    let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
@@ -392,5 +332,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         voice: voice_task,
         mirror,
         gif_drop,
+        previews,
+        database,
     })
 }

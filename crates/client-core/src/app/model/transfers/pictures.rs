@@ -1,4 +1,5 @@
-//! Pictures of the displayed thread (F240 to F242, F244, F273): thumbnails
+//! Pictures of the displayed thread (F240 to F242, F244, F273, F386):
+//! thumbnails, of the attached images and of the link previews shown,
 //! fetched when their message nears the visible zone, the whole GIFs that
 //! play (`thread_gifs`), the whole image of the viewer (dropped when it
 //! closes). Everything goes
@@ -7,12 +8,14 @@
 
 use disvoice_protocol::{Attachment, ChatMessage, FileId, FileKind, ImageFormat, MessageId};
 
+use super::preview_pictures::{ShownPreviews, preview_shown, viewer_pictures};
 use super::viewer::{Followed, Viewer, Whole};
 use crate::app::command::Command;
 use crate::app::intent::PictureIntent;
 use crate::app::model::AppModel;
 use crate::app::states::ServerStates;
 use crate::files::display::PictureUse;
+use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::{Place, Thumbnails};
 use crate::state::ServerState;
 
@@ -33,9 +36,10 @@ pub(crate) enum FetchPart {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FetchOrder {
     pub(crate) place: Place,
-    pub(crate) file: FileId,
+    pub(crate) picture: PictureId,
     pub(crate) part: FetchPart,
-    /// Exact size of the whole file; unused for a thumbnail.
+    /// Exact size of the whole file, the most a picture of a preview may
+    /// weigh; unused for a thumbnail.
     pub(crate) size: u64,
 }
 
@@ -65,6 +69,19 @@ pub(super) fn find_image(
     })
 }
 
+/// Is `picture` among the loaded messages of `place`, shown? A picture of
+/// a preview hidden is not.
+fn present(
+    picture: &PictureId,
+    place: Place,
+    (state, previews): (&ServerState, &ShownPreviews<'_>),
+) -> bool {
+    match picture {
+        PictureId::File(file) => find_image(state, place, *file).is_some(),
+        PictureId::Preview(id) => preview_shown(previews, id),
+    }
+}
+
 /// Images of a message, in their order.
 pub(super) fn images(message: &ChatMessage) -> impl Iterator<Item = &Attachment> {
     message
@@ -89,19 +106,19 @@ pub(crate) fn is_gif(attachment: &Attachment) -> bool {
     }
 }
 
-fn fetch(place: Place, file: FileId, part: FetchPart, size: u64) -> Command {
+pub(super) fn fetch(place: Place, picture: PictureId, part: FetchPart, size: u64) -> Command {
     Command::Fetch(Box::new(FetchOrder {
         place,
-        file,
+        picture,
         part,
         size,
     }))
 }
 
-pub(super) fn cancel(place: Place, file: FileId, part: FetchPart) -> Command {
+pub(super) fn cancel(place: Place, picture: PictureId, part: FetchPart) -> Command {
     Command::CancelFetch {
         server: place.0,
-        file,
+        picture,
         part,
     }
 }
@@ -146,14 +163,19 @@ pub(super) fn start_whole(
     if !shown_whole(attachment, usage) {
         return Whole::TooLarge;
     }
-    commands.push(fetch(place, attachment.id, FetchPart::Whole, size));
+    commands.push(fetch(place, attachment.id.into(), FetchPart::Whole, size));
     Whole::Loading
 }
 
 /// A whole fetch no longer wanted is cancelled.
-pub(super) fn drop_whole(place: Place, file: FileId, whole: &Whole, commands: &mut Vec<Command>) {
+pub(super) fn drop_whole(
+    place: Place,
+    picture: PictureId,
+    whole: &Whole,
+    commands: &mut Vec<Command>,
+) {
     match whole {
-        Whole::Loading => commands.push(cancel(place, file, FetchPart::Whole)),
+        Whole::Loading => commands.push(cancel(place, picture, FetchPart::Whole)),
         Whole::Ready(_) | Whole::Failed | Whole::TooLarge => {}
     }
 }
@@ -188,6 +210,7 @@ impl AppModel {
             PictureIntent::Hover(file) => self.hover(file),
             PictureIntent::Unhover(file) => self.unhover(file),
             PictureIntent::Open { message, file } => self.open_viewer(place, state, message, file),
+            PictureIntent::OpenPreview(message) => self.open_preview_viewer(place, state, message),
             PictureIntent::Step(step) => self.step_viewer(place, state, step),
             PictureIntent::Close => self.close_viewer(),
             // Handled above, with the thread the dialog was opened for.
@@ -199,10 +222,12 @@ impl AppModel {
     /// fetched by the next settle, and the GIFs among them may play. The
     /// GIF under the pointer stops once the thread no longer draws it
     /// (scrolled away, F241).
-    fn near(&mut self, place: Place, files: &[FileId]) -> Vec<Command> {
+    fn near(&mut self, place: Place, near: &[PictureId]) -> Vec<Command> {
         let pictures = &mut self.files.pictures;
-        pictures.thumbnails.near(place, files);
-        pictures.hovered.take_if(|at| !files.contains(at));
+        pictures.thumbnails.near(place, near);
+        pictures
+            .hovered
+            .take_if(|at| !near.contains(&PictureId::File(*at)));
         Vec::new()
     }
 
@@ -210,27 +235,33 @@ impl AppModel {
     pub(crate) fn picture_fetched(
         &mut self,
         place: Place,
-        file: FileId,
+        picture: PictureId,
         part: FetchPart,
         bytes: std::sync::Arc<[u8]>,
     ) {
-        self.picture_outcome(place, file, part, Whole::Ready(bytes));
+        self.picture_outcome(place, picture, part, Whole::Ready(bytes));
     }
 
     /// A picture could not be fetched: a thumbnail is not asked for again
     /// before the next session; the viewer says it.
-    pub(crate) fn picture_failed(&mut self, place: Place, file: FileId, part: FetchPart) {
-        self.picture_outcome(place, file, part, Whole::Failed);
+    pub(crate) fn picture_failed(&mut self, place: Place, picture: PictureId, part: FetchPart) {
+        self.picture_outcome(place, picture, part, Whole::Failed);
     }
 
-    fn picture_outcome(&mut self, place: Place, file: FileId, part: FetchPart, outcome: Whole) {
+    fn picture_outcome(
+        &mut self,
+        place: Place,
+        picture: PictureId,
+        part: FetchPart,
+        outcome: Whole,
+    ) {
         let current = self.current() == Some(place);
         let pictures = &mut self.files.pictures;
         if part == FetchPart::Thumbnail {
             match outcome {
-                Whole::Ready(bytes) => pictures.thumbnails.arrived(place, file, bytes),
+                Whole::Ready(bytes) => pictures.thumbnails.arrived(place, &picture, bytes),
                 Whole::Loading | Whole::Failed | Whole::TooLarge => {
-                    pictures.thumbnails.failed(place, file);
+                    pictures.thumbnails.failed(place, &picture);
                 }
             }
             return;
@@ -238,9 +269,11 @@ impl AppModel {
         if !current {
             return;
         }
-        pictures.playing_outcome(file, &outcome);
+        if let Some(file) = picture.file() {
+            pictures.playing_outcome(file, &outcome);
+        }
         if let Some(viewer) = pictures.viewer.as_mut()
-            && viewer.current() == file
+            && *viewer.current() == picture
             && viewer.whole == Whole::Loading
         {
             viewer.whole = outcome;
@@ -252,7 +285,9 @@ impl AppModel {
     /// removed (edit, cleanup, reset, new session) leaves; the pictures
     /// near the visible zone that are loaded and not yet asked for are
     /// fetched, so a reloaded thread asks again for what it shows; a new
-    /// session may ask again for the thumbnails that failed.
+    /// session may ask again for the thumbnails that failed. A preview
+    /// hidden (spoiler, setting, feature disabled: F393, F396) counts as
+    /// absent: nothing of it is fetched, and what was on its way stops.
     pub(crate) fn settle_pictures(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let place = self.current();
         let mut commands = Vec::new();
@@ -264,11 +299,16 @@ impl AppModel {
             commands.extend(
                 asked
                     .into_iter()
-                    .map(|file| cancel(former, file, FetchPart::Thumbnail)),
+                    .map(|picture| cancel(former, picture, FetchPart::Thumbnail)),
             );
             pictures.stop_playing(former, &mut commands);
             if let Some(viewer) = pictures.viewer.take() {
-                drop_whole(former, viewer.current(), &viewer.whole, &mut commands);
+                drop_whole(
+                    former,
+                    viewer.current().clone(),
+                    &viewer.whole,
+                    &mut commands,
+                );
             }
         }
         let Some(place) = place else {
@@ -283,53 +323,70 @@ impl AppModel {
         let Some(state) = states.state(place.0) else {
             return commands;
         };
-        pictures.follow_thread(place, state, &mut commands);
-        self.settle_playing(place, state, online, &mut commands);
+        // The texts were parsed before the last screen, which drew what
+        // `near` says: a preview the thread drew is decided here the same.
+        let previews = self.shown_previews(state, place);
         let pictures = &mut self.files.pictures;
+        pictures.follow_thread(place, (state, &previews), &mut commands);
+        self.settle_playing(place, state, online, &mut commands);
         if online {
-            let present = |file| find_image(state, place, file).is_some();
-            let fetched = pictures.thumbnails.refresh(place, present);
-            commands.extend(
-                fetched
-                    .into_iter()
-                    .map(|file| fetch(place, file, FetchPart::Thumbnail, 0)),
-            );
+            let pictures = &mut self.files.pictures;
+            pictures.fetch_near(place, (state, &previews), &mut commands);
         }
         commands
     }
 }
 
 impl Pictures {
-    /// Files removed from the thread leave the thumbnails and the viewer
-    /// (the GIFs that play follow in `settle_playing`).
-    fn follow_thread(&mut self, place: Place, state: &ServerState, commands: &mut Vec<Command>) {
+    /// The thumbnails near the visible zone, present and not yet asked
+    /// for, are fetched.
+    fn fetch_near(
+        &mut self,
+        place: Place,
+        (state, previews): (&ServerState, &ShownPreviews<'_>),
+        commands: &mut Vec<Command>,
+    ) {
+        let present = |picture: &PictureId| present(picture, place, (state, previews));
+        let fetched = self.thumbnails.refresh(place, present);
+        commands.extend(
+            fetched
+                .into_iter()
+                .map(|picture| fetch(place, picture, FetchPart::Thumbnail, 0)),
+        );
+    }
+
+    /// Files removed from the thread, and previews removed or hidden, leave
+    /// the thumbnails and the viewer (the GIFs that play follow in
+    /// `settle_playing`).
+    fn follow_thread(
+        &mut self,
+        place: Place,
+        (state, previews): (&ServerState, &ShownPreviews<'_>),
+        commands: &mut Vec<Command>,
+    ) {
         if self.thumbnails.is_empty() && self.viewer.is_none() {
             return;
         }
         let messages = state.messages(place.1);
-        let present = |file: FileId| {
-            messages
-                .iter()
-                .any(|message| images(message).any(|attachment| attachment.id == file))
-        };
+        let present = |picture: &PictureId| present(picture, place, (state, previews));
         let gone = self.thumbnails.retain(present);
         commands.extend(
             gone.into_iter()
-                .map(|file| cancel(place, file, FetchPart::Thumbnail)),
+                .map(|picture| cancel(place, picture, FetchPart::Thumbnail)),
         );
         let Some(viewer) = self.viewer.as_mut() else {
             return;
         };
         let message = messages.iter().find(|message| message.id == viewer.message);
-        let files = message.map(|message| images(message).map(|attachment| attachment.id));
-        let followed = match files {
-            Some(files) => viewer.follow(files.collect()),
+        let shown = message.map(|message| viewer_pictures(message, viewer.current(), previews));
+        let followed = match shown {
+            Some(shown) => viewer.follow(shown),
             None => Followed::Gone,
         };
         if followed == Followed::Gone
             && let Some(viewer) = self.viewer.take()
         {
-            drop_whole(place, viewer.current(), &viewer.whole, commands);
+            drop_whole(place, viewer.current().clone(), &viewer.whole, commands);
         }
     }
 }

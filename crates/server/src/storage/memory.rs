@@ -5,6 +5,7 @@ mod chat;
 mod files;
 mod gifs;
 mod layout;
+mod link_previews;
 mod moderation;
 mod profile;
 mod provisioning;
@@ -60,6 +61,11 @@ pub(crate) struct MemoryStore {
     avatars_drawn: u64,
     /// Picture of the server, if it has one.
     server_photo: Option<crate::server_photo::StoredPhoto>,
+    /// Are the link previews enabled?
+    link_previews: disvoice_protocol::FeatureState,
+    /// Link preview of each message that has one.
+    previews:
+        std::collections::BTreeMap<disvoice_protocol::MessageId, link_previews::MemoryPreview>,
 }
 
 impl MemoryStore {

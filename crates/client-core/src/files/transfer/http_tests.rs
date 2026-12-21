@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{FileId, FileToken, UploadId};
+use disvoice_protocol::{FileId, FileToken, PreviewPictureId, UploadId};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
@@ -264,6 +264,40 @@ async fn a_thumbnail_announced_too_large_is_refused() {
             error,
             TransferError::Length { received, expected }
                 if received == announced && expected == MAX_THUMBNAIL_BYTES
+        ),
+        "{error}"
+    );
+    server.shutdown().await;
+}
+
+/// A picture of a preview announces no size (F388): a body up to the most
+/// it may weigh is taken; beyond, it is refused on its `Content-Length`,
+/// before its body is read (F427).
+#[tokio::test]
+async fn a_preview_picture_is_bounded_not_exact() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, fingerprint) = pinned(data.path()).await;
+    let picture = || Remote::Preview(PreviewPictureId::new("p1").unwrap());
+    let small = scripted(data.path(), Script::Answer(6, b"pixels")).await;
+    let hold = SessionHold::new();
+    let incoming = transport()
+        .download(access(small, fingerprint, &hold), picture(), 1024)
+        .await
+        .unwrap();
+    assert_eq!(incoming.length, 6);
+    let large = scripted(data.path(), Script::Answer(2048, &[0; 16])).await;
+    let error = transport()
+        .download(access(large, fingerprint, &hold), picture(), 1024)
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(
+            error,
+            TransferError::Length {
+                received: 2048,
+                expected: 1024
+            }
         ),
         "{error}"
     );

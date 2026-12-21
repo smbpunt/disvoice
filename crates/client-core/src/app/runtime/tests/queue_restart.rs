@@ -26,7 +26,13 @@ fn files(
         .unwrap_or_default();
     let pictures = messages
         .iter()
-        .flat_map(|message| message.attachments.pictures.iter().map(|shown| shown.file))
+        .flat_map(|message| {
+            message
+                .attachments
+                .pictures
+                .iter()
+                .filter_map(|shown| shown.picture.file())
+        })
         .collect();
     let cards = messages
         .iter()
@@ -73,7 +79,7 @@ async fn a_cancel_lets_the_next_transfer_start() {
         .await;
     let (pictures, cards) = files(&view);
     alice.send(Intent::Files(FilesIntent::Pictures(PictureIntent::Near(
-        pictures,
+        pictures.into_iter().map(Into::into).collect(),
     ))));
     assert!(attempts(&fake, 4).await, "four thumbnails under way");
     alice.send(Intent::Files(FilesIntent::Download(cards[0])));

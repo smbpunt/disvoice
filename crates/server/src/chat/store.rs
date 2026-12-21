@@ -19,6 +19,7 @@ use super::rules::advance_read;
 use crate::files::{FileReader, LimitRefusal, UploadReader, UsageReader};
 use crate::gifs::GifIntake;
 use crate::gifs::LibraryRefusal;
+use crate::link_preview::store::PreviewLookup;
 use crate::provisioning::Atomic;
 use crate::rights::direct::{DirectRefusal, Use};
 use crate::rights::{
@@ -331,20 +332,22 @@ where
 
 /// Deletes a message: their own, or any for an admin in a channel (F33,
 /// F34); one's own only in a conversation (F326). Returns the channel of the
-/// message.
+/// message, and whether files or pictures of its preview lost a reference
+/// (F389).
 pub(crate) fn delete<S>(
     store: &mut S,
     requester: Requester,
     id: MessageId,
 ) -> Result<(ChannelId, Holding), ChatError>
 where
-    S: ChannelLookup + MessageReader + MessageWriter,
+    S: ChannelLookup + MessageReader + MessageWriter + PreviewLookup,
 {
     let (message, policy) = require_readable(store, requester, id, Use::Withdraw)?;
     let caller = (requester.viewer.role, requester.user_id);
     authorize_on_message(caller, policy, message.author_id, Action::DeleteMessage)?;
+    let pictures = store.holds_preview_pictures(id)?;
     store.delete_message(id)?;
-    let holding = match message.content.attachments().is_empty() {
+    let holding = match message.content.attachments().is_empty() && !pictures {
         true => Holding::Nothing,
         false => Holding::Files,
     };
@@ -357,7 +360,7 @@ where
 pub(crate) enum Holding {
     /// No file was concerned.
     Nothing,
-    /// Files lost a reference.
+    /// Files, or pictures of a link preview, lost a reference.
     Files,
 }
 

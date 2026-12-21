@@ -2,8 +2,21 @@
 //! opens and the real host it shows derive from the link written in the
 //! message only, never from an address read in a page.
 
-use disvoice_protocol::{LinkPreview, PreviewAddress, PreviewContent, PreviewHost, PreviewUrl};
+use disvoice_protocol::{ChannelFormatting, PreviewAddress, PreviewHost, PreviewUrl};
 use url::{Host, Url};
+
+/// The link a message may have a preview of (F382): its first `http` or
+/// `https` link outside code, by the function of `crates/text` the client
+/// uses too; in a place whose formatting is disabled there is no code
+/// (F200), so it is the first link of the text.
+pub(crate) fn first_link_of(body: &str, formatting: ChannelFormatting) -> Option<PreviewUrl> {
+    let document = match formatting {
+        ChannelFormatting::Enabled => disvoice_text::parse(body),
+        ChannelFormatting::Disabled => disvoice_text::plain(body),
+    };
+    let link = disvoice_text::first_link(&document)?;
+    PreviewUrl::new(link.url).ok()
+}
 
 /// A link of a message whose preview can be built: `http` or `https`,
 /// with a host and without credentials.
@@ -66,9 +79,15 @@ impl Link {
     }
 
     /// The preview of this link with this content: its link, address and
-    /// host come from the message only.
-    pub(crate) fn into_preview(self, content: PreviewContent) -> Option<LinkPreview> {
-        LinkPreview::new(self.url, self.address, self.host, content).ok()
+    /// host come from the message only. The server builds it from what it
+    /// stored (`stored::StoredPreview::link_preview`); the tests of the
+    /// reading build it here.
+    #[cfg(test)]
+    pub(crate) fn into_preview(
+        self,
+        content: disvoice_protocol::PreviewContent,
+    ) -> Option<disvoice_protocol::LinkPreview> {
+        disvoice_protocol::LinkPreview::new(self.url, self.address, self.host, content).ok()
     }
 }
 
@@ -88,6 +107,24 @@ mod tests {
 
     fn host(raw: &str) -> String {
         link(raw).unwrap().host().as_str().to_owned()
+    }
+
+    #[test]
+    fn the_first_link_outside_code_unless_formatting_is_disabled() {
+        let body = "`https://code.example/` puis https://a.example/x et https://b.example/";
+        let first = |formatting| first_link_of(body, formatting).map(|url| url.as_str().to_owned());
+        assert_eq!(
+            first(ChannelFormatting::Enabled).as_deref(),
+            Some("https://a.example/x")
+        );
+        assert_eq!(
+            first(ChannelFormatting::Disabled).as_deref(),
+            Some("https://code.example/")
+        );
+        assert_eq!(
+            first_link_of("pas de lien", ChannelFormatting::Enabled),
+            None
+        );
     }
 
     #[test]

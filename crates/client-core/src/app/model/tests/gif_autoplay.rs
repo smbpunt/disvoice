@@ -19,7 +19,7 @@ use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind};
 
 fn near(files: &[u64]) -> Intent {
     picture(PictureIntent::Near(
-        files.iter().map(|file| file_id(*file)).collect(),
+        files.iter().map(|file| file_id(*file).into()).collect(),
     ))
 }
 

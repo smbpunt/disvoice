@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_client_core::app::{
-    AppView, FileId, FilesIntent, Intent, MEASURED_SERVER, MainView, PictureIntent,
+    AppView, FilesIntent, Intent, MEASURED_SERVER, MainView, PictureId, PictureIntent,
 };
 use gpui::{AnyWindowHandle, AsyncApp, Entity, EntityId, ListOffset, ListState, Pixels, px};
 use tokio::sync::{mpsc, watch};
@@ -117,7 +117,7 @@ impl Run {
         info!(?moment, window_active = active, front_app = %front);
     }
 
-    fn ready(&self, cx: &mut AsyncApp, part: Part, file: FileId) -> bool {
+    fn ready(&self, cx: &mut AsyncApp, part: Part, file: &PictureId) -> bool {
         let cache = self.parts.1.clone();
         cx.update(|cx| {
             cache.update(cx, |cache, _| {
@@ -133,7 +133,7 @@ impl Run {
         &self,
         cx: &mut AsyncApp,
         part: Part,
-        file: FileId,
+        file: &PictureId,
         ms: u64,
     ) -> Option<f64> {
         let begun = Instant::now();
@@ -149,7 +149,7 @@ impl Run {
 
     /// Opens the thread; the file of its newest message and the intent
     /// that opens it in the viewer.
-    async fn open_thread(&mut self, cx: &mut AsyncApp) -> Option<(FileId, Intent)> {
+    async fn open_thread(&mut self, cx: &mut AsyncApp) -> Option<(PictureId, Intent)> {
         self.send(Intent::SelectServer(MEASURED_SERVER));
         let begun = Instant::now();
         while begun.elapsed() < Duration::from_secs(10) {
@@ -268,7 +268,7 @@ impl Run {
         let drawn = self.parts.2.drawn();
         let missing = drawn
             .iter()
-            .filter(|file| !self.ready(cx, Part::Thumbnail, **file))
+            .filter(|file| !self.ready(cx, Part::Thumbnail, file))
             .count();
         info!(
             missing_at_stop = missing,
@@ -282,7 +282,7 @@ impl Run {
             return;
         };
         if self
-            .until_ready(cx, Part::Thumbnail, file, 5000)
+            .until_ready(cx, Part::Thumbnail, &file, 5000)
             .await
             .is_none()
         {
@@ -293,7 +293,7 @@ impl Run {
         let mut after = Vec::new();
         for opening in 1..=OPENINGS {
             self.send(open.clone());
-            let shown = self.until_ready(cx, Part::Whole, file, 5000).await;
+            let shown = self.until_ready(cx, Part::Whole, &file, 5000).await;
             self.frames(cx, 2).await;
             self.send(Intent::Files(FilesIntent::Pictures(PictureIntent::Close)));
             self.frames(cx, 3).await;
@@ -322,13 +322,16 @@ impl Run {
         let Some((file, _)) = self.open_thread(cx).await else {
             return;
         };
-        let _ = self.until_ready(cx, Part::Thumbnail, file, 5000).await;
+        let Some(gif) = file.file() else {
+            return;
+        };
+        let _ = self.until_ready(cx, Part::Thumbnail, &file, 5000).await;
         Self::sleep(cx, 1000).await;
         let before = self.mem(Moment::GifStill);
         self.memory.reset_peak();
         let from = self.probe.stamps.borrow().len();
-        self.send(hover(PictureIntent::Hover(file)));
-        let playing = self.until_ready(cx, Part::Animation, file, 5000).await;
+        self.send(hover(PictureIntent::Hover(gif)));
+        let playing = self.until_ready(cx, Part::Animation, &file, 5000).await;
         Self::sleep(cx, 3000).await;
         let draws = self.probe.stamps.borrow().len() - from;
         let peak = self.memory.peak();
@@ -338,11 +341,11 @@ impl Run {
             peak_mb = format_args!("{peak:.1}"),
             peak_above_still_mb = format_args!("{:+.1}", peak - before),
         );
-        self.send(hover(PictureIntent::Unhover(file)));
+        self.send(hover(PictureIntent::Unhover(gif)));
         self.frames(cx, 3).await;
         Self::sleep(cx, 1000).await;
         let after = self.mem(Moment::GifLeft1s);
-        let playing = self.ready(cx, Part::Animation, file);
+        let playing = self.ready(cx, Part::Animation, &file);
         info!(
             back_mb = format_args!("{:+.1}", after - before),
             still_playing = playing,
@@ -356,7 +359,7 @@ fn hover(intent: PictureIntent) -> Intent {
 
 /// File of the newest message of the displayed thread and the intent
 /// that opens it.
-fn newest(view: &AppView) -> Option<(FileId, Intent)> {
+fn newest(view: &AppView) -> Option<(PictureId, Intent)> {
     let MainView::Server(server) = &view.main else {
         return None;
     };
@@ -365,7 +368,7 @@ fn newest(view: &AppView) -> Option<(FileId, Intent)> {
         return None;
     }
     let picture = chat.messages.last()?.attachments.pictures.first()?;
-    Some((picture.file, picture.open.clone()))
+    Some((picture.picture.clone(), picture.open.clone()))
 }
 
 /// Load averages of the machine.

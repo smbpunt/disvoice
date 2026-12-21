@@ -1,20 +1,28 @@
-//! Preview of a message's first link (F384, F385), under its files and
+//! Preview of a message's first link (F384 to F386), under its files and
 //! above its reactions: a discreet card with a bar on its left, the name of
 //! the site, the title in bold, the description on three lines at most and
-//! the real domain in small (F418). Every text is drawn as it is, plain
-//! (F415): no formatting, no link, no mention. A click on the card or on
-//! its title sends the model's action, which asks before opening (F387);
-//! the card itself opens nothing.
+//! the real domain in small (F418), its thumbnail on the right. Every text
+//! is drawn as it is, plain (F415): no formatting, no link, no mention. A
+//! click on the card or on its title sends the model's action, which asks
+//! before opening (F387); the card itself opens nothing.
 //!
-//! The image of a direct link (F386) and the thumbnails are drawn by T147:
-//! nothing of them is drawn yet, and nothing is fetched here.
+//! The image of a direct link (F386) takes the place of the card, in the
+//! box of the thread's images, drawn as an attached image (`attachments`).
+//! Pictures come only from the window's picture cache, filled with the
+//! bytes the model fetched from the server (F427); nothing is fetched here.
 
-use disvoice_client_core::app::{LinkPreviewView, MessageId, PreviewCardView};
+use std::collections::HashMap;
+
+use disvoice_client_core::app::{
+    CardThumbnailView, ChatView, LinkPreviewView, MessageId, PictureUse, PreviewCardView,
+};
 use gpui::{
-    AnyElement, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, Div, InteractiveElement as _, IntoElement as _, ObjectFit, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _, div, px,
 };
 
+use super::attachments::cache::{Source, SourceKind};
+use super::attachments::{Part, cached, key, row};
 use super::message::Painter;
 
 /// Lines of a description at most (F384).
@@ -28,8 +36,38 @@ pub(crate) fn render(
 ) -> Option<AnyElement> {
     match preview {
         LinkPreviewView::Card(card) => Some(card_view(id, card, ctx).into_any_element()),
-        // Drawn with its picture by T147.
-        LinkPreviewView::Image(_) => None,
+        // Its own id: two messages may show the same picture (F392).
+        LinkPreviewView::Image(image) => Some(
+            div()
+                .id(SharedString::from(format!("link-image-{id}")))
+                .pt(ctx.theme.space.xs)
+                .child(row(std::slice::from_ref(&image.image), ctx))
+                .into_any_element(),
+        ),
+    }
+}
+
+/// The thumbnails of the cards of the thread, offered to the picture
+/// cache; that of a direct link is offered with the attached images.
+pub(crate) fn card_sources(chat: &ChatView, sources: &mut HashMap<SharedString, Source>) {
+    let thumbnails = chat
+        .messages
+        .iter()
+        .filter_map(|message| match &message.link_preview {
+            Some(LinkPreviewView::Card(card)) => card.thumbnail.as_ref(),
+            Some(LinkPreviewView::Image(_)) | None => None,
+        });
+    for thumbnail in thumbnails {
+        if let Some(bytes) = &thumbnail.bytes {
+            let source = Source {
+                bytes: bytes.clone(),
+                kind: SourceKind::Still(PictureUse::Thumbnail),
+            };
+            sources.insert(
+                key(Part::Thumbnail, thumbnail.server, &thumbnail.picture),
+                source,
+            );
+        }
     }
 }
 
@@ -42,8 +80,8 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
         .w(t.pictures.card_width)
         .max_w_full()
         .flex()
-        .flex_col()
-        .gap(t.space.hair)
+        .items_start()
+        .gap(t.space.md)
         .px(t.space.md)
         .py(t.space.sm)
         .rounded(t.radius.md)
@@ -53,6 +91,19 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
         .on_click(ctx.intents.on_click(card.open.clone()))
+        .child(texts(card, ctx))
+        .children(card.thumbnail.as_ref().map(|shown| thumbnail(shown, ctx)))
+}
+
+/// Site, title, channel, description and domain, in a column.
+fn texts(card: &PreviewCardView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(t.space.hair)
         .children(
             card.site
                 .as_deref()
@@ -76,6 +127,24 @@ fn card_view(id: MessageId, card: &PreviewCardView, ctx: &Painter<'_>) -> impl g
                 .child(plain(description))
         }))
         .child(small(&card.host, ctx).text_color(t.color.muted))
+}
+
+/// The thumbnail in the box its announced sides reserve: empty until it
+/// arrives, so that its arrival moves nothing.
+fn thumbnail(shown: &CardThumbnailView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    ctx.near.saw(shown.picture.clone());
+    let picture = shown.bytes.as_ref().map(|_| {
+        let key = key(Part::Thumbnail, shown.server, &shown.picture);
+        cached(key, ctx.pictures, ObjectFit::Cover).with_fallback(|| gpui::Empty.into_any_element())
+    });
+    div()
+        .w(px(shown.width as f32))
+        .h(px(shown.height as f32))
+        .flex_none()
+        .overflow_hidden()
+        .rounded(t.radius.sm)
+        .children(picture)
 }
 
 /// A short line of the card, in small type, cut at its end.

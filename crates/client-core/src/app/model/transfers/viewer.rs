@@ -1,12 +1,14 @@
 //! The image viewer (F242), as pure state: the images of one message, in
 //! their order, the one shown, and its whole bytes, held only while it is
-//! open.
+//! open. Opened on the image of a direct link (F386), it holds that one
+//! picture alone.
 
 use std::sync::Arc;
 
-use disvoice_protocol::{FileId, MessageId};
+use disvoice_protocol::MessageId;
 
 use crate::app::intent::ViewerStep;
+use crate::files::picture_id::PictureId;
 
 /// Whole bytes of a picture (the viewer's, or the hovered GIF's).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,8 +29,8 @@ pub(crate) struct Viewer {
     pub(crate) message: MessageId,
     /// Images of the message, in their order; `shown` is always one of
     /// them.
-    files: Vec<FileId>,
-    shown: FileId,
+    files: Vec<PictureId>,
+    shown: PictureId,
     pub(crate) whole: Whole,
 }
 
@@ -44,7 +46,7 @@ pub(crate) enum Followed {
 
 impl Viewer {
     /// Opens on `file`, one of `files`; `None` if it is not among them.
-    pub(crate) fn open(message: MessageId, files: Vec<FileId>, file: FileId) -> Option<Self> {
+    pub(crate) fn open(message: MessageId, files: Vec<PictureId>, file: PictureId) -> Option<Self> {
         files.contains(&file).then_some(Self {
             message,
             files,
@@ -54,8 +56,8 @@ impl Viewer {
     }
 
     /// The image shown.
-    pub(crate) fn current(&self) -> FileId {
-        self.shown
+    pub(crate) fn current(&self) -> &PictureId {
+        &self.shown
     }
 
     /// Position of the image shown and number of images.
@@ -65,13 +67,13 @@ impl Viewer {
     }
 
     /// The image on this side, if any.
-    fn beside(&self, step: ViewerStep) -> Option<FileId> {
+    fn beside(&self, step: ViewerStep) -> Option<PictureId> {
         let (index, _) = self.position();
         let index = match step {
             ViewerStep::Previous => index.checked_sub(1)?,
             ViewerStep::Next => index + 1,
         };
-        self.files.get(index).copied()
+        self.files.get(index).cloned()
     }
 
     /// Is there an image on this side?
@@ -90,7 +92,7 @@ impl Viewer {
     }
 
     /// The images of the message are now `files`.
-    pub(crate) fn follow(&mut self, files: Vec<FileId>) -> Followed {
+    pub(crate) fn follow(&mut self, files: Vec<PictureId>) -> Followed {
         if files.contains(&self.shown) {
             self.files = files;
             Followed::Kept
@@ -104,8 +106,10 @@ impl Viewer {
 mod tests {
     use super::*;
 
-    fn file(id: u64) -> FileId {
-        FileId::new(id).unwrap_or_else(|error| panic!("{error}"))
+    use disvoice_protocol::FileId;
+
+    fn file(id: u64) -> PictureId {
+        PictureId::File(FileId::new(id).unwrap_or_else(|error| panic!("{error}")))
     }
 
     fn viewer(on: u64) -> Viewer {
@@ -121,11 +125,11 @@ mod tests {
         let mut viewer = viewer(2);
         assert_eq!(viewer.position(), (1, 3));
         assert!(viewer.step(ViewerStep::Next));
-        assert_eq!(viewer.current(), file(3));
+        assert_eq!(*viewer.current(), file(3));
         assert!(!viewer.step(ViewerStep::Next));
         assert!(viewer.step(ViewerStep::Previous));
         assert!(viewer.step(ViewerStep::Previous));
-        assert_eq!(viewer.current(), file(1));
+        assert_eq!(*viewer.current(), file(1));
         assert!(!viewer.can(ViewerStep::Previous));
     }
 

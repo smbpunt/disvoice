@@ -12,6 +12,7 @@ use crate::app::model::transfers::outbox::SendId;
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
 use crate::files::photos::PhotoChange;
+use crate::files::picture_id::PictureId;
 use crate::servers::{RequestError, ServerId};
 
 impl super::Engine {
@@ -50,6 +51,13 @@ impl super::Engine {
                 self.transfers.cancel_photo_fetch(server, &avatar);
             }
         }
+        self.start_waiting();
+    }
+
+    /// Stops fetching a picture of the thread no longer wanted: a cancelled
+    /// transfer frees its place, the next one starts.
+    pub(super) fn cancel_picture(&mut self, server: ServerId, picture: PictureId, part: FetchPart) {
+        self.transfers.cancel_fetch(server, picture, part);
         self.start_waiting();
     }
 

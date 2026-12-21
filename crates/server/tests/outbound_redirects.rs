@@ -5,7 +5,7 @@ mod common;
 
 use common::fake_net::FakeWorld;
 use common::fake_site::Route;
-use disvoice_server::outbound::{Deadline, OutboundError, Rules, TargetRefusal};
+use disvoice_server::outbound::{Deadline, OutboundError, Rules, Step, TargetRefusal};
 
 const SITE: &str = "93.184.216.34";
 
@@ -251,4 +251,36 @@ async fn the_body_of_a_redirect_is_never_read() {
     world.site.route("/heavy", Route::Raw(redirect));
     let body = load(&world, "http://site.example/heavy", &Rules::none()).await;
     assert_eq!(body.unwrap(), b"final");
+}
+
+/// One step at a time: a redirect comes back checked and resolved, its host
+/// and addresses known, not yet connected; the fourth one still fails.
+#[tokio::test]
+async fn each_step_is_shown_before_it_connects() {
+    let world = world();
+    world.resolver.set("other.example", &["93.184.216.35"]);
+    world
+        .site
+        .route("/r1", Route::redirect("http://other.example/r2"));
+    world.site.route("/r2", Route::redirect("/ok"));
+    let rules = Rules::none();
+    let opened = world
+        .outbound
+        .open("http://site.example/r1", &rules, Deadline::start())
+        .await
+        .unwrap();
+    let Step::Redirect(next) = opened.send_once().await.unwrap() else {
+        panic!("a redirect");
+    };
+    assert_eq!(next.host(), "other.example");
+    assert_eq!(next.addresses()[0].ip().to_string(), "93.184.216.35");
+    assert_eq!(world.net.connections(), 1, "not connected yet");
+    let Step::Redirect(last) = next.send_once().await.unwrap() else {
+        panic!("a redirect");
+    };
+    let Step::Response(response) = last.send_once().await.unwrap() else {
+        panic!("the page");
+    };
+    assert_eq!(response.read_to_end(100).await.unwrap(), b"final");
+    assert_eq!(world.net.connections(), 3);
 }

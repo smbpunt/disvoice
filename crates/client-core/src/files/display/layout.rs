@@ -9,18 +9,36 @@ pub const THUMBNAIL_BOX: u32 = 400;
 /// Shortest side of the box, so that a 1 × 30,000 image stays visible.
 const SHORTEST_SIDE: u32 = 40;
 
+/// Longest side of the box of a thumbnail in a link preview card, in
+/// points (F384): beside the text, it stays discreet.
+const CARD_THUMBNAIL_BOX: u32 = 80;
+
+/// Shortest side of the box of a card's thumbnail.
+const CARD_SHORTEST_SIDE: u32 = 20;
+
 /// Width and height reserved for a picture of `width` × `height` pixels:
 /// at most 400 on the longest side, never enlarged, proportions kept,
 /// each side between 40 and 400.
 pub fn thumbnail_box(width: u64, height: u64) -> (u32, u32) {
+    boxed((width, height), THUMBNAIL_BOX, SHORTEST_SIDE)
+}
+
+/// Width and height reserved in a link preview card for a thumbnail
+/// announced at `width` × `height` pixels: at most 80 on the longest side,
+/// proportions kept, each side between 20 and 80.
+pub fn card_thumbnail_box(width: u64, height: u64) -> (u32, u32) {
+    boxed((width, height), CARD_THUMBNAIL_BOX, CARD_SHORTEST_SIDE)
+}
+
+fn boxed((width, height): (u64, u64), longest_side: u32, shortest_side: u32) -> (u32, u32) {
     let (width, height) = (u128::from(width.max(1)), u128::from(height.max(1)));
     let longest = width.max(height);
-    let target = longest.min(u128::from(THUMBNAIL_BOX));
+    let target = longest.min(u128::from(longest_side));
     let scale = |side: u128| -> u32 {
         let scaled = (side * target + longest / 2) / longest;
         u32::try_from(scaled)
-            .unwrap_or(THUMBNAIL_BOX)
-            .clamp(SHORTEST_SIDE, THUMBNAIL_BOX)
+            .unwrap_or(longest_side)
+            .clamp(shortest_side, longest_side)
     };
     (scale(width), scale(height))
 }
@@ -47,6 +65,15 @@ mod tests {
     fn a_large_picture_fits_in_400_proportions_kept() {
         assert_eq!(thumbnail_box(2_560, 1_600), (400, 250));
         assert_eq!(thumbnail_box(1_080, 1_920), (225, 400));
+    }
+
+    /// The thumbnail of a card keeps its proportions in 80 points at most.
+    #[test]
+    fn a_card_thumbnail_fits_in_80() {
+        assert_eq!(card_thumbnail_box(400, 400), (80, 80));
+        assert_eq!(card_thumbnail_box(400, 210), (80, 42));
+        assert_eq!(card_thumbnail_box(400, 1), (80, 20));
+        assert_eq!(card_thumbnail_box(16, 16), (20, 20));
     }
 
     /// The viewer shows a small picture at its size, a large one reduced,

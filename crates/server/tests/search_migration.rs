@@ -20,7 +20,8 @@ use search_common::{SERVER, bodies, first_page};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Takes a database back to version 7.
-const DOWNGRADE: &str = "DROP TRIGGER settings_after_photo;
+const DOWNGRADE: &str = "DROP TABLE link_previews;
+     DROP TRIGGER settings_after_photo;
      ALTER TABLE settings DROP COLUMN photo_size;
      ALTER TABLE settings DROP COLUMN photo_id;
      ALTER TABLE settings DROP COLUMN photo;

@@ -61,12 +61,15 @@ fn a_large_gif_stays_still_in_the_thread() {
 #[test]
 fn a_gif_scrolled_away_stops() {
     let mut harness = thread();
-    harness.intent(picture(PictureIntent::Near(vec![file_id(1), file_id(2)])));
+    harness.intent(picture(PictureIntent::Near(vec![
+        file_id(1).into(),
+        file_id(2).into(),
+    ])));
     harness.intent(picture(PictureIntent::Hover(file_id(2))));
     arrived(&mut harness, 2, FetchPart::Whole, b"GIF89a");
-    harness.intent(picture(PictureIntent::Near(vec![file_id(2)])));
+    harness.intent(picture(PictureIntent::Near(vec![file_id(2).into()])));
     assert!(pictures(&harness)[1].animation.is_some(), "still drawn");
-    let away = harness.intent(picture(PictureIntent::Near(vec![file_id(1)])));
+    let away = harness.intent(picture(PictureIntent::Near(vec![file_id(1).into()])));
     assert!(cancels(&away).is_empty(), "already received");
     assert_eq!(pictures(&harness)[1].animation, None);
     harness.intent(picture(PictureIntent::Hover(file_id(2))));

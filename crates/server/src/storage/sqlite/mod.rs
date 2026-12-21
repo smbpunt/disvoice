@@ -7,6 +7,7 @@ mod files;
 mod gifs;
 mod layout;
 mod layout_edit;
+mod link_previews;
 mod moderation;
 mod pins;
 mod places;
@@ -33,6 +34,9 @@ pub(super) use chat::insert_spans;
 /// database thread (see `Database`).
 pub(crate) struct SqliteStore {
     connection: Connection,
+    /// Are the link previews enabled? Not kept in the database until T148
+    /// (migration 0022): enabled at each start.
+    link_previews: disvoice_protocol::FeatureState,
 }
 
 impl SqliteStore {
@@ -58,7 +62,10 @@ impl SqliteStore {
         // outgrows its in-memory buffer (B1 of 18/12/2026).
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         migrate(&mut connection)?;
-        Ok(Self { connection })
+        Ok(Self {
+            connection,
+            link_previews: disvoice_protocol::FeatureState::Enabled,
+        })
     }
 }
 

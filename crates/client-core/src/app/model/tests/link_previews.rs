@@ -5,6 +5,7 @@
 
 mod excerpts;
 mod hiding;
+mod pictures;
 mod spoilers;
 mod warning;
 
@@ -15,8 +16,12 @@ use disvoice_protocol::{
 
 use super::{ANNONCES, BOB, Harness, channel, message, message_id};
 use crate::app::command::Command;
-use crate::app::intent::{Intent, LinkPreviewIntent};
-use crate::app::view::{LinkPreviewView, MessageView, PreviewCardView, PreviewImageView};
+use crate::app::intent::{FilesIntent, Intent, LinkPreviewIntent, PictureIntent};
+use crate::app::view::{
+    CardThumbnailView, LinkPreviewView, MessageView, PictureMotion, PreviewCardView,
+    PreviewImageView, ThumbnailView,
+};
+use crate::files::picture_id::PictureId;
 use crate::servers::ServerId;
 use crate::state::preview_fixtures::{image, page, picture, preview, video};
 
@@ -87,8 +92,14 @@ fn card(harness: &Harness, id: u64) -> Option<PreviewCardView> {
     }
 }
 
+/// A picture of the server, by its identifier.
+fn served(id: &str) -> PictureId {
+    PictureId::Preview(picture(id, 1, 1).id)
+}
+
 /// F384: a page shows its site, title, description, real domain and the
-/// identifier of its thumbnail; its click asks to open it (F387).
+/// box of its thumbnail, empty until it arrives (F388); its click asks to
+/// open it (F387).
 #[test]
 fn a_page_shows_its_card() {
     let mut harness = harness();
@@ -100,7 +111,14 @@ fn a_page_shows_its_card() {
     assert_eq!(card.description.as_deref(), Some("Une description."));
     assert_eq!(card.author, None);
     assert_eq!(card.host, "exemple.fr");
-    assert_eq!(card.thumbnail, Some(picture("t1", 400, 300)));
+    let thumbnail = CardThumbnailView {
+        server: SERVER,
+        picture: served("t1"),
+        width: 80,
+        height: 60,
+        bytes: None,
+    };
+    assert_eq!(card.thumbnail, Some(thumbnail));
     assert_eq!(
         card.open,
         Intent::LinkPreview(LinkPreviewIntent::Ask(message_id(10)))
@@ -122,8 +140,9 @@ fn a_video_shows_youtube_and_its_channel() {
     assert_eq!(card.host, "www.youtube.com");
 }
 
-/// F386: the image of a direct link takes the place of the card, with its
-/// two pictures known by their identifiers only (fetched by T147).
+/// F386: the image of a direct link takes the place of the card, drawn as
+/// an attached image in the box of the thread's images (F240), its name
+/// the domain of the link; a click opens the viewer on it.
 #[test]
 fn a_direct_image_replaces_the_card() {
     let mut harness = harness();
@@ -133,8 +152,19 @@ fn a_direct_image_replaces_the_card() {
     assert_eq!(
         shown(&harness, 10).link_preview,
         Some(LinkPreviewView::Image(PreviewImageView {
-            thumbnail: picture("t3", 400, 200),
-            picture: picture("p3", 1_600, 800),
+            image: crate::app::view::PictureView {
+                server: SERVER,
+                picture: served("t3"),
+                name: "exemple.fr".to_owned(),
+                width: 400,
+                height: 200,
+                motion: PictureMotion::Still,
+                thumbnail: ThumbnailView::Waiting,
+                animation: None,
+                open: Intent::Files(FilesIntent::Pictures(PictureIntent::OpenPreview(
+                    message_id(10)
+                ))),
+            },
         }))
     );
 }

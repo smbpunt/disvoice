@@ -23,6 +23,7 @@ use crate::app::model::transfers::pictures::FetchPart;
 use crate::app::view::{
     ImageViewerView, MessageView, PictureMotion, PictureView, ThumbnailView, WholeView,
 };
+use crate::files::picture_id::PictureId;
 use crate::i18n::TransferWhy;
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind};
 use crate::state::ServerState;
@@ -97,11 +98,22 @@ pub(super) fn picture(intent: PictureIntent) -> Intent {
     Intent::Files(FilesIntent::Pictures(intent))
 }
 
+/// The thread drew these attached images.
+fn near_files(files: &[u64]) -> Intent {
+    let near = files.iter().map(|file| file_id(*file).into()).collect();
+    picture(PictureIntent::Near(near))
+}
+
+/// Number of an attached file; 0 for a picture of a preview.
+pub(super) fn number(picture: &PictureId) -> u64 {
+    picture.file().map_or(0, FileId::get)
+}
+
 pub(super) fn fetches(commands: &[Command]) -> Vec<(u64, FetchPart)> {
     commands
         .iter()
         .filter_map(|command| match command {
-            Command::Fetch(order) => Some((order.file.get(), order.part)),
+            Command::Fetch(order) => Some((number(&order.picture), order.part)),
             _ => None,
         })
         .collect()
@@ -111,7 +123,7 @@ pub(super) fn cancels(commands: &[Command]) -> Vec<(u64, FetchPart)> {
     commands
         .iter()
         .filter_map(|command| match command {
-            Command::CancelFetch { file, part, .. } => Some((file.get(), *part)),
+            Command::CancelFetch { picture, part, .. } => Some((number(picture), *part)),
             _ => None,
         })
         .collect()
@@ -120,7 +132,7 @@ pub(super) fn cancels(commands: &[Command]) -> Vec<(u64, FetchPart)> {
 pub(super) fn arrived(harness: &mut Harness, file: u64, part: FetchPart, bytes: &[u8]) {
     let event = TransferEvent::Fetched {
         place: (SERVER, channel(ANNONCES)),
-        file: file_id(file),
+        picture: file_id(file).into(),
         part,
         bytes: Arc::from(bytes),
     };
@@ -135,7 +147,7 @@ fn a_thumbnail_reserves_a_bounded_box_and_other_files_are_cards() {
     let shown = pictures(&harness);
     let boxes: Vec<_> = shown
         .iter()
-        .map(|picture| (picture.file.get(), picture.width, picture.height))
+        .map(|picture| (number(&picture.picture), picture.width, picture.height))
         .collect();
     assert_eq!(boxes, [(1, 400, 250), (2, 400, 300), (4, 40, 400)]);
     assert_eq!(shown[1].motion, PictureMotion::Animated);
@@ -162,11 +174,7 @@ fn shown_cards(harness: &Harness) -> Vec<String> {
 #[test]
 fn thumbnails_near_the_visible_zone_are_fetched_once() {
     let mut harness = thread();
-    let near = picture(PictureIntent::Near(vec![
-        file_id(1),
-        file_id(3),
-        file_id(99),
-    ]));
+    let near = near_files(&[1, 3, 99]);
     assert_eq!(
         fetches(&harness.intent(near.clone())),
         [(1, FetchPart::Thumbnail)]
@@ -204,11 +212,11 @@ fn page_with_files() -> ServerMessage {
 #[test]
 fn a_failed_thumbnail_is_not_retried_before_the_next_session() {
     let mut harness = thread();
-    let near = picture(PictureIntent::Near(vec![file_id(1)]));
+    let near = near_files(&[1]);
     harness.intent(near.clone());
     let failed = TransferEvent::FetchFailed {
         place: (SERVER, channel(ANNONCES)),
-        file: file_id(1),
+        picture: file_id(1).into(),
         part: FetchPart::Thumbnail,
         why: TransferWhy::Lost,
     };
@@ -252,8 +260,8 @@ fn the_viewer_follows_the_images_of_the_message_in_order() {
     assert_eq!(fetches(&harness.intent(open)), [(2, FetchPart::Whole)]);
     let shown = viewer(&harness).unwrap_or_else(|| panic!("viewer open"));
     assert_eq!(
-        (shown.file, shown.position.as_deref()),
-        (file_id(2), Some("2 / 3"))
+        (number(&shown.shown), shown.position.as_deref()),
+        (2, Some("2 / 3"))
     );
     assert!(matches!(shown.picture, WholeView::Loading(_)));
     let next = shown.next.unwrap_or_else(|| panic!("an image after"));
@@ -273,7 +281,10 @@ fn the_viewer_follows_the_images_of_the_message_in_order() {
     assert_eq!(shown.next, None, "no wrap");
     harness.intent(picture(PictureIntent::Step(ViewerStep::Previous)));
     harness.intent(picture(PictureIntent::Step(ViewerStep::Previous)));
-    assert_eq!(viewer(&harness).map(|shown| shown.file), Some(file_id(1)));
+    assert_eq!(
+        viewer(&harness).map(|shown| shown.shown),
+        Some(file_id(1).into())
+    );
     let closed = harness.intent(Intent::Cancel);
     assert_eq!(cancels(&closed), [(1, FetchPart::Whole)]);
     assert_eq!(viewer(&harness), None);
@@ -304,14 +315,15 @@ fn save_as_downloads_the_image_shown_to_the_chosen_path() {
         (PathBuf::from("/tmp/chosen"), "vacances.jpg", file_id(1))
     );
     assert_eq!(order.mode, SaveMode::Replace);
-    assert!(viewer(&harness).is_some_and(|shown| shown.saving.is_some()));
+    let saving = |shown: ImageViewerView| shown.file.and_then(|file| file.saving);
+    assert!(viewer(&harness).and_then(saving).is_some());
     let failed = TransferEvent::DownloadFailed {
         server: SERVER,
         file: file_id(1),
         why: TransferWhy::Lost,
     };
     harness.model.transfer_event(failed, &harness.states);
-    assert!(viewer(&harness).is_some_and(|shown| shown.saving.is_none()));
+    assert!(viewer(&harness).and_then(saving).is_none());
     harness.intent(Intent::Cancel);
     let commands = harness.intent(save("autre.jpg"));
     assert!(
@@ -325,14 +337,17 @@ fn save_as_downloads_the_image_shown_to_the_chosen_path() {
 #[test]
 fn a_file_removed_by_an_edit_disappears_and_closes_the_viewer() {
     let mut harness = thread();
-    harness.intent(picture(PictureIntent::Near(vec![file_id(1), file_id(4)])));
+    harness.intent(near_files(&[1, 4]));
     arrived(&mut harness, 4, FetchPart::Thumbnail, b"png");
     harness.intent(pictures(&harness)[1].open.clone());
     let edited = with_files(201, None, vec![image(1, (2560, 1600), ImageFormat::Jpeg)]);
     let commands = harness.message(SERVER, ServerMessage::MessageEdited { message: edited });
     assert_eq!(cancels(&commands), [(2, FetchPart::Whole)]);
-    let files: Vec<_> = pictures(&harness).iter().map(|shown| shown.file).collect();
-    assert_eq!(files, [file_id(1)]);
+    let files: Vec<_> = pictures(&harness)
+        .iter()
+        .map(|shown| number(&shown.picture))
+        .collect();
+    assert_eq!(files, [1]);
     assert!(shown_cards(&harness).is_empty());
     assert_eq!(viewer(&harness), None);
     assert_eq!(harness.model.files.pictures.thumbnails.kept_bytes(), 0);
@@ -343,7 +358,7 @@ fn a_file_removed_by_an_edit_disappears_and_closes_the_viewer() {
 #[test]
 fn history_reset_reloads_the_displayed_thread() {
     let mut harness = thread();
-    harness.intent(picture(PictureIntent::Near(vec![file_id(1), file_id(4)])));
+    harness.intent(near_files(&[1, 4]));
     arrived(&mut harness, 1, FetchPart::Thumbnail, b"png");
     harness.intent(pictures(&harness)[0].open.clone());
     let reset = ServerMessage::HistoryReset {

@@ -15,6 +15,7 @@ use crate::app::command::Command;
 use crate::app::interface_prefs::GifAutoplay;
 use crate::app::model::AppModel;
 use crate::files::display::PictureUse;
+use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Place;
 use crate::state::ServerState;
 
@@ -87,7 +88,12 @@ impl AppModel {
         let pictures = &mut self.files.pictures;
         let blocked = !online || tab || pictures.viewer.is_some();
         let hovered = pictures.hovered;
-        let near = pictures.thumbnails.near_files();
+        let near: Vec<FileId> = pictures
+            .thumbnails
+            .near_files()
+            .iter()
+            .filter_map(PictureId::file)
+            .collect();
         let candidates = near.iter().copied().chain(hovered).collect::<Vec<_>>();
         let mut wanted = Vec::new();
         for file in candidates {
@@ -108,7 +114,7 @@ impl AppModel {
             .into_iter()
             .partition(|(file, _)| wanted.iter().any(|(at, _)| at == file));
         for (file, whole) in gone {
-            drop_whole(place, file, &whole, commands);
+            drop_whole(place, file.into(), &whole, commands);
         }
         pictures.playing = kept;
         for (file, attachment) in wanted {
@@ -125,7 +131,7 @@ impl super::pictures::Pictures {
     pub(super) fn stop_playing(&mut self, place: Place, commands: &mut Vec<Command>) {
         self.hovered = None;
         for (file, whole) in self.playing.drain(..) {
-            drop_whole(place, file, &whole, commands);
+            drop_whole(place, file.into(), &whole, commands);
         }
     }
 

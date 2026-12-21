@@ -111,6 +111,9 @@ pub enum TransferWhy {
     NoFreeName,
     /// The file to send changed since it was attached.
     Changed,
+    /// A picture received cannot be shown: damaged, or beyond what its
+    /// use decodes (F427).
+    Unreadable,
 }
 
 impl TransferWhy {
@@ -138,6 +141,8 @@ impl TransferWhy {
             (Self::Changed, Lang::En) => {
                 "the file changed since it was attached, attach it again".to_owned()
             }
+            (Self::Unreadable, Lang::Fr) => "image illisible".to_owned(),
+            (Self::Unreadable, Lang::En) => "unreadable picture".to_owned(),
         }
     }
 }

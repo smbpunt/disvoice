@@ -30,7 +30,7 @@ pub(crate) use lifecycle::{
 };
 pub(crate) use quota::{
     LimitRefusal, MAX_STORED_QUOTA, TotalQuota, Usage, check_library, check_stored, default_limits,
-    storable, storable_limits,
+    fits_total, storable, storable_limits,
 };
 pub(crate) use receive::{ReceiveError, receive};
 pub(crate) use requests::handle;

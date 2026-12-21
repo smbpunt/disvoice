@@ -12,6 +12,8 @@ use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::downloads::{DownloadOrder, SaveMode};
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::{UploadOrder, request_why};
+use crate::files::display::{PictureUse, decode_still};
+use crate::files::picture_id::PictureId;
 use crate::files::transfer::{
     Content, FileTransport, Incoming, Progress, Remote, Saved, TransferError, UploadPart, replace,
     save,
@@ -124,14 +126,43 @@ pub(super) async fn download(
 
 /// A picture's bytes, into memory; ends with the session. A picture is
 /// never fetched without a live session: nothing is sent with a token the
-/// server refused.
+/// server refused. A picture of a preview is decoded once here, off the
+/// engine, under the bounds of its use (F427): one that cannot be shown
+/// fails, and its card shows no thumbnail.
 pub(super) async fn fetch(
     transport: &dyn FileTransport,
     order: FetchOrder,
     access: Option<FileAccess>,
 ) -> Result<Arc<[u8]>, TransferWhy> {
-    let wanted = (Remote::File(order.file), order.part, order.size);
-    fetch_remote(transport, wanted, access).await
+    let checked = match order.picture {
+        PictureId::File(_) => None,
+        PictureId::Preview(_) => Some(match order.part {
+            FetchPart::Thumbnail => PictureUse::Thumbnail,
+            FetchPart::Whole => PictureUse::Viewer,
+        }),
+    };
+    let wanted = (order.picture.remote(), order.part, order.size);
+    let bytes = fetch_remote(transport, wanted, access).await?;
+    match checked {
+        None => Ok(bytes),
+        Some(usage) => shown(bytes, usage).await,
+    }
+}
+
+/// `bytes`, if they decode for `usage`: decoded on a thread of their own,
+/// then dropped (the interface decodes them again to draw them).
+async fn shown(bytes: Arc<[u8]>, usage: PictureUse) -> Result<Arc<[u8]>, TransferWhy> {
+    let decoded = Arc::clone(&bytes);
+    let decoded = tokio::task::spawn_blocking(move || decode_still(&decoded, usage).map(drop))
+        .await
+        .map_err(|_| TransferWhy::Unreadable)?;
+    match decoded {
+        Ok(()) => Ok(bytes),
+        Err(error) => {
+            tracing::info!("preview picture not shown: {error}");
+            Err(TransferWhy::Unreadable)
+        }
+    }
 }
 
 /// A profile picture's bytes, into memory; ends with the session (F300,

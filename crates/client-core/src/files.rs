@@ -48,6 +48,12 @@ pub(crate) mod picture;
 #[cfg(feature = "files")]
 #[cfg_attr(
     not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
+pub(crate) mod picture_id;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
     allow(dead_code, reason = "run by `app` (`share`)")
 )]
 pub(crate) mod reveal;

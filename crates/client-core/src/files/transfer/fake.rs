@@ -29,6 +29,8 @@ struct Script {
     attempts: usize,
     /// Thumbnails asked for, in order.
     thumbnails: Vec<Remote>,
+    /// Whole pictures and files asked for, in order.
+    downloads: Vec<Remote>,
     /// Thumbnails wait for [`FakeTransport::release`] too.
     hold_thumbnails: bool,
     /// Profile pictures asked for, in order.
@@ -87,6 +89,11 @@ impl FakeTransport {
         self.with(|script| script.thumbnails.clone())
     }
 
+    /// Whole pictures and files asked for, in order.
+    pub(crate) fn downloads(&self) -> Vec<Remote> {
+        self.with(|script| script.downloads.clone())
+    }
+
     /// Profile pictures asked for, in order.
     pub(crate) fn photos(&self) -> Vec<AvatarId> {
         self.with(|script| script.photos.clone())
@@ -132,19 +139,21 @@ impl FileTransport for FakeTransport {
     fn download(
         &self,
         _access: FileAccess,
-        _remote: Remote,
+        remote: Remote,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
         let this = self.clone();
         async move {
-            this.with(|script| script.attempts += 1);
+            let exact = remote.exact_size();
+            this.with(|script| {
+                script.attempts += 1;
+                script.downloads.push(remote);
+            });
             this.outcome()?;
             let bytes = this.with(|script| script.download.clone());
+            let length = if exact { size } else { bytes.len() as u64 };
             let pieces = stream::iter([Ok(Bytes::from(bytes))]).boxed();
-            Ok(Incoming {
-                length: size,
-                pieces,
-            })
+            Ok(Incoming { length, pieces })
         }
         .boxed()
     }

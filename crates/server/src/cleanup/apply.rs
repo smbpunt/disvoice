@@ -138,7 +138,9 @@ async fn refresh_readers(context: &Context, removed: &Removed) -> Result<(), Err
 /// Erases the freed contents, broadcasts the changes, then sends the unread
 /// counts that changed. Each failure is logged; the others go on.
 async fn spread(context: &Context, removed: &Removed) {
-    if removed.count.files > 0 {
+    // A deleted message may have taken the pictures of its preview with it
+    // (F389), which `count` does not tell: any deletion collects.
+    if removed.count.files > 0 || !removed.emptied.is_empty() {
         crate::files::collect(context).await;
     }
     for (channel, notice) in &removed.notices {

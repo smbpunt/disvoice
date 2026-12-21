@@ -3,7 +3,7 @@
 //! rights applied before the limit (schema and query measured by T57).
 //! Deletion goes through the trigger `message_words_after_delete`.
 
-use disvoice_protocol::{ChannelId, ChatMessage, MessageId};
+use disvoice_protocol::{ChannelId, ChatMessage, FeatureState, MessageId};
 use disvoice_text::Query;
 use rusqlite::{Connection, params};
 
@@ -41,7 +41,8 @@ pub(super) fn reindex(connection: &Connection, id: i64, body: &str) -> Result<()
 pub(super) fn refresh(connection: &Connection, id: i64) -> Result<(), StoreError> {
     let sql = format!("{MESSAGE_COLUMNS} WHERE m.id = ?1");
     let row = connection.prepare_cached(&sql)?.query_row([id], read_row)?;
-    let message = message_from_row(row)?;
+    // The preview is not searched: only the text and the file names.
+    let message = message_from_row(row, FeatureState::Disabled)?;
     reindex(connection, id, &searchable_text(&message.content))
 }
 
@@ -97,7 +98,8 @@ impl SearchReader for SqliteStore {
             limit
         ];
         let rows = statement.query_map(values, read_row)?;
-        rows.map(|row| message_from_row(row?)).collect()
+        rows.map(|row| message_from_row(row?, self.link_previews))
+            .collect()
     }
 }
 

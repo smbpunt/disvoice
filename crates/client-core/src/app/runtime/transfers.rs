@@ -19,6 +19,7 @@ use crate::app::model::transfers::outbox::SendId;
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
 use crate::app::model::transfers::{TransferEvent, TransferKey};
+use crate::files::picture_id::PictureId;
 use crate::files::transfer::{FileTransport, Progress, Remote};
 use crate::servers::{FileAccess, PendingUpload, RequestError, ServerId};
 
@@ -175,25 +176,26 @@ impl Transfers {
 
     /// Fetches a picture into memory.
     pub(super) fn start_fetch(&mut self, order: FetchOrder, access: Option<FileAccess>) {
-        let (place, file, part) = (order.place, order.file, order.part);
+        let (place, picture, part) = (order.place, order.picture.clone(), order.part);
+        let key = TransferKey::Fetch(place.0, picture.clone(), part);
         let transport = Arc::clone(&self.transport);
         let job = async move {
             match fetch(transport.as_ref(), order, access).await {
                 Ok(bytes) => TransferEvent::Fetched {
                     place,
-                    file,
+                    picture,
                     part,
                     bytes,
                 },
                 Err(why) => TransferEvent::FetchFailed {
                     place,
-                    file,
+                    picture,
                     part,
                     why,
                 },
             }
         };
-        self.run_fetch((TransferKey::Fetch(place.0, file, part), place.0), job);
+        self.run_fetch((key, place.0), job);
     }
 
     /// Fetches a picture of a GIF of the library into memory (F250).
@@ -288,8 +290,8 @@ impl Transfers {
     }
 
     /// Stops fetching a picture, or takes it out of the line.
-    pub(super) fn cancel_fetch(&mut self, server: ServerId, file: FileId, part: FetchPart) {
-        self.stop_one(TransferKey::Fetch(server, file, part));
+    pub(super) fn cancel_fetch(&mut self, server: ServerId, picture: PictureId, part: FetchPart) {
+        self.stop_one(TransferKey::Fetch(server, picture, part));
     }
 
     /// Stops fetching a picture of a GIF, or takes it out of the line.

@@ -226,6 +226,13 @@ pub(crate) fn check_library(
     check(asked, limits, Usage { server, member: 0 })
 }
 
+/// May `added` bytes of preview pictures be written, with `server` bytes
+/// already counted (F389)? Only the total quota bounds them: they belong
+/// to no member.
+pub(crate) fn fits_total(added: u64, limits: StorageLimits, server: u64) -> bool {
+    !exceeds(server, added, limits.total_quota_bytes)
+}
+
 fn exceeds(used: u64, added: u64, quota: Option<QuotaBytes>) -> bool {
     quota.is_some_and(|quota| used.saturating_add(added) > quota.get())
 }

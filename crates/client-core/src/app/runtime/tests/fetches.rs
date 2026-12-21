@@ -12,6 +12,7 @@ use super::super::transfers::{Order, Transfers};
 use super::transfer_driver::{access, next};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
+use crate::files::picture_id::PictureId;
 use crate::files::transfer::fake::{Answer, FakeTransport};
 use crate::i18n::TransferWhy;
 use crate::servers::ServerId;
@@ -23,14 +24,18 @@ fn fetch_order(file: u64, part: FetchPart, size: u64) -> FetchOrder {
             ServerId(1),
             ChannelId::new(1).unwrap_or_else(|error| panic!("{error}")),
         ),
-        file: FileId::new(file).unwrap_or_else(|error| panic!("{error}")),
+        picture: FileId::new(file)
+            .unwrap_or_else(|error| panic!("{error}"))
+            .into(),
         part,
         size,
     }
 }
 
-fn file(id: u64) -> FileId {
-    FileId::new(id).unwrap_or_else(|error| panic!("{error}"))
+fn file(id: u64) -> PictureId {
+    FileId::new(id)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .into()
 }
 
 fn start(transfers: &mut Transfers, order: FetchOrder, hold: &SessionHold) {
@@ -54,17 +59,17 @@ async fn a_thumbnail_and_a_whole_picture_come_into_memory() {
     );
     let event = next(&mut transfers).await;
     let TransferEvent::Fetched {
-        file, part, bytes, ..
+        picture,
+        part,
+        bytes,
+        ..
     } = event
     else {
         panic!("{event:?}");
     };
-    assert_eq!((file.get(), part), (7, FetchPart::Thumbnail));
+    assert_eq!((picture.clone(), part), (file(7), FetchPart::Thumbnail));
     assert_eq!(&bytes[..], b"pixels");
-    assert_eq!(
-        fake.thumbnails(),
-        [crate::files::transfer::Remote::File(file)]
-    );
+    assert_eq!(fake.thumbnails(), [picture.remote()]);
     start(&mut transfers, fetch_order(8, FetchPart::Whole, 6), &hold);
     let event = next(&mut transfers).await;
     assert!(
@@ -136,9 +141,9 @@ async fn a_cancelled_fetch_says_nothing() {
     let fake = FakeTransport::held();
     let mut transfers = Transfers::new(Arc::new(fake));
     let order = fetch_order(7, FetchPart::Thumbnail, 0);
-    let (server, file) = (order.place.0, order.file);
+    let (server, picture) = (order.place.0, order.picture.clone());
     transfers.queue(Order::Fetch(order));
-    transfers.cancel_fetch(server, file, FetchPart::Thumbnail);
+    transfers.cancel_fetch(server, picture, FetchPart::Thumbnail);
     assert!(transfers.next_startable().is_none());
     let outcome = tokio::time::timeout(Duration::from_millis(100), transfers.next()).await;
     assert!(outcome.is_err(), "{outcome:?}");

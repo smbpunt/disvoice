@@ -42,9 +42,18 @@ pub fn config_with_admin(admin: &Client, extra: &str) -> Config {
     config(&admins)
 }
 
+/// Options of a server on a data folder, whose link previews reach a
+/// test network that knows no name: no test contacts a real site.
+pub fn options(config: Config, data_dir: &Path) -> ServerOptions {
+    ServerOptions {
+        outbound: fake_net::FakeWorld::new().outbound,
+        ..ServerOptions::new(config, data_dir.to_path_buf())
+    }
+}
+
 /// Starts a server on a data folder.
 pub async fn start_server(config: Config, data_dir: &Path) -> RunningServer {
-    start(ServerOptions::new(config, data_dir.to_path_buf()))
+    start(options(config, data_dir))
         .await
         .expect("server start")
 }
@@ -57,7 +66,7 @@ pub async fn start_server_with_clock(
 ) -> RunningServer {
     let options = ServerOptions {
         clock,
-        ..ServerOptions::new(config, data_dir.to_path_buf())
+        ..options(config, data_dir)
     };
     start(options).await.expect("server start")
 }
@@ -74,7 +83,7 @@ pub async fn start_protected_server(
     let options = ServerOptions {
         clock,
         initial_password: Some(ServerPassword::new(PASSWORD).expect("valid password")),
-        ..ServerOptions::new(config, data_dir.to_path_buf())
+        ..options(config, data_dir)
     };
     start(options).await.expect("server start")
 }

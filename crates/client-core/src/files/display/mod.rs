@@ -15,7 +15,7 @@ mod retention;
 mod still;
 
 pub use gif::{GifFrames, GifStream, frame_delay};
-pub use layout::{THUMBNAIL_BOX, fitted, thumbnail_box};
+pub use layout::{THUMBNAIL_BOX, card_thumbnail_box, fitted, thumbnail_box};
 pub(crate) use photo::photo_fits;
 pub use photo::{decode_photo, photo_side};
 pub use playback::{Offered, Playback};

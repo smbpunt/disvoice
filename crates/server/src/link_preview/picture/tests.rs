@@ -44,14 +44,6 @@ fn direct(bytes: &[u8]) -> Result<(Encoded, Encoded), PictureError> {
     }
 }
 
-/// The encoded pictures of an output.
-fn encoded(output: &Output) -> Vec<&Encoded> {
-    match output {
-        Output::Card(thumbnail) => vec![thumbnail],
-        Output::DirectLink { thumbnail, picture } => vec![thumbnail, picture],
-    }
-}
-
 /// Is `encoded` within `side` pixels a side and `bytes`, and are its
 /// announced sides those of its bytes?
 fn within(encoded: &Encoded, side: u64, bytes: u64) -> bool {

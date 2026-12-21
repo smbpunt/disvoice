@@ -22,6 +22,16 @@ Essais (rien n'a été vu à l'écran) :
 - **T145.8** — Un admin désactive les aperçus : ils disparaissent chez tous ; réactivés, ils reviennent sans rechargement.
 - **T145.9** — Un titre contenant `**gras** @tous :smile: <b>` s'affiche tel quel, sans gras, sans mention et sans notification.
 - **T145.10** — Dans un canal sans mise en forme, `||lien||` affiche l'aperçu.
+- **T146.1** — Poster un lien réel (page avec image, YouTube, image directe) dans un canal puis dans un message privé : la carte arrive chez deux clients ; la ligne « Aperçus de liens » du stockage grossit.
+- **T147.1** — Une page avec `og:image` montre sa miniature à droite de la carte, sans saut de lecture à son arrivée.
+- **T147.2** — Une page dont l'image échoue montre la carte sans miniature et sans message.
+- **T147.3** — Un lien direct vers un PNG s'affiche sous le message, à la taille d'une pièce jointe ; le lien reste dans le texte.
+- **T147.4** — Un clic sur cette image ouvre la visionneuse : domaine en titre, ni flèches, ni « Enregistrer sous… » ; Échap ferme.
+- **T147.5** — Un message avec images jointes et un lien direct : les flèches de la visionneuse ne passent que par les pièces jointes.
+- **T147.6** — Lien dans un spoiler : aucun `GET /previews` dans le journal du serveur avant le clic ; l'image arrive après.
+- **T147.7** — « Masquer les aperçus de liens » coché pendant que la visionneuse montre une image directe : elle se ferme ; décoché, l'image revient.
+- **T147.8** — Un même lien posté deux fois : les deux images s'affichent et s'ouvrent chacune.
+- **T147.9** — En thème clair et sombre, la miniature de la carte reste sobre.
 
 ## Choix à valider (V1.9)
 
@@ -35,3 +45,4 @@ Essais (rien n'a été vu à l'écran) :
 - **Pris en route** ([decisions.md](decisions.md#v19--choix-pris-en-route)) : X1 emoji composé d'un titre affiché en ses parties ; X2 blancs particuliers remplacés par une espace.
 - **T142 et T143** : X3 `Content-Length` court respecté ; X4 `identity` refusé ; X5 repli sur `<title>` ; X6 seule `og:image` ; X7 `<meta>` hors en-tête.
 - **T144** : X8 calcul des 64 Mio (PNG 16 bits refusé dès 5,6 millions de pixels) ; X9 plafonds en plus pour le JPEG et le WebP.
+- **T146 et T147** : X10 `404` sans jeton ; X11 débit pris à l'entrée en file ; X12 miniature à droite, 80 pt ; X13 image directe nommée par son domaine.

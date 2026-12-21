@@ -1,0 +1,186 @@
+//! Link previews in memory, as in SQLite: one per message, leaving with
+//! it, its pictures holding their contents.
+
+use disvoice_protocol::{
+    ChannelFormatting, ChatMessage, FeatureState, LinkPreview, MessageBody, MessageId,
+    PreviewAddress, PreviewPictureId, PreviewUrl, Timestamp,
+};
+
+use super::MemoryStore;
+use crate::files::BlobHash;
+use crate::link_preview::settings::{PreviewSettings, PreviewSettingsReader};
+use crate::link_preview::store::{
+    PictureOwner, PreviewLookup, PreviewSubjects, PreviewWriter, Subject,
+};
+use crate::link_preview::stored::{PreviewState, StoredPicture, StoredPreview};
+use crate::link_preview::{first_link_of, frame};
+use crate::storage::StoreError;
+
+/// The preview of a message: its link, its state, and what it shows while
+/// shown.
+#[derive(Debug, Clone)]
+pub(super) struct MemoryPreview {
+    url: PreviewUrl,
+    state: PreviewState,
+    preview: Option<StoredPreview>,
+}
+
+impl MemoryStore {
+    /// Enables or disables the link previews.
+    pub(crate) fn set_link_previews(&mut self, state: FeatureState) {
+        self.link_previews = state;
+    }
+
+    /// Removes the preview of message `id`, keeping its link (T148 writes
+    /// the real removal; here for the rules of the write and of the reuse).
+    pub(crate) fn mark_preview_removed(&mut self, id: MessageId) {
+        if let Some(found) = self.previews.get_mut(&id) {
+            found.state = PreviewState::Removed;
+            found.preview = None;
+        }
+    }
+
+    /// Bytes of the contents of the preview pictures, each content once.
+    pub(super) fn link_previews_bytes(&self) -> u64 {
+        let held: std::collections::BTreeSet<&BlobHash> = self
+            .previews
+            .values()
+            .filter_map(|found| found.preview.as_ref())
+            .flat_map(|preview| preview.content.pictures())
+            .map(|picture| &picture.hash)
+            .collect();
+        held.into_iter()
+            .filter_map(|hash| self.files.blobs.get(hash))
+            .sum()
+    }
+
+    /// Does a preview picture hold this content?
+    pub(super) fn is_preview_picture(&self, hash: &BlobHash) -> bool {
+        self.previews
+            .values()
+            .filter_map(|found| found.preview.as_ref())
+            .any(|preview| {
+                let pictures = preview.content.pictures();
+                pictures.iter().any(|picture| picture.hash == *hash)
+            })
+    }
+
+    /// The preview `message` goes with, as in SQLite: shown, previews
+    /// enabled, and the message still fits in a frame with it.
+    pub(super) fn shown_preview(&self, message: &ChatMessage) -> Option<LinkPreview> {
+        if self.link_previews == FeatureState::Disabled {
+            return None;
+        }
+        let found = self.previews.get(&message.id)?;
+        let preview = found.preview.as_ref()?.link_preview(&found.url)?;
+        let mut with = message.clone();
+        with.link_preview = Some(preview.clone());
+        frame::fits(&with).then_some(preview)
+    }
+
+    fn formatting_of(&self, channel: disvoice_protocol::ChannelId) -> ChannelFormatting {
+        let mut channels = self.layout.channels.iter();
+        channels
+            .find(|known| known.id == channel)
+            .map_or(ChannelFormatting::Enabled, |known| known.formatting)
+    }
+}
+
+impl PreviewSettingsReader for MemoryStore {
+    fn preview_settings(&self) -> Result<PreviewSettings, StoreError> {
+        Ok(PreviewSettings::fixed(self.link_previews))
+    }
+}
+
+impl PreviewSubjects for MemoryStore {
+    fn preview_subject(&self, id: MessageId) -> Result<Option<Subject>, StoreError> {
+        let Some(message) = self.messages.iter().find(|message| message.id == id) else {
+            return Ok(None);
+        };
+        let body = message.body.as_ref().map_or("", MessageBody::as_str);
+        Ok(Some(Subject {
+            channel: message.channel_id,
+            link: first_link_of(body, self.formatting_of(message.channel_id)),
+            preview: self.previews.get(&id).map(|found| found.state),
+        }))
+    }
+}
+
+impl PreviewLookup for MemoryStore {
+    fn reusable_preview(
+        &self,
+        address: &PreviewAddress,
+        since: Timestamp,
+    ) -> Result<Option<StoredPreview>, StoreError> {
+        let mut newest = self.previews.values().rev().filter_map(|found| {
+            let preview = found.preview.as_ref()?;
+            (preview.address == *address && preview.loaded_at >= since).then_some(preview)
+        });
+        Ok(newest.next().cloned())
+    }
+
+    fn preview_picture(&self, id: &PreviewPictureId) -> Result<Option<PictureOwner>, StoreError> {
+        for (message, found) in &self.previews {
+            let Some(preview) = &found.preview else {
+                continue;
+            };
+            let pictures = preview.content.pictures();
+            let Some(picture) = pictures.iter().find(|picture| picture.id == *id) else {
+                continue;
+            };
+            let Some(stored) = self.messages.iter().find(|stored| stored.id == *message) else {
+                continue;
+            };
+            return Ok(Some(PictureOwner {
+                message: *message,
+                channel: stored.channel_id,
+                hash: picture.hash.clone(),
+            }));
+        }
+        Ok(None)
+    }
+
+    fn holds_preview_pictures(&self, id: MessageId) -> Result<bool, StoreError> {
+        let found = self
+            .previews
+            .get(&id)
+            .and_then(|found| found.preview.as_ref());
+        Ok(found.is_some_and(|preview| !preview.content.pictures().is_empty()))
+    }
+}
+
+impl PreviewWriter for MemoryStore {
+    fn knows_blob(&self, hash: &BlobHash) -> Result<bool, StoreError> {
+        Ok(self.files.blobs.contains_key(hash))
+    }
+
+    fn record_contents(&mut self, pictures: &[StoredPicture]) -> Result<(), StoreError> {
+        for picture in pictures {
+            let blobs = &mut self.files.blobs;
+            blobs.entry(picture.hash.clone()).or_insert(picture.size);
+        }
+        Ok(())
+    }
+
+    fn insert_preview(
+        &mut self,
+        id: MessageId,
+        url: &PreviewUrl,
+        preview: &StoredPreview,
+    ) -> Result<(), StoreError> {
+        if self.previews.contains_key(&id) || !self.messages.iter().any(|m| m.id == id) {
+            return Err(StoreError::Corrupt("preview of an unknown message".into()));
+        }
+        for picture in preview.content.pictures() {
+            let blobs = &mut self.files.blobs;
+            blobs.entry(picture.hash.clone()).or_insert(picture.size);
+        }
+        let stored = MemoryPreview {
+            url: url.clone(),
+            state: PreviewState::Shown,
+            preview: Some(preview.clone()),
+        };
+        self.previews.insert(id, stored);
+        Ok(())
+    }
+}

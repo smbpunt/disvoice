@@ -374,7 +374,7 @@ pub(crate) enum Command {
     /// Stop fetching a picture no longer wanted.
     CancelFetch {
         server: ServerId,
-        file: disvoice_protocol::FileId,
+        picture: crate::files::picture_id::PictureId,
         part: super::model::transfers::pictures::FetchPart,
     },
     /// Fetch a picture of a GIF of the library into memory (F250).

@@ -98,9 +98,10 @@ impl FileTransport for HttpTransport {
         remote: Remote,
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
+        let exact = remote.exact_size();
         get(access, remote.path(), self.stall, move |received| {
-            if received == size {
-                Ok(size)
+            if received == size || (!exact && received <= size) {
+                Ok(received)
             } else {
                 Err(size)
             }

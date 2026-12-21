@@ -88,7 +88,7 @@ impl MemoryStore {
     }
 
     fn display(&self, stored: &StoredMessage) -> Result<ChatMessage, StoreError> {
-        Ok(ChatMessage {
+        let mut message = ChatMessage {
             id: stored.id,
             channel_id: stored.channel_id,
             author_id: stored.author_id,
@@ -111,7 +111,9 @@ impl MemoryStore {
                 PinState::Unpinned
             },
             link_preview: None,
-        })
+        };
+        message.link_preview = self.shown_preview(&message);
+        Ok(message)
     }
 }
 

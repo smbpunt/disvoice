@@ -32,7 +32,7 @@ pub use body::{Chunks, Response};
 pub use connect::{Connect, ConnectFuture, Socket, TcpConnector};
 pub use deadline::{Deadline, LOAD_TIME};
 pub use error::OutboundError;
-pub use follow::{MAX_REDIRECTS, Opened};
+pub use follow::{MAX_REDIRECTS, Opened, Step};
 pub use resolve::{ResolveFuture, ResolveName, SystemResolver};
 pub use target::TargetRefusal;
 

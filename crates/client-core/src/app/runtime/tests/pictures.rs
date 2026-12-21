@@ -31,17 +31,18 @@ fn image_viewer(view: &AppView) -> Option<ImageViewerView> {
 async fn save_over(alice: &mut Client, shown: &ImageViewerView, folder: &std::path::Path) {
     let path = folder.join("vacances.jpg");
     std::fs::write(&path, b"former").expect("former file");
+    let file = shown.file.as_ref().expect("an attached image");
     let save = PictureIntent::SaveAs {
         server: shown.server,
-        channel: shown.channel,
-        file: shown.file,
+        channel: file.channel,
+        file: file.file,
         path,
     };
     alice.send(Intent::Files(FilesIntent::Pictures(save)));
     alice
         .wait("saved", |view| {
             image_viewer(view)
-                .and_then(|shown| shown.saving.clone())
+                .and_then(|shown| shown.file.and_then(|file| file.saving))
                 .is_some_and(|saving| saving.detail == "Téléchargé : vacances.jpg")
         })
         .await;
@@ -68,7 +69,7 @@ async fn a_prepared_image_arrives_without_its_metadata() {
         .await;
     let picture = pictures(&view)[0].clone();
     // Its thumbnail, near the visible zone (F240).
-    let near = PictureIntent::Near(vec![picture.file]);
+    let near = PictureIntent::Near(vec![picture.picture.clone()]);
     alice.send(Intent::Files(FilesIntent::Pictures(near)));
     alice
         .wait("thumbnail fetched", |view| {

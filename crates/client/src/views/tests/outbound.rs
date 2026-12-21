@@ -64,6 +64,15 @@ fn code(text: &str) -> String {
         .join("\n")
 }
 
+/// Code of the source file `file`, from `src/`.
+fn of(file: &str) -> String {
+    sources()
+        .into_iter()
+        .find(|(name, _)| name == file)
+        .map(|(_, code)| code)
+        .expect("source")
+}
+
 /// This test file names what it refuses.
 fn checked(name: &str) -> bool {
     name != "views/tests/outbound.rs"
@@ -76,14 +85,6 @@ fn only_the_warning_and_the_text_open_a_link() {
         let allowed = OPENERS.iter().any(|(file, _)| file == name);
         assert!(!opens || allowed, "{name} hands an address to the browser");
     }
-    let sources = sources();
-    let of = |file: &str| {
-        sources
-            .iter()
-            .find(|(name, _)| name == file)
-            .map(|(_, code)| code.clone())
-            .expect("source")
-    };
     // The warning opens the address of its view, nothing else.
     let warning = of("views/link_warning.rs");
     assert_eq!(warning.matches("open_url(").count(), 1);
@@ -111,4 +112,23 @@ fn no_image_comes_from_an_address() {
             );
         }
     }
+}
+
+/// The pictures of a link preview reach GPUI the way attached images do
+/// (F386, F427): by a key of the picture cache, filled with the bytes the
+/// model fetched from the server by their identifiers; the image of a
+/// direct link is drawn by the code of the attached images.
+#[test]
+fn preview_pictures_come_through_the_picture_cache() {
+    let preview = of("views/link_preview.rs");
+    assert!(!preview.contains("img("), "no image of its own");
+    assert_eq!(preview.matches("cached(").count(), 1);
+    assert!(preview.contains("key(Part::Thumbnail, shown.server, &shown.picture)"));
+    assert!(preview.contains("row(std::slice::from_ref(&image.image), ctx)"));
+    let attachments = of("views/attachments.rs");
+    assert_eq!(
+        attachments.matches("img(").count(),
+        1,
+        "one image source for every picture of the thread"
+    );
 }

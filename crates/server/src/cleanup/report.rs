@@ -28,6 +28,9 @@ pub(crate) struct StorageUsage {
     /// Bytes of the picture of the server, enabled or not; 0 without one
     /// (F365).
     pub(crate) server_photo_bytes: u64,
+    /// Bytes of the contents held by pictures of link previews, each
+    /// content once (F389).
+    pub(crate) link_previews_bytes: u64,
     /// Weight of the direct messages, all conversations together (F369).
     pub(crate) direct: DirectStorage,
     /// The `MAX_STORAGE_CHANNELS` heaviest channels, heaviest first.
@@ -64,8 +67,7 @@ pub(crate) async fn send(
         gif_library_bytes: usage.gif_library_bytes,
         avatars_bytes: usage.avatars_bytes,
         server_photo_bytes: usage.server_photo_bytes,
-        // No preview picture is stored yet (T146).
-        link_previews_bytes: 0,
+        link_previews_bytes: usage.link_previews_bytes,
         direct_messages: usage.direct,
         disk_free_bytes,
         disk_total_bytes,

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use disvoice_protocol::{ChannelId, FileId, MessageId};
 
+use crate::files::picture_id::PictureId;
 use crate::servers::ServerId;
 
 pub use crate::app::model::transfers::outbox::SendId;
@@ -73,9 +74,10 @@ impl super::Intent {
 /// User action on the pictures of the displayed thread.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum PictureIntent {
-    /// These images are near the visible zone of the thread: their
-    /// thumbnails are fetched if they are not yet (F240).
-    Near(Vec<FileId>),
+    /// These pictures (attached images, thumbnails of link previews) are
+    /// near the visible zone of the thread: their thumbnails are fetched
+    /// if they are not yet (F240, F386).
+    Near(Vec<PictureId>),
     /// The thread of `channel` drew the rows of these messages: the
     /// pictures of their authors are fetched first (F300).
     Rows {
@@ -96,6 +98,10 @@ pub enum PictureIntent {
         /// The picture clicked.
         file: FileId,
     },
+    /// Click on the image of a direct link under this message (F386): the
+    /// viewer opens on its display version, without the actions of an
+    /// attached file.
+    OpenPreview(MessageId),
     /// Arrow of the viewer, or ← →: the other images of the message.
     Step(ViewerStep),
     /// Esc, the close button or a click beside the picture.

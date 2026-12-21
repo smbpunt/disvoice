@@ -190,6 +190,19 @@ impl SqliteStore {
         bytes(sum)
     }
 
+    /// Bytes of the contents of the preview pictures, each content once
+    /// (F389).
+    fn link_previews_bytes(&self) -> Result<u64, StoreError> {
+        let sum: i64 = self.connection.query_row(
+            "SELECT COALESCE(SUM(size), 0) FROM blobs
+             WHERE hash IN (SELECT thumbnail_hash FROM link_previews
+                            UNION SELECT picture_hash FROM link_previews)",
+            [],
+            |row| row.get(0),
+        )?;
+        bytes(sum)
+    }
+
     /// Conversations, their messages, their files and the size of these
     /// files, all conversations together (F369).
     fn direct_storage(&self) -> Result<DirectStorage, StoreError> {
@@ -291,6 +304,7 @@ impl StorageReader for SqliteStore {
             gif_library_bytes: self.library_bytes()?,
             avatars_bytes: self.avatars_bytes()?,
             server_photo_bytes: self.server_photo()?.map_or(0, |photo| photo.size.get()),
+            link_previews_bytes: self.link_previews_bytes()?,
             direct: self.direct_storage()?,
             channels: self.heaviest_channels()?,
             largest: self.largest_files()?,

@@ -3,16 +3,19 @@
 //! system's save dialog) and a close button in a bar under the strip that
 //! stands for the title bar (where a press moves the window and the
 //! system's buttons sit: `viewer_insets`); arrows to the other images of
-//! the message; Esc or a click beside it closes. No zoom. The whole image
+//! the message; Esc or a click beside it closes. No zoom. The image of a
+//! direct link (F386) shows alone, its domain for a name, without "Save
+//! as…" nor any other action of an attached file. The whole image
 //! comes through the picture cache, released on close. Its rectangle is
 //! computed in points from the window's size (`picture_frame`), not left
 //! to the layout engine (B3).
 
 use std::path::PathBuf;
 
+use disvoice_client_core::ServerId;
 use disvoice_client_core::app::{
     DesktopSystem, DownloadStage, DownloadView, FilesIntent, ImageViewerView, Intent, PictureFrame,
-    PictureIntent, ViewerInsets, ViewerStep, WholeView, viewer_insets,
+    PictureIntent, ViewerFileView, ViewerInsets, ViewerStep, WholeView, viewer_insets,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -99,7 +102,8 @@ pub(crate) fn render(viewer: &ImageViewerView, ctx: &Ctx, window: &Window, cx: &
         .into_any_element()
 }
 
-/// Name, position, "Save as…" and its progress, close button.
+/// Name, position, "Save as…" and its progress (an attached image only),
+/// close button.
 fn bar(viewer: &ImageViewerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
@@ -126,20 +130,21 @@ fn bar(viewer: &ImageViewerView, ctx: &Ctx) -> Div {
         .child(div().flex_1())
         .children(
             viewer
-                .saving
+                .file
                 .as_ref()
+                .and_then(|file| file.saving.as_ref())
                 .map(|saving| saving_line(saving, ctx)),
         )
-        .child(
+        .children(viewer.file.as_ref().map(|file| {
             chip(
                 "image-viewer-save",
-                viewer.save_as.clone(),
+                file.save_as.clone(),
                 false,
-                Some(save_as(viewer, ctx.intents.clone())),
+                Some(save_as(viewer.server, file, ctx.intents.clone())),
                 t,
             )
-            .flex_none(),
-        )
+            .flex_none()
+        }))
         .child(square_button(
             "image-viewer-close",
             icons::WINDOW_CLOSE,
@@ -168,12 +173,13 @@ fn saving_line(saving: &DownloadView, ctx: &Ctx) -> Div {
 /// "Save as…": the system's save dialog, in the download folder, the
 /// received name made safe by the model suggested.
 fn save_as(
-    viewer: &ImageViewerView,
+    server: ServerId,
+    file: &ViewerFileView,
     intents: Intents,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-    let name = viewer.save_name.clone();
-    let folder = viewer.save_folder.clone();
-    let (server, channel, file) = (viewer.server, viewer.channel, viewer.file);
+    let name = file.save_name.clone();
+    let folder = file.save_folder.clone();
+    let (channel, file) = (file.channel, file.file);
     move |_, _, cx| {
         cx.stop_propagation();
         let folder = folder.clone().unwrap_or_else(|| PathBuf::from("/"));

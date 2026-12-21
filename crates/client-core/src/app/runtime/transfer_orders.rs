@@ -45,7 +45,11 @@ impl Order {
         match self {
             Self::Upload(_) => None,
             Self::Download(order) => Some(TransferKey::Download(order.server, order.file)),
-            Self::Fetch(order) => Some(TransferKey::Fetch(order.place.0, order.file, order.part)),
+            Self::Fetch(order) => Some(TransferKey::Fetch(
+                order.place.0,
+                order.picture.clone(),
+                order.part,
+            )),
             Self::Gif(order) => Some(gif_key(order.server, &order.gif, order.part)),
             Self::Photo(server, avatar) => Some(photo_key(*server, avatar)),
         }

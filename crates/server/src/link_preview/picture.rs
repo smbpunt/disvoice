@@ -29,10 +29,7 @@ mod worker;
 
 use disvoice_protocol::PreviewPixels;
 
-// Called by the pipeline of a preview (T146).
-#[allow(unused_imports)]
 pub(crate) use signature::is_picture;
-#[allow(unused_imports)]
 pub(crate) use worker::{Download, Pictures};
 
 use decode::{MAX_DECODED_BYTES, MAX_PIXELS, MAX_SIDE};

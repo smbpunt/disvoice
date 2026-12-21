@@ -559,7 +559,8 @@ Sous un message, la carte ou l'image de son premier lien, obtenue par le serveur
 - **Aucun message d'échec** (F424) : un chargement en cours, un échec et sa cause ne se voient dans aucun message du serveur. Un aperçu arrive entier, ou rien n'arrive, à personne, auteur compris.
 - **Fonctionnalité** : `features.link_previews` (`ServerFeatures`) dit si les aperçus sont activés ; un changement diffuse `server_features_changed`.
 - **Téléchargement** : `GET /previews/<PreviewPictureId>`, avec le jeton de session ; le droit de lire le message est relu à chaque requête, `404` sinon (F428).
-- **État actuel (T141)** : le protocole 10 est parlé, mais le serveur ne charge encore aucun aperçu. `link_preview` vaut toujours `null`, aucun message de ce tableau n'est envoyé, `features.link_previews` vaut `disabled`, `link_previews_bytes` vaut 0, `GET /previews/…` répond `404`, et les trois requêtes répondent `invalid_state` quels que soient le rôle et le message. Le traitement vient avec T146 (aperçus dans le chat) et T148 (retrait, réglages).
+- **Téléchargement sans jeton** : `GET /previews/…` sans jeton valide répond `404`, pas `401` : la réponse ne dit jamais si une image d'aperçu existe (F428).
+- **État actuel (T146)** : le serveur charge les aperçus, les écrit, les envoie par `link_preview_added` et les sert par `GET /previews/…` ; `features.link_previews` vaut `enabled` (les réglages viennent avec T148). Les trois requêtes répondent encore `invalid_state` quels que soient le rôle et le message, et `link_preview_removed`, `link_preview_moderated` et `link_preview_settings` ne sont pas envoyés (T148).
 
 ## Catégories et canaux (F10, F11, F13)
 
@@ -803,7 +804,7 @@ Sur le port TCP du serveur, après la poignée de main TLS, le serveur lit chaqu
 | `GET /gifs/<GifId>` | | `200`, les octets du GIF |
 | `GET /gifs/<GifId>/thumbnail` | | `200`, les octets de sa miniature |
 | `GET /avatars/<AvatarId>` | | `200`, les octets de la photo de profil (F303, voir « Photo de profil ») ou de la photo du serveur (F365, voir « Photo du serveur ») |
-| `GET /previews/<PreviewPictureId>` | | `200`, les octets d'une image d'aperçu (F388, voir « Aperçus de liens ») ; servie à partir de T146 (`404` avant) |
+| `GET /previews/<PreviewPictureId>` | | `200`, les octets d'une image d'aperçu (F388, voir « Aperçus de liens ») ; sans jeton valide : `404` |
 
 Règles :
 
@@ -920,7 +921,7 @@ Règles :
 - **Rétention des messages privés** (F368) : la passe de rétention des canaux traite aussi les conversations, comme un nettoyage `direct_messages_older_than` de `keep` jours, avec `keep` pour toutes : les messages plus vieux partent avec leurs fichiers, épinglés épargnés, que les messages privés soient activés ou non. Diffusion comme pour un canal (`message_deleted` ou `history_reset`, aux participants qui pouvaient lire un des messages retirés : pas à celui arrivé après), `view_refreshed` exclu : le client recharge la conversation. Pendant la désactivation du genre de la conversation (messages privés, ou groupes), la passe retire sans rien diffuser, comme le reste.
 - **Purge des messages privés** (F370) : `plan_cleanup` et `apply_cleanup` avec `direct_messages_older_than` comptent et retirent ce qu'une rétention de `days` jours retirerait, par la même fonction ; `cleanup_plan` et `cleanup_applied` ne portent que `count` (`CleanupCount` : messages, fichiers, octets). Pas de sauvegarde de la base avant. Les cibles `files_older_than` et `file` ne touchent à aucune conversation ; `channel_messages`, `channel_files` et `retention` sur une conversation : `not_found`.
 - **Stockage des messages privés** (F369) : `direct_messages` compte les conversations qui existent, leurs messages, leurs fichiers et leur poids ; `files_bytes` les compte aussi. `channels` et `largest` ne portent aucune conversation ni aucun de leurs fichiers (F330) ; `server_photo_bytes` est le poids de la photo du serveur.
-- **Aperçus de liens** (F389) : `link_previews_bytes` est le poids des images d'aperçu sur le disque ; elles comptent dans le quota total, dans aucun quota de membre. Tant que les aperçus ne sont pas servis (T146), il vaut 0.
+- **Aperçus de liens** (F389) : `link_previews_bytes` est le poids des images d'aperçu sur le disque ; elles comptent dans le quota total, dans aucun quota de membre. Un contenu tenu par plusieurs aperçus compte une fois.
 
 Précisions :
 
@@ -1156,6 +1157,7 @@ Historique des versions :
 - **V1.8, T134** : la section « V1.8 — prévu (protocole 9) » est fondue dans le corps du document (sections « Messages privés » et « Photo du serveur », types, droits, erreurs, configuration, stockage) ; ses limites connues sont dans « Limites connues (V1.8) ».
 - **V1.8, T135** (passe de fixes, version toujours 9) : un groupe sans message n'existe que pour son créateur et apparaît aux autres à son premier message (« Groupe sans message ») ; le créateur qui le quitte le supprime ; `nobody` ferme aussi l'écriture des messages privés à deux déjà ouverts, sauf pour un admin, avec l'état `refused` de `ConversationState`, envoyé à chaud par `conversation_updated` (`state_changed`) ; `direct` d'une fiche ne tient plus compte d'un échange passé. Pas de migration.
 - **V1.9, T141** : version 10 ; tous les types et messages des aperçus de liens sont dans `crates/protocol` (`LinkPreview` et ses types bornés, `ChatMessage.link_preview`, `link_preview_added`, `link_preview_removed`, `link_preview_moderated`, `link_preview_settings`, `remove_link_preview`, `get_link_preview_settings`, `set_link_preview_settings`, `ServerFeatures.link_previews`, `StorageReport.link_previews_bytes`), et `text::first_link` dans `crates/text`. Le serveur n'envoie aucun aperçu (`link_preview` à `null`, `link_previews` à `disabled`, `link_previews_bytes` à 0) et répond `invalid_state` aux trois requêtes ; `client-core`, le bot, le MCP et la ligne de commande ignorent les messages de la version 10.
+- **V1.9, T146** : le serveur sert les aperçus dans le chat : chargement après l'envoi du message, `link_preview_added` aux seuls lecteurs, `link_preview` rempli partout où le message est rendu (jamais dans `Reply`), réutilisation 24 h, `GET /previews/<PreviewPictureId>` (droit de lire relu à chaque requête, `404` sinon, sans jeton compris), `link_previews_bytes` de `storage`, `features.link_previews` à `enabled`. Un aperçu qui ferait dépasser au message la taille d'une trame moins 1 Kio n'est pas écrit, ni joint. Migration `0021` (`link_previews`). Les trois requêtes répondent toujours `invalid_state` (T148).
 
 Limites connues de la V1 :
 

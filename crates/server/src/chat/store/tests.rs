@@ -23,6 +23,7 @@ use crate::chat::{
 use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter, UsageReader};
 use crate::gifs::GifIntake;
 use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::link_preview::store::PreviewLookup;
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -47,6 +48,7 @@ trait Store:
     + SettingsStore
     + GifIntake
     + BlobIndex
+    + PreviewLookup
 {
 }
 impl<S> Store for S where
@@ -69,6 +71,7 @@ impl<S> Store for S where
         + SettingsStore
         + GifIntake
         + BlobIndex
+        + PreviewLookup
 {
 }
 

@@ -41,8 +41,7 @@ fn features_changed(direct_messages: FeatureState, groups: FeatureState) -> Serv
         direct_messages,
         groups,
         server_photo: FeatureState::Enabled,
-        // Not served yet (T146).
-        link_previews: FeatureState::Disabled,
+        link_previews: FeatureState::Enabled,
     };
     ServerMessage::Direct(DirectEvent::ServerFeaturesChanged { features })
 }

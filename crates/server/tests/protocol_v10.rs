@@ -1,7 +1,7 @@
 //! Protocol 10 (T141), against a real server: a version 9 client is
-//! refused; link previews are spoken but not served yet: no preview on a
-//! message, the feature announced disabled, nothing stored, and the three
-//! requests answer `invalid_state` to a member as to an admin.
+//! refused; the feature is announced enabled (T146), nothing is stored
+//! before a preview, and the three requests answer `invalid_state` to a
+//! member as to an admin until T148.
 
 mod common;
 mod files_common;
@@ -53,12 +53,12 @@ fn requests(message_id: MessageId) -> [ClientMessage; 3] {
     .map(ClientMessage::LinkPreview)
 }
 
-/// A message with a link has no preview; the feature is disabled in
-/// `welcome`; every request answers `invalid_state` and sends nothing, to
-/// the author, another member and an admin, for a message that exists as
-/// for one that does not (F424: no answer tells anything).
+/// The feature is enabled in `welcome`; a message goes out without its
+/// preview (F391); every request answers `invalid_state` and sends nothing,
+/// to the author, another member and an admin, for a message that exists
+/// as for one that does not (F424: no answer tells anything).
 #[tokio::test]
-async fn previews_are_not_served_yet() {
+async fn preview_requests_are_not_served_yet() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
@@ -67,10 +67,7 @@ async fn previews_are_not_served_yet() {
     let mut alice = Session::open(address, &Client::new(), "alice").await;
     let mut bob = Session::open(address, &Client::new(), "bob").await;
     for session in [&root, &alice, &bob] {
-        assert_eq!(
-            session.server.features.link_previews,
-            FeatureState::Disabled
-        );
+        assert_eq!(session.server.features.link_previews, FeatureState::Enabled);
     }
     let general = alice.channel("général");
     let sent = alice
@@ -84,6 +81,8 @@ async fn previews_are_not_served_yet() {
             for request in requests(message_id) {
                 let (answer, before) = session.ask(request).await;
                 assert_eq!(answer, Err(ErrorCode::InvalidState));
+                // The link of the message is unknown to the test network:
+                // no preview either (F424).
                 let previews = before
                     .iter()
                     .filter(|message| matches!(message, ServerMessage::LinkPreview(_)));
@@ -94,7 +93,7 @@ async fn previews_are_not_served_yet() {
     server.shutdown().await;
 }
 
-/// `storage` counts no preview picture.
+/// Without any preview, `storage` counts no preview picture.
 #[tokio::test]
 async fn storage_counts_no_preview() {
     let data = tempfile::tempdir().unwrap();

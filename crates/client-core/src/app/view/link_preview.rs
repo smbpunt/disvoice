@@ -8,12 +8,24 @@
 //! address of the message's preview, behind the warning of F387. The host
 //! shown is the one the server read in the link (F418), apart from the name
 //! the page gives itself.
+//!
+//! Its pictures are those the model fetched, by their identifiers only, from
+//! the server of the message (F388, F427): the thumbnail of a card, in the
+//! box its announced sides reserve; the image of a direct link, drawn as an
+//! attached image (F240, F386). A hidden preview has none fetched.
+
+use std::sync::Arc;
 
 use disvoice_protocol::{ChatMessage, LinkPreview, PreviewContent, PreviewPicture};
 
-use super::super::intent::{Intent, LinkPreviewIntent};
+use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, PictureIntent};
 use super::super::model::{AppModel, Place};
-use crate::i18n::{Lang, LinkPreviewLabel};
+use super::attachments::{Motion, PictureView, thumbnail_view};
+use crate::files::display::{card_thumbnail_box, thumbnail_box};
+use crate::files::picture_id::PictureId;
+use crate::files::thumbnails::Loaded;
+use crate::i18n::LinkPreviewLabel;
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// What shows under a message for its first link.
@@ -38,20 +50,35 @@ pub struct PreviewCardView {
     pub author: Option<String>,
     /// Real domain of the link, from the server (F418).
     pub host: String,
-    /// Thumbnail served by the server, to fetch by its identifier only
-    /// (T147); none fetched yet.
-    pub thumbnail: Option<PreviewPicture>,
+    /// Its thumbnail, beside the text; none when the page has none or when
+    /// it could not be fetched or decoded.
+    pub thumbnail: Option<CardThumbnailView>,
     /// Click on the card or its title: the warning (F387).
     pub open: Intent,
 }
 
-/// Image of a direct link (F386), to fetch by its identifiers only (T147).
+/// Thumbnail of a card, served by the server of the message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardThumbnailView {
+    /// Server of the message: identifiers are its own.
+    pub server: ServerId,
+    /// The picture; with the server, its key in the picture cache.
+    pub picture: PictureId,
+    /// Box reserved in the card, in points, from the announced sides, so
+    /// that its arrival does not move the reading.
+    pub width: u32,
+    /// See `width`.
+    pub height: u32,
+    /// Its encoded bytes, once arrived: the box stays empty until then.
+    pub bytes: Option<Arc<[u8]>>,
+}
+
+/// Image of a direct link (F386), drawn as an attached image in the box of
+/// the thread's images; a click opens the viewer on its display version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreviewImageView {
-    /// Thumbnail drawn in the thread.
-    pub thumbnail: PreviewPicture,
-    /// Display version, for the viewer.
-    pub picture: PreviewPicture,
+    /// The image, as an attached one: its name is the domain of the link.
+    pub image: PictureView,
 }
 
 /// Preview of a message of the displayed chat, if it shows.
@@ -62,11 +89,22 @@ pub(super) fn preview(
     place: Place,
 ) -> Option<LinkPreviewView> {
     let preview = model.shown_preview(state, message, place)?;
-    Some(view(preview, message, model.lang()))
+    Some(view(model, preview, message, place.0))
 }
 
-fn view(preview: &LinkPreview, message: &ChatMessage, lang: Lang) -> LinkPreviewView {
+fn view(
+    model: &AppModel,
+    preview: &LinkPreview,
+    message: &ChatMessage,
+    server: ServerId,
+) -> LinkPreviewView {
+    let lang = model.lang();
     let host = preview.host().as_str().to_owned();
+    let card_thumbnail = |thumbnail: &Option<PreviewPicture>| {
+        thumbnail
+            .as_ref()
+            .and_then(|thumbnail| card_thumbnail(model, server, thumbnail))
+    };
     let open = Intent::LinkPreview(LinkPreviewIntent::Ask(message.id));
     match preview.content() {
         PreviewContent::Page {
@@ -80,7 +118,7 @@ fn view(preview: &LinkPreview, message: &ChatMessage, lang: Lang) -> LinkPreview
             description: description.as_ref().map(|line| line.as_str().to_owned()),
             author: None,
             host,
-            thumbnail: thumbnail.clone(),
+            thumbnail: card_thumbnail(thumbnail),
             open,
         }),
         PreviewContent::Video {
@@ -93,12 +131,58 @@ fn view(preview: &LinkPreview, message: &ChatMessage, lang: Lang) -> LinkPreview
             description: None,
             author: author.as_ref().map(|name| name.as_str().to_owned()),
             host,
-            thumbnail: thumbnail.clone(),
+            thumbnail: card_thumbnail(thumbnail),
             open,
         }),
-        PreviewContent::Image { thumbnail, picture } => LinkPreviewView::Image(PreviewImageView {
-            thumbnail: thumbnail.clone(),
-            picture: picture.clone(),
-        }),
+        PreviewContent::Image { thumbnail, picture } => {
+            let image = direct_image(model, (server, message), host, (thumbnail, picture));
+            LinkPreviewView::Image(PreviewImageView { image })
+        }
     }
+}
+
+/// The image of a direct link, as an attached image: its thumbnail in the
+/// box its display version's sides reserve (F240), its domain for a name.
+fn direct_image(
+    model: &AppModel,
+    (server, message): (ServerId, &ChatMessage),
+    host: String,
+    (thumbnail, picture): (&PreviewPicture, &PreviewPicture),
+) -> PictureView {
+    let thumbnail = PictureId::Preview(thumbnail.id.clone());
+    let (width, height) = thumbnail_box(picture.width.get(), picture.height.get());
+    let open = PictureIntent::OpenPreview(message.id);
+    PictureView {
+        server,
+        thumbnail: thumbnail_view(model, &thumbnail, model.lang()),
+        picture: thumbnail,
+        name: host,
+        width,
+        height,
+        motion: Motion::Still,
+        animation: None,
+        open: Intent::Files(FilesIntent::Pictures(open)),
+    }
+}
+
+/// The thumbnail of a card, unless it could not be fetched or decoded.
+fn card_thumbnail(
+    model: &AppModel,
+    server: ServerId,
+    thumbnail: &PreviewPicture,
+) -> Option<CardThumbnailView> {
+    let picture = PictureId::Preview(thumbnail.id.clone());
+    let bytes = match model.files.pictures.thumbnails.get(&picture) {
+        Loaded::Waiting => None,
+        Loaded::Ready(bytes) => Some(Arc::clone(bytes)),
+        Loaded::Missing => return None,
+    };
+    let (width, height) = card_thumbnail_box(thumbnail.width.get(), thumbnail.height.get());
+    Some(CardThumbnailView {
+        server,
+        picture,
+        width,
+        height,
+        bytes,
+    })
 }

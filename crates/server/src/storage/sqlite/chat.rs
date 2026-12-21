@@ -2,20 +2,21 @@
 
 mod content;
 mod mentions;
+mod read_state;
 
 pub(in crate::storage) use mentions::insert_spans;
 
 use disvoice_protocol::{
-    AvatarId, ChannelId, ChatMessage, MessageBody, MessageId, Nickname, PinState, Reply, Timestamp,
-    UnreadCount, UserId,
+    AvatarId, ChannelId, ChatMessage, FeatureState, MessageBody, MessageId, Nickname, PinState,
+    Reply, Timestamp,
 };
 use rusqlite::{OptionalExtension, Row, params};
 
-use super::{SqliteStore, decode, id_from_sql, id_to_sql, search};
+use super::{SqliteStore, decode, id_from_sql, id_to_sql, link_previews, search};
 use crate::chat::{
-    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
-    Resolution,
+    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, Resolution,
 };
+use crate::link_preview::frame;
 use crate::rights::{HistoryFloor, Viewer};
 use crate::storage::StoreError;
 
@@ -26,7 +27,8 @@ use crate::storage::StoreError;
 /// text for a message of files only), the name of the first file of the
 /// quoted message, and the mention spans of the message and of the quoted
 /// message (JSON lists, with the current nickname of each identity, F281),
-/// and the current picture of the author (F300).
+/// the current picture of the author (F300), and its shown link preview as
+/// one JSON object (written as `PREVIEW_JSON` of `link_previews.rs`).
 /// A quoted message from another
 /// channel (inconsistent database) is read as absent: it would not be judged
 /// with the policy of its own channel.
@@ -47,7 +49,17 @@ pub(super) const MESSAGE_COLUMNS: &str = "SELECT m.id, m.channel_id, m.author_id
      (SELECT json_group_array(json_object('start', s.start, 'length', s.length,
          'user_id', s.user_id, 'nickname', su.nickname) ORDER BY s.rank)
          FROM mention_spans s JOIN users su ON su.id = s.user_id WHERE s.message_id = q.id),
-     u.avatar_id
+     u.avatar_id,
+     (SELECT json_object('url', lp.url, 'address', lp.address,
+         'host', lp.host, 'kind', lp.kind, 'site_name', lp.site_name, 'title', lp.title,
+         'description', lp.description, 'author', lp.author, 'loaded_at', lp.loaded_at,
+         'thumbnail_id', lp.thumbnail_id, 'thumbnail_hash', lp.thumbnail_hash,
+         'thumbnail_size', (SELECT b.size FROM blobs b WHERE b.hash = lp.thumbnail_hash),
+         'thumbnail_width', lp.thumbnail_width, 'thumbnail_height', lp.thumbnail_height,
+         'picture_id', lp.picture_id, 'picture_hash', lp.picture_hash,
+         'picture_size', (SELECT b.size FROM blobs b WHERE b.hash = lp.picture_hash),
+         'picture_width', lp.picture_width, 'picture_height', lp.picture_height)
+         FROM link_previews lp WHERE lp.message_id = m.id AND lp.state = 'shown')
      FROM messages m JOIN users u ON u.id = m.author_id
      LEFT JOIN messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id
      LEFT JOIN users qu ON qu.id = q.author_id";
@@ -69,6 +81,7 @@ pub(super) struct MessageRow {
     attachments: String,
     spans: String,
     avatar: Option<String>,
+    preview: Option<String>,
 }
 
 /// Quoted message read from the database: author, current nickname, text,
@@ -107,6 +120,7 @@ pub(super) fn read_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
         attachments: row.get(14)?,
         spans: row.get(16)?,
         avatar: row.get(18)?,
+        preview: row.get(19)?,
     })
 }
 
@@ -134,8 +148,18 @@ fn reply_from_sql(
     }))
 }
 
-pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreError> {
-    Ok(ChatMessage {
+/// The message of `row`, with its preview while the previews are in
+/// `previews`, enabled, and the message still fits in a frame with it.
+pub(super) fn message_from_row(
+    row: MessageRow,
+    previews: FeatureState,
+) -> Result<ChatMessage, StoreError> {
+    let preview = match previews {
+        FeatureState::Enabled => row.preview.as_deref(),
+        FeatureState::Disabled => None,
+    };
+    let preview = preview.map(link_previews::preview_from_json).transpose()?;
+    let mut message = ChatMessage {
         id: id_from_sql(row.id)?,
         channel_id: id_from_sql(row.channel)?,
         author_id: id_from_sql(row.author)?,
@@ -152,7 +176,14 @@ pub(super) fn message_from_row(row: MessageRow) -> Result<ChatMessage, StoreErro
             PinState::Unpinned
         },
         link_preview: None,
-    })
+    };
+    if let Some((url, preview)) = preview {
+        message.link_preview = preview.link_preview(&url);
+        if !frame::fits(&message) {
+            message.link_preview = None;
+        }
+    }
+    Ok(message)
 }
 
 impl MessageReader for SqliteStore {
@@ -162,7 +193,8 @@ impl MessageReader for SqliteStore {
             .connection
             .query_row(&sql, [id_to_sql(id)?], read_row)
             .optional()?;
-        row.map(message_from_row).transpose()
+        row.map(|row| message_from_row(row, self.link_previews))
+            .transpose()
     }
 
     fn messages_before(
@@ -182,7 +214,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
-        rows.map(|row| message_from_row(row?)).collect()
+        rows.map(|row| message_from_row(row?, self.link_previews))
+            .collect()
     }
 
     fn messages_after(
@@ -201,7 +234,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
         let rows = statement.query_map(params![channel, after, floor, limit], read_row)?;
-        rows.map(|row| message_from_row(row?)).collect()
+        rows.map(|row| message_from_row(row?, self.link_previews))
+            .collect()
     }
 }
 
@@ -287,89 +321,6 @@ impl MentionDirectory for SqliteStore {
                 user_id: id_from_sql(id)?,
                 nickname: decode(Nickname::new(nickname))?,
                 viewer: Viewer::new(role, floor),
-            })
-        })
-        .collect()
-    }
-}
-
-impl ReadStateStore for SqliteStore {
-    fn last_read(&self, user: UserId, channel: ChannelId) -> Result<Option<MessageId>, StoreError> {
-        let last: Option<i64> = self
-            .connection
-            .query_row(
-                "SELECT last_read_message_id FROM read_states
-                 WHERE user_id = ?1 AND channel_id = ?2",
-                [id_to_sql(user)?, id_to_sql(channel)?],
-                |row| row.get(0),
-            )
-            .optional()?;
-        last.map(id_from_sql).transpose()
-    }
-
-    fn set_last_read(
-        &mut self,
-        user: UserId,
-        channel: ChannelId,
-        message: MessageId,
-    ) -> Result<(), StoreError> {
-        self.connection.execute(
-            "INSERT INTO read_states (user_id, channel_id, last_read_message_id)
-             VALUES (?1, ?2, ?3)
-             ON CONFLICT (user_id, channel_id)
-             DO UPDATE SET last_read_message_id = excluded.last_read_message_id",
-            params![id_to_sql(user)?, id_to_sql(channel)?, id_to_sql(message)?],
-        )?;
-        Ok(())
-    }
-
-    /// Same rule as `chat::is_unread`, in SQL: messages of others,
-    /// after the last read and the arrival of the user; among
-    /// them, those that mention them by `@nickname`, apart from those that
-    /// mention everyone (F152), and apart again from those that
-    /// reply to an existing message of the user without mentioning them
-    /// (F215), like `chat::notice`. Led by the channels of the layout
-    /// (index `channels_in_layout`): the messages of the conversations are
-    /// never read (T117).
-    fn unread_counts(
-        &self,
-        user: UserId,
-        floor: HistoryFloor,
-    ) -> Result<Vec<UnreadCount>, StoreError> {
-        let mut statement = self.connection.prepare(
-            "SELECT m.channel_id, COUNT(*),
-                    SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
-                        WHERE mm.message_id = m.id AND mm.user_id = ?1)),
-                    SUM(m.mentions_everyone),
-                    SUM(NOT m.mentions_everyone AND NOT EXISTS (SELECT 1 FROM message_mentions mm
-                        WHERE mm.message_id = m.id AND mm.user_id = ?1)
-                        AND EXISTS (SELECT 1 FROM messages q
-                        WHERE q.id = m.reply_to AND q.channel_id = m.channel_id
-                        AND q.author_id = ?1))
-             FROM channels c
-             LEFT JOIN read_states r ON r.user_id = ?1 AND r.channel_id = c.id
-             JOIN messages m ON m.channel_id = c.id
-                            AND m.id > MAX(?2, COALESCE(r.last_read_message_id, 0))
-             WHERE c.place = 'layout' AND m.author_id != ?1
-             GROUP BY m.channel_id ORDER BY m.channel_id",
-        )?;
-        let rows = statement.query_map(params![id_to_sql(user)?, floor_to_sql(floor)?], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, i64>(3)?,
-                row.get::<_, i64>(4)?,
-            ))
-        })?;
-        rows.map(|row| {
-            let (channel, count, mentions, everyone, replies) = row?;
-            Ok(UnreadCount {
-                channel_id: id_from_sql(channel)?,
-                count: decode(u64::try_from(count))?,
-                mentions: decode(u64::try_from(mentions))?,
-                everyone_mentions: decode(u64::try_from(everyone))?,
-                replies: decode(u64::try_from(replies))?,
             })
         })
         .collect()

@@ -3,15 +3,16 @@
 //! of 64 KiB. `GET /gifs/<id>[/thumbnail]` (F250): a GIF of the library,
 //! while the library is enabled, served the same way; `GET /avatars/<id>`
 //! (F303, F365): a profile picture while pictures are enabled, or the
-//! picture of the server while it is enabled. A watcher cuts
-//! the connection when the session closes or when
-//! no chunk went out for the idle delay: hyper stops asking for chunks when
-//! the client does not read, so the body alone cannot notice either.
+//! picture of the server while it is enabled; `GET /previews/<id>` (F428):
+//! a picture of a link preview, to the readers of its message. A watcher
+//! cuts the connection when the session closes or when no chunk went out
+//! for the idle delay: hyper stops asking for chunks when the client does
+//! not read, so the body alone cannot notice either.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{AvatarId, ErrorCode, FileId, GifId};
+use disvoice_protocol::{AvatarId, ErrorCode, FileId, GifId, PreviewPictureId};
 use futures_util::{Stream, stream};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::Response;
@@ -24,6 +25,7 @@ use super::response::{self, Body};
 use super::target::Refusal;
 use crate::files::{BlobHash, BlobStore, Part, readable_file};
 use crate::gifs::{library_state, pick, require_enabled};
+use crate::link_preview::readable_preview;
 use crate::net::Context;
 use crate::profile::readable_avatar;
 
@@ -92,6 +94,29 @@ pub(crate) async fn avatar(
     let found = context
         .database
         .call(move |store| readable_avatar(store, &id))
+        .await
+        .map_err(std::io::Error::other)?
+        .map_err(std::io::Error::other)?;
+    let Some(hash) = found else {
+        return Ok(response::refused(Refusal::NotFound));
+    };
+    serve(context, grant, hash, cut).await
+}
+
+/// Serves picture `id` of a link preview (F388) to a session that may read
+/// its message now (F428); `404` otherwise, as for an unknown identifier,
+/// a deleted message or previews disabled.
+pub(crate) async fn preview(
+    context: &Context,
+    grant: Grant,
+    id: PreviewPictureId,
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
+    let reader = (grant.session.key.user, grant.session.viewer);
+    let now = context.clock.now();
+    let found = context
+        .database
+        .call(move |store| readable_preview(store, reader, &id, now))
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;

@@ -60,7 +60,7 @@ pub(super) fn view(
         composer: composer_view(model, slot, placeholder, state, place),
         closed: super::direct::entry_closed(slot, state, channel_id, model.lang()),
         picker: reactions::picker(model, state, (slot.id, channel_id)),
-        viewer: super::attachments::viewer(model, state, (slot.id, channel_id)),
+        viewer: super::image_viewer::viewer(model, state, (slot.id, channel_id)),
         notices: marks.lead.clone(),
         typing: marks.typing.clone(),
         group: group_actions(info, state, (model.lang(), online)),

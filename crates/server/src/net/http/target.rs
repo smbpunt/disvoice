@@ -2,7 +2,7 @@
 //! pure logic. The identifiers come from the path, never a name: no disk path
 //! is built from what is received.
 
-use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, UploadId};
 
 use crate::files::Part;
 
@@ -57,6 +57,8 @@ pub(crate) enum Target {
     Gif(GifId, Part),
     /// `GET /avatars/<id>` (F303): a profile picture, without thumbnail.
     Avatar(AvatarId),
+    /// `GET /previews/<id>` (F388, F428): a picture of a link preview.
+    Preview(PreviewPictureId),
 }
 
 /// Strictly positive identifier written in decimal digits, without sign nor
@@ -122,6 +124,14 @@ pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
             return Err(Refusal::MethodNotAllowed);
         }
         return Ok(Target::Avatar(id));
+    }
+    if let Some(rest) = path.strip_prefix("/previews/") {
+        // An opaque identifier: its alphabet holds no `/`, `.` nor `%`.
+        let id = PreviewPictureId::new(rest).map_err(|_| Refusal::NotFound)?;
+        if method != "GET" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        return Ok(Target::Preview(id));
     }
     Err(Refusal::NotFound)
 }

@@ -28,7 +28,9 @@ fn thumbnail(file: u64) -> Order {
             SERVER,
             ChannelId::new(1).unwrap_or_else(|error| panic!("{error}")),
         ),
-        file: FileId::new(file).unwrap_or_else(|error| panic!("{error}")),
+        picture: FileId::new(file)
+            .unwrap_or_else(|error| panic!("{error}"))
+            .into(),
         part: FetchPart::Thumbnail,
         size: 0,
     })
@@ -44,7 +46,8 @@ fn start_all(transfers: &mut Transfers, hold: &SessionHold) -> Vec<String> {
                 transfers.start_photo_fetch((server, avatar), access(hold));
             }
             Order::Fetch(order) => {
-                started.push(format!("file {}", order.file.get()));
+                let file = order.picture.file().map_or(0, FileId::get);
+                started.push(format!("file {file}"));
                 transfers.start_fetch(order, access(hold));
             }
             other => panic!("unexpected order {other:?}"),

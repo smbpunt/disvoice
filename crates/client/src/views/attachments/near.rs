@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    ChannelId, FileId, FilesIntent, GifId, GifIntent, Intent, MessageId, PictureIntent,
+    ChannelId, FileId, FilesIntent, GifId, GifIntent, Intent, MessageId, PictureId, PictureIntent,
 };
 use gpui::{App, Window};
 
@@ -22,10 +22,11 @@ use crate::intents::Intents;
 
 #[derive(Default)]
 struct Seen {
-    /// Drawn by the current draw.
-    drawn: Vec<FileId>,
+    /// Drawn by the current draw: attached images and pictures of link
+    /// previews (F386).
+    drawn: Vec<PictureId>,
     /// Last told to the model.
-    told: Vec<FileId>,
+    told: Vec<PictureId>,
     /// GIF under the pointer, not yet told.
     pointed: Option<FileId>,
     /// GIF of the library under the pointer, not yet told (F250).
@@ -51,8 +52,8 @@ pub(crate) struct NearPictures(Rc<RefCell<Seen>>);
 
 impl NearPictures {
     /// The list drew this picture.
-    pub(crate) fn saw(&self, file: FileId) {
-        self.0.borrow_mut().drawn.push(file);
+    pub(crate) fn saw(&self, picture: PictureId) {
+        self.0.borrow_mut().drawn.push(picture);
     }
 
     /// The thread drew the row of this message (F300).
@@ -81,7 +82,7 @@ impl NearPictures {
 
     #[cfg(feature = "measure")]
     /// Pictures drawn by the last draw, for the measures.
-    pub(crate) fn drawn(&self) -> Vec<FileId> {
+    pub(crate) fn drawn(&self) -> Vec<PictureId> {
         self.0.borrow().drawn.clone()
     }
 
@@ -105,7 +106,7 @@ impl NearPictures {
             let still = state.pointed.take_if(|pointed| *pointed == file);
             // Gone meanwhile (scrolled away, removed): the thread no
             // longer draws it, nothing plays.
-            let drawn = state.told.binary_search(&file).is_ok();
+            let drawn = state.told.binary_search(&PictureId::File(file)).is_ok();
             drop(state);
             if still.is_some() && drawn {
                 send(&intents, PictureIntent::Hover(file));

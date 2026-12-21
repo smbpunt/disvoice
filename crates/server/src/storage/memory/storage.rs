@@ -174,6 +174,7 @@ impl StorageReader for MemoryStore {
             gif_library_bytes: self.library_bytes(),
             avatars_bytes: self.avatars_bytes(),
             server_photo_bytes: self.server_photo()?.map_or(0, |photo| photo.size.get()),
+            link_previews_bytes: self.link_previews_bytes(),
             direct: NO_CONVERSATION,
             channels,
             largest,

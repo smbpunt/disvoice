@@ -221,11 +221,11 @@ impl Bench {
                 && let Some(bytes) = self
                     .assets
                     .as_ref()
-                    .and_then(|a| a.get(order.file, order.part))
+                    .and_then(|a| a.get(&order.picture, order.part))
             {
                 let fetched = TransferEvent::Fetched {
                     place: order.place,
-                    file: order.file,
+                    picture: order.picture.clone(),
                     part: order.part,
                     bytes,
                 };
@@ -300,6 +300,7 @@ fn message(
         edited_at: None,
         pin: PinState::Unpinned,
         reply: None,
+        link_preview: None,
     })
 }
 

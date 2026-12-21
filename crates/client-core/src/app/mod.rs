@@ -55,6 +55,9 @@ pub use crate::files::display::{
     DisplayError, GifFrames, GifStream, Offered, PictureUse, Playback, Retention, THUMBNAIL_BOX,
     decode_photo, decode_still, frame_delay, photo_side, thumbnail_box,
 };
+/// A picture of the thread: an attached image or a picture of a link
+/// preview (F240, F386).
+pub use crate::files::picture_id::PictureId;
 /// Notification level of a server or a place (F342).
 pub use crate::notify::Level as NotifyLevel;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
@@ -183,12 +186,17 @@ pub use view::{
 };
 /// Pictures of the thread and the image viewer (F240 to F242).
 pub use view::{
-    AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, WholeView,
+    AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, ViewerFileView,
+    WholeView,
 };
 /// Home (F167 to F171).
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
+};
+/// Link previews and the warning before opening a link (F384 to F387).
+pub use view::{
+    CardThumbnailView, LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView,
 };
 pub use view::{
     CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,
@@ -212,8 +220,6 @@ pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
 };
-/// Link previews and the warning before opening a link (F384 to F387).
-pub use view::{LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView};
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,

@@ -238,3 +238,19 @@ T145 (carte client) :
 - **Boîte d'avertissement** : un clic dehors la ferme aussi ; une seule boîte par serveur, comme les autres fenêtres.
 - **Lien d'aperçu qui n'est pas le premier lien pour le client** : la règle A11 s'applique (caché tant qu'un spoiler du message est fermé).
 
+T146 (aperçus dans le chat) :
+
+- **Chaque saut passe par la file** : lien, redirection, miniature et ses redirections demandent le passage pour leur propre domaine et leurs propres adresses (F421) ; un domaine fermé n'est contacté par aucun saut (F422) ; un site qui ne répond pas est compté contre le domaine réellement contacté.
+- **Trame trop lourde** : un aperçu n'est écrit et joint que si le message avec son aperçu tient dans une trame moins 1 Kio ; sinon le message n'a pas d'aperçu. Cas rarissime (message le plus lourd 65 187 octets, aperçu le plus lourd 14,7 Ko).
+- **Images d'un aperçu non écrit** (quota atteint, message supprimé entre-temps) : enregistrées sans référence puis effacées par le ramassage qui suit, sous le même verrou.
+- **Deux horloges** : celle du serveur pour le débit, les échecs et les 24 heures ; celle de Tokio pour la file et l'échéance, comme dans `outbound`.
+- **Limite connue** : une échéance atteinte pendant la résolution du nom d'une redirection est comptée contre le domaine qui a renvoyé la redirection.
+- **À valider par Bastien** : X10, `GET /previews` sans jeton répond `404`, pas `401`, pour ne jamais dire si une image existe ; X11, le débit de F420 est pris à l'entrée en file : une demande abandonnée après 30 secondes d'attente compte quand même.
+
+T147 (images côté client) :
+
+- **`PictureId`** : une seule chaîne d'images pour les fichiers et les aperçus ; le survol des GIF reste par `FileId`.
+- **Plafond de 1 Mio de la version d'affichage** : constante du client (`MAX_PREVIEW_PICTURE_BYTES`), le protocole n'en a pas.
+- **Double décodage** : chaque image d'aperçu est décodée une fois dans le moteur (pour garantir « carte sans miniature » si elle est illisible), puis par l'interface.
+- **À valider par Bastien** : X12, miniature à droite de la carte, 80 pt au plus ; X13, une image directe a pour nom le domaine du lien, et sa visionneuse n'a que « Fermer ».
+

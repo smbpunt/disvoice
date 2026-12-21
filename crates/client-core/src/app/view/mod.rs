@@ -23,6 +23,7 @@ mod home;
 mod home_busy;
 mod home_calm;
 mod home_types;
+mod image_viewer;
 mod library;
 mod link_preview;
 mod link_warning;
@@ -63,10 +64,7 @@ mod voice_types;
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
-pub use attachments::{
-    AttachmentsView, ImageViewerView, Motion as PictureMotion, PictureView, ThumbnailView,
-    WholeView,
-};
+pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
 pub use call_types::{
     CallShareView, CallView, MemberMenuView, MemberView, MembersView, ShareStage,
 };
@@ -88,8 +86,9 @@ pub use home_types::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, HomePage,
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
 };
+pub use image_viewer::{ImageViewerView, ViewerFileView, WholeView};
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
-pub use link_preview::{LinkPreviewView, PreviewCardView, PreviewImageView};
+pub use link_preview::{CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView};
 pub use link_warning::LinkWarningView;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,

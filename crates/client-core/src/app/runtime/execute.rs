@@ -139,10 +139,11 @@ impl Engine {
                 self.start_waiting();
             }
             Command::Fetch(order) => self.fetch(*order),
-            Command::CancelFetch { server, file, part } => {
-                self.transfers.cancel_fetch(server, file, part);
-                self.start_waiting();
-            }
+            Command::CancelFetch {
+                server,
+                picture,
+                part,
+            } => self.cancel_picture(server, picture, part),
             Command::FetchGif(order) => self.fetch_gif(*order),
             Command::CancelGifFetch { server, gif, part } => self.cancel_gif(server, gif, part),
             Command::Photo(change) => self.photo_order(change),

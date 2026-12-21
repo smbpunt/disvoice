@@ -45,7 +45,6 @@ async fn a_disabled_picture_is_hidden_kept_and_comes_back() {
     assert_eq!(actions, [ChangeAction::Modify]);
     let off = ServerFeatures {
         server_photo: FeatureState::Disabled,
-        link_previews: FeatureState::Disabled,
         ..ServerFeatures::default()
     };
     for session in [&mut bob, &mut root] {

@@ -315,7 +315,8 @@ fn outcome(why: &TransferWhy) -> Outcome {
         | TransferWhy::Disk
         | TransferWhy::NoFolder
         | TransferWhy::NoFreeName
-        | TransferWhy::Changed => Outcome::Failed(FetchFailure::Lasting),
+        | TransferWhy::Changed
+        | TransferWhy::Unreadable => Outcome::Failed(FetchFailure::Lasting),
     }
 }
 

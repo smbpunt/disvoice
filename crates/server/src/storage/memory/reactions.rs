@@ -15,6 +15,7 @@ impl MemoryStore {
         let exists = |id: &MessageId| messages.iter().any(|message| message.id == *id);
         self.reactions.retain(|(id, _)| exists(id));
         self.pins.retain(exists);
+        self.previews.retain(|id, _| exists(id));
         self.forget_orphan_files();
     }
 

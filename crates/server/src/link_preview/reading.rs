@@ -3,9 +3,7 @@
 //! bytes), and a card without picture plus the untrusted address of its
 //! thumbnail, if any. Pure data, no input nor output.
 
-use disvoice_protocol::{
-    PreviewContent, PreviewDescription, PreviewLabel, PreviewPicture, PreviewTitle,
-};
+use disvoice_protocol::{PreviewDescription, PreviewLabel, PreviewTitle};
 use url::Url;
 
 /// The only status whose body is read (F384, F385): any other answer,
@@ -40,8 +38,14 @@ pub(crate) enum Card {
 }
 
 impl Card {
-    /// The content of the preview, with its thumbnail if one was obtained.
-    pub(crate) fn into_content(self, thumbnail: Option<PreviewPicture>) -> PreviewContent {
+    /// The content of the preview, with its thumbnail if one was obtained;
+    /// the server stores it first (`stored::StoredContent::card`).
+    #[cfg(test)]
+    pub(crate) fn into_content(
+        self,
+        thumbnail: Option<disvoice_protocol::PreviewPicture>,
+    ) -> disvoice_protocol::PreviewContent {
+        use disvoice_protocol::PreviewContent;
         match self {
             Self::Page {
                 site_name,

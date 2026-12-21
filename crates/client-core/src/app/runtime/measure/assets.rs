@@ -11,6 +11,7 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, DynamicImage, Frame, ImageFormat, RgbImage};
 
 use crate::app::model::transfers::pictures::FetchPart;
+use crate::files::picture_id::PictureId;
 
 /// Messages of the thread, each with one image.
 pub(super) const THREAD_LEN: u64 = 200;
@@ -74,7 +75,8 @@ impl Assets {
     }
 
     /// Bytes of `file` for `part`, if made.
-    pub(super) fn get(&self, file: FileId, part: FetchPart) -> Option<Arc<[u8]>> {
+    pub(super) fn get(&self, picture: &PictureId, part: FetchPart) -> Option<Arc<[u8]>> {
+        let file = picture.file()?;
         let table = match part {
             FetchPart::Thumbnail => &self.thumbnails,
             FetchPart::Whole => &self.wholes,
