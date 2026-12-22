@@ -244,3 +244,16 @@ fn a_message_is_printed_without_its_preview() {
         }
     }
 }
+
+/// The start and the end of a priority speaker are not printed; a change
+/// of the attenuation is, like the other settings of the server.
+#[test]
+fn only_the_attenuation_of_the_priority_events_is_printed() {
+    for state in ["priority", "normal"] {
+        let frame = json!({"type": "priority_speaker_changed", "user_id": 2,
+            "channel_id": CHANNEL, "state": state});
+        assert_eq!(shown(message(frame.clone()), &layout()), None, "{frame}");
+    }
+    let attenuation = message(json!({"type": "priority_attenuation_changed", "percent": 40}));
+    assert_eq!(shown(attenuation.clone(), &layout()), Some(attenuation));
+}

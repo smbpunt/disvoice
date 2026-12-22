@@ -143,7 +143,12 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     activés, le serveur contacte les sites cités dans les messages, \
     messages privés compris. Ces sites voient l'adresse du serveur, jamais \
     celle des membres. Aucun outil ne donne le titre, la description, \
-    l'image ni le lien d'un aperçu.";
+    l'image ni le lien d'un aperçu. \
+    priority_attenuation_percent (à la racine, facultatif, entier de 0 à 100 \
+    par pas de 10, 70 par défaut, appliqué à chaud) dit de combien les autres \
+    voix et le son des partages sont baissés chez les auditeurs pendant la \
+    parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de \
+    leur niveau ; 0 n'a aucun effet ; 100 les coupe.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \

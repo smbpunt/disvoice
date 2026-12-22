@@ -9,6 +9,8 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 
 - Canaux vocaux (Opus, WebRTC chiffré DTLS-SRTP) et canaux texte avec historique persistant.
 - Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris) ; raccourcis globaux pour couper ou rétablir le micro et le son.
+- Parole prioritaire : un admin qui maintient sa touche dédiée (onglet « Raccourcis », vide par défaut) fait baisser les autres voix et le son des partages chez les auditeurs de son canal vocal.
+- Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un admin, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
 - Interface en thème clair ou sombre (ou celui du système), en français ou en anglais, au choix dans Réglages › Apparence.
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
@@ -110,6 +112,7 @@ docker compose up -d --build
 - La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
 - La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
+- `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
 ### Débit sortant pour le partage d'écran
