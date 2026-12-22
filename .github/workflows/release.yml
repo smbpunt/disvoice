@@ -4,7 +4,8 @@
 #   again, then the server image goes to Docker Hub and the GitHub release is
 #   created with the macOS .dmg and the Windows .zip.
 # - Manual run (workflow_dispatch): everything is built and stored as
-#   workflow artifacts, nothing is published.
+#   workflow artifacts, nothing is published. Only this run also builds the
+#   `deepfilter_bench` bench for Windows.
 #
 # The tag must be exactly `v` + the workspace version (Cargo.toml).
 # A version with a suffix (`-beta.1`, `-rc.1`) is a pre-release: image
@@ -15,6 +16,9 @@
 # them, and a client of a previous version stays compatible as long as
 # `PROTOCOL_VERSION` does not change. The GitHub release also waits for the
 # macOS client; the Windows client stays optional (see the `windows` job).
+#
+# No Rust cache here: one written under a tag is read by no other run, and
+# it evicts those of `main` (10 GB quota for the repository).
 name: Release
 
 on:
@@ -222,8 +226,6 @@ jobs:
           meson --version
           ninja --version
 
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-
       - name: Build
         env:
           ARCH: ${{ matrix.arch }}
@@ -331,8 +333,6 @@ jobs:
           Get-Command cl, link, fxc, meson, ninja, cmake | Format-Table Name, Source -AutoSize
           Test-Path "$env:LIBCLANG_PATH\libclang.dll"
 
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-
       # The build script of webrtc-audio-processing-sys calls `cp`: Git's one
       # is added at the end of PATH, so as not to hide MSVC's link.exe (Git
       # also ships a `link`).
@@ -424,9 +424,10 @@ jobs:
       # by Bastien (docs/v1.2/essais.md, « T22 et T33 »): built after the
       # client archive, with the dependencies already built for it, then
       # `--help` with a maximum delay (no measurement on the runner).
-      # Its failure does not prevent the release.
+      # Manual run only; its failure does not fail the job.
       - name: deepfilter_bench bench
         id: bench
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"

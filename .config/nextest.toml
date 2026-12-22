@@ -1,0 +1,23 @@
+# cargo-nextest, used by the Linux job of `.github/workflows/ci.yml`.
+# No automatic retry: a test that fails once must be seen.
+
+[test-groups]
+load-sensitive = { max-threads = 1 }
+
+# Tests that wait for real time or for several tasks in a row, and that have
+# failed on a loaded machine (list kept in `docs/PLAN.md`, "Tests instables
+# sous charge"). The group runs them one after the other; `threads-required`
+# also keeps the rest of the suite from running next to them.
+[[profile.default.overrides]]
+filter = '''
+test(software_delay_of_the_voice_chain_stays_under_80_ms)
+| test(a_viewer_switches_from_one_share_to_another)
+| test(the_mic_test_records_the_processed_voice_and_sends_nothing)
+| test(a_cap_changed_by_the_configuration_applies_live)
+| test(a_place_set_to_all_notifies_and_its_level_survives_a_relaunch)
+| test(advanced_noise_reduction_is_applied_mid_call_by_the_full_engine)
+| test(changed_certificate_raises_the_alert_then_trust_reconnects)
+| test(a_restart_erases_what_nothing_references)
+'''
+test-group = "load-sensitive"
+threads-required = "num-test-threads"

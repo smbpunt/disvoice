@@ -29,6 +29,9 @@ env:
   RUST_TOOLCHAIN: "1.100"
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Backtraces keep file and line; the rest of the debug info only makes
+  # `target/`, hence the caches, bigger.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   # The whole workspace except the GPUI interface: on Linux, GPUI without the
@@ -70,6 +73,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev meson ninja-build
 
+      # Before rust-cache, which only caches the binaries added after it.
+      # Without fallback: only the prebuilt binary, checked by its checksum.
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-nextest@0.9.154
+          fallback: none
+
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
           # Pull requests reuse the `main` cache without overwriting it.
@@ -79,11 +89,17 @@ jobs:
         run: cargo clippy --workspace --exclude disvoice-client --all-targets --locked -- -D warnings
 
       # The latency test measures real time (target < 80 ms): on a shared
-      # runner it gives ~113 ms. It stays a local run, not one here.
+      # runner it gives ~113 ms. It stays a local run, not one here. The
+      # tests that are unstable under load are set apart in
+      # `.config/nextest.toml`.
       - name: Tests
         run: >-
-          cargo test --workspace --exclude disvoice-client --locked --
+          cargo nextest run --workspace --exclude disvoice-client --locked --
           --skip software_delay_of_the_voice_chain_stays_under_80_ms
+
+      # nextest does not run them.
+      - name: Doctests
+        run: cargo test --doc --workspace --exclude disvoice-client --locked
 
       # Without `disvoice-client`, nobody enables the "Advanced" reduction
       # (`deepfilter` feature): clippy and its tests apart (noise
@@ -91,7 +107,7 @@ jobs:
       - name: Clippy and tests of the "Advanced" reduction
         run: |
           cargo clippy -p disvoice-client-core --features deepfilter --all-targets --locked -- -D warnings
-          cargo test -p disvoice-client-core --features deepfilter --locked -- denoise noise settings mic_test
+          cargo nextest run -p disvoice-client-core --features deepfilter --locked -- denoise noise settings mic_test
 
       # Screen sharing (`share` feature, non-default): on Linux, only the
       # "unavailable" implementation is compiled and tested (with the pure
@@ -99,12 +115,12 @@ jobs:
       - name: Sharing unavailable
         run: |
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
-          cargo test -p disvoice-platform --features share --locked -- share::
+          cargo nextest run -p disvoice-platform --features share --locked -- share::
 
   # `disvoice-mcp` and `disvoice-bot` build without the audio chain
   # (`audio` feature of `client-core` disabled): bare runner, without ALSA,
   # meson or ninja. The bot also does without OpenSSL (rustls, embedded
-  # roots).
+  # roots). No Rust cache: the 10 GB quota goes to the heavier jobs.
   mcp-without-audio:
     name: disvoice-mcp and disvoice-bot without audio chain (Linux)
     runs-on: ubuntu-24.04
@@ -119,10 +135,6 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: No audio dependency
         run: |
@@ -207,10 +219,10 @@ jobs:
       - name: Build
         run: cargo build -p disvoice-mcp -p disvoice-bot --locked
 
-  # The GPUI interface is only checked on macOS, its development platform.
+  # The GPUI interface is only linted and tested on macOS, its development platform.
   # The macOS code of `disvoice-platform` (global key) is checked in the same place.
   client-macos:
-    name: clippy GPUI client (macOS)
+    name: clippy and tests GPUI client (macOS)
     runs-on: macos-latest
     permissions:
       contents: read
@@ -241,6 +253,10 @@ jobs:
       # and its view only offers the levels provided by client-core.
       - name: Clippy client without DeepFilterNet
         run: cargo clippy -p disvoice-client --no-default-features --all-targets --locked -- -D warnings
+
+      # No test opens a window.
+      - name: Client tests
+        run: cargo test -p disvoice-client --locked
 
       # Global key, links and screen sharing (macOS code of
       # `disvoice-platform`): no test waits for a real key press, screen or
@@ -440,3 +456,67 @@ jobs:
           foreach ($failure in $failures) { "::error::$failure" }
           if ($failures) { exit 1 }
           "Icône 1 et manifeste 1 présents."
+
+  # Are the image builds concerned by this push or pull request? Never when
+  # called by `release.yml` (tag or manual run): it builds the server image
+  # itself, and the commit already went through here on `main`.
+  image-changes:
+    name: Changes to the Docker images
+    if: >-
+      github.event_name == 'pull_request'
+      || (github.event_name == 'push' && github.ref_type == 'branch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      # Whole history: the previous commit of a push can be far behind.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Pull request: the checked-out commit is the merge, its first parent
+      # is the target branch. Push: from the previous head of the branch; if
+      # it is unknown (new branch, forced push), the images are built.
+      - name: Compare
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT" == "pull_request" ]]; then base="HEAD^1"; else base="$BEFORE"; fi
+          changed=true
+          if git rev-parse --verify --quiet "$base^{commit}"; then
+            files=$(git diff --name-only --no-renames "$base" HEAD -- \
+              ':(glob)Dockerfile*' .dockerignore Cargo.toml Cargo.lock ':(glob)crates/*/Cargo.toml')
+            echo "$files"
+            if [[ -z "$files" ]]; then changed=false; fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  # The two images still build (amd64 only, nothing is published). Plain
+  # `docker build`: no GitHub cache, whose quota goes to the Rust jobs.
+  docker-images:
+    name: Docker image (${{ matrix.dockerfile }})
+    needs: image-changes
+    if: needs.image-changes.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile: [Dockerfile, Dockerfile.bot]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: docker build --platform linux/amd64 -f "$DOCKERFILE" .
