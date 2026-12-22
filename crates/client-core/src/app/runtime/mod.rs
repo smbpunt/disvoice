@@ -47,7 +47,7 @@ use super::interface_prefs::Appearance;
 use super::model::AppModel;
 use super::time::TimeZoneChoice;
 use super::view::AppView;
-use crate::audio::{Devices, InputListener, system_devices};
+use crate::audio::{Devices, InputListener, PriorityVoice, system_devices};
 use crate::files::transfer::HttpTransport;
 use crate::identity::Identity;
 use crate::logs::LogTail;
@@ -241,11 +241,12 @@ struct Engine {
 }
 
 impl Engine {
-    /// Change published by the audio chain: speech (F25), microphone test
-    /// (F127), noise reduction (F126).
+    /// Change published by the audio chain: speech (F25), priority
+    /// speaker key (F430), microphone test (F127), noise reduction (F126).
     fn audio_event(&mut self, event: AudioEvent) -> Vec<super::command::Command> {
         match event {
             AudioEvent::Speaking(speaking) => self.model.speaking_changed(speaking, &self.manager),
+            AudioEvent::Priority(voice) => self.model.priority_voice_changed(voice, &self.manager),
             AudioEvent::MicTest(phase) => {
                 self.model.mic_test_changed(phase);
                 Vec::new()
@@ -272,10 +273,14 @@ impl Engine {
         let report = self.audio.reconcile(plan, &mut self.bridge).await;
         match report {
             None => {}
-            Some(AudioReport::Stopped) => self.model.audio_stopped(),
+            Some(AudioReport::Stopped) => {
+                self.model.audio_stopped();
+                self.end_priority().await;
+            }
             Some(AudioReport::Failed(error)) => {
                 tracing::warn!("audio chain: {error}");
                 self.model.audio_failed(&error);
+                self.end_priority().await;
             }
             Some(AudioReport::DeviceRefused {
                 input,
@@ -287,6 +292,15 @@ impl Engine {
                 self.execute(commands).await;
             }
         }
+    }
+
+    /// No microphone any more: my priority, if still in voice, must not leave
+    /// the others lowered.
+    async fn end_priority(&mut self) {
+        let commands = self
+            .model
+            .priority_voice_changed(PriorityVoice::Off, &self.manager);
+        self.execute(commands).await;
     }
 
     /// Publishes the screen; the text of the new or edited messages of the

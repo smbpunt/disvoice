@@ -37,9 +37,9 @@ async fn engine(
         outputs: Box::new(devices),
     });
     let (clock, free) = (Arc::new(SystemClock::new()), AdminMute::Free);
-    let key = KeyState::new();
+    let keys = MicKeys::new();
     let (engine, link) =
-        AudioEngine::start_with(settings, free, Bitrate::DEFAULT, devices, clock, key)
+        AudioEngine::start_with(settings, free, Bitrate::DEFAULT, devices, clock, keys)
             .await
             .unwrap();
     let Ok(FakeStream::Input { sink, .. }) = streams.recv_timeout(WAIT) else {
@@ -222,7 +222,7 @@ async fn an_unknown_device_prevents_the_start() {
         Bitrate::DEFAULT,
         devices,
         Arc::new(SystemClock::new()),
-        KeyState::new(),
+        MicKeys::new(),
     )
     .await;
     assert!(matches!(result, Err(AudioError::UnknownDevice(_))));

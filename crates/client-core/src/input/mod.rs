@@ -1,31 +1,31 @@
 //! Push-to-talk key (F100, F102) and microphone and headset shortcuts
 //! (F143 to F145): the chosen key and shortcuts ([`shortcut`]), the
 //! boundary with each system's own listener ([`InputListener`],
-//! implemented by `crates/platform`), the key state, shared without a
-//! lock with the processing thread ([`KeyState`]), and the presses on
-//! the shortcuts ([`InputSink`]).
+//! implemented by `crates/platform`), the state of the keys that open the
+//! microphone, priority speaker key included (F432), shared without a lock
+//! with the processing thread ([`MicKeys`]), and the presses on the
+//! shortcuts ([`InputSink`]).
 
 #[cfg(test)]
 mod fake;
+mod keys;
+mod line;
 mod shortcut;
 mod watch;
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use serde::{Deserialize, Serialize};
 
-use crate::cut::CutRequests;
 use crate::i18n::{InputLabel, Lang, NamedKey};
 
 #[cfg(all(test, feature = "audio"))]
 pub(crate) use fake::FakeInput;
-pub use shortcut::{
-    KeyboardStyle, ModifierKey, Modifiers, Shortcut, ShortcutAction, ShortcutError, ShortcutLine,
-    Shortcuts,
-};
+#[cfg(feature = "audio")]
+pub(crate) use keys::KeyPosition;
+pub use keys::{KeyState, MicKeys};
 #[cfg(feature = "share")]
-pub(crate) use shortcut::{taken_by, taken_text};
+pub(crate) use line::{ChosenKeys, HeldKey, taken_by, taken_text};
+pub use line::{ShortcutAction, ShortcutLine};
+pub use shortcut::{KeyboardStyle, ModifierKey, Modifiers, Shortcut, ShortcutError, Shortcuts};
 pub use watch::{InputSink, Refusals, WatchList};
 
 /// Maximum length of a key name.
@@ -89,7 +89,7 @@ impl From<KeyName> for String {
     }
 }
 
-/// Push-to-talk key chosen by the user (F100): a keyboard key or a
+/// Key held to speak, chosen by the user (F100, F432): a keyboard key or a
 /// mouse button, never a combination.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "name")]
@@ -151,69 +151,6 @@ pub enum InputEvent {
     Released,
 }
 
-/// Position of the key as read by the processing thread.
-#[cfg_attr(not(feature = "audio"), allow(dead_code))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeyPosition {
-    Up,
-    Down,
-}
-
-/// State of the tracked key, shared between the system listener, which
-/// writes it, and the audio processing thread, which reads it at each
-/// step: a plain atomic, with no lock or allocation. The cuts of the
-/// microphone announced but not yet applied (F447) are read the same way.
-#[derive(Debug, Clone, Default)]
-pub struct KeyState {
-    down: Arc<AtomicBool>,
-    cuts: CutRequests,
-}
-
-impl KeyState {
-    /// New state, key released.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// New state, key released, with the announced cuts of `cuts`.
-    #[cfg_attr(not(feature = "share"), allow(dead_code))]
-    pub(crate) fn with_cuts(cuts: CutRequests) -> Self {
-        Self {
-            down: Arc::default(),
-            cuts,
-        }
-    }
-
-    /// Announced cuts of the microphone, read by its gate.
-    pub(crate) fn cuts(&self) -> &CutRequests {
-        &self.cuts
-    }
-
-    /// Takes a press or a release into account.
-    pub fn apply(&self, event: InputEvent) {
-        let down = match event {
-            InputEvent::Pressed => true,
-            InputEvent::Released => false,
-        };
-        self.down.store(down, Ordering::Release);
-    }
-
-    /// Is the key pressed? Read for the system listeners
-    /// (their safeguard and their tests); audio reads the position.
-    pub fn is_down(&self) -> bool {
-        self.down.load(Ordering::Acquire)
-    }
-
-    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
-    pub(crate) fn position(&self) -> KeyPosition {
-        if self.is_down() {
-            KeyPosition::Down
-        } else {
-            KeyPosition::Up
-        }
-    }
-}
-
 /// Push-to-talk key error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
@@ -239,8 +176,8 @@ pub enum InputError {
 /// [`InputListener::unwatch`], and writes nothing more into that [`InputSink`]
 /// afterwards.
 ///
-/// Push-to-talk: each press and release of the key, modifiers
-/// ignored (F100). Shortcut: "pressed" when its key goes down with
+/// Push-to-talk and priority speaker: each press and release of the key,
+/// modifiers ignored (F100). Shortcut: "pressed" when its key goes down with
 /// exactly its modifiers, "released" when it comes back up.
 pub trait InputListener: Send {
     /// Tracks `list` in place of what was tracked until then, writing into
@@ -305,19 +242,5 @@ mod tests {
             InputBinding::Mouse(MouseButton::Middle).label(),
             "Clic du milieu"
         );
-    }
-
-    #[test]
-    fn the_key_state_follows_the_events() {
-        let key = KeyState::new();
-        assert_eq!(key.position(), KeyPosition::Up);
-        let shared = key.clone();
-        shared.apply(InputEvent::Pressed);
-        shared.apply(InputEvent::Pressed);
-        assert_eq!(key.position(), KeyPosition::Down);
-        assert!(key.is_down());
-        shared.apply(InputEvent::Released);
-        assert_eq!(key.position(), KeyPosition::Up);
-        assert!(!key.is_down());
     }
 }

@@ -93,9 +93,9 @@ fn a_reopened_microphone_rearms() {
 fn a_press_of_the_key_rearms() {
     let mut rig = in_company(Activation::PushToTalk);
     assert_eq!(rig.alerts_alone(3_000), 1);
-    rig.key.apply(InputEvent::Pressed);
+    rig.keys.push_to_talk.apply(InputEvent::Pressed);
     assert_eq!(rig.alerts(3_000), 0, "key pressed");
-    rig.key.apply(InputEvent::Released);
+    rig.keys.push_to_talk.apply(InputEvent::Released);
     assert_eq!(rig.alerts(1_650), 0, "200 ms still open");
     assert_eq!(rig.alerts_alone(100), 1);
     assert_eq!(rig.alerts_alone(6_000), 0);
@@ -202,7 +202,7 @@ fn the_threshold_applies_to_the_closed_microphone() {
 fn an_abandoned_announcement_does_not_rearm() {
     let mut rig = in_company(Activation::PushToTalk);
     assert_eq!(rig.alerts_alone(3_000), 1);
-    let ticket = rig.key.cuts().announce();
+    let ticket = rig.keys.cuts().announce();
     assert_eq!(rig.alerts_alone(500), 0);
     drop(ticket);
     assert_eq!(rig.alerts_alone(3_000), 0);

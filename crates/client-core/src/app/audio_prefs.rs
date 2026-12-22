@@ -94,6 +94,8 @@ pub(crate) struct AudioPrefs {
     pub(crate) unheard: UnheardPrefs,
     /// Push-to-talk key (F100), as long as none is chosen: none.
     pub(crate) push_to_talk: Option<InputBinding>,
+    /// Priority speaker key (F432), for all my servers; none by default.
+    pub(crate) priority_speaker: Option<InputBinding>,
     /// Microphone and headset shortcuts (F143, F144); the system's by
     /// default, including for a file from a previous version.
     pub(crate) shortcuts: Shortcuts,

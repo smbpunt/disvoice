@@ -10,7 +10,7 @@ use super::{Peer, WAIT, server, small};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
 use crate::audio::{AdminMute, Devices, PlaybackSource};
-use crate::input::KeyState;
+use crate::input::MicKeys;
 use crate::{AudioEngine, AudioSettings, MuteState, NoiseReduction, UserVolume};
 use disvoice_protocol::Bitrate;
 
@@ -30,7 +30,7 @@ async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
         AdminMute::Free,
         Bitrate::DEFAULT,
         devices,
-        KeyState::new(),
+        MicKeys::new(),
     )
     .await
     .unwrap();

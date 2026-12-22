@@ -1,4 +1,5 @@
-//! Push-to-talk key (F100, F103) and microphone and headset shortcuts
+//! Push-to-talk and priority speaker keys (F100, F103, F432) and microphone
+//! and headset shortcuts
 //! (F143 to F145): "press a key" input, "Clear", refusal
 //! of a shortcut already taken by another row, what the system
 //! listening must follow, and the press of a shortcut, which does the button's
@@ -13,8 +14,8 @@ use super::AppModel;
 use crate::audio::Activation;
 use crate::i18n::{SettingsLabel, SettingsText, Translated};
 use crate::input::{
-    InputBinding, InputError, KeyName, Refusals, Shortcut, ShortcutAction, ShortcutLine, WatchList,
-    taken_by, taken_text,
+    ChosenKeys, HeldKey, InputBinding, InputError, KeyName, Refusals, Shortcut, ShortcutAction,
+    ShortcutLine, WatchList, taken_by, taken_text,
 };
 
 /// What the system listening must follow, and the input it comes from:
@@ -31,8 +32,12 @@ const CANCEL_KEY: &str = "escape";
 impl AppModel {
     /// Waits for the push-to-talk key (F100).
     pub(super) fn start_key_capture(&mut self) -> Vec<Command> {
+        self.start_capture(KeyCapture::Held(HeldKey::PushToTalk, Chord::Free))
+    }
+
+    fn start_capture(&mut self, capture: KeyCapture) -> Vec<Command> {
         if let Some(panel) = self.shortcuts_panel_mut() {
-            panel.capture = KeyCapture::PushToTalk(Chord::Free);
+            panel.capture = capture;
             panel.capture_error = None;
         }
         Vec::new()
@@ -41,15 +46,13 @@ impl AppModel {
     /// "Edit" on a row (F142): waits for its key, with its
     /// modifiers for the microphone and headset (F143).
     pub(super) fn edit_shortcut(&mut self, line: ShortcutLine) -> Vec<Command> {
-        let action = match line {
-            ShortcutLine::PushToTalk => return self.start_key_capture(),
-            ShortcutLine::Toggle(action) => action,
-        };
-        if let Some(panel) = self.shortcuts_panel_mut() {
-            panel.capture = KeyCapture::Shortcut(action);
-            panel.capture_error = None;
-        }
-        Vec::new()
+        self.start_capture(match line {
+            ShortcutLine::PushToTalk => KeyCapture::Held(HeldKey::PushToTalk, Chord::Free),
+            ShortcutLine::PrioritySpeaker => {
+                KeyCapture::Held(HeldKey::PrioritySpeaker, Chord::Free)
+            }
+            ShortcutLine::Toggle(action) => KeyCapture::Shortcut(action),
+        })
     }
 
     /// "Clear" on a row (F142): no key or shortcut any more,
@@ -63,20 +66,18 @@ impl AppModel {
         }
         match line {
             ShortcutLine::PushToTalk => self.prefs.push_to_talk = None,
+            ShortcutLine::PrioritySpeaker => self.prefs.priority_speaker = None,
             ShortcutLine::Toggle(action) => self.prefs.shortcuts.set(action, None),
         }
-        // No shortcut any more: nothing more to refuse.
-        if ShortcutAction::ALL
-            .into_iter()
-            .all(|action| self.prefs.shortcuts.get(action).is_none())
-        {
+        // Nothing left but push-to-talk: nothing more to refuse.
+        if self.watch_list().other_lines().next().is_none() {
             self.shortcut_error = None;
         }
         vec![self.save_audio()]
     }
 
-    /// Keyboard key during input: Esc cancels; otherwise, push-to-talk key
-    /// or shortcut of the current row.
+    /// Keyboard key during input: Esc cancels; otherwise, key held to
+    /// speak or shortcut of the current row.
     pub(super) fn capture_key(&mut self, press: &KeyPress) -> Vec<Command> {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
@@ -88,7 +89,7 @@ impl AppModel {
         }
         match capture {
             KeyCapture::Idle => Vec::new(),
-            KeyCapture::PushToTalk(_) => self.capture_push_to_talk_key(press),
+            KeyCapture::Held(key, _) => self.capture_held_key(key, press),
             KeyCapture::Shortcut(action) => match KeyName::new(&press.key) {
                 Ok(name) => self.capture_shortcut(action, InputBinding::Key(name), press.modifiers),
                 // Key without a usable name: the input continues.
@@ -97,9 +98,9 @@ impl AppModel {
         }
     }
 
-    /// Push-to-talk key: a key pressed with a modifier is
+    /// Key held to speak: a key pressed with a modifier is
     /// a combination, refused (F100).
-    fn capture_push_to_talk_key(&mut self, press: &KeyPress) -> Vec<Command> {
+    fn capture_held_key(&mut self, key: HeldKey, press: &KeyPress) -> Vec<Command> {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
@@ -108,7 +109,7 @@ impl AppModel {
         let refused = match (press.modifiers.is_empty(), KeyName::new(&press.key)) {
             (true, Ok(name)) => return self.capture_binding(InputBinding::Key(name)),
             (false, _) => {
-                panel.capture = KeyCapture::PushToTalk(Chord::Combination);
+                panel.capture = KeyCapture::Held(key, Chord::Combination);
                 SettingsLabel::CombinationRefused
             }
             (true, Err(_)) => SettingsLabel::KeyRefused,
@@ -117,7 +118,7 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Mouse button during input: push-to-talk key
+    /// Mouse button during input: key held to speak
     /// (modifiers ignored, F100), or shortcut with the modifiers
     /// held at the click, even pressed before "Edit" (F143).
     pub(super) fn capture_mouse(
@@ -126,7 +127,7 @@ impl AppModel {
         modifiers: Modifiers,
     ) -> Vec<Command> {
         match self.shortcuts_panel_mut().map(|panel| panel.capture) {
-            Some(KeyCapture::PushToTalk(_)) => self.capture_binding(InputBinding::Mouse(button)),
+            Some(KeyCapture::Held(..)) => self.capture_binding(InputBinding::Mouse(button)),
             Some(KeyCapture::Shortcut(action)) => {
                 self.capture_shortcut(action, InputBinding::Mouse(button), modifiers)
             }
@@ -134,7 +135,7 @@ impl AppModel {
         }
     }
 
-    /// Modifiers held during input. Push-to-talk: a
+    /// Modifiers held during input. Key held to speak: a
     /// modifier released alone becomes the key, a released
     /// combination is refused (F100). Shortcut: alone, they do not make a
     /// shortcut (F143); the key or the click brings them.
@@ -142,14 +143,14 @@ impl AppModel {
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
         };
-        let chord = match panel.capture {
+        let (held_key, chord) = match panel.capture {
             KeyCapture::Idle | KeyCapture::Shortcut(_) => return Vec::new(),
-            KeyCapture::PushToTalk(chord) => chord,
+            KeyCapture::Held(key, chord) => (key, chord),
         };
         match chord.next(held) {
-            ChordStep::Pending(next) => panel.capture = KeyCapture::PushToTalk(next),
+            ChordStep::Pending(next) => panel.capture = KeyCapture::Held(held_key, next),
             ChordStep::Refused => {
-                panel.capture = KeyCapture::PushToTalk(Chord::Free);
+                panel.capture = KeyCapture::Held(held_key, Chord::Free);
                 panel.capture_error = Some(Translated::new(|lang| {
                     SettingsLabel::CombinationRefused.text(lang).to_owned()
                 }));
@@ -162,33 +163,40 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Key or button chosen for push-to-talk (F100); refused if it
-    /// is already the shortcut of another row (F145).
+    /// Key or button chosen to be held to speak (F100, F432); refused if it
+    /// is already taken by another row (F145).
     pub(super) fn capture_binding(&mut self, binding: InputBinding) -> Vec<Command> {
-        let taken = taken_by(
-            ShortcutLine::PushToTalk,
-            &binding,
-            Modifiers::NONE,
-            self.prefs.push_to_talk.as_ref(),
-            &self.prefs.shortcuts,
-        );
-        match self.shortcuts_panel_mut() {
-            Some(panel) if matches!(panel.capture, KeyCapture::PushToTalk(_)) => {
-                if let Some(line) = taken {
-                    panel.capture = KeyCapture::PushToTalk(Chord::Free);
-                    panel.capture_error = Some(Translated::new(|lang| taken_text(line, lang)));
-                    return Vec::new();
-                }
-                panel.capture = KeyCapture::Idle;
-                panel.capture_error = None;
-            }
-            Some(_) | None => return Vec::new(),
+        let Some(KeyCapture::Held(key, _)) = self.shortcuts_panel_mut().map(|panel| panel.capture)
+        else {
+            return Vec::new();
+        };
+        let taken = taken_by(key.line(), &binding, Modifiers::NONE, self.chosen_keys());
+        let Some(panel) = self.shortcuts_panel_mut() else {
+            return Vec::new();
+        };
+        if let Some(line) = taken {
+            panel.capture = KeyCapture::Held(key, Chord::Free);
+            panel.capture_error = Some(Translated::new(|lang| taken_text(line, lang)));
+            return Vec::new();
         }
-        self.prefs.push_to_talk = Some(binding);
+        panel.capture = KeyCapture::Idle;
+        panel.capture_error = None;
+        match key {
+            HeldKey::PushToTalk => self.prefs.push_to_talk = Some(binding),
+            HeldKey::PrioritySpeaker => self.prefs.priority_speaker = Some(binding),
+        }
         // New input: listening is retried, even for a refused
         // key; the error only clears on a successful listening.
         self.input_attempt += 1;
         vec![self.save_audio()]
+    }
+
+    fn chosen_keys(&self) -> ChosenKeys<'_> {
+        ChosenKeys {
+            push_to_talk: self.prefs.push_to_talk.as_ref(),
+            priority_speaker: self.prefs.priority_speaker.as_ref(),
+            shortcuts: &self.prefs.shortcuts,
+        }
     }
 
     /// Shortcut entered for the microphone or the headset (F143); a modifier
@@ -208,8 +216,7 @@ impl AppModel {
             line,
             shortcut.key(),
             shortcut.modifiers(),
-            self.prefs.push_to_talk.as_ref(),
-            &self.prefs.shortcuts,
+            self.chosen_keys(),
         );
         let Some(panel) = self.shortcuts_panel_mut() else {
             return Vec::new();
@@ -226,25 +233,31 @@ impl AppModel {
     }
 
     /// What the listening must follow: the push-to-talk key in
-    /// push-to-talk, once chosen, and the shortcuts not cleared.
+    /// push-to-talk, the priority speaker one in both modes (F430), once
+    /// chosen, and the shortcuts not cleared.
     pub(crate) fn watch_request(&self) -> Option<WatchRequest> {
-        let push_to_talk = match self.prefs.audio.activation {
-            Activation::PushToTalk => self.prefs.push_to_talk.clone(),
-            Activation::Voice => None,
-        };
-        let list = WatchList {
-            push_to_talk,
-            mic: self.prefs.shortcuts.mic.clone(),
-            deafen: self.prefs.shortcuts.deafen.clone(),
-        };
+        let list = self.watch_list();
         (!list.is_empty()).then_some(WatchRequest {
             list,
             attempt: self.input_attempt,
         })
     }
 
+    fn watch_list(&self) -> WatchList {
+        let push_to_talk = match self.prefs.audio.activation {
+            Activation::PushToTalk => self.prefs.push_to_talk.clone(),
+            Activation::Voice => None,
+        };
+        WatchList {
+            push_to_talk,
+            priority_speaker: self.prefs.priority_speaker.clone(),
+            mic: self.prefs.shortcuts.mic.clone(),
+            deafen: self.prefs.shortcuts.deafen.clone(),
+        }
+    }
+
     /// Result of a listen to `list` (F103): push-to-talk is
-    /// explained as before; a refusal of the shortcuts is kept for
+    /// explained as before; a refusal of the other rows is kept for
     /// the "Shortcuts" tab.
     pub(crate) fn inputs_watched(&mut self, list: &WatchList, refusals: &Refusals) {
         let refused = |line| {
@@ -256,16 +269,9 @@ impl AppModel {
         if list.push_to_talk.is_some() {
             self.input_watched(refused(ShortcutLine::PushToTalk).map_or(Ok(()), Err));
         }
-        if list.shortcuts().next().is_some() {
-            let error = list
-                .shortcuts()
-                .find_map(|(action, _)| refused(ShortcutLine::Toggle(action)));
-            if let Some(error) = &error {
-                tracing::warn!("raccourcis globaux indisponibles : {error}");
-            }
-            self.shortcut_error = error;
-        } else {
-            self.shortcut_error = None;
+        self.shortcut_error = list.other_lines().find_map(refused);
+        if let Some(error) = &self.shortcut_error {
+            tracing::warn!("global shortcuts unavailable: {error}");
         }
     }
 

@@ -42,7 +42,7 @@ fn with_bob_muted() -> Harness {
     harness
 }
 
-fn with_bob_on_push_to_talk() -> Harness {
+pub(super) fn with_bob_on_push_to_talk() -> Harness {
     let mut harness = with_bob();
     harness.intent(Intent::SetActivation(Activation::PushToTalk));
     harness
@@ -65,7 +65,7 @@ fn speaking(harness: &mut Harness, state: SpeakingState) {
 
 /// The audio chain's alert, then what the engine does; true if the sound is
 /// played. It is the only effect: nothing for a server (F447).
-fn alert(harness: &mut Harness) -> bool {
+pub(super) fn alert(harness: &mut Harness) -> bool {
     let commands = harness.model.unheard(&harness.states);
     harness.model.settle_unheard(&harness.states);
     match commands.as_slice() {

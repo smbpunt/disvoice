@@ -96,16 +96,18 @@ impl InputListener for FakeInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input::{KeyState, MouseButton, ShortcutAction, Shortcuts};
+    use crate::input::{MicKeys, MouseButton, ShortcutAction, Shortcuts};
 
     #[test]
     fn the_fake_listener_writes_the_watched_lines() {
         let mut fake = FakeInput::default();
-        let key = KeyState::new();
-        let (sink, mut hits) = InputSink::new(key.clone());
+        let keys = MicKeys::new();
+        let key = keys.push_to_talk.clone();
+        let (sink, mut hits) = InputSink::new(keys);
         let binding = InputBinding::Mouse(MouseButton::Forward);
         let list = WatchList {
             push_to_talk: Some(binding.clone()),
+            priority_speaker: None,
             mic: Shortcuts::default().mic,
             deafen: None,
         };

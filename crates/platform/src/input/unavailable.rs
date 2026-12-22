@@ -20,7 +20,7 @@ impl InputListener for Unavailable {
 mod tests {
     use super::*;
     use disvoice_client_core::{
-        InputBinding, KeyName, KeyState, MouseButton, ShortcutLine, Shortcuts,
+        InputBinding, KeyName, MicKeys, MouseButton, ShortcutLine, Shortcuts,
     };
 
     /// F129: "unavailable", for any key and any shortcut, without
@@ -34,13 +34,14 @@ mod tests {
         ] {
             let shortcuts = Shortcuts::default();
             let list = WatchList {
-                push_to_talk: Some(binding),
+                push_to_talk: Some(binding.clone()),
+                priority_speaker: Some(binding),
                 mic: shortcuts.mic,
                 deafen: shortcuts.deafen,
             };
-            let (sink, _hits) = InputSink::new(KeyState::new());
+            let (sink, _hits) = InputSink::new(MicKeys::new());
             let refusals = listener.watch(&list, sink);
-            assert_eq!(refusals.len(), 3);
+            assert_eq!(refusals.len(), 4);
             assert!(refusals.contains(&(ShortcutLine::PushToTalk, InputError::Unavailable)));
             assert!(
                 refusals

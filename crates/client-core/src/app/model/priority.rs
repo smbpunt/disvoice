@@ -1,0 +1,69 @@
+//! Priority speaker key (F429 to F432, F441): who may use it, and what the
+//! voice's server is told of it. The key itself is judged by the microphone
+//! gate alone; whether I speak with priority is known only from the server's
+//! events ([`crate::state::ServerState::is_priority_speaker`]).
+
+use disvoice_protocol::{ClientMessage, PriorityRequest, PriorityState, Role};
+
+use super::super::command::{Command, Purpose};
+use super::super::states::ServerStates;
+use super::AppModel;
+use crate::audio::{PriorityRight, PriorityVoice};
+use crate::servers::ServerId;
+
+impl AppModel {
+    /// Am I an admin of a server this client has been connected to since its
+    /// launch (F432)?
+    pub(crate) fn admin_somewhere(&self, states: &dyn ServerStates) -> bool {
+        self.slots.iter().any(|slot| is_admin(slot.id, states))
+    }
+
+    /// The priority speaker key has opened the microphone, or no longer
+    /// holds it open: the voice's server starts or ends my priority. The end
+    /// goes only to the server that was asked for the start; one where I am
+    /// not an admin any more has already ended it (F441).
+    pub(crate) fn priority_voice_changed(
+        &mut self,
+        voice: PriorityVoice,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let asked = self.priority_asked.take();
+        let Some(server) = admin_in_voice(states) else {
+            return Vec::new();
+        };
+        let state = match voice {
+            PriorityVoice::On { .. } => {
+                self.priority_asked = Some(server);
+                PriorityState::Priority
+            }
+            PriorityVoice::Off if asked == Some(server) => PriorityState::Normal,
+            PriorityVoice::Off => return Vec::new(),
+        };
+        vec![Command::Request {
+            server,
+            message: ClientMessage::Priority(PriorityRequest::SetPrioritySpeaker { state }),
+            purpose: Purpose::PrioritySpeaker,
+        }]
+    }
+}
+
+/// May the key open the microphone: am I an admin of the active voice's
+/// server (F431)?
+pub(super) fn priority_right(states: &dyn ServerStates) -> PriorityRight {
+    match admin_in_voice(states) {
+        Some(_) => PriorityRight::Granted,
+        None => PriorityRight::Denied,
+    }
+}
+
+/// Server of the active voice, if I am an admin there.
+fn admin_in_voice(states: &dyn ServerStates) -> Option<ServerId> {
+    let (server, _) = states.active_voice()?;
+    is_admin(server, states).then_some(server)
+}
+
+fn is_admin(server: ServerId, states: &dyn ServerStates) -> bool {
+    states
+        .state(server)
+        .is_some_and(|state| state.role() == Role::Admin)
+}

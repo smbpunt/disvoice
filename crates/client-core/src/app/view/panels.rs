@@ -47,7 +47,7 @@ fn settings_view(
     match &panel.page {
         SettingsPage::Audio => SettingsView::Audio(Box::new(audio_view(model, &panel.devices))),
         SettingsPage::Shortcuts(shortcuts) => {
-            SettingsView::Shortcuts(shortcuts::view(model, shortcuts))
+            SettingsView::Shortcuts(shortcuts::view(model, shortcuts, states))
         }
         SettingsPage::Notifications => {
             SettingsView::Notifications(Box::new(super::notifications::view(model)))

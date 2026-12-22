@@ -15,6 +15,7 @@ use super::identity::IdentityPanel;
 use super::profile::{ProfilePage, profile_accepts};
 use crate::audio::DeviceInfo;
 use crate::i18n::Translated;
+use crate::input::HeldKey;
 
 /// List of devices offered (F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,26 +55,26 @@ impl LogPanel {
     }
 }
 
-/// Input of the push-to-talk key (F100) or of a shortcut (F143).
+/// Input of a key held to speak (F100, F432) or of a shortcut (F143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum KeyCapture {
-    /// Pas de saisie.
+    /// No input.
     #[default]
     Idle,
-    /// Push-to-talk: waiting for a key or a mouse button,
+    /// Push-to-talk or priority speaker: waiting for a key or a mouse button,
     /// with the modifiers held so far.
-    PushToTalk(Chord),
+    Held(HeldKey, Chord),
     /// Microphone or headset shortcut: waiting for a key or a
     /// mouse button, with the modifiers held at the press.
     Shortcut(ShortcutAction),
 }
 
 impl KeyCapture {
-    /// Ligne en cours de saisie.
+    /// Row being entered.
     pub(crate) fn line(self) -> Option<ShortcutLine> {
         match self {
             Self::Idle => None,
-            Self::PushToTalk(_) => Some(ShortcutLine::PushToTalk),
+            Self::Held(key, _) => Some(key.line()),
             Self::Shortcut(action) => Some(ShortcutLine::Toggle(action)),
         }
     }

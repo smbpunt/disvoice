@@ -27,15 +27,15 @@ fn the_wanted_key_is_watched_then_released() {
     assert_eq!(fake.watched(), back.list.push_to_talk.clone());
     assert_eq!(driver.reconcile(Some(&back)), None);
     fake.send(InputEvent::Pressed);
-    assert_eq!(driver.key().position(), KeyPosition::Down);
+    assert_eq!(driver.keys().push_to_talk.position(), KeyPosition::Down);
     assert_eq!(driver.reconcile(Some(&middle)), Some(Refusals::new()));
     assert_eq!(fake.watched(), middle.list.push_to_talk.clone());
-    assert_eq!(driver.key().position(), KeyPosition::Up);
+    assert_eq!(driver.keys().push_to_talk.position(), KeyPosition::Up);
     // Nothing left to follow, in the middle of a press: released.
     fake.send(InputEvent::Pressed);
     assert_eq!(driver.reconcile(None), None);
     assert_eq!(fake.watched(), None);
-    assert_eq!(driver.key().position(), KeyPosition::Up);
+    assert_eq!(driver.keys().push_to_talk.position(), KeyPosition::Up);
 }
 
 /// F103: without a listener (system without an implementation, permission
@@ -82,14 +82,14 @@ async fn shortcuts_are_watched_with_the_key_and_count_once_per_press() {
         fake.send_line(MIC, InputEvent::Pressed);
     }
     fake.send(InputEvent::Pressed);
-    assert_eq!(driver.key().position(), KeyPosition::Down);
+    assert_eq!(driver.keys().push_to_talk.position(), KeyPosition::Down);
     assert_eq!(driver.next_hit().await, Some(ShortcutAction::ToggleMic));
     assert!(driver.hits.try_recv().is_err(), "un seul appui");
     fake.send_line(MIC, InputEvent::Released);
     fake.send_line(MIC, InputEvent::Pressed);
     assert_eq!(driver.reconcile(None), None);
     assert!(driver.hits.try_recv().is_err(), "press forgotten on stop");
-    assert_eq!(driver.key().position(), KeyPosition::Up);
+    assert_eq!(driver.keys().push_to_talk.position(), KeyPosition::Up);
 }
 
 /// F447: a shortcut press announces a cut as soon as it happens, until the

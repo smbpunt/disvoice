@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use super::clock::{Clock, SystemClock};
 use super::cue::CueKind;
 use super::device::{DeviceInfo, Devices, PlaybackLink};
-use super::gate::AdminMute;
+use super::gate::{AdminMute, PriorityRight, PriorityVoice};
 use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
@@ -26,7 +26,7 @@ use super::settings::{
 use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
-use crate::input::KeyState;
+use crate::input::MicKeys;
 use devices::blocking;
 pub(crate) use devices::{list_devices, system_devices};
 
@@ -65,20 +65,21 @@ pub struct AudioEngine {
     mic_test: watch::Receiver<MicTestPhase>,
     noise: watch::Receiver<NoiseStatus>,
     unheard: watch::Receiver<u64>,
+    priority: watch::Receiver<PriorityVoice>,
     finished: Option<oneshot::Receiver<()>>,
 }
 
 impl AudioEngine {
     /// Starts the engine on the system devices, with these
-    /// settings, the voice channel bitrate (F26) and the push-to-talk key
-    /// state (F102), written by an [`super::InputListener`].
+    /// settings, the voice channel bitrate (F26) and the state of the
+    /// keys that open the microphone (F102, F430), written by an [`super::InputListener`].
     pub async fn start(
         settings: AudioSettings,
         bitrate: Bitrate,
-        key: KeyState,
+        keys: MicKeys,
     ) -> Result<(Self, VoiceLink), AudioError> {
         let devices = Arc::new(system_devices());
-        Self::start_on(settings, AdminMute::Free, bitrate, devices, key).await
+        Self::start_on(settings, AdminMute::Free, bitrate, devices, keys).await
     }
 
     /// Starts the engine on given devices, with the system
@@ -88,10 +89,10 @@ impl AudioEngine {
         admin: AdminMute,
         bitrate: Bitrate,
         devices: Arc<Devices>,
-        key: KeyState,
+        keys: MicKeys,
     ) -> Result<(Self, VoiceLink), AudioError> {
         let clock = Arc::new(SystemClock::new());
-        Self::start_with(settings, admin, bitrate, devices, clock, key).await
+        Self::start_with(settings, admin, bitrate, devices, clock, keys).await
     }
 
     /// Starts the engine on given devices and clock.
@@ -101,7 +102,7 @@ impl AudioEngine {
         bitrate: Bitrate,
         devices: Arc<Devices>,
         clock: Arc<dyn Clock>,
-        key: KeyState,
+        keys: MicKeys,
     ) -> Result<(Self, VoiceLink), AudioError> {
         let (input, output) = (settings.input.clone(), settings.output.clone());
         let dated_by = Arc::clone(&clock);
@@ -119,6 +120,7 @@ impl AudioEngine {
         let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
         let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
         let (unheard_tx, unheard) = watch::channel(0);
+        let (priority_tx, priority) = watch::channel(PriorityVoice::Off);
         let links = WorkerLinks {
             commands: commands_rx,
             incoming: incoming_rx,
@@ -129,7 +131,8 @@ impl AudioEngine {
             mic_test: mic_test_tx,
             noise: noise_tx,
             unheard: unheard_tx,
-            key,
+            priority: priority_tx,
+            keys,
         };
         let worker = Worker::new(
             &settings,
@@ -150,6 +153,7 @@ impl AudioEngine {
             mic_test,
             noise,
             unheard,
+            priority,
             finished: Some(finished),
         };
         let link = VoiceLink {
@@ -165,17 +169,6 @@ impl AudioEngine {
         &self.settings
     }
 
-    /// Microphone level after processing, updated every 10 ms (F20).
-    pub fn level(&self) -> watch::Receiver<Level> {
-        self.level.clone()
-    }
-
-    /// Are we speaking? Each change is to be sent to the server through
-    /// [`crate::Connection::set_speaking`] (F25).
-    pub fn speaking(&self) -> watch::Receiver<SpeakingState> {
-        self.speaking.clone()
-    }
-
     /// Microphone gain (F23).
     pub fn set_gain(&mut self, gain: MicGain) -> Result<(), AudioError> {
         self.command(Command::Gain(gain))?;
@@ -188,16 +181,6 @@ impl AudioEngine {
         self.command(Command::Threshold(threshold))?;
         self.settings.threshold = threshold;
         Ok(())
-    }
-
-    /// Microphone test step (F127).
-    pub(crate) fn mic_test(&self) -> watch::Receiver<MicTestPhase> {
-        self.mic_test.clone()
-    }
-
-    /// State of the noise reduction: "Advanced" unavailable (F126).
-    pub(crate) fn noise_status(&self) -> watch::Receiver<NoiseStatus> {
-        self.noise.clone()
     }
 
     /// Starts or stops the microphone test (F127); nothing is sent
@@ -226,6 +209,12 @@ impl AudioEngine {
         self.command(Command::AdminMute(admin))
     }
 
+    /// May the priority speaker key open the microphone (F431)? Denied before
+    /// the first call.
+    pub(crate) fn set_priority_right(&self, right: PriorityRight) -> Result<(), AudioError> {
+        self.command(Command::PriorityRight(right))
+    }
+
     /// When to watch for a voice that nobody hears (F442, F446); nothing is
     /// before the first call.
     pub(crate) fn set_unheard(&self, settings: UnheardSettings) -> Result<(), AudioError> {
@@ -236,12 +225,6 @@ impl AudioEngine {
     /// closed there is a new cut (F444).
     pub(crate) fn channel_changed(&self) -> Result<(), AudioError> {
         self.command(Command::ChannelChanged)
-    }
-
-    /// Alerts "nobody hears you" given so far (F443): each change is one, for
-    /// the interface alone (F447).
-    pub(crate) fn unheard(&self) -> watch::Receiver<u64> {
-        self.unheard.clone()
     }
 
     /// Echo cancellation (F23).
@@ -390,5 +373,6 @@ impl Drop for AudioEngine {
 }
 
 mod devices;
+mod readings;
 #[cfg(test)]
 mod tests;

@@ -105,6 +105,18 @@ fn activation_and_key_survive_a_restart() {
     );
 }
 
+/// F432: no priority speaker key by default; the chosen one is kept from one
+/// launch to the next.
+#[test]
+fn the_priority_speaker_key_survives_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut prefs = AudioPrefs::default();
+    assert_eq!(prefs.priority_speaker, None);
+    prefs.priority_speaker = Some(InputBinding::Mouse(MouseButton::Forward));
+    prefs.save(dir.path()).unwrap();
+    assert_eq!(AudioPrefs::load(dir.path()).unwrap(), prefs);
+}
+
 /// F144: the chosen shortcuts, and a cleared shortcut, are kept
 /// from one launch to the next; a file without a shortcut (previous
 /// version) takes the system's default values.

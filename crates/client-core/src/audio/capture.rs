@@ -1,7 +1,7 @@
 //! Transmit chain, without device: 10 ms blocks at 48 kHz in,
 //! 20 ms Opus frames out. Gain → echo cancellation → noise
-//! reduction → level → microphone gate (voice detection or push-to-talk) →
-//! Opus. Only the frames where one speaks, gate open, are encoded; the
+//! reduction → level → microphone gate (voice detection, push-to-talk or
+//! priority speaker key) → Opus. Only the frames where one speaks, gate open, are encoded; the
 //! others leave a gap in the numbering (silence). The microphone test
 //! (F127) records the processed voice here, gate closed.
 //!
@@ -15,7 +15,9 @@ use super::codec::VoiceEncoder;
 use super::denoise::{NoiseStage, NoiseStatus};
 use super::echo::EchoCanceller;
 use super::gain::apply_gain;
-use super::gate::{AdminMute, AnnouncedCut, MicGate, Opening, Testing, Transmit};
+use super::gate::{
+    AdminMute, AnnouncedCut, MicGate, Opening, PriorityRight, PriorityVoice, Testing, Transmit,
+};
 use super::level::Level;
 use super::mic_test::{MicTest, MicTestAction, MicTestPhase};
 use super::reopen::{CapturedBlock, Reopening};
@@ -168,8 +170,34 @@ impl CapturePipeline {
     }
 
     /// Position of the push-to-talk key (F102).
-    pub(crate) fn set_key(&mut self, key: KeyPosition) {
-        self.gate.set_key(key);
+    pub(crate) fn set_push_to_talk(&mut self, key: KeyPosition) {
+        self.gate.set_push_to_talk(key);
+    }
+
+    /// Position of the priority speaker key (F430).
+    pub(crate) fn set_priority_speaker(&mut self, key: KeyPosition) {
+        self.gate.set_priority_speaker(key);
+    }
+
+    /// May the priority speaker key open the microphone (F431)?
+    pub(crate) fn set_priority_right(&mut self, right: PriorityRight) {
+        self.gate.set_priority_right(right);
+    }
+
+    /// Loss of that right announced by whoever saw it coming (F447).
+    pub(crate) fn set_priority_loss(&mut self, announced: AnnouncedCut) {
+        self.gate.set_priority_loss(announced);
+    }
+
+    /// The microphone has delivered nothing for as long as the keys are held
+    /// after their release: they hold it open no more.
+    pub(crate) fn end_holds(&mut self) {
+        self.gate.end_holds();
+    }
+
+    /// Does my voice go out with priority, for the server (F430)?
+    pub(crate) fn priority_voice(&self) -> PriorityVoice {
+        self.gate.priority_voice()
     }
 
     /// New microphone: open, its first sound is that of an opening (F447).
@@ -264,6 +292,7 @@ impl CapturePipeline {
             Transmit::Closed => self.detector.silence(),
             Transmit::ByVoice => self.detector.update(level),
             Transmit::Open => self.detector.speak(),
+            Transmit::Priority => self.detector.speak_over(level),
         };
         self.voiced |= self.detector.state() == SpeakingState::Speaking;
         block[..rejected].fill(0.0);
@@ -286,7 +315,7 @@ impl CapturePipeline {
         }
         let silenced = match transmit {
             Transmit::Closed => self.gate.silenced(),
-            Transmit::ByVoice | Transmit::Open => None,
+            Transmit::ByVoice | Transmit::Open | Transmit::Priority => None,
         };
         self.unheard.block(level, silenced)
     }

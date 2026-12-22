@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, ServerMute, UserId,
+    ChannelKind, ClientMessage, ErrorCode, RequestId, Role, ServerMessage, ServerMute, UserId,
 };
 use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -19,6 +19,7 @@ mod watched;
 use super::voice::{LegEvent, Seat, VoiceLeg};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
+use crate::cut::CutTicket;
 use crate::servers::events::{ServerFrame, VoiceStatus};
 use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
@@ -94,6 +95,8 @@ impl Online<'_> {
                 })
             });
         self.link.follow_access(welcome.server.access);
+        // The role may have been lost while disconnected (F431).
+        let role = self.announced_role(welcome.role);
         self.link.emit(LinkEvent::Welcome {
             welcome: Box::new(welcome),
             fingerprint,
@@ -101,6 +104,9 @@ impl Online<'_> {
             #[cfg(feature = "share")]
             local_ip,
         });
+        if let Some(ticket) = role {
+            self.link.emit(LinkEvent::Settled(ticket));
+        }
         self.link
             .emit(LinkEvent::Status(ConnectionStatus::Connected));
         match rejoin {
@@ -184,9 +190,7 @@ impl Online<'_> {
             Route::Signal => self.signal(&message).await.map_err(lost),
             Route::Answer(..) | Route::UploadReady(..) | Route::Reply(_) | Route::Event => {
                 // Before anything else: the reader of the events may be busy.
-                let cut = self
-                    .cuts_my_microphone(&message)
-                    .then(|| self.link.shared.cuts.announce());
+                let cut = self.announced_cut(&message);
                 self.track_seat(&message).await.map_err(lost)?;
                 if let ServerMessage::ServerAccessChanged { access } = &message {
                     self.link.follow_access(*access);
@@ -197,6 +201,33 @@ impl Online<'_> {
                 }
                 Ok(())
             }
+        }
+    }
+
+    /// Announces to the microphone gate what this message closes: the
+    /// microphone, or the priority speaker key when I lose the admin role
+    /// (F431).
+    fn announced_cut(&self, message: &ServerMessage) -> Option<CutTicket> {
+        if self.cuts_my_microphone(message) {
+            return Some(self.link.shared.cuts.announce());
+        }
+        if let ServerMessage::RoleChanged { user_id, role } = message
+            && *user_id == self.me
+        {
+            return self.announced_role(*role);
+        }
+        None
+    }
+
+    /// Announces the loss of the right to speak with priority, for a member
+    /// of the active voice's server.
+    fn announced_role(&self, role: Role) -> Option<CutTicket> {
+        match role {
+            Role::Admin => None,
+            Role::Member => self
+                .link
+                .is_active()
+                .then(|| self.link.shared.cuts.announce_priority_loss()),
         }
     }
 

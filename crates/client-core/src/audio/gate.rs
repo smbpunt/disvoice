@@ -1,15 +1,20 @@
 //! Microphone gate (F20, F21, F102, F127, F447), pure function of the
 //! processing thread and only judge of the microphone's opening: depending
-//! on the activation mode, the key position and the 200 ms hold, it says
+//! on the activation mode, the position of the two keys (push-to-talk, and
+//! priority speaker in any mode, F430) and their 200 ms hold, it says
 //! whether the voice may go out. Muted microphone, muted headset, cut by an
-//! admin, announced cut and microphone test take precedence over the key.
+//! admin, announced cut and microphone test take precedence over the keys.
 //!
 //! It also notes each passage from closed to open, at the change of state
 //! and not at the next block: a cut and its lifting that arrive in the same
 //! step are still a reopening, before which nothing may go out (F447).
 
+mod priority;
+
 use super::settings::{Activation, MuteState};
 use crate::input::KeyPosition;
+use priority::PriorityKey;
+pub(crate) use priority::{PriorityRight, PriorityVoice};
 
 /// Hold after the key is released, in 10 ms blocks (200 ms).
 pub(crate) const RELEASE_BLOCKS: u32 = 20;
@@ -39,6 +44,12 @@ pub(crate) enum AnnouncedCut {
     Pending,
 }
 
+impl AnnouncedCut {
+    pub(crate) fn of(pending: bool) -> Self {
+        if pending { Self::Pending } else { Self::None }
+    }
+}
+
 /// Decision for a 10 ms block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Transmit {
@@ -48,6 +59,9 @@ pub(crate) enum Transmit {
     ByVoice,
     /// Everything goes out (push-to-talk pressed or within its hold).
     Open,
+    /// Everything goes out, opened by the priority speaker key, pressed or
+    /// within its hold (F430).
+    Priority,
 }
 
 /// The microphone has just passed from closed to open: what was captured
@@ -67,7 +81,7 @@ pub(crate) struct NewCut;
 pub(crate) enum Silenced {
     /// Microphone muted, by me or by an admin.
     Muted,
-    /// Push-to-talk key not pressed, its hold over.
+    /// Push-to-talk mode, and neither key pressed nor within its hold.
     KeyUp,
 }
 
@@ -79,9 +93,10 @@ pub(crate) struct MicGate {
     admin: AdminMute,
     testing: Testing,
     announced: AnnouncedCut,
-    key: KeyPosition,
-    /// Blocks remaining open after the key is released.
+    push_to_talk: KeyPosition,
+    /// Blocks remaining open after the push-to-talk key is released.
     hold: u32,
+    priority: PriorityKey,
     /// Opening not yet taken into account by the chain.
     opening: Option<Opening>,
     /// New cut not yet taken into account by the chain.
@@ -98,8 +113,9 @@ impl MicGate {
             admin,
             testing: Testing::Off,
             announced: AnnouncedCut::None,
-            key: KeyPosition::Up,
+            push_to_talk: KeyPosition::Up,
             hold: 0,
+            priority: PriorityKey::new(),
             opening: None,
             new_cut: None,
         };
@@ -130,8 +146,37 @@ impl MicGate {
         self.change(|gate| gate.announced = announced);
     }
 
-    pub(crate) fn set_key(&mut self, key: KeyPosition) {
-        self.change(|gate| gate.key = key);
+    pub(crate) fn set_push_to_talk(&mut self, key: KeyPosition) {
+        self.change(|gate| gate.push_to_talk = key);
+    }
+
+    pub(crate) fn set_priority_speaker(&mut self, key: KeyPosition) {
+        self.change(|gate| gate.priority.set_position(key));
+    }
+
+    pub(crate) fn set_priority_right(&mut self, right: PriorityRight) {
+        self.change(|gate| gate.priority.set_right(right));
+    }
+
+    /// Loss of the right announced, not applied yet: only the priority
+    /// speaker key is concerned.
+    pub(crate) fn set_priority_loss(&mut self, announced: AnnouncedCut) {
+        self.change(|gate| gate.priority.set_loss(announced));
+    }
+
+    /// The microphone delivers nothing any more: the holds of the released
+    /// keys, counted in blocks, would never end.
+    pub(crate) fn end_holds(&mut self) {
+        self.change(|gate| {
+            gate.hold = 0;
+            gate.priority.end_hold();
+        });
+    }
+
+    /// Is the priority speaker key holding the microphone open, and does the
+    /// server have to know it?
+    pub(crate) fn priority_voice(&self) -> PriorityVoice {
+        self.priority.voice()
     }
 
     /// The captured signal starts again (new microphone): open, the gate
@@ -181,16 +226,18 @@ impl MicGate {
         if !self.is_open() {
             return Transmit::Closed;
         }
-        match (self.activation, self.key) {
-            (Activation::Voice, _) => Transmit::ByVoice,
-            (Activation::PushToTalk, KeyPosition::Down) => {
-                self.hold = RELEASE_BLOCKS;
-                Transmit::Open
-            }
-            (Activation::PushToTalk, KeyPosition::Up) => {
-                self.hold = self.hold.saturating_sub(1);
-                Transmit::Open
-            }
+        let by_priority = self.priority.opens();
+        self.priority.pass_block();
+        self.hold = match self.push_to_talk {
+            KeyPosition::Down => RELEASE_BLOCKS,
+            KeyPosition::Up => self.hold.saturating_sub(1),
+        };
+        if by_priority {
+            return Transmit::Priority;
+        }
+        match self.activation {
+            Activation::Voice => Transmit::ByVoice,
+            Activation::PushToTalk => Transmit::Open,
         }
     }
 
@@ -204,9 +251,9 @@ impl MicGate {
             }
     }
 
-    /// Push-to-talk key pressed, or within its hold.
+    /// Push-to-talk or priority speaker key pressed, or within its hold.
     fn key_opens(&self) -> bool {
-        self.key == KeyPosition::Down || self.hold > 0
+        self.push_to_talk == KeyPosition::Down || self.hold > 0 || self.priority.opens()
     }
 
     /// Applies a change of state and notes the opening it causes.
@@ -217,6 +264,7 @@ impl MicGate {
             // Lifting the cut, key released, does not reopen the microphone.
             self.hold = 0;
         }
+        self.priority.settle(self.blocked());
         if !was_open {
             self.restart();
         }
@@ -227,169 +275,4 @@ impl MicGate {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use KeyPosition::{Down, Up};
-
-    fn ptt() -> MicGate {
-        MicGate::new(Activation::PushToTalk, MuteState::Open, AdminMute::Free)
-    }
-
-    /// One block with the key in `key`.
-    fn update(gate: &mut MicGate, key: KeyPosition) -> Transmit {
-        gate.set_key(key);
-        gate.next_block()
-    }
-
-    /// Passes `blocks` blocks with the key in `key`.
-    fn run(gate: &mut MicGate, key: KeyPosition, blocks: u32) -> Vec<Transmit> {
-        (0..blocks).map(|_| update(gate, key)).collect()
-    }
-
-    /// F102: push-to-talk gate table: closed without a press,
-    /// open on press, still 200 ms after the release.
-    #[test]
-    fn push_to_talk_opens_on_press_and_closes_200_ms_after_release() {
-        let mut gate = ptt();
-        assert!(
-            run(&mut gate, Up, 50)
-                .iter()
-                .all(|t| *t == Transmit::Closed)
-        );
-        assert!(
-            run(&mut gate, Down, 30)
-                .iter()
-                .all(|t| *t == Transmit::Open)
-        );
-        let after = run(&mut gate, Up, RELEASE_BLOCKS + 5);
-        assert!(
-            after[..RELEASE_BLOCKS as usize]
-                .iter()
-                .all(|t| *t == Transmit::Open)
-        );
-        assert!(
-            after[RELEASE_BLOCKS as usize..]
-                .iter()
-                .all(|t| *t == Transmit::Closed)
-        );
-    }
-
-    #[test]
-    fn a_new_press_during_the_hold_restarts_it() {
-        let mut gate = ptt();
-        run(&mut gate, Down, 1);
-        run(&mut gate, Up, RELEASE_BLOCKS - 1);
-        assert_eq!(update(&mut gate, Down), Transmit::Open);
-        let after = run(&mut gate, Up, RELEASE_BLOCKS + 1);
-        assert_eq!(after.iter().filter(|t| **t == Transmit::Open).count(), 20);
-    }
-
-    /// F20: in voice activation, voice detection decides, the key
-    /// has no effect.
-    #[test]
-    fn voice_activation_ignores_the_key() {
-        let mut gate = MicGate::new(Activation::Voice, MuteState::Open, AdminMute::Free);
-        assert_eq!(update(&mut gate, Up), Transmit::ByVoice);
-        assert_eq!(update(&mut gate, Down), Transmit::ByVoice);
-        gate.set_activation(Activation::PushToTalk);
-        assert_eq!(update(&mut gate, Up), Transmit::Closed);
-    }
-
-    /// F102: muted microphone, muted headset, cut by an admin (and microphone
-    /// test, F127) take precedence over the key, and lifting them does not reopen a
-    /// microphone whose key is released.
-    #[test]
-    fn mutes_and_the_mic_test_take_priority_over_the_key() {
-        type Block = fn(&mut MicGate);
-        let blocks: [(Block, Block); 5] = [
-            (
-                |g| g.set_mute(MuteState::MicMuted),
-                |g| g.set_mute(MuteState::Open),
-            ),
-            (
-                |g| g.set_mute(MuteState::Deafened),
-                |g| g.set_mute(MuteState::Open),
-            ),
-            (
-                |g| g.set_admin(AdminMute::Muted),
-                |g| g.set_admin(AdminMute::Free),
-            ),
-            (
-                |g| g.set_testing(Testing::On),
-                |g| g.set_testing(Testing::Off),
-            ),
-            (
-                |g| g.set_announced(AnnouncedCut::Pending),
-                |g| g.set_announced(AnnouncedCut::None),
-            ),
-        ];
-        for (block, unblock) in blocks {
-            for activation in Activation::ALL {
-                let mut gate = MicGate::new(activation, MuteState::Open, AdminMute::Free);
-                run(&mut gate, Down, 5);
-                block(&mut gate);
-                assert!(gate.blocked());
-                assert_eq!(update(&mut gate, Down), Transmit::Closed);
-                assert_eq!(update(&mut gate, Up), Transmit::Closed);
-                unblock(&mut gate);
-                assert!(!gate.blocked());
-                let expected = match activation {
-                    Activation::Voice => Transmit::ByVoice,
-                    Activation::PushToTalk => Transmit::Closed,
-                };
-                assert_eq!(update(&mut gate, Up), expected);
-            }
-        }
-    }
-    /// F447: the opening is noted at the change of state, even when the cut
-    /// and its lifting leave no block between them; a gate that stays open or
-    /// closed notes nothing.
-    #[test]
-    fn every_passage_from_closed_to_open_is_an_opening() {
-        let mut gate = MicGate::new(Activation::Voice, MuteState::Open, AdminMute::Free);
-        assert_eq!(gate.take_opening(), Some(Opening), "chain start");
-        gate.set_key(Down);
-        gate.set_mute(MuteState::Open);
-        assert_eq!(gate.take_opening(), None);
-        gate.set_mute(MuteState::MicMuted);
-        assert_eq!(gate.take_opening(), None);
-        gate.set_mute(MuteState::Open);
-        assert_eq!(gate.take_opening(), Some(Opening));
-        gate.set_admin(AdminMute::Muted);
-        gate.set_announced(AnnouncedCut::Pending);
-        gate.set_admin(AdminMute::Free);
-        assert_eq!(gate.take_opening(), None, "still held by the other cut");
-        gate.set_announced(AnnouncedCut::None);
-        assert_eq!(gate.take_opening(), Some(Opening));
-        gate.restart();
-        assert_eq!(gate.take_opening(), Some(Opening), "new microphone");
-
-        gate.set_activation(Activation::PushToTalk);
-        assert_eq!(gate.take_opening(), None, "key still held");
-        gate.set_key(Up);
-        gate.set_key(Down);
-        assert_eq!(gate.take_opening(), Some(Opening), "pressed again");
-        run(&mut gate, Down, 1);
-        run(&mut gate, Up, 5);
-        gate.set_key(Down);
-        assert_eq!(gate.take_opening(), None, "within the hold");
-    }
-
-    /// F447: a chain that starts closed is closed from its first block, and
-    /// its start is not an opening.
-    #[test]
-    fn a_gate_built_closed_never_opens_by_itself() {
-        let closed = [
-            (Activation::Voice, MuteState::MicMuted, AdminMute::Free),
-            (Activation::Voice, MuteState::Deafened, AdminMute::Free),
-            (Activation::Voice, MuteState::Open, AdminMute::Muted),
-            (Activation::PushToTalk, MuteState::Open, AdminMute::Free),
-        ];
-        for (activation, mute, admin) in closed {
-            let mut gate = MicGate::new(activation, mute, admin);
-            assert_eq!(gate.next_block(), Transmit::Closed);
-            gate.restart();
-            assert_eq!(gate.take_opening(), None);
-        }
-    }
-}
+mod tests;

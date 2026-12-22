@@ -262,6 +262,7 @@ impl AppModel {
             Purpose::SendFiles(_)
             | Purpose::Share(_)
             | Purpose::Speaking
+            | Purpose::PrioritySpeaker
             | Purpose::Jump(..)
             | Purpose::Pin(_)
             | Purpose::Pins(..)

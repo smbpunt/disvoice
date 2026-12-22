@@ -16,12 +16,12 @@ fn push_to_talk_sends_no_frame_without_the_key() {
     assert!(rig.sent().is_empty());
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
 
-    rig.key.apply(InputEvent::Pressed);
+    rig.keys.push_to_talk.apply(InputEvent::Pressed);
     rig.speak(440.0, 0.5, 400);
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
     assert_eq!(rig.sent().len(), 20);
 
-    rig.key.apply(InputEvent::Released);
+    rig.keys.push_to_talk.apply(InputEvent::Released);
     rig.speak(440.0, 0.5, 600);
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Silent);
     assert_eq!(rig.sent().len(), 10, "maintien de 200 ms");
@@ -42,7 +42,7 @@ fn an_admin_mute_overrides_the_key() {
         ..plain_settings()
     };
     let mut rig = rig(settings, SAMPLE_RATE, 1);
-    rig.key.apply(InputEvent::Pressed);
+    rig.keys.push_to_talk.apply(InputEvent::Pressed);
     rig.speak(440.0, 0.5, 100);
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking);
     rig.commands
@@ -73,7 +73,7 @@ fn losing_the_listener_while_pressed_closes_the_microphone() {
         push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
         ..WatchList::default()
     };
-    let (sink, _hits) = InputSink::new(rig.key.clone());
+    let (sink, _hits) = InputSink::new(rig.keys.clone());
     assert!(fake.watch(&list, sink).is_empty());
     fake.send(InputEvent::Pressed);
     rig.speak(440.0, 0.5, 200);

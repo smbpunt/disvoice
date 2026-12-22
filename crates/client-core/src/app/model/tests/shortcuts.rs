@@ -61,7 +61,7 @@ fn key(name: &str) -> InputBinding {
     InputBinding::Key(KeyName::new(name).unwrap())
 }
 
-/// F142 and F144: three rows in order; microphone and headset have the
+/// F142 and F144: the rows of a member in order; microphone and headset have the
 /// system's values, push-to-talk has no key.
 #[test]
 fn the_three_lines_start_with_the_system_defaults() {
@@ -69,7 +69,7 @@ fn the_three_lines_start_with_the_system_defaults() {
     open_shortcuts(&mut harness);
     let view = shortcuts(&harness);
     let lines: Vec<_> = view.rows.iter().map(|row| row.line).collect();
-    assert_eq!(lines, ShortcutLine::ALL);
+    assert_eq!(lines, [ShortcutLine::PushToTalk, MIC, DEAFEN]);
     let defaults = Shortcuts::default();
     // Values of the system's keyboard style (`KeyboardStyle::current`,
     // checked apart): the test holds on Mac as on PC.
@@ -240,6 +240,7 @@ fn a_cleared_shortcut_is_no_longer_watched() {
         watched(&harness),
         Some(WatchList {
             push_to_talk: None,
+            priority_speaker: None,
             mic: defaults.mic.clone(),
             deafen: defaults.deafen.clone(),
         })

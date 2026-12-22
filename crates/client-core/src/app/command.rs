@@ -50,6 +50,9 @@ pub(crate) enum Purpose {
     Jump(ChannelId, MessageId),
     /// Start or end of speech (F25): a failure has no consequence.
     Speaking,
+    /// Start or end of my priority (F430): the server may refuse it, or have
+    /// ended it already (F441), without consequence.
+    PrioritySpeaker,
     /// Admin action, named in the explanation of a refusal.
     Admin(AdminAction),
     /// First-start admin token (F42).

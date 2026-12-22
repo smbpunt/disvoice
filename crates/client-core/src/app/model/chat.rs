@@ -317,9 +317,11 @@ impl AppModel {
         error: &RequestError,
     ) {
         let failed: fn(String) -> ChatText = match purpose {
-            // Share refusal: passed through `request_answered`; speech and
-            // typing are only announcements.
-            quiet @ (Purpose::Share(_) | Purpose::Speaking | Purpose::Typing) => {
+            // Share: passed through `request_answered`; the others only announce.
+            quiet @ (Purpose::Share(_)
+            | Purpose::Speaking
+            | Purpose::PrioritySpeaker
+            | Purpose::Typing) => {
                 tracing::debug!("request not acknowledged ({quiet:?}): {error}");
                 return;
             }

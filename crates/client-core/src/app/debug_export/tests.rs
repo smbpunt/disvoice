@@ -78,6 +78,7 @@ fn the_summary_describes_build_system_audio_and_servers() {
         "Sorties : (aucun)",
         "Mode d'activation : Push-to-talk",
         "Touche de push-to-talk : Souris : précédent",
+        "Touche de parole prioritaire : aucune",
         "Micro : Par défaut du système",
         "voix.example.org:7777 · alice · Connecté",
         "autre.example.org · bob · Connexion…",

@@ -1,5 +1,5 @@
 //! What the system listener tracks ([`WatchList`]) and where it writes
-//! ([`InputSink`]): the push-to-talk key state, read by the audio
+//! ([`InputSink`]): the state of the keys held to speak, read by the audio
 //! chain, and one press per shortcut, passed to the application engine.
 
 use std::collections::VecDeque;
@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio::sync::mpsc;
 
-use super::shortcut::{Shortcut, ShortcutAction, ShortcutLine};
-use super::{InputBinding, InputError, InputEvent, KeyState};
+use super::{
+    InputBinding, InputError, InputEvent, MicKeys, Shortcut, ShortcutAction, ShortcutLine,
+};
 use crate::cut::CutTicket;
 
 /// Keys and shortcuts to track at the same time.
@@ -17,6 +18,8 @@ use crate::cut::CutTicket;
 pub struct WatchList {
     /// Push-to-talk key (F100), tracked as pressed or released.
     pub push_to_talk: Option<InputBinding>,
+    /// Priority speaker key (F432), tracked as pressed or released.
+    pub priority_speaker: Option<InputBinding>,
     /// Microphone shortcut (F143), one press at a time.
     pub mic: Option<Shortcut>,
     /// Headset shortcut (F143), one press at a time.
@@ -26,7 +29,7 @@ pub struct WatchList {
 impl WatchList {
     /// Nothing to track?
     pub fn is_empty(&self) -> bool {
-        self.push_to_talk.is_none() && self.mic.is_none() && self.deafen.is_none()
+        self.lines().next().is_none()
     }
 
     /// Tracked shortcut of an action.
@@ -35,6 +38,15 @@ impl WatchList {
             ShortcutAction::ToggleMic => self.mic.as_ref(),
             ShortcutAction::ToggleDeafen => self.deafen.as_ref(),
         }
+    }
+
+    /// The followed rows, except push-to-talk.
+    #[cfg(feature = "share")]
+    pub(crate) fn other_lines(&self) -> impl Iterator<Item = ShortcutLine> {
+        self.lines().filter(|line| match line {
+            ShortcutLine::PushToTalk => false,
+            ShortcutLine::PrioritySpeaker | ShortcutLine::Toggle(_) => true,
+        })
     }
 
     /// Shortcuts to track, with their action.
@@ -48,6 +60,7 @@ impl WatchList {
     pub fn lines(&self) -> impl Iterator<Item = ShortcutLine> {
         ShortcutLine::ALL.into_iter().filter(|line| match line {
             ShortcutLine::PushToTalk => self.push_to_talk.is_some(),
+            ShortcutLine::PrioritySpeaker => self.priority_speaker.is_some(),
             ShortcutLine::Toggle(action) => self.shortcut(*action).is_some(),
         })
     }
@@ -57,13 +70,13 @@ impl WatchList {
 /// are tracked.
 pub type Refusals = Vec<(ShortcutLine, InputError)>;
 
-/// Where the listener writes: the position of the push-to-talk key, and the
+/// Where the listener writes: the position of the keys held to speak, and the
 /// presses on the shortcuts. A held shortcut (automatic keyboard repeat,
 /// or several "pressed" in a row) counts only once, until its
 /// release.
 #[derive(Debug, Clone)]
 pub struct InputSink {
-    key: KeyState,
+    keys: MicKeys,
     /// Raccourci tenu, par action (micro, casque).
     held: Arc<[AtomicBool; 2]>,
     hits: mpsc::UnboundedSender<ShortcutAction>,
@@ -74,12 +87,12 @@ pub struct InputSink {
 }
 
 impl InputSink {
-    /// Writes into `key` for push-to-talk; the presses on the
-    /// shortcuts arrive in the returned receiver.
-    pub fn new(key: KeyState) -> (Self, mpsc::UnboundedReceiver<ShortcutAction>) {
+    /// Writes into `keys` for push-to-talk and the priority speaker; the
+    /// presses on the shortcuts arrive in the returned receiver.
+    pub fn new(keys: MicKeys) -> (Self, mpsc::UnboundedReceiver<ShortcutAction>) {
         let (hits, received) = mpsc::unbounded_channel();
         let sink = Self {
-            key,
+            keys,
             held: Arc::new([AtomicBool::new(false), AtomicBool::new(false)]),
             hits,
             unsettled: Arc::default(),
@@ -90,12 +103,13 @@ impl InputSink {
     /// Takes a press or a release of the line into account.
     pub fn apply(&self, line: ShortcutLine, event: InputEvent) {
         match line {
-            ShortcutLine::PushToTalk => self.key.apply(event),
+            ShortcutLine::PushToTalk => self.keys.push_to_talk.apply(event),
+            ShortcutLine::PrioritySpeaker => self.keys.priority_speaker.apply(event),
             ShortcutLine::Toggle(action) => {
                 let down = event == InputEvent::Pressed;
                 let was_down = self.held(action).swap(down, Ordering::AcqRel);
                 if down && !was_down {
-                    self.unsettled().push_back(self.key.cuts().announce());
+                    self.unsettled().push_back(self.keys.cuts().announce());
                     if self.hits.send(action).is_err() {
                         // Engine stopped: the press is lost.
                         self.unsettled().clear();
@@ -109,7 +123,8 @@ impl InputSink {
     /// safeguard.
     pub fn is_down(&self, line: ShortcutLine) -> bool {
         match line {
-            ShortcutLine::PushToTalk => self.key.is_down(),
+            ShortcutLine::PushToTalk => self.keys.push_to_talk.is_down(),
+            ShortcutLine::PrioritySpeaker => self.keys.priority_speaker.is_down(),
             ShortcutLine::Toggle(action) => self.held(action).load(Ordering::Acquire),
         }
     }
@@ -157,7 +172,7 @@ mod tests {
     /// the system repeats the press while the key is held.
     #[test]
     fn a_held_shortcut_counts_once_per_press() {
-        let (sink, mut hits) = InputSink::new(KeyState::new());
+        let (sink, mut hits) = InputSink::new(MicKeys::new());
         let mic = ShortcutLine::Toggle(ShortcutAction::ToggleMic);
         for _ in 0..3 {
             sink.apply(mic, InputEvent::Pressed);
@@ -173,15 +188,22 @@ mod tests {
         assert!(hits.try_recv().is_err(), "releasing is not a press");
     }
 
-    /// Push-to-talk writes its position, with no press passed on.
+    /// Each key held to speak writes its own position, with no press passed
+    /// on.
     #[test]
-    fn the_push_to_talk_writes_its_position() {
-        let key = KeyState::new();
-        let (sink, mut hits) = InputSink::new(key.clone());
-        sink.apply(ShortcutLine::PushToTalk, InputEvent::Pressed);
-        assert!(key.is_down() && sink.is_down(ShortcutLine::PushToTalk));
+    fn the_held_keys_write_their_position() {
+        let keys = MicKeys::new();
+        let (sink, mut hits) = InputSink::new(keys.clone());
+        let (push_to_talk, priority) = (ShortcutLine::PushToTalk, ShortcutLine::PrioritySpeaker);
+        sink.apply(push_to_talk, InputEvent::Pressed);
+        assert!(keys.push_to_talk.is_down() && sink.is_down(push_to_talk));
+        assert!(!keys.priority_speaker.is_down() && !sink.is_down(priority));
+        sink.apply(push_to_talk, InputEvent::Released);
+        sink.apply(priority, InputEvent::Pressed);
+        assert!(keys.priority_speaker.is_down() && sink.is_down(priority));
+        assert!(!keys.push_to_talk.is_down());
         sink.release_all();
-        assert!(!key.is_down());
+        assert!(!keys.priority_speaker.is_down());
         assert!(hits.try_recv().is_err());
     }
 
@@ -190,6 +212,7 @@ mod tests {
         assert!(WatchList::default().is_empty());
         let list = WatchList {
             push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
+            priority_speaker: Some(InputBinding::Mouse(MouseButton::Forward)),
             mic: None,
             deafen: Shortcut::new(
                 InputBinding::Key(KeyName::new("d").unwrap()),
@@ -202,6 +225,7 @@ mod tests {
             list.lines().collect::<Vec<_>>(),
             [
                 ShortcutLine::PushToTalk,
+                ShortcutLine::PrioritySpeaker,
                 ShortcutLine::Toggle(ShortcutAction::ToggleDeafen)
             ]
         );

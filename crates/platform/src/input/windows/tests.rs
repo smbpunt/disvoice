@@ -1,6 +1,6 @@
 use super::*;
 use disvoice_client_core::{
-    InputBinding, KeyName, KeyState, ModifierKey, MouseButton, Shortcut, ShortcutAction,
+    InputBinding, KeyName, MicKeys, ModifierKey, MouseButton, Shortcut, ShortcutAction,
 };
 use disvoice_client_core::{InputEvent, Modifiers, ShortcutLine};
 use target::{WinTarget, decide, modifiers_from, settle};
@@ -64,8 +64,9 @@ fn mouse_buttons_follow_their_flags() {
 #[test]
 fn the_listener_watches_and_releases() {
     let mut listener = WindowsInput::start().unwrap();
-    let key_state = KeyState::new();
-    let (sink, _hits) = InputSink::new(key_state.clone());
+    let keys = MicKeys::new();
+    let key_state = keys.push_to_talk.clone();
+    let (sink, _hits) = InputSink::new(keys);
     let list = WatchList {
         push_to_talk: Some(InputBinding::Mouse(MouseButton::Middle)),
         ..WatchList::default()
@@ -150,12 +151,13 @@ fn the_key_and_a_shortcut_share_the_listener() {
     .unwrap();
     let list = WatchList {
         push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
+        priority_speaker: None,
         mic: Some(m),
         deafen: None,
     };
     let (entries, refusals) = entries(&list);
     assert!(refusals.is_empty());
-    let (sink, _hits) = InputSink::new(KeyState::new());
+    let (sink, _hits) = InputSink::new(MicKeys::new());
     let watched = Watched { entries, sink };
     assert_eq!(watched.usages(), [0x02, 0x06]);
     assert_eq!(

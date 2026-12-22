@@ -47,7 +47,7 @@ fn process(
     samples: [f32; BLOCK_SAMPLES],
     key: KeyPosition,
 ) -> BlockOutput {
-    pipeline.set_key(key);
+    pipeline.set_push_to_talk(key);
     pipeline.take_opening();
     pipeline.process(CapturedBlock { samples, stale: 0 })
 }

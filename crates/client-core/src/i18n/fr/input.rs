@@ -30,6 +30,7 @@ pub(crate) fn label(label: InputLabel) -> &'static str {
         InputLabel::PcModifier(ModifierKey::Shift) => "Maj",
         InputLabel::PcModifier(ModifierKey::Command) => "Win",
         InputLabel::Line(ShortcutLine::PushToTalk) => "Push-to-talk",
+        InputLabel::Line(ShortcutLine::PrioritySpeaker) => "Parole prioritaire",
         InputLabel::Line(ShortcutLine::Toggle(ShortcutAction::ToggleMic)) => {
             "Couper ou rétablir le micro"
         }
