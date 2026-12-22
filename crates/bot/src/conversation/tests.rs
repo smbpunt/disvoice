@@ -277,3 +277,48 @@ fn a_rename_reaches_the_retained_messages() {
     assert_eq!(spans[0].nickname.as_str(), "robert");
     assert_eq!(spans[0].start.get(), 0, "same place");
 }
+
+/// A preview whose texts and link are recognisable.
+pub(crate) fn link_preview() -> disvoice_protocol::LinkPreview {
+    serde_json::from_value(serde_json::json!({
+        "url": "https://site-cite.fr/page-secrete",
+        "address": "https://site-cite.fr/page-secrete",
+        "host": "site-cite.fr",
+        "content": {"kind": "page", "site_name": "nom-du-site", "title": "titre-d-apercu",
+            "description": "description-d-apercu", "thumbnail": null}
+    }))
+    .unwrap()
+}
+
+/// F383: the model never gets the text of a preview. A message that
+/// carries one, recorded or edited, gives the same context as without.
+#[test]
+fn a_link_preview_never_reaches_the_model() {
+    let limits = ContextLimits::new(10, 2_000).unwrap();
+    let (mut plain, mut previewed) = (Conversation::new(limits), Conversation::new(limits));
+    let text = "regarde https://site-cite.fr/page";
+    let mut with = said(1, "alice", text);
+    with.link_preview = Some(link_preview());
+    plain.record(Speaker::Admin, &said(1, "alice", text));
+    previewed.record(Speaker::Admin, &with);
+    let edited = "voir https://site-cite.fr/autre";
+    let mut with = said(1, "alice", edited);
+    with.link_preview = Some(link_preview());
+    plain.edited(&said(1, "alice", edited));
+    previewed.edited(&with);
+    let context = previewed.context(&AsWritten);
+    assert_eq!(context, plain.context(&AsWritten));
+    let shown = format!("{context:?}");
+    assert!(
+        shown.contains("site-cite.fr/autre"),
+        "the text stays: {shown}"
+    );
+    for secret in [
+        "titre-d-apercu",
+        "description-d-apercu",
+        "nom-du-site",
+        "page-secrete",
+    ] {
+        assert!(!shown.contains(secret), "{secret} in {shown}");
+    }
+}

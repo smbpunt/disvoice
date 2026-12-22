@@ -24,13 +24,14 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Réponses à un message, avec le message cité ; son auteur est prévenu.
 - Messages épinglés par les admins (50 par canal), recherche dans un canal ou dans tout le serveur, saut à un message ancien.
 - Fichiers et images dans le chat : 5 par message, 10 Mo chacun par défaut ; images en miniature, visionneuse, métadonnées (EXIF, GPS) retirées avant l'envoi ; fichiers transmis sur le port du serveur, lisibles seulement par ceux qui lisent le message.
-- Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ou déposés dans le dossier `data/gifs/` ; onglet « GIF » du sélecteur d'emojis. Aucun site extérieur n'est contacté.
+- Banque de GIF propre au serveur, remplie par les GIF envoyés dans les canaux ouverts à tous ou déposés dans le dossier `data/gifs/` ; onglet « GIF » du sélecteur d'emojis. La banque ne contacte aucun site extérieur.
 - Stockage vu et nettoyé par les admins (par canal, plus gros fichiers), rétention automatique par canal, quotas (taille d'un fichier, total, par membre) et alerte à un seuil réglable (80 % par défaut).
 - Messages privés à deux et en groupe (10 membres au plus), « écrit… » et « Vu », blocage d'un membre ou refus de tous les messages privés ; désactivables par le serveur, avec une rétention à part. Les messages privés ne sont pas chiffrés de bout en bout : la personne qui héberge le serveur peut les lire sur son disque.
 - Profil par serveur : pseudo changeable à tout moment (les anciens messages et mentions suivent), photo, accroche courte, 5 liens vers des sites connus (GitHub, Twitch, YouTube…), statut (En ligne, Absent, Ne pas déranger, Invisible), absence automatique quand l'ordinateur ne sert plus ; fiche d'un membre ouverte d'un clic sur son nom ou son avatar, avec les actions d'admin.
 - Notifications du système (messages privés, mentions, réponses), muettes, réglables par serveur, canal et conversation ; sons rangés par catégorie, chacun coupable.
 - Le client reste joignable fenêtre fermée : icône près de l'horloge avec un menu, pastille des non-lus, lancement au démarrage de la session.
 - Photo du serveur choisie par un admin ; « Amis en ligne » sur l'accueil.
+- Aperçus de liens : sous un message, la carte (titre, description, miniature) ou l'image du premier lien, YouTube compris, chargée par le serveur, jamais par un client ; désactivables, avec des listes de domaines autorisés et interdits. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres.
 - Configuration dans un fichier TOML, appliquée à chaud et tenue à jour par le serveur.
 - Administration par un LLM : serveur MCP ou bot dans un canal admin.
 
@@ -108,6 +109,7 @@ docker compose up -d --build
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.
 - La section `[profile]` active ou désactive les parties du profil : `photos`, `links`, `taglines` (`true` par défaut). Une partie désactivée n'est plus affichée ni modifiable ; ce qui était enregistré est gardé et revient à la réactivation.
 - La section `[direct_messages]` active ou désactive les messages privés (`enabled`) et les groupes (`groups`), et règle leur rétention (`keep`, `"forever"` par défaut, ou 7, 30, 90, 365 jours) ; `server_photo` (à la racine, `true` par défaut) active ou désactive la photo du serveur. Désactiver n'efface rien.
+- La section `[link_previews]` règle les aperçus de liens : `enabled` (`true` par défaut), `allowed_domains` (vide : tous les sites ; sinon seuls ces domaines ont un aperçu) et `blocked_domains` (jamais contactés), 100 domaines au plus par liste. Un domaine couvre ses sous-domaines ; il s'écrit en minuscules, sans schéma, chemin, port ni point final (`exemple.fr`, un nom accentué en `xn--`) ; une adresse IP, `localhost`, un joker (`*.exemple.fr`) ou une URL sont refusés. Désactiver cache les aperçus sans rien effacer. Quand les aperçus sont activés, le serveur contacte les sites cités dans les messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais celle des membres. Les images d'aperçu comptent dans le quota total, jamais dans celui d'un membre.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
 ### Débit sortant pour le partage d'écran
@@ -202,7 +204,7 @@ $CLI chat $SERVER --nickname alice send 1 "Salut"
 $CLI admin $SERVER --nickname alice ban 3 --seconds 3600
 ```
 
-Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`.
+Mot de passe du serveur : `--password` ou `DISVOICE_PASSWORD`. Chaque commande accepte `--help`. La ligne de commande n'affiche aucun aperçu de lien.
 
 Test de charge (50 clients, 5 canaux, 30 s) :
 
@@ -220,7 +222,7 @@ Les deux programmes se connectent comme un client, avec leur propre identité, �
 
 ### MCP
 
-`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage, préparer et appliquer un nettoyage, purge des anciens messages privés comprise (refusé sans `allow_deletions`). Aucun outil, ni la ligne de commande, n'ouvre, ne liste ni ne lit une conversation privée.
+`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage (poids des aperçus de liens compris), préparer et appliquer un nettoyage, purge des anciens messages privés comprise (refusé sans `allow_deletions`), régler `[link_previews]`. Aucun outil, ni la ligne de commande, n'ouvre, ne liste ni ne lit une conversation privée, ni ne donne le contenu d'un aperçu de lien.
 
 ```bash
 cargo build --release -p disvoice-mcp
@@ -232,7 +234,7 @@ Détails : [docs/MCP.md](docs/MCP.md).
 
 ### Bot
 
-`disvoice-bot` répond aux admins dans un canal réservé, avec l'API Anthropic ou une API compatible OpenAI (OpenAI, Mistral, Ollama…). Il a les mêmes outils que le MCP et n'expulse, ne bannit ni ne supprime rien sans confirmation d'un admin.
+`disvoice-bot` répond aux admins dans un canal réservé, avec l'API Anthropic ou une API compatible OpenAI (OpenAI, Mistral, Ollama…). Il a les mêmes outils que le MCP et n'expulse, ne bannit ni ne supprime rien sans confirmation d'un admin. Il ne donne jamais le texte d'un aperçu de lien à son modèle.
 
 ```bash
 cargo build --release -p disvoice-bot

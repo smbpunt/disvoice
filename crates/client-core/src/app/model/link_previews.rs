@@ -83,6 +83,9 @@ impl AppModel {
                 self.interface.link_previews = self.interface.link_previews.toggled();
                 vec![Command::SaveInterface(self.interface.clone())]
             }
+            admin @ (LinkPreviewIntent::SetEnabled(_)
+            | LinkPreviewIntent::AddDomain(_)
+            | LinkPreviewIntent::RemoveDomain(..)) => self.preview_settings_intent(admin, states),
         }
     }
 

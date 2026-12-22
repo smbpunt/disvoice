@@ -1,10 +1,12 @@
 //! What the command line keeps of the conversations: nothing (F330,
 //! F371). It prints only what concerns the channels of the layout: a
 //! message, an event or a count of a conversation never reaches its
-//! output, even for a participant.
+//! output, even for a participant. Nor does it print a link preview
+//! (F383): a message loses its preview, and the events of a preview are
+//! dropped.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, DirectEvent, DirectPeers, LinkPreviewEvent, ServerMessage,
+    ChannelId, ChannelInfo, ChatMessage, DirectEvent, DirectPeers, LinkPreviewEvent, ServerMessage,
     ServerSnapshot,
 };
 
@@ -35,23 +37,36 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         }
         ServerMessage::SearchResults { messages, .. } => {
             messages.retain(|found| in_layout(layout, found.channel_id));
+            messages.iter_mut().for_each(without_preview);
             true
         }
         ServerMessage::MessageCreated { message } | ServerMessage::MessageEdited { message } => {
+            without_preview(message);
             in_layout(layout, message.channel_id)
         }
+        ServerMessage::History {
+            channel_id,
+            messages,
+            ..
+        }
+        | ServerMessage::Pins {
+            channel_id,
+            messages,
+            ..
+        } => {
+            messages.iter_mut().for_each(without_preview);
+            in_layout(layout, *channel_id)
+        }
         ServerMessage::MessageDeleted { channel_id, .. }
-        | ServerMessage::History { channel_id, .. }
         | ServerMessage::ReactionChanged { channel_id, .. }
         | ServerMessage::ReactionCleared { channel_id, .. }
         | ServerMessage::MessagePinned { channel_id, .. }
         | ServerMessage::MessageUnpinned { channel_id, .. }
-        | ServerMessage::Pins { channel_id, .. }
         | ServerMessage::HistoryReset { channel_id } => in_layout(layout, *channel_id),
         // No channel to check, and never asked by the command line.
         ServerMessage::Reactors { .. } => false,
         ServerMessage::Direct(event) => kept_direct(event),
-        ServerMessage::LinkPreview(event) => kept_link_preview(event, layout),
+        ServerMessage::LinkPreview(event) => kept_link_preview(event),
         ServerMessage::Hello { .. }
         | ServerMessage::Ack { .. }
         | ServerMessage::Error { .. }
@@ -110,17 +125,21 @@ fn kept_direct(event: &DirectEvent) -> bool {
     }
 }
 
-/// Events of protocol 10: the preview of a message of a conversation is
-/// dropped like the message; the settings concern the whole server.
-fn kept_link_preview(event: &LinkPreviewEvent, layout: &[ChannelInfo]) -> bool {
+/// Events of protocol 10: the command line shows no preview (F383), of
+/// a channel or of a conversation; the settings hold no preview and
+/// concern the whole server.
+fn kept_link_preview(event: &LinkPreviewEvent) -> bool {
     match event {
-        LinkPreviewEvent::LinkPreviewAdded { channel_id, .. }
-        | LinkPreviewEvent::LinkPreviewRemoved { channel_id, .. }
-        | LinkPreviewEvent::LinkPreviewModerated { channel_id, .. } => {
-            in_layout(layout, *channel_id)
-        }
+        LinkPreviewEvent::LinkPreviewAdded { .. }
+        | LinkPreviewEvent::LinkPreviewRemoved { .. }
+        | LinkPreviewEvent::LinkPreviewModerated { .. } => false,
         LinkPreviewEvent::LinkPreviewSettings(_) => true,
     }
+}
+
+/// `message` as the command line prints it: without its preview (F383).
+fn without_preview(message: &mut ChatMessage) {
+    message.link_preview = None;
 }
 
 /// Unread counts of the layout only, no peer of direct messages.
@@ -134,4 +153,4 @@ fn without_conversations(server: &mut ServerSnapshot) {
 
 #[cfg(test)]
 #[path = "conversations_tests.rs"]
-mod tests;
+pub(crate) mod tests;

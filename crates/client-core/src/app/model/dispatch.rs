@@ -3,7 +3,7 @@
 use super::super::command::Command;
 use super::super::composer::Arrow;
 use super::super::focus::Direction;
-use super::super::intent::Intent;
+use super::super::intent::{AdminIntent, AdminTab, Intent};
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::blocking::adds_content;
@@ -93,6 +93,9 @@ impl AppModel {
             Intent::ConfirmImport => self.confirm_import(),
             Intent::OpenAdminToken => self.open_token(states),
             Intent::RedeemToken => self.redeem_token(),
+            Intent::Admin(AdminIntent::ShowTab(AdminTab::LinkPreviews)) => {
+                self.show_preview_settings(states)
+            }
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),

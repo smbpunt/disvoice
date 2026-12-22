@@ -1,8 +1,18 @@
-//! Actions on the link previews (F387, F394, F396): the click on a card, the
-//! "Open" of its warning, the cross that removes a preview and the box of
-//! the "Appearance" tab.
+//! Actions on the link previews (F387, F394, F396, F398, F399): the click on
+//! a card, the "Open" of its warning, the cross that removes a preview, the
+//! box of the "Appearance" tab and the "Link previews" tab of the admin
+//! menu.
 
-use disvoice_protocol::MessageId;
+use disvoice_protocol::{FeatureState, MessageId, PreviewDomain};
+
+/// List of domains of the link previews (F398).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DomainList {
+    /// "Allowed domains": non-empty, only their links have a preview.
+    Allowed,
+    /// "Blocked domains": their links never have a preview.
+    Blocked,
+}
 
 /// User action on the link previews.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -21,4 +31,21 @@ pub enum LinkPreviewIntent {
     Remove(MessageId),
     /// "Hide link previews" ticked or unticked in the settings (F396).
     ToggleHidden,
+    /// Admin menu: the link previews enabled or disabled for the whole
+    /// server (F399). The tab follows `link_preview_settings`.
+    SetEnabled(FeatureState),
+    /// Admin menu: adds the domain typed in the field of this list (F398).
+    AddDomain(DomainList),
+    /// Admin menu: removes this domain from this list (F398).
+    RemoveDomain(DomainList, PreviewDomain),
+}
+
+impl LinkPreviewIntent {
+    /// Is it an action of the admin menu's tab?
+    pub(crate) fn in_admin_menu(&self) -> bool {
+        match self {
+            Self::SetEnabled(_) | Self::AddDomain(_) | Self::RemoveDomain(..) => true,
+            Self::Ask(_) | Self::Opened | Self::Remove(_) | Self::ToggleHidden => false,
+        }
+    }
 }

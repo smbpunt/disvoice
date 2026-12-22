@@ -43,6 +43,7 @@ pub(crate) mod photo_wants;
 pub(crate) mod photos;
 pub(crate) mod pins;
 mod presence;
+pub(crate) mod preview_settings;
 pub(crate) mod profile;
 mod reactions;
 pub(crate) mod replies;

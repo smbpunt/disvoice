@@ -97,7 +97,9 @@ impl StorageView {
             | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
-            | Field::ProfileLink => None,
+            | Field::ProfileLink
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => None,
         }
     }
 }

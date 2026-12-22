@@ -98,8 +98,6 @@ pub use focus::FocusArrival;
 pub use intent::FriendsIntent;
 /// GIF library (F250 to F252).
 pub use intent::GifIntent;
-/// Link previews (F387, F396).
-pub use intent::LinkPreviewIntent;
 /// Actions of a message: hover bar and menu (F226, F227).
 pub use intent::MessageMenuIntent;
 /// Pinned messages (F217, F218).
@@ -121,6 +119,8 @@ pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, Vi
 pub use intent::{CardAnchor, CardTarget, MemberCardIntent};
 /// Storage, cleanups, retention and alert (F255 to F260).
 pub use intent::{CleanupChoice, StorageIntent};
+/// Link previews (F387, F396).
+pub use intent::{DomainList, LinkPreviewIntent};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
@@ -184,6 +184,8 @@ pub use view::{
 pub use view::{
     AdminGifsView, GifCellView, GifListBody, GifListFooter, GifListView, GifPickerView, GifTabView,
 };
+/// "Link previews" tab of the admin menu (F398 to F400).
+pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 /// Pictures of the thread and the image viewer (F240 to F242).
 pub use view::{
     AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, ViewerFileView,

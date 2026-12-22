@@ -132,13 +132,25 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     (true ou false, à la racine, à côté de name) active ou désactive la photo \
     du serveur. Désactiver les messages privés, les groupes ou la photo ne \
     supprime rien. Aucune conversation n'apparaît dans ce TOML, et aucun \
-    outil n'ouvre, ne liste ni ne lit une conversation privée.";
+    outil n'ouvre, ne liste ni ne lit une conversation privée. \
+    [link_previews] règle les aperçus de liens : enabled (true ou false ; \
+    désactivés, ils sont cachés et rien n'est effacé), allowed_domains \
+    (non vide : seuls ces domaines ont un aperçu) et blocked_domains \
+    (toujours refusés) ; un domaine vaut aussi pour ses sous-domaines. \
+    Chaque liste a 100 domaines au plus, sans doublon, en minuscules, sans \
+    point final, un nom accentué écrit en xn-- ; une adresse IP, localhost, \
+    un joker (*.exemple.fr) ou une URL sont refusés. Quand les aperçus sont \
+    activés, le serveur contacte les sites cités dans les messages, \
+    messages privés compris. Ces sites voient l'adresse du serveur, jamais \
+    celle des membres. Aucun outil ne donne le titre, la description, \
+    l'image ni le lien d'un aperçu.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \
     raccourcie avec ce qu'elle retirerait tout de suite, celle des canaux \
     comme keep de [direct_messages]), sans rien modifier. Activer ou \
-    désactiver [direct_messages] (enabled, groups) ou server_photo est une \
+    désactiver [direct_messages] (enabled, groups), server_photo ou \
+    [link_previews] (enabled), ou en changer les listes de domaines, est une \
     modification, jamais une suppression. \
     Le TOML est la configuration complète voulue : un canal ou une catégorie \
     absent est supprimé. Refusé si la configuration a changé depuis la \
@@ -169,7 +181,9 @@ const UNBAN: &str = "Lève le bannissement d'une identité, désignée par sa cl
 const READ_STORAGE: &str = "Lit le stockage du serveur : taille de la base, des fichiers, de la banque \
     de GIF, messages privés (nombre de conversations, de messages, de fichiers \
     et leur poids, rien d'autre ; leurs fichiers comptent aussi dans les \
-    fichiers), photo du serveur (aucune, ou son poids), place libre sur le \
+    fichiers), photo du serveur (aucune, ou son poids), aperçus de liens \
+    (poids de leurs images seulement, comptées dans le quota total, jamais \
+    dans celui d'un membre ; aucun aperçu n'est montré), place libre sur le \
     disque, taille maximale d'un fichier et quotas ; par canal, nombre de \
     messages, de fichiers et leur poids (channel_id) ; les 20 plus gros \
     fichiers (file_id). Aucune conversation privée n'est dans la liste par \
@@ -215,167 +229,4 @@ fn schema<T: JsonSchema>() -> Map<String, Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_round_trip_and_are_unique() {
-        for tool in ToolName::ALL {
-            assert_eq!(ToolName::from_name(tool.as_str()), Some(tool));
-        }
-        assert_eq!(ToolName::from_name("drop_database"), None);
-    }
-
-    /// Each schema is a closed object, and its fields are the ones read.
-    #[test]
-    fn schemas_describe_the_arguments() {
-        let specs = tool_specs();
-        assert_eq!(specs.len(), ToolName::ALL.len());
-        for spec in &specs {
-            assert_eq!(spec.input_schema["type"], "object", "{:?}", spec.name);
-            assert_eq!(spec.input_schema["additionalProperties"], false);
-            assert!(!spec.input_schema.contains_key("$schema"));
-            assert!(!spec.description.is_empty());
-        }
-        let apply = ToolName::ApplyConfig.spec().input_schema;
-        let required = apply["required"].as_array().unwrap();
-        assert_eq!(required.len(), 2, "allow_deletions is optional");
-        assert!(apply["properties"]["allow_deletions"]["description"].is_string());
-        let ban = ToolName::Ban.spec().input_schema;
-        assert_eq!(ban["required"], serde_json::json!(["user_id"]));
-        let cleanup = ToolName::ApplyCleanup.spec().input_schema;
-        assert_eq!(cleanup["required"], serde_json::json!(["kind"]));
-        let kinds: Vec<&Value> = cleanup["properties"]["kind"]["oneOf"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|kind| &kind["const"])
-            .collect();
-        assert_eq!(
-            kinds,
-            [
-                "channel_messages",
-                "channel_files",
-                "files_older_than",
-                "file",
-                "direct_messages_older_than"
-            ]
-        );
-        assert!(
-            !serde_json::to_string(&cleanup).unwrap().contains("$ref"),
-            "the kind is inlined: {cleanup:?}"
-        );
-    }
-
-    /// `days` is bounded in the schema; identifiers stay plain integers.
-    #[test]
-    fn cleanup_schemas_bound_the_days() {
-        for tool in [ToolName::PlanCleanup, ToolName::ApplyCleanup] {
-            let days = &tool.spec().input_schema["properties"]["days"];
-            assert_eq!(days["minimum"], 1, "{tool:?}: {days}");
-            assert_eq!(days["maximum"], 3650, "{tool:?}: {days}");
-            let schema = tool.spec().input_schema;
-            for id in ["channel_id", "file_id"] {
-                let field = &schema["properties"][id];
-                assert_eq!(
-                    field["type"],
-                    serde_json::json!(["integer", "null"]),
-                    "{field}"
-                );
-            }
-        }
-        let kick = ToolName::Kick.spec().input_schema;
-        assert_eq!(kick["properties"]["user_id"]["type"], "integer");
-    }
-
-    /// F262: the configuration tools name the settings of V1.6, and say
-    /// that the content of the GIF library is not theirs.
-    #[test]
-    fn configuration_tools_name_the_storage_settings() {
-        let read = ToolName::ReadConfig.spec().description;
-        for key in [
-            "files",
-            "keep_files",
-            "keep_messages",
-            "[storage]",
-            "max_file_mb",
-            "total_quota_mb",
-            "member_quota_mb",
-            "gif_library",
-        ] {
-            assert!(read.contains(key), "{key}");
-        }
-        assert!(read.contains("Le contenu de la banque de GIF ne se gère pas"));
-        assert!(
-            ToolName::ApplyConfig
-                .spec()
-                .description
-                .contains("rétention")
-        );
-    }
-
-    /// F371: the configuration tools name `[direct_messages]` and
-    /// `server_photo`, and say that no conversation is in the TOML; the
-    /// storage tools name the purge of the direct messages.
-    #[test]
-    fn tools_describe_the_direct_messages_without_reading_them() {
-        for tool in [ToolName::ReadConfig, ToolName::PlanConfig] {
-            let description = tool.spec().description;
-            for key in ["[direct_messages]", "server_photo"] {
-                assert!(description.contains(key), "{tool:?}: {key}");
-            }
-        }
-        let read = ToolName::ReadConfig.spec().description;
-        for key in ["enabled", "groups", "keep"] {
-            assert!(read.contains(key), "{key}");
-        }
-        assert!(read.contains("Aucune conversation n'apparaît dans ce TOML"));
-        assert!(read.contains("aucun outil n'ouvre, ne liste ni ne lit une conversation"));
-        let storage = ToolName::ReadStorage.spec().description;
-        assert!(storage.contains("messages privés"), "{storage}");
-        assert!(storage.contains("photo du serveur"), "{storage}");
-        for tool in [ToolName::PlanCleanup, ToolName::ApplyCleanup] {
-            let days = &tool.spec().input_schema["properties"]["days"]["description"];
-            assert!(
-                days.as_str()
-                    .unwrap()
-                    .contains("direct_messages_older_than"),
-                "{tool:?}: {days}"
-            );
-        }
-        assert!(
-            ToolName::PlanCleanup
-                .spec()
-                .description
-                .contains("direct_messages_older_than")
-        );
-    }
-
-    /// F313: the MCP and the bot share this list, and V1.7 adds no tool
-    /// to it. `[profile]` goes through the configuration tools, and no
-    /// tool changes the profile of a member.
-    #[test]
-    fn no_tool_writes_a_profile() {
-        let names: Vec<&str> = ToolName::ALL.iter().map(|tool| tool.as_str()).collect();
-        assert_eq!(
-            names,
-            [
-                "read_config",
-                "plan_config",
-                "apply_config",
-                "list_users",
-                "kick",
-                "ban",
-                "unban",
-                "read_storage",
-                "plan_cleanup",
-                "apply_cleanup",
-            ]
-        );
-        let read = ToolName::ReadConfig.spec().description;
-        for key in ["[profile]", "photos", "links", "taglines"] {
-            assert!(read.contains(key), "{key}");
-        }
-        assert!(read.contains("Aucun outil ne modifie le profil d'un membre."));
-    }
-}
+mod tests;

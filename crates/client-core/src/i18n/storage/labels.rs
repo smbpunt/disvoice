@@ -35,6 +35,11 @@ pub enum StorageLabel {
     DirectMessages,
     /// Size of the picture of the server (F365).
     ServerPhoto,
+    /// Size of the pictures of the link previews (F389).
+    LinkPreviews,
+    /// The pictures of the link previews are in the files, and in no
+    /// member's quota (F389).
+    PreviewsIncluded,
     /// Disk of the data folder.
     Disk,
     /// Title of the limits, in capitals.
@@ -132,6 +137,8 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::DirectIncluded => "déjà comptés dans les fichiers",
         L::DirectMessages => "Messages privés",
         L::ServerPhoto => "Photo du serveur",
+        L::LinkPreviews => "Aperçus de liens",
+        L::PreviewsIncluded => "déjà comptés dans les fichiers, hors quota des membres",
         L::Disk => "Disque",
         L::Limits => "Limites",
         L::MaxFile => "Taille maximale d'un fichier",
@@ -198,6 +205,8 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::DirectIncluded => "already counted in the files",
         L::DirectMessages => "Direct messages",
         L::ServerPhoto => "Server picture",
+        L::LinkPreviews => "Link previews",
+        L::PreviewsIncluded => "already counted in the files, in no member's quota",
         L::Disk => "Disk",
         L::Limits => "Limits",
         L::MaxFile => "Maximum size of a file",

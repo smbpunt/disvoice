@@ -4,8 +4,8 @@
 //! (`deposit`), and the clients list, search and send them through
 //! a source of GIFs (`source`), the library of the server (`library`) being
 //! the only one. The code that calls the source (`catalog`) knows neither
-//! the database, nor the rights, nor the quotas. Nothing outside the server
-//! is ever contacted.
+//! the database, nor the rights, nor the quotas. The library contacts
+//! nothing outside the server (only the link previews do, F400).
 
 mod admin;
 mod catalog;

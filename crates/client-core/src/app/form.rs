@@ -141,7 +141,9 @@ impl AddServerForm {
             | Field::MemberNickname
             | Field::ProfileNickname
             | Field::ProfileTagline
-            | Field::ProfileLink => return false,
+            | Field::ProfileLink
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => return false,
         };
         // The interface also sends back the text the model writes: only a
         // real address change forgets the link.

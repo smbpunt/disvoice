@@ -100,7 +100,9 @@ impl AppModel {
             | Field::StorageMemberQuota
             | Field::StorageAlertPercent
             | Field::CleanupDays
-            | Field::CleanupDirectDays => self.admin_typed(field, text),
+            | Field::CleanupDirectDays
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => self.admin_typed(field, text),
             Field::MemberNickname => self.edit_card_nickname(text),
             Field::FolderName => self.shelf.edit_name(text),
             Field::GroupName => self.group_name_typed(text),

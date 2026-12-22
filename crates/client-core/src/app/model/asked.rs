@@ -54,6 +54,9 @@ impl AppModel {
             (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
             (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
             (Purpose::Choice(choice), result) => self.choice_answered(server, choice, result),
+            (Purpose::PreviewSettings(why), result) => {
+                self.preview_settings_answered(server, why, result)
+            }
             (Purpose::ServerPhoto(step), result) => {
                 self.server_photo_answered(server, step, result)
             }

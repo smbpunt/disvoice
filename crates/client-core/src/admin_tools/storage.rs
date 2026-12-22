@@ -49,7 +49,7 @@ pub(crate) fn storage(report: &StorageReport, names: Names<'_>, now: Timestamp) 
 }
 
 /// Sizes, free space and limits, line by line.
-fn totals(report: &StorageReport) -> [(&'static str, String); 9] {
+fn totals(report: &StorageReport) -> [(&'static str, String); 10] {
     let disk = if report.disk_total_bytes == 0 {
         "place inconnue sur ce système".to_owned()
     } else {
@@ -72,6 +72,10 @@ fn totals(report: &StorageReport) -> [(&'static str, String); 9] {
             direct(report.direct_messages),
         ),
         ("photo du serveur", server_photo(report.server_photo_bytes)),
+        (
+            "aperçus de liens (hors quota des membres)",
+            size(report.link_previews_bytes),
+        ),
         ("disque du dossier de données", disk),
         (
             "taille maximale d'un fichier",

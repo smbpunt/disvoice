@@ -19,7 +19,7 @@ use super::panel_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ChannelSettingView, ParentOption, RoleChange,
 };
-use super::{channels, field_view, storage, voice};
+use super::{channels, field_view, preview_settings, storage, voice};
 use crate::i18n::{
     AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
 };
@@ -63,6 +63,7 @@ pub(super) fn view(
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
         removal: storage::removal(panel, state, lang),
         retention: storage::retention_editor(panel, lang),
+        link_previews: preview_settings::tab(panel, state, lang),
     })
 }
 

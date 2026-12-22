@@ -167,8 +167,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-- [ ] **T150** — Client : onglet d'admin, stockage, bout en bout (normale). Onglet « Aperçus de liens » (interrupteur, deux listes éditables, texte de F400), ligne « Aperçus de liens » du stockage, tests d'intégration client et serveur réels avec le faux site, dans `client-core/tests` : envoi, arrivée, spoiler, retrait, modification, désactivation. Exigences : F389, F398 à F400, F427 (le faux site ne voit aucun client).
-- [ ] **T151** — MCP, bot, ligne de commande, documentation (normale). Description de `[link_previews]` et ligne de stockage dans les outils, test « aucun contenu d'aperçu » sur le modèle de `direct_leak_tests.rs`, bot et ligne de commande qui ignorent l'aperçu, `README.md`, `docs/MCP.md`, phrases de « invariants révisés » (le principe de `docs/SPEC.md` est déjà révisé par la préparation). Exigences : F383, F400, F401.
 - [ ] **T152** — Recette V1.9 et version `0.9.0-beta.1`. Chaque exigence F381 à F428 rapprochée de ses tests, un par un pour le § 8 ; image Docker construite, taille et résolution de noms vérifiées ; mesure de mémoire du serveur pendant un décodage ; `v1.9/recette.md` ; essais à la main rangés dans [ESSAIS.md](ESSAIS.md).
 
 ### Refus à la relecture

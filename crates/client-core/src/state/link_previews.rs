@@ -2,11 +2,18 @@
 //! message. `link_preview_added` sets it, `link_preview_removed` takes it
 //! away; a message that is not loaded is left alone, the page that loads
 //! it will carry its preview. A history page brings each message with its
-//! preview.
+//! preview. The settings told to an admin (F398) are kept for the admin
+//! menu.
 
-use disvoice_protocol::{ChannelId, LinkPreview, LinkPreviewEvent, MessageId};
+use disvoice_protocol::{ChannelId, LinkPreview, LinkPreviewEvent, LinkPreviewSettings, MessageId};
 
 impl super::ServerState {
+    /// Settings of the link previews as the server last told them to me,
+    /// an admin (F398); `None` before the first `link_preview_settings`.
+    pub fn link_preview_settings(&self) -> Option<&LinkPreviewSettings> {
+        self.link_preview_settings.as_ref()
+    }
+
     /// Event of the link previews (protocol 10).
     pub(super) fn link_preview_event(&mut self, event: &LinkPreviewEvent) {
         match event {
@@ -22,8 +29,11 @@ impl super::ServerState {
             // The preview stays until `link_preview_removed`, which follows;
             // the banner and the cue are those of `app::model::alerts` (F395).
             LinkPreviewEvent::LinkPreviewModerated { .. } => {}
-            // The settings of the administration menu: T150.
-            LinkPreviewEvent::LinkPreviewSettings(_) => {}
+            // Answer to `get_link_preview_settings` and broadcast to the
+            // admins: the "Link previews" tab of the admin menu shows them.
+            LinkPreviewEvent::LinkPreviewSettings(settings) => {
+                self.link_preview_settings = Some(settings.clone());
+            }
         }
     }
 

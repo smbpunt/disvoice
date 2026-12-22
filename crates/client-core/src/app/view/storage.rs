@@ -134,7 +134,7 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
 }
 
 /// What the server holds on its disk.
-fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 7] {
+fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 8] {
     [
         (
             StorageLabel::Database,
@@ -150,6 +150,14 @@ fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 7] {
             included(report.avatars_bytes, StorageLabel::PhotosIncluded, lang),
         ),
         (StorageLabel::ServerPhoto, server_photo(report, lang)),
+        (
+            StorageLabel::LinkPreviews,
+            included(
+                report.link_previews_bytes,
+                StorageLabel::PreviewsIncluded,
+                lang,
+            ),
+        ),
         (
             StorageLabel::DirectMessages,
             format!(

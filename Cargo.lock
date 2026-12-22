@@ -1943,6 +1943,7 @@ dependencies = [
  "disvoice-text",
  "ed25519-dalek",
  "emojis",
+ "flate2",
  "futures-util",
  "getrandom 0.4.3",
  "hex",
@@ -1954,6 +1955,7 @@ dependencies = [
  "nnnoiseless",
  "openh264",
  "opus",
+ "rcgen",
  "rtrb",
  "rustls",
  "schemars",
@@ -1970,6 +1972,7 @@ dependencies = [
  "tract-onnx",
  "tract-pulse",
  "unicode-segmentation",
+ "url",
  "webrtc-audio-processing",
  "zip",
 ]

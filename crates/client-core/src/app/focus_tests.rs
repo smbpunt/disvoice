@@ -3,7 +3,7 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 20] = [
+const FORMS: [Form; 21] = [
     Form::FolderName,
     Form::MemberNickname,
     Form::AddServer,
@@ -24,6 +24,7 @@ const FORMS: [Form; 20] = [
     Form::AdminGifs(GifRenaming::Shown),
     Form::AdminStorage(TotalQuotaEntry::Typed),
     Form::AdminStorage(TotalQuotaEntry::Locked),
+    Form::AdminPreviews,
 ];
 
 /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus
@@ -218,6 +219,18 @@ fn enter_submits_each_form() {
         (
             Field::GroupName,
             Some(Intent::Direct(DirectIntent::ConfirmRename)),
+        ),
+        (
+            Field::PreviewAllowedDomain,
+            Some(Intent::LinkPreview(LinkPreviewIntent::AddDomain(
+                DomainList::Allowed,
+            ))),
+        ),
+        (
+            Field::PreviewBlockedDomain,
+            Some(Intent::LinkPreview(LinkPreviewIntent::AddDomain(
+                DomainList::Blocked,
+            ))),
         ),
     ];
     assert_eq!(cases.len(), Field::ALL.len());

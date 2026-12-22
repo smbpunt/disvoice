@@ -221,3 +221,42 @@ fn server_messages_are_sorted_for_the_conversation() {
     });
     assert_eq!(heard_event(renamed), Heard::Renamed(user(2), robert));
 }
+
+/// F383: the events of a preview mean nothing for the conversation; a
+/// message that carries one is heard like any other (its preview never
+/// reaches the model, see `a_link_preview_never_reaches_the_model`).
+#[test]
+fn link_preview_events_are_ignored() {
+    use disvoice_protocol::LinkPreviewEvent;
+    let (channel_id, message_id) = (channel(OURS), Id::new(10).unwrap());
+    let preview = crate::conversation::tests::link_preview();
+    let settings = serde_json::from_value(serde_json::json!({"state": "enabled",
+        "allowed_domains": [], "blocked_domains": []}))
+    .unwrap();
+    let events = [
+        LinkPreviewEvent::LinkPreviewAdded {
+            channel_id,
+            message_id,
+            preview,
+        },
+        LinkPreviewEvent::LinkPreviewRemoved {
+            channel_id,
+            message_id,
+        },
+        LinkPreviewEvent::LinkPreviewModerated {
+            channel_id,
+            message_id,
+        },
+        LinkPreviewEvent::LinkPreviewSettings(settings),
+    ];
+    for event in events {
+        let event = ServerMessage::LinkPreview(event);
+        assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
+    }
+    let mut with = message(OURS, 2);
+    with.link_preview = Some(crate::conversation::tests::link_preview());
+    let created = ServerMessage::MessageCreated {
+        message: with.clone(),
+    };
+    assert_eq!(heard_event(created), Heard::Created(with));
+}

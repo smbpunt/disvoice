@@ -267,3 +267,13 @@ T149 (croix et bandeau) :
 
 - **Refus du serveur** : bandeau « Retrait de l'aperçu impossible : … », comme pour une suppression refusée.
 
+T150 (onglet d'admin) :
+
+- **Nom accentué** : converti en `xn--` côté client par la même lecture que le serveur (`url` devient une dépendance de `client-core`).
+- **Changements rapprochés** : le second part des réglages envoyés par le premier ; le champ se vide à l'accord du serveur s'il contient encore le texte envoyé.
+- **À valider par Bastien** : X16, un domaine déjà listé est refusé avec « Ce domaine est déjà dans la liste. » ; X17, compteur « n sur 100 » toujours affiché ; X18, réglages redemandés à chaque ouverture de l'onglet.
+
+T151 (MCP, bot, ligne de commande) :
+
+- **À valider par Bastien** : X19, la ligne de commande n'affiche aucun événement d'aperçu, canal compris (`link_preview_settings` reste affiché).
+

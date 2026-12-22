@@ -7,6 +7,7 @@ mod excerpts;
 mod hiding;
 mod pictures;
 mod removal;
+mod settings;
 mod spoilers;
 mod warning;
 

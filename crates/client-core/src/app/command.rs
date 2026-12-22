@@ -106,30 +106,14 @@ pub(crate) enum Purpose {
     /// The picture of the server set or removed (F361, F362): its `ack`
     /// closes the dialog, a refusal is said in it or in the banner.
     ServerPhoto(super::model::server_photo::ServerPhotoStep),
+    /// Settings of the link previews read or changed from the admin menu
+    /// (F398, F399): the `ack` of a change empties the field of the
+    /// domain added, a refusal is said in the tab.
+    PreviewSettings(super::model::preview_settings::PreviewSettingsRequest),
 }
 
 /// Request on the GIF library.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum GifRequest {
-    /// `send_gif` (F250) in `channel`, as a reply to `reply_to`: accepted,
-    /// the strip and the picker go; refused, they stay and the banner
-    /// says why.
-    Send {
-        channel: disvoice_protocol::ChannelId,
-        reply_to: Option<disvoice_protocol::MessageId>,
-    },
-    /// `import_gif` of file `index` of an import (F251).
-    Import {
-        batch: super::model::transfers::outbox::SendId,
-        index: usize,
-    },
-    /// `rename_gif`: accepted, the list is asked again.
-    Rename,
-    /// `remove_gif`: accepted, the list is asked again.
-    Remove,
-    /// `set_gif_library` (F252).
-    SetLibrary,
-}
+pub(crate) use super::model::gifs::GifRequest;
 
 impl Purpose {
     /// Does the model also wait for the `ack` of this request?
@@ -143,6 +127,7 @@ impl Purpose {
                 | Self::Profile(_)
                 | Self::Choice(_)
                 | Self::ServerPhoto(_)
+                | Self::PreviewSettings(_)
         )
     }
 

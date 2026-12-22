@@ -1,6 +1,7 @@
 //! The table of `shown`: every message that names a place, on a channel
 //! of the layout (kept) and on a conversation (dropped); the snapshot and
-//! the search results stripped; the events of a conversation dropped.
+//! the search results stripped; the events of a conversation dropped;
+//! no link preview printed (F383).
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelInfo, ChannelKind, ChannelName, DirectPeer, DirectPeers,
@@ -12,10 +13,10 @@ use serde_json::{Value, json};
 use super::shown;
 
 /// The layout: channel 1. Place 9 is a conversation.
-const CHANNEL: u64 = 1;
+pub(crate) const CHANNEL: u64 = 1;
 const CONVERSATION: u64 = 9;
 
-fn layout() -> Vec<ChannelInfo> {
+pub(crate) fn layout() -> Vec<ChannelInfo> {
     vec![ChannelInfo {
         id: Id::new(CHANNEL).unwrap(),
         category_id: None,
@@ -31,7 +32,7 @@ fn layout() -> Vec<ChannelInfo> {
     }]
 }
 
-fn chat_message(place: u64) -> Value {
+pub(crate) fn chat_message(place: u64) -> Value {
     json!({"id": 5, "channel_id": place, "author_id": 2, "author_nickname": "plume",
         "author_avatar": null, "body": "texte", "attachments": [], "mention_spans": [],
         "created_at": 1, "edited_at": null, "mentions": {"kind": "users", "users": []},
@@ -55,16 +56,35 @@ fn placed(place: u64) -> Vec<Value> {
         json!({"type": "pins", "channel_id": place, "messages": [chat_message(place)],
             "state": "complete"}),
         json!({"type": "history_reset", "channel_id": place}),
+    ]
+}
+
+/// A preview, its texts and its link recognisable in a printed line.
+pub(crate) fn preview() -> Value {
+    json!({"url": "https://site-cite.fr/page-secrete", "address": "https://site-cite.fr/page-secrete",
+        "host": "site-cite.fr", "content": {"kind": "page", "site_name": "nom-du-site",
+            "title": "titre-d-apercu", "description": "description-d-apercu",
+            "thumbnail": null}})
+}
+
+/// `chat_message` of `place` carrying `preview()`.
+pub(crate) fn previewed(place: u64) -> Value {
+    let mut message = chat_message(place);
+    message["link_preview"] = preview();
+    message
+}
+
+/// The events of a preview, in `place`.
+fn preview_events(place: u64) -> Vec<Value> {
+    vec![
         json!({"type": "link_preview_added", "channel_id": place, "message_id": 5,
-            "preview": {"url": "https://a.fr", "address": "https://a.fr", "host": "a.fr",
-                "content": {"kind": "video", "title": "Clip", "author": null,
-                    "thumbnail": null}}}),
+            "preview": preview()}),
         json!({"type": "link_preview_removed", "channel_id": place, "message_id": 5}),
         json!({"type": "link_preview_moderated", "channel_id": place, "message_id": 5}),
     ]
 }
 
-fn message(frame: Value) -> ServerMessage {
+pub(crate) fn message(frame: Value) -> ServerMessage {
     serde_json::from_value(frame.clone()).unwrap_or_else(|error| panic!("{error}: {frame}"))
 }
 
@@ -109,7 +129,7 @@ fn unread(place: u64) -> UnreadCount {
     }
 }
 
-fn snapshot() -> ServerSnapshot {
+pub(crate) fn snapshot() -> ServerSnapshot {
     let peer = DirectPeer {
         user_id: Id::new(2).unwrap(),
         messages: PeerMessages::new(3).unwrap(),
@@ -171,4 +191,55 @@ fn link_preview_settings_are_kept() {
     let settings = message(json!({"type": "link_preview_settings", "state": "enabled",
         "allowed_domains": [], "blocked_domains": ["a.fr"]}));
     assert_eq!(shown(settings.clone(), &layout()), Some(settings));
+}
+
+/// F383: the events of a preview are dropped, on a channel as on a
+/// conversation.
+#[test]
+fn the_events_of_a_preview_are_dropped() {
+    for place in [CHANNEL, CONVERSATION] {
+        for frame in preview_events(place) {
+            assert_eq!(shown(message(frame.clone()), &layout()), None, "{frame}");
+        }
+    }
+}
+
+/// F383: every message of the channel that carries a preview is printed
+/// as the same message without it.
+#[test]
+fn a_message_is_printed_without_its_preview() {
+    let carrying_preview = |frame: Value| {
+        frame.to_string().replace(
+            &chat_message(CHANNEL).to_string(),
+            &previewed(CHANNEL).to_string(),
+        )
+    };
+    let frames = [
+        json!({"type": "message_created", "message": chat_message(CHANNEL)}),
+        json!({"type": "message_edited", "message": chat_message(CHANNEL)}),
+        json!({"type": "history", "channel_id": CHANNEL, "messages": [chat_message(CHANNEL)],
+            "older": "complete", "newer": "complete", "reactions": []}),
+        json!({"type": "pins", "channel_id": CHANNEL, "messages": [chat_message(CHANNEL)],
+            "state": "complete"}),
+        json!({"type": "search_results", "state": "complete",
+            "messages": [chat_message(CHANNEL)]}),
+    ];
+    for plain in frames {
+        let with_preview: Value = serde_json::from_str(&carrying_preview(plain.clone())).unwrap();
+        assert_ne!(with_preview, plain, "the witness carries a preview");
+        let printed = shown(message(with_preview), &layout()).unwrap();
+        assert_eq!(
+            Some(printed.clone()),
+            shown(message(plain.clone()), &layout())
+        );
+        let printed = serde_json::to_string(&printed).unwrap();
+        for secret in [
+            "titre-d-apercu",
+            "description-d-apercu",
+            "nom-du-site",
+            "site-cite.fr",
+        ] {
+            assert!(!printed.contains(secret), "{secret} in {printed}");
+        }
+    }
 }

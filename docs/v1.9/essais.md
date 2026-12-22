@@ -39,6 +39,15 @@ Essais (rien n'a été vu à l'écran) :
 - **T149.5** — Un admin retire l'aperçu d'un message de bob : bob voit le bandeau et entend le son ; bob retire le sien : ni bandeau ni son.
 - **T149.6** — Un refus du serveur affiche « Retrait de l'aperçu impossible : … » et l'aperçu reste.
 - **T149.7** — La croix au survol ne fait bouger ni la lecture ni le défilement du fil.
+- **T150.1** — En admin, l'onglet « Aperçus de liens » s'affiche à côté des autres et la mise en page tient.
+- **T150.2** — L'interrupteur bascule et son libellé suit.
+- **T150.3** — Ajouter « Café.FR » donne `xn--caf-dma.fr`, puis le champ se vide.
+- **T150.4** — Saisir « https://x.fr/ » affiche « Domaine invalide. ».
+- **T150.5** — « Retirer » enlève le bon domaine.
+- **T150.6** — Avec beaucoup de domaines, la liste défile et les noms longs sont tronqués.
+- **T150.7** — La ligne « Aperçus de liens » apparaît dans l'onglet Stockage.
+- **T150.8** — Deux fenêtres admin : un changement fait dans l'une apparaît dans l'autre.
+- **T151.1** — Avec le MCP branché sur un vrai serveur et un vrai LLM : lire, désactiver et réactiver `[link_previews]`, lire le stockage.
 
 ## Choix à valider (V1.9)
 
@@ -54,3 +63,4 @@ Essais (rien n'a été vu à l'écran) :
 - **T144** : X8 calcul des 64 Mio (PNG 16 bits refusé dès 5,6 millions de pixels) ; X9 plafonds en plus pour le JPEG et le WebP.
 - **T146 et T147** : X10 `404` sans jeton ; X11 débit pris à l'entrée en file ; X12 miniature à droite, 80 pt ; X13 image directe nommée par son domaine.
 - **T148** : X14 retrait sans rien à retirer = `ack` sans effet ; X15 lien modifié pendant la désactivation = ancien aperçu effacé sans annonce.
+- **T150 et T151** : X16 domaine déjà listé refusé ; X17 compteur « n sur 100 » ; X18 réglages redemandés à l'ouverture ; X19 la ligne de commande n'affiche aucun événement d'aperçu.

@@ -332,6 +332,7 @@ impl AppModel {
             | Purpose::Profile(_)
             | Purpose::Choice(_)
             | Purpose::ServerPhoto(_)
+            | Purpose::PreviewSettings(_)
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),

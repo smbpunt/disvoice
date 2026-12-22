@@ -364,6 +364,8 @@ pub struct AdminView {
     pub removal: Option<super::RemovalView>,
     /// Retention choice open for a channel (F258).
     pub retention: Option<super::RetentionEditView>,
+    /// "Link previews" tab, when displayed (F398 to F400).
+    pub link_previews: Option<super::AdminPreviewsView>,
 }
 
 /// Identity export and import (F03).

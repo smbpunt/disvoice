@@ -6,6 +6,7 @@ pub(crate) mod admin;
 mod admin_gifs;
 pub(crate) mod admin_lists;
 pub(crate) mod admin_members;
+mod admin_previews;
 mod admin_retention;
 pub(crate) mod admin_storage;
 pub(crate) mod appearance;

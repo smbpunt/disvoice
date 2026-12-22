@@ -4,8 +4,8 @@
 //! Tab: the model does not know where the user clicked.
 
 use super::intent::{
-    AdminIntent, CleanupChoice, DirectIntent, Field, GifIntent, Intent, LibraryIntent,
-    MemberCardIntent, ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
+    AdminIntent, CleanupChoice, DirectIntent, DomainList, Field, GifIntent, Intent, LibraryIntent,
+    LinkPreviewIntent, MemberCardIntent, ProfileIntent, ReactIntent, SearchIntent, StorageIntent,
 };
 
 /// Form displayed, as the keyboard walks through it.
@@ -37,6 +37,8 @@ pub(crate) enum Form {
     MemberPicker,
     /// Name of a group (F318).
     GroupName,
+    /// Administration, "Link previews" tab (F398).
+    AdminPreviews,
 }
 
 /// Fields of the "Profile" tab: those of the server shown and of the parts
@@ -158,6 +160,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::GroupName => &[Field::GroupName],
         Form::AdminGifs(GifRenaming::Hidden) => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
+        Form::AdminPreviews => &[Field::PreviewAllowedDomain, Field::PreviewBlockedDomain],
     }
 }
 
@@ -191,6 +194,7 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::AdminMembers(BanEntry::Hidden)
         | Form::AdminServer
         | Form::AdminStorage(_)
+        | Form::AdminPreviews
         | Form::Profile(_) => None,
     }
 }
@@ -259,6 +263,12 @@ pub(crate) fn on_enter(field: Field) -> Option<Intent> {
         Field::ProfileNickname => Some(Intent::Profile(ProfileIntent::SaveNickname)),
         Field::ProfileTagline => Some(Intent::Profile(ProfileIntent::SaveTagline)),
         Field::ProfileLink => Some(Intent::Profile(ProfileIntent::AddLink)),
+        Field::PreviewAllowedDomain => Some(Intent::LinkPreview(LinkPreviewIntent::AddDomain(
+            DomainList::Allowed,
+        ))),
+        Field::PreviewBlockedDomain => Some(Intent::LinkPreview(LinkPreviewIntent::AddDomain(
+            DomainList::Blocked,
+        ))),
     }
 }
 

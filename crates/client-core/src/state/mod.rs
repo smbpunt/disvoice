@@ -51,9 +51,9 @@ use std::collections::HashMap;
 
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
-    GifLibraryState, MemberCount, MessageId, Nickname, OnlineUser, ProfileFeatures, Role,
-    ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId,
-    VideoBitrate,
+    GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
+    ProfileFeatures, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo,
+    StorageAlert, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -111,6 +111,8 @@ pub struct ServerState {
     photo: Option<AvatarId>,
     /// Messages in my direct message with each member (F373).
     peers: Peers,
+    /// Settings of the link previews, once the server told them (F398).
+    link_preview_settings: Option<LinkPreviewSettings>,
 }
 
 impl ServerState {
@@ -156,6 +158,7 @@ impl ServerState {
             member_count: server.member_count,
             photo: server.photo.clone(),
             peers: Peers::new(&server.direct_peers),
+            link_preview_settings: None,
         }
     }
 

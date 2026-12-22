@@ -277,6 +277,7 @@ impl AppModel {
             | Purpose::Group
             | Purpose::Choice(_)
             | Purpose::ServerPhoto(_)
+            | Purpose::PreviewSettings(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

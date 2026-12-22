@@ -1,5 +1,5 @@
-//! Direct messages and the picture of the server in the storage tab
-//! (F369, F370): their two lines, then « Supprimer les messages privés de
+//! Direct messages, the picture of the server and the link previews in the
+//! storage tab (F369, F370, F389): their lines, then « Supprimer les messages privés de
 //! plus de N jours », shown before it is confirmed and never sent
 //! without that.
 
@@ -63,6 +63,17 @@ fn the_direct_messages_and_the_server_picture_have_their_lines() {
     assert_eq!(
         line(&harness, "Photo du serveur").as_deref(),
         Some("150 Ko (déjà comptée dans les fichiers)")
+    );
+}
+
+/// F389: the pictures of the link previews have their line, counted in the
+/// files and in no member's quota.
+#[test]
+fn the_link_previews_have_their_line() {
+    let harness = read_tab();
+    assert_eq!(
+        line(&harness, "Aperçus de liens").as_deref(),
+        Some("512 Ko (déjà comptés dans les fichiers, hors quota des membres)")
     );
 }
 

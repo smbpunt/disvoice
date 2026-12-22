@@ -40,6 +40,7 @@ mod panel_types;
 mod panels;
 mod pins;
 mod presence;
+mod preview_settings;
 pub(crate) mod profile;
 mod reactions;
 mod replies;
@@ -105,6 +106,7 @@ pub use panel_types::{
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use presence::{StatusChoiceView, StatusMenuView};
+pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,

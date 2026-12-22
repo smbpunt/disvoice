@@ -48,7 +48,9 @@ impl ProfileField {
             | Field::StorageAlertPercent
             | Field::CleanupDays
             | Field::CleanupDirectDays
-            | Field::MemberNickname => None,
+            | Field::MemberNickname
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => None,
         }
     }
 }

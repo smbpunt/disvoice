@@ -12,6 +12,7 @@ use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::{BanEntry, Form, GifRenaming, Renaming};
 use super::super::intent::{AdminTab, AdminTarget, BanChoice, Field, Step};
 use super::super::view::ChannelKindView;
+use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
 use crate::i18n::{AdminLabel, Translated};
 use crate::servers::ServerId;
@@ -56,6 +57,8 @@ pub(crate) struct AdminPanel {
     pub(crate) error: Option<Translated>,
     /// "Storage" tab, cleanups and retention (F255 to F259).
     pub(crate) storage: StoragePanel,
+    /// "Link previews" tab (F398, F399).
+    pub(crate) previews: PreviewsPanel,
 }
 
 /// Fields of the admin menu.
@@ -73,7 +76,9 @@ pub(crate) fn owns(field: Field) -> bool {
         | Field::StorageMemberQuota
         | Field::StorageAlertPercent
         | Field::CleanupDays
-        | Field::CleanupDirectDays => true,
+        | Field::CleanupDirectDays
+        | Field::PreviewAllowedDomain
+        | Field::PreviewBlockedDomain => true,
         Field::MemberQuery
         | Field::GroupName
         | Field::Host
@@ -111,6 +116,7 @@ impl AdminPanel {
             gif_rename: None,
             error: None,
             storage: StoragePanel::new(revisions),
+            previews: PreviewsPanel::new(revisions),
         }
     }
 
@@ -130,6 +136,8 @@ impl AdminPanel {
             Field::StorageAlertPercent => Some(&mut self.storage.alert_percent),
             Field::CleanupDays => Some(&mut self.storage.days),
             Field::CleanupDirectDays => Some(&mut self.storage.direct_days),
+            Field::PreviewAllowedDomain => Some(&mut self.previews.allowed),
+            Field::PreviewBlockedDomain => Some(&mut self.previews.blocked),
             Field::MemberQuery
             | Field::GroupName
             | Field::Host
@@ -180,6 +188,7 @@ impl AdminPanel {
             changes.or(field.changes())
         })
         .or(self.storage.changes())
+        .or(self.previews.changes())
     }
 
     /// Form of the displayed tab, for the keyboard (F71).
@@ -200,6 +209,7 @@ impl AdminPanel {
                 Some(_) => GifRenaming::Shown,
             }),
             AdminTab::Storage => Form::AdminStorage(self.storage.total_quota_entry()),
+            AdminTab::LinkPreviews => Form::AdminPreviews,
         }
     }
 

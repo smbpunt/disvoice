@@ -57,4 +57,15 @@ La préparation du 21/12/2026 (exigences F381 à F428, protocole 10 décrit dans
   - **Exigences** : F394, F395 ; tests dans `app/model/tests/link_previews/removal.rs`.
   - **Non vérifié** : rien n'a été vu à l'écran (essais T149.1 à T149.7).
   - **Revue** : `code-review` par un agent Opus, trois corrections (zone de survol de l'image directe, commentaire, texte du bandeau rangé dans les catalogues d'alertes).
+- [x] **T150** — Client : onglet d'admin, stockage, bout en bout (dev senior, normale).
+  - **Fait le 22/12/2026** : onglet « Aperçus de liens » des admins (interrupteur, deux listes de domaines avec ajout et retrait, « n sur 100 », texte de F400, « Domaine invalide. ») ; ligne « Aperçus de liens » du stockage (écran et outils d'admin) ; tests de bout en bout dans `client-core/tests/link_previews.rs` et `link_preview_admin.rs` (serveur réel, faux site branché par `ServerOptions.outbound`).
+  - **Exigences** : F389, F398 à F400, F427.
+  - **Limite** : le test de F427 ne détecte qu'un client qui contacterait le lien local cité ; `site.example` n'existe que dans le faux réseau du serveur.
+  - **Non vérifié** : rien n'a été vu à l'écran (essais T150.1 à T150.8).
+  - **Revue** : `code-review` par le dev ; liste des fichiers et rapport lus par l'orchestrateur.
+- [x] **T151** — MCP, bot, ligne de commande, documentation (dev senior, normale).
+  - **Fait le 22/12/2026** : outils du MCP qui décrivent `[link_previews]` et le poids des aperçus sans jamais rendre leur contenu ; ligne de commande qui n'affiche ni l'aperçu d'un message ni les événements d'aperçu ; bot inchangé, prouvé par des tests ; `README.md`, `docs/MCP.md`, `docs/BOT.md`.
+  - **Exigences** : F383, F400, F401 ; test de fuite `client-core/tests/admin_tools_link_previews.rs` (dix outils, douze appels).
+  - **Non vérifié** : rien n'a été essayé avec un vrai LLM ni avec le binaire du MCP contre un vrai serveur.
+  - **Revue** : `code-review` par le dev ; liste des fichiers et rapport lus par l'orchestrateur.
 

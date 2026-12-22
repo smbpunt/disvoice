@@ -4,7 +4,9 @@
 //! [`super::admin_lists`] and [`super::admin_members`].
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
-use disvoice_client_core::i18n::{AdminLabel, AdminText, CommonLabel, GifLabel, StorageLabel};
+use disvoice_client_core::i18n::{
+    AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, StorageLabel,
+};
 use gpui::{
     App, Div, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
     Styled as _, div,
@@ -14,7 +16,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
 use super::widgets::{ButtonKind, button, caption, error_text};
-use super::{admin_gifs, admin_lists, admin_members, admin_storage};
+use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage};
 
 /// Card of the administration menu.
 pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -28,6 +30,7 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             Some(storage) => admin_storage::storage_tab(storage, ctx, cx),
             None => div(),
         },
+        AdminTab::LinkPreviews => admin_previews::previews_tab(admin, ctx, cx),
     };
     card(&AdminText::Title(admin.title.clone()).text(ctx.lang), t)
         .w(t.size.dialog_wide)
@@ -94,6 +97,14 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
                 StorageLabel::Tab.text(ctx.lang),
                 current == AdminTab::Storage,
                 ctx.intents.on_click(Intent::Storage(StorageIntent::Open)),
+                t,
+            ))
+            .child(tab(
+                "tab-link-previews",
+                LinkPreviewLabel::Tab.text(ctx.lang),
+                current == AdminTab::LinkPreviews,
+                ctx.intents
+                    .on_click(Intent::Admin(AdminIntent::ShowTab(AdminTab::LinkPreviews))),
                 t,
             )),
     )

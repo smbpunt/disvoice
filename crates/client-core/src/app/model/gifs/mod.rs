@@ -30,6 +30,29 @@ pub(crate) use fetch::Fetcher;
 pub(crate) use imports::{ImportStage, Imports};
 pub(crate) use pictures::GifPictures;
 
+/// Request on the GIF library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GifRequest {
+    /// `send_gif` (F250) in `channel`, as a reply to `reply_to`: accepted,
+    /// the strip and the picker go; refused, they stay and the banner
+    /// says why.
+    Send {
+        channel: disvoice_protocol::ChannelId,
+        reply_to: Option<disvoice_protocol::MessageId>,
+    },
+    /// `import_gif` of file `index` of an import (F251).
+    Import {
+        batch: crate::app::model::transfers::outbox::SendId,
+        index: usize,
+    },
+    /// `rename_gif`: accepted, the list is asked again.
+    Rename,
+    /// `remove_gif`: accepted, the list is asked again.
+    Remove,
+    /// `set_gif_library` (F252).
+    SetLibrary,
+}
+
 /// Where the GIFs are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Owner {

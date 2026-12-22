@@ -81,6 +81,9 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
+# Reading of a domain typed in the admin menu (F398), the same as the
+# server's: a name with accents converted to its `xn--` form.
+url = "2.5.9"
 # `tract-onnx` provides libDF's buffer type (`ndarray`); both
 # pin the `tract` version that libDF can compile.
 tract-onnx = { workspace = true, optional = true }
@@ -94,6 +97,12 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }
+# The fake world of the server's link preview tests, shared by the end to
+# end tests of the previews (T150): `gzip` answers of the fake site and the
+# certificates of its test authority. Already in the tree through the
+# server.
+flate2 = "1.1.11"
+rcgen.workspace = true
 # libDF log (`log` crate) observed by the "Advanced"
 # noise reduction tests.
 log = "0.4"

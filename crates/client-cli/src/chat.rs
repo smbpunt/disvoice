@@ -196,13 +196,5 @@ fn format_utc(timestamp: Timestamp) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn timestamps_are_shown_in_utc() {
-        assert_eq!(format_utc(Timestamp(0)), "1970-01-01 00:00");
-        assert_eq!(format_utc(Timestamp(951_782_400_000)), "2000-02-29 00:00");
-        assert_eq!(format_utc(Timestamp(1_795_804_200_000)), "2026-11-27 18:30");
-    }
-}
+#[path = "chat_tests.rs"]
+mod tests;

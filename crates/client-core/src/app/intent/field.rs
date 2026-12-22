@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     ADMIN_TOKEN_BYTES, MAX_MESSAGE_CHARS, MAX_NAME_CHARS, MAX_NICKNAME_CHARS, MAX_PASSWORD_CHARS,
-    MAX_SEARCH_CHARS, MAX_TAGLINE_CHARS,
+    MAX_PREVIEW_HOST_CHARS, MAX_SEARCH_CHARS, MAX_TAGLINE_CHARS,
 };
 
 use super::super::TextField;
@@ -71,11 +71,17 @@ pub enum Field {
     MemberQuery,
     /// Name of a group, typed by its manager (F318).
     GroupName,
+    /// Administration: domain to add to the allowed list of the link
+    /// previews (F398).
+    PreviewAllowedDomain,
+    /// Administration: domain to add to the blocked list of the link
+    /// previews (F398).
+    PreviewBlockedDomain,
 }
 
 impl Field {
     /// All the fields.
-    pub const ALL: [Field; 30] = [
+    pub const ALL: [Field; 32] = [
         Field::Host,
         Field::Port,
         Field::Nickname,
@@ -106,6 +112,8 @@ impl Field {
         Field::ProfileLink,
         Field::MemberQuery,
         Field::GroupName,
+        Field::PreviewAllowedDomain,
+        Field::PreviewBlockedDomain,
     ];
 
     /// Maximum number of characters that can be typed.
@@ -137,6 +145,10 @@ impl Field {
             Field::ProfileLink => Some(MAX_LINK_TYPED_CHARS),
             Field::MemberQuery => Some(disvoice_protocol::MAX_MEMBER_QUERY_CHARS),
             Field::GroupName => Some(MAX_NAME_CHARS),
+            // A host name, and the final dot that is removed.
+            Field::PreviewAllowedDomain | Field::PreviewBlockedDomain => {
+                Some(MAX_PREVIEW_HOST_CHARS + 1)
+            }
             Field::Host | Field::Nickname | Field::IdentityPath => None,
         }
     }
@@ -173,7 +185,9 @@ impl Field {
             | Field::ProfileTagline
             | Field::ProfileLink
             | Field::MemberQuery
-            | Field::GroupName => false,
+            | Field::GroupName
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => false,
         }
     }
 
@@ -222,7 +236,9 @@ impl Field {
             | Field::ProfileTagline
             | Field::ProfileLink
             | Field::MemberQuery
-            | Field::GroupName => false,
+            | Field::GroupName
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain => false,
         }
     }
 }

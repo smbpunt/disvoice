@@ -66,7 +66,9 @@ impl AppView {
                 | Field::ProfileLink
                 | Field::FolderName
                 | Field::EmojiSearch
-                | Field::Search,
+                | Field::Search
+                | Field::PreviewAllowedDomain
+                | Field::PreviewBlockedDomain,
                 _,
             ) => None,
         }
@@ -117,7 +119,9 @@ fn modal_field(modal: &ModalView, field: Field) -> Option<&FieldView> {
             | Field::ProfileLink
             | Field::FolderName
             | Field::EmojiSearch
-            | Field::Search,
+            | Field::Search
+            | Field::PreviewAllowedDomain
+            | Field::PreviewBlockedDomain,
             _,
         ) => None,
     }
@@ -142,6 +146,10 @@ fn admin_field(admin: &AdminView, field: Field) -> Option<&FieldView> {
             .storage
             .as_ref()
             .and_then(|storage| storage.field(field)),
+        Field::PreviewAllowedDomain | Field::PreviewBlockedDomain => admin
+            .link_previews
+            .as_ref()
+            .and_then(|previews| previews.field(field)),
         Field::MemberQuery
         | Field::GroupName
         | Field::Host

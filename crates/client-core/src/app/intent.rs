@@ -43,7 +43,7 @@ pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, Vie
 pub use friends::FriendsIntent;
 pub use gifs::GifIntent;
 pub use library::{DropTarget, LibraryIntent};
-pub use link_preview::LinkPreviewIntent;
+pub use link_preview::{DomainList, LinkPreviewIntent};
 pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
 pub use message_menu::MessageMenuIntent;
 pub use notify::{LevelTarget, NotifyIntent};

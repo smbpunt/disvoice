@@ -22,6 +22,8 @@ pub enum AdminTab {
     Gifs,
     /// Storage, cleanups and quotas (F255 to F259).
     Storage,
+    /// Link previews: switch and lists of domains (F398 to F400).
+    LinkPreviews,
 }
 
 /// Category or channel targeted by an admin action.
