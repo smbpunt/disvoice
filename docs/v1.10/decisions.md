@@ -131,6 +131,7 @@ Ce qui ne quitte pas la machine :
 - **X4 — Fondu d'entrée de 10 ms (T156)** : le premier son d'après l'ouverture monte en fondu sur 10 ms, le temps que les filtres de l'annulation d'écho finissent de résonner avec le son d'avant. Rien de ce qui est capté après l'ouverture n'est jeté, mais l'attaque est adoucie. À écouter (essai T156.2).
 - **X5 — Encodeur remis à zéro à l'ouverture (T156)** : une trame Opus porte aussi la fin de la précédente.
 - **X6 — Purge du réducteur « Avancée » (T156)** : faite sur le fil du réducteur ; le bloc suivant attend 5 ms en médiane, 7,7 ms au plus (mesure du dev).
+- **X7 — Coupure d'admin gardée pendant une reconnexion (T157)** : tant que le serveur ne m'a pas remis en vocal, la dernière coupure d'admin connue reste appliquée à la porte.
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation
