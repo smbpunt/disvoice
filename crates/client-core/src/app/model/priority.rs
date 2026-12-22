@@ -1,14 +1,17 @@
-//! Priority speaker key (F429 to F432, F441): who may use it, and what the
-//! voice's server is told of it. The key itself is judged by the microphone
-//! gate alone; whether I speak with priority is known only from the server's
-//! events ([`crate::state::ServerState::is_priority_speaker`]).
+//! Priority speaker (F429 to F441): who may use the key, what the voice's
+//! server is told of it, and whom a priority speaker lowers here. The key
+//! itself is judged by the microphone gate alone; who speaks with priority, me
+//! included, is known only from the server's events
+//! ([`crate::state::ServerState::is_priority_speaker`]).
 
-use disvoice_protocol::{ClientMessage, PriorityRequest, PriorityState, Role};
+use std::collections::BTreeSet;
+
+use disvoice_protocol::{ClientMessage, PriorityRequest, PriorityState, Role, UserId};
 
 use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
 use super::AppModel;
-use crate::audio::{PriorityRight, PriorityVoice};
+use crate::audio::{Duck, PriorityRight, PriorityVoice};
 use crate::servers::ServerId;
 
 impl AppModel {
@@ -53,6 +56,25 @@ pub(super) fn priority_right(states: &dyn ServerStates) -> PriorityRight {
     match admin_in_voice(states) {
         Some(_) => PriorityRight::Granted,
         None => PriorityRight::Denied,
+    }
+}
+
+/// Whom to lower in the active voice (F433, F434): only what its server says
+/// counts, neither the key nor what I asked for (F441).
+pub(super) fn duck(states: &dyn ServerStates) -> Duck {
+    let Some(state) = states
+        .active_voice()
+        .and_then(|(server, _)| states.state(server))
+    else {
+        return Duck::Off;
+    };
+    let except: BTreeSet<UserId> = state.priority_speakers().collect();
+    if except.is_empty() || except.contains(&state.user_id()) {
+        return Duck::Off;
+    }
+    Duck::Others {
+        attenuation: state.priority_attenuation(),
+        except,
     }
 }
 

@@ -4,8 +4,8 @@
 //! microphone gate (voice activation or push-to-talk) → Opus →
 //! [`OutgoingFrame`]. Receive:
 //! [`IncomingFrame`] → per-speaker jitter buffer → Opus (with loss
-//! concealment) → per-user volume → mixing (with the interface
-//! sounds, played locally) → playback.
+//! concealment) → fade under a priority speaker → per-user volume → mixing
+//! (with the interface sounds, played locally) → playback.
 //!
 //! Internally, everything is mono at 48 kHz, in 10 ms blocks (echo cancellation,
 //! noise reduction, voice detection) and in 20 ms frames (Opus).
@@ -22,6 +22,7 @@ mod cue;
 mod cue_output;
 mod denoise;
 mod device;
+mod duck;
 mod echo;
 mod engine;
 #[cfg(test)]
@@ -61,6 +62,8 @@ pub use device::DeviceInfo;
 pub(crate) use device::Devices;
 #[cfg(test)]
 pub(crate) use device::PlaybackSource;
+#[cfg(feature = "share")]
+pub(crate) use duck::Duck;
 pub use engine::{AudioEngine, VoiceLink};
 #[cfg(feature = "share")]
 pub(crate) use engine::{list_devices, system_devices};

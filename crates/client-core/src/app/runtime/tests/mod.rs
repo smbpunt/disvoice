@@ -13,6 +13,7 @@ mod closed_mic_busy;
 mod cue_deafened;
 mod cue_listen;
 mod desktop;
+mod duck;
 mod fetches;
 mod fingerprints;
 mod formatting;

@@ -151,6 +151,12 @@ impl VoicePresence {
         self.priority.contains(&user)
     }
 
+    /// Those who speak with priority in my voice channel, even not known
+    /// there yet.
+    pub(crate) fn priority_speakers(&self) -> impl Iterator<Item = UserId> {
+        self.priority.iter().copied()
+    }
+
     /// The user changes place or leaves: they neither speak nor hold the
     /// priority. If it is me, the priority speakers of the place I leave no
     /// longer concern me.

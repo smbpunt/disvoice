@@ -35,6 +35,7 @@ use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
 use super::cue::{CueKind, CuePlayer};
 use super::device::PlaybackLink;
+use super::duck::Duck;
 use super::gate::{AdminMute, AnnouncedCut, PriorityRight, PriorityVoice, RELEASE_BLOCKS};
 use super::input_ring::CaptureLink;
 use super::level::Level;
@@ -75,11 +76,13 @@ pub(crate) enum Command {
     PriorityRight(PriorityRight),
     /// When to watch for a voice that nobody hears (F442, F446).
     Unheard(UnheardSettings),
-    /// Another voice channel, the chain keeps running (F444).
+    /// Another voice channel, the chain keeps running (F433, F444).
     ChannelChanged,
     /// Microphone test (F127).
     MicTest(MicTestAction),
     UserVolume(UserId, UserVolume),
+    /// Whom a priority speaker lowers (F433).
+    Duck(Duck),
     /// Volume of the watched share (F123).
     ShareVolume(UserVolume),
     /// All the volumes, replaced at once.
@@ -257,12 +260,18 @@ impl Worker {
             }
             Command::PriorityRight(right) => self.capture.set_priority_right(right),
             Command::Unheard(settings) => self.capture.set_unheard(settings),
-            Command::ChannelChanged => self.capture.change_channel(),
+            Command::ChannelChanged => {
+                self.capture.change_channel();
+                // The voices of the new place start at their own level, not at
+                // the one reached in the old place, maybe by someone else.
+                self.playback.forget_voices();
+            }
             Command::MicTest(action) => {
                 let speaking = self.capture.mic_test(action);
                 self.announce(speaking);
             }
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
+            Command::Duck(duck) => self.playback.set_duck(duck),
             Command::ShareVolume(volume) => self.playback.set_share_volume(volume),
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {

@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use super::clock::{Clock, SystemClock};
 use super::cue::CueKind;
 use super::device::{DeviceInfo, Devices, PlaybackLink};
+use super::duck::Duck;
 use super::gate::{AdminMute, PriorityRight, PriorityVoice};
 use super::input_ring::CaptureLink;
 use super::level::Level;
@@ -215,6 +216,11 @@ impl AudioEngine {
         self.command(Command::PriorityRight(right))
     }
 
+    /// Whom a priority speaker lowers (F433); nobody before the first call.
+    pub(crate) fn set_duck(&self, duck: Duck) -> Result<(), AudioError> {
+        self.command(Command::Duck(duck))
+    }
+
     /// When to watch for a voice that nobody hears (F442, F446); nothing is
     /// before the first call.
     pub(crate) fn set_unheard(&self, settings: UnheardSettings) -> Result<(), AudioError> {
@@ -222,7 +228,7 @@ impl AudioEngine {
     }
 
     /// Another voice channel without a stop of the engine: a microphone still
-    /// closed there is a new cut (F444).
+    /// closed there is a new cut (F444), and the voices start afresh (F433).
     pub(crate) fn channel_changed(&self) -> Result<(), AudioError> {
         self.command(Command::ChannelChanged)
     }

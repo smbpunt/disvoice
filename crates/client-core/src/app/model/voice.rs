@@ -10,9 +10,11 @@ use super::super::command::{Command, Purpose};
 use super::super::states::ServerStates;
 use super::super::voice_volume::audible_volumes;
 use super::alerts::cue_allowed;
-use super::priority::priority_right;
+use super::priority::{duck, priority_right};
 use super::{AppModel, Pane};
-use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState, PriorityRight, UnheardSettings};
+use crate::audio::{
+    AdminMute, AudioSettings, CueKind, Duck, MuteState, PriorityRight, UnheardSettings,
+};
 use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 use crate::state::ServerState;
@@ -31,6 +33,8 @@ pub(crate) struct AudioPlan {
     /// May the priority speaker key open the microphone on the active
     /// voice's server (F431)?
     pub(crate) priority_right: PriorityRight,
+    /// Whom a priority speaker of the active voice lowers (F433).
+    pub(crate) duck: Duck,
     /// When to watch for a voice that nobody hears (F442, F446).
     pub(crate) unheard: UnheardSettings,
     /// Active voice channel: changing it is a new cut, microphone still
@@ -233,6 +237,7 @@ impl AppModel {
             bitrate,
             admin_mute: admin_mute(states),
             priority_right: priority_right(states),
+            duck: duck(states),
             unheard: self.unheard_settings(states),
             channel: voice,
         })

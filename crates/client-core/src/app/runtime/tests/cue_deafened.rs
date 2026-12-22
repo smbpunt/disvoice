@@ -18,8 +18,8 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
 use crate::audio::{
-    AdminMute, AudioSettings, CueKind, Devices, MicKeys, MuteState, NoiseReduction, PlaybackSource,
-    PriorityRight, UnheardSettings,
+    AdminMute, AudioSettings, CueKind, Devices, Duck, MicKeys, MuteState, NoiseReduction,
+    PlaybackSource, PriorityRight, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
 
@@ -83,6 +83,7 @@ async fn pending_arrival_with(settings: AudioSettings) -> Vec<f32> {
     driver.cue(CueKind::Joined, &AudioSettings::default());
     let plan = AudioPlan {
         priority_right: PriorityRight::Denied,
+        duck: Duck::Off,
         settings,
         bitrate: Bitrate::DEFAULT,
         admin_mute: Some(AdminMute::Free),

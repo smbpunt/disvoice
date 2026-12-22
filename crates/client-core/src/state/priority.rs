@@ -26,6 +26,12 @@ impl ServerState {
         self.voice.has_priority(user_id)
     }
 
+    /// All those who speak with priority in my voice channel, in no
+    /// particular order.
+    pub fn priority_speakers(&self) -> impl Iterator<Item = UserId> {
+        self.voice.priority_speakers()
+    }
+
     /// How much a priority speaker lowers the others on this server (F437).
     pub fn priority_attenuation(&self) -> PriorityAttenuation {
         self.priority_attenuation

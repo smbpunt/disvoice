@@ -23,7 +23,7 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rms, sine};
 use crate::audio::{
-    Activation, AdminMute, AudioSettings, CaptureSink, Devices, FakeInput, InputBinding,
+    Activation, AdminMute, AudioSettings, CaptureSink, Devices, Duck, FakeInput, InputBinding,
     InputEvent, MicKeys, MouseButton, NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
@@ -177,6 +177,7 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
     });
     let mut plan = AudioPlan {
         priority_right: PriorityRight::Denied,
+        duck: Duck::Off,
         settings: AudioSettings {
             activation: Activation::PushToTalk,
             noise_reduction: NoiseReduction::Off,

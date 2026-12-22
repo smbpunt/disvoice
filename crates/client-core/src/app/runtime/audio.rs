@@ -2,8 +2,9 @@
 //! ([`AudioPlan`]), this module starts it, stops it or applies the
 //! differences to it. Thin layer around [`AudioEngine`]. It also passes
 //! the interface sounds decided by the model (F58, F115), the microphone test
-//! (F127), the cut by an admin (F108) and the right to speak with priority
-//! (F431), and gives it the state of the keys that open the microphone.
+//! (F127), the cut by an admin (F108), the right to speak with priority
+//! (F431) and whom a priority speaker lowers (F433), and gives it the state of
+//! the keys that open the microphone.
 
 mod running;
 
@@ -252,6 +253,7 @@ impl AudioDriver {
             bitrate,
             admin_mute,
             priority_right,
+            duck,
             unheard,
             channel,
         } = plan;
@@ -265,6 +267,7 @@ impl AudioDriver {
                 if let Err(error) = engine
                     .set_priority_right(priority_right)
                     .and_then(|()| engine.set_unheard(unheard))
+                    .and_then(|()| engine.set_duck(duck.clone()))
                 {
                     tracing::debug!("priority speaker and closed microphone alert: {error}");
                 }
@@ -276,6 +279,7 @@ impl AudioDriver {
                     bitrate,
                     admin_mute,
                     priority_right,
+                    duck,
                     watched,
                 ));
                 None
@@ -297,32 +301,7 @@ impl AudioDriver {
 
     async fn update(&mut self, plan: AudioPlan, bridge: &mut VoiceBridge) -> Option<AudioReport> {
         let running = self.running.as_mut()?;
-        let applied = apply_values(&mut running.engine, &plan.settings).and_then(|()| {
-            if plan.bitrate != running.bitrate {
-                running.engine.set_bitrate(plan.bitrate)?;
-                running.bitrate = plan.bitrate;
-            }
-            if let Some(admin_mute) = plan.admin_mute
-                && admin_mute != running.admin_mute
-            {
-                running.engine.set_admin_mute(admin_mute)?;
-                running.admin_mute = admin_mute;
-            }
-            if plan.priority_right != running.priority_right {
-                running.engine.set_priority_right(plan.priority_right)?;
-                running.priority_right = plan.priority_right;
-            }
-            let (unheard, channel) = running.watched;
-            if plan.unheard != unheard {
-                running.engine.set_unheard(plan.unheard)?;
-            }
-            if plan.channel != channel {
-                running.engine.channel_changed()?;
-            }
-            running.watched = (plan.unheard, plan.channel);
-            Ok(())
-        });
-        if let Err(error) = applied {
+        if let Err(error) = running.follow(&plan) {
             // Processing thread stopped: the chain is abandoned, it
             // will restart on the next turn.
             self.stop(bridge).await;
@@ -337,40 +316,6 @@ fn play_cue(engine: &AudioEngine, kind: CueKind) {
     if let Err(error) = engine.play_cue(kind) {
         tracing::debug!("interface sound: {error}");
     }
-}
-
-/// Instant settings: gain, threshold, processing, activation mode,
-/// microphone and headset, volumes (including the share's), interface sounds.
-fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
-    let current = engine.settings().clone();
-    if wanted.gain != current.gain {
-        engine.set_gain(wanted.gain)?;
-    }
-    if wanted.threshold != current.threshold {
-        engine.set_threshold(wanted.threshold)?;
-    }
-    if wanted.noise_reduction != current.noise_reduction {
-        engine.set_noise_reduction(wanted.noise_reduction)?;
-    }
-    if wanted.activation != current.activation {
-        engine.set_activation(wanted.activation)?;
-    }
-    if wanted.echo_cancellation != current.echo_cancellation {
-        engine.set_echo_cancellation(wanted.echo_cancellation)?;
-    }
-    if wanted.mute != current.mute {
-        engine.set_mute(wanted.mute)?;
-    }
-    if wanted.user_volumes != current.user_volumes {
-        engine.set_user_volumes(wanted.user_volumes.clone())?;
-    }
-    if wanted.cue_volume != current.cue_volume {
-        engine.set_cue_volume(wanted.cue_volume)?;
-    }
-    if wanted.share_volume != current.share_volume {
-        engine.set_share_volume(wanted.share_volume)?;
-    }
-    Ok(())
 }
 
 /// Device change (F22); on failure, the old one stays.

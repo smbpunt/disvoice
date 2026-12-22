@@ -15,6 +15,7 @@ mod cue_settings;
 mod desktop;
 mod desktop_system;
 mod direct;
+mod duck;
 mod focus_arrival;
 mod formatting;
 mod friends;
