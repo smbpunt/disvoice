@@ -211,7 +211,8 @@ impl AppModel {
             ServerMessage::Profile(event) => self.profile_photo_event(server, event),
             // Protocol 9 (direct messages): `direct.rs`.
             ServerMessage::Direct(_) => self.conversation_event(server, message, states),
-            ServerMessage::LinkPreview(_) => Vec::new(), // Previews: `state`; banner: `alerts`.
+            // Followed by the server state; banner of the previews: `alerts`.
+            ServerMessage::LinkPreview(_) | ServerMessage::Priority(_) => Vec::new(),
         }
     }
 

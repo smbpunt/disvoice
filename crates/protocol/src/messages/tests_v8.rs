@@ -295,6 +295,7 @@ fn welcome_carries_nickname_and_server_counters() {
                   {"user_id": 2, "nickname": "bob", "role": "admin",
                    "status": "do_not_disturb", "avatar": "b2"}],
         "voice_states": [], "unread": [], "shares": [], "share_max_bitrate": 8000,
+        "priority_attenuation_percent": 70,
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 41,
         "profile_features": {"photos": "enabled", "links": "disabled", "taglines": "enabled"},

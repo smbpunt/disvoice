@@ -56,6 +56,16 @@ pub enum ValidationError {
         /// Value received.
         actual: u64,
     },
+    /// Number that is not a multiple of the step of the field.
+    #[error("{field}: {actual} is not a multiple of {step}")]
+    NotAMultiple {
+        /// Name of the field concerned.
+        field: &'static str,
+        /// Step between two allowed values.
+        step: u64,
+        /// Value received.
+        actual: u64,
+    },
     /// Element present twice in a list that does not allow duplicates.
     #[error("{field}: duplicate")]
     Duplicate {

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::ErrorCode;
 use crate::messages::direct_events::DirectEvent;
 use crate::messages::link_preview::LinkPreviewEvent;
+use crate::messages::priority::PriorityEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
 use crate::messages::{gifs::GifPage, profile_events::ProfileEvent, welcome::Welcome};
 use crate::types::binary::{Challenge, ConfigRevision};
@@ -175,7 +176,7 @@ pub enum ServerMessage {
         /// Media identifier of the track in the WebRTC session.
         mid: MediaId,
     },
-    /// A user starts or stops speaking (F25), sent to everyone.
+    /// A user starts or stops speaking (F25), to those who see the channel.
     SpeakingChanged {
         /// User.
         user_id: UserId,
@@ -245,8 +246,7 @@ pub enum ServerMessage {
     History {
         /// Channel concerned.
         channel_id: ChannelId,
-        /// At most 50 messages, from most recent to oldest, and fewer if
-        /// the frame would exceed `MAX_PAGE_BYTES`.
+        /// At most 50, newest first, and fewer beyond `MAX_PAGE_BYTES`.
         messages: Vec<ChatMessage>,
         /// Are there older messages left?
         older: HistoryState,
@@ -281,8 +281,7 @@ pub enum ServerMessage {
         /// Removed emoji.
         emoji: Emoji,
     },
-    /// Who reacted, in answer to `fetch_reactors` (F208), right after its
-    /// `ack`.
+    /// Who reacted, right after the `ack` of `fetch_reactors` (F208).
     Reactors {
         /// Message.
         message_id: MessageId,
@@ -307,8 +306,7 @@ pub enum ServerMessage {
         /// Message.
         message_id: MessageId,
     },
-    /// Page of pinned messages, in answer to `fetch_pins` (F218), right
-    /// after its `ack`.
+    /// Page of pinned messages, right after the `ack` of `fetch_pins` (F218).
     Pins {
         /// Channel concerned.
         channel_id: ChannelId,
@@ -317,8 +315,7 @@ pub enum ServerMessage {
         /// Are there older pinned messages left?
         state: HistoryState,
     },
-    /// Search results, in answer to `search_messages` (F222), right after
-    /// its `ack`.
+    /// Search results, right after the `ack` of `search_messages` (F222).
     SearchResults {
         /// At most 25 messages, from most recent to oldest.
         messages: Vec<ChatMessage>,
@@ -397,4 +394,7 @@ pub enum ServerMessage {
     /// Messages of protocol 10 (F381 to F428); in JSON, tagged by `type`.
     #[serde(untagged)]
     LinkPreview(LinkPreviewEvent),
+    /// Messages of protocol 11 (F429 to F441); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Priority(PriorityEvent),
 }

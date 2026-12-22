@@ -296,7 +296,6 @@ fn preview_picture_bounds() {
 
 #[test]
 fn constants_of_version_ten() {
-    assert_eq!(PROTOCOL_VERSION, 10);
     assert_eq!(
         (
             MAX_PREVIEW_TITLE_CHARS,

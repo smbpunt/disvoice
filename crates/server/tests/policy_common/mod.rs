@@ -7,7 +7,7 @@
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, LinkPreviewEvent, MessageBody,
-    MessageId, ServerMessage, ServerSnapshot, Welcome,
+    MessageId, PriorityEvent, ServerMessage, ServerSnapshot, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -163,6 +163,11 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
             | LinkPreviewEvent::LinkPreviewRemoved { channel_id, .. }
             | LinkPreviewEvent::LinkPreviewModerated { channel_id, .. },
         ) => *channel_id == channel,
+        ServerMessage::Priority(PriorityEvent::PrioritySpeakerChanged { channel_id, .. }) => {
+            *channel_id == channel
+        }
+        // About the whole server.
+        ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. }) => false,
         // To the admins, about the whole server.
         ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewSettings(_)) => false,
         // Responses to the admins alone who request them: a member receives

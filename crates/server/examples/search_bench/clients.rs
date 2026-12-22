@@ -136,7 +136,8 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::StorageAlert { .. }
         | ServerMessage::Profile(_)
         | ServerMessage::Direct(_)
-        | ServerMessage::LinkPreview(_) => Seen::Other,
+        | ServerMessage::LinkPreview(_)
+        | ServerMessage::Priority(_) => Seen::Other,
     }
 }
 

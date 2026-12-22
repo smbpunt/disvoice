@@ -95,6 +95,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Direct(_)
         // Protocol 10: a link preview is never given to the model (F383).
         | ServerMessage::LinkPreview(_)
+        // Protocol 11: the bot does not follow the priority speakers.
+        | ServerMessage::Priority(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

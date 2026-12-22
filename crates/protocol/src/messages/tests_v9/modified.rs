@@ -13,6 +13,7 @@ fn welcome_json() -> Value {
         "unread": [{"channel_id": 41, "count": 2, "mentions": 0, "everyone_mentions": 0,
                     "replies": 0}],
         "shares": [], "share_max_bitrate": 8000,
+        "priority_attenuation_percent": 70,
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 3,
         "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},

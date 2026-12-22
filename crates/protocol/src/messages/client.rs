@@ -6,6 +6,7 @@ use crate::messages::config_requests::ConfigRequest;
 use crate::messages::direct_requests::DirectRequest;
 use crate::messages::file_requests::FileRequest;
 use crate::messages::link_preview::LinkPreviewRequest;
+use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
 use crate::types::binary::{AdminToken, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
@@ -393,4 +394,7 @@ pub enum ClientMessage {
     /// Requests of protocol 10 (F394 to F399); in JSON, tagged by `type`.
     #[serde(untagged)]
     LinkPreview(LinkPreviewRequest),
+    /// Requests of protocol 11 (F429, F438); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Priority(PriorityRequest),
 }

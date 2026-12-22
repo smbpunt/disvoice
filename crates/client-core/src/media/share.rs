@@ -298,6 +298,8 @@ impl ScreenSignal {
             | ServerMessage::Direct(_)
             // Protocol 10 (link previews): nothing to do with sharing.
             | ServerMessage::LinkPreview(_)
+            // Protocol 11 (priority speaker): followed by the server state.
+            | ServerMessage::Priority(_)
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. } => None,

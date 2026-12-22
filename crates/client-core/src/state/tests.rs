@@ -12,6 +12,7 @@ mod link_previews;
 mod mentions;
 mod nicknames;
 mod peers;
+mod priority;
 mod server_photo;
 
 fn id<M>(value: u64) -> disvoice_protocol::Id<M> {
@@ -51,6 +52,7 @@ fn welcome() -> Welcome {
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
             storage_alert: disvoice_protocol::StorageAlert::None,

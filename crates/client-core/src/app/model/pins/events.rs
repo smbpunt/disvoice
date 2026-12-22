@@ -96,6 +96,8 @@ impl AppModel {
             M::Direct(_) => Vec::new(),
             // Protocol 10 (link previews): never shown in the pinned (F383).
             M::LinkPreview(_) => Vec::new(),
+            // Protocol 11 (priority speaker): nothing to do with messages.
+            M::Priority(_) => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

@@ -2,8 +2,8 @@
 
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState,
-    FileLimits, GifLibraryState, MemberCount, OnlineUser, ProfileFeatures, Retention,
-    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
+    FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures,
+    Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
     StorageLimits, UnreadCount, VideoBitrate, VoiceState,
 };
 
@@ -159,6 +159,8 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         share_max_bitrate: view.settings.share_max_bitrate,
+        // Becomes a setting of the server with T155.
+        priority_attenuation_percent: PriorityAttenuation::DEFAULT,
         file_limits: FileLimits {
             max_file_bytes: view.settings.limits.max_file_bytes,
         },
@@ -287,6 +289,7 @@ mod tests {
         assert_eq!(admin.shares.len(), 2);
         assert_eq!(admin.unread.len(), 2);
         assert_eq!(admin.share_max_bitrate, VideoBitrate::DEFAULT);
+        assert_eq!(admin.priority_attenuation_percent.percent(), 70);
     }
 
     /// F110: the guest sees the reserved channel, its presences and its shares,

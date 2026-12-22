@@ -11,6 +11,7 @@ use crate::types::gifs::GifLibraryState;
 use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
+use crate::types::priority::PriorityAttenuation;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
 use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
 use crate::types::storage::{Retention, StorageAlert};
@@ -224,6 +225,9 @@ pub struct ServerSnapshot {
     pub shares: Vec<ShareInfo>,
     /// Bitrate cap of a screen share (F125).
     pub share_max_bitrate: VideoBitrate,
+    /// How much a priority speaker lowers the others (F437). Who speaks
+    /// with priority is not here (F440).
+    pub priority_attenuation_percent: PriorityAttenuation,
     /// Limits of the files (F234).
     pub file_limits: FileLimits,
     /// GIF library enabled or not (F252).

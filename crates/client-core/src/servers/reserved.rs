@@ -71,6 +71,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
             | ProfileRequest::FetchProfile { .. },
         )
         | ClientMessage::Direct(_)
-        | ClientMessage::LinkPreview(_) => false,
+        | ClientMessage::LinkPreview(_)
+        | ClientMessage::Priority(_) => false,
     }
 }
