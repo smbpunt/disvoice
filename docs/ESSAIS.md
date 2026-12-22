@@ -331,10 +331,10 @@ Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre d
 | C3, T47.9 | « taches du fond calculées en N ms » et « grain du fond calculé en N ms », au lancement et sur l'écran externe : < 100 ms chacun. | |
 | C5, T47.8 | Fenêtre au repos sur l'accueil, 1 min : processeur proche de zéro. | |
 | C4, T52.3, T31.11 | Partage animé regardé 1 min, chat qui défile : fluide, charge de Disvoice (% d'un cœur). | |
-| T137.1 à T137.4 | Passe de fixes, Windows et macOS : icône « je parle » en vocal, appuyer-pour-parler, point de non-lus gardé, micro et casque coupés qui l'emportent. | |
-| T138.1 à T138.4 | Passe de fixes, Windows : « Ne pas déranger » actif, aucun son de message (Windows 11 d'abord), case décochée, sons du vocal gardés ; macOS : case grisée. | |
-| T135.1 à T135.5 | Passe de fixes : groupe invisible des invités jusqu'au premier message, groupe vide quitté ; « Refuser les messages privés » ferme la saisie de l'autre à chaud, admin épargné, groupes gardés. | |
-| T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | |
+| T137.1 à T137.4 | Passe de fixes, Windows et macOS : icône « je parle » en vocal, appuyer-pour-parler, point de non-lus gardé, micro et casque coupés qui l'emportent. | Windows fait le 21/12 : T137.1, T137.2, T137.4 ; reste T137.3 (point de non-lus) et macOS |
+| T138.1 à T138.4 | Passe de fixes, Windows : « Ne pas déranger » actif, aucun son de message (Windows 11 d'abord), case décochée, sons du vocal gardés ; macOS : case grisée. | Windows fait le 21/12 (Windows 11) : T138.1 à T138.3 ; reste T138.4 (macOS) |
+| T135.1 à T135.5 | Passe de fixes : groupe invisible des invités jusqu'au premier message, groupe vide quitté ; « Refuser les messages privés » ferme la saisie de l'autre à chaud, admin épargné, groupes gardés. | faits le 21/12 (Windows) |
+| T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | faits le 21/12 (Windows) |
 | M1, M2 | Partage 1080p à 30 images/s, 10 min : mémoire < 300 Mo ; sur le Mac, Disvoice, `VTEncoderXPCService` et `replayd` < 15 % d'un cœur. | |
 | T30.5 | Windows : processeur de `disvoice.exe` en partage 1080p < 10 % ; un jeu perd au plus 10 % d'images/s. | |
 | M3 | Partage « Fluide » regardé en fenêtre puis en plein écran : 60 images/s à l'œil, < 15 % d'un cœur. | |

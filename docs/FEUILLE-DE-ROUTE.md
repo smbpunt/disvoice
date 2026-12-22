@@ -8,23 +8,22 @@ Toutes les fonctionnalités envisagées, pour n'en oublier aucune, rangées par 
 | --------------------- | -------------------------------------------------------------------------------------------- | ------- |
 | Aperçu de lien        | Sous un message, titre, description et miniature du lien (YouTube, articles…), comme sur les réseaux sociaux ; réglage admin pour les couper | 1.9     |
 
-## 1.10 — Rôles et salons
-
-| Fonctionnalité             | En bref                                                  | Version |
-| -------------------------- | -------------------------------------------------------- | ------- |
-| Rôles personnalisés        | Rôles en plus de membre et admin, avec couleur et droits | 1.10    |
-| Journal des admins         | Historique des actions d'admin, consultable dans le client | 1.10    |
-| Limite de places par canal |                                                          | 1.10    |
-| Mot de passe par canal     |                                                          | 1.10    |
-| Invitations à usage limité | Lien d'invitation qui expire ou ne sert qu'une fois      | 1.10    |
-
-## 1.11 — Vocal
+## 1.10 — Vocal
 
 | Fonctionnalité     | En bref                                                                                          | Version |
 | ------------------ | ------------------------------------------------------------------------------------------------ | ------- |
-| Parole prioritaire | La voix d'un admin baisse celle des autres                                                       | 1.11    |
-| Chuchotement       | Parler à quelqu'un sans rejoindre son canal                                                      | 1.11    |
-| Alerte micro coupé | Micro coupé et voix détectée un moment (pas une toux) : un son prévient qu'on parle dans le vide | 1.11    |
+| Parole prioritaire | La voix d'un admin baisse celle des autres                                                       | 1.10    |
+| Alerte micro coupé | Micro coupé et voix détectée un moment (pas une toux) : un son prévient qu'on parle dans le vide | 1.10    |
+
+## 1.11 — Rôles et salons
+
+| Fonctionnalité             | En bref                                                  | Version |
+| -------------------------- | -------------------------------------------------------- | ------- |
+| Rôles personnalisés        | Rôles en plus de membre et admin, avec couleur et droits | 1.11    |
+| Journal des admins         | Historique des actions d'admin, consultable dans le client | 1.11    |
+| Limite de places par canal |                                                          | 1.11    |
+| Mot de passe par canal     |                                                          | 1.11    |
+| Invitations à usage limité | Lien d'invitation qui expire ou ne sert qu'une fois      | 1.11    |
 
 ## 1.12 — Partage d'écran et vidéo
 
@@ -71,3 +70,4 @@ Trois ambiances jeu vidéo, maquettées sur l'écran d'appel (maquette : https:/
 | Sauvegarde et restauration | Archive complète du serveur, et sa remise en place                            | Plus tard |
 | Voix enregistrées          | Remplacer les sons d'interface par des voix                                   | Plus tard |
 | Statut « en jeu »          | Détecter qu'on joue (application plein écran ou jeu connu) et l'afficher comme statut automatique | Plus tard |
+| Chuchotement               | Parler à quelqu'un sans rejoindre son canal                                   | Plus tard |
