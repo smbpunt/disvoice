@@ -61,6 +61,8 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
         | Change::SetServerPhoto { .. }
+        | Change::SetLinkPreviews { .. }
+        | Change::SetLinkPreviewDomains { .. }
         | Change::RenameCategory { .. }
         | Change::MoveCategory { .. }
         | Change::RenameChannel { .. }

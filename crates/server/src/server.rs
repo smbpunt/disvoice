@@ -53,7 +53,6 @@ pub struct RunningServer {
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
     previews: JoinHandle<()>,
-    database: Database,
 }
 
 impl RunningServer {
@@ -76,18 +75,6 @@ impl RunningServer {
     /// startup, failed ones included (F274).
     pub fn gif_drop_decodings(&self) -> u64 {
         self.gif_drop.decodings()
-    }
-
-    /// Enables or disables the link previews until the next start. Kept
-    /// in memory only until the setting of the admins exists (T148): for
-    /// the tests of the previews.
-    pub async fn set_link_previews(&self, state: disvoice_protocol::FeatureState) {
-        let set = self
-            .database
-            .call(move |store| store.set_link_previews(state));
-        if let Err(error) = set.await {
-            tracing::warn!("link previews not switched: {error}");
-        }
     }
 
     /// Admin token still valid at startup, as displayed in the logs (F42).
@@ -318,7 +305,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
         previews,
     });
-    let database = context.database.clone();
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
@@ -333,6 +319,5 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         mirror,
         gif_drop,
         previews,
-        database,
     })
 }

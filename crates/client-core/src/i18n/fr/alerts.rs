@@ -42,5 +42,8 @@ pub(crate) fn text(text: &AlertText) -> String {
         AlertText::TaglineCleared => "Un admin a supprimé votre accroche.".to_owned(),
         AlertText::LinkRemoved => "Un admin a retiré un lien de votre profil.".to_owned(),
         AlertText::AvatarRemoved => "Un admin a retiré votre photo de profil.".to_owned(),
+        AlertText::LinkPreviewRemoved => {
+            "Un admin a retiré l'aperçu d'un de vos messages.".to_owned()
+        }
     }
 }

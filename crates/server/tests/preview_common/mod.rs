@@ -11,7 +11,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    LinkPreview, LinkPreviewEvent, MessageId, PreviewContent, ServerMessage, Timestamp,
+    ClientMessage, ErrorCode, FeatureState, LinkPreview, LinkPreviewEvent, LinkPreviewRequest,
+    LinkPreviewSettings, MessageId, PreviewContent, PreviewDomain, PreviewDomains, ServerMessage,
+    Timestamp,
 };
 use disvoice_server::{ManualClock, RunningServer, ServerOptions, start};
 use image::{ImageFormat, Rgb, RgbImage};
@@ -119,6 +121,13 @@ impl Previews {
         Session::open(self.server.local_addr(), &Client::new(), nickname).await
     }
 
+    /// The admin sets the previews (`set_link_preview_settings`).
+    pub async fn set(&self, state: FeatureState, allowed: &[&str], blocked: &[&str]) {
+        let mut admin = self.admin_session().await;
+        let settings = settings(state, allowed, blocked);
+        set_settings(&mut admin, settings).await.unwrap();
+    }
+
     /// Requests received by the fake sites so far.
     pub fn requests(&self) -> usize {
         self.world.site.requests().len()
@@ -145,6 +154,36 @@ async fn start_on(
         ..ServerOptions::new(config, data.to_path_buf())
     };
     start(options).await.expect("server start")
+}
+
+/// Settings of the previews, from domains already in their form.
+pub fn settings(state: FeatureState, allowed: &[&str], blocked: &[&str]) -> LinkPreviewSettings {
+    LinkPreviewSettings {
+        state,
+        allowed_domains: domains(allowed),
+        blocked_domains: domains(blocked),
+    }
+}
+
+/// A list of domains already in their form.
+pub fn domains(names: &[&str]) -> PreviewDomains {
+    let parsed = names.iter().map(|name| PreviewDomain::new(*name).unwrap());
+    PreviewDomains::new(parsed.collect()).unwrap()
+}
+
+/// `set_link_preview_settings` by `session`.
+pub async fn set_settings(
+    session: &mut Session,
+    settings: LinkPreviewSettings,
+) -> Result<(), ErrorCode> {
+    let request = LinkPreviewRequest::SetLinkPreviewSettings(settings);
+    session.ask(ClientMessage::LinkPreview(request)).await.0
+}
+
+/// `remove_link_preview` of message `id` by `session`.
+pub async fn remove(session: &mut Session, id: MessageId) -> Result<(), ErrorCode> {
+    let request = LinkPreviewRequest::RemoveLinkPreview { message_id: id };
+    session.ask(ClientMessage::LinkPreview(request)).await.0
 }
 
 /// Sends `count` links of `link(n)`, by `members` in turn, the clock moved

@@ -6,6 +6,7 @@
 //! a banner; nothing for the rest. A specific sound replaces the arrival or
 //! departure one. Texts: table of § 2 of `docs/v1.3/spec.md`, word for word.
 
+mod link_preview;
 mod message;
 mod profile;
 
@@ -170,6 +171,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         } => share_stopped(*user_id, *channel_id, *reason, known),
         ServerMessage::RoleChanged { user_id, role } => role_changed(*user_id, *role, known),
         ServerMessage::Profile(event) => profile::alert(event, known),
+        ServerMessage::LinkPreview(event) => link_preview::alert(event),
         ServerMessage::Hello { .. }
         | ServerMessage::Welcome { .. }
         | ServerMessage::Ack { .. }
@@ -214,9 +216,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
         // Protocol 9 (direct messages): not followed yet.
-        | ServerMessage::Direct(_)
-        // Protocol 10 (link previews): banner of F395 at T149.
-        | ServerMessage::LinkPreview(_) => Alert::default(),
+        | ServerMessage::Direct(_) => Alert::default(),
     }
 }
 

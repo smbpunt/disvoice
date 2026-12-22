@@ -8,9 +8,12 @@ use disvoice_protocol::{
 
 use super::MemoryStore;
 use crate::files::BlobHash;
-use crate::link_preview::settings::{PreviewSettings, PreviewSettingsReader};
+use crate::link_preview::domains::DomainLists;
+use crate::link_preview::settings::{
+    PreviewSettings, PreviewSettingsReader, PreviewSettingsWriter,
+};
 use crate::link_preview::store::{
-    PictureOwner, PreviewLookup, PreviewSubjects, PreviewWriter, Subject,
+    PictureOwner, PreviewLookup, PreviewRemover, PreviewSubjects, PreviewWriter, Subject,
 };
 use crate::link_preview::stored::{PreviewState, StoredPicture, StoredPreview};
 use crate::link_preview::{first_link_of, frame};
@@ -26,18 +29,10 @@ pub(super) struct MemoryPreview {
 }
 
 impl MemoryStore {
-    /// Enables or disables the link previews.
-    pub(crate) fn set_link_previews(&mut self, state: FeatureState) {
-        self.link_previews = state;
-    }
-
-    /// Removes the preview of message `id`, keeping its link (T148 writes
-    /// the real removal; here for the rules of the write and of the reuse).
-    pub(crate) fn mark_preview_removed(&mut self, id: MessageId) {
-        if let Some(found) = self.previews.get_mut(&id) {
-            found.state = PreviewState::Removed;
-            found.preview = None;
-        }
+    /// Are the link previews enabled? Not initialized: no preview.
+    fn preview_state(&self) -> FeatureState {
+        let settings = self.settings.as_ref();
+        settings.map_or(FeatureState::Disabled, |settings| settings.link_previews)
     }
 
     /// Bytes of the contents of the preview pictures, each content once.
@@ -68,7 +63,7 @@ impl MemoryStore {
     /// The preview `message` goes with, as in SQLite: shown, previews
     /// enabled, and the message still fits in a frame with it.
     pub(super) fn shown_preview(&self, message: &ChatMessage) -> Option<LinkPreview> {
-        if self.link_previews == FeatureState::Disabled {
+        if self.preview_state() == FeatureState::Disabled {
             return None;
         }
         let found = self.previews.get(&message.id)?;
@@ -88,7 +83,35 @@ impl MemoryStore {
 
 impl PreviewSettingsReader for MemoryStore {
     fn preview_settings(&self) -> Result<PreviewSettings, StoreError> {
-        Ok(PreviewSettings::fixed(self.link_previews))
+        let domains = self.preview_domains.clone();
+        Ok(PreviewSettings::new(self.preview_state(), domains))
+    }
+}
+
+impl PreviewSettingsWriter for MemoryStore {
+    fn set_preview_state(&mut self, state: FeatureState) -> Result<(), StoreError> {
+        self.settings_mut()?.link_previews = state;
+        Ok(())
+    }
+
+    fn set_preview_domains(&mut self, domains: &DomainLists) -> Result<(), StoreError> {
+        self.preview_domains = domains.clone();
+        Ok(())
+    }
+}
+
+impl PreviewRemover for MemoryStore {
+    fn remove_preview(&mut self, id: MessageId) -> Result<(), StoreError> {
+        if let Some(found) = self.previews.get_mut(&id) {
+            found.state = PreviewState::Removed;
+            found.preview = None;
+        }
+        Ok(())
+    }
+
+    fn forget_preview(&mut self, id: MessageId) -> Result<(), StoreError> {
+        self.previews.remove(&id);
+        Ok(())
     }
 }
 

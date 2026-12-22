@@ -236,6 +236,7 @@ fn an_arriving_preview_keeps_the_reading_place() {
         host: "exemple.fr".to_owned(),
         thumbnail: None,
         open: Intent::Cancel,
+        remove: None,
     }));
     let replaced = changed(&base, &with_preview);
     assert_eq!(replaced, range(4, 5, 5));

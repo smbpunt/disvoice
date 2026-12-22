@@ -39,8 +39,8 @@ impl PinReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
-        rows.map(|row| message_from_row(row?, self.link_previews))
-            .collect()
+        let previews = self.preview_state()?;
+        rows.map(|row| message_from_row(row?, previews)).collect()
     }
 }
 

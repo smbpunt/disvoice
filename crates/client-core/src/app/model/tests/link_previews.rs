@@ -6,6 +6,7 @@
 mod excerpts;
 mod hiding;
 mod pictures;
+mod removal;
 mod spoilers;
 mod warning;
 
@@ -123,6 +124,7 @@ fn a_page_shows_its_card() {
         card.open,
         Intent::LinkPreview(LinkPreviewIntent::Ask(message_id(10)))
     );
+    assert_eq!(card.remove, None, "bob's message, I am a member");
 }
 
 /// F385: a video shows "YouTube", its title and its channel.
@@ -152,6 +154,7 @@ fn a_direct_image_replaces_the_card() {
     assert_eq!(
         shown(&harness, 10).link_preview,
         Some(LinkPreviewView::Image(PreviewImageView {
+            remove: None,
             image: crate::app::view::PictureView {
                 server: SERVER,
                 picture: served("t3"),
@@ -202,16 +205,6 @@ fn a_preview_arrives_live_without_moving_the_thread() {
         }),
     );
     assert_eq!(shown(&harness, 10).link_preview, None);
-    // The banner and the cue of a removal by an admin are T149's.
-    let moderated = LinkPreviewEvent::LinkPreviewModerated {
-        channel_id: channel(ANNONCES),
-        message_id: message_id(10),
-    };
-    assert!(
-        harness
-            .message(SERVER, ServerMessage::LinkPreview(moderated))
-            .is_empty()
-    );
 }
 
 /// F415: every text of a preview is shown character for character, with

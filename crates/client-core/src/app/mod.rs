@@ -197,6 +197,7 @@ pub use view::{
 /// Link previews and the warning before opening a link (F384 to F387).
 pub use view::{
     CardThumbnailView, LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView,
+    PreviewRemoveView,
 };
 pub use view::{
     CheckboxView, ComposerFilesView, DownloadFolderView, DownloadStage, DownloadView,

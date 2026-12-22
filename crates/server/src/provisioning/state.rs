@@ -10,6 +10,7 @@ use crate::config::{
     BanEntry, CategoryEntry, ChannelEntry, ChannelSettings, ConfigDocument, DocumentParts,
     MessageCounts, NetworkConfig, ServerSettings, all_channels,
 };
+use crate::link_preview::settings::PreviewSettingsReader;
 use crate::moderation::{AdminKeys, BanList};
 use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
@@ -19,7 +20,7 @@ use crate::storage::StoreError;
 /// #général et ses 340 messages »). Admins and bans are rendered in a
 /// stable order: the revision depends on it.
 pub(crate) trait ConfigStateStore:
-    SettingsStore + LayoutStore + AdminKeys + BanList + CleanupReader
+    SettingsStore + LayoutStore + AdminKeys + BanList + CleanupReader + PreviewSettingsReader
 {
     /// Number of messages of each channel that has at least one.
     fn message_counts(&self) -> Result<Vec<(ChannelId, u64)>, StoreError>;
@@ -53,8 +54,10 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             direct: stored.direct,
             direct_keep: stored.direct_keep,
             server_photo: stored.server_photo,
+            link_previews: stored.link_previews,
         },
         network: network.clone(),
+        preview_domains: store.preview_settings()?.domains().clone(),
         admins: store.admin_keys()?,
         bans,
         channels,

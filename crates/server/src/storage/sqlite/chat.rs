@@ -193,8 +193,8 @@ impl MessageReader for SqliteStore {
             .connection
             .query_row(&sql, [id_to_sql(id)?], read_row)
             .optional()?;
-        row.map(|row| message_from_row(row, self.link_previews))
-            .transpose()
+        let previews = self.preview_state()?;
+        row.map(|row| message_from_row(row, previews)).transpose()
     }
 
     fn messages_before(
@@ -214,8 +214,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
-        rows.map(|row| message_from_row(row?, self.link_previews))
-            .collect()
+        let previews = self.preview_state()?;
+        rows.map(|row| message_from_row(row?, previews)).collect()
     }
 
     fn messages_after(
@@ -234,8 +234,8 @@ impl MessageReader for SqliteStore {
         let mut statement = self.connection.prepare(&sql)?;
         let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
         let rows = statement.query_map(params![channel, after, floor, limit], read_row)?;
-        rows.map(|row| message_from_row(row?, self.link_previews))
-            .collect()
+        let previews = self.preview_state()?;
+        rows.map(|row| message_from_row(row?, previews)).collect()
     }
 }
 

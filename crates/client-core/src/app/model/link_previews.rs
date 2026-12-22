@@ -8,17 +8,26 @@
 //! preview's, hides it while its spoiler is not revealed; a preview whose
 //! link is not found there is hidden while the message has a spoiler not
 //! revealed (A11). Without formatting there is no spoiler (A8).
+//!
+//! The cross that removes a preview is offered to its author and to an
+//! admin of the server, for any message he reads, in a channel as in a
+//! conversation he is in: the right is read in his role on the server, not
+//! in `Authority::Participant`, which an admin has too and which moderates
+//! nothing there (F394, F395). The server checks it again.
 
-use disvoice_protocol::{ChatMessage, FeatureState, LinkPreview, MessageId};
+use disvoice_protocol::{
+    ChatMessage, ClientMessage, FeatureState, LinkPreview, LinkPreviewRequest, MessageId, Role,
+};
 use disvoice_text::first_link;
 
-use super::super::command::Command;
+use super::super::command::{Command, Purpose};
 use super::super::intent::LinkPreviewIntent;
 use super::super::interface_prefs::LinkPreviews;
 use super::super::modal::{Modal, PendingLink};
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::bodies::{Kept, Place, spoilers};
+use crate::servers::ServerId;
 use crate::state::{PlaceInfo, ServerState};
 
 impl AppModel {
@@ -45,6 +54,16 @@ impl AppModel {
         (!hidden_by_spoiler(kept, preview)).then_some(preview)
     }
 
+    /// May I remove the preview of this message (F394, F395)? Its author
+    /// may, and an admin of the server.
+    pub(crate) fn may_remove_preview(state: &ServerState, message: &ChatMessage) -> bool {
+        message.author_id == state.user_id()
+            || match state.role() {
+                Role::Admin => true,
+                Role::Member => false,
+            }
+    }
+
     /// Actions on the link previews.
     pub(super) fn link_preview_intent(
         &mut self,
@@ -53,6 +72,7 @@ impl AppModel {
     ) -> Vec<Command> {
         match action {
             LinkPreviewIntent::Ask(message) => self.ask_preview_link(message, states),
+            LinkPreviewIntent::Remove(message) => self.remove_preview(message, states),
             LinkPreviewIntent::Opened => {
                 if let Some(Modal::OpenLink(_)) = self.modals.front() {
                     self.modals.pop();
@@ -71,25 +91,49 @@ impl AppModel {
     /// given by the interface (F387). A message that is gone, or whose
     /// preview no longer shows, asks nothing.
     fn ask_preview_link(&mut self, message: MessageId, states: &dyn ServerStates) -> Vec<Command> {
-        self.sync_bodies(states);
-        let Some((server, channel)) = self.chat_shown(states) else {
-            return Vec::new();
-        };
-        let Some(state) = states.state(server) else {
-            return Vec::new();
-        };
-        let Some(formatting) = state.place(channel).map(PlaceInfo::formatting) else {
-            return Vec::new();
-        };
-        let address = state
-            .loaded_message(channel, message)
-            .and_then(|loaded| self.shown_preview(state, loaded, (server, channel, formatting)))
-            .map(|preview| preview.address().clone());
-        if let Some(address) = address {
+        if let Some((server, preview, _)) = self.clicked_preview(message, states) {
+            let address = preview.address().clone();
             self.modals
                 .push(Modal::OpenLink(PendingLink { server, address }));
         }
         Vec::new()
+    }
+
+    /// Click on the cross of a preview: the request goes at once, without
+    /// confirmation (A7). A message that is gone, whose preview no longer
+    /// shows or is not mine to remove sends nothing. The preview goes when
+    /// `link_preview_removed` comes back, a refusal is said in the banner.
+    fn remove_preview(&mut self, message: MessageId, states: &dyn ServerStates) -> Vec<Command> {
+        match self.clicked_preview(message, states) {
+            Some((server, _, true)) => vec![Command::Request {
+                server,
+                message: ClientMessage::LinkPreview(LinkPreviewRequest::RemoveLinkPreview {
+                    message_id: message,
+                }),
+                purpose: Purpose::RemovePreview,
+            }],
+            Some((_, _, false)) | None => Vec::new(),
+        }
+    }
+
+    /// The preview shown under this message of the displayed chat, with its
+    /// server and whether I may remove it.
+    fn clicked_preview(
+        &mut self,
+        message: MessageId,
+        states: &dyn ServerStates,
+    ) -> Option<(ServerId, LinkPreview, bool)> {
+        self.sync_bodies(states);
+        let (server, channel) = self.chat_shown(states)?;
+        let state = states.state(server)?;
+        let formatting = state.place(channel).map(PlaceInfo::formatting)?;
+        let loaded = state.loaded_message(channel, message)?;
+        let preview = self.shown_preview(state, loaded, (server, channel, formatting))?;
+        Some((
+            server,
+            preview.clone(),
+            Self::may_remove_preview(state, loaded),
+        ))
     }
 }
 

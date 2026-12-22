@@ -220,6 +220,7 @@ mod tests {
         let mut parts = DocumentParts {
             settings: file.settings().clone(),
             network: file.network().clone(),
+            preview_domains: file.preview_domains().clone(),
             admins: vec![disvoice_protocol::PublicKey::from_bytes([3; 32])],
             bans: Vec::new(),
             channels: file.channels().to_vec(),

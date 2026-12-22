@@ -22,6 +22,7 @@ use fields::{Fields, convert};
 mod fields;
 mod legacy;
 mod locate;
+mod previews;
 
 pub(crate) use fields::{MIB, quota_from_mb};
 pub(crate) use legacy::{LegacyFile, legacy};
@@ -176,6 +177,7 @@ fn check_version(text: &str, root: &Table, rule: VersionRule) -> Result<(), Pars
 /// Content of the document, field by field.
 fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
     let (direct, direct_keep) = direct_messages(root)?;
+    let (link_previews, preview_domains) = previews::link_previews(root)?;
     let settings = ServerSettings {
         name: root.required(word::NAME, convert::<ServerName>)?,
         max_users: root.required(word::MAX_USERS, |item| {
@@ -191,6 +193,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         direct,
         direct_keep,
         server_photo: switch(root, word::SERVER_PHOTO)?,
+        link_previews,
     };
     let default_bitrate = settings.default_bitrate;
     let admins = root
@@ -212,6 +215,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
     Ok(DocumentParts {
         settings,
         network,
+        preview_domains,
         admins,
         bans,
         channels,

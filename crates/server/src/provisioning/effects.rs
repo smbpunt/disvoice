@@ -42,6 +42,10 @@ pub(crate) struct Effects {
     pub(crate) direct_keep: Option<disvoice_protocol::Retention>,
     /// Picture of the server newly enabled or disabled (F366).
     pub(crate) server_photo: Option<FeatureState>,
+    /// Link previews newly enabled or disabled (F399).
+    pub(crate) link_previews: Option<FeatureState>,
+    /// New lists of domains for the link previews (F398).
+    pub(crate) preview_domains: bool,
     /// Keys entered into or left from the admins, and their new role.
     pub(crate) roles: Vec<(PublicKey, Role)>,
     /// Bans set or extended.
@@ -69,6 +73,8 @@ pub(crate) async fn publish(
         direct_features,
         direct_keep,
         server_photo,
+        link_previews,
+        preview_domains,
         roles,
         bans,
         unbans,
@@ -80,9 +86,7 @@ pub(crate) async fn publish(
         broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
     }
     if let Some(max_bitrate) = share_max_bitrate {
-        // The relay applies the ceiling live (F125).
-        context.voice.set_share_bitrate(max_bitrate);
-        broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await?;
+        publish_share_bitrate(context, max_bitrate).await?;
     }
     if let Some(max_users) = max_users {
         // Re-read from the database at each connection: nobody is disconnected.
@@ -94,12 +98,36 @@ pub(crate) async fn publish(
     publish_features(context, (gif_library, profile_features)).await?;
     let direct = (direct_features, direct_keep);
     apply_direct_and_photo(context, direct, server_photo).await?;
+    publish_previews(context, link_previews.is_some(), preview_domains).await?;
     if let Some(applied) = layout {
         publish_layout(context, applied, revision).await?;
     }
     change_roles(context, roles).await?;
     disconnect_banned(context, bans).await?;
     reopen_unbanned(context, unbans).await
+}
+
+/// The relay applies the new ceiling of a share live (F125), and everyone
+/// hears it.
+async fn publish_share_bitrate(
+    context: &Context,
+    max_bitrate: VideoBitrate,
+) -> Result<(), ErrorCode> {
+    context.voice.set_share_bitrate(max_bitrate);
+    broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await
+}
+
+/// The settings of the link previews to the admins after a change, the
+/// state to everyone if it changed (F398, F399).
+async fn publish_previews(
+    context: &Context,
+    state_changed: bool,
+    domains_changed: bool,
+) -> Result<(), ErrorCode> {
+    if state_changed || domains_changed {
+        crate::link_preview::publish_settings(context, state_changed).await?;
+    }
+    Ok(())
 }
 
 /// Keys entered into or left from the admins get their new role.

@@ -23,7 +23,8 @@ use crate::chat::{
 use crate::files::{BlobIndex, FileReader, UploadReader, UploadWriter, UsageReader};
 use crate::gifs::GifIntake;
 use crate::layout::{ChannelDraft, ChannelWriter};
-use crate::link_preview::store::PreviewLookup;
+use crate::link_preview::settings::{PreviewSettingsReader, PreviewSettingsWriter};
+use crate::link_preview::store::{PreviewLookup, PreviewRemover, PreviewSubjects};
 use crate::server_info::SettingsStore;
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
@@ -49,6 +50,10 @@ trait Store:
     + GifIntake
     + BlobIndex
     + PreviewLookup
+    + PreviewSubjects
+    + PreviewRemover
+    + PreviewSettingsReader
+    + PreviewSettingsWriter
 {
 }
 impl<S> Store for S where
@@ -72,7 +77,23 @@ impl<S> Store for S where
         + GifIntake
         + BlobIndex
         + PreviewLookup
+        + PreviewSubjects
+        + PreviewRemover
+        + PreviewSettingsReader
+        + PreviewSettingsWriter
 {
+}
+
+/// The edit, its message only: what becomes of the preview is tested in
+/// `link_preview::store_tests`.
+fn edit<S: Store>(
+    store: &mut S,
+    requester: Requester,
+    id: MessageId,
+    change: &MessageChange,
+    now: Timestamp,
+) -> Result<ChatMessage, ChatError> {
+    super::edit(store, requester, id, change, now).map(|edited| edited.message)
 }
 
 trait Setup: Store + UserWriter + ChannelWriter {}

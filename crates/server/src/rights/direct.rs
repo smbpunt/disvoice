@@ -125,7 +125,12 @@ pub(crate) fn is_allowed(action: Action) -> bool {
         | Action::ManageStorage
         | Action::ManageGifs
         | Action::EditProfile(_)
-        | Action::ModerateProfile => false,
+        | Action::ModerateProfile
+        | Action::ManagePreviews => false,
+        // Decided by `previews::authorize_preview_removal`, where the role
+        // counts in a conversation too (F395, the only exception to F316);
+        // never asked here.
+        Action::RemovePreview(_) => false,
     }
 }
 

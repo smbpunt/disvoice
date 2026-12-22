@@ -13,6 +13,7 @@ mod mentions;
 mod page;
 pub(crate) mod pins;
 pub(crate) mod place;
+pub(crate) mod previews;
 pub(crate) mod reactions;
 mod replies;
 mod rules;
@@ -228,7 +229,8 @@ fn may_have_link(message: &ChatMessage) -> bool {
 
 /// `edit_message`: edits their message, removes the files asked, recomputes
 /// its mentions, erases the removed files from the disk, then broadcasts
-/// `message_edited` (F33, F112, F238).
+/// `message_edited` (F33, F112, F238); its link preview follows its first
+/// link (F397).
 pub(crate) async fn edit(
     context: &Context,
     caller: Caller,
@@ -243,14 +245,16 @@ pub(crate) async fn edit(
         remove: remove.as_slice().to_vec(),
     };
     let removes_files = !change.remove.is_empty();
-    let message = run(context, move |db| {
+    let edited = run(context, move |db| {
         store::edit(db, requester, message_id, &change, now)
     })
     .await?;
-    if removes_files {
+    if removes_files || edited.preview.pictures {
         crate::files::collect(context).await;
     }
-    broadcast_chat(context, ChatEvent::Edited, message).await
+    let place = (edited.message.channel_id, message_id);
+    broadcast_chat(context, ChatEvent::Edited, edited.message).await?;
+    previews::follow_edit(context, place, caller.user_id, edited.preview).await
 }
 
 /// `delete_message`: deletes, erases its files from the disk, then

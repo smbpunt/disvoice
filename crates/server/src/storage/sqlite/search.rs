@@ -98,8 +98,8 @@ impl SearchReader for SqliteStore {
             limit
         ];
         let rows = statement.query_map(values, read_row)?;
-        rows.map(|row| message_from_row(row?, self.link_previews))
-            .collect()
+        let previews = self.preview_state()?;
+        rows.map(|row| message_from_row(row?, previews)).collect()
     }
 }
 

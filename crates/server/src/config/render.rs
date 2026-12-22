@@ -16,6 +16,9 @@ pub(crate) use blocks::{
 
 mod blocks;
 pub(crate) mod comments;
+mod previews;
+
+pub(crate) use previews::{apply_preview_domains, apply_previews, previews_table};
 
 /// New file, fully commented.
 pub(crate) fn render(document: &ConfigDocument) -> String {
@@ -44,6 +47,8 @@ fn build(document: &ConfigDocument, style: Style) -> DocumentMut {
     let settings = document.settings();
     let direct = direct_table(settings.direct, settings.direct_keep, style);
     root.insert(word::DIRECT_MESSAGES, Item::Table(direct));
+    let previews = previews_table(settings.link_previews, document.preview_domains(), style);
+    root.insert(word::LINK_PREVIEWS, Item::Table(previews));
     let bans = document.bans().iter().map(|ban| ban_table(ban, style));
     insert_tables(root, word::BANS, bans);
     let channels = document.channels().iter();

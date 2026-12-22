@@ -21,6 +21,7 @@ pub(crate) const CATEGORIES: &str = "categories";
 pub(crate) const STORAGE: &str = "storage";
 pub(crate) const PROFILE: &str = "profile";
 pub(crate) const DIRECT_MESSAGES: &str = "direct_messages";
+pub(crate) const LINK_PREVIEWS: &str = "link_previews";
 
 pub(crate) const MAX_FILE_MB: &str = "max_file_mb";
 pub(crate) const TOTAL_QUOTA_MB: &str = "total_quota_mb";
@@ -35,6 +36,8 @@ pub(crate) const TAGLINES: &str = "taglines";
 pub(crate) const ENABLED: &str = "enabled";
 pub(crate) const GROUPS: &str = "groups";
 pub(crate) const KEEP: &str = "keep";
+pub(crate) const ALLOWED_DOMAINS: &str = "allowed_domains";
+pub(crate) const BLOCKED_DOMAINS: &str = "blocked_domains";
 
 pub(crate) const BIND_ADDRESS: &str = "bind_address";
 pub(crate) const WEBSOCKET_PORT: &str = "websocket_port";
@@ -70,6 +73,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     STORAGE,
     PROFILE,
     DIRECT_MESSAGES,
+    LINK_PREVIEWS,
     BANS,
     CHANNELS,
     CATEGORIES,
@@ -93,6 +97,8 @@ pub(crate) const STORAGE_KEYS: &[&str] = &[
 pub(crate) const PROFILE_KEYS: &[&str] = &[PHOTOS, LINKS, TAGLINES];
 /// Fields allowed in `[direct_messages]` (F367).
 pub(crate) const DIRECT_MESSAGES_KEYS: &[&str] = &[ENABLED, GROUPS, KEEP];
+/// Fields allowed in `[link_previews]` (F398, F399).
+pub(crate) const LINK_PREVIEWS_KEYS: &[&str] = &[ENABLED, ALLOWED_DOMAINS, BLOCKED_DOMAINS];
 /// Fields allowed in a `[[bans]]` block.
 pub(crate) const BAN_KEYS: &[&str] = &[PUBLIC_KEY, EXPIRES];
 /// Fields allowed in a channel block.

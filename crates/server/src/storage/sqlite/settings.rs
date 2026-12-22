@@ -53,7 +53,7 @@ type SettingsRow = (
     [Option<i64>; 4],
     String,
     [String; 3],
-    [String; 4],
+    [String; 5],
 );
 
 /// State of the GIF library as written in `settings.gif_library` (F252).
@@ -103,7 +103,8 @@ impl SettingsStore for SqliteStore {
                         share_max_bitrate_kbps, max_file_bytes, total_quota_bytes,
                         member_quota_bytes, storage_alert_percent, gif_library,
                         profile_photos, profile_links, profile_taglines,
-                        direct_messages, direct_groups, direct_keep, server_photo
+                        direct_messages, direct_groups, direct_keep, server_photo,
+                        link_previews
                  FROM settings WHERE id = 1",
                 [],
                 |row| {
@@ -113,7 +114,13 @@ impl SettingsStore for SqliteStore {
                         [row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?],
                         row.get(9)?,
                         [row.get(10)?, row.get(11)?, row.get(12)?],
-                        [row.get(13)?, row.get(14)?, row.get(15)?, row.get(16)?],
+                        [
+                            row.get(13)?,
+                            row.get(14)?,
+                            row.get(15)?,
+                            row.get(16)?,
+                            row.get(17)?,
+                        ],
                     ))
                 },
             )
@@ -121,7 +128,7 @@ impl SettingsStore for SqliteStore {
         let ((name, password), bitrates, limits, gifs, profile, switches) =
             row.ok_or(StoreError::NotInitialized)?;
         let [max_users, default_bitrate, share_max_bitrate] = bitrates;
-        let [messages, groups, keep, server_photo] = switches;
+        let [messages, groups, keep, server_photo, link_previews] = switches;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
             password: password
@@ -137,6 +144,7 @@ impl SettingsStore for SqliteStore {
             direct: super::profile_parts::direct_from_sql([messages, groups])?,
             direct_keep: super::layout::retention_from_sql(&keep)?,
             server_photo: super::profile_parts::feature_from_sql(&server_photo)?,
+            link_previews: super::profile_parts::feature_from_sql(&link_previews)?,
         })
     }
 }

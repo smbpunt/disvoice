@@ -7,9 +7,7 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, MessageBody, MessageId, Nickname, Role, Timestamp, UnreadCount, UserId,
 };
 
-use super::attachments::{
-    AttachmentWriter, MessageChange, MessageFiles, attach_files, check_change, check_files,
-};
+use super::attachments::{AttachmentWriter, MessageFiles, attach_files, check_files};
 use super::mentions::{Mentionable, Resolution, resolve};
 use super::place::{
     ChannelLookup, ConversationActivity, require_message, require_policy, require_readable,
@@ -300,36 +298,6 @@ fn require_post<S: ChannelLookup + MessageReader>(
     Ok(policy)
 }
 
-/// Edits the text of a message of `requester` and removes files from it
-/// (F33, F238); its mentions are recomputed in the same transaction. A reply
-/// always replies to the same message (F211).
-pub(crate) fn edit<S>(
-    store: &mut S,
-    requester: Requester,
-    id: MessageId,
-    change: &MessageChange,
-    now: Timestamp,
-) -> Result<ChatMessage, ChatError>
-where
-    S: ChannelLookup + MessageReader + MessageWriter + MentionDirectory + AttachmentWriter + Atomic,
-{
-    let (message, policy) =
-        require_readable(store, requester, id, Use::Write(requester.viewer.role))?;
-    let caller = (requester.viewer.role, requester.user_id);
-    authorize_on_message(caller, policy, message.author_id, Action::EditMessage)?;
-    let author = (requester.user_id, requester.viewer.role);
-    check_change(&message, change)?;
-    let body = change.body.as_ref();
-    let place = (message.channel_id, policy);
-    store.atomically(|store| {
-        store.update_message(id, body, now)?;
-        store.detach(id, &change.remove)?;
-        let mentions = mentions_of(store, author, body, place, id)?;
-        store.set_mentions(id, &mentions)?;
-        require_message(store, id)
-    })
-}
-
 /// Deletes a message: their own, or any for an admin in a channel (F33,
 /// F34); one's own only in a conversation (F326). Returns the channel of the
 /// message, and whether files or pictures of its preview lost a reference
@@ -390,5 +358,8 @@ where
     Ok(policy.place)
 }
 
+mod edit;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use edit::{PreviewChange, edit};

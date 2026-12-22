@@ -12,6 +12,7 @@ use disvoice_protocol::{
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
 use super::{MaxUsers, NetworkConfig};
+use crate::link_preview::domains::DomainLists;
 use crate::server_info::DirectFeatures;
 
 mod layout;
@@ -72,6 +73,15 @@ pub(crate) enum Change {
         from: FeatureState,
         to: FeatureState,
     },
+    /// Link previews enabled or disabled (F399): never a deletion, the
+    /// previews are kept.
+    SetLinkPreviews {
+        from: FeatureState,
+        to: FeatureState,
+    },
+    /// New lists of domains for the link previews (F398): never a deletion,
+    /// they apply to the next loads only.
+    SetLinkPreviewDomains { from: DomainLists, to: DomainLists },
     /// Network modified, applied at restart only (F79).
     SetNetwork(NetworkConfig),
     /// Key added to the admins.
@@ -150,6 +160,8 @@ impl Change {
             | Change::SetDirectFeatures { .. }
             | Change::SetDirectKeep { .. }
             | Change::SetServerPhoto { .. }
+            | Change::SetLinkPreviews { .. }
+            | Change::SetLinkPreviewDomains { .. }
             | Change::SetNetwork(_)
             | Change::AddAdmin(_)
             | Change::RemoveAdmin(_)
@@ -171,6 +183,12 @@ impl Change {
 /// modifications, then channel deletions and finally category deletions.
 pub(crate) fn diff(before: &ConfigDocument, after: &ConfigDocument) -> Vec<Change> {
     let mut changes = settings(before.settings(), after.settings());
+    if before.preview_domains() != after.preview_domains() {
+        changes.push(Change::SetLinkPreviewDomains {
+            from: before.preview_domains().clone(),
+            to: after.preview_domains().clone(),
+        });
+    }
     if before.network() != after.network() {
         changes.push(Change::SetNetwork(after.network().clone()));
     }
@@ -217,7 +235,7 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
 }
 
 /// Parts of the server switched on or off: GIF library, profile, direct
-/// messages, picture of the server.
+/// messages, picture of the server, link previews.
 fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     let mut changes = Vec::new();
     if before.gif_library != after.gif_library {
@@ -248,6 +266,12 @@ fn features(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
         changes.push(Change::SetServerPhoto {
             from: before.server_photo,
             to: after.server_photo,
+        });
+    }
+    if before.link_previews != after.link_previews {
+        changes.push(Change::SetLinkPreviews {
+            from: before.link_previews,
+            to: after.link_previews,
         });
     }
     changes

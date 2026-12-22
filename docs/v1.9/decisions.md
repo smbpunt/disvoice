@@ -254,3 +254,16 @@ T147 (images côté client) :
 - **Double décodage** : chaque image d'aperçu est décodée une fois dans le moteur (pour garantir « carte sans miniature » si elle est illisible), puis par l'interface.
 - **À valider par Bastien** : X12, miniature à droite de la carte, 80 pt au plus ; X13, une image directe a pour nom le domaine du lien, et sa visionneuse n'a que « Fermer ».
 
+T148 (retrait, modification, réglages) :
+
+- **Ordre des refus au retrait** : message qu'on ne lit pas → `not_found` ; aperçu d'un autre par un membre → `forbidden` ; puis l'état.
+- **Domaine invalide** : `malformed_message` (le client affiche « Domaine invalide. »).
+- **`link_preview_moderated`** : envoyé seulement si l'auteur est connecté et lit encore le lieu ; jamais à un admin qui retire l'aperçu de son propre message.
+- **Changement de lien** : la ligne de l'aperçu est supprimée ; un retrait la garde à l'état `removed`, sans textes ni images.
+- **Premier démarrage** : la section `[link_previews]` du fichier s'applique à une base neuve (`empty_like` part d'aperçus activés et de listes vides).
+- **À valider par Bastien** : X14, retirer un aperçu qui n'existe pas, pas encore chargé, déjà retiré ou désactivé répond `ack` sans effet (comme `unpin_message`), et un retrait pendant un chargement ne l'empêche pas d'arriver ; X15, modifier le premier lien pendant que les aperçus sont désactivés efface l'ancien aperçu sans rien annoncer.
+
+T149 (croix et bandeau) :
+
+- **Refus du serveur** : bandeau « Retrait de l'aperçu impossible : … », comme pour une suppression refusée.
+

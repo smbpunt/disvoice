@@ -123,6 +123,30 @@ groups = true
 keep = "forever"
 
 # -----------------------------------------------------------------------------
+# Aperçus des liens écrits dans le chat (titre, texte et image du site cité).
+# Quand les aperçus sont activés, le serveur contacte les sites cités dans les
+# messages, messages privés compris. Ces sites voient l'adresse du serveur,
+# jamais celle des membres. « false » : les aperçus disparaissent des clients
+# et plus aucun n'est chargé ; rien n'est effacé, tout revient avec « true ».
+# Appliqué à chaud ; une liste changée vaut pour les aperçus chargés ensuite.
+# -----------------------------------------------------------------------------
+[link_previews]
+
+# Aperçus de liens : true (activés) ou false.
+enabled = true
+
+# Domaines autorisés, 100 au plus, par exemple ["youtube.com", "wikipedia.org"].
+# Un domaine couvre aussi ses sous-domaines. Vide : tous les sites ont un
+# aperçu ; sinon, seuls les liens de ces domaines en ont un. Un lien écrit
+# avec une adresse IP n'appartient à aucun domaine.
+allowed_domains = []
+
+# Domaines bloqués, 100 au plus : jamais contactés, ni pour le lien, ni pour
+# une redirection, ni pour une image. Un domaine couvre aussi ses
+# sous-domaines ; la liste des bloqués l'emporte sur celle des autorisés.
+blocked_domains = []
+
+# -----------------------------------------------------------------------------
 # Bannissements : un bloc [[bans]] par clé bannie, par exemple :
 #
 #   [[bans]]

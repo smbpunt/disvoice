@@ -1,5 +1,6 @@
-//! Actions on the link previews (F387, F396): the click on a card, the
-//! "Open" of its warning and the box of the "Appearance" tab.
+//! Actions on the link previews (F387, F394, F396): the click on a card, the
+//! "Open" of its warning, the cross that removes a preview and the box of
+//! the "Appearance" tab.
 
 use disvoice_protocol::MessageId;
 
@@ -14,6 +15,10 @@ pub enum LinkPreviewIntent {
     /// browser; the warning closes. "Cancel" and Escape are
     /// [`Intent::Cancel`](super::Intent::Cancel).
     Opened,
+    /// Cross of the preview of this message of the displayed chat (F394,
+    /// F395): asks the server to remove it, without confirmation (A7). The
+    /// preview goes when `link_preview_removed` arrives.
+    Remove(MessageId),
     /// "Hide link previews" ticked or unticked in the settings (F396).
     ToggleHidden,
 }

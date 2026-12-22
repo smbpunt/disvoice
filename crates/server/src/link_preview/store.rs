@@ -82,6 +82,16 @@ pub(crate) trait PreviewWriter {
     fn record_contents(&mut self, pictures: &[StoredPicture]) -> Result<(), StoreError>;
 }
 
+/// Removal of the previews (F394, F395, F397).
+pub(crate) trait PreviewRemover {
+    /// Marks the preview of message `id` removed: its texts and its
+    /// pictures are erased, only its link and its state stay (F394).
+    fn remove_preview(&mut self, id: MessageId) -> Result<(), StoreError>;
+    /// Forgets the preview of message `id`, shown or removed, with its
+    /// pictures: its first link changed (F397).
+    fn forget_preview(&mut self, id: MessageId) -> Result<(), StoreError>;
+}
+
 /// Why a preview obtained was not written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Discarded {

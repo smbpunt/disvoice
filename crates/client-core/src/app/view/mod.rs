@@ -88,7 +88,9 @@ pub use home_types::{
 };
 pub use image_viewer::{ImageViewerView, ViewerFileView, WholeView};
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
-pub use link_preview::{CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView};
+pub use link_preview::{
+    CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, PreviewRemoveView,
+};
 pub use link_warning::LinkWarningView;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,

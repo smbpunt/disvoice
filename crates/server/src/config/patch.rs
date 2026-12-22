@@ -10,8 +10,9 @@ use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
     Style, admins_value, apply_ban_expiry, apply_direct, apply_direct_keep, apply_gif_library,
-    apply_network, apply_profile, apply_server_photo, apply_storage, ban_table, comments,
-    direct_table, integer, profile_table, renumber, set_field, storage_table,
+    apply_network, apply_preview_domains, apply_previews, apply_profile, apply_server_photo,
+    apply_storage, ban_table, comments, direct_table, integer, previews_table, profile_table,
+    renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -80,6 +81,12 @@ fn apply<'a>(
             apply_direct_keep(table, *to, Style::Commented);
         }),
         Change::SetServerPhoto { to, .. } => apply_server_photo(root, *to, Style::Commented),
+        Change::SetLinkPreviews { to, .. } => set_previews(root, |table| {
+            apply_previews(table, *to, Style::Commented);
+        }),
+        Change::SetLinkPreviewDomains { to, .. } => set_previews(root, |table| {
+            apply_preview_domains(table, to, Style::Commented);
+        }),
         Change::SetNetwork(network) => set_network(root, network),
         Change::AddAdmin(key) => add_admin(root, *key),
         Change::RemoveAdmin(key) => remove_admin(root, *key),
@@ -153,6 +160,19 @@ fn set_direct(root: &mut Table, write: impl FnOnce(&mut Table)) {
         Item::Table(direct_table(features, keep, Style::Commented))
     };
     let section = root.entry(word::DIRECT_MESSAGES).or_insert_with(defaults);
+    if let Some(table) = section.as_table_mut() {
+        write(table);
+    }
+}
+
+/// `[link_previews]` section, created if absent (previews enabled, lists
+/// empty: the file had none).
+fn set_previews(root: &mut Table, write: impl FnOnce(&mut Table)) {
+    let defaults = || {
+        let (state, domains) = (disvoice_protocol::FeatureState::Enabled, Default::default());
+        Item::Table(previews_table(state, &domains, Style::Commented))
+    };
+    let section = root.entry(word::LINK_PREVIEWS).or_insert_with(defaults);
     if let Some(table) = section.as_table_mut() {
         write(table);
     }

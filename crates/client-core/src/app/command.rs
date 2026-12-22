@@ -42,6 +42,8 @@ pub(crate) enum Purpose {
     Edit,
     /// Deleting a message.
     Delete,
+    /// Removing the preview of a message (F394, F395): a refusal is said in the banner.
+    RemovePreview,
     /// History page of a channel.
     History(ChannelId),
     /// Page around a message, to jump to it (F214).
@@ -54,11 +56,9 @@ pub(crate) enum Purpose {
     Token,
     /// Screen share (F117–F124): the response counts, `ack` included.
     Share(ShareRequest),
-    /// Reaction added, removed or cleared (F207, F210): a refusal because of the
-    /// 5-emoji limit says the text of F209.
+    /// Reaction change (F207, F210): a refusal over the 5-emoji limit says F209's text.
     React,
-    /// Who reacted to this emoji of this message (F208): a failure is said
-    /// in the tooltip.
+    /// Who reacted with this emoji to this message (F208): a failure shows in the tooltip.
     Reactors(MessageId, disvoice_protocol::Emoji),
     /// Pin (`Pinned`) or unpin (`Unpinned`) a message (F217).
     Pin(PinState),

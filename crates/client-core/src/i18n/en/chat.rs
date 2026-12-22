@@ -12,6 +12,9 @@ pub(crate) fn text(text: &ChatText) -> String {
         ChatText::SendFailed(reason) => format!("Message not sent: {reason}"),
         ChatText::EditFailed(reason) => format!("Cannot edit: {reason}"),
         ChatText::DeleteFailed(reason) => format!("Cannot delete: {reason}"),
+        ChatText::RemovePreviewFailed(reason) => {
+            format!("Cannot remove the preview: {reason}")
+        }
         ChatText::HistoryFailed(reason) => format!("History unavailable: {reason}"),
         ChatText::EditedMessageDeleted => "The message being edited was deleted".into(),
         ChatText::EditPlaceholder => "Edit the message (Esc to cancel)".to_owned(),

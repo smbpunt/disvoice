@@ -47,4 +47,14 @@ La préparation du 21/12/2026 (exigences F381 à F428, protocole 10 décrit dans
   - **Exigences** : F386, F388, F393, F396, F427.
   - **Non vérifié** : rien n'a été vu à l'écran ni essayé contre le vrai serveur (essais T147.1 à T147.9 ; le bout en bout est à T150).
   - **Revue** : `code-review` par le dev ; liste des fichiers et rapport lus par l'orchestrateur.
+- [x] **T148** — Serveur : retrait, modification, réglages (dev senior, sensible).
+  - **Fait le 22/12/2026** : `remove_link_preview` (`chat/previews.rs`, droit dans `rights/previews.rs`), `link_preview_moderated` à l'auteur seul ; modification du premier lien (`chat/store/edit.rs`) ; migration `0022` (`settings.link_previews`, `link_preview_domains`) ; `link_preview/domains.rs` et `admin.rs` ; `[link_previews]` dans tout le chemin de la configuration (`Change::SetLinkPreviews`, `Change::SetLinkPreviewDomains`), commentaire de F400 dans le fichier ; désactivation qui cache tout et n'efface rien ; `PROTOCOL.md` à jour.
+  - **Exigences** : F394, F395, F397 à F399, F400 (fichier), F423 et F428 (retrait), F424 (retrait) ; tests dans `tests/link_preview_{removal,edit,settings,config}.rs`, `domains_tests.rs`, `config/engine_tests/previews.rs`, `storage/migrations/tests_0022.rs`.
+  - **À voir hors V1.9** : `mirror/startup.rs::empty_like` copie les autres réglages du fichier (`max_users`, `gif_library`, `[direct_messages]`…), qui ne seraient donc pas appliqués à une base neuve au premier démarrage ; relevé par le dev, non vérifié, non corrigé.
+  - **Revues** : `code-review` et `security-review` par le dev (aucune faille) ; droits, retrait et migration relus par l'orchestrateur.
+- [x] **T149** — Client : croix de retrait, bandeau (dev junior, simple).
+  - **Fait le 22/12/2026** : croix au survol de la carte et de l'image directe pour l'auteur et pour un admin (rôle sur le serveur) ; `LinkPreviewIntent::Remove`, requête sans confirmation, clic qui n'ouvre pas la boîte du lien ; bandeau « Un admin a retiré l'aperçu d'un de vos messages. » avec le son de « Profil modifié par un admin » ; bandeau de refus.
+  - **Exigences** : F394, F395 ; tests dans `app/model/tests/link_previews/removal.rs`.
+  - **Non vérifié** : rien n'a été vu à l'écran (essais T149.1 à T149.7).
+  - **Revue** : `code-review` par un agent Opus, trois corrections (zone de survol de l'image directe, commentaire, texte du bandeau rangé dans les catalogues d'alertes).
 

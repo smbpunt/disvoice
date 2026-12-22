@@ -11,6 +11,8 @@ use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::auth::password::PasswordDigest;
 use crate::config::MaxUsers;
 use crate::layout::{CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::link_preview::domains::DomainLists;
+use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{BanRecord, BanWriter};
 use crate::provisioning::{apply, plan_text, read_state};
 use crate::server_info::{Layout, LayoutStore};
@@ -167,6 +169,21 @@ impl<S: crate::server_photo::ServerPhotoSwitch> crate::server_photo::ServerPhoto
     ) -> Result<(), StoreError> {
         self.spend()?;
         self.inner.set_server_photo_state(state)
+    }
+}
+
+impl<S: PreviewSettingsWriter> PreviewSettingsWriter for Failing<'_, S> {
+    fn set_preview_state(
+        &mut self,
+        state: disvoice_protocol::FeatureState,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_preview_state(state)
+    }
+
+    fn set_preview_domains(&mut self, domains: &DomainLists) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_preview_domains(domains)
     }
 }
 

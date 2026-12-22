@@ -12,6 +12,9 @@ pub(crate) fn text(text: &ChatText) -> String {
         ChatText::SendFailed(reason) => format!("Message non envoyé : {reason}"),
         ChatText::EditFailed(reason) => format!("Modification impossible : {reason}"),
         ChatText::DeleteFailed(reason) => format!("Suppression impossible : {reason}"),
+        ChatText::RemovePreviewFailed(reason) => {
+            format!("Retrait de l'aperçu impossible : {reason}")
+        }
         ChatText::HistoryFailed(reason) => format!("Historique indisponible : {reason}"),
         ChatText::EditedMessageDeleted => {
             "Le message en cours de modification a été supprimé".into()

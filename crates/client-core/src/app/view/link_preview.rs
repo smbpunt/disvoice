@@ -24,7 +24,7 @@ use super::attachments::{Motion, PictureView, thumbnail_view};
 use crate::files::display::{card_thumbnail_box, thumbnail_box};
 use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Loaded;
-use crate::i18n::LinkPreviewLabel;
+use crate::i18n::{Lang, LinkPreviewLabel};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -55,6 +55,18 @@ pub struct PreviewCardView {
     pub thumbnail: Option<CardThumbnailView>,
     /// Click on the card or its title: the warning (F387).
     pub open: Intent,
+    /// Its cross, for its author and for an admin.
+    pub remove: Option<PreviewRemoveView>,
+}
+
+/// Cross that removes a preview (F394, F395), drawn when the preview is
+/// hovered; its click acts at once and opens nothing else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewRemoveView {
+    /// Tooltip of the cross.
+    pub label: String,
+    /// Click on the cross.
+    pub intent: Intent,
 }
 
 /// Thumbnail of a card, served by the server of the message.
@@ -79,6 +91,8 @@ pub struct CardThumbnailView {
 pub struct PreviewImageView {
     /// The image, as an attached one: its name is the domain of the link.
     pub image: PictureView,
+    /// Its cross, for its author and for an admin.
+    pub remove: Option<PreviewRemoveView>,
 }
 
 /// Preview of a message of the displayed chat, if it shows.
@@ -89,14 +103,23 @@ pub(super) fn preview(
     place: Place,
 ) -> Option<LinkPreviewView> {
     let preview = model.shown_preview(state, message, place)?;
-    Some(view(model, preview, message, place.0))
+    let remove =
+        AppModel::may_remove_preview(state, message).then(|| remove_cross(message, model.lang()));
+    Some(view(model, preview, message, (place.0, remove)))
+}
+
+fn remove_cross(message: &ChatMessage, lang: Lang) -> PreviewRemoveView {
+    PreviewRemoveView {
+        label: LinkPreviewLabel::Remove.text(lang).to_owned(),
+        intent: Intent::LinkPreview(LinkPreviewIntent::Remove(message.id)),
+    }
 }
 
 fn view(
     model: &AppModel,
     preview: &LinkPreview,
     message: &ChatMessage,
-    server: ServerId,
+    (server, remove): (ServerId, Option<PreviewRemoveView>),
 ) -> LinkPreviewView {
     let lang = model.lang();
     let host = preview.host().as_str().to_owned();
@@ -120,6 +143,7 @@ fn view(
             host,
             thumbnail: card_thumbnail(thumbnail),
             open,
+            remove,
         }),
         PreviewContent::Video {
             title,
@@ -133,10 +157,11 @@ fn view(
             host,
             thumbnail: card_thumbnail(thumbnail),
             open,
+            remove,
         }),
         PreviewContent::Image { thumbnail, picture } => {
             let image = direct_image(model, (server, message), host, (thumbnail, picture));
-            LinkPreviewView::Image(PreviewImageView { image })
+            LinkPreviewView::Image(PreviewImageView { image, remove })
         }
     }
 }

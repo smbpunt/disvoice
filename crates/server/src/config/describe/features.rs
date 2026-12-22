@@ -1,9 +1,13 @@
 //! Plain-language text of the parts of the server that are switched on or
 //! off: GIF library (F252), parts of the profile (F312), direct messages
-//! and groups and their retention, picture of the server (F366, F367).
+//! and groups and their retention, picture of the server (F366, F367),
+//! link previews and their domains (F398, F399).
 
-use disvoice_protocol::{CleanupCount, FeatureState, GifLibraryState, ProfileFeatures, Retention};
+use disvoice_protocol::{
+    CleanupCount, FeatureState, GifLibraryState, PreviewDomains, ProfileFeatures, Retention,
+};
 
+use crate::link_preview::domains::DomainLists;
 use crate::server_info::DirectFeatures;
 
 /// « désactive la banque de GIF ».
@@ -20,6 +24,37 @@ pub(super) fn server_photo_text(state: FeatureState) -> &'static str {
         FeatureState::Enabled => "active la photo du serveur",
         FeatureState::Disabled => "désactive la photo du serveur (rien n'est effacé)",
     }
+}
+
+/// « désactive les aperçus de liens (rien n'est effacé) » (F399).
+pub(super) fn link_previews_text(state: FeatureState) -> &'static str {
+    match state {
+        FeatureState::Enabled => "active les aperçus de liens",
+        FeatureState::Disabled => "désactive les aperçus de liens (rien n'est effacé)",
+    }
+}
+
+/// « aperçus de liens : autorise a.example, bloque b.example », the
+/// domains added to and taken from each list (F398).
+pub(super) fn preview_domains_text(from: &DomainLists, to: &DomainLists) -> String {
+    let mut parts = Vec::new();
+    parts.extend(moved_domains("autorise", &to.allowed, &from.allowed));
+    parts.extend(moved_domains("n'autorise plus", &from.allowed, &to.allowed));
+    parts.extend(moved_domains("bloque", &to.blocked, &from.blocked));
+    parts.extend(moved_domains("débloque", &from.blocked, &to.blocked));
+    format!("aperçus de liens : {}", parts.join(", "))
+}
+
+/// « bloque a.example, b.example »: the domains of `these` missing from
+/// `others`, if any.
+fn moved_domains(verb: &str, these: &PreviewDomains, others: &PreviewDomains) -> Option<String> {
+    let missing: Vec<&str> = these
+        .as_slice()
+        .iter()
+        .filter(|domain| !others.as_slice().contains(domain))
+        .map(|domain| domain.as_str())
+        .collect();
+    (!missing.is_empty()).then(|| format!("{verb} {}", missing.join(", ")))
 }
 
 /// « profil : désactive les photos, active les liens », the parts that
@@ -121,6 +156,33 @@ mod tests {
         assert_eq!(
             profile_text(to, back),
             "profil : active les photos, désactive les liens (rien n'est effacé)"
+        );
+    }
+
+    #[test]
+    fn the_domains_that_move_are_named() {
+        let lists = |allowed: &[&str], blocked: &[&str]| {
+            let domains = |names: &[&str]| {
+                let names = names
+                    .iter()
+                    .map(|name| disvoice_protocol::PreviewDomain::new(*name).unwrap());
+                PreviewDomains::new(names.collect()).unwrap()
+            };
+            DomainLists {
+                allowed: domains(allowed),
+                blocked: domains(blocked),
+            }
+        };
+        let from = lists(&["a.example", "b.example"], &["c.example"]);
+        let to = lists(&["a.example", "d.example"], &["e.example"]);
+        assert_eq!(
+            preview_domains_text(&from, &to),
+            "aperçus de liens : autorise d.example, n'autorise plus b.example, \
+             bloque e.example, débloque c.example"
+        );
+        assert_eq!(
+            link_previews_text(FeatureState::Disabled),
+            "désactive les aperçus de liens (rien n'est effacé)"
         );
     }
 }

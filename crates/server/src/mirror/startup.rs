@@ -2,10 +2,13 @@
 //! file on disk and the last synchronized version, what to do
 //! before listening (F50, F52).
 
+use disvoice_protocol::FeatureState;
+
 use crate::config::{
-    ConfigDocument, DEFAULT_CONFIG, DocumentParts, LegacyFile, NetworkConfig, Problem, legacy,
-    parse,
+    ConfigDocument, DEFAULT_CONFIG, DocumentParts, LegacyFile, NetworkConfig, Problem,
+    ServerSettings, legacy, parse,
 };
+use crate::link_preview::domains::DomainLists;
 use crate::provisioning::InvalidConfig;
 
 use super::sync::{FileChange, FileDecision, Mirror, Synced, change_from};
@@ -145,11 +148,18 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
 
 /// State of a new database that would carry the settings and network of the
 /// file: no admin, no ban, no channel. An identifier of the file
-/// is therefore unknown in it.
+/// is therefore unknown in it. The link previews are as a new database
+/// holds them, enabled and without lists: those of the file are applied
+/// from the first start (F398, F399).
 fn empty_like(document: &ConfigDocument) -> Result<ConfigDocument, InvalidConfig> {
+    let settings = ServerSettings {
+        link_previews: FeatureState::Enabled,
+        ..document.settings().clone()
+    };
     let parts = DocumentParts {
-        settings: document.settings().clone(),
+        settings,
         network: document.network().clone(),
+        preview_domains: DomainLists::default(),
         admins: Vec::new(),
         bans: Vec::new(),
         channels: Vec::new(),

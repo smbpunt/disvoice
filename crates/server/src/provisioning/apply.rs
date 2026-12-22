@@ -15,6 +15,7 @@ use super::effects::Effects;
 use crate::administration::{LimitsWriter, SettingsWriter};
 use crate::config::{Change, ChannelEntry, ConfigDocument, Parent, Plan};
 use crate::layout::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
+use crate::link_preview::settings::PreviewSettingsWriter;
 use crate::moderation::{AdminKeys, BanRecord, BanWriter};
 use crate::profile::ProfileFeaturesWriter;
 use crate::server_info::{Layout, LayoutStore};
@@ -44,6 +45,7 @@ pub(crate) trait ConfigWriter:
     + ProfileFeaturesWriter
     + DirectFeaturesWriter
     + ServerPhotoSwitch
+    + PreviewSettingsWriter
 {
 }
 
@@ -58,6 +60,7 @@ impl<S> ConfigWriter for S where
         + ProfileFeaturesWriter
         + DirectFeaturesWriter
         + ServerPhotoSwitch
+        + PreviewSettingsWriter
 {
 }
 
@@ -147,7 +150,11 @@ fn execute<S: ConfigWriter>(
         | Change::SetProfileFeatures { .. }
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
-        | Change::SetServerPhoto { .. } => features::execute_feature(store, change, effects)?,
+        | Change::SetServerPhoto { .. }
+        | Change::SetLinkPreviews { .. }
+        | Change::SetLinkPreviewDomains { .. } => {
+            features::execute_feature(store, change, effects)?;
+        }
         Change::SetNetwork(_) => return Err(ApplyError::NetworkChange),
         Change::AddAdmin(_) | Change::RemoveAdmin(_) | Change::Ban(_) | Change::Unban(_) => {
             execute_access(store, change, stamp, effects)?;
@@ -204,6 +211,8 @@ fn execute_setting<S: ConfigWriter>(
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
         | Change::SetServerPhoto { .. }
+        | Change::SetLinkPreviews { .. }
+        | Change::SetLinkPreviewDomains { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)
         | Change::RemoveAdmin(_)
@@ -261,6 +270,8 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetDirectFeatures { .. }
         | Change::SetDirectKeep { .. }
         | Change::SetServerPhoto { .. }
+        | Change::SetLinkPreviews { .. }
+        | Change::SetLinkPreviewDomains { .. }
         | Change::SetNetwork(_)
         | Change::CreateCategory { .. }
         | Change::RenameCategory { .. }

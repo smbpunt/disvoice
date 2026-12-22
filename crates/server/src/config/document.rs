@@ -11,6 +11,7 @@ use disvoice_protocol::{
 };
 
 use super::{MaxUsers, NetworkConfig};
+use crate::link_preview::domains::DomainLists;
 use crate::server_info::DirectFeatures;
 
 /// Only version of the file format accepted by the engine.
@@ -42,6 +43,9 @@ pub(crate) struct ServerSettings {
     /// Is the picture of the server enabled, `server_photo` next to the name
     /// (F366, F367)?
     pub(crate) server_photo: FeatureState,
+    /// Are the link previews enabled, `enabled` of `[link_previews]`
+    /// (F399)?
+    pub(crate) link_previews: FeatureState,
 }
 
 /// Ban of a public key.
@@ -102,6 +106,9 @@ pub(crate) struct DocumentParts {
     pub(crate) settings: ServerSettings,
     /// Address and ports, applied at restart only (F79).
     pub(crate) network: NetworkConfig,
+    /// Domains allowed and blocked for the link previews, `allowed_domains`
+    /// and `blocked_domains` of `[link_previews]` (F398).
+    pub(crate) preview_domains: DomainLists,
     /// Public keys of the admins.
     pub(crate) admins: Vec<PublicKey>,
     /// Bans.
@@ -170,6 +177,11 @@ impl ConfigDocument {
     /// Address and ports.
     pub(crate) fn network(&self) -> &NetworkConfig {
         &self.parts.network
+    }
+
+    /// Domains allowed and blocked for the link previews (F398).
+    pub(crate) fn preview_domains(&self) -> &DomainLists {
+        &self.parts.preview_domains
     }
 
     /// Public keys of the admins.

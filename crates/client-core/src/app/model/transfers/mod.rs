@@ -283,6 +283,7 @@ impl AppModel {
             | Purpose::Send(..)
             | Purpose::Edit
             | Purpose::Delete
+            | Purpose::RemovePreview
             | Purpose::History(_) => {}
         }
     }

@@ -354,6 +354,7 @@ impl AppModel {
             | Purpose::SendFiles(_)
             | Purpose::CancelUpload) => return self.files_request_failed(&files, error),
             Purpose::Delete => ChatText::DeleteFailed,
+            Purpose::RemovePreview => ChatText::RemovePreviewFailed,
             Purpose::History(channel) => {
                 self.history_failed(server, channel);
                 ChatText::HistoryFailed

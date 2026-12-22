@@ -30,7 +30,7 @@ fn comment_lines(comment: &str) -> String {
 }
 
 /// Comment placed before a block header.
-fn header_decor(table: &mut Table, comment: &str, style: Style) {
+pub(super) fn header_decor(table: &mut Table, comment: &str, style: Style) {
     if style == Style::Commented {
         table
             .decor_mut()
@@ -237,7 +237,7 @@ pub(crate) fn apply_server_photo(root: &mut Table, state: FeatureState, style: S
 }
 
 /// One boolean field per switch, with its comment.
-fn write_switches<const N: usize>(
+pub(super) fn write_switches<const N: usize>(
     table: &mut Table,
     parts: [(&str, FeatureState, &str); N],
     style: Style,

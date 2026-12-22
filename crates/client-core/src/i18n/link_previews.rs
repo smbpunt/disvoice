@@ -1,6 +1,7 @@
 //! Link previews (F384 to F396), in French and in English: the box of the
-//! "Appearance" tab, the label of a video card and the warning before
-//! opening a link, which is the one of the profile links (F295, F387).
+//! "Appearance" tab, the label of a video card, the warning before
+//! opening a link, which is the one of the profile links (F295, F387), and
+//! the cross that removes a preview (F394).
 
 use super::{Lang, MemberCardLabel};
 
@@ -15,6 +16,8 @@ pub enum LinkPreviewLabel {
     OpenQuestion,
     /// Button of the warning that opens the link.
     Open,
+    /// Tooltip of the cross that removes a preview (F394).
+    Remove,
 }
 
 impl LinkPreviewLabel {
@@ -26,6 +29,8 @@ impl LinkPreviewLabel {
             (Self::YouTube, _) => "YouTube",
             (Self::OpenQuestion, _) => MemberCardLabel::OpenLinkQuestion.text(lang),
             (Self::Open, _) => MemberCardLabel::Open.text(lang),
+            (Self::Remove, Lang::Fr) => "Retirer l'aperçu",
+            (Self::Remove, Lang::En) => "Remove the preview",
         }
     }
 }
@@ -50,5 +55,14 @@ mod tests {
             "Masquer les aperçus de liens"
         );
         assert_eq!(LinkPreviewLabel::Hide.text(Lang::En), "Hide link previews");
+    }
+
+    #[test]
+    fn the_cross_speaks_both_languages() {
+        assert_eq!(LinkPreviewLabel::Remove.text(Lang::Fr), "Retirer l'aperçu");
+        assert_eq!(
+            LinkPreviewLabel::Remove.text(Lang::En),
+            "Remove the preview"
+        );
     }
 }

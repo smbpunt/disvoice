@@ -114,6 +114,21 @@ pub(crate) const DIRECT_KEEP: &str = "Durée de garde des messages privés, la m
      sont supprimés avec leurs fichiers, sauf les épinglés, même quand les\n\
      messages privés sont désactivés.";
 
+pub(crate) const LINK_PREVIEWS: &str = "Aperçus des liens écrits dans le chat (titre, texte et image du site cité).\n\
+     Quand les aperçus sont activés, le serveur contacte les sites cités dans les\n\
+     messages, messages privés compris. Ces sites voient l'adresse du serveur,\n\
+     jamais celle des membres. « false » : les aperçus disparaissent des clients et\n\
+     plus aucun n'est chargé ; rien n'est effacé, tout revient avec « true ».\n\
+     Appliqué à chaud ; une liste changée vaut pour les aperçus chargés ensuite.";
+pub(crate) const PREVIEWS_ENABLED: &str = "Aperçus de liens : true (activés) ou false.";
+pub(crate) const ALLOWED_DOMAINS: &str = "Domaines autorisés, 100 au plus, par exemple [\"youtube.com\", \"wikipedia.org\"].\n\
+     Un domaine couvre aussi ses sous-domaines. Vide : tous les sites ont un\n\
+     aperçu ; sinon, seuls les liens de ces domaines en ont un. Un lien écrit\n\
+     avec une adresse IP n'appartient à aucun domaine.";
+pub(crate) const BLOCKED_DOMAINS: &str = "Domaines bloqués, 100 au plus : jamais contactés, ni pour le lien, ni pour une\n\
+     redirection, ni pour une image. Un domaine couvre aussi ses sous-domaines ;\n\
+     la liste des bloqués l'emporte sur celle des autorisés.";
+
 pub(crate) const BAN: &str = "Clé bannie : elle ne peut plus se connecter.";
 pub(crate) const BAN_KEY: &str = "Clé publique bannie, 64 caractères hexadécimaux.";
 pub(crate) const BAN_EXPIRES: &str =

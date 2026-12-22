@@ -40,6 +40,10 @@ pub(crate) struct ServerSettings {
     /// Is the picture of the server shown and changeable, `server_photo` of
     /// the file (F366, F367)?
     pub(crate) server_photo: FeatureState,
+    /// Are the link previews loaded, written, sent and served, `enabled` of
+    /// `[link_previews]` (F399)? Their lists are read apart
+    /// (`link_preview::settings`).
+    pub(crate) link_previews: FeatureState,
 }
 
 impl ServerSettings {
@@ -50,8 +54,7 @@ impl ServerSettings {
             direct_messages: self.direct.messages,
             groups: self.direct.groups,
             server_photo: self.server_photo,
-            // Not set by the admins until T148 (migration 0022).
-            link_previews: FeatureState::Enabled,
+            link_previews: self.link_previews,
         }
     }
 }
@@ -214,6 +217,7 @@ mod tests {
                 direct: DirectFeatures::default(),
                 direct_keep: Retention::Forever,
                 server_photo: FeatureState::Enabled,
+                link_previews: FeatureState::Enabled,
             },
             layout: Layout {
                 categories: Vec::new(),

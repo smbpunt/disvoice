@@ -2,7 +2,7 @@
 //! message only, and `GET /previews/…` serves its pictures to them only,
 //! the right read again at each request; `404` otherwise, whatever the
 //! reason. A preview obtained after the previews were disabled is not
-//! written. The removal (author, admin) comes with T148.
+//! written. The removal is in `link_preview_removal.rs`.
 
 mod common;
 mod direct_common;
@@ -65,15 +65,9 @@ async fn pictures_are_served_to_readers_only() {
     );
     let late = previews.member("late").await;
     assert_eq!(status(&previews, Some(&late), &id).await, 404);
-    previews
-        .server
-        .set_link_previews(FeatureState::Disabled)
-        .await;
+    previews.set(FeatureState::Disabled, &[], &[]).await;
     assert_eq!(status(&previews, Some(&bob), &id).await, 404);
-    previews
-        .server
-        .set_link_previews(FeatureState::Enabled)
-        .await;
+    previews.set(FeatureState::Enabled, &[], &[]).await;
     assert_eq!(status(&previews, Some(&bob), &id).await, 200);
     let request = ClientMessage::DeleteMessage {
         message_id: sent.id,
@@ -133,15 +127,9 @@ async fn a_preview_obtained_after_disabling_is_not_written() {
         .await
         .unwrap();
     eventually(Duration::from_secs(5), || previews.requests() == 1).await;
-    previews
-        .server
-        .set_link_previews(FeatureState::Disabled)
-        .await;
+    previews.set(FeatureState::Disabled, &[], &[]).await;
     no_preview(&mut alice, Duration::from_millis(1500)).await;
-    previews
-        .server
-        .set_link_previews(FeatureState::Enabled)
-        .await;
+    previews.set(FeatureState::Enabled, &[], &[]).await;
     let request = ClientMessage::FetchHistory {
         channel_id: general,
         anchor: HistoryAnchor::Latest,

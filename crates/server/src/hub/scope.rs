@@ -39,6 +39,9 @@ pub(crate) enum Scope {
     Chat(ChannelId),
     /// The sessions that see the storage: admins (`storage_alert`).
     Storage,
+    /// The sessions that manage the link previews: admins
+    /// (`link_preview_settings`, F398).
+    PreviewSettings,
 }
 
 /// Number of a layout, increasing in the order of the writes in the database.
@@ -118,6 +121,7 @@ impl Policies {
                 .get(&channel)
                 .is_some_and(|policy| rights::can_read_chat(viewer, *policy)),
             Scope::Storage => rights::sees_storage(viewer.role),
+            Scope::PreviewSettings => rights::sees_preview_settings(viewer.role),
         }
     }
 
@@ -203,6 +207,8 @@ mod tests {
         assert!(policies.admits(other(), admin, Scope::Chat(reserved)));
         assert!(!policies.admits(other(), member, Scope::Storage));
         assert!(policies.admits(other(), admin, Scope::Storage));
+        assert!(!policies.admits(other(), member, Scope::PreviewSettings));
+        assert!(policies.admits(other(), admin, Scope::PreviewSettings));
     }
 
     #[test]

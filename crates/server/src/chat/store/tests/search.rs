@@ -142,7 +142,7 @@ fn edits_and_deletions_follow<S: Searching>(mut store: S) {
     let (alice, _, channel, _) = prepare(&mut store);
     let id = post(&mut store, member(alice), channel, "ancien texte").id;
     let body = MessageBody::new("nouveau texte").unwrap();
-    store::edit(
+    edit(
         &mut store,
         member(alice),
         id,

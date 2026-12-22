@@ -19,7 +19,8 @@ impl super::ServerState {
                 channel_id,
                 message_id,
             } => self.preview_changed(*channel_id, *message_id, None),
-            // The banner and the cue of a removal by an admin: T149.
+            // The preview stays until `link_preview_removed`, which follows;
+            // the banner and the cue are those of `app::model::alerts` (F395).
             LinkPreviewEvent::LinkPreviewModerated { .. } => {}
             // The settings of the administration menu: T150.
             LinkPreviewEvent::LinkPreviewSettings(_) => {}

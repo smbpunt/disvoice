@@ -32,6 +32,13 @@ Essais (rien n'a été vu à l'écran) :
 - **T147.7** — « Masquer les aperçus de liens » coché pendant que la visionneuse montre une image directe : elle se ferme ; décoché, l'image revient.
 - **T147.8** — Un même lien posté deux fois : les deux images s'affichent et s'ouvrent chacune.
 - **T147.9** — En thème clair et sombre, la miniature de la carte reste sobre.
+- **T149.1** — Sur mon message, survoler la carte montre la croix en haut à droite, avec l'infobulle « Retirer l'aperçu » ; elle disparaît quand la souris sort.
+- **T149.2** — Un clic sur la croix retire l'aperçu chez tous, sans confirmation, et n'ouvre pas « Ouvrir ce lien ».
+- **T149.3** — Sur l'image d'un lien direct, la croix se pose au coin de l'image ; un clic hors croix ouvre toujours la visionneuse.
+- **T149.4** — Membre : aucune croix sur le message d'un autre ; admin : croix dans un canal et dans une conversation dont il est participant.
+- **T149.5** — Un admin retire l'aperçu d'un message de bob : bob voit le bandeau et entend le son ; bob retire le sien : ni bandeau ni son.
+- **T149.6** — Un refus du serveur affiche « Retrait de l'aperçu impossible : … » et l'aperçu reste.
+- **T149.7** — La croix au survol ne fait bouger ni la lecture ni le défilement du fil.
 
 ## Choix à valider (V1.9)
 
@@ -46,3 +53,4 @@ Essais (rien n'a été vu à l'écran) :
 - **T142 et T143** : X3 `Content-Length` court respecté ; X4 `identity` refusé ; X5 repli sur `<title>` ; X6 seule `og:image` ; X7 `<meta>` hors en-tête.
 - **T144** : X8 calcul des 64 Mio (PNG 16 bits refusé dès 5,6 millions de pixels) ; X9 plafonds en plus pour le JPEG et le WebP.
 - **T146 et T147** : X10 `404` sans jeton ; X11 débit pris à l'entrée en file ; X12 miniature à droite, 80 pt ; X13 image directe nommée par son domaine.
+- **T148** : X14 retrait sans rien à retirer = `ack` sans effet ; X15 lien modifié pendant la désactivation = ancien aperçu effacé sans annonce.

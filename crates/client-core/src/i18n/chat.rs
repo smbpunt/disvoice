@@ -18,6 +18,8 @@ pub enum ChatText {
     EditFailed(String),
     /// Suppression refusée, avec la raison.
     DeleteFailed(String),
+    /// Removal of a link preview refused, with the reason (F394).
+    RemovePreviewFailed(String),
     /// Historique refusé, avec la raison.
     HistoryFailed(String),
     /// Le message en cours de modification a été supprimé.

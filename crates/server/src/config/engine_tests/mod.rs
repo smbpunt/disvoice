@@ -14,6 +14,7 @@ mod direct;
 mod gifs;
 mod patch;
 mod plan;
+mod previews;
 mod profile;
 mod roundtrip;
 mod rules;

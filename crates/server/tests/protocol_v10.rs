@@ -1,7 +1,6 @@
 //! Protocol 10 (T141), against a real server: a version 9 client is
 //! refused; the feature is announced enabled (T146), nothing is stored
-//! before a preview, and the three requests answer `invalid_state` to a
-//! member as to an admin until T148.
+//! before a preview, and the three requests answer by their rights (T148).
 
 mod common;
 mod files_common;
@@ -54,11 +53,12 @@ fn requests(message_id: MessageId) -> [ClientMessage; 3] {
 }
 
 /// The feature is enabled in `welcome`; a message goes out without its
-/// preview (F391); every request answers `invalid_state` and sends nothing,
-/// to the author, another member and an admin, for a message that exists
-/// as for one that does not (F424: no answer tells anything).
+/// preview (F391). Without any preview, a removal by its author is
+/// accepted without effect, by another member refused, and for an unknown
+/// message `not_found` (F424: no answer tells the state of a load); the
+/// settings are for the admin alone.
 #[tokio::test]
-async fn preview_requests_are_not_served_yet() {
+async fn preview_requests_answer_by_their_rights() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
@@ -76,19 +76,28 @@ async fn preview_requests_are_not_served_yet() {
         .unwrap();
     assert_eq!(sent.link_preview, None);
     let unknown = MessageId::new(sent.id.get() + 1_000).unwrap();
-    for session in [&mut alice, &mut bob, &mut root] {
-        for message_id in [sent.id, unknown] {
-            for request in requests(message_id) {
-                let (answer, before) = session.ask(request).await;
-                assert_eq!(answer, Err(ErrorCode::InvalidState));
-                // The link of the message is unknown to the test network:
-                // no preview either (F424).
-                let previews = before
-                    .iter()
-                    .filter(|message| matches!(message, ServerMessage::LinkPreview(_)));
-                assert_eq!(previews.count(), 0);
-            }
-        }
+    let expected = [
+        (
+            &mut alice,
+            [Ok(()), Err(ErrorCode::NotFound), Err(ErrorCode::Forbidden)],
+        ),
+        (
+            &mut bob,
+            [
+                Err(ErrorCode::Forbidden),
+                Err(ErrorCode::NotFound),
+                Err(ErrorCode::Forbidden),
+            ],
+        ),
+        (&mut root, [Ok(()), Err(ErrorCode::NotFound), Ok(())]),
+    ];
+    for (session, [own, missing, settings]) in expected {
+        let [remove_sent, get, set] = requests(sent.id);
+        let [remove_unknown, _, _] = requests(unknown);
+        assert_eq!(session.ask(remove_sent).await.0, own);
+        assert_eq!(session.ask(remove_unknown).await.0, missing);
+        assert_eq!(session.ask(get).await.0, settings);
+        assert_eq!(session.ask(set).await.0, settings);
     }
     server.shutdown().await;
 }

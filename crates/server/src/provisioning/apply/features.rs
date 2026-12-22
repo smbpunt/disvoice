@@ -1,6 +1,7 @@
 //! Parts of the server switched on or off by a configuration: GIF library
 //! (F252), parts of the profile (F312), direct messages, groups and their
-//! retention (F367, F368), picture of the server (F366).
+//! retention (F367, F368), picture of the server (F366), link previews and
+//! their domains (F398, F399).
 
 use super::{ApplyError, ConfigWriter};
 use crate::config::Change;
@@ -32,6 +33,14 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         Change::SetServerPhoto { to, .. } => {
             store.set_server_photo_state(*to)?;
             effects.server_photo = Some(*to);
+        }
+        Change::SetLinkPreviews { to, .. } => {
+            store.set_preview_state(*to)?;
+            effects.link_previews = Some(*to);
+        }
+        Change::SetLinkPreviewDomains { to, .. } => {
+            store.set_preview_domains(to)?;
+            effects.preview_domains = true;
         }
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }

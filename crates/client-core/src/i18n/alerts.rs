@@ -47,6 +47,8 @@ pub enum AlertText {
     LinkRemoved,
     /// My picture removed by an admin (F302).
     AvatarRemoved,
+    /// The preview of one of my messages removed by an admin (F395).
+    LinkPreviewRemoved,
 }
 
 impl AlertText {

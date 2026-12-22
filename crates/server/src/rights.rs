@@ -9,7 +9,8 @@
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
 //! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
 //! the conversations (F315, F316, F322, F326, F330, `direct`), the picture
-//! of the server (F361, F362, F366, `server_photo`).
+//! of the server (F361, F362, F366, `server_photo`), the link previews
+//! (F395, F398, F428, `previews`).
 
 pub(crate) mod direct;
 mod files;
@@ -32,7 +33,9 @@ pub(crate) use files::{SessionKey, authorize_files, can_read_file, can_use_uploa
 pub(crate) use floor::HistoryFloor;
 pub(crate) use gifs::{authorize_gif_library, feeds_gif_library};
 pub(crate) use layout::{visible_channels, visible_layout};
-pub(crate) use previews::can_read_preview;
+pub(crate) use previews::{
+    authorize_preview_removal, authorize_preview_settings, can_read_preview, sees_preview_settings,
+};
 pub(crate) use profile::{
     PartDisabled, ProfileRefusal, authorize_avatar_removal, authorize_profile_change,
     authorize_profile_moderation, can_read_avatars, parts_for, require_part,
@@ -174,6 +177,10 @@ pub(crate) enum Action {
     /// Remove the tagline or a link of a member, oneself included, or the
     /// picture of another (F296, F302).
     ModerateProfile,
+    /// Remove the link preview of a message one reads (F394, F395).
+    RemovePreview(Ownership),
+    /// Read and change the settings of the link previews (F398, F399).
+    ManagePreviews,
 }
 
 /// Action refused for this role.
@@ -209,7 +216,9 @@ impl From<Denied> for ErrorCode {
             | Action::ManageStorage
             | Action::ManageGifs
             | Action::EditProfile(_)
-            | Action::ModerateProfile => ErrorCode::Forbidden,
+            | Action::ModerateProfile
+            | Action::RemovePreview(_)
+            | Action::ManagePreviews => ErrorCode::Forbidden,
             Action::SendFiles(_) => ErrorCode::FilesNotAllowed,
         }
     }
@@ -299,7 +308,8 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         Action::UseVoice(policy) | Action::Chat(policy) => can_see_channel(role, policy.audience),
         Action::EditMessage(Ownership::Own)
         | Action::DeleteMessage(Ownership::Own)
-        | Action::EditProfile(Ownership::Own) => true,
+        | Action::EditProfile(Ownership::Own)
+        | Action::RemovePreview(Ownership::Own) => true,
         // Nobody edits another's message, not even an admin.
         Action::EditMessage(Ownership::Others) => false,
         Action::GuestChat | Action::ModerateVoice(Ownership::Own) => false,
@@ -328,7 +338,9 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::ManageStorage
         | Action::ManageGifs
         | Action::EditProfile(Ownership::Others)
-        | Action::ModerateProfile => role == Role::Admin,
+        | Action::ModerateProfile
+        | Action::RemovePreview(Ownership::Others)
+        | Action::ManagePreviews => role == Role::Admin,
     }
 }
 

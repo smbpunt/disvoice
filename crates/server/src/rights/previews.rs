@@ -1,10 +1,12 @@
 //! Rights on link previews (F428): reading a preview and its pictures is
-//! the rule "can read its message", reused, never rewritten. Removing a
-//! preview and setting the previews come with T148.
+//! the rule "can read its message", reused, never rewritten; removing it
+//! is for its author, or for an admin who can read the message, in a
+//! conversation he takes part in too (F395, the only exception to F316);
+//! the settings are for the admins (F399).
 
-use disvoice_protocol::{FeatureState, MessageId};
+use disvoice_protocol::{FeatureState, MessageId, Role};
 
-use super::{ChannelPolicy, Viewer, can_read_message};
+use super::{Action, ChannelPolicy, Denied, Ownership, Viewer, authorize, can_read_message};
 
 /// May `viewer` read the preview of `message`, and download its pictures,
 /// in a channel set by `policy`, while the previews of the server are in
@@ -22,9 +24,31 @@ pub(crate) fn can_read_preview(
     }
 }
 
+/// Authorizes a caller of this role to remove the preview of a message
+/// that is `ownership` for them, once it is known that they read it: a
+/// message that they cannot read does not exist for them (`not_found`,
+/// F330), and is refused before. The role counts in a channel as in a
+/// conversation: an admin participant removes the preview of another
+/// participant (F395); a member never removes that of another.
+pub(crate) fn authorize_preview_removal(role: Role, ownership: Ownership) -> Result<(), Denied> {
+    authorize(role, Action::RemovePreview(ownership))
+}
+
+/// Authorizes a caller of this role to read and change the settings of the
+/// link previews (F398, F399): admins only.
+pub(crate) fn authorize_preview_settings(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::ManagePreviews)
+}
+
+/// Does a session of this role receive `link_preview_settings` after each
+/// change (F398)? The admins only.
+pub(crate) fn sees_preview_settings(role: Role) -> bool {
+    authorize_preview_settings(role).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelAudience, HistoryMode, Role};
+    use disvoice_protocol::{ChannelAudience, ErrorCode, HistoryMode};
 
     use super::*;
     use crate::rights::{HistoryFloor, Place};
@@ -59,5 +83,26 @@ mod tests {
         assert!(can_read_preview(on, member, since_arrival, message(11)));
         let off = FeatureState::Disabled;
         assert!(!can_read_preview(off, admin, open, message(50)));
+    }
+
+    /// F394, F395: the author removes the preview of their message, an
+    /// admin that of anyone; a member is refused (`forbidden`).
+    #[test]
+    fn the_author_or_an_admin_removes_a_preview() {
+        assert!(authorize_preview_removal(Role::Member, Ownership::Own).is_ok());
+        assert!(authorize_preview_removal(Role::Admin, Ownership::Own).is_ok());
+        assert!(authorize_preview_removal(Role::Admin, Ownership::Others).is_ok());
+        let denied = authorize_preview_removal(Role::Member, Ownership::Others).unwrap_err();
+        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+    }
+
+    /// F399: only the admins read, change and hear the settings.
+    #[test]
+    fn only_admins_manage_the_settings() {
+        assert!(authorize_preview_settings(Role::Admin).is_ok());
+        let denied = authorize_preview_settings(Role::Member).unwrap_err();
+        assert_eq!(ErrorCode::from(denied), ErrorCode::Forbidden);
+        assert!(sees_preview_settings(Role::Admin));
+        assert!(!sees_preview_settings(Role::Member));
     }
 }

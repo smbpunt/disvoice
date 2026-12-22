@@ -4,8 +4,8 @@
 //! JSON object).
 
 use disvoice_protocol::{
-    ChannelFormatting, FeatureState, MessageId, PreviewAddress, PreviewDescription, PreviewHost,
-    PreviewLabel, PreviewPictureId, PreviewPixels, PreviewTitle, PreviewUrl, Timestamp,
+    ChannelFormatting, MessageId, PreviewAddress, PreviewDescription, PreviewHost, PreviewLabel,
+    PreviewPictureId, PreviewPixels, PreviewTitle, PreviewUrl, Timestamp,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value};
@@ -13,9 +13,8 @@ use serde_json::{Map, Value};
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::files::BlobHash;
 use crate::link_preview::first_link_of;
-use crate::link_preview::settings::{PreviewSettings, PreviewSettingsReader};
 use crate::link_preview::store::{
-    PictureOwner, PreviewLookup, PreviewSubjects, PreviewWriter, Subject,
+    PictureOwner, PreviewLookup, PreviewRemover, PreviewSubjects, PreviewWriter, Subject,
 };
 use crate::link_preview::stored::{PreviewState, StoredContent, StoredPicture, StoredPreview};
 use crate::storage::StoreError;
@@ -202,20 +201,6 @@ fn picture_params(picture: Option<&StoredPicture>) -> PictureColumns<'_> {
     }
 }
 
-impl SqliteStore {
-    /// Enables or disables the link previews until the next start (the
-    /// tests of T146; the setting of the admins comes with T148).
-    pub(crate) fn set_link_previews(&mut self, state: FeatureState) {
-        self.link_previews = state;
-    }
-}
-
-impl PreviewSettingsReader for SqliteStore {
-    fn preview_settings(&self) -> Result<PreviewSettings, StoreError> {
-        Ok(PreviewSettings::fixed(self.link_previews))
-    }
-}
-
 impl PreviewSubjects for SqliteStore {
     fn preview_subject(&self, id: MessageId) -> Result<Option<Subject>, StoreError> {
         let row: Option<(i64, String, String, Option<String>)> = self
@@ -352,6 +337,32 @@ impl PreviewWriter for SqliteStore {
             ],
         )?;
         transaction.commit()?;
+        Ok(())
+    }
+}
+
+impl PreviewRemover for SqliteStore {
+    fn remove_preview(&mut self, id: MessageId) -> Result<(), StoreError> {
+        // The trigger on the hashes gives back the references of the
+        // pictures; the checks of migration 0021 refuse any text left.
+        self.connection.execute(
+            "UPDATE link_previews SET state = 'removed', address = NULL, host = NULL,
+                 kind = NULL, site_name = NULL, title = NULL, description = NULL,
+                 author = NULL, loaded_at = NULL,
+                 thumbnail_id = NULL, thumbnail_hash = NULL, thumbnail_width = NULL,
+                 thumbnail_height = NULL, picture_id = NULL, picture_hash = NULL,
+                 picture_width = NULL, picture_height = NULL
+             WHERE message_id = ?1",
+            [id_to_sql(id)?],
+        )?;
+        Ok(())
+    }
+
+    fn forget_preview(&mut self, id: MessageId) -> Result<(), StoreError> {
+        self.connection.execute(
+            "DELETE FROM link_previews WHERE message_id = ?1",
+            [id_to_sql(id)?],
+        )?;
         Ok(())
     }
 }

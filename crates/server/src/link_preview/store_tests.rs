@@ -15,12 +15,15 @@ use crate::bootstrap::{BootstrapStore, InitialLayout, InitialSettings};
 use crate::chat::{MessageDraft, MessageWriter};
 use crate::files::BlobIndex;
 use crate::layout::{ChannelDraft, ChannelWriter};
+use crate::link_preview::settings::{PreviewSettings, PreviewSettingsWriter};
 use crate::link_preview::stored::{StoredContent, StoredPicture};
 use crate::storage::SqliteStore;
 use crate::storage::memory::MemoryStore;
 
 trait Setup:
     PreviewStore
+    + PreviewRemover
+    + PreviewSettingsWriter
     + BootstrapStore
     + UserWriter
     + ChannelWriter
@@ -28,20 +31,14 @@ trait Setup:
     + LimitsWriter
     + BlobIndex
 {
-    fn previews(&mut self, state: FeatureState);
-}
-
-impl Setup for MemoryStore {
     fn previews(&mut self, state: FeatureState) {
-        self.set_link_previews(state);
+        self.set_preview_state(state).unwrap();
     }
 }
 
-impl Setup for SqliteStore {
-    fn previews(&mut self, state: FeatureState) {
-        self.set_link_previews(state);
-    }
-}
+impl Setup for MemoryStore {}
+
+impl Setup for SqliteStore {}
 
 fn hash_of(bytes: &[u8]) -> BlobHash {
     let mut hasher = Sha256::new();
@@ -303,17 +300,80 @@ fn a_recent_preview_is_reused_in_sqlite() {
     a_recent_preview_is_reused(SqliteStore::open_in_memory().unwrap());
 }
 
-/// A removed preview (T148) is neither reused nor written again (F392).
-#[test]
-fn a_removed_preview_never_comes_back() {
-    let mut store = MemoryStore::default();
+/// F392, F394: a removed preview keeps its link and its state only: its
+/// pictures lose their reference, it is neither reused nor written again,
+/// and it no longer goes with its message.
+fn a_removed_preview_never_comes_back<S: Setup>(mut store: S) {
     let place = prepare(&mut store, ChannelFormatting::Enabled);
     let id = send(&mut store, place, "https://a.example/x");
     let link = url("https://a.example/x");
-    write(&mut store, id, &link, page("https://a.example/x", 5, None)).unwrap();
-    store.mark_preview_removed(id);
+    let thumbnail = picture("t1", b"thumbnail", 40);
+    let first = page("https://a.example/x", 5, Some(thumbnail));
+    write(&mut store, id, &link, first).unwrap();
+    store.remove_preview(id).unwrap();
+    assert!(!store.holds_preview_pictures(id).unwrap());
+    let picture_id = PreviewPictureId::new("t1").unwrap();
+    assert_eq!(store.preview_picture(&picture_id).unwrap(), None);
+    assert_eq!(store.take_unreferenced().unwrap(), [hash_of(b"thumbnail")]);
+    assert_eq!(store.message(id).unwrap().unwrap().link_preview, None);
+    let subject = store.preview_subject(id).unwrap().unwrap();
+    assert_eq!(subject.link, Some(link.clone()));
+    assert_eq!(subject.preview, Some(PreviewState::Removed));
     let address = PreviewAddress::new("https://a.example/x").unwrap();
     assert!(reusable(&store, &address, Timestamp(6)).unwrap().is_none());
     let again = write(&mut store, id, &link, page("https://a.example/x", 5, None)).unwrap();
     assert_eq!(again, Written::Discarded(Discarded::AlreadyDecided));
+    store.forget_preview(id).unwrap();
+    assert_eq!(store.preview_subject(id).unwrap().unwrap().preview, None);
+    written_preview(&write(&mut store, id, &link, page("https://a.example/x", 7, None)).unwrap());
+}
+
+#[test]
+fn a_removed_preview_never_comes_back_in_memory() {
+    a_removed_preview_never_comes_back(MemoryStore::default());
+}
+
+#[test]
+fn a_removed_preview_never_comes_back_in_sqlite() {
+    a_removed_preview_never_comes_back(SqliteStore::open_in_memory().unwrap());
+}
+
+/// F398, F399: the settings are kept, both lists in their order, and the
+/// state alone changes nothing stored.
+fn the_settings_are_kept<S: Setup>(mut store: S) {
+    prepare(&mut store, ChannelFormatting::Enabled);
+    assert_eq!(
+        store.preview_settings().unwrap(),
+        PreviewSettings::default()
+    );
+    let domain = |name: &str| disvoice_protocol::PreviewDomain::new(name).unwrap();
+    let lists = super::super::domains::DomainLists {
+        allowed: disvoice_protocol::PreviewDomains::new(vec![
+            domain("b.example"),
+            domain("a.example"),
+        ])
+        .unwrap(),
+        blocked: disvoice_protocol::PreviewDomains::new(vec![domain("a.example")]).unwrap(),
+    };
+    store.set_preview_domains(&lists).unwrap();
+    store.previews(FeatureState::Disabled);
+    let kept = store.preview_settings().unwrap();
+    assert_eq!(kept, PreviewSettings::new(FeatureState::Disabled, lists));
+    store
+        .set_preview_domains(&super::super::domains::DomainLists::default())
+        .unwrap();
+    assert_eq!(
+        store.preview_settings().unwrap().domains(),
+        &Default::default()
+    );
+}
+
+#[test]
+fn the_settings_are_kept_in_memory() {
+    the_settings_are_kept(MemoryStore::default());
+}
+
+#[test]
+fn the_settings_are_kept_in_sqlite() {
+    the_settings_are_kept(SqliteStore::open_in_memory().unwrap());
 }
