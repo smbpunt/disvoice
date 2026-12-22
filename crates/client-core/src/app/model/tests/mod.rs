@@ -104,6 +104,7 @@ mod storage_limits;
 mod storage_settings;
 mod storage_stale;
 mod transfers;
+mod unheard;
 mod viewer_keys;
 mod voice;
 mod voice_audio;
@@ -289,6 +290,7 @@ impl Harness {
     pub(super) fn intent(&mut self, intent: Intent) -> Vec<Command> {
         let commands = self.model.handle_intent(intent, &self.states);
         self.apply_local(&commands);
+        self.model.settle_unheard(&self.states);
         self.model.sync_bodies(&self.states);
         commands
     }
@@ -321,6 +323,7 @@ impl Harness {
             .handle_event(&ServerEvent { server, kind }, &self.states);
         self.apply_local(&commands);
         // Like the engine before each published screen.
+        self.model.settle_unheard(&self.states);
         self.model.sync_bodies(&self.states);
         commands
     }

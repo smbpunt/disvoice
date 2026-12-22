@@ -1,49 +1,52 @@
-//! Vocal : barre du canal actif, boutons micro et casque, participants et
-//! modération vocale (F07, F12, F21, F108 à F111, F139), barre d'appel
-//! (F166, F182), vue d'appel et membres en ligne (F181, F183).
+//! Voice: active channel bar, microphone and headset buttons, participants
+//! and voice moderation (F07, F12, F21, F108 to F111, F139, F445), call bar
+//! (F166, F182), call view and online members (F181, F183).
 
 use super::{Lang, en, fr};
 use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
 
-/// Libellé court du vocal.
+/// Short label of the voice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceLabel {
-    /// Canal vocal dont le nom n'est pas encore connu.
+    /// Voice channel whose name is not known yet.
     UnnamedChannel,
-    /// État de la liaison vocale.
+    /// State of the voice link.
     Link(VoiceLinkView),
-    /// Bulle du bouton micro, selon l'état.
+    /// Tooltip of the microphone button, by state.
     MicHint(MuteState),
-    /// Bulle du bouton casque, selon l'état.
+    /// Tooltip of the headset button, by state.
     DeafenHint(MuteState),
-    /// Bulle du bouton micro quand un admin l'a coupé (F109).
+    /// Tooltip of the microphone button when an admin muted it (F109).
     MicMutedByAdmin,
-    /// Modération : rétablir le micro (F108).
+    /// Next to the blinking microphone button: I speak and nobody hears me
+    /// (F445).
+    Unheard,
+    /// Moderation: restore the microphone (F108).
     ServerUnmute,
-    /// Modération : couper le micro.
+    /// Moderation: mute the microphone.
     ServerMute,
-    /// Modération : sortir du vocal (F111).
+    /// Moderation: remove from voice (F111).
     RemoveFromVoice,
-    /// Titre du menu de modération vocale, en capitales (F108).
+    /// Title of the voice moderation menu, in capitals (F108).
     ModerationTitle,
-    /// Bulle d'un participant, qui ouvre sa fiche (F24).
+    /// Tooltip of a participant, which opens their card (F24).
     UserCard,
-    /// Bouton de la barre d'appel qui quitte le vocal (F182).
+    /// Button of the call bar that leaves voice (F182).
     Leave,
-    /// Curseur du volume des voix de la barre d'appel (F182).
+    /// Voices volume slider of the call bar (F182).
     VoiceVolume,
-    /// Bulle du salon nommé par la barre d'appel, qui ramène à la vue
-    /// d'appel (F166).
+    /// Tooltip of the channel named by the call bar, which leads back to
+    /// the call view (F166).
     BackToCall,
-    /// État sous le nom d'un participant de la vue d'appel (F181).
+    /// State under the name of a participant of the call view (F181).
     Status(CallStatus),
-    /// Bulle du bouton de la vue d'appel qui ouvre le chat du salon (F184).
+    /// Tooltip of the call view button that opens the channel's chat (F184).
     OpenChat,
 }
 
 impl VoiceLabel {
-    /// Texte dans la langue demandée.
+    /// Text in the requested language.
     pub fn text(self, lang: Lang) -> &'static str {
         match lang {
             Lang::Fr => fr::voice::label(self),
@@ -52,34 +55,34 @@ impl VoiceLabel {
     }
 }
 
-/// Phrase du vocal, avec ses paramètres.
+/// Sentence of the voice, with its parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VoiceText {
-    /// Canal et serveur du vocal actif.
+    /// Channel and server of the active voice.
     Place {
-        /// Nom du canal.
+        /// Channel name.
         channel: String,
-        /// Nom du serveur.
+        /// Server name.
         server: String,
     },
-    /// Mon nom dans la liste des participants.
+    /// My name in the list of participants.
     Me(String),
-    /// Titre de la colonne des membres en ligne, avec leur nombre (F183).
+    /// Title of the online members column, with their number (F183).
     OnlineTitle(usize),
-    /// Salon vocal où est un membre, ou moi (F180, F183).
+    /// Voice channel where a member is, or me (F180, F183).
     InVoice(String),
-    /// Modération : déplacer vers ce canal (F110).
+    /// Moderation: move to this channel (F110).
     MoveTo(String),
-    /// Canal vocal refusé par le serveur, avec la raison.
+    /// Voice channel refused by the server, with the reason.
     Refused(String),
-    /// Le gestionnaire refuse de rejoindre, avec la raison.
+    /// The manager refuses to join, with the reason.
     JoinFailed(String),
-    /// Chaîne audio en échec, avec la raison.
+    /// Audio chain failed, with the reason.
     AudioFailed(String),
 }
 
 impl VoiceText {
-    /// Texte dans la langue demandée.
+    /// Text in the requested language.
     pub fn text(&self, lang: Lang) -> String {
         match lang {
             Lang::Fr => fr::voice::text(self),

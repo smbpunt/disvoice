@@ -86,6 +86,7 @@ pub(super) fn controls(model: &AppModel, states: &dyn ServerStates) -> ControlsV
         deafen_hint: VoiceLabel::DeafenHint(mute).text(lang).to_owned(),
         mic_icon,
         deafen_icon,
+        unheard: super::unheard::alert(model),
     }
 }
 

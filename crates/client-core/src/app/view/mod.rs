@@ -59,6 +59,7 @@ mod storage;
 mod storage_types;
 mod transfers;
 mod types;
+mod unheard;
 mod voice;
 mod voice_types;
 
@@ -144,6 +145,7 @@ pub use types::{
     NicknameNoteView, OfflineView, ParticipantView, SuggestionView, ToolbarButtonView,
     VoiceBarView, VoiceLinkView,
 };
+pub use unheard::{UnheardSettingsView, UnheardView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
 
 use super::field_text::FieldText;

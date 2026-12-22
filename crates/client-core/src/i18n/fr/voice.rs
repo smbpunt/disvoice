@@ -1,4 +1,4 @@
-//! Vocal, en français.
+//! Voice, in French.
 
 use crate::app::{CallStatus, VoiceLinkView};
 use crate::audio::MuteState;
@@ -19,6 +19,7 @@ pub(crate) fn label(label: VoiceLabel) -> &'static str {
         VoiceLabel::DeafenHint(MuteState::Open | MuteState::MicMuted) => "Couper le casque",
         VoiceLabel::DeafenHint(MuteState::Deafened) => "Rouvrir le casque",
         VoiceLabel::MicMutedByAdmin => "Micro coupé par un admin",
+        VoiceLabel::Unheard => "On ne vous entend pas",
         VoiceLabel::ServerUnmute => "Rétablir son micro",
         VoiceLabel::ServerMute => "Couper son micro",
         VoiceLabel::RemoveFromVoice => "Sortir du vocal",

@@ -72,11 +72,13 @@ pub enum CueKind {
     /// Ordinary message of a channel set to "All" (F360): more discreet,
     /// at half the level of the others.
     Message,
+    /// I speak and nobody hears me (F445): microphone closed.
+    Unheard,
 }
 
 impl CueKind {
     /// All the sounds, in the order of their declaration.
-    pub(crate) const ALL: [CueKind; 21] = [
+    pub(crate) const ALL: [CueKind; 22] = [
         Self::Joined,
         Self::Left,
         Self::Mention,
@@ -98,6 +100,7 @@ impl CueKind {
         Self::ProfileModerated,
         Self::DirectMessage,
         Self::Message,
+        Self::Unheard,
     ];
 
     /// Rank in [`Self::ALL`].
@@ -142,6 +145,7 @@ impl CueKind {
             Self::ProfileModerated => &[G5, B5, G5],
             Self::DirectMessage => &[FS5, A5, D6],
             Self::Message => &[B5, E6],
+            Self::Unheard => &[E6, E5, E6],
         }
     }
 
@@ -169,7 +173,8 @@ impl CueKind {
             | Self::Deafened
             | Self::Undeafened
             | Self::ProfileModerated
-            | Self::DirectMessage => 1.0,
+            | Self::DirectMessage
+            | Self::Unheard => 1.0,
         }
     }
 }

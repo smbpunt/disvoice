@@ -3,7 +3,8 @@
 //! activation mode, then the threshold and level or the key with
 //! "Changer la touche"; collapsed under "Afficher les réglages avancés",
 //! the gain, noise reduction, echo cancellation, "Tester mon
-//! micro" and the interface sounds with their list (`settings_cues`).
+//! micro", the closed microphone alert (F446) and the interface sounds
+//! with their list (`settings_cues`).
 
 use disvoice_client_core::app::{
     AudioView, CueIntent, DeviceOption, DevicesView, Disclosure, Intent, MicTestView,
@@ -14,7 +15,7 @@ use disvoice_client_core::{Activation, NoiseReduction};
 use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
-use super::controls::{chip, toggle};
+use super::controls::{chip, setting, toggle};
 use super::settings::{section, system_settings};
 use super::settings_cues;
 use super::slider::{meter, slider};
@@ -86,6 +87,18 @@ fn advanced(audio: &AudioView, ctx: &Ctx) -> Div {
             ctx,
         ))
         .child(mic_test(&audio.mic_test, ctx))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(t.space.md)
+                .child(setting("unheard", &audio.unheard.alert, ctx))
+                .child(div().pl(t.space.x2l).child(setting(
+                    "unheard-ptt",
+                    &audio.unheard.push_to_talk,
+                    ctx,
+                ))),
+        )
         .child(toggle(
             "cues",
             AudioLabel::InterfaceSounds.text(ctx.lang),

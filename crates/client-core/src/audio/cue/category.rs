@@ -46,9 +46,11 @@ impl CueKind {
     pub(crate) fn category(self) -> CueCategory {
         match self {
             Self::Joined | Self::Left | Self::MovedIn | Self::MovedOut => CueCategory::VoiceMoves,
-            Self::MicMuted | Self::MicUnmuted | Self::Deafened | Self::Undeafened => {
-                CueCategory::MicAndHeadset
-            }
+            Self::MicMuted
+            | Self::MicUnmuted
+            | Self::Deafened
+            | Self::Undeafened
+            | Self::Unheard => CueCategory::MicAndHeadset,
             Self::Mention | Self::DirectMessage | Self::Message => CueCategory::Messages,
             Self::AdminMuted
             | Self::AdminUnmuted
@@ -68,7 +70,7 @@ mod tests {
     use super::*;
 
     /// F357: each sound belongs to one category and only one (exhaustive
-    /// `match`); the categories list the 21 sounds in the order of the
+    /// `match`); the categories list the 22 sounds in the order of the
     /// spec, with the S4 choices (moves in "Arrivals and departures", stop
     /// by an admin in "Screen share", moderated profile in "Admin actions").
     #[test]
@@ -82,7 +84,7 @@ mod tests {
             listed,
             [
                 vec![Joined, Left, MovedIn, MovedOut],
-                vec![MicMuted, MicUnmuted, Deafened, Undeafened],
+                vec![MicMuted, MicUnmuted, Deafened, Undeafened, Unheard],
                 vec![Mention, DirectMessage, Message],
                 vec![
                     AdminMuted,

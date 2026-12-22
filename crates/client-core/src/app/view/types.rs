@@ -130,6 +130,8 @@ pub struct ControlsView {
     pub mic_icon: VoiceIcon,
     /// Headset button icon (F139).
     pub deafen_icon: VoiceIcon,
+    /// Alert "nobody hears you" (F445), while the button blinks.
+    pub unheard: Option<super::UnheardView>,
 }
 
 /// Participant of a voice channel (F12, F25).

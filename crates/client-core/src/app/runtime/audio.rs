@@ -118,7 +118,8 @@ impl AudioDriver {
                 | CueKind::Undeafened
                 | CueKind::ProfileModerated
                 | CueKind::DirectMessage
-                | CueKind::Message,
+                | CueKind::Message
+                | CueKind::Unheard,
             ) => self.play_alone(kind, settings),
         }
     }
@@ -201,6 +202,9 @@ impl AudioDriver {
             return std::future::pending().await;
         };
         tokio::select! {
+            // An alert is judged on whether I am heard now (F442): an opening
+            // or a closing published before it is told first.
+            biased;
             Ok(()) = speaking.changed() => AudioEvent::Speaking(*speaking.borrow_and_update()),
             Ok(()) = mic_test.changed() => AudioEvent::MicTest(*mic_test.borrow_and_update()),
             Ok(()) = noise.changed() => AudioEvent::Noise(*noise.borrow_and_update()),

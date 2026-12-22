@@ -1,43 +1,47 @@
-//! Libellés des réglages de la chaîne audio (F20, F99, F126) et de
-//! l'onglet « Audio et micro » (F22, F60, F62, F127).
+//! Labels of the audio chain settings (F20, F99, F126) and of the "Audio
+//! and microphone" tab (F22, F60, F62, F127, F446).
 
 use super::{Lang, en, fr};
 use crate::audio::{Activation, NoiseReduction};
 
-/// Libellé d'un réglage audio.
+/// Label of an audio setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioLabel {
-    /// Mode d'activation du micro.
+    /// Microphone activation mode.
     Activation(Activation),
-    /// Niveau de réduction de bruit.
+    /// Noise reduction level.
     Noise(NoiseReduction),
-    /// Mise en garde sous « Avancée » (F126).
+    /// Warning under "Advanced" (F126).
     #[cfg(feature = "deepfilter")]
     AdvancedCaveat,
-    /// Titre du mode d'activation, en capitales.
+    /// Title of the activation mode, in capitals.
     ActivationTitle,
-    /// Titre de la réduction de bruit, en capitales (F126).
+    /// Title of the noise reduction, in capitals (F126).
     NoiseReductionTitle,
-    /// Case de l'annulation d'écho (F62).
+    /// Echo cancellation checkbox (F62).
     EchoCancellation,
-    /// Case des sons d'interface (F60).
+    /// Interface sounds checkbox (F60).
     InterfaceSounds,
-    /// Explication sous le niveau du micro (F20).
+    /// Closed microphone alert checkbox (F446).
+    UnheardAlert,
+    /// Checkbox under it: also with push-to-talk (F446).
+    UnheardPushToTalk,
+    /// Explanation under the microphone level (F20).
     LevelHint,
-    /// Niveau du micro indisponible.
+    /// Microphone level unavailable.
     LevelUnavailable,
-    /// Titre du test du micro, en capitales (F127).
+    /// Title of the microphone test, in capitals (F127).
     MicTestTitle,
-    /// Périphériques en cours de recherche (F22).
+    /// Devices being looked for (F22).
     SearchingDevices,
-    /// Liste des micros.
+    /// List of the microphones.
     InputDevices,
-    /// Liste des sorties.
+    /// List of the outputs.
     OutputDevices,
 }
 
 impl AudioLabel {
-    /// Texte dans la langue demandée.
+    /// Text in the requested language.
     pub fn text(self, lang: Lang) -> &'static str {
         match lang {
             Lang::Fr => fr::audio::label(self),

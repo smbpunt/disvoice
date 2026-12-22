@@ -1,4 +1,5 @@
-//! Tabs of the settings page, interface sounds and log filter.
+//! Tabs of the settings page, interface sounds, closed microphone alert and
+//! log filter.
 
 use crate::audio::{CueCategory, CueKind};
 use crate::i18n::{Lang, SettingsLabel};
@@ -83,4 +84,13 @@ pub enum CueIntent {
     /// "Listen": plays the sound once, whatever the switches and the
     /// status (F359).
     Listen(CueKind),
+}
+
+/// Closed microphone alert of the "Audio and microphone" tab (F446).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UnheardIntent {
+    /// Checks or unchecks "Closed microphone alert".
+    ToggleAlert,
+    /// Checks or unchecks "Also with push-to-talk".
+    TogglePushToTalk,
 }

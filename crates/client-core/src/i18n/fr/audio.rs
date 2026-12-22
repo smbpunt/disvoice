@@ -1,4 +1,4 @@
-//! Réglages audio, en français.
+//! Audio settings, in French.
 
 use crate::audio::{Activation, NoiseReduction};
 use crate::i18n::audio::AudioLabel;
@@ -19,6 +19,8 @@ pub(crate) fn label(label: AudioLabel) -> &'static str {
         AudioLabel::NoiseReductionTitle => "RÉDUCTION DE BRUIT",
         AudioLabel::EchoCancellation => "Annulation d'écho",
         AudioLabel::InterfaceSounds => "Sons d'interface",
+        AudioLabel::UnheardAlert => "Alerte micro coupé",
+        AudioLabel::UnheardPushToTalk => "Aussi en push-to-talk",
         AudioLabel::LevelHint => {
             "Parlez : la barre passe au vert au-dessus du seuil (trait blanc)."
         }

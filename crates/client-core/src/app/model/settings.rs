@@ -350,7 +350,8 @@ fn percent(value: f32) -> u16 {
     value.round().clamp(0.0, f32::from(u16::MAX)) as u16
 }
 
-fn flip(toggle: Toggle) -> Toggle {
+/// The other state of a checkbox.
+pub(super) fn flip(toggle: Toggle) -> Toggle {
     match toggle {
         Toggle::On => Toggle::Off,
         Toggle::Off => Toggle::On,

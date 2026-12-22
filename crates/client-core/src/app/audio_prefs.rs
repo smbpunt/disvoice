@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use super::viewer_window::WindowPlacement;
 use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
-use crate::audio::{AudioSettings, CueSwitches, InputBinding, UserVolume};
+use crate::audio::{AudioSettings, CueSwitches, InputBinding, Toggle, UserVolume};
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::{Lang, SettingsLabel};
 use crate::input::Shortcuts;
@@ -71,6 +71,15 @@ pub(crate) enum AudioPrefsError {
     Invalid(String),
 }
 
+/// Closed microphone alert (F446), on by default for all my servers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub(crate) struct UnheardPrefs {
+    /// Off: neither sound nor blinking, and nothing is watched.
+    pub(crate) alert: Toggle,
+    /// Also when the push-to-talk key is not pressed.
+    pub(crate) push_to_talk: Toggle,
+}
+
 /// The user's audio settings.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,6 +90,8 @@ pub(crate) struct AudioPrefs {
     /// Switches of the interface sounds (F60, F357, F358): read by the
     /// model's rule only, never given to the audio engine.
     pub(crate) cues: CueSwitches,
+    /// Closed microphone alert (F446).
+    pub(crate) unheard: UnheardPrefs,
     /// Push-to-talk key (F100), as long as none is chosen: none.
     pub(crate) push_to_talk: Option<InputBinding>,
     /// Microphone and headset shortcuts (F143, F144); the system's by
