@@ -23,6 +23,8 @@ mod mutes;
 mod orders;
 mod peer;
 mod presence;
+mod priority;
+pub(crate) mod priority_requests;
 mod receive;
 mod relay;
 pub(crate) mod requests;
@@ -51,15 +53,15 @@ use link::Endpoint;
 
 use crate::announce::Announced;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
-pub(crate) use orders::{Eviction, Moderation, ShareOrder, VoiceSnapshot};
-use orders::{moderate, seat, share};
+pub(crate) use orders::{Eviction, Moderation, PriorityOrder, ShareOrder, VoiceSnapshot};
+use orders::{moderate, priority, seat, share};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 
 /// Capacity of the voice command queue.
 const COMMAND_CAPACITY: usize = 1024;
 
-/// Maximum wait without a session deadline.
+/// Maximum wait between two looks at the sessions (`Relay::tick`).
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
 /// Datagrams waiting for each task; beyond that, the receive
@@ -141,10 +143,14 @@ async fn run(
     mut relay: Relay,
     hub: HubHandle,
 ) {
+    // A session closed by its client has no deadline left: this look is what
+    // drops it, and ends the priority of its user (F441). Neither datagrams
+    // nor commands push it back.
+    let mut next_look = Instant::now() + IDLE_WAKEUP;
     loop {
         let deadline = relay
             .next_deadline()
-            .unwrap_or_else(|| Instant::now() + IDLE_WAKEUP);
+            .map_or(next_look, |next| next.min(next_look));
         let mut answered = None;
         tokio::select! {
             datagram = datagrams.recv() => {
@@ -161,7 +167,11 @@ async fn run(
                 answered = execute(&mut relay, command);
                 relay.flush(&socket);
             }
-            () = tokio::time::sleep_until(deadline.into()) => relay.tick(&socket, Instant::now()),
+            () = tokio::time::sleep_until(deadline.into()) => {
+                let now = Instant::now();
+                relay.tick(&socket, now);
+                next_look = now + IDLE_WAKEUP;
+            }
         }
         deliver(&hub, relay.take_notices()).await;
         // The response goes out after the messages it caused.
@@ -196,6 +206,7 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
         }
         Command::Moderate { order, reply } => Some((reply, moderate(relay, order))),
         Command::Share { order, reply } => Some((reply, share(relay, order))),
+        Command::Priority { order, reply } => Some((reply, priority(relay, order))),
         Command::SeatOf { who, reply } => {
             let _ = reply.send(relay.seat_channel(who));
             None
@@ -212,6 +223,10 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
             }
             Notice::Departure(channel, user, message) => {
                 hub.broadcast(Scope::Departure { channel, user }, message)
+                    .await
+            }
+            Notice::Present(channel, user, message) => {
+                hub.broadcast(Scope::Present { channel, user }, message)
                     .await
             }
             Notice::To(user, message) => hub.send_to(user, message).await,

@@ -15,6 +15,7 @@ use crate::chat::{pins, reactions, search};
 use crate::layout;
 use crate::rights::{HistoryFloor, SessionKey, Viewer};
 use crate::voice::Participant;
+use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::share_requests as share;
 use crate::{administration, chat, files, moderation, provisioning};
@@ -201,12 +202,13 @@ pub(crate) async fn dispatch(
         ClientMessage::LinkPreview(request) => {
             crate::link_preview::handle(context, caller, request).await
         }
-        // Not served yet: the priority comes with T154, the attenuation
-        // with T155.
-        ClientMessage::Priority(
-            PriorityRequest::SetPrioritySpeaker { .. }
-            | PriorityRequest::SetPriorityAttenuation { .. },
-        ) => Err(ErrorCode::InvalidState),
+        ClientMessage::Priority(PriorityRequest::SetPrioritySpeaker { state }) => {
+            priority::set(context, caller, state).await
+        }
+        // Not served yet: the attenuation comes with T155.
+        ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. }) => {
+            Err(ErrorCode::InvalidState)
+        }
     }
 }
 

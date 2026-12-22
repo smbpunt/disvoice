@@ -27,6 +27,14 @@ pub(crate) enum Scope {
         /// User who leaves.
         user: UserId,
     },
+    /// Priority speaker (F440): this user, present in this voice channel,
+    /// unless the channel was just hidden from them.
+    Present {
+        /// Voice channel.
+        channel: ChannelId,
+        /// User seated there.
+        user: UserId,
+    },
     /// The sessions that can read this message (chat).
     Message {
         /// Channel of the message.
@@ -112,6 +120,10 @@ impl Policies {
                 channel,
                 user: leaving,
             } => user == leaving || self.sees_voice(viewer, channel),
+            Scope::Present {
+                channel,
+                user: present,
+            } => user == present && self.sees_voice(viewer, channel),
             Scope::Message { channel, id } => self
                 .channels
                 .get(&channel)
@@ -246,5 +258,26 @@ mod tests {
         assert!(!policies.admits(other(), member, departure));
         assert!(policies.admits(other(), viewer(Role::Admin, 0), departure));
         assert!(policies.admits(leaving, viewer(Role::Admin, 0), departure));
+    }
+
+    /// F440: only the present user receives it, and no longer once the
+    /// channel is hidden from them.
+    #[test]
+    fn present_scope_reaches_that_user_only_while_they_see_the_channel() {
+        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let (present, member) = (UserId::new(7).unwrap(), viewer(Role::Member, 0));
+        let scope = |channel| Scope::Present {
+            channel: ChannelId::new(channel).unwrap(),
+            user: present,
+        };
+        assert!(policies.admits(present, member, scope(1)));
+        assert!(!policies.admits(other(), member, scope(1)));
+        assert!(!policies.admits(other(), viewer(Role::Admin, 0), scope(1)));
+        assert!(!policies.admits(present, member, scope(2)));
+        let guest = Viewer {
+            guest: ChannelId::new(2).ok(),
+            ..member
+        };
+        assert!(policies.admits(present, guest, scope(2)));
     }
 }

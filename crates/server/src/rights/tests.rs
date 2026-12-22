@@ -25,7 +25,7 @@ const EVERYONE: [Action; 6] = [
     Action::Share(SharePolicy::Everyone),
     Action::StopShare(Ownership::Own),
 ];
-const ADMIN_ONLY: [Action; 16] = [
+const ADMIN_ONLY: [Action; 17] = [
     Action::UseVoice(RESERVED),
     Action::Chat(RESERVED),
     Action::ManageChannels,
@@ -36,6 +36,7 @@ const ADMIN_ONLY: [Action; 16] = [
     Action::DeleteMessage(Ownership::Others),
     Action::ModerateVoice(Ownership::Others),
     Action::Share(SharePolicy::Admins),
+    Action::SpeakWithPriority,
     Action::StopShare(Ownership::Others),
     Action::MentionEveryone,
     Action::ClearReaction,

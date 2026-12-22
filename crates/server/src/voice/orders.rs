@@ -1,8 +1,8 @@
-//! Voice moderation and share orders passed to the voice task,
+//! Voice moderation, share and priority orders passed to the voice task,
 //! and their execution by the relay.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
+    ChannelId, ErrorCode, PriorityState, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
     ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
 };
 
@@ -79,6 +79,15 @@ pub(crate) enum ShareOrder {
     Unwatch(Participant),
 }
 
+/// Order on a priority (F429, F441), right already verified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PriorityOrder {
+    /// This session takes or gives back the priority.
+    Set(Participant, PriorityState),
+    /// This user no longer has the right to it.
+    Revoke(UserId),
+}
+
 /// What voice shows at once: presences and ongoing shares.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoiceSnapshot {
@@ -130,6 +139,16 @@ pub(super) fn share(relay: &mut Relay, order: ShareOrder) -> Result<(), ErrorCod
         ShareOrder::Watch(who, sharer) => relay.watch(who, sharer),
         ShareOrder::Unwatch(who) => {
             relay.unwatch(who);
+            Ok(())
+        }
+    }
+}
+
+pub(super) fn priority(relay: &mut Relay, order: PriorityOrder) -> Result<(), ErrorCode> {
+    match order {
+        PriorityOrder::Set(who, state) => relay.set_priority(who, state),
+        PriorityOrder::Revoke(user) => {
+            relay.end_priority(user);
             Ok(())
         }
     }
