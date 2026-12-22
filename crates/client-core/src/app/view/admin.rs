@@ -15,11 +15,11 @@ use super::super::panels::admin::{
     other_history, step_bitrate,
 };
 use super::super::states::ServerStates;
-use super::panel_types::{
+use super::admin_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ChannelSettingView, ParentOption, RoleChange,
 };
-use super::{channels, field_view, preview_settings, storage, voice};
+use super::{channels, field_view, preview_settings, priority_settings, storage, voice};
 use crate::i18n::{
     AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
 };
@@ -59,6 +59,7 @@ pub(super) fn view(
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
+        attenuation: priority_settings::attenuation(state, lang),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
         removal: storage::removal(panel, state, lang),

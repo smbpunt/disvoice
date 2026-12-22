@@ -92,6 +92,8 @@ pub enum AdminIntent {
     Delete(AdminTarget),
     /// Bitrate of a voice channel, in steps of 16 kbit/s (F26).
     StepBitrate(ChannelId, Step),
+    /// Attenuation of the priority speaker, in steps of 10 % (F438).
+    StepAttenuation(Step),
     /// History of a channel: full or since arrival (F57).
     SetChannelHistory(ChannelId, HistoryMode),
     /// Channel for everyone or reserved to admins (F73).

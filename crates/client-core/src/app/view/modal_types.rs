@@ -2,8 +2,9 @@
 //! fingerprint alerts, password asked again, removal to confirm.
 
 use super::FieldView;
+use super::admin_types::AdminView;
 use super::member_card::MemberCardView;
-use super::panel_types::{AdminView, SettingsView, TokenView};
+use super::panel_types::{SettingsView, TokenView};
 
 /// Blocking window.
 #[derive(Debug, Clone, PartialEq, Eq)]

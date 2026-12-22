@@ -14,7 +14,7 @@ use super::modal_types::ModalView;
 use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
 use super::rich::RichText;
 use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
-use super::voice_types::{CallStatus, ParticipantIcon, VoiceIcon};
+use super::voice_types::{CallStatus, ParticipantIcon, SpeakingView, VoiceIcon};
 use crate::app::interface_prefs::Appearance;
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
@@ -147,8 +147,8 @@ pub struct ParticipantView {
     pub monogram: Monogram,
     /// Their picture, once in memory (F300).
     pub photo: Option<PhotoKey>,
-    /// Speaking right now (F25).
-    pub speaking: bool,
+    /// Speaking right now (F25), with priority or not (F439).
+    pub speaking: SpeakingView,
     /// Microphone cut by an admin (F109), visible to all.
     pub server_muted: bool,
     /// The user themselves.

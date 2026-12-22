@@ -1,5 +1,5 @@
 //! Microphone and headset icons on screen: my buttons (F139) and the state
-//! of each participant (F140).
+//! of each participant (F140), who speaks and who has the priority (F25, F439).
 
 /// Lucide icon set icon for the microphone and the headset (F139, F140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,6 +12,31 @@ pub enum VoiceIcon {
     Headphones,
     /// Crossed-out headset (`headphone-off`).
     HeadphoneOff,
+    /// Priority speaker (`megaphone`, F439).
+    Megaphone,
+}
+
+/// Does a participant speak (F25)? The ring around their avatar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SpeakingView {
+    /// No ring.
+    #[default]
+    Silent,
+    /// Ring of who speaks.
+    Speaking,
+    /// Priority speaker of my channel (F439): a ring of their own, kept
+    /// even through a silence.
+    Priority,
+}
+
+impl SpeakingView {
+    /// Shown as speaking, with priority or not.
+    pub fn is_speaking(self) -> bool {
+        match self {
+            SpeakingView::Speaking | SpeakingView::Priority => true,
+            SpeakingView::Silent => false,
+        }
+    }
 }
 
 /// Color of a participant's state icon (F140).
@@ -22,6 +47,8 @@ pub enum IconTone {
     SelfMuted,
     /// Red: cut by an admin.
     Danger,
+    /// Accent, like the ring: priority speaker (F439).
+    Accent,
 }
 
 /// Icon displayed to the right of a participant's name (F140).

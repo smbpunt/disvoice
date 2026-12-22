@@ -231,7 +231,7 @@ fn who_is_speaking() {
             .participants
     };
     let bob = &participants(&harness)[0];
-    assert!(bob.speaking && !bob.me && bob.name == "bob");
+    assert!(bob.speaking.is_speaking() && !bob.me && bob.name == "bob");
     harness.message(
         A,
         ServerMessage::VoiceJoined {

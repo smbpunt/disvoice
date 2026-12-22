@@ -39,6 +39,9 @@ pub(crate) fn render(call: &CallView, share: &CallShareView, ctx: &Ctx) -> Div {
                 .flex_none()
                 .gap(t.space.x2l)
                 .px(t.space.md)
+                // The scroll clips the row: room for the second ring of a
+                // priority speaker (F439).
+                .pt(t.space.hair)
                 .overflow_x_scroll()
                 .children(
                     call.participants

@@ -74,6 +74,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::ServerUnmute => "Rétablissement du micro",
         AdminAction::MoveVoice => "Déplacement",
         AdminAction::RemoveFromVoice => "Sortie du vocal",
+        AdminAction::PriorityAttenuation => "Atténuation de la parole prioritaire",
     }
 }
 

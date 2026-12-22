@@ -48,9 +48,9 @@ async fn the_call_view_shows_who_speaks_and_who_is_muted() {
         Some(0.3),
         &mut heard,
         |view, heard| {
-            avatar(view, "alice")
-                .is_some_and(|alice| alice.speaking && alice.status == CallStatus::Speaking)
-                && hears_alice(heard)
+            avatar(view, "alice").is_some_and(|alice| {
+                alice.speaking.is_speaking() && alice.status == CallStatus::Speaking
+            }) && hears_alice(heard)
         },
     )
     .await;
