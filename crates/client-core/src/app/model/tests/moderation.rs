@@ -7,7 +7,7 @@ use disvoice_protocol::{
     ServerMessage, ServerMute, SharePolicy,
 };
 
-use super::{BOB, Harness, ME, SALON, channel, open_card, user};
+use super::{BOB, Harness, ME, SALON, channel, open_card, user, welcome};
 use crate::app::MemberCardView;
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, Intent, Moderation};
@@ -15,6 +15,7 @@ use crate::app::view::{ModalView, ModerationView};
 use crate::audio::{AdminMute, MuteState};
 use crate::i18n::AdminAction;
 use crate::servers::ServerId;
+use crate::state::ServerState;
 
 const SERVER: ServerId = ServerId(1);
 /// Second voice channel, added by [`with_second_voice_channel`].
@@ -209,7 +210,7 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
         harness
             .model
             .audio_plan(&harness.states)
-            .map(|p| p.admin_mute)
+            .and_then(|p| p.admin_mute)
     };
     assert_eq!(plan(&harness), Some(AdminMute::Free));
     harness.message(
@@ -255,6 +256,37 @@ fn a_server_mute_is_shown_and_closes_my_microphone() {
         harness.view().notice.as_deref(),
         Some("Un admin de « Un » a rétabli votre micro")
     );
+}
+
+/// F109, F444, F447: reconnected, the server has not put me back in voice
+/// yet and its state says nothing of my cut: it is not taken as lifted.
+#[test]
+fn a_reconnection_does_not_lift_a_server_mute() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Un", Role::Member);
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    let joined = |server_mute| ServerMessage::VoiceJoined {
+        user_id: user(ME),
+        channel_id: channel(SALON),
+        server_mute,
+        self_voice: disvoice_protocol::SelfVoice::Open,
+        reason: disvoice_protocol::VoiceJoinReason::Joined,
+    };
+    let told = |harness: &Harness| {
+        let plan = harness.model.audio_plan(&harness.states).expect("in voice");
+        plan.admin_mute
+    };
+    assert_eq!(told(&harness), None, "not in voice yet");
+    harness.message(SERVER, joined(ServerMute::Muted));
+    assert_eq!(told(&harness), Some(AdminMute::Muted));
+
+    let state = ServerState::from_welcome(&welcome("Un", Role::Member));
+    harness.states.servers.insert(SERVER, state);
+    assert_eq!(told(&harness), None, "reconnected");
+    harness.message(SERVER, joined(ServerMute::Muted));
+    assert_eq!(told(&harness), Some(AdminMute::Muted));
+    harness.message(SERVER, joined(ServerMute::Unmuted));
+    assert_eq!(told(&harness), Some(AdminMute::Free));
 }
 
 /// F110: the target of a move is notified of it.

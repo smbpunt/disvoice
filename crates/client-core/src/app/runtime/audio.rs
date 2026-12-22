@@ -5,16 +5,18 @@
 //! (F127) and the cut by an admin (F108), and gives it the state of the
 //! push-to-talk key (F102).
 
+mod running;
+
 use std::sync::Arc;
 
-use disvoice_protocol::{Bitrate, SpeakingState};
-use tokio::sync::watch;
+use disvoice_protocol::SpeakingState;
 
+use self::running::Running;
 use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AdminMute, AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState,
-    Level, LoneCue, MicTestAction, MicTestPhase, NoiseStatus,
+    AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState, Level,
+    LoneCue, MicTestAction, MicTestPhase, NoiseStatus,
 };
 
 /// What happened during a conformance pass.
@@ -41,23 +43,14 @@ pub(super) enum AudioEvent {
     MicTest(MicTestPhase),
     /// "Advanced" unavailable, or available again as chosen (F126).
     Noise(NoiseStatus),
+    /// I speak and nobody hears me (F443): for the interface alone, never for
+    /// a server (F447).
+    Unheard,
 }
 
 /// System devices, to which we return on failure.
 const SYSTEM_DEFAULT: (DeviceChoice, DeviceChoice) =
     (DeviceChoice::SystemDefault, DeviceChoice::SystemDefault);
-
-/// Running audio chain.
-struct Running {
-    engine: AudioEngine,
-    bitrate: Bitrate,
-    /// Cut by an admin applied at the microphone gate (F108).
-    admin_mute: AdminMute,
-    speaking: watch::Receiver<SpeakingState>,
-    level: watch::Receiver<Level>,
-    mic_test: watch::Receiver<MicTestPhase>,
-    noise: watch::Receiver<NoiseStatus>,
-}
 
 /// Audio chain, started only when the model asks.
 pub(super) struct AudioDriver {
@@ -201,6 +194,7 @@ impl AudioDriver {
             speaking,
             mic_test,
             noise,
+            unheard,
             ..
         }) = self.running.as_mut()
         else {
@@ -210,6 +204,10 @@ impl AudioDriver {
             Ok(()) = speaking.changed() => AudioEvent::Speaking(*speaking.borrow_and_update()),
             Ok(()) = mic_test.changed() => AudioEvent::MicTest(*mic_test.borrow_and_update()),
             Ok(()) = noise.changed() => AudioEvent::Noise(*noise.borrow_and_update()),
+            Ok(()) = unheard.changed() => {
+                unheard.borrow_and_update();
+                AudioEvent::Unheard
+            }
             else => std::future::pending().await,
         }
     }
@@ -245,24 +243,23 @@ impl AudioDriver {
             settings,
             bitrate,
             admin_mute,
+            unheard,
+            channel,
         } = plan;
+        let admin_mute = admin_mute.unwrap_or_default();
         let key = self.key.clone();
         match AudioEngine::start_on(settings, admin_mute, bitrate, devices, key).await {
             Ok((engine, link)) => {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
                 }
+                if let Err(error) = engine.set_unheard(unheard) {
+                    tracing::debug!("closed microphone alert: {error}");
+                }
                 bridge.attach(link);
                 self.refused = None;
-                self.running = Some(Running {
-                    speaking: engine.speaking(),
-                    level: engine.level(),
-                    mic_test: engine.mic_test(),
-                    noise: engine.noise_status(),
-                    engine,
-                    bitrate,
-                    admin_mute,
-                });
+                let watched = (unheard, channel);
+                self.running = Some(Running::new(engine, bitrate, admin_mute, watched));
                 None
             }
             Err(error) if wanted != SYSTEM_DEFAULT => {
@@ -287,10 +284,20 @@ impl AudioDriver {
                 running.engine.set_bitrate(plan.bitrate)?;
                 running.bitrate = plan.bitrate;
             }
-            if plan.admin_mute != running.admin_mute {
-                running.engine.set_admin_mute(plan.admin_mute)?;
-                running.admin_mute = plan.admin_mute;
+            if let Some(admin_mute) = plan.admin_mute
+                && admin_mute != running.admin_mute
+            {
+                running.engine.set_admin_mute(admin_mute)?;
+                running.admin_mute = admin_mute;
             }
+            let (unheard, channel) = running.watched;
+            if plan.unheard != unheard {
+                running.engine.set_unheard(plan.unheard)?;
+            }
+            if plan.channel != channel {
+                running.engine.channel_changed()?;
+            }
+            running.watched = (plan.unheard, plan.channel);
             Ok(())
         });
         if let Err(error) = applied {

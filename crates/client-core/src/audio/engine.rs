@@ -13,7 +13,6 @@ use disvoice_protocol::{Bitrate, SpeakingState, UserId};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::clock::{Clock, SystemClock};
-use super::cpal_device::CpalDevices;
 use super::cue::CueKind;
 use super::device::{DeviceInfo, Devices, PlaybackLink};
 use super::gate::AdminMute;
@@ -24,9 +23,12 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,
 };
+use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::KeyState;
+use devices::blocking;
+pub(crate) use devices::{list_devices, system_devices};
 
 /// Frames to send waiting (a little over a second).
 const OUTGOING_CAPACITY: usize = 64;
@@ -62,6 +64,7 @@ pub struct AudioEngine {
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
     noise: watch::Receiver<NoiseStatus>,
+    unheard: watch::Receiver<u64>,
     finished: Option<oneshot::Receiver<()>>,
 }
 
@@ -115,6 +118,7 @@ impl AudioEngine {
         let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
         let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
         let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
+        let (unheard_tx, unheard) = watch::channel(0);
         let links = WorkerLinks {
             commands: commands_rx,
             incoming: incoming_rx,
@@ -124,6 +128,7 @@ impl AudioEngine {
             speaking: speaking_tx,
             mic_test: mic_test_tx,
             noise: noise_tx,
+            unheard: unheard_tx,
             key,
         };
         let worker = Worker::new(
@@ -144,6 +149,7 @@ impl AudioEngine {
             speaking,
             mic_test,
             noise,
+            unheard,
             finished: Some(finished),
         };
         let link = VoiceLink {
@@ -218,6 +224,24 @@ impl AudioEngine {
     /// push-to-talk key and voice activation.
     pub(crate) fn set_admin_mute(&self, admin: AdminMute) -> Result<(), AudioError> {
         self.command(Command::AdminMute(admin))
+    }
+
+    /// When to watch for a voice that nobody hears (F442, F446); nothing is
+    /// before the first call.
+    pub(crate) fn set_unheard(&self, settings: UnheardSettings) -> Result<(), AudioError> {
+        self.command(Command::Unheard(settings))
+    }
+
+    /// Another voice channel without a stop of the engine: a microphone still
+    /// closed there is a new cut (F444).
+    pub(crate) fn channel_changed(&self) -> Result<(), AudioError> {
+        self.command(Command::ChannelChanged)
+    }
+
+    /// Alerts "nobody hears you" given so far (F443): each change is one, for
+    /// the interface alone (F447).
+    pub(crate) fn unheard(&self) -> watch::Receiver<u64> {
+        self.unheard.clone()
     }
 
     /// Echo cancellation (F23).
@@ -336,25 +360,6 @@ impl AudioEngine {
     }
 }
 
-/// System devices, through cpal.
-pub(crate) fn system_devices() -> Devices {
-    Devices {
-        inputs: Box::new(CpalDevices),
-        outputs: Box::new(CpalDevices),
-    }
-}
-
-/// Available input and output devices (F22), without a running
-/// engine.
-pub(crate) async fn list_devices(
-    devices: &Arc<Devices>,
-) -> Result<(Vec<DeviceInfo>, Vec<DeviceInfo>), AudioError> {
-    blocking(devices, |devices| {
-        Ok((devices.inputs.inputs()?, devices.outputs.outputs()?))
-    })
-    .await
-}
-
 /// Starts the engine thread; the returned receiver closes when it stops.
 fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
     let (finished_tx, finished) = oneshot::channel::<()>();
@@ -366,18 +371,6 @@ fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
         })
         .map_err(AudioError::device)?;
     Ok(finished)
-}
-
-/// Slow call to the devices, outside Tokio tasks.
-async fn blocking<T, F>(devices: &Arc<Devices>, call: F) -> Result<T, AudioError>
-where
-    T: Send + 'static,
-    F: FnOnce(&Devices) -> Result<T, AudioError> + Send + 'static,
-{
-    let devices = Arc::clone(devices);
-    tokio::task::spawn_blocking(move || call(&devices))
-        .await
-        .map_err(|_| AudioError::Stopped)?
 }
 
 impl std::fmt::Debug for AudioEngine {
@@ -396,5 +389,6 @@ impl Drop for AudioEngine {
     }
 }
 
+mod devices;
 #[cfg(test)]
 mod tests;

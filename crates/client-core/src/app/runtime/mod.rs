@@ -116,6 +116,9 @@ pub struct AppHandle {
     /// What the client really sends to its servers.
     #[cfg(test)]
     sent_probe: crate::servers::SentProbe,
+    /// Alerts "nobody hears you" that reached the model.
+    #[cfg(test)]
+    unheard_probe: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl AppHandle {
@@ -158,6 +161,12 @@ impl AppHandle {
     #[cfg(test)]
     pub(crate) fn sent(&self) -> &crate::servers::SentProbe {
         &self.sent_probe
+    }
+
+    /// Alerts "nobody hears you" that reached the model (tests).
+    #[cfg(test)]
+    pub(crate) fn unheard_alerts(&self) -> u64 {
+        self.unheard_probe.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// Stops the engine and closes the connections.
@@ -241,6 +250,7 @@ impl Engine {
                 self.model.mic_test_changed(phase);
                 Vec::new()
             }
+            AudioEvent::Unheard => self.model.unheard(),
             AudioEvent::Noise(status) => {
                 self.model.noise_status_changed(status);
                 Vec::new()

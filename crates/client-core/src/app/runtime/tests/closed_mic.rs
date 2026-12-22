@@ -2,7 +2,8 @@
 //! loudly for 3 s, her client sends no voice frame, Bob receives nothing and
 //! the server hears nothing of it, not even a message. Everything is counted
 //! at Alice's, where it leaves her machine. Before and after, microphone
-//! open, the same voice goes out and Bob hears it.
+//! open, the same voice goes out and Bob hears it. Alice's own client tells
+//! her that nobody hears her (F442), and nobody else.
 
 use std::time::Duration;
 
@@ -72,6 +73,7 @@ impl Call {
     /// Witness: Alice speaks, her frames go out, Bob hears her.
     async fn is_heard(&mut self) {
         let before = self.frames();
+        let alerts = self.alice.app.unheard_alerts();
         play_until(
             &mut self.alice_sound,
             (&mut self.bob_sound, &mut self.bob),
@@ -81,6 +83,7 @@ impl Call {
         )
         .await;
         assert!(self.frames() >= before + 10, "frames counted at Alice's");
+        assert_eq!(self.alice.app.unheard_alerts(), alerts, "alert, heard");
     }
 
     /// Alice goes quiet; what she has sent so far is forgotten.
@@ -98,10 +101,11 @@ impl Call {
     }
 
     /// Microphone closed, Alice speaks loudly for 3 s: no frame leaves, Bob
-    /// hears nothing and does not see her speak. Returns the messages sent
+    /// hears nothing and does not see her speak; she is alerted once. Returns the messages sent
     /// since [`Self::falls_silent`].
     async fn says_nothing(&mut self) -> Vec<ClientMessage> {
         let before = self.frames();
+        let alerts = self.alice.app.unheard_alerts();
         // Bob may first hear the interface sound of his own action.
         self.play(LOUD, 500).await;
         self.heard.clear();
@@ -110,6 +114,7 @@ impl Call {
         let level = rms(&self.heard);
         assert!(level < 1e-4, "Alice heard, microphone closed: {level}");
         assert_eq!(speaking(&self.bob.views.borrow(), "alice"), Some(false));
+        assert_eq!(self.alice.app.unheard_alerts(), alerts + 1, "alerts");
         self.alice.app.sent().take_messages()
     }
 

@@ -106,6 +106,8 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
         share_probe: mpsc::unbounded_channel().0,
         #[cfg(test)]
         sent_probe: crate::servers::SentProbe::default(),
+        #[cfg(test)]
+        unheard_probe: Arc::default(),
     })
 }
 

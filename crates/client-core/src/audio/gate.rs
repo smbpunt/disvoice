@@ -55,6 +55,22 @@ pub(crate) enum Transmit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Opening;
 
+/// A cut has just been lifted entirely, or the microphone has opened: the
+/// next closing will be another cut (F444).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct NewCut;
+
+/// Why nobody receives my voice, when I may not have noticed (F442). The
+/// other reasons are chosen with full knowledge: headset muted, microphone
+/// test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Silenced {
+    /// Microphone muted, by me or by an admin.
+    Muted,
+    /// Push-to-talk key not pressed, its hold over.
+    KeyUp,
+}
+
 /// Microphone gate.
 #[derive(Debug, Clone)]
 pub(crate) struct MicGate {
@@ -68,6 +84,8 @@ pub(crate) struct MicGate {
     hold: u32,
     /// Opening not yet taken into account by the chain.
     opening: Option<Opening>,
+    /// New cut not yet taken into account by the chain.
+    new_cut: Option<NewCut>,
 }
 
 impl MicGate {
@@ -83,6 +101,7 @@ impl MicGate {
             key: KeyPosition::Up,
             hold: 0,
             opening: None,
+            new_cut: None,
         };
         gate.restart();
         gate
@@ -128,12 +147,33 @@ impl MicGate {
         self.opening.take()
     }
 
+    /// End of a cut since the last call: whatever closes the microphone now
+    /// is another one. A cause added to another ends nothing.
+    pub(crate) fn take_new_cut(&mut self) -> Option<NewCut> {
+        self.new_cut.take()
+    }
+
+    /// Why nobody receives my voice, if there is something to warn me of.
+    pub(crate) fn silenced(&self) -> Option<Silenced> {
+        if self.mute == MuteState::Deafened || self.testing == Testing::On {
+            None
+        } else if self.cut() {
+            Some(Silenced::Muted)
+        } else if self.activation == Activation::PushToTalk && !self.key_opens() {
+            Some(Silenced::KeyUp)
+        } else {
+            None
+        }
+    }
+
     /// Is a priority cut in progress?
     pub(crate) fn blocked(&self) -> bool {
-        !self.mute.transmits()
-            || self.admin == AdminMute::Muted
-            || self.testing == Testing::On
-            || self.announced == AnnouncedCut::Pending
+        self.cut() || self.testing == Testing::On || self.announced == AnnouncedCut::Pending
+    }
+
+    /// Microphone or headset muted, or cut by an admin.
+    fn cut(&self) -> bool {
+        !self.mute.transmits() || self.admin == AdminMute::Muted
     }
 
     /// Decision for the next block.
@@ -160,13 +200,18 @@ impl MicGate {
         !self.blocked()
             && match self.activation {
                 Activation::Voice => true,
-                Activation::PushToTalk => self.key == KeyPosition::Down || self.hold > 0,
+                Activation::PushToTalk => self.key_opens(),
             }
+    }
+
+    /// Push-to-talk key pressed, or within its hold.
+    fn key_opens(&self) -> bool {
+        self.key == KeyPosition::Down || self.hold > 0
     }
 
     /// Applies a change of state and notes the opening it causes.
     fn change(&mut self, apply: impl FnOnce(&mut Self)) {
-        let was_open = self.is_open();
+        let (was_open, was_cut) = (self.is_open(), self.cut());
         apply(self);
         if self.blocked() {
             // Lifting the cut, key released, does not reopen the microphone.
@@ -174,6 +219,9 @@ impl MicGate {
         }
         if !was_open {
             self.restart();
+        }
+        if (self.is_open() && !was_open) || (was_cut && !self.cut()) {
+            self.new_cut = Some(NewCut);
         }
     }
 }

@@ -39,6 +39,7 @@ mod resample;
 mod settings;
 #[cfg(test)]
 pub(crate) mod test_signals;
+mod unheard;
 mod vad;
 mod worker;
 
@@ -76,6 +77,8 @@ pub use settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,
 };
+#[cfg(feature = "share")]
+pub(crate) use unheard::{Company, UnheardSettings};
 
 use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME};
 

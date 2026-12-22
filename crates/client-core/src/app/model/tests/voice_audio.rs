@@ -8,7 +8,7 @@ use super::{BOB, Harness, ME, SALON, channel, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab, Slider};
 use crate::app::view::{ModalView, SettingsView};
-use crate::audio::{CueKind, MicTestAction, MicTestPhase, MuteState, UserVolume};
+use crate::audio::{Company, CueKind, MicTestAction, MicTestPhase, MuteState, Toggle, UserVolume};
 
 /// F21: the muted headset also mutes the microphone, and reopening it gives back the state
 /// of the previous microphone.
@@ -68,6 +68,24 @@ fn audio_follows_the_voice_channel_and_its_bitrate() {
     assert_eq!(harness.model.audio_plan(&harness.states), None);
     harness.intent(Intent::OpenSettings);
     assert!(harness.model.audio_plan(&harness.states).is_some());
+}
+
+/// F442: a lost voice is only watched for in a voice channel, not while the
+/// settings measure the microphone's level.
+#[test]
+fn the_closed_microphone_is_watched_in_voice_only() {
+    let mut harness = two_servers();
+    harness.intent(Intent::OpenSettings);
+    let plan = harness.model.audio_plan(&harness.states).expect("plan");
+    assert_eq!(plan.unheard.company, Company::Alone);
+    assert_eq!(plan.channel, None);
+    harness.intent(Intent::Cancel);
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    let plan = harness.model.audio_plan(&harness.states).expect("plan");
+    assert_eq!(plan.unheard.company, Company::Accompanied);
+    assert_eq!(plan.unheard.alert, Toggle::On);
+    assert_eq!(plan.unheard.push_to_talk, Toggle::On);
+    assert_eq!(plan.channel, Some((A, channel(SALON))));
 }
 
 /// F24: volume set on a participant's card, specific to their server.

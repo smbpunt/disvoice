@@ -22,6 +22,7 @@ use super::reopen::{CapturedBlock, Reopening};
 use super::settings::{
     Activation, AudioSettings, MicGain, MuteState, NoiseReduction, Toggle, VoiceThreshold,
 };
+use super::unheard::{Unheard, UnheardDetector, UnheardSettings};
 use super::vad::VoiceDetector;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, OutgoingFrame};
 use crate::input::KeyPosition;
@@ -35,6 +36,8 @@ pub(crate) struct BlockOutput {
     pub(crate) speaking: Option<SpeakingState>,
     /// Frame to send, at the end of a 20 ms frame.
     pub(crate) frame: Option<OutgoingFrame>,
+    /// One speaks and nobody hears (F443): never leaves the machine.
+    pub(crate) unheard: Option<Unheard>,
 }
 
 /// Transmit chain.
@@ -44,6 +47,8 @@ pub(crate) struct CapturePipeline {
     denoise: NoiseStage,
     gate: MicGate,
     detector: VoiceDetector,
+    /// Listens to the closed microphone, apart from `detector`.
+    unheard: UnheardDetector,
     encoder: VoiceEncoder,
     mic_test: MicTest,
     reopening: Reopening,
@@ -75,6 +80,7 @@ impl CapturePipeline {
             denoise: NoiseStage::new(settings.noise_reduction),
             gate: MicGate::new(settings.activation, settings.mute, admin),
             detector: VoiceDetector::new(settings.threshold),
+            unheard: UnheardDetector::new(settings.threshold),
             encoder: VoiceEncoder::new(bitrate)?,
             mic_test: MicTest::default(),
             reopening: Reopening::default(),
@@ -94,6 +100,17 @@ impl CapturePipeline {
 
     pub(crate) fn set_threshold(&mut self, threshold: VoiceThreshold) {
         self.detector.set_threshold(threshold);
+        self.unheard.set_threshold(threshold);
+    }
+
+    /// When to watch for a voice that nobody hears (F442, F446).
+    pub(crate) fn set_unheard(&mut self, settings: UnheardSettings) {
+        self.unheard.set(settings);
+    }
+
+    /// Another voice channel: microphone closed or not, a new cut (F444).
+    pub(crate) fn change_channel(&mut self) {
+        self.unheard.new_cut();
     }
 
     pub(crate) fn set_noise_reduction(&mut self, level: NoiseReduction) {
@@ -242,6 +259,7 @@ impl CapturePipeline {
         self.mic_test.record(&block);
         let level = Level::of(&block);
         let transmit = self.gate.next_block();
+        let unheard = self.listen_closed(level, transmit);
         let speaking = match transmit {
             Transmit::Closed => self.detector.silence(),
             Transmit::ByVoice => self.detector.update(level),
@@ -256,7 +274,21 @@ impl CapturePipeline {
             level,
             speaking,
             frame: self.complete_frame(transmit),
+            unheard,
         }
+    }
+
+    /// Listens to a voice that nobody hears. Its result goes nowhere but to
+    /// the interface: neither to the speech state nor to the frame.
+    fn listen_closed(&mut self, level: Level, transmit: Transmit) -> Option<Unheard> {
+        if self.gate.take_new_cut().is_some() {
+            self.unheard.new_cut();
+        }
+        let silenced = match transmit {
+            Transmit::Closed => self.gate.silenced(),
+            Transmit::ByVoice | Transmit::Open => None,
+        };
+        self.unheard.block(level, silenced)
     }
 
     /// Finishes the 20 ms frame if it is full; encodes it if one is speaking.
