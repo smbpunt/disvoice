@@ -33,3 +33,9 @@ La préparation du 22/12/2026 (exigences F429 à F447, protocole 11 décrit dans
   - **Exigences** : F429, F440, F441 ; tests dans `tests/voice_priority.rs` (vrai serveur, huit fins comprises), `voice/tests/priority.rs`, `voice/priority.rs`, `hub/scope.rs`, `rights/tests.rs`.
   - **Sans test** : la rétrogradation qui tombe entre l'autorisation et le début ; la liaison perdue pendant que d'autres envoient du son (correction issue de la revue).
   - **Revue** : `code-review medium` lancée par le dev ; une remarque, corrigée (réveil repoussé à chaque paquet reçu). Diff relu par l'orchestrateur contre F429, F440, F441 et les refus.
+- [x] **T158** — Client : alerte micro coupé (dev senior, normale).
+  - **Fait le 22/12/2026** : `CueKind::Unheard` (« On ne vous entend pas », catégorie « Micro et casque », distinct des 21 autres) ; `app/model/unheard.rs` (état revérifié à l'arrivée de l'alerte, 5 secondes sur l'horloge du modèle, son par `cue_allowed`, cause retenue) ; « pas seul » donné au fil audio ; `AudioPrefs.unheard` et les deux cases de l'onglet « Audio et micro » ; clignotement (0,5 s) et texte du bouton micro par `mute_buttons`. Rien de nouveau dans le fil audio.
+  - **Exigences** : F442, F444 à F446 ; tests dans `app/model/tests/unheard.rs`, `audio/cue/tests.rs`, `app/runtime/tests/closed_mic.rs`.
+  - **Limites** : si le dernier autre participant part juste avant le traitement de l'alerte, elle est perdue pour cette coupure (remarque de revue écartée : la réarmer demande de toucher au fil audio) ; le panneau du bas n'a de bouton micro que hors vocal (F180) : l'alerte n'y apparaît donc jamais, et elle est invisible sur la page des réglages, où seul le son est joué.
+  - **Non vérifié** : rien n'a été vu à l'écran ni entendu (essais T158.1 à T158.5).
+  - **Revue** : `code-review medium` lancée par le dev ; trois remarques, deux corrigées, une écartée. Liste des fichiers et rapport lus par l'orchestrateur.

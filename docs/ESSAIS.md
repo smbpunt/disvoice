@@ -329,6 +329,7 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Texte entier de chaque ess
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | T156.1 à T156.3 | Micro fermé étanche : micro Bluetooth rouvert aussitôt après un mot, rien d'avant ne passe ; première syllabe à l'ouverture aux trois niveaux de réduction de bruit ; « Avancée » en push-to-talk sans trou dans les voix reçues. | |
+| T158.1 à T158.5 | Alerte micro coupé : le son, le clignotement et le texte dans la barre d'appel (thèmes, petite fenêtre, partage), coupé par un admin, les deux cases de « Audio et micro », l'appui de push-to-talk qui efface le visuel. | |
 
 ## 12. Mesures chiffrées
 

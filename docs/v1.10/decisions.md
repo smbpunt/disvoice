@@ -135,6 +135,11 @@ Ce qui ne quitte pas la machine :
 - **X8 — `Notice::Present(canal, utilisateur, message)` (T154)** : une annonce par présent, relevés au moment de l'événement, au lieu de `Notice::Present(canal)` ; le registre refuse en plus celui à qui le canal vient d'être caché.
 - **X9 — Réponses de `set_priority_speaker` (T154)** : rendre la parole (`normal`) micro coupé répond `ok` ; hors vocal `invalid_state` ; membre `forbidden`. Un admin en vocal sans liaison audio établie peut commencer (F441 ne le refuse pas). Rejoindre le même canal met fin à la parole prioritaire.
 - **X10 — Liaison perdue sans fermeture propre (T154)** : c'est l'expiration ICE qui la révèle, 15 à 20 s d'après le code (non mesuré) ; la parole prioritaire dure jusque-là.
+- **X11 — Texte de l'alerte au-dessus du bouton (T158)** : « à côté » (M6) est rendu juste au-dessus du bouton micro, flottant, sans déplacer les boutons. À juger à l'écran.
+- **X12 — Où l'alerte se voit (T158)** : dans la barre d'appel seulement. Le panneau du bas n'a ses boutons que hors vocal (F180), et la page des réglages n'a pas de barre d'appel : le son y est joué, pas le visuel. F445 disait « dans la barre d'appel comme dans le panneau du bas ».
+- **X13 — Fins du visuel en plus de F445 (T158)** : aussi quand je me retrouve seul, que je lance le test du micro, que je change de canal ou que je décoche la case.
+- **X14 — Place des cases (T158)** : dans les réglages avancés de l'onglet « Audio et micro », repliés par défaut (F146) ; « Aussi en push-to-talk » est grisée quand l'alerte est décochée.
+- **X15 — Son (T158)** : trois notes mi, aigu, grave, aigu.
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation

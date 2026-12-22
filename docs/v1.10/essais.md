@@ -18,6 +18,14 @@ Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par 
 - **T156.2** — Première syllabe à l'ouverture (bouton micro, push-to-talk), aux trois niveaux de réduction de bruit : pas d'attaque mangée (fondu de 10 ms, X4).
 - **T156.3** — Réduction de bruit « Avancée » sur une machine modeste, en push-to-talk : pas de trou dans les voix reçues à chaque appui (X6).
 
+### T158 — alerte micro coupé
+
+- **T158.1** — Le son « On ne vous entend pas » : distinct des autres, pas agaçant ; bouton « Écouter » et interrupteur dans « Micro et casque ».
+- **T158.2** — Clignotement et texte dans la barre d'appel, thèmes clair et sombre, fenêtre à sa taille minimale et pendant un partage ; le texte ne gêne pas la zone de saisie qu'il recouvre (X11).
+- **T158.3** — Coupé par un admin : le clignotement reste visible sur le bouton grisé.
+- **T158.4** — Les deux cases dans les réglages avancés de l'onglet « Audio et micro » : retrait, grisé, gardées au relancement.
+- **T158.5** — En push-to-talk, l'appui efface le visuel sans retard perceptible.
+
 ## Choix à valider (V1.10)
 
 34 choix de cadrage, détaillés dans [decisions.md](decisions.md#v110--choix-du-cadrage). À regarder en premier : M1 (ce qui compte comme 1,5 s de voix), P1, P9, P2, E1.
