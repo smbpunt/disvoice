@@ -32,7 +32,12 @@ use crate::voice::OutgoingFrame;
 const KEY: InputBinding = InputBinding::Mouse(MouseButton::Back);
 
 /// Alice cuts or restores Bob from his card; Bob sees it.
-async fn server_mute(alice: &mut Client, bob: &mut Client, bob_id: UserId, mute: ServerMute) {
+pub(super) async fn server_mute(
+    alice: &mut Client,
+    bob: &mut Client,
+    bob_id: UserId,
+    mute: ServerMute,
+) {
     alice.send(open_card(alice, bob_id));
     alice.wait("Bob's card", card_voice).await;
     alice.send(Intent::Moderate(Moderation::ServerMute(bob_id, mute)));

@@ -2,8 +2,12 @@
 //! conversion and splitting between the devices' ring buffers
 //! and the chains' 48 kHz blocks.
 
+use std::time::Duration;
+
 use crate::audio::codec::STEREO_FRAME_SAMPLES;
-use crate::audio::device::{CaptureLink, PlaybackLink};
+use crate::audio::device::PlaybackLink;
+use crate::audio::input_ring::CaptureLink;
+use crate::audio::reopen::CapturedBlock;
 use crate::audio::resample::Resampler;
 use crate::audio::{BLOCK_SAMPLES, SAMPLE_RATE};
 
@@ -14,12 +18,17 @@ use crate::audio::{BLOCK_SAMPLES, SAMPLE_RATE};
 const OUTPUT_MARGIN_MS: u32 = 10;
 
 /// Open microphone: samples at the device's rate, converted to
-/// 48 kHz then split into 10 ms blocks.
+/// 48 kHz then split into 10 ms blocks, each saying how much of it was
+/// captured before the last opening of the microphone (F447).
 pub(super) struct InputPath {
     link: CaptureLink,
     resampler: Resampler,
     raw: Vec<f32>,
     pending: Vec<f32>,
+    /// First samples of `pending`, captured before the last opening.
+    stale: usize,
+    /// Last opening, until a sample captured after it is read.
+    opened_at: Option<Duration>,
 }
 
 impl InputPath {
@@ -29,24 +38,53 @@ impl InputPath {
             link,
             raw: Vec::new(),
             pending: Vec::new(),
+            stale: 0,
+            opened_at: None,
         }
+    }
+
+    /// The microphone opens at `now`: everything already read precedes it,
+    /// and what the callback writes next is judged on its capture instant.
+    pub(super) fn opened(&mut self, now: Duration) {
+        self.stale = self.pending.len();
+        self.opened_at = Some(now);
     }
 
     /// Reads everything the microphone callback has written.
     pub(super) fn read(&mut self) {
-        while let Ok(sample) = self.link.consumer.pop() {
-            self.raw.push(sample);
+        while let Some(stamp) = self.link.read_call(&mut self.raw) {
+            if let Some(opened_at) = self.opened_at {
+                let before = stamp.captured_before(opened_at, self.link.sample_rate);
+                self.convert_stale(before);
+            }
+            self.resampler.process(&self.raw, &mut self.pending);
+            self.raw.clear();
         }
-        self.resampler.process(&self.raw, &mut self.pending);
-        self.raw.clear();
     }
 
-    pub(super) fn next_block(&mut self) -> Option<[f32; BLOCK_SAMPLES]> {
+    /// Converts the `before` first samples read, captured before the opening.
+    /// At another rate, the first one captured after it goes with them: the
+    /// conversion mixes it with its predecessor.
+    fn convert_stale(&mut self, before: usize) {
+        let mixed = usize::from(self.link.sample_rate != SAMPLE_RATE);
+        let stale = (before + mixed).min(self.raw.len());
+        if before < self.raw.len() {
+            self.opened_at = None;
+        }
+        self.resampler
+            .process(&self.raw[..stale], &mut self.pending);
+        self.raw.drain(..stale);
+        self.stale = self.pending.len();
+    }
+
+    pub(super) fn next_block(&mut self) -> Option<CapturedBlock> {
         let chunk = self.pending.get(..BLOCK_SAMPLES)?;
-        let mut block = [0.0; BLOCK_SAMPLES];
-        block.copy_from_slice(chunk);
+        let mut samples = [0.0; BLOCK_SAMPLES];
+        samples.copy_from_slice(chunk);
         self.pending.drain(..BLOCK_SAMPLES);
-        Some(block)
+        let stale = self.stale.min(BLOCK_SAMPLES);
+        self.stale -= stale;
+        Some(CapturedBlock { samples, stale })
     }
 }
 

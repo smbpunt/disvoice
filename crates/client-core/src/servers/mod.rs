@@ -24,6 +24,7 @@ mod link;
 #[cfg(test)]
 mod live_tests;
 mod options;
+mod outgoing;
 mod passwords;
 mod policy;
 mod recovery;
@@ -43,6 +44,7 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::address::ServerAddress;
 use crate::connection::ConnectRequest;
+use crate::cut::CutRequests;
 use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
@@ -54,6 +56,8 @@ pub use events::{
     VoiceSender, VoiceStatus,
 };
 pub use link::Keepalive;
+#[cfg(test)]
+pub(crate) use link::SentProbe;
 use link::{LinkCommand, LinkEvent, LinkHandle, LinkShared};
 pub use options::ManagerOptions;
 pub use policy::{ConnectionStatus, RetryCause, StopReason, UnusableAddress};
@@ -137,6 +141,9 @@ impl ServerManager {
             active: active_rx,
             self_voice: self_voice_rx,
             status: status_rx,
+            cuts: CutRequests::default(),
+            #[cfg(test)]
+            probe: SentProbe::default(),
         };
         let manager = Self {
             shared,
@@ -386,7 +393,7 @@ impl ServerManager {
                 self.voice_changed(server, &status);
                 ServerEventKind::Voice(status)
             }
-            LinkEvent::PasswordSet(_) => return None,
+            LinkEvent::PasswordSet(_) | LinkEvent::Settled(_) => return None,
         };
         Some(kind)
     }

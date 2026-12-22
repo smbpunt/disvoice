@@ -8,6 +8,8 @@ mod alert_moderation;
 mod alerts;
 mod attach;
 mod call;
+mod closed_mic;
+mod closed_mic_busy;
 mod cue_deafened;
 mod cue_listen;
 mod desktop;
@@ -50,8 +52,8 @@ mod transfers;
 mod voice;
 
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::mpsc as std_mpsc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
@@ -100,6 +102,8 @@ struct Client {
     app: AppHandle,
     views: watch::Receiver<Arc<AppView>>,
     streams: std_mpsc::Receiver<FakeStream>,
+    /// Held by the test: the openings of a microphone wait for it.
+    inputs_held: Arc<Mutex<()>>,
     /// Data folder of the client.
     dir: TempDir,
 }
@@ -184,6 +188,7 @@ impl Client {
         prefs.audio.noise_reduction = NoiseReduction::Off;
         prefs.save(dir.path()).expect("test settings");
         let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
+        let inputs_held = fake.inputs_held();
         let devices = Arc::new(Devices {
             inputs: Box::new(fake.clone()),
             outputs: Box::new(fake),
@@ -219,6 +224,7 @@ impl Client {
             app,
             views,
             streams,
+            inputs_held,
             dir,
         }
     }

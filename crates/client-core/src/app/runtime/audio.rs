@@ -241,12 +241,17 @@ impl AudioDriver {
             return None;
         }
         let devices = Arc::clone(&self.devices);
-        match AudioEngine::start_on(plan.settings, plan.bitrate, devices, self.key.clone()).await {
+        let AudioPlan {
+            settings,
+            bitrate,
+            admin_mute,
+        } = plan;
+        let key = self.key.clone();
+        match AudioEngine::start_on(settings, admin_mute, bitrate, devices, key).await {
             Ok((engine, link)) => {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
                 }
-                apply_admin(&engine, plan.admin_mute);
                 bridge.attach(link);
                 self.refused = None;
                 self.running = Some(Running {
@@ -255,8 +260,8 @@ impl AudioDriver {
                     mic_test: engine.mic_test(),
                     noise: engine.noise_status(),
                     engine,
-                    bitrate: plan.bitrate,
-                    admin_mute: plan.admin_mute,
+                    bitrate,
+                    admin_mute,
                 });
                 None
             }
@@ -302,17 +307,6 @@ impl AudioDriver {
 fn play_cue(engine: &AudioEngine, kind: CueKind) {
     if let Err(error) = engine.play_cue(kind) {
         tracing::debug!("interface sound: {error}");
-    }
-}
-
-/// Cut by an admin from the start (F108); without it, nothing to
-/// do: the gate starts free. A lost sound or a lost order (processing
-/// thread stopped) is caught up on the next turn, which stops the chain.
-fn apply_admin(engine: &AudioEngine, admin: AdminMute) {
-    if admin == AdminMute::Muted
-        && let Err(error) = engine.set_admin_mute(admin)
-    {
-        tracing::debug!("muted by an admin: {error}");
     }
 }
 

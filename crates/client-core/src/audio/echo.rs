@@ -8,6 +8,13 @@ use webrtc_audio_processing::config::{Config, EchoCanceller as Aec3, HighPassFil
 use super::settings::Toggle;
 use super::{AudioError, BLOCK_SAMPLES, SAMPLE_RATE};
 
+/// Delay of the enabled stage, in samples at 48 kHz (9 ms): the band-split
+/// filters of the processing module and its overlapping transform. Measured
+/// by a test, as the module does not give it. That is the delay once a
+/// reference has been played, always the case in the client; before, the
+/// module skips the transform and delays by 238 samples only.
+pub(crate) const DELAY: usize = 430;
+
 /// Echo cancellation stage, on mono 10 ms blocks at 48 kHz.
 pub(crate) struct EchoCanceller {
     processor: Processor,
@@ -38,6 +45,14 @@ impl EchoCanceller {
         }
         self.processor.set_config(config);
         self.toggle = toggle;
+    }
+
+    /// Delay added to the microphone, in samples at 48 kHz.
+    pub(crate) fn delay(&self) -> usize {
+        match self.toggle {
+            Toggle::On => DELAY,
+            Toggle::Off => 0,
+        }
     }
 
     /// Played signal (echo reference), 10 ms block.
@@ -97,6 +112,28 @@ mod tests {
         let (before, after) = echo_rms(Toggle::On);
         let reduction_db = 20.0 * (before / after).log10();
         assert!(reduction_db > 15.0, "reduction of {reduction_db} dB");
+    }
+
+    /// F447: the delay given is the one measured, wherever the sound falls in
+    /// the block.
+    #[test]
+    fn the_delay_of_the_stage_is_the_measured_one() {
+        for toggle in [Toggle::On, Toggle::Off] {
+            for offset in [0, 100, 333, 479] {
+                let mut canceller = EchoCanceller::new(toggle).unwrap();
+                let at = 50 * BLOCK_SAMPLES + offset;
+                let mut signal = vec![0.0f32; 60 * BLOCK_SAMPLES];
+                signal[at] = 0.5;
+                for block in signal.as_chunks_mut::<BLOCK_SAMPLES>().0 {
+                    canceller.render(&[0.0; BLOCK_SAMPLES]);
+                    canceller.capture(block);
+                }
+                let peak = (0..signal.len())
+                    .max_by(|a, b| signal[*a].abs().total_cmp(&signal[*b].abs()))
+                    .unwrap();
+                assert_eq!(peak - at, canceller.delay(), "{toggle:?} +{offset}");
+            }
+        }
     }
 
     #[test]

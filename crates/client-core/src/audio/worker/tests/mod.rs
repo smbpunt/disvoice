@@ -2,20 +2,25 @@
 //! and manual clock.
 
 mod activation;
+mod closed;
 mod cues;
+mod heard;
 #[cfg(feature = "deepfilter")]
 mod noise;
+mod reopening;
+mod scene;
 #[cfg(feature = "share")]
 mod share;
 mod voice;
 
-use std::sync::{Arc, mpsc as std_mpsc};
+use std::sync::mpsc as std_mpsc;
 
 use super::*;
 use crate::audio::clock::ManualClock;
 use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
-use crate::audio::device::{CaptureSink, InputDevices, OutputDevices, PlaybackSource};
+use crate::audio::device::{InputDevices, OutputDevices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::input_ring::CaptureSink;
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
 use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState, SAMPLE_RATE};
 use crate::input::{
@@ -118,17 +123,26 @@ fn links() -> (WorkerLinks, Ends) {
 }
 
 fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
+    rig_muted(settings, AdminMute::Free, rate, channels)
+}
+
+/// Like [`rig`], the microphone being cut or not by an admin from the start.
+fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16) -> Rig {
     let (devices, streams) = FakeDevices::new(&["a", "b"], rate, channels);
     let (links, ends) = links();
     let clock = ManualClock::default();
-    let input = devices.open_input(&DeviceChoice::SystemDefault).unwrap();
+    let dated_by = Arc::new(clock.clone());
+    let input = devices
+        .open_input(&DeviceChoice::SystemDefault, dated_by)
+        .unwrap();
     let output = devices.open_output(&DeviceChoice::SystemDefault).unwrap();
     let streams_opened = (input, output);
     let worker = Worker::new(
         &settings,
+        admin,
         Bitrate::DEFAULT,
         streams_opened,
-        Box::new(clock.clone()),
+        Arc::new(clock.clone()),
         links,
     )
     .unwrap();
@@ -170,10 +184,10 @@ fn rig(settings: AudioSettings, rate: u32, channels: u16) -> Rig {
 /// Microphone and speaker open at startup.
 fn opened(streams: &std_mpsc::Receiver<FakeStream>) -> (CaptureSink, PlaybackSource) {
     let Ok(FakeStream::Input { sink, .. }) = streams.try_recv() else {
-        panic!("micro attendu");
+        panic!("microphone expected");
     };
     let Ok(FakeStream::Output { source, .. }) = streams.try_recv() else {
-        panic!("haut-parleur attendu");
+        panic!("speaker expected");
     };
     (sink, source)
 }
@@ -183,16 +197,17 @@ impl Rig {
         self.rate as usize / 100
     }
 
-    /// 10 ms: the microphone picks up `mic` (mono), one step, the speaker
-    /// consumes 10 ms.
+    /// 10 ms: one step for the changes made just before, the microphone
+    /// picks up `mic` (mono), one step, the speaker consumes 10 ms.
     fn tick(&mut self, mic: &[f32]) {
         let channels = usize::from(self.channels);
         let interleaved: Vec<f32> = mic
             .iter()
             .flat_map(|&sample| std::iter::repeat_n(sample, channels))
             .collect();
-        self.mic.write(&interleaved, identity);
+        assert_eq!(self.worker.step(), Flow::Continue);
         self.clock.advance(TICK);
+        self.mic.write(&interleaved, identity);
         assert_eq!(self.worker.step(), Flow::Continue);
         let mut out = vec![0.0; self.samples_per_tick() * channels];
         self.speaker.fill(&mut out, identity);
@@ -203,7 +218,7 @@ impl Rig {
         }
     }
 
-    /// Le micro capte un sinus pendant `ms` millisecondes.
+    /// The microphone captures a sine for `ms` millisecondes.
     fn speak(&mut self, frequency: f32, amplitude: f32, ms: usize) {
         let signal = sine_at(
             frequency,

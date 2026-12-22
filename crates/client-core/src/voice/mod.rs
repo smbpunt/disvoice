@@ -94,6 +94,8 @@ pub struct VoiceSession {
     commands: mpsc::Sender<Command>,
     frames: mpsc::Receiver<IncomingFrame>,
     connected: watch::Receiver<bool>,
+    /// Frames handed to the transport since the opening.
+    sent: watch::Sender<u64>,
     task: JoinHandle<()>,
 }
 
@@ -138,6 +140,7 @@ impl VoiceSession {
             commands,
             frames,
             connected,
+            sent: watch::Sender::new(0),
             task,
         };
         let offer = ClientMessage::SdpOffer {
@@ -211,7 +214,15 @@ impl VoiceSession {
             .map_err(|error| match error {
                 mpsc::error::TrySendError::Full(_) => VoiceError::Busy,
                 mpsc::error::TrySendError::Closed(_) => VoiceError::Closed,
-            })
+            })?;
+        self.sent.send_modify(|sent| *sent += 1);
+        Ok(())
+    }
+
+    /// Follows the number of frames sent since the session opened: it does
+    /// not move while the microphone is closed (F447).
+    pub fn frames_sent(&self) -> watch::Receiver<u64> {
+        self.sent.subscribe()
     }
 
     /// Next frame received from another participant; `None` when the

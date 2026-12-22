@@ -9,8 +9,13 @@
 //! cancellation, and not in the speaker callback: the latter only reads
 //! the ring buffer.
 //!
-//! The push-to-talk key (F102) is read at each block in an atomic
-//! ([`KeyState`]), written by the system listener, lock-free.
+//! The push-to-talk key (F102) and the announced cuts of the microphone
+//! (F447) are read at each step in atomics ([`KeyState`]), written outside
+//! the application engine, lock-free: a cut never waits for it.
+//!
+//! The opening of the microphone is dated here, once every change of state
+//! is known and before the blocks are processed: what was captured before
+//! that instant is thrown away by the transmit chain.
 //!
 //! The watched share's sound (F123) is added after the voice, in stereo. It
 //! never goes through echo cancellation or noise reduction:
@@ -19,6 +24,7 @@
 //! does not send this sound back into voice.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{Bitrate, SpeakingState, UserId};
@@ -27,8 +33,9 @@ use tokio::sync::{mpsc, watch};
 use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
 use super::cue::{CueKind, CuePlayer};
-use super::device::{CaptureLink, PlaybackLink};
-use super::gate::AdminMute;
+use super::device::PlaybackLink;
+use super::gate::{AdminMute, AnnouncedCut};
+use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::playback::PlaybackPipeline;
@@ -111,7 +118,8 @@ pub(crate) struct Worker {
     playback: PlaybackPipeline,
     input: InputPath,
     output: OutputPath,
-    clock: Box<dyn Clock>,
+    /// The one that dates what the microphone captures.
+    clock: Arc<dyn Clock>,
     links: WorkerLinks,
     /// Stop requested after the current sound, at the latest at this instant.
     finish_by: Option<Duration>,
@@ -119,12 +127,14 @@ pub(crate) struct Worker {
 
 impl Worker {
     /// Prepares the chains on already-open devices; the waveforms
-    /// of the interface sounds are computed here, once.
+    /// of the interface sounds are computed here, once. The microphone is
+    /// closed from the start if `settings` or `admin` say so (F447).
     pub(crate) fn new(
         settings: &AudioSettings,
+        admin: AdminMute,
         bitrate: Bitrate,
         (input, output): (CaptureLink, PlaybackLink),
-        clock: Box<dyn Clock>,
+        clock: Arc<dyn Clock>,
         links: WorkerLinks,
     ) -> Result<Self, AudioError> {
         let cues = CuePlayer::new(settings.cue_volume);
@@ -132,7 +142,7 @@ impl Worker {
             PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues);
         playback.set_share_volume(settings.share_volume);
         Ok(Self {
-            capture: CapturePipeline::new(settings, bitrate)?,
+            capture: CapturePipeline::new(settings, admin, bitrate)?,
             playback,
             input: InputPath::new(input),
             output: OutputPath::new(output),
@@ -152,9 +162,18 @@ impl Worker {
     /// One step: commands, received frames, playback, then capture (the
     /// echo reference precedes the microphone that hears it).
     pub(crate) fn step(&mut self) -> Flow {
+        // Read before the commands: no cut announced any more means that the
+        // order it led to is already in the queue.
+        let announced = if self.links.key.cuts().pending() {
+            AnnouncedCut::Pending
+        } else {
+            AnnouncedCut::None
+        };
         if self.handle_commands() == Flow::Stop {
             return Flow::Stop;
         }
+        let speaking = self.capture.set_announced_cut(announced);
+        self.announce(speaking);
         let now = self.clock.now();
         if let Some(deadline) = self.finish_by {
             return self.finish_step(now, deadline);
@@ -222,7 +241,10 @@ impl Worker {
                     tracing::warn!("encoder bitrate: {error}");
                 }
             }
-            Command::Input(link) => self.input = InputPath::new(link),
+            Command::Input(link) => {
+                self.input = InputPath::new(link);
+                self.capture.restart();
+            }
             Command::Output(link) => self.output = OutputPath::new(link),
             Command::Cue(kind) => self.playback.play_cue(kind),
             Command::CueVolume(volume) => self.playback.set_cue_volume(volume),
@@ -277,9 +299,15 @@ impl Worker {
     }
 
     fn capture(&mut self) {
+        self.capture.set_key(self.links.key.position());
+        if self.capture.take_opening().is_some() {
+            // Before reading: what the callback writes from now on carries
+            // its own capture instant.
+            self.input.opened(self.clock.now());
+        }
         self.input.read();
         while let Some(block) = self.input.next_block() {
-            let output = self.capture.process(block, self.links.key.position());
+            let output = self.capture.process(block);
             self.publish(output);
         }
     }

@@ -6,7 +6,9 @@
 //! The processing thread asks for the reducer, checks at each block whether it
 //! is ready (without waiting), then passes it each block and waits for its
 //! response, at most [`REPLY_TIMEOUT`]: one round trip per 10 ms block,
-//! through two one-slot queues (no allocation per block). Returning the
+//! through two short queues (no allocation per block). Forgetting what it
+//! heard is asked without waiting: the reducer does it on its thread before
+//! the next block. Returning the
 //! reducer closes its queue: its thread stops and releases the model on its
 //! side.
 //!
@@ -17,7 +19,7 @@
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use super::Denoiser;
+use super::{Denoiser, push_out};
 use crate::audio::{AudioError, BLOCK_SAMPLES};
 
 /// Construction of a reducer, called on its thread.
@@ -32,14 +34,36 @@ pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(30);
 
 type Block = [f32; BLOCK_SAMPLES];
 
+/// What the reducer thread is asked.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a boxed block would be an allocation every 10 ms"
+)]
+enum Job {
+    /// Denoise a block and hand it back.
+    Denoise(Block),
+    /// Forget everything heard so far (F447); no reply.
+    Forget,
+}
+
+/// Jobs waiting at most: a [`Job::Forget`], then the block that follows it.
+const PENDING_JOBS: usize = 2;
+
+/// Outcome of the construction: the delay of the reducer, in samples.
+type Built = mpsc::Receiver<Result<usize, AudioError>>;
+
 /// Reducer absent, under construction, ready or given up.
 pub(super) enum Slot {
     Empty,
     Loading {
         remote: Remote,
-        built: mpsc::Receiver<Result<(), AudioError>>,
+        built: Built,
     },
-    Ready(Remote),
+    Ready {
+        remote: Remote,
+        /// Delay the reducer adds to the signal, in samples at 48 kHz.
+        delay: usize,
+    },
     /// Construction failed or reducer given up: no new attempt
     /// before the next [`Slot::request`].
     Unavailable,
@@ -47,8 +71,10 @@ pub(super) enum Slot {
 
 /// Processing-thread side of a hosted reducer.
 pub(crate) struct Remote {
-    blocks: mpsc::SyncSender<Block>,
+    jobs: mpsc::SyncSender<Job>,
     results: mpsc::Receiver<Block>,
+    /// A [`Job::Forget`] was sent since the last block.
+    forgetting: bool,
     /// Maximum wait for a response: [`REPLY_TIMEOUT`] (longer in
     /// tests where the reducer must always answer, so that a loaded
     /// CI machine does not make it give up).
@@ -68,19 +94,17 @@ pub(crate) enum Lost {
 
 /// Starts a reducer thread; returns its side (responses awaited at
 /// most `timeout`) and the queue that will say whether construction succeeded.
-pub(crate) fn spawn(
-    build: Build,
-    timeout: Duration,
-) -> std::io::Result<(Remote, mpsc::Receiver<Result<(), AudioError>>)> {
-    let (blocks, incoming) = mpsc::sync_channel::<Block>(1);
+pub(crate) fn spawn(build: Build, timeout: Duration) -> std::io::Result<(Remote, Built)> {
+    let (jobs, incoming) = mpsc::sync_channel::<Job>(PENDING_JOBS);
     let (outgoing, results) = mpsc::sync_channel::<Block>(1);
     let (done, built) = mpsc::sync_channel(1);
     std::thread::Builder::new()
         .name("disvoice-denoise".into())
         .spawn(move || host(build.as_ref(), &done, &incoming, &outgoing))?;
     let remote = Remote {
-        blocks,
+        jobs,
         results,
+        forgetting: false,
         timeout,
     };
     Ok((remote, built))
@@ -89,7 +113,7 @@ pub(crate) fn spawn(
 impl Slot {
     /// Starts the construction if the reducer is neither ready nor in progress.
     pub(super) fn request(&mut self, build: &Build, timeout: Duration) {
-        if matches!(self, Self::Loading { .. } | Self::Ready(_)) {
+        if matches!(self, Self::Loading { .. } | Self::Ready { .. }) {
             return;
         }
         match spawn(Arc::clone(build), timeout) {
@@ -108,9 +132,9 @@ impl Slot {
             return;
         };
         match built.try_recv() {
-            Ok(Ok(())) => {
+            Ok(Ok(delay)) => {
                 if let Self::Loading { remote, .. } = std::mem::replace(self, Self::Empty) {
-                    *self = Self::Ready(remote);
+                    *self = Self::Ready { remote, delay };
                 }
             }
             Ok(Err(error)) => {
@@ -126,7 +150,15 @@ impl Slot {
     }
 
     pub(super) fn is_ready(&self) -> bool {
-        matches!(self, Self::Ready(_))
+        matches!(self, Self::Ready { .. })
+    }
+
+    /// Delay of the ready reducer, in samples at 48 kHz.
+    pub(super) fn delay(&self) -> usize {
+        match self {
+            Self::Ready { delay, .. } => *delay,
+            Self::Empty | Self::Loading { .. } | Self::Unavailable => 0,
+        }
     }
 
     pub(super) fn is_unavailable(&self) -> bool {
@@ -138,7 +170,7 @@ impl Slot {
     /// or lost just now, in which case it is given up, without waiting for a
     /// late response that would be taken for the next block's.
     pub(super) fn denoise(&mut self, block: &mut Block) -> bool {
-        let Self::Ready(remote) = self else {
+        let Self::Ready { remote, .. } = self else {
             return false;
         };
         match remote.denoise(block) {
@@ -148,6 +180,17 @@ impl Slot {
                 *self = Self::Unavailable;
                 false
             }
+        }
+    }
+
+    /// Has the ready reducer forget what it heard, without waiting for it.
+    pub(super) fn forget(&mut self) {
+        let Self::Ready { remote, .. } = self else {
+            return;
+        };
+        if let Err(lost) = remote.forget() {
+            tracing::warn!("\"Advanced\" noise reduction given up: {lost}");
+            *self = Self::Unavailable;
         }
     }
 
@@ -163,15 +206,15 @@ impl Remote {
     /// error, the block is not modified and this side does not need to be
     /// used again.
     pub(crate) fn denoise(&mut self, block: &mut Block) -> Result<(), Lost> {
-        if let Err(error) = self.blocks.try_send(*block) {
-            return Err(match error {
-                // The queue is full only if a response was abandoned:
-                // this side should not have been used again.
-                mpsc::TrySendError::Full(_) => Lost::TooSlow,
-                mpsc::TrySendError::Disconnected(_) => Lost::Stopped,
-            });
-        }
-        match self.results.recv_timeout(self.timeout) {
+        self.send(Job::Denoise(*block))?;
+        // The reducer may still be busy forgetting: a little more patience
+        // for this block alone, rather than losing it for the whole call.
+        let patience = if std::mem::take(&mut self.forgetting) {
+            2 * self.timeout
+        } else {
+            self.timeout
+        };
+        match self.results.recv_timeout(patience) {
             Ok(denoised) => {
                 *block = denoised;
                 Ok(())
@@ -180,14 +223,33 @@ impl Remote {
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(Lost::Stopped),
         }
     }
+
+    /// Has the reducer forget what it heard before the next block; asked
+    /// twice in between, it does it once.
+    fn forget(&mut self) -> Result<(), Lost> {
+        if !self.forgetting {
+            self.send(Job::Forget)?;
+            self.forgetting = true;
+        }
+        Ok(())
+    }
+
+    fn send(&self, job: Job) -> Result<(), Lost> {
+        self.jobs.try_send(job).map_err(|error| match error {
+            // The queue is full only if a response was abandoned:
+            // this side should not have been used again.
+            mpsc::TrySendError::Full(_) => Lost::TooSlow,
+            mpsc::TrySendError::Disconnected(_) => Lost::Stopped,
+        })
+    }
 }
 
 /// Reducer thread: construction, then one block returned for each block
 /// received, until the queue closes.
 fn host(
     build: &(dyn Fn() -> Result<Box<dyn Denoiser>, AudioError> + Send + Sync),
-    done: &mpsc::SyncSender<Result<(), AudioError>>,
-    incoming: &mpsc::Receiver<Block>,
+    done: &mpsc::SyncSender<Result<usize, AudioError>>,
+    incoming: &mpsc::Receiver<Job>,
     outgoing: &mpsc::SyncSender<Block>,
 ) {
     let mut denoiser = match build() {
@@ -197,13 +259,18 @@ fn host(
             return;
         }
     };
-    if done.send(Ok(())).is_err() {
+    if done.send(Ok(denoiser.delay())).is_err() {
         return;
     }
-    while let Ok(mut block) = incoming.recv() {
-        denoiser.denoise(&mut block);
-        if outgoing.send(block).is_err() {
-            return;
+    while let Ok(job) = incoming.recv() {
+        match job {
+            Job::Denoise(mut block) => {
+                denoiser.denoise(&mut block);
+                if outgoing.send(block).is_err() {
+                    return;
+                }
+            }
+            Job::Forget => push_out(denoiser.as_mut()),
         }
     }
 }

@@ -324,14 +324,14 @@ impl Engine {
         // The fingerprints in memory, a pinning not yet written included:
         // the file read now could miss it (F132).
         let known = self.manager.known_servers();
-        let (manager, voice) =
-            ServerManager::new(Arc::clone(&identity), known, self.options.clone());
+        let (mut manager, voice) =
+            ServerManager::new(identity.clone(), known, self.options.clone());
+        manager.take_over(&self.manager);
         self.audio.stop(&mut self.bridge).await;
         self.model.audio_stopped();
         self.bridge = VoiceBridge::new(voice);
         let previous = std::mem::replace(&mut self.manager, manager);
-        // The passwords are read back once the last writes of the old
-        // manager are done, before any connection of the new one.
+        // Passwords read back once the old manager has made its last writes.
         previous.shutdown().await;
         let dir = self.data_dir.clone();
         let passwords =

@@ -16,7 +16,7 @@ fn plain_settings() -> AudioSettings {
 }
 
 fn pipeline(settings: &AudioSettings) -> CapturePipeline {
-    CapturePipeline::new(settings, Bitrate::DEFAULT).unwrap()
+    CapturePipeline::new(settings, AdminMute::Free, Bitrate::DEFAULT).unwrap()
 }
 
 /// Passes `blocks` 10 ms blocks of a signal (sine of given amplitude,
@@ -37,8 +37,19 @@ fn feed_with(
         .as_chunks::<BLOCK_SAMPLES>()
         .0
         .iter()
-        .map(|block| pipeline.process(*block, key))
+        .map(|block| process(pipeline, *block, key))
         .collect()
+}
+
+/// One block captured entirely after any opening, the key being in `key`.
+fn process(
+    pipeline: &mut CapturePipeline,
+    samples: [f32; BLOCK_SAMPLES],
+    key: KeyPosition,
+) -> BlockOutput {
+    pipeline.set_key(key);
+    pipeline.take_opening();
+    pipeline.process(CapturedBlock { samples, stale: 0 })
 }
 
 fn frames(outputs: &[BlockOutput]) -> Vec<u64> {
@@ -212,7 +223,7 @@ fn the_mic_test_records_the_processed_voice_and_sends_nothing() {
         let noise = white_noise(0.05, 100 * BLOCK_SAMPLES, 3);
         let mut sent = 0;
         for block in noise.as_chunks::<BLOCK_SAMPLES>().0 {
-            let output = capture.process(*block, KeyPosition::Down);
+            let output = process(&mut capture, *block, KeyPosition::Down);
             sent += usize::from(output.frame.is_some() || output.speaking.is_some());
         }
         assert_eq!(sent, 0);

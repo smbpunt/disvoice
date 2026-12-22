@@ -26,7 +26,7 @@ const N: usize = BLOCK_SAMPLES;
 fn stage_with(level: NoiseReduction, fake: &FakeBuild, timeout: Duration) -> NoiseStage {
     NoiseStage::with(
         level,
-        Box::new(Scale(0.5)),
+        || Box::new(Scale(0.5)),
         Arc::clone(&fake.build),
         timeout,
     )
@@ -180,6 +180,10 @@ impl Denoiser for Panicking {
     fn denoise(&mut self, _: &mut [f32; BLOCK_SAMPLES]) {
         panic!("hosted reducer test panic");
     }
+
+    fn delay(&self) -> usize {
+        0
+    }
 }
 
 /// Reducer thread stopped (panic): no blocking, "Standard" is
@@ -202,7 +206,7 @@ fn real_deepfilter_chosen_mid_call() {
     let build: Build = Arc::new(deepfilter::build);
     let mut stage = NoiseStage::with(
         NoiseReduction::Standard,
-        Box::new(Rnnoise::new()),
+        || Box::new(Rnnoise::new()),
         build,
         PATIENT,
     );

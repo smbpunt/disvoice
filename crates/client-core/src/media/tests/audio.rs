@@ -9,7 +9,7 @@ use super::super::fake::{OpenH264Decoder, StereoBeep};
 use super::{Peer, WAIT, server, small};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
-use crate::audio::{Devices, PlaybackSource};
+use crate::audio::{AdminMute, Devices, PlaybackSource};
 use crate::input::KeyState;
 use crate::{AudioEngine, AudioSettings, MuteState, NoiseReduction, UserVolume};
 use disvoice_protocol::Bitrate;
@@ -25,10 +25,15 @@ async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
         noise_reduction: NoiseReduction::Off,
         ..AudioSettings::default()
     };
-    let (engine, link) =
-        AudioEngine::start_on(settings, Bitrate::DEFAULT, devices, KeyState::new())
-            .await
-            .unwrap();
+    let (engine, link) = AudioEngine::start_on(
+        settings,
+        AdminMute::Free,
+        Bitrate::DEFAULT,
+        devices,
+        KeyState::new(),
+    )
+    .await
+    .unwrap();
     let _input = streams.recv_timeout(WAIT).unwrap();
     let Ok(FakeStream::Output { source, .. }) = streams.recv_timeout(WAIT) else {
         panic!("haut-parleur attendu");

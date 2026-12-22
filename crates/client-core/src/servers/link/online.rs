@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ChannelId, ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, UserId,
+    ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, ServerMute, UserId,
 };
 use tokio::sync::broadcast;
 use tokio::time::{Instant, MissedTickBehavior};
@@ -16,13 +16,12 @@ mod pending;
 mod rejoin;
 mod self_voice;
 mod watched;
-use super::voice::{LegEvent, LiveSession, Seat, VoiceLeg, is_unreachable, lost_status};
+use super::voice::{LegEvent, Seat, VoiceLeg};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
 use crate::servers::events::{ServerFrame, VoiceStatus};
 use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
-use crate::voice::VoiceSession;
 use pending::Pending;
 use watched::Watched;
 
@@ -62,6 +61,10 @@ pub(super) async fn run(link: &mut Link, connection: Connection) -> Option<Inter
         voice_attempt: 0,
         session: SessionHold::new(),
     };
+    #[cfg(test)]
+    online
+        .connection
+        .record_sent(online.link.shared.probe.clone());
     let outcome = match online.synchronize(welcome).await {
         Ok(()) => online.serve().await,
         Err(_) => Some(Interruption::Lost),
@@ -180,14 +183,33 @@ impl Online<'_> {
             }
             Route::Signal => self.signal(&message).await.map_err(lost),
             Route::Answer(..) | Route::UploadReady(..) | Route::Reply(_) | Route::Event => {
+                // Before anything else: the reader of the events may be busy.
+                let cut = self
+                    .cuts_my_microphone(&message)
+                    .then(|| self.link.shared.cuts.announce());
                 self.track_seat(&message).await.map_err(lost)?;
                 if let ServerMessage::ServerAccessChanged { access } = &message {
                     self.link.follow_access(*access);
                 }
                 self.link.emit(LinkEvent::Message(Box::new(message)));
+                if let Some(ticket) = cut {
+                    self.link.emit(LinkEvent::Settled(ticket));
+                }
                 Ok(())
             }
         }
+    }
+
+    /// Does this message close my microphone on the active voice's server
+    /// (F108)?
+    fn cuts_my_microphone(&self, message: &ServerMessage) -> bool {
+        let muted = matches!(
+            message,
+            ServerMessage::ServerMuteChanged { user_id, state: ServerMute::Muted }
+            | ServerMessage::VoiceJoined { user_id, server_mute: ServerMute::Muted, .. }
+                if *user_id == self.me
+        );
+        muted && self.link.is_active()
     }
 
     /// Tracks our place in voice from the broadcast presence.
@@ -313,61 +335,6 @@ impl Online<'_> {
             }
             LegEvent::Ended => self.voice_lost().await,
             LegEvent::RejoinDue(channel) => self.join(channel).await?,
-        }
-        Ok(())
-    }
-
-    /// Voice session lost while the connection is alive: the wanted channel
-    /// will be rejoined after an increasing wait.
-    async fn voice_lost(&mut self) {
-        let Some(channel) = self.link.desired_voice else {
-            self.leg.replace(VoiceLeg::Idle).await;
-            return;
-        };
-        self.voice_attempt += 1;
-        let jitter = self.link.shared.jitter.sample();
-        let delay =
-            self.link
-                .shared
-                .reconnect
-                .delay(self.voice_attempt, jitter, std::time::Duration::ZERO);
-        let until = Instant::now() + delay;
-        self.leg.replace(VoiceLeg::Waiting { channel, until }).await;
-        self.emit_voice(lost_status(channel, self.voice_attempt));
-    }
-
-    /// Joins `channel` with a new WebRTC session.
-    async fn join(&mut self, channel: ChannelId) -> Result<(), ConnectionError> {
-        self.leg.replace(VoiceLeg::Idle).await;
-        let local_ip = match self.connection.local_addr() {
-            Ok(local) => local.ip(),
-            Err(_) => return Err(ConnectionError::Closed),
-        };
-        let (session, offer) = match VoiceSession::start(local_ip).await {
-            Ok(started) => started,
-            Err(error) => {
-                tracing::warn!("cannot open the voice session: {error}");
-                self.voice_lost().await;
-                return Ok(());
-            }
-        };
-        self.seat.will_move();
-        // Microphone and headset chosen (F140); a change between now and arrival
-        // in the channel is caught up by `announce_self_voice`.
-        let self_voice = self.chosen_self_voice();
-        let join = self
-            .connection
-            .send(ClientMessage::JoinVoice {
-                channel_id: channel,
-                self_voice,
-            })
-            .await?;
-        self.pending.insert(join, Pending::Join(channel));
-        self.leg = VoiceLeg::Live(LiveSession::new(channel, session));
-        self.send_signal(offer).await?;
-        // Audio unreachable: the message stays displayed during the attempts.
-        if !is_unreachable(self.voice_attempt) {
-            self.emit_voice(VoiceStatus::Joining(channel));
         }
         Ok(())
     }

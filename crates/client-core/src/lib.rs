@@ -35,6 +35,7 @@ pub mod app;
 mod audio;
 mod civil_date;
 mod connection;
+mod cut;
 pub mod desktop;
 mod files;
 mod fingerprint;

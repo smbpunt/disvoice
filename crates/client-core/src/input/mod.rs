@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::cut::CutRequests;
 use crate::i18n::{InputLabel, Lang, NamedKey};
 
 #[cfg(all(test, feature = "audio"))]
@@ -160,14 +161,32 @@ pub(crate) enum KeyPosition {
 
 /// State of the tracked key, shared between the system listener, which
 /// writes it, and the audio processing thread, which reads it at each
-/// 10 ms block: a plain atomic, with no lock or allocation.
+/// step: a plain atomic, with no lock or allocation. The cuts of the
+/// microphone announced but not yet applied (F447) are read the same way.
 #[derive(Debug, Clone, Default)]
-pub struct KeyState(Arc<AtomicBool>);
+pub struct KeyState {
+    down: Arc<AtomicBool>,
+    cuts: CutRequests,
+}
 
 impl KeyState {
     /// New state, key released.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// New state, key released, with the announced cuts of `cuts`.
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    pub(crate) fn with_cuts(cuts: CutRequests) -> Self {
+        Self {
+            down: Arc::default(),
+            cuts,
+        }
+    }
+
+    /// Announced cuts of the microphone, read by its gate.
+    pub(crate) fn cuts(&self) -> &CutRequests {
+        &self.cuts
     }
 
     /// Takes a press or a release into account.
@@ -176,13 +195,13 @@ impl KeyState {
             InputEvent::Pressed => true,
             InputEvent::Released => false,
         };
-        self.0.store(down, Ordering::Release);
+        self.down.store(down, Ordering::Release);
     }
 
     /// Is the key pressed? Read for the system listeners
     /// (their safeguard and their tests); audio reads the position.
     pub fn is_down(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.down.load(Ordering::Acquire)
     }
 
     #[cfg_attr(not(feature = "audio"), allow(dead_code))]

@@ -2,13 +2,14 @@
 //! the real-time end of the stream (where it writes the "microphone" and reads the
 //! "speaker"), as the callback of a real device would.
 
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 use super::AudioError;
+use super::clock::Clock;
 use super::device::{
-    CaptureLink, CaptureSink, DeviceInfo, InputDevices, OutputDevices, PlaybackLink,
-    PlaybackSource, capture_ring, playback_ring,
+    DeviceInfo, InputDevices, OutputDevices, PlaybackLink, PlaybackSource, playback_ring,
 };
+use super::input_ring::{CaptureLink, CaptureSink, capture_ring};
 use super::settings::DeviceChoice;
 
 /// Stream opened by the engine, handed to the test.
@@ -29,6 +30,8 @@ pub(crate) struct FakeDevices {
     sample_rate: u32,
     channels: u16,
     opened: mpsc::Sender<FakeStream>,
+    /// Held by the test: the openings of a microphone wait for it.
+    inputs_held: Arc<Mutex<()>>,
 }
 
 impl FakeDevices {
@@ -45,8 +48,15 @@ impl FakeDevices {
             sample_rate,
             channels,
             opened,
+            inputs_held: Arc::default(),
         };
         (devices, streams)
+    }
+
+    /// Blocks the openings of a microphone as long as the test holds the
+    /// lock, like a slow driver.
+    pub(crate) fn inputs_held(&self) -> Arc<Mutex<()>> {
+        Arc::clone(&self.inputs_held)
     }
 
     fn list(&self) -> Vec<DeviceInfo> {
@@ -82,9 +92,18 @@ impl InputDevices for FakeDevices {
         Ok(self.list())
     }
 
-    fn open_input(&self, choice: &DeviceChoice) -> Result<CaptureLink, AudioError> {
+    fn open_input(
+        &self,
+        choice: &DeviceChoice,
+        clock: Arc<dyn Clock>,
+    ) -> Result<CaptureLink, AudioError> {
+        drop(
+            self.inputs_held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
         let device = self.resolve(choice)?;
-        let (sink, link) = capture_ring(self.sample_rate, self.channels);
+        let (sink, link) = capture_ring(self.sample_rate, self.channels, clock);
         self.deliver(FakeStream::Input { device, sink })?;
         Ok(link(Box::new(())))
     }

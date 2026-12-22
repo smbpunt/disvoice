@@ -8,6 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::app::model::WatchRequest;
 use crate::audio::{InputError, InputListener, KeyState};
+use crate::cut::CutRequests;
 use crate::input::{InputSink, Refusals, ShortcutAction};
 
 /// Listener, started only when the model asks.
@@ -17,6 +18,8 @@ pub(super) struct InputDriver {
     key: KeyState,
     sink: InputSink,
     hits: mpsc::UnboundedReceiver<ShortcutAction>,
+    /// A press was returned by [`Self::next_hit`] and is being handled.
+    handling: bool,
     /// Last request tried, and its outcome. A refused request, even
     /// in part, is retried only on a new input (another attempt)
     /// or if what it follows changes.
@@ -33,14 +36,15 @@ enum Outcome {
 }
 
 impl InputDriver {
-    pub(super) fn new(listener: Option<Box<dyn InputListener>>) -> Self {
-        let key = KeyState::new();
+    pub(super) fn new(listener: Option<Box<dyn InputListener>>, cuts: CutRequests) -> Self {
+        let key = KeyState::with_cuts(cuts);
         let (sink, hits) = InputSink::new(key.clone());
         Self {
             listener,
             key,
             sink,
             hits,
+            handling: false,
             current: None,
         }
     }
@@ -50,9 +54,16 @@ impl InputDriver {
         self.key.clone()
     }
 
-    /// Next press of a followed shortcut.
+    /// Next press of a followed shortcut. Asking for it means that the
+    /// previous one is settled, audio chain included: the cut it announced
+    /// ends (F447).
     pub(super) async fn next_hit(&mut self) -> Option<ShortcutAction> {
-        self.hits.recv().await
+        if std::mem::take(&mut self.handling) {
+            self.sink.press_settled();
+        }
+        let action = self.hits.recv().await?;
+        self.handling = true;
+        Some(action)
     }
 
     /// Follows what is requested (or nothing any more); returns the refusals of a
@@ -97,6 +108,7 @@ impl InputDriver {
         }
         self.sink.release_all();
         while self.hits.try_recv().is_ok() {}
+        self.sink.forget_presses(usize::from(self.handling));
     }
 }
 

@@ -8,11 +8,11 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Interval;
 
+use super::inbound::Inbound;
 use super::prepare::Prepared;
 use super::visit::now;
 use super::{Answer, Engine};
 use crate::app::command::Command;
-use crate::app::intent::Intent;
 use crate::presence::IdleReading;
 use crate::servers::ServerEvent;
 
@@ -51,7 +51,7 @@ pub(super) fn ticker(period: Duration) -> Interval {
 
 /// What the engine receives from outside, and its own timers.
 pub(super) struct Inbox {
-    pub(super) intents: mpsc::UnboundedReceiver<Intent>,
+    pub(super) intents: mpsc::UnboundedReceiver<Inbound>,
     pub(super) answered: mpsc::UnboundedReceiver<Answer>,
     pub(super) visits: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
     level: Interval,
@@ -63,7 +63,7 @@ pub(super) struct Inbox {
 
 impl Inbox {
     pub(super) fn new(
-        intents: mpsc::UnboundedReceiver<Intent>,
+        intents: mpsc::UnboundedReceiver<Inbound>,
         answered: mpsc::UnboundedReceiver<Answer>,
         visits: mpsc::UnboundedReceiver<oneshot::Sender<()>>,
     ) -> Self {
@@ -116,9 +116,17 @@ impl Engine {
     /// gone.
     async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
         let woken = tokio::select! {
-            intent = inbox.intents.recv() => {
-                Woken::Event(self.model.handle_intent(intent?, &self.manager))
-            }
+            inbound = inbox.intents.recv() => match inbound? {
+                Inbound::Intent(intent) => {
+                    Woken::Event(self.model.handle_intent(intent, &self.manager))
+                }
+                // The audio chain has received the result of the previous
+                // action: the cut it announced ends.
+                Inbound::Settled(ticket) => {
+                    drop(ticket);
+                    Woken::Refresh(Vec::new())
+                }
+            },
             Some(event) = self.manager.next_event() => Woken::Event(self.server_event(&event).await),
             Some(done) = inbox.visits.recv() => Woken::Event(self.record_visit(done).await),
             Some((server, purpose, result)) = inbox.answered.recv() => Woken::Event(

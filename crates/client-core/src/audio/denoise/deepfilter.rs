@@ -140,6 +140,10 @@ impl Denoiser for DeepFilter {
     fn denoise(&mut self, block: &mut [f32; BLOCK_SAMPLES]) {
         self.process(block);
     }
+
+    fn delay(&self) -> usize {
+        self.latency_samples()
+    }
 }
 
 #[cfg(test)]

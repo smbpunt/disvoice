@@ -7,8 +7,9 @@ use std::time::Duration;
 use super::*;
 use crate::audio::SAMPLE_RATE;
 use crate::audio::clock::SystemClock;
-use crate::audio::device::{CaptureSink, Devices, PlaybackSource};
+use crate::audio::device::{Devices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::input_ring::CaptureSink;
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at};
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -35,13 +36,14 @@ async fn engine(
         inputs: Box::new(devices.clone()),
         outputs: Box::new(devices),
     });
-    let clock = Box::new(SystemClock::new());
+    let (clock, free) = (Arc::new(SystemClock::new()), AdminMute::Free);
     let key = KeyState::new();
-    let (engine, link) = AudioEngine::start_with(settings, Bitrate::DEFAULT, devices, clock, key)
-        .await
-        .unwrap();
+    let (engine, link) =
+        AudioEngine::start_with(settings, free, Bitrate::DEFAULT, devices, clock, key)
+            .await
+            .unwrap();
     let Ok(FakeStream::Input { sink, .. }) = streams.recv_timeout(WAIT) else {
-        panic!("micro attendu");
+        panic!("microphone expected");
     };
     let Ok(FakeStream::Output { source, .. }) = streams.recv_timeout(WAIT) else {
         panic!("haut-parleur attendu");
@@ -216,9 +218,10 @@ async fn an_unknown_device_prevents_the_start() {
     };
     let result = AudioEngine::start_with(
         settings,
+        AdminMute::Free,
         Bitrate::DEFAULT,
         devices,
-        Box::new(SystemClock::new()),
+        Arc::new(SystemClock::new()),
         KeyState::new(),
     )
     .await;
