@@ -24,3 +24,12 @@ La préparation du 22/12/2026 (exigences F429 à F447, protocole 11 décrit dans
   - **Exigences** : F443, F444 (compte et réarmement), F447 (partie alerte) ; tests dans `audio/worker/tests/{unheard,closed}.rs`, `audio/unheard/tests.rs`, `app/runtime/tests/{unheard,closed_mic}.rs`.
   - **Reste ouvert** : à la toute première entrée en vocal, la chaîne démarre « non coupée par un admin » jusqu'à la réponse du serveur (déjà le cas avant) ; rien ne part d'ici là faute de session vocale d'après le dev, non vérifié par l'orchestrateur. La purge du réducteur « Avancée » fait attendre le premier bloc d'après une ouverture sur le fil qui alimente aussi le haut-parleur : effet audible non mesuré (essai T156.3).
   - **Revue** : `code-review medium` lancée par le dev, deux passages ; une remarque corrigée (reconnexion), une laissée (attente en « Avancée », rangée en essai). Diff relu par l'orchestrateur contre F443, F444, F447 et les refus.
+
+### Étape 88
+
+- [x] **T154** — Serveur : parole prioritaire (dev senior, sensible).
+  - **Fait le 22/12/2026** : `voice/priority.rs` (`PrioritySpeakers`, hors de `Seat`), `voice/relay/priority.rs` (un seul début, une seule fin, annonce aux présents, état en cours dit à l'arrivant après son `voice_joined`), `Notice::Present` et `Scope::Present` (le registre vérifie en plus que le présent voit encore le canal), `Action::SpeakWithPriority` et `rights::authorize_priority`, `voice/priority_requests.rs` (rôle courant, ordre, revérification), fins appelées par `set_self_voice`, `set_mute`, `depart`, `drop_dead_sessions` et `view::change_role` ; `PROTOCOL.md` à jour.
+  - **Défaut antérieur corrigé** : une session WebRTC fermée par son client n'avait plus d'échéance ; sans autre session audio, la tâche vocale ne se réveillait plus et la perte n'était jamais vue. La boucle regarde les sessions au moins une fois par seconde.
+  - **Exigences** : F429, F440, F441 ; tests dans `tests/voice_priority.rs` (vrai serveur, huit fins comprises), `voice/tests/priority.rs`, `voice/priority.rs`, `hub/scope.rs`, `rights/tests.rs`.
+  - **Sans test** : la rétrogradation qui tombe entre l'autorisation et le début ; la liaison perdue pendant que d'autres envoient du son (correction issue de la revue).
+  - **Revue** : `code-review medium` lancée par le dev ; une remarque, corrigée (réveil repoussé à chaque paquet reçu). Diff relu par l'orchestrateur contre F429, F440, F441 et les refus.

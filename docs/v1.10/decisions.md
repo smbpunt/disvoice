@@ -132,6 +132,9 @@ Ce qui ne quitte pas la machine :
 - **X5 — Encodeur remis à zéro à l'ouverture (T156)** : une trame Opus porte aussi la fin de la précédente.
 - **X6 — Purge du réducteur « Avancée » (T156)** : faite sur le fil du réducteur ; le bloc suivant attend 5 ms en médiane, 7,7 ms au plus (mesure du dev).
 - **X7 — Coupure d'admin gardée pendant une reconnexion (T157)** : tant que le serveur ne m'a pas remis en vocal, la dernière coupure d'admin connue reste appliquée à la porte.
+- **X8 — `Notice::Present(canal, utilisateur, message)` (T154)** : une annonce par présent, relevés au moment de l'événement, au lieu de `Notice::Present(canal)` ; le registre refuse en plus celui à qui le canal vient d'être caché.
+- **X9 — Réponses de `set_priority_speaker` (T154)** : rendre la parole (`normal`) micro coupé répond `ok` ; hors vocal `invalid_state` ; membre `forbidden`. Un admin en vocal sans liaison audio établie peut commencer (F441 ne le refuse pas). Rejoindre le même canal met fin à la parole prioritaire.
+- **X10 — Liaison perdue sans fermeture propre (T154)** : c'est l'expiration ICE qui la révèle, 15 à 20 s d'après le code (non mesuré) ; la parole prioritaire dure jusque-là.
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation
