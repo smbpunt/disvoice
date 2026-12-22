@@ -26,6 +26,21 @@ Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par 
 - **T158.4** — Les deux cases dans les réglages avancés de l'onglet « Audio et micro » : retrait, grisé, gardées au relancement.
 - **T158.5** — En push-to-talk, l'appui efface le visuel sans retard perceptible.
 
+### T159 — touche de parole prioritaire
+
+- **T159.1** — Mac et Windows : touche tenue depuis une autre application ou un jeu en plein écran, au clavier puis avec un bouton de souris, en activation vocale puis en push-to-talk.
+- **T159.2** — Touche de parole prioritaire et touche de push-to-talk tenues ensemble, relâchées dans les deux ordres.
+- **T159.3** — Débrancher le casque touche tenue, puis relâcher : la parole prioritaire finit.
+- **T159.4** — Ligne « Parole prioritaire » de l'onglet « Raccourcis » : aspect, apparition et disparition avec le rôle, touche déjà prise refusée.
+
+### T161 — affichage, réglage d'admin
+
+- **T161.1** — Anneau doublé et mégaphone dans la liste des participants, deux prioritaires sur des lignes voisines : lisible et distinct de « parle » (P9) ?
+- **T161.2** — Même chose en vue d'appel (mégaphone dans la pastille en bas à droite), thèmes clair et sombre.
+- **T161.3** — Petits avatars au-dessus d'un partage : anneau non rogné en haut ni à gauche.
+- **T161.4** — Prioritaire vu depuis un autre canal et depuis l'accueil : simple « parle ».
+- **T161.5** — Ligne de l'onglet « Serveur » : alignement, boutons inactifs à 0 % et 100 %, valeur mise à jour chez un second admin et après modification du fichier de configuration.
+
 ## Choix à valider (V1.10)
 
 34 choix de cadrage, détaillés dans [decisions.md](decisions.md#v110--choix-du-cadrage). À regarder en premier : M1 (ce qui compte comme 1,5 s de voix), P1, P9, P2, E1.

@@ -142,6 +142,11 @@ Ce qui ne quitte pas la machine :
 - **X15 — Son (T158)** : trois notes mi, aigu, grave, aigu.
 - **X16 — Ordre des annonces de l'atténuation (T155)** : un verrou Tokio dans `Context` (`attenuation::Announcements`), tenu de la relecture de la valeur à sa remise au registre ; `view_refreshed`, qui porte aussi la valeur, passe par le même tour. Préféré à un numéro de révision dans le registre. Les autres réglages du serveur (nom, débits, limites) n'ont pas cette protection (lu dans le code par le dev, non corrigé).
 - **X17 — Requête d'atténuation (T155)** : droit `Action::ManageServer` ; une valeur inchangée répond `ok` sans diffusion ; clé absente du fichier : 70.
+- **X18 — Coupure ou perte du droit pendant l'appui (T159)** : la parole prioritaire est interrompue jusqu'à un nouvel appui ; un appui fait pendant une coupure démarre la parole prioritaire quand elle est levée. Réappuyer pendant les 200 ms de maintien renvoie une demande (appuis numérotés).
+- **X19 — Fin envoyée au serveur (T159)** : seulement au serveur qui a reçu le début, et seulement si j'y suis encore admin ; si la chaîne audio tombe en vocal, la fin est envoyée. Micro débranché touche tenue : le maintien expire à l'horloge.
+- **X20 — Mégaphone (T161)** : tracé de l'icône Lucide (licence ISC), écrit de mémoire par le dev, sans téléchargement ; placé avant les icônes micro et casque, en couleur d'accent. À valider par Bastien, licence comprise.
+- **X21 — Texte de la vue d'appel (T161)** : un prioritaire porte « Parle » sous son nom même silencieux ; « Partage son écran » passe devant.
+- **X22 — Clics rapides sur − / + (T161)** : deux clics avant le retour du serveur demandent deux fois la même valeur, comme pour le débit d'un canal ; l'éviter obligerait le client à garder une valeur.
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation

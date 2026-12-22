@@ -330,6 +330,8 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Texte entier de chaque ess
 | --- | --- | --- |
 | T156.1 à T156.3 | Micro fermé étanche : micro Bluetooth rouvert aussitôt après un mot, rien d'avant ne passe ; première syllabe à l'ouverture aux trois niveaux de réduction de bruit ; « Avancée » en push-to-talk sans trou dans les voix reçues. | |
 | T158.1 à T158.5 | Alerte micro coupé : le son, le clignotement et le texte dans la barre d'appel (thèmes, petite fenêtre, partage), coupé par un admin, les deux cases de « Audio et micro », l'appui de push-to-talk qui efface le visuel. | |
+| T159.1 à T159.4 | Touche de parole prioritaire : depuis un jeu en plein écran (Mac, Windows, clavier, souris, deux modes), avec la touche de push-to-talk, casque débranché touche tenue, ligne de l'onglet « Raccourcis ». | |
+| T161.1 à T161.5 | Anneau doublé et mégaphone (liste, vue d'appel, petits avatars, thèmes) ; simple « parle » vu d'ailleurs ; ligne « Atténuation de la parole prioritaire » de l'onglet « Serveur », second admin et fichier. | |
 
 ## 12. Mesures chiffrées
 
