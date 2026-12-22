@@ -62,6 +62,10 @@ pub(crate) const DEFAULT_BITRATE: &str =
     "Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128.";
 pub(crate) const SHARE_MAX_BITRATE: &str = "Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 ; au-delà, le\n\
      serveur ignore le surplus. Appliqué à chaud.";
+pub(crate) const PRIORITY_ATTENUATION: &str = "Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de\n\
+     10. Baisse des autres voix et du son des partages quand un admin prend la\n\
+     parole prioritaire. 0 : aucun effet ; 100 : les autres sont coupés.\n\
+     Appliqué à chaud.";
 pub(crate) const ADMINS: &str = "Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées\n\
      dans l'onglet Identité du client. Retirer le dernier admin est refusé.";
 

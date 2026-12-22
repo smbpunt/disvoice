@@ -1,14 +1,22 @@
 //! Plain-language text of the parts of the server that are switched on or
 //! off: GIF library (F252), parts of the profile (F312), direct messages
 //! and groups and their retention, picture of the server (F366, F367),
-//! link previews and their domains (F398, F399).
+//! link previews and their domains (F398, F399); and of the attenuation of
+//! the priority speaker (F438).
 
 use disvoice_protocol::{
-    CleanupCount, FeatureState, GifLibraryState, PreviewDomains, ProfileFeatures, Retention,
+    CleanupCount, FeatureState, GifLibraryState, PreviewDomains, PriorityAttenuation,
+    ProfileFeatures, Retention,
 };
 
 use crate::link_preview::domains::DomainLists;
 use crate::server_info::DirectFeatures;
+
+/// « passe l'atténuation de la parole prioritaire de 70 à 40 % » (F438).
+pub(super) fn attenuation_text(from: PriorityAttenuation, to: PriorityAttenuation) -> String {
+    let what = "l'atténuation de la parole prioritaire";
+    super::between(what, from.percent(), to.percent(), " %")
+}
 
 /// « désactive la banque de GIF ».
 pub(super) fn gif_library_text(state: GifLibraryState) -> &'static str {

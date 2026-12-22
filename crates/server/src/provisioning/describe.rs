@@ -55,6 +55,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }

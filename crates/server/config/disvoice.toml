@@ -62,6 +62,12 @@ default_bitrate_kbps = 64
 # connexion montante du serveur est faible (chaque spectateur reçoit ce débit).
 share_max_bitrate_kbps = 8000
 
+# Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de
+# 10. Quand un admin prend la parole prioritaire, les autres voix et le son des
+# partages sont baissés d'autant chez ceux qui l'écoutent. 0 : aucun effet ;
+# 100 : les autres sont coupés.
+priority_attenuation_percent = 70
+
 # Clés publiques des admins : 64 caractères hexadécimaux chacune, affichées
 # dans l'onglet Identité du client (ou par « disvoice-cli identity show »).
 # Une clé peut être ajoutée avant la première connexion de son utilisateur.

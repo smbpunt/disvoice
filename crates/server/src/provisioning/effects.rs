@@ -6,9 +6,9 @@
 
 use crate::server_info::{DirectFeatures, SettingsStore};
 use disvoice_protocol::{
-    Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, ProfileEvent,
-    ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits, UserId,
-    VideoBitrate,
+    Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
+    ProfileEvent, ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits,
+    UserId, VideoBitrate,
 };
 
 use crate::auth::login::UserLookup;
@@ -30,6 +30,8 @@ pub(crate) struct Effects {
     pub(crate) default_bitrate: Option<Bitrate>,
     /// New bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: Option<VideoBitrate>,
+    /// New attenuation of the priority speaker (F438).
+    pub(crate) priority_attenuation: Option<PriorityAttenuation>,
     /// New maximum size of a file and quotas (F259).
     pub(crate) storage_limits: Option<StorageLimits>,
     /// New state of the GIF library (F252).
@@ -67,6 +69,7 @@ pub(crate) async fn publish(
         max_users,
         default_bitrate,
         share_max_bitrate,
+        priority_attenuation,
         storage_limits,
         gif_library,
         profile_features,
@@ -82,11 +85,9 @@ pub(crate) async fn publish(
     if let Some(name) = server_name {
         broadcast(context, ServerMessage::ServerRenamed { name }).await?;
     }
-    if let Some(bitrate) = default_bitrate {
-        broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
-    }
-    if let Some(max_bitrate) = share_max_bitrate {
-        publish_share_bitrate(context, max_bitrate).await?;
+    publish_bitrates(context, default_bitrate, share_max_bitrate).await?;
+    if let Some(percent) = priority_attenuation {
+        crate::attenuation::publish(context, percent).await?;
     }
     if let Some(max_users) = max_users {
         // Re-read from the database at each connection: nobody is disconnected.
@@ -107,14 +108,21 @@ pub(crate) async fn publish(
     reopen_unbanned(context, unbans).await
 }
 
-/// The relay applies the new ceiling of a share live (F125), and everyone
-/// hears it.
-async fn publish_share_bitrate(
+/// Everyone hears the new bitrates; the relay applies the new ceiling of a
+/// share live (F125).
+async fn publish_bitrates(
     context: &Context,
-    max_bitrate: VideoBitrate,
+    default_bitrate: Option<Bitrate>,
+    share_max_bitrate: Option<VideoBitrate>,
 ) -> Result<(), ErrorCode> {
-    context.voice.set_share_bitrate(max_bitrate);
-    broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await
+    if let Some(bitrate) = default_bitrate {
+        broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
+    }
+    if let Some(max_bitrate) = share_max_bitrate {
+        context.voice.set_share_bitrate(max_bitrate);
+        broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await?;
+    }
+    Ok(())
 }
 
 /// The settings of the link previews to the admins after a change, the

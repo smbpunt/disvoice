@@ -7,6 +7,7 @@
 
 mod administration;
 mod announce;
+mod attenuation;
 mod auth;
 mod bootstrap;
 mod chat;

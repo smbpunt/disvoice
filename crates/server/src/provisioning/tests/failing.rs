@@ -127,6 +127,13 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.set_share_max_bitrate(bitrate)
     }
+    fn set_priority_attenuation(
+        &mut self,
+        attenuation: disvoice_protocol::PriorityAttenuation,
+    ) -> Result<(), StoreError> {
+        self.spend()?;
+        self.inner.set_priority_attenuation(attenuation)
+    }
     fn set_storage_limits(
         &mut self,
         limits: disvoice_protocol::StorageLimits,

@@ -28,6 +28,7 @@ pub(crate) fn describe(
         Change::SetShareMaxBitrate { from, to } => {
             between(SHARE_BITRATE, from.kbps(), to.kbps(), KBPS)
         }
+        Change::SetPriorityAttenuation { from, to } => features::attenuation_text(*from, *to),
         Change::SetStorageLimits { from, to } => storage_text(from, to),
         Change::SetGifLibrary { to, .. } => features::gif_library_text(*to).to_owned(),
         Change::SetProfileFeatures { from, to } => features::profile_text(*from, *to),

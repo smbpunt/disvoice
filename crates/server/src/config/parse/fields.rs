@@ -4,8 +4,8 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     AlertPercent, Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType,
-    FilePolicy, GifLibraryState, HistoryMode, Id, MaxFileSize, PublicKey, QuotaBytes, Retention,
-    SharePolicy, TextRule, VideoBitrate,
+    FilePolicy, GifLibraryState, HistoryMode, Id, MaxFileSize, PriorityAttenuation, PublicKey,
+    QuotaBytes, Retention, SharePolicy, TextRule, VideoBitrate,
 };
 use toml_edit::{Item, Table};
 
@@ -190,6 +190,13 @@ impl FromItem for Bitrate {
 impl FromItem for VideoBitrate {
     fn from_item(item: &Item) -> Result<Self, String> {
         VideoBitrate::from_kbps(u32::from_item(item)?).map_err(|error| error.to_string())
+    }
+}
+
+impl FromItem for PriorityAttenuation {
+    fn from_item(item: &Item) -> Result<Self, String> {
+        PriorityAttenuation::from_percent(u32::from_item(item)?)
+            .map_err(|_| "de 0 à 100, par pas de 10".to_owned())
     }
 }
 

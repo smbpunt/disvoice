@@ -16,6 +16,7 @@ use disvoice_protocol::ErrorCode;
 use tokio::sync::{mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 
+use crate::attenuation::Announcements;
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
 use crate::files::Files;
@@ -41,6 +42,8 @@ pub(crate) struct Context {
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
+    /// Turn of the announcements of the attenuation (F438).
+    pub(crate) attenuation: Announcements,
     /// Clock.
     pub(crate) clock: Arc<dyn Clock>,
     /// TLS acceptor.

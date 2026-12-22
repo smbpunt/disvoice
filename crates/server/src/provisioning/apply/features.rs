@@ -46,6 +46,7 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetNetwork(_)
         | Change::AddAdmin(_)

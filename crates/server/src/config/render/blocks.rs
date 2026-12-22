@@ -5,7 +5,7 @@
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
     BanExpiry, CategoryId, CategoryName, ChannelKind, FeatureState, GifLibraryState,
-    ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
+    PriorityAttenuation, ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
 };
 use toml_edit::{Array, Item, Key, Table, Value};
 
@@ -234,6 +234,18 @@ pub(crate) fn apply_direct(table: &mut Table, features: DirectFeatures, style: S
 pub(crate) fn apply_server_photo(root: &mut Table, state: FeatureState, style: Style) {
     let part = [(word::SERVER_PHOTO, state, comments::SERVER_PHOTO)];
     write_switches(root, part, style);
+}
+
+/// `priority_attenuation_percent` next to the bitrate of the shares, always
+/// written (F438).
+pub(crate) fn apply_priority_attenuation(
+    root: &mut Table,
+    attenuation: PriorityAttenuation,
+    style: Style,
+) {
+    let percent = Value::from(i64::from(attenuation.percent()));
+    let (key, comment) = (word::PRIORITY_ATTENUATION, comments::PRIORITY_ATTENUATION);
+    set_field(root, key, percent, comment, style);
 }
 
 /// One boolean field per switch, with its comment.

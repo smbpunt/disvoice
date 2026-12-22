@@ -130,6 +130,14 @@ impl LimitsWriter for MemoryStore {
         Ok(())
     }
 
+    fn set_priority_attenuation(
+        &mut self,
+        attenuation: disvoice_protocol::PriorityAttenuation,
+    ) -> Result<(), StoreError> {
+        self.settings_mut()?.priority_attenuation = attenuation;
+        Ok(())
+    }
+
     fn set_storage_limits(
         &mut self,
         limits: disvoice_protocol::StorageLimits,

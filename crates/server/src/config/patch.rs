@@ -10,9 +10,9 @@ use super::diff::Change;
 use super::document::BanEntry;
 use super::render::{
     Style, admins_value, apply_ban_expiry, apply_direct, apply_direct_keep, apply_gif_library,
-    apply_network, apply_preview_domains, apply_previews, apply_profile, apply_server_photo,
-    apply_storage, ban_table, comments, direct_table, integer, previews_table, profile_table,
-    renumber, set_field, storage_table,
+    apply_network, apply_preview_domains, apply_previews, apply_priority_attenuation,
+    apply_profile, apply_server_photo, apply_storage, ban_table, comments, direct_table, integer,
+    previews_table, profile_table, renumber, set_field, storage_table,
 };
 use super::vocabulary as word;
 use layout::LayoutChanges;
@@ -70,6 +70,9 @@ fn apply<'a>(
             let kbps = i64::from(to.kbps());
             let (key, comment) = (word::SHARE_MAX_BITRATE, comments::SHARE_MAX_BITRATE);
             set_root(root, key, kbps, comment);
+        }
+        Change::SetPriorityAttenuation { to, .. } => {
+            apply_priority_attenuation(root, *to, Style::Commented);
         }
         Change::SetStorageLimits { to, .. } => set_storage(root, to),
         Change::SetGifLibrary { to, .. } => set_gif_library(root, *to),

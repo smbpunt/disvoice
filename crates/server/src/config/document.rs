@@ -6,8 +6,8 @@ use std::hash::Hash;
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
-    ChannelKind, ChannelName, FeatureState, GifLibraryState, HistoryMode, ProfileFeatures,
-    PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
+    ChannelKind, ChannelName, FeatureState, GifLibraryState, HistoryMode, PriorityAttenuation,
+    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -28,6 +28,9 @@ pub(crate) struct ServerSettings {
     pub(crate) default_bitrate: Bitrate,
     /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
+    /// How much a priority speaker lowers the others, for the whole server
+    /// (F437).
+    pub(crate) priority_attenuation: PriorityAttenuation,
     /// Maximum size of a file and quotas, section `[storage]` (F259).
     pub(crate) storage: StorageLimits,
     /// Is the GIF library enabled, section `[storage]` (F252)?

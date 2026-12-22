@@ -2,7 +2,7 @@
 //! file on disk and the last synchronized version, what to do
 //! before listening (F50, F52).
 
-use disvoice_protocol::FeatureState;
+use disvoice_protocol::{FeatureState, PriorityAttenuation};
 
 use crate::config::{
     ConfigDocument, DEFAULT_CONFIG, DocumentParts, LegacyFile, NetworkConfig, Problem,
@@ -148,12 +148,14 @@ fn seed(file: OnDisk) -> Result<Startup, StartupError> {
 
 /// State of a new database that would carry the settings and network of the
 /// file: no admin, no ban, no channel. An identifier of the file
-/// is therefore unknown in it. The link previews are as a new database
-/// holds them, enabled and without lists: those of the file are applied
-/// from the first start (F398, F399).
+/// is therefore unknown in it. The link previews and the attenuation of the
+/// priority speaker are as a new database holds them (enabled and without
+/// lists, 70 %): those of the file are applied from the first start (F398,
+/// F399, F438).
 fn empty_like(document: &ConfigDocument) -> Result<ConfigDocument, InvalidConfig> {
     let settings = ServerSettings {
         link_previews: FeatureState::Enabled,
+        priority_attenuation: PriorityAttenuation::DEFAULT,
         ..document.settings().clone()
     };
     let parts = DocumentParts {

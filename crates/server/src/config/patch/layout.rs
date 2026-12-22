@@ -69,6 +69,7 @@ impl<'a> LayoutChanges<'a> {
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
             | Change::SetShareMaxBitrate { .. }
+            | Change::SetPriorityAttenuation { .. }
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
             | Change::SetProfileFeatures { .. }

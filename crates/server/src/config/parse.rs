@@ -5,8 +5,8 @@ use std::ops::Range;
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FeatureState,
-    FilePolicy, GifLibraryState, HistoryMode, ProfileFeatures, PublicKey, Retention, ServerName,
-    SharePolicy, StorageLimits, VideoBitrate,
+    FilePolicy, GifLibraryState, HistoryMode, PriorityAttenuation, ProfileFeatures, PublicKey,
+    Retention, ServerName, SharePolicy, StorageLimits, VideoBitrate,
 };
 use toml_edit::{Document, Table};
 
@@ -186,6 +186,9 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
         default_bitrate: root.required(word::DEFAULT_BITRATE, convert::<Bitrate>)?,
         share_max_bitrate: root
             .optional(word::SHARE_MAX_BITRATE, convert::<VideoBitrate>)?
+            .unwrap_or_default(),
+        priority_attenuation: root
+            .optional(word::PRIORITY_ATTENUATION, convert::<PriorityAttenuation>)?
             .unwrap_or_default(),
         storage: storage(root)?,
         gif_library: gif_library(root)?,
