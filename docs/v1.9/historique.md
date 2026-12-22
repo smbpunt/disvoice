@@ -68,4 +68,8 @@ La préparation du 21/12/2026 (exigences F381 à F428, protocole 10 décrit dans
   - **Exigences** : F383, F400, F401 ; test de fuite `client-core/tests/admin_tools_link_previews.rs` (dix outils, douze appels).
   - **Non vérifié** : rien n'a été essayé avec un vrai LLM ni avec le binaire du MCP contre un vrai serveur.
   - **Revue** : `code-review` par le dev ; liste des fichiers et rapport lus par l'orchestrateur.
+- [x] **T152** — Recette V1.9 et version `0.9.0-beta.1` (dev senior, recette vérifiée par l'orchestrateur).
+  - **Fait le 22/12/2026** : [recette.md](recette.md) (F381 à F428 rapprochées de leurs tests, § 8 test par test) ; version `0.9.0-beta.1` (`Cargo.toml`, `Cargo.lock`, `README.md`), sans tag ; image Docker de 24,1 Mo (arm64), résolution de noms vérifiée ; tests ajoutés ou renforcés pour F402, F420, F421, F423, F424 et la ligne de stockage des outils d'admin.
+  - **Mesure** : tas au plafond de décodage +97,9 Mio (cible 128) ; mémoire résidente +145,2 Mio pour un JPEG progressif CMYK de 2 828 × 2 828, au-dessus de la cible (choix X20).
+  - **Vérification de l'orchestrateur** : `cargo fmt`, les trois `clippy`, `cargo test --workspace` : 4 094 réussis, 0 échec, 1 ignoré ; les 48 exigences sont dans la recette et les 282 tests cités existent dans le code.
 

@@ -3,14 +3,18 @@
 //! clock in hand.
 
 mod common;
+mod direct_common;
 mod files_common;
 mod preview_common;
 mod raw_common;
 
 use std::time::{Duration, Instant};
 
+use common::Client;
 use common::fake_site::Route;
+use direct_common::direct_with;
 use disvoice_protocol::{ClientMessage, ServerMessage};
+use files_common::Session;
 use preview_common::{
     Previews, SITE_ADDRESS, eventually, flood, is_preview_of, members, no_preview, page, picture,
     preview_lines, preview_of,
@@ -64,6 +68,59 @@ async fn a_member_triggers_five_loads_a_minute() {
         .unwrap();
     preview_of(&mut alice, later.id).await;
     assert_eq!(previews.requests(), 7);
+    previews.server.shutdown().await;
+}
+
+/// `session` posts the links `/a{n}` in `channel`, each loaded.
+async fn loads(
+    session: &mut Session,
+    channel: disvoice_protocol::ChannelId,
+    numbers: std::ops::Range<usize>,
+) {
+    for n in numbers {
+        let text = format!("http://news.example/a{n}");
+        let sent = session.send(channel, Some(&text), &[]).await.unwrap();
+        preview_of(session, sent.id).await;
+    }
+}
+
+/// `session` posts `/a{n}` over the rate: the message goes out, without
+/// preview.
+async fn over_the_rate(session: &mut Session, channel: disvoice_protocol::ChannelId, n: usize) {
+    let text = format!("http://news.example/a{n}");
+    let sent = session.send(channel, Some(&text), &[]).await.unwrap();
+    assert_eq!(sent.link_preview, None);
+    no_preview(session, QUIET).await;
+}
+
+/// F420: the rate follows the member, not the session nor the place: 3
+/// loads from a session in a channel, then 2 from a new session of the
+/// same member in a direct message, use the 5 of the minute; the sixth,
+/// in either place, has no preview and goes out normally.
+#[tokio::test]
+async fn the_rate_follows_the_member_across_sessions_and_places() {
+    let previews = Previews::start("").await;
+    previews.site("news.example");
+    for n in 0..7 {
+        let path = format!("/a{n}");
+        previews
+            .world
+            .site
+            .route(&path, Route::page("text/html", page("Article", "")));
+    }
+    let server = previews.server.local_addr();
+    let alice = Client::new();
+    let bob = previews.member("bob").await;
+    let mut first = Session::open(server, &alice, "alice").await;
+    let general = first.channel("général");
+    loads(&mut first, general, 0..3).await;
+    drop(first);
+    let mut second = Session::open(server, &alice, "alice").await;
+    let place = direct_with(&mut second, bob.user_id).await;
+    loads(&mut second, place, 3..5).await;
+    over_the_rate(&mut second, general, 5).await;
+    over_the_rate(&mut second, place, 6).await;
+    assert_eq!(previews.requests(), 5);
     previews.server.shutdown().await;
 }
 
@@ -165,6 +222,8 @@ async fn two_hundred_demands_keep_four_loads_and_thirty_two_waiting() {
     previews.server.shutdown().await;
     assert!(stopping.elapsed() < Duration::from_secs(3), "stop waits");
     assert_eq!(previews.world.net.connections(), 4);
+    let closed = || previews.world.net.counts().live == 0;
+    eventually(Duration::from_secs(2), closed).await;
 }
 
 /// F421: 10 sub-domains of one domain are loaded 2 at once; 10 domains on

@@ -1,13 +1,13 @@
 # Disvoice V1.9 — Essais à la main
 
-Partie V1.9 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par tâche ; aucun n'existe encore, rien n'étant codé.
+Partie V1.9 de [ESSAIS.md](../ESSAIS.md). Les essais ont été ajoutés tâche par tâche (T145 à T151), puis complétés par la recette T152 ([recette.md](recette.md)) ; aucun n'est fait.
 
 ## 14. V1.9
 
 À prévoir pour la séance, dès la préparation :
 
 - Un serveur joignable depuis Internet et un autre derrière un pare-feu, pour voir de vrais sites (article, YouTube, image directe, site lent).
-- L'image Docker : résolution de noms et accès sortant depuis le conteneur.
+- L'image Docker : accès sortant depuis le conteneur (la résolution de noms est vérifiée par T152).
 - La carte à l'écran : arrivée d'un aperçu sans saut de lecture, spoiler, croix, boîte d'avertissement, onglet d'admin.
 
 Essais (rien n'a été vu à l'écran) :
@@ -48,6 +48,7 @@ Essais (rien n'a été vu à l'écran) :
 - **T150.7** — La ligne « Aperçus de liens » apparaît dans l'onglet Stockage.
 - **T150.8** — Deux fenêtres admin : un changement fait dans l'une apparaît dans l'autre.
 - **T151.1** — Avec le MCP branché sur un vrai serveur et un vrai LLM : lire, désactiver et réactiver `[link_previews]`, lire le stockage.
+- **T152.1** — Serveur lancé par l'image Docker `0.9.0-beta.1`, derrière le pare-feu habituel : un lien de page réel, un lien YouTube et une image directe postés dans un canal ont leur aperçu en moins de 3 s (accès sortant en 80 et 443) ; le journal du conteneur ne donne que la cause et l'hôte d'un échec.
 
 ## Choix à valider (V1.9)
 
@@ -64,3 +65,4 @@ Essais (rien n'a été vu à l'écran) :
 - **T146 et T147** : X10 `404` sans jeton ; X11 débit pris à l'entrée en file ; X12 miniature à droite, 80 pt ; X13 image directe nommée par son domaine.
 - **T148** : X14 retrait sans rien à retirer = `ack` sans effet ; X15 lien modifié pendant la désactivation = ancien aperçu effacé sans annonce.
 - **T150 et T151** : X16 domaine déjà listé refusé ; X17 compteur « n sur 100 » ; X18 réglages redemandés à l'ouverture ; X19 la ligne de commande n'affiche aucun événement d'aperçu.
+- **T152** : X20 mémoire résidente de +145,2 Mio pour un JPEG progressif CMYK au plafond (tas : +97,9 Mio, cible 128).

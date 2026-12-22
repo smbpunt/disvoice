@@ -76,6 +76,57 @@ async fn refused_targets_are_never_contacted() {
     previews.server.shutdown().await;
 }
 
+/// F402: an `og:image` toward each refused link of the table (another
+/// scheme, another port, credentials), on the very host of the page, opens
+/// no connection: the card comes without thumbnail, and the site only
+/// sees the pages.
+#[tokio::test]
+async fn a_refused_og_image_opens_no_connection() {
+    let previews = Previews::start("").await;
+    previews.site("news.example");
+    let refused = [
+        "ftp://news.example/a.png",
+        "file:///a.png",
+        "gopher://news.example/a.png",
+        "data:image/png;base64,iVBORw0KGgo=",
+        "javascript:alert(1)",
+        "http://news.example:8080/a.png",
+        "https://news.example:80/a.png",
+        "http://news.example:443/a.png",
+        "http://a:b@news.example/a.png",
+        "http://a@news.example/a.png",
+    ];
+    let site = &previews.world.site;
+    site.route("/a.png", Route::page("image/png", png()));
+    for (n, image) in refused.iter().enumerate() {
+        let body = page_with_image("Article", image);
+        site.route(&format!("/p{n}"), Route::page("text/html", body));
+    }
+    let mut alice = previews.member("alice").await;
+    let general = alice.channel("général");
+    for (n, image) in refused.iter().enumerate() {
+        // Away from the rate of the member (F420).
+        previews.clock.advance_seconds(60);
+        let text = format!("http://news.example/p{n}");
+        let sent = alice.send(general, Some(&text), &[]).await.unwrap();
+        let preview = preview_of(&mut alice, sent.id).await;
+        let PreviewContent::Page { thumbnail, .. } = preview.content() else {
+            panic!("a page: {image}");
+        };
+        assert_eq!(*thumbnail, None, "{image}");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let net = &previews.world.net;
+    assert_eq!(net.connections(), refused.len());
+    assert_eq!(net.connections_to(SITE_ADDRESS), refused.len());
+    let paths = previews.paths();
+    assert!(
+        !paths.iter().any(|path| path.contains("a.png")),
+        "{paths:?}"
+    );
+    previews.server.shutdown().await;
+}
+
 /// F405: the address the server announces is its own: a link to a name
 /// that resolves to it is refused before any connection.
 #[tokio::test]

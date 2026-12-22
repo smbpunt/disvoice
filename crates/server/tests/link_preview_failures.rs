@@ -1,5 +1,8 @@
-//! A failure says nothing (F424): whatever its cause, every client, the
-//! author included, receives exactly what a message without link brings.
+//! A failure says nothing (F424): whatever its cause (refused address,
+//! blocked domain, unknown name, closed port, slow site, error status,
+//! certificate, heavy or untitled page, refused or unreadable picture,
+//! member rate), every client, the author included, receives exactly what
+//! a message without link brings.
 //! The causes are read in the server's log (F425) only to know that each
 //! load is over.
 
@@ -11,7 +14,7 @@ mod raw_common;
 use std::time::Duration;
 
 use common::fake_site::Route;
-use disvoice_protocol::ServerMessage;
+use disvoice_protocol::{FeatureState, ServerMessage};
 use files_common::Session;
 use preview_common::{Previews, eventually, log_buffer, page, preview_lines, preview_of, received};
 
@@ -27,7 +30,7 @@ fn kinds(messages: &[ServerMessage]) -> Vec<String> {
 }
 
 /// The failing links of the test, and the cause the log gives each.
-const CASES: [(&str, &str); 10] = [
+const CASES: [(&str, &str); 12] = [
     ("http://private.fail.example/", "refused_address"),
     ("http://unknown.fail.example/", "resolution"),
     ("http://closed.fail.example/", "connection"),
@@ -40,8 +43,24 @@ const CASES: [(&str, &str); 10] = [
         "http://broken.fail.example/broken.png",
         "picture_unreadable",
     ),
+    ("http://huge.fail.example/huge.png", "picture_size"),
+    ("http://blocked.fail.example/", "blocked"),
     ("http://rate.fail.example/", "member_rate"),
 ];
+
+/// A GIF of a few bytes that announces 30,000 × 30,000 pixels: an image
+/// refused on its header (F412), served as `image/png`.
+fn huge_gif() -> Vec<u8> {
+    let side = 30_000u16.to_le_bytes();
+    let mut out = b"GIF89a".to_vec();
+    out.extend_from_slice(&side);
+    out.extend_from_slice(&side);
+    out.extend_from_slice(&[0x80, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0x2C, 0, 0, 0, 0]);
+    out.extend_from_slice(&side);
+    out.extend_from_slice(&side);
+    out.extend_from_slice(&[0, 2, 2, 0x4C, 0x01, 0, 0x3B]);
+    out
+}
 
 fn failing_world(previews: &Previews) {
     let world = &previews.world;
@@ -56,6 +75,8 @@ fn failing_world(previews: &Previews) {
     previews.host_at("heavy.fail.example", "93.184.210.5");
     previews.host_at("untitled.fail.example", "93.184.210.6");
     previews.host_at("broken.fail.example", "93.184.210.7");
+    previews.host_at("huge.fail.example", "93.184.210.10");
+    previews.host_at("blocked.fail.example", "93.184.210.11");
     previews.host_at("rate.fail.example", "93.184.210.8");
     previews.host_at("good.example", "93.184.210.9");
     let site = &world.site;
@@ -70,6 +91,7 @@ fn failing_world(previews: &Previews) {
     let mut broken = preview_common::png();
     broken.truncate(broken.len() / 2);
     site.route("/broken.png", Route::page("image/png", broken));
+    site.route("/huge.png", Route::page("image/png", huge_gif()));
     site.route("/error", Route::status(500));
     for n in 0..5 {
         site.route(
@@ -86,6 +108,8 @@ async fn a_failure_brings_what_a_message_without_link_brings() {
     log_buffer();
     let previews = Previews::start("").await;
     failing_world(&previews);
+    let blocked = ["blocked.fail.example"];
+    previews.set(FeatureState::Enabled, &[], &blocked).await;
     let mut bob = previews.member("bob").await;
     let mut authors: Vec<Session> = Vec::new();
     for n in 0..CASES.len() {
@@ -133,7 +157,8 @@ async fn a_failure_brings_what_a_message_without_link_brings() {
     assert_eq!(reader, expected);
     for author in &mut authors {
         let after = kinds(&received(author, Duration::from_millis(100)).await);
-        assert!(!after.iter().any(|kind| kind.starts_with("link_preview")));
+        let told = |kind: &String| kind.starts_with("link_preview") || kind == "error";
+        assert!(!after.iter().any(told), "{after:?}");
     }
     previews.server.shutdown().await;
 }

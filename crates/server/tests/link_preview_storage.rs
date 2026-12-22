@@ -8,19 +8,23 @@ mod direct_common;
 mod files_common;
 mod preview_common;
 mod raw_common;
+mod retention_common;
 mod storage_common;
 
 use std::path::Path;
 use std::time::Duration;
 
 use common::fake_site::Route;
-use direct_common::{create_group, leave};
-use disvoice_protocol::{CleanupAction, ClientMessage, MessageId, PreviewContent, Retention};
+use direct_common::{create_group, direct_with, leave};
+use disvoice_protocol::{
+    CleanupAction, ClientMessage, Days, DeletionPolicy, MessageId, PreviewContent, Retention,
+};
 use files_common::{Session, get, stored_files};
 use preview_common::{
     Previews, eventually, no_preview, page_with_image, picture, picture_ids, png, preview_of,
 };
-use storage_common::{apply, fetch, set_retention};
+use retention_common::apply_keep;
+use storage_common::{DAY, apply, fetch, set_retention};
 
 const QUIET: Duration = Duration::from_millis(800);
 
@@ -168,6 +172,81 @@ async fn previews_leave_with_their_messages() {
     leave(&mut admin, group).await.unwrap();
     leave(&mut bob, group).await.unwrap();
     leave(&mut carol, group).await.unwrap();
+    eventually(Duration::from_secs(5), none_left).await;
+    previews.server.shutdown().await;
+    assert_eq!(preview_rows(&data), 0);
+}
+
+/// F256, F423: cleaning the files of a channel, or the old files of the
+/// server, takes the attachments and leaves the previews: their pictures
+/// are still served and the history keeps them.
+#[tokio::test]
+async fn cleaning_files_leaves_the_previews() {
+    let previews = Previews::start("").await;
+    site(&previews);
+    let data = previews.data.path().to_path_buf();
+    let server = previews.server.local_addr();
+    let mut admin = previews.admin_session().await;
+    let general = admin.channel("général");
+    let upload = admin.upload(server, general, "a.txt", b"contenu").await;
+    let text = Some("http://news.example/article");
+    let sent = admin.send(general, text, &[upload]).await.unwrap();
+    let preview = preview_of(&mut admin, sent.id).await;
+    let thumbnails = picture_ids(&preview);
+    assert_eq!(thumbnails.len(), 1, "a card with its thumbnail");
+    assert_eq!(stored_files(&data), 2);
+    let path = format!("/previews/{}", thumbnails[0]);
+    let files = CleanupAction::ChannelFiles {
+        channel_id: general,
+    };
+    apply(&mut admin, files).await.unwrap();
+    eventually(Duration::from_secs(5), || stored_files(&data) == 1).await;
+    assert_eq!(get(server, Some(&admin.token), &path).await.status, 200);
+    previews.clock.advance_seconds(2 * DAY);
+    let old = CleanupAction::FilesOlderThan {
+        days: Days::new(1).unwrap(),
+    };
+    apply(&mut admin, old).await.unwrap();
+    assert_eq!(get(server, Some(&admin.token), &path).await.status, 200);
+    assert_eq!(stored_files(&data), 1);
+    let kept = storage_common::history(&mut admin, general).await;
+    let message = kept.iter().find(|m| m.id == sent.id).unwrap();
+    assert!(message.link_preview.is_some(), "the preview stays");
+    previews.server.shutdown().await;
+}
+
+/// F368, F389, F423: a preview leaves with its direct message, purged or
+/// under the retention of `[direct_messages]`, and with a message deleted
+/// without attachment: no row, no file.
+#[tokio::test]
+async fn previews_leave_with_the_direct_messages() {
+    let previews = Previews::start("").await;
+    site(&previews);
+    let data = previews.data.path().to_path_buf();
+    let mut admin = previews.admin_session().await;
+    let bob = previews.member("bob").await;
+    let general = admin.channel("général");
+    let none_left = || stored_files(&data) == 0;
+    // Deleted, without attachment.
+    let id = with_preview(&mut admin, general).await;
+    let request = ClientMessage::DeleteMessage { message_id: id };
+    admin.ask(request).await.0.unwrap();
+    eventually(Duration::from_secs(5), none_left).await;
+    // Purge of the direct messages.
+    let place = direct_with(&mut admin, bob.user_id).await;
+    with_preview(&mut admin, place).await;
+    assert_eq!(stored_files(&data), 1);
+    previews.clock.advance_seconds(8 * DAY);
+    let week = Days::new(7).unwrap();
+    let purge = CleanupAction::DirectMessagesOlderThan { days: week };
+    apply(&mut admin, purge).await.unwrap();
+    eventually(Duration::from_secs(5), none_left).await;
+    // Retention of the direct messages.
+    with_preview(&mut admin, place).await;
+    assert_eq!(stored_files(&data), 1);
+    let applied = apply_keep(&mut admin, "7", DeletionPolicy::Allow).await;
+    assert!(applied.is_ok(), "{applied:?}");
+    previews.clock.advance_seconds(8 * DAY);
     eventually(Duration::from_secs(5), none_left).await;
     previews.server.shutdown().await;
     assert_eq!(preview_rows(&data), 0);

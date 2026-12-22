@@ -11,6 +11,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.6](v1.6/recette.md)
 - [V1.7](v1.7/recette.md)
 - [V1.8](v1.8/recette.md)
+- [V1.9](v1.9/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -80,3 +81,11 @@ V1.8, à tester à la main (essais de [v1.8/essais.md](v1.8/essais.md) entre par
 - Les deux nouveaux sons à l'oreille et les interrupteurs par catégorie (T121.1, T121.2) ; niveaux de notification et cloche barrée (T130.4).
 - La photo du serveur sur les tuiles, la purge des messages privés, « Amis en ligne », le profil enregistré à la sortie du champ (T132.1 à T132.4, T133.1 à T133.7).
 - Le code Windows de l'icône, de la pastille, du toast, de la bulle et du lancement au démarrage, compilé et testé sans matériel par la CI seulement (T116.3, T116.6, T118.7, T118.8, T123.6 à T123.9, T130.2, T130.3).
+
+V1.9, à tester à la main (essais de [v1.9/essais.md](v1.9/essais.md) entre parenthèses ; recette T152 dans [v1.9/recette.md](v1.9/recette.md)) :
+
+- La carte d'aperçu à l'écran : arrivée sans saut de lecture, nom du site, titre, description, hôte, miniature, YouTube, image directe et visionneuse, thèmes clair et sombre (T145.1 à T145.3, T147.1 à T147.5, T147.8, T147.9).
+- La boîte « Ouvrir ce lien dans votre navigateur ? », le spoiler, « Masquer les aperçus de liens », un titre piégé affiché tel quel (T145.4 à T145.10, T147.6, T147.7).
+- La croix de retrait, le bandeau et son son, l'onglet « Aperçus de liens » des admins, la ligne du stockage (T149.1 à T149.7, T150.1 à T150.8).
+- Un aperçu d'un vrai site par le serveur livré, depuis l'image Docker, et le MCP avec un vrai LLM (T146.1, T151.1, T152.1).
+- La mémoire résidente du serveur pendant un décodage au plafond, au-dessus de la cible pour un JPEG progressif CMYK (à trancher, [v1.9/recette.md](v1.9/recette.md#mesures)).

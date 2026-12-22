@@ -167,7 +167,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-- [ ] **T152** — Recette V1.9 et version `0.9.0-beta.1`. Chaque exigence F381 à F428 rapprochée de ses tests, un par un pour le § 8 ; image Docker construite, taille et résolution de noms vérifiées ; mesure de mémoire du serveur pendant un décodage ; `v1.9/recette.md` ; essais à la main rangés dans [ESSAIS.md](ESSAIS.md).
 
 ### Refus à la relecture
 

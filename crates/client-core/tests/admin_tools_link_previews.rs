@@ -296,10 +296,17 @@ async fn configuration(replies: &mut Replies, link: &mut ManagerLink<'_>) {
     }
 }
 
-/// The storage and cleanup tools: totals, plans, a purge refused
-/// without `allow_deletions`.
+/// The storage and cleanup tools: totals, the weight of the previews on
+/// their own line (F401), plans, a purge refused without
+/// `allow_deletions`.
 async fn storage(replies: &mut Replies, link: &mut ManagerLink<'_>) {
-    replies.call(link, "read_storage", json!({})).await;
+    let report = replies.call(link, "read_storage", json!({})).await;
+    let line = "- aperçus de liens (hors quota des membres) : ";
+    let weight = report
+        .lines()
+        .find_map(|text| text.strip_prefix(line))
+        .unwrap_or_else(|| panic!("line of the previews in {report}"));
+    assert_ne!(weight, "0 o", "the pictures of the previews weigh");
     let files = json!({ "kind": "files_older_than", "days": 1 });
     replies.call(link, "plan_cleanup", files.clone()).await;
     let refused = replies.call(link, "apply_cleanup", files).await;

@@ -277,3 +277,7 @@ T151 (MCP, bot, ligne de commande) :
 
 - **À valider par Bastien** : X19, la ligne de commande n'affiche aucun événement d'aperçu, canal compris (`link_preview_settings` reste affiché).
 
+T152 (recette) :
+
+- **À valider par Bastien** : X20, la référence de mémoire au plafond de décodage reste le tas (+97,9 Mio, comme T140) ; la mémoire résidente atteint +145,2 Mio pour un JPEG progressif CMYK. Options : garder le tas comme référence (choix pris), borner à part ce format, ou accepter le dépassement.
+
