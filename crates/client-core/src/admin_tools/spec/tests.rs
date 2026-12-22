@@ -193,3 +193,25 @@ fn tools_describe_the_link_previews_without_their_content() {
     assert!(storage.contains("aperçus de liens"), "{storage}");
     assert!(storage.contains("aucun aperçu n'est montré"), "{storage}");
 }
+
+/// F438: the configuration tools describe the attenuation of the
+/// priority speaker, its bounds, its default and what it does.
+#[test]
+fn configuration_tools_describe_the_priority_attenuation() {
+    let read = ToolName::ReadConfig.spec().description;
+    for key in [
+        "priority_attenuation_percent",
+        "à la racine",
+        "facultatif",
+        "de 0 à 100",
+        "par pas de 10",
+        "70 par défaut",
+        "appliqué à chaud",
+        "le son des partages",
+        "30 % de leur niveau",
+        "0 n'a aucun effet",
+        "100 les coupe",
+    ] {
+        assert!(read.contains(key), "{key}");
+    }
+}

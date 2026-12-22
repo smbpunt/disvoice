@@ -3,11 +3,11 @@
 //! message, an event or a count of a conversation never reaches its
 //! output, even for a participant. Nor does it print a link preview
 //! (F383): a message loses its preview, and the events of a preview are
-//! dropped.
+//! dropped, as is the start or end of a priority speaker.
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ChatMessage, DirectEvent, DirectPeers, LinkPreviewEvent, ServerMessage,
-    ServerSnapshot,
+    ChannelId, ChannelInfo, ChatMessage, DirectEvent, DirectPeers, LinkPreviewEvent, PriorityEvent,
+    ServerMessage, ServerSnapshot,
 };
 
 /// Is `channel` among the channels of `layout`?
@@ -103,9 +103,8 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. }
-        | ServerMessage::Profile(_)
-        // Protocol 11: about voice and the server, never a conversation.
-        | ServerMessage::Priority(_) => true,
+        | ServerMessage::Profile(_) => true,
+        ServerMessage::Priority(event) => kept_priority(event),
     }
 }
 
@@ -136,6 +135,16 @@ fn kept_link_preview(event: &LinkPreviewEvent) -> bool {
         | LinkPreviewEvent::LinkPreviewRemoved { .. }
         | LinkPreviewEvent::LinkPreviewModerated { .. } => false,
         LinkPreviewEvent::LinkPreviewSettings(_) => true,
+    }
+}
+
+/// Events of protocol 11: the command line does not follow the priority
+/// speakers; the attenuation is a setting of the server, printed like the
+/// others.
+fn kept_priority(event: &PriorityEvent) -> bool {
+    match event {
+        PriorityEvent::PrioritySpeakerChanged { .. } => false,
+        PriorityEvent::PriorityAttenuationChanged { .. } => true,
     }
 }
 

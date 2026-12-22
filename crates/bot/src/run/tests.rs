@@ -260,3 +260,29 @@ fn link_preview_events_are_ignored() {
     };
     assert_eq!(heard_event(created), Heard::Created(with));
 }
+
+/// F438: the priority speakers and their attenuation mean nothing for the
+/// conversation.
+#[test]
+fn priority_events_are_ignored() {
+    use disvoice_protocol::{PriorityAttenuation, PriorityEvent, PriorityState};
+    let events = [
+        PriorityEvent::PrioritySpeakerChanged {
+            user_id: user(2),
+            channel_id: channel(OURS),
+            state: PriorityState::Priority,
+        },
+        PriorityEvent::PrioritySpeakerChanged {
+            user_id: user(2),
+            channel_id: channel(OURS),
+            state: PriorityState::Normal,
+        },
+        PriorityEvent::PriorityAttenuationChanged {
+            percent: PriorityAttenuation::DEFAULT,
+        },
+    ];
+    for event in events {
+        let event = ServerMessage::Priority(event);
+        assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
+    }
+}
