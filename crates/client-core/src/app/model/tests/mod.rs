@@ -63,6 +63,8 @@ mod pin_requests;
 mod pins;
 mod popups;
 mod presence;
+mod priority_settings;
+mod priority_view;
 mod profile_autosave;
 mod profile_crossed;
 mod profile_links;

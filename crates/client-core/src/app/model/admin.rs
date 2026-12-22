@@ -3,26 +3,25 @@
 //! The server remains the only judge: its refusals are displayed in the menu.
 
 use disvoice_protocol::{
-    CategoryName, ChannelId, ChannelName, ChannelType, ClientMessage, Role, ServerName,
-    ServerPassword,
+    CategoryName, ChannelName, ChannelType, ClientMessage, Role, ServerName, ServerPassword,
 };
 
 use super::super::command::{Command, Purpose};
 use super::super::field_text::{FieldText, Revisions};
-use super::super::intent::{AdminIntent, AdminTarget, Step};
+use super::super::intent::{AdminIntent, AdminTarget};
 use super::super::panels::Panel;
-use super::super::panels::admin::{
-    AdminPanel, Pending, ban_duration, moved, next_category, step_bitrate,
-};
+use super::super::panels::admin::{AdminPanel, Pending, ban_duration, step_bitrate};
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
-use super::{AppModel, transfers::channel_files};
+use super::{AppModel, priority_settings, transfers::channel_files};
 use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
 use crate::servers::RequestError;
 use crate::state::ServerState;
 
+mod moves;
+
 /// Administration request and its name, to explain a refusal.
-type Request = (ClientMessage, AdminAction);
+pub(super) type Request = (ClientMessage, AdminAction);
 
 impl AppModel {
     pub(super) fn admin(&mut self, action: AdminIntent, states: &dyn ServerStates) -> Vec<Command> {
@@ -117,8 +116,8 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
         AdminIntent::CreateCategory => create_category(form),
         AdminIntent::CreateChannel => create_channel(form, state),
         AdminIntent::ConfirmRename => rename(form),
-        AdminIntent::Move(target, step) => move_target(state, target, step),
-        AdminIntent::MoveToNextCategory(channel) => move_to_next_category(state, channel),
+        AdminIntent::Move(target, step) => moves::move_target(state, target, step),
+        AdminIntent::MoveToNextCategory(channel) => moves::move_to_next_category(state, channel),
         AdminIntent::Confirm => confirm(form.panel),
         AdminIntent::StepBitrate(channel_id, step) => {
             let bitrate = step_bitrate(state.channel_bitrate(channel_id)?, step)?;
@@ -128,6 +127,7 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
             };
             Some((message, AdminAction::Bitrate))
         }
+        AdminIntent::StepAttenuation(step) => priority_settings::request(state, step),
         AdminIntent::SetChannelHistory(channel_id, history) => Some((
             ClientMessage::SetChannelHistory {
                 channel_id,
@@ -204,6 +204,7 @@ fn prepare(
         | AdminIntent::MoveToNextCategory(_)
         | AdminIntent::Confirm
         | AdminIntent::StepBitrate(..)
+        | AdminIntent::StepAttenuation(_)
         | AdminIntent::SetChannelHistory(..)
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)
@@ -284,57 +285,6 @@ fn name_of(state: &ServerState, target: AdminTarget) -> Option<String> {
             .find(|channel| channel.id == id)
             .map(|channel| channel.name.to_string()),
     }
-}
-
-/// Moves up or down among the neighbours: categories among themselves, a
-/// channel among those of its category.
-fn move_target(state: &ServerState, target: AdminTarget, step: Step) -> Option<Request> {
-    match target {
-        AdminTarget::Category(category_id) => {
-            let categories = state.categories();
-            let index = categories.iter().position(|c| c.id == category_id)?;
-            let position = moved(index, categories.len(), step)?;
-            let message = ClientMessage::MoveCategory {
-                category_id,
-                position,
-            };
-            Some((message, AdminAction::MoveCategory))
-        }
-        AdminTarget::Channel(channel_id) => {
-            let channel = state.channels().iter().find(|c| c.id == channel_id)?;
-            let siblings: Vec<ChannelId> = state
-                .channels()
-                .iter()
-                .filter(|other| other.category_id == channel.category_id)
-                .map(|other| other.id)
-                .collect();
-            let index = siblings.iter().position(|id| *id == channel_id)?;
-            let position = moved(index, siblings.len(), step)?;
-            let message = ClientMessage::MoveChannel {
-                channel_id,
-                category_id: channel.category_id,
-                position,
-            };
-            Some((message, AdminAction::MoveChannel))
-        }
-    }
-}
-
-/// Moves a channel to the end of the next category.
-fn move_to_next_category(state: &ServerState, channel_id: ChannelId) -> Option<Request> {
-    let channel = state.channels().iter().find(|c| c.id == channel_id)?;
-    let category_id = next_category(channel.category_id, state.categories());
-    let count = state
-        .channels()
-        .iter()
-        .filter(|other| other.category_id == category_id)
-        .count();
-    let message = ClientMessage::MoveChannel {
-        channel_id,
-        category_id,
-        position: disvoice_protocol::Position(u32::try_from(count).ok()?),
-    };
-    Some((message, AdminAction::MoveChannel))
 }
 
 fn confirm(panel: &mut AdminPanel) -> Option<Request> {

@@ -1,7 +1,7 @@
 //! Voice on screen: active channel all servers combined (F07), link
 //! state, microphone and headset buttons as icons (F21, F139), participants and
 //! who speaks (F25), their microphone/headset state and the cut by an admin
-//! (F109, F140).
+//! (F109, F140), and the priority speaker (F439).
 
 use disvoice_protocol::{ChannelId, SelfVoice, UserId};
 
@@ -11,8 +11,8 @@ use super::super::monogram::Monogram;
 use super::super::states::ServerStates;
 use super::call::{Presence, status};
 use super::{
-    ControlsView, IconTone, ParticipantIcon, ParticipantView, VoiceBarView, VoiceIcon,
-    VoiceLinkView,
+    ControlsView, IconTone, ParticipantIcon, ParticipantView, SpeakingView, VoiceBarView,
+    VoiceIcon, VoiceLinkView,
 };
 use crate::audio::MuteState;
 use crate::i18n::{VoiceLabel, VoiceText};
@@ -131,6 +131,41 @@ pub(super) fn participant_icons(
     own.into_iter().chain(admin).collect()
 }
 
+/// Does the place that draws the participants mark a priority speaker?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PriorityMark {
+    /// Channel list and call view (F439).
+    Shown,
+    /// Home (F440): they simply speak.
+    Hidden,
+}
+
+/// Silent, speaking or priority speaker. The server tells the priority only
+/// to those present in the channel: from elsewhere, they simply speak (F440).
+fn speaking(state: &ServerState, user: UserId, mark: PriorityMark) -> SpeakingView {
+    match mark {
+        PriorityMark::Shown if state.is_priority_speaker(user) => SpeakingView::Priority,
+        PriorityMark::Shown | PriorityMark::Hidden => {
+            if state.is_speaking(user) {
+                SpeakingView::Speaking
+            } else {
+                SpeakingView::Silent
+            }
+        }
+    }
+}
+
+/// Megaphone of a priority speaker, before the other icons (F439).
+fn priority_icon(speaking: SpeakingView) -> Option<ParticipantIcon> {
+    match speaking {
+        SpeakingView::Priority => Some(ParticipantIcon {
+            icon: VoiceIcon::Megaphone,
+            tone: IconTone::Accent,
+        }),
+        SpeakingView::Speaking | SpeakingView::Silent => None,
+    }
+}
+
 /// Participants of a voice channel (F12), who speaks (F25), their state
 /// microphone/headset (F140) and the state under their name in the call view
 /// (F181). The local volume (F24) is no longer displayed next to the name (F141):
@@ -139,6 +174,7 @@ pub(super) fn participants(
     model: &AppModel,
     state: &ServerState,
     (server, channel): (ServerId, ChannelId),
+    mark: PriorityMark,
 ) -> Vec<ParticipantView> {
     let lang = model.lang();
     state
@@ -148,7 +184,7 @@ pub(super) fn participants(
             let name = nickname(state, user);
             let presence = Presence {
                 me: user == state.user_id(),
-                speaking: state.is_speaking(user),
+                speaking: speaking(state, user, mark),
                 self_voice: state.self_voice(user),
                 server_muted: state.is_server_muted(user),
                 sharing: state
@@ -170,7 +206,13 @@ pub(super) fn participants(
                 speaking: presence.speaking,
                 server_muted: presence.server_muted,
                 me: presence.me,
-                icons: participant_icons(presence.self_voice, presence.server_muted),
+                icons: priority_icon(presence.speaking)
+                    .into_iter()
+                    .chain(participant_icons(
+                        presence.self_voice,
+                        presence.server_muted,
+                    ))
+                    .collect(),
                 status: status(presence),
             }
         })

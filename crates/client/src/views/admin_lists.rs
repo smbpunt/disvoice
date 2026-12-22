@@ -24,7 +24,7 @@ pub(super) fn admin(
 }
 
 /// Button only active if the action is possible.
-fn step_chip(
+pub(super) fn step_chip(
     id: String,
     label: &'static str,
     enabled: bool,

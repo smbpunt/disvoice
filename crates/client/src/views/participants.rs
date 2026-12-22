@@ -16,8 +16,9 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Participant of a voice channel, under its name (F12): their avatar (F160),
-/// surrounded by an accent ring when speaking (F25), to the right of the name the
-/// icons of their microphone and headset (F109, F140); a click opens their
+/// surrounded by an accent ring when speaking (F25), doubled with priority
+/// (F439), to the right of the name the megaphone of the priority and the icons
+/// of their microphone and headset (F109, F140); a click opens their
 /// profile (volume F24, moderation for an admin F108–F111).
 pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
@@ -34,7 +35,7 @@ pub(crate) fn row(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement 
         .py(t.space.hair)
         .text_size(t.text.md)
         .cursor_pointer()
-        .text_color(if participant.speaking {
+        .text_color(if participant.speaking.is_speaking() {
             t.color.text
         } else {
             t.color.body
@@ -63,11 +64,13 @@ fn ringed_avatar(participant: &ParticipantView, ctx: &Ctx) -> Div {
 }
 
 /// State icon of a participant (F140): coral if they muted
-/// themselves (R5), red if muted by an admin.
+/// themselves (R5), red if muted by an admin, accent for the megaphone of a
+/// priority speaker (F439).
 pub(crate) fn icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
     let color = match icon.tone {
         IconTone::SelfMuted => t.color.self_muted,
         IconTone::Danger => t.color.danger_text,
+        IconTone::Accent => t.color.accent_text,
     };
     svg()
         .path(icons::path(icon.icon))

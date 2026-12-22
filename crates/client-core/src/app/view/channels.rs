@@ -56,7 +56,12 @@ fn item(
     active_voice: Option<ChannelId>,
 ) -> ChannelItem {
     let in_voice = active_voice == Some(channel.id);
-    let participants = voice::participants(model, state, (slot.id, channel.id));
+    let participants = voice::participants(
+        model,
+        state,
+        (slot.id, channel.id),
+        voice::PriorityMark::Shown,
+    );
     let activity = home::channel_activity(state, channel.id, model.counting(slot.id));
     ChannelItem {
         id: channel.id,

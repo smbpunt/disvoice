@@ -74,7 +74,7 @@ pub(super) fn speaking(view: &AppView, nickname: &str) -> Option<bool> {
         .participants
         .iter()
         .find(|participant| participant.name == nickname)
-        .map(|participant| participant.speaking)
+        .map(|participant| participant.speaking.is_speaking())
 }
 
 pub(super) fn connected(view: &AppView) -> bool {

@@ -1,0 +1,131 @@
+//! Priority speaker on screen (F439, F440): ring and megaphone in the list
+//! of my channel and in the call view, on the others as on me; simply
+//! "speaking" from anywhere else and on the home.
+
+use disvoice_protocol::{
+    PriorityAttenuation, PriorityEvent, PriorityState, ServerMessage, SpeakingState,
+};
+
+use super::call::{SERVER, call, in_call, salon_item};
+use super::home::home;
+use super::{BOB, Harness, ME, SALON, channel, user};
+use crate::app::intent::Intent;
+use crate::app::view::{
+    CallStatus, HomePage, IconTone, ParticipantIcon, ParticipantView, SpeakingView, VoiceIcon,
+};
+
+const MEGAPHONE: ParticipantIcon = ParticipantIcon {
+    icon: VoiceIcon::Megaphone,
+    tone: IconTone::Accent,
+};
+
+fn speaks(harness: &mut Harness, user_id: u64, state: SpeakingState) {
+    harness.message(
+        SERVER,
+        ServerMessage::SpeakingChanged {
+            user_id: user(user_id),
+            channel_id: channel(SALON),
+            state,
+        },
+    );
+}
+
+fn priority(harness: &mut Harness, user_id: u64, state: PriorityState) {
+    let event = PriorityEvent::PrioritySpeakerChanged {
+        user_id: user(user_id),
+        channel_id: channel(SALON),
+        state,
+    };
+    harness.message(SERVER, ServerMessage::Priority(event));
+}
+
+fn found(participants: Vec<ParticipantView>, user_id: u64) -> ParticipantView {
+    participants
+        .into_iter()
+        .find(|participant| participant.user == user(user_id))
+        .expect("participant")
+}
+
+/// Ring and icons of this user, the same in the list and in the call view.
+fn drawn(harness: &Harness, user_id: u64) -> (SpeakingView, Vec<ParticipantIcon>) {
+    let listed = found(salon_item(harness).participants, user_id);
+    let in_view = found(call(harness).expect("call view").participants, user_id);
+    assert_eq!(listed, in_view);
+    (listed.speaking, listed.icons)
+}
+
+/// F439: the ring and the megaphone come and go with what the server tells,
+/// on the others as on me; the others keep the plain ring.
+#[test]
+fn a_priority_speaker_of_my_channel_is_marked() {
+    let mut harness = in_call();
+    for (speaker, other) in [(BOB, ME), (ME, BOB)] {
+        speaks(&mut harness, speaker, SpeakingState::Speaking);
+        speaks(&mut harness, other, SpeakingState::Speaking);
+        priority(&mut harness, speaker, PriorityState::Priority);
+        assert_eq!(
+            drawn(&harness, speaker),
+            (SpeakingView::Priority, vec![MEGAPHONE])
+        );
+        assert_eq!(drawn(&harness, other), (SpeakingView::Speaking, vec![]));
+        priority(&mut harness, speaker, PriorityState::Normal);
+        assert_eq!(drawn(&harness, speaker), (SpeakingView::Speaking, vec![]));
+    }
+}
+
+/// F439: a priority speaker who says nothing stays marked, and never reads
+/// "Listening".
+#[test]
+fn a_silent_priority_speaker_stays_marked() {
+    let mut harness = in_call();
+    priority(&mut harness, BOB, PriorityState::Priority);
+    assert_eq!(
+        drawn(&harness, BOB),
+        (SpeakingView::Priority, vec![MEGAPHONE])
+    );
+    let bob = found(call(&harness).expect("call view").participants, BOB);
+    assert_eq!(bob.status, CallStatus::Speaking);
+}
+
+/// F437: at 0 % nothing is lowered, the ring and the megaphone stay.
+#[test]
+fn the_marks_stay_without_attenuation() {
+    let mut harness = in_call();
+    let event = PriorityEvent::PriorityAttenuationChanged {
+        percent: PriorityAttenuation::from_percent(0).unwrap(),
+    };
+    harness.message(SERVER, ServerMessage::Priority(event));
+    priority(&mut harness, BOB, PriorityState::Priority);
+    assert_eq!(
+        drawn(&harness, BOB),
+        (SpeakingView::Priority, vec![MEGAPHONE])
+    );
+}
+
+/// F440: seen from outside the channel, they simply speak. The server tells
+/// nothing there; were it to, the client would still show nothing.
+#[test]
+fn from_outside_the_channel_they_simply_speak() {
+    let mut harness = Harness::new();
+    harness.connect(1, "Les Veilleurs", disvoice_protocol::Role::Member);
+    speaks(&mut harness, BOB, SpeakingState::Speaking);
+    priority(&mut harness, BOB, PriorityState::Priority);
+    let bob = found(salon_item(&harness).participants, BOB);
+    assert_eq!((bob.speaking, bob.icons), (SpeakingView::Speaking, vec![]));
+}
+
+/// F440: nothing on the home, even for the channel I am in.
+#[test]
+fn the_home_never_marks_the_priority() {
+    let mut harness = in_call();
+    priority(&mut harness, BOB, PriorityState::Priority);
+    harness.intent(Intent::OpenHome);
+    let bob = |harness: &Harness| match home(harness).page {
+        HomePage::Calm(calm) => found(calm.live[0].faces.clone(), BOB),
+        HomePage::Busy(busy) => panic!("calm home expected, got {busy:?}"),
+    };
+    assert_eq!(bob(&harness).speaking, SpeakingView::Silent);
+    speaks(&mut harness, BOB, SpeakingState::Speaking);
+    let bob = bob(&harness);
+    assert_eq!((bob.speaking, bob.icons), (SpeakingView::Speaking, vec![]));
+}

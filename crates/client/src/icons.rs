@@ -12,6 +12,8 @@ const MIC: &str = "icons/mic.svg";
 const MIC_OFF: &str = "icons/mic-off.svg";
 const HEADPHONES: &str = "icons/headphones.svg";
 const HEADPHONE_OFF: &str = "icons/headphone-off.svg";
+/// Priority speaker (F439).
+const MEGAPHONE: &str = "icons/megaphone.svg";
 /// Chevron of "← Accueil", at the top of a server (F165).
 pub(crate) const CHEVRON_LEFT: &str = "icons/chevron-left.svg";
 /// Logo of the top bar (F163, F164): the sound bars, in the
@@ -87,7 +89,8 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 40] = [
+const EMBEDDED: [(&str, &[u8]); 41] = [
+    (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
     (SMILE, include_bytes!("../assets/icons/smile.svg")),
@@ -185,13 +188,14 @@ impl AssetSource for Assets {
     }
 }
 
-/// Path of a microphone or headset icon, for `gpui::svg`.
+/// Path of a microphone, headset or priority speaker icon, for `gpui::svg`.
 pub(crate) fn path(icon: VoiceIcon) -> &'static str {
     match icon {
         VoiceIcon::Mic => MIC,
         VoiceIcon::MicOff => MIC_OFF,
         VoiceIcon::Headphones => HEADPHONES,
         VoiceIcon::HeadphoneOff => HEADPHONE_OFF,
+        VoiceIcon::Megaphone => MEGAPHONE,
     }
 }
 
@@ -235,11 +239,12 @@ mod tests {
         MessageAction::Delete,
     ];
 
-    const ALL: [VoiceIcon; 4] = [
+    const ALL: [VoiceIcon; 5] = [
         VoiceIcon::Mic,
         VoiceIcon::MicOff,
         VoiceIcon::Headphones,
         VoiceIcon::HeadphoneOff,
+        VoiceIcon::Megaphone,
     ];
 
     /// Each icon loads through the source, from the binary (`Borrowed`:

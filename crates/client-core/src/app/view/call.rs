@@ -7,7 +7,8 @@ use disvoice_protocol::{ChannelId, SelfVoice, Status};
 use super::super::intent::CardTarget;
 use super::super::model::AppModel;
 use super::super::monogram::Monogram;
-use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, voice};
+use super::voice::PriorityMark;
+use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, SpeakingView, voice};
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -17,8 +18,8 @@ use crate::state::ServerState;
 pub(super) struct Presence {
     /// It is me.
     pub(super) me: bool,
-    /// Il parle (F25).
-    pub(super) speaking: bool,
+    /// They speak (F25), with priority or not (F439).
+    pub(super) speaking: SpeakingView,
     /// Microphone and headset they announce (F140), unknown before the announcement.
     pub(super) self_voice: Option<SelfVoice>,
     /// Microphone cut by an admin (F108).
@@ -42,7 +43,7 @@ pub(super) fn status(presence: Presence) -> CallStatus {
     }
     if presence.sharing {
         CallStatus::Sharing
-    } else if presence.speaking {
+    } else if presence.speaking.is_speaking() {
         CallStatus::Speaking
     } else if presence.me {
         CallStatus::You
@@ -60,7 +61,7 @@ pub(super) fn view(
     share: Option<CallShareView>,
 ) -> CallView {
     let lang = model.lang();
-    let participants = voice::participants(model, state, (server, channel));
+    let participants = voice::participants(model, state, (server, channel), PriorityMark::Shown);
     CallView {
         channel,
         title: channel_name(state, channel)
@@ -135,7 +136,10 @@ mod tests {
     /// From weakest to strongest.
     const STEPS: [Step; 6] = [
         (|p| p.me = true, CallStatus::You),
-        (|p| p.speaking = true, CallStatus::Speaking),
+        (
+            |p| p.speaking = SpeakingView::Speaking,
+            CallStatus::Speaking,
+        ),
         (|p| p.sharing = true, CallStatus::Sharing),
         (|p| p.self_voice = Some(SelfVoice::Muted), CallStatus::Muted),
         (
@@ -216,13 +220,25 @@ mod tests {
         assert_eq!(CallStatus::Listening.tone(), StatusTone::Muted);
     }
 
+    /// F439: a priority speaker is "Speaking" under their name, like anyone
+    /// who speaks; the ring and the megaphone tell them apart.
+    #[test]
+    fn a_priority_speaker_is_speaking() {
+        let presence = Presence {
+            me: true,
+            speaking: SpeakingView::Priority,
+            ..Presence::default()
+        };
+        assert_eq!(status(presence), CallStatus::Speaking);
+    }
+
     /// An admin cuts the microphone of someone who speaks, shares and has muted
     /// their headset: "Cut by an admin" alone.
     #[test]
     fn admin_mute_hides_everything_else() {
         let presence = Presence {
             me: true,
-            speaking: true,
+            speaking: SpeakingView::Speaking,
             self_voice: Some(SelfVoice::Deafened),
             server_muted: true,
             sharing: true,

@@ -4,6 +4,7 @@
 mod about;
 mod actions;
 mod admin;
+mod admin_types;
 mod appearance;
 mod attachments;
 mod call;
@@ -41,6 +42,7 @@ mod panels;
 mod pins;
 mod presence;
 mod preview_settings;
+mod priority_settings;
 pub(crate) mod profile;
 mod reactions;
 mod replies;
@@ -65,6 +67,10 @@ mod voice_types;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
+pub use admin_types::{
+    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
+    ChannelSettingView, ParentOption, RoleChange,
+};
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
 pub use call_types::{
@@ -101,13 +107,13 @@ pub use moderation::{ModerationAction, ModerationView};
 pub use navigation::{CallBarView, NavTab, TitleBarView};
 pub use notifications::{LevelMenuView, LevelOption, NotificationsView};
 pub use panel_types::{
-    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, AudioView, BanOption, BanView,
-    ChannelSettingView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView,
-    ParentOption, PushToTalkView, RoleChange, SettingsView, SliderView, TokenView,
+    AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
+    SettingsView, SliderView, TokenView,
 };
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
+pub use priority_settings::AttenuationView;
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,
@@ -146,7 +152,7 @@ pub use types::{
     VoiceBarView, VoiceLinkView,
 };
 pub use unheard::{UnheardSettingsView, UnheardView};
-pub use voice_types::{CallStatus, IconTone, ParticipantIcon, StatusTone, VoiceIcon};
+pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 
 use super::field_text::FieldText;
 use super::focus;

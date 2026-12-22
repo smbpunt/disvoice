@@ -139,7 +139,7 @@ fn live_rooms_come_first_and_others_shrink_to_chips() {
     let speaking: Vec<bool> = page.live[0]
         .faces
         .iter()
-        .map(|face| face.speaking)
+        .map(|face| face.speaking.is_speaking())
         .collect();
     assert_eq!(speaking, [true, false, false, false]);
     assert!(!page.live[0].joined);

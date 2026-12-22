@@ -1,134 +1,136 @@
-//! Menu d'administration et modération vocale (F13, F26, F40, F41, F57,
-//! F73, F108 à F111, F119) : libellés, règles de saisie, confirmations et
-//! nom des requêtes, pour expliquer un refus du serveur.
+//! Administration menu and voice moderation (F13, F26, F40, F41, F57,
+//! F73, F108 to F111, F119, F438): labels, input rules, confirmations and
+//! names of the requests, to explain a refusal of the server.
 
 use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
 
 use super::{Lang, en, fr};
 use crate::app::BanChoice;
 
-/// Requête d'administration ou de modération, nommée dans un refus.
+/// Administration or moderation request, named in a refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdminAction {
-    /// Débit d'un canal vocal (F26).
+    /// Bitrate of a voice channel (F26).
     Bitrate,
-    /// Historique d'un canal (F57).
+    /// History of a channel (F57).
     History,
-    /// Accès à un canal (F73).
+    /// Access to a channel (F73).
     Audience,
-    /// Droit de partager l'écran (F119).
+    /// Right to share the screen (F119).
     SharePolicy,
-    /// Mise en forme d'un canal (F199).
+    /// Formatting of a channel (F199).
     Formatting,
-    /// Changement de rôle.
+    /// Role change.
     SetRole,
-    /// Suppression du mot de passe du serveur.
+    /// Removal of the server password.
     RemovePassword,
-    /// Création d'une catégorie.
+    /// Creation of a category.
     CreateCategory,
-    /// Création d'un canal.
+    /// Creation of a channel.
     CreateChannel,
-    /// Renommage d'une catégorie ou d'un canal.
+    /// Rename of a category or a channel.
     Rename,
-    /// Déplacement d'une catégorie.
+    /// Move of a category.
     MoveCategory,
-    /// Déplacement d'un canal.
+    /// Move of a channel.
     MoveChannel,
-    /// Suppression d'une catégorie.
+    /// Deletion of a category.
     DeleteCategory,
-    /// Suppression d'un canal.
+    /// Deletion of a channel.
     DeleteChannel,
-    /// Expulsion.
+    /// Kick.
     Kick,
-    /// Bannissement (F41).
+    /// Ban (F41).
     Ban,
-    /// Renommage du serveur.
+    /// Rename of the server.
     RenameServer,
-    /// Changement du mot de passe du serveur.
+    /// Change of the server password.
     SetPassword,
-    /// Coupure du micro par un admin (F108).
+    /// Microphone cut by an admin (F108).
     ServerMute,
-    /// Rétablissement du micro.
+    /// Microphone restored.
     ServerUnmute,
-    /// Déplacement d'un participant (F110).
+    /// Move of a participant (F110).
     MoveVoice,
-    /// Sortie du vocal (F111).
+    /// Removal from voice (F111).
     RemoveFromVoice,
+    /// Attenuation of the priority speaker (F438).
+    PriorityAttenuation,
 }
 
-/// Libellé court du menu d'administration.
+/// Short label of the administration menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdminLabel {
-    /// Nom d'une requête.
+    /// Name of a request, also the label of its setting.
     Action(AdminAction),
-    /// Serveur déconnecté pendant l'action.
+    /// Server disconnected during the action.
     NotConnected,
-    /// Règle des noms de catégorie et de canal.
+    /// Rule of the category and channel names.
     NameRule,
-    /// Règle du nom du serveur.
+    /// Rule of the server name.
     ServerNameRule,
-    /// Règle du mot de passe du serveur.
+    /// Rule of the server password.
     PasswordRule,
-    /// Durée de bannissement au-delà de la borne.
+    /// Ban duration beyond the limit.
     DurationTooLong,
-    /// Durée de bannissement mal écrite.
+    /// Ban duration badly written.
     DurationInvalid,
-    /// Accès au serveur.
+    /// Access to the server.
     Access(ServerAccess),
-    /// Canal hors catégorie.
+    /// Channel without a category.
     NoCategory,
-    /// Historique d'un canal.
+    /// History of a channel.
     HistoryMode(HistoryMode),
-    /// Accès à un canal.
+    /// Access to a channel.
     ChannelAudience(ChannelAudience),
-    /// Droit de partager l'écran d'un canal.
+    /// Right to share the screen in a channel.
     SharePolicy(SharePolicy),
-    /// Bouton qui donne ce rôle.
+    /// Button that gives this role.
     GiveRole(Role),
-    /// Durée de bannissement proposée.
+    /// Ban duration offered.
     BanChoice(BanChoice),
-    /// Onglet des canaux.
+    /// Channels tab.
     ChannelsTab,
-    /// Onglet des membres.
+    /// Members tab.
     MembersTab,
-    /// Onglet du serveur.
+    /// Server tab.
     ServerTab,
-    /// Champ du nom du serveur.
+    /// Field of the server name.
     ServerName,
-    /// Bouton qui renomme le serveur.
+    /// Button that renames the server.
     RenameServer,
-    /// Champ du nouveau mot de passe.
+    /// Field of the new password.
     NewPassword,
-    /// Bouton qui retire le mot de passe.
+    /// Button that removes the password.
     MakePublic,
-    /// Bouton qui change le mot de passe.
+    /// Button that changes the password.
     SetPassword,
-    /// Titre des catégories, en capitales.
+    /// Title of the categories, in capitals.
     Categories,
-    /// Titre des canaux, en capitales.
+    /// Title of the channels, in capitals.
     Channels,
-    /// Canal à placer dans la catégorie suivante.
+    /// Channel to put in the next category.
     NextCategory,
-    /// Nouveau canal textuel.
+    /// New text channel.
     TextKind,
-    /// Nouveau canal vocal.
+    /// New voice channel.
     VoiceKind,
-    /// Catégorie du nouveau canal, en capitales.
+    /// Category of the new channel, in capitals.
     ParentCategory,
-    /// Titre des membres en ligne, en capitales.
+    /// Title of the online members, in capitals.
     Online,
-    /// Bouton qui expulse un membre.
+    /// Button that kicks a member.
     KickButton,
-    /// Bouton qui ouvre le bannissement d'un membre.
+    /// Button that opens the ban of a member.
     StartBan,
-    /// Bouton qui confirme le bannissement.
+    /// Button that confirms the ban.
     ConfirmBan,
-    /// Champ de la durée, en capitales.
+    /// Field of the duration, in capitals.
     DurationHint,
 }
 
 impl AdminLabel {
-    /// Texte dans la langue demandée.
+    /// Text in the given language.
     pub fn text(self, lang: Lang) -> &'static str {
         match lang {
             Lang::Fr => fr::admin::label(self),
@@ -137,30 +139,30 @@ impl AdminLabel {
     }
 }
 
-/// Phrase du menu d'administration, avec ses paramètres.
+/// Sentence of the administration menu, with its parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminText {
-    /// Refus du serveur : la requête et la raison.
+    /// Refusal of the server: the request and the reason.
     Failed {
-        /// Requête refusée.
+        /// Refused request.
         action: AdminAction,
-        /// Raison du refus.
+        /// Reason of the refusal.
         reason: String,
     },
-    /// Confirmation avant de supprimer cette catégorie.
+    /// Confirmation before deleting this category.
     ConfirmDeleteCategory(String),
-    /// Confirmation avant de supprimer ce canal.
+    /// Confirmation before deleting this channel.
     ConfirmDeleteChannel(String),
-    /// Confirmation avant d'expulser ce membre.
+    /// Confirmation before kicking this member.
     ConfirmKick(String),
-    /// Titre du menu, avec le nom du serveur.
+    /// Title of the menu, with the server name.
     Title(String),
-    /// Titre du bannissement de ce membre.
+    /// Title of the ban of this member.
     BanWho(String),
 }
 
 impl AdminText {
-    /// Texte dans la langue demandée.
+    /// Text in the given language.
     pub fn text(&self, lang: Lang) -> String {
         match lang {
             Lang::Fr => fr::admin::text(self),
