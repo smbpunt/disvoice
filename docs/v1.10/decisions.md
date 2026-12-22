@@ -121,6 +121,18 @@ Ce qui ne quitte pas la machine :
 - **E4 — Son que le système n'a pas encore livré (F447)** : le rejet à la réouverture se fie à l'horodatage de capture du périphérique ; les faux périphériques des tests ne voient pas un périphérique réel lent (Bluetooth). À écouter à la séance d'essais.
 - **E3 — Trafic restant** : micro fermé, la liaison audio reste ouverte et échange son trafic de contrôle, sans aucun son. Le serveur sait que je suis en vocal, pas que je parle.
 
+## V1.10 — décisions prises en route
+
+À valider par Bastien, sauf mention.
+
+- **X1 — Prioritaires gardés à `view_refreshed` (T153)** : l'instantané ne dit pas qui est prioritaire (F440) ; le client garde donc ceux qu'il connaissait si je suis toujours dans le même canal, sauf ceux partis ou coupés par un admin. Le plan disait « vidé par les mêmes événements que `speaking` » : la baisse se serait arrêtée en pleine parole prioritaire. L'ensemble est vidé quand je quitte ou change de canal.
+- **X2 — Annonce avant la liste des présents (T153)** : un `priority_speaker_changed` pour mon canal est accepté même si l'admin n'y est pas encore connu (invité déplacé dans un canal réservé, qui n'apprend les présents qu'au `view_refreshed` suivant).
+- **X3 — Coupure annoncée (T156)** : le clic, le raccourci, l'icône de la zone de notification et le message d'admin reçu annoncent la coupure par un ticket hors de la boucle du client ; la porte reste fermée tant qu'un ticket vit. Conséquence : une bascule qui rouvre le micro le garde fermé jusqu'à son traitement par la boucle.
+- **X4 — Fondu d'entrée de 10 ms (T156)** : le premier son d'après l'ouverture monte en fondu sur 10 ms, le temps que les filtres de l'annulation d'écho finissent de résonner avec le son d'avant. Rien de ce qui est capté après l'ouverture n'est jeté, mais l'attaque est adoucie. À écouter (essai T156.2).
+- **X5 — Encodeur remis à zéro à l'ouverture (T156)** : une trame Opus porte aussi la fin de la précédente.
+- **X6 — Purge du réducteur « Avancée » (T156)** : faite sur le fil du réducteur ; le bloc suivant attend 5 ms en médiane, 7,7 ms au plus (mesure du dev).
+- **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
+
 ## V1.10 — limites connues à la préparation
 
 - L'ordre de baisser passe par le WebSocket, le son par UDP avec 20 à 60 ms de gigue : la baisse et la remontée peuvent être décalées de quelques dizaines de millisecondes par rapport à la voix.

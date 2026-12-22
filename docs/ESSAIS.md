@@ -322,6 +322,14 @@ Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre d
 | T145.8, T150.1 à T150.8 | Admin : onglet « Aperçus de liens » (interrupteur, « Café.FR » → `xn--caf-dma.fr`, « Domaine invalide. », retrait, liste longue, deux fenêtres admin) ; désactivation et retour chez tous ; ligne du stockage. | |
 | T151.1 | MCP branché sur un vrai serveur et un vrai LLM : lire, désactiver, réactiver `[link_previews]`, lire le stockage. | |
 
+## 11 sexies. Vocal V1.10 (alice et bob, un troisième poste pour la parole prioritaire)
+
+Rien de la V1.10 n'a été entendu ni vu à l'écran. Texte entier de chaque essai : [V1.10](v1.10/essais.md).
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| T156.1 à T156.3 | Micro fermé étanche : micro Bluetooth rouvert aussitôt après un mot, rien d'avant ne passe ; première syllabe à l'ouverture aux trois niveaux de réduction de bruit ; « Avancée » en push-to-talk sans trou dans les voix reçues. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).

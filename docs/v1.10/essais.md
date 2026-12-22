@@ -1,6 +1,6 @@
 # Disvoice V1.10 — Essais à la main
 
-Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par tâche ; aucun n'existe encore, rien n'étant codé.
+Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par tâche.
 
 ## 15. V1.10
 
@@ -11,6 +11,12 @@ Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par 
 - L'alerte micro coupé à la voix réelle : une phrase, une toux, un rire ; casque puis haut-parleurs ; les trois cas (coupé par moi, par un admin, push-to-talk relâché).
 - La réouverture du micro avec un micro Bluetooth : dire un mot micro coupé, rouvrir aussitôt, et écouter chez l'autre que rien d'avant ne passe (E4).
 - L'anneau et l'icône du prioritaire à l'écran, le clignotement du bouton micro et son texte.
+
+### T156 — micro fermé étanche
+
+- **T156.1** — Micro Bluetooth ou pilote lent : dire un mot micro coupé, rouvrir aussitôt ; l'autre n'entend rien d'avant l'ouverture (E4).
+- **T156.2** — Première syllabe à l'ouverture (bouton micro, push-to-talk), aux trois niveaux de réduction de bruit : pas d'attaque mangée (fondu de 10 ms, X4).
+- **T156.3** — Réduction de bruit « Avancée » sur une machine modeste, en push-to-talk : pas de trou dans les voix reçues à chaque appui (X6).
 
 ## Choix à valider (V1.10)
 
