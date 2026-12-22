@@ -145,6 +145,7 @@ fn execute<S: ConfigWriter>(
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. } => execute_setting(store, change, effects)?,
         Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }
@@ -201,6 +202,10 @@ fn execute_setting<S: ConfigWriter>(
         Change::SetShareMaxBitrate { to, .. } => {
             store.set_share_max_bitrate(*to)?;
             effects.share_max_bitrate = Some(*to);
+        }
+        Change::SetPriorityAttenuation { to, .. } => {
+            store.set_priority_attenuation(*to)?;
+            effects.priority_attenuation = Some(*to);
         }
         Change::SetStorageLimits { to, .. } => {
             store.set_storage_limits(*to)?;
@@ -264,6 +269,7 @@ fn execute_access<S: ConfigWriter>(
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
         | Change::SetShareMaxBitrate { .. }
+        | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }
         | Change::SetProfileFeatures { .. }

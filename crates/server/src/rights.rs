@@ -140,7 +140,8 @@ pub(crate) enum Action {
     Moderate,
     /// Promote or demote an admin.
     ManageRoles,
-    /// Change the name, the password or the picture of the server.
+    /// Change the name, the password, the picture of the server or its
+    /// attenuation of the priority speaker (F438).
     ManageServer,
     /// Read, plan and apply the complete configuration of the server
     /// (F87 to F89).

@@ -182,6 +182,7 @@ mod tests {
         assert_eq!(settings.name.as_str(), "Mon serveur Disvoice");
         assert_eq!(settings.max_users.get(), 50);
         assert_eq!(settings.default_bitrate, Bitrate::DEFAULT);
+        assert_eq!(settings.priority_attenuation.percent(), 70);
         assert!(document.admins().is_empty());
         assert_eq!(document.network().websocket_port, 7443);
         assert_eq!(document.network().audio_port, 7444);

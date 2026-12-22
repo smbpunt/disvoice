@@ -18,7 +18,7 @@ use crate::voice::Participant;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::share_requests as share;
-use crate::{administration, chat, files, moderation, provisioning};
+use crate::{administration, attenuation, chat, files, moderation, provisioning};
 
 /// What the session knows about its user.
 #[derive(Debug, Clone, Copy)]
@@ -205,9 +205,8 @@ pub(crate) async fn dispatch(
         ClientMessage::Priority(PriorityRequest::SetPrioritySpeaker { state }) => {
             priority::set(context, caller, state).await
         }
-        // Not served yet: the attenuation comes with T155.
-        ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. }) => {
-            Err(ErrorCode::InvalidState)
+        ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { percent }) => {
+            attenuation::set(context, caller, percent).await
         }
     }
 }

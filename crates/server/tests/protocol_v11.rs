@@ -1,6 +1,6 @@
 //! Protocol 11 (T153), against a real server: a version 10 client is
-//! refused; `welcome` carries the default attenuation, whose request is not
-//! served yet (T155). The priority itself: `voice_priority.rs`.
+//! refused; an attenuation outside its eleven values too. The priority
+//! itself: `voice_priority.rs`; its attenuation: `priority_attenuation.rs`.
 
 mod common;
 mod files_common;
@@ -14,6 +14,7 @@ use disvoice_protocol::{
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
+use tokio_tungstenite::tungstenite::Message;
 
 /// A client speaking version 10 (0.9.0) receives `unsupported_version` with
 /// version 11, then the connection closes.
@@ -33,28 +34,36 @@ async fn version_ten_clients_are_refused() {
     server.shutdown().await;
 }
 
-/// The attenuation is 70 % in `welcome` (F437); setting it answers
-/// `invalid_state` and spreads nothing.
+/// F437: an attenuation outside the eleven values is `malformed_message`,
+/// even for an admin, and the value does not change; the eleven are served.
 #[tokio::test]
-async fn attenuation_requests_are_not_served_yet() {
+async fn an_attenuation_outside_the_steps_is_refused() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, ""), data.path()).await;
-    let mut root = Session::open(server.local_addr(), &admin, "root").await;
+    let address = server.local_addr();
+    let mut root = Session::open(address, &admin, "root").await;
+    for percent in ["75", "110", "-10", "10.5"] {
+        let frame = format!(
+            r#"{{"request_id":900,"type":"set_priority_attenuation","percent":{percent}}}"#
+        );
+        root.raw.send_raw(Message::text(frame)).await;
+        let ServerMessage::Error { error, .. } = root.raw.error().await else {
+            unreachable!()
+        };
+        assert_eq!(error, ErrorCode::MalformedMessage, "{percent}");
+    }
+    let bob = Session::open(address, &Client::new(), "bob").await;
     assert_eq!(
-        root.server.priority_attenuation_percent,
+        bob.server.priority_attenuation_percent,
         PriorityAttenuation::DEFAULT
     );
-    let request = PriorityRequest::SetPriorityAttenuation {
-        percent: PriorityAttenuation::from_percent(40).unwrap(),
-    };
-    let (answer, heard) = root.ask(ClientMessage::Priority(request)).await;
-    assert_eq!(answer, Err(ErrorCode::InvalidState));
-    assert!(
-        !heard
-            .iter()
-            .any(|message| matches!(message, ServerMessage::Priority(_))),
-        "{heard:?}"
-    );
+    for percent in (0..=100).step_by(10) {
+        let request = PriorityRequest::SetPriorityAttenuation {
+            percent: PriorityAttenuation::from_percent(percent).unwrap(),
+        };
+        let (answer, _) = root.ask(ClientMessage::Priority(request)).await;
+        assert_eq!(answer, Ok(()), "{percent}");
+    }
     server.shutdown().await;
 }

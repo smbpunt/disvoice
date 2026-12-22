@@ -25,6 +25,9 @@ pub(crate) struct ServerSettings {
     pub(crate) default_bitrate: Bitrate,
     /// Bitrate ceiling of a screen share (F125).
     pub(crate) share_max_bitrate: VideoBitrate,
+    /// How much a priority speaker lowers the others, for the whole server
+    /// (F437).
+    pub(crate) priority_attenuation: PriorityAttenuation,
     /// Maximum size of a file and quotas (F259).
     pub(crate) limits: StorageLimits,
     /// Is the GIF library enabled (F252)?
@@ -159,8 +162,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         share_max_bitrate: view.settings.share_max_bitrate,
-        // Becomes a setting of the server with T155.
-        priority_attenuation_percent: PriorityAttenuation::DEFAULT,
+        priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {
             max_file_bytes: view.settings.limits.max_file_bytes,
         },
@@ -213,6 +215,7 @@ mod tests {
                 max_users: MaxUsers::DEFAULT,
                 default_bitrate: Bitrate::DEFAULT,
                 share_max_bitrate: VideoBitrate::DEFAULT,
+                priority_attenuation: PriorityAttenuation::from_percent(40).unwrap(),
                 limits: crate::files::default_limits(),
                 gif_library: GifLibraryState::Enabled,
                 profile_features: ProfileFeatures::default(),
@@ -289,7 +292,7 @@ mod tests {
         assert_eq!(admin.shares.len(), 2);
         assert_eq!(admin.unread.len(), 2);
         assert_eq!(admin.share_max_bitrate, VideoBitrate::DEFAULT);
-        assert_eq!(admin.priority_attenuation_percent.percent(), 70);
+        assert_eq!(admin.priority_attenuation_percent.percent(), 40);
     }
 
     /// F110: the guest sees the reserved channel, its presences and its shares,

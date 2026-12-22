@@ -9,6 +9,7 @@ use super::document::ConfigDocument;
 use super::parse::parse;
 use super::plan::MessageCounts;
 
+mod attenuation;
 mod diff;
 mod direct;
 mod gifs;

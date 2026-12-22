@@ -1,8 +1,8 @@
 //! Server settings, first start and admin token.
 
 use disvoice_protocol::{
-    AdminToken, AlertPercent, Bitrate, GifLibraryState, MaxFileSize, QuotaBytes, ServerName,
-    StorageLimits, Timestamp, UserId, VideoBitrate,
+    AdminToken, AlertPercent, Bitrate, GifLibraryState, MaxFileSize, PriorityAttenuation,
+    QuotaBytes, ServerName, StorageLimits, Timestamp, UserId, VideoBitrate,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -49,7 +49,7 @@ impl BootstrapStore for SqliteStore {
 
 type SettingsRow = (
     (String, Option<String>),
-    [u32; 3],
+    [u32; 4],
     [Option<i64>; 4],
     String,
     [String; 3],
@@ -104,13 +104,13 @@ impl SettingsStore for SqliteStore {
                         member_quota_bytes, storage_alert_percent, gif_library,
                         profile_photos, profile_links, profile_taglines,
                         direct_messages, direct_groups, direct_keep, server_photo,
-                        link_previews
+                        link_previews, priority_attenuation_percent
                  FROM settings WHERE id = 1",
                 [],
                 |row| {
                     Ok((
                         (row.get(0)?, row.get(1)?),
-                        [row.get(2)?, row.get(3)?, row.get(4)?],
+                        [row.get(2)?, row.get(3)?, row.get(4)?, row.get(18)?],
                         [row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?],
                         row.get(9)?,
                         [row.get(10)?, row.get(11)?, row.get(12)?],
@@ -125,9 +125,9 @@ impl SettingsStore for SqliteStore {
                 },
             )
             .optional()?;
-        let ((name, password), bitrates, limits, gifs, profile, switches) =
+        let ((name, password), numbers, limits, gifs, profile, switches) =
             row.ok_or(StoreError::NotInitialized)?;
-        let [max_users, default_bitrate, share_max_bitrate] = bitrates;
+        let [max_users, default_bitrate, share_max_bitrate, attenuation] = numbers;
         let [messages, groups, keep, server_photo, link_previews] = switches;
         Ok(ServerSettings {
             name: decode(ServerName::new(name))?,
@@ -138,6 +138,7 @@ impl SettingsStore for SqliteStore {
             max_users: decode(MaxUsers::new(max_users))?,
             default_bitrate: decode(Bitrate::from_kbps(default_bitrate))?,
             share_max_bitrate: decode(VideoBitrate::from_kbps(share_max_bitrate))?,
+            priority_attenuation: decode(PriorityAttenuation::from_percent(attenuation))?,
             limits: limits_from_sql(limits)?,
             gif_library: gif_library_from_sql(&gifs)?,
             profile_features: super::profile_parts::features_from_sql(profile)?,
@@ -210,6 +211,7 @@ mod tests {
         assert!(stored.password.is_some());
         assert_eq!(stored.max_users, MaxUsers::DEFAULT);
         assert_eq!(stored.default_bitrate, Bitrate::DEFAULT);
+        assert_eq!(stored.priority_attenuation.percent(), 70);
         assert_eq!(
             store.pending_admin_token().unwrap(),
             Some(AdminToken::from_bytes([7; 16]))

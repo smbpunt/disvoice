@@ -12,6 +12,7 @@ pub(crate) const SERVER_PHOTO: &str = "server_photo";
 pub(crate) const MAX_USERS: &str = "max_users";
 pub(crate) const DEFAULT_BITRATE: &str = "default_bitrate_kbps";
 pub(crate) const SHARE_MAX_BITRATE: &str = "share_max_bitrate_kbps";
+pub(crate) const PRIORITY_ATTENUATION: &str = "priority_attenuation_percent";
 pub(crate) const ADMINS: &str = "admins";
 pub(crate) const PASSWORD: &str = "password";
 pub(crate) const NETWORK: &str = "network";
@@ -68,6 +69,7 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     MAX_USERS,
     DEFAULT_BITRATE,
     SHARE_MAX_BITRATE,
+    PRIORITY_ATTENUATION,
     ADMINS,
     NETWORK,
     STORAGE,

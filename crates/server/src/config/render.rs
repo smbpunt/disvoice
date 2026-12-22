@@ -9,9 +9,9 @@ use super::vocabulary as word;
 
 pub(crate) use blocks::{
     Style, admins_value, apply_ban_expiry, apply_channel_settings, apply_direct, apply_direct_keep,
-    apply_gif_library, apply_network, apply_profile, apply_server_photo, apply_storage, ban_table,
-    category_table, channel_table, direct_table, prepend_id, profile_table, set_field,
-    storage_table,
+    apply_gif_library, apply_network, apply_priority_attenuation, apply_profile,
+    apply_server_photo, apply_storage, ban_table, category_table, channel_table, direct_table,
+    prepend_id, profile_table, set_field, storage_table,
 };
 
 mod blocks;
@@ -99,6 +99,7 @@ fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
         comments::SHARE_MAX_BITRATE,
         style,
     );
+    apply_priority_attenuation(root, settings.priority_attenuation, style);
     let admins = admins_value(document.admins());
     set_field(root, word::ADMINS, admins, comments::ADMINS, style);
 }

@@ -48,6 +48,7 @@ pub(crate) fn read_state<S: ConfigStateStore>(
             max_users: stored.max_users,
             default_bitrate: stored.default_bitrate,
             share_max_bitrate: stored.share_max_bitrate,
+            priority_attenuation: stored.priority_attenuation,
             storage: stored.limits,
             gif_library: stored.gif_library,
             profile: stored.profile_features,

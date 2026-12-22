@@ -218,6 +218,7 @@ impl BootstrapStore for MemoryStore {
             max_users: MaxUsers::DEFAULT,
             default_bitrate: Bitrate::DEFAULT,
             share_max_bitrate: VideoBitrate::DEFAULT,
+            priority_attenuation: disvoice_protocol::PriorityAttenuation::DEFAULT,
             limits: crate::files::default_limits(),
             gif_library: disvoice_protocol::GifLibraryState::Enabled,
             profile_features: disvoice_protocol::ProfileFeatures::default(),

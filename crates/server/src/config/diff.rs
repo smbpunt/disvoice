@@ -7,7 +7,8 @@
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState,
-    Position, ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
+    Position, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName,
+    StorageLimits, VideoBitrate,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -41,6 +42,11 @@ pub(crate) enum Change {
     SetShareMaxBitrate {
         from: VideoBitrate,
         to: VideoBitrate,
+    },
+    /// New attenuation of the priority speaker (F437).
+    SetPriorityAttenuation {
+        from: PriorityAttenuation,
+        to: PriorityAttenuation,
     },
     /// New maximum size of a file and quotas (F259).
     SetStorageLimits {
@@ -154,6 +160,7 @@ impl Change {
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
             | Change::SetShareMaxBitrate { .. }
+            | Change::SetPriorityAttenuation { .. }
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
             | Change::SetProfileFeatures { .. }
@@ -212,6 +219,21 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
             to: after.max_users,
         });
     }
+    changes.extend(voice(before, after));
+    if before.storage != after.storage {
+        changes.push(Change::SetStorageLimits {
+            from: before.storage,
+            to: after.storage,
+        });
+    }
+    changes.extend(features(before, after));
+    changes
+}
+
+/// Settings of the voice and of the shares: bitrates, attenuation of the
+/// priority speaker.
+fn voice(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
+    let mut changes = Vec::new();
     if before.default_bitrate != after.default_bitrate {
         changes.push(Change::SetDefaultBitrate {
             from: before.default_bitrate,
@@ -224,13 +246,12 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
             to: after.share_max_bitrate,
         });
     }
-    if before.storage != after.storage {
-        changes.push(Change::SetStorageLimits {
-            from: before.storage,
-            to: after.storage,
+    if before.priority_attenuation != after.priority_attenuation {
+        changes.push(Change::SetPriorityAttenuation {
+            from: before.priority_attenuation,
+            to: after.priority_attenuation,
         });
     }
-    changes.extend(features(before, after));
     changes
 }
 
