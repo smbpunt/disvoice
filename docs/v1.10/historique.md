@@ -39,3 +39,12 @@ La préparation du 22/12/2026 (exigences F429 à F447, protocole 11 décrit dans
   - **Limites** : si le dernier autre participant part juste avant le traitement de l'alerte, elle est perdue pour cette coupure (remarque de revue écartée : la réarmer demande de toucher au fil audio) ; le panneau du bas n'a de bouton micro que hors vocal (F180) : l'alerte n'y apparaît donc jamais, et elle est invisible sur la page des réglages, où seul le son est joué.
   - **Non vérifié** : rien n'a été vu à l'écran ni entendu (essais T158.1 à T158.5).
   - **Revue** : `code-review medium` lancée par le dev ; trois remarques, deux corrigées, une écartée. Liste des fichiers et rapport lus par l'orchestrateur.
+
+### Étape 89
+
+- [x] **T155** — Serveur : atténuation (dev senior, sensible).
+  - **Fait le 22/12/2026** : migration `0023` (colonne de `settings`, 70 par défaut, `CHECK` sur les onze valeurs) ; les deux `ServerSettings` ; clé `priority_attenuation_percent` à la racine du fichier sur tout le chemin de la configuration (`Change::SetPriorityAttenuation`, refus de 75 avec sa ligne, application à chaud, miroir, `config/disvoice.toml`) ; `attenuation.rs` : requête d'admin (`Action::ManageServer`, rôle lu au registre), `priority_attenuation_changed` à tous, valeur dans l'instantané ; `PROTOCOL.md` à jour.
+  - **Exigences** : F437, F438 (serveur) ; tests dans `tests/priority_attenuation.rs` (vrai serveur), `tests/protocol_v11.rs`, `config/engine_tests/attenuation.rs`, `storage/migrations/tests_0023.rs`, `attenuation.rs`.
+  - **Défaut antérieur confirmé, non corrigé** : au premier démarrage sur une base neuve avec un fichier miroir, les réglages du fichier sont perdus et le fichier est réécrit avec les valeurs par défaut (essai du dev : `max_users = 20`, `share_max_bitrate_kbps = 5000`, `server_photo = false` ressortis à 50, 8000 et `true`). Cause : `mirror/startup.rs::empty_like` copie les réglages du fichier. Évité pour l'atténuation (avec test) comme il l'était pour `link_previews` ; les autres réglages restent touchés. C'est le doute noté par T148 : à décider par Bastien, hors V1.10.
+  - **Sans test** : l'admin rétrogradé entre l'autorisation et l'écriture.
+  - **Revue** : `code-review medium` lancée quatre fois par le dev, la dernière sans remarque ; cinq remarques corrigées, dont trois sur le nouveau fichier `attenuation.rs`. Diff relu par l'orchestrateur contre F437, F438 et les refus.

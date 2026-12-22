@@ -140,6 +140,8 @@ Ce qui ne quitte pas la machine :
 - **X13 — Fins du visuel en plus de F445 (T158)** : aussi quand je me retrouve seul, que je lance le test du micro, que je change de canal ou que je décoche la case.
 - **X14 — Place des cases (T158)** : dans les réglages avancés de l'onglet « Audio et micro », repliés par défaut (F146) ; « Aussi en push-to-talk » est grisée quand l'alerte est décochée.
 - **X15 — Son (T158)** : trois notes mi, aigu, grave, aigu.
+- **X16 — Ordre des annonces de l'atténuation (T155)** : un verrou Tokio dans `Context` (`attenuation::Announcements`), tenu de la relecture de la valeur à sa remise au registre ; `view_refreshed`, qui porte aussi la valeur, passe par le même tour. Préféré à un numéro de révision dans le registre. Les autres réglages du serveur (nom, débits, limites) n'ont pas cette protection (lu dans le code par le dev, non corrigé).
+- **X17 — Requête d'atténuation (T155)** : droit `Action::ManageServer` ; une valeur inchangée répond `ok` sans diffusion ; clé absente du fichier : 70.
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation
