@@ -62,6 +62,13 @@ La préparation du 22/12/2026 (exigences F429 à F447, protocole 11 décrit dans
   - **Exigences** : F438 (client), F439, F440 (partie visible) ; tests dans `app/model/tests/{priority_view,priority_settings}.rs`, `app/view/call.rs`.
   - **Non vérifié** : rien n'a été vu à l'écran (essais T161.1 à T161.5) ; pas de test de bout en bout du réglage avec un vrai serveur côté client.
   - **Revue** : `code-review medium` lancée deux fois par le dev (la seconde après `git add -N .`), aucune remarque. Liste des fichiers et rapport lus par l'orchestrateur.
+- [x] **T160** — Client : baisse chez l'auditeur (dev senior, sensible).
+  - **Fait le 22/12/2026** : `audio/duck.rs` (type pur : `Duck`, rampe linéaire comptée en échantillons joués, gain par échantillon, sans allocation) ; une rampe par `Speaker` et une pour le partage dans `playback.rs`, avant le volume existant, qui avance sans trame et casque coupé ; une source nouvelle naît à sa cible ; sons d'interface et écoute du test micro hors rampe ; `AudioPlan.duck` → `Command::Duck` ; calcul dans `app/model/priority.rs` sur le seul état annoncé par le serveur du vocal actif (rien si personne n'est prioritaire ou si je le suis) ; changer de canal oublie les niveaux.
+  - **Exigences** : F433 à F436, F438 (changement en cours) ; tests dans `audio/worker/tests/duck.rs` et `duck/share.rs` (banc `Rig`, gain mesuré échantillon par échantillon), `audio/duck.rs`, `app/model/tests/duck.rs`, `app/runtime/tests/duck.rs` (vrai serveur, trois clients, niveau mesuré : 30 %, puis 40 % après changement, puis plein).
+  - **Limites** (remarques de revue écartées, elles touchent la boucle du client) : à l'arrivée dans un canal pendant une parole prioritaire, si l'annonce attend derrière l'ouverture du périphérique, les autres peuvent être entendus à plein un court instant (F440 dit « aussitôt ») ; pendant un changement de périphérique en vocal, une baisse ou une remontée annoncée est retardée d'autant.
+  - **Relevé, non vérifié** : `client-core` avec la seule feature `audio` (sans `share`) ne compilerait pas, sur des lignes antérieures à T160 d'après le dev ; aucune commande de la boucle ni la CI ne couvre cette configuration.
+  - **Non vérifié** : rien n'a été écouté (essais T160.1 à T160.6).
+  - **Revue** : `code-review medium` lancée par le dev ; quatre remarques, deux corrigées, deux écartées (les limites ci-dessus). Diff relu par l'orchestrateur contre F433 à F436 et les refus.
 
 ### Étape 91
 

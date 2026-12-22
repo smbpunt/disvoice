@@ -33,6 +33,15 @@ Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par 
 - **T159.3** — Débrancher le casque touche tenue, puis relâcher : la parole prioritaire finit.
 - **T159.4** — Ligne « Parole prioritaire » de l'onglet « Raccourcis » : aspect, apparition et disparition avec le rôle, touche déjà prise refusée.
 
+### T160 — baisse chez l'auditeur
+
+- **T160.1** — À 70 %, la baisse et la remontée à l'oreille : ni clic ni pompage.
+- **T160.2** — Même chose avec un partage regardé (musique), y compris celui du prioritaire.
+- **T160.3** — Deux admins prioritaires, le second appuyant pendant que le premier parle : son premier mot s'entend (X23).
+- **T160.4** — Atténuation changée pendant une parole prioritaire ; 0 % et 100 %.
+- **T160.5** — Rejoindre le canal pendant une parole prioritaire, avec un casque Bluetooth : les autres sont-ils entendus à plein un instant ?
+- **T160.6** — Changer de micro ou de casque pendant une parole prioritaire.
+
 ### T161 — affichage, réglage d'admin
 
 - **T161.1** — Anneau doublé et mégaphone dans la liste des participants, deux prioritaires sur des lignes voisines : lisible et distinct de « parle » (P9) ?

@@ -147,6 +147,9 @@ Ce qui ne quitte pas la machine :
 - **X20 — Mégaphone (T161)** : tracé de l'icône Lucide (licence ISC), écrit de mémoire par le dev, sans téléchargement ; placé avant les icônes micro et casque, en couleur d'accent. À valider par Bastien, licence comprise.
 - **X21 — Texte de la vue d'appel (T161)** : un prioritaire porte « Parle » sous son nom même silencieux ; « Partage son écran » passe devant.
 - **X22 — Clics rapides sur − / + (T161)** : deux clics avant le retour du serveur demandent deux fois la même valeur, comme pour le débit d'un canal ; l'éviter obligerait le client à garder une valeur.
+- **X23 — Remontée en 0,1 s de celui qui devient prioritaire (T160)** : un admin déjà baissé qui prend la touche remonte en 0,1 s et non en 0,5 s, pour que son premier mot ne soit pas perdu (F434 : jamais baissée) ; F436 ne donne 0,5 s que pour la fin de la parole prioritaire.
+- **X24 — Durée fixe du fondu (T160)** : 0,1 s ou 0,5 s quel que soit l'écart, et non une pente fixe ; baisser l'atténuation en cours remonte en 0,5 s. Quand je prends la touche alors qu'un autre est prioritaire, les autres remontent chez moi en 0,5 s.
+- **X25 — Changement de canal (T160)** : les niveaux ne suivent pas d'un canal au suivant, et les tampons des voix sont vidés (quelques dizaines de millisecondes de son de l'ancien canal).
 - **Revue intégrée** : `code-review medium` se lance bien depuis un sous-agent (outil Skill), dans son worktree. Son rapport ne liste pas les fichiers lus ; les nouveaux fichiers sont dans le diff grâce à `git add -N .`.
 
 ## V1.10 — limites connues à la préparation

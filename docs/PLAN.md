@@ -153,7 +153,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-- [ ] **T160** — Client : baisse chez l'auditeur (sensible). `audio/duck.rs`, rampes par `Speaker` et pour le partage, `AudioPlan.duck`, `Command::Duck`, calcul dans `app/model/priority.rs`. Exigences : F433 à F436, F438 (changement entendu en cours). Fini quand, sur le banc `Rig` à l'horloge de test : à 70 %, une voix passe à 30 % de son niveau en 0,1 s et revient en 0,5 s, sans saut entre deux blocs supérieur à celui de la rampe ; la voix d'un prioritaire, les sons d'interface et l'écoute du test micro ne bougent pas ; le partage du prioritaire est baissé ; deux prioritaires sont à plein ; rien n'est baissé chez celui qui tient la touche ; un `Speaker` créé en cours naît baissé ; à 0 % rien ne bouge, à 100 % le niveau est nul ; le volume local s'applique par-dessus.
 - [ ] **T163** — Recette V1.10 et version `0.10.0-beta.1`. Chaque exigence F429 à F447 rapprochée de ses tests, un par un pour F447 ; image Docker construite ; `v1.10/recette.md` ; essais à la main rangés dans [ESSAIS.md](ESSAIS.md).
 
 ### Refus à la relecture
