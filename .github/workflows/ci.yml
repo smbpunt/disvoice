@@ -223,7 +223,7 @@ jobs:
   # The macOS code of `disvoice-platform` (global key) is checked in the same place.
   client-macos:
     name: clippy and tests GPUI client (macOS)
-    runs-on: macos-15
+    runs-on: macos-latest
     permissions:
       contents: read
     steps:
