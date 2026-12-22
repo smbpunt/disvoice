@@ -3,9 +3,10 @@
 use disvoice_protocol::{Bitrate, ChannelId, SpeakingState};
 use tokio::sync::watch;
 
+use crate::app::model::AudioPlan;
 use crate::audio::{
-    AdminMute, AudioEngine, Level, MicTestPhase, NoiseStatus, PriorityRight, PriorityVoice,
-    UnheardSettings,
+    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, Level, MicTestPhase, NoiseStatus,
+    PriorityRight, PriorityVoice, UnheardSettings,
 };
 use crate::servers::ServerId;
 
@@ -17,6 +18,8 @@ pub(super) struct Running {
     pub(super) admin_mute: AdminMute,
     /// Right applied to the priority speaker key (F431).
     pub(super) priority_right: PriorityRight,
+    /// Whom a priority speaker lowers, as last sent (F433).
+    pub(super) duck: Duck,
     pub(super) speaking: watch::Receiver<SpeakingState>,
     pub(super) level: watch::Receiver<Level>,
     pub(super) mic_test: watch::Receiver<MicTestPhase>,
@@ -36,6 +39,7 @@ impl Running {
         bitrate: Bitrate,
         admin_mute: AdminMute,
         priority_right: PriorityRight,
+        duck: Duck,
         watched: Watched,
     ) -> Self {
         Self {
@@ -50,6 +54,73 @@ impl Running {
             bitrate,
             admin_mute,
             priority_right,
+            duck,
         }
     }
+
+    /// Sends the engine what the plan changes, devices aside.
+    pub(super) fn follow(&mut self, plan: &AudioPlan) -> Result<(), AudioError> {
+        apply_values(&mut self.engine, &plan.settings)?;
+        if plan.bitrate != self.bitrate {
+            self.engine.set_bitrate(plan.bitrate)?;
+            self.bitrate = plan.bitrate;
+        }
+        if let Some(admin_mute) = plan.admin_mute
+            && admin_mute != self.admin_mute
+        {
+            self.engine.set_admin_mute(admin_mute)?;
+            self.admin_mute = admin_mute;
+        }
+        if plan.priority_right != self.priority_right {
+            self.engine.set_priority_right(plan.priority_right)?;
+            self.priority_right = plan.priority_right;
+        }
+        if plan.duck != self.duck {
+            self.engine.set_duck(plan.duck.clone())?;
+            self.duck = plan.duck.clone();
+        }
+        let (unheard, channel) = self.watched;
+        if plan.unheard != unheard {
+            self.engine.set_unheard(plan.unheard)?;
+        }
+        if plan.channel != channel {
+            self.engine.channel_changed()?;
+        }
+        self.watched = (plan.unheard, plan.channel);
+        Ok(())
+    }
+}
+
+/// Instant settings: gain, threshold, processing, activation mode,
+/// microphone and headset, volumes (including the share's), interface sounds.
+fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
+    let current = engine.settings().clone();
+    if wanted.gain != current.gain {
+        engine.set_gain(wanted.gain)?;
+    }
+    if wanted.threshold != current.threshold {
+        engine.set_threshold(wanted.threshold)?;
+    }
+    if wanted.noise_reduction != current.noise_reduction {
+        engine.set_noise_reduction(wanted.noise_reduction)?;
+    }
+    if wanted.activation != current.activation {
+        engine.set_activation(wanted.activation)?;
+    }
+    if wanted.echo_cancellation != current.echo_cancellation {
+        engine.set_echo_cancellation(wanted.echo_cancellation)?;
+    }
+    if wanted.mute != current.mute {
+        engine.set_mute(wanted.mute)?;
+    }
+    if wanted.user_volumes != current.user_volumes {
+        engine.set_user_volumes(wanted.user_volumes.clone())?;
+    }
+    if wanted.cue_volume != current.cue_volume {
+        engine.set_cue_volume(wanted.cue_volume)?;
+    }
+    if wanted.share_volume != current.share_volume {
+        engine.set_share_volume(wanted.share_volume)?;
+    }
+    Ok(())
 }

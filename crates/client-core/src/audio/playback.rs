@@ -8,6 +8,9 @@
 //! added to the voice (mono, copied left and right) in the played
 //! stereo frame. "Headset muted" mutes it too. The limiter goes through
 //! only once, on the final stereo frame ([`PlaybackPipeline::render`]).
+//!
+//! Under a priority speaker (F433), each voice and the share go through their
+//! own fade, on top of their volume; the interface sounds do not.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -17,6 +20,7 @@ use disvoice_protocol::UserId;
 
 use super::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder, VoiceDecoder};
 use super::cue::{CueKind, CuePlayer};
+use super::duck::{Duck, Ramp, Rise};
 use super::jitter::{JitterBuffer, Playout};
 use super::mixer::{add_share, add_voice, limit, spread};
 use super::settings::{CueVolume, MuteState, UserVolume};
@@ -30,6 +34,7 @@ struct Speaker {
     jitter: JitterBuffer,
     decoder: VoiceDecoder,
     last_frame: Duration,
+    ramp: Ramp,
 }
 
 /// Watched share's sound: that of a single sharer at a time.
@@ -38,6 +43,7 @@ struct ShareStream {
     jitter: JitterBuffer,
     decoder: ShareAudioDecoder,
     last_frame: Duration,
+    ramp: Ramp,
 }
 
 /// Receive chain.
@@ -45,6 +51,7 @@ pub(crate) struct PlaybackPipeline {
     speakers: HashMap<UserId, Speaker>,
     volumes: BTreeMap<UserId, UserVolume>,
     mute: MuteState,
+    duck: Duck,
     cues: CuePlayer,
     voice: [f32; FRAME_SAMPLES],
     mix: [f32; FRAME_SAMPLES],
@@ -65,6 +72,7 @@ impl PlaybackPipeline {
             speakers: HashMap::new(),
             volumes,
             mute,
+            duck: Duck::Off,
             cues,
             voice: [0.0; FRAME_SAMPLES],
             mix: [0.0; FRAME_SAMPLES],
@@ -98,6 +106,19 @@ impl PlaybackPipeline {
         self.share = None;
     }
 
+    /// Whom a priority speaker lowers (F433): each source heads there from its
+    /// current level.
+    pub(crate) fn set_duck(&mut self, duck: Duck) {
+        for (user, speaker) in &mut self.speakers {
+            let (level, rise) = (duck.voice_level(*user), duck.voice_rise(*user));
+            speaker.ramp.head_for(level, rise);
+        }
+        if let Some(stream) = &mut self.share {
+            stream.ramp.head_for(duck.share_level(), Rise::Slow);
+        }
+        self.duck = duck;
+    }
+
     /// Volume of the watched share (F123), separate from that of the voices.
     pub(crate) fn set_share_volume(&mut self, volume: UserVolume) {
         self.share_volume = volume;
@@ -120,6 +141,7 @@ impl PlaybackPipeline {
                 jitter: JitterBuffer::new(),
                 decoder: ShareAudioDecoder::new()?,
                 last_frame: now,
+                ramp: Ramp::at(self.duck.share_level()),
             });
         }
         let Some(stream) = self.share.as_mut() else {
@@ -150,7 +172,10 @@ impl PlaybackPipeline {
         if let Some(stream) = &mut self.share {
             let playout = stream.jitter.pop(now);
             if self.mute.plays() && decode_share(stream, playout, &mut self.share_frame) {
+                stream.ramp.fade(&mut self.share_frame, 2);
                 add_share(&mut self.stereo, &self.share_frame, self.share_volume);
+            } else {
+                stream.ramp.skip_frame();
             }
         }
         limit(&mut self.stereo);
@@ -183,6 +208,7 @@ impl PlaybackPipeline {
                 jitter: JitterBuffer::new(),
                 decoder: VoiceDecoder::new()?,
                 last_frame: now,
+                ramp: Ramp::at(self.duck.voice_level(frame.user_id)),
             }),
         };
         speaker.last_frame = now;
@@ -200,8 +226,10 @@ impl PlaybackPipeline {
         for (user, speaker) in &mut self.speakers {
             let playout = speaker.jitter.pop(now);
             if !self.mute.plays() || !decode(speaker, playout, &mut self.voice) {
+                speaker.ramp.skip_frame();
                 continue;
             }
+            speaker.ramp.fade(&mut self.voice, 1);
             let volume = self.volumes.get(user).copied().unwrap_or_default();
             add_voice(&mut self.mix, &self.voice, volume);
         }

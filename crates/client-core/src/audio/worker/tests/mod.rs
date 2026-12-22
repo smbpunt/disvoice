@@ -4,6 +4,7 @@
 mod activation;
 mod closed;
 mod cues;
+mod duck;
 mod heard;
 #[cfg(feature = "deepfilter")]
 mod noise;
