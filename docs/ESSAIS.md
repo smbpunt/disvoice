@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.9.0-beta.1`, sans tag ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; section V1.9 ajoutée le 22/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.10.0-beta.1`, sans tag ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont).
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.9.0-beta.1` ; client et serveur dans la même version, protocole 10 : un client ou un serveur `0.8` ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.10.0-beta.1` ; client et serveur dans la même version, protocole 11 : un client ou un serveur `0.9` ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -310,7 +310,7 @@ Rien de la V1.8 n'a été vu à l'écran, entendu, ni lancé sous Windows, et au
 
 ## 11 quinquies. Aperçus de liens V1.9 (alice et bob)
 
-Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre de la séance, préparation et texte entier de chaque essai : [V1.9](v1.9/essais.md). Préparation : un serveur lancé par l'image Docker `0.9.0-beta.1`, qui sort sur les ports 80 et 443, et quelques vrais liens (article avec image, YouTube, image directe, site lent).
+Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre de la séance, préparation et texte entier de chaque essai : [V1.9](v1.9/essais.md). Préparation : un serveur lancé par l'image Docker `0.10.0-beta.1`, qui sort sur les ports 80 et 443, et quelques vrais liens (article avec image, YouTube, image directe, site lent).
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
@@ -324,7 +324,7 @@ Rien de la V1.9 n'a été vu à l'écran ni essayé contre un vrai site. Ordre d
 
 ## 11 sexies. Vocal V1.10 (alice et bob, un troisième poste pour la parole prioritaire)
 
-Rien de la V1.10 n'a été entendu ni vu à l'écran. Texte entier de chaque essai : [V1.10](v1.10/essais.md).
+Rien de la V1.10 n'a été entendu ni vu à l'écran. Ordre de la séance, préparation et texte entier de chaque essai : [V1.10](v1.10/essais.md). Préparation : trois postes (Mac et Windows) dont deux admins, un partage avec son, un micro Bluetooth, un jeu en plein écran.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
@@ -333,6 +333,7 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Texte entier de chaque ess
 | T159.1 à T159.4 | Touche de parole prioritaire : depuis un jeu en plein écran (Mac, Windows, clavier, souris, deux modes), avec la touche de push-to-talk, casque débranché touche tenue, ligne de l'onglet « Raccourcis ». | |
 | T160.1 à T160.6 | Baisse chez l'auditeur : à l'oreille à 70 %, avec un partage, deux prioritaires, atténuation changée en cours, 0 % et 100 %, arrivée en cours et changement de périphérique. | |
 | T161.1 à T161.5 | Anneau doublé et mégaphone (liste, vue d'appel, petits avatars, thèmes) ; simple « parle » vu d'ailleurs ; ligne « Atténuation de la parole prioritaire » de l'onglet « Serveur », second admin et fichier. | |
+| T163.1 à T163.5 | Ce que la recette ne prouve pas : délais réels de la touche et de la baisse, alerte à la voix réelle (phrase, toux, rire), réseau coupé pendant une parole prioritaire, touche sur un serveur où l'on est simple membre, atténuation réglée par le MCP avec un vrai LLM. | |
 
 ## 12. Mesures chiffrées
 
@@ -371,6 +372,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.7 : 46 choix de cadrage (N1 à N7, S1 à S13, L1 à L7, P1 à P7, C1 à C7, G1 à G5) et les choix pris en cours de route (X1 à X14 ; X1 à X3 validés le 18/12/2026, X4 à X14 en attente), [« Choix à valider (V1.7) »](v1.7/essais.md#choix-à-valider-v17), détail dans [v1.7/decisions.md](v1.7/decisions.md).
 - V1.8 : 59 choix de cadrage (M1 à M20, B1 à B8, N1 à N8, A1 à A5, S1 à S4, P1 à P5, G1 à G5, H1 à H4), [« Choix à valider (V1.8) »](v1.8/essais.md#choix-à-valider-v18), détail dans [v1.8/decisions.md](v1.8/decisions.md) ; s'y ajoutent les choix pris en route, notés « à valider par Bastien » dans [v1.8/decisions.md](v1.8/decisions.md) : replis Windows `HIDING` (T123) et `DELIVERY` (T130), menu des niveaux sans « hériter » et conversation sur « Rien » avec son serveur (T130), textes hors spec de T127, T129, T130, T132 et T133.
 - V1.9 : 34 choix de cadrage (A1 à A11, R1 à R4, S1 à S12, L1 à L7), [« Choix à valider (V1.9) »](v1.9/essais.md#choix-à-valider-v19), détail dans [v1.9/decisions.md](v1.9/decisions.md) ; s'y ajoutent P1, P2, P4, P6 (après le prototype T140), X1 à X20 (pris en route), dont la mémoire résidente au plafond de décodage, au-dessus de la cible pour un JPEG progressif CMYK ([v1.9/recette.md](v1.9/recette.md#mesures)).
+- V1.10 : 34 choix de cadrage (P1 à P16, M1 à M14, E1 à E4), [« Choix à valider (V1.10) »](v1.10/essais.md#choix-à-valider-v110), détail dans [v1.10/decisions.md](v1.10/decisions.md) ; s'y ajoutent X1 à X25 (pris en route), dont X12 (alerte visible dans la barre d'appel seulement) et X20 (mégaphone et sa licence).
 
 ## Annexe — essais retirés
 

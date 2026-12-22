@@ -148,6 +148,51 @@ fn a_noise_level_change_just_after_the_opening_brings_nothing_back() {
     }
 }
 
+/// Delay of a noise reduction level, in samples.
+fn delay_of(level: NoiseReduction) -> usize {
+    match level {
+        NoiseReduction::Off => 0,
+        NoiseReduction::Standard => 480,
+        #[cfg(feature = "deepfilter")]
+        NoiseReduction::Advanced => 1_440,
+    }
+}
+
+/// Whatever level takes over just after the opening, the sound that follows
+/// is there from the first frame, no later than the delay of the levels gone
+/// through.
+#[test]
+fn a_noise_level_change_just_after_the_opening_loses_nothing_of_what_follows() {
+    use NoiseReduction::{Off, Standard};
+    let changes: &[(NoiseReduction, &'static [NoiseReduction])] = &[
+        (Off, &[Standard]),
+        (Standard, &[Off]),
+        #[cfg(feature = "deepfilter")]
+        (Standard, &[NoiseReduction::Advanced]),
+        #[cfg(feature = "deepfilter")]
+        (Standard, &[NoiseReduction::Advanced, Standard]),
+    ];
+    for (level, then) in changes.iter().copied() {
+        let scene = Scene {
+            level,
+            then,
+            ..SCENE
+        };
+        let heard = scene.play();
+        let delays = then.iter().chain([&level]).map(|level| delay_of(*level));
+        let latest = (ECHO_DELAY + delays.max().unwrap()) as i64;
+        let first = heard.first_frame();
+        assert!(first <= latest, "{scene:?}: first frame at {first}");
+        let whole = Scene {
+            before: Before::Silence,
+            ..without_rejection(scene)
+        };
+        let (late, likeness) = heard.delay_behind(&whole.play());
+        assert!(late.abs() <= 3, "{scene:?}: B {late} samples late");
+        assert!(likeness > 0.98, "{scene:?}: B found at {likeness}");
+    }
+}
+
 /// The delay each level adds to the chain, echo cancellation on, is the one
 /// the rejection counts on; that of echo cancellation is measured in `echo`.
 #[test]
