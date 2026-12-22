@@ -2,8 +2,9 @@
 //! All methods are synchronous; the messages to send on the
 //! WebSocket are accumulated in `notices`, which the task loop
 //! then passes to the session registry. Seats and moderation in
-//! `seats`, announced shares in `sharing`.
+//! `seats`, announced shares in `sharing`, priority speakers in `priority`.
 
+mod priority;
 mod seats;
 mod sharing;
 
@@ -26,6 +27,7 @@ use super::link::Endpoint;
 use super::mutes::Mutes;
 use super::peer::Peer;
 use super::presence::{Participant, Presence};
+use super::priority::PrioritySpeakers;
 use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
 
@@ -37,6 +39,8 @@ pub(crate) enum Notice {
     /// Departure from voice of this user: to the connected users who see this
     /// channel, and to them once even if they no longer see it (F136).
     Departure(ChannelId, UserId, ServerMessage),
+    /// To this user, present in this voice channel (F440).
+    Present(ChannelId, UserId, ServerMessage),
     /// To a single user.
     To(UserId, ServerMessage),
     /// To all connected users.
@@ -62,6 +66,8 @@ pub(crate) struct Relay {
     mutes: Mutes,
     /// Announced shares and viewers (F118, F120).
     shares: Shares,
+    /// Ongoing priority speakers (F441).
+    priority: PrioritySpeakers,
     peers: HashMap<UserId, Peer>,
     /// Routing table of the receive loop.
     routes: mpsc::UnboundedSender<RouteChange>,
@@ -92,6 +98,7 @@ impl Relay {
             presence: Presence::default(),
             mutes: Mutes::new(muted),
             shares: Shares::default(),
+            priority: PrioritySpeakers::default(),
             peers: HashMap::new(),
             routes,
             screen,
@@ -333,7 +340,7 @@ impl Relay {
     }
 
     /// A dead session (ICE lost) is closed; the user stays in
-    /// the channel and can send an offer again.
+    /// the channel and can send an offer again, without their priority (F441).
     fn drop_dead_sessions(&mut self) {
         let dead: Vec<UserId> = self
             .peers
@@ -344,6 +351,7 @@ impl Relay {
         for user in dead {
             self.peers.remove(&user);
             self.route(RouteChange::Forget(voice_key(user)));
+            self.end_priority(user);
         }
     }
 }

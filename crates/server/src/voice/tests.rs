@@ -2,6 +2,7 @@
 //! broadcast and refusal outside voice. Moderation and shares: `tests/`.
 
 mod moderation;
+mod priority;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,

@@ -1,6 +1,6 @@
 //! Protocol 11 (T153), against a real server: a version 10 client is
-//! refused; `welcome` carries the default attenuation, and the two requests
-//! are not served yet (T154, T155).
+//! refused; `welcome` carries the default attenuation, whose request is not
+//! served yet (T155). The priority itself: `voice_priority.rs`.
 
 mod common;
 mod files_common;
@@ -9,8 +9,8 @@ mod support;
 
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, PROTOCOL_VERSION, PriorityAttenuation, PriorityRequest,
-    PriorityState, RequestId, ServerMessage,
+    ClientMessage, ErrorCode, PROTOCOL_VERSION, PriorityAttenuation, PriorityRequest, RequestId,
+    ServerMessage,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -33,10 +33,10 @@ async fn version_ten_clients_are_refused() {
     server.shutdown().await;
 }
 
-/// The attenuation is 70 % in `welcome` (F437); both requests answer
-/// `invalid_state` and spread nothing.
+/// The attenuation is 70 % in `welcome` (F437); setting it answers
+/// `invalid_state` and spreads nothing.
 #[tokio::test]
-async fn priority_requests_are_not_served_yet() {
+async fn attenuation_requests_are_not_served_yet() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, ""), data.path()).await;
@@ -45,23 +45,16 @@ async fn priority_requests_are_not_served_yet() {
         root.server.priority_attenuation_percent,
         PriorityAttenuation::DEFAULT
     );
-    let requests = [
-        PriorityRequest::SetPrioritySpeaker {
-            state: PriorityState::Priority,
-        },
-        PriorityRequest::SetPriorityAttenuation {
-            percent: PriorityAttenuation::from_percent(40).unwrap(),
-        },
-    ];
-    for request in requests {
-        let (answer, heard) = root.ask(ClientMessage::Priority(request)).await;
-        assert_eq!(answer, Err(ErrorCode::InvalidState));
-        assert!(
-            !heard
-                .iter()
-                .any(|message| matches!(message, ServerMessage::Priority(_))),
-            "{heard:?}"
-        );
-    }
+    let request = PriorityRequest::SetPriorityAttenuation {
+        percent: PriorityAttenuation::from_percent(40).unwrap(),
+    };
+    let (answer, heard) = root.ask(ClientMessage::Priority(request)).await;
+    assert_eq!(answer, Err(ErrorCode::InvalidState));
+    assert!(
+        !heard
+            .iter()
+            .any(|message| matches!(message, ServerMessage::Priority(_))),
+        "{heard:?}"
+    );
     server.shutdown().await;
 }

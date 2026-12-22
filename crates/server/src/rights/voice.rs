@@ -1,6 +1,6 @@
 //! Rights of the voice: who sees the voice of a channel, the invitation of
 //! a member moved into a reserved channel (F110), who moderates the voice
-//! of another (F108, F111).
+//! of another (F108, F111), who speaks with priority (F429).
 
 use disvoice_protocol::{ChannelAudience, ChannelId, Role, UserId};
 
@@ -32,4 +32,10 @@ pub(crate) fn authorize_voice_moderation(
     target: UserId,
 ) -> Result<(), Denied> {
     authorize(role, Action::ModerateVoice(Ownership::of(caller, target)))
+}
+
+/// Authorizes a user of this role to speak with priority in the voice
+/// channel where they are (F429).
+pub(crate) fn authorize_priority(role: Role) -> Result<(), Denied> {
+    authorize(role, Action::SpeakWithPriority)
 }

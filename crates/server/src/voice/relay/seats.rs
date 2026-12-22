@@ -1,7 +1,8 @@
 //! Seats in voice and voice moderation: join, leave, be
 //! moved or removed by an admin (F110, F111), mic muted (F108), chosen
 //! mic/headset state (F140). Each arrival and each departure carries its
-//! reason (F136); each departure stops the share of the leaver (F124).
+//! reason (F136); each departure stops the share of the leaver (F124) and
+//! ends their priority (F441).
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, SpeakingState,
@@ -35,6 +36,7 @@ impl Relay {
     /// `set_self_voice` (F140): only the session that joined the channel
     /// changes its state; outside voice, `invalid_state`. A change is
     /// broadcast to those who see the channel; the same state announces nothing.
+    /// Mic or headset off, their priority ends (F441).
     pub(crate) fn set_self_voice(
         &mut self,
         Participant { user, serial }: Participant,
@@ -51,6 +53,10 @@ impl Relay {
                 state,
             };
             self.notices.push(Notice::Channel(channel, message));
+        }
+        match state {
+            SelfVoice::Open => {}
+            SelfVoice::Muted | SelfVoice::Deafened => self.end_priority(user),
         }
         Ok(())
     }
@@ -133,7 +139,8 @@ impl Relay {
     /// Mutes or unmutes the mic of `user` (F108) through the numbered write
     /// `revision`; an order older than the last one applied is ignored.
     /// Applied, it is announced to everyone (`server_mute_changed`); muted in
-    /// voice, the user is announced silent to their channel.
+    /// voice, the user is announced silent to their channel and loses their
+    /// priority (F441).
     pub(crate) fn set_mute(&mut self, user: UserId, state: ServerMute, revision: MuteRevision) {
         if !self.mutes.apply(user, state, revision) {
             return;
@@ -144,6 +151,9 @@ impl Relay {
         };
         self.notices.push(Notice::Everyone(changed));
         let muted = state == ServerMute::Muted;
+        if muted {
+            self.end_priority(user);
+        }
         if let Some(peer) = self.peers.get_mut(&user) {
             peer.set_muted(muted);
         }
@@ -159,7 +169,8 @@ impl Relay {
 
     /// Registers `user` at this seat: they leave the previous one (`left`, or
     /// `moved` for a move), the other members receive a track
-    /// for their voice and their arrival is announced with its reason.
+    /// for their voice and their arrival is announced with its reason. They
+    /// then learn who speaks there with priority (F440).
     fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason) {
         if let Some(previous) = self.presence.join(user, seat) {
             let left = match reason {
@@ -190,6 +201,7 @@ impl Relay {
             reason,
         };
         self.notices.push(Notice::Channel(seat.channel, joined));
+        self.tell_priorities(user, seat.channel);
     }
 
     /// `user` leaves voice: their departure is announced, then they are no
@@ -199,11 +211,12 @@ impl Relay {
         self.notices.push(Notice::InVoice(user, false));
     }
 
-    /// Closes the session of `user`, stops their share, removes their voice from the
+    /// Closes the session of `user`, ends their priority, stops their share, removes their voice from the
     /// other members of their channel and announces their departure; a guest then
     /// loses the channel. Their seat is already freed.
     fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
         let channel = seat.channel;
+        self.end_priority(user);
         if let Some(mut peer) = self.peers.remove(&user) {
             peer.close();
             self.route(RouteChange::Forget(voice_key(user)));

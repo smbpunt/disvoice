@@ -121,6 +121,7 @@ pub(crate) fn is_allowed(action: Action) -> bool {
         | Action::GuestChat
         | Action::ModerateVoice(_)
         | Action::Share(_)
+        | Action::SpeakWithPriority
         | Action::StopShare(_)
         | Action::ManageStorage
         | Action::ManageGifs

@@ -9,7 +9,7 @@ use disvoice_protocol::{
 };
 use tokio::sync::{mpsc, oneshot};
 
-use super::orders::{Eviction, Moderation, SeatChange, ShareOrder, VoiceSnapshot};
+use super::orders::{Eviction, Moderation, PriorityOrder, SeatChange, ShareOrder, VoiceSnapshot};
 use super::presence::Participant;
 use super::screen::ScreenHandle;
 
@@ -52,6 +52,10 @@ pub(super) enum Command {
     },
     Share {
         order: ShareOrder,
+        reply: Reply,
+    },
+    Priority {
+        order: PriorityOrder,
         reply: Reply,
     },
     SeatOf {
@@ -244,6 +248,12 @@ impl VoiceHandle {
     /// Request on shares, rights already verified (F118, F120, F124).
     pub(crate) async fn share(&self, order: ShareOrder) -> Result<(), ErrorCode> {
         self.request(|reply| Command::Share { order, reply }).await
+    }
+
+    /// Start or end of a priority, right already verified (F429, F441).
+    pub(crate) async fn priority(&self, order: PriorityOrder) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Priority { order, reply })
+            .await
     }
 
     async fn seat(&self, change: SeatChange) -> Result<(), ErrorCode> {

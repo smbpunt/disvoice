@@ -18,7 +18,7 @@ use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore, s
 use crate::server_photo::ServerPhotoReader;
 use crate::storage::StoreError;
 use crate::voice::requests::read_layout;
-use crate::voice::{Eviction, ShareOrder};
+use crate::voice::{Eviction, ShareOrder, priority_requests};
 
 /// Server state as seen by `user`, for `welcome` and `view_refreshed`.
 pub(crate) async fn snapshot_for(
@@ -90,6 +90,7 @@ async fn evict_unseen(context: &Context, layout: &Layout) -> Result<(), ErrorCod
 
 /// New role of `user` (promotion, demotion, admin token): the
 /// registry immediately filters with the new role (`role_changed` broadcast),
+/// a demoted admin loses their priority (F429),
 /// a demoted admin leaves a reserved voice channel, then the target receives
 /// `view_refreshed` (F75).
 pub(crate) async fn change_role(
@@ -98,6 +99,7 @@ pub(crate) async fn change_role(
     role: Role,
 ) -> Result<(), ErrorCode> {
     context.hub.set_role(user, role).await.map_err(internal)?;
+    priority_requests::role_changed(context, user, role).await?;
     let layout = context
         .database
         .call(|store| store.layout())

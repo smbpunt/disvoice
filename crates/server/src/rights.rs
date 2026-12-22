@@ -45,7 +45,7 @@ pub(crate) use server_photo::{
     ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
 };
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
-pub(crate) use voice::{authorize_voice_moderation, can_see_voice, guest_seat};
+pub(crate) use voice::{authorize_priority, authorize_voice_moderation, can_see_voice, guest_seat};
 
 /// Who owns the targeted message, from the caller's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +158,8 @@ pub(crate) enum Action {
     ModerateVoice(Ownership),
     /// Share one's screen in a channel set up that way (F119).
     Share(SharePolicy),
+    /// Lower the others while speaking in one's voice channel (F429).
+    SpeakWithPriority,
     /// Stop that share (F124).
     StopShare(Ownership),
     /// Mention all readers of a channel with `@tous` (F114).
@@ -209,6 +211,7 @@ impl From<Denied> for ErrorCode {
             | Action::GuestChat
             | Action::ModerateVoice(_)
             | Action::Share(_)
+            | Action::SpeakWithPriority
             | Action::StopShare(_)
             | Action::MentionEveryone
             | Action::ClearReaction
@@ -331,6 +334,7 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::ManageConfig
         | Action::DeleteMessage(Ownership::Others)
         | Action::ModerateVoice(Ownership::Others)
+        | Action::SpeakWithPriority
         | Action::StopShare(Ownership::Others)
         | Action::MentionEveryone
         | Action::ClearReaction
