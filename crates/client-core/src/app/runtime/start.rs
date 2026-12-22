@@ -50,6 +50,8 @@ pub(crate) async fn launch_full(
     let share_probe = share.inbox.clone();
     #[cfg(test)]
     let sent_probe = started.manager.sent_probe();
+    #[cfg(test)]
+    let unheard_probe = Arc::clone(&started.model.unheard_alerts);
     let drivers = Drivers {
         devices,
         input,
@@ -68,6 +70,8 @@ pub(crate) async fn launch_full(
         share_probe,
         #[cfg(test)]
         sent_probe,
+        #[cfg(test)]
+        unheard_probe,
     })
 }
 

@@ -11,6 +11,7 @@ mod reopening;
 mod scene;
 #[cfg(feature = "share")]
 mod share;
+mod unheard;
 mod voice;
 
 use std::sync::mpsc as std_mpsc;
@@ -67,6 +68,7 @@ struct Rig {
     mic_test: watch::Receiver<MicTestPhase>,
     #[cfg_attr(not(feature = "deepfilter"), allow(dead_code))]
     noise: watch::Receiver<NoiseStatus>,
+    unheard: watch::Receiver<u64>,
     key: KeyState,
     /// What the speaker played (first channel).
     played: Vec<f32>,
@@ -84,6 +86,7 @@ struct Ends {
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
     noise: watch::Receiver<NoiseStatus>,
+    unheard: watch::Receiver<u64>,
     key: KeyState,
 }
 
@@ -96,6 +99,7 @@ fn links() -> (WorkerLinks, Ends) {
     let (speaking_tx, speaking) = watch::channel(SpeakingState::Silent);
     let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
     let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
+    let (unheard_tx, unheard) = watch::channel(0);
     let key = KeyState::new();
     let links = WorkerLinks {
         commands: commands_rx,
@@ -106,6 +110,7 @@ fn links() -> (WorkerLinks, Ends) {
         speaking: speaking_tx,
         mic_test: mic_test_tx,
         noise: noise_tx,
+        unheard: unheard_tx,
         key: key.clone(),
     };
     let ends = Ends {
@@ -117,6 +122,7 @@ fn links() -> (WorkerLinks, Ends) {
         speaking,
         mic_test,
         noise,
+        unheard,
         key,
     };
     (links, ends)
@@ -156,6 +162,7 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         speaking,
         mic_test,
         noise,
+        unheard,
         key,
     } = ends;
     Rig {
@@ -175,6 +182,7 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         speaking,
         mic_test,
         noise,
+        unheard,
         key,
         played: Vec::new(),
         played_right: Vec::new(),

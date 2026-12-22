@@ -1,6 +1,7 @@
 //! F447: microphone closed, no frame reaches the send queue and no speech is
 //! announced, however loud the voice; opened, the same voice goes out.
 
+use super::unheard::IN_COMPANY;
 use super::*;
 
 /// 3 s of voice.
@@ -23,7 +24,9 @@ fn assert_open(rig: &mut Rig, what: &str) {
     assert_eq!(*rig.speaking.borrow(), SpeakingState::Speaking, "{what}");
 }
 
-/// The four closed cases, from the start of the chain, then opened.
+/// The four closed cases, from the start of the chain, then opened. In
+/// company, I alone am told that nobody hears me (F442), except when my
+/// headset is muted; that alert sends and announces nothing either.
 #[test]
 fn a_closed_microphone_sends_nothing_and_never_speaks() {
     type Open = fn(&Rig);
@@ -32,23 +35,26 @@ fn a_closed_microphone_sends_nothing_and_never_speaks() {
         activation,
         ..plain_settings()
     };
-    let cases: [(&str, AudioSettings, AdminMute, Open); 4] = [
+    let cases: [(&str, AudioSettings, AdminMute, u64, Open); 4] = [
         (
             "microphone muted",
             settings(MuteState::MicMuted, Activation::Voice),
             AdminMute::Free,
+            1,
             |rig| rig.commands.send(Command::Mute(MuteState::Open)).unwrap(),
         ),
         (
             "headset muted",
             settings(MuteState::Deafened, Activation::Voice),
             AdminMute::Free,
+            0,
             |rig| rig.commands.send(Command::Mute(MuteState::Open)).unwrap(),
         ),
         (
             "muted by an admin",
             settings(MuteState::Open, Activation::Voice),
             AdminMute::Muted,
+            1,
             |rig| {
                 let free = Command::AdminMute(AdminMute::Free);
                 rig.commands.send(free).unwrap();
@@ -58,14 +64,18 @@ fn a_closed_microphone_sends_nothing_and_never_speaks() {
             "key not pressed",
             settings(MuteState::Open, Activation::PushToTalk),
             AdminMute::Free,
+            1,
             |rig| rig.key.apply(InputEvent::Pressed),
         ),
     ];
-    for (what, settings, admin, open) in cases {
+    for (what, settings, admin, alerts, open) in cases {
         let mut rig = rig_muted(settings, admin, SAMPLE_RATE, 1);
+        rig.commands.send(Command::Unheard(IN_COMPANY)).unwrap();
         assert_closed(&mut rig, LONG, what);
+        assert_eq!(*rig.unheard.borrow(), alerts, "{what}: alerts");
         open(&rig);
         assert_open(&mut rig, what);
+        assert_eq!(*rig.unheard.borrow(), alerts, "{what}: alert, open");
     }
 }
 

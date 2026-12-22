@@ -43,6 +43,7 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
     VoiceThreshold,
 };
+use super::unheard::UnheardSettings;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::KeyState;
 use paths::{InputPath, OutputPath};
@@ -65,6 +66,10 @@ pub(crate) enum Command {
     Activation(Activation),
     /// Microphone cut by an admin (F102).
     AdminMute(AdminMute),
+    /// When to watch for a voice that nobody hears (F442, F446).
+    Unheard(UnheardSettings),
+    /// Another voice channel, the chain keeps running (F444).
+    ChannelChanged,
     /// Microphone test (F127).
     MicTest(MicTestAction),
     UserVolume(UserId, UserVolume),
@@ -108,6 +113,9 @@ pub(crate) struct WorkerLinks {
     pub(crate) mic_test: watch::Sender<MicTestPhase>,
     /// State of the noise reduction (F126).
     pub(crate) noise: watch::Sender<NoiseStatus>,
+    /// Alerts "nobody hears you" given so far (F443), for the interface
+    /// alone: nothing sent to a server may depend on it (F447).
+    pub(crate) unheard: watch::Sender<u64>,
     /// Push-to-talk key, written by the system listener.
     pub(crate) key: KeyState,
 }
@@ -229,6 +237,8 @@ impl Worker {
                 let speaking = self.capture.set_admin_mute(admin);
                 self.announce(speaking);
             }
+            Command::Unheard(settings) => self.capture.set_unheard(settings),
+            Command::ChannelChanged => self.capture.change_channel(),
             Command::MicTest(action) => {
                 let speaking = self.capture.mic_test(action);
                 self.announce(speaking);
@@ -316,6 +326,9 @@ impl Worker {
         self.links.level.send_replace(output.level);
         if let Some(state) = output.speaking {
             self.links.speaking.send_replace(state);
+        }
+        if output.unheard.is_some() {
+            self.links.unheard.send_modify(|alerts| *alerts += 1);
         }
         if let Some(frame) = output.frame
             && let Err(mpsc::error::TrySendError::Full(_)) = self.links.outgoing.try_send(frame)

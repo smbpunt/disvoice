@@ -60,6 +60,7 @@ mod slot;
 pub(crate) mod storage;
 pub(crate) mod transfers;
 pub(crate) mod typing;
+mod unheard;
 mod voice;
 
 #[cfg(test)]
@@ -201,6 +202,9 @@ pub(crate) struct AppModel {
     pub(crate) profile: profile::ProfileWork,
     /// The window and the system's desktop integration (F324, F350).
     pub(crate) desktop: desktop::DesktopState,
+    /// Alerts "nobody hears you" received, shared with the test.
+    #[cfg(test)]
+    pub(crate) unheard_alerts: std::sync::Arc<std::sync::atomic::AtomicU64>,
     /// Pages of my conversations and excerpts of their rows (F323).
     pub(crate) direct: direct::DirectMemory,
     /// Notification settings, levels and authorization (F341 to F349).
@@ -262,6 +266,8 @@ impl AppModel {
             presence: presence::Presence::default(),
             profile: profile::ProfileWork::default(),
             desktop: desktop::DesktopState::default(),
+            #[cfg(test)]
+            unheard_alerts: std::sync::Arc::default(),
             direct: direct::DirectMemory::default(),
             notifications: notifications::NotificationsState::default(),
             server_photos: super::server_photos::ServerPhotos::default(),

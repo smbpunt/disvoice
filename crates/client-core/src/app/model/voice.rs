@@ -11,7 +11,7 @@ use super::super::states::ServerStates;
 use super::super::voice_volume::audible_volumes;
 use super::alerts::cue_allowed;
 use super::{AppModel, Pane};
-use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState};
+use crate::audio::{AdminMute, AudioSettings, CueKind, MuteState, UnheardSettings};
 use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
 use crate::state::ServerState;
@@ -23,8 +23,15 @@ pub(crate) struct AudioPlan {
     pub(crate) settings: AudioSettings,
     /// Bitrate of the active voice channel (F26), or default.
     pub(crate) bitrate: Bitrate,
-    /// Microphone cut by an admin on the active voice's server (F108).
-    pub(crate) admin_mute: AdminMute,
+    /// Microphone cut by an admin on the active voice's server (F108);
+    /// `None` until the server confirms that I am in voice there: what it
+    /// said last still holds (F109).
+    pub(crate) admin_mute: Option<AdminMute>,
+    /// When to watch for a voice that nobody hears (F442, F446).
+    pub(crate) unheard: UnheardSettings,
+    /// Active voice channel: changing it is a new cut, microphone still
+    /// closed (F444).
+    pub(crate) channel: Option<(ServerId, ChannelId)>,
 }
 
 impl AppModel {
@@ -220,11 +227,9 @@ impl AppModel {
         Some(AudioPlan {
             settings,
             bitrate,
-            admin_mute: if server_muted(states) {
-                AdminMute::Muted
-            } else {
-                AdminMute::Free
-            },
+            admin_mute: admin_mute(states),
+            unheard: self.unheard_settings(voice),
+            channel: voice,
         })
     }
 
@@ -259,6 +264,21 @@ impl AppModel {
             VoiceText::AudioFailed(ErrorText::Audio(error).text(lang)).text(lang)
         }));
     }
+}
+
+/// What the active voice's server says of my microphone. A reconnection
+/// first gives a state where I am not in voice yet: taken for a lifted cut,
+/// it would open the microphone of someone still muted (F447) and count as
+/// another cut (F444).
+fn admin_mute(states: &dyn ServerStates) -> Option<AdminMute> {
+    let Some((server, _)) = states.active_voice() else {
+        return Some(AdminMute::Free);
+    };
+    let state = states.state(server)?;
+    if state.is_server_muted(state.user_id()) {
+        return Some(AdminMute::Muted);
+    }
+    state.self_voice(state.user_id()).map(|_| AdminMute::Free)
 }
 
 /// Is my microphone cut by an admin on the active voice's server

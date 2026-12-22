@@ -24,7 +24,7 @@ use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rms, sine};
 use crate::audio::{
     Activation, AdminMute, AudioSettings, CaptureSink, Devices, FakeInput, InputBinding,
-    InputEvent, KeyState, MouseButton, NoiseReduction,
+    InputEvent, KeyState, MouseButton, NoiseReduction, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
 use crate::voice::OutgoingFrame;
@@ -182,7 +182,9 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
             ..AudioSettings::default()
         },
         bitrate: Bitrate::DEFAULT,
-        admin_mute: AdminMute::Muted,
+        admin_mute: Some(AdminMute::Muted),
+        unheard: UnheardSettings::default(),
+        channel: None,
     };
     assert!(
         driver
@@ -195,7 +197,7 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
     };
 
     assert_eq!(frames_while_talking(&mut mic, &mut frames).await, 0);
-    plan.admin_mute = AdminMute::Free;
+    plan.admin_mute = Some(AdminMute::Free);
     assert!(
         driver
             .reconcile(Some(plan.clone()), &mut bridge)
@@ -203,7 +205,7 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
             .is_none()
     );
     assert!(frames_while_talking(&mut mic, &mut frames).await > 0);
-    plan.admin_mute = AdminMute::Muted;
+    plan.admin_mute = Some(AdminMute::Muted);
     assert!(driver.reconcile(Some(plan), &mut bridge).await.is_none());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(frames_while_talking(&mut mic, &mut frames).await, 0);
