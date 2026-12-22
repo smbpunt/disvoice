@@ -61,7 +61,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.7](v1.7/exigences.md)
 - [V1.8](v1.8/exigences.md)
 - [V1.9](v1.9/exigences.md)
-- [V1.10](v1.10/exigences.md) (en préparation)
+- [V1.10](v1.10/exigences.md)
 
 ## Exigences non fonctionnelles
 

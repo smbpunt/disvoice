@@ -289,3 +289,40 @@ async fn a_mute_while_the_settings_are_being_written_stops_the_voice() {
     alice.shutdown().await;
     server.shutdown().await;
 }
+
+/// Muted while the chain is starting: it sends nothing from its first sound
+/// on, although the engine, held by a writing as soon as the chain has
+/// started, has not seen the cut yet.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mute_while_the_chain_is_starting_holds_from_the_first_sound() {
+    use crate::app::interface_prefs::INTERFACE_FILE;
+    use crate::i18n::LanguageChoice;
+
+    let data = tempfile::tempdir().expect("temporary folder");
+    let server = server(data.path()).await;
+    let mut alice = Client::launch().await;
+    alice.add_server(&server, "alice").await;
+    let listed = |view: &AppView| channel(view, "salon").is_some();
+    let view = alice.wait("salon", listed).await;
+    let salon = channel(&view, "salon").expect("salon").id;
+
+    let starting = HeldInputs::hold(&alice.inputs_held);
+    let writing = HeldWriting::hold(&alice.dir.path().join(INTERFACE_FILE));
+    alice.send(Intent::JoinVoice(salon));
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    alice.send(Intent::SetLanguage(LanguageChoice::En));
+    alice.send(Intent::ToggleMic);
+    drop(starting);
+    let mut sound = Sound::open(&alice).await;
+    speak(&mut sound, Duration::from_secs(2)).await;
+    assert!(!muted(&alice.views.borrow()), "the engine was not held");
+    assert_eq!(alice.app.sent().voice_frames(), 0, "frames sent");
+    drop(writing);
+    stays_cut(&mut alice, &mut sound, muted).await;
+    alice.send(Intent::ToggleMic);
+    goes_out(&alice, &mut sound).await;
+
+    alice.shutdown().await;
+    server.shutdown().await;
+}

@@ -9,6 +9,7 @@ use disvoice_protocol::{
 use super::call::{SERVER, call, in_call, salon_item};
 use super::home::home;
 use super::{BOB, Harness, ME, SALON, channel, user};
+use crate::app::command::Command;
 use crate::app::intent::Intent;
 use crate::app::view::{
     CallStatus, HomePage, IconTone, ParticipantIcon, ParticipantView, SpeakingView, VoiceIcon,
@@ -128,4 +129,23 @@ fn the_home_never_marks_the_priority() {
     speaks(&mut harness, BOB, SpeakingState::Speaking);
     let bob = bob(&harness);
     assert_eq!((bob.speaking, bob.icons), (SpeakingView::Speaking, vec![]));
+}
+
+/// F439: neither the start nor the end of a priority plays a sound, on the
+/// others as on me.
+#[test]
+fn no_sound_tells_the_priority() {
+    let mut harness = in_call();
+    for speaker in [BOB, ME] {
+        for state in [PriorityState::Priority, PriorityState::Normal] {
+            let event = PriorityEvent::PrioritySpeakerChanged {
+                user_id: user(speaker),
+                channel_id: channel(SALON),
+                state,
+            };
+            let commands = harness.message(SERVER, ServerMessage::Priority(event));
+            let cue = |command: &Command| matches!(command, Command::Cue(_));
+            assert!(!commands.iter().any(cue), "{speaker} {state:?}");
+        }
+    }
 }

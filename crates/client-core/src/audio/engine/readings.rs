@@ -5,7 +5,8 @@ use tokio::sync::watch;
 
 use super::AudioEngine;
 use crate::audio::gate::PriorityVoice;
-use crate::audio::{Level, MicTestPhase, NoiseStatus};
+use crate::audio::mic_test::MicTestPhase;
+use crate::audio::{Level, NoiseStatus};
 
 impl AudioEngine {
     /// Microphone level after processing, updated every 10 ms (F20).

@@ -52,7 +52,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.9.0-beta.1
+    image: smbpunt/disvoice-server:0.10.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -73,7 +73,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.9.0-beta.1. La 0.9 change le protocole (version 10) : un client 0.9 ne se connecte pas à un serveur 0.8, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.10.0-beta.1. La 0.10 change le protocole (version 11) : un client 0.10 ne se connecte pas à un serveur 0.9, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -270,6 +270,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - Aucune notification du système n'a encore été affichée par le client, sous macOS comme sous Windows ; leur délai d'affichage n'est pas mesuré. Le client n'étant pas signé, macOS peut ne pas les autoriser.
 - Les aperçus de liens n'ont jamais chargé un vrai site depuis le serveur livré : seulement des faux sites dans les tests (le prototype a lu 23 vraies adresses).
+- La parole prioritaire et l'alerte micro coupé n'ont été ni entendues ni vues à l'écran, et la coupure du micro n'a pas été essayée avec un vrai micro Bluetooth : seulement des périphériques simulés dans les tests.
 - MCP et bot testés avec des flux scénarisés seulement, pas avec un vrai LLM.
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.

@@ -2,6 +2,8 @@
 //! what gives it again or not. None of it ever goes out (F447).
 
 use super::*;
+use crate::audio::denoise::fakes::Scale;
+use crate::audio::denoise::{BuildStandard, NoiseStage};
 use crate::audio::unheard::{Company, UnheardSettings};
 
 pub(super) const IN_COMPANY: UnheardSettings = UnheardSettings {
@@ -194,6 +196,44 @@ fn the_threshold_applies_to_the_closed_microphone() {
     let above = VoiceThreshold::from_dbfs(-3.0).unwrap();
     rig.order(Command::Threshold(above));
     assert_eq!(rig.alerts_alone(6_000), 0);
+}
+
+/// F443: the voice is judged after gain and noise reduction, not as the
+/// microphone captures it.
+#[test]
+fn the_processed_sound_is_judged() {
+    // -63 dBFS, under the threshold of -50.
+    let faint = 0.001;
+    let mut rig = in_company(Activation::Voice);
+    rig.order(mute(MuteState::MicMuted));
+    rig.speak(440.0, faint, 3_000);
+    assert_eq!(*rig.unheard.borrow(), 0, "without gain");
+    rig.order(Command::Gain(MicGain::from_db(20.0).unwrap()));
+    rig.speak(440.0, faint, 3_000);
+    assert_eq!(*rig.unheard.borrow(), 1, "with gain");
+
+    let cases: [(&str, BuildStandard, u64); 2] = [
+        ("kept", || Box::new(Scale(1.0)), 1),
+        ("removed", || Box::new(Scale(0.001)), 0),
+    ];
+    for (what, reducer, alerts) in cases {
+        let mut rig = in_company(Activation::Voice);
+        rig.worker.capture.replace_noise_stage(stage_of(reducer));
+        rig.order(mute(MuteState::MicMuted));
+        assert_eq!(rig.alerts_alone(3_000), alerts, "voice {what}");
+    }
+}
+
+/// "Standard" replaced by this reducer.
+fn stage_of(reducer: BuildStandard) -> NoiseStage {
+    NoiseStage::with(
+        NoiseReduction::Standard,
+        reducer,
+        #[cfg(feature = "deepfilter")]
+        crate::audio::denoise::fakes::failing().build,
+        #[cfg(feature = "deepfilter")]
+        crate::audio::denoise::REPLY_TIMEOUT,
+    )
 }
 
 /// F444: a cut announced then abandoned (T156) lifts nothing: key released,

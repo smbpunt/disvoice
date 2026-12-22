@@ -12,6 +12,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.7](v1.7/recette.md)
 - [V1.8](v1.8/recette.md)
 - [V1.9](v1.9/recette.md)
+- [V1.10](v1.10/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -89,3 +90,12 @@ V1.9, à tester à la main (essais de [v1.9/essais.md](v1.9/essais.md) entre par
 - La croix de retrait, le bandeau et son son, l'onglet « Aperçus de liens » des admins, la ligne du stockage (T149.1 à T149.7, T150.1 à T150.8).
 - Un aperçu d'un vrai site par le serveur livré, depuis l'image Docker, et le MCP avec un vrai LLM (T146.1, T151.1, T152.1).
 - La mémoire résidente du serveur pendant un décodage au plafond, au-dessus de la cible pour un JPEG progressif CMYK (à trancher, [v1.9/recette.md](v1.9/recette.md#mesures)).
+
+V1.10, à tester à la main (essais de [v1.10/essais.md](v1.10/essais.md) entre parenthèses ; recette T163 dans [v1.10/recette.md](v1.10/recette.md)) :
+
+- Le micro fermé avec un vrai périphérique lent (Bluetooth), et la première syllabe à l'ouverture (T156.1 à T156.3).
+- La baisse et la remontée à l'oreille, voix et partage, et leur délai réel (T160.1 à T160.6, T163.1).
+- La touche de parole prioritaire dans un vrai jeu, sous macOS et sous Windows (T159.1 à T159.4).
+- L'alerte micro coupé à la voix réelle, son, clignotement et texte (T158.1 à T158.5, T163.2).
+- L'anneau, le mégaphone et la ligne de l'onglet « Serveur » (T161.1 à T161.5).
+- La fin de la parole prioritaire quand le réseau tombe, et le réglage par le MCP avec un vrai LLM (T163.3, T163.5).

@@ -18,6 +18,8 @@ test(software_delay_of_the_voice_chain_stays_under_80_ms)
 | test(advanced_noise_reduction_is_applied_mid_call_by_the_full_engine)
 | test(changed_certificate_raises_the_alert_then_trust_reconnects)
 | test(a_restart_erases_what_nothing_references)
+| test(closed_mic_busy::)
+| test(the_server_answers_during_a_decode)
 '''
 test-group = "load-sensitive"
 threads-required = "num-test-threads"
