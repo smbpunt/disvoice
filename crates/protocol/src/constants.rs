@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -269,3 +269,13 @@ pub const MAX_PREVIEW_PICTURE_PIXELS: u64 = 1_600;
 /// Maximum number of domains in the allowed or blocked list of the link
 /// previews (F398).
 pub const MAX_PREVIEW_DOMAINS: usize = 100;
+
+/// Largest attenuation of a priority speaker, in percent (F437): the others
+/// are silent.
+pub const MAX_PRIORITY_ATTENUATION_PERCENT: u32 = 100;
+
+/// Step between two attenuations of a priority speaker, in percent (F437).
+pub const PRIORITY_ATTENUATION_STEP_PERCENT: u32 = 10;
+
+/// Default attenuation of a priority speaker, in percent (F437).
+pub const DEFAULT_PRIORITY_ATTENUATION_PERCENT: u32 = 70;

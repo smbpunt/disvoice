@@ -88,6 +88,8 @@ impl AppModel {
             M::Direct(_) => Vec::new(),
             // Protocol 10 (link previews): never shown in the results (F383).
             M::LinkPreview(_) => Vec::new(),
+            // Protocol 11 (priority speaker): nothing to do with messages.
+            M::Priority(_) => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),

@@ -6,7 +6,7 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    AdminToken, ClientMessage, ConfigRequest, ErrorCode, RequestId, Role, UserId,
+    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
 };
 
 use super::{Context, internal};
@@ -201,6 +201,12 @@ pub(crate) async fn dispatch(
         ClientMessage::LinkPreview(request) => {
             crate::link_preview::handle(context, caller, request).await
         }
+        // Not served yet: the priority comes with T154, the attenuation
+        // with T155.
+        ClientMessage::Priority(
+            PriorityRequest::SetPrioritySpeaker { .. }
+            | PriorityRequest::SetPriorityAttenuation { .. },
+        ) => Err(ErrorCode::InvalidState),
     }
 }
 

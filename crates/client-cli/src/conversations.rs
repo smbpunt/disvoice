@@ -103,7 +103,9 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::Config { .. }
         | ServerMessage::ConfigPlan { .. }
         | ServerMessage::ConfigApplied { .. }
-        | ServerMessage::Profile(_) => true,
+        | ServerMessage::Profile(_)
+        // Protocol 11: about voice and the server, never a conversation.
+        | ServerMessage::Priority(_) => true,
     }
 }
 

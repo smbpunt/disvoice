@@ -326,6 +326,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
         role: Role::Member,
         server: ServerSnapshot {
             share_max_bitrate: VideoBitrate::DEFAULT,
+            priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: FileLimits::default(),
             gif_library: GifLibraryState::default(),
             storage_alert: StorageAlert::None,

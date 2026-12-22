@@ -38,6 +38,7 @@ mod pins;
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
 mod places;
+mod priority;
 mod profile;
 mod reactions;
 #[cfg(feature = "share")]
@@ -52,8 +53,8 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
-    ProfileFeatures, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, ShareInfo,
-    StorageAlert, UserId, VideoBitrate,
+    PriorityAttenuation, ProfileFeatures, Role, ServerAccess, ServerMessage, ServerName,
+    ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoBitrate,
 };
 
 use crate::connection::Welcome;
@@ -101,6 +102,9 @@ pub struct ServerState {
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
     share_max_bitrate: VideoBitrate,
+    /// How much a priority speaker lowers the others, as the server last
+    /// said (F437).
+    priority_attenuation: PriorityAttenuation,
     file_limits: FileLimits,
     gif_library: GifLibraryState,
     storage_alert: StorageAlert,
@@ -148,9 +152,10 @@ impl ServerState {
             chats,
             conversations,
             controls: DirectControls::served(server.features),
-            voice: VoicePresence::new(&server.voice_states),
+            voice: VoicePresence::new(me, &server.voice_states),
             shares: server.shares.clone(),
             share_max_bitrate: server.share_max_bitrate,
+            priority_attenuation: server.priority_attenuation_percent,
             file_limits: server.file_limits,
             gif_library: server.gif_library,
             storage_alert: server.storage_alert,
@@ -209,6 +214,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 11 (priority speaker): `priority.rs`.
+            ServerMessage::Priority(event) => self.priority_event(event),
             // Protocol 10 (link previews): `link_previews.rs`.
             ServerMessage::LinkPreview(event) => self.link_preview_event(event),
             // Protocol 9 (direct messages): `places.rs`.

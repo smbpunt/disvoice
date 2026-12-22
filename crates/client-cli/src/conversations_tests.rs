@@ -145,6 +145,7 @@ pub(crate) fn snapshot() -> ServerSnapshot {
         unread: vec![unread(CHANNEL), unread(CONVERSATION)],
         shares: Vec::new(),
         share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+        priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
         file_limits: disvoice_protocol::FileLimits::default(),
         gif_library: disvoice_protocol::GifLibraryState::default(),
         storage_alert: disvoice_protocol::StorageAlert::None,

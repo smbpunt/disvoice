@@ -216,7 +216,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. }
         // Protocol 9 (direct messages): not followed yet.
-        | ServerMessage::Direct(_) => Alert::default(),
+        | ServerMessage::Direct(_)
+        // Protocol 11: no sound announces a priority speaker (F439).
+        | ServerMessage::Priority(_) => Alert::default(),
     }
 }
 

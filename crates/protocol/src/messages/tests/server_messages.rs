@@ -58,6 +58,7 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
         }],
         shares: vec![share_info()],
         share_max_bitrate: VideoBitrate::DEFAULT,
+        priority_attenuation_percent: PriorityAttenuation::DEFAULT,
         file_limits: FileLimits::default(),
         gif_library: GifLibraryState::Enabled,
         storage_alert: crate::StorageAlert::None,

@@ -24,6 +24,7 @@ pub use messages::file_requests::FileRequest;
 pub use messages::frame::ClientFrame;
 pub use messages::gifs::{FetchGifs, GifPage, ImportGif, RenameGif, SendGif};
 pub use messages::link_preview::{LinkPreviewEvent, LinkPreviewRequest, LinkPreviewSettings};
+pub use messages::priority::{PriorityEvent, PriorityRequest};
 pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
 pub use messages::server::ServerMessage;
@@ -85,6 +86,7 @@ pub use types::preview_text::{
     PreviewDescription, PreviewDescriptionRule, PreviewLabel, PreviewLabelRule, PreviewTitle,
     PreviewTitleRule, is_preview_mark, is_refused_in_preview,
 };
+pub use types::priority::{PriorityAttenuation, PriorityState};
 pub use types::profile::{
     FeatureState, LinkHandle, LinkHandleRule, LinkSite, MemberCount, MemberCountRule, Profile,
     ProfileFeatures, ProfileLink, ProfileLinks, ProfileModeration, Status, Tagline, TaglineRule,

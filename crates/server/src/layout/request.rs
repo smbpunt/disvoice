@@ -117,7 +117,8 @@ impl LayoutEdit {
             | ClientMessage::Files(_)
             | ClientMessage::Profile(_)
             | ClientMessage::Direct(_)
-            | ClientMessage::LinkPreview(_) => return None,
+            | ClientMessage::LinkPreview(_)
+            | ClientMessage::Priority(_) => return None,
         };
         Some(edit)
     }

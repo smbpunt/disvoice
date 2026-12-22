@@ -19,6 +19,7 @@ pub(crate) mod model;
 pub(crate) mod preview_address;
 pub(crate) mod preview_host;
 pub(crate) mod preview_text;
+pub(crate) mod priority;
 pub(crate) mod profile;
 pub(crate) mod share;
 pub(crate) mod spans;

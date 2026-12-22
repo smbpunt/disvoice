@@ -116,6 +116,8 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         // Protocol 10 broadcasts; `link_preview_settings` also answers
         // `get_link_preview_settings`, after its `ack`.
         | ServerMessage::LinkPreview(_)
+        // Protocol 11 broadcasts.
+        | ServerMessage::Priority(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

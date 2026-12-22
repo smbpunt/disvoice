@@ -352,10 +352,10 @@ fn version_five_shapes_are_refused() {
     let welcome = |extra: Option<&str>| {
         let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
-            "shares": [], "share_max_bitrate": 8000, "file_limits": {"max_file_bytes": 10485760},
-            "gif_library": "enabled", "storage_alert": {"kind": "none"}, "member_count": 1,
+            "shares": [], "share_max_bitrate": 8000, "priority_attenuation_percent": 70,
+            "file_limits": {"max_file_bytes": 10485760}, "gif_library": "enabled",
+            "storage_alert": {"kind": "none"}, "member_count": 1, "photo": null, "direct_peers": [],
             "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},
-            "photo": null, "direct_peers": [],
             "features": {"direct_messages": "enabled", "groups": "enabled",
                          "server_photo": "enabled", "link_previews": "enabled"}});
         let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
