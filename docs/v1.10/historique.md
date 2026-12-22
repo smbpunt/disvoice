@@ -62,3 +62,10 @@ La préparation du 22/12/2026 (exigences F429 à F447, protocole 11 décrit dans
   - **Exigences** : F438 (client), F439, F440 (partie visible) ; tests dans `app/model/tests/{priority_view,priority_settings}.rs`, `app/view/call.rs`.
   - **Non vérifié** : rien n'a été vu à l'écran (essais T161.1 à T161.5) ; pas de test de bout en bout du réglage avec un vrai serveur côté client.
   - **Revue** : `code-review medium` lancée deux fois par le dev (la seconde après `git add -N .`), aucune remarque. Liste des fichiers et rapport lus par l'orchestrateur.
+
+### Étape 91
+
+- [x] **T162** — Outils et documentation (dev junior, simple).
+  - **Fait le 22/12/2026** : `priority_attenuation_percent` décrite aux outils du MCP (`admin_tools/spec.rs`, sur le modèle de `server_photo`) ; `docs/MCP.md` et `README.md` (parole prioritaire, alerte micro coupé, clé de configuration) ; la ligne de commande n'imprime plus `priority_speaker_changed` (elle l'imprimait depuis T153) et garde `priority_attenuation_changed`, comme les autres réglages du serveur ; le bot ignorait déjà les deux. `docs/BOT.md` inchangé : il ne liste aucune clé.
+  - **Exigences** : F438 (MCP et bot) ; tests `configuration_tools_describe_the_priority_attenuation`, `only_the_attenuation_of_the_priority_events_is_printed`, `priority_events_are_ignored`.
+  - **Revue** : `code-review medium` lancée par un agent Opus (effort `medium`) sur le worktree du dev ; une remarque fondée (la ligne de commande masquait aussi le changement d'atténuation), corrigée par le dev junior.
