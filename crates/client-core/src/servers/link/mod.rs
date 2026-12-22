@@ -4,6 +4,8 @@
 
 mod announced;
 mod online;
+#[cfg(test)]
+mod probe;
 mod route;
 mod voice;
 
@@ -20,10 +22,13 @@ use super::backoff::{Jitter, ReconnectPolicy};
 use super::events::{RequestError, ServerFrame, ServerId, VoiceStatus};
 use super::policy::{ConnectionStatus, Decision, Interruption, StopReason, decide};
 use crate::connection::{ConnectError, ConnectRequest, Connection, Welcome, connect_pinned};
+use crate::cut::{CutRequests, CutTicket};
 use crate::fingerprint::Fingerprint;
 use crate::identity::Identity;
 use crate::voice::OutgoingFrame;
 use announced::Announced;
+#[cfg(test)]
+pub(crate) use probe::SentProbe;
 
 /// Monitoring of a silent connection (network cut without closing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +103,10 @@ pub(crate) enum LinkEvent {
     /// This client's `set_server_password` accepted (F133): the connection
     /// now sends this password (`None`: public server).
     PasswordSet(Option<ServerPassword>),
+    /// The previous message cuts my microphone (F447): ends the announcement
+    /// of the cut. The manager drops it when the reader asks for the event
+    /// after that message, whose effects are then settled.
+    Settled(#[expect(dead_code, reason = "only its end matters")] CutTicket),
 }
 
 /// Dependencies common to all connections.
@@ -117,6 +126,11 @@ pub(crate) struct LinkShared {
     pub(crate) self_voice: watch::Receiver<SelfVoice>,
     /// Status of the moment (F287), sent in `auth` and by `set_status`.
     pub(crate) status: watch::Receiver<Status>,
+    /// Where a cut by an admin is announced as soon as it is received.
+    pub(crate) cuts: CutRequests,
+    /// Record of what is sent.
+    #[cfg(test)]
+    pub(crate) probe: SentProbe,
 }
 
 /// Manager's access to a connection.

@@ -22,7 +22,7 @@ fn identity(sample: f32) -> f32 {
 
 /// Simulated microphone and speaker, kept at real-time pace.
 pub(super) struct Sound {
-    mic: CaptureSink,
+    pub(super) mic: CaptureSink,
     pub(super) speaker: PlaybackSource,
     start: Instant,
     written: usize,
@@ -50,7 +50,7 @@ impl Sound {
     }
 
     /// Writes the microphone and reads the speaker up to now.
-    fn tick(&mut self, voice: Option<f32>, heard: &mut Vec<f32>) {
+    pub(super) fn tick(&mut self, voice: Option<f32>, heard: &mut Vec<f32>) {
         let due = (self.start.elapsed().as_secs_f64() * RATE as f64) as usize;
         let samples: Vec<f32> = (self.written..due)
             .map(|index| match voice {

@@ -104,6 +104,8 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
         task,
         #[cfg(test)]
         share_probe: mpsc::unbounded_channel().0,
+        #[cfg(test)]
+        sent_probe: crate::servers::SentProbe::default(),
     })
 }
 

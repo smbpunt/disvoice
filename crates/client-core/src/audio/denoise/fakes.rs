@@ -14,6 +14,33 @@ impl Denoiser for Scale {
             *sample *= self.0;
         }
     }
+
+    fn delay(&self) -> usize {
+        0
+    }
+}
+
+/// Hands back each block `blocks` blocks later, untouched: known delay, and
+/// a memory that would give back everything it heard.
+pub(crate) struct Delayed(std::collections::VecDeque<[f32; BLOCK_SAMPLES]>);
+
+impl Delayed {
+    pub(crate) fn new(blocks: usize) -> Self {
+        Self(vec![[0.0; BLOCK_SAMPLES]; blocks].into())
+    }
+}
+
+impl Denoiser for Delayed {
+    fn denoise(&mut self, block: &mut [f32; BLOCK_SAMPLES]) {
+        self.0.push_back(*block);
+        if let Some(oldest) = self.0.pop_front() {
+            *block = oldest;
+        }
+    }
+
+    fn delay(&self) -> usize {
+        self.0.len() * BLOCK_SAMPLES
+    }
 }
 
 #[cfg(feature = "deepfilter")]
@@ -86,6 +113,10 @@ mod advanced {
             self.0.lock().expect("fake's log").push(block[0]);
             Scale(0.25).denoise(block);
         }
+
+        fn delay(&self) -> usize {
+            0
+        }
     }
 
     /// Reducer that answers (×0.25) the first `after` blocks, then freezes
@@ -104,6 +135,10 @@ mod advanced {
             }
             self.answered += 1;
             Scale(0.25).denoise(block);
+        }
+
+        fn delay(&self) -> usize {
+            0
         }
     }
 

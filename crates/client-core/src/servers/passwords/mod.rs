@@ -44,7 +44,7 @@ fn password_event<'a>(
             }
         }
         LinkEvent::PasswordSet(password) => Some(PasswordEvent::Changed(password.as_ref())),
-        LinkEvent::Voice(_) => None,
+        LinkEvent::Voice(_) | LinkEvent::Settled(_) => None,
     }
 }
 

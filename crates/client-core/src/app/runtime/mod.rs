@@ -14,6 +14,7 @@ mod desktop;
 mod execute;
 mod files;
 mod idle;
+mod inbound;
 mod input;
 mod logs;
 #[cfg(feature = "measure")]
@@ -112,6 +113,9 @@ pub struct AppHandle {
     /// the network or the system would do.
     #[cfg(test)]
     share_probe: mpsc::UnboundedSender<share::Wake>,
+    /// What the client really sends to its servers.
+    #[cfg(test)]
+    sent_probe: crate::servers::SentProbe,
 }
 
 impl AppHandle {
@@ -148,6 +152,12 @@ impl AppHandle {
     #[cfg(test)]
     pub(crate) fn lose_screen_session(&self) {
         let _ = self.share_probe.send(share::Wake::LoseSession);
+    }
+
+    /// What the client really sends to its servers (tests).
+    #[cfg(test)]
+    pub(crate) fn sent(&self) -> &crate::servers::SentProbe {
+        &self.sent_probe
     }
 
     /// Stops the engine and closes the connections.

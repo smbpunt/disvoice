@@ -9,6 +9,11 @@ use crate::audio::BLOCK_SAMPLES;
 /// nnnoiseless works on the 16-bit integer scale.
 const SCALE: f32 = 32_768.0;
 
+/// Delay of RNNoise, in samples at 48 kHz (10 ms): its transform windows
+/// last two blocks and overlap by half, so a block comes out complete one
+/// block later.
+const DELAY: usize = BLOCK_SAMPLES;
+
 /// RNNoise reducer; its state is allocated once, at construction.
 pub(crate) struct Rnnoise {
     state: Box<DenoiseState<'static>>,
@@ -33,6 +38,10 @@ impl Denoiser for Rnnoise {
         for sample in block.iter_mut() {
             *sample = (*sample / SCALE).clamp(-1.0, 1.0);
         }
+    }
+
+    fn delay(&self) -> usize {
+        DELAY
     }
 }
 

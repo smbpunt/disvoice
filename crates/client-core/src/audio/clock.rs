@@ -3,8 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-/// Source of elapsed time.
-pub(crate) trait Clock: Send {
+/// Source of elapsed time, shared by the processing thread and the
+/// microphone callback, which dates what it captures: reading it neither
+/// allocates nor blocks.
+pub(crate) trait Clock: Send + Sync {
     /// Time elapsed since a fixed origin.
     fn now(&self) -> Duration;
 }

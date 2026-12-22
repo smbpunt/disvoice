@@ -9,6 +9,7 @@ use super::audio::AudioDriver;
 use super::bridge::VoiceBridge;
 use super::desktop::DesktopDriver;
 use super::idle::IdleDriver;
+use super::inbound;
 use super::input::InputDriver;
 use super::logs::Exports;
 use super::prepare::Preparations;
@@ -39,12 +40,16 @@ pub(crate) async fn launch_full(
 ) -> Result<AppHandle, LaunchError> {
     let started = start_model(&mut config).await?;
     let (publish, views) = watch::channel(Arc::new(started.model.view(&started.manager)));
-    let (intents, received) = mpsc::unbounded_channel();
+    let (intents, sent) = mpsc::unbounded_channel();
+    let (forwarded, received) = mpsc::unbounded_channel();
+    tokio::spawn(inbound::forward(sent, started.manager.cuts(), forwarded));
     let (answers, answered) = mpsc::unbounded_channel();
     let (visits, visit_requests) = mpsc::unbounded_channel();
     let (share, video) = ShareDriver::new(config.share.take());
     #[cfg(test)]
     let share_probe = share.inbox.clone();
+    #[cfg(test)]
+    let sent_probe = started.manager.sent_probe();
     let drivers = Drivers {
         devices,
         input,
@@ -61,6 +66,8 @@ pub(crate) async fn launch_full(
         task,
         #[cfg(test)]
         share_probe,
+        #[cfg(test)]
+        sent_probe,
     })
 }
 
@@ -130,7 +137,7 @@ impl Engine {
             desktop,
             quiet,
         } = started;
-        let input = InputDriver::new(drivers.input);
+        let input = InputDriver::new(drivers.input, manager.cuts());
         let idle = IdleDriver::new(config.idle, config.idle_period);
         model.set_idle_supported(idle.supported());
         Self {

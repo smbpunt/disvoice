@@ -154,7 +154,8 @@ fn echo_of_the_speaker_is_not_sent_back() {
 fn devices_are_switched_while_running() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
     let second = DeviceChoice::Device("fake:b".into());
-    let link = rig.devices.open_input(&second).unwrap();
+    let clock = Arc::new(rig.clock.clone());
+    let link = rig.devices.open_input(&second, clock).unwrap();
     rig.commands.send(Command::Input(link)).unwrap();
     let Ok(FakeStream::Input { device, sink }) = rig.streams.try_recv() else {
         panic!("micro attendu");

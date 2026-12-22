@@ -2,13 +2,15 @@
 //! ([`InputSink`]): the push-to-talk key state, read by the audio
 //! chain, and one press per shortcut, passed to the application engine.
 
-use std::sync::Arc;
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use tokio::sync::mpsc;
 
 use super::shortcut::{Shortcut, ShortcutAction, ShortcutLine};
 use super::{InputBinding, InputError, InputEvent, KeyState};
+use crate::cut::CutTicket;
 
 /// Keys and shortcuts to track at the same time.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -65,6 +67,10 @@ pub struct InputSink {
     /// Raccourci tenu, par action (micro, casque).
     held: Arc<[AtomicBool; 2]>,
     hits: mpsc::UnboundedSender<ShortcutAction>,
+    /// One ticket per press not yet settled, in order (F447): a press may
+    /// cut the microphone, which stays closed until the application engine
+    /// has handled it.
+    unsettled: Arc<Mutex<VecDeque<CutTicket>>>,
 }
 
 impl InputSink {
@@ -76,6 +82,7 @@ impl InputSink {
             key,
             held: Arc::new([AtomicBool::new(false), AtomicBool::new(false)]),
             hits,
+            unsettled: Arc::default(),
         };
         (sink, received)
     }
@@ -88,8 +95,11 @@ impl InputSink {
                 let down = event == InputEvent::Pressed;
                 let was_down = self.held(action).swap(down, Ordering::AcqRel);
                 if down && !was_down {
-                    // Receiver closed: engine stopped, the press is lost.
-                    let _ = self.hits.send(action);
+                    self.unsettled().push_back(self.key.cuts().announce());
+                    if self.hits.send(action).is_err() {
+                        // Engine stopped: the press is lost.
+                        self.unsettled().clear();
+                    }
                 }
             }
         }
@@ -109,6 +119,25 @@ impl InputSink {
         for line in ShortcutLine::ALL {
             self.apply(line, InputEvent::Released);
         }
+    }
+
+    /// The oldest press has been handled: its result is known to the audio
+    /// chain.
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    pub(crate) fn press_settled(&self) {
+        self.unsettled().pop_front();
+    }
+
+    /// Forgets the presses that nobody will handle, except the `kept` oldest.
+    #[cfg_attr(not(feature = "share"), allow(dead_code))]
+    pub(crate) fn forget_presses(&self, kept: usize) {
+        self.unsettled().truncate(kept);
+    }
+
+    fn unsettled(&self) -> MutexGuard<'_, VecDeque<CutTicket>> {
+        self.unsettled
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn held(&self, action: ShortcutAction) -> &AtomicBool {

@@ -3,9 +3,8 @@
 //! Opus frames to send and accepts those received, to be linked by the caller
 //! to a [`crate::VoiceSession`].
 //!
-//! Enumerating and opening a device can take time: these calls
-//! go through `spawn_blocking`, neither on a Tokio task nor on the processing
-//! thread, which then receives the already-open streams.
+//! Enumerating and opening a device can take time: these calls go through
+//! `spawn_blocking`, and the processing thread receives open streams.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -16,8 +15,9 @@ use tokio::sync::{mpsc, oneshot, watch};
 use super::clock::{Clock, SystemClock};
 use super::cpal_device::CpalDevices;
 use super::cue::CueKind;
-use super::device::{CaptureLink, DeviceInfo, Devices, PlaybackLink};
+use super::device::{DeviceInfo, Devices, PlaybackLink};
 use super::gate::AdminMute;
+use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::settings::{
@@ -54,6 +54,8 @@ pub struct VoiceLink {
 /// apply live.
 pub struct AudioEngine {
     devices: Arc<Devices>,
+    /// Dates what the microphones capture, for the processing thread.
+    clock: Arc<dyn Clock>,
     commands: mpsc::UnboundedSender<Command>,
     settings: AudioSettings,
     level: watch::Receiver<Level>,
@@ -72,32 +74,36 @@ impl AudioEngine {
         bitrate: Bitrate,
         key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        Self::start_on(settings, bitrate, Arc::new(system_devices()), key).await
+        let devices = Arc::new(system_devices());
+        Self::start_on(settings, AdminMute::Free, bitrate, devices, key).await
     }
 
     /// Starts the engine on given devices, with the system
-    /// clock.
+    /// clock; `admin`: microphone already cut by an admin (F108).
     pub(crate) async fn start_on(
         settings: AudioSettings,
+        admin: AdminMute,
         bitrate: Bitrate,
         devices: Arc<Devices>,
         key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        let clock = Box::new(SystemClock::new());
-        Self::start_with(settings, bitrate, devices, clock, key).await
+        let clock = Arc::new(SystemClock::new());
+        Self::start_with(settings, admin, bitrate, devices, clock, key).await
     }
 
     /// Starts the engine on given devices and clock.
     pub(crate) async fn start_with(
         settings: AudioSettings,
+        admin: AdminMute,
         bitrate: Bitrate,
         devices: Arc<Devices>,
-        clock: Box<dyn Clock>,
+        clock: Arc<dyn Clock>,
         key: KeyState,
     ) -> Result<(Self, VoiceLink), AudioError> {
         let (input, output) = (settings.input.clone(), settings.output.clone());
+        let dated_by = Arc::clone(&clock);
         let streams = blocking(&devices, move |devices| {
-            let input = devices.inputs.open_input(&input)?;
+            let input = devices.inputs.open_input(&input, dated_by)?;
             Ok((input, devices.outputs.open_output(&output)?))
         })
         .await?;
@@ -120,10 +126,18 @@ impl AudioEngine {
             noise: noise_tx,
             key,
         };
-        let worker = Worker::new(&settings, bitrate, streams, clock, links)?;
+        let worker = Worker::new(
+            &settings,
+            admin,
+            bitrate,
+            streams,
+            Arc::clone(&clock),
+            links,
+        )?;
         let finished = spawn_worker(worker)?;
         let engine = Self {
             devices,
+            clock,
             commands,
             settings,
             level,
@@ -276,9 +290,9 @@ impl AudioEngine {
 
     /// Changes microphone live (F22); on failure, the old one stays active.
     pub async fn set_input_device(&mut self, choice: DeviceChoice) -> Result<(), AudioError> {
-        let device = choice.clone();
+        let (device, clock) = (choice.clone(), Arc::clone(&self.clock));
         let link: CaptureLink = blocking(&self.devices, move |devices| {
-            devices.inputs.open_input(&device)
+            devices.inputs.open_input(&device, clock)
         })
         .await?;
         self.command(Command::Input(link))?;
@@ -304,9 +318,8 @@ impl AudioEngine {
         self.stop_with(Command::Stop).await;
     }
 
-    /// Stops the engine once the interface sound in progress has played in full
-    /// (departure sound, F58); from the call on, nothing is captured or sent.
-    /// Waits for the devices to close.
+    /// Stops the engine once the interface sound in progress has played in
+    /// full (F58), capturing nothing more; waits for the devices to close.
     pub async fn finish(self) {
         self.stop_with(Command::Finish).await;
     }

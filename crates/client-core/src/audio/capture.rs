@@ -4,6 +4,10 @@
 //! Opus. Only the frames where one speaks, gate open, are encoded; the
 //! others leave a gap in the numbering (silence). The microphone test
 //! (F127) records the processed voice here, gate closed.
+//!
+//! When the gate opens, nothing captured before goes out (F447): the current
+//! frame is emptied, noise reduction forgets what it heard, and
+//! [`Reopening`] rejects what the stages still hold back.
 
 use disvoice_protocol::{Bitrate, SpeakingState};
 
@@ -11,9 +15,10 @@ use super::codec::VoiceEncoder;
 use super::denoise::{NoiseStage, NoiseStatus};
 use super::echo::EchoCanceller;
 use super::gain::apply_gain;
-use super::gate::{AdminMute, MicGate, Testing, Transmit};
+use super::gate::{AdminMute, AnnouncedCut, MicGate, Opening, Testing, Transmit};
 use super::level::Level;
 use super::mic_test::{MicTest, MicTestAction, MicTestPhase};
+use super::reopen::{CapturedBlock, Reopening};
 use super::settings::{
     Activation, AudioSettings, MicGain, MuteState, NoiseReduction, Toggle, VoiceThreshold,
 };
@@ -41,28 +46,45 @@ pub(crate) struct CapturePipeline {
     detector: VoiceDetector,
     encoder: VoiceEncoder,
     mic_test: MicTest,
+    reopening: Reopening,
     frame: [f32; FRAME_SAMPLES],
     filled: usize,
     /// Does the current frame contain speech?
     voiced: bool,
+    /// Does the current frame hold sound that may go out?
+    fresh: bool,
     /// Number of the current frame.
     sequence: u64,
+    /// Leaves out the rejection at the opening, to check that the tests
+    /// would see what it throws away.
+    #[cfg(test)]
+    pub(crate) without_rejection: bool,
 }
 
 impl CapturePipeline {
-    pub(crate) fn new(settings: &AudioSettings, bitrate: Bitrate) -> Result<Self, AudioError> {
+    /// Chain with its settings and the cut by an admin already known: closed
+    /// from the first block if it must be.
+    pub(crate) fn new(
+        settings: &AudioSettings,
+        admin: AdminMute,
+        bitrate: Bitrate,
+    ) -> Result<Self, AudioError> {
         Ok(Self {
             gain: settings.gain,
             echo: EchoCanceller::new(settings.echo_cancellation)?,
             denoise: NoiseStage::new(settings.noise_reduction),
-            gate: MicGate::new(settings.activation, settings.mute),
+            gate: MicGate::new(settings.activation, settings.mute, admin),
             detector: VoiceDetector::new(settings.threshold),
             encoder: VoiceEncoder::new(bitrate)?,
             mic_test: MicTest::default(),
+            reopening: Reopening::default(),
             frame: [0.0; FRAME_SAMPLES],
             filled: 0,
             voiced: false,
+            fresh: false,
             sequence: 0,
+            #[cfg(test)]
+            without_rejection: false,
         })
     }
 
@@ -83,8 +105,20 @@ impl CapturePipeline {
         self.denoise.status()
     }
 
-    /// Replaces the noise reduction stage (tests with fake reducers).
+    /// Noise reduction applied to the last block.
+    #[cfg(test)]
+    pub(crate) fn applied_level(&self) -> NoiseReduction {
+        self.denoise.applied()
+    }
+
+    /// Is the "Advanced" reducer built?
     #[cfg(all(test, feature = "deepfilter"))]
+    pub(crate) fn advanced_ready(&mut self) -> bool {
+        self.denoise.advanced_ready()
+    }
+
+    /// Replaces the noise reduction stage (tests with fake reducers).
+    #[cfg(test)]
     pub(crate) fn replace_noise_stage(&mut self, stage: NoiseStage) {
         self.denoise = stage;
     }
@@ -107,6 +141,44 @@ impl CapturePipeline {
     pub(crate) fn set_admin_mute(&mut self, admin: AdminMute) -> Option<SpeakingState> {
         self.gate.set_admin(admin);
         self.close_if_blocked()
+    }
+
+    /// Cut announced by whoever saw it coming (F447): closed at once, until
+    /// its result arrives.
+    pub(crate) fn set_announced_cut(&mut self, announced: AnnouncedCut) -> Option<SpeakingState> {
+        self.gate.set_announced(announced);
+        self.close_if_blocked()
+    }
+
+    /// Position of the push-to-talk key (F102).
+    pub(crate) fn set_key(&mut self, key: KeyPosition) {
+        self.gate.set_key(key);
+    }
+
+    /// New microphone: open, its first sound is that of an opening (F447).
+    pub(crate) fn restart(&mut self) {
+        self.gate.restart();
+    }
+
+    /// To call before each batch of blocks, all the changes of state applied:
+    /// if the microphone has opened since the last call, empties the chain of
+    /// what was captured before. The caller must then mark, in the blocks
+    /// that follow, what precedes this instant.
+    pub(crate) fn take_opening(&mut self) -> Option<Opening> {
+        let opening = self.gate.take_opening()?;
+        #[cfg(test)]
+        if self.without_rejection {
+            return None;
+        }
+        self.frame.fill(0.0);
+        self.voiced = false;
+        self.fresh = false;
+        self.denoise.forget();
+        if let Err(error) = self.encoder.reset() {
+            tracing::warn!("voice encoder: {error}");
+        }
+        self.reopening.open();
+        Some(opening)
     }
 
     /// Voice activation or push-to-talk (F99); the new mode decides from
@@ -154,25 +226,30 @@ impl CapturePipeline {
         self.echo.render(block);
     }
 
-    /// Processes a 10 ms block from the microphone, the push-to-talk key being
-    /// in `key`.
-    pub(crate) fn process(
-        &mut self,
-        mut block: [f32; BLOCK_SAMPLES],
-        key: KeyPosition,
-    ) -> BlockOutput {
+    /// Processes a 10 ms block from the microphone.
+    pub(crate) fn process(&mut self, captured: CapturedBlock) -> BlockOutput {
+        let CapturedBlock {
+            samples: mut block,
+            stale,
+        } = captured;
         apply_gain(&mut block, self.gain);
         self.echo.capture(&mut block);
+        self.reopening.enter(&mut block, stale, self.echo.delay());
         self.denoise.process(&mut block);
+        let rejected = self
+            .reopening
+            .leave(self.echo.delay() + self.denoise.delay());
         self.mic_test.record(&block);
         let level = Level::of(&block);
-        let transmit = self.gate.update(key);
+        let transmit = self.gate.next_block();
         let speaking = match transmit {
             Transmit::Closed => self.detector.silence(),
             Transmit::ByVoice => self.detector.update(level),
             Transmit::Open => self.detector.speak(),
         };
         self.voiced |= self.detector.state() == SpeakingState::Speaking;
+        block[..rejected].fill(0.0);
+        self.fresh |= rejected < BLOCK_SAMPLES;
         self.frame[self.filled..self.filled + BLOCK_SAMPLES].copy_from_slice(&block);
         self.filled += BLOCK_SAMPLES;
         BlockOutput {
@@ -190,7 +267,7 @@ impl CapturePipeline {
         self.filled = 0;
         let sequence = self.sequence;
         self.sequence += 1;
-        let voiced = std::mem::take(&mut self.voiced);
+        let voiced = std::mem::take(&mut self.voiced) & std::mem::take(&mut self.fresh);
         if !voiced || transmit == Transmit::Closed {
             return None;
         }

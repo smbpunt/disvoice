@@ -46,6 +46,12 @@ impl VoiceEncoder {
             .map_err(AudioError::codec)
     }
 
+    /// Starts afresh: a frame also carries the last milliseconds of the
+    /// previous one, which must not go out after an opening (F447).
+    pub(crate) fn reset(&mut self) -> Result<(), AudioError> {
+        self.encoder.reset_state().map_err(AudioError::codec)
+    }
+
     /// Encodes a 20 ms frame; returns the packet.
     pub(crate) fn encode(&mut self, frame: &[f32; FRAME_SAMPLES]) -> Result<&[u8], AudioError> {
         let len = self

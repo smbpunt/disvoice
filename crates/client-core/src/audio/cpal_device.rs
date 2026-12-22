@@ -3,14 +3,19 @@
 //! happens afterwards. Not tested automatically: the tests
 //! never open a real device.
 
+use std::sync::Arc;
+
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, DeviceId, FromSample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{
+    Device, DeviceId, FromSample, InputCallbackInfo, SampleFormat, SizedSample, StreamConfig,
+};
 
 use super::AudioError;
+use super::clock::Clock;
 use super::device::{
-    CaptureLink, CaptureSink, DeviceInfo, InputDevices, OutputDevices, PlaybackLink,
-    PlaybackSource, capture_ring, playback_ring,
+    DeviceInfo, InputDevices, OutputDevices, PlaybackLink, PlaybackSource, playback_ring,
 };
+use super::input_ring::{CaptureLink, CaptureSink, capture_ring};
 use super::settings::DeviceChoice;
 
 /// Devices of the system's default audio host.
@@ -24,7 +29,11 @@ impl InputDevices for CpalDevices {
         Ok(devices.filter_map(|device| info(&device)).collect())
     }
 
-    fn open_input(&self, choice: &DeviceChoice) -> Result<CaptureLink, AudioError> {
+    fn open_input(
+        &self,
+        choice: &DeviceChoice,
+        clock: Arc<dyn Clock>,
+    ) -> Result<CaptureLink, AudioError> {
         let host = cpal::default_host();
         let device = match choice {
             DeviceChoice::SystemDefault => host.default_input_device(),
@@ -33,7 +42,7 @@ impl InputDevices for CpalDevices {
         .ok_or_else(|| unknown(choice))?;
         let config = device.default_input_config().map_err(AudioError::device)?;
         let stream_config = config.config();
-        let (sink, link) = capture_ring(stream_config.sample_rate, stream_config.channels);
+        let (sink, link) = capture_ring(stream_config.sample_rate, stream_config.channels, clock);
         let stream = match config.sample_format() {
             SampleFormat::F32 => input_stream::<f32>(&device, &stream_config, sink),
             SampleFormat::I16 => input_stream::<i16>(&device, &stream_config, sink),
@@ -80,7 +89,8 @@ impl OutputDevices for CpalDevices {
     }
 }
 
-/// Microphone callback: conversion and write into the buffer, without allocation.
+/// Microphone callback: conversion and write into the buffer, dated by the
+/// device, without allocation.
 fn input_stream<T>(
     device: &Device,
     config: &StreamConfig,
@@ -93,7 +103,13 @@ where
     device
         .build_input_stream::<T, _, _>(
             *config,
-            move |data: &[T], _| sink.write(data, f32::from_sample_),
+            move |data: &[T], info: &InputCallbackInfo| {
+                // How long ago the first sample was captured, according to
+                // the system; nothing if its two instants contradict.
+                let stamp = info.timestamp();
+                let age = stamp.callback.checked_duration_since(stamp.capture);
+                sink.write_aged(data, age, f32::from_sample_);
+            },
             |error| tracing::warn!("microphone stream: {error}"),
             None,
         )

@@ -3,20 +3,18 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use disvoice_protocol::{
-    AdminToken, BlockedIds, ClientFrame, ClientMessage, DirectPolicy, ErrorCode, FileToken,
-    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword,
-    ServerSnapshot, Status, UserId,
+    AdminToken, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken, MAX_FRAME_BYTES,
+    Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot,
+    Status, UserId,
 };
-use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use crate::address::ServerAddress;
@@ -25,7 +23,10 @@ use crate::identity::Identity;
 use crate::known_servers::{KnownServers, KnownServersError};
 use crate::tls::client_config;
 
+mod channel;
 mod exchange;
+
+use channel::Channel;
 
 /// Maximum delay to establish the connection and authenticate.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -137,14 +138,6 @@ pub struct Welcome {
     pub blocked: BlockedIds,
 }
 
-/// Open WebSocket and request numbering.
-struct Channel {
-    ws: Ws,
-    next_request: u32,
-    /// Last frame received, whatever it is (pong included).
-    last_received: Instant,
-}
-
 /// Authenticated connection to a server.
 pub struct Connection {
     channel: Channel,
@@ -189,11 +182,7 @@ pub(crate) async fn connect_pinned(
 ) -> Result<Connection, ConnectError> {
     let connecting = async {
         let (ws, fingerprint) = open(&request.address, pinned).await?;
-        let mut channel = Channel {
-            ws,
-            next_request: 1,
-            last_received: Instant::now(),
-        };
+        let mut channel = Channel::new(ws);
         let welcome = authenticate(&mut channel, request, identity, status).await?;
         Ok(Connection {
             channel,
@@ -321,6 +310,12 @@ impl Connection {
         self.channel.send(message).await
     }
 
+    /// Records in `probe` everything sent from now on (tests).
+    #[cfg(test)]
+    pub(crate) fn record_sent(&mut self, probe: crate::servers::SentProbe) {
+        self.channel.probe = Some(probe);
+    }
+
     /// Next message from the server.
     pub async fn next_message(&mut self) -> Result<ServerMessage, ConnectionError> {
         match self.pending.pop_front() {
@@ -342,11 +337,7 @@ impl Connection {
     /// Sends a WebSocket ping: the server's pong proves that the
     /// connection is alive (see [`Self::idle_for`]).
     pub(crate) async fn ping(&mut self) -> Result<(), ConnectionError> {
-        self.channel
-            .ws
-            .send(Message::Ping(Vec::new().into()))
-            .await?;
-        Ok(())
+        self.channel.ping().await
     }
 
     /// Time elapsed since the last frame received from the server.
@@ -358,37 +349,6 @@ impl Connection {
     pub async fn close(mut self) -> Result<(), ConnectionError> {
         self.channel.ws.close(None).await?;
         Ok(())
-    }
-}
-
-impl Channel {
-    async fn send(&mut self, message: ClientMessage) -> Result<RequestId, ConnectionError> {
-        let request_id = RequestId(self.next_request);
-        self.next_request = self.next_request.wrapping_add(1);
-        let frame = ClientFrame {
-            request_id,
-            message,
-        };
-        let text = serde_json::to_string(&frame)
-            .map_err(|error| ConnectionError::Protocol(error.to_string()))?;
-        self.ws.send(Message::text(text)).await?;
-        Ok(request_id)
-    }
-
-    async fn receive(&mut self) -> Result<ServerMessage, ConnectionError> {
-        loop {
-            let message = self.ws.next().await.ok_or(ConnectionError::Closed)??;
-            self.last_received = Instant::now();
-            return match message {
-                Message::Text(text) => serde_json::from_str(text.as_str())
-                    .map_err(|error| ConnectionError::Protocol(error.to_string())),
-                Message::Close(_) => Err(ConnectionError::Closed),
-                Message::Binary(_) => {
-                    Err(ConnectionError::Protocol("trame binaire inattendue".into()))
-                }
-                Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => continue,
-            };
-        }
     }
 }
 

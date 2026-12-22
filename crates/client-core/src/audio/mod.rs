@@ -28,11 +28,13 @@ mod engine;
 pub(crate) mod fake_device;
 mod gain;
 mod gate;
+mod input_ring;
 mod jitter;
 mod level;
 mod mic_test;
 mod mixer;
 mod playback;
+mod reopen;
 mod resample;
 mod settings;
 #[cfg(test)]
@@ -57,12 +59,14 @@ pub use device::DeviceInfo;
 #[cfg(feature = "share")]
 pub(crate) use device::Devices;
 #[cfg(test)]
-pub(crate) use device::{CaptureSink, PlaybackSource};
+pub(crate) use device::PlaybackSource;
 pub use engine::{AudioEngine, VoiceLink};
 #[cfg(feature = "share")]
 pub(crate) use engine::{list_devices, system_devices};
 #[cfg(feature = "share")]
 pub(crate) use gate::AdminMute;
+#[cfg(test)]
+pub(crate) use input_ring::CaptureSink;
 pub use level::Level;
 #[cfg(feature = "share")]
 pub(crate) use mic_test::MicTestAction;

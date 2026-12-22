@@ -17,7 +17,7 @@ fn frozen_stage() -> (NoiseStage, std_mpsc::Sender<()>) {
     let (fake, release) = stalling(0);
     let mut stage = NoiseStage::with(
         NoiseReduction::Advanced,
-        Box::new(Scale(1.0)),
+        || Box::new(Scale(1.0)),
         fake.build,
         REPLY_TIMEOUT,
     );
@@ -47,7 +47,11 @@ fn a_frozen_advanced_denoiser_does_not_hold_the_voice() {
 fn stop_ends_the_worker_despite_a_frozen_denoiser() {
     let mut rig = rig(plain_settings(), 48_000, 1);
     let (stage, _release) = frozen_stage();
+    // The start of the chain is an opening: only what is captured after it
+    // goes out.
+    assert_eq!(rig.worker.step(), Flow::Continue);
     rig.worker.capture.replace_noise_stage(stage);
+    rig.clock.advance(Duration::from_millis(150));
     rig.mic
         .write(&sine_at(440.0, 0.3, 48_000 * 150 / 1000, 48_000), identity);
     let Rig {
