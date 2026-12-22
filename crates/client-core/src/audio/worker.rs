@@ -9,9 +9,10 @@
 //! cancellation, and not in the speaker callback: the latter only reads
 //! the ring buffer.
 //!
-//! The push-to-talk key (F102) and the announced cuts of the microphone
-//! (F447) are read at each step in atomics ([`KeyState`]), written outside
-//! the application engine, lock-free: a cut never waits for it.
+//! The push-to-talk (F102) and priority speaker (F430) keys and the announced
+//! cuts of the microphone (F447) are read at each step in atomics
+//! ([`MicKeys`]), written outside the application engine, lock-free: a cut
+//! never waits for it.
 //!
 //! The opening of the microphone is dated here, once every change of state
 //! is known and before the blocks are processed: what was captured before
@@ -34,7 +35,7 @@ use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
 use super::cue::{CueKind, CuePlayer};
 use super::device::PlaybackLink;
-use super::gate::{AdminMute, AnnouncedCut};
+use super::gate::{AdminMute, AnnouncedCut, PriorityRight, PriorityVoice, RELEASE_BLOCKS};
 use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
@@ -45,7 +46,7 @@ use super::settings::{
 };
 use super::unheard::UnheardSettings;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
-use crate::input::KeyState;
+use crate::input::MicKeys;
 use paths::{InputPath, OutputPath};
 
 /// Pause between two steps.
@@ -54,6 +55,10 @@ const POLL: Duration = Duration::from_millis(2);
 /// Maximum wait for a sound to end before stopping: a speaker that
 /// no longer reads its buffer does not hold the thread.
 const FINISH_LIMIT: Duration = Duration::from_secs(1);
+
+/// Hold of the keys after their release, in time: counted in blocks, it would
+/// never end with a microphone that delivers nothing.
+const RELEASE_HOLD: Duration = Duration::from_millis(10 * RELEASE_BLOCKS as u64);
 
 /// Engine order to the processing thread.
 pub(crate) enum Command {
@@ -66,6 +71,8 @@ pub(crate) enum Command {
     Activation(Activation),
     /// Microphone cut by an admin (F102).
     AdminMute(AdminMute),
+    /// May the priority speaker key open the microphone (F431)?
+    PriorityRight(PriorityRight),
     /// When to watch for a voice that nobody hears (F442, F446).
     Unheard(UnheardSettings),
     /// Another voice channel, the chain keeps running (F444).
@@ -116,8 +123,10 @@ pub(crate) struct WorkerLinks {
     /// Alerts "nobody hears you" given so far (F443), for the interface
     /// alone: nothing sent to a server may depend on it (F447).
     pub(crate) unheard: watch::Sender<u64>,
-    /// Push-to-talk key, written by the system listener.
-    pub(crate) key: KeyState,
+    /// Does my voice go out with priority (F430)?
+    pub(crate) priority: watch::Sender<PriorityVoice>,
+    /// Keys that open the microphone, written by the system listener.
+    pub(crate) keys: MicKeys,
 }
 
 /// State of the processing thread.
@@ -129,6 +138,8 @@ pub(crate) struct Worker {
     /// The one that dates what the microphone captures.
     clock: Arc<dyn Clock>,
     links: WorkerLinks,
+    /// When the microphone last delivered a block.
+    last_block: Duration,
     /// Stop requested after the current sound, at the latest at this instant.
     finish_by: Option<Duration>,
 }
@@ -154,6 +165,7 @@ impl Worker {
             playback,
             input: InputPath::new(input),
             output: OutputPath::new(output),
+            last_block: clock.now(),
             clock,
             links,
             finish_by: None,
@@ -172,16 +184,15 @@ impl Worker {
     pub(crate) fn step(&mut self) -> Flow {
         // Read before the commands: no cut announced any more means that the
         // order it led to is already in the queue.
-        let announced = if self.links.key.cuts().pending() {
-            AnnouncedCut::Pending
-        } else {
-            AnnouncedCut::None
-        };
+        let cuts = self.links.keys.cuts();
+        let announced = AnnouncedCut::of(cuts.pending());
+        let priority_loss = AnnouncedCut::of(cuts.priority_loss_pending());
         if self.handle_commands() == Flow::Stop {
             return Flow::Stop;
         }
         let speaking = self.capture.set_announced_cut(announced);
         self.announce(speaking);
+        self.capture.set_priority_loss(priority_loss);
         let now = self.clock.now();
         if let Some(deadline) = self.finish_by {
             return self.finish_step(now, deadline);
@@ -197,16 +208,23 @@ impl Worker {
             }
         }
         self.play(now);
-        self.capture();
-        let phase = self.capture.mic_test_phase();
-        self.links
-            .mic_test
-            .send_if_modified(|current| std::mem::replace(current, phase) != phase);
-        let noise = self.capture.noise_status();
-        self.links
-            .noise
-            .send_if_modified(|current| std::mem::replace(current, noise) != noise);
+        self.capture(now);
+        self.publish_states();
         Flow::Continue
+    }
+
+    /// State of the chain after a step, told when it changes.
+    fn publish_states(&self) {
+        fn tell<T: PartialEq>(sender: &watch::Sender<T>, state: T) {
+            sender.send_if_modified(|current| {
+                let changed = *current != state;
+                *current = state;
+                changed
+            });
+        }
+        tell(&self.links.mic_test, self.capture.mic_test_phase());
+        tell(&self.links.noise, self.capture.noise_status());
+        tell(&self.links.priority, self.capture.priority_voice());
     }
 
     fn handle_commands(&mut self) -> Flow {
@@ -237,6 +255,7 @@ impl Worker {
                 let speaking = self.capture.set_admin_mute(admin);
                 self.announce(speaking);
             }
+            Command::PriorityRight(right) => self.capture.set_priority_right(right),
             Command::Unheard(settings) => self.capture.set_unheard(settings),
             Command::ChannelChanged => self.capture.change_channel(),
             Command::MicTest(action) => {
@@ -308,8 +327,11 @@ impl Worker {
         }
     }
 
-    fn capture(&mut self) {
-        self.capture.set_key(self.links.key.position());
+    fn capture(&mut self, now: Duration) {
+        let keys = &self.links.keys;
+        self.capture.set_push_to_talk(keys.push_to_talk.position());
+        self.capture
+            .set_priority_speaker(keys.priority_speaker.position());
         if self.capture.take_opening().is_some() {
             // Before reading: what the callback writes from now on carries
             // its own capture instant.
@@ -317,8 +339,12 @@ impl Worker {
         }
         self.input.read();
         while let Some(block) = self.input.next_block() {
+            self.last_block = now;
             let output = self.capture.process(block);
             self.publish(output);
+        }
+        if now.saturating_sub(self.last_block) >= RELEASE_HOLD {
+            self.capture.end_holds();
         }
     }
 

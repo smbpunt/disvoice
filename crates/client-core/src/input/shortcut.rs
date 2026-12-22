@@ -1,12 +1,11 @@
 //! Global microphone and headset shortcuts (F143 to F145): modifiers,
-//! shortcut validated at construction, default values for each
-//! system, labels, and refusal of a shortcut already taken by another line.
-//! Pure rules, no listening or file.
+//! shortcut validated at construction, default values for each system and
+//! labels. Pure rules, no listening or file.
 
 use serde::{Deserialize, Serialize};
 
-use super::{InputBinding, KeyName};
-use crate::i18n::{InputLabel, InputText, Lang};
+use super::{InputBinding, KeyName, ShortcutAction};
+use crate::i18n::{InputLabel, Lang};
 
 /// Maximum number of modifiers of a shortcut (F143).
 const MAX_MODIFIERS: usize = 3;
@@ -261,43 +260,6 @@ impl Shortcut {
     }
 }
 
-/// What a shortcut does: exactly what the button does (F145).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ShortcutAction {
-    /// Mute or unmute the microphone.
-    ToggleMic,
-    /// Mute or unmute the sound (headset).
-    ToggleDeafen,
-}
-
-impl ShortcutAction {
-    /// The two actions, in the order of the tab.
-    pub const ALL: [Self; 2] = [Self::ToggleMic, Self::ToggleDeafen];
-}
-
-/// Row of the "Shortcuts" tab (F142).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ShortcutLine {
-    /// Push-to-talk key (F100: a key, no combination).
-    PushToTalk,
-    /// Microphone or headset shortcut (F143).
-    Toggle(ShortcutAction),
-}
-
-impl ShortcutLine {
-    /// The three rows, in the order of the tab.
-    pub const ALL: [Self; 3] = [
-        Self::PushToTalk,
-        Self::Toggle(ShortcutAction::ToggleMic),
-        Self::Toggle(ShortcutAction::ToggleDeafen),
-    ];
-
-    /// Name of the row in the interface language.
-    pub fn text(self, lang: Lang) -> &'static str {
-        InputLabel::Line(self).text(lang)
-    }
-}
-
 /// Microphone and headset shortcuts chosen, kept from one launch to
 /// the next (F144); `None`: shortcut cleared. A file without shortcuts
 /// takes the system's default values.
@@ -341,46 +303,6 @@ impl Shortcuts {
             ShortcutAction::ToggleDeafen => self.deafen = shortcut,
         }
     }
-}
-
-/// Line that already has this shortcut, other than `line` (F145). The listener opens
-/// push-to-talk whatever the modifiers held: its key
-/// is therefore taken for any shortcut on the same key, with or without
-/// modifiers, in both directions. A push-to-talk on a modifier
-/// ("Ctrl") does not take the shortcuts that require it: those then
-/// also open push-to-talk for the duration of the press (deliberate choice).
-#[cfg_attr(not(feature = "share"), allow(dead_code))]
-pub(crate) fn taken_by(
-    line: ShortcutLine,
-    key: &InputBinding,
-    modifiers: Modifiers,
-    push_to_talk: Option<&InputBinding>,
-    shortcuts: &Shortcuts,
-) -> Option<ShortcutLine> {
-    ShortcutLine::ALL.into_iter().find(|other| {
-        *other != line
-            && match (line, other) {
-                (_, ShortcutLine::PushToTalk) => push_to_talk == Some(key),
-                (ShortcutLine::PushToTalk, ShortcutLine::Toggle(action)) => shortcuts
-                    .get(*action)
-                    .is_some_and(|taken| taken.key() == key),
-                (ShortcutLine::Toggle(_), ShortcutLine::Toggle(action)) => shortcuts
-                    .get(*action)
-                    .is_some_and(|taken| taken.key() == key && taken.modifiers() == modifiers),
-            }
-    })
-}
-
-/// Refusal of an already-taken shortcut (F145), in the interface language.
-#[cfg_attr(not(feature = "share"), allow(dead_code))]
-pub(crate) fn taken_text(line: ShortcutLine, lang: Lang) -> String {
-    InputText::TakenBy(line).text(lang)
-}
-
-/// The same refusal, in French, as the module's tests check it.
-#[cfg(test)]
-fn taken_message(line: ShortcutLine) -> String {
-    taken_text(line, Lang::Fr)
 }
 
 #[cfg(test)]

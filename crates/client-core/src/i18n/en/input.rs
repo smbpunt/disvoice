@@ -28,6 +28,7 @@ pub(crate) fn label(label: InputLabel) -> &'static str {
         InputLabel::PcModifier(ModifierKey::Shift) => "Shift",
         InputLabel::PcModifier(ModifierKey::Command) => "Win",
         InputLabel::Line(ShortcutLine::PushToTalk) => "Push-to-talk",
+        InputLabel::Line(ShortcutLine::PrioritySpeaker) => "Priority speaker",
         InputLabel::Line(ShortcutLine::Toggle(ShortcutAction::ToggleMic)) => {
             "Mute or unmute the mic"
         }

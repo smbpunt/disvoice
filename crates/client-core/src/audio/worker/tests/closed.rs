@@ -65,7 +65,7 @@ fn a_closed_microphone_sends_nothing_and_never_speaks() {
             settings(MuteState::Open, Activation::PushToTalk),
             AdminMute::Free,
             1,
-            |rig| rig.key.apply(InputEvent::Pressed),
+            |rig| rig.keys.push_to_talk.apply(InputEvent::Pressed),
         ),
     ];
     for (what, settings, admin, alerts, open) in cases {
@@ -117,7 +117,7 @@ fn a_cut_stops_the_voice_at_once() {
 fn an_announced_cut_holds_the_microphone_closed() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
     assert_open(&mut rig, "before");
-    let ticket = rig.key.cuts().announce();
+    let ticket = rig.keys.cuts().announce();
     assert_eq!(rig.worker.step(), Flow::Continue);
     assert_closed(&mut rig, LONG, "announced");
     // The result arrives, then the announcement ends: no gap in between.

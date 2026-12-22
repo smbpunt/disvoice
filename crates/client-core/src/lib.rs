@@ -81,8 +81,8 @@ pub use fingerprint::{Fingerprint, FingerprintError};
 pub use identity::{IDENTITY_FILE, Identity, IdentityError, IdentityOrigin, ImportMode};
 pub use input::{
     InputBinding, InputError, InputEvent, InputListener, InputSink, KeyName, KeyState,
-    KeyboardStyle, ModifierKey, Modifiers, MouseButton, Refusals, Shortcut, ShortcutAction,
-    ShortcutError, ShortcutLine, Shortcuts, WatchList,
+    KeyboardStyle, MicKeys, ModifierKey, Modifiers, MouseButton, Refusals, Shortcut,
+    ShortcutAction, ShortcutError, ShortcutLine, Shortcuts, WatchList,
 };
 pub use known_servers::{KNOWN_SERVERS_FILE, KnownServers, KnownServersError};
 pub use logs::{LOG_FILE, log_file, open_log_file};

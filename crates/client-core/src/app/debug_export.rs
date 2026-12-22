@@ -25,7 +25,7 @@ use super::sliders;
 use super::time::TimeZoneChoice;
 use crate::audio::{DeviceChoice, DeviceInfo, Toggle};
 use crate::i18n::Lang;
-use crate::input::{KeyboardStyle, ShortcutAction};
+use crate::input::{InputBinding, KeyboardStyle, ShortcutAction};
 
 /// Name of the summary in the archive.
 pub(crate) const SUMMARY_FILE: &str = "resume.txt";
@@ -161,8 +161,8 @@ fn sound_lines(prefs: &AudioPrefs) -> [(&'static str, String); 9] {
     ]
 }
 
-/// Push-to-talk key and microphone and headset shortcuts.
-fn key_lines(prefs: &AudioPrefs) -> [(&'static str, String); 3] {
+/// Push-to-talk and priority speaker keys, and microphone and headset shortcuts.
+fn key_lines(prefs: &AudioPrefs) -> [(&'static str, String); 4] {
     let style = KeyboardStyle::current();
     let shortcut = |action| {
         prefs
@@ -170,14 +170,13 @@ fn key_lines(prefs: &AudioPrefs) -> [(&'static str, String); 3] {
             .get(action)
             .map_or_else(|| "aucun".to_owned(), |shortcut| shortcut.label(style))
     };
+    let key = |key: &Option<InputBinding>| {
+        key.as_ref()
+            .map_or_else(|| "aucune".to_owned(), InputBinding::label)
+    };
     [
-        (
-            "Touche de push-to-talk",
-            prefs
-                .push_to_talk
-                .as_ref()
-                .map_or_else(|| "aucune".to_owned(), |key| key.label()),
-        ),
+        ("Touche de push-to-talk", key(&prefs.push_to_talk)),
+        ("Touche de parole prioritaire", key(&prefs.priority_speaker)),
         ("Raccourci du micro", shortcut(ShortcutAction::ToggleMic)),
         (
             "Raccourci du casque",

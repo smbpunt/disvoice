@@ -46,7 +46,7 @@ mod worker;
 #[cfg(test)]
 pub(crate) use crate::input::{FakeInput, InputEvent, KeyName, KeyPosition};
 #[cfg(feature = "share")]
-pub use crate::input::{InputBinding, InputError, InputListener, KeyState, MouseButton};
+pub use crate::input::{InputBinding, InputError, InputListener, MicKeys, MouseButton};
 pub(crate) use cue::CueSwitches;
 #[cfg(test)]
 pub(crate) use cue::{CUE_SAMPLES, waveform};
@@ -65,7 +65,7 @@ pub use engine::{AudioEngine, VoiceLink};
 #[cfg(feature = "share")]
 pub(crate) use engine::{list_devices, system_devices};
 #[cfg(feature = "share")]
-pub(crate) use gate::AdminMute;
+pub(crate) use gate::{AdminMute, PriorityRight, PriorityVoice};
 #[cfg(test)]
 pub(crate) use input_ring::CaptureSink;
 pub use level::Level;

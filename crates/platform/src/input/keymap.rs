@@ -6,22 +6,24 @@
 //! all keyboard layouts: their code is fixed. A character key
 //! ("a", "é", "&"…) depends on the layout: each system translates it
 //! into codes on each listen, from the active layout (see `layer`).
-//! active (voir `layer`).
 
 use disvoice_client_core::{
     InputBinding, InputEvent, Modifiers, MouseButton, ShortcutLine, WatchList,
 };
 
-/// Lines to follow: the push-to-talk key, modifiers ignored
-/// (`None`, F100), then each shortcut with exactly its
+/// Lines to follow: the push-to-talk and priority speaker keys, modifiers
+/// ignored (`None`, F100, F432), then each shortcut with exactly its
 /// modifiers (F143).
 pub(crate) fn entries(
     list: &WatchList,
 ) -> impl Iterator<Item = (ShortcutLine, &InputBinding, Option<Modifiers>)> {
-    let push_to_talk = list
-        .push_to_talk
-        .as_ref()
-        .map(|binding| (ShortcutLine::PushToTalk, binding, None));
+    let held = [
+        (ShortcutLine::PushToTalk, &list.push_to_talk),
+        (ShortcutLine::PrioritySpeaker, &list.priority_speaker),
+    ];
+    let held = held
+        .into_iter()
+        .filter_map(|(line, binding)| Some((line, binding.as_ref()?, None)));
     let shortcuts = list.shortcuts().map(|(action, shortcut)| {
         (
             ShortcutLine::Toggle(action),
@@ -29,7 +31,7 @@ pub(crate) fn entries(
             Some(shortcut.modifiers()),
         )
     });
-    push_to_talk.into_iter().chain(shortcuts)
+    held.chain(shortcuts)
 }
 
 /// Effect of a line's key movement, given the held modifiers:
@@ -282,6 +284,7 @@ mod tests {
         let shortcut = Shortcut::new(m.clone(), Modifiers::NONE).unwrap();
         let list = WatchList {
             push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
+            priority_speaker: Some(InputBinding::Mouse(MouseButton::Forward)),
             mic: None,
             deafen: Some(shortcut),
         };
@@ -292,6 +295,11 @@ mod tests {
                 (
                     ShortcutLine::PushToTalk,
                     &InputBinding::Mouse(MouseButton::Back),
+                    None
+                ),
+                (
+                    ShortcutLine::PrioritySpeaker,
+                    &InputBinding::Mouse(MouseButton::Forward),
                     None
                 ),
                 (

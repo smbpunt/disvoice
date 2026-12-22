@@ -13,8 +13,8 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::sine;
 use crate::audio::{
-    AdminMute, AudioSettings, CaptureSink, Company, Devices, KeyState, MuteState, NoiseReduction,
-    UnheardSettings,
+    AdminMute, AudioSettings, CaptureSink, Company, Devices, MicKeys, MuteState, NoiseReduction,
+    PriorityRight, UnheardSettings,
 };
 use crate::servers::{ServerId, VoiceIo, VoiceSender};
 
@@ -51,6 +51,7 @@ fn muted_in_company() -> AudioPlan {
             company: Company::Accompanied,
             ..UnheardSettings::default()
         },
+        priority_right: PriorityRight::Denied,
         channel: channel(1),
     }
 }
@@ -62,7 +63,7 @@ async fn started(plan: &AudioPlan) -> (AudioDriver, VoiceBridge, CaptureSink) {
         inputs: Box::new(fake.clone()),
         outputs: Box::new(fake),
     });
-    let mut driver = AudioDriver::new(devices, KeyState::new());
+    let mut driver = AudioDriver::new(devices, MicKeys::new());
     let (sender, _) = broadcast::channel(256);
     let (_, incoming) = mpsc::channel(8);
     let mut bridge = VoiceBridge::new(VoiceIo {

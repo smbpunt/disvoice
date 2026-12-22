@@ -2,8 +2,8 @@
 //! ([`AudioPlan`]), this module starts it, stops it or applies the
 //! differences to it. Thin layer around [`AudioEngine`]. It also passes
 //! the interface sounds decided by the model (F58, F115), the microphone test
-//! (F127) and the cut by an admin (F108), and gives it the state of the
-//! push-to-talk key (F102).
+//! (F127), the cut by an admin (F108) and the right to speak with priority
+//! (F431), and gives it the state of the keys that open the microphone.
 
 mod running;
 
@@ -15,8 +15,8 @@ use self::running::Running;
 use super::bridge::VoiceBridge;
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, KeyState, Level,
-    LoneCue, MicTestAction, MicTestPhase, NoiseStatus,
+    AudioEngine, AudioError, AudioSettings, CueKind, DeviceChoice, Devices, Level, LoneCue,
+    MicKeys, MicTestAction, MicTestPhase, NoiseStatus, PriorityVoice,
 };
 
 /// What happened during a conformance pass.
@@ -39,6 +39,8 @@ pub(super) enum AudioReport {
 pub(super) enum AudioEvent {
     /// Start or end of speech (F25).
     Speaking(SpeakingState),
+    /// Start or end of my priority voice, opened by its key (F430).
+    Priority(PriorityVoice),
     /// Microphone test step (F127).
     MicTest(MicTestPhase),
     /// "Advanced" unavailable, or available again as chosen (F126).
@@ -55,8 +57,8 @@ const SYSTEM_DEFAULT: (DeviceChoice, DeviceChoice) =
 /// Audio chain, started only when the model asks.
 pub(super) struct AudioDriver {
     devices: Arc<Devices>,
-    /// Push-to-talk key, written by the system listener.
-    key: KeyState,
+    /// Keys that open the microphone, written by the system listener.
+    keys: MicKeys,
     running: Option<Running>,
     /// Devices whose start failed: no new attempt as long as
     /// they stay requested.
@@ -70,10 +72,10 @@ pub(super) struct AudioDriver {
 }
 
 impl AudioDriver {
-    pub(super) fn new(devices: Arc<Devices>, key: KeyState) -> Self {
+    pub(super) fn new(devices: Arc<Devices>, keys: MicKeys) -> Self {
         Self {
             devices,
-            key,
+            keys,
             running: None,
             refused: None,
             pending_cue: None,
@@ -187,7 +189,7 @@ impl AudioDriver {
         Some(AudioReport::Stopped)
     }
 
-    /// Next start or end of speech (F25), next microphone test
+    /// Next start or end of speech (F25) or of priority (F430), next microphone test
     /// step (F127) or noise reduction state change (F126);
     /// never leads to the stop.
     pub(super) async fn next_event(&mut self) -> AudioEvent {
@@ -196,6 +198,7 @@ impl AudioDriver {
             mic_test,
             noise,
             unheard,
+            priority,
             ..
         }) = self.running.as_mut()
         else {
@@ -206,6 +209,7 @@ impl AudioDriver {
             // or a closing published before it is told first.
             biased;
             Ok(()) = speaking.changed() => AudioEvent::Speaking(*speaking.borrow_and_update()),
+            Ok(()) = priority.changed() => AudioEvent::Priority(*priority.borrow_and_update()),
             Ok(()) = mic_test.changed() => AudioEvent::MicTest(*mic_test.borrow_and_update()),
             Ok(()) = noise.changed() => AudioEvent::Noise(*noise.borrow_and_update()),
             Ok(()) = unheard.changed() => {
@@ -247,23 +251,33 @@ impl AudioDriver {
             settings,
             bitrate,
             admin_mute,
+            priority_right,
             unheard,
             channel,
         } = plan;
         let admin_mute = admin_mute.unwrap_or_default();
-        let key = self.key.clone();
-        match AudioEngine::start_on(settings, admin_mute, bitrate, devices, key).await {
+        let keys = self.keys.clone();
+        match AudioEngine::start_on(settings, admin_mute, bitrate, devices, keys).await {
             Ok((engine, link)) => {
                 if let Some(kind) = cue {
                     play_cue(&engine, kind);
                 }
-                if let Err(error) = engine.set_unheard(unheard) {
-                    tracing::debug!("closed microphone alert: {error}");
+                if let Err(error) = engine
+                    .set_priority_right(priority_right)
+                    .and_then(|()| engine.set_unheard(unheard))
+                {
+                    tracing::debug!("priority speaker and closed microphone alert: {error}");
                 }
                 bridge.attach(link);
                 self.refused = None;
                 let watched = (unheard, channel);
-                self.running = Some(Running::new(engine, bitrate, admin_mute, watched));
+                self.running = Some(Running::new(
+                    engine,
+                    bitrate,
+                    admin_mute,
+                    priority_right,
+                    watched,
+                ));
                 None
             }
             Err(error) if wanted != SYSTEM_DEFAULT => {
@@ -293,6 +307,10 @@ impl AudioDriver {
             {
                 running.engine.set_admin_mute(admin_mute)?;
                 running.admin_mute = admin_mute;
+            }
+            if plan.priority_right != running.priority_right {
+                running.engine.set_priority_right(plan.priority_right)?;
+                running.priority_right = plan.priority_right;
             }
             let (unheard, channel) = running.watched;
             if plan.unheard != unheard {

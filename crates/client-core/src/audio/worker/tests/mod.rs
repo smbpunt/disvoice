@@ -7,6 +7,7 @@ mod cues;
 mod heard;
 #[cfg(feature = "deepfilter")]
 mod noise;
+mod priority;
 mod reopening;
 mod scene;
 #[cfg(feature = "share")]
@@ -69,7 +70,8 @@ struct Rig {
     #[cfg_attr(not(feature = "deepfilter"), allow(dead_code))]
     noise: watch::Receiver<NoiseStatus>,
     unheard: watch::Receiver<u64>,
-    key: KeyState,
+    priority: watch::Receiver<PriorityVoice>,
+    keys: MicKeys,
     /// What the speaker played (first channel).
     played: Vec<f32>,
     /// Second channel played, for a stereo speaker.
@@ -87,7 +89,8 @@ struct Ends {
     mic_test: watch::Receiver<MicTestPhase>,
     noise: watch::Receiver<NoiseStatus>,
     unheard: watch::Receiver<u64>,
-    key: KeyState,
+    priority: watch::Receiver<PriorityVoice>,
+    keys: MicKeys,
 }
 
 fn links() -> (WorkerLinks, Ends) {
@@ -100,7 +103,8 @@ fn links() -> (WorkerLinks, Ends) {
     let (mic_test_tx, mic_test) = watch::channel(MicTestPhase::Idle);
     let (noise_tx, noise) = watch::channel(NoiseStatus::AsChosen);
     let (unheard_tx, unheard) = watch::channel(0);
-    let key = KeyState::new();
+    let keys = MicKeys::new();
+    let (priority_tx, priority) = watch::channel(PriorityVoice::Off);
     let links = WorkerLinks {
         commands: commands_rx,
         incoming: incoming_rx,
@@ -111,7 +115,8 @@ fn links() -> (WorkerLinks, Ends) {
         mic_test: mic_test_tx,
         noise: noise_tx,
         unheard: unheard_tx,
-        key: key.clone(),
+        priority: priority_tx,
+        keys: keys.clone(),
     };
     let ends = Ends {
         commands,
@@ -123,7 +128,8 @@ fn links() -> (WorkerLinks, Ends) {
         mic_test,
         noise,
         unheard,
-        key,
+        priority,
+        keys,
     };
     (links, ends)
 }
@@ -163,7 +169,8 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         mic_test,
         noise,
         unheard,
-        key,
+        priority,
+        keys,
     } = ends;
     Rig {
         worker,
@@ -183,7 +190,8 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
         mic_test,
         noise,
         unheard,
-        key,
+        priority,
+        keys,
         played: Vec::new(),
         played_right: Vec::new(),
     }

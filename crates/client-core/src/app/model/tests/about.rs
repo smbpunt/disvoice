@@ -1,7 +1,6 @@
-//! V1.3 settings: tab order and "Shortcuts" tab
-//! (F142), folded advanced audio settings (F146), "About" (F147),
-//! log export (F148) and logs opened by the triple click on the
-//! version (F149).
+//! V1.3 settings: tab order and "Shortcuts" tab (F142), folded advanced audio
+//! settings (F146), "About" (F147), log export (F148) and logs opened by the
+//! triple click on the version (F149).
 
 use std::path::PathBuf;
 
@@ -134,9 +133,8 @@ fn collapsing_the_advanced_settings_stops_the_mic_test() {
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
 }
 
-/// F142: in push-to-talk, the audio tab shows the key and "Change
-/// the key", which opens the "Shortcuts" tab; input is no longer
-/// possible from the audio tab.
+/// F142: in push-to-talk, the audio tab shows the key and "Change the
+/// key", which opens the "Shortcuts" tab; input is no longer possible from the audio tab.
 #[test]
 fn change_the_key_opens_the_shortcuts_tab() {
     let mut harness = Harness::new();
@@ -154,11 +152,13 @@ fn change_the_key_opens_the_shortcuts_tab() {
         .iter()
         .map(|row| row.line)
         .collect();
-    assert_eq!(lines, ShortcutLine::ALL);
+    let [push_to_talk, _for_admins, mic, deafen] = ShortcutLine::ALL;
+    assert_eq!(lines, [push_to_talk, mic, deafen]);
     assert_eq!(
         ShortcutLine::ALL.map(|line| line.text(Lang::Fr)),
         [
             "Push-to-talk",
+            "Parole prioritaire",
             "Couper ou rétablir le micro",
             "Couper ou rétablir le son"
         ]

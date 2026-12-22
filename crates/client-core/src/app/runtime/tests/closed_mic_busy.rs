@@ -63,7 +63,7 @@ async fn stays_cut(alice: &mut Client, sound: &mut Sound, cut: fn(&AppView) -> b
 }
 
 /// Openings of a microphone held until dropped.
-struct HeldInputs {
+pub(super) struct HeldInputs {
     release: Option<std_mpsc::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -97,7 +97,11 @@ impl Drop for HeldInputs {
 
 /// Alice chooses another microphone, which does not open: the engine is
 /// held.
-async fn hold_the_opening(alice: &Client, choice: DeviceChoice, sound: &mut Sound) -> HeldInputs {
+pub(super) async fn hold_the_opening(
+    alice: &Client,
+    choice: DeviceChoice,
+    sound: &mut Sound,
+) -> HeldInputs {
     let held = HeldInputs::hold(&alice.inputs_held);
     alice.send(Intent::SelectInput(choice));
     speak(sound, Duration::from_millis(200)).await;
@@ -105,7 +109,7 @@ async fn hold_the_opening(alice: &Client, choice: DeviceChoice, sound: &mut Soun
 }
 
 /// The awaited microphone opens at last.
-async fn open_at_last(held: HeldInputs, alice: &Client, sound: &mut Sound) {
+pub(super) async fn open_at_last(held: HeldInputs, alice: &Client, sound: &mut Sound) {
     drop(held);
     let FakeStream::Input { sink, .. } = alice.stream().await else {
         panic!("microphone expected");

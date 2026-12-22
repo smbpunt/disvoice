@@ -149,7 +149,7 @@ impl Engine {
             manager,
             identity,
             options: config.manager,
-            audio: AudioDriver::new(drivers.devices, input.key()),
+            audio: AudioDriver::new(drivers.devices, input.keys()),
             input,
             idle,
             bridge: VoiceBridge::new(voice),

@@ -15,33 +15,57 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Announced cuts not yet applied, shared between those who announce them
-/// and the microphone gate: a plain counter, read without a lock.
+/// and the microphone gate: plain counters, read without a lock.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct CutRequests(Arc<AtomicUsize>);
+pub(crate) struct CutRequests {
+    microphone: Arc<AtomicUsize>,
+    /// Losses of the right to speak with priority (F431): they close the
+    /// microphone to its key alone.
+    priority: Arc<AtomicUsize>,
+}
 
 impl CutRequests {
     /// Announces a possible cut: the gate is closed until the returned
     /// ticket is dropped.
     pub(crate) fn announce(&self) -> CutTicket {
-        self.0.fetch_add(1, Ordering::AcqRel);
-        CutTicket(Self(Arc::clone(&self.0)))
+        CutTicket::on(&self.microphone)
+    }
+
+    /// Announces the loss of the right to speak with priority: its key opens
+    /// nothing until the returned ticket is dropped.
+    pub(crate) fn announce_priority_loss(&self) -> CutTicket {
+        CutTicket::on(&self.priority)
     }
 
     /// Is a cut on its way? A `false` guarantees that the orders sent before
     /// the last ticket was dropped are visible to the reader.
     #[cfg_attr(not(feature = "audio"), allow(dead_code))]
     pub(crate) fn pending(&self) -> bool {
-        self.0.load(Ordering::Acquire) > 0
+        self.microphone.load(Ordering::Acquire) > 0
+    }
+
+    /// Is the loss of the right to speak with priority on its way? Same
+    /// guarantee as [`Self::pending`].
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    pub(crate) fn priority_loss_pending(&self) -> bool {
+        self.priority.load(Ordering::Acquire) > 0
     }
 }
 
 /// Cut on its way; to drop once the audio chain has received its result.
 #[derive(Debug)]
-pub(crate) struct CutTicket(CutRequests);
+pub(crate) struct CutTicket(Arc<AtomicUsize>);
+
+impl CutTicket {
+    fn on(counter: &Arc<AtomicUsize>) -> Self {
+        counter.fetch_add(1, Ordering::AcqRel);
+        Self(Arc::clone(counter))
+    }
+}
 
 impl Drop for CutTicket {
     fn drop(&mut self) {
-        self.0.0.fetch_sub(1, Ordering::AcqRel);
+        self.0.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -60,5 +84,15 @@ mod tests {
         assert!(cuts.pending());
         drop(second);
         assert!(!cuts.pending());
+    }
+
+    /// F431: the loss of the priority leaves the rest of the microphone alone.
+    #[test]
+    fn a_priority_loss_is_not_a_cut_of_the_microphone() {
+        let cuts = CutRequests::default();
+        let ticket = cuts.announce_priority_loss();
+        assert!(cuts.priority_loss_pending() && !cuts.pending());
+        drop(ticket);
+        assert!(!cuts.priority_loss_pending());
     }
 }

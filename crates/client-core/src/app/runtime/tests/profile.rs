@@ -34,7 +34,7 @@ fn mine(view: &AppView) -> Option<&MyPartsView> {
 }
 
 /// Someone else, connected directly to the server.
-async fn reader(server: &RunningServer) -> (Connection, tempfile::TempDir) {
+pub(super) async fn reader(server: &RunningServer) -> (Connection, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("temporary folder");
     let (identity, _) = Identity::load_or_create(dir.path()).expect("identity");
     let mut known = KnownServers::load(dir.path()).expect("known servers");

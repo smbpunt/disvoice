@@ -6,6 +6,7 @@
 
 use super::super::model::AppModel;
 use super::super::panels::settings::ShortcutsPanel;
+use super::super::states::ServerStates;
 use crate::i18n::{Lang, SettingsLabel, SettingsText};
 use crate::input::{InputError, KeyboardStyle, ShortcutLine};
 
@@ -34,13 +35,14 @@ pub struct ShortcutRowView {
     pub hint: Option<String>,
 }
 
-/// Onglet « Raccourcis ».
+/// "Shortcuts" tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutsView {
-    /// The three rows, in the order of [`ShortcutLine::ALL`].
+    /// The rows, in the order of [`ShortcutLine::ALL`]; the priority speaker
+    /// one only for an admin of a server (F432).
     pub rows: Vec<ShortcutRowView>,
-    /// The system's listening refused the push-to-talk key or the
-    /// microphone and headset shortcuts (F103, F145).
+    /// The system's listening refused a key or the microphone and
+    /// headset shortcuts (F103, F145).
     pub unavailable: Option<InputError>,
     /// Explanation of the refusal, with the text of F103.
     pub notice: Option<String>,
@@ -57,12 +59,23 @@ impl ShortcutsView {
 }
 
 /// Shortcut rows, on this system's keyboard.
-pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
+pub(super) fn view(
+    model: &AppModel,
+    panel: &ShortcutsPanel,
+    states: &dyn ServerStates,
+) -> ShortcutsView {
     let style = KeyboardStyle::current();
     let lang = model.lang();
     let capturing = panel.capture.line();
     let rows = ShortcutLine::ALL
         .into_iter()
+        // A row waiting for a key stays: the input would go on unseen.
+        .filter(|line| match line {
+            ShortcutLine::PrioritySpeaker => {
+                capturing == Some(*line) || model.admin_somewhere(states)
+            }
+            ShortcutLine::PushToTalk | ShortcutLine::Toggle(_) => true,
+        })
         .map(|line| {
             let shortcut = shortcut_text(model, line, style, lang);
             let this = capturing == Some(line);
@@ -110,6 +123,11 @@ pub(super) fn view(model: &AppModel, panel: &ShortcutsPanel) -> ShortcutsView {
 fn shortcut_text(model: &AppModel, line: ShortcutLine, style: KeyboardStyle, lang: Lang) -> String {
     match line {
         ShortcutLine::PushToTalk => model.prefs.push_to_talk.as_ref().map(|key| key.text(lang)),
+        ShortcutLine::PrioritySpeaker => model
+            .prefs
+            .priority_speaker
+            .as_ref()
+            .map(|key| key.text(lang)),
         ShortcutLine::Toggle(action) => model
             .prefs
             .shortcuts

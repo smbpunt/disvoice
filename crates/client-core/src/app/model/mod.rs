@@ -44,6 +44,7 @@ pub(crate) mod photos;
 pub(crate) mod pins;
 mod presence;
 pub(crate) mod preview_settings;
+mod priority;
 pub(crate) mod profile;
 mod reactions;
 pub(crate) mod replies;
@@ -132,6 +133,8 @@ pub(crate) struct AppModel {
     pub(crate) voice_links: HashMap<ServerId, VoiceStatus>,
     /// Is anyone speaking, according to voice activation (F25)?
     pub(crate) speaking: SpeakingState,
+    /// Server asked for my priority, its end not told yet (F441).
+    priority_asked: Option<ServerId>,
     /// Microphone level, when the audio chain runs (F20).
     pub(crate) level: Option<Level>,
     /// Last refusal of the push-to-talk key listening (F103).
@@ -237,6 +240,7 @@ impl AppModel {
             prefs: AudioPrefs::default(),
             voice_links: HashMap::new(),
             speaking: SpeakingState::Silent,
+            priority_asked: None,
             level: None,
             input_error: None,
             shortcut_error: None,

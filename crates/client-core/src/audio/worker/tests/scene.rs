@@ -33,6 +33,8 @@ pub(super) enum Way {
     HeadsetRestored,
     AdminMuteLifted,
     PushToTalkKey,
+    /// Priority speaker key, push-to-talk not pressed (F430).
+    PriorityKey,
     ChainStart,
     NewMicrophone,
     /// Cut and lifting received in the same step.
@@ -42,11 +44,12 @@ pub(super) enum Way {
 }
 
 impl Way {
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::MicButton,
         Self::HeadsetRestored,
         Self::AdminMuteLifted,
         Self::PushToTalkKey,
+        Self::PriorityKey,
         Self::ChainStart,
         Self::NewMicrophone,
         Self::CutAndRestoredAtOnce,
@@ -117,6 +120,7 @@ impl Take {
             Way::HeadsetRestored => settings.mute = MuteState::Deafened,
             Way::AdminMuteLifted => admin = AdminMute::Muted,
             Way::PushToTalkKey
+            | Way::PriorityKey
             | Way::ChainStart
             | Way::NewMicrophone
             | Way::CutAndRestoredAtOnce
@@ -129,8 +133,10 @@ impl Take {
         };
         rig.worker.capture.replace_noise_stage(stage);
         rig.worker.capture.without_rejection = !scene.rejection;
-        if scene.way != Way::PushToTalkKey {
-            rig.key.apply(InputEvent::Pressed);
+        let right = Command::PriorityRight(PriorityRight::Granted);
+        rig.commands.send(right).unwrap();
+        if !matches!(scene.way, Way::PushToTalkKey | Way::PriorityKey) {
+            rig.keys.push_to_talk.apply(InputEvent::Pressed);
         }
         let len = (BEFORE_MS + AFTER_MS + 400) * MS;
         Self {
@@ -254,7 +260,8 @@ impl Take {
                 send(&self.rig, Command::Mute(MuteState::Open));
             }
             Way::AdminMuteLifted => send(&self.rig, Command::AdminMute(AdminMute::Free)),
-            Way::PushToTalkKey => self.rig.key.apply(InputEvent::Pressed),
+            Way::PushToTalkKey => self.rig.keys.push_to_talk.apply(InputEvent::Pressed),
+            Way::PriorityKey => self.rig.keys.priority_speaker.apply(InputEvent::Pressed),
             Way::ChainStart => {}
             Way::NewMicrophone => self.plug_a_new_microphone(),
             Way::CutAndRestoredAtOnce => {
@@ -262,7 +269,7 @@ impl Take {
                 send(&self.rig, Command::Mute(MuteState::Open));
             }
             Way::AnnouncedCutEnded => {
-                let ticket = self.rig.key.cuts().announce();
+                let ticket = self.rig.keys.cuts().announce();
                 self.step();
                 drop(ticket);
             }

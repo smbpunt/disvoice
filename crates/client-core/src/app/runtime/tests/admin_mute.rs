@@ -24,7 +24,7 @@ use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::{rms, sine};
 use crate::audio::{
     Activation, AdminMute, AudioSettings, CaptureSink, Devices, FakeInput, InputBinding,
-    InputEvent, KeyState, MouseButton, NoiseReduction, UnheardSettings,
+    InputEvent, MicKeys, MouseButton, NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
 use crate::voice::OutgoingFrame;
@@ -166,9 +166,9 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
         inputs: Box::new(fake.clone()),
         outputs: Box::new(fake),
     });
-    let key = KeyState::new();
-    key.apply(InputEvent::Pressed);
-    let mut driver = AudioDriver::new(devices, key);
+    let keys = MicKeys::new();
+    keys.push_to_talk.apply(InputEvent::Pressed);
+    let mut driver = AudioDriver::new(devices, keys);
     let (sender, mut frames) = broadcast::channel(256);
     let (_incoming, receiver) = mpsc::channel(8);
     let mut bridge = VoiceBridge::new(VoiceIo {
@@ -176,6 +176,7 @@ async fn the_audio_plan_closes_the_gate_of_the_engine() {
         incoming: receiver,
     });
     let mut plan = AudioPlan {
+        priority_right: PriorityRight::Denied,
         settings: AudioSettings {
             activation: Activation::PushToTalk,
             noise_reduction: NoiseReduction::Off,

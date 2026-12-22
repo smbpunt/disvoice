@@ -1,13 +1,13 @@
-//! Listening to the push-to-talk key and the shortcuts (F101, F103,
-//! F145): the model says what to follow, this module entrusts it to the system
-//! listener, which writes the key state into the [`KeyState`] read by the
+//! Listening to the push-to-talk and priority speaker keys and the shortcuts
+//! (F101, F103, F145, F432): the model says what to follow, this module entrusts it to the system
+//! listener, which writes the state of the keys into the [`MicKeys`] read by the
 //! audio chain and passes the shortcut presses to the engine.
 //! Thin layer around an [`InputListener`].
 
 use tokio::sync::mpsc;
 
 use crate::app::model::WatchRequest;
-use crate::audio::{InputError, InputListener, KeyState};
+use crate::audio::{InputError, InputListener, MicKeys};
 use crate::cut::CutRequests;
 use crate::input::{InputSink, Refusals, ShortcutAction};
 
@@ -15,7 +15,7 @@ use crate::input::{InputSink, Refusals, ShortcutAction};
 pub(super) struct InputDriver {
     /// System listener; none where it does not exist.
     listener: Option<Box<dyn InputListener>>,
-    key: KeyState,
+    keys: MicKeys,
     sink: InputSink,
     hits: mpsc::UnboundedReceiver<ShortcutAction>,
     /// A press was returned by [`Self::next_hit`] and is being handled.
@@ -37,11 +37,11 @@ enum Outcome {
 
 impl InputDriver {
     pub(super) fn new(listener: Option<Box<dyn InputListener>>, cuts: CutRequests) -> Self {
-        let key = KeyState::with_cuts(cuts);
-        let (sink, hits) = InputSink::new(key.clone());
+        let keys = MicKeys::with_cuts(cuts);
+        let (sink, hits) = InputSink::new(keys.clone());
         Self {
             listener,
-            key,
+            keys,
             sink,
             hits,
             handling: false,
@@ -49,9 +49,10 @@ impl InputDriver {
         }
     }
 
-    /// Key state, to give to the audio chain.
-    pub(super) fn key(&self) -> KeyState {
-        self.key.clone()
+    /// State of the keys that open the microphone, to give to the audio
+    /// chain.
+    pub(super) fn keys(&self) -> MicKeys {
+        self.keys.clone()
     }
 
     /// Next press of a followed shortcut. Asking for it means that the

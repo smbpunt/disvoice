@@ -1,6 +1,6 @@
 use super::*;
 use disvoice_client_core::{
-    InputBinding, InputEvent, KeyName, KeyState, ModifierKey, Modifiers, MouseButton, Shortcut,
+    InputBinding, InputEvent, KeyName, MicKeys, ModifierKey, Modifiers, MouseButton, Shortcut,
     ShortcutAction, ShortcutLine,
 };
 use objc2_core_graphics::CGEventFlags;
@@ -124,8 +124,9 @@ fn the_listener_starts_and_stops_without_watching() {
 #[test]
 fn watching_a_mouse_button_creates_a_tap_or_reports_the_refusal() {
     let mut listener = MacInput::start().unwrap();
-    let key = KeyState::new();
-    let (sink, _hits) = InputSink::new(key.clone());
+    let keys = MicKeys::new();
+    let key = keys.push_to_talk.clone();
+    let (sink, _hits) = InputSink::new(keys);
     let list = WatchList {
         push_to_talk: Some(InputBinding::Mouse(MouseButton::Back)),
         ..WatchList::default()
@@ -145,8 +146,8 @@ fn watching_a_mouse_button_creates_a_tap_or_reports_the_refusal() {
     }
 }
 
-fn context(target: MacTarget, key: &KeyState) -> TapContext {
-    let (sink, _hits) = InputSink::new(key.clone());
+fn context(target: MacTarget, keys: &MicKeys) -> TapContext {
+    let (sink, _hits) = InputSink::new(keys.clone());
     TapContext::new(
         vec![TapEntry::new(ShortcutLine::PushToTalk, target, None)],
         sink,
@@ -157,8 +158,9 @@ fn context(target: MacTarget, key: &KeyState) -> TapContext {
 /// contract).
 #[test]
 fn stopping_releases_then_writes_nothing() {
-    let state = KeyState::new();
-    let tap = context(target("f13"), &state);
+    let keys = MicKeys::new();
+    let state = keys.push_to_talk.clone();
+    let tap = context(target("f13"), &keys);
     tap.handle(key(105, true));
     assert!(state.is_down());
     tap.release();
@@ -171,8 +173,9 @@ fn stopping_releases_then_writes_nothing() {
 /// is released (here F13, which nobody holds during the tests).
 #[test]
 fn the_check_releases_a_key_no_longer_down() {
-    let key = KeyState::new();
-    let tap = context(target("f13"), &key);
+    let keys = MicKeys::new();
+    let key = keys.push_to_talk.clone();
+    let tap = context(target("f13"), &keys);
     key.apply(InputEvent::Pressed);
     tap.check();
     assert!(!key.is_down());
@@ -224,8 +227,9 @@ fn the_flags_give_the_held_modifiers() {
 /// modifiers as before.
 #[test]
 fn a_shortcut_and_the_key_share_one_tap() {
-    let ptt = KeyState::new();
-    let (sink, mut hits) = InputSink::new(ptt.clone());
+    let keys = MicKeys::new();
+    let ptt = keys.push_to_talk.clone();
+    let (sink, mut hits) = InputSink::new(keys);
     let m = Shortcut::new(InputBinding::Key(KeyName::new("m").unwrap()), ctrl_shift()).unwrap();
     let tap = TapContext::new(
         vec![
@@ -260,7 +264,7 @@ fn a_shortcut_and_the_key_share_one_tap() {
 /// the letter having been typed alone beforehand.
 #[test]
 fn control_and_option_on_a_letter_work_on_the_first_press() {
-    let (sink, mut hits) = InputSink::new(KeyState::new());
+    let (sink, mut hits) = InputSink::new(MicKeys::new());
     let ctrl_alt = Modifiers::from_keys([ModifierKey::Control, ModifierKey::Alt]);
     let tap = TapContext::new(vec![TapEntry::new(MIC, target("m"), Some(ctrl_alt))], sink);
     tap.handle(pressed_with(46, ctrl_alt));
@@ -271,7 +275,7 @@ fn control_and_option_on_a_letter_work_on_the_first_press() {
 /// with Ctrl and Shift on key 1, not with Ctrl alone.
 #[test]
 fn a_shifted_character_needs_shift() {
-    let (sink, mut hits) = InputSink::new(KeyState::new());
+    let (sink, mut hits) = InputSink::new(MicKeys::new());
     let ctrl = Modifiers::from_keys([ModifierKey::Control]);
     let tap = TapContext::new(vec![TapEntry::new(MIC, target("!"), Some(ctrl))], sink);
     tap.handle(pressed_with(18, ctrl));
