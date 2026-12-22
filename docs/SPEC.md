@@ -60,7 +60,8 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.6](v1.6/exigences.md)
 - [V1.7](v1.7/exigences.md)
 - [V1.8](v1.8/exigences.md)
-- [V1.9](v1.9/exigences.md) (en préparation)
+- [V1.9](v1.9/exigences.md)
+- [V1.10](v1.10/exigences.md) (en préparation)
 
 ## Exigences non fonctionnelles
 
@@ -108,3 +109,5 @@ La V1.7 fait entrer dans le périmètre le profil des membres : pseudo changé d
 La V1.8 fait entrer dans le périmètre les messages privés (écartés depuis la V1), à deux ou en groupe de 10 au plus, le blocage entre membres, les notifications système, l'arrière-plan avec icône de zone de notification, pastille et lancement au démarrage, la liste « Amis en ligne », le réglage son par son, la photo du serveur et la sauvegarde automatique du profil. Restent dehors : appels et vocal dans un message privé, chiffrement de bout en bout, demande d'accord avant un premier message privé, messages d'un membre bloqué repliés dans les canaux, notifications sur mobile, bannière de serveur, conversations entre serveurs, liste des membres hors ligne (hors recherche du « + »), accusés de lecture et « écrit… » dans les canaux, réglage de rétention par conversation, réponse depuis la notification, sons personnalisés, recadrage à la main, lecture ou envoi de messages privés par le MCP, le bot ou la ligne de commande, et tout ce que la feuille de route place après la 1.8.
 
 La V1.9 fait entrer dans le périmètre les aperçus de liens (écartés en V1.5), chargés par le serveur : carte d'une page, carte d'une vidéo YouTube, image d'un lien direct, retrait par l'auteur ou un admin, réglages d'admin. Restent dehors : lecture d'une vidéo dans le chat, plusieurs aperçus par message, GIF animé en aperçu, aperçu avant l'envoi, spoiler sur une image, aperçu des liens du profil, intégrations de services au-delà des balises standard et de YouTube, et tout ce que la feuille de route place après la 1.9.
+
+La V1.10 fait entrer dans le périmètre la parole prioritaire d'un admin (touche maintenue, baisse des autres voix et du son des partages chez les auditeurs de son canal, atténuation réglée par le serveur) et l'alerte micro coupé. Restent dehors : chuchotement, canal AFK, parole prioritaire pour un membre ou par rôle, atténuation par canal ou par auditeur, alerte casque coupé, et tout ce que la feuille de route place après la 1.10.

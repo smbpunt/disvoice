@@ -1,0 +1,21 @@
+# Disvoice V1.10 — Essais à la main
+
+Partie V1.10 de [ESSAIS.md](../ESSAIS.md). Les essais s'ajoutent ici tâche par tâche ; aucun n'existe encore, rien n'étant codé.
+
+## 15. V1.10
+
+À prévoir pour la séance, dès la préparation :
+
+- Trois personnes en vocal, dont deux admins, et un partage d'écran avec son : baisse et remontée à l'oreille, deux prioritaires en même temps, valeur d'atténuation changée en cours.
+- La touche de parole prioritaire dans un jeu en plein écran, sous Windows et sous macOS, en activation vocale puis en push-to-talk.
+- L'alerte micro coupé à la voix réelle : une phrase, une toux, un rire ; casque puis haut-parleurs ; les trois cas (coupé par moi, par un admin, push-to-talk relâché).
+- La réouverture du micro avec un micro Bluetooth : dire un mot micro coupé, rouvrir aussitôt, et écouter chez l'autre que rien d'avant ne passe (E4).
+- L'anneau et l'icône du prioritaire à l'écran, le clignotement du bouton micro et son texte.
+
+## Choix à valider (V1.10)
+
+34 choix de cadrage, détaillés dans [decisions.md](decisions.md#v110--choix-du-cadrage). À regarder en premier : M1 (ce qui compte comme 1,5 s de voix), P1, P9, P2, E1.
+
+- **Parole prioritaire** : P1 fin 200 ms après le relâchement, puis remontée ; P2 rien sur un serveur où je ne suis pas admin ; P3 ligne visible si admin d'un serveur connu depuis le lancement ; P4 même touche que le push-to-talk refusée ; P5 « parle » en continu pendant l'appui ; P6 70 % laisse 30 % du niveau ; P7 icône et anneau gardés à 0 % ; P8 réglage dans l'onglet « Serveur » et à la racine du fichier ; P9 mégaphone et anneau doublé ; P10 micro ou casque coupé d'après l'état déclaré ; P11 l'arrivant apprend qui est prioritaire ; P12 changement d'atténuation appliqué en cours ; P13 icône de la zone de notification inchangée ; P14 liaison audio perdue = fin ; P15 rien sur l'accueil ; P16 réappuyer après une fin décidée par le serveur.
+- **Alerte micro coupé** : M1 maintien de 300 ms compté ; M2 seuil de l'activation vocale en push-to-talk ; M3 un bot compte comme quelqu'un ; M4 entrer ou changer de canal réarme ; M5 « Ne pas déranger » de Disvoice seulement ; M6 texte à côté du bouton ; M7 visuel retiré au casque coupé et au départ ; M8 bouton inactif qui clignote ; M9 rien de compté pendant les 200 ms du push-to-talk ; M10 son joué fenêtre cachée, sans notification ; M11 pas de détection case décochée ; M12 pas d'alerte pendant le test du micro ; M13 compte remis à zéro à chaque fermeture ; M14 la touche de parole prioritaire efface le visuel et réarme.
+- **Ce qui ne quitte pas la machine** : E1 quatre cas de micro fermé, hors activation vocale sous le seuil ; E2 des trames d'avant la coupure peuvent encore partir ; E3 la liaison audio reste ouverte, sans son ; E4 rejet à la réouverture fié à l'horodatage du périphérique.
