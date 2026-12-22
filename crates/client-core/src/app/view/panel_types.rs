@@ -122,6 +122,8 @@ pub struct AudioView {
     pub mic_test: MicTestView,
     /// Echo cancellation enabled.
     pub echo_cancellation: bool,
+    /// Closed microphone alert (F446).
+    pub unheard: super::UnheardSettingsView,
     /// "Interface sounds" checkbox ticked.
     pub cues: bool,
     /// Interface sounds volume.

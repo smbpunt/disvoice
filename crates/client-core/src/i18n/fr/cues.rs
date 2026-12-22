@@ -31,6 +31,7 @@ fn cue_label(kind: CueKind) -> &'static str {
         CueKind::MicUnmuted => "Micro rétabli",
         CueKind::Deafened => "Casque coupé",
         CueKind::Undeafened => "Casque rétabli",
+        CueKind::Unheard => "On ne vous entend pas",
         CueKind::Mention => "Mention",
         CueKind::DirectMessage => "Message privé",
         CueKind::Message => "Message",

@@ -47,14 +47,14 @@ fn at_full_level(kind: CueKind) -> Box<[f32]> {
     melody_at(kind.melody(), PEAK)
 }
 
-/// F138, F360: each of the 21 events has its own sound, of the same
+/// F138, F360: each of the 22 events has its own sound, of the same
 /// length, bounded, without click; no two sounds ever resemble each other
 /// (clearly audible gap on the generated samples, at the same level).
 /// V1.7: "Profile changed by an admin"; V1.8: "Direct message" and
-/// "Message".
+/// "Message"; V1.10: "Nobody hears you" (F445).
 #[test]
 fn every_cue_is_distinct_from_every_other() {
-    assert_eq!(CueKind::ALL.len(), 21);
+    assert_eq!(CueKind::ALL.len(), 22);
     let all: Vec<(CueKind, Box<[f32]>)> = CueKind::ALL
         .into_iter()
         .map(|kind| (kind, at_full_level(kind)))

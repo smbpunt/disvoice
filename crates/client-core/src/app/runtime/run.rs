@@ -115,6 +115,7 @@ impl Engine {
     /// Waits for the next thing to handle; `None` once the interface is
     /// gone.
     async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
+        let unheard = self.model.unheard_changes_in();
         let woken = tokio::select! {
             inbound = inbox.intents.recv() => match inbound? {
                 Inbound::Intent(intent) => {
@@ -170,6 +171,9 @@ impl Engine {
                 self.model.typing_tick();
                 Woken::Refresh(Vec::new())
             }
+            () = tokio::time::sleep(unheard.unwrap_or_default()), if unheard.is_some() => {
+                Woken::Refresh(Vec::new())
+            }
             _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
             _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),
         };
@@ -210,13 +214,14 @@ impl Engine {
         Vec::new()
     }
 
-    /// After each wake-up: effects executed, audio chain set,
-    /// logs forgotten if no longer displayed, presence and the system's
+    /// After each wake-up: effects executed, audio chain set, the alert
+    /// "nobody hears you" taken off once it no longer holds, logs forgotten if no longer displayed, presence and the system's
     /// "Do not disturb" mode followed; the screen is published by the
     /// caller.
     async fn settle(&mut self, commands: Vec<Command>) {
         self.execute(commands).await;
         self.drive_audio().await;
+        self.model.settle_unheard(&self.manager);
         self.forget_logs();
         self.follow_presence();
         self.quiet.follow(self.model.wants_quiet());

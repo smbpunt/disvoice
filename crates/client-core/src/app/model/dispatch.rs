@@ -84,6 +84,7 @@ impl AppModel {
             Intent::StopMicTest => vec![Command::MicTest(MicTestAction::Stop)],
             Intent::ToggleEchoCancellation => self.toggle_echo_cancellation(),
             Intent::Cues(action) => self.cues_intent(action),
+            Intent::Unheard(action) => self.unheard_intent(action),
             Intent::SetTheme(theme) => self.set_theme(theme),
             Intent::SetLanguage(language) => self.set_language(language),
             Intent::SystemAppearance(appearance) => self.system_appearance_changed(appearance),

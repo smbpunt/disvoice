@@ -112,6 +112,7 @@ pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
     Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent,
     SettingsTab, ShareIntent, ShortcutAction, ShortcutLine, Slider, Step, TrackPoint,
+    UnheardIntent,
 };
 /// Files attached to the draft (F234, F235).
 pub use intent::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
@@ -236,6 +237,8 @@ pub use view::{
 };
 /// My status menu (F284).
 pub use view::{StatusChoiceView, StatusMenuView};
+/// Closed microphone alert (F445, F446).
+pub use view::{UnheardSettingsView, UnheardView};
 /// Where the image viewer puts its bar and image (F268).
 pub use viewer_frame::{PictureFrame, ViewerInsets, viewer_insets};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};

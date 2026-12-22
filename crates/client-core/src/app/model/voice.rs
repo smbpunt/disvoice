@@ -228,7 +228,7 @@ impl AppModel {
             settings,
             bitrate,
             admin_mute: admin_mute(states),
-            unheard: self.unheard_settings(voice),
+            unheard: self.unheard_settings(states),
             channel: voice,
         })
     }

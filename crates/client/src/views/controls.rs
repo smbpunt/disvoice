@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{clickable, icon_button};
+use super::widgets::{clickable, icon_button, raised};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -202,15 +202,21 @@ fn switch(id: ElementId, label: &str, on: bool, t: &Theme) -> Stateful<Div> {
 }
 
 /// Microphone and headset buttons (F21, F139), side by side; `place` tells
-/// their identifiers apart from one panel to another.
+/// their identifiers apart from one panel to another. While nobody hears
+/// me, the microphone button blinks between the red of a muted microphone
+/// and its colour at rest, with the text just above it (F445).
 pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let alert = controls.unheard.as_ref();
     div()
+        .relative()
         .flex()
-        .gap(ctx.theme.space.xs)
+        .gap(t.space.xs)
+        .children(alert.map(|alert| unheard_text(&alert.text, t)))
         .child(mute_button(
             SharedString::from(format!("{place}-mic")),
             controls.mic_icon,
-            controls.mic_muted,
+            alert.map_or(controls.mic_muted, |alert| alert.lit),
             &controls.mic_hint,
             (!controls.server_muted).then_some(Intent::ToggleMic),
             ctx,
@@ -225,18 +231,36 @@ pub(crate) fn mute_buttons(place: &str, controls: &ControlsView, ctx: &Ctx) -> D
         ))
 }
 
-/// Microphone or headset button (F139): an icon without text; red when it
-/// is muted, inactive without `intent` (microphone muted by an admin).
+/// "On ne vous entend pas", floating above the buttons: it takes no room in
+/// the row, so that the button to click does not move when it comes or goes.
+fn unheard_text(text: &str, t: &Theme) -> Div {
+    raised(t)
+        .absolute()
+        .bottom_full()
+        .right_0()
+        .mb(t.space.sm)
+        .px(t.space.md)
+        .py(t.space.xs)
+        .rounded(t.radius.md)
+        .whitespace_nowrap()
+        .text_size(t.text.sm)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.danger_text)
+        .child(SharedString::from(text.to_owned()))
+}
+
+/// Microphone or headset button (F139): an icon without text, on a red ground
+/// if `red`; inactive without `intent` (microphone muted by an admin).
 fn mute_button(
     id: SharedString,
     icon: VoiceIcon,
-    muted: bool,
+    red: bool,
     hint: &str,
     intent: Option<Intent>,
     ctx: &Ctx,
 ) -> impl IntoElement {
     let on_click = intent.map(|intent| ctx.intents.on_click(intent));
-    icon_button(id, icons::path(icon), muted, on_click, ctx.theme)
+    icon_button(id, icons::path(icon), red, on_click, ctx.theme)
         .tooltip(Tooltip::text(hint.to_owned()))
 }
 

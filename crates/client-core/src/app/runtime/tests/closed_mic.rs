@@ -84,6 +84,9 @@ impl Call {
         .await;
         assert!(self.frames() >= before + 10, "frames counted at Alice's");
         assert_eq!(self.alice.app.unheard_alerts(), alerts, "alert, heard");
+        self.alice
+            .wait("alert off", |view| view.controls.unheard.is_none())
+            .await;
     }
 
     /// Alice goes quiet; what she has sent so far is forgotten.
@@ -115,6 +118,8 @@ impl Call {
         assert!(level < 1e-4, "Alice heard, microphone closed: {level}");
         assert_eq!(speaking(&self.bob.views.borrow(), "alice"), Some(false));
         assert_eq!(self.alice.app.unheard_alerts(), alerts + 1, "alerts");
+        let shown = self.alice.views.borrow().controls.unheard.clone();
+        assert!(shown.is_some(), "the microphone button blinks");
         self.alice.app.sent().take_messages()
     }
 

@@ -90,6 +90,7 @@ fn audio_view(model: &AppModel, devices: &DeviceList) -> AudioView {
         noise_notice: noise_notice(model.noise_status, lang),
         mic_test: mic_test_view(model.mic_test, lang),
         echo_cancellation: audio.echo_cancellation == Toggle::On,
+        unheard: super::unheard::settings(model),
         cues: model.prefs.cues.enabled() == Toggle::On,
         cue_volume: slider(
             model,

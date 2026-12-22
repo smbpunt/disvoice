@@ -250,7 +250,7 @@ impl Engine {
                 self.model.mic_test_changed(phase);
                 Vec::new()
             }
-            AudioEvent::Unheard => self.model.unheard(),
+            AudioEvent::Unheard => self.model.unheard(&self.manager),
             AudioEvent::Noise(status) => {
                 self.model.noise_status_changed(status);
                 Vec::new()

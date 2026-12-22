@@ -202,6 +202,8 @@ pub(crate) struct AppModel {
     pub(crate) profile: profile::ProfileWork,
     /// The window and the system's desktop integration (F324, F350).
     pub(crate) desktop: desktop::DesktopState,
+    /// Alert "nobody hears you" on screen (F445).
+    unheard: Option<unheard::UnheardAlert>,
     /// Alerts "nobody hears you" received, shared with the test.
     #[cfg(test)]
     pub(crate) unheard_alerts: std::sync::Arc<std::sync::atomic::AtomicU64>,
@@ -266,6 +268,7 @@ impl AppModel {
             presence: presence::Presence::default(),
             profile: profile::ProfileWork::default(),
             desktop: desktop::DesktopState::default(),
+            unheard: None,
             #[cfg(test)]
             unheard_alerts: std::sync::Arc::default(),
             direct: direct::DirectMemory::default(),
