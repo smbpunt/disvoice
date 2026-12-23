@@ -2,7 +2,7 @@
 #
 # - Tag `vX.Y.Z` or `vX.Y.Z-beta.N` pushed: everything is built, the CI runs
 #   again, then the server image goes to Docker Hub and the GitHub release is
-#   created with the macOS .dmg and the Windows .zip.
+#   created with the Windows .zip. The macOS .dmg is added when it is ready.
 # - Manual run (workflow_dispatch): everything is built and stored as
 #   workflow artifacts, nothing is published. Only this run also builds the
 #   `deepfilter_bench` bench for Windows.
@@ -14,8 +14,12 @@
 # The server image goes to Docker Hub as soon as the CI and its two builds
 # have succeeded, without waiting for the clients: it does not depend on
 # them, and a client of a previous version stays compatible as long as
-# `PROTOCOL_VERSION` does not change. The GitHub release also waits for the
-# macOS client; the Windows client stays optional (see the `windows` job).
+# `PROTOCOL_VERSION` does not change. The GitHub release waits for the end of
+# the Windows client, which stays optional (see the `windows` job).
+#
+# Nothing waits for macOS: GitHub sometimes has no macOS runner for hours.
+# `macos-release` adds the .dmg to the existing release. If a macOS job
+# failed for lack of a runner, "Re-run failed jobs" is enough.
 #
 # No Rust cache here: one written under a tag is read by no other run, and
 # it evicts those of `main` (10 GB quota for the repository).
@@ -91,6 +95,13 @@ jobs:
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Apart: only the .dmg waits for it.
+  ci-macos:
+    name: CI macOS
+    uses: ./.github/workflows/ci-macos.yml
     permissions:
       contents: read
 
@@ -238,7 +249,8 @@ jobs:
           name: disvoice-macos-${{ matrix.arch }}
           path: target/release/disvoice
           if-no-files-found: error
-          retention-days: 1
+          # `macos-bundle` can wait for a runner, or be run again, days later.
+          retention-days: 7
 
   macos-bundle:
     name: macOS client (universal, .dmg)
@@ -453,7 +465,7 @@ jobs:
           retention-days: 30
 
   # --- Publication -----------------------------------------------------------
-  # Only on a tag, and only if the CI, the image and the macOS client have
+  # Only on a tag, and only if the CI (without macOS) and the image have
   # succeeded. `!cancelled()` allows waiting for the Windows job without
   # depending on its success.
   docker-merge:
@@ -503,12 +515,11 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: [version, docker-merge, macos-bundle, windows]
+    needs: [version, docker-merge, windows]
     if: >-
       !cancelled()
       && needs.version.outputs.publish == 'true'
       && needs.docker-merge.result == 'success'
-      && needs.macos-bundle.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -519,11 +530,11 @@ jobs:
       WINDOWS: ${{ needs.windows.result }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.WINDOWS == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: client-*
+          name: client-windows
           path: dist
-          merge-multiple: true
 
       - name: Create the release
         run: |
@@ -531,8 +542,36 @@ jobs:
           if [[ "$PRERELEASE" == "true" ]]; then
             flags+=(--prerelease)
           fi
-          if [[ "$WINDOWS" != "success" ]]; then
+          files=()
+          if [[ "$WINDOWS" == "success" ]]; then
+            files=(dist/*)
+          else
             flags+=(--notes "Client Windows non disponible pour cette version.")
           fi
-          ls -l dist
-          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          gh release create "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+
+  # `!cancelled()` and explicit results: without them, a failed Windows job,
+  # upstream of `github-release`, would skip this one.
+  macos-release:
+    name: macOS client added to the release
+    needs: [version, ci-macos, macos-bundle, github-release]
+    if: >-
+      !cancelled()
+      && needs.github-release.result == 'success'
+      && needs.ci-macos.result == 'success'
+      && needs.macos-bundle.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-macos
+          path: dist
+
+      - name: Add the .dmg
+        run: gh release upload "v$VERSION" dist/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
