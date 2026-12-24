@@ -207,3 +207,14 @@ Pièges de str0m, à lire par T168, T171, T173 et T184 : avec `enable_bwe`, rapp
 - **X1** (T166) — Une limite hors plage est refusée comme message mal formé, une liste de vues incohérente par `invalid_state`. `video_views_served` porte aussi la marque de la vue, pour ne pas donner l'état d'une ancienne vidéo à la nouvelle.
 - **X2** (T166) — Cliquer sur un partage au moment exact où il s'arrête peut laisser sans partage regardé, sans message : une vue absente est ignorée sans refus. À traiter par T175.
 - **X3** (T167) — Menu déroulant : rechoisir la valeur en cours ferme sans rien envoyer ; une liste vide est grisée ; si les valeurs changent pendant que la liste est ouverte, elle se ferme ; dix lignes et demie au plus, puis défilement.
+
+- **X4** (T169) — Un écran partagé continue même si toutes ses fenêtres sont fermées ; seule la fermeture d'une fenêtre partagée arrête le partage. Une fenêtre réduite entre la liste et le clic est refusée avec un message.
+- **X5** (T169) — Compiler le client pour macOS demande maintenant le SDK 15.2 ; il tourne toujours sur les versions plus anciennes.
+
+## V1.12 — blocage du son trouvé par la CI (24/12/2026)
+
+La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucune des deux causes ne vient de la V1.12.
+
+- **Défaut du client, présent depuis la V1** : si la sortie son demandait d'un coup plus de 190 ms, le fil audio remplissait sans fin un tampon plein ; plus rien n'était envoyé ni joué. L'avance est maintenant plafonnée à ce que le tampon contient (`audio/worker/paths.rs`, test `a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice`). C'est la cause la plus probable de l'échec de `a_mute_while_the_settings_are_being_written_stops_the_voice`, déjà vu en V1.10 : reproduit à l'identique en retardant le test, la pause elle-même n'est pas visible dans les journaux de la CI.
+- **Défaut de test** : le témoin de `closed_mic` prenait un son d'interface pour la voix d'Alice ; il est plus strict.
+- **Limite connue, à trancher par Bastien** : après un gros à-coup, le son reçu garde jusqu'à 200 ms de retard tant que la sortie n'est pas rouverte, car le plus gros appel n'est jamais oublié. Antérieur à la V1.12.

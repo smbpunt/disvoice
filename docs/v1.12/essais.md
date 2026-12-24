@@ -32,3 +32,13 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T167.2** — Longue liste dans une petite fenêtre, à la molette puis aux flèches : elle défile, la valeur surlignée reste visible aux flèches.
 - **T167.3** — Cliquer dans un champ, ouvrir un menu, Échap, puis taper : le texte va dans ce champ, le panneau reste ouvert.
 - **T167.4** — Menu ouvert, cliquer sur son bouton, puis sur un autre bouton : le premier clic ferme seulement.
+
+## Sources et vignettes (T169)
+
+- **T169.1** — Mac signé, « Partager » : le sélecteur s'ouvre, sans les fenêtres de Disvoice ni demande « Enregistrement de l'écran ». Annuler ne change rien.
+- **T169.2** — Mac 15.2 ou plus, fenêtre partagée : la fermer arrête le partage avec un message ; la réduire dans le Dock ne doit pas l'arrêter.
+- **T169.3** — Mac, écran partagé, toutes les fenêtres fermées : le partage continue.
+- **T169.4** — Windows, après T176 : vignettes justes (Chrome, jeu, ancienne application), sans bordure jaune. Noter si la bordure apparaît sur la source choisie.
+- **T169.5** — Windows à 150 %, ancienne application : vignette entière, sans bande noire.
+- **T169.6** — Windows, application figée plus de 5 s : les autres vignettes continuent, pas de doublon « (Ne répond pas) ». Noter si la fenêtre figée reste dans la liste.
+- **T169.7** — Windows, deux captures ouvertes ensemble : les deux images avancent.

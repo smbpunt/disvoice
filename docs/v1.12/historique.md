@@ -21,3 +21,10 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 24/12/2026** : `app/{intent,model,view}/select.rs` et `views/select.rs`, au-dessus de `floating_menu` ; un seul menu ouvert, clavier pris puis rendu, Échap traité en premier. Encore utilisé nulle part : T176 retire les deux `expect(dead_code)`.
   - **Exigences** : F484 ; tests dans `app/model/tests/select.rs` et `views/select.rs`.
   - **Revue** : `code-review medium`, cinq remarques, quatre corrigées, une en partie (après la molette sans bouger la souris, Entrée choisit la valeur surlignée même hors de vue). Un renvoi : deux tests du workspace en échec (F156, F187).
+
+### Étape 95
+
+- [x] **T169** — Système : sources et vignettes (dev senior, normale).
+  - **Fait le 24/12/2026** : sources Windows à clés stables, vignettes (`PrintWindow` sur un fil à part, 1 s au plus par fenêtre), fenêtres réduites, « Ghost » et de Disvoice retirées ; sélecteur de macOS ouvert sur un seul genre, rouvert pendant un partage, réponse tardive ignorée avant toute capture, fenêtre fermée signalée (`on_inactive`, macOS 15.2). Deux faux sélecteurs pour T176. PR brouillon #6, CI verte jobs Windows compris (run 51670702414).
+  - **Exigences** : F448 (sélecteur), F449 (aucun appel qui demande « Enregistrement de l'écran » : `no_screen_recording.rs`, une liste de noms, pas une preuve), F451, F452 (système), F456 (deux sources ouvertes, avec les faux seulement).
+  - **Revue** : `code-review medium`, huit remarques, toutes traitées.
