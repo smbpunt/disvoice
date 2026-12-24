@@ -2064,6 +2064,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "sha2 0.11.2",
+ "socket2",
  "str0m",
  "tempfile",
  "thiserror 2.0.21",

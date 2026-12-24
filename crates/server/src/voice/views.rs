@@ -1,37 +1,116 @@
-//! Rules of `set_video_views` (F461, F468): which list of views is
-//! accepted, and what it makes its viewer watch. Pure logic.
-//!
-//! For now the server serves a single view: the full version of a share,
-//! with its sound, on the first slot.
+//! Views of `set_video_views` (F461, F465, F468): which list is accepted,
+//! who watches what, and the versions each video is asked in. Pure logic.
+
+use std::collections::HashMap;
 
 use disvoice_protocol::{
-    ErrorCode, UserId, VideoKind, VideoSlot, VideoView, VideoViews, ViewAudio, ViewVersion,
+    ErrorCode, UserId, VideoKind, VideoVersion, VideoView, VideoViews, ViewAudio, ViewVersion,
 };
 
-/// Sharer watched by `viewer` with this list; `None`: it is empty. What the
-/// server cannot serve is refused with `invalid_state`, and changes nothing.
-pub(crate) fn watched_sharer(
-    viewer: UserId,
-    views: &VideoViews,
-) -> Result<Option<UserId>, ErrorCode> {
-    match views.as_slice() {
-        [] => Ok(None),
-        [view] if is_served(viewer, view) => Ok(Some(view.user_id)),
-        [_] | [_, _, ..] => Err(ErrorCode::InvalidState),
+/// A video: whose, and which one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct VideoId {
+    /// Who sends it.
+    pub(crate) user: UserId,
+    /// Their share or their webcam.
+    pub(crate) kind: VideoKind,
+}
+
+impl VideoId {
+    /// The share of `user`.
+    pub(crate) fn share(user: UserId) -> Self {
+        Self {
+            user,
+            kind: VideoKind::Share,
+        }
+    }
+
+    /// The video that this view shows.
+    pub(crate) fn of(view: &VideoView) -> Self {
+        Self {
+            user: view.user_id,
+            kind: view.kind,
+        }
     }
 }
 
-fn is_served(viewer: UserId, view: &VideoView) -> bool {
-    view.user_id != viewer
-        && view.slot == VideoSlot::FIRST
-        && view.kind == VideoKind::Share
-        && view.version == ViewVersion::Full
-        && view.audio == ViewAudio::On
+/// Version relayed to this view; `None`: it is paused.
+pub(crate) fn wanted_version(view: &VideoView) -> Option<VideoVersion> {
+    match view.version {
+        ViewVersion::Full => Some(VideoVersion::Full),
+        ViewVersion::Light => Some(VideoVersion::Light),
+        ViewVersion::Paused => None,
+    }
+}
+
+/// Can `viewer` send this list? Refused with `invalid_state`: their own
+/// video, a slot or a video twice, a kind that is not that of the slot, a
+/// sound that does not exist. Whether the videos are there is not judged.
+pub(crate) fn check(viewer: UserId, views: &VideoViews) -> Result<(), ErrorCode> {
+    let views = views.as_slice();
+    let allowed = views.iter().enumerate().all(|(index, view)| {
+        let repeated = views[..index]
+            .iter()
+            .any(|other| other.slot == view.slot || VideoId::of(other) == VideoId::of(view));
+        !repeated && view.user_id != viewer && view.slot.kind() == view.kind && sound_exists(view)
+    });
+    if allowed {
+        Ok(())
+    } else {
+        Err(ErrorCode::InvalidState)
+    }
+}
+
+/// Only a share that is not paused has a sound to give.
+fn sound_exists(view: &VideoView) -> bool {
+    match (view.audio, view.kind) {
+        (ViewAudio::Off, VideoKind::Share | VideoKind::Webcam) => true,
+        (ViewAudio::On, VideoKind::Share) => wanted_version(view).is_some(),
+        (ViewAudio::On, VideoKind::Webcam) => false,
+    }
+}
+
+/// Lists accepted from the viewers in voice, without the absent videos.
+#[derive(Debug, Default)]
+pub(crate) struct Views {
+    lists: HashMap<UserId, Vec<VideoView>>,
+}
+
+impl Views {
+    /// `viewer` now watches this, and nothing else.
+    pub(crate) fn set(&mut self, viewer: UserId, views: Vec<VideoView>) {
+        if views.is_empty() {
+            self.lists.remove(&viewer);
+        } else {
+            self.lists.insert(viewer, views);
+        }
+    }
+
+    /// `viewer` leaves voice: they watch nothing any more.
+    pub(crate) fn left(&mut self, viewer: UserId) {
+        self.lists.remove(&viewer);
+    }
+
+    /// This video stopped: nobody watches it any more.
+    pub(crate) fn stopped(&mut self, video: VideoId) {
+        self.lists.retain(|_, views| {
+            views.retain(|view| VideoId::of(view) != video);
+            !views.is_empty()
+        });
+    }
+
+    /// Does someone ask for this version of this video?
+    pub(crate) fn asks_for(&self, video: VideoId, version: VideoVersion) -> bool {
+        self.lists
+            .values()
+            .flatten()
+            .any(|view| VideoId::of(view) == video && wanted_version(view) == Some(version))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::ViewMark;
+    use disvoice_protocol::{VideoSlot, ViewMark};
 
     use super::*;
 
@@ -43,7 +122,7 @@ mod tests {
         VideoSlot::new(index).unwrap()
     }
 
-    /// Full view of the share of user 1.
+    /// Full view of the share of user 1, on the first slot.
     fn full() -> VideoView {
         VideoView {
             slot: VideoSlot::FIRST,
@@ -55,61 +134,83 @@ mod tests {
         }
     }
 
-    /// What user 2 watches with this list.
-    fn watched(views: Vec<VideoView>) -> Result<Option<UserId>, ErrorCode> {
-        watched_sharer(user(2), &VideoViews::new(views).unwrap())
-    }
-
-    #[test]
-    fn a_single_full_view_of_a_share_is_served() {
-        assert_eq!(watched(vec![full()]), Ok(Some(user(1))));
-        assert_eq!(watched(Vec::new()), Ok(None));
-    }
-
-    #[test]
-    fn other_lists_are_refused() {
-        let base = full();
-        let webcam = VideoView {
+    fn webcam() -> VideoView {
+        VideoView {
             slot: slot(3),
             kind: VideoKind::Webcam,
             audio: ViewAudio::Off,
+            ..full()
+        }
+    }
+
+    /// Answer to this list, sent by user 2.
+    fn answer(views: Vec<VideoView>) -> Result<(), ErrorCode> {
+        check(user(2), &VideoViews::new(views).unwrap())
+    }
+
+    /// F461: up to the three shares of the channel, and all its webcams.
+    #[test]
+    fn a_full_mosaic_is_accepted() {
+        let share = |index: u64| VideoView {
+            slot: slot(index),
+            user_id: user(10 + index),
+            version: ViewVersion::Light,
+            ..full()
+        };
+        let camera = |index: u64| VideoView {
+            slot: slot(index),
+            user_id: user(10 + index),
+            ..webcam()
+        };
+        let mosaic: Vec<_> = (0..3).map(share).chain((3..19).map(camera)).collect();
+        assert_eq!(answer(mosaic), Ok(()));
+        let both = vec![full(), webcam()];
+        assert_eq!(answer(both), Ok(()), "share and webcam of one person");
+        assert_eq!(answer(Vec::new()), Ok(()));
+        let paused = VideoView {
+            version: ViewVersion::Paused,
+            audio: ViewAudio::Off,
+            ..full()
+        };
+        assert_eq!(answer(vec![paused]), Ok(()));
+    }
+
+    #[test]
+    fn inconsistent_lists_are_refused() {
+        let base = full();
+        let second = VideoView {
+            slot: slot(1),
+            user_id: user(3),
             ..base
         };
+        assert_eq!(answer(vec![base, second]), Ok(()));
+        for (what, user_id, slot) in [
+            ("oneself", user(2), slot(1)),
+            ("same video", user(1), slot(1)),
+            ("same slot", user(3), slot(0)),
+            ("share on a webcam slot", user(3), slot(3)),
+        ] {
+            let view = VideoView {
+                user_id,
+                slot,
+                ..base
+            };
+            let list = vec![base, view];
+            assert_eq!(answer(list), Err(ErrorCode::InvalidState), "{what}");
+        }
         for (what, view) in [
-            (
-                "oneself",
-                VideoView {
-                    user_id: user(2),
-                    ..base
-                },
-            ),
-            (
-                "second slot",
-                VideoView {
-                    slot: slot(1),
-                    ..base
-                },
-            ),
-            (
-                "share on a webcam slot",
-                VideoView {
-                    slot: slot(3),
-                    ..base
-                },
-            ),
             (
                 "webcam on a share slot",
                 VideoView {
-                    kind: VideoKind::Webcam,
-                    ..base
+                    slot: slot(1),
+                    ..webcam()
                 },
             ),
-            ("webcam", webcam),
             (
-                "light",
+                "webcam with sound",
                 VideoView {
-                    version: ViewVersion::Light,
-                    ..base
+                    audio: ViewAudio::On,
+                    ..webcam()
                 },
             ),
             (
@@ -119,21 +220,41 @@ mod tests {
                     ..base
                 },
             ),
-            (
-                "without sound",
-                VideoView {
-                    audio: ViewAudio::Off,
-                    ..base
-                },
-            ),
         ] {
-            assert_eq!(watched(vec![view]), Err(ErrorCode::InvalidState), "{what}");
+            assert_eq!(answer(vec![view]), Err(ErrorCode::InvalidState), "{what}");
         }
-        let second = VideoView {
-            slot: slot(1),
-            user_id: user(3),
-            ..base
+    }
+
+    /// F468: a version is asked for as long as one view wants it; a paused
+    /// view (F465) wants none.
+    #[test]
+    fn versions_follow_the_views() {
+        let video = VideoId::share(user(1));
+        let light = VideoView {
+            version: ViewVersion::Light,
+            ..full()
         };
-        assert_eq!(watched(vec![base, second]), Err(ErrorCode::InvalidState));
+        let paused = VideoView {
+            version: ViewVersion::Paused,
+            audio: ViewAudio::Off,
+            ..full()
+        };
+        let mut views = Views::default();
+        let asked = |views: &Views| {
+            [VideoVersion::Full, VideoVersion::Light].map(|version| views.asks_for(video, version))
+        };
+        assert_eq!(asked(&views), [false, false]);
+        views.set(user(2), vec![full()]);
+        views.set(user(3), vec![light]);
+        assert_eq!(asked(&views), [true, true]);
+        assert!(!views.asks_for(VideoId::share(user(9)), VideoVersion::Full));
+        views.set(user(2), vec![paused]);
+        assert_eq!(asked(&views), [false, true]);
+        views.left(user(3));
+        assert_eq!(asked(&views), [false, false]);
+        views.set(user(2), vec![full()]);
+        views.stopped(video);
+        assert_eq!(asked(&views), [false, false]);
+        assert!(views.lists.is_empty());
     }
 }

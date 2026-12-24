@@ -1,6 +1,13 @@
-//! Tests of the screen relay logic.
+//! Tests of the screen relay logic: one view per viewer, as in V1.2. Several
+//! views and versions: `tests/views.rs`; requests of key frames:
+//! `tests/keyframes.rs`.
+
+mod keyframes;
+mod views;
 
 use std::time::Duration;
+
+use disvoice_protocol::{VideoKind, ViewAudio, ViewMark, ViewVersion};
 
 use super::*;
 
@@ -8,11 +15,66 @@ fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
 }
 
+fn slot(index: u64) -> VideoSlot {
+    VideoSlot::new(index).unwrap()
+}
+
+fn stream(sharer: u64, version: VideoVersion) -> Stream {
+    let video = VideoId::share(user(sharer));
+    Stream { video, version }
+}
+
+/// Full view of the share of `sharer` on this slot, with its sound.
+fn view(index: u64, sharer: u64) -> VideoView {
+    VideoView {
+        slot: slot(index),
+        mark: ViewMark(sharer as u8),
+        user_id: user(sharer),
+        kind: VideoKind::Share,
+        version: ViewVersion::Full,
+        audio: ViewAudio::On,
+    }
+}
+
+/// Tracks of a viewer, for the first three slots.
+fn receiving() -> Vec<TrackRole> {
+    (0..3)
+        .flat_map(|index| {
+            let slot = slot(index);
+            [TrackRole::View { slot }, TrackRole::ViewAudio { slot }]
+        })
+        .collect()
+}
+
+/// Tracks of a sharer.
+fn sending() -> Vec<TrackRole> {
+    vec![
+        TrackRole::ShareFull,
+        TrackRole::ShareLight,
+        TrackRole::ShareAudio,
+    ]
+}
+
+/// The session of this user is established, sending and receiving.
+fn connect(fanout: &mut Fanout, id: u64) {
+    fanout.set_tracks(user(id), [sending(), receiving()].concat());
+}
+
+/// Users 1 (with sound) and 2 (without) share, and their sessions are
+/// established; those of the viewers are not.
 fn fanout(now: Instant) -> Fanout {
     let mut fanout = Fanout::new(VideoBitrate::DEFAULT);
-    fanout.start(user(1), ShareAudio::WithAudio, now);
-    fanout.start(user(2), ShareAudio::Silent, now);
+    fanout.start_share(user(1), ShareAudio::WithAudio, now);
+    fanout.start_share(user(2), ShareAudio::Silent, now);
+    connect(&mut fanout, 1);
+    connect(&mut fanout, 2);
     fanout
+}
+
+/// `viewer` watches the share of `sharer` alone, their session established.
+fn watch(fanout: &mut Fanout, viewer: u64, sharer: u64) {
+    connect(fanout, viewer);
+    fanout.set_views(user(viewer), &[view(0, sharer)]);
 }
 
 /// Frame of 320 bytes, following the previous one.
@@ -24,34 +86,43 @@ fn image(keyframe: bool) -> FrameInfo {
     }
 }
 
-fn video_at(
-    fanout: &mut Fanout,
-    sharer: u64,
-    frame: FrameInfo,
-    now: Instant,
-    ready: &[u64],
-) -> Vec<u64> {
+/// Viewers who receive this picture.
+fn picture_at(fanout: &mut Fanout, stream: Stream, frame: FrameInfo, now: Instant) -> Vec<u64> {
     let mut targets = Vec::new();
-    let ready = |viewer: UserId| ready.contains(&viewer.get());
-    fanout.video_targets(user(sharer), frame, now, ready, &mut targets);
-    targets.into_iter().map(UserId::get).collect()
+    fanout.picture(stream, frame, now, &mut targets);
+    targets.iter().map(|target| target.viewer.get()).collect()
 }
 
-fn video(fanout: &mut Fanout, sharer: u64, keyframe: bool, ready: &[u64]) -> Vec<u64> {
-    video_at(fanout, sharer, image(keyframe), Instant::now(), ready)
+fn video_at(fanout: &mut Fanout, sharer: u64, frame: FrameInfo, now: Instant) -> Vec<u64> {
+    picture_at(fanout, stream(sharer, VideoVersion::Full), frame, now)
 }
 
-fn audio(fanout: &mut Fanout, sharer: u64, ready: &[u64]) -> Vec<u64> {
+fn video(fanout: &mut Fanout, sharer: u64, keyframe: bool) -> Vec<u64> {
+    video_at(fanout, sharer, image(keyframe), Instant::now())
+}
+
+fn light(fanout: &mut Fanout, sharer: u64, keyframe: bool) -> Vec<u64> {
+    let stream = stream(sharer, VideoVersion::Light);
+    picture_at(fanout, stream, image(keyframe), Instant::now())
+}
+
+fn audio(fanout: &mut Fanout, sharer: u64) -> Vec<u64> {
     let mut targets = Vec::new();
-    let ready = |viewer: UserId| ready.contains(&viewer.get());
-    fanout.audio_targets(user(sharer), 320, Instant::now(), ready, &mut targets);
-    targets.into_iter().map(UserId::get).collect()
+    fanout.sound(user(sharer), 320, Instant::now(), &mut targets);
+    targets.iter().map(|target| target.viewer.get()).collect()
 }
 
-fn due(fanout: &Fanout, now: Instant) -> Vec<u64> {
+/// Streams whose sender is asked for a key frame at `now`.
+fn due_streams(fanout: &mut Fanout, now: Instant) -> Vec<Stream> {
     let mut due = Vec::new();
-    fanout.due_keyframe_requests(now, &mut due);
-    due.into_iter().map(UserId::get).collect()
+    fanout.take_keyframe_requests(now, &mut due);
+    due
+}
+
+/// The same, sharers alone.
+fn due(fanout: &mut Fanout, now: Instant) -> Vec<u64> {
+    let due = due_streams(fanout, now);
+    due.iter().map(|stream| stream.video.user.get()).collect()
 }
 
 /// Only the session seated in voice, which shares or watches, opens
@@ -65,146 +136,96 @@ fn only_the_seated_session_in_use_may_open() {
     assert_eq!(may_open(None, 4, true), refused);
 }
 
-/// F122: the sound of a share announced without sound is not relayed.
+/// F122: the sound of a share announced without sound is not relayed; F456:
+/// it is as soon as the share changes for a source with sound, and the
+/// picture goes on.
 #[test]
 fn a_silent_share_relays_no_sound() {
-    let now = Instant::now();
-    let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    fanout.watch(user(4), user(2), true);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    assert_eq!(video(&mut fanout, 2, true, &[4]), [4]);
-    assert_eq!(audio(&mut fanout, 1, &[3]), [3]);
-    assert!(audio(&mut fanout, 2, &[4]).is_empty());
+    let mut fanout = fanout(Instant::now());
+    watch(&mut fanout, 3, 1);
+    watch(&mut fanout, 4, 2);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+    assert_eq!(video(&mut fanout, 2, true), [4]);
+    assert_eq!(audio(&mut fanout, 1), [3]);
+    assert!(audio(&mut fanout, 2).is_empty());
+    fanout.update_share(user(2), ShareAudio::WithAudio);
+    assert_eq!(audio(&mut fanout, 2), [4]);
+    assert_eq!(video(&mut fanout, 2, false), [4]);
+    fanout.update_share(user(1), ShareAudio::Silent);
+    assert!(audio(&mut fanout, 1).is_empty());
 }
 
 /// F120: nothing is relayed to whoever does not watch, nor before their
 /// session is ready; they start with a key frame, the sound follows.
 #[test]
 fn spectators_start_with_a_keyframe_then_get_the_sound() {
-    let now = Instant::now();
-    let mut fanout = fanout(now);
-    assert!(video(&mut fanout, 1, true, &[3, 4]).is_empty(), "nobody");
-    fanout.watch(user(3), user(1), false);
-    assert!(video(&mut fanout, 1, true, &[]).is_empty(), "not ready");
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty(), "key frame");
+    let mut fanout = fanout(Instant::now());
+    connect(&mut fanout, 4);
+    assert!(video(&mut fanout, 1, true).is_empty(), "nobody");
+    fanout.set_views(user(3), &[view(0, 1)]);
+    assert!(video(&mut fanout, 1, true).is_empty(), "not ready");
+    connect(&mut fanout, 3);
+    assert!(video(&mut fanout, 1, false).is_empty(), "key frame");
     assert!(
-        audio(&mut fanout, 1, &[3]).is_empty(),
+        audio(&mut fanout, 1).is_empty(),
         "sound after the key frame"
     );
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    assert_eq!(video(&mut fanout, 1, false, &[3]), [3]);
-    assert_eq!(audio(&mut fanout, 1, &[3]), [3]);
-    assert!(
-        video(&mut fanout, 2, true, &[3]).is_empty(),
-        "autre partage"
-    );
-}
-
-/// F120: a key frame is requested when the viewer is ready, at
-/// most once per 500 ms, and not again once it has arrived.
-#[test]
-fn keyframes_are_requested_for_ready_spectators() {
-    let now = Instant::now();
-    let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), false);
-    assert!(due(&fanout, now).is_empty(), "session not ready");
-    fanout.viewer_ready(user(3));
-    assert_eq!(due(&fanout, now), [1]);
-    fanout.keyframe_requested(user(1), now);
-    // Second viewer already ready: request held for 500 ms.
-    fanout.watch(user(4), user(1), true);
-    assert!(due(&fanout, now + Duration::from_millis(100)).is_empty());
-    assert_eq!(
-        fanout.next_deadline(now + Duration::from_millis(100)),
-        Some(now + Duration::from_millis(500))
-    );
-    // The key frame of the first request serves both.
-    assert_eq!(video(&mut fanout, 1, true, &[3, 4]), [3, 4]);
-    assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
-    // A ready viewer who is still waiting (key frame lost): each
-    // frame requests again, at the pace of the limiter.
-    fanout.watch(user(5), user(1), false);
-    assert_eq!(video(&mut fanout, 1, false, &[3, 4]), [3, 4]);
-    assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
-    assert_eq!(video(&mut fanout, 1, false, &[3, 4, 5]), [3, 4]);
-    assert_eq!(due(&fanout, now + Duration::from_secs(1)), [1]);
-    fanout.keyframe_requested(user(1), now + Duration::from_secs(1));
-    assert_eq!(video(&mut fanout, 1, true, &[3, 4, 5]), [3, 4, 5]);
-    assert!(due(&fanout, now + Duration::from_secs(2)).is_empty());
-    // A PLI asks again.
-    fanout.viewer_wants_keyframe(user(4));
-    assert_eq!(due(&fanout, now + Duration::from_secs(2)), [1]);
-}
-
-/// A sharer who cannot receive the request (lost session): the
-/// request is abandoned, no due request or past deadline remains.
-/// Its next non-key frame redoes it.
-#[test]
-fn an_undeliverable_request_does_not_stay_due() {
-    let now = Instant::now();
-    let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    fanout.keyframe_requested(user(1), now);
-    fanout.viewer_wants_keyframe(user(3));
-    let late = now + Duration::from_secs(5);
-    assert_eq!(due(&fanout, late), [1]);
-    assert_eq!(fanout.next_deadline(late), None, "no past deadline");
-    fanout.keyframe_undeliverable(user(1));
-    assert!(due(&fanout, late).is_empty());
-    assert_eq!(fanout.next_deadline(late), None);
-    // The viewer still waits: the next frame requests it again.
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty());
-    assert_eq!(due(&fanout, late), [1]);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+    assert_eq!(video(&mut fanout, 1, false), [3]);
+    assert_eq!(audio(&mut fanout, 1), [3]);
+    assert!(video(&mut fanout, 2, true).is_empty(), "other share");
 }
 
 /// A session that became ready (renegotiation that adds the track, or
 /// session reopened after an ICE loss) restarts from a key frame, even
-/// if it had already received one.
+/// if it had already received one; its sound too.
 #[test]
 fn a_session_ready_again_restarts_from_a_keyframe() {
     let now = Instant::now();
     let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    fanout.keyframe_requested(user(1), now);
-    fanout.viewer_ready(user(3));
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty());
-    assert!(audio(&mut fanout, 1, &[3]).is_empty());
-    assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
+    watch(&mut fanout, 3, 1);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+    assert!(due(&mut fanout, now).is_empty(), "already served");
+    fanout.set_tracks(user(3), Vec::new());
+    assert!(video(&mut fanout, 1, false).is_empty(), "session closed");
+    connect(&mut fanout, 3);
+    assert_eq!(due(&mut fanout, now), [1]);
+    assert!(video(&mut fanout, 1, false).is_empty());
+    assert!(audio(&mut fanout, 1).is_empty());
+    assert_eq!(video(&mut fanout, 1, true), [3]);
     // Whoever watches nothing waits for nothing.
-    fanout.viewer_ready(user(9));
-    assert!(due(&fanout, now + Duration::from_secs(1)).is_empty());
+    connect(&mut fanout, 9);
+    assert!(due(&mut fanout, now + Duration::from_secs(1)).is_empty());
 }
 
 /// A gap in what the sharer sends: all its viewers restart
-/// from a key frame, requested right away.
+/// from a key frame, requested right away. The sound, which goes with the
+/// share, is not cut (F468).
 #[test]
 fn a_gap_from_the_sharer_waits_for_a_keyframe() {
     let now = Instant::now();
     let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    fanout.watch(user(4), user(1), true);
-    assert_eq!(video(&mut fanout, 1, true, &[3, 4]), [3, 4]);
-    fanout.keyframe_requested(user(1), now);
-    assert_eq!(video(&mut fanout, 1, false, &[3, 4]), [3, 4]);
+    watch(&mut fanout, 3, 1);
+    watch(&mut fanout, 4, 1);
+    assert_eq!(due(&mut fanout, now), [1]);
+    assert_eq!(video(&mut fanout, 1, true), [3, 4]);
+    assert_eq!(video(&mut fanout, 1, false), [3, 4]);
     let gap = FrameInfo {
         contiguous: false,
         ..image(false)
     };
-    assert!(video_at(&mut fanout, 1, gap, now, &[3, 4]).is_empty());
-    assert!(video(&mut fanout, 1, false, &[3, 4]).is_empty());
-    assert!(audio(&mut fanout, 1, &[3, 4]).is_empty());
-    assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
+    assert!(video_at(&mut fanout, 1, gap, now).is_empty());
+    assert!(video(&mut fanout, 1, false).is_empty());
+    assert_eq!(audio(&mut fanout, 1), [3, 4]);
+    assert_eq!(due(&mut fanout, now + Duration::from_millis(500)), [1]);
     // A key frame after a gap is decodable: it passes.
     let keyframe_after_gap = FrameInfo {
         contiguous: false,
         ..image(true)
     };
-    let back = video_at(&mut fanout, 1, keyframe_after_gap, now, &[3, 4]);
+    let back = video_at(&mut fanout, 1, keyframe_after_gap, now);
     assert_eq!(back, [3, 4]);
-    assert_eq!(video(&mut fanout, 1, false, &[3, 4]), [3, 4]);
+    assert_eq!(video(&mut fanout, 1, false), [3, 4]);
 }
 
 /// F125: a frame refused by the cap is a gap; the viewers
@@ -214,29 +235,26 @@ fn a_gap_from_the_sharer_waits_for_a_keyframe() {
 fn an_image_over_the_cap_waits_for_the_next_keyframe() {
     let now = Instant::now();
     let mut fanout = Fanout::new(VideoBitrate::from_kbps(1000).unwrap());
-    fanout.start(user(1), ShareAudio::Silent, now);
-    fanout.watch(user(3), user(1), true);
+    fanout.start_share(user(1), ShareAudio::Silent, now);
+    connect(&mut fanout, 1);
+    watch(&mut fanout, 3, 1);
+    assert_eq!(due(&mut fanout, now), [1]);
     let frame = |bytes, keyframe| FrameInfo {
         bytes,
         keyframe,
         contiguous: true,
     };
-    assert_eq!(
-        video_at(&mut fanout, 1, frame(100_000, true), now, &[3]),
-        [3]
-    );
-    fanout.keyframe_requested(user(1), now);
-    let refused = video_at(&mut fanout, 1, frame(30_000, false), now, &[3]);
+    assert_eq!(video_at(&mut fanout, 1, frame(100_000, true), now), [3]);
+    let refused = video_at(&mut fanout, 1, frame(30_000, false), now);
     assert!(refused.is_empty(), "beyond one second of cap");
     // The next one would fit, but the viewer waits for a key frame.
     let after = now + Duration::from_millis(10);
-    assert!(video_at(&mut fanout, 1, frame(10_000, false), after, &[3]).is_empty());
-    assert_eq!(due(&fanout, now + Duration::from_millis(500)), [1]);
+    assert!(video_at(&mut fanout, 1, frame(10_000, false), after).is_empty());
+    assert_eq!(due(&mut fanout, now + Duration::from_millis(500)), [1]);
     // The ignored frames cost nothing: the key frame passes as soon as the
     // debt of the first allows it.
     let later = now + Duration::from_millis(650);
-    let keyframe = video_at(&mut fanout, 1, frame(100_000, true), later, &[3]);
-    assert_eq!(keyframe, [3]);
+    assert_eq!(video_at(&mut fanout, 1, frame(100_000, true), later), [3]);
 }
 
 /// Switch from one share to another: restart from a key frame of the
@@ -245,15 +263,17 @@ fn an_image_over_the_cap_waits_for_the_next_keyframe() {
 fn switching_shares_restarts_from_a_keyframe() {
     let now = Instant::now();
     let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    fanout.watch(user(3), user(2), true);
-    assert_eq!(due(&fanout, now), [2]);
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty());
-    assert!(video(&mut fanout, 2, false, &[3]).is_empty());
-    assert_eq!(video(&mut fanout, 2, true, &[3]), [3]);
-    fanout.unwatch(user(3));
-    assert!(video(&mut fanout, 2, true, &[3]).is_empty());
+    watch(&mut fanout, 3, 1);
+    assert_eq!(due(&mut fanout, now), [1]);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+    fanout.set_views(user(3), &[view(0, 2)]);
+    assert_eq!(due(&mut fanout, now), [2]);
+    assert!(video(&mut fanout, 1, false).is_empty());
+    assert!(audio(&mut fanout, 1).is_empty());
+    assert!(video(&mut fanout, 2, false).is_empty());
+    assert_eq!(video(&mut fanout, 2, true), [3]);
+    fanout.set_views(user(3), &[]);
+    assert!(video(&mut fanout, 2, true).is_empty());
     assert!(!fanout.has_use(user(3)));
 }
 
@@ -261,20 +281,16 @@ fn switching_shares_restarts_from_a_keyframe() {
 /// stops their share and what they were watching.
 #[test]
 fn stopped_shares_and_departures_release_everyone() {
-    let now = Instant::now();
-    let mut fanout = fanout(now);
-    fanout.watch(user(3), user(1), true);
-    fanout.watch(user(1), user(2), true);
+    let mut fanout = fanout(Instant::now());
+    watch(&mut fanout, 3, 1);
+    watch(&mut fanout, 1, 2);
     assert!(fanout.has_use(user(3)));
     fanout.left(user(1));
     assert!(!fanout.has_use(user(3)), "its share stopped");
     assert!(!fanout.has_use(user(1)));
-    assert!(
-        video(&mut fanout, 1, true, &[3]).is_empty(),
-        "no more share"
-    );
-    assert!(video(&mut fanout, 2, true, &[1]).is_empty());
-    fanout.stop(user(2));
+    assert!(video(&mut fanout, 1, true).is_empty(), "no more share");
+    assert!(video(&mut fanout, 2, true).is_empty());
+    fanout.stop(VideoId::share(user(2)));
     assert!(!fanout.has_use(user(2)));
 }
 
@@ -283,8 +299,9 @@ fn stopped_shares_and_departures_release_everyone() {
 fn the_cap_holds_each_share_and_changes_live() {
     let now = Instant::now();
     let mut fanout = Fanout::new(VideoBitrate::from_kbps(1000).unwrap());
-    fanout.start(user(1), ShareAudio::Silent, now);
-    fanout.watch(user(3), user(1), true);
+    fanout.start_share(user(1), ShareAudio::Silent, now);
+    connect(&mut fanout, 1);
+    watch(&mut fanout, 3, 1);
     let keyframe = |bytes| FrameInfo {
         bytes,
         keyframe: true,
@@ -292,11 +309,11 @@ fn the_cap_holds_each_share_and_changes_live() {
     };
     // 125,000 bytes per second, one second of burst: a frame that
     // fills it passes, the next one does not.
-    assert_eq!(video_at(&mut fanout, 1, keyframe(125_000), now, &[3]), [3]);
+    assert_eq!(video_at(&mut fanout, 1, keyframe(125_000), now), [3]);
     let soon = now + Duration::from_millis(10);
-    assert!(video_at(&mut fanout, 1, keyframe(2_000), soon, &[3]).is_empty());
+    assert!(video_at(&mut fanout, 1, keyframe(2_000), soon).is_empty());
     fanout.set_cap(VideoBitrate::from_kbps(8000).unwrap(), soon);
-    assert_eq!(video_at(&mut fanout, 1, keyframe(900_000), soon, &[3]), [3]);
+    assert_eq!(video_at(&mut fanout, 1, keyframe(900_000), soon), [3]);
 }
 
 /// Session of the sharer reopened (ICE loss): its flow restarts from zero,
@@ -306,12 +323,17 @@ fn the_cap_holds_each_share_and_changes_live() {
 fn a_reopened_sharer_session_restarts_its_viewers() {
     let now = Instant::now();
     let mut fanout = fanout(now);
-    fanout.sharer_ready(user(2));
-    assert!(due(&fanout, now).is_empty(), "nobody watches");
-    fanout.watch(user(3), user(1), true);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
-    fanout.sharer_ready(user(1));
-    assert!(video(&mut fanout, 1, false, &[3]).is_empty());
-    assert_eq!(due(&fanout, now), [1]);
-    assert_eq!(video(&mut fanout, 1, true, &[3]), [3]);
+    let reopen = |fanout: &mut Fanout, id| {
+        fanout.set_tracks(user(id), Vec::new());
+        connect(fanout, id);
+    };
+    reopen(&mut fanout, 2);
+    assert!(due(&mut fanout, now).is_empty(), "nobody watches");
+    watch(&mut fanout, 3, 1);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+    assert!(due(&mut fanout, now).is_empty(), "served");
+    reopen(&mut fanout, 1);
+    assert!(video(&mut fanout, 1, false).is_empty());
+    assert_eq!(due(&mut fanout, now), [1]);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
 }

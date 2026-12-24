@@ -10,18 +10,14 @@
 mod roles;
 
 use disvoice_protocol::{
-    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, OfferedTracks,
-    UserId,
+    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MAX_SCREEN_TRACKS,
+    OfferedTracks, UserId,
 };
 use str0m::change::{SdpAnswer, SdpApi, SdpOffer};
 use str0m::media::{Direction, MediaKind, Mid};
 
 use super::tracks::OfferBuilder;
 use roles::roles_allowed;
-
-/// `m=` lines at most in the `screen` session: video and audio, sending
-/// and receiving.
-const MAX_SCREEN_SECTIONS: usize = 4;
 
 /// Offer of the client for their `voice` session, content checked.
 pub(crate) fn parse_voice_offer(sdp: &str) -> Result<SdpOffer, ErrorCode> {
@@ -114,7 +110,7 @@ fn sections(sdp: &str) -> Vec<Section<'_>> {
 /// `screen` session: few enough lines, with the allowed codecs. The roles
 /// judge the direction of the active ones.
 fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
-    sections.len() <= MAX_SCREEN_SECTIONS
+    sections.len() <= MAX_SCREEN_TRACKS
         && sections.iter().all(|section| match section.kind {
             "video" => video_formats_allowed(section),
             "audio" => audio_formats_allowed(section),
@@ -193,7 +189,7 @@ impl OfferBuilder for SdpChanges<'_> {
 mod tests {
     use std::time::Instant;
 
-    use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot};
+    use disvoice_protocol::{MediaId, OfferedTrack, SessionDescription, TrackRole, VideoSlot};
     use str0m::Rtc;
     use str0m::media::Pt;
 
@@ -286,10 +282,6 @@ mod tests {
             &[(MediaKind::Video, Direction::SendRecv)],
             H264_PROFILE_LEVEL_ID
         )));
-        // Five lines.
-        let mut five = ALL.to_vec();
-        five.push((MediaKind::Audio, Direction::Inactive));
-        assert!(refused(&client_offer(&five, H264_PROFILE_LEVEL_ID)));
         // Other video codec, data channel.
         let vp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n\
                    a=rtpmap:96 VP8/90000\r\n";
@@ -300,6 +292,51 @@ mod tests {
         let pcmu = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 0\r\na=sendonly\r\n\
                     a=rtpmap:0 PCMU/8000\r\n";
         assert!(refused(pcmu));
+    }
+
+    /// F461: the largest session (all one can send and all the slots) has 27
+    /// lines; it fits in the bounds of the protocol. One more is refused.
+    #[test]
+    fn a_screen_session_has_at_most_27_lines() {
+        let slot = |index| VideoSlot::new(index).unwrap();
+        let sent = [
+            (MediaKind::Video, TrackRole::ShareFull),
+            (MediaKind::Video, TrackRole::ShareLight),
+            (MediaKind::Audio, TrackRole::ShareAudio),
+            (MediaKind::Video, TrackRole::WebcamFull),
+            (MediaKind::Video, TrackRole::WebcamLight),
+        ];
+        let sent = sent.map(|(kind, role)| (kind, Direction::SendOnly, role));
+        let pictures = (0..19).map(|index| {
+            let role = TrackRole::View { slot: slot(index) };
+            (MediaKind::Video, Direction::RecvOnly, role)
+        });
+        let sounds = (0..3).map(|index| {
+            let role = TrackRole::ViewAudio { slot: slot(index) };
+            (MediaKind::Audio, Direction::RecvOnly, role)
+        });
+        let lines: Vec<_> = sent.into_iter().chain(pictures).chain(sounds).collect();
+        let mut media: Vec<_> = lines
+            .iter()
+            .map(|(kind, direction, _)| (*kind, *direction))
+            .collect();
+        let offer = client_offer(&media, H264_PROFILE_LEVEL_ID);
+        SessionDescription::new(offer.clone()).unwrap();
+        let mids: Vec<String> = sections(&offer)
+            .iter()
+            .map(|section| section.mid().unwrap().to_owned())
+            .collect();
+        assert_eq!(mids.len(), MAX_SCREEN_TRACKS);
+        let tracks = mids.iter().zip(&lines).map(|(mid, (_, _, role))| {
+            let mid = MediaId::new(mid.as_str()).unwrap();
+            OfferedTrack { mid, role: *role }
+        });
+        let tracks = OfferedTracks::new(tracks.collect()).unwrap();
+        assert!(parse_screen_offer(&offer, &tracks).is_ok());
+        media.push((MediaKind::Audio, Direction::Inactive));
+        let offer = client_offer(&media, H264_PROFILE_LEVEL_ID);
+        let refused = parse_screen_offer(&offer, &tracks).map(|_| ());
+        assert_eq!(refused, Err(ErrorCode::InvalidState));
     }
 
     /// The client says what its lines carry; it is not believed when the SDP

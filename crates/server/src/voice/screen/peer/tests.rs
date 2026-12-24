@@ -1,5 +1,7 @@
 //! Tests of the tracks and pace of the `screen` session.
 
+use disvoice_protocol::{MediaId, OfferedTrack};
+
 use super::*;
 
 #[test]
@@ -8,71 +10,34 @@ fn share_audio_is_bounded_like_voice() {
     assert!(!admits_audio(MAX_FRAME_BYTES + 1));
 }
 
-#[test]
-fn first_track_of_each_kind_and_direction_is_kept() {
-    let mut tracks = Tracks::default();
-    tracks.added(MediaKind::Video, Direction::RecvOnly, Mid::from("0"));
-    tracks.added(MediaKind::Video, Direction::RecvOnly, Mid::from("9"));
-    tracks.added(MediaKind::Audio, Direction::SendOnly, Mid::from("3"));
-    tracks.added(MediaKind::Audio, Direction::SendRecv, Mid::from("4"));
-    assert_eq!(tracks.video_in(), Some(Mid::from("0")));
-    assert_eq!(tracks.audio_out(), Some(Mid::from("3")));
-    assert_eq!(tracks.audio_in(), None);
-    assert_eq!(tracks.video_out(), None);
+fn offered(lines: &[(&str, TrackRole)]) -> Tracks {
+    let tracks = lines.iter().map(|(mid, role)| OfferedTrack {
+        mid: MediaId::new(*mid).unwrap(),
+        role: *role,
+    });
+    Tracks::offered(&OfferedTracks::new(tracks.collect()).unwrap())
 }
 
-/// A renegotiation that changes the direction of a track is followed: a
-/// stopped track (`inactive`) no longer receives anything, a track added
-/// inactive then activated serves afterwards.
+/// Each role is found by its line and each line by its role; those of a new
+/// offer replace the previous ones: a stopped track carries nothing.
 #[test]
-fn tracks_follow_direction_changes() {
-    let mut tracks = Tracks::default();
-    tracks.added(MediaKind::Video, Direction::SendOnly, Mid::from("0"));
-    tracks.added(MediaKind::Video, Direction::Inactive, Mid::from("1"));
-    assert_eq!(tracks.video_out(), Some(Mid::from("0")));
-    tracks.changed(Mid::from("0"), Direction::Inactive);
-    assert_eq!(tracks.video_out(), None);
-    tracks.changed(Mid::from("1"), Direction::SendOnly);
-    assert_eq!(tracks.video_out(), Some(Mid::from("1")));
-    tracks.changed(Mid::from("7"), Direction::RecvOnly);
-    assert_eq!(tracks.video_in(), None, "unknown track ignored");
-}
-
-/// "Ready" is signaled only at the transition: at connection with the track,
-/// or at the addition of the track on an already established session.
-#[test]
-fn readiness_is_signalled_once_when_it_starts() {
-    let mut tracks = Tracks::default();
-    tracks.added(MediaKind::Video, Direction::SendOnly, Mid::from("0"));
-    let mut events = Vec::new();
-    let before = Readiness::of(false, &tracks);
-    before.push_changes(Readiness::of(true, &tracks), &mut events);
-    assert!(matches!(events[..], [PeerEvent::VideoReady]));
-    // The sharer adds their sending track by renegotiation.
-    events.clear();
-    let before = Readiness::of(true, &tracks);
-    tracks.added(MediaKind::Video, Direction::RecvOnly, Mid::from("1"));
-    before.push_changes(Readiness::of(true, &tracks), &mut events);
-    assert!(matches!(events[..], [PeerEvent::SharerReady]));
-    events.clear();
-    let same = Readiness::of(true, &tracks);
-    same.push_changes(same, &mut events);
-    assert!(events.is_empty());
-}
-
-#[test]
-fn tracks_are_bounded() {
-    let mut tracks = Tracks::default();
-    for index in 0..10 {
-        tracks.added(
-            MediaKind::Audio,
-            Direction::Inactive,
-            Mid::from(&*index.to_string()),
-        );
-    }
-    tracks.added(MediaKind::Video, Direction::SendOnly, Mid::from("v"));
-    assert_eq!(tracks.lines.len(), MAX_TRACKS);
-    assert_eq!(tracks.video_out(), None);
+fn tracks_are_those_of_the_last_offer() {
+    let view = |index| TrackRole::View {
+        slot: VideoSlot::new(index).unwrap(),
+    };
+    let tracks = offered(&[
+        ("0", TrackRole::ShareFull),
+        ("1", view(0)),
+        ("2", view(1)),
+        ("3", TrackRole::ShareLight),
+    ]);
+    assert_eq!(tracks.mid(view(1)), Some(Mid::from("2")));
+    assert_eq!(tracks.role(Mid::from("3")), Some(TrackRole::ShareLight));
+    assert_eq!(tracks.mid(TrackRole::ShareAudio), None);
+    assert_eq!(tracks.role(Mid::from("9")), None);
+    let tracks = offered(&[("1", view(0))]);
+    assert_eq!(tracks.role(Mid::from("0")), None);
+    assert_eq!(tracks.mid(view(1)), None);
 }
 
 /// An offer from a new session of the client is recognized by its DTLS

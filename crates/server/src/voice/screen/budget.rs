@@ -1,5 +1,5 @@
-//! Bitrate of a share capped by the server setting (F125): pure
-//! logic. The sharer's frames beyond the cap are ignored, like the audio
+//! Bitrate of a version of a share, capped (F125): pure logic. Each version
+//! has its own cap. The sharer's frames beyond the cap are ignored, like the audio
 //! pace: a frame passes if it fits entirely in one second
 //! of cap (the burst), debt of the previous ones included. A frame larger
 //! than one second of cap therefore never passes. The share's sound,
@@ -8,23 +8,21 @@
 
 use std::time::Instant;
 
-use disvoice_protocol::VideoBitrate;
-
 use crate::throttle::{Throttle, ThrottlePolicy};
 
 /// Bytes per second for a bitrate in kbit/s.
 const BYTES_PER_KBIT: u32 = 1000 / 8;
 
-/// Bitrate allowed to a share.
+/// Bitrate allowed to a version of a share.
 #[derive(Debug)]
 pub(crate) struct ShareBudget {
     bytes: Throttle,
 }
 
 impl ShareBudget {
-    /// Budget full at `now`, at cap `cap`.
-    pub(crate) fn new(cap: VideoBitrate, now: Instant) -> Self {
-        let per_second = cap.kbps().saturating_mul(BYTES_PER_KBIT);
+    /// Budget full at `now`, capped at `kbps` kbit/s.
+    pub(crate) fn new(kbps: u32, now: Instant) -> Self {
+        let per_second = kbps.saturating_mul(BYTES_PER_KBIT);
         let policy = ThrottlePolicy {
             burst: per_second,
             per_second,
@@ -57,7 +55,7 @@ mod tests {
     /// 30 per second, under the cap `cap`.
     fn accepted(cap: u32, kbps: u32, seconds: u32) -> u64 {
         let start = Instant::now();
-        let mut budget = ShareBudget::new(VideoBitrate::from_kbps(cap).unwrap(), start);
+        let mut budget = ShareBudget::new(cap, start);
         let frame = usize::try_from(kbps * BYTES_PER_KBIT / 30).unwrap();
         (0..seconds * 30)
             .filter(|index| {
@@ -90,7 +88,7 @@ mod tests {
     #[test]
     fn debt_and_frame_never_exceed_one_second_of_cap() {
         let start = Instant::now();
-        let mut budget = ShareBudget::new(VideoBitrate::from_kbps(1000).unwrap(), start);
+        let mut budget = ShareBudget::new(1000, start);
         assert!(budget.admit(100_000, start));
         assert!(!budget.admit(30_000, start));
         assert!(budget.admit(25_000, start));
@@ -103,7 +101,7 @@ mod tests {
     #[test]
     fn share_sound_is_charged_never_refused() {
         let start = Instant::now();
-        let mut budget = ShareBudget::new(VideoBitrate::from_kbps(1000).unwrap(), start);
+        let mut budget = ShareBudget::new(1000, start);
         assert!(budget.admit(125_000, start));
         budget.charge(1_275, start);
         assert!(!budget.admit(1, start + Duration::from_millis(10)));
@@ -115,7 +113,7 @@ mod tests {
     #[test]
     fn a_keyframe_fits_in_the_burst() {
         let start = Instant::now();
-        let mut budget = ShareBudget::new(VideoBitrate::DEFAULT, start);
+        let mut budget = ShareBudget::new(8000, start);
         assert!(budget.admit(400_000, start));
         assert!(budget.admit(25_000, start + Duration::from_millis(33)));
     }
@@ -124,7 +122,7 @@ mod tests {
     #[test]
     fn a_frame_over_one_second_of_cap_is_refused() {
         let start = Instant::now();
-        let mut budget = ShareBudget::new(VideoBitrate::from_kbps(1000).unwrap(), start);
+        let mut budget = ShareBudget::new(1000, start);
         assert!(!budget.admit(125_001, start));
         assert!(budget.admit(125_000, start));
     }

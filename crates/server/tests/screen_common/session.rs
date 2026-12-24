@@ -12,17 +12,21 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot};
+use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot, VideoVersion};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
-use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid, Pt};
+use str0m::media::{
+    Direction, Frequency, KeyframeRequestKind, MediaData, MediaKind, MediaTime, Mid, Pt,
+};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, Input, Output, Rtc};
 use tokio::net::UdpSocket;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
+use super::frames::{Frame, Outgoing, Received, Sound, Stats, read_sound, read_video, sound_frame};
+use super::marks::with_marks;
+use super::weather::Weather;
 use super::{
-    AUDIO_BYTES, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Part, Received,
-    Stats, read_video, video_frame,
+    H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network, Part, Sharing,
 };
 
 /// Datagrams held at most during a renegotiation (beyond that, the
@@ -32,8 +36,10 @@ const MAX_HELD: usize = 4096;
 /// Offer of the client and the role of each of its active lines.
 pub(super) type RoledOffer = (String, Vec<OfferedTrack>);
 
-/// Tracks to add per renegotiation; the offer comes back through `reply`.
+/// Tracks to stop then to add per renegotiation; the offer comes back through
+/// `reply`.
 pub(super) struct Renegotiation {
+    pub(super) stopped: Vec<TrackRole>,
     pub(super) media: Vec<(MediaKind, Direction)>,
     pub(super) reply: oneshot::Sender<RoledOffer>,
 }
@@ -45,28 +51,21 @@ pub(super) struct Session {
     local: SocketAddr,
     pending: Option<SdpPendingOffer>,
     part: Part,
-    video: Mid,
-    audio: Option<Mid>,
-    /// Role of every line, those of the first offer then those added.
-    tracks: Vec<OfferedTrack>,
-    /// Receiving tracks added by renegotiation.
-    received: Vec<Mid>,
+    /// Every line and its role, those of the first offer then those added.
+    tracks: Vec<(Mid, TrackRole)>,
     /// Datagrams that arrived during a renegotiation, passed to str0m after
     /// the answer: source and content.
     held: Vec<(SocketAddr, Vec<u8>)>,
     connected: bool,
-    wants_keyframe: bool,
-    sequence: u64,
+    /// Next frame of each version sent.
+    full: Outgoing,
+    light: Outgoing,
     audio_sequence: u64,
     pub(super) stats: Arc<Mutex<Stats>>,
 }
 
 impl Session {
-    pub(super) async fn new(
-        local_ip: IpAddr,
-        media: &[(MediaKind, Direction)],
-        part: Part,
-    ) -> (Self, RoledOffer) {
+    pub(super) async fn new(local_ip: IpAddr, part: Part) -> (Self, RoledOffer) {
         let socket = UdpSocket::bind((local_ip, 0)).await.unwrap();
         let local = socket.local_addr().unwrap();
         let mut config = Rtc::builder().clear_codecs();
@@ -76,34 +75,27 @@ impl Session {
             true,
             H264_PROFILE_LEVEL_ID,
         );
-        let mut rtc = config.enable_opus(true, false).build(Instant::now());
+        let mut rtc = with_marks(config.enable_opus(true, false)).build(Instant::now());
         rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
         let mut changes = rtc.sdp_api();
-        let mids: Vec<Mid> = media
-            .iter()
-            .map(|(kind, direction)| changes.add_media(*kind, *direction, None, None, None))
-            .collect();
+        let mut tracks = Vec::new();
+        for (kind, direction) in part.media() {
+            let mid = changes.add_media(kind, direction, None, None, None);
+            tracks.push((mid, next_role(&tracks, kind, direction)));
+        }
         let (offer, pending) = changes.apply().unwrap();
-        let tracks: Vec<OfferedTrack> = mids
-            .iter()
-            .zip(media)
-            .map(|(mid, (kind, direction))| track(*mid, *kind, *direction))
-            .collect();
-        let offer = (offer.to_sdp_string(), tracks.clone());
+        let offer = (offer.to_sdp_string(), offered(&tracks));
         let session = Self {
             rtc,
             socket,
             local,
             pending: Some(pending),
             part,
-            video: mids[0],
-            audio: mids.get(1).copied(),
             tracks,
-            received: Vec::new(),
             held: Vec::new(),
             connected: false,
-            wants_keyframe: true,
-            sequence: 0,
+            full: Outgoing::default(),
+            light: Outgoing::default(),
             audio_sequence: 0,
             stats: Arc::default(),
         };
@@ -114,14 +106,18 @@ impl Session {
         mut self,
         mut answers: mpsc::Receiver<String>,
         mut renegotiations: mpsc::Receiver<Renegotiation>,
+        network: watch::Receiver<Network>,
     ) {
         let mut buffer = vec![0u8; 2048];
-        let mut video_tick = tokio::time::interval(Duration::from_micros(1_000_000 / 30));
+        let mut weather = Weather::new(network);
         let mut audio_tick = tokio::time::interval(Duration::from_millis(20));
-        let (sharer, sends_audio) = match self.part {
-            Part::Sharer { audio, .. } => (true, audio),
-            Part::Viewer => (false, false),
+        let sharing = match self.part {
+            Part::Sharer { sharing, .. } => Some(sharing),
+            Part::Viewer | Part::WideViewer | Part::Everything => None,
         };
+        let fps = sharing.map_or(1, |sharing| sharing.fps);
+        let mut video_tick = tokio::time::interval(Duration::from_secs(1) / fps);
+        let sends_audio = sharing.is_some_and(|sharing| sharing.audio);
         loop {
             let deadline = self.poll();
             if !self.rtc.is_alive() {
@@ -131,14 +127,20 @@ impl Session {
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => {
                     let (length, source) = received.unwrap();
-                    self.receive(source, &buffer[..length]);
+                    if !weather.loses(&buffer[..length]) {
+                        self.receive(source, &buffer[..length]);
+                    }
                 }
                 answer = answers.recv() => match answer {
                     Some(sdp) => self.accept_answer(&sdp),
-                    None => return,
+                    None => {
+                        let _ = self.rtc.close();
+                        self.poll();
+                        return;
+                    }
                 },
                 Some(request) = renegotiations.recv() => self.renegotiate(request),
-                _ = video_tick.tick(), if sharer => self.send_video(),
+                _ = video_tick.tick(), if sharing.is_some() => self.send_video(),
                 _ = audio_tick.tick(), if sends_audio => self.send_audio(),
                 () = tokio::time::sleep_until(deadline.into()) => {
                     let _ = self.rtc.handle_input(Input::Timeout(Instant::now()));
@@ -175,18 +177,23 @@ impl Session {
 
     fn renegotiate(&mut self, request: Renegotiation) {
         let mut changes = self.rtc.sdp_api();
+        self.tracks.retain(|(mid, role)| {
+            let stopped = request.stopped.contains(role);
+            if stopped {
+                changes.set_direction(*mid, Direction::Inactive);
+            }
+            !stopped
+        });
         for (kind, direction) in request.media {
             let mid = changes.add_media(kind, direction, None, None, None);
-            self.tracks.push(track(mid, kind, direction));
-            if direction == Direction::RecvOnly {
-                self.received.push(mid);
-            }
+            let role = next_role(&self.tracks, kind, direction);
+            self.tracks.push((mid, role));
         }
         let (offer, pending) = changes.apply().unwrap();
         self.pending = Some(pending);
         let _ = request
             .reply
-            .send((offer.to_sdp_string(), self.tracks.clone()));
+            .send((offer.to_sdp_string(), offered(&self.tracks)));
     }
 
     fn poll(&mut self) -> Instant {
@@ -205,91 +212,165 @@ impl Session {
         Instant::now() + Duration::from_millis(100)
     }
 
+    fn role(&self, mid: Mid) -> Option<TrackRole> {
+        let line = self.tracks.iter().find(|(line, _)| *line == mid);
+        line.map(|(_, role)| *role)
+    }
+
     fn on_event(&mut self, event: Event) {
-        let mut stats = self.stats.lock().unwrap();
         match event {
             Event::Connected => {
                 self.connected = true;
-                stats.connected = true;
+                self.stats.lock().unwrap().connected = true;
             }
-            Event::KeyframeRequest(request) if request.mid == self.video => {
-                self.wants_keyframe = true;
-                stats.keyframe_requests += 1;
-            }
-            Event::MediaData(data)
-                if data.mid == self.video || self.received.contains(&data.mid) =>
-            {
-                if let Some((sharer, sequence, keyframe)) = read_video(&data.data) {
-                    stats.frames.push(Received {
-                        sharer,
-                        sequence,
-                        keyframe,
-                        bytes: data.data.len(),
-                        at: Instant::now(),
-                    });
+            Event::KeyframeRequest(request) => {
+                let mut stats = self.stats.lock().unwrap();
+                if self.role(request.mid) == Some(TrackRole::ShareLight) {
+                    self.light.owes_keyframe = true;
+                    stats.light_requests += 1;
+                } else {
+                    self.full.owes_keyframe = true;
+                    stats.keyframe_requests += 1;
                 }
             }
-            Event::MediaData(data) if Some(data.mid) == self.audio => {
-                let sharer = data.data.get(..8).and_then(|bytes| bytes.try_into().ok());
-                if let Some(sharer) = sharer {
-                    stats.audio.push(u64::from_be_bytes(sharer));
+            Event::MediaData(data) => match self.role(data.mid) {
+                Some(TrackRole::View { slot }) => self.on_picture(slot.get(), &data),
+                Some(TrackRole::ViewAudio { slot }) => {
+                    if let Some((sharer, sequence)) = read_sound(&data.data) {
+                        self.stats.lock().unwrap().audio.push(Sound {
+                            sharer,
+                            sequence,
+                            slot: slot.get(),
+                            mark: data.ext_vals.user_values.get().copied(),
+                            at: Instant::now(),
+                        });
+                    }
                 }
-            }
+                _ => {}
+            },
             _ => {}
         }
     }
 
+    /// Notes a picture; one that cannot be decoded calls for a key frame, as
+    /// long as they come.
+    fn on_picture(&mut self, slot: u64, data: &MediaData) {
+        let Some((sharer, sequence, version, keyframe)) = read_video(&data.data) else {
+            return;
+        };
+        let mut stats = self.stats.lock().unwrap();
+        let previous = stats.frames.iter().rev().find(|frame| frame.slot == slot);
+        let decodable = keyframe
+            || previous.is_some_and(|previous| {
+                previous.decodable
+                    && previous.line == data.mid
+                    && (previous.sharer, previous.version) == (sharer, version)
+                    && previous.sequence + 1 == sequence
+            });
+        stats.frames.push(Received {
+            sharer,
+            sequence,
+            version,
+            slot,
+            line: data.mid,
+            mark: data.ext_vals.user_values.get().copied(),
+            keyframe,
+            decodable,
+            bytes: data.data.len(),
+            at: Instant::now(),
+        });
+        drop(stats);
+        if !decodable && let Some(mut writer) = self.rtc.writer(data.mid) {
+            let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
+        }
+    }
+
     fn send_video(&mut self) {
-        let Part::Sharer { user, kbps, .. } = self.part else {
+        let Part::Sharer { user, sharing } = self.part else {
             return;
         };
         if !self.connected {
             return;
         }
-        let keyframe = std::mem::take(&mut self.wants_keyframe);
-        let size = usize::try_from(kbps * 1000 / 8 / 30).unwrap() * if keyframe { 3 } else { 1 };
-        let payload = video_frame(user, self.sequence, keyframe, size);
-        let time = MediaTime::new(self.sequence * 3000, Frequency::NINETY_KHZ);
-        self.sequence += 1;
-        if write(&mut self.rtc, self.video, time, payload) {
+        let Sharing {
+            kbps, light, fps, ..
+        } = sharing;
+        let bytes = usize::try_from(kbps * 1000 / 8 / 30).unwrap();
+        let frame = self.full.next(user, VideoVersion::Full, bytes);
+        let (size, keyframe) = (frame.payload.len(), frame.keyframe);
+        if self.write_picture(TrackRole::ShareFull, frame, fps) {
             let mut stats = self.stats.lock().unwrap();
             stats.sent.push((Instant::now(), size));
             stats.keyframes_sent += u64::from(keyframe);
         }
+        if light {
+            let frame = self.light.next(user, VideoVersion::Light, bytes / 4);
+            self.write_picture(TrackRole::ShareLight, frame, fps);
+        }
+    }
+
+    fn write_picture(&mut self, role: TrackRole, frame: Frame, fps: u32) -> bool {
+        let ticks = frame.sequence * 90_000 / u64::from(fps);
+        let time = MediaTime::new(ticks, Frequency::NINETY_KHZ);
+        self.write(role, time, frame.payload)
     }
 
     fn send_audio(&mut self) {
-        let (Part::Sharer { user, .. }, Some(mid), true) = (self.part, self.audio, self.connected)
-        else {
+        let Part::Sharer { user, .. } = self.part else {
             return;
         };
-        let mut payload = user.to_be_bytes().to_vec();
-        payload.resize(AUDIO_BYTES, 0xA5);
+        if !self.connected {
+            return;
+        }
+        let payload = sound_frame(user, self.audio_sequence);
         let time = MediaTime::new(self.audio_sequence * 960, Frequency::FORTY_EIGHT_KHZ);
         self.audio_sequence += 1;
-        write(&mut self.rtc, mid, time, payload);
+        self.write(TrackRole::ShareAudio, time, payload);
+    }
+
+    fn write(&mut self, role: TrackRole, time: MediaTime, payload: Vec<u8>) -> bool {
+        let mid = self.tracks.iter().find(|(_, line)| *line == role);
+        let Some(writer) = mid.and_then(|(mid, _)| self.rtc.writer(*mid)) else {
+            return false;
+        };
+        let Some(pt) = writer.payload_params().next().map(|params| params.pt()) else {
+            return false;
+        };
+        writer.write(pt, Instant::now(), time, payload).is_ok()
     }
 }
 
-/// Role of a line, from its kind and its direction.
-fn track(mid: Mid, kind: MediaKind, direction: Direction) -> OfferedTrack {
-    let slot = VideoSlot::FIRST;
-    let role = match (kind, direction) {
-        (MediaKind::Video, Direction::RecvOnly) => TrackRole::View { slot },
-        (MediaKind::Audio, Direction::RecvOnly) => TrackRole::ViewAudio { slot },
-        (MediaKind::Video, _) => TrackRole::ShareFull,
-        (MediaKind::Audio, _) => TrackRole::ShareAudio,
+/// Role of a new line: the first one free among those of its kind and its
+/// direction.
+fn next_role(tracks: &[(Mid, TrackRole)], kind: MediaKind, direction: Direction) -> TrackRole {
+    let mut roles: Vec<TrackRole> = match (kind, direction) {
+        (MediaKind::Video, Direction::RecvOnly) => (0..19)
+            .map(|index| TrackRole::View { slot: slot(index) })
+            .collect(),
+        (MediaKind::Audio, Direction::RecvOnly) => (0..3)
+            .map(|index| TrackRole::ViewAudio { slot: slot(index) })
+            .collect(),
+        (MediaKind::Video, _) => vec![
+            TrackRole::ShareFull,
+            TrackRole::ShareLight,
+            TrackRole::WebcamFull,
+            TrackRole::WebcamLight,
+        ],
+        (MediaKind::Audio, _) => vec![TrackRole::ShareAudio],
     };
-    let mid = MediaId::new(mid.to_string()).unwrap();
-    OfferedTrack { mid, role }
+    roles.retain(|role| tracks.iter().all(|(_, taken)| taken != role));
+    roles[0]
 }
 
-fn write(rtc: &mut Rtc, mid: Mid, time: MediaTime, payload: Vec<u8>) -> bool {
-    let Some(writer) = rtc.writer(mid) else {
-        return false;
+fn slot(index: u64) -> VideoSlot {
+    VideoSlot::new(index).unwrap()
+}
+
+/// These lines as an offer names them.
+fn offered(tracks: &[(Mid, TrackRole)]) -> Vec<OfferedTrack> {
+    let track = |(mid, role): &(Mid, TrackRole)| OfferedTrack {
+        mid: MediaId::new(mid.to_string()).unwrap(),
+        role: *role,
     };
-    let Some(pt) = writer.payload_params().next().map(|params| params.pt()) else {
-        return false;
-    };
-    writer.write(pt, Instant::now(), time, payload).is_ok()
+    tracks.iter().map(track).collect()
 }

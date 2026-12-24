@@ -222,12 +222,11 @@ impl Relay {
             self.route(RouteChange::Forget(voice_key(user)));
             self.closing.push(peer);
         }
-        // The `screen` session closes, the share and what they were watching
-        // stop on the screen side too.
+        // The `screen` session closes; what they were watching stops, and
+        // their share if they had one.
+        self.views.left(user);
         self.tell_screen(VoiceEvent::Left(user));
-        if let Some(share) = self.shares.left_voice(user) {
-            self.announce_stop(share.user_id, share.channel_id, ShareStopReason::LeftVoice);
-        }
+        self.stop_shares(&[user], ShareStopReason::LeftVoice);
         for member in self.presence.members(channel) {
             if let Some(peer) = self.peers.get_mut(&member) {
                 peer.tracks_mut().stop(user);

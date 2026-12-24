@@ -1,75 +1,62 @@
-//! Sharers to viewers (F120, F125): pure logic, without network.
-//! Who receives which frame of a share, when to request a key frame, and
-//! what the bitrate cap lets through.
+//! Senders to viewers (F120, F125, F461, F468): pure logic, without
+//! network. Which slot receives which frame, when to request a key frame,
+//! and what the bitrate caps let through. Everything is per stream, that is
+//! per version of a video.
 //!
-//! - A viewer receives nothing as long as their session is not ready
-//!   (connected, with its receiving track); they start with a key
-//!   frame, and the share's sound is relayed to them only afterwards.
-//! - A key frame is requested when a viewer becomes ready (session
-//!   established, reopened, or receiving track added by renegotiation),
-//!   on their PLI, and at each switch from one share to another. As long as a
-//!   ready viewer waits for it, each frame of the share requests it again, at the
-//!   pace of the limiter.
+//! - A slot receives nothing as long as its tracks are not ready
+//!   (session connected, line negotiated); it starts with a key
+//!   frame, and the share's sound is relayed to it only afterwards. The sound
+//!   goes with the view: neither a gap in the picture nor a change of version
+//!   cuts it.
+//! - A slot that changes version keeps receiving the previous one until the
+//!   key frame of the new one.
+//! - A key frame is requested when a slot starts waiting for one (view
+//!   added or resumed, version changed, track ready), and again at each
+//!   frame of the stream as long as one waits, at the pace of the limiter. A
+//!   picture lost on the way to a viewer (PLI) also asks for one, but not
+//!   more often than their own limit.
 //! - A gap in the flow (frame refused by the cap, or gap in what
-//!   the sharer sent) puts all the viewers of the share back to
+//!   the sender sent) puts all the slots served by the stream back to
 //!   waiting for a key frame, and requests it: none receives a frame
-//!   it could not decode. Likewise when the sharer's session
+//!   it could not decode. Likewise when the sender's session
 //!   is reopened.
 //! - The cap counts what is relayed: a frame that nobody can
 //!   receive does not wear it down, so that an awaited key frame finds room there.
 
+mod flows;
+mod frames;
+mod viewer;
+
 use std::collections::HashMap;
 use std::time::Instant;
 
-use disvoice_protocol::{ErrorCode, ShareAudio, UserId, VideoBitrate};
+use disvoice_protocol::{
+    ErrorCode, ShareAudio, TrackRole, UserId, VideoBitrate, VideoSlot, VideoVersion, VideoView,
+};
 
-use super::budget::ShareBudget;
-use super::keyframe::KeyframeLimiter;
+use super::stream::Stream;
+use crate::voice::views::VideoId;
+use flows::{Tracks, Video};
+pub(crate) use frames::FrameInfo;
+pub(crate) use viewer::Target;
+use viewer::Viewer;
 
-/// What the relay looks at in a frame received from the sharer.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct FrameInfo {
-    /// Size, in bytes.
-    pub(crate) bytes: usize,
-    /// Key frame.
-    pub(crate) keyframe: bool,
-    /// Nothing is missing since the previous frame of the sharer.
-    pub(crate) contiguous: bool,
-}
-
-/// A relayed share.
-#[derive(Debug)]
-struct Share {
-    /// Viewers, in the order of their arrival.
-    viewers: Vec<UserId>,
-    /// The share was announced with its sound (F122).
-    audio: ShareAudio,
-    keyframes: KeyframeLimiter,
-    budget: ShareBudget,
-}
-
-/// A viewer and the share they watch.
-#[derive(Debug, Clone, Copy)]
-struct Viewer {
-    sharer: UserId,
-    /// Has not received a key frame of this share yet.
-    needs_keyframe: bool,
-}
-
-/// Relayed shares and their viewers.
+/// Relayed videos and their viewers.
 #[derive(Debug)]
 pub(crate) struct Fanout {
-    shares: HashMap<UserId, Share>,
+    videos: HashMap<VideoId, Video>,
     viewers: HashMap<UserId, Viewer>,
+    tracks: Tracks,
     cap: VideoBitrate,
 }
 
 impl Fanout {
-    /// No share; bitrate cap `cap`.
+    /// No video; the full version of a share is capped at `cap`.
     pub(crate) fn new(cap: VideoBitrate) -> Self {
         Self {
-            shares: HashMap::new(),
+            videos: HashMap::new(),
             viewers: HashMap::new(),
+            tracks: Tracks::default(),
             cap,
         }
     }
@@ -77,231 +64,213 @@ impl Fanout {
     /// New cap, applied live to all shares.
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate, now: Instant) {
         self.cap = cap;
-        for share in self.shares.values_mut() {
-            share.budget = ShareBudget::new(cap, now);
+        for video in self.videos.values_mut() {
+            video.set_cap(cap, now);
         }
     }
 
     /// `sharer` starts sharing, with or without sound.
-    pub(crate) fn start(&mut self, sharer: UserId, audio: ShareAudio, now: Instant) {
-        let share = Share {
-            viewers: Vec::new(),
-            audio,
-            keyframes: KeyframeLimiter::default(),
-            budget: ShareBudget::new(self.cap, now),
-        };
-        self.shares.insert(sharer, share);
+    pub(crate) fn start_share(&mut self, sharer: UserId, audio: ShareAudio, now: Instant) {
+        let video = Video::share(audio, self.cap, now);
+        self.videos.insert(VideoId::share(sharer), video);
     }
 
-    /// The share of `sharer` stops: its viewers watch
-    /// nothing anymore.
-    pub(crate) fn stop(&mut self, sharer: UserId) {
-        if let Some(share) = self.shares.remove(&sharer) {
-            for viewer in share.viewers {
-                self.viewers.remove(&viewer);
+    /// The share of `sharer` now has this sound (F456); its picture goes on,
+    /// whatever its source.
+    pub(crate) fn update_share(&mut self, sharer: UserId, audio: ShareAudio) {
+        if let Some(video) = self.videos.get_mut(&VideoId::share(sharer)) {
+            video.audio = audio;
+        }
+    }
+
+    /// This video stops: nobody watches it any more.
+    pub(crate) fn stop(&mut self, id: VideoId) {
+        let Some(video) = self.videos.remove(&id) else {
+            return;
+        };
+        for user in video.viewers {
+            if let Some(viewer) = self.viewers.get_mut(&user) {
+                viewer.slots.retain(|slot| VideoId::of(&slot.view) != id);
             }
         }
     }
 
-    /// `viewer` watches the share of `sharer`, in place of the previous one;
-    /// `ready`: their session can already receive, and the key frame is requested.
-    pub(crate) fn watch(&mut self, viewer: UserId, sharer: UserId, ready: bool) {
-        self.unwatch(viewer);
-        let Some(share) = self.shares.get_mut(&sharer) else {
-            return;
-        };
-        share.viewers.push(viewer);
-        if ready {
-            share.keyframes.ask();
+    /// `user` watches this list, and nothing else. What did not change goes
+    /// on without a gap; the rest waits for its key frame, requested at once.
+    pub(crate) fn set_views(&mut self, user: UserId, views: &[VideoView]) {
+        let known: Vec<VideoView> = views
+            .iter()
+            .filter(|view| self.videos.contains_key(&VideoId::of(view)))
+            .copied()
+            .collect();
+        for (id, video) in &mut self.videos {
+            let watched = known.iter().any(|view| VideoId::of(view) == *id);
+            if !watched {
+                video.viewers.retain(|viewer| *viewer != user);
+            } else if !video.viewers.contains(&user) {
+                video.viewers.push(user);
+            }
         }
-        let watch = Viewer {
-            sharer,
-            needs_keyframe: true,
-        };
-        self.viewers.insert(viewer, watch);
-    }
-
-    /// `viewer` watches nothing anymore.
-    pub(crate) fn unwatch(&mut self, viewer: UserId) {
-        let Some(watch) = self.viewers.remove(&viewer) else {
-            return;
-        };
-        if let Some(share) = self.shares.get_mut(&watch.sharer) {
-            share.viewers.retain(|other| *other != viewer);
+        // Kept without views: the limit of their losses goes on.
+        self.viewers.entry(user).or_default().set_views(&known);
+        for view in &known {
+            self.ask_awaited(user, view.slot);
         }
     }
 
-    /// `user` leaves voice: their share stops, they no longer watch.
+    /// `user` leaves voice: their videos stop, they no longer watch and
+    /// their session closes.
     pub(crate) fn left(&mut self, user: UserId) {
-        self.stop(user);
-        self.unwatch(user);
+        self.stop(VideoId::share(user));
+        self.set_views(user, &[]);
+        self.viewers.remove(&user);
+        self.tracks.replace(user, Vec::new());
     }
 
-    /// Does `user` share or watch something?
+    /// Does `user` share or watch something, even paused?
     pub(crate) fn has_use(&self, user: UserId) -> bool {
-        self.shares.contains_key(&user) || self.viewers.contains_key(&user)
+        self.videos.contains_key(&VideoId::share(user))
+            || self
+                .viewers
+                .get(&user)
+                .is_some_and(|viewer| !viewer.slots.is_empty())
     }
 
-    /// The session of `viewer` just became ready to receive the frame
-    /// (established, reopened, or track added): they restart from a key frame,
-    /// requested from the watched share.
-    pub(crate) fn viewer_ready(&mut self, viewer: UserId) {
-        let Some(watch) = self.viewers.get_mut(&viewer) else {
-            return;
-        };
-        watch.needs_keyframe = true;
-        if let Some(share) = self.shares.get_mut(&watch.sharer) {
-            share.keyframes.ask();
-        }
-    }
-
-    /// The session of `sharer` was just established (or reopened after an
-    /// ICE loss): its flow restarts from zero, its viewers wait for
-    /// a key frame.
-    pub(crate) fn sharer_ready(&mut self, sharer: UserId) {
-        if let Some(share) = self.shares.get_mut(&sharer) {
-            lose_frame(share, &mut self.viewers);
-        }
-    }
-
-    /// `viewer` signals a lost frame (PLI or FIR): a key frame is
-    /// requested from the watched share.
-    pub(crate) fn viewer_wants_keyframe(&mut self, viewer: UserId) {
-        let Some(watch) = self.viewers.get(&viewer) else {
-            return;
-        };
-        if let Some(share) = self.shares.get_mut(&watch.sharer) {
-            share.keyframes.ask();
-        }
-    }
-
-    /// Viewers to whom to relay a frame of `sharer` received at `now`,
-    /// among those whose session is ready (`ready`). Those waiting for
-    /// a key frame receive only it; if some are still waiting for it,
-    /// it is requested again. A frame refused by the cap, or a gap
-    /// in the sharer's flow, puts the whole share back to waiting.
-    pub(crate) fn video_targets(
-        &mut self,
-        sharer: UserId,
-        frame: FrameInfo,
-        now: Instant,
-        ready: impl Fn(UserId) -> bool,
-        targets: &mut Vec<UserId>,
-    ) {
-        let Some(share) = self.shares.get_mut(&sharer) else {
-            return;
-        };
-        if !frame.contiguous && !frame.keyframe {
-            lose_frame(share, &mut self.viewers);
-            return;
-        }
-        let first = targets.len();
-        let mut still_waiting = false;
-        for viewer in &share.viewers {
-            let (Some(watch), true) = (self.viewers.get(viewer), ready(*viewer)) else {
-                continue;
-            };
-            if watch.needs_keyframe && !frame.keyframe {
-                still_waiting = true;
-            } else {
-                targets.push(*viewer);
+    /// The session of `user` can now carry these tracks, and no other: none
+    /// if it is closed. A track that opens starts from nothing: a slot waits
+    /// for a key frame, a stream makes all those it served wait for one.
+    pub(crate) fn set_tracks(&mut self, user: UserId, roles: Vec<TrackRole>) {
+        let before = self.tracks.replace(user, roles.clone());
+        for role in &before {
+            if let (TrackRole::View { slot }, false) = (role, roles.contains(role)) {
+                self.restart(user, *slot);
             }
         }
-        if targets.len() > first && !share.budget.admit(frame.bytes, now) {
-            targets.truncate(first);
-            lose_frame(share, &mut self.viewers);
-            return;
-        }
-        for viewer in &targets[first..] {
-            if let Some(watch) = self.viewers.get_mut(viewer) {
-                watch.needs_keyframe = false;
+        for role in roles.into_iter().filter(|role| !before.contains(role)) {
+            if let TrackRole::View { slot } = role {
+                self.restart(user, slot);
+                self.ask_awaited(user, slot);
             }
         }
-        if still_waiting {
-            share.keyframes.ask();
-        } else if frame.keyframe {
-            share.keyframes.keyframe_arrived();
+        let opened = |role| !before.contains(&role) && self.tracks.has(user, role);
+        let streams: Vec<Stream> = self
+            .streams_of(user)
+            .filter(|stream| opened(stream.role()))
+            .collect();
+        for stream in streams {
+            self.interrupt(stream);
         }
     }
 
-    /// Viewers to whom to relay a sound frame of `sharer`, of `bytes`
-    /// bytes received at `now`: only if the share was announced with
-    /// its sound (F122), to ready viewers (`ready`) who already received
-    /// a key frame. The relayed sound counts in the cap without ever being
-    /// refused: it is bounded separately (size and pace).
-    pub(crate) fn audio_targets(
-        &mut self,
-        sharer: UserId,
-        bytes: usize,
-        now: Instant,
-        ready: impl Fn(UserId) -> bool,
-        targets: &mut Vec<UserId>,
-    ) {
-        let Some(share) = self.shares.get_mut(&sharer) else {
+    /// Streams of the videos of `user`.
+    fn streams_of(&self, user: UserId) -> impl Iterator<Item = Stream> + '_ {
+        self.videos
+            .iter()
+            .filter(move |(video, _)| video.user == user)
+            .flat_map(|(video, state)| {
+                state.flows().map(|(version, _)| Stream {
+                    video: *video,
+                    version,
+                })
+            })
+    }
+
+    fn restart(&mut self, user: UserId, slot: VideoSlot) {
+        if let Some(slot) = self
+            .viewers
+            .get_mut(&user)
+            .and_then(|viewer| viewer.at_mut(slot))
+        {
+            slot.restart();
+        }
+    }
+
+    /// Requests the key frame that this slot waits for, if its track can
+    /// receive it.
+    fn ask_awaited(&mut self, user: UserId, slot: VideoSlot) {
+        if !self.tracks.has(user, TrackRole::View { slot }) {
             return;
-        };
-        if share.audio != ShareAudio::WithAudio {
-            return;
         }
-        let first = targets.len();
-        let viewers = &self.viewers;
-        targets.extend(share.viewers.iter().copied().filter(|viewer| {
-            ready(*viewer)
-                && viewers
-                    .get(viewer)
-                    .is_some_and(|watch| !watch.needs_keyframe)
-        }));
-        if targets.len() > first {
-            share.budget.charge(bytes, now);
+        let awaited = self
+            .viewers
+            .get_mut(&user)
+            .and_then(|viewer| viewer.at_mut(slot))
+            .and_then(|slot| Some((VideoId::of(&slot.view), slot.awaited()?)));
+        if let Some((video, version)) = awaited {
+            self.ask(video, version);
         }
     }
 
-    /// Sharers to whom to send a key frame request at `now`.
-    pub(crate) fn due_keyframe_requests(&self, now: Instant, due: &mut Vec<UserId>) {
-        due.extend(
-            self.shares
-                .iter()
-                .filter(|(_, share)| share.keyframes.is_due(now))
-                .map(|(sharer, _)| *sharer),
-        );
-    }
-
-    /// The key frame request of `sharer` went out at `now`.
-    pub(crate) fn keyframe_requested(&mut self, sharer: UserId, now: Instant) {
-        if let Some(share) = self.shares.get_mut(&sharer) {
-            share.keyframes.sent(now);
+    fn ask(&mut self, video: VideoId, version: VideoVersion) {
+        if let Some(video) = self.videos.get_mut(&video) {
+            video.flow_mut(version).keyframes.ask();
         }
     }
 
-    /// The session of `sharer` cannot receive the request (absent,
-    /// closed or not established): it is abandoned. Its viewers
-    /// still wait; its next non-key frame will redo it.
-    pub(crate) fn keyframe_undeliverable(&mut self, sharer: UserId) {
-        if let Some(share) = self.shares.get_mut(&sharer) {
-            share.keyframes.cancel();
+    /// `user` signals a picture lost on this slot (PLI or FIR). Theirs is
+    /// the loss: its key frame waits for their own limit.
+    pub(crate) fn picture_lost(&mut self, user: UserId, slot: VideoSlot) {
+        let awaited = self
+            .viewers
+            .get_mut(&user)
+            .and_then(|viewer| viewer.picture_lost(slot));
+        if let Some((video, version)) = awaited {
+            self.ask(video, version);
         }
     }
 
-    /// Next key frame request waiting for the end of its
-    /// interval, after `now`.
+    /// Streams to whose sender to request a key frame at `now`: the requests
+    /// count as gone. One that the session of the sender cannot receive is
+    /// abandoned; the next picture of the stream will redo it.
+    pub(crate) fn take_keyframe_requests(&mut self, now: Instant, due: &mut Vec<Stream>) {
+        due.clear();
+        self.grant_losses(now);
+        for (id, video) in &mut self.videos {
+            for version in [VideoVersion::Full, VideoVersion::Light] {
+                let keyframes = &mut video.flow_mut(version).keyframes;
+                if !keyframes.is_due(now) {
+                    continue;
+                }
+                let stream = Stream {
+                    video: *id,
+                    version,
+                };
+                if self.tracks.has(id.user, stream.role()) {
+                    keyframes.sent(now);
+                    due.push(stream);
+                } else {
+                    keyframes.cancel();
+                }
+            }
+        }
+    }
+
+    /// Turns the losses of the viewers into requests, within the limit of
+    /// each.
+    fn grant_losses(&mut self, now: Instant) {
+        for viewer in self.viewers.values_mut() {
+            for (id, version) in viewer.granted_losses(now) {
+                if let Some(video) = self.videos.get_mut(&id) {
+                    video.flow_mut(version).keyframes.ask();
+                }
+            }
+        }
+    }
+
+    /// Next key frame request waiting for the end of an interval, after
+    /// `now`.
     pub(crate) fn next_deadline(&self, now: Instant) -> Option<Instant> {
-        self.shares
+        let requests = self
+            .videos
             .values()
-            .filter_map(|share| share.keyframes.deadline(now))
-            .min()
-    }
-}
-
-/// Gap in the flow of `share`: all its viewers wait for a key
-/// frame, requested from the sharer if they have one.
-fn lose_frame(share: &mut Share, viewers: &mut HashMap<UserId, Viewer>) {
-    for viewer in &share.viewers {
-        if let Some(watch) = viewers.get_mut(viewer) {
-            watch.needs_keyframe = true;
-        }
-    }
-    if !share.viewers.is_empty() {
-        share.keyframes.ask();
+            .flat_map(Video::flows)
+            .filter_map(|(_, flow)| flow.keyframes.deadline(now));
+        let losses = self
+            .viewers
+            .values()
+            .filter(|viewer| viewer.has_lost())
+            .filter_map(|viewer| viewer.losses.deadline(now));
+        requests.chain(losses).min()
     }
 }
 

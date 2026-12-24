@@ -19,17 +19,19 @@ use disvoice_protocol::{
 };
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
-use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
 
 use super::demux::{Datagram, RouteChange, RouteKey};
 use super::link::Endpoint;
 use super::mutes::Mutes;
+use super::outbox::Outbox;
 use super::peer::Peer;
 use super::presence::{Participant, Presence};
 use super::priority::PrioritySpeakers;
 use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
+use super::versions::ToldVersions;
+use super::views::Views;
 
 /// Signaling message to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,8 +66,12 @@ pub(crate) struct Relay {
     presence: Presence,
     /// Users whose mic is muted by an admin (F108).
     mutes: Mutes,
-    /// Announced shares and viewers (F118, F120).
+    /// Announced shares (F118).
     shares: Shares,
+    /// Videos watched by each viewer (F461).
+    views: Views,
+    /// Versions the senders were told to send (F468).
+    told: ToldVersions,
     /// Ongoing priority speakers (F441).
     priority: PrioritySpeakers,
     peers: HashMap<UserId, Peer>,
@@ -98,6 +104,8 @@ impl Relay {
             presence: Presence::default(),
             mutes: Mutes::new(muted),
             shares: Shares::default(),
+            views: Views::default(),
+            told: ToldVersions::default(),
             priority: PrioritySpeakers::default(),
             peers: HashMap::new(),
             routes,
@@ -254,7 +262,7 @@ impl Relay {
     /// Datagram routed to the voice session of a user: handed to
     /// their session, then the frames it releases are relayed to the other
     /// members of the channel.
-    pub(crate) fn receive(&mut self, socket: &UdpSocket, datagram: Datagram) {
+    pub(crate) fn receive(&mut self, outbox: &mut Outbox, datagram: Datagram) {
         let user = datagram.user;
         let Some(peer) = self.peers.get_mut(&user) else {
             return;
@@ -266,12 +274,12 @@ impl Relay {
             // STUN integrity verified: the address is routed to the session.
             self.route(RouteChange::Learn(datagram.source, voice_key(user)));
         }
-        self.poll(socket, user);
-        self.relay_queued(socket);
+        self.poll(outbox, user);
+        self.relay_queued(outbox);
     }
 
     /// Advances the time of the sessions whose deadline has arrived.
-    pub(crate) fn tick(&mut self, socket: &UdpSocket, now: Instant) {
+    pub(crate) fn tick(&mut self, outbox: &mut Outbox, now: Instant) {
         let due: Vec<UserId> = self
             .peers
             .iter()
@@ -282,45 +290,46 @@ impl Relay {
             if let Some(peer) = self.peers.get_mut(&user) {
                 peer.link().timeout(now);
             }
-            self.poll(socket, user);
+            self.poll(outbox, user);
         }
-        self.relay_queued(socket);
+        self.relay_queued(outbox);
         self.drop_dead_sessions();
     }
 
     /// Sends what the sessions modified by the signaling have to
     /// send, and recomputes their deadlines.
-    pub(crate) fn flush(&mut self, socket: &UdpSocket) {
+    pub(crate) fn flush(&mut self, outbox: &mut Outbox) {
         // A closed session sends its end once, at best, then
         // disappears; its last frames are not relayed.
         for mut peer in self.closing.drain(..) {
-            peer.poll(socket, &mut self.scratch);
+            peer.poll(outbox, &mut self.scratch);
             self.scratch.clear();
         }
         let users: Vec<UserId> = self.peers.keys().copied().collect();
         for user in users {
-            self.poll(socket, user);
+            self.poll(outbox, user);
         }
-        self.relay_queued(socket);
+        self.relay_queued(outbox);
     }
 
-    /// Next deadline among the sessions.
+    /// Next deadline: sessions, and versions to withdraw.
     pub(crate) fn next_deadline(&self) -> Option<Instant> {
-        self.peers.values().map(Peer::deadline).min()
+        let sessions = self.peers.values().map(Peer::deadline);
+        sessions.chain(self.told.next_deadline()).min()
     }
 
-    fn poll(&mut self, socket: &UdpSocket, user: UserId) {
+    fn poll(&mut self, outbox: &mut Outbox, user: UserId) {
         let Some(peer) = self.peers.get_mut(&user) else {
             return;
         };
-        peer.poll(socket, &mut self.scratch);
+        peer.poll(outbox, &mut self.scratch);
         self.queue
             .extend(self.scratch.drain(..).map(|frame| (user, frame)));
     }
 
     /// Relays each received frame to the other members of the channel of its
     /// speaker, and only to them.
-    fn relay_queued(&mut self, socket: &UdpSocket) {
+    fn relay_queued(&mut self, outbox: &mut Outbox) {
         let Self {
             presence,
             peers,
@@ -332,7 +341,7 @@ impl Relay {
             for listener in presence.listeners_of(source) {
                 if let Some(peer) = peers.get_mut(&listener) {
                     peer.relay(source, &frame);
-                    peer.poll(socket, scratch);
+                    peer.poll(outbox, scratch);
                     queue.extend(scratch.drain(..).map(|frame| (listener, frame)));
                 }
             }

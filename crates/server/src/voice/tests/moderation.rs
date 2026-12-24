@@ -1,7 +1,7 @@
 //! Voice moderation and announced shares, through the messages of the
 //! voice task, without WebRTC client (F108, F110, F111, F118, F120, F124).
 
-use disvoice_protocol::{ShareAudio, ShareInfo, ShareSource, ShareStopReason};
+use disvoice_protocol::{ShareAudio, ShareInfo, ShareSource, ShareStopReason, VideoViews};
 
 use super::*;
 use crate::voice::MuteRevisions;
@@ -169,7 +169,7 @@ async fn moved_and_removed_users_leave_with_their_share() {
 }
 
 /// F118: at most 3 shares per channel, one per user, outside voice
-/// refused; F120: one watches only one share of their channel.
+/// refused; F120: one watches the shares of their channel only.
 #[tokio::test]
 async fn shares_follow_their_limits() {
     let (voice, _task, _inboxes) = setup(&[1, 2, 3, 4, 5]).await;
@@ -199,7 +199,10 @@ async fn shares_follow_their_limits() {
         Err(ErrorCode::InvalidState),
         "not in this channel"
     );
-    let watch = |spectator, sharer| ShareOrder::Watch(who(spectator), user(sharer));
+    let watch = |spectator, sharer| {
+        let views = VideoViews::new(vec![super::versions::full_view(sharer)]).unwrap();
+        ShareOrder::SetViews(who(spectator), views)
+    };
     assert_eq!(voice.share(watch(4, 1)).await, Ok(()));
     assert_eq!(voice.share(watch(5, 1)).await, Ok(()), "ignored");
     assert_eq!(voice.share(watch(9, 1)).await, Err(ErrorCode::InvalidState));

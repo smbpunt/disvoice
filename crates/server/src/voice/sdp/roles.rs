@@ -1,7 +1,7 @@
 //! Agreement between the lines of a `screen` offer and the roles its
 //! client gives them: pure logic, on the read sections.
 
-use disvoice_protocol::{OfferedTrack, TrackRole, VideoSlot};
+use disvoice_protocol::{OfferedTrack, TrackRole, VideoKind};
 
 use super::Section;
 
@@ -30,23 +30,25 @@ pub(super) fn roles_allowed(sections: &[Section<'_>], tracks: &[OfferedTrack]) -
 }
 
 /// Kind and direction, seen from the client, of the line that carries this
-/// role; `None` for a role not served yet: only the full version of a share
-/// and the first reception slot are.
+/// role; `None` for the sound of a webcam, which has none.
 fn shape(role: TrackRole) -> Option<(&'static str, &'static str)> {
     match role {
-        TrackRole::ShareFull => Some(("video", "sendonly")),
+        TrackRole::ShareFull
+        | TrackRole::ShareLight
+        | TrackRole::WebcamFull
+        | TrackRole::WebcamLight => Some(("video", "sendonly")),
         TrackRole::ShareAudio => Some(("audio", "sendonly")),
-        TrackRole::View { slot } => (slot == VideoSlot::FIRST).then_some(("video", "recvonly")),
-        TrackRole::ViewAudio { slot } => {
-            (slot == VideoSlot::FIRST).then_some(("audio", "recvonly"))
-        }
-        TrackRole::ShareLight | TrackRole::WebcamFull | TrackRole::WebcamLight => None,
+        TrackRole::View { .. } => Some(("video", "recvonly")),
+        TrackRole::ViewAudio { slot } => match slot.kind() {
+            VideoKind::Share => Some(("audio", "recvonly")),
+            VideoKind::Webcam => None,
+        },
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::MediaId;
+    use disvoice_protocol::{MediaId, VideoSlot};
 
     use super::super::sections;
     use super::*;
@@ -132,19 +134,30 @@ mod tests {
         assert!(allowed(&lines[..1], &[]));
     }
 
-    /// F468 and F461 come with the tasks that relay them.
+    /// F461, F468: every version and every slot has its line; only the slots
+    /// of the shares have a sound.
     #[test]
-    fn roles_not_served_yet_are_refused() {
-        for role in [
+    fn every_version_and_every_slot_has_its_line() {
+        let sent = [
+            TrackRole::ShareFull,
             TrackRole::ShareLight,
             TrackRole::WebcamFull,
             TrackRole::WebcamLight,
-        ] {
-            assert!(!allowed(&["video sendonly 0"], &[("0", role)]), "{role:?}");
+        ];
+        for role in sent {
+            assert!(allowed(&["video sendonly 0"], &[("0", role)]), "{role:?}");
+            assert!(!allowed(&["video recvonly 0"], &[("0", role)]), "{role:?}");
         }
-        let view = TrackRole::View { slot: slot(1) };
-        assert!(!allowed(&["video recvonly 0"], &[("0", view)]));
-        let audio = TrackRole::ViewAudio { slot: slot(1) };
-        assert!(!allowed(&["audio recvonly 0"], &[("0", audio)]));
+        for index in 0..19 {
+            let view = TrackRole::View { slot: slot(index) };
+            assert!(allowed(&["video recvonly 0"], &[("0", view)]), "{index}");
+            let audio = TrackRole::ViewAudio { slot: slot(index) };
+            let accepted = allowed(&["audio recvonly 0"], &[("0", audio)]);
+            assert_eq!(accepted, index < 3, "sound of slot {index}");
+        }
+        let videos = ["video recvonly 0", "video recvonly 1"];
+        let view = |index| TrackRole::View { slot: slot(index) };
+        assert!(allowed(&videos, &[("0", view(0)), ("1", view(1))]));
+        assert!(!allowed(&videos, &[("0", view(1)), ("1", view(1))]));
     }
 }

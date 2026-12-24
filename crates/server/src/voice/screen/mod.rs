@@ -1,47 +1,62 @@
-//! Screen share relay (F117, F120, F124, F125), in its own
-//! Tokio task: video never goes through the voice task and thus does not
-//! delay voice.
+//! Screen share relay (F117, F120, F124, F125, F461, F468), in its own Tokio
+//! runtime: video never goes through the voice task nor holds a thread that
+//! the voice waits for.
 //!
-//! The task owns the `screen` sessions and receives their datagrams from
-//! the receive loop. The voice task, which holds the seats and the
-//! announced shares, signals each change to it (`VoiceEvent`);
-//! the WebSocket sessions pass it the SDP offer and the candidates of their
-//! `screen` session. Both arrive in the same queue, in order:
-//! an accepted `set_video_views` always precedes the offer that follows it.
+//! - The router (`router`) owns the rules (`relay`): who receives which
+//!   frame, when a key frame is requested, what the caps let through.
+//! - The shards (`shard`) own the `screen` sessions, each those of part of
+//!   the users, and receive their datagrams from the receive loop: they
+//!   carry the cost of the encryption, which grows with the viewers.
+//!
+//! The voice task, which holds the seats, the announced shares and the
+//! views, signals each change (`VoiceEvent`); the WebSocket sessions pass the
+//! SDP offer and the candidates of their `screen` session. Both arrive at the
+//! router in the same queue, in order: an accepted `set_video_views` always
+//! precedes the offer that follows it.
 
 mod budget;
 mod keyframe;
+mod mark;
 mod peer;
 mod relay;
-mod sessions;
+mod router;
+mod shard;
+mod stream;
 
 use std::net::IpAddr;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use disvoice_protocol::{
     ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, ShareAudio, UserId,
-    VideoBitrate,
+    VideoBitrate, VideoView,
 };
 use str0m::config::CryptoProvider;
 use tokio::net::UdpSocket;
-use tokio::sync::{mpsc, oneshot};
+use tokio::runtime::{Builder, Runtime};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
+use super::DATAGRAM_QUEUE;
 use super::demux::{Datagram, RouteChange};
 use super::link::Endpoint;
 use super::presence::Participant;
-use sessions::Sessions;
+use router::{Router, ShardLink};
+use shard::{Inboxes, RouterLink, Shard};
 
 /// Maximum wait without a deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
 
-/// Already arrived datagrams handled in a row before yielding to the
-/// commands and deadlines.
-const DATAGRAM_BATCH: usize = 64;
+/// Frames waiting for a shard: about half a second of all the videos of a
+/// full channel.
+const DELIVERY_QUEUE: usize = 512;
+
+/// Frames waiting for the router, all shards together: beyond, they are
+/// dropped, the server does not fill its memory with late pictures.
+const ROUTER_FRAMES: usize = 512;
 
 /// Change signaled by the voice task, which decides it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VoiceEvent {
     /// This WebSocket session occupies a seat in voice.
     Seated(Participant),
@@ -52,15 +67,11 @@ pub(crate) enum VoiceEvent {
     ShareStarted(UserId, ShareAudio),
     /// Their share stopped.
     ShareStopped(UserId),
-    /// This viewer watches this share, in place of the previous one.
-    Watch {
-        /// Viewer.
-        viewer: UserId,
-        /// Sharer watched.
-        sharer: UserId,
-    },
-    /// This viewer watches nothing anymore.
-    Unwatch(UserId),
+    /// Their share now has this sound (F456).
+    ShareUpdated(UserId, ShareAudio),
+    /// This viewer watches these videos, all on in their channel, and
+    /// nothing else.
+    Views(UserId, Vec<VideoView>),
 }
 
 /// Response to an offer: the SDP answer.
@@ -83,7 +94,7 @@ enum Command {
     Bitrate(VideoBitrate),
 }
 
-/// Access to the screen task.
+/// Access to the screen tasks.
 ///
 /// Unbounded queue: the voice task must never wait for the screen, and
 /// each WebSocket session has only one request in progress at a time (bounded
@@ -142,16 +153,17 @@ impl ScreenHandle {
     }
 }
 
-/// The screen task stopped.
+/// The screen tasks stopped.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
-#[error("screen task stopped")]
+#[error("screen tasks stopped")]
 struct ScreenClosed;
 
 fn closed<E>(_: E) -> ErrorCode {
     crate::net::internal(ScreenClosed)
 }
 
-/// What the task shares with the rest of voice.
+/// What the tasks share with the rest of voice.
+#[derive(Clone)]
 pub(crate) struct Setup {
     /// UDP port, for sending.
     pub(crate) socket: Arc<UdpSocket>,
@@ -165,70 +177,92 @@ pub(crate) struct Setup {
     pub(crate) routes: mpsc::UnboundedSender<RouteChange>,
 }
 
-/// Starts the task; it stops with the receive loop (end of
-/// `datagrams`).
-pub(crate) fn spawn(
-    setup: Setup,
-    datagrams: mpsc::Receiver<Datagram>,
-) -> (ScreenHandle, JoinHandle<()>) {
-    let (commands, receiver) = mpsc::unbounded_channel();
-    let socket = Arc::clone(&setup.socket);
-    let sessions = Sessions::new(setup);
-    let task = tokio::spawn(run(socket, datagrams, receiver, sessions));
-    (ScreenHandle { commands }, task)
-}
+/// Datagram queues of the shards.
+pub(crate) struct ScreenInboxes(Vec<mpsc::Sender<Datagram>>);
 
-async fn run(
-    socket: Arc<UdpSocket>,
-    mut datagrams: mpsc::Receiver<Datagram>,
-    mut commands: mpsc::UnboundedReceiver<Command>,
-    mut sessions: Sessions,
-) {
-    loop {
-        let now = Instant::now();
-        let deadline = sessions.next_deadline(now).unwrap_or(now + IDLE_WAKEUP);
-        tokio::select! {
-            datagram = datagrams.recv() => {
-                let Some(datagram) = datagram else { break };
-                sessions.receive(&socket, &datagram);
-                for _ in 0..DATAGRAM_BATCH {
-                    let Ok(datagram) = datagrams.try_recv() else { break };
-                    sessions.receive(&socket, &datagram);
-                }
-            }
-            command = commands.recv() => {
-                let Some(command) = command else { break };
-                execute(&mut sessions, &socket, command);
-                sessions.flush(&socket);
-            }
-            () = tokio::time::sleep_until(deadline.into()) => {
-                sessions.tick(&socket, Instant::now());
-            }
-        }
-        sessions.request_keyframes(&socket, Instant::now());
+impl ScreenInboxes {
+    /// Queue of the shard that owns the session of `user`.
+    pub(crate) fn of(&self, user: UserId) -> &mpsc::Sender<Datagram> {
+        &self.0[shard_of(user, self.0.len())]
     }
 }
 
-fn execute(sessions: &mut Sessions, socket: &UdpSocket, command: Command) {
-    let now = Instant::now();
-    match command {
-        Command::Voice(event) => sessions.on_voice(socket, event, now),
-        Command::Offer {
-            who,
-            local_ip,
-            sdp,
-            tracks,
-            reply,
-        } => {
-            let _ = reply.send(sessions.offer(who, local_ip, (&sdp, &tracks), now));
+/// Shard of `user` among `count`.
+fn shard_of(user: UserId, count: usize) -> usize {
+    // Less than `count`: fits in a `usize`.
+    (user.get() % count as u64) as usize
+}
+
+/// Shards of the server: one core each, without taking them all.
+fn shard_count() -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    cores.clamp(2, 4)
+}
+
+/// Screen tasks started, and their runtime.
+pub(crate) struct ScreenTasks {
+    tasks: Vec<JoinHandle<()>>,
+    runtime: Option<Runtime>,
+}
+
+impl ScreenTasks {
+    /// Waits for the end of the tasks, which follows that of the receive
+    /// loop.
+    pub(crate) async fn stopped(mut self) {
+        for task in std::mem::take(&mut self.tasks) {
+            if let Err(error) = task.await {
+                tracing::warn!("screen task stopped: {error}");
+            }
         }
-        Command::Candidate {
-            who,
-            candidate,
-            reply,
-        } => {
-            let _ = reply.send(sessions.candidate(who, &candidate));
-        }
-        Command::Bitrate(cap) => sessions.set_cap(cap, now),
     }
+}
+
+/// A runtime cannot be dropped as is from a task: it would wait for its
+/// threads.
+impl Drop for ScreenTasks {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+/// Starts the tasks; they stop with the receive loop (end of the datagram
+/// queues).
+pub(crate) fn spawn(setup: Setup) -> std::io::Result<(ScreenHandle, ScreenInboxes, ScreenTasks)> {
+    let count = shard_count();
+    // One thread more for the router, which the shards never delay.
+    let runtime = Builder::new_multi_thread()
+        .worker_threads(count + 1)
+        .thread_name("screen")
+        .enable_time()
+        .build()?;
+    let (events, event_inbox) = mpsc::unbounded_channel();
+    let events = RouterLink {
+        events,
+        places: Arc::new(Semaphore::new(ROUTER_FRAMES)),
+    };
+    let (mut links, mut inboxes, mut tasks) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..count {
+        let (datagrams, datagram_inbox) = mpsc::channel(DATAGRAM_QUEUE);
+        let (orders, order_inbox) = mpsc::unbounded_channel();
+        let (deliveries, delivery_inbox) = mpsc::channel(DELIVERY_QUEUE);
+        links.push(ShardLink { orders, deliveries });
+        inboxes.push(datagrams);
+        let shard = Shard::new(setup.clone(), events.clone());
+        let inbox = Inboxes {
+            datagrams: datagram_inbox,
+            orders: order_inbox,
+            deliveries: delivery_inbox,
+        };
+        tasks.push(runtime.spawn(shard::run(shard, inbox)));
+    }
+    let (commands, command_inbox) = mpsc::unbounded_channel();
+    let router = Router::new(setup.cap, links);
+    tasks.push(runtime.spawn(router::run(router, command_inbox, event_inbox)));
+    let tasks = ScreenTasks {
+        tasks,
+        runtime: Some(runtime),
+    };
+    Ok((ScreenHandle { commands }, ScreenInboxes(inboxes), tasks))
 }
