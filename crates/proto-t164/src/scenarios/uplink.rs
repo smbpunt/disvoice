@@ -30,12 +30,15 @@ pub struct Args {
     /// Minimum (padding) once the full version is wanted.
     #[arg(long, default_value_t = 0)]
     pub minimum_full: u32,
+    /// The full version starts at this bitrate and climbs by steps.
+    #[arg(long)]
+    pub ramp_from: Option<u32>,
     /// Queue of the bottleneck.
     #[arg(long, default_value_t = 200)]
     pub queue_ms: u32,
 }
 
-fn adaptive(role: Role) -> Media {
+fn adaptive(role: Role, ramp_from: Option<u32>) -> Media {
     let (size, fps, kbps) = if role == Role::ShareFull {
         ((1920, 1080), 30, 6000)
     } else {
@@ -47,6 +50,7 @@ fn adaptive(role: Role) -> Media {
         kbps,
         keyframe_weight: 8,
         adaptive: true,
+        ramp_from,
     })
 }
 
@@ -73,7 +77,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     }
     sender
         .client
-        .publish(Role::ShareLight, Some(adaptive(Role::ShareLight)));
+        .publish(Role::ShareLight, Some(adaptive(Role::ShareLight, None)));
     sender.client.publish(Role::ShareAudio, Some(SHARE_SOUND));
     let view = |light: bool| ViewRequest {
         slot: 0,
@@ -89,9 +93,10 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
             .client
             .set_bitrate(args.minimum_full, args.desired_full);
     }
-    sender
-        .client
-        .publish(Role::ShareFull, Some(adaptive(Role::ShareFull)));
+    sender.client.publish(
+        Role::ShareFull,
+        Some(adaptive(Role::ShareFull, args.ramp_from)),
+    );
     viewer.watch(vec![view(false)]).await?;
     tokio::time::sleep(Duration::from_secs(2)).await;
     sender.client.publish(Role::ShareLight, None);

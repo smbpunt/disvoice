@@ -32,6 +32,7 @@ use crate::shaper::{LinkProfile, Shaper};
 const DATAGRAM_BUFFER: usize = 2048;
 /// Datagrams read in a row before looking at the rest.
 const RECEIVE_BATCH: usize = 256;
+const RAMP_STEP: Duration = Duration::from_millis(400);
 const SOUND_INTERVAL: Duration = Duration::from_millis(20);
 /// Same limit as the real client (`WatchGate`).
 const REQUEST_INTERVAL: Duration = Duration::from_millis(500);
@@ -97,6 +98,9 @@ pub struct VideoSpec {
     /// Does the bitrate follow the bandwidth estimate, like the real
     /// encoder (`Pacing`: 85 % of it)?
     pub adaptive: bool,
+    /// Climb by steps: first bitrate in kbit/s, multiplied by 1.5 every
+    /// `RAMP_STEP`.
+    pub ramp_from: Option<u32>,
 }
 
 /// What a track publishes.
@@ -116,6 +120,9 @@ pub struct Settings {
     pub first_estimate_kbps: Option<u32>,
     /// Receive buffer of the socket; `None`: the one of the system.
     pub receive_buffer: Option<usize>,
+    /// `set_reordering_size_video`: at least the packets of the largest key
+    /// frame, or a shuffled one is lost.
+    pub reordering_packets: usize,
 }
 
 /// Picture or sound received.
@@ -267,6 +274,8 @@ struct Track {
     mid: Mid,
     media: Option<Media>,
     next: Instant,
+    /// Start of the current publication.
+    started: Instant,
     /// First instant of the RTP clock of the track.
     origin: Instant,
     sequence: u64,
@@ -306,6 +315,7 @@ impl Task {
         let mut config = Rtc::builder()
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .set_extension(MARK_ID, mark_extension())
+            .set_reordering_size_video(settings.reordering_packets)
             .clear_codecs()
             .enable_opus(true, false);
         if let Some(kbps) = settings.first_estimate_kbps {
@@ -387,6 +397,7 @@ impl Task {
                 if let Some(track) = self.tracks.get_mut(&role) {
                     track.media = media;
                     track.next = now;
+                    track.started = now;
                     track.keyframe_due = true;
                 }
             }
@@ -463,6 +474,7 @@ impl Task {
                         mid,
                         media: None,
                         next: now,
+                        started: now,
                         origin: now,
                         sequence: 0,
                         source: 1,
@@ -674,7 +686,24 @@ impl Task {
         }
     }
 
+    /// Bitrate of what goes before the full versions: sounds and light
+    /// versions, in kbit/s.
+    fn reserved_kbps(&self) -> u32 {
+        self.tracks
+            .iter()
+            .map(|(role, track)| match (role, track.media) {
+                (_, Some(Media::Sound(bytes))) => bytes as u32 * 8 / 20,
+                (Role::ShareLight | Role::WebcamLight, Some(Media::Video(spec))) => spec.kbps,
+                _ => 0,
+            })
+            .sum()
+    }
+
     fn publish(&mut self, role: Role, now: Instant) {
+        let reserved = match role {
+            Role::ShareFull | Role::WebcamFull => self.reserved_kbps(),
+            _ => 0,
+        };
         let Some(track) = self.tracks.get_mut(&role) else {
             return;
         };
@@ -694,8 +723,19 @@ impl Task {
             }
             Media::Video(spec) => {
                 let allowed = match self.estimate_kbps {
-                    Some(estimate) if spec.adaptive => spec.kbps.min(estimate * 85 / 100).max(250),
+                    Some(estimate) if spec.adaptive => {
+                        let left = (estimate * 85 / 100).saturating_sub(reserved);
+                        spec.kbps.min(left).max(250)
+                    }
                     _ => spec.kbps,
+                };
+                let steps = now.saturating_duration_since(track.started).as_millis()
+                    / RAMP_STEP.as_millis();
+                let allowed = match spec.ramp_from {
+                    Some(from) => {
+                        allowed.min((f64::from(from) * 1.5f64.powi(steps.min(20) as i32)) as u32)
+                    }
+                    None => allowed,
                 };
                 let average = allowed as usize * 125 / spec.fps as usize;
                 let size = track.keyframe_due.then_some(spec.size);

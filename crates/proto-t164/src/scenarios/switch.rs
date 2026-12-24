@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::{Person, SHARE_SOUND, Target, spread, stream, video};
-use crate::generator::{Arrival, Role};
+use crate::generator::{Arrival, Media, Role};
 use crate::picture::now_us;
 use crate::shaper::LinkProfile;
 use crate::signal::{Plane, Stream, ViewRequest};
@@ -27,6 +27,9 @@ pub struct Args {
     pub reorder: bool,
     #[arg(long, default_value_t = 0)]
     pub loss_permille: u32,
+    /// Size of a key frame, in average pictures.
+    #[arg(long, default_value_t = 8)]
+    pub keyframe_weight: u32,
     /// Other viewers of the same streams, who change nothing.
     #[arg(long, default_value_t = 3)]
     pub others: u32,
@@ -43,7 +46,11 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
             .await?;
         person.client.connected().await?;
         for role in [Role::ShareFull, Role::ShareLight] {
-            person.client.publish(role, Some(video(role)));
+            let mut media = video(role);
+            if let Media::Video(spec) = &mut media {
+                spec.keyframe_weight = args.keyframe_weight;
+            }
+            person.client.publish(role, Some(media));
         }
         person.client.publish(Role::ShareAudio, Some(SHARE_SOUND));
         people.push(person);
@@ -155,11 +162,13 @@ async fn versions(viewer: &mut Person, changes: u32) -> anyhow::Result<()> {
     tokio::time::sleep(Duration::from_secs(1)).await;
     let from = viewer.client.log().arrivals.len();
     let (mut delays, mut failed) = (Vec::new(), 0);
+    let mut order = Vec::new();
     for index in 0..changes {
         match change(viewer, 1, stream(1, false, index % 2 == 0)).await? {
             Some([asked, _, shown]) => delays.push((shown - asked) as f64 / 1000.0),
             None => failed += 1,
         }
+        order.push(*delays.last().unwrap_or(&5000.0));
         pause(index).await;
     }
     let log = viewer.client.log();
@@ -170,11 +179,22 @@ async fn versions(viewer: &mut Person, changes: u32) -> anyhow::Result<()> {
         "VERSIONS {changes} changes, {failed} failed | first picture ms: {}",
         spread(&mut delays)
     );
+    let halves = |odd: usize| -> Vec<f64> { delays_by_order(&order, odd) };
+    println!(
+        "  to light: {} | to full: {}",
+        spread(&mut halves(0)),
+        spread(&mut halves(1))
+    );
     println!(
         "  between two shown pictures ms: {} | sound: {lost} lost, largest hole {sound_gap:.0} ms",
         spread(&mut gaps)
     );
     Ok(())
+}
+
+/// One change out of two.
+fn delays_by_order(order: &[f64], odd: usize) -> Vec<f64> {
+    order.iter().skip(odd).step_by(2).copied().collect()
 }
 
 /// Times between two shown pictures of a slot, in milliseconds.

@@ -61,6 +61,14 @@ pub struct RelaySettings {
     /// `set_bitrate` minimum: the next step up instead of 0.
     #[arg(long)]
     pub climb: bool,
+    /// `set_bitrate` desired: counts the full version of every view, even
+    /// asked light, so that the estimate is ready when one grows.
+    #[arg(long)]
+    pub wish_full: bool,
+    /// Asks str0m for a new probe this often while the estimate is below what
+    /// the viewer wants, in milliseconds.
+    #[arg(long)]
+    pub probe_ms: Option<u64>,
     /// Turns off the smoothing of the reported estimate.
     #[arg(long)]
     pub raw_estimate: bool,

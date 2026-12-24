@@ -26,6 +26,9 @@ pub struct Target {
     /// `SO_RCVBUF` of the clients.
     #[arg(long)]
     pub client_buffer: Option<usize>,
+    /// Reordering window of the clients, in packets (30 in str0m).
+    #[arg(long, default_value_t = 30)]
+    pub reordering_packets: usize,
 }
 
 /// A person: its session and its signaling.
@@ -46,6 +49,7 @@ impl Person {
             local_ip: target.local,
             first_estimate_kbps: (plane == Plane::Screen).then_some(target.client_estimate),
             receive_buffer: target.client_buffer,
+            reordering_packets: target.reordering_packets,
         };
         Ok(Self {
             user,
@@ -124,6 +128,7 @@ pub fn video(role: Role) -> Media {
         kbps,
         keyframe_weight: 8,
         adaptive: false,
+        ramp_from: None,
     })
 }
 

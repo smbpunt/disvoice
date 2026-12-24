@@ -15,7 +15,7 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 
 use super::demux::{Datagram, RouteKey};
-use super::fit::Fit;
+use super::fit::{Fit, cost_kbps};
 use super::keyframe::KeyframeLimiter;
 use super::link::{Link, Opener};
 use super::meter::Meter;
@@ -81,6 +81,9 @@ struct Peer {
     views: Vec<ViewRequest>,
     slots: HashMap<u8, Slot>,
     fit: Fit,
+    /// Bitrate that would serve everything, in kbit/s.
+    desired_kbps: u32,
+    probed_at: Instant,
     estimate_kbps: Option<u32>,
     /// Last key frame obtained because of the losses of this viewer.
     own_request: Option<Instant>,
@@ -233,6 +236,8 @@ impl Shard {
                 views: Vec::new(),
                 slots: HashMap::new(),
                 fit: Fit::default(),
+                desired_kbps: 0,
+                probed_at: Instant::now(),
                 estimate_kbps: None,
                 own_request: None,
                 reported: [0; 3],
@@ -284,10 +289,20 @@ impl Shard {
         let (next, all) = peer.fit.wishes(&peer.views);
         let kbps = |value: u32| Bitrate::kbps(u64::from(value));
         let minimum = if climb { next } else { 0 };
+        let all = if self.opener.settings.wish_full {
+            let full = |view: &ViewRequest| Stream {
+                light: false,
+                ..view.stream
+            };
+            peer.views.iter().map(|view| cost_kbps(full(view))).sum()
+        } else {
+            all
+        };
+        peer.desired_kbps = all * 11 / 10;
         peer.link
             .rtc
             .bwe()
-            .set_bitrate(kbps(minimum), kbps(all * 11 / 10));
+            .set_bitrate(kbps(minimum), kbps(peer.desired_kbps));
         let mut report = [0; 3];
         for (view, stream) in peer.views.iter().zip(&served) {
             report[stream.map_or(2, |stream| usize::from(stream.light))] += 1;
@@ -395,11 +410,46 @@ impl Shard {
             for user in waiting {
                 self.serve(user);
             }
+            if let Some(interval) = self.opener.settings.probe_ms {
+                self.probe_again(now, Duration::from_millis(interval));
+            }
         }
         let before = self.peers.len();
         self.peers.retain(|_, peer| peer.link.rtc.is_alive());
         if self.peers.len() != before {
             self.index_views();
+        }
+    }
+
+    /// str0m probes when the desired bitrate grows, never when it repeats:
+    /// lowers it for one turn, then puts it back.
+    fn probe_again(&mut self, now: Instant, interval: Duration) {
+        let below: Vec<u32> = self
+            .peers
+            .iter()
+            .filter(|(_, peer)| {
+                peer.estimate_kbps
+                    .is_some_and(|estimate| estimate < peer.desired_kbps)
+                    && now.saturating_duration_since(peer.probed_at) >= interval
+            })
+            .map(|(user, _)| *user)
+            .collect();
+        for user in below {
+            if let Some(peer) = self.peers.get_mut(&user) {
+                peer.probed_at = now;
+                let low = peer.estimate_kbps.unwrap_or(0) / 2;
+                peer.link
+                    .rtc
+                    .bwe()
+                    .set_bitrate(Bitrate::ZERO, Bitrate::kbps(u64::from(low)));
+                peer.link.timeout(now);
+            }
+            self.poll(user);
+            self.serve(user);
+            if let Some(peer) = self.peers.get_mut(&user) {
+                peer.link.timeout(now);
+            }
+            self.poll(user);
         }
     }
 
