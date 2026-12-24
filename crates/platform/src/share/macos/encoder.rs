@@ -33,13 +33,28 @@ use super::cf::{self, Failure};
 use super::{encoded, nv12, pixels};
 
 /// What the output callback returns for a frame.
-enum Output {
+pub enum Output {
     /// Encoded frame, in Annex B.
-    Frame { data: Vec<u8>, keyframe: bool },
+    Frame { data: Vec<u8>, keyframe: bool, pts: Duration },
     /// Frame skipped by bitrate regulation.
     Dropped,
     /// Encoder or conversion error.
     Failed(String),
+}
+
+/// T165: knobs of the prototype.
+#[derive(Debug, Clone, Copy)]
+pub struct Tuning {
+    pub real_time: bool,
+    /// `PrioritizeEncodingSpeedOverQuality`.
+    pub speed: bool,
+    pub hardware: bool,
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Self { real_time: true, speed: false, hardware: true }
+    }
 }
 
 /// Session opened for a given size and range.
@@ -67,7 +82,10 @@ impl Drop for Session {
 
 /// VideoToolbox encoder, opened on the first frame and reopened when the
 /// size or range changes.
-pub(crate) struct VtEncoder {
+pub struct VtEncoder {
+    /// T165: outputs go there instead, and nobody waits for them.
+    outside: Option<Sender<Output>>,
+    tuning: Tuning,
     session: Option<Session>,
     target: EncoderTarget,
     /// Last instant passed to the encoder, which wants them increasing.
@@ -80,8 +98,32 @@ pub(crate) struct VtEncoder {
 unsafe impl Send for VtEncoder {}
 
 impl VtEncoder {
+    /// T165: encoder that never waits; its outputs arrive in `outputs`, in
+    /// order, from a thread of the system.
+    pub fn pipelined(outputs: Sender<Output>, tuning: Tuning) -> Self {
+        Self { outside: Some(outputs), tuning, ..Self::new() }
+    }
+
+    /// T165: today's encoder with other knobs.
+    pub fn tuned(tuning: Tuning) -> Self {
+        Self { tuning, ..Self::new() }
+    }
+
+    /// T165: submits without waiting.
+    pub fn submit(&mut self, frame: &VideoFrame, wanted: FrameKind) -> Result<(), MediaError> {
+        let pts = next_pts(self.last_pts, frame.timestamp());
+        self.last_pts = Some(pts);
+        let session = self.session_for(frame)?;
+        let buffer = pool_buffer(&session.session)?;
+        pixels::write_frame(frame, &buffer)?;
+        send(&session.session, &buffer, pts, wanted == FrameKind::Key)?;
+        Ok(())
+    }
+
     pub(crate) fn new() -> Self {
         Self {
+            outside: None,
+            tuning: Tuning::default(),
             session: None,
             target: EncoderTarget {
                 bitrate_kbps: 4_000,
@@ -101,7 +143,7 @@ impl VtEncoder {
             stale => {
                 // The old session is closed before opening the new one.
                 drop(stale);
-                let session = open(frame.size(), frame.range())?;
+                let session = open(frame.size(), frame.range(), self.tuning, self.outside.clone())?;
                 apply_target(&session.session, self.target)?;
                 session
             }
@@ -124,7 +166,7 @@ impl VtEncoder {
         // call in error drops the session and its queue (`encode`): what is
         // there comes from this frame.
         match session.outputs.try_recv().ok() {
-            Some(Output::Frame { data, keyframe }) => {
+            Some(Output::Frame { data, keyframe, .. }) => {
                 let kind = if keyframe {
                     FrameKind::Key
                 } else {
@@ -189,19 +231,19 @@ pub(crate) fn next_pts(last: Option<Duration>, timestamp: Duration) -> Duration 
 /// Does the H.264 encoder open on this machine? (tests)
 #[cfg(test)]
 pub(crate) fn probe(size: FrameSize) -> Result<(), Failure> {
-    open(size, ColorRange::Full).map(drop)
+    open(size, ColorRange::Full, Tuning::default(), None).map(drop)
 }
 
 /// Opens a compression session.
-fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
+fn open(size: FrameSize, range: ColorRange, tuning: Tuning, outside: Option<Sender<Output>>) -> Result<Session, Failure> {
     // SAFETY: `CFStringRef` constant exported by VideoToolbox.
     let hardware = unsafe { kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder };
     // Hardware preferred, software accepted (virtual machine).
     let specification: CFRetained<CFDictionary<CFString, CFType>> =
-        CFDictionary::from_slices(&[hardware], &[cf::cf_bool(true)]);
+        CFDictionary::from_slices(&[hardware], &[cf::cf_bool(tuning.hardware)]);
     let source = cf::nv12_attributes(&[nv12::format_of(range)], Some(size));
     let (sender, outputs) = channel();
-    let context = Box::into_raw(Box::new(sender));
+    let context = Box::into_raw(Box::new(outside.unwrap_or(sender)));
     let mut out: *mut VTCompressionSession = std::ptr::null_mut();
     // SAFETY: valid CF dictionaries; `context` lives until the session's `Drop`,
     // after `invalidate`; `out` receives a retained session (+1).
@@ -235,12 +277,12 @@ fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
         outputs,
         context,
     };
-    configure(&session.session)?;
+    configure(&session.session, tuning)?;
     Ok(session)
 }
 
 /// Fixed settings: real time, no reordering, Constrained Baseline.
-fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
+fn configure(session: &VTCompressionSession, tuning: Tuning) -> Result<(), Failure> {
     let target: &CFType = session;
     // SAFETY: the whole block works on a live compression session:
     // the keys are VideoToolbox `CFStringRef` constants, each
@@ -250,8 +292,15 @@ fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
         cf::set_property(
             target,
             kVTCompressionPropertyKey_RealTime,
-            cf::cf_bool(true),
+            cf::cf_bool(tuning.real_time),
         )?;
+        if tuning.speed {
+            cf::set_property(
+                target,
+                objc2_video_toolbox::kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality,
+                cf::cf_bool(true),
+            )?;
+        }
         cf::set_property(
             target,
             kVTCompressionPropertyKey_AllowFrameReordering,
@@ -329,6 +378,19 @@ fn submit(
     pts: Duration,
     keyframe: bool,
 ) -> Result<(), Failure> {
+    send(session, buffer, pts, keyframe)?;
+    // SAFETY: live session; returns when the frame is out.
+    let status = unsafe { session.complete_frames(cf::cm_time(pts)) };
+    cf::check("VTCompressionSessionCompleteFrames", status)
+}
+
+/// Submits a frame.
+fn send(
+    session: &VTCompressionSession,
+    buffer: &CVPixelBuffer,
+    pts: Duration,
+    keyframe: bool,
+) -> Result<(), Failure> {
     let options: Option<CFRetained<CFDictionary<CFString, CFType>>> = keyframe.then(|| {
         // SAFETY: `CFStringRef` constant exported by VideoToolbox.
         let key = unsafe { kVTEncodeFrameOptionKey_ForceKeyFrame };
@@ -349,10 +411,7 @@ fn submit(
             &mut flags,
         )
     };
-    cf::check("VTCompressionSessionEncodeFrame", status)?;
-    // SAFETY: live session; returns when the frame is out.
-    let status = unsafe { session.complete_frames(time) };
-    cf::check("VTCompressionSessionCompleteFrames", status)
+    cf::check("VTCompressionSessionEncodeFrame", status)
 }
 
 /// VideoToolbox output callback.
@@ -378,7 +437,12 @@ unsafe extern "C-unwind" fn compression_output(
     } else {
         // SAFETY: non-null buffer, lent during the call.
         match encoded::to_annex_b(unsafe { &*sample }) {
-            Ok((data, keyframe)) => Output::Frame { data, keyframe },
+            Ok((data, keyframe)) => {
+                // SAFETY: same buffer.
+                let time = unsafe { (*sample).presentation_time_stamp() };
+                let nanos = cf::nanos(time.value, time.timescale, true).unwrap_or(0);
+                Output::Frame { data, keyframe, pts: Duration::from_nanos(nanos as u64) }
+            }
             Err(error) => Output::Failed(error.to_string()),
         }
     };

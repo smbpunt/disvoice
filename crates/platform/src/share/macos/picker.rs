@@ -36,6 +36,38 @@ pub(crate) fn show(done: PickDone) {
     });
 }
 
+/// T165 (candidate for T169): opened on the screens or on the windows, without
+/// the application `own_bundle`. Can be called while a stream is running.
+pub(crate) fn show_kind(kind: ShareSource, own_bundle: &str, done: PickDone) {
+    let mut config = match SCContentSharingPickerConfiguration::new() {
+        Ok(config) => config,
+        Err(error) => return done(Err(ShareError::System(format!("sélecteur : {error}")))),
+    };
+    let (mode, style) = match kind {
+        ShareSource::Screen => (
+            SCContentSharingPickerMode::SingleDisplay,
+            SCShareableContentStyle::Display,
+        ),
+        ShareSource::Window => (
+            SCContentSharingPickerMode::SingleWindow,
+            SCShareableContentStyle::Window,
+        ),
+    };
+    config.set_allowed_picker_modes(&[mode]);
+    if let Err(error) = config.set_excluded_bundle_ids(&[own_bundle]) {
+        tracing::warn!("bundle not excluded: {error}");
+    }
+    SCContentSharingPicker::show_using_style(&config, style, move |outcome| {
+        done(match outcome {
+            SCPickerOutcome::Picked(result) => Ok(picked(&result)),
+            SCPickerOutcome::Cancelled => Err(ShareError::Cancelled),
+            SCPickerOutcome::Error(error) => {
+                Err(ShareError::System(format!("sélecteur : {error}")))
+            }
+        });
+    });
+}
+
 /// The image and sound of the chosen source, which share its filter.
 fn picked(result: &SCPickerResult) -> PickedShare {
     let filter = result.filter();

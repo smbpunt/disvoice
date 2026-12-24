@@ -42,7 +42,7 @@ pub(crate) use screen::lose;
 pub use sender::{PreparedShare, SendState, ShareInputs};
 pub use traits::{
     CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,
-    VideoDecoder, VideoEncoder,
+    VideoDecoder, VideoEncoder, probe_queue,
 };
 pub use viewer::LatestFrame;
 

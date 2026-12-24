@@ -55,7 +55,8 @@ pub(crate) struct PlaybackPipeline {
     cues: CuePlayer,
     voice: [f32; FRAME_SAMPLES],
     mix: [f32; FRAME_SAMPLES],
-    share: Option<ShareStream>,
+    /// T165: one lane per watched share.
+    shares: [Option<ShareStream>; 3],
     share_volume: UserVolume,
     share_frame: [f32; STEREO_FRAME_SAMPLES],
     stereo: [f32; STEREO_FRAME_SAMPLES],
@@ -76,7 +77,7 @@ impl PlaybackPipeline {
             cues,
             voice: [0.0; FRAME_SAMPLES],
             mix: [0.0; FRAME_SAMPLES],
-            share: None,
+            shares: [None, None, None],
             share_volume: UserVolume::NORMAL,
             share_frame: [0.0; STEREO_FRAME_SAMPLES],
             stereo: [0.0; STEREO_FRAME_SAMPLES],
@@ -103,7 +104,7 @@ impl PlaybackPipeline {
     /// interface sound in progress continues.
     pub(crate) fn forget_voices(&mut self) {
         self.speakers.clear();
-        self.share = None;
+        self.shares = [None, None, None];
     }
 
     /// Whom a priority speaker lowers (F433): each source heads there from its
@@ -113,7 +114,7 @@ impl PlaybackPipeline {
             let (level, rise) = (duck.voice_level(*user), duck.voice_rise(*user));
             speaker.ramp.head_for(level, rise);
         }
-        if let Some(stream) = &mut self.share {
+        for stream in self.shares.iter_mut().flatten() {
             stream.ramp.head_for(duck.share_level(), Rise::Slow);
         }
         self.duck = duck;
@@ -131,12 +132,17 @@ impl PlaybackPipeline {
         frame: IncomingFrame,
         now: Duration,
     ) -> Result<(), AudioError> {
-        if self
-            .share
-            .as_ref()
-            .is_none_or(|stream| stream.sharer != frame.user_id)
-        {
-            self.share = Some(ShareStream {
+        let known = |lane: &Option<ShareStream>| {
+            lane.as_ref().is_some_and(|stream| stream.sharer == frame.user_id)
+        };
+        let lane = self
+            .shares
+            .iter()
+            .position(known)
+            .or_else(|| self.shares.iter().position(Option::is_none))
+            .unwrap_or(0);
+        if !known(&self.shares[lane]) {
+            self.shares[lane] = Some(ShareStream {
                 sharer: frame.user_id,
                 jitter: JitterBuffer::new(),
                 decoder: ShareAudioDecoder::new()?,
@@ -144,7 +150,7 @@ impl PlaybackPipeline {
                 ramp: Ramp::at(self.duck.share_level()),
             });
         }
-        let Some(stream) = self.share.as_mut() else {
+        let Some(stream) = self.shares[lane].as_mut() else {
             return Ok(());
         };
         stream.last_frame = now;
@@ -162,14 +168,15 @@ impl PlaybackPipeline {
         now: Duration,
     ) -> &[f32; STEREO_FRAME_SAMPLES] {
         spread(voice, &mut self.stereo);
-        if self
-            .share
-            .as_ref()
-            .is_some_and(|stream| now.saturating_sub(stream.last_frame) >= IDLE_SPEAKER)
-        {
-            self.share = None;
+        for lane in &mut self.shares {
+            if lane
+                .as_ref()
+                .is_some_and(|stream| now.saturating_sub(stream.last_frame) >= IDLE_SPEAKER)
+            {
+                *lane = None;
+            }
         }
-        if let Some(stream) = &mut self.share {
+        for stream in self.shares.iter_mut().flatten() {
             let playout = stream.jitter.pop(now);
             if self.mute.plays() && decode_share(stream, playout, &mut self.share_frame) {
                 stream.ramp.fade(&mut self.share_frame, 2);

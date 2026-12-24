@@ -84,6 +84,12 @@ pub(crate) struct FrameQueue {
     pub(crate) ended: watch::Receiver<bool>,
 }
 
+/// T165: both ends of a queue, for the prototypes.
+pub fn probe_queue() -> (FrameSink, Receiver<VideoFrame>, watch::Receiver<bool>) {
+    let (sink, queue) = frame_queue();
+    (sink, queue.frames, queue.ended)
+}
+
 /// Queue between a source and the encoding thread.
 pub(crate) fn frame_queue() -> (FrameSink, FrameQueue) {
     let (frames, receiver) = sync_channel(FRAME_QUEUE);

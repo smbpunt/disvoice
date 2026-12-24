@@ -23,7 +23,8 @@ mod stereo;
 mod surface;
 mod version;
 
-pub(crate) use surface::pixel_buffer;
+pub(crate) use surface::{fill, pixel_buffer};
+pub use encoder::{Output, Tuning, VtEncoder};
 
 #[cfg(test)]
 mod tests;
@@ -45,6 +46,10 @@ pub(crate) fn pick(done: PickDone) {
         ShareSupport::Available => picker::show(done),
         ShareSupport::Unavailable(reason) => done(Err(ShareError::Unavailable(reason))),
     }
+}
+
+pub(crate) fn pick_kind(kind: disvoice_protocol::ShareSource, own_bundle: &str, done: PickDone) {
+    picker::show_kind(kind, own_bundle, done);
 }
 
 pub(crate) fn video_encoder() -> Result<Box<dyn VideoEncoder>, ShareError> {

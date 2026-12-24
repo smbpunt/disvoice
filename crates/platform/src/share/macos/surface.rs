@@ -40,15 +40,25 @@ pub(crate) fn pixel_buffer(frame: &VideoFrame) -> Result<CVPixelBuffer, MediaErr
         Some(&options),
     )
     .map_err(|status| MediaError::Codec(format!("CVPixelBufferCreate : statut {status}")))?;
+    fill(frame, &buffer).map(|()| buffer)
+}
+
+/// Same copy into a buffer already there, of the same size (T165: a few
+/// buffers per video, used in turn).
+pub(crate) fn fill(frame: &VideoFrame, buffer: &CVPixelBuffer) -> Result<(), MediaError> {
+    let (width, height) = (
+        frame.size().width() as usize,
+        frame.size().height() as usize,
+    );
     if buffer.get_plane_count() != 2 {
         return Err(MediaError::InvalidFrame("tampon non NV12"));
     }
     if buffer.lock_base_address(0) != kCVReturnSuccess {
         return Err(MediaError::Codec("CVPixelBufferLockBaseAddress".into()));
     }
-    let copied = copy_planes(frame, &buffer, width, height);
+    let copied = copy_planes(frame, buffer, width, height);
     buffer.unlock_base_address(0);
-    copied.map(|()| buffer)
+    copied
 }
 
 /// Copies the two planes into a buffer locked for writing.

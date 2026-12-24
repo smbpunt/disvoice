@@ -10,6 +10,8 @@ mod heard;
 mod noise;
 mod priority;
 mod reopening;
+#[cfg(feature = "share")]
+mod proto_t165;
 mod scene;
 #[cfg(feature = "share")]
 mod share;

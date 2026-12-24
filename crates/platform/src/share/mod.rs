@@ -30,6 +30,16 @@ use unavailable as imp;
 pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 
 mod system;
+/// T165: picker opened on one kind of source, own application left out.
+#[cfg(target_os = "macos")]
+pub fn pick_kind(window: bool, own_bundle: &str, done: PickDone) {
+    use disvoice_protocol::ShareSource;
+    let kind = if window { ShareSource::Window } else { ShareSource::Screen };
+    macos::pick_kind(kind, own_bundle, done);
+}
+/// T165 only: the encoder with its knobs.
+#[cfg(target_os = "macos")]
+pub use macos::{Output, Tuning, VtEncoder};
 
 use disvoice_client_core::media::{MediaError, PickError, VideoDecoder, VideoEncoder};
 /// Availability of sharing (F129) and chosen source, under the
@@ -115,6 +125,15 @@ pub fn video_surface(
     frame: &disvoice_client_core::media::VideoFrame,
 ) -> Result<CVPixelBuffer, MediaError> {
     macos::pixel_buffer(frame)
+}
+
+/// Same copy into a buffer already used, of the same size (T165).
+#[cfg(target_os = "macos")]
+pub fn refill_video_surface(
+    frame: &disvoice_client_core::media::VideoFrame,
+    buffer: &CVPixelBuffer,
+) -> Result<(), MediaError> {
+    macos::fill(frame, buffer)
 }
 
 #[cfg(test)]

@@ -1,0 +1,21 @@
+[package]
+name = "proto-t165"
+description = "Throwaway (T165, V1.12): system and display prototypes"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+disvoice-client-core.workspace = true
+disvoice-platform = { workspace = true, features = ["share"] }
+gpui.workspace = true
+image = { version = "0.25", default-features = false }
+proto-t165-sys = { path = "../proto-t165-sys" }
+raw-window-handle = "=0.6.2"
+tokio.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = "=0.3.2"
