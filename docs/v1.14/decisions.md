@@ -49,7 +49,7 @@ Lecture seule, par quatre sous-agents (lecteur ; programme de musique et son ; s
 - **`playback/`, une tâche à part** de la tâche vocale, prévenue des arrivées et départs comme la tâche d'écran. File et horloge sont purs. Rien en base, sauf droits, réglages et messages.
 - **Horloge** : l'événement porte la position **au moment de l'envoi** ; le client l'ancre sur sa propre horloge. Ni heure commune ni synchronisation d'horloges ; l'erreur est un trajet réseau.
 - **Chaque demande porte l'identifiant de l'élément** ; si ce n'est plus le bon, elle réussit sans effet.
-- **Vie d'une vidéo** : `waiting` (personne) → `loading` (un lecteur ouvert) → `playing` au premier rapport « ça joue ». Le client n'annonce `watch_playback` que lorsque son lecteur est réellement affiché, et `unwatch_playback` quand il est retiré ; pour la vidéo suivante, il le refait seul. Au bout de 2 minutes en `loading` sans rapport, l'élément est passé.
+- **Vie d'une vidéo** : `waiting` (personne ne regarde) → `loading` (un lecteur ouvert) → `playing` au premier rapport « ça joue ». Quand le dernier lecteur est retiré, retour à `waiting`, à la même position. Aucun délai ne fait passer un élément. Le client n'annonce `watch_playback` que lorsque son lecteur est réellement affiché, et `unwatch_playback` quand il est retiré ; pour la vidéo suivante, il le refait seul.
 - **Rapport « ça joue »** : envoyé quand la position avance depuis une seconde, avec la durée ; `getDuration()` vaut 0 avant. Il est renvoyé si la durée change, et la règle ci-dessous est refaite : une durée de publicité est ainsi corrigée. Ce que vaut la durée pendant une publicité se mesure en T202.
 - **Durée** : donnée par le programme de musique ; sinon par les lecteurs, médiane des rapports, la plus longue s'il n'y en a que deux, 12 h au plus. Le serveur décide seul de la fin. C'est une exception assumée à « le client n'est jamais cru sur parole » : au pire, un élément finit trop tôt ou trop tard.
 - **Blocage** : codes 100, 101 et 150 seulement. **Direct** : rapport à part, quand la durée grandit avec la position, règle à confirmer par T202. Le code 153 est une faute de Disvoice, journalisée.
@@ -61,7 +61,7 @@ Lecture seule, par quatre sous-agents (lecteur ; programme de musique et son ; s
 - **`objc2-web-kit` 0.3.2 et `webview2-com` 0.39.1**, dans `crates/platform`, derrière deux petits traits de `client-core` : commander, et poser la vue. Un faux lecteur pour les tests. Aucune fonction de rappel ne touche à gpui : tout passe par un canal.
 - **Windows, voie A** : `GPUI_DISABLE_DIRECT_COMPOSITION=1`, posée à la première ligne de `main` par une fonction de `crates/platform` (`set_var` est `unsafe`). Elle change le rendu de tout le client, donc se mesure aussi avec les vidéos de la V1.12.
 - **Page locale** servie sous `https://io.github.smbpunt.disvoice`, dans le binaire, politique de contenu stricte. Domaine `www.youtube.com` : le mode sans cookies est réservé aux sites web.
-- **Commandes de YouTube visibles** : les cacher retirerait le choix de la qualité, voulu par la spec. D'où la règle de F534 sur les gestes faits dans le lecteur.
+- **Commandes de YouTube visibles** : les cacher retirerait le choix de la qualité, voulu par la spec. Un geste fait dans le lecteur par qui contrôle est envoyé comme une demande ordinaire (`control_playback`) ; le serveur vérifie le droit comme pour un bouton. Le client n'envoie rien pour un changement qu'il a lui-même demandé, ni pendant une publicité, un chargement ou un rattrapage : façon de les distinguer à mesurer en T202.
 - **Rattrapage** : un saut à partir de 0,75 s d'écart sur deux mesures, seulement si la vidéo avance vraiment, puis 5 s sans correction ; après 3 échecs, « Resynchroniser ». Seuils à régler au prototype. Jamais de rattrapage par la vitesse.
 - **`video_plan`** (V1.12) reste la seule règle de ce qui joue ; le lecteur y entre avec son propre genre.
 
@@ -80,23 +80,25 @@ Lecture seule, par quatre sous-agents (lecteur ; programme de musique et son ; s
 
 **Écarté** : WebRTC entre le programme et le serveur ; ffmpeg ; Deno ; API officielle de données (clé Google par serveur) ; oEmbed ou page lue pour deviner la durée ; volume égalisé entre morceaux ; miniatures.
 
-## V1.14 — choix de cadrage à valider
+## V1.14 — choix de cadrage
 
 Faits en découpant, là où la spec ne disait rien ou ne pouvait pas être tenue telle quelle.
 
-**À trancher par Bastien**
+**Réponses de Bastien (24/12/2026)**
 
-- **Q1** — Règles de YouTube : la musique par `yt-dlp` met en cause Disvoice entier, lecteur compris, et pas seulement l'adresse du serveur. Proposition : garder les deux, la musique restant un programme à part que chaque admin choisit d'installer.
-- **Q2** — Serveur loué : la mesure de 48 h (T203) en demande un. Sans elle, la musique est codée sans savoir si elle marchera là où tourne le serveur. Repli : le programme tourne chez l'admin.
-- **Q3** — Repli si le lecteur échoue complètement : « le serveur diffuse la vidéo » n'est pas réaliste. Proposition : ouvrir le lien dans le navigateur, sans synchronisation, ou reporter la vidéo. Ne se pose que si T202 échoue.
-- **Q4** — Commander par le chat met la vidéo en pause chez soi. Proposition retenue : boutons dans l'appel, fenêtre à part et rappel dans le chat. Autre voie : un petit lecteur en haut du chat, qui prend un tiers de sa hauteur dans la plus petite fenêtre.
+- **Q1** — Règles de YouTube : la musique par `yt-dlp` met en cause Disvoice entier, lecteur compris. **Réponse** : proposition gardée sans objection, les deux restent, vidéos d'abord ; la musique est un programme à part que chaque admin choisit d'installer.
+- **Q2** — Mesure de 48 h (T203). **Réponse** : sur le NAS de Bastien, pas sur un serveur loué.
+- **Q3** — Si le lecteur échoue complètement (T202) : proposition gardée sans objection, les vidéos sont reportées. Ni diffusion par le serveur, ni simple lien vers le navigateur.
+- **Q4** — Ouvrir le chat met la vidéo en pause chez soi. Proposition gardée sans objection : boutons dans l'appel, fenêtre à part et rappel dans le chat. Pas de petit lecteur dans le chat.
 
-**Choix faits**
+Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo ensemble, comme sur un site prévu pour cela.
+
+**Choix faits**, présentés à Bastien le 24/12/2026 ; C2, C4 et C14 sont changés par ses réponses, les autres sont gardés sans objection.
 
 - **C1** — Sans le programme de musique, un direct ou une vidéo pour adultes n'est reconnu qu'à l'ouverture du lecteur ; les playlists y sont impossibles, vidéos comprises (F520, F546). La spec les refuse ou les permet sans cette réserve.
-- **C2** — Une vidéo attend le premier « Regarder », 5 minutes au plus ; le choix de regarder vaut pour toute la file (F530, F534).
-- **C3** — Le message arrive quand l'élément joue vraiment, est refusé ou est passé, pas à l'ajout : une playlist n'envoie pas 25 messages d'un coup (F539).
-- **C4** — Une pause faite dans le lecteur ne vaut que chez soi (F534).
+- **C2 (changé)** — Une vidéo n'avance que si quelqu'un la regarde ; sinon elle attend, sans limite de temps, et rien n'est passé. Un clic sur « Regarder » vaut pour toute la file (F530, F534).
+- **C3** — Le message arrive quand l'élément joue vraiment ou est refusé, pas à l'ajout : une playlist n'envoie pas 25 messages d'un coup (F539).
+- **C4 (changé)** — Une pause faite dans le lecteur par qui contrôle vaut pour tous ; par un autre, chez lui seulement (F534).
 - **C5** — Volume commun réglé par qui contrôle ; volume personnel à 50 % au départ (F526).
 - **C6** — Bornes : 50 éléments, 25 par membre, 6 h de musique, 12 h de vidéo (F519).
 - **C7** — 30 secondes de grâce quand le canal se vide, pour qu'une coupure n'efface pas la file (F525).
@@ -106,7 +108,7 @@ Faits en découpant, là où la spec ne disait rien ou ne pouvait pas être tenu
 - **C11** — Un lien `watch` qui porte une playlist lance la vidéo seule : ces liens traînent souvent un « mix » non choisi (F515).
 - **C12** — Une commande marche aussi dans la discussion d'un canal vocal (F516).
 - **C13** — Le lecteur continue quand une autre application le recouvre, comme les partages ; YouTube n'en dit rien (F533).
-- **C14** — Aucun son n'annonce une vidéo : qui joue, Disvoice réduit, ne le saura pas.
+- **C14 (changé)** — Un son annonce une vidéo lancée quand rien ne jouait (F554).
 - **C15** — Une version à la fin de chaque livraison : `0.14.0-beta.1`, puis `0.14.0-beta.2`.
 
 - **C16** — Une vidéo bloquée n'est passée que si le demandeur, un admin ou tous les spectateurs le constatent (F536).
@@ -120,6 +122,7 @@ Faits en découpant, là où la spec ne disait rien ou ne pouvait pas être tenu
 
 - **Direct sans le programme de musique** : aucun signe officiel ; un direct peut passer si le lecteur ne le trahit pas.
 - **« Made for Kids »** : non vérifié, faute de clé Google. Obligation de YouTube non tenue, à écrire dans la page de confidentialité.
+- **Serveur loué** : jamais essayé. La mesure de T203 se fait sur le NAS de Bastien ; `docs/MUSIQUE.md` dit que YouTube bloque souvent ces adresses.
 - **Écho** : sur haut-parleurs, le micro renvoie la vidéo aux autres. Casque conseillé, écrit dans le client.
 - **Sortie audio** : le lecteur suit celle du système, pas celle choisie dans Disvoice.
 - **Niveau** : un morceau peut être plus fort qu'un autre.

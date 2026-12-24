@@ -45,6 +45,7 @@ La V1.13 ajoute trois thèmes à « Système », « Clair » et « Sombre » (F1
 - Une **documentation** explique comment créer un thème, avec un exemple complet à copier.
 - **Import dans le client** : on choisit un fichier, Disvoice le vérifie, et le thème s'ajoute au menu. On peut le retirer.
 - **Vérification** : un fichier incomplet ou avec une valeur fausse est refusé, avec la liste de ce qui ne va pas.
+- **Après une mise à jour de Disvoice**, un thème déjà fait continue de marcher : une couleur ajoutée depuis reprend une couleur proche du même thème, un texte celle du texte, un fond celle du fond.
 
 ### Thème de serveur
 
@@ -54,6 +55,7 @@ La V1.13 ajoute trois thèmes à « Système », « Clair » et « Sombre » (F1
 
 ## 5. Précisions
 
+- La **barre du haut** de la fenêtre principale, dessinée par Disvoice, suit le thème. Celle des fenêtres à part est au système : elle devient sombre avec un thème sombre si c'est simple à faire.
 - La police à chasse fixe est celle que le client a déjà (Geist Mono).
 - Le bouton « Quitter » suit l'esprit de chaque thème.
 - L'anneau de la parole prioritaire a, dans chaque thème, une couleur distincte de celle de l'anneau de parole.

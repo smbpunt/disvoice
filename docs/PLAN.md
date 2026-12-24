@@ -333,7 +333,7 @@ F493 (« Clair » et « Sombre » ne bougent pas) et F511 (sortir d'un thème il
 
 **Consigne de Bastien (24/12/2026)** : la maquette est une direction artistique ; aucune fonctionnalité n'est ajoutée ; ni « Cyberpunk » ni « Tron » dans le produit ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.13/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
 
-**Avant T191, il faut l'accord de Bastien** pour télécharger deux polices libres : Instrument Serif 400 et Geist Mono Medium. Sans lui, T191 se fait avec les polices actuelles et le reste attend.
+**Polices** : Bastien a accepté le 24/12/2026 le téléchargement d'Instrument Serif 400 et de Geist Mono Medium, pour T191.
 
 ### Architecture V1.13
 
@@ -349,11 +349,11 @@ Un crate de plus, `crates/theme`, pur. Pas de nouveau binaire, pas de nouveau po
 
 - **Types** : `ThemeId` (32 hexa, neuf à chaque import) ; `ThemeValues` (texte de 1 à 16 384 octets, sans caractère de contrôle hors fins de ligne et tabulations) ; `ServerTheme` : `{ id, values, background: { size, format: "png" | "jpeg", width, height } | null }`.
 - **Envoi de l'image** : `UploadTarget` gagne `theme_background` ; `UploadContent::Background { format, width, height }`, côtés de 1 à 2 560, 1 Mio au plus.
-- **Instantané** : `theme: ServerThemeRef | null`, soit `{ id, state: "active" | "outdated" }`. **Stockage** : `server_theme_bytes`.
+- **Instantané** : `theme: ThemeId | null`. **Stockage** : `server_theme_bytes`.
 - **Client → serveur**, sous `ClientMessage::Theme(ThemeRequest)` : `set_server_theme { values, background: UploadId | null }` et `remove_server_theme` (admin) ; `fetch_server_theme`.
-- **Serveur → client**, sous `ServerMessage::Theme(ThemeEvent)` : `server_theme { request_id, theme: ServerTheme | null }` au demandeur ; `server_theme_changed { theme: ServerThemeRef | null }` à tous.
+- **Serveur → client**, sous `ServerMessage::Theme(ThemeEvent)` : `server_theme { request_id, theme: ServerTheme | null }` au demandeur ; `server_theme_changed { theme: ThemeId | null }` à tous.
 - **HTTP** : `GET /themes/<ThemeId>`, l'image de fond, avec le jeton de session ; `404` si le thème est inconnu, remplacé, retiré ou sans image.
-- **Refus** : `forbidden`, `unknown_upload`, `upload_incomplete`, `not_an_image`, `not_found`, `storage_quota_reached`, et deux codes nouveaux : `invalid_theme` et `background_too_large`. `invalid_theme` aussi quand les valeurs nomment une image sans `background`, ou l'inverse. `fetch_server_theme` sur un thème `outdated` répond `null`. Un refus garde l'ancien thème.
+- **Refus** : `forbidden`, `unknown_upload`, `upload_incomplete`, `not_an_image`, `not_found`, `storage_quota_reached`, et deux codes nouveaux : `invalid_theme` et `background_too_large`. `invalid_theme` aussi quand les valeurs nomment une image sans `background`, ou l'inverse. `fetch_server_theme` sans thème répond `null`. Un refus garde l'ancien thème.
 
 ### Prototype et replis
 
@@ -399,16 +399,16 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 - [ ] **T188** — Prototype : fond animé. Tableau ci-dessus.
 - [ ] **T189** — `crates/theme` (sensible).
-  - Format du § « Choix techniques » des décisions, lecture par `toml_edit` clé par clé, problèmes typés avec leur ligne (50 au plus), avertissements de contraste, règle pure des bornes de l'image, cinq fichiers de thème, deux copies figées des tables actuelles pour les tests.
-  - Exigences : F492, F493 (valeurs), F499 à F502 (vérification). Tests : chaque clé absente, inconnue ou mal écrite, chaque borne, plusieurs erreurs dans un fichier toutes listées, arrêts de tache égaux ou décroissants, TOML à 100 niveaux, `nan`, fichier de 16 385 octets, nom invisible ou réservé, nom d'image avec un chemin ; contraste des trois thèmes ; « Clair » et « Sombre » égaux aux tables d'avant ; liste des clés figée avec le numéro de format.
+  - Format du § « Choix techniques » des décisions, lecture par `toml_edit` clé par clé, problèmes typés avec leur ligne (50 au plus), avertissements de contraste, règle pure des bornes de l'image, cinq fichiers de thème, deux copies figées des tables actuelles pour les tests. Reprise d'une clé proche pour un fichier d'un format plus ancien (F513).
+  - Exigences : F492, F493 (valeurs), F499 à F502 (vérification), F513 (reprise). Tests : chaque clé absente, inconnue ou mal écrite, chaque borne, plusieurs erreurs dans un fichier toutes listées, arrêts de tache égaux ou décroissants, TOML à 100 niveaux, `nan`, fichier de 16 385 octets, nom invisible ou réservé, nom d'image avec un chemin ; contraste des trois thèmes ; « Clair » et « Sombre » égaux aux tables d'avant ; liste des clés figée avec le numéro de format.
 - [ ] **T190** — Client : les thèmes actuels en fichiers (normale, après T189).
   - `Theme` construit depuis le crate, tables en dur supprimées, fond lu dans le thème (taches avec leur opacité, grain par thème), `Appearance` réduite au système, choix gardé étendu aux cinq thèmes intégrés (sans bouton avant T195 : les essais de T191 passent par `interface.json`). **Aucun changement visible.**
   - Exigences : F493. Tests : couleurs et ombres converties égales à la copie figée, sans tolérance ; mêmes octets pour les taches et le grain ; « Système » suit toujours le système.
 - [ ] **T193** — Système : moins d'animations (normale).
   - `platform/motion` pour macOS, Windows et ailleurs, trait à une méthode côté `client-core`, relu au retour au premier plan. L'appel système Windows est en `unsafe` : la liste de `CLAUDE.md` gagne ce cas dans le même changement.
   - Exigences : F497 (système). Tests : faux système. Essais à la main : réglage changé sur les deux systèmes.
-- [ ] **T191** — Client : trois thèmes, clés, polices (normale, après T190 et l'accord sur les polices).
-  - Clés dédoublées dans les vues (alerte et suppression, « Quitter », anneaux, dossiers, bouton d'interrupteur, barre du salon courant), y compris les écrans de la V1.12 ; halo de parole ; polices embarquées avec leurs licences et leur ligne dans le README ; titres de section abrégés. Endroits relevés : [v1.13/decisions.md](v1.13/decisions.md).
+- [ ] **T191** — Client : trois thèmes, clés, polices (normale, après T190).
+  - Clés dédoublées dans les vues (alerte et suppression, « Quitter », anneaux, dossiers, bouton d'interrupteur, barre du salon courant), y compris les écrans de la V1.12 ; halo de parole ; polices embarquées avec leurs licences et leur ligne dans le README ; titres de section abrégés ; barre système des fenêtres à part sombre avec un thème sombre, si un appel simple suffit (C12). Endroits relevés : [v1.13/decisions.md](v1.13/decisions.md).
   - Exigences : F490, F491, F495, F439. Tests : aucune vue ne lit `danger` pour une erreur, les deux anneaux diffèrent dans chaque thème, glyphes français présents dans chaque police, `f156_style` étendu aux ombres et aux polices, « Clair » et « Sombre » inchangés sauf l'anneau. Essais à la main : les trois thèmes sur tous les écrans.
 - [ ] **T192** — Client : fond (normale, après T188, T190 et T193).
   - Taches, grille, lignes, vignette, horizon et image du thème appliqué ; dérive par minuterie, `backdrop/drift.rs` ; image de l'ancien thème libérée une seule fois ; préférence « Fond fixe » gardée (l'affichage est fait par T195).
@@ -429,14 +429,14 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - Types, messages, version 13, `PROTOCOL.md`, `match` complétés. Les requêtes répondent `invalid_state` jusqu'à T198. Test, dans `crates/server`, qui lie la liste des clés du format à la version du protocole.
   - Exigences : types et messages de F506, F507, F512, F513. Tests : bornes et forme JSON de chaque message.
 - [ ] **T198** — Serveur : thème du serveur (sensible, après T197).
-  - Migration `0025`, `server_theme/`, droits, contrôle des valeurs et de l'en-tête de l'image, route, quota, ligne du stockage (client, MCP et bot), thème d'un ancien format ni servi ni effacé.
-  - Exigences : F506, F507, F512, F513 (serveur). Tests avec un vrai serveur : import, remplacement, retrait, membre refusé à chaque étape, admin rétrogradé entre l'envoi et l'import, valeurs et images hostiles, ancien thème gardé après un refus, rien avant le mot de passe, jeton d'un banni, valeurs et image qui ne vont pas ensemble, thème d'un ancien format annoncé `outdated`, deux changements rapprochés annoncés dans l'ordre, redémarrage, quota atteint. Mesure : voix pendant que 50 clients téléchargent l'image.
+  - Migration `0025`, `server_theme/`, droits, contrôle des valeurs et de l'en-tête de l'image, route, quota, ligne du stockage (client, MCP et bot).
+  - Exigences : F506, F507, F512, F513 (serveur). Tests avec un vrai serveur : import, remplacement, retrait, membre refusé à chaque étape, admin rétrogradé entre l'envoi et l'import, valeurs et images hostiles, ancien thème gardé après un refus, rien avant le mot de passe, jeton d'un banni, valeurs et image qui ne vont pas ensemble, thème d'un ancien format toujours servi, deux changements rapprochés annoncés dans l'ordre, redémarrage, quota atteint. Mesure : voix pendant que 50 clients téléchargent l'image.
 - [ ] **T199** — Client : thème de serveur (sensible, après T197 et T198).
   - Demande, téléchargement, copie sur disque, revérification, règle du thème affiché, « Ignorer les thèmes des serveurs », attente au hasard avant l'image.
   - Exigences : F507 (client), F508 à F511. Tests : règle pure écran par écran ; bout en bout avec le vrai serveur ; copie qui évite toute demande ; thème invalide envoyé par un faux serveur ; « Ignorer » ne télécharge rien ; ceux de F511.
 - [ ] **T200** — Client : import par l'admin (normale, après T194, T198 et T199).
-  - `views/admin_theme.rs` : import avec la même liste de problèmes, avertissements, remplacement, retrait, thème d'un ancien format signalé.
-  - Exigences : F506, F513 (écran). Tests : membre sans l'écran, erreurs montrées avant tout envoi, refus du serveur affiché.
+  - `views/admin_theme.rs` : import avec la même liste de problèmes, avertissements, remplacement, retrait.
+  - Exigences : F506. Tests : membre sans l'écran, erreurs montrées avant tout envoi, refus du serveur affiché.
 - [ ] **T201** — Recette V1.13 et version `0.13.0-beta.2` (dev senior).
   - Chaque exigence F490 à F513 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien, `docs/MCP.md`, README et `SPEC.md` relus.
 
@@ -454,21 +454,21 @@ Ceux des versions précédentes s'appliquent, avec `docs/v1.13/spec.md` comme p�
 - Un thème de serveur appliqué sans avoir été revérifié par le client ; les valeurs d'un thème dans l'instantané.
 - Du CSS, du code, une adresse ou un chemin dans un thème ; une police importée.
 - « Cyberpunk » ou « Tron » dans le client, le code ou `docs/THEMES.md`.
-- Une valeur de repli pour une clé absente ; un champ ou un chemin gardé pour un ancien client.
+- Une clé absente acceptée dans un thème du format courant ; une clé ajoutée sans clé de reprise (F513) ; un champ ou un chemin gardé pour un ancien client.
 - Hors périmètre : bibliothèque en ligne, éditeur, dossier de dépôt au serveur, couleur d'accent au choix, version claire des trois thèmes, clé de thème dans `disvoice.toml`.
 
 ## V1.14
 
-« Musique et vidéos YouTube ». Exigences F514 à F553 de [v1.14/exigences.md](v1.14/exigences.md) ; F118, F381, F385, F400, F427, F434, F435, F465, F467 et F489 étendues. Choix fonctionnels arrêtés : `docs/v1.14/spec.md`, qui fait foi. Choix techniques, limites et choix à valider : [v1.14/decisions.md](v1.14/decisions.md). Commence quand la V1.13 est finie. Deux livraisons, chacune avec sa version : `0.14.0-beta.1` (vidéos par lien), puis `0.14.0-beta.2` (musique, recherche, playlists).
+« Musique et vidéos YouTube ». Exigences F514 à F554 de [v1.14/exigences.md](v1.14/exigences.md) ; F118, F381, F385, F400, F427, F434, F435, F465, F467 et F489 étendues. Choix fonctionnels arrêtés : `docs/v1.14/spec.md`, qui fait foi. Choix techniques, limites et choix à valider : [v1.14/decisions.md](v1.14/decisions.md). Commence quand la V1.13 est finie. Deux livraisons, chacune avec sa version : `0.14.0-beta.1` (vidéos par lien), puis `0.14.0-beta.2` (musique, recherche, playlists).
 
 F531 (rien vers YouTube sans accord), F533 (jamais de lecture cachée) et F548 (la voix n'y perd rien) sont exigées avec leurs tests.
 
-**Consigne de Bastien (24/12/2026)** : prototype du lecteur d'abord ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.14/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande.
+**Consigne de Bastien (24/12/2026)** : prototype du lecteur d'abord ; un cas fonctionnel non prévu se tranche au plus logique, se note dans `docs/v1.14/decisions.md` et se signale à la fin ; un problème technique critique arrête la tâche et se demande. **Rester simple** : le but est de regarder une vidéo ensemble ; entre deux façons de faire, prendre la plus simple.
 
 **Deux arrêts prévus**, qui demandent Bastien :
 
-- après T202, si le lecteur échoue sur un système malgré les replis du tableau (Q3) ;
-- avant T218, avec les mesures de T203 : la musique marche-t-elle depuis un serveur loué, et garde-t-on `yt-dlp` à côté du lecteur (Q1, Q2) ?
+- après T202, si le lecteur échoue sur un système malgré les replis du tableau : les vidéos sont alors reportées (Q3) ;
+- avant T218, seulement si les mesures de T203 sur le NAS de Bastien sont mauvaises (Q2).
 
 ### Architecture V1.14
 
@@ -486,7 +486,7 @@ Un crate et un binaire de plus, `crates/music`. Aucun port de plus.
 
 Écrit en entier par T204, musique comprise : la seconde livraison n'en change pas la forme.
 
-- **Types** : `VideoId` (11 caractères `A-Za-z0-9_-`), `PlaylistId`, lecture d'un lien YouTube (partagée par le client et le serveur), `PlaybackEntryId`, `PlaybackMedia` (`music`, `video`), `PlaybackPolicy` (`everyone`, `admins`, `nobody`), `PlaybackSpeed` (quatre valeurs), `PlaybackVolume` (0 à 100), horloge `waiting | loading | paused { position_ms } | playing { position_ms, speed }`, `TrackSource` (`member`, `music`), `opus_duration` (durée d'une trame d'après son premier octet).
+- **Types** : `VideoId` (11 caractères `A-Za-z0-9_-`), `PlaylistId`, lecture d'un lien YouTube (partagée par le client et le serveur), `PlaybackEntryId`, `PlaybackMedia` (`music`, `video`), `PlaybackPolicy` (`everyone`, `admins`, `nobody`), `PlaybackSpeed` (quatre valeurs), `PlaybackVolume` (0 à 100), horloge `waiting { position_ms } | loading | paused { position_ms } | playing { position_ms, speed }`, `TrackSource` (`member`, `music`), `opus_duration` (durée d'une trame d'après son premier octet).
 - **Client → serveur**, sous `ClientMessage::Playback(PlaybackRequest)` :
   - `start_playback { text_channel_id, media, target }`, où `target` est une vidéo, une playlist ou l'identifiant du message d'un aperçu ; le canal vocal est celui de la session ;
   - `search_playback { text }` ;
@@ -510,7 +510,7 @@ Un crate et un binaire de plus, `crates/music`. Aucun port de plus.
 
 - **À l'arrivée dans le canal** : `playback_changed` **et** `playback_queue_changed`. Un membre sorti d'un canal réservé où il était invité (F110) n'a pas eu l'instantané de ce canal.
 - **Raisons d'un échec** : `music_not_installed`, `music_unavailable`, `not_found`, `not_playable`, `live`, `adults_only`, `too_long`, `queue_full`, `rate_limited`, `youtube_unavailable`. Droits et état : codes existants.
-- **Messages** : `MessageContent` devient texte et fichiers, **ou** note de lecture `{ media, video_id, title, outcome: played | blocked | live | unwatched | failed }`.
+- **Messages** : `MessageContent` devient texte et fichiers, **ou** note de lecture `{ media, video_id, title, outcome: played | blocked | live | failed }`.
 - **Instantané** : lectures en cours des canaux visibles ; `ChannelKind::Voice` gagne `playback: PlaybackPolicy` ; `ServerFeatures` gagne `playback` et `music`, et `server_features_changed` les met à jour. `voice_track` porte un `TrackSource`. Description du serveur : `playback` par canal, `[playback]`.
 - **Programme de musique** : `GET /music` en WebSocket, types à part (`crates/protocol/src/companion/`). `hello { protocol_version, challenge }`, `auth { public_key, signature, version }`. Serveur → programme : `describe`, `search`, `list`, `open { stream, video_id }`, `read { stream, from, count }`, `close`, `refused { reason }`, `replaced`. Programme → serveur : `described`, `found`, `listed`, `opened`, trames en binaire, `end`, `failed`, `status`.
 
@@ -529,15 +529,16 @@ Code jetable, branche `proto/v1.14`, jamais fusionnée ; les mesures entrent dan
 | Écart entre deux clients, hors publicité | moins de 1 s dans 95 % des mesures | seuils réglés ; au-delà de 2 s, arrêt |
 | Après une publicité, un chargement | rattrapage en moins de 5 s | « Resynchroniser » |
 | `getDuration()`, position et état sur un direct et pendant une publicité ; code d'une vidéo pour adultes | relevés | règles de F520 et F536 ajustées |
+| Pause, position et vitesse changées dans le lecteur par la personne, distinguées d'une publicité, d'un chargement et de nos propres commandes | 20 sur 20, aucune fausse pause | pause seule reconnue ; sinon, s'arrêter et demander |
 | Mémoire en 1080p ; 10 s après la fermeture | moins de 600 Mo ; rendus | processus fermé de force |
 | Clavier rendu après un clic hors de la vidéo ; touche pour parler et Échap dans la vidéo | oui | — |
 | Son de la vidéo dans un partage d'écran | absent | avertissement, ou son du partage coupé pendant la vidéo |
 
-**T203 — `yt-dlp`.** Niveau : dev senior. Sur ce Mac et dans une image de test, puis 48 h sur un vrai serveur loué, si Bastien en a un. Cette mesure ne bloque que la seconde livraison.
+**T203 — `yt-dlp`.** Niveau : dev senior. Sur ce Mac et dans une image de test, puis 48 h sur le NAS de Bastien. Aucun essai sur un serveur loué. Cette mesure ne bloque que la seconde livraison.
 
 | Ce qu'on mesure | Attendu | Repli, dans l'ordre |
 | --- | --- | --- |
-| **48 h depuis un serveur loué**, une demande toutes les 5 minutes | 95 % de réussites | programme chez l'admin ; musique reportée, sur décision de Bastien |
+| **48 h depuis le NAS de Bastien**, une demande toutes les 5 minutes | 95 % de réussites | musique reportée, sur décision de Bastien |
 | 100 vidéos variées : Opus présent, trames, tailles | 98 % ; toutes à 20 ms ; moins de 1 000 octets | autres trames redécoupées ; réencodage dans le programme |
 | Recherche ; lien jusqu'au premier son | 4 s ; 8 s, dans 95 % des cas | Deno et image Debian |
 | WebM lu au fil de l'eau, fichiers hostiles | aucune panique, moins de 32 Mo | `webm-iterable` |
@@ -598,7 +599,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - Exigences : F541, F542. Tests : droits par rôle et par valeur ; changement par le client et par le fichier ; premier démarrage avec un fichier rempli ; plan lisible.
 - [ ] **T206** — Client : état et règles (normale).
   - `state/playback.rs`, `app/playback/`, traits du lecteur et faux lecteur, rattrapage, `video_plan` et `covered()` étendus, volume personnel gardé.
-  - Exigences : F522, F526, F533, F534 (règles). Tests, horloge fausse : pause, vitesse, saut, fin ; publicité et chargement simulés ; trois échecs ; « ça joue » envoyé seulement quand la position avance ; vidéo suivante lecteur affiché ou caché ; chaque ligne de visibilité ; volume combiné ; disposition à 860 × 600.
+  - Exigences : F522, F526, F533, F534 (règles). Tests, horloge fausse : pause, vitesse, saut, fin ; publicité et chargement simulés ; trois échecs ; « ça joue » envoyé seulement quand la position avance ; geste dans le lecteur par qui contrôle et par un autre ; pause de publicité, de chargement ou du client jamais envoyée ; vidéo suivante lecteur affiché ou caché ; chaque ligne de visibilité ; volume combiné ; disposition à 860 × 600.
 - [ ] **T207** — Serveur : messages de lecture (sensible, après T205).
   - Lecture et écriture de `playback_notes`, non-lu (SQLite et mémoire), recherche, citation, ménage, bot.
   - Exigences : F539, F540 (serveur). Tests avec un vrai serveur : aucun non-lu à la reconnexion, trouvé par son titre, non modifiable, supprimé par le demandeur ou un admin, ignoré par le bot.
@@ -607,7 +608,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - Exigences : F530, F537, F538 (macOS). Tests : messages hostiles de la page, adresses permises et refusées. Essais à la main : ceux du prototype.
 - [ ] **T209** — Serveur : file et horloge (sensible, après T205 et T207).
   - `VoiceEvent::Seated` avec le canal ; `playback/` : modèle, horloge, vie d'une vidéo, tâche, contrôle, départs, droits changés à chaud, regarder et ne plus regarder, volume.
-  - Exigences : F519, F521 à F526, F534 (serveur), F541 (effet), F543. Tests avec un vrai serveur : deux « suivant » en même temps ; personne ne regarde ; tous partent avant la durée ; durée fausse puis corrigée ; chargement sans fin ; admin hors du canal ; admin rétrogradé ; arrivée d'un invité dans un canal réservé ; demandeur parti puis revenu ; canal vide avec et sans retour ; canal supprimé ; droit fermé pendant une lecture ; deux canaux indépendants ; membre qui ne voit pas le canal vocal.
+  - Exigences : F519, F521 à F526, F534 (serveur), F541 (effet), F543. Tests avec un vrai serveur : deux « suivant » en même temps ; personne ne regarde pendant une heure, rien n'est passé ; tous arrêtent puis l'un revient, même position ; durée fausse puis corrigée ; chargement sans fin ; admin hors du canal ; admin rétrogradé ; arrivée d'un invité dans un canal réservé ; demandeur parti puis revenu ; canal vide avec et sans retour ; canal supprimé ; droit fermé pendant une lecture ; deux canaux indépendants ; membre qui ne voit pas le canal vocal.
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
   - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.
@@ -621,8 +622,8 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - Accord, « Regarder », place dans la mosaïque, trois dispositions, pause et reprise, volume et baisse, veille, casque conseillé, composant absent.
   - Exigences : F526, F530 à F534, F535 (mosaïque), F536, F538. Tests avec le faux lecteur : rien de créé avant l'accord ; chaque cas de F533 ; vidéos enchaînées ; libération après une minute.
 - [ ] **T214** — Client : messages, aperçu, réglages (normale, après T207 et T211).
-  - Message d'un élément, sans non-lu ni son, « Regarder ensemble », droit par canal, coupure.
-  - Exigences : F518, F539 à F542 (écrans). Tests : phrase dans les deux langues, chaque état du bouton, aucune notification.
+  - Message d'un élément, sans non-lu ni son, « Regarder ensemble », droit par canal, coupure, son « Vidéo lancée ».
+  - Exigences : F518, F539 à F542 (écrans), F554. Tests : un seul son pour trois vidéos à la suite, phrase dans les deux langues, chaque état du bouton, aucune notification.
 - [ ] **T215** — Client : fenêtre à part, plein écran (normale, après T213).
   - Passage du lecteur d'une fenêtre à l'autre, plein écran avec le bandeau hors de l'image, taille minimale, rappel dans le chat.
   - Exigences : F533, F535. Tests : règle de place ; un seul lecteur à la fois. Essais à la main : deux écrans, Échap après un clic dans la vidéo.
@@ -634,8 +635,8 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : la musique**
 
-- [ ] **T218** — Prototype : musique dans le relais (après la réponse de Bastien). Tableau ci-dessus.
-- [ ] **T219** — Programme de musique : connexion, recherche (sensible, après T203 et T204, et la réponse de Bastien).
+- [ ] **T218** — Prototype : musique dans le relais (après T203). Tableau ci-dessus.
+- [ ] **T219** — Programme de musique : connexion, recherche (sensible, après T203 et T204).
   - `crates/music` : clé créée au premier lancement, connexion et reconnexion, `Extractor`, arguments fixes, processus bornés et arrêtés de force avec leurs enfants, inactivité après un remplacement, recherche, informations, playlists.
   - Exigences : F545, F547 (programme). Tests avec un faux `yt-dlp` : arguments reçus, lenteur, blocage, sortie énorme, texte de recherche hostile ; serveur coupé.
 - [ ] **T220** — Serveur : session du programme, recherche (sensible, après T209, T211 et T219).
@@ -660,7 +661,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - `Dockerfile.music`, profil `music` de `docker-compose.yml`, CI et `release.yml`, `docs/MUSIQUE.md` avec l'avertissement et l'installation sur une autre machine, débit.
   - Exigences : F552, F553. Tests : image construite en CI pour amd64 et arm64, serveur sans `yt-dlp`.
 - [ ] **T227** — Recette V1.14 et version `0.14.0-beta.2` (dev senior).
-  - Chaque exigence F514 à F553 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien.
+  - Chaque exigence F514 à F554 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien.
 
 ### Refus à la relecture
 

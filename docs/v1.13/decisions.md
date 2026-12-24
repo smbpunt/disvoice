@@ -39,7 +39,7 @@ Lecture seule, par deux sous-agents (interface ; serveur et protocole), puis rel
 - **Aucun nombre à virgule** dans le format : ni `NaN` ni infini.
 - **Graisse déduite de la police** (Geist 600, Geist Mono 500, Instrument Serif 400) : pas de combinaison invalide.
 - **Image à côté du fichier**, nommée sans chemin (`file = "fond.png"`). Écartés : archive (dépendance et surface d'attaque au serveur), base64 dans le TOML.
-- **Numéro de format obligatoire** (`format = 1`). Pas de valeur de repli pour une clé ajoutée plus tard : ce serait du code de compatibilité. Un test figé lie la liste des clés et des bornes à `PROTOCOL_VERSION` ; il vit dans `crates/server`, qui connaît les deux crates.
+- **Numéro de format obligatoire** (`format = 1`). Chaque clé ajoutée plus tard porte dans le code son format d'arrivée et la clé existante qu'elle reprend ; un fichier plus ancien est complété ainsi à la lecture. Exception à « pas de compatibilité », voulue par Bastien (24/12/2026) : un thème appartient à son auteur. Une couleur de secours unique est écartée : un texte et son fond pourraient la prendre tous les deux. Un test figé lie la liste des clés et des bornes à `PROTOCOL_VERSION` ; il vit dans `crates/server`, qui connaît les deux crates.
 
 | Table | Contenu | Bornes |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Non réglables, écrits dans la documentation : noir autour d'une vidéo, taille
 
 **Serveur**
 
-- **Protocole 13, migration `0025`.** L'instantané ne porte qu'un identifiant et un état : en service, ou d'un ancien format (que seul l'écran d'administration montre) ; les valeurs se demandent, l'image se télécharge.
+- **Protocole 13, migration `0025`.** L'instantané ne porte qu'un identifiant ; les valeurs se demandent, l'image se télécharge.
 - **La liste des problèmes ne passe pas par le protocole.** Le client de l'admin vérifie avec le même code avant d'envoyer ; le serveur revérifie et ne rend qu'un code. Une version de protocole différente est déjà refusée à la connexion, donc les deux codes sont toujours les mêmes.
 - **Image préparée par le client de l'admin**, PNG ou JPEG seulement sur le réseau. Le serveur lit le poids, la signature et l'en-tête, pas les pixels. Une image tronquée peut donc passer : les membres ont alors le thème sans son image. Repli plus strict : le décodeur borné des aperçus de liens.
 - **Annonces dans le même tour que l'atténuation**, puisque l'instantané porte le thème.
@@ -173,9 +173,9 @@ Les taches de la maquette sont placées en pourcentage de la largeur ; l'ancrage
 - **Lignes de lumière** : le contour du salon où l'on est devient la barre fine de gauche, comme dans les deux autres.
 - **Titre serif** : 34 points, comme aujourd'hui, et non 42 ; la taille ne change pas.
 
-## V1.13 — choix de cadrage à valider
+## V1.13 — choix de cadrage
 
-Faits en découpant, là où la spec ne disait rien.
+Faits en découpant, là où la spec ne disait rien. Présentés à Bastien le 24/12/2026 : C9 et C12 sont changés par ses réponses, les autres sont gardés sans objection. Il a aussi accepté le téléchargement d'Instrument Serif 400 et de Geist Mono Medium.
 
 - **C1** — L'image de fond est un second fichier, posé à côté du fichier du thème, qui la nomme. On ne choisit que le premier (F502).
 - **C2** — Tuiles de serveur sans image grises elles aussi dans les trois thèmes ; les couleurs de dossier restent (F491).
@@ -185,10 +185,10 @@ Faits en découpant, là où la spec ne disait rien.
 - **C6** — Le thème du serveur n'a aucune clé dans `disvoice.toml`, contre l'habitude « client et fichier » (F80, F81) : une image n'y tient pas, et la spec exclut un dossier de dépôt. Le MCP et le bot n'y touchent pas (F512).
 - **C7** — Importer un thème de même nom le remplace, après confirmation : pratique pour qui met le sien au point (F503).
 - **C8** — Un thème importé s'applique dès l'import (F503).
-- **C9** — Après une mise à jour de Disvoice qui change le format, un thème importé, ou celui d'un serveur, peut ne plus s'appliquer tant qu'il n'est pas refait (F504, F513).
+- **C9 (changé)** — Un thème fait pour un ancien format continue de marcher : une clé ajoutée depuis reprend une clé proche du même thème (F513).
 - **C10** — Bornes : fichier de 16 Kio, image de 8 Mio réduite à 1 Mio, 32 thèmes (F499, F502, F503).
 - **C11** — Pas de confirmation particulière pour un thème de serveur peu lisible : l'admin a l'avertissement, le membre a F511.
-- **C12** — La barre de titre native et les boîtes de fichier suivent toujours le système, comme aujourd'hui.
+- **C12 (changé)** — La barre du haut de la fenêtre principale, dessinée par le client depuis la V1.5 (F228), suit le thème. Les fenêtres à part gardent la barre du système, sombre avec un thème sombre si un appel simple suffit ; sinon elle reste comme aujourd'hui, et c'est noté. Les boîtes de fichier suivent le système.
 - **C13** — Une version à la fin de chaque livraison : `0.13.0-beta.1`, puis `0.13.0-beta.2`.
 
 - **C14** — La grille, les lignes et l'image ne bougent pas : un thème importé sans tache reste fixe (F496).
