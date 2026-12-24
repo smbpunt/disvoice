@@ -9,7 +9,7 @@ use crate::audio::device::PlaybackLink;
 use crate::audio::input_ring::CaptureLink;
 use crate::audio::reopen::CapturedBlock;
 use crate::audio::resample::Resampler;
-use crate::audio::{BLOCK_SAMPLES, SAMPLE_RATE};
+use crate::audio::{BLOCK_SAMPLES, FRAME_SAMPLES, SAMPLE_RATE};
 
 /// Audio kept ahead for the speaker, in ms, beyond the largest
 /// call of its callback: covers the rhythm of the processing thread (`POLL`)
@@ -93,18 +93,23 @@ impl InputPath {
 pub(super) struct OutputPath {
     pub(super) link: PlaybackLink,
     resamplers: [Resampler; 2],
-    /// Trame en cours, canal par canal.
+    /// Current frame, channel by channel.
     channels: [Vec<f32>; 2],
     converted: [Vec<f32>; 2],
     margin: usize,
+    /// Most samples waiting that still leave room for a whole frame.
+    room: usize,
 }
 
 impl OutputPath {
     pub(super) fn new(link: PlaybackLink) -> Self {
         let resampler = Resampler::new(SAMPLE_RATE, link.sample_rate);
+        let frame = FRAME_SAMPLES * link.sample_rate as usize / SAMPLE_RATE as usize;
         Self {
             resamplers: [resampler.clone(), resampler],
             margin: (link.sample_rate * OUTPUT_MARGIN_MS / 1000) as usize,
+            // One more: the conversion rounds a frame up or down.
+            room: link.producer.buffer().capacity().saturating_sub(frame + 1),
             link,
             channels: [Vec::new(), Vec::new()],
             converted: [Vec::new(), Vec::new()],
@@ -112,9 +117,12 @@ impl OutputPath {
     }
 
     /// The speaker must always find enough to fill its next
-    /// call, but no more: each sample of lead is delay.
+    /// call, but no more: each sample of lead is delay. Never more than the
+    /// buffer holds: after a call longer than it (late callback), the
+    /// processing thread would fill it forever and the voice would stop both
+    /// ways.
     pub(super) fn needs_more(&self) -> bool {
-        self.link.queued() < self.link.period() + self.margin
+        self.link.queued() < (self.link.period() + self.margin).min(self.room)
     }
 
     /// Writes an interleaved stereo frame.

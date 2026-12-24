@@ -10,7 +10,7 @@ use super::{Client, channel, server, server_on, shown};
 use crate::app::intent::Intent;
 use crate::app::view::{AppView, VoiceLinkView};
 use crate::audio::fake_device::FakeStream;
-use crate::audio::test_signals::{rising_zero_crossings, rms};
+use crate::audio::test_signals::{rising_zero_crossings, rms, sine};
 use crate::audio::{CUE_SAMPLES, CaptureSink, CueKind, CueVolume, PlaybackSource, waveform};
 use crate::servers::ServerId;
 
@@ -108,13 +108,38 @@ pub(super) async fn play_until(
 }
 
 /// Alice's voice arrives at Bob's: level and pitch of the last
-/// half-second heard.
+/// half-second heard, and of each tenth of a second in it. Over the whole
+/// alone, one of Bob's interface sounds followed by the near silence of the
+/// first decoded frames has the same level and as many crossings.
 pub(super) fn hears_alice(heard: &[f32]) -> bool {
     let Some(tail) = heard.get(heard.len().saturating_sub(RATE / 2)..) else {
         return false;
     };
-    let crossings = rising_zero_crossings(tail) as i64;
-    tail.len() == RATE / 2 && rms(tail) > 0.05 && (crossings - 220).abs() <= 20
+    let pitched = |part: &[f32], expected: i64, tolerance: i64| {
+        let crossings = rising_zero_crossings(part) as i64;
+        rms(part) > 0.05 && (crossings - expected).abs() <= tolerance
+    };
+    tail.len() == RATE / 2
+        && pitched(tail, 220, 20)
+        && tail.chunks(RATE / 10).all(|part| pitched(part, 44, 9))
+}
+
+/// An interface sound heard by Bob is not Alice's voice, even followed by
+/// the faint noise that decoding starts with (some 140 crossings in 40 ms,
+/// as measured in a run of `closed_mic` that failed).
+#[test]
+fn an_interface_sound_is_not_alice_s_voice() {
+    let voice = sine(440.0, 0.3, RATE / 2);
+    assert!(hears_alice(&voice));
+    for kind in CueKind::ALL {
+        let mut heard = vec![0.0; RATE / 2];
+        heard.extend(waveform(kind));
+        heard.extend(sine(3_400.0, 1e-3, RATE / 25));
+        assert!(!hears_alice(&heard), "{kind:?}");
+        // Nor its end with less than half a second of her voice.
+        heard.extend(&voice[..RATE / 4]);
+        assert!(!hears_alice(&heard), "{kind:?}, then the voice");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -177,6 +177,35 @@ fn devices_are_switched_while_running() {
     rig.tick(&[]);
 }
 
+/// F20, F22: a speaker callback so late that it asks for more than its buffer
+/// holds does not stop the processing thread: the voice still goes out, and
+/// sounds are still played. In a thread of its own: a step that never ends
+/// must fail the test, not hang it.
+#[test]
+fn a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice() {
+    for (rate, late_ms) in [(48_000, 191), (48_000, 1_000), (44_100, 250)] {
+        let (running, finished) = std_mpsc::channel::<()>();
+        let thread = std::thread::spawn(move || {
+            let _running = running;
+            let mut rig = rig(plain_settings(), rate, 1);
+            rig.speak(440.0, 0.3, 100);
+            let mut late = vec![0.0; rate as usize * late_ms / 1000];
+            rig.speaker.fill(&mut late, identity);
+            rig.sent();
+            rig.commands.send(Command::Cue(CueKind::Joined)).unwrap();
+            rig.played.clear();
+            rig.speak(440.0, 0.3, 500);
+            (rig.sent().len(), rms(&rig.played))
+        });
+        let ended = finished.recv_timeout(Duration::from_secs(20));
+        let stuck = ended == Err(std_mpsc::RecvTimeoutError::Timeout);
+        assert!(!stuck, "processing thread stuck");
+        let (frames, played) = thread.join().expect("test thread");
+        assert!((24..=25).contains(&frames), "{rate} Hz: {frames} frames");
+        assert!(played > 0.02, "{rate} Hz: cue not played, {played}");
+    }
+}
+
 #[test]
 fn the_worker_stops_on_command_or_when_the_engine_is_gone() {
     let mut stopped = rig(plain_settings(), SAMPLE_RATE, 1);
