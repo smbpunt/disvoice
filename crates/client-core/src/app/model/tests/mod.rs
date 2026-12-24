@@ -85,6 +85,7 @@ mod save_as_place;
 mod search;
 mod search_events;
 mod search_follow;
+mod select;
 mod server_photo;
 mod server_tiles;
 mod servers;

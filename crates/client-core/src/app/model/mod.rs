@@ -50,6 +50,7 @@ pub(crate) mod profile;
 mod reactions;
 pub(crate) mod replies;
 pub(crate) mod search;
+mod select;
 pub(crate) mod server_photo;
 mod servers;
 mod settings;
@@ -196,6 +197,8 @@ pub(crate) struct AppModel {
     pub(crate) side: side::SideColumn,
     /// Menu of a message, open or not (F226).
     pub(crate) message_menu: message_menu::MessageMenu,
+    /// The open dropdown (F484).
+    pub(crate) select: select::SelectMenu,
     /// Files attached to the drafts (F235).
     pub(crate) attached: attach::Attached,
     /// Files sent, edited, downloaded (F237, F238, F243).
@@ -268,6 +271,7 @@ impl AppModel {
             reacting: super::reactions::ReactUi::default(),
             side: side::SideColumn::default(),
             message_menu: message_menu::MessageMenu::default(),
+            select: select::SelectMenu::default(),
             attached: attach::Attached::default(),
             files: transfers::FilesState::default(),
             presence: presence::Presence::default(),
@@ -290,7 +294,9 @@ impl AppModel {
         intent: Intent,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
+        let intent = self.resolve_choice(intent);
         if !self.accepts(&intent)
+            || self.select_takes(&intent)
             || self.message_menu_takes(&intent)
             || self.status_menu_takes(&intent)
         {
@@ -309,7 +315,7 @@ impl AppModel {
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
         commands.extend(self.profile_left(profile_draft, states));
-        self.settle_message_menu(states);
+        self.settle_menus(states);
         self.settle_removal(states);
         // Audio tab left (closing, other tab): the microphone test
         // stops, even if the audio chain continues for voice (F127).

@@ -48,6 +48,7 @@ mod reactions;
 mod replies;
 mod rich;
 mod search;
+mod select;
 mod server;
 mod server_items;
 mod server_photo;
@@ -125,6 +126,7 @@ pub use search::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
 };
+pub use select::{OpenSelectView, SelectOptionView, SelectView};
 pub use server_photo::ServerPhotoView;
 pub use server_types::{
     CenterView, ChannelGroup, ChannelItem, ChannelKindView, ChatCall, ChatKindView,
@@ -184,6 +186,7 @@ impl AppModel {
             focus,
             focus_revision,
             focus_arrival: self.focus_arrival(focus, focus_revision),
+            open_select: self.select.number(),
             main,
             modal,
             notice: self

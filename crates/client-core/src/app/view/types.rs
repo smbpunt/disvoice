@@ -59,6 +59,9 @@ pub struct AppView {
     /// How the focus reached `focus`: by Tab, the interface selects the
     /// field's value (F276).
     pub focus_arrival: FocusArrival,
+    /// Number of the opening of the open dropdown (F484): while there is one,
+    /// its list has the keyboard, not `focus`.
+    pub open_select: Option<u64>,
     /// Active voice channel, across all servers (F07).
     pub voice: Option<VoiceBarView>,
     /// Call bar at the bottom of the screen, as long as one is in voice, settings

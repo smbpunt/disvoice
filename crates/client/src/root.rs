@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    AppHandle, AppView, Field, FocusArrival, Intent, MainView, ModalView, TitleBarView,
+    AppHandle, AppView, Field, FocusArrival, Intent, MainView, ModalView, SelectIntent,
+    TitleBarView,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -20,6 +21,7 @@ use crate::keys::Cancel;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
+use crate::views::select::OpenList;
 use crate::views::viewer::VideoSlot;
 use crate::views::{self, Ctx};
 
@@ -36,6 +38,8 @@ pub(crate) struct Root {
     /// go to a hidden field). The model decides it, Tab
     /// included (F71), and how it arrives there (F276).
     pending_focus: Option<(Option<Field>, FocusArrival)>,
+    /// Open list of the dropdowns, which takes the keyboard (F484).
+    open_list: OpenList,
     /// Client log file.
     log_file: PathBuf,
     /// Place of the share image in the call view (F185).
@@ -93,6 +97,7 @@ impl Root {
             focus,
             chat_list,
             pending_focus: Some((first.focus, first.focus_arrival)),
+            open_list: OpenList::new(cx.focus_handle()),
             log_file,
             video_slot,
             pictures,
@@ -132,6 +137,13 @@ impl Root {
         // (room for the system buttons, « restore » icon, F228). The root
         // is drawn cached, it redraws here.
         subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
+        // The open list of a dropdown is no longer drawn (its row is gone,
+        // its values changed): nothing has the keyboard any more.
+        subscriptions.push(cx.on_focus_lost(window, |root, _, _| {
+            if root.view.open_select.is_some() {
+                root.intents.send(Intent::Select(SelectIntent::Close));
+            }
+        }));
         subscriptions
     }
 
@@ -160,6 +172,9 @@ impl Root {
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
             self.pending_focus = Some((view.focus, view.focus_arrival));
+            self.open_list.forget_focus();
+        } else if view.open_select != self.view.open_select {
+            self.pending_focus = Some((view.focus, FocusArrival::Placed));
         }
         for input in &self.inputs {
             input.update(cx, |input, cx| {
@@ -213,6 +228,8 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.pending_focus.take() {
+            Some(_) if self.view.open_select.is_some() => self.open_list.take_focus(window, cx),
+            Some(_) if self.open_list.give_focus_back(window) => {}
             Some((Some(field), arrival)) => {
                 if let Some(input) = self.input(field, cx).cloned() {
                     window.focus(&input.focus_handle(cx));
@@ -230,6 +247,9 @@ impl Render for Root {
         let theme = theme::current(cx);
         // The call view will record the place of the image if it draws it.
         self.video_slot.clear();
+        self.open_list
+            .window_height
+            .set(window.viewport_size().height);
         let ctx = Ctx {
             theme: &theme,
             lang: view.lang,
@@ -238,6 +258,7 @@ impl Render for Root {
             chat_list: &self.chat_list,
             log_file: &self.log_file,
             video_slot: &self.video_slot,
+            open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,
         };

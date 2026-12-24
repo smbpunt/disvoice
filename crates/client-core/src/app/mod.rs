@@ -129,6 +129,8 @@ pub use intent::{HoverSpot, PointerMove, ReactIntent};
 pub use intent::{LevelTarget, NotifyIntent};
 /// Recherche (F220, F222).
 pub use intent::{SearchIntent, SearchScopeChoice};
+/// Dropdown (F484).
+pub use intent::{SelectId, SelectIntent, SelectOpening};
 pub(crate) use interface_prefs::InterfacePrefsError;
 pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
@@ -225,6 +227,8 @@ pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
 };
+/// Dropdown (F484).
+pub use view::{OpenSelectView, SelectOptionView, SelectView};
 pub use view::{QuoteView, ReplyBandView};
 pub use view::{
     RemovalView, RetentionEditView, RetentionOptionView, StorageAlertView, StorageChannelView,
