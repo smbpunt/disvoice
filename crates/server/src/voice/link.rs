@@ -11,14 +11,18 @@ use disvoice_protocol::{ErrorCode, IceCandidateLine};
 use str0m::config::CryptoProvider;
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
-use tokio::net::UdpSocket;
 
 use super::demux::is_ice_check;
+use super::outbox::Outbox;
 use crate::announce::Announced;
 
 /// ICE candidates accepted from a client per session: beyond that, a client
 /// would endlessly grow the list of pairs to check.
 const MAX_REMOTE_CANDIDATES: usize = 16;
+
+/// Deadlines already passed handled in a row for a session; beyond that, it
+/// goes on at the next turn of its task, after the others.
+const MAX_PAST_DEADLINES: usize = 256;
 
 /// Address announced to clients for the UDP port of the server.
 #[derive(Debug, Clone)]
@@ -171,19 +175,29 @@ impl Link {
         self.rtc.is_alive()
     }
 
-    /// Drains the outputs of the session until the next deadline:
+    /// Drains the outputs of the session until the next deadline to come:
     /// sends its datagrams and passes its events to `on_event`. An
     /// ICE loss closes the session.
-    pub(crate) fn poll(&mut self, socket: &UdpSocket, mut on_event: impl FnMut(Event)) {
+    ///
+    /// str0m sends a written frame only once its time is advanced, and says
+    /// so by a deadline already passed: it is handled here, a turn of the
+    /// task per deadline would delay the packets.
+    pub(crate) fn poll(&mut self, outbox: &mut Outbox, mut on_event: impl FnMut(Event)) {
+        let mut catch_up = MAX_PAST_DEADLINES;
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
                 Ok(Output::Timeout(deadline)) => {
                     self.deadline = deadline;
-                    return;
+                    let now = Instant::now();
+                    if deadline > now || catch_up == 0 {
+                        return;
+                    }
+                    catch_up -= 1;
+                    self.timeout(now);
                 }
                 Ok(Output::Transmit(transmit)) => {
-                    // UDP: a datagram lost for lack of room is acceptable.
-                    let _ = socket.try_send_to(&transmit.contents, transmit.destination);
+                    let data: Vec<u8> = transmit.contents.into();
+                    outbox.send(transmit.destination, data, Instant::now());
                 }
                 Ok(Output::Event(Event::IceConnectionStateChange(
                     IceConnectionState::Disconnected,

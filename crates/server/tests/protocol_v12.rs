@@ -1,8 +1,8 @@
 //! Protocol 12 (T166), against a real server: a version 11 client is
 //! refused; values out of range and offers whose roles do not go with their
-//! lines too; the server serves a single full view, and the requests of the
-//! tasks to come answer `invalid_state`. A share watched from end to end:
-//! `screen_relay.rs`.
+//! lines too; so are the lists of views that contradict themselves, and the
+//! requests of the tasks to come answer `invalid_state`. A share watched from
+//! end to end: `screen_relay.rs`; several at once: `screen_views.rs`.
 
 mod common;
 mod raw_common;
@@ -13,13 +13,12 @@ mod voice_common;
 use common::{Client, config, start_server};
 use disvoice_protocol::{
     ClientMessage, ErrorCode, MediaId, OfferSession, OfferedTrack, PROTOCOL_VERSION, RequestId,
-    ServerMessage, ShareAudio, ShareSource, TrackRole, VideoKind, VideoLimits, VideoRequest,
-    VideoSlot, VideoView, ViewAudio, ViewVersion,
+    ServerMessage, TrackRole, UserId, VideoKind, VideoLimits, VideoRequest, VideoSlot, VideoView,
+    ViewAudio, ViewVersion,
 };
 use raw_common::{Raw, Received};
-use screen_common::{
-    KBPS, MEDIA_WAIT, Part, ScreenClient, frames_from, screen_offer, seated, share, watch,
-};
+use screen_common::frames::frames_from;
+use screen_common::{KBPS, MEDIA_WAIT, Part, ScreenClient, screen_offer, seated, share, watch};
 use tokio_tungstenite::tungstenite::Message;
 use voice_common::{Member, full_view, join, set_views, start, start_with_admin};
 
@@ -88,10 +87,6 @@ async fn requests_of_the_tasks_to_come_are_refused() {
     admin.request(join(server.lobby)).await.unwrap();
     let user_id = admin.user_id;
     for request in [
-        VideoRequest::UpdateShare {
-            source: ShareSource::Window,
-            audio: ShareAudio::Silent,
-        },
         VideoRequest::StartWebcam,
         VideoRequest::StopWebcam { user_id },
         VideoRequest::SetVideoLimits {
@@ -107,8 +102,47 @@ async fn requests_of_the_tasks_to_come_are_refused() {
     assert_eq!(welcomed.webcams, []);
 }
 
-/// The server serves a single full view, on the first slot; a refused list
-/// changes nothing, and nobody watches from outside voice.
+/// Lists around the valid `view` that contradict themselves or the slots.
+fn contradictory_lists(view: VideoView, other: UserId) -> Vec<Vec<VideoView>> {
+    let slot = |index| VideoSlot::new(index).unwrap();
+    let on_slot = |index| VideoView {
+        slot: slot(index),
+        ..view
+    };
+    let webcam = VideoView {
+        kind: VideoKind::Webcam,
+        audio: ViewAudio::Off,
+        ..on_slot(3)
+    };
+    let elsewhere = VideoView {
+        user_id: other,
+        ..view
+    };
+    let paused_with_sound = VideoView {
+        version: ViewVersion::Paused,
+        ..view
+    };
+    let webcam_with_sound = VideoView {
+        audio: ViewAudio::On,
+        ..webcam
+    };
+    let webcam_on_a_share_slot = VideoView {
+        slot: slot(2),
+        ..webcam
+    };
+    vec![
+        // The same video twice, then the same slot twice.
+        vec![view, on_slot(1)],
+        vec![view, elsewhere],
+        vec![paused_with_sound],
+        vec![webcam_with_sound],
+        vec![on_slot(3)],
+        vec![webcam_on_a_share_slot],
+    ]
+}
+
+/// F461: a list that contradicts itself is refused whole and changes nothing,
+/// and nobody watches from outside voice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_refused_list_of_views_changes_nothing() {
     let server = start().await;
@@ -118,33 +152,8 @@ async fn a_refused_list_of_views_changes_nothing() {
     let sharer = share(&mut alice, KBPS, true).await;
     let viewer = watch(&mut bob, alice.user_id).await;
     let view = full_view(alice.user_id);
-    let second = VideoSlot::new(1).unwrap();
-    let lists = [
-        vec![
-            view,
-            VideoView {
-                slot: second,
-                ..view
-            },
-        ],
-        vec![VideoView {
-            slot: second,
-            ..view
-        }],
-        vec![VideoView {
-            version: ViewVersion::Light,
-            ..view
-        }],
-        vec![VideoView {
-            audio: ViewAudio::Off,
-            ..view
-        }],
-        vec![VideoView {
-            kind: VideoKind::Webcam,
-            ..view
-        }],
-        vec![full_view(bob.user_id)],
-    ];
+    let mut lists = contradictory_lists(view, outside.user_id);
+    lists.push(vec![full_view(bob.user_id)]);
     for views in lists {
         let answer = bob.request(set_views(&views)).await;
         assert_eq!(answer, Err(ErrorCode::InvalidState), "{views:?}");

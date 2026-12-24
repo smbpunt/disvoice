@@ -11,9 +11,9 @@ use str0m::change::SdpPendingOffer;
 use str0m::config::CryptoProvider;
 use str0m::media::{Direction, MediaData, Mid};
 use str0m::{Event, Rtc};
-use tokio::net::UdpSocket;
 
 use super::link::Link;
+use super::outbox::Outbox;
 use super::sdp::{SdpChanges, parse_answer, parse_voice_offer};
 use super::tracks::OutgoingTracks;
 use crate::throttle::{Throttle, ThrottlePolicy};
@@ -171,7 +171,7 @@ impl Peer {
 
     /// Drains the outputs of the session: sends its datagrams and returns the
     /// frames received from the client, until the next deadline.
-    pub(crate) fn poll(&mut self, socket: &UdpSocket, frames: &mut Vec<MediaData>) {
+    pub(crate) fn poll(&mut self, outbox: &mut Outbox, frames: &mut Vec<MediaData>) {
         let Self {
             link,
             incoming,
@@ -179,7 +179,7 @@ impl Peer {
             muted,
             ..
         } = self;
-        link.poll(socket, |event| match event {
+        link.poll(outbox, |event| match event {
             Event::MediaAdded(added) => {
                 let receiving =
                     matches!(added.direction, Direction::RecvOnly | Direction::SendRecv);

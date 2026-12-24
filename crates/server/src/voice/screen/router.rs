@@ -1,0 +1,242 @@
+//! Router of the screen tasks: the single owner of the rules (`relay`). The
+//! shards hand it what they receive, it answers with who gets it. It touches
+//! no packet: one task is enough for all, and every decision on a stream
+//! (cap, gap, key frame) is taken once for all its viewers.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Instant;
+
+use disvoice_protocol::{UserId, VideoBitrate};
+use str0m::media::MediaData;
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TrySendError;
+
+use super::peer::SessionId;
+use super::relay::{Fanout, FrameInfo, Target, may_open};
+use super::shard::{Delivery, Order, ShardEvent};
+use super::stream::{Content, Stream};
+use super::{Command, IDLE_WAKEUP, VoiceEvent, shard_of};
+use crate::voice::DATAGRAM_BATCH;
+use crate::voice::presence::Participant;
+use crate::voice::views::VideoId;
+
+/// Queues of a shard.
+pub(super) struct ShardLink {
+    pub(super) orders: mpsc::UnboundedSender<Order>,
+    /// Bounded: an overloaded shard loses pictures, the server does not fill
+    /// its memory with them.
+    pub(super) deliveries: mpsc::Sender<Delivery>,
+}
+
+/// Runs the router until the shards end.
+pub(super) async fn run(
+    mut router: Router,
+    mut commands: mpsc::UnboundedReceiver<Command>,
+    mut events: mpsc::UnboundedReceiver<ShardEvent>,
+) {
+    loop {
+        let now = Instant::now();
+        let deadline = router.fanout.next_deadline(now);
+        let deadline = deadline.unwrap_or(now + IDLE_WAKEUP);
+        tokio::select! {
+            command = commands.recv() => {
+                let Some(command) = command else { break };
+                router.execute(command, Instant::now());
+            }
+            event = events.recv() => {
+                let Some(event) = event else { break };
+                router.on_event(event, Instant::now());
+                for _ in 0..DATAGRAM_BATCH {
+                    let Ok(event) = events.try_recv() else { break };
+                    router.on_event(event, Instant::now());
+                }
+            }
+            () = tokio::time::sleep_until(deadline.into()) => {}
+        }
+        router.request_keyframes(Instant::now());
+    }
+}
+
+/// Rules of the relay, and the way to the shards.
+pub(super) struct Router {
+    fanout: Fanout,
+    /// Seats in voice, held by the voice task: user → WebSocket session that
+    /// occupies it.
+    seats: HashMap<UserId, u64>,
+    /// Open `screen` session of each user.
+    sessions: HashMap<UserId, SessionId>,
+    shards: Vec<ShardLink>,
+    targets: Vec<Target>,
+    due: Vec<Stream>,
+}
+
+impl Router {
+    /// No seat, no session; a share is capped at `cap`.
+    pub(super) fn new(cap: VideoBitrate, shards: Vec<ShardLink>) -> Self {
+        Self {
+            fanout: Fanout::new(cap),
+            seats: HashMap::new(),
+            sessions: HashMap::new(),
+            shards,
+            targets: Vec::new(),
+            due: Vec::new(),
+        }
+    }
+
+    fn execute(&mut self, command: Command, now: Instant) {
+        match command {
+            Command::Voice(event) => self.on_voice(event, now),
+            Command::Offer {
+                who,
+                local_ip,
+                sdp,
+                tracks,
+                reply,
+            } => {
+                let Participant { user, serial } = who;
+                let seat = self.seats.get(&user).copied();
+                if let Err(refusal) = may_open(seat, serial, self.fanout.has_use(user)) {
+                    let _ = reply.send(Err(refusal));
+                    return;
+                }
+                let order = Order::Offer {
+                    who,
+                    local_ip,
+                    sdp,
+                    tracks,
+                    reply,
+                };
+                self.order(user, order);
+            }
+            Command::Candidate {
+                who,
+                candidate,
+                reply,
+            } => {
+                let order = Order::Candidate {
+                    who,
+                    candidate,
+                    reply,
+                };
+                self.order(who.user, order);
+            }
+            Command::Bitrate(cap) => self.fanout.set_cap(cap, now),
+        }
+    }
+
+    /// Applies a change decided by the voice task.
+    fn on_voice(&mut self, event: VoiceEvent, now: Instant) {
+        match event {
+            VoiceEvent::Seated(Participant { user, serial }) => {
+                self.seats.insert(user, serial);
+            }
+            VoiceEvent::Left(user) => {
+                self.seats.remove(&user);
+                self.fanout.left(user);
+                self.order(user, Order::Close(user));
+            }
+            VoiceEvent::ShareStarted(user, audio) => self.fanout.start_share(user, audio, now),
+            VoiceEvent::ShareUpdated(user, audio) => self.fanout.update_share(user, audio),
+            VoiceEvent::ShareStopped(user) => self.fanout.stop(VideoId::share(user)),
+            VoiceEvent::Views(user, views) => self.fanout.set_views(user, &views),
+        }
+    }
+
+    fn on_event(&mut self, event: ShardEvent, now: Instant) {
+        match event {
+            ShardEvent::Tracks {
+                user,
+                session,
+                roles,
+            } => {
+                if roles.is_empty() {
+                    self.sessions.remove(&user);
+                } else {
+                    self.sessions.insert(user, session);
+                }
+                self.fanout.set_tracks(user, roles);
+            }
+            ShardEvent::Frame {
+                user,
+                content,
+                frame,
+                place,
+            } => {
+                drop(place);
+                self.relay(user, content, &frame, now);
+            }
+            ShardEvent::PictureMissed(stream) => self.fanout.picture_missed(stream),
+            ShardEvent::PictureLost { user, slot } => self.fanout.picture_lost(user, slot),
+        }
+    }
+
+    /// Relays a frame of `user` to those who watch it.
+    fn relay(&mut self, user: UserId, content: Content, frame: &Arc<MediaData>, now: Instant) {
+        let bytes = frame.data.len();
+        let Content::Picture(kind, version) = content else {
+            self.fanout.sound(user, bytes, now, &mut self.targets);
+            // A sound lost by an overloaded shard calls for nothing.
+            self.deliver(content, frame, |_, _| {});
+            return;
+        };
+        let video = VideoId { user, kind };
+        let stream = Stream { video, version };
+        let info = FrameInfo {
+            bytes,
+            keyframe: frame.is_keyframe(),
+            contiguous: frame.contiguous,
+        };
+        self.fanout.picture(stream, info, now, &mut self.targets);
+        self.deliver(content, frame, |fanout, lost| {
+            fanout.undelivered(stream, info.keyframe, lost);
+        });
+    }
+
+    /// Hands a frame to the shards of `self.targets`; `on_loss` gets those of
+    /// a shard whose queue is full.
+    fn deliver(
+        &mut self,
+        content: Content,
+        frame: &Arc<MediaData>,
+        on_loss: impl Fn(&mut Fanout, &[Target]),
+    ) {
+        let count = self.shards.len();
+        for (index, shard) in self.shards.iter().enumerate() {
+            let targets: Vec<(SessionId, Target)> = self
+                .targets
+                .iter()
+                .filter(|target| shard_of(target.viewer, count) == index)
+                .filter_map(|target| Some((*self.sessions.get(&target.viewer)?, *target)))
+                .collect();
+            if targets.is_empty() {
+                continue;
+            }
+            let delivery = Delivery {
+                content,
+                frame: Arc::clone(frame),
+                targets,
+            };
+            if let Err(TrySendError::Full(lost)) = shard.deliveries.try_send(delivery) {
+                tracing::debug!("frame dropped: screen shard {index} lagging");
+                let lost: Vec<Target> = lost.targets.iter().map(|(_, target)| *target).collect();
+                on_loss(&mut self.fanout, &lost);
+            }
+        }
+    }
+
+    /// Sends the key frame requests due to the senders.
+    fn request_keyframes(&mut self, now: Instant) {
+        self.fanout.take_keyframe_requests(now, &mut self.due);
+        for stream in &self.due {
+            self.order(stream.video.user, Order::RequestKeyframe(*stream));
+        }
+    }
+
+    fn order(&self, user: UserId, order: Order) {
+        if let Some(shard) = self.shards.get(shard_of(user, self.shards.len())) {
+            // Shard stopped: the server is stopping.
+            let _ = shard.orders.send(order);
+        }
+    }
+}

@@ -14,14 +14,16 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientMessage, ErrorCode, IceCandidateLine, MediaId, MediaSession, OfferSession, OfferedTrack,
-    ServerMessage, SessionDescription, ShareAudio, ShareSource, TrackRole,
+    SessionDescription, ShareAudio, ShareSource, TrackRole,
 };
+use screen_common::frames::{Stats, frames_from};
 use screen_common::{
-    KBPS, MEDIA_WAIT, Part, ScreenClient, Stats, frames_from, screen_offer, seated, share, watch,
+    KBPS, MEDIA_WAIT, Part, ScreenClient, assert_no_screen_signaling, screen_offer, seated, share,
+    watch,
 };
 use str0m::Rtc;
 use str0m::media::{Direction, MediaKind};
-use voice_common::{Member, full_view, set_views, start};
+use voice_common::{full_view, set_views, start};
 
 /// F120: the server sends a share only to those who watch it; whoever
 /// watches nothing cannot even open a `screen` session, and no longer
@@ -50,7 +52,7 @@ async fn nothing_is_received_without_a_view() {
         stats
             .audio
             .iter()
-            .all(|sharer| *sharer == carol.user_id.get())
+            .all(|sound| sound.sharer == carol.user_id.get())
     );
 
     bob.request(set_views(&[])).await.unwrap();
@@ -139,27 +141,6 @@ async fn a_sharer_who_starts_watching_gets_a_keyframe() {
     carol_share.stop().await;
 }
 
-/// Nothing from the `screen` session (offer or answer) arrives within 500 ms.
-async fn assert_no_screen_signaling(member: &mut Member) {
-    let renegotiation = tokio::time::timeout(
-        Duration::from_millis(500),
-        member.expect(|message| {
-            matches!(
-                message,
-                ServerMessage::SdpOffer {
-                    session: MediaSession::Screen,
-                    ..
-                } | ServerMessage::SdpAnswer {
-                    session: MediaSession::Screen,
-                    ..
-                }
-            )
-        }),
-    )
-    .await;
-    assert!(renegotiation.is_err(), "{renegotiation:?}");
-}
-
 /// F120: switching from one share to another renegotiates nothing: the server
 /// changes the source of the receiving tracks and restarts from a key frame.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -209,7 +190,7 @@ async fn switching_shares_needs_no_renegotiation() {
 }
 
 /// The voice session accepts only audio; the `screen` session refuses
-/// what goes beyond its content (two sending videos).
+/// what goes beyond its content (two videos of the same role).
 #[tokio::test]
 async fn a_video_offer_in_the_voice_session_is_refused() {
     let server = start().await;
@@ -244,7 +225,7 @@ async fn a_video_offer_in_the_voice_session_is_refused() {
         let mid = MediaId::new(mid.to_string()).unwrap();
         OfferedTrack { mid, role }
     };
-    let tracks = vec![video(TrackRole::ShareFull), video(TrackRole::ShareLight)];
+    let tracks = vec![video(TrackRole::ShareFull), video(TrackRole::ShareFull)];
     let offer = changes.apply().unwrap().0.to_sdp_string();
     let screen = screen_offer(offer, tracks);
     assert_eq!(alice.request(screen).await, Err(ErrorCode::InvalidState));

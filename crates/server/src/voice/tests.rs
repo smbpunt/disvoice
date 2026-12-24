@@ -1,8 +1,10 @@
 //! Voice task driven by its messages, without WebRTC client: presence,
-//! broadcast and refusal outside voice. Moderation and shares: `tests/`.
+//! broadcast and refusal outside voice. Moderation, shares and
+//! versions wanted: `tests/`.
 
 mod moderation;
 mod priority;
+mod versions;
 
 use disvoice_protocol::{
     ChannelAudience, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname, OnlineUser,

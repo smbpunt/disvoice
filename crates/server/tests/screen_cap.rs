@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use common::Client;
 use disvoice_client_core::Connection;
 use disvoice_protocol::{ConfigText, DeletionPolicy};
-use screen_common::{MEDIA_WAIT, ScreenClient, assert_resumes_on_keyframes, seated, share, watch};
+use screen_common::frames::assert_resumes_on_keyframes;
+use screen_common::{MEDIA_WAIT, ScreenClient, seated, share, watch};
 use voice_common::{Member, start_with_admin, start_with_settings};
 
 /// Bytes per second at the minimal cap (1,000 kbit/s).

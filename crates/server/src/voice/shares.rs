@@ -1,9 +1,6 @@
-//! Announced screen shares (F118, F120, F124): pure logic, without network
-//! or media. Who shares in which channel, who watches what, and the rules:
-//! at most 3 shares per channel, only one per user, only one share
-//! watched at a time, in their own voice channel.
-
-use std::collections::HashMap;
+//! Announced screen shares (F118, F124, F456): pure logic, without network
+//! or media. Who shares in which channel, and the rules: at most 3 shares per
+//! channel, only one per user. Who watches them: `views`.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, MAX_SHARES_PER_CHANNEL, ShareAudio, ShareInfo, ShareSource,
@@ -21,7 +18,7 @@ pub(crate) fn stop_reason(ownership: Ownership) -> ShareStopReason {
     }
 }
 
-/// Refused share or viewer request.
+/// Refused share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ShareError {
     /// Already sharing.
@@ -30,27 +27,22 @@ pub(crate) enum ShareError {
     /// The channel already carries the maximum of shares.
     #[error("too many shares in the channel")]
     LimitReached,
-    /// The viewer is not in voice.
-    #[error("not in voice")]
-    OutsideVoice,
 }
 
 impl From<ShareError> for ErrorCode {
     fn from(error: ShareError) -> Self {
         match error {
-            ShareError::AlreadySharing | ShareError::OutsideVoice => ErrorCode::InvalidState,
+            ShareError::AlreadySharing => ErrorCode::InvalidState,
             ShareError::LimitReached => ErrorCode::ShareLimitReached,
         }
     }
 }
 
-/// Ongoing shares and viewers.
+/// Ongoing shares.
 #[derive(Debug, Default)]
 pub(crate) struct Shares {
     /// Shares, in the order of their announcement.
     active: Vec<ShareInfo>,
-    /// Share watched by each viewer: viewer → sharer.
-    watching: HashMap<UserId, UserId>,
 }
 
 impl Shares {
@@ -79,46 +71,30 @@ impl Shares {
         Ok(share)
     }
 
-    /// Stops the share of `sharer`; its viewers watch
-    /// nothing anymore. `None` if they were not sharing.
+    /// The share of `user` changes source or sound (F456), in its place.
+    /// `None` if they were not sharing.
+    pub(crate) fn update(
+        &mut self,
+        user: UserId,
+        source: ShareSource,
+        audio: ShareAudio,
+    ) -> Option<ShareInfo> {
+        let share = self.active.iter_mut().find(|share| share.user_id == user)?;
+        *share = ShareInfo {
+            source,
+            audio,
+            ..*share
+        };
+        Some(*share)
+    }
+
+    /// Stops the share of `sharer`. `None` if they were not sharing.
     pub(crate) fn stop(&mut self, sharer: UserId) -> Option<ShareInfo> {
         let index = self
             .active
             .iter()
             .position(|share| share.user_id == sharer)?;
-        let share = self.active.remove(index);
-        self.watching.retain(|_, watched| *watched != sharer);
-        Some(share)
-    }
-
-    /// `spectator`, in voice in `seat`, watches the share of `sharer` in
-    /// place of the one they were watching; nothing if this share is not in
-    /// their channel (stopped in the meantime). Returns the sharer watched.
-    pub(crate) fn watch(
-        &mut self,
-        spectator: UserId,
-        seat: Option<ChannelId>,
-        sharer: UserId,
-    ) -> Result<Option<UserId>, ShareError> {
-        let seat = seat.ok_or(ShareError::OutsideVoice)?;
-        self.unwatch(spectator);
-        if self.of(sharer).is_none_or(|share| share.channel_id != seat) {
-            return Ok(None);
-        }
-        self.watching.insert(spectator, sharer);
-        Ok(Some(sharer))
-    }
-
-    /// `spectator` watches nothing anymore.
-    pub(crate) fn unwatch(&mut self, spectator: UserId) {
-        self.watching.remove(&spectator);
-    }
-
-    /// `user` leaves voice: their share stops and they watch
-    /// nothing anymore. Returns their stopped share, if they had one.
-    pub(crate) fn left_voice(&mut self, user: UserId) -> Option<ShareInfo> {
-        self.unwatch(user);
-        self.stop(user)
+        Some(self.active.remove(index))
     }
 
     /// Share of `sharer`.
@@ -127,12 +103,6 @@ impl Shares {
             .iter()
             .find(|share| share.user_id == sharer)
             .copied()
-    }
-
-    /// Share watched by `spectator`.
-    #[cfg(test)]
-    pub(crate) fn watched_by(&self, spectator: UserId) -> Option<UserId> {
-        self.watching.get(&spectator).copied()
     }
 
     /// All ongoing shares, in the order of their announcement.
@@ -189,53 +159,35 @@ mod tests {
         );
     }
 
-    /// F120: one watches a single share, from their own channel; a share
-    /// absent from it is not refused, and nothing is watched any more.
+    /// F456: a share changes source and sound without losing its place among
+    /// those of its channel.
     #[test]
-    fn spectators_watch_one_share_of_their_channel() {
+    fn a_share_changes_source_in_its_place() {
         let mut shares = Shares::default();
-        start(&mut shares, 1, 10).unwrap();
-        start(&mut shares, 2, 10).unwrap();
-        start(&mut shares, 3, 11).unwrap();
-        let seat = Some(channel(10));
-        assert_eq!(
-            shares.watch(user(9), None, user(1)),
-            Err(ShareError::OutsideVoice)
-        );
-        assert_eq!(
-            ErrorCode::from(ShareError::OutsideVoice),
-            ErrorCode::InvalidState
-        );
-        for absent in [user(7), user(3)] {
-            assert_eq!(shares.watch(user(9), seat, user(1)), Ok(Some(user(1))));
-            assert_eq!(shares.watch(user(9), seat, absent), Ok(None));
-            assert_eq!(shares.watched_by(user(9)), None, "{absent:?}");
+        for who in 1..=3 {
+            start(&mut shares, who, 10).unwrap();
         }
-        shares.watch(user(9), seat, user(1)).unwrap();
-        shares.watch(user(9), seat, user(2)).unwrap();
-        assert_eq!(shares.watched_by(user(9)), Some(user(2)), "switch");
-        let refused = shares.watch(user(9), None, user(1));
-        assert_eq!(refused, Err(ShareError::OutsideVoice));
-        assert_eq!(shares.watched_by(user(9)), Some(user(2)), "unchanged");
-        shares.unwatch(user(9));
-        assert_eq!(shares.watched_by(user(9)), None);
+        let (source, audio) = (ShareSource::Window, ShareAudio::WithAudio);
+        let updated = shares.update(user(2), source, audio).unwrap();
+        let expected = ShareInfo {
+            user_id: user(2),
+            channel_id: channel(10),
+            source,
+            audio,
+        };
+        assert_eq!(updated, expected);
+        assert_eq!(shares.all()[1], expected);
+        assert_eq!(shares.all().len(), 3);
+        assert_eq!(shares.update(user(4), source, audio), None);
     }
 
-    /// F124: a stopped share has no more viewers; leaving voice
-    /// stops their share and what they were watching.
+    /// F124: a share stops once, for a reason that says who stopped it.
     #[test]
-    fn stops_release_spectators() {
+    fn a_share_stops_once() {
         let mut shares = Shares::default();
         let share = start(&mut shares, 1, 10).unwrap();
         start(&mut shares, 2, 10).unwrap();
-        let seat = Some(channel(10));
-        shares.watch(user(2), seat, user(1)).unwrap();
-        shares.watch(user(3), seat, user(1)).unwrap();
-        shares.watch(user(1), seat, user(2)).unwrap();
-        assert_eq!(shares.left_voice(user(1)), Some(share));
-        assert_eq!(shares.watched_by(user(2)), None);
-        assert_eq!(shares.watched_by(user(3)), None);
-        assert_eq!(shares.left_voice(user(3)), None);
+        assert_eq!(shares.stop(user(1)), Some(share));
         assert_eq!(shares.stop(user(1)), None);
         assert_eq!(shares.all().len(), 1);
         assert_eq!(stop_reason(Ownership::Own), ShareStopReason::Stopped);

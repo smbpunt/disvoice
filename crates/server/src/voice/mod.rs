@@ -1,18 +1,18 @@
 //! Voice: presence in channels (F12), "who speaks" (F25), WebRTC
 //! SFU relay (str0m) on a single UDP port, voice moderation (F108 to
-//! F111), screen shares (F117 to F125).
+//! F111), screen shares (F117 to F125) and what everyone watches (F461).
 //!
-//! Three tasks share the UDP port:
+//! These tasks share the UDP port:
 //! - the receive loop, the only one to read the port: it routes each
 //!   datagram by (user, session) (`demux`) to the task that
 //!   owns the session;
 //! - the voice task owns the state (presence, announced shares,
 //!   `voice` sessions). The WebSocket sessions talk to it by messages;
 //!   it answers through the session registry (`hub`) and keeps the
-//!   screen task informed of the seats and shares;
-//! - the screen task (`screen`) owns the `screen` sessions and relays
-//!   the shares: video never goes through the voice task, and thus does not
-//!   delay voice.
+//!   screen tasks informed of the seats, shares and views;
+//! - the screen tasks (`screen`) own the `screen` sessions and relay
+//!   the shares, in a runtime of their own: video never goes through the
+//!   voice task nor holds its threads, and thus does not delay voice.
 //!
 //! The server never decodes anything: it relays the frames.
 
@@ -21,6 +21,7 @@ mod handle;
 mod link;
 mod mutes;
 mod orders;
+mod outbox;
 mod peer;
 mod presence;
 mod priority;
@@ -35,6 +36,7 @@ mod shares;
 #[cfg(test)]
 mod tests;
 mod tracks;
+mod versions;
 pub(crate) mod video_requests;
 mod views;
 
@@ -52,6 +54,7 @@ use demux::Datagram;
 pub(crate) use handle::VoiceHandle;
 use handle::{Command, Reply};
 use link::Endpoint;
+use outbox::Outbox;
 
 use crate::announce::Announced;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
@@ -79,7 +82,8 @@ const DATAGRAM_BATCH: usize = 64;
 /// listening loop when the server is dropped.
 pub(crate) struct VoiceTask {
     stop: oneshot::Sender<()>,
-    tasks: [JoinHandle<()>; 3],
+    tasks: [JoinHandle<()>; 2],
+    screen: screen::ScreenTasks,
 }
 
 impl VoiceTask {
@@ -94,6 +98,7 @@ impl VoiceTask {
                 tracing::warn!("voice task stopped: {error}");
             }
         }
+        self.screen.stopped().await;
     }
 }
 
@@ -109,11 +114,11 @@ pub(crate) fn spawn(
     share_cap: VideoBitrate,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
     let endpoint = Endpoint::new(socket.local_addr()?, announced);
+    receive::enlarge_buffer(&socket);
     let socket = Arc::new(socket);
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let (routes, route_changes) = mpsc::unbounded_channel();
     let (voice_datagrams, voice_inbox) = mpsc::channel(DATAGRAM_QUEUE);
-    let (screen_datagrams, screen_inbox) = mpsc::channel(DATAGRAM_QUEUE);
     let screen_setup = screen::Setup {
         socket: Arc::clone(&socket),
         crypto: Arc::clone(&crypto),
@@ -121,10 +126,11 @@ pub(crate) fn spawn(
         cap: share_cap,
         routes: routes.clone(),
     };
-    let (screen, screen_task) = screen::spawn(screen_setup, screen_inbox);
+    let (screen, screen_datagrams, screen_tasks) = screen::spawn(screen_setup)?;
     let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone());
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
-    let voice_task = tokio::spawn(run(Arc::clone(&socket), voice_inbox, receiver, relay, hub));
+    let outbox = Outbox::new(Arc::clone(&socket));
+    let voice_task = tokio::spawn(run(outbox, voice_inbox, receiver, relay, hub));
     let (stop, stopped) = oneshot::channel();
     let targets = receive::Targets {
         voice: voice_datagrams,
@@ -133,13 +139,14 @@ pub(crate) fn spawn(
     let receive_task = tokio::spawn(receive::run(socket, route_changes, targets, stopped));
     let task = VoiceTask {
         stop,
-        tasks: [receive_task, voice_task, screen_task],
+        tasks: [receive_task, voice_task],
+        screen: screen_tasks,
     };
     Ok((VoiceHandle { commands, screen }, task))
 }
 
 async fn run(
-    socket: Arc<UdpSocket>,
+    mut outbox: Outbox,
     mut datagrams: mpsc::Receiver<Datagram>,
     mut commands: mpsc::Receiver<Command>,
     mut relay: Relay,
@@ -158,20 +165,23 @@ async fn run(
             datagram = datagrams.recv() => {
                 // Receive loop stopped: end of the task.
                 let Some(datagram) = datagram else { break };
-                relay.receive(&socket, datagram);
+                relay.receive(&mut outbox, datagram);
                 for _ in 0..DATAGRAM_BATCH {
                     let Ok(datagram) = datagrams.try_recv() else { break };
-                    relay.receive(&socket, datagram);
+                    relay.receive(&mut outbox, datagram);
                 }
             },
+            () = outbox.writable(), if !outbox.is_empty() => outbox.drain(Instant::now()),
             command = commands.recv() => {
                 let Some(command) = command else { break };
                 answered = execute(&mut relay, command);
-                relay.flush(&socket);
+                relay.announce_versions(Instant::now());
+                relay.flush(&mut outbox);
             }
             () = tokio::time::sleep_until(deadline.into()) => {
                 let now = Instant::now();
-                relay.tick(&socket, now);
+                relay.tick(&mut outbox, now);
+                relay.announce_versions(now);
                 next_look = now + IDLE_WAKEUP;
             }
         }

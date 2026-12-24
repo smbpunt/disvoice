@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, PriorityState, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
-    ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
+    ShareStopReason, UserId, VideoViews, VoiceLeaveReason, VoiceState,
 };
 
 use super::mutes::MuteRevision;
@@ -69,14 +69,22 @@ pub(crate) enum ShareOrder {
         /// With or without sound.
         audio: ShareAudio,
     },
+    /// The share of this session changes source or sound (F456).
+    Update {
+        /// Sharer.
+        who: Participant,
+        /// Screen or window.
+        source: ShareSource,
+        /// With or without sound.
+        audio: ShareAudio,
+    },
     /// Stops these shares, for this reason.
     Stop(Vec<UserId>, ShareStopReason),
     /// Stops one specific share; `not_found` if it does not exist.
     StopOne(UserId, ShareStopReason),
-    /// Watches this share, in place of the previous one.
-    Watch(Participant, UserId),
-    /// Watches nothing anymore.
-    Unwatch(Participant),
+    /// Watches this list of videos, already checked, in place of the
+    /// previous one (F461).
+    SetViews(Participant, VideoViews),
 }
 
 /// Order on a priority (F429, F441), right already verified.
@@ -131,16 +139,13 @@ pub(super) fn share(relay: &mut Relay, order: ShareOrder) -> Result<(), ErrorCod
             source,
             audio,
         } => relay.start_share(who, channel, source, audio),
+        ShareOrder::Update { who, source, audio } => relay.update_share(who, source, audio),
         ShareOrder::Stop(sharers, reason) => {
             relay.stop_shares(&sharers, reason);
             Ok(())
         }
         ShareOrder::StopOne(sharer, reason) => relay.stop_share(sharer, reason),
-        ShareOrder::Watch(who, sharer) => relay.watch(who, sharer),
-        ShareOrder::Unwatch(who) => {
-            relay.unwatch(who);
-            Ok(())
-        }
+        ShareOrder::SetViews(who, views) => relay.set_views(who, &views),
     }
 }
 
