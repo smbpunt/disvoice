@@ -125,6 +125,13 @@ fn a_step_with_three_shares_and_sixteen_voices() {
     };
     measure("16 voices, 1 share, standard", with(NoiseReduction::Standard), 16, 1, seconds);
     measure("16 voices, 3 shares, standard", with(NoiseReduction::Standard), 16, 3, seconds);
+    // Witnesses: what the advanced reduction costs without the shares.
     #[cfg(feature = "deepfilter")]
-    measure("16 voices, 3 shares, advanced", with(NoiseReduction::Advanced), 16, 3, seconds);
+    for (name, shares) in [
+        ("16 voices, no share, advanced", 0),
+        ("16 voices, 1 share, advanced", 1),
+        ("16 voices, 3 shares, advanced", 3),
+    ] {
+        measure(name, with(NoiseReduction::Advanced), 16, shares, seconds);
+    }
 }
