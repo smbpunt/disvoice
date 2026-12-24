@@ -47,10 +47,8 @@ pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
-#[expect(
-    dead_code,
-    reason = "first drawn by the launcher (T176), which removes this"
-)]
+// First drawn by the launcher (T176), which removes this.
+#[expect(dead_code)]
 pub(crate) mod select;
 mod server_photo;
 pub(crate) mod servers;
