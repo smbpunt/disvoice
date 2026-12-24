@@ -34,7 +34,7 @@ async fn a_viewer_sees_the_shared_screen_and_hears_it_in_stereo() {
         .share_pattern(FULL_HD, 1, Box::new(StereoBeep::default()))
         .await;
     assert_eq!(announced, ShareAudio::WithAudio);
-    let mut audio = bob.watch(alice.id()).await;
+    let mut audio = bob.watch(&mut alice).await;
 
     let first = first_frame_of(&bob, 1).await;
     assert!(first.psnr > MIN_PSNR, "first image degraded: {first:?}");
@@ -77,7 +77,7 @@ async fn the_image_recovers_after_five_percent_loss() {
     alice
         .share_pattern(small(), 1, Box::new(StereoBeep::default()))
         .await;
-    let _audio = bob.watch(alice.id()).await;
+    let _audio = bob.watch(&mut alice).await;
     first_frame_of(&bob, 1).await;
 
     // Losses until 30 packets have been lost (a few
@@ -127,13 +127,13 @@ async fn a_viewer_switches_from_one_share_to_another() {
         unreachable!("filtered by expect");
     };
     assert_eq!(share.audio, ShareAudio::Silent);
-    let _alice_audio = bob.watch(alice.id()).await;
+    let _alice_audio = bob.watch(&mut alice).await;
     first_frame_of(&bob, 1).await;
 
     // The receiving tracks exist: no new offer. Nothing from Alice must
     // be shown any more once the switch is requested.
-    let request = bob.share.request_watch(carol.id()).await.unwrap();
-    bob.request(request).await;
+    bob.ask_view(Some(carol.id())).await;
+    carol.follow_wanted().await;
     let (sender, mut carol_audio) = mpsc::channel(1_000);
     let decoder = Box::new(super::OpenH264Decoder::new().unwrap());
     let offer = bob.share.watch(carol.id(), decoder, sender).await.unwrap();

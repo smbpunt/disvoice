@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use disvoice_protocol::ShareSource;
 
-use super::share::{client_on, frame_tagged, participant, share, sharing_client, watch};
+use super::share::{
+    client_on, frame_tagged, participant, share, share_offered, sharing_client, watch,
+};
 use super::voice::join_salon;
 use super::{Client, WAIT};
 use crate::app::intent::{Intent, ShareIntent};
@@ -71,12 +73,7 @@ async fn a_decoder_failure_is_explained() {
     join_salon(&mut bob).await;
     let alice_id = participant(&mut bob, "alice").await;
     share(&mut alice).await;
-    bob.wait("share offered", |view| {
-        super::share::shares(view)
-            .iter()
-            .any(|item| item.sharer == alice_id && item.can_watch)
-    })
-    .await;
+    share_offered(&mut bob, alice_id).await;
 
     bob_system.break_decoder();
     bob.send(Intent::Share(ShareIntent::Watch(alice_id)));
@@ -96,16 +93,23 @@ async fn a_decoder_failure_is_explained() {
 }
 
 /// F125: key frames too heavy for the server's ceiling: the poll
-/// of the send state tells the sharer, in plain words.
+/// of the send state tells the sharer, in plain words, as soon as someone
+/// watches (nothing is encoded before, F468).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = super::server(data.path()).await;
     let (mut alice, _alice_system) =
         client_on(FakeShareSystem::new(1).with_bloated_keyframes()).await;
+    let (mut bob, _) = sharing_client(2).await;
     alice.add_server(&server, "alice").await;
+    bob.add_server(&server, "bob").await;
     join_salon(&mut alice).await;
+    join_salon(&mut bob).await;
+    let alice_id = participant(&mut bob, "alice").await;
     share(&mut alice).await;
+    share_offered(&mut bob, alice_id).await;
+    bob.send(Intent::Share(ShareIntent::Watch(alice_id)));
     alice
         .wait("heavy image signalled", |view| {
             view.share
@@ -115,8 +119,17 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
                 .is_some_and(|error| error.contains("Mbit/s"))
         })
         .await;
+    // Nobody receives it any more: nothing is refused either.
+    bob.send(Intent::Share(ShareIntent::StopWatching));
+    alice
+        .wait("no more error", |view| {
+            let sending = view.share.sending.as_ref();
+            sending.is_some_and(|sending| sending.error.is_none())
+        })
+        .await;
 
     alice.shutdown().await;
+    bob.shutdown().await;
     server.shutdown().await;
 }
 

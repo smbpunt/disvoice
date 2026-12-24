@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ClientMessage, UserId};
+use disvoice_protocol::{ClientMessage, UserId, VideoKind};
 use tokio::sync::oneshot::{self, error::TryRecvError};
 
 use super::Engine;
 use super::share::{Screen, Wake, release};
-use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
+use crate::app::command::{Command, ShareCommand};
 use crate::app::model::ShareEvent;
 use crate::i18n::{ErrorText, ShareLabel, Translated};
 use crate::media::{
@@ -42,9 +42,7 @@ impl Engine {
                 }
                 None
             }
-            ShareCommand::RequestWatch { server, sharer } => {
-                self.request_watch(server, sharer).await
-            }
+            ShareCommand::AwaitView(server) => self.await_view(server).await,
             ShareCommand::View { server, sharer } => self.view_share(server, sharer).await,
             ShareCommand::Unwatch => {
                 self.share.hide();
@@ -152,18 +150,19 @@ impl Engine {
         let Some(prepared) = self.share.prepared.take() else {
             return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
         };
-        let cap = self
-            .manager
-            .state(server)
-            .map(|state| state.share_max_bitrate());
-        let (Some(cap), Ok(())) = (cap, self.ensure_screen(server).await) else {
+        // A viewer may have come between the announcement and now.
+        let limits = self.manager.state(server).map(|state| {
+            let wanted = state.wanted_versions(VideoKind::Share).clone();
+            (state.share_max_bitrate(), wanted)
+        });
+        let (Some((cap, wanted)), Ok(())) = (limits, self.ensure_screen(server).await) else {
             release(prepared);
             return Some(ShareEvent::BeginFailed(
                 ShareLabel::VideoLinkFailed.translated(),
             ));
         };
         let screen = self.share.screen.as_mut()?;
-        match screen.share.start_sharing(prepared, cap).await {
+        match screen.share.start_sharing(prepared, cap, wanted).await {
             Ok(offer) => {
                 screen.ended = screen.share.source_ended();
                 self.send_offer(offer).await
@@ -172,19 +171,16 @@ impl Engine {
         }
     }
 
-    /// Cuts the shown image and sends `set_video_views` (F120).
-    async fn request_watch(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
+    /// Cuts the shown image, on an open session, before the list of views
+    /// that changes it (F120).
+    async fn await_view(&mut self, server: ServerId) -> Option<ShareEvent> {
         if self.ensure_screen(server).await.is_err() {
             return Some(ShareEvent::SessionLost);
         }
         self.share.hide();
         let screen = self.share.screen.as_mut()?;
-        match screen.share.request_watch(sharer).await {
-            Ok(message) => {
-                let purpose = Purpose::Share(ShareRequest::Watch(sharer));
-                self.request(server, message, purpose);
-                None
-            }
+        match screen.share.await_view().await {
+            Ok(()) => None,
             Err(error) => {
                 tracing::warn!("\"screen\" session: {error}");
                 Some(self.lose_screen().await)

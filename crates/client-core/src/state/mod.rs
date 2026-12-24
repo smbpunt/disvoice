@@ -104,6 +104,7 @@ pub struct ServerState {
     shares: Vec<ShareInfo>,
     /// Limits of the videos, for the whole server (F125, F470 to F473).
     video_limits: VideoLimits,
+    wanted: video::WantedOfMine,
     /// How much a priority speaker lowers the others, as the server last
     /// said (F437).
     priority_attenuation: PriorityAttenuation,
@@ -157,6 +158,7 @@ impl ServerState {
             voice: VoicePresence::new(me, &server.voice_states),
             shares: server.shares.clone(),
             video_limits: server.video_limits,
+            wanted: video::WantedOfMine::default(),
             priority_attenuation: server.priority_attenuation_percent,
             file_limits: server.file_limits,
             gif_library: server.gif_library,
@@ -244,13 +246,8 @@ impl ServerState {
             ServerMessage::ServerMuteChanged { user_id, state } => {
                 self.voice.mute_changed(*user_id, *state);
             }
-            ServerMessage::ShareStarted { share } => {
-                self.shares.retain(|known| known.user_id != share.user_id);
-                self.shares.push(*share);
-            }
-            ServerMessage::ShareStopped { user_id, .. } => {
-                self.shares.retain(|share| share.user_id != *user_id);
-            }
+            ServerMessage::ShareStarted { share } => self.share_started(*share),
+            ServerMessage::ShareStopped { user_id, .. } => self.share_stopped(*user_id),
             ServerMessage::FileLimitsChanged { limits } => self.file_limits = *limits,
             ServerMessage::GifLibraryChanged { state } => self.gif_library = *state,
             // Signal to the voice transport: the presence follows through

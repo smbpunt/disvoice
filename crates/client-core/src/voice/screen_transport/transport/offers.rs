@@ -9,12 +9,16 @@ use str0m::change::SdpAnswer;
 
 use super::Transport;
 use crate::voice::VoiceError;
-use crate::voice::screen_transport::{ScreenOffer, ScreenTracks};
+use crate::voice::screen_transport::tracks::line;
+use crate::voice::screen_transport::{ScreenOffer, TrackGroup};
 
 impl Transport {
     /// Adds to the wanted tracks; returns an offer if one is missing and
     /// none is pending.
-    pub(super) fn want(&mut self, tracks: ScreenTracks) -> Result<Option<ScreenOffer>, VoiceError> {
+    pub(super) fn want(
+        &mut self,
+        tracks: &[TrackGroup],
+    ) -> Result<Option<ScreenOffer>, VoiceError> {
         let missing = self.negotiation.want(tracks);
         if missing.is_empty() {
             return Ok(None);
@@ -22,9 +26,9 @@ impl Transport {
         let mut changes = self.rtc.sdp_api();
         let added: Vec<_> = missing
             .into_iter()
-            .map(|(kind, direction)| {
-                let mid = changes.add_media(kind, direction, None, None, None);
-                (kind, direction, mid)
+            .map(|role| {
+                let (kind, direction) = line(role);
+                (changes.add_media(kind, direction, None, None, None), role)
             })
             .collect();
         let (offer, pending) = changes
@@ -62,7 +66,7 @@ impl Transport {
                 {
                     self.request_keyframe();
                 }
-                self.want(queued)
+                self.want(&queued)
             }
             Err(error) => {
                 tracing::warn!("unacceptable \"screen\" answer: {error}");
@@ -87,6 +91,6 @@ impl Transport {
     fn forget_offer(&mut self) -> Result<Option<ScreenOffer>, VoiceError> {
         self.pending = None;
         let queued = self.negotiation.refused();
-        self.want(queued)
+        self.want(&queued)
     }
 }

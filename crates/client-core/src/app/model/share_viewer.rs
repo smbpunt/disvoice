@@ -212,7 +212,6 @@ mod tests {
     fn the_window_opens_before_the_picture_comes() {
         let requested = Watching::Requested {
             sharer: UserId::new(2).unwrap(),
-            previous: None,
         };
         let place = ViewerPlace::Call.after(ShareIntent::OpenWindow, requested);
         assert_eq!(place, ViewerPlace::Window);

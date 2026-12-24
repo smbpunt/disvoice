@@ -125,8 +125,8 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
         .share_pattern(small(), 1, Box::new(StereoBeep::default()))
         .await;
     let (mut engine, link, mut speaker) = engine().await;
-    let request = bob.share.request_watch(alice.id()).await.unwrap();
-    bob.request(request).await;
+    bob.ask_view(Some(alice.id())).await;
+    alice.follow_wanted().await;
     let decoder = Box::new(OpenH264Decoder::new().unwrap());
     let offer = bob
         .share

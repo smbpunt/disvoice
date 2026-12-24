@@ -123,7 +123,7 @@ impl Purpose {
     pub(crate) fn wants_ack(&self) -> bool {
         matches!(
             self,
-            Self::Share(ShareRequest::Start | ShareRequest::Watch(_))
+            Self::Share(ShareRequest::Start | ShareRequest::Views(_))
                 | Self::SendFiles(_)
                 | Self::Gif(_)
                 | Self::Card(_)
@@ -177,14 +177,12 @@ pub(crate) enum Asked {
 pub(crate) enum ShareRequest {
     /// `start_share`: share announcement.
     Start,
-    /// `stop_share` de son propre partage.
+    /// `stop_share` of one's own share.
     Stop,
     /// `stop_share` of someone else's share, by an admin (F124).
     StopOther,
-    /// Watches the share of this sharer (`set_video_views`).
-    Watch(UserId),
-    /// Watches nothing any more (empty `set_video_views`).
-    Unwatch,
+    /// What one watches (`set_video_views`), by the number of the list.
+    Views(crate::media::views::ListNumber),
 }
 
 /// Screen share effect, executed by the engine's share chain.
@@ -205,9 +203,9 @@ pub(crate) enum ShareCommand {
     Begin(ServerId),
     /// Stop the capture and encoding of the outgoing share.
     StopSending,
-    /// Show nothing more and ask to watch this share
-    /// (`set_video_views`).
-    RequestWatch { server: ServerId, sharer: UserId },
+    /// Show nothing more, on an open `screen` session: a `set_video_views`
+    /// that changes the watched share follows.
+    AwaitView(ServerId),
     /// Decode and show this share (after the `ack` of `set_video_views`).
     View { server: ServerId, sharer: UserId },
     /// Stop decoding and showing any share.

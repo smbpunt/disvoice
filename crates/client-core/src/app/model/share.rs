@@ -3,7 +3,7 @@
 //! one at a time, switching) and plain-words server refusal. The server decides
 //! everything; this module holds the displayed state and returns the effects that the
 //! engine's share chain executes ([`ShareCommand`]). The server's and the chain's
-//! responses are in `share_events`; where the share is
+//! responses are in `share_events`; the watched share, in `share_watch`; where the share is
 //! watched (call view, window, fullscreen), in `share_viewer`.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId};
@@ -13,10 +13,9 @@ use super::super::intent::ShareIntent;
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
-use super::share_events::shares_in;
 use super::share_viewer::ViewerPlace;
 use crate::i18n::{ShareLabel, ShareText, Translated};
-use crate::media::share::no_view;
+use crate::media::views::ViewList;
 use crate::media::{
     Definition, PickError, PickRequest, SendState, ShareQuality, ShareSupport, Smoothness,
     SourceOption,
@@ -29,7 +28,7 @@ pub(crate) type Place = (ServerId, ChannelId);
 /// Outgoing share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Outgoing {
-    /// Rien.
+    /// Nothing.
     Idle,
     /// Source picker open.
     Picker(PickerStage),
@@ -65,14 +64,10 @@ pub(crate) enum PickerStage {
 /// Watched share: only one at a time (F120).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Watching {
-    /// Rien.
+    /// Nothing.
     None,
-    /// `set_video_views` sent; `previous`: share watched before, resumed
-    /// if the server refuses.
-    Requested {
-        sharer: UserId,
-        previous: Option<UserId>,
-    },
+    /// Asked for (`set_video_views`), not yet accepted.
+    Requested { sharer: UserId },
     /// Accepted: the image is decoded and shown.
     Viewing { sharer: UserId },
 }
@@ -82,7 +77,7 @@ impl Watching {
     pub(crate) fn sharer(self) -> Option<UserId> {
         match self {
             Self::None => None,
-            Self::Requested { sharer, .. } | Self::Viewing { sharer } => Some(sharer),
+            Self::Requested { sharer } | Self::Viewing { sharer } => Some(sharer),
         }
     }
 }
@@ -124,6 +119,8 @@ pub(crate) struct ShareModel {
     pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
     pub(crate) watching: Watching,
+    /// The same, as told to the server.
+    pub(crate) views: ViewList,
     /// Where the share is watched: call view, window or fullscreen
     /// (F154, F185).
     pub(crate) viewer: ViewerPlace,
@@ -143,6 +140,7 @@ impl Default for ShareModel {
             quality: ShareQuality::default(),
             outgoing: Outgoing::Idle,
             watching: Watching::None,
+            views: ViewList::default(),
             viewer: ViewerPlace::Call,
             window_moved: None,
             place: None,
@@ -321,58 +319,6 @@ impl AppModel {
             commands.push(request(server, stop, ShareRequest::Stop));
         }
         commands
-    }
-
-    /// "Watch" (F120): a share of the voice channel one is in; it
-    /// replaces the one that was being watched.
-    pub(super) fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some((server, channel)) = self.voice_place(states) else {
-            self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
-            return Vec::new();
-        };
-        let Some(state) = states.state(server) else {
-            return Vec::new();
-        };
-        let mine = sharer == state.user_id();
-        if !self.share.can_watch || mine || !shares_in(state, channel, sharer) {
-            return Vec::new();
-        }
-        if self.share.watching.sharer() == Some(sharer) {
-            return Vec::new();
-        }
-        let previous = match self.share.watching {
-            Watching::Viewing { sharer } => Some(sharer),
-            Watching::Requested { previous, .. } => previous,
-            Watching::None => None,
-        };
-        self.share.place = Some((server, channel));
-        self.share.watching = Watching::Requested { sharer, previous };
-        self.share.retries = 0;
-        vec![Command::Share(ShareCommand::RequestWatch {
-            server,
-            sharer,
-        })]
-    }
-
-    fn stop_watching(&mut self) -> Vec<Command> {
-        let Some((server, _)) = self.share.place else {
-            return Vec::new();
-        };
-        if self.share.watching == Watching::None {
-            return Vec::new();
-        }
-        self.unwatched();
-        vec![
-            Command::Share(ShareCommand::Unwatch),
-            request(server, no_view(), ShareRequest::Unwatch),
-        ]
-    }
-
-    /// Nothing watched any more: the share window and fullscreen
-    /// close (F154).
-    pub(super) fn unwatched(&mut self) {
-        self.share.watching = Watching::None;
-        self.share.viewer = ViewerPlace::Call;
     }
 
     /// Stop of another's share by an admin (F124), from the displayed

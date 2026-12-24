@@ -78,7 +78,7 @@ async fn the_viewer_memory_stays_stable_at_1440p() {
     alice
         .share_pattern(FrameSize::QUAD_HD, 1, Box::new(NoShareAudio))
         .await;
-    let _audio = bob.watch(alice.id()).await;
+    let _audio = bob.watch(&mut alice).await;
 
     let mut frames = bob.share.frames().expect("watched share");
     let total = duration();

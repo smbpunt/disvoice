@@ -57,6 +57,7 @@ mod settings;
 pub(crate) mod share;
 mod share_events;
 pub(crate) mod share_viewer;
+mod share_watch;
 mod shortcuts;
 mod side;
 mod slot;

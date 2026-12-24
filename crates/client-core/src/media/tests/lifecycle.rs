@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use disvoice_protocol::{ShareSource, UserId, VideoBitrate};
+use disvoice_protocol::{ShareSource, UserId, VideoBitrate, WantedVersions};
 use tokio::sync::mpsc;
 
 use super::super::fake::{OpenH264Decoder, OpenH264Encoder, pattern};
@@ -85,7 +85,11 @@ async fn a_chain_dropped_without_close_stops_everything() {
     let mut share = open().await;
     let probe = Probe::default();
     share
-        .start_sharing(prepared(&probe).await, VideoBitrate::DEFAULT)
+        .start_sharing(
+            prepared(&probe).await,
+            VideoBitrate::DEFAULT,
+            WantedVersions::default(),
+        )
         .await
         .unwrap();
     let (audio, _received) = mpsc::channel(16);
@@ -119,7 +123,11 @@ async fn a_share_that_cannot_start_leaves_nothing_behind() {
     share.lose_session().await;
     let probe = Probe::default();
     let started = share
-        .start_sharing(prepared(&probe).await, VideoBitrate::DEFAULT)
+        .start_sharing(
+            prepared(&probe).await,
+            VideoBitrate::DEFAULT,
+            WantedVersions::default(),
+        )
         .await;
     assert!(started.is_err());
     assert!(!share.is_sharing());
@@ -136,7 +144,11 @@ async fn a_source_that_ends_by_itself_is_reported() {
     assert!(share.source_ended().is_none());
     let probe = Probe::default();
     share
-        .start_sharing(prepared(&probe).await, VideoBitrate::DEFAULT)
+        .start_sharing(
+            prepared(&probe).await,
+            VideoBitrate::DEFAULT,
+            WantedVersions::default(),
+        )
         .await
         .unwrap();
     let mut ended = share.source_ended().expect("partage en cours");

@@ -13,7 +13,7 @@ use tokio::sync::watch;
 use super::MediaError;
 use super::frame::VideoFrame;
 use super::traits::VideoDecoder;
-use crate::voice::screen_transport::{ReceivedVideo, ScreenOutlet};
+use crate::voice::screen_transport::{DecoderOutlet, ReceivedVideo};
 
 /// Images received awaiting decoding (a quarter second at 30 images
 /// per second); beyond that, the session waits for the next key frame.
@@ -32,7 +32,7 @@ impl ShareViewer {
     /// Starts the decoding thread; returns the queue to give to the session.
     pub(crate) fn start(
         decoder: Box<dyn VideoDecoder>,
-        outlet: ScreenOutlet,
+        outlet: DecoderOutlet,
     ) -> Result<(Self, SyncSender<ReceivedVideo>), MediaError> {
         let (queue, received) = sync_channel(DECODE_QUEUE);
         let (latest, frames) = watch::channel(None);
@@ -64,7 +64,7 @@ fn decode_loop(
     mut decoder: Box<dyn VideoDecoder>,
     received: &Receiver<ReceivedVideo>,
     latest: &watch::Sender<Option<Arc<VideoFrame>>>,
-    outlet: &ScreenOutlet,
+    outlet: &DecoderOutlet,
 ) {
     while let Ok(video) = received.recv() {
         match decoder.decode(&video.data) {

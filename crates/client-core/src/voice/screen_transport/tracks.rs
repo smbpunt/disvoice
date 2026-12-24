@@ -1,147 +1,116 @@
-//! Tracks of the `screen` session: those we want and those already
-//! negotiated. At most one per kind and direction (`docs/PROTOCOL.md`,
-//! "Accepted content"); a track is never removed: it stays silent
-//! when we no longer share or watch.
+//! Tracks of the `screen` session, by role (`docs/PROTOCOL.md`, "Role of the
+//! tracks"): those already negotiated and those of the pending offer. They
+//! are opened by group, all at once: changing source, sound or version then
+//! never renegotiates. A track is never removed: it stays silent when we no
+//! longer share or watch.
 
-use disvoice_protocol::{MediaId, OfferedTrack, ShareAudio, TrackRole, VideoSlot};
+use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoKind, VideoSlot, VideoVersion};
 use str0m::media::{Direction, MediaKind, Mid};
 
 use crate::voice::VoiceError;
 
-/// Tracks wanted in the session.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct ScreenTracks {
-    /// Outgoing share: video, and sound depending on the announcement.
-    send: Option<ShareAudio>,
-    /// Watched share: a receiving video track and a receiving audio track.
-    watch: bool,
+/// Tracks opened together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TrackGroup {
+    /// Everything one can send of one's share or webcam: both versions, and
+    /// the sound of a share even if it has none for now.
+    Sent(VideoKind),
+    /// What a slot receives: the picture, and the sound for a share.
+    Received(VideoSlot),
 }
 
-impl ScreenTracks {
-    /// Tracks of a sharer: video, and sound if announced.
-    pub(crate) fn sharing(audio: ShareAudio) -> Self {
-        Self {
-            send: Some(audio),
-            watch: false,
-        }
-    }
-
-    /// Tracks of a viewer.
-    pub(crate) fn watching() -> Self {
-        Self {
-            send: None,
-            watch: true,
-        }
-    }
-
-    /// Union of two sets of tracks.
-    pub(crate) fn union(self, other: Self) -> Self {
-        let send = match (self.send, other.send) {
-            (Some(ShareAudio::WithAudio), _) | (_, Some(ShareAudio::WithAudio)) => {
-                Some(ShareAudio::WithAudio)
+impl TrackGroup {
+    /// Roles of its tracks.
+    pub(crate) fn roles(self) -> Vec<TrackRole> {
+        match self {
+            Self::Sent(kind) => {
+                let versions = [VideoVersion::Full, VideoVersion::Light];
+                let mut roles: Vec<_> = versions
+                    .into_iter()
+                    .map(|version| picture_role(kind, version))
+                    .collect();
+                roles.extend(sound_role(kind));
+                roles
             }
-            (Some(ShareAudio::Silent), _) | (_, Some(ShareAudio::Silent)) => {
-                Some(ShareAudio::Silent)
-            }
-            (None, None) => None,
-        };
-        Self {
-            send,
-            watch: self.watch || other.watch,
+            Self::Received(slot) => match slot.kind() {
+                VideoKind::Share => vec![TrackRole::View { slot }, TrackRole::ViewAudio { slot }],
+                VideoKind::Webcam => vec![TrackRole::View { slot }],
+            },
         }
-    }
-
-    fn wants(self) -> [(MediaKind, Direction, bool); 4] {
-        [
-            (MediaKind::Video, Direction::SendOnly, self.send.is_some()),
-            (
-                MediaKind::Audio,
-                Direction::SendOnly,
-                self.send == Some(ShareAudio::WithAudio),
-            ),
-            (MediaKind::Video, Direction::RecvOnly, self.watch),
-            (MediaKind::Audio, Direction::RecvOnly, self.watch),
-        ]
     }
 }
 
-/// Negotiated tracks (or being negotiated).
+/// Track that sends this version of one's video.
+pub(crate) fn picture_role(kind: VideoKind, version: VideoVersion) -> TrackRole {
+    match (kind, version) {
+        (VideoKind::Share, VideoVersion::Full) => TrackRole::ShareFull,
+        (VideoKind::Share, VideoVersion::Light) => TrackRole::ShareLight,
+        (VideoKind::Webcam, VideoVersion::Full) => TrackRole::WebcamFull,
+        (VideoKind::Webcam, VideoVersion::Light) => TrackRole::WebcamLight,
+    }
+}
+
+/// Track that sends the sound of one's video, if it can have one.
+pub(crate) fn sound_role(kind: VideoKind) -> Option<TrackRole> {
+    match kind {
+        VideoKind::Share => Some(TrackRole::ShareAudio),
+        VideoKind::Webcam => None,
+    }
+}
+
+/// Kind and direction of the line of a role.
+pub(crate) fn line(role: TrackRole) -> (MediaKind, Direction) {
+    match role {
+        TrackRole::ShareFull
+        | TrackRole::ShareLight
+        | TrackRole::WebcamFull
+        | TrackRole::WebcamLight => (MediaKind::Video, Direction::SendOnly),
+        TrackRole::ShareAudio => (MediaKind::Audio, Direction::SendOnly),
+        TrackRole::View { .. } => (MediaKind::Video, Direction::RecvOnly),
+        TrackRole::ViewAudio { .. } => (MediaKind::Audio, Direction::RecvOnly),
+    }
+}
+
+/// Lines of the session and their roles, in the order they were added.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Mids {
-    pub(crate) video_out: Option<Mid>,
-    pub(crate) audio_out: Option<Mid>,
-    pub(crate) video_in: Option<Mid>,
-    pub(crate) audio_in: Option<Mid>,
-}
+pub(crate) struct Lines(Vec<(Mid, TrackRole)>);
 
-impl Mids {
-    fn slot(&mut self, kind: MediaKind, direction: Direction) -> Option<&mut Option<Mid>> {
-        match (kind, direction) {
-            (MediaKind::Video, Direction::SendOnly) => Some(&mut self.video_out),
-            (MediaKind::Audio, Direction::SendOnly) => Some(&mut self.audio_out),
-            (MediaKind::Video, Direction::RecvOnly) => Some(&mut self.video_in),
-            (MediaKind::Audio, Direction::RecvOnly) => Some(&mut self.audio_in),
-            (_, Direction::SendRecv | Direction::Inactive) => None,
-        }
+impl Lines {
+    /// Line of this role.
+    pub(crate) fn mid(&self, role: TrackRole) -> Option<Mid> {
+        self.0
+            .iter()
+            .find(|(_, known)| *known == role)
+            .map(|(mid, _)| *mid)
     }
 
-    /// Wanted tracks that do not exist yet.
-    fn missing(&self, wanted: ScreenTracks) -> Vec<(MediaKind, Direction)> {
-        let mut known = self.clone();
-        wanted
-            .wants()
-            .into_iter()
-            .filter(|(kind, direction, wanted)| {
-                *wanted
-                    && known
-                        .slot(*kind, *direction)
-                        .is_some_and(|slot| slot.is_none())
-            })
-            .map(|(kind, direction, _)| (kind, direction))
-            .collect()
+    /// Role of this line.
+    pub(crate) fn role(&self, mid: Mid) -> Option<TrackRole> {
+        self.0
+            .iter()
+            .find(|(known, _)| *known == mid)
+            .map(|(_, role)| *role)
     }
 
-    /// Records the added track.
-    fn assign(&mut self, kind: MediaKind, direction: Direction, mid: Mid) {
-        if let Some(slot) = self.slot(kind, direction) {
-            *slot = Some(mid);
-        }
-    }
-
-    /// Role of each of these lines, all active: a track is never stopped.
-    fn roles(&self) -> [(Option<Mid>, TrackRole); 4] {
-        let slot = VideoSlot::FIRST;
-        [
-            (self.video_out, TrackRole::ShareFull),
-            (self.audio_out, TrackRole::ShareAudio),
-            (self.video_in, TrackRole::View { slot }),
-            (self.audio_in, TrackRole::ViewAudio { slot }),
-        ]
-    }
-
-    /// Tracks that these lines fully cover.
-    fn covered(&self) -> ScreenTracks {
-        let send = self.video_out.map(|_| {
-            if self.audio_out.is_some() {
-                ShareAudio::WithAudio
-            } else {
-                ShareAudio::Silent
+    /// Roles of these groups that have no line yet, once each.
+    fn missing(&self, groups: &[TrackGroup]) -> Vec<TrackRole> {
+        let mut missing = Vec::new();
+        for role in groups.iter().flat_map(|group| group.roles()) {
+            if self.mid(role).is_none() && !missing.contains(&role) {
+                missing.push(role);
             }
-        });
-        ScreenTracks {
-            send,
-            watch: self.video_in.is_some() && self.audio_in.is_some(),
         }
+        missing
     }
 }
 
 /// Offer sent, no answer yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PendingOffer {
-    /// Tracks negotiated if the answer is accepted.
-    mids: Mids,
-    /// Tracks wanted since: they will go with the next offer.
-    queued: ScreenTracks,
+    /// Lines negotiated if the answer is accepted.
+    lines: Lines,
+    /// Groups wanted since: they will go with the next offer.
+    queued: Vec<TrackGroup>,
 }
 
 /// Negotiation of the session's tracks, pure logic: one offer at a
@@ -149,230 +118,74 @@ struct PendingOffer {
 /// unacceptable, is forgotten without blocking the next one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Negotiation {
-    /// Tracks wanted, offered or to be offered.
-    wanted: ScreenTracks,
-    /// Negotiated tracks (answer accepted).
-    negotiated: Mids,
+    /// Negotiated lines (answer accepted).
+    negotiated: Lines,
     pending: Option<PendingOffer>,
 }
 
 impl Negotiation {
-    /// Adds to the wanted tracks; returns those to offer now. Nothing
-    /// while an offer awaits its answer: they will go with the
-    /// next one.
-    pub(crate) fn want(&mut self, tracks: ScreenTracks) -> Vec<(MediaKind, Direction)> {
+    /// Roles to offer now for these groups. Nothing while an offer awaits
+    /// its answer: they will go with the next one.
+    pub(crate) fn want(&mut self, groups: &[TrackGroup]) -> Vec<TrackRole> {
         if let Some(pending) = &mut self.pending {
-            pending.queued = pending.queued.union(tracks);
+            pending.queued.extend_from_slice(groups);
             return Vec::new();
         }
-        self.wanted = self.wanted.union(tracks);
-        self.negotiated.missing(self.wanted)
+        self.negotiated.missing(groups)
     }
 
-    /// The offer that adds these tracks goes out.
-    pub(crate) fn offered(&mut self, added: &[(MediaKind, Direction, Mid)]) {
-        let mut mids = self.negotiated.clone();
-        for (kind, direction, mid) in added {
-            mids.assign(*kind, *direction, *mid);
-        }
+    /// The offer that adds these lines goes out.
+    pub(crate) fn offered(&mut self, added: &[(Mid, TrackRole)]) {
+        let mut lines = self.negotiated.clone();
+        lines.0.extend_from_slice(added);
         self.pending = Some(PendingOffer {
-            mids,
-            queued: ScreenTracks::default(),
+            lines,
+            queued: Vec::new(),
         });
     }
 
     /// Role of the lines of the pending offer: those it adds and those
     /// already negotiated, which it repeats.
     pub(crate) fn offered_tracks(&self) -> Result<Vec<OfferedTrack>, VoiceError> {
-        let mids = self
+        let lines = self
             .pending
             .as_ref()
-            .map_or(&self.negotiated, |pending| &pending.mids);
-        mids.roles()
-            .into_iter()
-            .filter_map(|(mid, role)| mid.map(|mid| (mid, role)))
+            .map_or(&self.negotiated, |pending| &pending.lines);
+        lines
+            .0
+            .iter()
             .map(|(mid, role)| {
                 let mid = MediaId::new(mid.to_string()).map_err(VoiceError::sdp)?;
-                Ok(OfferedTrack { mid, role })
+                Ok(OfferedTrack { mid, role: *role })
             })
             .collect()
     }
 
-    /// Answer accepted: its tracks are negotiated. Returns the tracks
+    /// Answer accepted: its lines are negotiated. Returns the groups
     /// wanted during the wait, to ask for again through [`Self::want`].
-    pub(crate) fn answered(&mut self) -> ScreenTracks {
+    pub(crate) fn answered(&mut self) -> Vec<TrackGroup> {
         let Some(pending) = self.pending.take() else {
-            return ScreenTracks::default();
+            return Vec::new();
         };
-        self.negotiated = pending.mids;
+        self.negotiated = pending.lines;
         pending.queued
     }
 
-    /// Offer refused by the server, or unacceptable answer: the tracks
-    /// it added are no longer wanted (a new request will
-    /// make them be offered again). Returns the tracks wanted during the wait, to
-    /// ask for again through [`Self::want`].
-    pub(crate) fn refused(&mut self) -> ScreenTracks {
-        let queued = self
-            .pending
+    /// Offer refused by the server, or unacceptable answer: the lines it
+    /// added are forgotten (a new request will make them be offered again).
+    /// Returns the groups wanted during the wait, to ask for again through
+    /// [`Self::want`].
+    pub(crate) fn refused(&mut self) -> Vec<TrackGroup> {
+        self.pending
             .take()
-            .map_or_else(ScreenTracks::default, |pending| pending.queued);
-        self.wanted = self.negotiated.covered();
-        queued
+            .map_or_else(Vec::new, |pending| pending.queued)
     }
 
-    /// Negotiated tracks: only these carry media.
-    pub(crate) fn mids(&self) -> &Mids {
+    /// Negotiated lines: only these carry media.
+    pub(crate) fn lines(&self) -> &Lines {
         &self.negotiated
-    }
-
-    /// Can the outgoing video go out? Only on an established session
-    /// and a negotiated track: before that, str0m would silently lose the frame.
-    pub(crate) fn can_send_video(&self, connected: bool) -> bool {
-        connected && self.negotiated.video_out.is_some()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_missing_tracks_are_offered() {
-        let mut mids = Mids::default();
-        let silent = ScreenTracks::sharing(ShareAudio::Silent);
-        assert_eq!(
-            mids.missing(silent),
-            [(MediaKind::Video, Direction::SendOnly)]
-        );
-        mids.assign(MediaKind::Video, Direction::SendOnly, Mid::from("0"));
-        assert!(mids.missing(silent).is_empty());
-        // The sharer starts watching: only the receiving tracks.
-        let both = silent.union(ScreenTracks::watching());
-        assert_eq!(
-            mids.missing(both),
-            [
-                (MediaKind::Video, Direction::RecvOnly),
-                (MediaKind::Audio, Direction::RecvOnly)
-            ]
-        );
-        // Sound wins over silence in the union.
-        let loud = ScreenTracks::sharing(ShareAudio::WithAudio);
-        assert_eq!(silent.union(loud), loud);
-        assert_eq!(
-            mids.missing(loud),
-            [(MediaKind::Audio, Direction::SendOnly)]
-        );
-    }
-
-    fn mid(name: &str) -> Mid {
-        Mid::from(name)
-    }
-
-    /// Offers the tracks returned by `want`, numbered from `first`.
-    fn offer(negotiation: &mut Negotiation, tracks: ScreenTracks, first: u8) -> usize {
-        let added: Vec<_> = negotiation
-            .want(tracks)
-            .into_iter()
-            .zip(first..)
-            .map(|((kind, direction), index)| (kind, direction, mid(&index.to_string())))
-            .collect();
-        if !added.is_empty() {
-            negotiation.offered(&added);
-        }
-        added.len()
-    }
-
-    #[test]
-    fn a_track_wanted_while_an_offer_waits_leaves_with_the_next_one() {
-        let mut negotiation = Negotiation::default();
-        assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 0), 2);
-        // The share requested during the wait does not go out yet.
-        let sharing = ScreenTracks::sharing(ShareAudio::WithAudio);
-        assert_eq!(offer(&mut negotiation, sharing, 2), 0);
-        assert!(negotiation.pending.is_some());
-        assert!(!negotiation.can_send_video(true));
-        // The answer returns it: it goes out in the next offer.
-        let queued = negotiation.answered();
-        assert_eq!(queued, sharing);
-        assert_eq!(negotiation.mids().video_in, Some(mid("0")));
-        assert_eq!(offer(&mut negotiation, queued, 2), 2);
-        // No outgoing video before the answer, nor before the connection.
-        assert!(!negotiation.can_send_video(true));
-        negotiation.answered();
-        assert!(!negotiation.can_send_video(false));
-        assert!(negotiation.can_send_video(true));
-        assert_eq!(offer(&mut negotiation, ScreenTracks::default(), 4), 0);
-    }
-
-    /// Roles of the pending offer, in the order of the tracks table.
-    fn roles(negotiation: &Negotiation) -> Vec<(String, TrackRole)> {
-        let tracks = negotiation.offered_tracks().unwrap();
-        let roles = tracks.into_iter();
-        roles
-            .map(|track| (track.mid.as_str().to_owned(), track.role))
-            .collect()
-    }
-
-    #[test]
-    fn an_offer_gives_the_role_of_its_new_and_old_lines() {
-        let slot = VideoSlot::FIRST;
-        let mut negotiation = Negotiation::default();
-        offer(&mut negotiation, ScreenTracks::watching(), 0);
-        let received = [
-            ("0".to_owned(), TrackRole::View { slot }),
-            ("1".to_owned(), TrackRole::ViewAudio { slot }),
-        ];
-        assert_eq!(roles(&negotiation), received);
-        negotiation.answered();
-        let sharing = ScreenTracks::sharing(ShareAudio::WithAudio);
-        offer(&mut negotiation, sharing, 2);
-        let mut all = vec![
-            ("2".to_owned(), TrackRole::ShareFull),
-            ("3".to_owned(), TrackRole::ShareAudio),
-        ];
-        all.extend(received.clone());
-        assert_eq!(roles(&negotiation), all);
-        // Refused, its lines are in no later offer.
-        negotiation.refused();
-        assert_eq!(roles(&negotiation), received);
-    }
-
-    #[test]
-    fn a_refused_offer_does_not_block_the_next_one() {
-        let mut negotiation = Negotiation::default();
-        assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 0), 2);
-        // Refused (the watched share stopped before the offer): nothing
-        // is negotiated, nothing waits any more, and the track is no longer wanted.
-        assert_eq!(negotiation.refused(), ScreenTracks::default());
-        assert!(negotiation.pending.is_none());
-        assert_eq!(negotiation.mids(), &Mids::default());
-        assert_eq!(offer(&mut negotiation, ScreenTracks::default(), 2), 0);
-        // A new viewing starts again from an offer.
-        assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 2), 2);
-        negotiation.answered();
-        assert!(negotiation.mids().video_in.is_some());
-    }
-
-    #[test]
-    fn a_refusal_keeps_what_was_negotiated_and_what_was_wanted_since() {
-        let mut negotiation = Negotiation::default();
-        let silent = ScreenTracks::sharing(ShareAudio::Silent);
-        offer(&mut negotiation, silent, 0);
-        negotiation.answered();
-        // The sharer starts watching; during the wait, they ask for the
-        // sound of their share.
-        assert_eq!(offer(&mut negotiation, ScreenTracks::watching(), 1), 2);
-        let loud = ScreenTracks::sharing(ShareAudio::WithAudio);
-        assert_eq!(offer(&mut negotiation, loud, 3), 0);
-        let queued = negotiation.refused();
-        assert_eq!(queued, loud);
-        assert_eq!(negotiation.mids().video_out, Some(mid("0")));
-        assert_eq!(negotiation.mids().video_in, None);
-        // Only the sound goes out again; watching will be asked for separately.
-        assert_eq!(
-            negotiation.want(queued),
-            [(MediaKind::Audio, Direction::SendOnly)]
-        );
-    }
-}
+mod tests;

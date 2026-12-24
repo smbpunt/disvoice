@@ -168,3 +168,31 @@ fn the_frame_gate_keeps_the_average_rate() {
     assert!(gate.admit(Duration::from_secs(5), 30));
     assert!(!gate.admit(Duration::from_millis(5_010), 30));
 }
+
+/// F468: the link is asked for what the wanted versions need, no more; at
+/// that estimate, the full version goes out at its target bitrate.
+#[test]
+fn the_desired_bitrate_is_that_of_the_wanted_versions() {
+    let desired = |smoothness, cap_kbps, versions: &[VideoVersion]| {
+        let versions = WantedVersions::new(versions.to_vec()).unwrap();
+        desired_kbps(smoothness, cap(cap_kbps), &versions)
+    };
+    let (full, light) = (VideoVersion::Full, VideoVersion::Light);
+    assert_eq!(desired(Smoothness::Fluid, 8_000, &[]), 0);
+    assert_eq!(desired(Smoothness::Fluid, 8_000, &[light]), 1_000);
+    for (smoothness, cap_kbps) in [
+        (Smoothness::Standard, 8_000),
+        (Smoothness::Fluid, 8_000),
+        (Smoothness::Standard, 1_000),
+    ] {
+        let alone = desired(smoothness, cap_kbps, &[full]);
+        assert_eq!(
+            target(smoothness, cap_kbps, Some(alone)).bitrate_kbps,
+            target(smoothness, cap_kbps, None).bitrate_kbps
+        );
+        let short = target(smoothness, cap_kbps, Some(alone * 9 / 10));
+        assert!(short.bitrate_kbps < target(smoothness, cap_kbps, None).bitrate_kbps);
+        let both = desired(smoothness, cap_kbps, &[light, full]);
+        assert_eq!(both, alone + 1_000);
+    }
+}

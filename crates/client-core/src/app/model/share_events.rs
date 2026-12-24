@@ -8,37 +8,17 @@ use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, Watching, request};
+use super::share::{Outgoing, PickerStage, ShareEvent, request};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
-use crate::media::share::no_view;
 use crate::media::{PickError, SendState};
 use crate::servers::{RequestError, ServerId};
-use crate::state::ServerState;
 
-/// Share of `sharer` in progress in `channel`?
-pub(super) fn shares_in(state: &ServerState, channel: ChannelId, sharer: UserId) -> bool {
-    state
-        .shares()
-        .iter()
-        .any(|share| share.user_id == sharer && share.channel_id == channel)
-}
-
-/// Refus de `start_share` en clair (F118, F119).
+/// Refusal of `start_share`, in plain words (F118, F119).
 fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> String {
     let label = match error {
         RequestError::Rejected(ErrorCode::ShareLimitReached) => ShareLabel::LimitReached,
         RequestError::Rejected(ErrorCode::Forbidden) => ShareLabel::Forbidden,
         RequestError::Rejected(ErrorCode::InvalidState) => ShareLabel::JoinFirst,
-        other => return ConnectionText::Request(other.clone(), zone).text(lang),
-    };
-    label.text(lang).to_owned()
-}
-
-/// Refusal to watch a share, in plain words (F120).
-fn watch_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> String {
-    let label = match error {
-        RequestError::Rejected(ErrorCode::NotFound) => ShareLabel::Ended,
-        RequestError::Rejected(ErrorCode::InvalidState) => ShareLabel::JoinSharerVoice,
         other => return ConnectionText::Request(other.clone(), zone).text(lang),
     };
     label.text(lang).to_owned()
@@ -50,8 +30,8 @@ impl AppModel {
         if self.share.place.map(|(at, _)| at) != Some(server) {
             return Vec::new();
         }
-        match (why, &self.share.outgoing, self.share.watching) {
-            (ShareRequest::Start, Outgoing::Announcing { source, audio }, _) => {
+        match (why, &self.share.outgoing) {
+            (ShareRequest::Start, Outgoing::Announcing { source, audio }) => {
                 self.share.outgoing = Outgoing::Live {
                     source: *source,
                     audio: *audio,
@@ -59,23 +39,10 @@ impl AppModel {
                 };
                 vec![Command::Share(ShareCommand::Begin(server))]
             }
-            (ShareRequest::Watch(wanted), _, Watching::Requested { sharer, .. })
-                if wanted == sharer =>
-            {
-                self.share.watching = Watching::Viewing { sharer };
-                vec![Command::Share(ShareCommand::View { server, sharer })]
-            }
-            // Request overtaken by another, but accepted: it is this
-            // share that the server now sends, to resume if the
-            // last request is refused.
-            (ShareRequest::Watch(accepted), _, Watching::Requested { sharer, .. }) => {
-                self.share.watching = Watching::Requested {
-                    sharer,
-                    previous: Some(accepted),
-                };
+            (ShareRequest::Views(number), _) => self.views_accepted(server, number),
+            (ShareRequest::Start, _) | (ShareRequest::Stop | ShareRequest::StopOther, _) => {
                 Vec::new()
             }
-            _ => Vec::new(),
         }
     }
 
@@ -99,53 +66,12 @@ impl AppModel {
                 }));
                 vec![Command::Share(ShareCommand::Discard)]
             }
-            ShareRequest::Watch(sharer) => self.watch_refused(server, sharer, error, states),
+            ShareRequest::Views(number) => self.views_refused(server, number, error, states),
             ShareRequest::Stop | ShareRequest::StopOther => {
                 let reason = |lang| ConnectionText::Request(error.clone(), zone).text(lang);
                 let text = Translated::new(|lang| ShareText::StopFailed(reason(lang)).text(lang));
                 self.notice = Some(text);
                 Vec::new()
-            }
-            ShareRequest::Unwatch => {
-                tracing::debug!("end of watching without a response: {error}");
-                Vec::new()
-            }
-        }
-    }
-
-    /// Watching refused: the old share resumes if it is still there.
-    fn watch_refused(
-        &mut self,
-        server: ServerId,
-        wanted: UserId,
-        error: &RequestError,
-        states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        let Watching::Requested { sharer, previous } = self.share.watching else {
-            return Vec::new();
-        };
-        if sharer != wanted {
-            return Vec::new();
-        }
-        let zone = self.zone;
-        self.notice = Some(Translated::new(|lang| {
-            ShareText::WatchFailed(watch_refusal(error, zone, lang)).text(lang)
-        }));
-        let channel = self.share.place.map(|(_, channel)| channel);
-        let resumed = previous.filter(|previous| {
-            let state = states.state(server);
-            channel
-                .zip(state)
-                .is_some_and(|(channel, state)| shares_in(state, channel, *previous))
-        });
-        match resumed {
-            Some(sharer) => {
-                self.share.watching = Watching::Viewing { sharer };
-                vec![Command::Share(ShareCommand::View { server, sharer })]
-            }
-            None => {
-                self.unwatched();
-                vec![Command::Share(ShareCommand::Unwatch)]
             }
         }
     }
@@ -154,7 +80,7 @@ impl AppModel {
     pub(super) fn share_stopped(
         &mut self,
         server: ServerId,
-        sharer: UserId,
+        (sharer, channel): (UserId, ChannelId),
         reason: ShareStopReason,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
@@ -182,8 +108,9 @@ impl AppModel {
             }
         }
         if self.share.watching.sharer() == Some(sharer) {
-            self.unwatched();
-            commands.push(Command::Share(ShareCommand::Unwatch));
+            commands.extend(self.stop_watching());
+        } else {
+            commands.extend(self.video_changed(server, channel, sharer, states));
         }
         commands
     }
@@ -296,51 +223,15 @@ impl AppModel {
         commands
     }
 
-    fn view_failed(&mut self, error: &Translated) -> Vec<Command> {
-        let Some((server, _)) = self.share.place else {
-            return Vec::new();
-        };
-        if !matches!(self.share.watching, Watching::Viewing { .. }) {
-            return Vec::new();
-        }
-        self.unwatched();
-        self.notice = Some(Translated::new(|lang| {
-            ShareText::ViewFailed(error.text(lang).to_owned()).text(lang)
-        }));
-        vec![
-            Command::Share(ShareCommand::Unwatch),
-            request(server, no_view(), ShareRequest::Unwatch),
-        ]
-    }
-
     /// `screen` session lost: the outgoing share stops (its threads left
-    /// with the session), the watched share is requested again, at most
-    /// [`MAX_RETRIES`] times in a row.
+    /// with the session), the watched share is requested again.
     fn session_lost(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = Vec::new();
         if matches!(self.share.outgoing, Outgoing::Live { .. }) {
             let notice = ShareLabel::SendingLinkLost.translated();
             commands = self.sending_stopped(states, notice);
         }
-        let (Some(sharer), Some((server, _))) = (self.share.watching.sharer(), self.share.place)
-        else {
-            return commands;
-        };
-        if self.share.retries < MAX_RETRIES {
-            self.share.retries += 1;
-            self.share.watching = Watching::Requested {
-                sharer,
-                previous: None,
-            };
-            commands.push(Command::Share(ShareCommand::RequestWatch {
-                server,
-                sharer,
-            }));
-        } else {
-            self.unwatched();
-            self.notice = Some(ShareLabel::WatchingLinkLost.translated());
-            commands.push(request(server, no_view(), ShareRequest::Unwatch));
-        }
+        commands.extend(self.watching_link_lost());
         commands
     }
 
@@ -361,15 +252,21 @@ impl AppModel {
         if self.voice_place(states) == Some(place) {
             return Vec::new();
         }
-        // Voice link dropped but place kept server side, joined: it
-        // learns of the stop, otherwise the share would stay announced without an
-        // image. Voice left or server offline: it already stopped it.
+        // Voice link dropped but place kept server side, joined: it learns of
+        // the stop, otherwise the share would stay announced without an image,
+        // and the watched one would still be sent for nobody (F468). Voice left
+        // or server offline: it already stopped both.
         let online = self.slot(place.0).is_some_and(super::Slot::is_online);
-        let mut commands = if online && states.active_voice() == Some(place) {
-            self.stop_own_share(states)
-        } else {
-            Vec::new()
-        };
+        let mut commands = Vec::new();
+        let withdrawn = self.share.views.withdraw();
+        if online && states.active_voice() == Some(place) {
+            commands = self.stop_own_share(states);
+            commands.extend(
+                withdrawn.map(|(number, message)| {
+                    request(place.0, message, ShareRequest::Views(number))
+                }),
+            );
+        }
         self.share.place = None;
         self.share.outgoing = Outgoing::Idle;
         self.share.retries = 0;

@@ -99,8 +99,8 @@ pub(super) async fn frame_tagged(client: &Client, tag: u8) {
     seen.await.expect("pattern image received");
 }
 
-/// Watches the share of `sharer` and waits for its image.
-pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
+/// Waits until this share can be watched.
+pub(super) async fn share_offered(client: &mut Client, sharer: UserId) {
     client
         .wait("share offered", |view| {
             shares(view)
@@ -108,6 +108,11 @@ pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
                 .any(|item| item.sharer == sharer && item.can_watch)
         })
         .await;
+}
+
+/// Watches the share of `sharer` and waits for its image.
+pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
+    share_offered(client, sharer).await;
     client.send(Intent::Share(ShareIntent::Watch(sharer)));
     client
         .wait("share watched", |view| {

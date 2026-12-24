@@ -1,6 +1,6 @@
 //! Tests of the state of outgoing and watched shares.
 
-use disvoice_protocol::{ChannelId, ErrorCode, VideoLimits};
+use disvoice_protocol::{ChannelId, ErrorCode, VideoLimits, VideoVersion};
 
 use super::*;
 
@@ -17,9 +17,10 @@ fn audio_is_announced_only_if_its_capture_started() {
 #[test]
 fn the_sharer_starts_and_restarts_on_keyframes() {
     let mut share = OutgoingShare::default();
-    // Nothing before the session is established: str0m would lose the write.
+    // Nothing before the session is established (str0m would lose the write)
+    // nor before someone receives it.
     assert_eq!(share.plan(), FramePlan::Skip);
-    share.set_connected(true);
+    share.set_open(true);
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
     // A non-key frame does not satisfy the request.
     share.sent(false);
@@ -32,10 +33,11 @@ fn the_sharer_starts_and_restarts_on_keyframes() {
     share.keyframe_lost();
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
     share.sent(true);
-    // Session lost then reopened: the stream starts again from zero.
-    share.set_connected(false);
+    // Session lost then reopened, or watched again: the stream starts again
+    // from zero.
+    share.set_open(false);
     assert_eq!(share.plan(), FramePlan::Skip);
-    share.set_connected(true);
+    share.set_open(true);
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
 }
 
@@ -152,6 +154,15 @@ fn screen_signals_are_told_apart() {
         ScreenSignal::from_message(&changed, &context(None, None)),
         Some(ScreenSignal::Cap(cap))
     );
+    let versions = WantedVersions::new(vec![VideoVersion::Light]).unwrap();
+    let wanted = |kind| {
+        let versions = versions.clone();
+        let event = VideoEvent::VideoVersionsWanted { kind, versions };
+        ScreenSignal::from_message(&ServerMessage::Video(event), &context(None, None))
+    };
+    let share = Some(ScreenSignal::Wanted(versions.clone()));
+    assert_eq!(wanted(VideoKind::Share), share);
+    assert_eq!(wanted(VideoKind::Webcam), None);
     let unrelated = ServerMessage::UserDisconnected { user_id: user(2) };
     assert_eq!(
         ScreenSignal::from_message(&unrelated, &context(Some(2), None)),
@@ -181,23 +192,5 @@ fn only_the_error_of_the_pending_offer_refuses_it() {
     assert_eq!(
         ScreenSignal::from_message(&error(Some(7)), &context(None, None)),
         None
-    );
-}
-
-/// F120: one watches a single share, in full version and with its sound, on
-/// the first slot; or nothing.
-#[test]
-fn a_watched_share_is_one_full_view_on_the_first_slot() {
-    let written = |message| serde_json::to_value(message).unwrap();
-    assert_eq!(
-        written(full_view(user(4), ViewMark(7)).unwrap()),
-        serde_json::json!({"type": "set_video_views", "views": [
-            {"slot": 0, "mark": 7, "user_id": 4, "kind": "share", "version": "full",
-             "audio": "on"}
-        ]})
-    );
-    assert_eq!(
-        written(no_view()),
-        serde_json::json!({"type": "set_video_views", "views": []})
     );
 }

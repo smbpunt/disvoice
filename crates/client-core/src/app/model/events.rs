@@ -141,9 +141,15 @@ impl AppModel {
                 self.role_changed(server, *user_id, *role, states);
                 Vec::new()
             }
+            ServerMessage::ShareStarted { share } => {
+                self.video_changed(server, share.channel_id, share.user_id, states)
+            }
             ServerMessage::ShareStopped {
-                user_id, reason, ..
-            } => self.share_stopped(server, *user_id, *reason, states),
+                user_id,
+                channel_id,
+                reason,
+            } => self.share_stopped(server, (*user_id, *channel_id), *reason, states),
+            ServerMessage::Video(event) => self.video_event(server, event, states),
             ServerMessage::Hello { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Ack { .. }
@@ -162,8 +168,7 @@ impl AppModel {
             | ServerMessage::VoiceLeft { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ServerMuteChanged { .. }
-            // Followed by the server state, shown by the participants'
-            // icons (F140).
+            // Followed by the server state (F140).
             | ServerMessage::SelfVoiceChanged { .. }
             | ServerMessage::SdpOffer { .. }
             | ServerMessage::SdpAnswer { .. }
@@ -172,7 +177,6 @@ impl AppModel {
             | ServerMessage::Config { .. }
             | ServerMessage::ConfigPlan { .. }
             | ServerMessage::ConfigApplied { .. }
-            // Protocol 6 (files, GIFs, storage): not followed yet.
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
             | ServerMessage::FileLimitsChanged { .. }
@@ -180,11 +184,7 @@ impl AppModel {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. }
-            | ServerMessage::StorageAlert { .. }
-            // Followed by the server state; the share chain reads the
-            // limits itself.
-            | ServerMessage::ShareStarted { .. }
-            | ServerMessage::Video(_) => Vec::new(),
+            | ServerMessage::StorageAlert { .. } => Vec::new(),
             // Reactions (T66): the "who reacted" tooltip follows.
             ServerMessage::ReactionChanged {
                 message_id,
@@ -205,7 +205,7 @@ impl AppModel {
             ServerMessage::MessagePinned { .. }
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. } => Vec::new(),
-            // Recherche (T69) : suivie par `search_event`.
+            // Search (T69): followed by `search_event`.
             ServerMessage::SearchResults { .. } => Vec::new(),
             ServerMessage::HistoryReset { channel_id } => self.history_reset(server, *channel_id),
             ServerMessage::Profile(event) => self.profile_photo_event(server, event),

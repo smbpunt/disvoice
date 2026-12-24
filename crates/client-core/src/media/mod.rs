@@ -29,6 +29,7 @@ pub(crate) mod share;
 mod source_picture;
 mod traits;
 mod viewer;
+pub(crate) mod views;
 
 #[cfg(test)]
 mod tests;

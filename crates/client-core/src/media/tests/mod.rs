@@ -7,6 +7,7 @@ mod lifecycle;
 mod memory;
 mod negotiation;
 mod proxy;
+mod wanted;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -14,13 +15,14 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, MediaSession, Nickname, ServerMessage, SessionDescription,
-    ShareAudio, UserId,
+    ShareAudio, UserId, VideoEvent, WantedVersions,
 };
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
 
 use super::fake::{OpenH264Decoder, OpenH264Encoder, TestPattern, psnr, read_pattern};
+use super::views::ViewList;
 use super::{
     EncodedFrame, EncoderTarget, FrameKind, FrameSize, MediaError, PreparedShare, ScreenShare,
     ShareAudioSource, ShareInputs, ShareQuality, VideoEncoder, VideoFrame,
@@ -62,6 +64,10 @@ async fn server(data: &TempDir) -> RunningServer {
 struct Peer {
     connection: Connection,
     share: ScreenShare,
+    /// What this participant watches.
+    views: ViewList,
+    /// Versions of their share the server last asked for.
+    wanted: WantedVersions,
     /// Lossy proxy between the `screen` session and the server, if there is one.
     proxy: Option<LossyProxy>,
     /// Delay given to each SDP answer before passing it to the chain.
@@ -94,6 +100,8 @@ impl Peer {
         let mut peer = Self {
             connection,
             share,
+            views: ViewList::default(),
+            wanted: WantedVersions::default(),
             proxy: None,
             answer_delay: Duration::ZERO,
             answered_at: None,
@@ -156,6 +164,7 @@ impl Peer {
             quality: self.quality,
         };
         let prepared = PreparedShare::start(inputs).await.unwrap();
+        self.wanted = WantedVersions::default();
         let announced = prepared.audio();
         self.request(ClientMessage::StartShare {
             source: prepared.source(),
@@ -163,29 +172,55 @@ impl Peer {
         })
         .await;
         let cap = self.connection.welcome().server.video_limits.share_bitrate;
-        let offer = self.share.start_sharing(prepared, cap).await.unwrap();
+        let wanted = self.wanted.clone();
+        let started = self.share.start_sharing(prepared, cap, wanted).await;
+        let offer = started.unwrap();
         (announced, offer)
     }
 
     /// Watches `sharer`; returns the received share sound.
-    async fn watch(&mut self, sharer: UserId) -> mpsc::Receiver<IncomingFrame> {
+    async fn watch(&mut self, sharer: &mut Peer) -> mpsc::Receiver<IncomingFrame> {
         let (offer, received) = self.start_watch(sharer).await;
         self.negotiate(offer).await;
         received
     }
 
-    /// `set_video_views`, then plugs in the decoder; returns the offer, not yet
-    /// sent, and the received share sound.
+    /// `set_video_views`, which the sharer follows, then plugs in the
+    /// decoder; returns the offer, not yet sent, and the received share
+    /// sound.
     async fn start_watch(
         &mut self,
-        sharer: UserId,
+        sharer: &mut Peer,
     ) -> (Option<ClientMessage>, mpsc::Receiver<IncomingFrame>) {
-        let request = self.share.request_watch(sharer).await.unwrap();
-        self.request(request).await;
+        self.ask_view(Some(sharer.id())).await;
+        sharer.follow_wanted().await;
+        let sharer = sharer.id();
         let (audio, received) = mpsc::channel(1_000);
         let decoder = Box::new(OpenH264Decoder::new().unwrap());
         let offer = self.share.watch(sharer, decoder, audio).await.unwrap();
         (offer, received)
+    }
+
+    /// List of views with the share of `sharer` alone, or nothing: sent and
+    /// accepted.
+    async fn ask_view(&mut self, sharer: Option<UserId>) {
+        self.share.await_view().await.unwrap();
+        self.views.watch(sharer);
+        let (number, message) = self.views.next().expect("list to send");
+        self.request(message).await;
+        assert!(self.views.accepted(number));
+    }
+
+    /// Waits for the next `video_versions_wanted`: [`Self::expect`] passes it
+    /// to the chain.
+    async fn follow_wanted(&mut self) {
+        self.expect(|message| {
+            matches!(
+                message,
+                ServerMessage::Video(VideoEvent::VideoVersionsWanted { .. })
+            )
+        })
+        .await;
     }
 
     /// Sends the offer and passes each answer to the chain, until there is
@@ -225,11 +260,19 @@ impl Peer {
         }
     }
 
-    /// Next server message satisfying `wanted`.
+    /// Next server message satisfying `wanted`. On the way, the chain is told
+    /// which versions to send, as the client does.
     async fn expect(&mut self, wanted: impl Fn(&ServerMessage) -> bool) -> ServerMessage {
         tokio::time::timeout(WAIT, async {
             loop {
                 let message = self.connection.next_message().await.unwrap();
+                if let ServerMessage::Video(VideoEvent::VideoVersionsWanted { versions, .. }) =
+                    &message
+                {
+                    self.wanted = versions.clone();
+                    let next = self.share.handle_server_message(&message).await;
+                    assert!(next.unwrap().is_none(), "no renegotiation");
+                }
                 if wanted(&message) {
                     return message;
                 }

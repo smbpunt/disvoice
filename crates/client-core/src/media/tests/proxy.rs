@@ -7,6 +7,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use disvoice_protocol::H264_RTX_PAYLOAD_TYPE;
 use tokio::net::UdpSocket;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -17,11 +18,18 @@ pub(super) struct LossyProxy {
     front: SocketAddr,
     /// UDP address of the server, read from its SDP answer.
     server: watch::Sender<Option<SocketAddr>>,
-    /// Packets lost towards the client, per thousand.
-    loss: Arc<AtomicU32>,
-    /// Paquets effectivement perdus.
-    dropped: Arc<AtomicU32>,
+    counters: Arc<Counters>,
     task: JoinHandle<()>,
+}
+
+#[derive(Default)]
+struct Counters {
+    /// Packets to lose towards the client, per thousand.
+    loss: AtomicU32,
+    /// Packets lost.
+    dropped: AtomicU32,
+    /// Picture and sound packets sent by the client.
+    media: AtomicU32,
 }
 
 impl LossyProxy {
@@ -30,29 +38,31 @@ impl LossyProxy {
     pub(super) async fn start() -> Self {
         let front = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let back = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let loss = Arc::new(AtomicU32::new(0));
         let address = front.local_addr().unwrap();
-        let dropped = Arc::new(AtomicU32::new(0));
         let (server, target) = watch::channel(None);
-        let counters = (Arc::clone(&loss), Arc::clone(&dropped));
-        let task = tokio::spawn(relay(front, back, target, counters));
+        let counters = Arc::new(Counters::default());
+        let task = tokio::spawn(relay(front, back, target, Arc::clone(&counters)));
         Self {
             front: address,
             server,
-            loss,
-            dropped,
+            counters,
             task,
         }
     }
 
     /// Share of the packets lost towards the client, in percent.
     pub(super) fn set_loss_percent(&self, percent: u32) {
-        self.loss.store(percent * 10, Ordering::Relaxed);
+        self.counters.loss.store(percent * 10, Ordering::Relaxed);
     }
 
-    /// Paquets perdus jusqu'ici.
+    /// Packets lost so far.
     pub(super) fn dropped(&self) -> u32 {
-        self.dropped.load(Ordering::Relaxed)
+        self.counters.dropped.load(Ordering::Relaxed)
+    }
+
+    /// Picture and sound packets the client has sent so far.
+    pub(super) fn media_sent(&self) -> u32 {
+        self.counters.media.load(Ordering::Relaxed)
     }
 
     /// SDP answer of the server where its candidate becomes the relay.
@@ -77,11 +87,22 @@ impl Drop for LossyProxy {
     }
 }
 
+/// Picture or sound: RTP (neither RTCP, STUN nor DTLS, RFC 7983 and 5761),
+/// except the retransmission stream, where str0m keeps some padding as long as
+/// a video track is open.
+fn is_media(packet: &[u8]) -> bool {
+    let &[128..=191, kind, ..] = packet else {
+        return false;
+    };
+    let kind = kind & 0x7f;
+    !(64..96).contains(&kind) && kind != H264_RTX_PAYLOAD_TYPE
+}
+
 async fn relay(
     front: UdpSocket,
     back: UdpSocket,
     mut target: watch::Receiver<Option<SocketAddr>>,
-    (loss, dropped): (Arc<AtomicU32>, Arc<AtomicU32>),
+    counters: Arc<Counters>,
 ) {
     let Ok(Some(server)) = target.wait_for(Option::is_some).await.map(|server| *server) else {
         return;
@@ -94,15 +115,18 @@ async fn relay(
         tokio::select! {
             Ok((length, source)) = front.recv_from(&mut up) => {
                 client = Some(source);
+                if is_media(&up[..length]) {
+                    counters.media.fetch_add(1, Ordering::Relaxed);
+                }
                 let _ = back.send_to(&up[..length], server).await;
             }
             Ok((length, _)) = back.recv_from(&mut down) => {
                 state ^= state << 13;
                 state ^= state >> 17;
                 state ^= state << 5;
-                let lost = state % 1000 < loss.load(Ordering::Relaxed);
+                let lost = state % 1000 < counters.loss.load(Ordering::Relaxed);
                 if lost {
-                    dropped.fetch_add(1, Ordering::Relaxed);
+                    counters.dropped.fetch_add(1, Ordering::Relaxed);
                 }
                 if let (Some(client), false) = (client, lost) {
                     let _ = front.send_to(&down[..length], client).await;
