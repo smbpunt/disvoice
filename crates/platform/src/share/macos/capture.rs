@@ -51,9 +51,10 @@ pub(crate) struct Running(SCStream);
 
 impl Running {
     /// Creates a stream on the selection and starts it; `outputs` plugs
-    /// its callbacks into it. A system error that stops it afterwards (window
-    /// closed, permission withdrawn, the system's "Stop sharing") is
-    /// logged, then `stopped` is called (from a system thread).
+    /// its callbacks into it. A system error that stops it afterwards
+    /// (permission withdrawn, the system's "Stop sharing") or the end of
+    /// the shared window is logged, then `stopped` is called (from a system
+    /// thread, once or more).
     pub(crate) fn start(
         selection: &Selection,
         config: &SCStreamConfiguration,
@@ -61,10 +62,20 @@ impl Running {
         outputs: impl FnOnce(&mut SCStream) -> Result<(), SCError>,
         stopped: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, MediaError> {
-        let callbacks = StreamCallbacks::new().on_error(move |error| {
-            tracing::warn!("{name} capture stopped by the system: {error}");
-            stopped();
-        });
+        let stopped = Arc::new(stopped);
+        let closed = Arc::clone(&stopped);
+        let ends = ends_when_inactive(selection.kind);
+        let callbacks = StreamCallbacks::new()
+            .on_error(move |error| {
+                tracing::warn!("{name} capture stopped by the system: {error}");
+                stopped();
+            })
+            .on_inactive(move || {
+                if ends {
+                    tracing::info!("{name} capture: the shared window closed");
+                    closed();
+                }
+            });
         let mut stream = SCStream::new_with_delegate(&selection.filter, config, callbacks)
             .map_err(|error| capture_error("création du flux", error))?;
         outputs(&mut stream).map_err(|error| capture_error("sortie du flux", error))?;
@@ -80,6 +91,16 @@ impl Drop for Running {
         if let Err(error) = self.0.stop_capture() {
             tracing::debug!("capture stop: {error}");
         }
+    }
+}
+
+/// Does a stream that became inactive (macOS 15.2) end its source? The
+/// system says so when every window it shows has closed: the end of a
+/// shared window (F452), but not that of a screen left without windows.
+fn ends_when_inactive(kind: ShareSource) -> bool {
+    match kind {
+        ShareSource::Window => true,
+        ShareSource::Screen => false,
     }
 }
 
@@ -332,6 +353,12 @@ mod tests {
             pacer.action(Captured::Idle, Duration::from_secs(9)),
             Action::Skip
         );
+    }
+
+    #[test]
+    fn a_closed_window_ends_the_share_an_empty_screen_does_not() {
+        assert!(ends_when_inactive(ShareSource::Window));
+        assert!(!ends_when_inactive(ShareSource::Screen));
     }
 
     #[test]

@@ -1,8 +1,9 @@
 //! Screen sharing on Windows (F117, F121, F122):
 //!
 //! - **Picker**: list of screens and windows built here
-//!   ([`sources`]) and drawn by the client; [`open`] opens the chosen
-//!   source. The system picker (`pick`) is not used: it does not say
+//!   ([`sources`]) and drawn by the client, with a still picture of each
+//!   ([`picture`]); [`open`] opens the chosen source, beside those already
+//!   open. The system picker (`pick`) is not used: it does not say
 //!   which window was chosen, hence which process to capture
 //!   the sound from.
 //! - **Image**: Windows.Graphics.Capture (cursor included), conversion to
@@ -32,10 +33,12 @@ mod h264;
 mod keyframes;
 mod nv12;
 mod pacing;
+mod patient;
 mod picker;
 mod rates;
 mod sizing;
 mod stable_size;
+mod thumbnail;
 mod ticks;
 mod version;
 
@@ -58,21 +61,22 @@ mod share_audio;
 #[cfg(all(test, windows))]
 mod tests;
 
-pub use picker::{SourceChoice, SourceEntry};
-
+pub(crate) use patient::Patient;
 #[cfg(windows)]
-pub use platform::{open, sources};
+pub(crate) use platform::{
+    open, pick, sources, support, system_version, video_decoder, video_encoder,
+};
 #[cfg(windows)]
-pub(crate) use platform::{pick, support, system_version, video_decoder, video_encoder};
+pub(crate) use thumbnail::picture;
 
 #[cfg(windows)]
 mod platform {
-    use disvoice_client_core::media::{VideoDecoder, VideoEncoder};
+    use disvoice_client_core::media::{SourceKey, SourceOption, VideoDecoder, VideoEncoder};
     use disvoice_protocol::ShareSource;
 
     use super::capture::WindowsScreen;
     use super::encoder::{EncoderChoice, MfEncoder};
-    use super::picker::{self, SourceChoice, SourceEntry, Target};
+    use super::picker::{self, Identity, Target};
     use super::share_audio::{Loopback, ProcessLoopback};
     use super::{capture, decoder, mfplat, version};
     use crate::share::{PickDone, PickedShare, ShareError, ShareSupport, UnavailableReason};
@@ -105,7 +109,7 @@ mod platform {
 
     /// The system picker is not used on Windows (see the
     /// module): the client shows [`sources`] and calls [`open`].
-    pub(crate) fn pick(done: PickDone) {
+    pub(crate) fn pick(_kind: Option<ShareSource>, done: PickDone) {
         done(Err(ShareError::Unavailable(
             UnavailableReason::NotSupported,
         )));
@@ -113,9 +117,9 @@ mod platform {
 
     /// Shareable screens and windows, for the client's picker: the
     /// screens first (the main one first), then the foreground
-    /// windows, without Disvoice's. Empty if the system returns
-    /// nothing (session without a desktop); does not panic.
-    pub fn sources() -> Vec<SourceEntry> {
+    /// windows, without Disvoice's nor the minimised ones. Empty if the
+    /// system returns nothing (session without a desktop); does not panic.
+    pub(crate) fn sources() -> Vec<SourceOption> {
         picker::build_list(picker::monitors(), picker::windows(), std::process::id())
     }
 
@@ -123,29 +127,31 @@ mod platform {
     /// the sound capture if this Windows can isolate an application's sound
     /// (F122); otherwise `audio` is `None` and the share starts without sound. The
     /// capture only starts at the `start` of the returned sources.
-    pub fn open(choice: &SourceChoice) -> Result<PickedShare, ShareError> {
+    pub(crate) fn open(source: SourceKey) -> Result<PickedShare, ShareError> {
         if let ShareSupport::Unavailable(reason) = support() {
             return Err(ShareError::Unavailable(reason));
         }
-        let (target, kind, loopback) = match &choice.0 {
-            Target::Monitor { device, .. } => {
-                let handle = picker::find_monitor(&picker::monitors(), device)
-                    .ok_or_else(|| ShareError::System("l'écran choisi n'existe plus".into()))?;
+        let (target, kind, loopback) = match picker::identity(source) {
+            Identity::Screen => {
+                let monitor =
+                    picker::find_monitor(picker::monitors(), source).ok_or(ShareError::Gone)?;
                 let target = Target::Monitor {
-                    handle,
-                    device: device.clone(),
+                    handle: monitor.handle,
                 };
                 let loopback = Loopback::ExcludeTree(std::process::id());
                 (target, ShareSource::Screen, loopback)
             }
-            Target::Window { hwnd, pid } => {
-                if !picker::window_exists(*hwnd, *pid) {
-                    return Err(ShareError::System("la fenêtre choisie est fermée".into()));
+            Identity::Window { hwnd, pid } => {
+                if !picker::window_exists(hwnd, pid) {
+                    return Err(ShareError::Gone);
+                }
+                if picker::is_minimized(hwnd) {
+                    return Err(ShareError::Minimized);
                 }
                 (
-                    choice.0.clone(),
+                    Target::Window { hwnd, pid },
                     ShareSource::Window,
-                    Loopback::IncludeTree(*pid),
+                    Loopback::IncludeTree(pid),
                 )
             }
         };

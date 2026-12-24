@@ -192,10 +192,10 @@ pub(crate) enum ShareRequest {
 pub(crate) enum ShareCommand {
     /// List the sources of the picker drawn by the client.
     ListSources,
-    /// Open the source `choice` of the list, or the system's picker,
+    /// Open a source of the list, or the system's picker,
     /// and start its capture at this quality.
     Open {
-        choice: Option<crate::media::SourceKey>,
+        request: crate::media::PickRequest,
         quality: crate::media::ShareQuality,
     },
     /// Drop the open source, never announced.

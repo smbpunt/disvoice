@@ -19,11 +19,14 @@ mod bgra;
 pub(crate) mod fake;
 #[cfg(test)]
 pub(crate) mod fake_backend;
+#[cfg(test)]
+pub(crate) mod fake_pickers;
 mod frame;
 mod pacing;
 mod screen;
 mod sender;
 pub(crate) mod share;
+mod source_picture;
 mod traits;
 mod viewer;
 
@@ -31,8 +34,8 @@ mod viewer;
 mod tests;
 
 pub use backend::{
-    PickDone, PickError, PickedShare, ScreenName, ShareSupport, SourceKey, SourceOption,
-    SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
+    PickDone, PickError, PickRequest, PickedShare, ScreenName, ShareSupport, SourceKey,
+    SourceOption, SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
 };
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};
@@ -40,6 +43,7 @@ pub use screen::ScreenShare;
 #[cfg(test)]
 pub(crate) use screen::lose;
 pub use sender::{PreparedShare, SendState, ShareInputs};
+pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
     CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,
     VideoDecoder, VideoEncoder,

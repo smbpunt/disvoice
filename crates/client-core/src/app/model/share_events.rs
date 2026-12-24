@@ -275,6 +275,8 @@ impl AppModel {
                     PickError::Unavailable(reason) => Some(Translated::new(|lang| {
                         ShareText::Unavailable(reason).text(lang)
                     })),
+                    PickError::Gone => Some(ShareLabel::PickedSourceGone.translated()),
+                    PickError::Minimized => Some(ShareLabel::PickedWindowMinimized.translated()),
                     PickError::Failed(why) => Some(Translated::new(|lang| {
                         ShareText::PickFailed(why.clone()).text(lang)
                     })),

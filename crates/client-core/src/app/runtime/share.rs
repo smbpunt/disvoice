@@ -12,7 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Interval, MissedTickBehavior};
 
@@ -103,6 +103,9 @@ pub(super) struct ShareDriver {
     pub(super) prepared: Option<PreparedShare>,
     /// Number of the source choice in progress.
     pub(super) generation: u64,
+    /// Held as long as that choice is wanted: dropped, its capture never
+    /// starts (F448).
+    pub(super) picking: Option<oneshot::Sender<()>>,
     pub(super) inbox: mpsc::UnboundedSender<Wake>,
     wakes: mpsc::UnboundedReceiver<Wake>,
     video: watch::Sender<Option<Arc<VideoFrame>>>,
@@ -122,6 +125,7 @@ impl ShareDriver {
             screen: None,
             prepared: None,
             generation: 0,
+            picking: None,
             inbox,
             wakes,
             video,
@@ -232,9 +236,15 @@ impl ShareDriver {
         Some(ShareEvent::Opened(announced))
     }
 
+    /// Abandons the choice in progress: its answer will be ignored.
+    pub(super) fn next_generation(&mut self) {
+        self.generation += 1;
+        self.picking = None;
+    }
+
     /// Drops the open source and discards the choice in progress.
     pub(super) fn discard(&mut self) {
-        self.generation += 1;
+        self.next_generation();
         if let Some(prepared) = self.prepared.take() {
             release(prepared);
         }

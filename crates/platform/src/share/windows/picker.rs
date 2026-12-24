@@ -1,55 +1,67 @@
-//! List of shareable screens and windows (F117). Windows has a
+//! List of shareable screens and windows (F117, F451). Windows has a
 //! picker (`GraphicsCapturePicker`), but it does not say which window was
 //! chosen, hence not its process, whose sound is needed (F122): the
-//! list is built here and drawn by the client (T31).
+//! list is built here and drawn by the client.
 //!
-//! Sorting and filtering are pure functions ([`build_list`]); the
-//! system calls are in `picker/enumerate.rs`.
+//! A source is designated by a key that says what it is ([`Identity`]):
+//! the same from one list to the next (F452), so nothing has to be
+//! remembered between two calls.
+//!
+//! Sorting, filtering and keys are pure functions; the system calls are in
+//! `picker/enumerate.rs`.
 
 #[cfg(windows)]
 mod enumerate;
 
 #[cfg(windows)]
-pub(super) use enumerate::{monitors, window_exists, windows};
+pub(super) use enumerate::{is_minimized, monitors, process_path, window_exists, windows};
 
-use disvoice_client_core::media::{ScreenName, SourceTitle};
+use disvoice_client_core::media::{ScreenName, SourceKey, SourceOption, SourceTitle};
 use disvoice_protocol::ShareSource;
 
-/// Shareable source, as the client's picker shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceEntry {
-    /// Whole screen or window.
-    pub kind: ShareSource,
-    /// Screen (rank, primary, resolution), from which the client forms the
-    /// label in its language, or window title.
-    pub title: SourceTitle,
-    /// Window's executable (`firefox.exe`); `None` for a screen or an
-    /// unreadable process.
-    pub process: Option<String>,
-    /// Window minimised in the taskbar: listed, but its capture
-    /// shows nothing until it is restored (to be reported to
-    /// the user). Always `false` for a screen.
-    pub minimized: bool,
-    /// What must be given back to [`open`](super::open) to share this
-    /// source.
-    pub choice: SourceChoice,
-}
-
-/// Chosen source, to pass to [`open`](super::open). Opaque: system
-/// handles, rechecked at opening (the window may have closed, the screen
-/// been unplugged).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceChoice(pub(super) Target);
-
-/// Handles of a source, as integers to stay `Send`.
+/// What to capture: system handles, as integers to stay `Send`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
-    /// Screen: `HMONITOR` handle and device name (`\\.\DISPLAY1`),
-    /// which finds it again if it changed.
-    Monitor { handle: isize, device: String },
+    /// Screen: `HMONITOR` handle, just read.
+    Monitor { handle: isize },
     /// Window: `HWND` handle and owning process (a handle
     /// reused by another window is not mistaken).
     Window { hwnd: isize, pid: u32 },
+}
+
+/// What a [`SourceKey`] designates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Identity {
+    /// The screen with this key ([`find_monitor`]).
+    Screen,
+    /// Window: `HWND` handle and owning process.
+    Window { hwnd: isize, pid: u32 },
+}
+
+/// Key of a window: its handle, then its process. The system only uses 32
+/// bits of a handle, on 64-bit systems too.
+pub(super) fn window_key(hwnd: isize, pid: u32) -> SourceKey {
+    SourceKey(u64::from(hwnd as u32) << 32 | u64::from(pid))
+}
+
+/// Key of a screen: the number of its device (`\\.\DISPLAY1`), and no
+/// process. `None` for a pseudo-screen without a number (`WinDisc`, in a
+/// disconnected session), which shows nothing.
+fn screen_key(device: &str) -> Option<SourceKey> {
+    let number = device.strip_prefix(r"\\.\DISPLAY")?.parse::<u32>().ok()?;
+    Some(SourceKey(u64::from(number) << 32))
+}
+
+/// Reads a key back.
+pub(super) fn identity(key: SourceKey) -> Identity {
+    match key.0 as u32 {
+        0 => Identity::Screen,
+        // Handles are sign-extended from 32 bits.
+        pid => Identity::Window {
+            hwnd: (key.0 >> 32) as u32 as i32 as isize,
+            pid,
+        },
+    }
 }
 
 /// Screen as the system enumerates it.
@@ -78,8 +90,8 @@ pub(super) struct RawWindow {
     pub(super) owned: bool,
     /// Cloaked by DWM (suspended application, other virtual desktop).
     pub(super) cloaked: bool,
-    /// Shell desktop ("Program Manager", classes `Progman`, `WorkerW`).
-    pub(super) shell: bool,
+    /// Window of the system itself ([`is_system_class`]).
+    pub(super) system: bool,
     /// Minimised in the taskbar.
     pub(super) minimized: bool,
     pub(super) width: i32,
@@ -88,14 +100,17 @@ pub(super) struct RawWindow {
 
 impl RawWindow {
     /// A window that a user recognises and may want to share;
-    /// never the shell desktop (it is a screen, not a window) nor
-    /// Disvoice's own (`own_pid`).
+    /// never one of the system's ([`is_system_class`]), nor
+    /// Disvoice's own (`own_pid`), nor a minimised one, whose capture shows
+    /// nothing (F451).
     fn is_shareable(&self, own_pid: u32) -> bool {
         self.visible
-            && !self.shell
+            && !self.system
             && !self.tool
             && !self.owned
             && !self.cloaked
+            && !self.minimized
+            && self.pid != 0
             && self.pid != own_pid
             && self.width > 0
             && self.height > 0
@@ -103,9 +118,11 @@ impl RawWindow {
     }
 }
 
-/// Window class of the shell desktop (wallpaper and icons).
-pub(super) fn is_shell_class(class: &str) -> bool {
-    matches!(class, "Progman" | "WorkerW")
+/// Window class of the shell desktop (wallpaper and icons: it is a screen,
+/// not a window), or of the double the system shows in place of a frozen
+/// window: it belongs to another process, whose sound would be shared.
+pub(super) fn is_system_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW" | "Ghost")
 }
 
 /// Builds the picker list: screens first (the primary one
@@ -115,12 +132,14 @@ pub(super) fn build_list(
     mut monitors: Vec<RawMonitor>,
     windows: Vec<RawWindow>,
     own_pid: u32,
-) -> Vec<SourceEntry> {
+) -> Vec<SourceOption> {
     monitors.sort_by_key(|monitor| (!monitor.primary, monitor.left, monitor.top));
     let screens = monitors
         .into_iter()
+        .filter_map(|monitor| Some((screen_key(&monitor.device)?, monitor)))
         .enumerate()
-        .map(|(index, monitor)| SourceEntry {
+        .map(|(index, (key, monitor))| SourceOption {
+            key,
             kind: ShareSource::Screen,
             title: SourceTitle::Screen(ScreenName {
                 rank: index + 1,
@@ -129,35 +148,25 @@ pub(super) fn build_list(
                 height: monitor.height.unsigned_abs(),
             }),
             process: None,
-            minimized: false,
-            choice: SourceChoice(Target::Monitor {
-                handle: monitor.handle,
-                device: monitor.device,
-            }),
         });
     let windows = windows
         .into_iter()
         .filter(|window| window.is_shareable(own_pid))
-        .map(|window| SourceEntry {
+        .map(|window| SourceOption {
+            key: window_key(window.hwnd, window.pid),
             kind: ShareSource::Window,
             title: SourceTitle::Window(window.title.trim().to_owned()),
             process: window.exe,
-            minimized: window.minimized,
-            choice: SourceChoice(Target::Window {
-                hwnd: window.hwnd,
-                pid: window.pid,
-            }),
         });
     screens.chain(windows).collect()
 }
 
-/// Current handle of screen `device` (it changes when the screens
-/// are plugged back in).
-pub(super) fn find_monitor(monitors: &[RawMonitor], device: &str) -> Option<isize> {
+/// The screen with this key, if it is still plugged in (its handle changes
+/// when the screens are plugged back in).
+pub(super) fn find_monitor(monitors: Vec<RawMonitor>, key: SourceKey) -> Option<RawMonitor> {
     monitors
-        .iter()
-        .find(|monitor| monitor.device == device)
-        .map(|monitor| monitor.handle)
+        .into_iter()
+        .find(|monitor| screen_key(&monitor.device) == Some(key))
 }
 
 #[cfg(test)]
@@ -196,7 +205,7 @@ mod tests {
             tool: false,
             owned: false,
             cloaked: false,
-            shell: false,
+            system: false,
             minimized: false,
             width: 800,
             height: 600,
@@ -224,19 +233,10 @@ mod tests {
                 "Jeu"
             ]
         );
-        assert_eq!(
-            list[1].choice,
-            SourceChoice(Target::Monitor {
-                handle: 1,
-                device: r"\\.\DISPLAY1".into()
-            })
-        );
+        assert_eq!(Some(list[1].key), screen_key(r"\\.\DISPLAY1"));
         assert_eq!(list[3].kind, ShareSource::Window);
         assert_eq!(list[3].process.as_deref(), Some("app.exe"));
-        assert_eq!(
-            list[3].choice,
-            SourceChoice(Target::Window { hwnd: 10, pid: 42 })
-        );
+        assert_eq!(list[3].key, window_key(10, 42));
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
             ..window(5, "vide", 2)
         };
         let desktop = RawWindow {
-            shell: true,
+            system: true,
             ..window(9, "Program Manager", 3)
         };
         let list = build_list(
@@ -282,12 +282,13 @@ mod tests {
         );
         assert_eq!(list.len(), 1);
         assert_eq!(french(&list[0].title), "Navigateur");
-        assert!(is_shell_class("Progman") && is_shell_class("WorkerW"));
-        assert!(!is_shell_class("Chrome_WidgetWin_1"));
+        assert!(["Progman", "WorkerW", "Ghost"].map(is_system_class) == [true; 3]);
+        assert!(!is_system_class("Chrome_WidgetWin_1"));
     }
 
+    /// F451: their capture would show nothing.
     #[test]
-    fn minimized_windows_are_listed_and_marked() {
+    fn minimized_windows_are_left_out() {
         let reduced = RawWindow {
             minimized: true,
             ..window(1, "Lecteur", 2)
@@ -298,25 +299,82 @@ mod tests {
             99,
         );
         let titles: Vec<_> = list.iter().map(|entry| french(&entry.title)).collect();
-        let marks: Vec<_> = titles
-            .iter()
-            .zip(&list)
-            .map(|(title, entry)| (title.as_str(), entry.minimized))
-            .collect();
+        assert_eq!(titles, ["Écran 1 (principal) — 1920 × 1080", "Éditeur"]);
+    }
+
+    /// F452: a refresh keeps the choice, whatever moved, was renamed,
+    /// opened or closed around it.
+    #[test]
+    fn a_source_keeps_its_key_from_one_list_to_the_next() {
+        let keys = |list: &[SourceOption]| list.iter().map(|entry| entry.key).collect::<Vec<_>>();
+        let before = build_list(
+            vec![monitor(1, 0, true), monitor(2, 1920, false)],
+            vec![window(10, "Jeu", 42), window(11, "Notes", 43)],
+            99,
+        );
+        // The screens swapped places and handles, a window came in front,
+        // another changed its title, the last one closed.
+        let moved = RawMonitor {
+            handle: 77,
+            ..monitor(2, 0, true)
+        };
+        let after = build_list(
+            vec![moved, monitor(1, 1920, false)],
+            vec![window(12, "Courrier", 44), window(10, "Jeu - pause", 42)],
+            99,
+        );
+        let [first, second, game, _notes] = keys(&before)[..] else {
+            panic!("{before:?}");
+        };
+        let kept = keys(&after);
+        assert_eq!((kept[0], kept[1], kept[3]), (second, first, game));
+        assert!(!keys(&before).contains(&kept[2]));
+    }
+
+    #[test]
+    fn a_key_says_what_it_designates() {
+        // Same handle for another process, same process with another window.
+        let keys = [
+            window_key(10, 42),
+            window_key(10, 43),
+            window_key(11, 42),
+            window_key(-5, 42),
+            screen_key(r"\\.\DISPLAY10").unwrap(),
+            screen_key(r"\\.\DISPLAY1").unwrap(),
+        ];
+        let read: Vec<_> = keys.into_iter().map(identity).collect();
+        let window = |hwnd, pid| Identity::Window { hwnd, pid };
         assert_eq!(
-            marks,
+            read,
             [
-                ("Écran 1 (principal) — 1920 × 1080", false),
-                ("Lecteur", true),
-                ("Éditeur", false)
+                window(10, 42),
+                window(10, 43),
+                window(11, 42),
+                window(-5, 42),
+                Identity::Screen,
+                Identity::Screen
             ]
         );
+        let distinct: std::collections::HashSet<_> = keys.into_iter().collect();
+        assert_eq!(distinct.len(), keys.len());
     }
 
     #[test]
     fn a_monitor_is_found_again_by_its_device_name() {
-        let monitors = [monitor(5, 0, true), monitor(6, 1920, false)];
-        assert_eq!(find_monitor(&monitors, r"\\.\DISPLAY6"), Some(6));
-        assert_eq!(find_monitor(&monitors, r"\\.\DISPLAY9"), None);
+        let monitors = || vec![monitor(5, 0, true), monitor(6, 1920, false)];
+        let found = |device| find_monitor(monitors(), screen_key(device).unwrap());
+        assert_eq!(found(r"\\.\DISPLAY6").map(|screen| screen.handle), Some(6));
+        assert_eq!(found(r"\\.\DISPLAY9"), None);
+    }
+
+    #[test]
+    fn the_pseudo_screen_of_a_disconnected_session_is_left_out() {
+        let disconnected = RawMonitor {
+            device: "WinDisc".into(),
+            ..monitor(1, 0, true)
+        };
+        let list = build_list(vec![disconnected, monitor(2, 0, false)], Vec::new(), 99);
+        assert_eq!(list.len(), 1);
+        assert_eq!(french(&list[0].title), "Écran 1 — 1920 × 1080");
     }
 }

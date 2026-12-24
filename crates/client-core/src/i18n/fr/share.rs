@@ -22,7 +22,6 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::Definition(Definition::Source) => "Définition : Source (jusqu'à 1440p)",
         ShareLabel::Smoothness(Smoothness::Standard) => "Rythme : 30 images/s",
         ShareLabel::Smoothness(Smoothness::Fluid) => "Rythme : Fluide (60 images/s)",
-        ShareLabel::Minimized => " · réduite : restaurez-la pour la montrer",
         ShareLabel::RequestingImage => "Demande de l'image…",
         ShareLabel::Silent => "Sans son",
         ShareLabel::VolumeSlider => "Volume du partage",
@@ -46,6 +45,10 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::NoDecoder => "aucun décodeur vidéo sur ce système",
         ShareLabel::DecoderInterrupted => "décodeur interrompu",
         ShareLabel::PickerInterrupted => "sélecteur interrompu",
+        ShareLabel::PickedSourceGone => "La source choisie n'existe plus",
+        ShareLabel::PickedWindowMinimized => {
+            "La fenêtre choisie est réduite : restaurez-la pour la partager"
+        }
         ShareLabel::ShareScreen => "Partager l'écran",
         ShareLabel::Stop => "Arrêter",
         ShareLabel::SearchingSources => "Recherche des écrans et des fenêtres…",

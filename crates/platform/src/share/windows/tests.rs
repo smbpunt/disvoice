@@ -228,7 +228,11 @@ fn the_decoder_asks_for_a_keyframe_before_the_first_one() {
 fn listing_sources_does_not_panic_without_a_screen() {
     let sources = super::sources();
     eprintln!("{} shareable sources", sources.len());
+    let drawings = super::Patient::default();
     for source in &sources {
+        // Its picture neither: CI logs say what each kind gives.
+        let picture = super::picture(&drawings, source.key);
+        eprintln!("{:?}: {picture:?}", source.kind);
         // A screen is named by its data; a window has a title.
         if let disvoice_client_core::media::SourceTitle::Window(title) = &source.title {
             assert!(!title.is_empty());
