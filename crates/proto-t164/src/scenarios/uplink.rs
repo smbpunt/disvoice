@@ -33,6 +33,10 @@ pub struct Args {
     /// The full version starts at this bitrate and climbs by steps.
     #[arg(long)]
     pub ramp_from: Option<u32>,
+    /// Asks str0m for a new probe this often after the switch, in
+    /// milliseconds: the desired bitrate goes down for an instant.
+    #[arg(long)]
+    pub probe_ms: Option<u64>,
     /// Queue of the bottleneck.
     #[arg(long, default_value_t = 200)]
     pub queue_ms: u32,
@@ -98,11 +102,29 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         Some(adaptive(Role::ShareFull, args.ramp_from)),
     );
     viewer.watch(vec![view(false)]).await?;
-    tokio::time::sleep(Duration::from_secs(2)).await;
+    pass(&args, &sender, 2).await;
     sender.client.publish(Role::ShareLight, None);
-    tokio::time::sleep(Duration::from_secs(args.full_seconds - 2)).await;
+    pass(&args, &sender, args.full_seconds - 2).await;
     report(&args, &sender, &viewer, switched, dropped);
     Ok(())
+}
+
+/// Waits, with the repeated probes if they are asked.
+async fn pass(args: &Args, sender: &Person, seconds: u64) {
+    let end = tokio::time::Instant::now() + Duration::from_secs(seconds);
+    while let Some(interval) = args.probe_ms {
+        let next = tokio::time::Instant::now() + Duration::from_millis(interval);
+        if next >= end {
+            break;
+        }
+        tokio::time::sleep_until(next).await;
+        sender.client.set_bitrate(0, 500);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        sender
+            .client
+            .set_bitrate(args.minimum_full, args.desired_full);
+    }
+    tokio::time::sleep_until(end).await;
 }
 
 fn report(args: &Args, sender: &Person, viewer: &Person, switched: u64, dropped: u64) {
