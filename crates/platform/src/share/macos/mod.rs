@@ -30,6 +30,8 @@ mod tests;
 
 use disvoice_client_core::media::{VideoDecoder, VideoEncoder};
 
+use disvoice_protocol::ShareSource;
+
 use super::{PickDone, ShareError, ShareSupport};
 
 pub(crate) fn support() -> ShareSupport {
@@ -40,9 +42,9 @@ pub(crate) fn system_version() -> Option<String> {
     version::current_text()
 }
 
-pub(crate) fn pick(done: PickDone) {
+pub(crate) fn pick(kind: Option<ShareSource>, done: PickDone) {
     match support() {
-        ShareSupport::Available => picker::show(done),
+        ShareSupport::Available => picker::show(kind, done),
         ShareSupport::Unavailable(reason) => done(Err(ShareError::Unavailable(reason))),
     }
 }

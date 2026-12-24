@@ -65,7 +65,7 @@ fn create_item(target: &Target) -> Result<GraphicsCaptureItem, MediaError> {
     // nothing more.
     unsafe {
         match target {
-            Target::Monitor { handle, .. } => interop
+            Target::Monitor { handle } => interop
                 .CreateForMonitor(HMONITOR(*handle as *mut _))
                 .map_err(failed("CreateForMonitor")),
             Target::Window { hwnd, .. } => interop

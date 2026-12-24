@@ -9,7 +9,9 @@ use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::ShareEvent;
 use crate::app::view::PickerStageView;
-use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption, SourceTitle};
+use crate::media::{
+    Definition, PickError, PickRequest, Smoothness, SourceKey, SourceOption, SourceTitle,
+};
 use crate::servers::{ServerEventKind, VoiceStatus};
 
 /// Window listed by the client picker.
@@ -19,7 +21,6 @@ pub(super) fn window(key: u64, title: &str) -> SourceOption {
         kind: ShareSource::Window,
         title: SourceTitle::Window(title.into()),
         process: Some("notes.exe".into()),
-        minimized: true,
     }
 }
 
@@ -37,10 +38,7 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     let PickerStageView::List(items) = &picker.stage else {
         panic!("liste attendue : {picker:?}");
     };
-    assert_eq!(
-        items[0].detail,
-        "Fenêtre · notes.exe · réduite : restaurez-la pour la montrer"
-    );
+    assert_eq!(items[0].detail, "Fenêtre · notes.exe");
     assert_eq!(picker.definition, "Définition : Source (jusqu'à 1440p)");
     assert_eq!(picker.smoothness, "Rythme : Fluide (60 images/s)");
     let out_of_list = harness.intent(Intent::Share(ShareIntent::Pick(3)));
@@ -48,7 +46,7 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     let commands = harness.intent(Intent::Share(ShareIntent::Pick(0)));
     assert!(matches!(
         share_commands(&commands).as_slice(),
-        [ShareCommand::Open { choice: Some(SourceKey(41)), quality }]
+        [ShareCommand::Open { request: PickRequest::Listed(SourceKey(41)), quality }]
             if *quality == harness.model.share.quality
     ));
 
@@ -140,7 +138,7 @@ fn quality_is_chosen_before_the_system_picker_opens() {
     let commands = harness.intent(Intent::Share(ShareIntent::OpenSystemPicker));
     assert!(matches!(
         share_commands(&commands).as_slice(),
-        [ShareCommand::Open { choice: None, quality }]
+        [ShareCommand::Open { request: PickRequest::System(None), quality }]
             if quality.definition == Definition::Source && quality.smoothness == Smoothness::Fluid
     ));
 }

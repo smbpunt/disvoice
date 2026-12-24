@@ -22,7 +22,6 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::Definition(Definition::Source) => "Définition : Source (jusqu'à 1440p)",
         ShareLabel::Smoothness(Smoothness::Standard) => "Rythme : 30 images/s",
         ShareLabel::Smoothness(Smoothness::Fluid) => "Rythme : Fluide (60 images/s)",
-        ShareLabel::Minimized => " · réduite : restaurez-la pour la montrer",
         ShareLabel::RequestingImage => "Demande de l'image…",
         ShareLabel::Silent => "Sans son",
         ShareLabel::VolumeSlider => "Volume du partage",

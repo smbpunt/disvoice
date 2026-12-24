@@ -22,7 +22,6 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::Definition(Definition::Source) => "Resolution: Source (up to 1440p)",
         ShareLabel::Smoothness(Smoothness::Standard) => "Frame rate: 30 fps",
         ShareLabel::Smoothness(Smoothness::Fluid) => "Frame rate: Smooth (60 fps)",
-        ShareLabel::Minimized => " · minimized: restore it to show it",
         ShareLabel::RequestingImage => "Requesting the image…",
         ShareLabel::Silent => "No sound",
         ShareLabel::VolumeSlider => "Share volume",

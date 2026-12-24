@@ -3,6 +3,8 @@
 
 use disvoice_client_core::media::{VideoDecoder, VideoEncoder};
 
+use disvoice_protocol::ShareSource;
+
 use super::{PickDone, ShareError, ShareSupport, UnavailableReason};
 
 pub(crate) fn support() -> ShareSupport {
@@ -13,7 +15,7 @@ pub(crate) fn system_version() -> Option<String> {
     None
 }
 
-pub(crate) fn pick(done: PickDone) {
+pub(crate) fn pick(_kind: Option<ShareSource>, done: PickDone) {
     done(Err(ShareError::Unavailable(
         UnavailableReason::NotSupported,
     )));
@@ -43,9 +45,10 @@ mod tests {
         );
         assert_eq!(system_version(), None);
         let (sender, receiver) = channel();
-        pick(Box::new(move |result| {
+        let done = move |result: Result<_, ShareError>| {
             let _ = sender.send(result.err().map(|error| error.to_string()));
-        }));
+        };
+        pick(None, Box::new(done));
         let message = receiver.recv().unwrap().unwrap();
         assert!(message.contains("non pris en charge"), "{message}");
         assert!(matches!(

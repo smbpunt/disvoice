@@ -30,8 +30,6 @@ pub enum ShareLabel {
     Definition(Definition),
     /// Rythme choisi.
     Smoothness(Smoothness),
-    /// Fenêtre réduite dans la liste du choix.
-    Minimized,
     /// Image demandée, pas encore reçue.
     RequestingImage,
     /// Partage regardé sans son.

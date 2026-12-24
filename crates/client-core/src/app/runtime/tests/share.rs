@@ -16,8 +16,8 @@ use crate::app::view::{AppView, PickerStageView, ShareItemView};
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
-    CaptureRequest, Definition, ShareSupport, Smoothness, SourceKey, SourceOption, SourceTitle,
-    UnavailableReason,
+    CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceKey, SourceOption,
+    SourceTitle, UnavailableReason,
 };
 
 /// Client with the fake share system, pattern `tag`.
@@ -262,7 +262,6 @@ async fn client_drawn_picker_and_unavailable_system() {
         kind: ShareSource::Window,
         title: SourceTitle::Window(title.to_owned()),
         process: Some("notes.exe".to_owned()),
-        minimized: false,
     };
     let system = FakeShareSystem::new(1).with_sources(vec![window(7, "Notes"), window(8, "Plan")]);
     let (mut alice, alice_system) = client_on(system).await;
@@ -321,7 +320,7 @@ async fn client_drawn_picker_and_unavailable_system() {
     // all the way to the capture.
     assert_eq!(
         alice_system.picked(),
-        [Some(SourceKey(7)), Some(SourceKey(8))]
+        [7, 8].map(|key| PickRequest::Listed(SourceKey(key)))
     );
     assert_eq!(
         alice_system.capture_requests().last(),

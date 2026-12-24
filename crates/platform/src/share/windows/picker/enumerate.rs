@@ -73,9 +73,9 @@ pub(in crate::share::windows) fn monitors() -> Vec<RawMonitor> {
     list
 }
 
-/// Name of a process's executable, `None` if it is unreadable
+/// Path of a process's executable, `None` if it is unreadable
 /// (protected process, of another user).
-fn process_name(pid: u32) -> Option<String> {
+pub(in crate::share::windows) fn process_path(pid: u32) -> Option<String> {
     // SAFETY: handle opened with limited read access, closed once before
     // handing control back; local buffer of `length` characters.
     unsafe {
@@ -90,9 +90,15 @@ fn process_name(pid: u32) -> Option<String> {
         );
         let _ = CloseHandle(process);
         read.ok()?;
-        let path = String::from_utf16_lossy(&buffer[..(length as usize).min(buffer.len())]);
-        path.rsplit('\\').next().map(str::to_owned)
+        let path = &buffer[..(length as usize).min(buffer.len())];
+        Some(String::from_utf16_lossy(path))
     }
+}
+
+/// Name of a process's executable, without its folder.
+fn process_name(pid: u32) -> Option<String> {
+    let path = process_path(pid)?;
+    path.rsplit('\\').next().map(str::to_owned)
 }
 
 /// Reads a top-level window.

@@ -9,12 +9,13 @@ use disvoice_protocol::ShareSource;
 
 use super::MediaError;
 use super::backend::{
-    PickDone, PickError, PickedShare, ShareSupport, SourceKey, SourceOption, SourcePicker,
-    VideoCodecs,
+    PickDone, PickError, PickRequest, PickedShare, ShareSupport, SourceKey, SourceOption,
+    SourcePicker, VideoCodecs,
 };
 use super::fake::{NoShareAudio, OpenH264Decoder, OpenH264Encoder, StereoBeep, TestPattern};
 use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
 use super::pacing::EncoderTarget;
+use super::source_picture::SourcePicture;
 use super::traits::{
     CaptureRequest, FrameSink, ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder,
 };
@@ -36,8 +37,8 @@ pub(crate) struct FakeShareSystem {
     pick: Mutex<FakePick>,
     /// Entry of the last started source, to stop it.
     last_sink: Arc<Mutex<Option<FrameSink>>>,
-    /// Keys received by `pick`, in order.
-    picked: Mutex<Vec<Option<SourceKey>>>,
+    /// Requests received by `pick`, in order.
+    picked: Mutex<Vec<PickRequest>>,
     /// Capture requests received by the started sources (F121).
     requests: Arc<Mutex<Vec<CaptureRequest>>>,
     /// The next decoders are not created.
@@ -91,8 +92,8 @@ impl FakeShareSystem {
         *self.pick.lock().unwrap() = pick;
     }
 
-    /// Keys received by `pick`.
-    pub(crate) fn picked(&self) -> Vec<Option<SourceKey>> {
+    /// Requests received by `pick`.
+    pub(crate) fn picked(&self) -> Vec<PickRequest> {
         self.picked.lock().unwrap().clone()
     }
 
@@ -118,13 +119,19 @@ impl SourcePicker for FakeShareSystem {
         self.sources.clone()
     }
 
-    fn pick(&self, choice: Option<SourceKey>, done: PickDone) {
-        self.picked.lock().unwrap().push(choice);
+    fn picture(&self, _source: SourceKey) -> SourcePicture {
+        SourcePicture::Missing
+    }
+
+    fn pick(&self, request: PickRequest, done: PickDone) {
+        self.picked.lock().unwrap().push(request);
         // Like the system: a key outside the list is refused.
-        let listed = match (&self.sources, choice) {
-            (Some(sources), Some(key)) => sources.iter().any(|source| source.key == key),
-            (None, None) => true,
-            (Some(_), None) | (None, Some(_)) => false,
+        let listed = match (&self.sources, request) {
+            (Some(sources), PickRequest::Listed(key)) => {
+                sources.iter().any(|source| source.key == key)
+            }
+            (None, PickRequest::System(_)) => true,
+            (Some(_), PickRequest::System(_)) | (None, PickRequest::Listed(_)) => false,
         };
         let result = match self.pick.lock().unwrap().clone() {
             _ if !listed => Err(PickError::Failed("source inconnue".into())),

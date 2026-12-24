@@ -1,12 +1,24 @@
 //! System sharing under the `client-core` contracts ([`SourcePicker`],
 //! [`VideoCodecs`]): what the client gives the application at launch.
-//! macOS: system picker; Windows: list drawn by the client
-//! ([`sources`](super::sources), then [`open`](super::open)); elsewhere:
-//! unavailable.
+//!
+//! What the launcher finds here (F448, F451, F452):
+//!
+//! - macOS: `sources()` is `None`. `pick(System(Some(Screen)))` or
+//!   `pick(System(Some(Window)))` shows the system's picker on one kind,
+//!   without the windows of Disvoice; it answers with a source or
+//!   `Cancelled`, and can be shown again while a share runs.
+//! - Windows: `sources()` lists screens and windows, with keys that do not
+//!   change from one list to the next; `picture(key)` draws one, without
+//!   ever waiting long for a frozen window; `pick(Listed(key))` opens one.
+//! - Elsewhere: unavailable.
+//!
+//! On both, a source captures nothing before its `start`, closes no other
+//! when it opens (F456), and says when it goes away (`FrameSink::end`).
+//! Nothing listed or chosen is kept here (F451).
 
 use disvoice_client_core::media::{
-    MediaError, PickDone, ShareSupport, SourceKey, SourceOption, SourcePicker, VideoCodecs,
-    VideoDecoder, VideoEncoder,
+    MediaError, PickDone, PickRequest, ShareSupport, SourceKey, SourceOption, SourcePicker,
+    SourcePicture, VideoCodecs, VideoDecoder, VideoEncoder,
 };
 
 use super::PickedShare;
@@ -15,39 +27,27 @@ use super::ShareError;
 /// System screen sharing.
 #[derive(Default)]
 pub struct SystemShare {
-    /// Sources of the last list returned, with their key (Windows).
+    /// Windows being drawn, among them those that no longer answer.
     #[cfg(windows)]
-    listed: std::sync::Mutex<Vec<(SourceKey, super::SourceChoice)>>,
-    /// Next key: never the same twice, from one list to the next.
-    #[cfg(windows)]
-    next_key: std::sync::atomic::AtomicU64,
+    drawings: super::imp::Patient,
 }
 
 impl SystemShare {
-    /// System sharing, with no list returned yet.
+    /// System sharing, nothing being drawn.
     pub fn new() -> Self {
         Self::default()
     }
+}
 
-    /// Opens the source with this key in the last list (Windows); a
-    /// key from a list replaced since is refused.
-    #[cfg(windows)]
-    fn open_listed(&self, choice: Option<SourceKey>) -> Result<PickedShare, ShareError> {
-        let chosen = {
-            let listed = self
-                .listed
-                .lock()
-                .map_err(|_| ShareError::System("liste des sources illisible".into()))?;
-            listed
-                .iter()
-                .find(|(key, _)| Some(*key) == choice)
-                .map(|(_, source)| source.clone())
-        };
-        let chosen = chosen.ok_or_else(|| {
-            ShareError::System("la liste des sources a changé, rouvrez le sélecteur".into())
-        })?;
-        super::open(&chosen)
-    }
+/// Opens a source of the list drawn by the client: only on Windows.
+#[cfg(windows)]
+fn open_listed(source: SourceKey) -> Result<PickedShare, ShareError> {
+    super::imp::open(source)
+}
+
+#[cfg(not(windows))]
+fn open_listed(_source: SourceKey) -> Result<PickedShare, ShareError> {
+    Err(ShareError::System("source inconnue".into()))
 }
 
 impl SourcePicker for SystemShare {
@@ -57,37 +57,7 @@ impl SourcePicker for SystemShare {
 
     #[cfg(windows)]
     fn sources(&self) -> Option<Vec<SourceOption>> {
-        use std::sync::atomic::Ordering;
-        let entries = super::sources();
-        let keyed: Vec<(SourceKey, super::SourceEntry)> = entries
-            .into_iter()
-            .map(|entry| {
-                (
-                    SourceKey(self.next_key.fetch_add(1, Ordering::Relaxed)),
-                    entry,
-                )
-            })
-            .collect();
-        let options = keyed
-            .iter()
-            .map(|(key, entry)| SourceOption {
-                key: *key,
-                kind: entry.kind,
-                title: entry.title.clone(),
-                process: entry.process.clone(),
-                minimized: entry.minimized,
-            })
-            .collect();
-        match self.listed.lock() {
-            Ok(mut listed) => {
-                *listed = keyed
-                    .into_iter()
-                    .map(|(key, entry)| (key, entry.choice))
-                    .collect();
-            }
-            Err(_) => tracing::warn!("source list not kept"),
-        }
-        Some(options)
+        Some(super::imp::sources())
     }
 
     #[cfg(not(windows))]
@@ -95,14 +65,21 @@ impl SourcePicker for SystemShare {
         None
     }
 
-    fn pick(&self, choice: Option<SourceKey>, done: PickDone) {
+    #[cfg(windows)]
+    fn picture(&self, source: SourceKey) -> SourcePicture {
+        super::imp::picture(&self.drawings, source)
+    }
+
+    #[cfg(not(windows))]
+    fn picture(&self, _source: SourceKey) -> SourcePicture {
+        SourcePicture::Missing
+    }
+
+    fn pick(&self, request: PickRequest, done: PickDone) {
         let done = move |result: Result<PickedShare, ShareError>| done(result.map_err(Into::into));
-        #[cfg(windows)]
-        done(self.open_listed(choice));
-        #[cfg(not(windows))]
-        {
-            let _ = choice;
-            super::pick(Box::new(done));
+        match request {
+            PickRequest::Listed(source) => done(open_listed(source)),
+            PickRequest::System(kind) => super::pick(kind, Box::new(done)),
         }
     }
 }
@@ -133,9 +110,23 @@ mod tests {
 
         let system = SystemShare::new();
         assert_eq!(system.sources(), None);
+        assert_eq!(system.picture(SourceKey(1)), SourcePicture::Missing);
+        let (sent, received) = mpsc::channel();
+        let listed = PickRequest::Listed(SourceKey(1));
+        system.pick(
+            listed,
+            Box::new(move |result| drop(sent.send(result.err()))),
+        );
+        assert!(matches!(
+            received.recv().unwrap(),
+            Some(PickError::Failed(_))
+        ));
         if system.support() != ShareSupport::Available {
             let (sent, received) = mpsc::channel();
-            system.pick(None, Box::new(move |result| drop(sent.send(result.err()))));
+            system.pick(
+                PickRequest::System(None),
+                Box::new(move |result| drop(sent.send(result.err()))),
+            );
             let error = received.recv_timeout(Duration::from_secs(5)).unwrap();
             assert!(matches!(error, Some(PickError::Unavailable(_))));
         }

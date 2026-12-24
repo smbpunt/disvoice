@@ -18,7 +18,8 @@ use super::share_viewer::ViewerPlace;
 use crate::i18n::{ShareLabel, ShareText, Translated};
 use crate::media::share::no_view;
 use crate::media::{
-    Definition, PickError, SendState, ShareQuality, ShareSupport, Smoothness, SourceOption,
+    Definition, PickError, PickRequest, SendState, ShareQuality, ShareSupport, Smoothness,
+    SourceOption,
 };
 use crate::servers::{ServerId, VoiceStatus};
 
@@ -268,7 +269,7 @@ impl AppModel {
         };
         self.share.outgoing = Outgoing::Picker(PickerStage::Opening { system: false });
         vec![Command::Share(ShareCommand::Open {
-            choice: Some(key),
+            request: PickRequest::Listed(key),
             quality: self.share.quality,
         })]
     }
@@ -280,7 +281,7 @@ impl AppModel {
         }
         self.share.outgoing = Outgoing::Picker(PickerStage::Opening { system: true });
         vec![Command::Share(ShareCommand::Open {
-            choice: None,
+            request: PickRequest::System(None),
             quality: self.share.quality,
         })]
     }

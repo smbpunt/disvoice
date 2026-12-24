@@ -25,9 +25,6 @@ use self::windows as imp;
 use macos as imp;
 #[cfg(not(any(target_os = "macos", windows)))]
 use unavailable as imp;
-// Picker drawn by the client on Windows (see `windows`).
-#[cfg(windows)]
-pub use self::windows::{SourceChoice, SourceEntry, open, sources};
 
 mod system;
 
@@ -35,6 +32,7 @@ use disvoice_client_core::media::{MediaError, PickError, VideoDecoder, VideoEnco
 /// Availability of sharing (F129) and chosen source, under the
 /// `client-core` contract.
 pub use disvoice_client_core::media::{PickedShare, ShareSupport, UnavailableReason};
+use disvoice_protocol::ShareSource;
 pub use system::SystemShare;
 
 /// Error of a sharing factory.
@@ -85,12 +83,16 @@ pub fn system_version() -> Option<String> {
     imp::system_version()
 }
 
-/// Opens the system picker (screen or window); returns
-/// immediately, `done` receives the choice, [`ShareError::Cancelled`] if
+/// Opens the system picker on the screens, on the windows, or on both
+/// (`None`); returns immediately, `done` receives the choice, [`ShareError::Cancelled`] if
 /// the user closes the picker, or [`ShareError::Unavailable`] if
-/// [`support`] does not return [`ShareSupport::Available`].
-pub fn pick(done: PickDone) {
-    imp::pick(done);
+/// [`support`] does not return [`ShareSupport::Available`]. It can be shown
+/// again at any time, a share running or not (F448, F456); the request it
+/// replaces is cancelled. Nothing is captured before the chosen source is
+/// started. Always unavailable on Windows, whose list is drawn by the
+/// client ([`SystemShare`]).
+pub fn pick(kind: Option<ShareSource>, done: PickDone) {
+    imp::pick(kind, done);
 }
 
 /// System H.264 encoder (Annex B, no B-frames, profile `42e01f`).
