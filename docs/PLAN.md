@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 24/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étape 93 faite : mesures dans [v1.12/decisions.md](v1.12/decisions.md). Suite : étape 94 (T166, T167).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 et 94 faites (T164 à T167) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. Suite : étape 95 (T168, T169).
 
 ### Avant la V1.12
 
@@ -241,13 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T166** — Protocole 12 (sensible).
-  - Types, messages, version 12, `PROTOCOL.md` ; rôles dans l'offre et leur contrôle côté serveur, réduits aux pistes d'aujourd'hui ; `watch_share`, `unwatch_share`, `share_bitrate_changed` et `share_max_bitrate` retirés ; `match` exhaustifs complétés (client, bot, ligne de commande, serveur). Les limites nouvelles valent leur défaut jusqu'à T172.
-  - Le comportement ne change pas : le client regarde toujours un seul partage, par `set_video_views` à une vue pleine sur l'emplacement 0, et le serveur en refuse plus d'une jusqu'à T168. Les autres requêtes répondent `invalid_state` jusqu'à leur tâche.
-  - Exigences : types et messages de F456, F460, F468 à F473, F477, F487. Tests : bornes de chaque type, forme JSON de chaque message, offre dont le rôle ne va pas avec le sens refusée, partage regardé de bout en bout comme avant.
-- [ ] **T167** — Client : menu déroulant (normale).
-  - `views/select.rs` au-dessus de `floating_menu` ; un seul menu ouvert, tenu par le modèle ; gpui le garde dans la fenêtre, une fonction pure ne calcule que sa hauteur. Clavier une fois ouvert, Échap traité en premier, valeur hors liste affichée. Jamais dans un élément déjà flottant (carte de membre) : gpui s'arrête.
-  - Exigences : F484. Tests : ouverture, choix, fermeture sans effet, clavier, liste vide, valeur hors liste, Échap qui ne ferme que le menu.
 - [ ] **T168** — Serveur : vues, versions, contrôle des images (sensible, après T164). Deux livraisons.
   - (a) `voice/views.rs`, `Fanout` par flux, pistes par rôle, ancienne version gardée jusqu'à l'image clé de la nouvelle, son lié au partage et non à la version, images et sons marqués du numéro de vue, `video_versions_wanted`, `update_share`, limite d'images clés par spectateur.
   - (b) Lecteur de SPS dans `crates/protocol`, `limits.rs`, vrai SPS dans les fausses images des tests et du test de charge.

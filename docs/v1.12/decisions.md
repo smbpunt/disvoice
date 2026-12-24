@@ -199,3 +199,11 @@ str0m 0.26.0, Mac M3 Pro et conteneur Linux, faux flux, cartes réseau et liens 
 - **Connu** : avec 100 ms de gigue et l'estimation active, un changement de version ou de source prend jusqu'à 1,5 s au p95 (0,24 s sans estimation).
 
 Pièges de str0m, à lire par T168, T171, T173 et T184 : avec `enable_bwe`, rappeler `handle_input(Input::Timeout(now))` tant que `Output::Timeout(t)` donne `t <= now` (le `Link::poll` actuel s'arrête au premier : 78 % d'images perdues) ; une sonde ne part que si le désiré augmente, donc le baisser, faire un tour, puis le remettre ; `minimum` est un bourrage ; identifiants d'extension 1 à 4, 10, 11 et 13 déjà pris ; `user_values` donne la valeur du dernier paquet de l'image. Pas rejoué : la pleine charge de (a) avec l'adaptation et les sondes de (d), à faire par T182.
+
+## V1.12 — choix pris en route
+
+À valider par Bastien à la fin de la version.
+
+- **X1** (T166) — Une limite hors plage est refusée comme message mal formé, une liste de vues incohérente par `invalid_state`. `video_views_served` porte aussi la marque de la vue, pour ne pas donner l'état d'une ancienne vidéo à la nouvelle.
+- **X2** (T166) — Cliquer sur un partage au moment exact où il s'arrête peut laisser sans partage regardé, sans message : une vue absente est ignorée sans refus. À traiter par T175.
+- **X3** (T167) — Menu déroulant : rechoisir la valeur en cours ferme sans rien envoyer ; une liste vide est grisée ; si les valeurs changent pendant que la liste est ouverte, elle se ferme ; dix lignes et demie au plus, puis défilement.

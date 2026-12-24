@@ -24,3 +24,11 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T164.1** — Vrai serveur Linux, vraie carte réseau, pleine charge (`disvoice-cli loadtest`) depuis une autre machine : voix sans perte.
 - **T164.2** — Spectateur en Wi-Fi faible, 20 passages entre grille et grand : image en moins de 500 ms environ, jamais celle d'une autre personne.
 - **T164.3** — Partage depuis une connexion à 3 à 6 Mbit/s montants : image pleine tout de suite, nette en moins de 6 s environ.
+
+## Protocole et menus déroulants (T166, T167)
+
+- **T166.1** — Deux clients et un serveur à jour : partager avec le son, regarder, passer à un second partage, arrêter de regarder, regarder de nouveau : image et son comme en V1.10.
+- **T167.1** — Menu déroulant ouvert près du bas de la fenêtre : la liste reste entière dans la fenêtre.
+- **T167.2** — Longue liste dans une petite fenêtre, à la molette puis aux flèches : elle défile, la valeur surlignée reste visible aux flèches.
+- **T167.3** — Cliquer dans un champ, ouvrir un menu, Échap, puis taper : le texte va dans ce champ, le panneau reste ouvert.
+- **T167.4** — Menu ouvert, cliquer sur son bouton, puis sur un autre bouton : le premier clic ferme seulement.
