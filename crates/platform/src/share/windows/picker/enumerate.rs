@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PWSTR};
 
-use super::{RawMonitor, RawWindow, is_shell_class};
+use super::{RawMonitor, RawWindow, is_system_class};
 
 /// Characters read from a window title.
 const TITLE_CHARS: usize = 256;
@@ -137,7 +137,7 @@ unsafe fn read_window(hwnd: HWND) -> RawWindow {
             tool: GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0,
             owned: GetWindow(hwnd, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()),
             cloaked,
-            shell: hwnd == GetShellWindow() || is_shell_class(&class),
+            system: hwnd == GetShellWindow() || is_system_class(&class),
             minimized: IsIconic(hwnd).as_bool(),
             width: rect.right - rect.left,
             height: rect.bottom - rect.top,
@@ -167,6 +167,12 @@ pub(in crate::share::windows) fn windows() -> Vec<RawWindow> {
         window.exe = process_name(window.pid);
     }
     list
+}
+
+/// Is window `hwnd` minimised in the taskbar?
+pub(in crate::share::windows) fn is_minimized(hwnd: isize) -> bool {
+    // SAFETY: `IsIconic` accepts any value.
+    unsafe { IsIconic(HWND(hwnd as *mut _)) }.as_bool()
 }
 
 /// Does window `hwnd` still exist, and does it still belong to

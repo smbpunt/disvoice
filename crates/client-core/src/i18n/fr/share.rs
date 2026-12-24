@@ -45,6 +45,10 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::NoDecoder => "aucun décodeur vidéo sur ce système",
         ShareLabel::DecoderInterrupted => "décodeur interrompu",
         ShareLabel::PickerInterrupted => "sélecteur interrompu",
+        ShareLabel::PickedSourceGone => "La source choisie n'existe plus",
+        ShareLabel::PickedWindowMinimized => {
+            "La fenêtre choisie est réduite : restaurez-la pour la partager"
+        }
         ShareLabel::ShareScreen => "Partager l'écran",
         ShareLabel::Stop => "Arrêter",
         ShareLabel::SearchingSources => "Recherche des écrans et des fenêtres…",

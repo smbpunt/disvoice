@@ -48,6 +48,10 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::ChooseSource => "Choose the screen or window…",
         ShareLabel::NoSource => "No screen or window to share.",
         ShareLabel::PickerInterrupted => "picker interrupted",
+        ShareLabel::PickedSourceGone => "The chosen source is gone",
+        ShareLabel::PickedWindowMinimized => {
+            "The chosen window is minimized: restore it to share it"
+        }
     }
 }
 

@@ -11,7 +11,7 @@ use disvoice_protocol::ShareSource;
 use super::MediaError;
 use super::backend::{
     PickDone, PickError, PickRequest, PickedShare, ShareSupport, SourceKey, SourceOption,
-    SourcePicker,
+    SourcePicker, UnavailableReason,
 };
 use super::fake::{StereoBeep, TestPattern};
 use super::frame::FrameSize;
@@ -169,7 +169,10 @@ impl SourcePicker for FakeWindowsPicker {
         };
         done(match listed {
             Some(source) => Ok(self.captures.open(source.key.0 as u8, source.kind)),
-            None => Err(PickError::Failed("source inconnue".into())),
+            None => Err(match request {
+                PickRequest::Listed(_) => PickError::Gone,
+                PickRequest::System(_) => PickError::Unavailable(UnavailableReason::NotSupported),
+            }),
         });
     }
 }
@@ -221,7 +224,7 @@ impl SourcePicker for FakeMacPicker {
 
     fn pick(&self, request: PickRequest, done: PickDone) {
         let PickRequest::System(kind) = request else {
-            return done(Err(PickError::Failed("source inconnue".into())));
+            return done(Err(PickError::Gone));
         };
         self.openings.lock().unwrap().push(kind);
         let replaced = self.waiting.lock().unwrap().replace(done);
@@ -306,13 +309,13 @@ mod tests {
         picker.set_sources(vec![window(2)]);
         assert_eq!(picker.sources(), Some(vec![window(2)]));
         assert_eq!(picker.picture(SourceKey(1)), SourcePicture::Missing);
-        for request in [
-            PickRequest::Listed(SourceKey(1)),
-            PickRequest::System(Some(ShareSource::Window)),
-        ] {
-            let answer = pick(&picker, request).recv().unwrap();
-            assert!(matches!(answer, Err(PickError::Failed(_))));
-        }
+        let gone = pick(&picker, PickRequest::Listed(SourceKey(1)));
+        assert!(matches!(gone.recv().unwrap(), Err(PickError::Gone)));
+        let system = pick(&picker, PickRequest::System(Some(ShareSource::Window)));
+        assert!(matches!(
+            system.recv().unwrap(),
+            Err(PickError::Unavailable(_))
+        ));
     }
 
     /// F448: opened on the screens or the windows, cancelled, opened again

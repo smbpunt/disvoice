@@ -67,6 +67,30 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     );
 }
 
+/// F451, F452: a source gone or minimised since it was listed is said in
+/// plain words, and the picker closes.
+#[test]
+fn a_source_lost_before_its_choice_is_said() {
+    let cases = [
+        (PickError::Gone, "La source choisie n'existe plus"),
+        (
+            PickError::Minimized,
+            "La fenêtre choisie est réduite : restaurez-la pour la partager",
+        ),
+    ];
+    for (error, notice) in cases {
+        let mut harness = in_voice(Role::Member);
+        harness.intent(Intent::Share(ShareIntent::Open));
+        let listed = ShareEvent::Listed(Some(vec![window(1, "Notes")]));
+        harness.model.share_event(listed, &harness.states);
+        harness.intent(Intent::Share(ShareIntent::Pick(0)));
+        let lost = ShareEvent::Opened(Err(error));
+        harness.model.share_event(lost, &harness.states);
+        assert_eq!(harness.view().notice.as_deref(), Some(notice));
+        assert!(harness.view().share.picker.is_none());
+    }
+}
+
 /// Esc closes the picker at any step; a source being
 /// opened is dropped, including during the system picker: if
 /// its response never arrives, nothing stays blocked behind the veil.

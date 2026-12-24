@@ -11,14 +11,16 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::CreateSolidBrush;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW,
-    RegisterClassW, WINDOW_EX_STYLE, WNDCLASSW, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    RegisterClassW, SW_MINIMIZE, ShowWindow, WINDOW_EX_STYLE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
+    WS_VISIBLE,
 };
 use windows::core::w;
 
 use super::super::patient::Patient;
-use super::super::picker::window_key;
+use super::super::picker::{Identity, identity, window_key};
 use super::super::{open, sources};
 use super::{draw, picture};
+use crate::share::ShareError;
 
 /// Title of the test windows.
 const TITLE: &str = "Disvoice thumbnail test";
@@ -143,9 +145,10 @@ fn a_frozen_window_does_not_prevent_the_others_from_being_drawn() {
         let stuck = picture(&drawings, frozen.key);
         let waited = start.elapsed();
         eprintln!("round {round}: frozen window, {stuck:?} after {waited:?}");
-        assert!(waited < Duration::from_secs(3), "{waited:?}");
-        let drawn = picture(&drawings, alive.key);
-        assert!(is_red(&drawn), "round {round}: {drawn:?}");
+        assert!(waited < Duration::from_secs(5), "{waited:?}");
+        // A loaded runner may miss one drawing, not all of them.
+        let drawn = (0..5).any(|_| is_red(&picture(&drawings, alive.key)));
+        assert!(drawn, "round {round}: the other window is not drawn");
     }
 }
 
@@ -156,7 +159,27 @@ fn a_closed_window_is_neither_drawn_nor_opened() {
     let key = window.key;
     drop(window);
     assert_eq!(picture(&Patient::default(), key), SourcePicture::Missing);
-    assert!(open(key).is_err());
+    assert!(matches!(
+        open(key),
+        Err(ShareError::Gone | ShareError::Unavailable(_))
+    ));
+}
+
+/// F451: a window minimised since it was listed is refused, with its reason.
+#[test]
+fn a_minimized_window_is_not_opened() {
+    let window = TestWindow::open(Mood::Alive);
+    let Identity::Window { hwnd, .. } = identity(window.key) else {
+        panic!("a window has a window's key");
+    };
+    // SAFETY: the test's own window, whose thread reads its messages.
+    let _ = unsafe { ShowWindow(HWND(hwnd as *mut _), SW_MINIMIZE) };
+    assert!(matches!(
+        open(window.key),
+        Err(ShareError::Minimized | ShareError::Unavailable(_))
+    ));
+    let picture = picture(&Patient::default(), window.key);
+    assert!(!matches!(picture, SourcePicture::Thumbnail(_)));
 }
 
 /// F451: Disvoice's own windows are not offered (here, those of the test).

@@ -81,7 +81,15 @@ pub enum PickError {
     /// Sharing is impossible on this system.
     #[error("partage indisponible : {0}")]
     Unavailable(UnavailableReason),
-    /// The system refused or failed (permission, source gone...).
+    /// The source is gone: window closed, screen unplugged, or a key that
+    /// designates nothing here.
+    #[error("the chosen source is gone")]
+    Gone,
+    /// The window has been minimised since it was listed: its capture would
+    /// show nothing.
+    #[error("the chosen window is minimised")]
+    Minimized,
+    /// The system refused or failed (permission...).
     #[error("{0}")]
     Failed(String),
 }
@@ -149,8 +157,9 @@ pub type PickDone = Box<dyn FnOnce(Result<PickedShare, PickError>) + Send>;
 /// - Windows: [`Self::sources`] gives the list, without the windows of
 ///   Disvoice nor the minimised ones; [`Self::picture`] what to draw for
 ///   each; [`Self::pick`] opens one by its key. The client refreshes both
-///   while it shows them (every 3 seconds); a source missing from a new
-///   list is gone.
+///   while it shows them (every 3 seconds). A source missing from a new
+///   list can no longer be chosen: it is gone, or its window is minimised.
+///   One already started is only lost once its sink says so.
 /// - macOS: [`Self::sources`] is `None`, [`Self::pick`] shows the picker of
 ///   the system. It can be shown again at any time, a share running or not.
 ///
@@ -172,16 +181,16 @@ pub trait SourcePicker: Send + Sync {
     fn sources(&self) -> Option<Vec<SourceOption>>;
 
     /// What to draw for a source of [`Self::sources`], as it is now. Meant
-    /// to be called for one source after the other: blocks for a few
-    /// hundred milliseconds at most, even on a frozen window, which costs
-    /// nothing to the next calls. Never starts a capture. Always
+    /// to be called for one source after the other: a window that does not
+    /// answer blocks for a second at most, and costs nothing to the next
+    /// calls until it wakes up. Never starts a capture. Always
     /// [`SourcePicture::Missing`] where the system has its own picker.
     /// Called outside Tokio tasks.
     fn picture(&self, source: SourceKey) -> SourcePicture;
 
-    /// Opens a source; `done` receives the result, once. A request the
-    /// system does not know (a key on macOS, the system's picker on
-    /// Windows) fails. The system's picker shown while another request
+    /// Opens a source; `done` receives the result, once. A key on macOS is
+    /// [`PickError::Gone`], the system's picker on Windows
+    /// [`PickError::Unavailable`]. The system's picker shown while another request
     /// waits for its answer cancels that one ([`PickError::Cancelled`]).
     /// May block: called outside Tokio tasks.
     fn pick(&self, request: PickRequest, done: PickDone);

@@ -14,7 +14,7 @@
 mod enumerate;
 
 #[cfg(windows)]
-pub(super) use enumerate::{monitors, process_path, window_exists, windows};
+pub(super) use enumerate::{is_minimized, monitors, process_path, window_exists, windows};
 
 use disvoice_client_core::media::{ScreenName, SourceKey, SourceOption, SourceTitle};
 use disvoice_protocol::ShareSource;
@@ -90,8 +90,8 @@ pub(super) struct RawWindow {
     pub(super) owned: bool,
     /// Cloaked by DWM (suspended application, other virtual desktop).
     pub(super) cloaked: bool,
-    /// Shell desktop ("Program Manager", classes `Progman`, `WorkerW`).
-    pub(super) shell: bool,
+    /// Window of the system itself ([`is_system_class`]).
+    pub(super) system: bool,
     /// Minimised in the taskbar.
     pub(super) minimized: bool,
     pub(super) width: i32,
@@ -100,12 +100,12 @@ pub(super) struct RawWindow {
 
 impl RawWindow {
     /// A window that a user recognises and may want to share;
-    /// never the shell desktop (it is a screen, not a window), nor
+    /// never one of the system's ([`is_system_class`]), nor
     /// Disvoice's own (`own_pid`), nor a minimised one, whose capture shows
     /// nothing (F451).
     fn is_shareable(&self, own_pid: u32) -> bool {
         self.visible
-            && !self.shell
+            && !self.system
             && !self.tool
             && !self.owned
             && !self.cloaked
@@ -118,9 +118,11 @@ impl RawWindow {
     }
 }
 
-/// Window class of the shell desktop (wallpaper and icons).
-pub(super) fn is_shell_class(class: &str) -> bool {
-    matches!(class, "Progman" | "WorkerW")
+/// Window class of the shell desktop (wallpaper and icons: it is a screen,
+/// not a window), or of the double the system shows in place of a frozen
+/// window: it belongs to another process, whose sound would be shared.
+pub(super) fn is_system_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW" | "Ghost")
 }
 
 /// Builds the picker list: screens first (the primary one
@@ -203,7 +205,7 @@ mod tests {
             tool: false,
             owned: false,
             cloaked: false,
-            shell: false,
+            system: false,
             minimized: false,
             width: 800,
             height: 600,
@@ -260,7 +262,7 @@ mod tests {
             ..window(5, "vide", 2)
         };
         let desktop = RawWindow {
-            shell: true,
+            system: true,
             ..window(9, "Program Manager", 3)
         };
         let list = build_list(
@@ -280,8 +282,8 @@ mod tests {
         );
         assert_eq!(list.len(), 1);
         assert_eq!(french(&list[0].title), "Navigateur");
-        assert!(is_shell_class("Progman") && is_shell_class("WorkerW"));
-        assert!(!is_shell_class("Chrome_WidgetWin_1"));
+        assert!(["Progman", "WorkerW", "Ghost"].map(is_system_class) == [true; 3]);
+        assert!(!is_system_class("Chrome_WidgetWin_1"));
     }
 
     /// F451: their capture would show nothing.

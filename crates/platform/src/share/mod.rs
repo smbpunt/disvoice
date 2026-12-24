@@ -44,6 +44,12 @@ pub enum ShareError {
     /// The user closed the picker without choosing anything.
     #[error("aucune source choisie")]
     Cancelled,
+    /// The chosen source is gone (window closed, screen unplugged).
+    #[error("the chosen source is gone")]
+    Gone,
+    /// The chosen window is minimised: nothing to capture.
+    #[error("the chosen window is minimised")]
+    Minimized,
     /// The system refused or failed (permission, picker, codec).
     #[error("{0}")]
     System(String),
@@ -54,6 +60,8 @@ impl From<ShareError> for PickError {
         match error {
             ShareError::Unavailable(reason) => PickError::Unavailable(reason),
             ShareError::Cancelled => PickError::Cancelled,
+            ShareError::Gone => PickError::Gone,
+            ShareError::Minimized => PickError::Minimized,
             ShareError::System(message) => PickError::Failed(message),
         }
     }

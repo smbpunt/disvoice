@@ -133,8 +133,8 @@ mod platform {
         }
         let (target, kind, loopback) = match picker::identity(source) {
             Identity::Screen => {
-                let monitor = picker::find_monitor(picker::monitors(), source)
-                    .ok_or_else(|| ShareError::System("l'écran choisi n'existe plus".into()))?;
+                let monitor =
+                    picker::find_monitor(picker::monitors(), source).ok_or(ShareError::Gone)?;
                 let target = Target::Monitor {
                     handle: monitor.handle,
                 };
@@ -143,7 +143,10 @@ mod platform {
             }
             Identity::Window { hwnd, pid } => {
                 if !picker::window_exists(hwnd, pid) {
-                    return Err(ShareError::System("la fenêtre choisie est fermée".into()));
+                    return Err(ShareError::Gone);
+                }
+                if picker::is_minimized(hwnd) {
+                    return Err(ShareError::Minimized);
                 }
                 (
                     Target::Window { hwnd, pid },

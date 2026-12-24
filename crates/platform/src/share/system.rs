@@ -47,7 +47,7 @@ fn open_listed(source: SourceKey) -> Result<PickedShare, ShareError> {
 
 #[cfg(not(windows))]
 fn open_listed(_source: SourceKey) -> Result<PickedShare, ShareError> {
-    Err(ShareError::System("source inconnue".into()))
+    Err(ShareError::Gone)
 }
 
 impl SourcePicker for SystemShare {
@@ -117,10 +117,7 @@ mod tests {
             listed,
             Box::new(move |result| drop(sent.send(result.err()))),
         );
-        assert!(matches!(
-            received.recv().unwrap(),
-            Some(PickError::Failed(_))
-        ));
+        assert!(matches!(received.recv().unwrap(), Some(PickError::Gone)));
         if system.support() != ShareSupport::Available {
             let (sent, received) = mpsc::channel();
             system.pick(

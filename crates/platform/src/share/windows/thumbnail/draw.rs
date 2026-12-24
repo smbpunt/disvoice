@@ -11,6 +11,7 @@ use windows::Win32::Graphics::Gdi::{
     SelectObject, SetBrushOrgEx, SetStretchBltMode, StretchBlt,
 };
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
+use windows::Win32::UI::HiDpi::{GetWindowDpiAwarenessContext, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::Shell::ExtractIconExW;
 use windows::Win32::UI::WindowsAndMessaging::{
     DI_NORMAL, DestroyIcon, DrawIconEx, GetSystemMetrics, GetWindowRect, HICON, IsHungAppWindow,
@@ -171,23 +172,34 @@ fn shown_frame(hwnd: HWND) -> Option<Edges> {
     read.is_ok().then(|| edges(frame))
 }
 
+/// Rectangle of a window, in the pixels of the calling thread's scale.
+fn bounds(hwnd: HWND) -> Option<Edges> {
+    let mut rect = RECT::default();
+    // SAFETY: a closed window makes the call fail; the rectangle is a local.
+    unsafe { GetWindowRect(hwnd, &mut rect) }.ok()?;
+    Some(edges(rect))
+}
+
 /// Thumbnail of a window, `None` if it cannot be drawn. Waits for its
-/// application: a frozen one blocks the calling thread.
+/// application: a frozen one blocks the calling thread, which must serve
+/// for this window only (it takes its scale).
 pub(super) fn window(hwnd: isize) -> Option<SourceImage> {
     let hwnd = HWND(hwnd as *mut _);
-    let mut rect = RECT::default();
-    // SAFETY: a window that has closed since makes the calls fail; the
-    // rectangle is a local.
-    unsafe {
-        if IsIconic(hwnd).as_bool() || IsHungAppWindow(hwnd).as_bool() {
-            return None;
-        }
-        GetWindowRect(hwnd, &mut rect).ok()?;
+    // SAFETY: both accept any value.
+    if unsafe { IsIconic(hwnd).as_bool() || IsHungAppWindow(hwnd).as_bool() } {
+        return None;
     }
-    let bounds = edges(rect);
+    // The frame is given in the pixels of the screen, to be compared with
+    // the rectangle read before the thread changes its scale.
+    let shown = bounds(hwnd)?;
+    let frame = shown_frame(hwnd).unwrap_or(shown);
+    // SAFETY: a context given by the system; refused (closed window), it
+    // changes nothing. The thread ends after this drawing.
+    unsafe { SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(hwnd)) };
+    let own = bounds(hwnd)?;
     let size = (
-        u32::try_from(bounds.2 - bounds.0).ok()?,
-        u32::try_from(bounds.3 - bounds.1).ok()?,
+        u32::try_from(own.2 - own.0).ok()?,
+        u32::try_from(own.3 - own.1).ok()?,
     );
     let canvas = Canvas::new(size)?;
     // SAFETY: draws into the live context of the canvas, as large as the
@@ -196,8 +208,7 @@ pub(super) fn window(hwnd: isize) -> Option<SourceImage> {
     if !drawn.as_bool() {
         return None;
     }
-    let frame = shown_frame(hwnd).unwrap_or(bounds);
-    reduced(canvas.dc, visible_part(bounds, frame))
+    reduced(canvas.dc, visible_part(shown, frame, size))
 }
 
 /// Icon of a process's executable.

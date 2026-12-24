@@ -72,6 +72,10 @@ pub enum ShareLabel {
     DecoderInterrupted,
     /// Fenêtre de choix du système interrompue.
     PickerInterrupted,
+    /// The source chosen in the list is gone (F452).
+    PickedSourceGone,
+    /// The window chosen in the list is minimised (F451).
+    PickedWindowMinimized,
     /// Bouton qui ouvre le choix de la source, et titre du choix (F117).
     ShareScreen,
     /// Arrêt du partage émis, ou d'un autre par un admin (F124).
