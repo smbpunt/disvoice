@@ -24,7 +24,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Div, FocusHandle, InteractiveElement as _, KeyDownEvent, Keystroke, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, ScrollHandle, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, anchored, div, point, px, svg,
+    StatefulInteractiveElement as _, Styled as _, Window, anchored, div, point, svg,
 };
 
 use super::Ctx;
@@ -95,13 +95,13 @@ impl OpenList {
         let offset = if same_opening {
             self.scroll.offset().y
         } else {
-            px(0.)
+            Pixels::ZERO
         };
         let offset = match open.highlighted {
             Some(place) => revealed_offset(offset, place, row, height),
             None => offset,
         };
-        self.scroll.set_offset(point(px(0.), offset));
+        self.scroll.set_offset(point(Pixels::ZERO, offset));
     }
 }
 
@@ -288,6 +288,8 @@ fn revealed_offset(offset: Pixels, place: usize, row: Pixels, height: Pixels) ->
 
 #[cfg(test)]
 mod tests {
+    use gpui::px;
+
     use super::*;
 
     const ROW: Pixels = px(30.);
