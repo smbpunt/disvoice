@@ -21,11 +21,11 @@ Critères de validation :
 
 Une installation = un serveur. Le client ouvre plusieurs serveurs comme des communautés Discord.
 
-- **Hébergement** : une seule image Docker, aucune dépendance externe.
-- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400).
+- **Hébergement** : une seule image Docker, aucune dépendance externe. À partir de la V1.14, la musique demande un programme à part, facultatif, avec sa propre image (F545).
+- **Pas de compte central** : chaque serveur gère ses utilisateurs, aucun service tiers contacté. Seule exception, depuis la V1.9 : quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages (F381, F400). À partir de la V1.14, le serveur contacte aussi YouTube quand une lecture est lancée ; un admin peut couper la fonction (F542).
 - **Accès** : serveur public ou protégé par mot de passe.
 - **Modération** : les admins de chaque serveur gèrent leurs membres (expulsion, bannissement).
-- **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Client et serveur compilés en natif.
+- **Légèreté** : pas de navigateur embarqué (ni Electron, ni Tauri). Seule exception, à partir de la V1.14 : le composant web du système, chargé pendant une vidéo YouTube regardée, puis libéré (F530). Client et serveur compilés en natif.
 - **Open source** : licence AGPL-3.0-or-later.
 
 ## Choix techniques
@@ -63,6 +63,8 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.9](v1.9/exigences.md)
 - [V1.10](v1.10/exigences.md)
 - [V1.12](v1.12/exigences.md)
+- [V1.13](v1.13/exigences.md)
+- [V1.14](v1.14/exigences.md)
 
 ## Exigences non fonctionnelles
 
@@ -114,3 +116,7 @@ La V1.9 fait entrer dans le périmètre les aperçus de liens (écartés en V1.5
 La V1.10 fait entrer dans le périmètre la parole prioritaire d'un admin (touche maintenue, baisse des autres voix et du son des partages chez les auditeurs de son canal, atténuation réglée par le serveur) et l'alerte micro coupé. Restent dehors : chuchotement, canal AFK, parole prioritaire pour un membre ou par rôle, atténuation par canal ou par auditeur, alerte casque coupé, et tout ce que la feuille de route place après la 1.10.
 
 La V1.12 (la V1.11 n'existe pas) fait entrer dans le périmètre la webcam et la mosaïque de partages, écartées en V1.2, le lanceur de partage (le sélecteur de macOS y reste pour choisir l'écran ou la fenêtre), la vue de son propre partage et les menus déroulants. Restent dehors : lanceur entièrement dessiné par Disvoice sous macOS, flou et image de fond, choix des applications dont on partage le son, débit choisi par un membre, limite de spectateurs, partage privé, connexion directe entre membres, webcam et appels en message privé, historique des sources partagées, et tout ce que la feuille de route place après la 1.12.
+
+La V1.13 fait entrer dans le périmètre trois thèmes de plus, les thèmes importés et le thème de serveur, écartés en V1.4 sous la forme d'un accent réglable. Restent dehors : bibliothèque de thèmes en ligne, éditeur de thème dans le client, polices importées, dossier de dépôt de thèmes sur le serveur, choix d'une couleur d'accent, version claire des trois thèmes, et tout ce que la feuille de route place après la 1.13.
+
+La V1.14 fait entrer dans le périmètre la musique et les vidéos YouTube dans un canal vocal. Restent dehors : regarder sans être en vocal, directs, mélanger et répéter la file, vote, sous-titres, autres sources que YouTube, et tout ce que la feuille de route place après la 1.14.

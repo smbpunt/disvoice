@@ -1,0 +1,205 @@
+# Disvoice V1.13 — Décisions et mesures
+
+Partie V1.13 de [DECISIONS.md](../DECISIONS.md).
+
+## V1.13 — ce que l'analyse a trouvé (24/12/2026)
+
+Lecture seule, par deux sous-agents (interface ; serveur et protocole), puis relecture des points critiques par la session principale. Aucun build, test ni client lancé. Tout ce qui suit a été lu dans le code, dans la source de gpui 0.2.2 ou dans une page officielle ; ce qui est déduit ou supposé est signalé.
+
+**Client**
+
+- **Aucune couleur n'est écrite dans une vue** (test `client-core/tests/f156_style.rs`). Le travail est dans `client/src/theme/`, le fond et les endroits où une clé porte deux sens. 65 fichiers hors `theme/` lisent une couleur.
+- **Cinq clés portent deux sens.** `danger` sert à la suppression et à l'alerte ; « Quitter » (`views/call_bar.rs`) est un bouton principal ordinaire ; parole et parole prioritaire ont la même couleur d'anneau (`widgets.rs`, `speaking_ring`) ; `tints` sert aux initiales, aux tuiles et aux couleurs de dossier (`servers/folder.rs`) ; le bouton d'un interrupteur éteint a la couleur du texte posé sur l'accent, invisible avec un accent jaune (1,29:1, calculé).
+- **Endroits où `danger` veut dire alerte**, à passer à `alert` (relevé avant la V1.12, à refaire) : `main_area.rs:106`, `admin_storage.rs:324`, `widgets.rs` (bouton d'icône en alerte, pastille hors ligne, `error_text`), `composer.rs:115`, `controls.rs:248`, `call_bar.rs:109`, `call.rs:133`, `member_card.rs:81`, `logs.rs:102`, `participants.rs:72`, `search_results.rs:210`. Restent `danger` : `controls.rs:83`, le bouton de suppression, `message_actions.rs:170`, `members.rs:109`, `servers/folder.rs:200`, la pastille « Ne pas déranger ».
+- **gpui redessine toute la fenêtre à chaque image**, sous Metal comme sous DirectX, même si une seule entité change. `request_animation_frame` et `with_animation` suivent la cadence de l'écran.
+- **Fenêtre couverte** : macOS ne la dessine plus, Windows oui, sauf réduite. D'où la règle sur la fenêtre active.
+- **`drop_image` appelé deux fois** pour une même image peut libérer une texture encore utilisée : la clé reste dans l'atlas tant que d'autres images partagent la texture (`metal_atlas.rs`, `remove`).
+- **Le thème appliqué est global**, le même pour toutes les fenêtres (`ActiveTheme`).
+- **`AppModel::selected()` rend le serveur pendant que les réglages sont ouverts** : la règle de F508 doit regarder aussi le panneau.
+- **Le client s'ouvre toujours sur l'accueil**, et aucun raccourci clavier n'ouvre les réglages.
+- **« Clair » et « Sombre » ont trois couleurs sous 4,5:1** (`faint` 3,14, `placeholder` 3,68, blanc sur corail 3,77, calculés). Ils ne changent pas : la spec demande des ajustements pour les textes de la maquette seulement.
+- **Impossible avec gpui 0.2.2** : lettres espacées, texte lumineux, ombre intérieure, flou derrière un panneau. La maquette en montre, la spec n'en demande pas.
+
+**Serveur**
+
+- **Une trame fait 64 Kio au plus dans les deux sens**, et `view_refreshed` renvoie tout l'instantané : les valeurs d'un thème n'y ont pas leur place.
+- **Modèle le plus proche** : la photo du serveur (V1.8). Trois différences : l'image n'est pas carrée, elle dépasse les 256 Kio de `GET /avatars/`, et les valeurs sont un texte (`ConfigText`).
+- **Table `uploads`** : sa contrainte nomme les cibles permises ; il faut la reconstruire, comme en `0020`.
+- **Ordre des annonces** : celles de la photo ne sont pas ordonnées ; celles de l'atténuation le sont (`Announcements::in_turn`, où `view_refreshed` attend aussi).
+- **serde s'arrête à la première erreur**, et la configuration du serveur aussi : la liste complète de F500 demande un parcours clé par clé.
+- **Le serveur décode déjà des images**, pour les aperçus de liens et le dossier de GIF, jamais pour un envoi.
+- **`backups/` ne copie que la base** : une base restaurée peut nommer une image absente, comme pour la photo.
+
+## V1.13 — choix techniques
+
+**Format et vérification**
+
+- **Nouveau crate pur `crates/theme`** (`disvoice-theme`), sur le modèle de `crates/text` : clés, types validés, lecture, liste des problèmes, contraste, bornes de l'image, les cinq thèmes en `include_str!`. Dépendances : `toml_edit` et `thiserror`, déjà dans `Cargo.lock`. Ni gpui, ni `image`, ni serde, aucune E/S. Pris en option par `client-core`, donc absent du MCP et du bot. `crates/protocol` ne le connaît pas : il transporte un texte borné.
+- **Opacités en pourcentage** (`"#20212A 72%"`), pas en `#RRGGBBAA`, où 72 % deviendrait 72,16 %. Toutes les opacités actuelles des couleurs, des ombres et des arrêts de taches sont des pourcentages entiers, et `n / 100` en `f32` est exactement le littéral du code (vérifié pour 0 à 99). C'est ce qui permet F493. Les taches de « Sombre » sont celles de « Clair » à moitié opaques (`opacity()` de `backdrop/blobs.rs`, 37,5 % par exemple) : la tache a donc sa propre clé `opacity`, 100 en « Clair », 50 en « Sombre », et le calcul reste celui du code.
+- **Aucun nombre à virgule** dans le format : ni `NaN` ni infini.
+- **Graisse déduite de la police** (Geist 600, Geist Mono 500, Instrument Serif 400) : pas de combinaison invalide.
+- **Image à côté du fichier**, nommée sans chemin (`file = "fond.png"`). Écartés : archive (dépendance et surface d'attaque au serveur), base64 dans le TOML.
+- **Numéro de format obligatoire** (`format = 1`). Pas de valeur de repli pour une clé ajoutée plus tard : ce serait du code de compatibilité. Un test figé lie la liste des clés et des bornes à `PROTOCOL_VERSION` ; il vit dans `crates/server`, qui connaît les deux crates.
+
+| Table | Contenu | Bornes |
+| --- | --- | --- |
+| racine | `format = 1`, `name` | F499 |
+| `[colors]` | les clés du tableau ci-dessous, sauf `avatar`, `avatar_ink` et `shadow` | couleur |
+| `[avatars]` | `coral`, `periwinkle`, `green`, `sand`, `violet` = `{ fill, ink }` | couleurs pleines |
+| `[folders]` | les cinq mêmes noms | couleurs pleines |
+| `[fonts]` | `title` : `geist`, `geist_mono`, `instrument_serif` ; `section` : `geist`, `geist_mono` | liste fermée |
+| `[shadows]` | `panel`, `card`, `floating`, `speaking` = `{ color, y, blur, spread }` | y −40 à 40, flou 0 à 60, étalement −40 à 20 ; 0 % = pas d'ombre |
+| `[backdrop]` | `grain` : `none`, `light`, `dark` ; `grid` et `lines` = `{ color, step }` ; `horizon` = `{ color, bottom }`, trait d'un point fondu aux deux bouts ; `vignette` : couleur des bords | pas 4 à 200 ; `bottom` 0 à 1 000 ; 0 % = absent |
+| `[[backdrop.blobs]]` | `anchor` (quatre coins, `top_center`, `bottom_center`), `x`, `y`, `width`, `height`, `opacity`, `blur`, `drift`, trois arrêts `{ color, at }` | 0 à 4 taches ; `x`, `y` −2 000 à 2 000 (distance au bord ancré, ou écart au centre) ; côtés 100 à 2 000 ; `opacity` 0 à 100 ; flou 0 à 60, 0 = aucun flou, à traiter à part (`blur()` diviserait par zéro) ; dérive 0 à 60 ; `at` de 0 à 100, strictement croissants |
+| `[backdrop.image]` | facultative : `file`, `veil` | nom simple ; voile de 30 % au moins |
+
+Non réglables, écrits dans la documentation : noir autour d'une vidéo, tailles, graisses, rayons, espacements, formes.
+
+**Client**
+
+- **« Clair » et « Sombre » d'abord** : T190 fait passer le client sur les fichiers de thème **sans aucun changement visible**, avant tout le reste. Une régression se voit alors seule.
+- **`Appearance { Light, Dark }` ne désigne plus que le thème du système.** Le modèle publie le thème à appliquer, la vue ne décide rien.
+- **Clés ajoutées** : `alert`, `on_alert`, `alert_text`, `leave`, `on_leave`, `leave_border`, `speaking_ring`, `priority_ring`, `knob_off`, `accent_edge` (barre fine du salon où l'on est), dossiers à part des initiales.
+- **Fond animé** : les taches, déjà calculées en images, sont déplacées de 40 points au plus sur 24 secondes par une minuterie à 12 images par seconde, sur le modèle de `text_input/blink.rs`. Position : fonction pure du temps de mouvement **cumulé** (il ne court pas pendant un arrêt, sinon le fond saute à la reprise), dans `client-core`. Grille, lignes, grain et image ne bougent pas : gpui arrondit au pixel, une grille mobile sauterait.
+- **Grain** calculé pour chaque thème, sur sa couleur de fond (`backdrop/grain.rs` en dépend déjà), et non plus une fois pour deux.
+- **Fenêtre active** (`is_window_active`) : couvre cachée, réduite et au second plan, sur les deux systèmes.
+- **Moins d'animations** : `accessibilityDisplayShouldReduceMotion` sous macOS, `SPI_GETCLIENTAREAANIMATION` sous Windows, les deux déjà dans nos dépendances (l'option `NSWorkspace` d'`objc2-app-kit` est à activer). Relu à chaque retour au premier plan : changer ce réglage oblige à quitter Disvoice, donc aucun observateur. Que l'interrupteur « Effets d'animation » de Windows 11 pilote cette valeur est supposé, à essayer.
+- **Halo de parole** sur les grands avatars de l'appel seulement ; dans la liste des canaux, il déborderait sur les voisins.
+- **Image de fond** décodée par `files/display/still.rs`, une seule texture (environ 15 Mo en 16:9, 26 Mo en carré, comptés deux fois). `crates/theme` ne la décode pas : `client-core` lui donne la couleur la plus claire et la plus sombre de l'image réduite, pour F501. Libérée une seule fois, par la vue qui la dessine, sur le modèle de `attachments/cache.rs`.
+- **Deux fonds prêts** pour les taches et motifs, celui du membre et celui du dernier serveur affiché ; **une seule image de fond en mémoire**, celle du thème appliqué, pour tenir la cible de 150 Mo du client.
+- **Import** dans `themes/<id>/`, `id` tiré du contenu, écriture dans un dossier temporaire puis renommage.
+
+**Serveur**
+
+- **Protocole 13, migration `0025`.** L'instantané ne porte qu'un identifiant et un état : en service, ou d'un ancien format (que seul l'écran d'administration montre) ; les valeurs se demandent, l'image se télécharge.
+- **La liste des problèmes ne passe pas par le protocole.** Le client de l'admin vérifie avec le même code avant d'envoyer ; le serveur revérifie et ne rend qu'un code. Une version de protocole différente est déjà refusée à la connexion, donc les deux codes sont toujours les mêmes.
+- **Image préparée par le client de l'admin**, PNG ou JPEG seulement sur le réseau. Le serveur lit le poids, la signature et l'en-tête, pas les pixels. Une image tronquée peut donc passer : les membres ont alors le thème sans son image. Repli plus strict : le décodeur borné des aperçus de liens.
+- **Annonces dans le même tour que l'atténuation**, puisque l'instantané porte le thème.
+- **Rôle relu dans le registre** (`current_role`), pas celui de la session.
+- **Débit** : 50 membres × 1 Mio au même moment prendraient environ 4 secondes à 100 Mbit/s et 42 à 10 Mbit/s (calculé), au détriment de la voix. L'image n'est demandée que si le serveur est affiché, après une attente au hasard de 0 à 10 secondes quand le thème change en direct.
+
+**Dépendances ajoutées** : aucune nouvelle dans `Cargo.lock` ; `toml_edit` arrive dans `client-core`. **Polices à télécharger** : Instrument Serif 400 (environ 70 Ko) et Geist Mono Medium (environ 150 Ko, même dépôt que Geist).
+
+**Écarté** : CSS ; un thème par fenêtre (89 fichiers à toucher) ; fondu entre deux thèmes ; couche du système sous la fenêtre pour l'animation ; outil MCP ou bot pour le thème.
+
+## V1.13 — valeurs des trois thèmes
+
+Point de départ, relevé sur la maquette puis ajusté : 352 couples par thème calculés, sur le fond nu et sur la tache la plus forte, tous à 4,5:1 pour les textes et 3:1 pour les pastilles et anneaux. Les traits d'un point (grille, lignes, horizon) ne sont pas comptés : là où un texte discret croise un trait de la grille de « Lignes de lumière », le contraste tombe à 4,15 (3,69 aux croisements). À régler à l'œil sans descendre sous ces seuils. Couleurs de dossier dans les trois : `#F4A88E`, `#B7C3F5`, `#8FD9B4`, `#E6CE97`, `#D3BDF0`. `avatar` et `avatar_ink` valent pour les cinq teintes ; `shadow` est la couleur des ombres.
+
+| Clé | Néon | Noir et rouge | Lignes de lumière |
+| --- | --- | --- | --- |
+| `background` | #0E0F13 | #0B0A0B | #05070C |
+| `panel` | #17181E 86% | #151314 90% | #080C14 82% |
+| `card` | #1B1C22 | #181617 | #0B111B |
+| `raised` | #1B1C22 97% | #1B1819 97% | #0D1420 97% |
+| `field` | #1B1C22 | #181617 | #0B111B |
+| `hover` | #FFFFFF 5% | #FFFFFF 5% | #5FDFFF 6% |
+| `selected` | #FFFFFF 9% | #FFFFFF 8% | #5FDFFF 11% |
+| `overlay` | #000000 62% | #000000 62% | #000000 62% |
+| `border` | #FFFFFF 7% | #FFFFFF 6% | #6ED7FF 22% |
+| `border_strong` | #FFFFFF 13% | #FFFFFF 12% | #6ED7FF 34% |
+| `divider` | #FFFFFF 6% | #FFFFFF 6% | #6ED7FF 14% |
+| `text` | #ECEAE3 | #EFE9E4 | #E4EEF5 |
+| `body` | #C6C7CE | #C9C1BC | #BCCAD6 |
+| `secondary` | #B4B6C0 | #BAB1AB | #ABBBC9 |
+| `muted` | #A9ACB8 | #A39A95 | #9AABBA |
+| `faint` | #989CAC | #9A918C | #8294A5 |
+| `placeholder` | #989CAC | #9A918C | #8294A5 |
+| `solid` | #ECEAE3 | #EFE9E4 | #E4EEF5 |
+| `on_solid` | #15161A | #161314 | #0A111A |
+| `accent` | #F2D54B | #D7303D | #5FDFFF |
+| `on_accent` | #15161A | #FFFFFF | #06121A |
+| `accent_soft` | #F2D54B 9% | #D7303D 12% | #5FDFFF 7% |
+| `accent_ink` | #F2D54B | #F5EFEA | #9BEBFF |
+| `accent_text` | #F2D54B | #F2707A | #7FE6FF |
+| `speaking_ring` | #F2D54B | #D7303D | #5FDFFF |
+| `priority_ring` | #8FB4FF | #F5EFEA | #FFC46B |
+| `leave` | #ECEAE3 | #D7303D | #FF7B5C 0% |
+| `on_leave` | #15161A | #FFFFFF | #FFB4A2 |
+| `leave_border` | #ECEAE3 | #D7303D | #FF7B5C 60% |
+| `mention` | #F2D54B | #D7303D | #5FDFFF |
+| `on_mention` | #15161A | #FFFFFF | #06121A |
+| `mention_chip` | #262C40 | #2C2826 | #14233C |
+| `mention_ink` | #B9C6F2 | #E6DAD0 | #A9C8FF |
+| `mentioned` | #F2D54B 8% | #D7303D 10% | #5FDFFF 8% |
+| `target` | #B9C6F2 12% | #E6DAD0 11% | #A9C8FF 13% |
+| `code` | #FFFFFF 7% | #FFFFFF 7% | #6ED7FF 9% |
+| `link` | #F2D54B | #F2707A | #7FE6FF |
+| `spoiler` | #3A3C46 | #3B3634 | #2A3A4B |
+| `spoiler_open` | #FFFFFF 8% | #FFFFFF 8% | #6ED7FF 10% |
+| `online` | #5CC98F | #62B58C | #56D6A0 |
+| `online_text` | #7FD9AB | #84CBA6 | #7BE3B8 |
+| `pending` | #E0A84A | #D8C48A | #F2B45A |
+| `pending_soft` | #342A18 | #2C2719 | #2C2413 |
+| `pending_ink` | #EBCB8F | #E2D3A6 | #F3CF92 |
+| `alert` | #FF6F86 | #E9A23B | #FF7B5C |
+| `on_alert` | #15161A | #161314 | #14100E |
+| `alert_text` | #FF8A9C | #E9A23B | #FF8D72 |
+| `danger` | #D43E56 | #C42B37 | #CF402C |
+| `on_danger` | #FFFFFF | #FFFFFF | #FFFFFF |
+| `danger_text` | #FF8A9C | #F2707A | #FF8D72 |
+| `self_muted` | #F0A67A | #D8C48A | #F3CF92 |
+| `selection` | #F2D54B 28% | #D7303D 38% | #5FDFFF 28% |
+| `on_video` | #C6C7CE | #C9C1BC | #BCCAD6 |
+| `shadow` | #000000 | #000000 | #50C8FF |
+| `avatar` | #23242C | #221F20 | #0E1622 |
+| `avatar_ink` | #D9DAE0 | #DED6D1 | #D6E4EE |
+| `knob_off` | #A9ACB8 | #A39A95 | #9AABBA |
+| `accent_edge` | #F2D54B | #D7303D | #5FDFFF |
+
+Fonds, en points :
+
+| | Néon | Noir et rouge | Lignes de lumière |
+| --- | --- | --- | --- |
+| Tache | haut −260, droite −120, 820 × 560, `#F2D54B` 14 % vers 0, flou 20 | bas centré, bas −320, écart +70, 1 000 × 620, `#961420` 32 % vers 0, flou 30 | bas centré, bas −380, écart 0, 1 150 × 600, `#3CAAFF` 22 % vers 0, flou 24 |
+| Motif | lignes `#FFFFFF` 2 %, pas 4 | vignette noire 45 % | grille `#5FDFFF` 5 %, pas 48 ; horizon `#5FDFFF` 40 %, à 140 du bas |
+| Halo de parole | `#F2D54B` 28 %, flou 44, étalement 8 | `#D7303D` 32 %, idem | `#5FDFFF` 38 %, idem |
+| Ombre des panneaux (`panel`) | aucune | aucune | `#50C8FF` 7 %, flou 24 |
+| Ombre des cartes (`card`) | aucune | `#000000` 30 %, y 10, flou 30, étalement −18 | `#50C8FF` 10 %, flou 30 |
+| Ombre des menus (`floating`) | `#000000` 50 %, y 24, flou 50, étalement −20 | idem | idem |
+| Grain | aucun | aucun | aucun |
+| Taches : opacité, dérive, arrêts | 100 % ; 40 ; à 0, 50 et 100, celui du milieu à la moitié de l'opacité | idem | idem |
+| Titres / sections | Geist / Geist Mono | Instrument Serif / Geist | Geist / Geist Mono |
+
+Les taches de la maquette sont placées en pourcentage de la largeur ; l'ancrage centré en est l'équivalent à 1 440 points.
+
+« Clair » et « Sombre » prennent pour les clés ajoutées les valeurs qui donnent l'image d'aujourd'hui, sauf `priority_ring` : `#2E3C82` et `#B7C3F5`, la pervenche déjà présente.
+
+Écarts voulus avec la maquette :
+
+- **Noir et rouge** : le rouge `#D7303D` ne fait que 3,89:1 en texte ; les textes rouges prennent `#F2707A`. « En attente » passe au sable, sinon il se confond avec les alertes orange.
+- **`faint` et `placeholder`** éclaircis : la maquette ne tenait pas sur une ligne survolée ou choisie.
+- **Néon** : tache à 14 % au lieu de 16 %, pour que le rouge de « Ne pas déranger » reste à 3:1.
+- **Lignes de lumière** : le contour du salon où l'on est devient la barre fine de gauche, comme dans les deux autres.
+- **Titre serif** : 34 points, comme aujourd'hui, et non 42 ; la taille ne change pas.
+
+## V1.13 — choix de cadrage à valider
+
+Faits en découpant, là où la spec ne disait rien.
+
+- **C1** — L'image de fond est un second fichier, posé à côté du fichier du thème, qui la nomme. On ne choisit que le premier (F502).
+- **C2** — Tuiles de serveur sans image grises elles aussi dans les trois thèmes ; les couleurs de dossier restent (F491).
+- **C3** — L'anneau d'un prioritaire devient pervenche en « Clair » et « Sombre » : seule différence visible dans ces deux thèmes. La spec le demande « dans chaque thème » (F493).
+- **C4** — L'écran d'administration et les messages privés d'un serveur prennent son thème (F508).
+- **C5** — Une fenêtre de partage à part suit la fenêtre principale : elle change de thème si l'on passe à un autre serveur ou à l'accueil (F508).
+- **C6** — Le thème du serveur n'a aucune clé dans `disvoice.toml`, contre l'habitude « client et fichier » (F80, F81) : une image n'y tient pas, et la spec exclut un dossier de dépôt. Le MCP et le bot n'y touchent pas (F512).
+- **C7** — Importer un thème de même nom le remplace, après confirmation : pratique pour qui met le sien au point (F503).
+- **C8** — Un thème importé s'applique dès l'import (F503).
+- **C9** — Après une mise à jour de Disvoice qui change le format, un thème importé, ou celui d'un serveur, peut ne plus s'appliquer tant qu'il n'est pas refait (F504, F513).
+- **C10** — Bornes : fichier de 16 Kio, image de 8 Mio réduite à 1 Mio, 32 thèmes (F499, F502, F503).
+- **C11** — Pas de confirmation particulière pour un thème de serveur peu lisible : l'admin a l'avertissement, le membre a F511.
+- **C12** — La barre de titre native et les boîtes de fichier suivent toujours le système, comme aujourd'hui.
+- **C13** — Une version à la fin de chaque livraison : `0.13.0-beta.1`, puis `0.13.0-beta.2`.
+
+- **C14** — La grille, les lignes et l'image ne bougent pas : un thème importé sans tache reste fixe (F496).
+- **C15** — Titres de section de « Lignes de lumière » en police à chasse fixe, comme « Néon » ; la spec ne la donne qu'à « Néon », la maquette aux deux (F495).
+- **C16** — Le thème du serveur compte dans le quota total (F512), et son image peut arriver 10 secondes après les couleurs (F509).
+- **C17** — Une image de fond abîmée n'empêche pas les couleurs du thème (F507).
+- **C18** — « Vos serveurs » garde le thème du membre, comme l'accueil (F508).
+
+## V1.13 — limites connues d'avance
+
+- **Coût du fond animé** : estimé à 2 % d'un cœur sur ce Mac, par déduction ; jamais mesuré sous Windows. Replis dans le plan.
+- **Accents d'Instrument Serif** : la fiche de la police annonce latin et latin étendu, le fichier n'a pas été ouvert. Un test de couverture le garantira ; sinon, une autre serif sous licence OFL.
+- **Première visite d'un serveur à thème** : le thème du membre se voit un instant.
+- **Restauration d'une sauvegarde** : le thème peut revenir sans son image.

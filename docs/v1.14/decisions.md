@@ -1,0 +1,127 @@
+# Disvoice V1.14 — Décisions et mesures
+
+Partie V1.14 de [DECISIONS.md](../DECISIONS.md).
+
+## V1.14 — ce que l'analyse a trouvé (24/12/2026)
+
+Lecture seule, par quatre sous-agents (lecteur ; programme de musique et son ; serveur et protocole ; interface), puis relecture des points critiques par la session principale. Aucun build, aucune vidéo lue, aucun `yt-dlp` lancé. **[V]** : lu dans le code ou une page officielle, ou essayé. **[S]** : supposé, à prouver par un prototype ou à la main.
+
+**Lecteur**
+
+- **[V] Piège Windows** : gpui 0.2.2 se dessine au-dessus des fenêtres enfants (`directx_renderer.rs:793`, `CreateTargetForHwnd(hwnd, true)`). Un lecteur WebView2 posé dans la fenêtre y serait invisible. gpui lit au démarrage `GPUI_DISABLE_DIRECT_COMPOSITION` (`platform.rs:138`), qui change ce mode ; l'auteur du [correctif de Zed](https://github.com/zed-industries/zed/pull/66368) dit que cela suffit. gpui 0.3.0 contient le correctif.
+- **[V] `wry` écarté** : sa création de vue fait tourner la boucle de messages pendant que gpui est emprunté, d'où des [plantages intermittents](https://github.com/longbridge/gpui-kit/issues/3984) avec une version proche de gpui ; il charge aussi la page sans adresse de base, donc sans l'identité que YouTube demande.
+- **[V] Identité** : sans en-tête `Referer`, le lecteur répond « Erreur 153 » ; avec, il répond correctement (essayé sur la page, pas sur une lecture). Format demandé : `https://` suivi de l'identifiant de l'application. Notre `.zip` Windows n'a pas d'identité de paquet : cas non prévu par YouTube, nous prenons la même que sous macOS.
+- **[V] Aucun événement de publicité** dans l'API. **[S]** Ce que valent temps, durée et volume pendant une publicité.
+- **[V] Le son du lecteur ne passe pas par Disvoice** : il n'est pas dans la référence de l'annulation d'écho (`audio/worker.rs`), et sort par la sortie du système.
+- **[S] Partage d'écran avec le son** : macOS exclut du partage le son du processus Disvoice ; WebKit joue dans un autre processus, donc la vidéo pourrait s'entendre deux fois. Sous Windows, l'arbre de processus est exclu, WebView2 en fait sans doute partie.
+- **[V] La vue d'appel laisse sa place au chat.** Écrire une commande cache donc la vidéo, qui se met en pause chez soi.
+- **[V] À 860 × 600**, l'image d'un partage ferait environ 316 × 180 points (calculé) : moins que les 200 exigés, d'où une disposition compacte.
+
+**YouTube**
+
+- **[V] L'oEmbed ne donne ni durée, ni direct, ni limite d'âge** (35 essais). Un direct en cours et une vidéo pour adultes y répondent comme une vidéo normale. Intégration interdite : 401 ; privée : 403 ; `/embed/` : 404. Une playlist n'y donne que son titre.
+- **[V] Les [règles pour développeurs](https://developers.google.com/youtube/terms/developer-policies) visent l'application entière**, donc Disvoice dès qu'il embarque le lecteur. Elles interdisent notamment de télécharger ou garder du contenu, de séparer le son de l'image, d'accéder au contenu autrement que par l'API, et de proposer une lecture en arrière-plan (III.E et III.I). La musique par `yt-dlp` va contre ces points. Le risque n'est donc plus seulement une adresse bloquée : YouTube pourrait refuser le lecteur à Disvoice.
+- **[V] Deux obligations absentes de la spec** : une politique de confidentialité acceptée avant l'usage (III.A.2), couverte par F531 ; et la recherche du statut « Made for Kids » de chaque vidéo (III.E.4.j), qui demande une clé Google.
+- **[V] Repli « le serveur diffuse la vidéo »** : il enlève les publicités et contourne l'API ; il coûterait environ 60 Mbit/s par canal de 15 personnes en 1080p, et le 2K demanderait sans doute un réencodage **[S]**.
+
+**`yt-dlp` et le son**
+
+- **[V] Un moteur JavaScript est devenu nécessaire.** QuickJS-NG : 2,8 Mo, statique ; Deno : 43 Mo compressé, pas de version pour Alpine.
+- **[V] YouTube casse `yt-dlp` souvent** : les réglages d'office ont changé en août, octobre, novembre et décembre 2026. Des tickets « Sign in to confirm you're not a bot » sont encore ouverts cette semaine.
+- **[S] Un serveur loué sera souvent bloqué**, une connexion de particulier rarement. C'est le risque n° 1 de la musique.
+- **[V] La mise à jour intégrée** de `yt-dlp` ne vérifie pas la signature, continue sans somme si le fichier manque, et efface l'ancienne version.
+- **[V] str0m coupe en plusieurs paquets une trame Opus trop grosse** (`packet/opus.rs`), que le récepteur prend pour des trames distinctes. La limite actuelle du relais (1 275 octets, `voice/peer.rs`) ne protège pas ; la voix n'y arrive jamais.
+- **[V] La voix est décodée en mono**, le son des partages en stéréo : la musique suit le second.
+
+**Serveur**
+
+- **[V] Tout le relais est indexé par `UserId`** : présence, pistes sortantes, `voice_track`.
+- **[V] Une demande qui attend le réseau bloque toute la session** (`net/session.rs:232`) : l'accusé doit être immédiat, le résultat un événement.
+- **[V] Aucun message « système » n'existe** ; le non-lu se calcule au serveur (`storage/sqlite/chat/read_state.rs`, et le stockage en mémoire des tests) et au client (`client-core/state/chat.rs`).
+- **[V] `VoiceEvent::Seated` ne dit pas quel canal** (`voice/screen/mod.rs`) : à lui ajouter, la file en a besoin.
+- **[V] Un programme connecté comme un membre** prendrait une place, aurait un profil et recevrait les messages : exclu par la spec.
+
+## V1.14 — choix techniques
+
+**État commun (serveur)**
+
+- **Commandes reconnues par le client**, envoyées comme demandes typées. Le serveur n'interprète aucun texte de message.
+- **`playback/`, une tâche à part** de la tâche vocale, prévenue des arrivées et départs comme la tâche d'écran. File et horloge sont purs. Rien en base, sauf droits, réglages et messages.
+- **Horloge** : l'événement porte la position **au moment de l'envoi** ; le client l'ancre sur sa propre horloge. Ni heure commune ni synchronisation d'horloges ; l'erreur est un trajet réseau.
+- **Chaque demande porte l'identifiant de l'élément** ; si ce n'est plus le bon, elle réussit sans effet.
+- **Vie d'une vidéo** : `waiting` (personne) → `loading` (un lecteur ouvert) → `playing` au premier rapport « ça joue ». Le client n'annonce `watch_playback` que lorsque son lecteur est réellement affiché, et `unwatch_playback` quand il est retiré ; pour la vidéo suivante, il le refait seul. Au bout de 2 minutes en `loading` sans rapport, l'élément est passé.
+- **Rapport « ça joue »** : envoyé quand la position avance depuis une seconde, avec la durée ; `getDuration()` vaut 0 avant. Il est renvoyé si la durée change, et la règle ci-dessous est refaite : une durée de publicité est ainsi corrigée. Ce que vaut la durée pendant une publicité se mesure en T202.
+- **Durée** : donnée par le programme de musique ; sinon par les lecteurs, médiane des rapports, la plus longue s'il n'y en a que deux, 12 h au plus. Le serveur décide seul de la fin. C'est une exception assumée à « le client n'est jamais cru sur parole » : au pire, un élément finit trop tôt ou trop tard.
+- **Blocage** : codes 100, 101 et 150 seulement. **Direct** : rapport à part, quand la durée grandit avec la position, règle à confirmer par T202. Le code 153 est une faute de Disvoice, journalisée.
+- **Message d'un élément** : une ligne de `messages` au nom du demandeur, corps vide, avec une table `playback_notes`. `MessageContent` devient un choix à deux cas : un oubli ne compile pas.
+- **Droits** : `rights/playback.rs`, deux fonctions, `may_launch` et `may_control`. Rien de plus pour la V1.15.
+
+**Lecteur (client)**
+
+- **`objc2-web-kit` 0.3.2 et `webview2-com` 0.39.1**, dans `crates/platform`, derrière deux petits traits de `client-core` : commander, et poser la vue. Un faux lecteur pour les tests. Aucune fonction de rappel ne touche à gpui : tout passe par un canal.
+- **Windows, voie A** : `GPUI_DISABLE_DIRECT_COMPOSITION=1`, posée à la première ligne de `main` par une fonction de `crates/platform` (`set_var` est `unsafe`). Elle change le rendu de tout le client, donc se mesure aussi avec les vidéos de la V1.12.
+- **Page locale** servie sous `https://io.github.smbpunt.disvoice`, dans le binaire, politique de contenu stricte. Domaine `www.youtube.com` : le mode sans cookies est réservé aux sites web.
+- **Commandes de YouTube visibles** : les cacher retirerait le choix de la qualité, voulu par la spec. D'où la règle de F534 sur les gestes faits dans le lecteur.
+- **Rattrapage** : un saut à partir de 0,75 s d'écart sur deux mesures, seulement si la vidéo avance vraiment, puis 5 s sans correction ; après 3 échecs, « Resynchroniser ». Seuils à régler au prototype. Jamais de rattrapage par la vitesse.
+- **`video_plan`** (V1.12) reste la seule règle de ce qui joue ; le lecteur y entre avec son propre genre.
+
+**Programme de musique**
+
+- **`crates/music`, binaire `disvoice-music`**, image à part, publiée. Il ouvre une connexion sortante vers le port du serveur, chemin `/music`, avec ses propres types de messages : un membre ne peut pas en envoyer, ni l'inverse. Un seul à la fois ; le nouveau remplace l'ancien, qui reste inactif sans se reconnecter jusqu'à son redémarrage (s'il s'arrêtait, Docker le relancerait et les deux se chasseraient sans fin).
+- **Refus** : message `refused` avec sa raison ; le programme attend alors de 30 secondes à 5 minutes avant de réessayer. Ses échecs ont leur propre compteur : mal configuré chez l'admin, il ne doit pas bloquer l'adresse de son client.
+- **Clé Ed25519 plutôt que secret partagé.** Le programme crée sa clé et affiche la partie publique, que l'admin met dans `[playback] companion_key`. Rien de secret dans le fichier ; retirer la clé coupe la connexion à chaud. La signature couvre le défi, l'empreinte du certificat vu et la version, sous un préfixe à elle : une connexion interceptée est refusée.
+- **Le serveur demande les trames**, par blocs d'une seconde, garde 10 s d'avance et les cadence lui-même. Il tient donc la position ; un saut ou une pause n'annule rien à distance ; le programme peut être loin.
+- **`TrackSource = Member | Music`**, pas un faux membre. Le temps RTP suit le temps réel, jamais la position du morceau. Piste ouverte à la première musique du canal, gardée ensuite.
+- **Trames de 20 ms et 1 000 octets au plus**, vérifiées des deux côtés. Un son qui n'est pas de l'Opus à 20 ms est refusé, sauf si le prototype montre que c'est fréquent.
+- **Mise à jour faite par nous** : version `nightly`, conseillée par le projet, signature GPG et somme obligatoires, vidéo témoin, version précédente gardée. `yt-dlp` n'est pas dans l'image : il y serait périmé, et ses exécutables sont sous GPLv3+.
+- **Conteneur sans privilège**, système en lecture seule sauf `/data` et `/tmp`, processus et mémoire bornés.
+
+**Dépendances ajoutées** (versions vérifiées à la prise) : client, `objc2-web-kit`, `webview2-com` ; programme de musique, `symphonia-format-mkv` (MPL-2.0), `zip`, `pgp`. Serveur : aucune.
+
+**Écarté** : WebRTC entre le programme et le serveur ; ffmpeg ; Deno ; API officielle de données (clé Google par serveur) ; oEmbed ou page lue pour deviner la durée ; volume égalisé entre morceaux ; miniatures.
+
+## V1.14 — choix de cadrage à valider
+
+Faits en découpant, là où la spec ne disait rien ou ne pouvait pas être tenue telle quelle.
+
+**À trancher par Bastien**
+
+- **Q1** — Règles de YouTube : la musique par `yt-dlp` met en cause Disvoice entier, lecteur compris, et pas seulement l'adresse du serveur. Proposition : garder les deux, la musique restant un programme à part que chaque admin choisit d'installer.
+- **Q2** — Serveur loué : la mesure de 48 h (T203) en demande un. Sans elle, la musique est codée sans savoir si elle marchera là où tourne le serveur. Repli : le programme tourne chez l'admin.
+- **Q3** — Repli si le lecteur échoue complètement : « le serveur diffuse la vidéo » n'est pas réaliste. Proposition : ouvrir le lien dans le navigateur, sans synchronisation, ou reporter la vidéo. Ne se pose que si T202 échoue.
+- **Q4** — Commander par le chat met la vidéo en pause chez soi. Proposition retenue : boutons dans l'appel, fenêtre à part et rappel dans le chat. Autre voie : un petit lecteur en haut du chat, qui prend un tiers de sa hauteur dans la plus petite fenêtre.
+
+**Choix faits**
+
+- **C1** — Sans le programme de musique, un direct ou une vidéo pour adultes n'est reconnu qu'à l'ouverture du lecteur ; les playlists y sont impossibles, vidéos comprises (F520, F546). La spec les refuse ou les permet sans cette réserve.
+- **C2** — Une vidéo attend le premier « Regarder », 5 minutes au plus ; le choix de regarder vaut pour toute la file (F530, F534).
+- **C3** — Le message arrive quand l'élément joue vraiment, est refusé ou est passé, pas à l'ajout : une playlist n'envoie pas 25 messages d'un coup (F539).
+- **C4** — Une pause faite dans le lecteur ne vaut que chez soi (F534).
+- **C5** — Volume commun réglé par qui contrôle ; volume personnel à 50 % au départ (F526).
+- **C6** — Bornes : 50 éléments, 25 par membre, 6 h de musique, 12 h de vidéo (F519).
+- **C7** — 30 secondes de grâce quand le canal se vide, pour qu'une coupure n'efface pas la file (F525).
+- **C8** — « Personne » vaut aussi pour les admins au lancement ; ils gardent le contrôle (F541).
+- **C9** — Fermer le droit arrête la lecture en cours, comme pour les partages (F541).
+- **C10** — `!clear` d'un membre retire ses éléments (F524).
+- **C11** — Un lien `watch` qui porte une playlist lance la vidéo seule : ces liens traînent souvent un « mix » non choisi (F515).
+- **C12** — Une commande marche aussi dans la discussion d'un canal vocal (F516).
+- **C13** — Le lecteur continue quand une autre application le recouvre, comme les partages ; YouTube n'en dit rien (F533).
+- **C14** — Aucun son n'annonce une vidéo : qui joue, Disvoice réduit, ne le saura pas.
+- **C15** — Une version à la fin de chaque livraison : `0.14.0-beta.1`, puis `0.14.0-beta.2`.
+
+- **C16** — Une vidéo bloquée n'est passée que si le demandeur, un admin ou tous les spectateurs le constatent (F536).
+- **C17** — La file et le volume ne sont visibles que des présents et des admins (F543).
+- **C18** — Programme de musique perdu : une minute d'attente, puis toute la musique de la file est retirée ; les vidéos restent (F549).
+- **C19** — L'instant de départ d'un lien (`t=43`) est ignoré (F515).
+- **C20** — 10 lancements et 10 recherches par minute et par membre (F519).
+- **C21** — Un admin hors du canal contrôle par la file, ouverte depuis le menu du canal (F528).
+
+## V1.14 — limites connues d'avance
+
+- **Direct sans le programme de musique** : aucun signe officiel ; un direct peut passer si le lecteur ne le trahit pas.
+- **« Made for Kids »** : non vérifié, faute de clé Google. Obligation de YouTube non tenue, à écrire dans la page de confidentialité.
+- **Écho** : sur haut-parleurs, le micro renvoie la vidéo aux autres. Casque conseillé, écrit dans le client.
+- **Sortie audio** : le lecteur suit celle du système, pas celle choisie dans Disvoice.
+- **Niveau** : un morceau peut être plus fort qu'un autre.
+- **`yt-dlp`** peut cesser de marcher du jour au lendemain, le temps d'un correctif.
+- **Le programme de musique suit la version du serveur** : les deux images se mettent à jour ensemble.
