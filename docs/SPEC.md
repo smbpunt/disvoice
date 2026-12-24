@@ -62,6 +62,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 - [V1.8](v1.8/exigences.md)
 - [V1.9](v1.9/exigences.md)
 - [V1.10](v1.10/exigences.md)
+- [V1.12](v1.12/exigences.md)
 
 ## Exigences non fonctionnelles
 
@@ -111,3 +112,5 @@ La V1.8 fait entrer dans le périmètre les messages privés (écartés depuis l
 La V1.9 fait entrer dans le périmètre les aperçus de liens (écartés en V1.5), chargés par le serveur : carte d'une page, carte d'une vidéo YouTube, image d'un lien direct, retrait par l'auteur ou un admin, réglages d'admin. Restent dehors : lecture d'une vidéo dans le chat, plusieurs aperçus par message, GIF animé en aperçu, aperçu avant l'envoi, spoiler sur une image, aperçu des liens du profil, intégrations de services au-delà des balises standard et de YouTube, et tout ce que la feuille de route place après la 1.9.
 
 La V1.10 fait entrer dans le périmètre la parole prioritaire d'un admin (touche maintenue, baisse des autres voix et du son des partages chez les auditeurs de son canal, atténuation réglée par le serveur) et l'alerte micro coupé. Restent dehors : chuchotement, canal AFK, parole prioritaire pour un membre ou par rôle, atténuation par canal ou par auditeur, alerte casque coupé, et tout ce que la feuille de route place après la 1.10.
+
+La V1.12 (la V1.11 n'existe pas) fait entrer dans le périmètre la webcam et la mosaïque de partages, écartées en V1.2, le lanceur de partage (le sélecteur de macOS y reste pour choisir l'écran ou la fenêtre), la vue de son propre partage et les menus déroulants. Restent dehors : lanceur entièrement dessiné par Disvoice sous macOS, flou et image de fond, choix des applications dont on partage le son, débit choisi par un membre, limite de spectateurs, partage privé, connexion directe entre membres, webcam et appels en message privé, historique des sources partagées, et tout ce que la feuille de route place après la 1.12.

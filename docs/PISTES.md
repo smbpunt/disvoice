@@ -4,6 +4,8 @@ Note de travail, à reprendre avant d'écrire la spec de chaque version. La list
 
 ## 1. Bot musique (1.14)
 
+Remplacé le 24/12/2026 par [v1.14/spec.md](v1.14/spec.md) : une fonction du serveur, utilisable dans tous les canaux à la fois, et non un bot unique qui se déplace. Ce qui suit reste comme étude des sources.
+
 ### Comment font les autres
 
 - **TeamSpeak** (TS3AudioBot, SinusBot) : un programme à part, qui se connecte comme un vrai client avec sa propre identité, et qu'on pilote par le chat (`!play <lien>`). Pour YouTube et le reste, ils appellent `yt-dlp` puis `ffmpeg`.
