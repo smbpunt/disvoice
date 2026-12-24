@@ -10,6 +10,7 @@ members = [
     "crates/mcp",
     "crates/bot",
     "crates/text",
+    "crates/proto-t164",
 ]
 
 [workspace.package]

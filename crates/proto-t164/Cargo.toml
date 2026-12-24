@@ -1,0 +1,28 @@
+[package]
+name = "disvoice-proto-t164"
+description = "T164 throwaway prototype: multi-track relay and load generator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "t164-relay"
+path = "src/bin/relay.rs"
+
+[[bin]]
+name = "t164-load"
+path = "src/bin/load.rs"
+
+[dependencies]
+disvoice-protocol.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+str0m.workspace = true
+tokio.workspace = true
+rustix = { workspace = true, features = ["time"] }
+# Already in Cargo.lock through tokio.
+socket2 = "0.6.5"

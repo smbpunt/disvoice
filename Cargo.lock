@@ -2026,6 +2026,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "disvoice-proto-t164"
+version = "0.10.0-beta.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "disvoice-protocol",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "socket2",
+ "str0m",
+ "tokio",
+]
+
+[[package]]
 name = "disvoice-protocol"
 version = "0.10.0-beta.1"
 dependencies = [
