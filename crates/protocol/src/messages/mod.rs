@@ -13,6 +13,7 @@ pub(crate) mod profile_events;
 pub(crate) mod profile_requests;
 pub(crate) mod server;
 pub(crate) mod storage;
+pub(crate) mod video;
 pub(crate) mod welcome;
 
 #[cfg(test)]
@@ -41,3 +42,6 @@ mod tests_v10;
 
 #[cfg(test)]
 mod tests_v11;
+
+#[cfg(test)]
+mod tests_v12;

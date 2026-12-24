@@ -165,7 +165,7 @@ impl Pacing {
         }
     }
 
-    /// New server ceiling (`share_bitrate_changed`).
+    /// New server ceiling (`video_limits_changed`).
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate) {
         self.cap = cap;
     }

@@ -45,6 +45,7 @@ mod reactions;
 pub(crate) mod search;
 pub(crate) mod shown;
 mod unread;
+mod video;
 mod voice;
 mod window;
 
@@ -54,7 +55,7 @@ use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
     PriorityAttenuation, ProfileFeatures, Role, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoBitrate,
+    ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits,
 };
 
 use crate::connection::Welcome;
@@ -101,7 +102,8 @@ pub struct ServerState {
     controls: DirectControls,
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
-    share_max_bitrate: VideoBitrate,
+    /// Limits of the videos, for the whole server (F125, F470 to F473).
+    video_limits: VideoLimits,
     /// How much a priority speaker lowers the others, as the server last
     /// said (F437).
     priority_attenuation: PriorityAttenuation,
@@ -154,7 +156,7 @@ impl ServerState {
             controls: DirectControls::served(server.features),
             voice: VoicePresence::new(me, &server.voice_states),
             shares: server.shares.clone(),
-            share_max_bitrate: server.share_max_bitrate,
+            video_limits: server.video_limits,
             priority_attenuation: server.priority_attenuation_percent,
             file_limits: server.file_limits,
             gif_library: server.gif_library,
@@ -214,6 +216,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 12 (several videos): `video.rs`.
+            ServerMessage::Video(event) => self.video_event(event),
             // Protocol 11 (priority speaker): `priority.rs`.
             ServerMessage::Priority(event) => self.priority_event(event),
             // Protocol 10 (link previews): `link_previews.rs`.
@@ -249,9 +253,6 @@ impl ServerState {
             }
             ServerMessage::FileLimitsChanged { limits } => self.file_limits = *limits,
             ServerMessage::GifLibraryChanged { state } => self.gif_library = *state,
-            ServerMessage::ShareBitrateChanged { max_bitrate } => {
-                self.share_max_bitrate = *max_bitrate;
-            }
             // Signal to the voice transport: the presence follows through
             // `voice_left` and `voice_joined`.
             ServerMessage::VoiceMoved { .. } => {}

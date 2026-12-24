@@ -23,7 +23,7 @@ async fn image_comes_back(client: &Client, tag: u8) {
 }
 
 /// Video session lost under Bob (like an ICE failure): a new
-/// session opens, the share is requested again (`watch_share`) and the image
+/// session opens, the share is requested again (`set_video_views`) and the image
 /// comes back, without a message.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
@@ -52,7 +52,7 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
 }
 
 /// Decoder impossible to create when watching: the failure is said, the
-/// server stops sending (`unwatch_share`), nothing stays displayed.
+/// server stops sending (empty `set_video_views`), nothing stays displayed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_decoder_failure_is_explained() {
     let data = tempfile::tempdir().expect("dossier temporaire");

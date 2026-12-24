@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceSession};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, UserId, VoiceLeaveReason,
+    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, UserId, VideoKind, VideoRequest,
+    VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion, VoiceLeaveReason,
 };
 use disvoice_server::RunningServer;
 use tempfile::TempDir;
@@ -41,6 +42,25 @@ pub fn join(channel_id: ChannelId) -> ClientMessage {
         channel_id,
         self_voice: SelfVoice::Open,
     }
+}
+
+/// Full view of the share of `sharer`, with its sound, on the first slot.
+pub fn full_view(sharer: UserId) -> VideoView {
+    VideoView {
+        slot: VideoSlot::FIRST,
+        mark: ViewMark(1),
+        user_id: sharer,
+        kind: VideoKind::Share,
+        version: ViewVersion::Full,
+        audio: ViewAudio::On,
+    }
+}
+
+/// `set_video_views` with these views; none: watches nothing any more.
+pub fn set_views(views: &[VideoView]) -> ClientMessage {
+    ClientMessage::Video(VideoRequest::SetVideoViews {
+        views: VideoViews::new(views.to_vec()).unwrap(),
+    })
 }
 
 /// Expected `voice_left` (F136).

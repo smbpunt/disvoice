@@ -97,10 +97,11 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::LinkPreview(_)
         // Protocol 11: the bot does not follow the priority speakers.
         | ServerMessage::Priority(_)
+        // Protocol 12: nor the videos and their limits.
+        | ServerMessage::Video(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
-        | ServerMessage::ShareStopped { .. }
-        | ServerMessage::ShareBitrateChanged { .. } => Heard::Ignored,
+        | ServerMessage::ShareStopped { .. } => Heard::Ignored,
     }
 }

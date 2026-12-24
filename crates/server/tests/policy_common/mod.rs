@@ -7,7 +7,7 @@
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ChannelId, ChatMessage, ClientMessage, DirectEvent, ErrorCode, LinkPreviewEvent, MessageBody,
-    MessageId, PriorityEvent, ServerMessage, ServerSnapshot, Welcome,
+    MessageId, PriorityEvent, ServerMessage, ServerSnapshot, VideoEvent, Welcome,
 };
 
 use crate::support::EVENT_TIMEOUT;
@@ -106,6 +106,10 @@ pub fn snapshot_mentions(server: &ServerSnapshot, channel: ChannelId) -> bool {
             .shares
             .iter()
             .any(|share| share.channel_id == channel)
+        || server
+            .webcams
+            .iter()
+            .any(|webcam| webcam.channel_id == channel)
 }
 
 /// Does this server message betray the existence of this channel?
@@ -154,7 +158,6 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::IceCandidate { .. }
         | ServerMessage::VoiceTrack { .. }
         | ServerMessage::ServerMuteChanged { .. }
-        | ServerMessage::ShareBitrateChanged { .. }
         // Protocol 8: profiles name no channel.
         | ServerMessage::Profile(_) => false,
         ServerMessage::Direct(event) => direct_mentions(event, channel),
@@ -166,6 +169,7 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         ServerMessage::Priority(PriorityEvent::PrioritySpeakerChanged { channel_id, .. }) => {
             *channel_id == channel
         }
+        ServerMessage::Video(event) => video_mentions(event, channel),
         // About the whole server.
         ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. }) => false,
         // To the admins, about the whole server.
@@ -185,6 +189,21 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         | ServerMessage::CleanupApplied { .. }
         | ServerMessage::HistoryReset { .. }
         | ServerMessage::StorageAlert { .. } => false,
+    }
+}
+
+/// Same question for a message of protocol 12.
+fn video_mentions(event: &VideoEvent, channel: ChannelId) -> bool {
+    match event {
+        VideoEvent::ShareUpdated { share } => share.channel_id == channel,
+        VideoEvent::WebcamStarted { channel_id, .. }
+        | VideoEvent::WebcamStopped { channel_id, .. } => *channel_id == channel,
+        // To the sender, the viewer, the sharer and the admins; name a
+        // video or a user, not a channel.
+        VideoEvent::VideoVersionsWanted { .. }
+        | VideoEvent::VideoViewsServed { .. }
+        | VideoEvent::ShareWatchers { .. }
+        | VideoEvent::VideoLimitsChanged { .. } => false,
     }
 }
 

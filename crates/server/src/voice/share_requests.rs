@@ -57,19 +57,3 @@ pub(crate) async fn stop(
     let order = ShareOrder::StopOne(sharer, stop_reason(ownership));
     context.voice.share(order).await
 }
-
-/// `watch_share`: watches this share of their voice channel.
-pub(crate) async fn watch(
-    context: &Context,
-    caller: Caller,
-    sharer: UserId,
-) -> Result<(), ErrorCode> {
-    let order = ShareOrder::Watch(caller.participant(), sharer);
-    context.voice.share(order).await
-}
-
-/// `unwatch_share`: watches nothing anymore; always accepted.
-pub(crate) async fn unwatch(context: &Context, caller: Caller) -> Result<(), ErrorCode> {
-    let order = ShareOrder::Unwatch(caller.participant());
-    context.voice.share(order).await
-}

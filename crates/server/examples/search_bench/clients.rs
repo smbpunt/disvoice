@@ -111,7 +111,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
         | ServerMessage::ShareStopped { .. }
-        | ServerMessage::ShareBitrateChanged { .. }
+        | ServerMessage::Video(_)
         | ServerMessage::MessageCreated { .. }
         | ServerMessage::MessageEdited { .. }
         | ServerMessage::MessageDeleted { .. }

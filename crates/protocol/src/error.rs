@@ -182,6 +182,9 @@ pub enum ErrorCode {
     InvalidAdminToken,
     /// The channel already carries the maximum number of screen shares (F118).
     ShareLimitReached,
+    /// The channel already carries the maximum number of webcams set by the
+    /// admin (F470).
+    WebcamLimitReached,
     /// TOML configuration rejected (syntax, out-of-range value, unknown or
     /// duplicate identifier, last admin removed, `[network]` modified).
     InvalidConfig {

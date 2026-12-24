@@ -16,6 +16,7 @@ use super::AppModel;
 use super::share_events::shares_in;
 use super::share_viewer::ViewerPlace;
 use crate::i18n::{ShareLabel, ShareText, Translated};
+use crate::media::share::no_view;
 use crate::media::{
     Definition, PickError, SendState, ShareQuality, ShareSupport, Smoothness, SourceOption,
 };
@@ -65,7 +66,7 @@ pub(crate) enum PickerStage {
 pub(crate) enum Watching {
     /// Rien.
     None,
-    /// `watch_share` sent; `previous`: share watched before, resumed
+    /// `set_video_views` sent; `previous`: share watched before, resumed
     /// if the server refuses.
     Requested {
         sharer: UserId,
@@ -362,7 +363,7 @@ impl AppModel {
         self.unwatched();
         vec![
             Command::Share(ShareCommand::Unwatch),
-            request(server, ClientMessage::UnwatchShare, ShareRequest::Unwatch),
+            request(server, no_view(), ShareRequest::Unwatch),
         ]
     }
 

@@ -213,6 +213,7 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
         | ErrorCode::FilesNotAllowed

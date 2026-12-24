@@ -27,6 +27,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::time::Duration;
 
+use disvoice_protocol::OfferedTrack;
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -72,8 +73,15 @@ pub(crate) struct ViewerRoutes {
     pub(crate) audio: mpsc::Sender<IncomingFrame>,
 }
 
+/// Offer to send: its SDP, and the role of each of its active lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ScreenOffer {
+    pub(crate) sdp: String,
+    pub(crate) tracks: Vec<OfferedTrack>,
+}
+
 /// Task's response to a command: the offer to send, if there is one.
-type Reply = oneshot::Sender<Result<Option<String>, VoiceError>>;
+type Reply = oneshot::Sender<Result<Option<ScreenOffer>, VoiceError>>;
 
 /// Command passed to the task.
 enum Command {
@@ -172,19 +180,25 @@ impl ScreenSession {
 
     /// Server answer; returns the next offer if tracks remain to
     /// add.
-    pub(crate) async fn accept_answer(&self, sdp: String) -> Result<Option<String>, VoiceError> {
+    pub(crate) async fn accept_answer(
+        &self,
+        sdp: String,
+    ) -> Result<Option<ScreenOffer>, VoiceError> {
         self.ask(|reply| Command::Answer(sdp, reply)).await
     }
 
     /// Adds these tracks if they are missing; returns the offer to send, or
     /// `None` if nothing is missing or if an offer already awaits its answer.
-    pub(crate) async fn want(&self, tracks: ScreenTracks) -> Result<Option<String>, VoiceError> {
+    pub(crate) async fn want(
+        &self,
+        tracks: ScreenTracks,
+    ) -> Result<Option<ScreenOffer>, VoiceError> {
         self.ask(|reply| Command::Want(tracks, reply)).await
     }
 
     /// The server refused the pending offer: it is cancelled. Returns
     /// the next offer if tracks were requested since.
-    pub(crate) async fn refused(&self) -> Result<Option<String>, VoiceError> {
+    pub(crate) async fn refused(&self) -> Result<Option<ScreenOffer>, VoiceError> {
         self.ask(Command::Refused).await
     }
 
@@ -243,7 +257,7 @@ impl ScreenSession {
     async fn ask(
         &self,
         command: impl FnOnce(Reply) -> Command,
-    ) -> Result<Option<String>, VoiceError> {
+    ) -> Result<Option<ScreenOffer>, VoiceError> {
         let (reply, done) = oneshot::channel();
         self.command(command(reply)).await?;
         done.await.map_err(|_| VoiceError::Closed)?

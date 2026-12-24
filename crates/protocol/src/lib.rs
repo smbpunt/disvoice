@@ -29,6 +29,7 @@ pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
 pub use messages::server::ServerMessage;
 pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
+pub use messages::video::{VideoEvent, VideoRequest};
 pub use messages::welcome::Welcome;
 pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
@@ -109,10 +110,20 @@ pub use types::text::{
     SessionDescription, TextRule,
 };
 pub use types::token::FileToken;
+pub use types::tracks::{OfferSession, OfferedTrack, OfferedTracks, OfferedTracksRule, TrackRole};
 pub use types::upload::{
     AttachmentIds, FileIds, UploadContent, UploadIds, UploadSpec, UploadTarget,
 };
 pub use types::values::{
     BanDuration, BanExpiry, BanSeconds, Bitrate, Position, RequestId, Timestamp,
+};
+pub use types::video::{
+    FrameRate, ShareDefinition, VideoDefinition, VideoKind, VideoLimits, VideoVersion,
+    WebcamBitrate, WebcamBitrateRule, WebcamDefinition, WebcamInfo, WebcamsPerChannel,
+    WebcamsPerChannelRule,
+};
+pub use types::views::{
+    ServedView, ServedViews, ServedViewsRule, VideoSlot, VideoSlotRule, VideoView, VideoViews,
+    VideoViewsRule, ViewAudio, ViewMark, ViewVersion, WantedVersions, WantedVersionsRule,
 };
 pub use types::voice::{MediaSession, SelfVoice, ServerMute, VoiceJoinReason, VoiceLeaveReason};

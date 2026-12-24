@@ -4,7 +4,7 @@ use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState,
     FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures,
     Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
-    StorageLimits, UnreadCount, VideoBitrate, VoiceState,
+    StorageLimits, UnreadCount, VideoBitrate, VideoLimits, VoiceState,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -122,6 +122,15 @@ pub(crate) struct ServerView {
     pub(crate) member_count: MemberCount,
 }
 
+/// Limits of the videos with this bitrate of a share, the only one that is
+/// set for now: the others keep their default.
+pub(crate) fn video_limits(share_bitrate: VideoBitrate) -> VideoLimits {
+    VideoLimits {
+        share_bitrate,
+        ..VideoLimits::default()
+    }
+}
+
 /// State sent in `welcome` and `view_refreshed`: only the channels that
 /// `viewer` sees, with their presences and shares (F74), and the
 /// unread counts of only the channels whose chat they read: a guest sees the voice
@@ -161,7 +170,8 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         voice_states,
         unread,
         shares,
-        share_max_bitrate: view.settings.share_max_bitrate,
+        webcams: Vec::new(),
+        video_limits: video_limits(view.settings.share_max_bitrate),
         priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {
             max_file_bytes: view.settings.limits.max_file_bytes,
@@ -214,7 +224,7 @@ mod tests {
                 password: None,
                 max_users: MaxUsers::DEFAULT,
                 default_bitrate: Bitrate::DEFAULT,
-                share_max_bitrate: VideoBitrate::DEFAULT,
+                share_max_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
                 priority_attenuation: PriorityAttenuation::from_percent(40).unwrap(),
                 limits: crate::files::default_limits(),
                 gif_library: GifLibraryState::Enabled,
@@ -291,7 +301,13 @@ mod tests {
         assert_eq!(admin.voice_states.len(), 2);
         assert_eq!(admin.shares.len(), 2);
         assert_eq!(admin.unread.len(), 2);
-        assert_eq!(admin.share_max_bitrate, VideoBitrate::DEFAULT);
+        assert_eq!(admin.video_limits.share_bitrate.kbps(), 6000);
+        let others = VideoLimits {
+            share_bitrate: VideoBitrate::DEFAULT,
+            ..admin.video_limits
+        };
+        assert_eq!(others, VideoLimits::default());
+        assert_eq!(admin.webcams, []);
         assert_eq!(admin.priority_attenuation_percent.percent(), 40);
     }
 

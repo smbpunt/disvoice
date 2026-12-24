@@ -51,7 +51,8 @@ fn welcome() -> Welcome {
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
-            share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            webcams: Vec::new(),
+            video_limits: disvoice_protocol::VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),
@@ -310,6 +311,7 @@ fn view_refreshed_replaces_the_whole_state() {
 fn mutes_shares_and_mentions_follow_the_server() {
     use disvoice_protocol::{
         MentionSet, ServerMute, ShareAudio, ShareInfo, ShareSource, ShareStopReason, VideoBitrate,
+        VideoEvent, VideoLimits,
     };
     let mut state = ServerState::from_welcome(&welcome());
     let channel = state.channels()[0].id;
@@ -327,15 +329,27 @@ fn mutes_shares_and_mentions_follow_the_server() {
     };
     state.apply(&ServerMessage::ShareStarted { share });
     assert_eq!(state.shares(), [share]);
+    // F456: another source, the same share.
+    let share = ShareInfo {
+        source: ShareSource::Screen,
+        audio: ShareAudio::WithAudio,
+        ..share
+    };
+    state.apply(&ServerMessage::Video(VideoEvent::ShareUpdated { share }));
+    assert_eq!(state.shares(), [share]);
     state.apply(&ServerMessage::ShareStopped {
         user_id: other,
         channel_id: channel,
         reason: ShareStopReason::Stopped,
     });
     assert!(state.shares().is_empty());
-    let max_bitrate = VideoBitrate::from_kbps(4000).unwrap();
-    state.apply(&ServerMessage::ShareBitrateChanged { max_bitrate });
-    assert_eq!(state.share_max_bitrate(), max_bitrate);
+    let limits = VideoLimits {
+        share_bitrate: VideoBitrate::from_kbps(4000).unwrap(),
+        ..VideoLimits::default()
+    };
+    let changed = VideoEvent::VideoLimitsChanged { limits };
+    state.apply(&ServerMessage::Video(changed));
+    assert_eq!(state.share_max_bitrate(), limits.share_bitrate);
     let before = state.unread_mentions(channel);
     let mut mentioned = message(90, channel.get(), 2);
     mentioned.mentions = MentionSet::Everyone;

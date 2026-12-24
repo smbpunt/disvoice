@@ -3,8 +3,10 @@
 //! "Accepted content"); a track is never removed: it stays silent
 //! when we no longer share or watch.
 
-use disvoice_protocol::ShareAudio;
+use disvoice_protocol::{MediaId, OfferedTrack, ShareAudio, TrackRole, VideoSlot};
 use str0m::media::{Direction, MediaKind, Mid};
+
+use crate::voice::VoiceError;
 
 /// Tracks wanted in the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -106,6 +108,17 @@ impl Mids {
         }
     }
 
+    /// Role of each of these lines, all active: a track is never stopped.
+    fn roles(&self) -> [(Option<Mid>, TrackRole); 4] {
+        let slot = VideoSlot::FIRST;
+        [
+            (self.video_out, TrackRole::ShareFull),
+            (self.audio_out, TrackRole::ShareAudio),
+            (self.video_in, TrackRole::View { slot }),
+            (self.audio_in, TrackRole::ViewAudio { slot }),
+        ]
+    }
+
     /// Tracks that these lines fully cover.
     fn covered(&self) -> ScreenTracks {
         let send = self.video_out.map(|_| {
@@ -166,6 +179,23 @@ impl Negotiation {
             mids,
             queued: ScreenTracks::default(),
         });
+    }
+
+    /// Role of the lines of the pending offer: those it adds and those
+    /// already negotiated, which it repeats.
+    pub(crate) fn offered_tracks(&self) -> Result<Vec<OfferedTrack>, VoiceError> {
+        let mids = self
+            .pending
+            .as_ref()
+            .map_or(&self.negotiated, |pending| &pending.mids);
+        mids.roles()
+            .into_iter()
+            .filter_map(|(mid, role)| mid.map(|mid| (mid, role)))
+            .map(|(mid, role)| {
+                let mid = MediaId::new(mid.to_string()).map_err(VoiceError::sdp)?;
+                Ok(OfferedTrack { mid, role })
+            })
+            .collect()
     }
 
     /// Answer accepted: its tracks are negotiated. Returns the tracks
@@ -273,6 +303,39 @@ mod tests {
         assert!(!negotiation.can_send_video(false));
         assert!(negotiation.can_send_video(true));
         assert_eq!(offer(&mut negotiation, ScreenTracks::default(), 4), 0);
+    }
+
+    /// Roles of the pending offer, in the order of the tracks table.
+    fn roles(negotiation: &Negotiation) -> Vec<(String, TrackRole)> {
+        let tracks = negotiation.offered_tracks().unwrap();
+        let roles = tracks.into_iter();
+        roles
+            .map(|track| (track.mid.as_str().to_owned(), track.role))
+            .collect()
+    }
+
+    #[test]
+    fn an_offer_gives_the_role_of_its_new_and_old_lines() {
+        let slot = VideoSlot::FIRST;
+        let mut negotiation = Negotiation::default();
+        offer(&mut negotiation, ScreenTracks::watching(), 0);
+        let received = [
+            ("0".to_owned(), TrackRole::View { slot }),
+            ("1".to_owned(), TrackRole::ViewAudio { slot }),
+        ];
+        assert_eq!(roles(&negotiation), received);
+        negotiation.answered();
+        let sharing = ScreenTracks::sharing(ShareAudio::WithAudio);
+        offer(&mut negotiation, sharing, 2);
+        let mut all = vec![
+            ("2".to_owned(), TrackRole::ShareFull),
+            ("3".to_owned(), TrackRole::ShareAudio),
+        ];
+        all.extend(received.clone());
+        assert_eq!(roles(&negotiation), all);
+        // Refused, its lines are in no later offer.
+        negotiation.refused();
+        assert_eq!(roles(&negotiation), received);
     }
 
     #[test]

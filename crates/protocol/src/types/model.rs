@@ -13,10 +13,11 @@ use crate::types::link_preview::LinkPreview;
 use crate::types::mention::MentionSet;
 use crate::types::priority::PriorityAttenuation;
 use crate::types::profile::{MemberCount, ProfileFeatures, Status};
-use crate::types::share::{ShareInfo, SharePolicy, VideoBitrate};
+use crate::types::share::{ShareInfo, SharePolicy};
 use crate::types::storage::{Retention, StorageAlert};
 use crate::types::text::{CategoryName, ChannelName, Nickname, ServerName};
 use crate::types::values::{BanExpiry, Bitrate, Position, Timestamp};
+use crate::types::video::{VideoLimits, WebcamInfo};
 use crate::types::voice::{SelfVoice, ServerMute};
 
 /// Role of a user on a server. In JSON: `"member"` or `"admin"`.
@@ -223,8 +224,10 @@ pub struct ServerSnapshot {
     pub unread: Vec<UnreadCount>,
     /// Ongoing screen shares (F120).
     pub shares: Vec<ShareInfo>,
-    /// Bitrate cap of a screen share (F125).
-    pub share_max_bitrate: VideoBitrate,
+    /// Webcams that are on (F478).
+    pub webcams: Vec<WebcamInfo>,
+    /// Limits of the shares and webcams (F125, F470, F472, F473).
+    pub video_limits: VideoLimits,
     /// How much a priority speaker lowers the others (F437). Who speaks
     /// with priority is not here (F440).
     pub priority_attenuation_percent: PriorityAttenuation,

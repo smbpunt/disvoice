@@ -11,14 +11,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, MediaSession, ServerMessage, SessionDescription, ShareAudio,
-    ShareSource, UserId,
+    ChannelId, ClientMessage, MediaSession, OfferSession, OfferedTrack, OfferedTracks,
+    ServerMessage, SessionDescription, ShareAudio, ShareSource, UserId,
 };
 use str0m::media::{Direction, MediaKind};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::voice_common::{Member, VoiceServer};
+use crate::voice_common::{Member, VoiceServer, full_view, set_views};
 use session::{Renegotiation, Session};
 
 pub use disvoice_protocol::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE};
@@ -66,9 +66,20 @@ pub async fn share(member: &mut Member, kbps: u32, audio: bool) -> ScreenClient 
 
 /// Watches the share of `sharer` and opens its `screen` session.
 pub async fn watch(member: &mut Member, sharer: UserId) -> ScreenClient {
-    let watch = ClientMessage::WatchShare { user_id: sharer };
-    member.request(watch).await.unwrap();
+    member
+        .request(set_views(&[full_view(sharer)]))
+        .await
+        .unwrap();
     ScreenClient::open(member, Part::Viewer).await
+}
+
+/// `sdp_offer` of the `screen` session, with the role of its lines.
+pub fn screen_offer(sdp: String, tracks: Vec<OfferedTrack>) -> ClientMessage {
+    let tracks = OfferedTracks::new(tracks).unwrap();
+    ClientMessage::SdpOffer {
+        session: OfferSession::Screen { tracks },
+        sdp: SessionDescription::new(sdp).unwrap(),
+    }
 }
 
 /// Frames received from `sharer`.
@@ -226,15 +237,12 @@ impl ScreenClient {
                 (MediaKind::Audio, Direction::RecvOnly),
             ],
         };
-        let (session, offer) = Session::new(local_ip, media, part).await;
+        let (session, (sdp, tracks)) = Session::new(local_ip, media, part).await;
         let stats = Arc::clone(&session.stats);
         let (answers, inbox) = mpsc::channel(4);
         let (offers, renegotiations) = mpsc::channel(1);
         let task = tokio::spawn(session.run(inbox, renegotiations));
-        let offer = ClientMessage::SdpOffer {
-            session: MediaSession::Screen,
-            sdp: SessionDescription::new(offer).unwrap(),
-        };
+        let offer = screen_offer(sdp, tracks);
         (
             Self {
                 answers,
@@ -262,12 +270,8 @@ impl ScreenClient {
             reply,
         };
         self.offers.send(request).await.unwrap();
-        let sdp = SessionDescription::new(offer.await.unwrap()).unwrap();
-        let offer = ClientMessage::SdpOffer {
-            session: MediaSession::Screen,
-            sdp,
-        };
-        self.negotiate(member, offer).await;
+        let (sdp, tracks) = offer.await.unwrap();
+        self.negotiate(member, screen_offer(sdp, tracks)).await;
     }
 
     /// Sends an offer and passes the server answer to the session.

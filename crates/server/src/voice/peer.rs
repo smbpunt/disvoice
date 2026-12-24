@@ -6,9 +6,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, MediaId, MediaSession, SessionDescription, UserId,
-};
+use disvoice_protocol::{ErrorCode, IceCandidateLine, MediaId, SessionDescription, UserId};
 use str0m::change::SdpPendingOffer;
 use str0m::config::CryptoProvider;
 use str0m::media::{Direction, MediaData, Mid};
@@ -16,7 +14,7 @@ use str0m::{Event, Rtc};
 use tokio::net::UdpSocket;
 
 use super::link::Link;
-use super::sdp::{SdpChanges, parse_answer, parse_offer};
+use super::sdp::{SdpChanges, parse_answer, parse_voice_offer};
 use super::tracks::OutgoingTracks;
 use crate::throttle::{Throttle, ThrottlePolicy};
 
@@ -76,7 +74,7 @@ impl Peer {
     /// Accepts an offer from the client; returns the answer. A server offer
     /// still without an answer is abandoned and will be redone.
     pub(crate) fn accept_offer(&mut self, sdp: &str) -> Result<SessionDescription, ErrorCode> {
-        let offer = parse_offer(MediaSession::Voice, sdp)?;
+        let offer = parse_voice_offer(sdp)?;
         if self.pending.take().is_some() {
             self.tracks.rollback();
         }

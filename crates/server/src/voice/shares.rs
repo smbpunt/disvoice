@@ -30,20 +30,16 @@ pub(crate) enum ShareError {
     /// The channel already carries the maximum of shares.
     #[error("too many shares in the channel")]
     LimitReached,
-    /// Unknown share, or their own when they want to watch it.
-    #[error("share not found")]
-    NotFound,
-    /// The viewer is not in the voice channel of the share.
-    #[error("not in the channel of the share")]
-    OutsideChannel,
+    /// The viewer is not in voice.
+    #[error("not in voice")]
+    OutsideVoice,
 }
 
 impl From<ShareError> for ErrorCode {
     fn from(error: ShareError) -> Self {
         match error {
-            ShareError::AlreadySharing | ShareError::OutsideChannel => ErrorCode::InvalidState,
+            ShareError::AlreadySharing | ShareError::OutsideVoice => ErrorCode::InvalidState,
             ShareError::LimitReached => ErrorCode::ShareLimitReached,
-            ShareError::NotFound => ErrorCode::NotFound,
         }
     }
 }
@@ -96,22 +92,21 @@ impl Shares {
     }
 
     /// `spectator`, in voice in `seat`, watches the share of `sharer` in
-    /// place of the one they were watching.
+    /// place of the one they were watching; nothing if this share is not in
+    /// their channel (stopped in the meantime). Returns the sharer watched.
     pub(crate) fn watch(
         &mut self,
         spectator: UserId,
         seat: Option<ChannelId>,
         sharer: UserId,
-    ) -> Result<(), ShareError> {
-        let share = self.of(sharer).ok_or(ShareError::NotFound)?;
-        if sharer == spectator {
-            return Err(ShareError::NotFound);
-        }
-        if seat != Some(share.channel_id) {
-            return Err(ShareError::OutsideChannel);
+    ) -> Result<Option<UserId>, ShareError> {
+        let seat = seat.ok_or(ShareError::OutsideVoice)?;
+        self.unwatch(spectator);
+        if self.of(sharer).is_none_or(|share| share.channel_id != seat) {
+            return Ok(None);
         }
         self.watching.insert(spectator, sharer);
-        Ok(())
+        Ok(Some(sharer))
     }
 
     /// `spectator` watches nothing anymore.
@@ -194,7 +189,8 @@ mod tests {
         );
     }
 
-    /// F120: one watches a single share, from their own channel, never their own.
+    /// F120: one watches a single share, from their own channel; a share
+    /// absent from it is not refused, and nothing is watched any more.
     #[test]
     fn spectators_watch_one_share_of_their_channel() {
         let mut shares = Shares::default();
@@ -203,24 +199,24 @@ mod tests {
         start(&mut shares, 3, 11).unwrap();
         let seat = Some(channel(10));
         assert_eq!(
-            shares.watch(user(9), seat, user(7)),
-            Err(ShareError::NotFound)
-        );
-        assert_eq!(
-            shares.watch(user(1), seat, user(1)),
-            Err(ShareError::NotFound)
-        );
-        assert_eq!(
-            shares.watch(user(9), seat, user(3)),
-            Err(ShareError::OutsideChannel)
-        );
-        assert_eq!(
             shares.watch(user(9), None, user(1)),
-            Err(ShareError::OutsideChannel)
+            Err(ShareError::OutsideVoice)
         );
+        assert_eq!(
+            ErrorCode::from(ShareError::OutsideVoice),
+            ErrorCode::InvalidState
+        );
+        for absent in [user(7), user(3)] {
+            assert_eq!(shares.watch(user(9), seat, user(1)), Ok(Some(user(1))));
+            assert_eq!(shares.watch(user(9), seat, absent), Ok(None));
+            assert_eq!(shares.watched_by(user(9)), None, "{absent:?}");
+        }
         shares.watch(user(9), seat, user(1)).unwrap();
         shares.watch(user(9), seat, user(2)).unwrap();
         assert_eq!(shares.watched_by(user(9)), Some(user(2)), "switch");
+        let refused = shares.watch(user(9), None, user(1));
+        assert_eq!(refused, Err(ShareError::OutsideVoice));
+        assert_eq!(shares.watched_by(user(9)), Some(user(2)), "unchanged");
         shares.unwatch(user(9));
         assert_eq!(shares.watched_by(user(9)), None);
     }

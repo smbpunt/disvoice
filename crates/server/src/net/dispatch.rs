@@ -118,8 +118,6 @@ pub(crate) async fn dispatch(
             share::start(context, caller, source, audio).await
         }
         ClientMessage::StopShare { user_id } => share::stop(context, caller, user_id).await,
-        ClientMessage::WatchShare { user_id } => share::watch(context, caller, user_id).await,
-        ClientMessage::UnwatchShare => share::unwatch(context, caller).await,
         ClientMessage::SendMessage {
             channel_id,
             content,
@@ -207,6 +205,9 @@ pub(crate) async fn dispatch(
         }
         ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { percent }) => {
             attenuation::set(context, caller, percent).await
+        }
+        ClientMessage::Video(request) => {
+            crate::voice::video_requests::handle(context, caller, request).await
         }
     }
 }

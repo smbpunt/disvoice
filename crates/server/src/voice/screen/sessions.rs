@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, MediaSession, SessionDescription, UserId, VideoBitrate,
+    ErrorCode, IceCandidateLine, MediaSession, OfferedTracks, SessionDescription, UserId,
+    VideoBitrate,
 };
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
@@ -22,6 +23,7 @@ use super::{Setup, VoiceEvent};
 use crate::voice::demux::{Datagram, RouteChange, RouteKey};
 use crate::voice::link::Endpoint;
 use crate::voice::presence::Participant;
+use crate::voice::sdp::parse_screen_offer;
 
 /// `screen` sessions and relayed shares.
 pub(crate) struct Sessions {
@@ -84,12 +86,14 @@ impl Sessions {
     }
 
     /// Offer of the `screen` session of `who`: only the WebSocket session
-    /// seated in voice, which shares or watches, can open it.
+    /// seated in voice, which shares or watches, can open it. `tracks`: the
+    /// role of the lines of `sdp`. An offer refused for its content leaves an
+    /// already open session untouched.
     pub(crate) fn offer(
         &mut self,
         Participant { user, serial }: Participant,
         local_ip: IpAddr,
-        sdp: &SessionDescription,
+        (sdp, tracks): (&SessionDescription, &OfferedTracks),
         now: Instant,
     ) -> Result<SessionDescription, ErrorCode> {
         may_open(
@@ -97,6 +101,7 @@ impl Sessions {
             serial,
             self.fanout.has_use(user),
         )?;
+        let offer = parse_screen_offer(sdp.as_str(), tracks)?;
         if self
             .peers
             .get(&user)
@@ -106,7 +111,7 @@ impl Sessions {
         }
         if let Some(peer) = self.peers.get_mut(&user) {
             may_open(Some(peer.serial()), serial, true)?;
-            let answer = peer.accept_offer(sdp.as_str())?;
+            let answer = peer.accept_offer(offer)?;
             if let Some(ufrag) = peer.link().renewed_ufrag() {
                 self.route(RouteChange::Register(ufrag, screen_key(user)));
             }
@@ -114,7 +119,7 @@ impl Sessions {
         }
         let candidate = self.endpoint.candidate_for(local_ip);
         let (mut peer, answer) =
-            ScreenPeer::open(&self.crypto, candidate, serial, sdp.as_str(), now)?;
+            ScreenPeer::open(&self.crypto, candidate, serial, (sdp.as_str(), offer), now)?;
         let ufrag = peer.link().ufrag().to_owned();
         self.route(RouteChange::Register(ufrag, screen_key(user)));
         self.peers.insert(user, peer);

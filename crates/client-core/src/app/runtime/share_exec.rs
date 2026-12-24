@@ -167,7 +167,7 @@ impl Engine {
         }
     }
 
-    /// Cuts the shown image and sends `watch_share` (F120).
+    /// Cuts the shown image and sends `set_video_views` (F120).
     async fn request_watch(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
         if self.ensure_screen(server).await.is_err() {
             return Some(ShareEvent::SessionLost);

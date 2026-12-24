@@ -12,6 +12,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
@@ -28,10 +29,13 @@ use super::{
 /// test has another problem).
 const MAX_HELD: usize = 4096;
 
+/// Offer of the client and the role of each of its active lines.
+pub(super) type RoledOffer = (String, Vec<OfferedTrack>);
+
 /// Tracks to add per renegotiation; the offer comes back through `reply`.
 pub(super) struct Renegotiation {
     pub(super) media: Vec<(MediaKind, Direction)>,
-    pub(super) reply: oneshot::Sender<String>,
+    pub(super) reply: oneshot::Sender<RoledOffer>,
 }
 
 /// str0m session of the client and its socket.
@@ -43,6 +47,8 @@ pub(super) struct Session {
     part: Part,
     video: Mid,
     audio: Option<Mid>,
+    /// Role of every line, those of the first offer then those added.
+    tracks: Vec<OfferedTrack>,
     /// Receiving tracks added by renegotiation.
     received: Vec<Mid>,
     /// Datagrams that arrived during a renegotiation, passed to str0m after
@@ -60,7 +66,7 @@ impl Session {
         local_ip: IpAddr,
         media: &[(MediaKind, Direction)],
         part: Part,
-    ) -> (Self, String) {
+    ) -> (Self, RoledOffer) {
         let socket = UdpSocket::bind((local_ip, 0)).await.unwrap();
         let local = socket.local_addr().unwrap();
         let mut config = Rtc::builder().clear_codecs();
@@ -78,6 +84,12 @@ impl Session {
             .map(|(kind, direction)| changes.add_media(*kind, *direction, None, None, None))
             .collect();
         let (offer, pending) = changes.apply().unwrap();
+        let tracks: Vec<OfferedTrack> = mids
+            .iter()
+            .zip(media)
+            .map(|(mid, (kind, direction))| track(*mid, *kind, *direction))
+            .collect();
+        let offer = (offer.to_sdp_string(), tracks.clone());
         let session = Self {
             rtc,
             socket,
@@ -86,6 +98,7 @@ impl Session {
             part,
             video: mids[0],
             audio: mids.get(1).copied(),
+            tracks,
             received: Vec::new(),
             held: Vec::new(),
             connected: false,
@@ -94,7 +107,7 @@ impl Session {
             audio_sequence: 0,
             stats: Arc::default(),
         };
-        (session, offer.to_sdp_string())
+        (session, offer)
     }
 
     pub(super) async fn run(
@@ -164,13 +177,16 @@ impl Session {
         let mut changes = self.rtc.sdp_api();
         for (kind, direction) in request.media {
             let mid = changes.add_media(kind, direction, None, None, None);
+            self.tracks.push(track(mid, kind, direction));
             if direction == Direction::RecvOnly {
                 self.received.push(mid);
             }
         }
         let (offer, pending) = changes.apply().unwrap();
         self.pending = Some(pending);
-        let _ = request.reply.send(offer.to_sdp_string());
+        let _ = request
+            .reply
+            .send((offer.to_sdp_string(), self.tracks.clone()));
     }
 
     fn poll(&mut self) -> Instant {
@@ -253,6 +269,19 @@ impl Session {
         self.audio_sequence += 1;
         write(&mut self.rtc, mid, time, payload);
     }
+}
+
+/// Role of a line, from its kind and its direction.
+fn track(mid: Mid, kind: MediaKind, direction: Direction) -> OfferedTrack {
+    let slot = VideoSlot::FIRST;
+    let role = match (kind, direction) {
+        (MediaKind::Video, Direction::RecvOnly) => TrackRole::View { slot },
+        (MediaKind::Audio, Direction::RecvOnly) => TrackRole::ViewAudio { slot },
+        (MediaKind::Video, _) => TrackRole::ShareFull,
+        (MediaKind::Audio, _) => TrackRole::ShareAudio,
+    };
+    let mid = MediaId::new(mid.to_string()).unwrap();
+    OfferedTrack { mid, role }
 }
 
 fn write(rtc: &mut Rtc, mid: Mid, time: MediaTime, payload: Vec<u8>) -> bool {

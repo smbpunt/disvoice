@@ -110,10 +110,10 @@ pub(crate) struct LoadtestArgs {
     /// Images par seconde d'un partage (avec --screen).
     #[arg(long, default_value_t = 30, requires = "screen")]
     share_fps: u32,
-    /// Délai entre le début de la mesure et `watch_share`, en secondes.
+    /// Délai entre le début de la mesure et `set_video_views`, en secondes.
     #[arg(long, default_value_t = 2, requires = "screen")]
     watch_after: u64,
-    /// Première image après `watch_share` maximale au 95e centile, en
+    /// Première image après `set_video_views` maximale au 95e centile, en
     /// millisecondes (critère de T19 : < 1 s).
     #[arg(long, default_value_t = 1000.0, requires = "screen")]
     max_first_frame_ms: f64,

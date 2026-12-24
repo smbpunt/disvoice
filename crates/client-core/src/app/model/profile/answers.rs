@@ -161,6 +161,7 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::InvalidState
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed

@@ -2,47 +2,51 @@
 //! between the track table and the str0m negotiation API.
 //!
 //! Accepted content (pure logic): the `voice` session describes only
-//! audio; the `screen` session at most one track per (kind, direction) among
-//! video and audio sending or receiving, video in H.264 without B
-//! frames (payload type 108, profile `42e01f`, and its RTX 109), audio in
-//! Opus. Anything else answers `invalid_state`.
+//! audio; the `screen` session video and audio lines whose roles, given by
+//! the client, go with their kind and direction (`roles`), video in H.264
+//! without B frames (payload type 108, profile `42e01f`, and its RTX 109),
+//! audio in Opus. Anything else answers `invalid_state`.
+
+mod roles;
 
 use disvoice_protocol::{
-    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
+    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, OfferedTracks,
     UserId,
 };
 use str0m::change::{SdpAnswer, SdpApi, SdpOffer};
 use str0m::media::{Direction, MediaKind, Mid};
 
 use super::tracks::OfferBuilder;
+use roles::roles_allowed;
 
 /// `m=` lines at most in the `screen` session: video and audio, sending
 /// and receiving.
 const MAX_SCREEN_SECTIONS: usize = 4;
 
-/// Offer of the client for this session, content checked.
-pub(crate) fn parse_offer(session: MediaSession, sdp: &str) -> Result<SdpOffer, ErrorCode> {
-    check_content(session, sdp)?;
+/// Offer of the client for their `voice` session, content checked.
+pub(crate) fn parse_voice_offer(sdp: &str) -> Result<SdpOffer, ErrorCode> {
+    let audio_only = sections(sdp).iter().all(|section| section.kind == "audio");
+    parse_offer(audio_only, sdp)
+}
+
+/// Offer of the client for their `screen` session, content and roles
+/// checked.
+pub(crate) fn parse_screen_offer(sdp: &str, tracks: &OfferedTracks) -> Result<SdpOffer, ErrorCode> {
+    let sections = sections(sdp);
+    let allowed = screen_content_allowed(&sections) && roles_allowed(&sections, tracks.as_slice());
+    parse_offer(allowed, sdp)
+}
+
+fn parse_offer(allowed: bool, sdp: &str) -> Result<SdpOffer, ErrorCode> {
+    if !allowed {
+        return Err(ErrorCode::InvalidState);
+    }
     SdpOffer::from_sdp_string(sdp).map_err(|_| ErrorCode::MalformedMessage)
 }
 
 /// Response of the client to a server offer.
 pub(crate) fn parse_answer(sdp: &str) -> Result<SdpAnswer, ErrorCode> {
     SdpAnswer::from_sdp_string(sdp).map_err(|_| ErrorCode::MalformedMessage)
-}
-
-/// Is the content of the offer allowed in this session?
-fn check_content(session: MediaSession, sdp: &str) -> Result<(), ErrorCode> {
-    let sections = sections(sdp);
-    let allowed = match session {
-        MediaSession::Voice => sections.iter().all(|section| section.kind == "audio"),
-        MediaSession::Screen => screen_content_allowed(&sections),
-    };
-    if allowed {
-        Ok(())
-    } else {
-        Err(ErrorCode::InvalidState)
-    }
 }
 
 /// An `m=` section: kind, formats and attributes.
@@ -65,6 +69,13 @@ impl Section<'_> {
                 )
             })
             .unwrap_or("sendrecv")
+    }
+
+    /// Media identifier (`a=mid`).
+    fn mid(&self) -> Option<&str> {
+        self.attributes
+            .iter()
+            .find_map(|attribute| attribute.strip_prefix("mid:"))
     }
 
     /// Value of `a=<name>:<pt> <value>` for this payload type.
@@ -100,35 +111,15 @@ fn sections(sdp: &str) -> Vec<Section<'_>> {
     sections
 }
 
-/// `screen` session: at most one active track per (kind, direction), sending
-/// or receive-only, with the allowed codecs.
+/// `screen` session: few enough lines, with the allowed codecs. The roles
+/// judge the direction of the active ones.
 fn screen_content_allowed(sections: &[Section<'_>]) -> bool {
-    if sections.len() > MAX_SCREEN_SECTIONS {
-        return false;
-    }
-    let mut seen: Vec<(&str, &str)> = Vec::new();
-    for section in sections {
-        let direction = section.direction();
-        let codecs = match section.kind {
+    sections.len() <= MAX_SCREEN_SECTIONS
+        && sections.iter().all(|section| match section.kind {
             "video" => video_formats_allowed(section),
             "audio" => audio_formats_allowed(section),
             _ => false,
-        };
-        let shape = match direction {
-            "sendonly" | "recvonly" => {
-                let duplicate = seen.contains(&(section.kind, direction));
-                seen.push((section.kind, direction));
-                !duplicate
-            }
-            // Track stopped by a renegotiation.
-            "inactive" => true,
-            _ => false,
-        };
-        if !codecs || !shape {
-            return false;
-        }
-    }
-    true
+        })
 }
 
 /// Video: the only allowed H.264 payload type, and possibly its RTX.
@@ -202,6 +193,7 @@ impl OfferBuilder for SdpChanges<'_> {
 mod tests {
     use std::time::Instant;
 
+    use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot};
     use str0m::Rtc;
     use str0m::media::Pt;
 
@@ -225,6 +217,23 @@ mod tests {
         changes.apply().unwrap().0.to_sdp_string()
     }
 
+    /// The role that goes with each active line of this offer.
+    fn roles(sdp: &str) -> OfferedTracks {
+        let slot = VideoSlot::FIRST;
+        let tracks = sections(sdp).into_iter().filter_map(|section| {
+            let role = match (section.kind, section.direction()) {
+                ("video", "recvonly") => TrackRole::View { slot },
+                ("audio", "recvonly") => TrackRole::ViewAudio { slot },
+                (_, "inactive") => return None,
+                ("audio", _) => TrackRole::ShareAudio,
+                _ => TrackRole::ShareFull,
+            };
+            let mid = MediaId::new(section.mid().unwrap_or("0")).unwrap();
+            Some(OfferedTrack { mid, role })
+        });
+        OfferedTracks::new(tracks.collect()).unwrap()
+    }
+
     const SHARER: [(MediaKind, Direction); 2] = [
         (MediaKind::Video, Direction::SendOnly),
         (MediaKind::Audio, Direction::SendOnly),
@@ -241,28 +250,28 @@ mod tests {
     fn video_and_data_channels_are_refused_in_the_voice_session() {
         let video = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n";
         let refused = Err(ErrorCode::InvalidState);
-        assert_eq!(parse_offer(MediaSession::Voice, video).map(|_| ()), refused);
+        assert_eq!(parse_voice_offer(video).map(|_| ()), refused);
         let data = "v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
-        assert_eq!(parse_offer(MediaSession::Voice, data).map(|_| ()), refused);
+        assert_eq!(parse_voice_offer(data).map(|_| ()), refused);
         let sharer = client_offer(&SHARER, H264_PROFILE_LEVEL_ID);
-        assert_eq!(
-            parse_offer(MediaSession::Voice, &sharer).map(|_| ()),
-            refused
-        );
+        assert_eq!(parse_voice_offer(&sharer).map(|_| ()), refused);
     }
 
     #[test]
     fn screen_session_accepts_the_disvoice_client_offers() {
         for media in [&SHARER[..], &ALL[..], &ALL[2..]] {
             let offer = client_offer(media, H264_PROFILE_LEVEL_ID);
-            assert!(parse_offer(MediaSession::Screen, &offer).is_ok(), "{offer}");
+            assert!(
+                parse_screen_offer(&offer, &roles(&offer)).is_ok(),
+                "{offer}"
+            );
         }
     }
 
     #[test]
     fn screen_session_refuses_other_shapes_and_codecs() {
         let refused = |offer: &str| {
-            parse_offer(MediaSession::Screen, offer).map(|_| ()) == Err(ErrorCode::InvalidState)
+            parse_screen_offer(offer, &roles(offer)).map(|_| ()) == Err(ErrorCode::InvalidState)
         };
         // Other H.264 profile (High, with B frames).
         assert!(refused(&client_offer(&SHARER, 0x64_00_1f)));
@@ -293,10 +302,39 @@ mod tests {
         assert!(refused(pcmu));
     }
 
+    /// The client says what its lines carry; it is not believed when the SDP
+    /// says otherwise.
+    #[test]
+    fn roles_that_do_not_fit_the_offer_are_refused() {
+        let sharer = client_offer(&SHARER, H264_PROFILE_LEVEL_ID);
+        let viewer = client_offer(&ALL[2..], H264_PROFILE_LEVEL_ID);
+        let refused = |offer: &str, tracks: &OfferedTracks| {
+            parse_screen_offer(offer, tracks).map(|_| ()) == Err(ErrorCode::InvalidState)
+        };
+        let nothing = OfferedTracks::new(Vec::new()).unwrap();
+        assert!(refused(&sharer, &nothing));
+        let mids = |offer: &str| -> Vec<MediaId> {
+            let tracks = roles(offer);
+            tracks.as_slice().iter().map(|t| t.mid.clone()).collect()
+        };
+        let swapped = |offer: &str, other: &OfferedTracks| {
+            let others = other.as_slice().iter();
+            let tracks = mids(offer).into_iter().zip(others);
+            let tracks = tracks.map(|(mid, track)| OfferedTrack {
+                mid,
+                role: track.role,
+            });
+            OfferedTracks::new(tracks.collect()).unwrap()
+        };
+        assert!(refused(&sharer, &swapped(&sharer, &roles(&viewer))));
+        assert!(refused(&viewer, &swapped(&viewer, &roles(&sharer))));
+        assert!(!refused(&viewer, &swapped(&viewer, &roles(&viewer))));
+    }
+
     #[test]
     fn garbage_is_malformed() {
         assert_eq!(
-            parse_offer(MediaSession::Voice, "m=audio n'importe quoi")
+            parse_voice_offer("m=audio n'importe quoi")
                 .map(|_| ())
                 .unwrap_err(),
             ErrorCode::MalformedMessage

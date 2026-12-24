@@ -1,7 +1,7 @@
 //! Screen share of a simulated client (`loadtest --screen`): the sharer
 //! announces its share and opens its `screen` session as soon as it joins
 //! the channel; the viewer watches the share of its channel a few seconds
-//! after the measurement starts (`watch_share`, then its offer).
+//! after the measurement starts (`set_video_views`, then its offer).
 
 use std::time::{Duration, Instant};
 
@@ -9,6 +9,7 @@ use anyhow::bail;
 use disvoice_client_core::Connection;
 use disvoice_protocol::{
     ClientMessage, MediaSession, RequestId, ServerMessage, ShareAudio, ShareSource, UserId,
+    VideoKind, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 use tokio::sync::watch;
 
@@ -43,7 +44,7 @@ pub(super) struct ScreenSettings {
     pub(super) kbps: u32,
     /// Frames per second.
     pub(super) fps: u32,
-    /// Delay between the start of the measurement and `watch_share`.
+    /// Delay between the start of the measurement and `set_video_views`.
     pub(super) watch_after: Duration,
 }
 
@@ -126,7 +127,9 @@ impl ClientScreen {
             return Ok(());
         }
         self.watch_at = None;
-        let watch = ClientMessage::WatchShare { user_id: sharer };
+        let watch = ClientMessage::Video(VideoRequest::SetVideoViews {
+            views: VideoViews::new(vec![full_view(sharer)])?,
+        });
         self.requests.push(connection.send(watch).await?);
         self.open(connection, ScreenRole::Viewer).await
     }
@@ -170,5 +173,18 @@ impl ClientScreen {
         self.link = Some(link);
         self.requests.push(connection.send(offer).await?);
         Ok(())
+    }
+}
+
+/// Full view of the share of `sharer`, with its sound, on the first slot.
+/// A viewer has only one, never replaced: its number does not change.
+fn full_view(sharer: UserId) -> VideoView {
+    VideoView {
+        slot: VideoSlot::FIRST,
+        mark: ViewMark::default(),
+        user_id: sharer,
+        kind: VideoKind::Share,
+        version: ViewVersion::Full,
+        audio: ViewAudio::On,
     }
 }

@@ -73,7 +73,7 @@ impl AppModel {
             M::SdpAnswer { .. } | M::IceCandidate { .. } | M::VoiceTrack { .. } => Vec::new(),
             M::SpeakingChanged { .. } | M::ServerMuteChanged { .. } => Vec::new(),
             M::VoiceMoved { .. } | M::ShareStarted { .. } | M::ShareStopped { .. } => Vec::new(),
-            M::ShareBitrateChanged { .. } | M::History { .. } | M::Reactors { .. } => Vec::new(),
+            M::Video(_) | M::History { .. } | M::Reactors { .. } => Vec::new(),
             M::ReactionChanged { .. } | M::ReactionCleared { .. } => Vec::new(),
             M::MessagePinned { .. } | M::MessageUnpinned { .. } | M::Pins { .. } => Vec::new(),
             M::Config { .. } | M::ConfigPlan { .. } | M::ConfigApplied { .. } => Vec::new(),

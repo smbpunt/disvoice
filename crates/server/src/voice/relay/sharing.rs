@@ -60,14 +60,16 @@ impl Relay {
         }
     }
 
-    /// `who` watches the share of `sharer` (F120).
+    /// `who` watches the share of `sharer` (F120), or nothing if it is not in
+    /// their channel; `invalid_state` outside voice.
     pub(crate) fn watch(&mut self, who: Participant, sharer: UserId) -> Result<(), ErrorCode> {
         let seat = self.seat_channel(who);
-        self.shares.watch(who.user, seat, sharer)?;
-        self.tell_screen(VoiceEvent::Watch {
-            viewer: who.user,
-            sharer,
-        });
+        let viewer = who.user;
+        let event = match self.shares.watch(viewer, seat, sharer)? {
+            Some(sharer) => VoiceEvent::Watch { viewer, sharer },
+            None => VoiceEvent::Unwatch(viewer),
+        };
+        self.tell_screen(event);
         Ok(())
     }
 

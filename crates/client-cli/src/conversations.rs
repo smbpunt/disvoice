@@ -90,7 +90,7 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
         | ServerMessage::ShareStopped { .. }
-        | ServerMessage::ShareBitrateChanged { .. }
+        | ServerMessage::Video(_)
         | ServerMessage::UploadReady { .. }
         | ServerMessage::Gifs(_)
         | ServerMessage::FileLimitsChanged { .. }

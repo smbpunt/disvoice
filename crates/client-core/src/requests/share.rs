@@ -21,14 +21,4 @@ impl Connection {
     pub async fn stop_share(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
         self.request(ClientMessage::StopShare { user_id }).await
     }
-
-    /// Watches this share, in place of the one that was watched.
-    pub async fn watch_share(&mut self, user_id: UserId) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::WatchShare { user_id }).await
-    }
-
-    /// Stops watching any share.
-    pub async fn unwatch_share(&mut self) -> Result<(), ConnectionError> {
-        self.request(ClientMessage::UnwatchShare).await
-    }
 }

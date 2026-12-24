@@ -9,10 +9,11 @@ mod voice_common;
 
 use common::Client;
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession, Role, ServerMessage,
-    SessionDescription, ShareAudio, SharePolicy, ShareSource, ShareStopReason, UserId,
+    ChannelId, ClientMessage, ErrorCode, IceCandidateLine, MediaSession, OfferSession,
+    OfferedTracks, Role, ServerMessage, SessionDescription, ShareAudio, SharePolicy, ShareSource,
+    ShareStopReason, UserId,
 };
-use voice_common::{Member, VoiceServer, start_with_admin};
+use voice_common::{Member, VoiceServer, full_view, set_views, start_with_admin};
 
 fn start_share() -> ClientMessage {
     ClientMessage::StartShare {
@@ -209,9 +210,19 @@ async fn shares_stop_by_their_owner_an_admin_or_leaving_voice() {
     watcher.expect(|message| *message == gone).await;
 }
 
-/// F120: one watches a share of their channel, not their own. Whoever watches
-/// nothing anymore (and does not share) cannot open a "screen" session;
-/// the server never makes an offer there, an answer is therefore out of state.
+/// Offer of a "screen" session without any track.
+fn empty_screen_offer() -> ClientMessage {
+    let tracks = OfferedTracks::new(Vec::new()).unwrap();
+    ClientMessage::SdpOffer {
+        session: OfferSession::Screen { tracks },
+        sdp: SessionDescription::new("v=0\r\n").unwrap(),
+    }
+}
+
+/// F120: one watches a share of their channel, not their own; a share
+/// absent from it is ignored without refusal. Whoever watches nothing (and
+/// does not share) cannot open a "screen" session; the server never makes an
+/// offer there, an answer is therefore out of state.
 #[tokio::test]
 async fn spectators_watch_shares_of_their_channel() {
     let (server, _admin) = start_with_connected_admin().await;
@@ -220,26 +231,34 @@ async fn spectators_watch_shares_of_their_channel() {
     let mut bob = seated(&server, "bob", lobby).await;
     let mut carol = seated(&server, "carol", server.other).await;
     alice.request(start_share()).await.unwrap();
-    let watch = |user_id| ClientMessage::WatchShare { user_id };
+    let watch = |user_id| set_views(&[full_view(user_id)]);
     assert_eq!(bob.request(watch(alice.user_id)).await, Ok(()));
+    // Watching opens the "screen" session: the offer is read, and empty.
     assert_eq!(
-        carol.request(watch(alice.user_id)).await,
-        Err(ErrorCode::InvalidState)
+        bob.request(empty_screen_offer()).await,
+        Err(ErrorCode::MalformedMessage)
+    );
+    assert_eq!(carol.request(watch(alice.user_id)).await, Ok(()));
+    assert_eq!(
+        carol.request(empty_screen_offer()).await,
+        Err(ErrorCode::InvalidState),
+        "a share of another channel is not watched"
     );
     assert_eq!(
         alice.request(watch(alice.user_id)).await,
-        Err(ErrorCode::NotFound)
+        Err(ErrorCode::InvalidState)
     );
+    assert_eq!(bob.request(watch(carol.user_id)).await, Ok(()));
     assert_eq!(
-        bob.request(watch(carol.user_id)).await,
-        Err(ErrorCode::NotFound)
+        bob.request(empty_screen_offer()).await,
+        Err(ErrorCode::InvalidState),
+        "the previous share is not watched any more"
     );
-    assert_eq!(bob.request(ClientMessage::UnwatchShare).await, Ok(()));
-    let offer = ClientMessage::SdpOffer {
-        session: MediaSession::Screen,
-        sdp: SessionDescription::new("v=0\r\n").unwrap(),
-    };
-    assert_eq!(bob.request(offer).await, Err(ErrorCode::InvalidState));
+    assert_eq!(bob.request(set_views(&[])).await, Ok(()));
+    assert_eq!(
+        bob.request(empty_screen_offer()).await,
+        Err(ErrorCode::InvalidState)
+    );
     let answer = ClientMessage::SdpAnswer {
         session: MediaSession::Screen,
         sdp: SessionDescription::new("v=0\r\n").unwrap(),

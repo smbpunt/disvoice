@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest,
-    PriorityRequest, ServerMessage, UserId, VoiceLeaveReason,
+    PriorityRequest, ServerMessage, UserId, VideoRequest, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
 
@@ -121,7 +121,9 @@ fn touches_config(message: &ClientMessage) -> bool {
         // `[link_previews]` of the file (F398).
         | ClientMessage::LinkPreview(LinkPreviewRequest::SetLinkPreviewSettings(_))
         // `priority_attenuation_percent` of the file (F438).
-        | ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. }) => true,
+        | ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. })
+        // Limits of the videos, kept in the file (F475).
+        | ClientMessage::Video(VideoRequest::SetVideoLimits { .. }) => true,
         ClientMessage::Files(request) => file_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
         // ban; mic mutes are not in the file
@@ -144,8 +146,6 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::RemoveFromVoice { .. }
         | ClientMessage::StartShare { .. }
         | ClientMessage::StopShare { .. }
-        | ClientMessage::WatchShare { .. }
-        | ClientMessage::UnwatchShare
         | ClientMessage::SendMessage { .. }
         | ClientMessage::EditMessage { .. }
         | ClientMessage::DeleteMessage { .. }
@@ -163,7 +163,13 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::Direct(_)
         | ClientMessage::LinkPreview(LinkPreviewRequest::RemoveLinkPreview { .. })
         | ClientMessage::LinkPreview(LinkPreviewRequest::GetLinkPreviewSettings)
-        | ClientMessage::Priority(PriorityRequest::SetPrioritySpeaker { .. }) => false,
+        | ClientMessage::Priority(PriorityRequest::SetPrioritySpeaker { .. })
+        | ClientMessage::Video(
+            VideoRequest::UpdateShare { .. }
+            | VideoRequest::StartWebcam
+            | VideoRequest::StopWebcam { .. }
+            | VideoRequest::SetVideoViews { .. },
+        ) => false,
     }
 }
 

@@ -9,8 +9,8 @@
 //! Moving and removing from voice are admin gestures (F110, F111).
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ChannelKind, ErrorCode, IceCandidateLine, MediaSession, Role,
-    SelfVoice, ServerMessage, SessionDescription, SpeakingState, UserId, VoiceLeaveReason,
+    ChannelId, ChannelInfo, ChannelKind, ErrorCode, IceCandidateLine, MediaSession, OfferSession,
+    Role, SelfVoice, ServerMessage, SessionDescription, SpeakingState, UserId, VoiceLeaveReason,
 };
 
 use super::Moderation;
@@ -175,16 +175,16 @@ pub(crate) async fn self_voice(
 pub(crate) async fn offer(
     context: &Context,
     caller: Caller,
-    session: MediaSession,
+    session: OfferSession,
     sdp: SessionDescription,
 ) -> Result<(), ErrorCode> {
     let who = caller.participant();
     match session {
-        MediaSession::Voice => context.voice.offer(who, caller.local_ip, sdp).await,
-        MediaSession::Screen => {
+        OfferSession::Voice => context.voice.offer(who, caller.local_ip, sdp).await,
+        OfferSession::Screen { tracks } => {
             let answer = context
                 .voice
-                .screen_offer(who, caller.local_ip, sdp)
+                .screen_offer(who, caller.local_ip, sdp, tracks)
                 .await?;
             let answer = ServerMessage::SdpAnswer {
                 session: MediaSession::Screen,

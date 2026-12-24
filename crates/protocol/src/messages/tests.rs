@@ -136,7 +136,7 @@ fn all_client_messages() -> Vec<ClientMessage> {
             state: crate::SelfVoice::Deafened,
         },
         SdpOffer {
-            session: MediaSession::Voice,
+            session: OfferSession::Voice,
             sdp: sdp(),
         },
         SdpAnswer {
@@ -164,8 +164,6 @@ fn all_client_messages() -> Vec<ClientMessage> {
             audio: ShareAudio::Silent,
         },
         StopShare { user_id: user(4) },
-        WatchShare { user_id: user(4) },
-        UnwatchShare,
         SendMessage {
             channel_id: channel(2),
             content: OutgoingContent::text(body()),

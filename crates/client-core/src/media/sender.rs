@@ -201,7 +201,7 @@ impl ShareSender {
         Ok(sender)
     }
 
-    /// New server ceiling (`share_bitrate_changed`).
+    /// New server ceiling (`video_limits_changed`).
     pub(crate) fn set_cap(&self, cap: VideoBitrate) {
         self.cap.store(cap.kbps(), Ordering::Relaxed);
     }

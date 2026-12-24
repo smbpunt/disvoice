@@ -118,11 +118,13 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::LinkPreview(_)
         // Protocol 11 broadcasts.
         | ServerMessage::Priority(_)
+        // Protocol 12: broadcasts, and what the server tells to a sender
+        // or a viewer about their videos.
+        | ServerMessage::Video(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
-        | ServerMessage::ShareStopped { .. }
-        | ServerMessage::ShareBitrateChanged { .. } => Route::Event,
+        | ServerMessage::ShareStopped { .. } => Route::Event,
     }
 }
 

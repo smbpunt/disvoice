@@ -181,9 +181,9 @@ pub(crate) enum ShareRequest {
     Stop,
     /// `stop_share` of someone else's share, by an admin (F124).
     StopOther,
-    /// `watch_share` towards this sharer.
+    /// Watches the share of this sharer (`set_video_views`).
     Watch(UserId),
-    /// `unwatch_share`.
+    /// Watches nothing any more (empty `set_video_views`).
     Unwatch,
 }
 
@@ -206,9 +206,9 @@ pub(crate) enum ShareCommand {
     /// Stop the capture and encoding of the outgoing share.
     StopSending,
     /// Show nothing more and ask to watch this share
-    /// (`watch_share`).
+    /// (`set_video_views`).
     RequestWatch { server: ServerId, sharer: UserId },
-    /// Decode and show this share (after the `ack` of `watch_share`).
+    /// Decode and show this share (after the `ack` of `set_video_views`).
     View { server: ServerId, sharer: UserId },
     /// Stop decoding and showing any share.
     Unwatch,

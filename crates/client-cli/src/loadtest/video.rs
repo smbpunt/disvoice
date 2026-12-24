@@ -1,5 +1,5 @@
 //! Video summary of the load test (`--screen`): pure logic. First picture
-//! after `watch_share`, lost pictures, bitrate relayed to viewers and
+//! after `set_video_views`, lost pictures, bitrate relayed to viewers and
 //! picture delivery delay.
 
 use super::client::ClientResult;
@@ -17,7 +17,7 @@ pub(super) struct VideoSummary {
     pub(super) blind: usize,
     /// Viewers whose first picture was not a keyframe.
     pub(super) not_keyframe_first: usize,
-    /// First picture after `watch_share`, in microseconds.
+    /// First picture after `set_video_views`, in microseconds.
     pub(super) first_frame: Option<Delays>,
     /// Pictures received by all viewers together.
     pub(super) frames: u64,
@@ -155,7 +155,7 @@ pub(super) fn print(summary: &VideoSummary) {
     );
     match summary.first_frame {
         Some(first) => println!(
-            "Première image après watch_share : médiane {:.0} ms, p95 {:.0} ms, max {:.0} ms ; \
+            "Première image après set_video_views : médiane {:.0} ms, p95 {:.0} ms, max {:.0} ms ; \
              {} spectateur(s) sans image, {} sans image clé en premier",
             ms(first.median_us),
             ms(first.p95_us),
@@ -163,7 +163,7 @@ pub(super) fn print(summary: &VideoSummary) {
             summary.blind,
             summary.not_keyframe_first
         ),
-        None => println!("Première image après watch_share : aucune image reçue"),
+        None => println!("Première image après set_video_views : aucune image reçue"),
     }
     let expected = summary.frames + summary.lost;
     let lost_percent = if expected == 0 {

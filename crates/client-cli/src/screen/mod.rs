@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use disvoice_protocol::{
-    ClientMessage, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
-    SessionDescription, UserId,
+    ClientMessage, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaId,
+    OfferSession, OfferedTrack, OfferedTracks, SessionDescription, TrackRole, UserId, VideoSlot,
 };
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::media::{Direction, Frequency, MediaData, MediaKind, MediaTime, Mid, Pt};
@@ -52,6 +52,25 @@ pub(crate) enum ScreenRole {
     Viewer,
 }
 
+impl ScreenRole {
+    /// Direction of its lines, and what its video and its audio carry.
+    fn tracks(self) -> (Direction, TrackRole, TrackRole) {
+        let slot = VideoSlot::FIRST;
+        match self {
+            ScreenRole::Sharer { .. } => (
+                Direction::SendOnly,
+                TrackRole::ShareFull,
+                TrackRole::ShareAudio,
+            ),
+            ScreenRole::Viewer => (
+                Direction::RecvOnly,
+                TrackRole::View { slot },
+                TrackRole::ViewAudio { slot },
+            ),
+        }
+    }
+}
+
 /// Synthetic `screen` session, in its task.
 pub(crate) struct ScreenLink {
     answers: mpsc::Sender<String>,
@@ -69,9 +88,10 @@ impl ScreenLink {
         let (connected_tx, connected) = watch::channel(false);
         let (session, offer) = Session::new(local_ip, role, connected_tx).await?;
         let (answers, inbox) = mpsc::channel(4);
+        let tracks = session.offered_tracks()?;
         let task = tokio::spawn(session.run(inbox));
         let offer = ClientMessage::SdpOffer {
-            session: MediaSession::Screen,
+            session: OfferSession::Screen { tracks },
             sdp: SessionDescription::new(offer).context("« screen » offer too long")?,
         };
         let link = Self {
@@ -138,10 +158,7 @@ impl Session {
         let opened = Instant::now();
         let mut rtc = config.enable_opus(true, false).build(opened);
         rtc.add_local_candidate(Candidate::host(local, "udp")?);
-        let direction = match role {
-            ScreenRole::Sharer { .. } => Direction::SendOnly,
-            ScreenRole::Viewer => Direction::RecvOnly,
-        };
+        let (direction, ..) = role.tracks();
         let mut changes = rtc.sdp_api();
         let video = changes.add_media(MediaKind::Video, direction, None, None, None);
         let audio = changes.add_media(MediaKind::Audio, direction, None, None, None);
@@ -163,6 +180,17 @@ impl Session {
             viewer: ViewerReport::default(),
         };
         Ok((session, offer.to_sdp_string()))
+    }
+
+    /// Role of the two lines of the offer.
+    fn offered_tracks(&self) -> anyhow::Result<OfferedTracks> {
+        let (_, video, audio) = self.role.tracks();
+        let track = |mid: Mid, role| {
+            let mid = MediaId::new(mid.to_string())?;
+            anyhow::Ok(OfferedTrack { mid, role })
+        };
+        let tracks = vec![track(self.video, video)?, track(self.audio, audio)?];
+        Ok(OfferedTracks::new(tracks)?)
     }
 
     async fn run(mut self, mut answers: mpsc::Receiver<String>) -> ScreenReport {

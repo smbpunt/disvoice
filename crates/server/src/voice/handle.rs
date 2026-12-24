@@ -4,8 +4,8 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, SelfVoice, SessionDescription, SpeakingState, UserId,
-    VideoBitrate, VoiceLeaveReason, VoiceState,
+    ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, SelfVoice, SessionDescription,
+    SpeakingState, UserId, VideoBitrate, VoiceLeaveReason, VoiceState,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -138,15 +138,16 @@ impl VoiceHandle {
         self.seat(SeatChange::Evict(evictions)).await
     }
 
-    /// SDP offer of the client for their `screen` session (F117, F120); returns the
-    /// SDP answer.
+    /// SDP offer of the client for their `screen` session (F117, F120), with
+    /// the role of its lines; returns the SDP answer.
     pub(crate) async fn screen_offer(
         &self,
         who: Participant,
         local_ip: IpAddr,
         sdp: SessionDescription,
+        tracks: OfferedTracks,
     ) -> Result<SessionDescription, ErrorCode> {
-        self.screen.offer(who, local_ip, sdp).await
+        self.screen.offer(who, local_ip, sdp, tracks).await
     }
 
     /// ICE candidate of the client for their `screen` session.

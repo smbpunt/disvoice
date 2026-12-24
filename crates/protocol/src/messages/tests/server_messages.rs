@@ -57,7 +57,8 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
             replies: 0,
         }],
         shares: vec![share_info()],
-        share_max_bitrate: VideoBitrate::DEFAULT,
+        webcams: Vec::new(),
+        video_limits: VideoLimits::default(),
         priority_attenuation_percent: PriorityAttenuation::DEFAULT,
         file_limits: FileLimits::default(),
         gif_library: GifLibraryState::Enabled,
@@ -182,9 +183,6 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
             user_id: user(4),
             channel_id: channel(2),
             reason: ShareStopReason::NotAllowed,
-        },
-        ShareBitrateChanged {
-            max_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
         },
         MessageCreated {
             message: chat_message(),

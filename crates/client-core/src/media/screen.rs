@@ -9,7 +9,7 @@
 //! - share: [`PreparedShare::start`], `start_share` with
 //!   [`PreparedShare::source`] and [`PreparedShare::audio`], then, after
 //!   the `ack`, [`ScreenShare::start_sharing`] and the returned offer;
-//! - watch: `watch_share` returned by [`ScreenShare::request_watch`],
+//! - watch: `set_video_views` returned by [`ScreenShare::request_watch`],
 //!   then, after the `ack`, [`ScreenShare::watch`] and the returned offer if
 //!   there is one (no offer to switch from one share to another: the server
 //!   changes the source of the tracks);
@@ -20,16 +20,19 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    ClientMessage, MediaSession, RequestId, ServerMessage, SessionDescription, UserId, VideoBitrate,
+    ClientMessage, OfferSession, OfferedTracks, RequestId, ServerMessage, SessionDescription,
+    UserId, VideoBitrate, ViewMark,
 };
 use tokio::sync::{mpsc, watch};
 
 use super::MediaError;
 use super::sender::{PreparedShare, SendState, ShareSender};
-use super::share::{ScreenSignal, SignalContext};
+use super::share::{ScreenSignal, SignalContext, full_view};
 use super::traits::VideoDecoder;
 use super::viewer::{LatestFrame, ShareViewer};
-use crate::voice::screen_transport::{ScreenSession, ScreenTracks, SenderSignals, ViewerRoutes};
+use crate::voice::screen_transport::{
+    ScreenOffer, ScreenSession, ScreenTracks, SenderSignals, ViewerRoutes,
+};
 use crate::voice::{IncomingFrame, VoiceError};
 
 /// `screen` session of a voice participant, and its shares.
@@ -38,6 +41,8 @@ pub struct ScreenShare {
     session: ScreenSession,
     sender: Option<ShareSender>,
     viewer: Option<(UserId, ShareViewer)>,
+    /// Number of the last requested view: a new one for each request.
+    mark: ViewMark,
     /// Request of the offer awaiting its answer.
     offer: Option<RequestId>,
 }
@@ -53,12 +58,13 @@ impl ScreenShare {
             session,
             sender: None,
             viewer: None,
+            mark: ViewMark::default(),
             offer: None,
         })
     }
 
     /// Links the started capture to the session, under the server's ceiling `cap`
-    /// (`share_max_bitrate`). To call after the `ack` of
+    /// (`share_bitrate` of its limits). To call after the `ack` of
     /// `start_share`; returns the offer to send, if there is one.
     pub async fn start_sharing(
         &mut self,
@@ -104,7 +110,7 @@ impl ScreenShare {
         }
     }
 
-    /// `watch_share` message towards `sharer`, to send. From here to
+    /// `set_video_views` message for the share of `sharer`, to send. From here to
     /// [`Self::watch`], nothing that arrives is shown or played any more: the
     /// server changes the source of the tracks as soon as its request, and a frame of the
     /// new share must not pass for one of the old. If the
@@ -112,12 +118,14 @@ impl ScreenShare {
     /// [`Self::unwatch`] stops.
     pub async fn request_watch(&mut self, sharer: UserId) -> Result<ClientMessage, MediaError> {
         self.session.watch(None).await?;
-        Ok(ClientMessage::WatchShare { user_id: sharer })
+        self.mark = self.mark.next();
+        let message = full_view(sharer, self.mark);
+        message.map_err(|error| VoiceError::Rtc(error.to_string()).into())
     }
 
     /// Watches the share of `sharer`, decoded by `decoder`, sound played by the
     /// audio engine (`audio`: [`crate::VoiceLink::share`]). To call after
-    /// the `ack` of `watch_share`; replaces the watched share. Returns the offer to
+    /// the `ack` of `set_video_views`; replaces the watched share. Returns the offer to
     /// send if the receiving tracks are still missing.
     pub async fn watch(
         &mut self,
@@ -135,8 +143,8 @@ impl ScreenShare {
         offer(&self.session, ScreenTracks::watching()).await
     }
 
-    /// Watches nothing any more. The `unwatch_share` is still to be sent by
-    /// the caller if it is the origin.
+    /// Watches nothing any more. The empty `set_video_views` is still to be sent
+    /// by the caller if it is the origin.
     pub async fn unwatch(&mut self) {
         if let Some((_, viewer)) = self.viewer.take() {
             let _ = self.session.watch(None).await;
@@ -274,14 +282,17 @@ impl std::fmt::Debug for ScreenShare {
     }
 }
 
-/// SDP offer of the `screen` session, as a message.
-fn offer_message(sdp: Option<String>) -> Result<Option<ClientMessage>, MediaError> {
-    sdp.map(|sdp| {
-        let sdp = SessionDescription::new(sdp).map_err(VoiceError::sdp)?;
-        Ok(ClientMessage::SdpOffer {
-            session: MediaSession::Screen,
-            sdp,
+/// SDP offer of the `screen` session, with the role of its lines, as a
+/// message.
+fn offer_message(offer: Option<ScreenOffer>) -> Result<Option<ClientMessage>, MediaError> {
+    offer
+        .map(|ScreenOffer { sdp, tracks }| {
+            let sdp = SessionDescription::new(sdp).map_err(VoiceError::sdp)?;
+            let tracks = OfferedTracks::new(tracks).map_err(VoiceError::sdp)?;
+            Ok(ClientMessage::SdpOffer {
+                session: OfferSession::Screen { tracks },
+                sdp,
+            })
         })
-    })
-    .transpose()
+        .transpose()
 }

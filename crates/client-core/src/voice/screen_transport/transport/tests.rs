@@ -5,6 +5,7 @@ use disvoice_protocol::ShareAudio;
 use str0m::change::SdpOffer;
 
 use super::*;
+use crate::voice::screen_transport::{ScreenOffer, ScreenTracks};
 
 async fn client() -> Transport {
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -20,8 +21,8 @@ fn server() -> Rtc {
         .build(Instant::now())
 }
 
-fn answer(server: &mut Rtc, offer: &str) -> String {
-    let offer = SdpOffer::from_sdp_string(offer).unwrap();
+fn answer(server: &mut Rtc, offer: &ScreenOffer) -> String {
+    let offer = SdpOffer::from_sdp_string(&offer.sdp).unwrap();
     server
         .sdp_api()
         .accept_offer(offer)
@@ -29,8 +30,16 @@ fn answer(server: &mut Rtc, offer: &str) -> String {
         .to_sdp_string()
 }
 
-fn lines(sdp: &str, wanted: &str) -> usize {
-    sdp.lines().filter(|line| *line == wanted).count()
+/// Active lines of an offer in this direction (`"a=sendonly"`); each of
+/// its active lines has its role.
+fn lines(offer: &ScreenOffer, wanted: &str) -> usize {
+    let count = |wanted: &str| offer.sdp.lines().filter(|line| *line == wanted).count();
+    let active = count("a=sendonly") + count("a=recvonly");
+    assert_eq!(offer.tracks.len(), active, "{:?}", offer.tracks);
+    for track in &offer.tracks {
+        assert_eq!(count(&format!("a=mid:{}", track.mid.as_str())), 1);
+    }
+    count(wanted)
 }
 
 #[tokio::test]

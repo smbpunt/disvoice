@@ -35,8 +35,6 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::RemoveFromVoice { .. }
         | ClientMessage::StartShare { .. }
         | ClientMessage::StopShare { .. }
-        | ClientMessage::WatchShare { .. }
-        | ClientMessage::UnwatchShare
         | ClientMessage::SendMessage { .. }
         | ClientMessage::EditMessage { .. }
         | ClientMessage::DeleteMessage { .. }
@@ -72,6 +70,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         )
         | ClientMessage::Direct(_)
         | ClientMessage::LinkPreview(_)
-        | ClientMessage::Priority(_) => false,
+        | ClientMessage::Priority(_)
+        | ClientMessage::Video(_) => false,
     }
 }

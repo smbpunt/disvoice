@@ -21,7 +21,7 @@ pub(crate) struct SharerReport {
 /// Result of a viewer.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ViewerReport {
-    /// Delay between opening the session (right after `watch_share`) and
+    /// Delay between opening the session (right after `set_video_views`) and
     /// the first picture.
     pub(crate) first_frame: Option<Duration>,
     /// The first picture was a keyframe.

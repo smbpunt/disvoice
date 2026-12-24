@@ -231,7 +231,7 @@ fn profile_of(message: &ServerMessage) -> Option<&ProfileEvent> {
         M::Hello { .. } | M::Welcome { .. } | M::Ack { .. } | M::Error { .. } => None,
         M::Disconnected { .. } | M::UserConnected { .. } | M::UserDisconnected { .. } => None,
         M::RoleChanged { .. } | M::ServerRenamed { .. } | M::ServerAccessChanged { .. } => None,
-        M::DefaultBitrateChanged { .. } | M::ShareBitrateChanged { .. } => None,
+        M::DefaultBitrateChanged { .. } | M::Video(_) => None,
         M::ViewRefreshed { .. } | M::LayoutChanged { .. } | M::MessageCreated { .. } => None,
         M::MessageEdited { .. } | M::MessageDeleted { .. } | M::History { .. } => None,
         M::HistoryReset { .. } | M::ReactionChanged { .. } | M::ReactionCleared { .. } => None,

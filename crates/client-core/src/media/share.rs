@@ -6,8 +6,9 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio, ShareStopReason,
-    UserId, VideoBitrate,
+    ClientMessage, MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio,
+    ShareStopReason, UserId, ValidationError, VideoBitrate, VideoEvent, VideoKind, VideoRequest,
+    VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
 /// Minimum interval between two key frame requests from a viewer: the
@@ -244,7 +245,7 @@ impl ScreenSignal {
                 MediaSession::Screen => Some(Self::Answer(sdp.clone())),
                 MediaSession::Voice => None,
             },
-            ServerMessage::ShareBitrateChanged { max_bitrate } => Some(Self::Cap(*max_bitrate)),
+            ServerMessage::Video(event) => Self::from_video(event),
             ServerMessage::ShareStopped {
                 user_id, reason, ..
             } => context.share_stopped(*user_id, *reason),
@@ -305,6 +306,42 @@ impl ScreenSignal {
             | ServerMessage::ShareStarted { .. } => None,
         }
     }
+
+    /// Among the messages of protocol 12, only the limits concern the chain
+    /// for now.
+    fn from_video(event: &VideoEvent) -> Option<Self> {
+        match event {
+            VideoEvent::VideoLimitsChanged { limits } => Some(Self::Cap(limits.share_bitrate)),
+            VideoEvent::ShareUpdated { .. }
+            | VideoEvent::WebcamStarted { .. }
+            | VideoEvent::WebcamStopped { .. }
+            | VideoEvent::VideoVersionsWanted { .. }
+            | VideoEvent::VideoViewsServed { .. }
+            | VideoEvent::ShareWatchers { .. } => None,
+        }
+    }
+}
+
+/// Everything one watches when it is the share of `sharer`: its full
+/// version, with its sound, on the first slot. `mark`: number of this view.
+pub(crate) fn full_view(sharer: UserId, mark: ViewMark) -> Result<ClientMessage, ValidationError> {
+    let view = VideoView {
+        slot: VideoSlot::FIRST,
+        mark,
+        user_id: sharer,
+        kind: VideoKind::Share,
+        version: ViewVersion::Full,
+        audio: ViewAudio::On,
+    };
+    let views = VideoViews::new(vec![view])?;
+    Ok(ClientMessage::Video(VideoRequest::SetVideoViews { views }))
+}
+
+/// `set_video_views` of whoever watches nothing any more.
+pub(crate) fn no_view() -> ClientMessage {
+    ClientMessage::Video(VideoRequest::SetVideoViews {
+        views: VideoViews::default(),
+    })
 }
 
 #[cfg(test)]

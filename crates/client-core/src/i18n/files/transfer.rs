@@ -1,6 +1,5 @@
-//! Sending and downloading files (F236 to F238, F243): labels of the
-//! composer and of the download folder, the "Files" setting of a channel,
-//! and the reasons of a failed transfer, in French and in English.
+//! Sending and downloading files (F236 to F238, F243): composer, download
+//! folder, "Files" setting of a channel, reasons of a failed transfer.
 
 use disvoice_protocol::{ErrorCode, FilePolicy, QuotaScope};
 
@@ -177,6 +176,7 @@ fn refused(code: &ErrorCode, lang: Lang) -> String {
         | ErrorCode::InvalidState
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed

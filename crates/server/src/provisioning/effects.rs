@@ -4,11 +4,11 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
-use crate::server_info::{DirectFeatures, SettingsStore};
+use crate::server_info::{DirectFeatures, SettingsStore, video_limits};
 use disvoice_protocol::{
     Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
     ProfileEvent, ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits,
-    UserId, VideoBitrate,
+    UserId, VideoBitrate, VideoEvent,
 };
 
 use crate::auth::login::UserLookup;
@@ -120,7 +120,9 @@ async fn publish_bitrates(
     }
     if let Some(max_bitrate) = share_max_bitrate {
         context.voice.set_share_bitrate(max_bitrate);
-        broadcast(context, ServerMessage::ShareBitrateChanged { max_bitrate }).await?;
+        let limits = video_limits(max_bitrate);
+        let changed = VideoEvent::VideoLimitsChanged { limits };
+        broadcast(context, ServerMessage::Video(changed)).await?;
     }
     Ok(())
 }

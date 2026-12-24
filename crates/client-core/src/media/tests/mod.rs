@@ -162,7 +162,7 @@ impl Peer {
             audio: announced,
         })
         .await;
-        let cap = self.connection.welcome().server.share_max_bitrate;
+        let cap = self.connection.welcome().server.video_limits.share_bitrate;
         let offer = self.share.start_sharing(prepared, cap).await.unwrap();
         (announced, offer)
     }
@@ -174,7 +174,7 @@ impl Peer {
         received
     }
 
-    /// `watch_share`, then plugs in the decoder; returns the offer, not yet
+    /// `set_video_views`, then plugs in the decoder; returns the offer, not yet
     /// sent, and the received share sound.
     async fn start_watch(
         &mut self,

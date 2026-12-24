@@ -13,7 +13,6 @@ fn percent(value: u32) -> PriorityAttenuation {
 
 #[test]
 fn constants_of_version_eleven() {
-    assert_eq!(PROTOCOL_VERSION, 11);
     assert_eq!(
         (
             MAX_PRIORITY_ATTENUATION_PERCENT,
@@ -50,7 +49,8 @@ fn snapshot_json() -> Value {
            "categories": [], "channels": [], "users": [],
            "voice_states": [{"user_id": 1, "channel_id": 4, "server_mute": "unmuted",
                              "self_voice": "open"}],
-           "unread": [], "shares": [], "share_max_bitrate": 8000,
+           "unread": [], "shares": [], "webcams": [],
+           "video_limits": VideoLimits::default(),
            "priority_attenuation_percent": 70,
            "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
            "storage_alert": {"kind": "none"}, "member_count": 1,

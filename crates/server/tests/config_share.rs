@@ -9,6 +9,7 @@ use common::Client;
 use config_common::{Target, revision, setup};
 use disvoice_protocol::{
     ChannelKind, ConfigText, DeletionPolicy, ErrorCode, ServerMessage, SharePolicy, VideoBitrate,
+    VideoEvent, VideoLimits,
 };
 use support::{rejection, wait_for};
 
@@ -44,14 +45,19 @@ async fn share_right_and_share_bitrate_are_configured() {
         .await
         .unwrap();
     let changed = wait_for(&mut member, |m| {
-        matches!(m, ServerMessage::ShareBitrateChanged { .. })
+        matches!(
+            m,
+            ServerMessage::Video(VideoEvent::VideoLimitsChanged { .. })
+        )
     })
     .await;
+    let limits = VideoLimits {
+        share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
+        ..VideoLimits::default()
+    };
     assert_eq!(
         changed,
-        ServerMessage::ShareBitrateChanged {
-            max_bitrate: VideoBitrate::from_kbps(6000).unwrap()
-        }
+        ServerMessage::Video(VideoEvent::VideoLimitsChanged { limits })
     );
     let config = setup.chief.get_config().await.unwrap();
     assert!(config.toml.as_str().contains("share = \"admins\""));
@@ -66,7 +72,7 @@ async fn share_right_and_share_bitrate_are_configured() {
         .await
         .unwrap();
     let server = &newcomer.welcome().server;
-    assert_eq!(server.share_max_bitrate.kbps(), 6000);
+    assert_eq!(server.video_limits, limits);
     assert!(matches!(
         server.channels[0].kind,
         ChannelKind::Voice {

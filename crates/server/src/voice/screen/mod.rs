@@ -7,7 +7,7 @@
 //! announced shares, signals each change to it (`VoiceEvent`);
 //! the WebSocket sessions pass it the SDP offer and the candidates of their
 //! `screen` session. Both arrive in the same queue, in order:
-//! an accepted `watch_share` always precedes the offer that follows it.
+//! an accepted `set_video_views` always precedes the offer that follows it.
 
 mod budget;
 mod keyframe;
@@ -20,7 +20,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, SessionDescription, ShareAudio, UserId, VideoBitrate,
+    ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, ShareAudio, UserId,
+    VideoBitrate,
 };
 use str0m::config::CryptoProvider;
 use tokio::net::UdpSocket;
@@ -71,6 +72,7 @@ enum Command {
         who: Participant,
         local_ip: IpAddr,
         sdp: SessionDescription,
+        tracks: OfferedTracks,
         reply: AnswerReply,
     },
     Candidate {
@@ -104,12 +106,14 @@ impl ScreenHandle {
         who: Participant,
         local_ip: IpAddr,
         sdp: SessionDescription,
+        tracks: OfferedTracks,
     ) -> Result<SessionDescription, ErrorCode> {
         let (reply, response) = oneshot::channel();
         let command = Command::Offer {
             who,
             local_ip,
             sdp,
+            tracks,
             reply,
         };
         self.commands.send(command).map_err(closed)?;
@@ -213,9 +217,10 @@ fn execute(sessions: &mut Sessions, socket: &UdpSocket, command: Command) {
             who,
             local_ip,
             sdp,
+            tracks,
             reply,
         } => {
-            let _ = reply.send(sessions.offer(who, local_ip, &sdp, now));
+            let _ = reply.send(sessions.offer(who, local_ip, (&sdp, &tracks), now));
         }
         Command::Candidate {
             who,

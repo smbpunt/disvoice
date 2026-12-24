@@ -226,7 +226,8 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
         nickname: Nickname::new("alice").unwrap(),
         role,
         server: ServerSnapshot {
-            share_max_bitrate: disvoice_protocol::VideoBitrate::DEFAULT,
+            webcams: Vec::new(),
+            video_limits: disvoice_protocol::VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),

@@ -35,6 +35,8 @@ mod shares;
 #[cfg(test)]
 mod tests;
 mod tracks;
+pub(crate) mod video_requests;
+mod views;
 
 use std::collections::HashSet;
 use std::sync::Arc;

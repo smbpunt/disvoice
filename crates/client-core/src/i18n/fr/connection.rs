@@ -103,6 +103,7 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         ErrorCode::TotalQuotaLocked => "Le quota total est fixé par l'environnement du serveur",
         ErrorCode::ConfigTooLarge => "Configuration trop grande pour être transmise",
         ErrorCode::ShareLimitReached => "Trois partages d'écran sont déjà en cours dans ce canal",
+        ErrorCode::WebcamLimitReached => "Trop de webcams sont déjà allumées dans ce canal",
         // Textes de F209 et F217.
         ErrorCode::ReactionLimitReached => "Ce message a déjà 5 réactions différentes.",
         ErrorCode::PinLimitReached => "Ce canal a déjà 50 messages épinglés.",

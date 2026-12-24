@@ -34,7 +34,7 @@ impl ServerState {
 
     /// Bitrate ceiling of a screen share (F125).
     pub fn share_max_bitrate(&self) -> VideoBitrate {
-        self.share_max_bitrate
+        self.video_limits.share_bitrate
     }
 
     /// History of a channel (F53); `None` for an unknown channel.

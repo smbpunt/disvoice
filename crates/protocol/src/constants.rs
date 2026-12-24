@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -85,6 +85,56 @@ pub const DEFAULT_VIDEO_BITRATE_KBPS: u32 = 8_000;
 
 /// Maximum number of simultaneous screen shares in a channel (F118).
 pub const MAX_SHARES_PER_CHANNEL: usize = 3;
+
+/// Largest number of webcams an admin can allow in a channel (F470).
+pub const MAX_WEBCAMS_PER_CHANNEL: usize = 16;
+
+/// Default maximum number of webcams in a channel (F470).
+pub const DEFAULT_WEBCAMS_PER_CHANNEL: usize = 8;
+
+/// Smallest maximum bitrate of a webcam, in kbit/s (F473).
+pub const MIN_WEBCAM_BITRATE_KBPS: u32 = 500;
+
+/// Largest maximum bitrate of a webcam, in kbit/s (F473).
+pub const MAX_WEBCAM_BITRATE_KBPS: u32 = 6_000;
+
+/// Default maximum bitrate of a webcam, in kbit/s (F473).
+pub const DEFAULT_WEBCAM_BITRATE_KBPS: u32 = 3_000;
+
+/// Maximum number of videos a viewer watches at once: all the shares and
+/// all the webcams of a channel (F461).
+pub const MAX_VIDEO_VIEWS: usize = MAX_SHARES_PER_CHANNEL + MAX_WEBCAMS_PER_CHANNEL;
+
+/// Maximum number of tracks of the `screen` session: the five one sends
+/// (two versions and the sound of a share, two versions of a webcam), a
+/// picture per view and a sound per share.
+pub const MAX_SCREEN_TRACKS: usize = 5 + MAX_VIDEO_VIEWS + MAX_SHARES_PER_CHANNEL;
+
+/// Width and height of the box of the light version of a share, in pixels
+/// (F468).
+pub const LIGHT_SHARE_SIZE: (u32, u32) = (960, 540);
+
+/// Maximum bitrate of the light version of a share, in kbit/s: a key frame
+/// of dense text weighs almost 200 KB (T165).
+pub const LIGHT_SHARE_MAX_KBPS: u32 = 2_000;
+
+/// Width and height of the box of the light version of a webcam, in pixels
+/// (F468).
+pub const LIGHT_WEBCAM_SIZE: (u32, u32) = (640, 360);
+
+/// Maximum bitrate of the light version of a webcam, in kbit/s.
+pub const LIGHT_WEBCAM_MAX_KBPS: u32 = 500;
+
+/// Frames per second of every light version (F468).
+pub const LIGHT_FRAME_RATE: u32 = 15;
+
+/// Identifier of the RTP header extension that carries the mark of a view
+/// (`ViewMark`, one byte): free among those of str0m, and at most 14 to
+/// keep the one-byte form of the header.
+pub const VIEW_MARK_EXTENSION_ID: u8 = 5;
+
+/// URI of the same extension, in the SDP (`a=extmap`).
+pub const VIEW_MARK_EXTENSION_URI: &str = "urn:disvoice:view-mark";
 
 /// Maximum number of users mentioned by a message (F112): beyond it, the
 /// following nicknames stay plain text.

@@ -5,10 +5,12 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, UserId, ViewMark};
 
 use super::super::fake::{NoShareAudio, OpenH264Encoder, StereoBeep};
 use super::{CountingEncoder, Peer, WAIT, first_frame_of, frames_until, server, small};
+use crate::media::ScreenShare;
+use crate::media::share::full_view;
 
 /// Minimum quality of a received image, in dB.
 const MIN_PSNR: f64 = 30.0;
@@ -177,4 +179,19 @@ async fn a_track_added_to_an_open_session_shows_a_keyframe_quickly() {
         elapsed < Duration::from_secs(2),
         "first image {elapsed:?} after the answer"
     );
+}
+
+/// Each request to watch has its own number, even for the same share: what
+/// the server still sends of the previous view can be told apart.
+#[tokio::test]
+async fn each_requested_view_has_a_new_mark() {
+    let me = UserId::new(1).unwrap();
+    let sharer = UserId::new(2).unwrap();
+    let local = std::net::Ipv4Addr::LOCALHOST.into();
+    let mut share = ScreenShare::open(local, me).await.unwrap();
+    for number in 1..=3 {
+        let request = share.request_watch(sharer).await.unwrap();
+        assert_eq!(request, full_view(sharer, ViewMark(number)).unwrap());
+    }
+    share.close().await;
 }

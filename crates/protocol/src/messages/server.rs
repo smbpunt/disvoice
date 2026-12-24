@@ -7,6 +7,7 @@ use crate::messages::direct_events::DirectEvent;
 use crate::messages::link_preview::LinkPreviewEvent;
 use crate::messages::priority::PriorityEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
+use crate::messages::video::VideoEvent;
 use crate::messages::{gifs::GifPage, profile_events::ProfileEvent, welcome::Welcome};
 use crate::types::binary::{Challenge, ConfigRevision};
 use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
@@ -19,7 +20,7 @@ use crate::types::model::{
     CategoryInfo, ChannelInfo, ChatMessage, DisconnectReason, HistoryState, OnlineUser, Role,
     ServerAccess, ServerSnapshot, SpeakingState,
 };
-use crate::types::share::{ShareInfo, ShareStopReason, VideoBitrate};
+use crate::types::share::{ShareInfo, ShareStopReason};
 use crate::types::storage::StorageAlert;
 use crate::types::text::{IceCandidateLine, MediaId, ServerName, SessionDescription};
 use crate::types::values::{Bitrate, RequestId};
@@ -217,11 +218,6 @@ pub enum ServerMessage {
         /// Reason for stopping.
         reason: ShareStopReason,
     },
-    /// The bitrate cap of a share changed, sent to everyone.
-    ShareBitrateChanged {
-        /// New cap.
-        max_bitrate: VideoBitrate,
-    },
 
     // --- Chat ---
     /// New message (F35), sent to everyone, author included.
@@ -397,4 +393,7 @@ pub enum ServerMessage {
     /// Messages of protocol 11 (F429 to F441); in JSON, tagged by `type`.
     #[serde(untagged)]
     Priority(PriorityEvent),
+    /// Messages of protocol 12 (F456 to F487); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Video(VideoEvent),
 }

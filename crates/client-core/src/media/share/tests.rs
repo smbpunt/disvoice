@@ -1,6 +1,6 @@
 //! Tests of the state of outgoing and watched shares.
 
-use disvoice_protocol::{ChannelId, ErrorCode};
+use disvoice_protocol::{ChannelId, ErrorCode, VideoLimits};
 
 use super::*;
 
@@ -142,12 +142,15 @@ fn screen_signals_are_told_apart() {
         ScreenSignal::from_message(&voice, &context(None, None)),
         None
     );
-    let cap = ServerMessage::ShareBitrateChanged {
-        max_bitrate: VideoBitrate::DEFAULT,
+    let cap = VideoBitrate::from_kbps(6000).unwrap();
+    let limits = VideoLimits {
+        share_bitrate: cap,
+        ..VideoLimits::default()
     };
+    let changed = ServerMessage::Video(VideoEvent::VideoLimitsChanged { limits });
     assert_eq!(
-        ScreenSignal::from_message(&cap, &context(None, None)),
-        Some(ScreenSignal::Cap(VideoBitrate::DEFAULT))
+        ScreenSignal::from_message(&changed, &context(None, None)),
+        Some(ScreenSignal::Cap(cap))
     );
     let unrelated = ServerMessage::UserDisconnected { user_id: user(2) };
     assert_eq!(
@@ -178,5 +181,23 @@ fn only_the_error_of_the_pending_offer_refuses_it() {
     assert_eq!(
         ScreenSignal::from_message(&error(Some(7)), &context(None, None)),
         None
+    );
+}
+
+/// F120: one watches a single share, in full version and with its sound, on
+/// the first slot; or nothing.
+#[test]
+fn a_watched_share_is_one_full_view_on_the_first_slot() {
+    let written = |message| serde_json::to_value(message).unwrap();
+    assert_eq!(
+        written(full_view(user(4), ViewMark(7)).unwrap()),
+        serde_json::json!({"type": "set_video_views", "views": [
+            {"slot": 0, "mark": 7, "user_id": 4, "kind": "share", "version": "full",
+             "audio": "on"}
+        ]})
+    );
+    assert_eq!(
+        written(no_view()),
+        serde_json::json!({"type": "set_video_views", "views": []})
     );
 }

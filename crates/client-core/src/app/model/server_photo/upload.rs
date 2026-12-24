@@ -198,6 +198,7 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::InvalidAdminToken
         | ErrorCode::NicknameTaken
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::InvalidConfig { .. }
         | ErrorCode::ConfigConflict { .. }
         | ErrorCode::DeletionsNotAllowed

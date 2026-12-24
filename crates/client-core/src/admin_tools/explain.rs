@@ -64,6 +64,7 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
         | ErrorCode::FilesNotAllowed
@@ -222,6 +223,7 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::DeletionsNotAllowed
         | ErrorCode::ConfigTooLarge
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
         | ErrorCode::FilesNotAllowed

@@ -118,7 +118,7 @@ async fn webrtc_signaling_outside_voice_is_refused() {
     let sdp = SessionDescription::new("v=0").unwrap();
     let requests = [
         ClientMessage::SdpOffer {
-            session: disvoice_protocol::MediaSession::Voice,
+            session: disvoice_protocol::OfferSession::Voice,
             sdp: sdp.clone(),
         },
         ClientMessage::SdpAnswer {

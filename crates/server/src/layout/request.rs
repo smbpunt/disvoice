@@ -90,8 +90,6 @@ impl LayoutEdit {
             | ClientMessage::RemoveFromVoice { .. }
             | ClientMessage::StartShare { .. }
             | ClientMessage::StopShare { .. }
-            | ClientMessage::WatchShare { .. }
-            | ClientMessage::UnwatchShare
             | ClientMessage::SendMessage { .. }
             | ClientMessage::EditMessage { .. }
             | ClientMessage::DeleteMessage { .. }
@@ -118,7 +116,8 @@ impl LayoutEdit {
             | ClientMessage::Profile(_)
             | ClientMessage::Direct(_)
             | ClientMessage::LinkPreview(_)
-            | ClientMessage::Priority(_) => return None,
+            | ClientMessage::Priority(_)
+            | ClientMessage::Video(_) => return None,
         };
         Some(edit)
     }

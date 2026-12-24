@@ -12,7 +12,7 @@ fn welcome_json() -> Value {
         "categories": [], "channels": [], "users": [], "voice_states": [],
         "unread": [{"channel_id": 41, "count": 2, "mentions": 0, "everyone_mentions": 0,
                     "replies": 0}],
-        "shares": [], "share_max_bitrate": 8000,
+        "shares": [], "webcams": [], "video_limits": VideoLimits::default(),
         "priority_attenuation_percent": 70,
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 3,

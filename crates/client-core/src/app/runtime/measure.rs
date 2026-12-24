@@ -20,7 +20,7 @@ use disvoice_protocol::{
     FileToken, GifLibraryState, HistoryMode, HistoryState, ImageFormat, MemberCount, MentionSet,
     MessageContent, MessageId, Nickname, OnlineUser, PinState, PixelSize, Position,
     ProfileFeatures, Retention, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot,
-    Status, StorageAlert, Timestamp, UserId, VideoBitrate,
+    Status, StorageAlert, Timestamp, UserId, VideoLimits,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -329,7 +329,8 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
         nickname: Nickname::new("alice").ok()?,
         role: Role::Member,
         server: ServerSnapshot {
-            share_max_bitrate: VideoBitrate::DEFAULT,
+            webcams: Vec::new(),
+            video_limits: VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: FileLimits::default(),
             gif_library: GifLibraryState::default(),

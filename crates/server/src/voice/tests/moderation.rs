@@ -201,8 +201,8 @@ async fn shares_follow_their_limits() {
     );
     let watch = |spectator, sharer| ShareOrder::Watch(who(spectator), user(sharer));
     assert_eq!(voice.share(watch(4, 1)).await, Ok(()));
-    assert_eq!(voice.share(watch(5, 1)).await, Err(ErrorCode::InvalidState));
-    assert_eq!(voice.share(watch(4, 4)).await, Err(ErrorCode::NotFound));
+    assert_eq!(voice.share(watch(5, 1)).await, Ok(()), "ignored");
+    assert_eq!(voice.share(watch(9, 1)).await, Err(ErrorCode::InvalidState));
     let snapshot = voice.snapshot().await.unwrap();
     assert_eq!(snapshot.shares, [share(1, 5), share(2, 5), share(3, 5)]);
     let stop = ShareOrder::StopOne(user(4), ShareStopReason::Stopped);

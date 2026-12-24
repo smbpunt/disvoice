@@ -351,8 +351,8 @@ fn version_five_shapes_are_refused() {
     assert!(serde_json::from_value::<ChatMessage>(message).is_err());
     let welcome = |extra: Option<&str>| {
         let mut snapshot = json!({"name": "s", "access": "public", "default_bitrate": 64,
-            "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [],
-            "shares": [], "share_max_bitrate": 8000, "priority_attenuation_percent": 70,
+            "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [], "shares": [],
+            "webcams": [], "video_limits": VideoLimits::default(), "priority_attenuation_percent": 70,
             "file_limits": {"max_file_bytes": 10485760}, "gif_library": "enabled",
             "storage_alert": {"kind": "none"}, "member_count": 1, "photo": null, "direct_peers": [],
             "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},

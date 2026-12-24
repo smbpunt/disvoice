@@ -182,7 +182,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }
-        | ServerMessage::ShareBitrateChanged { .. }
+        | ServerMessage::Video(_)
         | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::LayoutChanged { .. }
         | ServerMessage::MessageCreated { .. }

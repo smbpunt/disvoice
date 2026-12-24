@@ -4,7 +4,7 @@
 
 use std::net::IpAddr;
 
-use disvoice_protocol::{ClientMessage, MediaSession, RequestId};
+use disvoice_protocol::{ClientMessage, OfferSession, RequestId};
 use tokio::sync::oneshot;
 
 use super::link::LinkCommand;
@@ -31,7 +31,7 @@ impl ServerManager {
         if !matches!(
             message,
             ClientMessage::SdpOffer {
-                session: MediaSession::Screen,
+                session: OfferSession::Screen { .. },
                 ..
             }
         ) {

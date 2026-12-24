@@ -73,7 +73,7 @@ pub(crate) enum ShareOrder {
     Stop(Vec<UserId>, ShareStopReason),
     /// Stops one specific share; `not_found` if it does not exist.
     StopOne(UserId, ShareStopReason),
-    /// Watches this share.
+    /// Watches this share, in place of the previous one.
     Watch(Participant, UserId),
     /// Watches nothing anymore.
     Unwatch(Participant),

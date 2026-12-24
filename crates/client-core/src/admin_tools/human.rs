@@ -69,6 +69,7 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::HandshakeTimeout
         | ErrorCode::InvalidAdminToken
         | ErrorCode::ShareLimitReached
+        | ErrorCode::WebcamLimitReached
         | ErrorCode::ReactionLimitReached
         | ErrorCode::PinLimitReached
         | ErrorCode::FilesNotAllowed

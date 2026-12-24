@@ -26,8 +26,11 @@ pub(crate) mod spans;
 pub(crate) mod storage;
 pub(crate) mod text;
 pub(crate) mod token;
+pub(crate) mod tracks;
 pub(crate) mod upload;
 pub(crate) mod values;
+pub(crate) mod video;
+pub(crate) mod views;
 pub(crate) mod voice;
 
 #[cfg(test)]
@@ -41,3 +44,6 @@ mod tests_v9;
 
 #[cfg(test)]
 mod tests_v10;
+
+#[cfg(test)]
+mod tests_v12;

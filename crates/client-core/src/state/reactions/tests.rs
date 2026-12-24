@@ -5,7 +5,7 @@ use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, ChannelName,
     ChatMessage, HistoryAnchor, HistoryMode, HistoryState, MentionSet, MessageBody, Nickname,
     PinState, Position, Role, ServerAccess, ServerMessage, ServerName, ServerSnapshot, Timestamp,
-    VideoBitrate,
+    VideoLimits,
 };
 
 use super::super::ServerState;
@@ -39,7 +39,8 @@ fn state() -> ServerState {
         nickname: disvoice_protocol::Nickname::new("moi").unwrap(),
         role: Role::Member,
         server: ServerSnapshot {
-            share_max_bitrate: VideoBitrate::DEFAULT,
+            webcams: Vec::new(),
+            video_limits: VideoLimits::default(),
             priority_attenuation_percent: disvoice_protocol::PriorityAttenuation::DEFAULT,
             file_limits: disvoice_protocol::FileLimits::default(),
             gif_library: disvoice_protocol::GifLibraryState::default(),

@@ -8,6 +8,7 @@ use crate::messages::file_requests::FileRequest;
 use crate::messages::link_preview::LinkPreviewRequest;
 use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
+use crate::messages::video::VideoRequest;
 use crate::types::binary::{AdminToken, PublicKey, Signature};
 use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::content::OutgoingContent;
@@ -22,6 +23,7 @@ use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, SearchQuery, ServerName,
     ServerPassword, SessionDescription,
 };
+use crate::types::tracks::OfferSession;
 use crate::types::upload::FileIds;
 use crate::types::values::{BanDuration, Bitrate, Position};
 use crate::types::voice::{MediaSession, SelfVoice, ServerMute};
@@ -163,8 +165,10 @@ pub enum ClientMessage {
     },
     /// SDP offer from the client (opening or renegotiation of a WebRTC session).
     SdpOffer {
-        /// Targeted session.
-        session: MediaSession,
+        /// Targeted session, and the roles of its tracks for `screen`: in
+        /// JSON, the fields `session` and `tracks`.
+        #[serde(flatten)]
+        session: OfferSession,
         /// Session description.
         sdp: SessionDescription,
     },
@@ -222,13 +226,6 @@ pub enum ClientMessage {
         /// Sharer.
         user_id: UserId,
     },
-    /// Watches this share; replaces the one being watched.
-    WatchShare {
-        /// Sharer.
-        user_id: UserId,
-    },
-    /// Stops watching any share.
-    UnwatchShare,
 
     // --- Chat ---
     /// Sends a message in a channel (F30, F234).
@@ -397,4 +394,7 @@ pub enum ClientMessage {
     /// Requests of protocol 11 (F429, F438); in JSON, tagged by `type`.
     #[serde(untagged)]
     Priority(PriorityRequest),
+    /// Requests of protocol 12 (F456 to F487); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Video(VideoRequest),
 }

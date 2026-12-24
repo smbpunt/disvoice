@@ -182,9 +182,9 @@ impl AppModel {
             | ServerMessage::CleanupApplied { .. }
             | ServerMessage::StorageAlert { .. }
             // Followed by the server state; the share chain reads the
-            // ceiling itself.
+            // limits itself.
             | ServerMessage::ShareStarted { .. }
-            | ServerMessage::ShareBitrateChanged { .. } => Vec::new(),
+            | ServerMessage::Video(_) => Vec::new(),
             // Reactions (T66): the "who reacted" tooltip follows.
             ServerMessage::ReactionChanged {
                 message_id,

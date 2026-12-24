@@ -12,6 +12,7 @@ use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent, Slider};
 use crate::app::model::ShareEvent;
 use crate::app::model::share::MAX_RETRIES;
+use crate::media::share::no_view;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
 /// Third participant, who also shares.
@@ -170,7 +171,7 @@ fn a_lost_session_is_resumed_a_few_times() {
     let commands = harness
         .model
         .share_event(ShareEvent::SessionLost, &harness.states);
-    let unwatch = (ClientMessage::UnwatchShare, ShareRequest::Unwatch);
+    let unwatch = (no_view(), ShareRequest::Unwatch);
     assert_eq!(share_request(&commands), Some(unwatch));
     let view = harness.view();
     assert!(view.share.viewer.is_none());

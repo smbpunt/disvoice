@@ -100,7 +100,7 @@ impl VoiceSignal {
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }
             | ServerMessage::ShareStopped { .. }
-            | ServerMessage::ShareBitrateChanged { .. } => None,
+            | ServerMessage::Video(_) => None,
         }
     }
 }

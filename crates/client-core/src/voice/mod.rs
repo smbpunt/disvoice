@@ -17,7 +17,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use disvoice_protocol::{
-    ChannelId, ClientMessage, MediaSession, SelfVoice, ServerMessage, SessionDescription, UserId,
+    ChannelId, ClientMessage, MediaSession, OfferSession, SelfVoice, ServerMessage,
+    SessionDescription, UserId,
 };
 use str0m::media::Mid;
 use tokio::net::UdpSocket;
@@ -144,7 +145,7 @@ impl VoiceSession {
             task,
         };
         let offer = ClientMessage::SdpOffer {
-            session: MediaSession::Voice,
+            session: OfferSession::Voice,
             sdp,
         };
         Ok((session, offer))

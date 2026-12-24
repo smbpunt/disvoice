@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, MediaSession,
-    SessionDescription,
+    ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, SessionDescription,
 };
+use str0m::change::SdpOffer;
 use str0m::config::CryptoProvider;
 use str0m::media::{Direction, KeyframeRequestKind, MediaData, MediaKind, Mid, Pt};
 use str0m::{Event, Rtc};
@@ -21,7 +21,6 @@ use tokio::net::UdpSocket;
 use crate::throttle::{Throttle, ThrottlePolicy};
 use crate::voice::link::Link;
 use crate::voice::peer::MAX_FRAME_BYTES;
-use crate::voice::sdp::parse_offer;
 
 /// What the session returns to the screen task.
 #[derive(Debug)]
@@ -156,13 +155,14 @@ pub(crate) struct ScreenPeer {
 }
 
 impl ScreenPeer {
-    /// Opens the session on the offer of the client; returns the answer.
+    /// Opens the session on the offer of the client, given as text and once
+    /// checked; returns the answer.
     /// `candidate`: address of the UDP port seen by the client.
     pub(crate) fn open(
         crypto: &Arc<CryptoProvider>,
         candidate: SocketAddr,
         serial: u64,
-        offer: &str,
+        (sdp, offer): (&str, SdpOffer),
         now: Instant,
     ) -> Result<(Self, SessionDescription), ErrorCode> {
         let mut config = Rtc::builder().clear_codecs();
@@ -179,16 +179,18 @@ impl ScreenPeer {
             tracks: Tracks::default(),
             connected: false,
             audio: Throttle::new(ThrottlePolicy::MEDIA, now),
-            remote_fingerprint: dtls_fingerprint(offer).map(str::to_owned),
+            remote_fingerprint: dtls_fingerprint(sdp).map(str::to_owned),
         };
         let answer = peer.accept_offer(offer)?;
         Ok((peer, answer))
     }
 
-    /// Accepts an offer of the client (initial or renegotiation); returns the
-    /// answer.
-    pub(crate) fn accept_offer(&mut self, sdp: &str) -> Result<SessionDescription, ErrorCode> {
-        let offer = parse_offer(MediaSession::Screen, sdp)?;
+    /// Accepts a checked offer of the client (initial or renegotiation);
+    /// returns the answer.
+    pub(crate) fn accept_offer(
+        &mut self,
+        offer: SdpOffer,
+    ) -> Result<SessionDescription, ErrorCode> {
         let answer = self
             .link
             .rtc()

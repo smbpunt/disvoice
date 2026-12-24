@@ -10,6 +10,7 @@ use super::super::time::TimeZoneChoice;
 use super::AppModel;
 use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, Watching, request};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
+use crate::media::share::no_view;
 use crate::media::{PickError, SendState};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
@@ -33,7 +34,7 @@ fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> Stri
     label.text(lang).to_owned()
 }
 
-/// Refus de `watch_share` en clair (F120).
+/// Refusal to watch a share, in plain words (F120).
 fn watch_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> String {
     let label = match error {
         RequestError::Rejected(ErrorCode::NotFound) => ShareLabel::Ended,
@@ -106,13 +107,13 @@ impl AppModel {
                 Vec::new()
             }
             ShareRequest::Unwatch => {
-                tracing::debug!("unwatch_share without a response: {error}");
+                tracing::debug!("end of watching without a response: {error}");
                 Vec::new()
             }
         }
     }
 
-    /// `watch_share` refused: the old share resumes if it is still there.
+    /// Watching refused: the old share resumes if it is still there.
     fn watch_refused(
         &mut self,
         server: ServerId,
@@ -306,7 +307,7 @@ impl AppModel {
         }));
         vec![
             Command::Share(ShareCommand::Unwatch),
-            request(server, ClientMessage::UnwatchShare, ShareRequest::Unwatch),
+            request(server, no_view(), ShareRequest::Unwatch),
         ]
     }
 
@@ -336,8 +337,7 @@ impl AppModel {
         } else {
             self.unwatched();
             self.notice = Some(ShareLabel::WatchingLinkLost.translated());
-            let message = ClientMessage::UnwatchShare;
-            commands.push(request(server, message, ShareRequest::Unwatch));
+            commands.push(request(server, no_view(), ShareRequest::Unwatch));
         }
         commands
     }

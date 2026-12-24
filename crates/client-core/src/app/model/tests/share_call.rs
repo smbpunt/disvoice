@@ -5,8 +5,7 @@
 //! avatars back; a popup covers the image; two shares in the room.
 
 use disvoice_protocol::{
-    ChannelAudience, ClientMessage, ServerMessage, ShareStopReason, VoiceJoinReason,
-    VoiceLeaveReason,
+    ChannelAudience, ServerMessage, ShareStopReason, VoiceJoinReason, VoiceLeaveReason,
 };
 
 use super::alerts::{JEUX, voice_joined, voice_left, with_voice_channel};
@@ -17,6 +16,7 @@ use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, open_card, user};
 use crate::app::command::{Command, ShareCommand};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::view::{CallBarView, ShareStage};
+use crate::media::share::no_view;
 use crate::servers::{ServerEventKind, VoiceStatus};
 
 /// What takes the place of the avatars, the call view being displayed.
@@ -268,10 +268,8 @@ fn stopping_watching_from_the_call_view() {
     watch(&mut harness, BOB);
     let commands = harness.intent(Intent::Share(ShareIntent::StopWatching));
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
-    assert!(matches!(
-        share_request(&commands),
-        Some((ClientMessage::UnwatchShare, _))
-    ));
+    let (message, _) = share_request(&commands).expect("request to the server");
+    assert_eq!(message, no_view());
     avatars_back(&harness);
     assert!(call(&harness).is_some());
 }

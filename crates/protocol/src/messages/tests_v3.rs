@@ -13,14 +13,14 @@ fn signaling_names_its_session() {
     let frame = ClientFrame {
         request_id: RequestId(1),
         message: ClientMessage::SdpOffer {
-            session: MediaSession::Screen,
+            session: OfferSession::Voice,
             sdp: SessionDescription::new("v=0\r\n").unwrap(),
         },
     };
     let value: Value = serde_json::to_value(&frame).unwrap();
     assert_eq!(
         value,
-        json!({"request_id": 1, "type": "sdp_offer", "session": "screen", "sdp": "v=0\r\n"})
+        json!({"request_id": 1, "type": "sdp_offer", "session": "voice", "sdp": "v=0\r\n"})
     );
     // The field is mandatory: a version 2 frame is rejected.
     let old = json!({"request_id": 1, "type": "sdp_offer", "sdp": "v=0\r\n"});

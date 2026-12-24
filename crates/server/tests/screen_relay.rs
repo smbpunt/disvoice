@@ -1,6 +1,6 @@
 //! Screen share relay end to end, on a real server on
 //! loopback (F117, F120, F124, F125): nothing is received without
-//! `watch_share`, key frame requested at the arrival of a viewer (and of a
+//! a view, key frame requested at the arrival of a viewer (and of a
 //! sharer who starts watching), switch from one share to another without
 //! renegotiation, video refused in the voice session, `screen` session
 //! closed at the departure from voice, ICE candidates validated and limited to 16. The
@@ -13,21 +13,21 @@ mod voice_common;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
-    ShareAudio, ShareSource,
+    ClientMessage, ErrorCode, IceCandidateLine, MediaId, MediaSession, OfferSession, OfferedTrack,
+    ServerMessage, SessionDescription, ShareAudio, ShareSource, TrackRole,
 };
 use screen_common::{
-    KBPS, MEDIA_WAIT, Part, ScreenClient, Stats, frames_from, seated, share, watch,
+    KBPS, MEDIA_WAIT, Part, ScreenClient, Stats, frames_from, screen_offer, seated, share, watch,
 };
 use str0m::Rtc;
 use str0m::media::{Direction, MediaKind};
-use voice_common::{Member, start};
+use voice_common::{Member, full_view, set_views, start};
 
 /// F120: the server sends a share only to those who watch it; whoever
 /// watches nothing cannot even open a `screen` session, and no longer
 /// watching cuts the flow.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn nothing_is_received_without_watch_share() {
+async fn nothing_is_received_without_a_view() {
     let server = start().await;
     let lobby = server.lobby;
     let mut alice = seated(&server, "alice", lobby).await;
@@ -53,14 +53,14 @@ async fn nothing_is_received_without_watch_share() {
             .all(|sharer| *sharer == carol.user_id.get())
     );
 
-    bob.request(ClientMessage::UnwatchShare).await.unwrap();
+    bob.request(set_views(&[])).await.unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
     let after_unwatch = viewer.snapshot().frames.len();
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(
         viewer.snapshot().frames.len(),
         after_unwatch,
-        "nothing more after unwatch_share"
+        "nothing more once nothing is watched"
     );
     viewer.stop().await;
     alice_share.stop().await;
@@ -114,9 +114,7 @@ async fn a_sharer_who_starts_watching_gets_a_keyframe() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let before = carol_share.snapshot().keyframe_requests;
 
-    let watch = ClientMessage::WatchShare {
-        user_id: carol.user_id,
-    };
+    let watch = set_views(&[full_view(carol.user_id)]);
     alice.request(watch).await.unwrap();
     let receive = [
         (MediaKind::Video, Direction::RecvOnly),
@@ -180,9 +178,7 @@ async fn switching_shares_needs_no_renegotiation() {
             .await
     );
 
-    let switch = ClientMessage::WatchShare {
-        user_id: carol.user_id,
-    };
+    let switch = set_views(&[full_view(carol.user_id)]);
     let switched_at = Instant::now();
     bob.request(switch).await.unwrap();
     let carol_id = carol.user_id;
@@ -224,7 +220,7 @@ async fn a_video_offer_in_the_voice_session_is_refused() {
     changes.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
     let offer = changes.apply().unwrap().0.to_sdp_string();
     let voice = ClientMessage::SdpOffer {
-        session: MediaSession::Voice,
+        session: OfferSession::Voice,
         sdp: SessionDescription::new(offer).unwrap(),
     };
     assert_eq!(alice.request(voice).await, Err(ErrorCode::InvalidState));
@@ -243,13 +239,14 @@ async fn a_video_offer_in_the_voice_session_is_refused() {
     );
     let mut rtc = config.build(Instant::now());
     let mut changes = rtc.sdp_api();
-    changes.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
-    changes.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
-    let offer = changes.apply().unwrap().0.to_sdp_string();
-    let screen = ClientMessage::SdpOffer {
-        session: MediaSession::Screen,
-        sdp: SessionDescription::new(offer).unwrap(),
+    let mut video = |role| {
+        let mid = changes.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
+        let mid = MediaId::new(mid.to_string()).unwrap();
+        OfferedTrack { mid, role }
     };
+    let tracks = vec![video(TrackRole::ShareFull), video(TrackRole::ShareLight)];
+    let offer = changes.apply().unwrap().0.to_sdp_string();
+    let screen = screen_offer(offer, tracks);
     assert_eq!(alice.request(screen).await, Err(ErrorCode::InvalidState));
 }
 
