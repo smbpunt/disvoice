@@ -121,18 +121,13 @@ fn picker(model: &AppModel, stage: &PickerStage) -> PickerView {
 fn source_item((index, source): (usize, &SourceOption), lang: Lang) -> SourceItemView {
     let kind = ShareLabel::SourceKind(source.kind).text(lang);
     let process = source.process.as_deref().map(|name| format!(" · {name}"));
-    let minimized = if source.minimized {
-        ShareLabel::Minimized.text(lang)
-    } else {
-        ""
-    };
     SourceItemView {
         index,
         title: match &source.title {
             SourceTitle::Screen(screen) => ShareText::Screen(*screen).text(lang),
             SourceTitle::Window(title) => title.clone(),
         },
-        detail: format!("{kind}{}{minimized}", process.unwrap_or_default()),
+        detail: format!("{kind}{}", process.unwrap_or_default()),
     }
 }
 

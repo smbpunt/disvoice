@@ -3,7 +3,8 @@
 //! fullscreen, saved share volume.
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason,
+    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason, VideoRequest,
+    VideoViews,
 };
 
 use super::share::{A, in_voice, share_commands, share_request, started};
@@ -12,7 +13,6 @@ use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent, Slider};
 use crate::app::model::ShareEvent;
 use crate::app::model::share::MAX_RETRIES;
-use crate::media::share::no_view;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
 /// Third participant, who also shares.
@@ -29,25 +29,40 @@ pub(super) fn two_shares() -> Harness {
     harness
 }
 
+/// Empty list of views, asked for by these effects.
+pub(super) fn watches_nothing(commands: &[Command]) -> bool {
+    let request = share_request(commands);
+    request.is_some_and(|(message, _)| {
+        let views = VideoViews::default();
+        message == ClientMessage::Video(VideoRequest::SetVideoViews { views })
+    })
+}
+
 pub(super) fn watch_answer(
     harness: &mut Harness,
     sharer: u64,
     result: Result<(), RequestError>,
 ) -> Vec<Command> {
-    let purpose = Purpose::Share(ShareRequest::Watch(user(sharer)));
+    let (number, watched) = harness.model.share.views.in_flight().expect("list sent");
+    assert_eq!(watched, Some(user(sharer)), "answer to another list");
+    let purpose = Purpose::Share(ShareRequest::Views(number));
     harness
         .model
         .request_answered(A, purpose, result, &harness.states)
 }
 
-/// Request and acceptance of `sharer`'s share.
+/// Request and acceptance of `sharer`'s share, once the end of the previous
+/// watching is accepted.
 pub(super) fn watch(harness: &mut Harness, sharer: u64) {
+    if let Some((number, _)) = harness.model.share.views.in_flight() {
+        let purpose = Purpose::Share(ShareRequest::Views(number));
+        let answered = harness
+            .model
+            .request_answered(A, purpose, Ok(()), &harness.states);
+        assert!(answered.is_empty(), "{answered:?}");
+    }
     let commands = harness.intent(Intent::Share(ShareIntent::Watch(user(sharer))));
-    let request = ShareCommand::RequestWatch {
-        server: A,
-        sharer: user(sharer),
-    };
-    assert_eq!(share_commands(&commands), [request]);
+    assert_eq!(share_commands(&commands), [ShareCommand::AwaitView(A)]);
     let commands = watch_answer(harness, sharer, Ok(()));
     let view = ShareCommand::View {
         server: A,
@@ -150,11 +165,8 @@ fn a_lost_session_is_resumed_a_few_times() {
         let commands = harness
             .model
             .share_event(ShareEvent::SessionLost, &harness.states);
-        let again = ShareCommand::RequestWatch {
-            server: A,
-            sharer: user(BOB),
-        };
-        assert_eq!(share_commands(&commands), [again]);
+        assert_eq!(share_commands(&commands), [ShareCommand::AwaitView(A)]);
+        assert!(share_request(&commands).is_some(), "the list leaves again");
         let viewer = harness.view().share.viewer.expect("en reprise");
         assert_eq!(viewer.status.as_deref(), Some("Demande de l'image…"));
         watch_answer(&mut harness, BOB, Ok(()));
@@ -167,12 +179,12 @@ fn a_lost_session_is_resumed_a_few_times() {
             .model
             .share_event(ShareEvent::SessionLost, &harness.states);
         assert_eq!(share_commands(&commands).len(), 1);
+        watch_answer(&mut harness, BOB, Ok(()));
     }
     let commands = harness
         .model
         .share_event(ShareEvent::SessionLost, &harness.states);
-    let unwatch = (no_view(), ShareRequest::Unwatch);
-    assert_eq!(share_request(&commands), Some(unwatch));
+    assert!(watches_nothing(&commands));
     let view = harness.view();
     assert!(view.share.viewer.is_none());
     assert_eq!(

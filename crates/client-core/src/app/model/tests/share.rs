@@ -11,7 +11,7 @@ use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::ShareEvent;
-use crate::media::{SendState, ShareSupport, UnavailableReason};
+use crate::media::{PickRequest, SendState, ShareSupport, UnavailableReason};
 use std::time::Duration;
 
 use crate::servers::{
@@ -81,7 +81,10 @@ fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
     let commands = harness.intent(Intent::Share(ShareIntent::OpenSystemPicker));
     assert!(matches!(
         share_commands(&commands).as_slice(),
-        [ShareCommand::Open { choice: None, .. }]
+        [ShareCommand::Open {
+            request: PickRequest::System(None),
+            ..
+        }]
     ));
     let opened = ShareEvent::Opened(Ok((ShareSource::Screen, audio)));
     harness.model.share_event(opened, &harness.states)

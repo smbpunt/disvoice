@@ -1,11 +1,18 @@
 //! Negotiation of the `screen` session with a str0m `Rtc` in the role of
 //! the server: successive offers, refusal and unacceptable answer.
 
-use disvoice_protocol::ShareAudio;
+use disvoice_protocol::{VideoKind, VideoVersion, WantedVersions};
 use str0m::change::SdpOffer;
 
 use super::*;
-use crate::voice::screen_transport::{ScreenOffer, ScreenTracks};
+use crate::media::{EncodedFrame, FrameKind};
+use crate::voice::screen_transport::outgoing::Content;
+use crate::voice::screen_transport::{ScreenOffer, TrackGroup};
+
+mod link;
+
+const WATCHING: TrackGroup = TrackGroup::Received(VideoSlot::FIRST);
+const SHARING: TrackGroup = TrackGroup::Sent(VideoKind::Share);
 
 async fn client() -> Transport {
     let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -42,17 +49,22 @@ fn lines(offer: &ScreenOffer, wanted: &str) -> usize {
     count(wanted)
 }
 
+/// Are all the tracks of this group negotiated?
+fn negotiated(client: &Transport, group: TrackGroup) -> bool {
+    let lines = client.negotiation.lines();
+    group.roles().iter().all(|role| lines.mid(*role).is_some())
+}
+
 #[tokio::test]
 async fn a_track_wanted_while_an_offer_waits_leaves_with_the_answer() {
     let (mut client, mut server) = (client().await, server());
-    let first = client.want(ScreenTracks::watching()).unwrap().unwrap();
+    let first = client.want(&[WATCHING]).unwrap().unwrap();
     assert_eq!(lines(&first, "a=recvonly"), 2);
     // The viewer starts sharing before the answer: nothing leaves.
-    let sharing = ScreenTracks::sharing(ShareAudio::WithAudio);
-    assert!(client.want(sharing).unwrap().is_none());
+    assert!(client.want(&[SHARING]).unwrap().is_none());
     let next = client.accept_answer(&answer(&mut server, &first));
     let next = next.unwrap().expect("offre suivante");
-    assert_eq!(lines(&next, "a=sendonly"), 2);
+    assert_eq!(lines(&next, "a=sendonly"), 3);
     assert_eq!(lines(&next, "a=recvonly"), 2);
     assert!(
         client
@@ -60,47 +72,43 @@ async fn a_track_wanted_while_an_offer_waits_leaves_with_the_answer() {
             .unwrap()
             .is_none()
     );
-    let mids = client.negotiation.mids();
-    assert!(mids.video_out.is_some() && mids.audio_out.is_some());
-    assert!(mids.video_in.is_some() && mids.audio_in.is_some());
+    for group in [SHARING, WATCHING] {
+        assert!(negotiated(&client, group), "{group:?}");
+    }
 }
 
 #[tokio::test]
 async fn a_refused_offer_lets_a_new_one_leave() {
     let (mut client, mut server) = (client().await, server());
-    client.want(ScreenTracks::watching()).unwrap().unwrap();
+    client.want(&[WATCHING]).unwrap().unwrap();
     assert!(client.refuse().unwrap().is_none());
     // Nothing is requested again on its own, but a new viewing starts again.
-    assert!(client.want(ScreenTracks::default()).unwrap().is_none());
-    let offer = client.want(ScreenTracks::watching()).unwrap().unwrap();
+    assert!(client.want(&[]).unwrap().is_none());
+    let offer = client.want(&[WATCHING]).unwrap().unwrap();
     assert!(
         client
             .accept_answer(&answer(&mut server, &offer))
             .unwrap()
             .is_none()
     );
-    assert!(client.negotiation.mids().video_in.is_some());
+    assert!(negotiated(&client, WATCHING));
     // A refusal without a pending offer changes nothing.
     assert!(client.refuse().unwrap().is_none());
-    assert!(client.negotiation.mids().video_in.is_some());
+    assert!(negotiated(&client, WATCHING));
 }
 
 #[tokio::test]
 async fn an_unacceptable_answer_cancels_the_offer() {
     let (mut client, mut server) = (client().await, server());
-    client.want(ScreenTracks::watching()).unwrap().unwrap();
+    client.want(&[WATCHING]).unwrap().unwrap();
     assert!(client.accept_answer("v=0\r\nillisible").is_err());
-    assert_eq!(
-        client.negotiation.mids(),
-        &super::super::tracks::Mids::default()
-    );
+    assert!(!negotiated(&client, WATCHING));
     // Tracks requested while waiting: they leave right away.
-    let offer = client.want(ScreenTracks::watching()).unwrap().unwrap();
-    let sharing = ScreenTracks::sharing(ShareAudio::Silent);
-    assert!(client.want(sharing).unwrap().is_none());
+    let offer = client.want(&[WATCHING]).unwrap().unwrap();
+    assert!(client.want(&[SHARING]).unwrap().is_none());
     let next = client.accept_answer("v=0\r\nillisible").unwrap();
     let next = next.expect("offer for the tracks requested since");
-    assert_eq!(lines(&next, "a=sendonly"), 1);
+    assert_eq!(lines(&next, "a=sendonly"), 3);
     assert_eq!(lines(&next, "a=recvonly"), 0);
     assert!(
         client
@@ -109,6 +117,63 @@ async fn an_unacceptable_answer_cancels_the_offer() {
             .is_none()
     );
     // The refused offer left nothing behind: watching starts again.
-    assert!(client.want(ScreenTracks::watching()).unwrap().is_some());
+    assert!(client.want(&[WATCHING]).unwrap().is_some());
     drop(offer);
+}
+
+fn picture(from: &Arc<SenderSignals>, version: VideoVersion) -> Media {
+    let frame = EncodedFrame::new(vec![0, 0, 0, 1, 0x65], FrameKind::Key, Duration::ZERO).unwrap();
+    Media {
+        from: Arc::clone(from),
+        content: Content::Picture(version, frame),
+    }
+}
+
+/// F468: a frame that cannot go out makes a key frame due on its version
+/// alone; what a replaced share left in the queue is dropped without a word.
+#[tokio::test]
+async fn a_lost_frame_asks_for_a_key_frame_of_its_version_only() {
+    let mut client = client().await;
+    let full = WantedVersions::new(vec![VideoVersion::Full]).unwrap();
+    let signals = || Arc::new(SenderSignals::new(VideoKind::Share, &full));
+    let (old, current) = (signals(), signals());
+    let asked = |signals: &SenderSignals| {
+        [VideoVersion::Full, VideoVersion::Light].map(|kind| signals.version(kind).take_keyframe())
+    };
+    assert_eq!(
+        (asked(&old), asked(&current)),
+        ([true, false], [true, false])
+    );
+    client.plug_sender(Some(Arc::clone(&current)));
+    client.send(picture(&old, VideoVersion::Full));
+    assert_eq!((asked(&old), asked(&current)), ([false; 2], [false; 2]));
+    // No track yet.
+    client.send(picture(&current, VideoVersion::Full));
+    assert_eq!(asked(&current), [true, false]);
+    // Nobody receives this one any more.
+    client.send(picture(&current, VideoVersion::Light));
+    assert_eq!(asked(&current), [false, true]);
+}
+
+/// The server's request for a key frame reaches the version its track
+/// carries.
+#[tokio::test]
+async fn a_key_frame_request_reaches_the_version_of_its_track() {
+    let (mut client, mut server) = (client().await, server());
+    let offer = client.want(&[SHARING]).unwrap().unwrap();
+    client.accept_answer(&answer(&mut server, &offer)).unwrap();
+    let none = WantedVersions::default();
+    let signals = Arc::new(SenderSignals::new(VideoKind::Share, &none));
+    client.plug_sender(Some(Arc::clone(&signals)));
+    let mid = |role| client.negotiation.lines().mid(role).unwrap();
+    for (role, asked) in [
+        (TrackRole::ShareFull, [true, false]),
+        (TrackRole::ShareLight, [false, true]),
+        (TrackRole::ShareAudio, [false, false]),
+    ] {
+        client.keyframe_asked(mid(role));
+        let taken = [VideoVersion::Full, VideoVersion::Light]
+            .map(|version| signals.version(version).take_keyframe());
+        assert_eq!(taken, asked, "{role:?}");
+    }
 }

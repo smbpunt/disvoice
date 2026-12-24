@@ -9,7 +9,9 @@ use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::ShareEvent;
 use crate::app::view::PickerStageView;
-use crate::media::{Definition, PickError, Smoothness, SourceKey, SourceOption, SourceTitle};
+use crate::media::{
+    Definition, PickError, PickRequest, Smoothness, SourceKey, SourceOption, SourceTitle,
+};
 use crate::servers::{ServerEventKind, VoiceStatus};
 
 /// Window listed by the client picker.
@@ -19,7 +21,6 @@ pub(super) fn window(key: u64, title: &str) -> SourceOption {
         kind: ShareSource::Window,
         title: SourceTitle::Window(title.into()),
         process: Some("notes.exe".into()),
-        minimized: true,
     }
 }
 
@@ -37,10 +38,7 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     let PickerStageView::List(items) = &picker.stage else {
         panic!("liste attendue : {picker:?}");
     };
-    assert_eq!(
-        items[0].detail,
-        "Fenêtre · notes.exe · réduite : restaurez-la pour la montrer"
-    );
+    assert_eq!(items[0].detail, "Fenêtre · notes.exe");
     assert_eq!(picker.definition, "Définition : Source (jusqu'à 1440p)");
     assert_eq!(picker.smoothness, "Rythme : Fluide (60 images/s)");
     let out_of_list = harness.intent(Intent::Share(ShareIntent::Pick(3)));
@@ -48,7 +46,7 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
     let commands = harness.intent(Intent::Share(ShareIntent::Pick(0)));
     assert!(matches!(
         share_commands(&commands).as_slice(),
-        [ShareCommand::Open { choice: Some(SourceKey(41)), quality }]
+        [ShareCommand::Open { request: PickRequest::Listed(SourceKey(41)), quality }]
             if *quality == harness.model.share.quality
     ));
 
@@ -67,6 +65,30 @@ fn the_client_drawn_picker_lists_sources_and_reports_failures() {
         harness.view().notice.as_deref(),
         Some("Source impossible à partager : autorisation refusée")
     );
+}
+
+/// F451, F452: a source gone or minimised since it was listed is said in
+/// plain words, and the picker closes.
+#[test]
+fn a_source_lost_before_its_choice_is_said() {
+    let cases = [
+        (PickError::Gone, "La source choisie n'existe plus"),
+        (
+            PickError::Minimized,
+            "La fenêtre choisie est réduite : restaurez-la pour la partager",
+        ),
+    ];
+    for (error, notice) in cases {
+        let mut harness = in_voice(Role::Member);
+        harness.intent(Intent::Share(ShareIntent::Open));
+        let listed = ShareEvent::Listed(Some(vec![window(1, "Notes")]));
+        harness.model.share_event(listed, &harness.states);
+        harness.intent(Intent::Share(ShareIntent::Pick(0)));
+        let lost = ShareEvent::Opened(Err(error));
+        harness.model.share_event(lost, &harness.states);
+        assert_eq!(harness.view().notice.as_deref(), Some(notice));
+        assert!(harness.view().share.picker.is_none());
+    }
 }
 
 /// Esc closes the picker at any step; a source being
@@ -140,7 +162,7 @@ fn quality_is_chosen_before_the_system_picker_opens() {
     let commands = harness.intent(Intent::Share(ShareIntent::OpenSystemPicker));
     assert!(matches!(
         share_commands(&commands).as_slice(),
-        [ShareCommand::Open { choice: None, quality }]
+        [ShareCommand::Open { request: PickRequest::System(None), quality }]
             if quality.definition == Definition::Source && quality.smoothness == Smoothness::Fluid
     ));
 }

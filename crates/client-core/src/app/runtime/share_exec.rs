@@ -2,16 +2,19 @@
 //! `screen` session of the active voice, outgoing and watched share, SDP offers and
 //! server messages for the chain (F117–F125).
 
-use disvoice_protocol::{ClientMessage, UserId};
-use tokio::sync::oneshot;
+use std::sync::Arc;
+
+use disvoice_protocol::{ClientMessage, UserId, VideoKind};
+use tokio::sync::oneshot::{self, error::TryRecvError};
 
 use super::Engine;
 use super::share::{Screen, Wake, release};
-use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
+use crate::app::command::{Command, ShareCommand};
 use crate::app::model::ShareEvent;
 use crate::i18n::{ErrorText, ShareLabel, Translated};
 use crate::media::{
-    MediaError, PickError, PreparedShare, ScreenShare, ShareInputs, ShareQuality, SourceKey,
+    MediaError, PickError, PickRequest, PickedShare, PreparedShare, ScreenShare, ShareInputs,
+    ShareQuality, SourcePicker,
 };
 use crate::servers::{ServerEvent, ServerEventKind, ServerId};
 
@@ -23,8 +26,8 @@ impl Engine {
                 self.list_sources();
                 None
             }
-            ShareCommand::Open { choice, quality } => {
-                self.open_source(choice, quality);
+            ShareCommand::Open { request, quality } => {
+                self.open_source(request, quality);
                 None
             }
             ShareCommand::Discard => {
@@ -39,9 +42,7 @@ impl Engine {
                 }
                 None
             }
-            ShareCommand::RequestWatch { server, sharer } => {
-                self.request_watch(server, sharer).await
-            }
+            ShareCommand::AwaitView(server) => self.await_view(server).await,
             ShareCommand::View { server, sharer } => self.view_share(server, sharer).await,
             ShareCommand::Unwatch => {
                 self.share.hide();
@@ -106,7 +107,7 @@ impl Engine {
     /// Sources of the client's picker, listed outside the engine. New
     /// generation: the response of an abandoned listing is discarded.
     fn list_sources(&mut self) {
-        self.share.generation += 1;
+        self.share.next_generation();
         let Some(backend) = self.share.backend.clone() else {
             let _ = self
                 .share
@@ -126,8 +127,10 @@ impl Engine {
 
     /// Source choice and start of its capture, outside the engine: the
     /// system picker waits for the user.
-    fn open_source(&mut self, choice: Option<SourceKey>, quality: ShareQuality) {
-        self.share.generation += 1;
+    fn open_source(&mut self, request: PickRequest, quality: ShareQuality) {
+        self.share.next_generation();
+        let (picking, abandoned) = oneshot::channel();
+        self.share.picking = Some(picking);
         let generation = self.share.generation;
         let inbox = self.share.inbox.clone();
         let Some(backend) = self.share.backend.clone() else {
@@ -137,7 +140,7 @@ impl Engine {
         };
         let interrupted = ShareLabel::PickerInterrupted.text(self.model.lang());
         tokio::spawn(async move {
-            let result = open(backend, choice, quality, interrupted).await;
+            let result = open(backend, (request, quality), abandoned, interrupted).await;
             let _ = inbox.send(Wake::Opened(generation, result));
         });
     }
@@ -147,18 +150,19 @@ impl Engine {
         let Some(prepared) = self.share.prepared.take() else {
             return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
         };
-        let cap = self
-            .manager
-            .state(server)
-            .map(|state| state.share_max_bitrate());
-        let (Some(cap), Ok(())) = (cap, self.ensure_screen(server).await) else {
+        // A viewer may have come between the announcement and now.
+        let limits = self.manager.state(server).map(|state| {
+            let wanted = state.wanted_versions(VideoKind::Share).clone();
+            (state.share_max_bitrate(), wanted)
+        });
+        let (Some((cap, wanted)), Ok(())) = (limits, self.ensure_screen(server).await) else {
             release(prepared);
             return Some(ShareEvent::BeginFailed(
                 ShareLabel::VideoLinkFailed.translated(),
             ));
         };
         let screen = self.share.screen.as_mut()?;
-        match screen.share.start_sharing(prepared, cap).await {
+        match screen.share.start_sharing(prepared, cap, wanted).await {
             Ok(offer) => {
                 screen.ended = screen.share.source_ended();
                 self.send_offer(offer).await
@@ -167,19 +171,16 @@ impl Engine {
         }
     }
 
-    /// Cuts the shown image and sends `set_video_views` (F120).
-    async fn request_watch(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
+    /// Cuts the shown image, on an open session, before the list of views
+    /// that changes it (F120).
+    async fn await_view(&mut self, server: ServerId) -> Option<ShareEvent> {
         if self.ensure_screen(server).await.is_err() {
             return Some(ShareEvent::SessionLost);
         }
         self.share.hide();
         let screen = self.share.screen.as_mut()?;
-        match screen.share.request_watch(sharer).await {
-            Ok(message) => {
-                let purpose = Purpose::Share(ShareRequest::Watch(sharer));
-                self.request(server, message, purpose);
-                None
-            }
+        match screen.share.await_view().await {
+            Ok(()) => None,
             Err(error) => {
                 tracing::warn!("\"screen\" session: {error}");
                 Some(self.lose_screen().await)
@@ -263,28 +264,42 @@ impl Engine {
     }
 }
 
-/// Source choice, then encoder and capture: everything that blocks
-/// goes outside the Tokio tasks.
-async fn open(
-    backend: super::ShareBackend,
-    choice: Option<SourceKey>,
-    quality: ShareQuality,
-    interrupted: &'static str,
-) -> Result<PreparedShare, PickError> {
+/// Answer of the picker, however long the user takes; `None` if it never
+/// comes.
+async fn pick(
+    picker: Arc<dyn SourcePicker>,
+    request: PickRequest,
+) -> Option<Result<PickedShare, PickError>> {
     let (done, picked) = oneshot::channel();
-    let picker = backend.picker;
-    let asked = tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         picker.pick(
-            choice,
+            request,
             Box::new(move |result| {
                 let _ = done.send(result);
             }),
         );
     })
-    .await;
+    .await
+    .ok()?;
+    picked.await.ok()
+}
+
+/// Source choice, then encoder and capture: everything that blocks
+/// goes outside the Tokio tasks. A choice `abandoned` before its capture
+/// starts never starts it, however late it arrives (F448).
+async fn open(
+    backend: super::ShareBackend,
+    (request, quality): (PickRequest, ShareQuality),
+    mut abandoned: oneshot::Receiver<()>,
+    interrupted: &'static str,
+) -> Result<PreparedShare, PickError> {
     let interrupted = || PickError::Failed(interrupted.to_owned());
-    asked.map_err(|_| interrupted())?;
-    let picked = picked.await.map_err(|_| interrupted())??;
+    let picked = tokio::select! {
+        biased;
+        // The answer is no longer awaited: a late source is dropped at once.
+        _ = &mut abandoned => return Err(PickError::Cancelled),
+        picked = pick(backend.picker, request) => picked.ok_or_else(interrupted)??,
+    };
     let codecs = backend.codecs;
     let encoder = match tokio::task::spawn_blocking(move || codecs.encoder()).await {
         Ok(Ok(encoder)) => encoder,
@@ -297,6 +312,10 @@ async fn open(
             return Err(interrupted());
         }
     };
+    if abandoned.try_recv() == Err(TryRecvError::Closed) {
+        release(picked);
+        return Err(PickError::Cancelled);
+    }
     let inputs = ShareInputs {
         screen: picked.video,
         audio: picked.audio,

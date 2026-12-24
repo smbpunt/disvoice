@@ -1,10 +1,55 @@
 //! Videos as the server tells them (protocol 12).
 
-use disvoice_protocol::VideoEvent;
+use disvoice_protocol::{ShareInfo, UserId, VideoEvent, VideoKind, WantedVersions};
 
 use super::ServerState;
 
+/// Versions of my own videos that someone receives (F468). The server says
+/// it once, sometimes before my share is linked to its session, and does not
+/// repeat it: the last list is kept here.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct WantedOfMine {
+    share: WantedVersions,
+    webcam: WantedVersions,
+}
+
+impl WantedOfMine {
+    fn of(&mut self, kind: VideoKind) -> &mut WantedVersions {
+        match kind {
+            VideoKind::Share => &mut self.share,
+            VideoKind::Webcam => &mut self.webcam,
+        }
+    }
+}
+
 impl ServerState {
+    /// Versions of my share or of my webcam to encode and send (F468):
+    /// none until the server asks for one.
+    pub fn wanted_versions(&self, kind: VideoKind) -> &WantedVersions {
+        match kind {
+            VideoKind::Share => &self.wanted.share,
+            VideoKind::Webcam => &self.wanted.webcam,
+        }
+    }
+
+    pub(super) fn share_started(&mut self, share: ShareInfo) {
+        self.share_stopped(share.user_id);
+        self.shares.push(share);
+    }
+
+    pub(super) fn share_stopped(&mut self, user_id: UserId) {
+        self.shares.retain(|share| share.user_id != user_id);
+        self.nothing_wanted(user_id, VideoKind::Share);
+    }
+
+    /// A video that starts or stops is wanted by nobody: the server does not
+    /// say it.
+    fn nothing_wanted(&mut self, user_id: UserId, kind: VideoKind) {
+        if user_id == self.me {
+            *self.wanted.of(kind) = WantedVersions::default();
+        }
+    }
+
     /// Applies a message of protocol 12.
     pub(super) fn video_event(&mut self, event: &VideoEvent) {
         match event {
@@ -19,13 +64,16 @@ impl ServerState {
                     *known = *share;
                 }
             }
-            // Never sent yet: the webcams, the versions and the viewers come
-            // with the tasks that show them.
-            VideoEvent::WebcamStarted { .. }
-            | VideoEvent::WebcamStopped { .. }
-            | VideoEvent::VideoVersionsWanted { .. }
-            | VideoEvent::VideoViewsServed { .. }
-            | VideoEvent::ShareWatchers { .. } => {}
+            VideoEvent::VideoVersionsWanted { kind, versions } => {
+                *self.wanted.of(*kind) = versions.clone();
+            }
+            VideoEvent::WebcamStarted { user_id, .. }
+            | VideoEvent::WebcamStopped { user_id, .. } => {
+                self.nothing_wanted(*user_id, VideoKind::Webcam);
+            }
+            // Never sent yet: what is served and the viewers come with the
+            // tasks that show them.
+            VideoEvent::VideoViewsServed { .. } | VideoEvent::ShareWatchers { .. } => {}
         }
     }
 }

@@ -42,9 +42,9 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 24/12/2026
+## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 et 94 faites (T164 à T167) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. Suite : étape 95 (T168, T169).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 et 94 faites, T169 faite (étape 95) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours : T168, première livraison codée, seconde (F474) en développement. Suite : étape 96 (T170, T171).
 
 ### Avant la V1.12
 
@@ -245,9 +245,6 @@ T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.m
   - (a) `voice/views.rs`, `Fanout` par flux, pistes par rôle, ancienne version gardée jusqu'à l'image clé de la nouvelle, son lié au partage et non à la version, images et sons marqués du numéro de vue, `video_versions_wanted`, `update_share`, limite d'images clés par spectateur.
   - (b) Lecteur de SPS dans `crates/protocol`, `limits.rs`, vrai SPS dans les fausses images des tests et du test de charge.
   - Exigences : F456, F461, F465, F466, F468 (serveur), F474 (partages et version légère). Tests : ceux de F474 sur les partages, trois partages vus à la fois par un même client, passage de version sans renégociation ni trou de son, version arrêtée quand plus personne ne la reçoit, vue en pause qui ne reçoit rien puis repart d'une image clé, vue sur une vidéo absente ignorée, spectateur qui perd des images sans effet sur les autres, source qui répète une image par seconde et dont la première image clé se perd.
-- [ ] **T169** — Système : sources et vignettes (normale, après T165).
-  - Windows : vignettes, clés stables, fenêtres réduites retirées (le test `minimized_windows_are_listed_and_marked` est remplacé), fenêtre figée sans effet sur les autres. macOS : sélecteur ouvert sur les écrans ou sur les fenêtres, sans celles de Disvoice, rouvert pendant un partage, réponse tardive ignorée, fenêtre fermée signalée (`on_inactive`). Ouvrir une source ne ferme pas la précédente.
-  - Exigences : F448 (sélecteur de macOS), F451, F452 (système), F456 (deux sources ouvertes). Tests : tri, filtre et clés en fonctions pures, compilés partout ; deux faux sélecteurs pour T176, un par système. Essais à la main : sélecteur de macOS ouvert, annulé, rouvert pendant un partage ; vignettes et bordure sous Windows.
 - [ ] **T170** — Serveur : webcams et spectateurs (sensible).
   - `voice/webcams.rs`, `rights/video.rs`, une fonction commune qui arrête les vidéos de quelqu'un, appelée sur chaque départ ; extinction par un admin ; `share_watchers` à la bonne audience, `Scope` complété ; webcams dans le relais et dans `may_open`. Droit du canal « tout le monde » jusqu'à T172.
   - Exigences : F457, F460, F470, F474 (webcams), F476, F477. Tests avec un vrai serveur : 8 webcams puis refus de la neuvième, webcam et partage d'une même personne, chaque cause d'arrêt de F476, liste des spectateurs jamais reçue par un membre qui n'est pas le partageur, admin nommé puis rétrogradé.

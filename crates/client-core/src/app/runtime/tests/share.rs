@@ -16,8 +16,8 @@ use crate::app::view::{AppView, PickerStageView, ShareItemView};
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
-    CaptureRequest, Definition, ShareSupport, Smoothness, SourceKey, SourceOption, SourceTitle,
-    UnavailableReason,
+    CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceKey, SourceOption,
+    SourceTitle, UnavailableReason,
 };
 
 /// Client with the fake share system, pattern `tag`.
@@ -99,8 +99,8 @@ pub(super) async fn frame_tagged(client: &Client, tag: u8) {
     seen.await.expect("pattern image received");
 }
 
-/// Watches the share of `sharer` and waits for its image.
-pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
+/// Waits until this share can be watched.
+pub(super) async fn share_offered(client: &mut Client, sharer: UserId) {
     client
         .wait("share offered", |view| {
             shares(view)
@@ -108,6 +108,11 @@ pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
                 .any(|item| item.sharer == sharer && item.can_watch)
         })
         .await;
+}
+
+/// Watches the share of `sharer` and waits for its image.
+pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
+    share_offered(client, sharer).await;
     client.send(Intent::Share(ShareIntent::Watch(sharer)));
     client
         .wait("share watched", |view| {
@@ -262,7 +267,6 @@ async fn client_drawn_picker_and_unavailable_system() {
         kind: ShareSource::Window,
         title: SourceTitle::Window(title.to_owned()),
         process: Some("notes.exe".to_owned()),
-        minimized: false,
     };
     let system = FakeShareSystem::new(1).with_sources(vec![window(7, "Notes"), window(8, "Plan")]);
     let (mut alice, alice_system) = client_on(system).await;
@@ -321,7 +325,7 @@ async fn client_drawn_picker_and_unavailable_system() {
     // all the way to the capture.
     assert_eq!(
         alice_system.picked(),
-        [Some(SourceKey(7)), Some(SourceKey(8))]
+        [7, 8].map(|key| PickRequest::Listed(SourceKey(key)))
     );
     assert_eq!(
         alice_system.capture_requests().last(),

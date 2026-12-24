@@ -12,7 +12,7 @@
 
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::VideoBitrate;
+use disvoice_protocol::{VideoBitrate, VideoVersion, WantedVersions};
 
 use super::frame::FrameSize;
 
@@ -26,6 +26,10 @@ const CAP_HEADROOM_PERCENT: u32 = 85;
 /// Share of the bandwidth estimate left to the image: the estimate
 /// also counts sound, RTP headers and retransmissions.
 const ESTIMATE_SHARE_PERCENT: u32 = 85;
+
+/// Bitrate looked for on the link to carry the light version of a share and
+/// its sound, headers included, in kbit/s (T164).
+const LIGHT_DESIRED_KBPS: u32 = 1_000;
 
 /// Minimum pace: below it, the share is no longer watchable, better
 /// a blurry image than none.
@@ -119,7 +123,7 @@ pub struct EncoderTarget {
     pub bitrate_kbps: u32,
     /// Peak bitrate tolerated, in kbit/s.
     pub max_bitrate_kbps: u32,
-    /// Images par seconde.
+    /// Images per second.
     pub frame_rate: u32,
 }
 
@@ -186,7 +190,7 @@ impl Pacing {
             self.last_oversize = None;
         }
         let (wanted, peak) = self.smoothness.bitrates();
-        let cap = self.cap.kbps().saturating_sub(SHARE_AUDIO_KBPS) * CAP_HEADROOM_PERCENT / 100;
+        let cap = room_under(self.cap);
         let estimate = self.estimate_kbps.map_or(u32::MAX, |estimate| {
             (estimate * ESTIMATE_SHARE_PERCENT / 100).saturating_sub(SHARE_AUDIO_KBPS)
         });
@@ -236,6 +240,31 @@ impl Pacing {
     fn second_of_cap(&self) -> usize {
         self.cap.kbps() as usize * 1000 / 8
     }
+}
+
+/// What the server's ceiling leaves to the encoder, in kbit/s.
+fn room_under(cap: VideoBitrate) -> u32 {
+    cap.kbps().saturating_sub(SHARE_AUDIO_KBPS) * CAP_HEADROOM_PERCENT / 100
+}
+
+/// Bitrate the link must carry for these versions of a share to go out at
+/// their target bitrate, in kbit/s; 0 when nobody watches it.
+pub(crate) fn desired_kbps(
+    smoothness: Smoothness,
+    cap: VideoBitrate,
+    versions: &WantedVersions,
+) -> u32 {
+    let desired = |version: &VideoVersion| match version {
+        VideoVersion::Light => LIGHT_DESIRED_KBPS,
+        // The estimate from which `Pacing::target` gives the full average
+        // bitrate; the peaks may stay limited.
+        VideoVersion::Full => {
+            let (target, _) = smoothness.bitrates();
+            let sent = target.min(room_under(cap)) + SHARE_AUDIO_KBPS;
+            (sent * 100).div_ceil(ESTIMATE_SHARE_PERCENT)
+        }
+    };
+    versions.as_slice().iter().map(desired).sum()
 }
 
 /// Sorting of captured images according to the target pace: a source can deliver

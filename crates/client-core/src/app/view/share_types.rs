@@ -78,7 +78,7 @@ pub struct SourceItemView {
     pub index: usize,
     /// Window title or screen name.
     pub title: String,
-    /// "Screen", "Window · notepad.exe", "… · minimized".
+    /// "Screen", "Window · notepad.exe".
     pub detail: String,
 }
 

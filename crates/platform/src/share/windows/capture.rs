@@ -10,11 +10,9 @@
 //! shared window closes (or the screen is unplugged), or when the
 //! graphics device is lost.
 //!
-//! These last two endings cannot be reported to the pipeline: neither
-//! `ScreenSource` nor `FrameSink` has a way to signal a finished source.
-//! They are logged at `warn`; the trait would need, for example,
-//! a `FrameSink::end(reason)` or a "source ended" callback for
-//! the interface to stop the share (to be decided with T31).
+//! These last two endings are told to the pipeline (`FrameSink::end`).
+//! Each source has its own thread, device and session: starting one never
+//! touches another (F456).
 
 mod frames;
 mod session;

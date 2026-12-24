@@ -6,9 +6,8 @@
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientMessage, MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio,
-    ShareStopReason, UserId, ValidationError, VideoBitrate, VideoEvent, VideoKind, VideoRequest,
-    VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio, ShareStopReason,
+    UserId, VideoBitrate, VideoEvent, VideoKind, WantedVersions,
 };
 
 /// Minimum interval between two key frame requests from a viewer: the
@@ -29,36 +28,37 @@ pub(crate) fn announced_audio(audio_started: bool) -> ShareAudio {
 /// What is done with a captured image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FramePlan {
-    /// Session not yet established: a write would be lost.
+    /// Session not yet established (a write would be lost), or nobody
+    /// receives this version (F468).
     Skip,
     /// To encode; `keyframe` forces a key frame.
     Encode { keyframe: bool },
 }
 
-/// Outgoing share, as seen by the encoding thread.
+/// Outgoing version of a share, as seen by its encoding thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OutgoingShare {
-    connected: bool,
+    open: bool,
     keyframe_wanted: bool,
 }
 
 impl Default for OutgoingShare {
     fn default() -> Self {
         Self {
-            connected: false,
+            open: false,
             keyframe_wanted: true,
         }
     }
 }
 
 impl OutgoingShare {
-    /// State of the `screen` session: at each (re)opening, the stream starts again
-    /// from a key frame.
-    pub(crate) fn set_connected(&mut self, connected: bool) {
-        if connected && !self.connected {
+    /// Session established and version received by someone: at each
+    /// (re)opening, the stream starts again from a key frame.
+    pub(crate) fn set_open(&mut self, open: bool) {
+        if open && !self.open {
             self.keyframe_wanted = true;
         }
-        self.connected = connected;
+        self.open = open;
     }
 
     /// The server asks for a key frame (PLI or FIR).
@@ -68,7 +68,7 @@ impl OutgoingShare {
 
     /// What to do with the next captured image?
     pub(crate) fn plan(&self) -> FramePlan {
-        if self.connected {
+        if self.open {
             FramePlan::Encode {
                 keyframe: self.keyframe_wanted,
             }
@@ -201,6 +201,8 @@ pub(crate) enum ScreenSignal {
     OfferRefused,
     /// New bitrate ceiling of the shares (F125).
     Cap(VideoBitrate),
+    /// Versions of our own share that someone receives (F468).
+    Wanted(WantedVersions),
     /// Our own share is stopped (by us, an admin, the channel's
     /// right or leaving voice, F124).
     OwnShareEnded(ShareStopReason),
@@ -307,41 +309,23 @@ impl ScreenSignal {
         }
     }
 
-    /// Among the messages of protocol 12, only the limits concern the chain
-    /// for now.
+    /// Among the messages of protocol 12, the limits and the versions to
+    /// send.
     fn from_video(event: &VideoEvent) -> Option<Self> {
         match event {
             VideoEvent::VideoLimitsChanged { limits } => Some(Self::Cap(limits.share_bitrate)),
+            VideoEvent::VideoVersionsWanted { kind, versions } => match kind {
+                VideoKind::Share => Some(Self::Wanted(versions.clone())),
+                // The webcam is not sent yet.
+                VideoKind::Webcam => None,
+            },
             VideoEvent::ShareUpdated { .. }
             | VideoEvent::WebcamStarted { .. }
             | VideoEvent::WebcamStopped { .. }
-            | VideoEvent::VideoVersionsWanted { .. }
             | VideoEvent::VideoViewsServed { .. }
             | VideoEvent::ShareWatchers { .. } => None,
         }
     }
-}
-
-/// Everything one watches when it is the share of `sharer`: its full
-/// version, with its sound, on the first slot. `mark`: number of this view.
-pub(crate) fn full_view(sharer: UserId, mark: ViewMark) -> Result<ClientMessage, ValidationError> {
-    let view = VideoView {
-        slot: VideoSlot::FIRST,
-        mark,
-        user_id: sharer,
-        kind: VideoKind::Share,
-        version: ViewVersion::Full,
-        audio: ViewAudio::On,
-    };
-    let views = VideoViews::new(vec![view])?;
-    Ok(ClientMessage::Video(VideoRequest::SetVideoViews { views }))
-}
-
-/// `set_video_views` of whoever watches nothing any more.
-pub(crate) fn no_view() -> ClientMessage {
-    ClientMessage::Video(VideoRequest::SetVideoViews {
-        views: VideoViews::default(),
-    })
 }
 
 #[cfg(test)]

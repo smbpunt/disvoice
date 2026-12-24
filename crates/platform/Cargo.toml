@@ -111,8 +111,10 @@ objc2-video-toolbox = { version = "=0.3.2", optional = true }
 # GPUI 0.2.2, so that the type is its own.
 core-foundation = { version = "=0.10.0", optional = true }
 core-video = { version = "0.4.3", features = ["metal"], optional = true }
-# Swift bridge: Xcode is needed to build (see `build.rs`).
-screencapturekit = { version = "=12.0.0", features = ["macos_14_0"], optional = true }
+# Swift bridge: Xcode is needed to build (see `build.rs`). `macos_15_2`:
+# end of a stream whose window closed; only the SDK must be that recent,
+# the bridge checks the version of the system at run time.
+screencapturekit = { version = "=12.0.0", features = ["macos_15_2"], optional = true }
 
 # Direct `windows-core` for `#[implement]` (callback of the per-process
 # audio loopback activation, screen sharing).
@@ -124,7 +126,9 @@ windows-core = "=0.62.2"
 # screen sharing (T30). `System_SystemInformation` (`GetTickCount64`) serves
 # the idle reading (T103), with `System_RemoteDesktop` and
 # `UI_Input_KeyboardAndMouse` already there. `Data_Xml_Dom` and
-# `UI_Notifications` serve the toasts (T130).
+# `UI_Notifications` serve the toasts (T130). `Win32_Storage_Xps` holds
+# `PrintWindow`, and `Win32_UI_HiDpi` the scale of a window (thumbnails,
+# T169).
 [target.'cfg(windows)'.dependencies.windows]
 version = "=0.62.2"
 features = [
@@ -147,6 +151,7 @@ features = [
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
     "Win32_System_IO",
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
@@ -161,6 +166,7 @@ features = [
     "Win32_System_WinRT",
     "Win32_System_WinRT_Direct3D11",
     "Win32_System_WinRT_Graphics_Capture",
+    "Win32_UI_HiDpi",
     "Win32_UI_Input",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",

@@ -9,8 +9,8 @@
 //! - share: [`PreparedShare::start`], `start_share` with
 //!   [`PreparedShare::source`] and [`PreparedShare::audio`], then, after
 //!   the `ack`, [`ScreenShare::start_sharing`] and the returned offer;
-//! - watch: `set_video_views` returned by [`ScreenShare::request_watch`],
-//!   then, after the `ack`, [`ScreenShare::watch`] and the returned offer if
+//! - watch: [`ScreenShare::await_view`], `set_video_views` (list held by the
+//!   caller), then, after the `ack`, [`ScreenShare::watch`] and the returned offer if
 //!   there is one (no offer to switch from one share to another: the server
 //!   changes the source of the tracks);
 //! - each sent offer: [`ScreenShare::offer_sent`] with the identifier
@@ -18,20 +18,21 @@
 //!   the following ones.
 
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use disvoice_protocol::{
     ClientMessage, OfferSession, OfferedTracks, RequestId, ServerMessage, SessionDescription,
-    UserId, VideoBitrate, ViewMark,
+    UserId, VideoBitrate, VideoKind, VideoSlot, WantedVersions,
 };
 use tokio::sync::{mpsc, watch};
 
 use super::MediaError;
 use super::sender::{PreparedShare, SendState, ShareSender};
-use super::share::{ScreenSignal, SignalContext, full_view};
+use super::share::{ScreenSignal, SignalContext};
 use super::traits::VideoDecoder;
 use super::viewer::{LatestFrame, ShareViewer};
 use crate::voice::screen_transport::{
-    ScreenOffer, ScreenSession, ScreenTracks, SenderSignals, ViewerRoutes,
+    ScreenOffer, ScreenSession, SenderSignals, TrackGroup, ViewerRoutes,
 };
 use crate::voice::{IncomingFrame, VoiceError};
 
@@ -41,8 +42,6 @@ pub struct ScreenShare {
     session: ScreenSession,
     sender: Option<ShareSender>,
     viewer: Option<(UserId, ShareViewer)>,
-    /// Number of the last requested view: a new one for each request.
-    mark: ViewMark,
     /// Request of the offer awaiting its answer.
     offer: Option<RequestId>,
 }
@@ -58,43 +57,36 @@ impl ScreenShare {
             session,
             sender: None,
             viewer: None,
-            mark: ViewMark::default(),
             offer: None,
         })
     }
 
     /// Links the started capture to the session, under the server's ceiling `cap`
-    /// (`share_bitrate` of its limits). To call after the `ack` of
-    /// `start_share`; returns the offer to send, if there is one.
+    /// (`share_bitrate` of its limits), for the versions `wanted` (last
+    /// `video_versions_wanted` of this share: it may arrive before this call).
+    /// To call after the `ack` of `start_share`; returns the offer to send, if
+    /// there is one.
     pub async fn start_sharing(
         &mut self,
         prepared: PreparedShare,
         cap: VideoBitrate,
+        wanted: WantedVersions,
     ) -> Result<Option<ClientMessage>, MediaError> {
         if self.sender.is_some() {
             return Err(MediaError::AlreadySharing);
         }
-        let tracks = ScreenTracks::sharing(prepared.audio());
-        let signals = std::sync::Arc::new(SenderSignals::default());
-        let sender = ShareSender::start(
-            prepared,
-            &self.session.outlet(),
-            std::sync::Arc::clone(&signals),
-            cap,
-        )?;
+        let signals = Arc::new(SenderSignals::new(VideoKind::Share, &wanted));
+        let outlet = self.session.media_outlet(Arc::clone(&signals));
+        let sender = ShareSender::start(prepared, outlet, cap, wanted)?;
         // The share is noted in progress only once its offer is made: on
         // failure, nothing stays plugged in.
-        let offer = match self.session.set_sender(Some(signals)).await {
-            Ok(()) => offer(&self.session, tracks).await,
-            Err(error) => Err(error.into()),
-        };
-        match offer {
+        match plug(&self.session, signals, sender.desired_kbps()).await {
             Ok(offer) => {
                 self.sender = Some(sender);
                 Ok(offer)
             }
             Err(error) => {
-                let _ = self.session.set_sender(None).await;
+                unplug(&self.session).await;
                 sender.stop().await;
                 Err(error)
             }
@@ -105,22 +97,19 @@ impl ScreenShare {
     /// to be sent by the caller if it is the origin.
     pub async fn stop_sharing(&mut self) {
         if let Some(sender) = self.sender.take() {
-            let _ = self.session.set_sender(None).await;
+            unplug(&self.session).await;
             sender.stop().await;
         }
     }
 
-    /// `set_video_views` message for the share of `sharer`, to send. From here to
-    /// [`Self::watch`], nothing that arrives is shown or played any more: the
-    /// server changes the source of the tracks as soon as its request, and a frame of the
-    /// new share must not pass for one of the old. If the
-    /// server refuses, [`Self::watch`] resumes the old share, or
+    /// To call before a `set_video_views` that changes the watched video goes
+    /// out. From here to [`Self::watch`], nothing that arrives is shown or
+    /// played any more: the server changes the source of the tracks as soon as
+    /// its request, and a frame of the new share must not pass for one of the
+    /// old. If the server refuses, [`Self::watch`] resumes the old share, or
     /// [`Self::unwatch`] stops.
-    pub async fn request_watch(&mut self, sharer: UserId) -> Result<ClientMessage, MediaError> {
-        self.session.watch(None).await?;
-        self.mark = self.mark.next();
-        let message = full_view(sharer, self.mark);
-        message.map_err(|error| VoiceError::Rtc(error.to_string()).into())
+    pub async fn await_view(&mut self) -> Result<(), MediaError> {
+        Ok(self.session.watch(None).await?)
     }
 
     /// Watches the share of `sharer`, decoded by `decoder`, sound played by the
@@ -134,13 +123,13 @@ impl ScreenShare {
         audio: mpsc::Sender<IncomingFrame>,
     ) -> Result<Option<ClientMessage>, MediaError> {
         self.unwatch().await;
-        let (viewer, video) = ShareViewer::start(decoder, self.session.outlet())?;
+        let (viewer, video) = ShareViewer::start(decoder, self.session.decoder_outlet())?;
         self.session
             .set_viewer(Some(ViewerRoutes { video, audio }))
             .await?;
         self.session.watch(Some(sharer)).await?;
         self.viewer = Some((sharer, viewer));
-        offer(&self.session, ScreenTracks::watching()).await
+        offer(&self.session, TrackGroup::Received(VideoSlot::FIRST)).await
     }
 
     /// Watches nothing any more. The empty `set_video_views` is still to be sent
@@ -159,7 +148,7 @@ impl ScreenShare {
         self.viewer.as_ref().map(|(sharer, _)| *sharer)
     }
 
-    /// Partage-t-on ?
+    /// Is a share going out?
     pub fn is_sharing(&self) -> bool {
         self.sender.is_some()
     }
@@ -195,7 +184,7 @@ impl ScreenShare {
     }
 
     /// Handles a server message if it concerns the share chain:
-    /// SDP answer of the `screen` session, new ceiling, end of the outgoing
+    /// SDP answer of the `screen` session, new ceiling, versions to send, end of the outgoing
     /// or watched share. Returns the next offer to send, if any.
     pub async fn handle_server_message(
         &mut self,
@@ -219,8 +208,17 @@ impl ScreenShare {
                 return offer_message(next);
             }
             Some(ScreenSignal::Cap(cap)) => {
-                if let Some(sender) = &self.sender {
+                if let Some(sender) = &mut self.sender {
                     sender.set_cap(cap);
+                    let desired = sender.desired_kbps();
+                    self.session.desire(desired).await?;
+                }
+            }
+            Some(ScreenSignal::Wanted(versions)) => {
+                if let Some(sender) = &mut self.sender {
+                    sender.want(versions);
+                    let desired = sender.desired_kbps();
+                    self.session.desire(desired).await?;
                 }
             }
             Some(ScreenSignal::OwnShareEnded(reason)) => {
@@ -261,12 +259,31 @@ pub(crate) async fn lose(session: &ScreenSession) {
     session.shut_down().await;
 }
 
+/// Plugs an outgoing share into the session; returns the offer to send, if
+/// its tracks are missing. Holds only the session while waiting, like
+/// [`offer`].
+async fn plug(
+    session: &ScreenSession,
+    signals: Arc<SenderSignals>,
+    desired_kbps: u32,
+) -> Result<Option<ClientMessage>, MediaError> {
+    session.set_sender(Some(signals)).await?;
+    session.desire(desired_kbps).await?;
+    offer(session, TrackGroup::Sent(VideoKind::Share)).await
+}
+
+/// The session no longer sends anything nor looks for bandwidth.
+async fn unplug(session: &ScreenSession) {
+    let _ = session.set_sender(None).await;
+    let _ = session.desire(0).await;
+}
+
 /// Offers the wanted tracks, if one is needed. Holds only the session
 /// while waiting: the chain, which keeps sources not shareable
 /// between threads, can live in a Tokio task.
 async fn offer(
     session: &ScreenSession,
-    tracks: ScreenTracks,
+    tracks: TrackGroup,
 ) -> Result<Option<ClientMessage>, MediaError> {
     offer_message(session.want(tracks).await?)
 }

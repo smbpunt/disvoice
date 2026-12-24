@@ -1,34 +1,39 @@
 //! `screen` session task: str0m `Rtc`, UDP socket, tracks and routes
-//! of the outgoing and watched shares.
+//! of the outgoing ([`sending`]) and watched shares.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE};
+use disvoice_protocol::{
+    H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, TrackRole, VideoSlot,
+};
 use str0m::bwe::{Bitrate, BweKind};
 use str0m::change::SdpPendingOffer;
-use str0m::media::{Frequency, KeyframeRequestKind, MediaData, MediaTime};
-use str0m::media::{Mid, Pt};
+use str0m::media::{KeyframeRequestKind, MediaData, Pt};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, watch};
 
 use super::tracks::Negotiation;
-use super::{Command, ReceivedVideo, SenderSignals, ViewerRoutes};
-use crate::media::EncodedFrame;
+use super::uplink::Uplink;
+use super::{Media, Order, ReceivedVideo, SenderSignals, ViewerRoutes};
 use crate::media::share::{FrameVerdict, WatchGate};
-use crate::voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError};
+use crate::voice::{IncomingFrame, VoiceError};
 
 mod offers;
+mod sending;
 
 /// UDP receive buffer size.
 const DATAGRAM_BUFFER: usize = 2048;
 
 /// Maximum wait with no deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
+
+/// Deadlines already passed handled in a row; beyond that, the loop first
+/// looks at what it receives.
+const MAX_PAST_DEADLINES: usize = 256;
 
 /// Starting estimate of the upstream bandwidth: that of the peak
 /// bitrate at 30 frames per second; the estimate then corrects it.
@@ -47,6 +52,7 @@ pub(super) struct Transport {
     pending: Option<SdpPendingOffer>,
     negotiation: Negotiation,
     sender: Option<Arc<SenderSignals>>,
+    uplink: Uplink,
     viewer: Option<ViewerRoutes>,
     gate: Option<WatchGate>,
     connected: watch::Sender<bool>,
@@ -79,23 +85,29 @@ impl Transport {
             pending: None,
             negotiation: Negotiation::default(),
             sender: None,
+            uplink: Uplink::default(),
             viewer: None,
             gate: None,
             connected,
         })
     }
 
-    pub(super) async fn run(mut self, mut commands: mpsc::Receiver<Command>) {
+    pub(super) async fn run(
+        mut self,
+        mut orders: mpsc::Receiver<Order>,
+        mut media: mpsc::Receiver<Media>,
+    ) {
         let mut buffer = vec![0u8; DATAGRAM_BUFFER];
         while self.rtc.is_alive() {
+            self.probe_if_due(Instant::now());
             let deadline = self.poll();
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => match received {
                     Ok((length, source)) => self.receive(source, &buffer[..length]),
                     Err(error) => tracing::debug!("UDP receive (screen): {error}"),
                 },
-                command = commands.recv() => match command {
-                    Some(Command::Close) | None => {
+                order = orders.recv() => match order {
+                    Some(Order::Close) | None => {
                         if self.rtc.close().is_err() {
                             self.rtc.disconnect();
                         }
@@ -103,8 +115,9 @@ impl Transport {
                         self.poll();
                         break;
                     }
-                    Some(command) => self.execute(command),
+                    Some(order) => self.execute(order),
                 },
+                Some(media) = media.recv() => self.send(media),
                 () = tokio::time::sleep_until(deadline.into()) => {
                     self.handle(Input::Timeout(Instant::now()));
                 }
@@ -113,32 +126,28 @@ impl Transport {
         self.set_connected(false);
     }
 
-    fn execute(&mut self, command: Command) {
-        match command {
-            Command::Answer(sdp, reply) => {
+    fn execute(&mut self, order: Order) {
+        match order {
+            Order::Answer(sdp, reply) => {
                 let _ = reply.send(self.accept_answer(&sdp));
             }
-            Command::Want(tracks, reply) => {
-                let _ = reply.send(self.want(tracks));
+            Order::Want(tracks, reply) => {
+                let _ = reply.send(self.want(&tracks));
             }
-            Command::Refused(reply) => {
+            Order::Refused(reply) => {
                 let _ = reply.send(self.refuse());
             }
-            Command::Video(frame) => self.write_video(frame),
-            Command::Audio(frame) => self.write_audio(frame),
-            Command::Sender(signals) => {
-                self.sender = signals;
-                self.publish_sender_state();
-            }
-            Command::Viewer(routes) => self.viewer = routes,
-            Command::Watch(sharer) => {
+            Order::Sender(signals) => self.plug_sender(signals),
+            Order::Desire(kbps) => self.desire(kbps, Instant::now()),
+            Order::Viewer(routes) => self.viewer = routes,
+            Order::Watch(sharer) => {
                 // What is already waiting in the socket comes from the previous share:
                 // read now, before changing port, so as not to be
                 // taken for the new one (the task may have fallen behind).
                 self.drain();
                 self.gate = sharer.map(WatchGate::new);
             }
-            Command::DecodeFailed => {
+            Order::DecodeFailed => {
                 if let Some(gate) = &mut self.gate
                     && gate.lost(Instant::now())
                 {
@@ -146,7 +155,7 @@ impl Transport {
                 }
             }
             // Handled by the loop.
-            Command::Close => {}
+            Order::Close => {}
         }
     }
 
@@ -171,54 +180,25 @@ impl Transport {
         }
     }
 
-    /// Sends a frame on the outgoing video track, timestamped at 90 kHz. A
-    /// frame lost here makes a key frame due: the rest would not decode
-    /// without it.
-    fn write_video(&mut self, frame: EncodedFrame) {
-        let ticks = frame.timestamp().as_micros() as u64 * VIDEO_CLOCK / 1_000_000;
-        let time = MediaTime::new(ticks, Frequency::NINETY_KHZ);
-        let mid = self.negotiation.mids().video_out;
-        if !self.write(mid, time, frame.into_data())
-            && let Some(signals) = &self.sender
-        {
-            signals.keyframe.store(true, Ordering::Relaxed);
-        }
-    }
-
-    /// Sends a frame of the share sound.
-    fn write_audio(&mut self, frame: OutgoingFrame) {
-        let time = MediaTime::new(
-            frame.sequence.wrapping_mul(SAMPLES_PER_FRAME),
-            Frequency::FORTY_EIGHT_KHZ,
-        );
-        let mid = self.negotiation.mids().audio_out;
-        self.write(mid, time, frame.payload);
-    }
-
-    /// Writes to a negotiated outgoing track; `false` if the media is lost
-    /// (track not negotiated yet, session not established), as live media
-    /// would be.
-    fn write(&mut self, mid: Option<Mid>, time: MediaTime, payload: Vec<u8>) -> bool {
-        let Some(writer) = mid.and_then(|mid| self.rtc.writer(mid)) else {
-            return false;
-        };
-        let Some(pt) = writer.payload_params().next().map(|params| params.pt()) else {
-            return false;
-        };
-        match writer.write(pt, Instant::now(), time, payload) {
-            Ok(()) => true,
-            Err(error) => {
-                tracing::debug!("media not sent (screen): {error}");
-                false
-            }
-        }
-    }
-
-    /// Drains the session outputs; returns the next deadline.
+    /// Drains the session outputs; returns the next deadline to come.
+    ///
+    /// The estimate makes str0m space its packets out: it asks for one turn
+    /// per packet, by a deadline already passed. It is handled here: a trip
+    /// through the task for each would delay the pictures until they are
+    /// lost.
     fn poll(&mut self) -> Instant {
+        let mut catch_up = MAX_PAST_DEADLINES;
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
-                Ok(Output::Timeout(deadline)) => return deadline,
+                Ok(Output::Timeout(deadline)) => {
+                    let now = Instant::now();
+                    if deadline > now || catch_up == 0 {
+                        let probe = self.uplink.deadline();
+                        return probe.map_or(deadline, |probe| probe.min(deadline));
+                    }
+                    catch_up -= 1;
+                    self.handle(Input::Timeout(now));
+                }
                 Ok(Output::Transmit(transmit)) => {
                     // UDP: a datagram lost for lack of room is acceptable.
                     let _ = self
@@ -241,21 +221,10 @@ impl Transport {
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                 self.rtc.disconnect();
             }
-            Event::KeyframeRequest(request)
-                if Some(request.mid) == self.negotiation.mids().video_out =>
-            {
-                if let Some(signals) = &self.sender {
-                    signals.keyframe.store(true, Ordering::Relaxed);
-                }
-            }
+            Event::KeyframeRequest(request) => self.keyframe_asked(request.mid),
             Event::EgressBitrateEstimate(
                 BweKind::Twcc { estimate, .. } | BweKind::Remb { estimate, .. },
-            ) => {
-                if let Some(signals) = &self.sender {
-                    let kbps = (estimate.as_u64() / 1000).clamp(1, u64::from(u32::MAX)) as u32;
-                    signals.estimate_kbps.store(kbps, Ordering::Relaxed);
-                }
-            }
+            ) => self.estimated(estimate),
             Event::MediaData(data) => self.on_media(data),
             // Statistics, announced tracks...: nothing to do here.
             _ => {}
@@ -263,28 +232,43 @@ impl Transport {
     }
 
     fn on_media(&mut self, data: MediaData) {
+        match self.negotiation.lines().role(data.mid) {
+            Some(TrackRole::ViewAudio { .. }) => self.on_sound(data),
+            Some(TrackRole::View { .. }) => self.on_picture(data),
+            // Sent, never received.
+            Some(
+                TrackRole::ShareFull
+                | TrackRole::ShareLight
+                | TrackRole::ShareAudio
+                | TrackRole::WebcamFull
+                | TrackRole::WebcamLight,
+            )
+            | None => {}
+        }
+    }
+
+    fn on_sound(&mut self, data: MediaData) {
+        let (Some(gate), Some(routes)) = (&self.gate, &self.viewer) else {
+            return;
+        };
+        // Nothing before the sharer's first key frame: a frame
+        // still on its way from the previous share would take its name.
+        if !gate.audio_allowed() {
+            return;
+        }
+        let frame = IncomingFrame {
+            user_id: gate.sharer(),
+            rtp_time: data.time.numer(),
+            payload: data.data,
+        };
+        // Audio engine late: the frame is lost.
+        let _ = routes.audio.try_send(frame);
+    }
+
+    fn on_picture(&mut self, data: MediaData) {
         let (Some(gate), Some(routes)) = (&mut self.gate, &self.viewer) else {
             return;
         };
-        let mids = self.negotiation.mids();
-        if Some(data.mid) == mids.audio_in {
-            // Nothing before the sharer's first key frame: a frame
-            // still on its way from the previous share would take its name.
-            if !gate.audio_allowed() {
-                return;
-            }
-            let frame = IncomingFrame {
-                user_id: gate.sharer(),
-                rtp_time: data.time.numer(),
-                payload: data.data,
-            };
-            // Audio engine late: the frame is lost.
-            let _ = routes.audio.try_send(frame);
-            return;
-        }
-        if Some(data.mid) != mids.video_in {
-            return;
-        }
         let now = Instant::now();
         let request = match gate.on_frame(data.contiguous, data.is_keyframe(), now) {
             FrameVerdict::Decode => {
@@ -304,7 +288,10 @@ impl Transport {
 
     /// Requests a key frame from the server (PLI) on the received video track.
     fn request_keyframe(&mut self) {
-        let Some(mid) = self.negotiation.mids().video_in else {
+        let view = TrackRole::View {
+            slot: VideoSlot::FIRST,
+        };
+        let Some(mid) = self.negotiation.lines().mid(view) else {
             return;
         };
         if let Some(mut writer) = self.rtc.writer(mid)
@@ -317,14 +304,6 @@ impl Transport {
     fn set_connected(&mut self, connected: bool) {
         self.connected.send_replace(connected);
         self.publish_sender_state();
-    }
-
-    /// Tells the encoding thread whether a frame can go out.
-    fn publish_sender_state(&self) {
-        if let Some(signals) = &self.sender {
-            let ready = self.negotiation.can_send_video(*self.connected.borrow());
-            signals.ready.store(ready, Ordering::Relaxed);
-        }
     }
 }
 

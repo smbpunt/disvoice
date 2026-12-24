@@ -8,16 +8,15 @@ use std::time::Duration;
 use disvoice_protocol::{ServerMessage, ShareStopReason};
 
 use super::call::call;
-use super::share::{A, share_commands, share_request};
-use super::share_watch::{CAROLE, two_shares, watch};
+use super::share::{A, share_commands};
+use super::share_watch::{CAROLE, two_shares, watch, watches_nothing};
 use super::{BOB, Harness, SALON, channel, user};
 use crate::app::audio_prefs::AudioPrefs;
-use crate::app::command::{Command, ShareCommand, ShareRequest};
+use crate::app::command::{Command, ShareCommand};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
 use crate::app::view::{ShareStage, ViewerView};
 use crate::app::viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
-use crate::media::share::no_view;
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, VoiceStatus};
 
 fn share(intent: ShareIntent) -> Intent {
@@ -236,8 +235,7 @@ fn ends_and_closes(end: impl Fn(&mut Harness) -> Vec<Command>) -> Vec<Vec<Comman
 fn stopping_watching_closes_the_window() {
     for commands in ends_and_closes(|harness| harness.intent(share(ShareIntent::StopWatching))) {
         assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
-        let unwatch = (no_view(), ShareRequest::Unwatch);
-        assert_eq!(share_request(&commands), Some(unwatch));
+        assert!(watches_nothing(&commands));
     }
 }
 

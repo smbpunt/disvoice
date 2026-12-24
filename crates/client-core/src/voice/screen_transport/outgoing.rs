@@ -1,0 +1,208 @@
+//! What goes from the encoding threads to the session, and what the session
+//! tells them back, version by version. Neither side ever waits for the
+//! other: the media goes through a bounded queue, the signals are atomics.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use disvoice_protocol::{VideoKind, VideoVersion, WantedVersions};
+use tokio::sync::mpsc;
+
+use crate::media::EncodedFrame;
+use crate::voice::OutgoingFrame;
+
+/// Signals of one version, lock-free.
+#[derive(Debug, Default)]
+pub(crate) struct VersionSignals {
+    /// Session established and track negotiated: before that, a frame would
+    /// be lost.
+    ready: AtomicBool,
+    /// Someone receives this version (F468).
+    wanted: AtomicBool,
+    /// A key frame is asked for; reset by the encoding thread.
+    keyframe: AtomicBool,
+}
+
+impl VersionSignals {
+    /// Is a frame of this version to be encoded now?
+    pub(crate) fn is_open(&self) -> bool {
+        self.is_wanted() && self.ready.load(Ordering::Relaxed)
+    }
+
+    /// Does someone receive this version?
+    pub(crate) fn is_wanted(&self) -> bool {
+        self.wanted.load(Ordering::Acquire)
+    }
+
+    /// Is a key frame asked for? Asked once.
+    pub(crate) fn take_keyframe(&self) -> bool {
+        self.keyframe.swap(false, Ordering::Relaxed)
+    }
+
+    /// The rest would not decode, or a viewer waits: a key frame is due.
+    pub(super) fn ask_keyframe(&self) {
+        self.keyframe.store(true, Ordering::Relaxed);
+    }
+
+    pub(super) fn set_ready(&self, ready: bool) {
+        self.ready.store(ready, Ordering::Relaxed);
+    }
+
+    /// Wanted again, the stream starts from a key frame.
+    fn set_wanted(&self, wanted: bool) {
+        if wanted && !self.is_wanted() {
+            self.ask_keyframe();
+        }
+        self.wanted.store(wanted, Ordering::Release);
+    }
+}
+
+/// What the session tells the encoding threads of one outgoing video.
+#[derive(Debug)]
+pub(crate) struct SenderSignals {
+    kind: VideoKind,
+    full: VersionSignals,
+    light: VersionSignals,
+    /// Estimated upstream bandwidth of the whole session, in kbit/s; 0: no
+    /// estimate.
+    estimate_kbps: AtomicU32,
+}
+
+impl SenderSignals {
+    /// Signals of a video of which these versions are wanted.
+    pub(crate) fn new(kind: VideoKind, wanted: &WantedVersions) -> Self {
+        let signals = Self {
+            kind,
+            full: VersionSignals::default(),
+            light: VersionSignals::default(),
+            estimate_kbps: AtomicU32::new(0),
+        };
+        signals.want(wanted);
+        signals
+    }
+
+    /// Share or webcam.
+    pub(super) fn kind(&self) -> VideoKind {
+        self.kind
+    }
+
+    /// Signals of this version.
+    pub(crate) fn version(&self, version: VideoVersion) -> &VersionSignals {
+        match version {
+            VideoVersion::Full => &self.full,
+            VideoVersion::Light => &self.light,
+        }
+    }
+
+    /// The server's last list, followed at once: what is no longer wanted
+    /// stops here, frames already queued included.
+    pub(crate) fn want(&self, wanted: &WantedVersions) {
+        for version in [VideoVersion::Full, VideoVersion::Light] {
+            self.version(version)
+                .set_wanted(wanted.as_slice().contains(&version));
+        }
+    }
+
+    /// Does someone receive this video? Its sound goes with any version.
+    pub(crate) fn is_watched(&self) -> bool {
+        self.full.is_wanted() || self.light.is_wanted()
+    }
+
+    /// Estimate of the upstream bandwidth, in kbit/s, if there is one.
+    pub(crate) fn estimate_kbps(&self) -> Option<u32> {
+        Some(self.estimate_kbps.load(Ordering::Relaxed)).filter(|kbps| *kbps > 0)
+    }
+
+    pub(super) fn set_estimate_kbps(&self, kbps: u32) {
+        self.estimate_kbps.store(kbps, Ordering::Relaxed);
+    }
+}
+
+/// What an encoding thread produced.
+pub(super) enum Content {
+    /// Encoded frame of a version.
+    Picture(VideoVersion, EncodedFrame),
+    /// Stereo Opus frame.
+    Sound(OutgoingFrame),
+}
+
+/// Media waiting to be sent, and the outgoing video it comes from: what a
+/// stopped one left in the queue does not go out under the next.
+pub(super) struct Media {
+    pub(super) from: Arc<SenderSignals>,
+    pub(super) content: Content,
+}
+
+/// Way of the encoding threads to the session, usable from any thread and
+/// without waiting: media that finds no room is lost, like a late packet.
+#[derive(Debug, Clone)]
+pub(crate) struct MediaOutlet {
+    media: mpsc::Sender<Media>,
+    signals: Arc<SenderSignals>,
+}
+
+impl MediaOutlet {
+    pub(super) fn new(media: mpsc::Sender<Media>, signals: Arc<SenderSignals>) -> Self {
+        Self { media, signals }
+    }
+
+    /// What the session says of this outgoing video.
+    pub(crate) fn signals(&self) -> &Arc<SenderSignals> {
+        &self.signals
+    }
+
+    /// Encoded frame of a version; `false` if it is lost.
+    pub(crate) fn picture(&self, version: VideoVersion, frame: EncodedFrame) -> bool {
+        self.push(Content::Picture(version, frame))
+    }
+
+    /// Frame of the sound; `false` if it is lost.
+    pub(crate) fn sound(&self, frame: OutgoingFrame) -> bool {
+        self.push(Content::Sound(frame))
+    }
+
+    fn push(&self, content: Content) -> bool {
+        let from = Arc::clone(&self.signals);
+        self.media.try_send(Media { from, content }).is_ok()
+    }
+
+    /// Is the session closed?
+    pub(crate) fn is_closed(&self) -> bool {
+        self.media.is_closed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wanted(versions: &[VideoVersion]) -> WantedVersions {
+        WantedVersions::new(versions.to_vec()).unwrap()
+    }
+
+    /// F468: nothing to send before the first list, then each version follows
+    /// the last list at once and starts again from a key frame.
+    #[test]
+    fn each_version_follows_the_list_of_the_server() {
+        let signals = SenderSignals::new(VideoKind::Share, &WantedVersions::default());
+        let [full, light] =
+            [VideoVersion::Full, VideoVersion::Light].map(|version| signals.version(version));
+        full.set_ready(true);
+        light.set_ready(true);
+        assert!(!full.is_open() && !light.is_open() && !signals.is_watched());
+
+        signals.want(&wanted(&[VideoVersion::Light]));
+        assert!(!full.is_open() && light.is_open() && signals.is_watched());
+        assert!(light.take_keyframe() && !light.take_keyframe());
+        assert!(!full.take_keyframe(), "the versions have their own signals");
+
+        signals.want(&wanted(&[VideoVersion::Light, VideoVersion::Full]));
+        assert!(full.is_open() && full.take_keyframe());
+        assert!(!light.take_keyframe(), "already flowing");
+        light.set_ready(false);
+        assert!(!light.is_open() && light.is_wanted());
+
+        signals.want(&WantedVersions::default());
+        assert!(!full.is_open() && !signals.is_watched());
+    }
+}

@@ -5,12 +5,10 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, UserId, ViewMark};
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
 
 use super::super::fake::{NoShareAudio, OpenH264Encoder, StereoBeep};
 use super::{CountingEncoder, Peer, WAIT, first_frame_of, frames_until, server, small};
-use crate::media::ScreenShare;
-use crate::media::share::full_view;
 
 /// Minimum quality of a received image, in dB.
 const MIN_PSNR: f64 = 30.0;
@@ -26,7 +24,7 @@ async fn a_refused_offer_does_not_block_the_next_watch() {
     alice
         .share_pattern(small(), 1, Box::new(NoShareAudio))
         .await;
-    let (offer, _audio) = bob.start_watch(alice.id()).await;
+    let (offer, _audio) = bob.start_watch(&mut alice).await;
     let offer = offer.expect("bob's first offer");
 
     alice
@@ -39,6 +37,7 @@ async fn a_refused_offer_does_not_block_the_next_watch() {
         .expect(|message| matches!(message, ServerMessage::ShareStopped { .. }))
         .await;
     bob.share.handle_server_message(&stopped).await.unwrap();
+    bob.ask_view(None).await;
 
     let id = bob.connection.send(offer).await.unwrap();
     bob.share.offer_sent(id);
@@ -65,7 +64,7 @@ async fn a_refused_offer_does_not_block_the_next_watch() {
     alice
         .share_pattern(small(), 3, Box::new(NoShareAudio))
         .await;
-    let (offer, _audio) = bob.start_watch(alice.id()).await;
+    let (offer, _audio) = bob.start_watch(&mut alice).await;
     assert!(offer.is_some(), "the refused offer blocks the next one");
     bob.negotiate(offer).await;
     let first = first_frame_of(&bob, 3).await;
@@ -84,7 +83,7 @@ async fn a_peer_watches_then_shares_and_a_sharer_starts_watching() {
     alice
         .share_pattern(small(), 1, Box::new(NoShareAudio))
         .await;
-    let _audio = bob.watch(alice.id()).await;
+    let _audio = bob.watch(&mut alice).await;
     first_frame_of(&bob, 1).await;
 
     let (encoder, encoded) = CountingEncoder::new();
@@ -104,7 +103,7 @@ async fn a_peer_watches_then_shares_and_a_sharer_starts_watching() {
     bob.negotiate(offer).await;
 
     // Alice, who shares, starts watching bob.
-    let _audio = alice.watch(bob.id()).await;
+    let _audio = alice.watch(&mut bob).await;
     let first = first_frame_of(&alice, 2).await;
     assert!(first.psnr > MIN_PSNR, "{first:?}");
     assert!(encoded.load(Ordering::Relaxed) > 0);
@@ -132,12 +131,12 @@ async fn tracks_wanted_while_an_offer_waits_leave_with_the_next_offer() {
             Box::new(OpenH264Encoder::default()),
         )
         .await;
-    let (watching, _audio) = bob.start_watch(carol.id()).await;
+    let (watching, _audio) = bob.start_watch(&mut carol).await;
     assert!(watching.is_none(), "two offers at once");
     bob.negotiate(sharing).await;
 
     first_frame_of(&bob, 1).await;
-    let _audio = carol.watch(bob.id()).await;
+    let _audio = carol.watch(&mut bob).await;
     first_frame_of(&carol, 2).await;
 }
 
@@ -162,7 +161,7 @@ async fn a_track_added_to_an_open_session_shows_a_keyframe_quickly() {
         .unwrap();
 
     bob.answer_delay = Duration::from_millis(100);
-    let _audio = bob.watch(alice.id()).await;
+    let _audio = bob.watch(&mut alice).await;
     let first = first_frame_of(&bob, 1).await;
     // Requirement: the image arrives quickly once the answer is applied, without
     // waiting for retries. Measured from the answer's application
@@ -179,19 +178,4 @@ async fn a_track_added_to_an_open_session_shows_a_keyframe_quickly() {
         elapsed < Duration::from_secs(2),
         "first image {elapsed:?} after the answer"
     );
-}
-
-/// Each request to watch has its own number, even for the same share: what
-/// the server still sends of the previous view can be told apart.
-#[tokio::test]
-async fn each_requested_view_has_a_new_mark() {
-    let me = UserId::new(1).unwrap();
-    let sharer = UserId::new(2).unwrap();
-    let local = std::net::Ipv4Addr::LOCALHOST.into();
-    let mut share = ScreenShare::open(local, me).await.unwrap();
-    for number in 1..=3 {
-        let request = share.request_watch(sharer).await.unwrap();
-        assert_eq!(request, full_view(sharer, ViewMark(number)).unwrap());
-    }
-    share.close().await;
 }
