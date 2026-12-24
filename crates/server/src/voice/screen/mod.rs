@@ -3,7 +3,7 @@
 //! the voice waits for.
 //!
 //! - The router (`router`) owns the rules (`relay`): who receives which
-//!   frame, when a key frame is requested, what the caps let through.
+//!   frame, when a key frame is requested, what the limits let through.
 //! - The shards (`shard`) own the `screen` sessions, each those of part of
 //!   the users, and receive their datagrams from the receive loop: they
 //!   carry the cost of the encryption, which grows with the viewers.
@@ -15,7 +15,9 @@
 //! precedes the offer that follows it.
 
 mod budget;
+mod inspect;
 mod keyframe;
+mod limits;
 mod mark;
 mod peer;
 mod relay;
@@ -29,7 +31,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, ShareAudio, UserId,
-    VideoBitrate, VideoView,
+    VideoLimits, VideoView,
 };
 use str0m::config::CryptoProvider;
 use tokio::net::UdpSocket;
@@ -91,7 +93,7 @@ enum Command {
         candidate: IceCandidateLine,
         reply: oneshot::Sender<Result<(), ErrorCode>>,
     },
-    Bitrate(VideoBitrate),
+    Limits(VideoLimits),
 }
 
 /// Access to the screen tasks.
@@ -147,9 +149,9 @@ impl ScreenHandle {
         response.await.map_err(closed)?
     }
 
-    /// New bitrate ceiling of a share (F125).
-    pub(crate) fn set_bitrate(&self, cap: VideoBitrate) {
-        let _ = self.commands.send(Command::Bitrate(cap));
+    /// New limits of the videos (F125, F472, F474).
+    pub(crate) fn set_limits(&self, limits: VideoLimits) {
+        let _ = self.commands.send(Command::Limits(limits));
     }
 }
 
@@ -171,8 +173,8 @@ pub(crate) struct Setup {
     pub(crate) crypto: Arc<CryptoProvider>,
     /// Address of the UDP port announced to clients.
     pub(crate) endpoint: Endpoint,
-    /// Bitrate ceiling of a share at startup.
-    pub(crate) cap: VideoBitrate,
+    /// Limits of the videos at startup.
+    pub(crate) limits: VideoLimits,
     /// Routing table of the receive loop.
     pub(crate) routes: mpsc::UnboundedSender<RouteChange>,
 }
@@ -258,7 +260,7 @@ pub(crate) fn spawn(setup: Setup) -> std::io::Result<(ScreenHandle, ScreenInboxe
         tasks.push(runtime.spawn(shard::run(shard, inbox)));
     }
     let (commands, command_inbox) = mpsc::unbounded_channel();
-    let router = Router::new(setup.cap, links);
+    let router = Router::new(setup.limits, links);
     tasks.push(runtime.spawn(router::run(router, command_inbox, event_inbox)));
     let tasks = ScreenTasks {
         tasks,

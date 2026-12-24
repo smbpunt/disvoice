@@ -2,6 +2,7 @@
 
 use std::time::Instant;
 
+use disvoice_protocol::h264::{NalKind, SliceStart, Sps, nal_units};
 use disvoice_protocol::{UserId, VideoVersion, ViewMark};
 use str0m::media::Mid;
 
@@ -31,31 +32,15 @@ pub fn assert_resumes_on_keyframes(frames: &[Received]) -> usize {
 const VIDEO_MAGIC: &[u8; 4] = b"DVV|";
 
 /// Size of a share sound frame (stereo Opus, 128 kbit/s, 20 ms).
-const AUDIO_BYTES: usize = 320;
+pub const AUDIO_BYTES: usize = 320;
 
-/// Fake H.264 frame (Annex B): SPS, PPS and IDR slice for a key
-/// frame, ordinary slice otherwise. The header (sharer, number, version) is
-/// written in ASCII hexadecimal to never imitate a start code (00 00 01).
-pub fn video_frame(
-    sharer: u64,
-    sequence: u64,
-    version: VideoVersion,
-    keyframe: bool,
-    size: usize,
-) -> Vec<u8> {
+/// Header of a fake frame, at the start of its slice: sharer, number and
+/// version, in ASCII hexadecimal to never imitate a start code (00 00 01).
+pub(super) fn video_header(sharer: u64, sequence: u64, version: VideoVersion) -> Vec<u8> {
     let version = u8::from(version == VideoVersion::Light);
-    let mut data = Vec::with_capacity(size);
-    if keyframe {
-        data.extend_from_slice(&[0, 0, 0, 1, 0x67, b'S', b'P', b'S', b'!']);
-        data.extend_from_slice(&[0, 0, 0, 1, 0x68, b'P', b'P', b'S']);
-        data.extend_from_slice(&[0, 0, 0, 1, 0x65]);
-    } else {
-        data.extend_from_slice(&[0, 0, 0, 1, 0x41]);
-    }
-    data.extend_from_slice(VIDEO_MAGIC);
-    data.extend_from_slice(format!("{sharer:016x}|{sequence:016x}|{version}|").as_bytes());
-    data.resize(size.max(data.len()), 0x5A);
-    data
+    let mut header = VIDEO_MAGIC.to_vec();
+    header.extend_from_slice(format!("{sharer:016x}|{sequence:016x}|{version}|").as_bytes());
+    header
 }
 
 /// Sharer, number and version of a received fake frame, and whether it is a
@@ -74,6 +59,42 @@ pub fn read_video(data: &[u8]) -> Option<(u64, u64, VideoVersion, bool)> {
         .windows(4)
         .any(|window| window[..3] == [0, 0, 1] && window[3] & 0x1F == 5);
     Some((sharer, sequence, version, keyframe))
+}
+
+/// What the units of a received frame say, whoever sent it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Units {
+    /// Largest size shown according to its SPSs.
+    pub size: Option<(u32, u32)>,
+    /// One of its SPSs is unreadable.
+    pub unreadable: bool,
+    /// Its pictures: slices that start at the first macroblock.
+    pub pictures: u32,
+}
+
+impl Units {
+    /// Reads those of this frame.
+    pub fn of(frame: &[u8]) -> Self {
+        let mut units = Self::default();
+        for nal in nal_units(frame) {
+            match NalKind::of(nal) {
+                Some(NalKind::Sps) => match Sps::read(nal) {
+                    Some(sps) => {
+                        let (width, height) = units.size.unwrap_or_default();
+                        units.size = Some((width.max(sps.shown.0), height.max(sps.shown.1)));
+                    }
+                    None => units.unreadable = true,
+                },
+                Some(NalKind::Slice | NalKind::IdrSlice) => {
+                    let start = SliceStart::read(nal);
+                    let first = start.is_some_and(|start| start.first_macroblock == 0);
+                    units.pictures += u32::from(first);
+                }
+                _ => {}
+            }
+        }
+        units
+    }
 }
 
 /// Frame received by a viewer.
@@ -97,6 +118,8 @@ pub struct Received {
     pub decodable: bool,
     /// Size, in bytes.
     pub bytes: usize,
+    /// What its units say.
+    pub units: Units,
     /// Instant of reception.
     pub at: Instant,
 }
@@ -178,43 +201,5 @@ impl Stats {
             .filter(|(at, _)| *at >= from && *at < to)
             .map(|(_, bytes)| *bytes)
             .sum()
-    }
-}
-
-/// Frames of a version sent.
-#[derive(Debug)]
-pub struct Outgoing {
-    sequence: u64,
-    /// The next one is a key frame.
-    pub owes_keyframe: bool,
-}
-
-/// A frame ready to go.
-pub struct Frame {
-    pub sequence: u64,
-    pub keyframe: bool,
-    pub payload: Vec<u8>,
-}
-
-impl Default for Outgoing {
-    fn default() -> Self {
-        Self {
-            sequence: 0,
-            owes_keyframe: true,
-        }
-    }
-}
-
-impl Outgoing {
-    /// Next frame, of `bytes` bytes; three times more for a key frame.
-    pub fn next(&mut self, user: u64, version: VideoVersion, bytes: usize) -> Frame {
-        let (sequence, keyframe) = (self.sequence, std::mem::take(&mut self.owes_keyframe));
-        self.sequence += 1;
-        let size = bytes * if keyframe { 3 } else { 1 };
-        Frame {
-            sequence,
-            keyframe,
-            payload: video_frame(user, sequence, version, keyframe, size),
-        }
     }
 }

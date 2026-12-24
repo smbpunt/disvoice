@@ -82,13 +82,17 @@ impl Throttle {
     /// refused, they do not count. A packet larger than the burst
     /// therefore never passes.
     pub(crate) fn try_admit_many(&mut self, now: Instant, count: u32) -> bool {
-        let theoretical = self.next.max(now);
-        let last_unit = theoretical + self.interval * count.saturating_sub(1);
-        let accepted = count > 0 && self.wait(last_unit, now).is_zero();
+        let accepted = self.fits(now, count);
         if accepted {
-            self.next = theoretical + self.interval * count;
+            self.charge(now, count);
         }
         accepted
+    }
+
+    /// Would `count` units received at `now` be accepted? Counts nothing.
+    pub(crate) fn fits(&self, now: Instant, count: u32) -> bool {
+        let last_unit = self.next.max(now) + self.interval * count.saturating_sub(1);
+        count > 0 && self.wait(last_unit, now).is_zero()
     }
 
     /// Counts `count` units received at `now` without ever refusing them (which

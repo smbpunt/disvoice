@@ -7,7 +7,10 @@
 
 pub mod frames;
 mod marks;
+mod roles;
+pub mod scene;
 mod session;
+pub mod sharing;
 mod weather;
 
 use std::sync::{Arc, Mutex};
@@ -25,6 +28,8 @@ use tokio::task::JoinHandle;
 use crate::voice_common::{Member, VoiceServer, full_view, set_views};
 use frames::Stats;
 use session::{Renegotiation, Session};
+
+pub use sharing::{Part, Sharing};
 
 pub use disvoice_protocol::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE};
 
@@ -49,10 +54,8 @@ pub async fn seated(server: &VoiceServer, nickname: &str, channel: ChannelId) ->
 /// the full version alone, 30 pictures per second.
 pub async fn share(member: &mut Member, kbps: u32, audio: bool) -> ScreenClient {
     let sharing = Sharing {
-        kbps,
         audio,
-        light: false,
-        fps: 30,
+        ..Sharing::full(30, kbps)
     };
     share_as(member, sharing).await
 }
@@ -133,64 +136,6 @@ pub async fn next_versions(member: &mut Member) -> Vec<VideoVersion> {
     }
 }
 
-/// What a sharer sends.
-#[derive(Debug, Clone, Copy)]
-pub struct Sharing {
-    /// Bitrate of the ordinary frames of the full version at 30 per second
-    /// (a key frame weighs three times more).
-    pub kbps: u32,
-    /// Also sends the share sound.
-    pub audio: bool,
-    /// Also sends the light version, four times lighter.
-    pub light: bool,
-    /// Pictures per second.
-    pub fps: u32,
-}
-
-/// Role of the client in the `screen` session.
-#[derive(Debug, Clone, Copy)]
-pub enum Part {
-    /// Sends fake frames and its sound. Key frame at the start and on server
-    /// request only.
-    Sharer {
-        /// Identifier of the sharer, written into each frame.
-        user: u64,
-        /// What they send.
-        sharing: Sharing,
-    },
-    /// Offers a video track and an audio track for reception (first slot).
-    Viewer,
-    /// The same for the three slots of the shares.
-    WideViewer,
-    /// Offers all that a session can carry (27 lines), and sends nothing.
-    Everything,
-}
-
-impl Part {
-    /// Tracks it offers.
-    fn media(self) -> Vec<(MediaKind, Direction)> {
-        use Direction::{RecvOnly, SendOnly};
-        use MediaKind::{Audio, Video};
-        match self {
-            Self::Sharer { sharing, .. } => {
-                let mut media = vec![(Video, SendOnly)];
-                media.extend(sharing.light.then_some((Video, SendOnly)));
-                media.extend(sharing.audio.then_some((Audio, SendOnly)));
-                media
-            }
-            Self::Viewer => vec![(Video, RecvOnly), (Audio, RecvOnly)],
-            Self::WideViewer => [(Video, RecvOnly), (Audio, RecvOnly)].repeat(3),
-            Self::Everything => [
-                vec![(Video, SendOnly); 4],
-                vec![(Audio, SendOnly)],
-                vec![(Video, RecvOnly); 19],
-                vec![(Audio, RecvOnly); 3],
-            ]
-            .concat(),
-        }
-    }
-}
-
 /// What the network does to the pictures on their way to the client. Those
 /// it loses are lost for good: so are the ones sent again.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -209,6 +154,7 @@ pub struct ScreenClient {
     answers: mpsc::Sender<String>,
     offers: mpsc::Sender<Renegotiation>,
     network: watch::Sender<Network>,
+    sharings: mpsc::Sender<Sharing>,
     /// Counts of the client, kept by its task.
     pub stats: Arc<Mutex<Stats>>,
     task: JoinHandle<()>,
@@ -224,13 +170,15 @@ impl ScreenClient {
         let (answers, inbox) = mpsc::channel(4);
         let (offers, renegotiations) = mpsc::channel(1);
         let (network, weather) = watch::channel(Network::default());
-        let task = tokio::spawn(session.run(inbox, renegotiations, weather));
+        let (sharings, orders) = mpsc::channel(1);
+        let task = tokio::spawn(session.run(inbox, renegotiations, weather, orders));
         let offer = screen_offer(sdp, tracks);
         (
             Self {
                 answers,
                 offers,
                 network,
+                sharings,
                 stats,
                 task,
             },
@@ -293,6 +241,11 @@ impl ScreenClient {
     /// From now on, the pictures reach the client through this network.
     pub fn suffer(&self, network: Network) {
         self.network.send_replace(network);
+    }
+
+    /// A sharer sends this from now on, on the same tracks.
+    pub async fn send(&self, sharing: Sharing) {
+        self.sharings.send(sharing).await.unwrap();
     }
 
     /// Copy of the counts.

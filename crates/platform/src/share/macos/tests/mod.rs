@@ -11,6 +11,8 @@ use disvoice_client_core::media::{
     VideoFrame,
 };
 
+use disvoice_protocol::h264::{Sps, nal_units};
+
 use super::cf::CODEC_MISSING;
 use super::decoder::VtDecoder;
 use super::encoder::{self, VtEncoder};
@@ -106,7 +108,7 @@ fn encode(encoder: &mut VtEncoder, frame: &VideoFrame, kind: FrameKind) -> Encod
 
 /// Type of each slice of an Annex B frame (0 = P, 1 = B, 2 = I…).
 fn slice_types(data: &[u8]) -> Vec<u32> {
-    h264::annex_b_nals(data)
+    nal_units(data)
         .into_iter()
         .filter(|nal| matches!(h264::nal_type(nal), Some(1 | NAL_IDR)))
         .map(|nal| {
@@ -183,14 +185,16 @@ fn keyframes_come_on_demand_with_their_parameter_sets() {
         let encoded = encode(&mut encoder, &pattern(size, index), wanted);
         if encoded.is_keyframe() {
             keyframes.push(index);
-            let types: Vec<_> = h264::annex_b_nals(encoded.data())
+            let types: Vec<_> = nal_units(encoded.data())
                 .into_iter()
                 .filter_map(h264::nal_type)
                 .collect();
             // SPS and PPS first; an SEI may precede the IDR.
             assert_eq!(types[..2], [NAL_SPS, NAL_PPS], "{types:?}");
             assert!(types.contains(&NAL_IDR), "{types:?}");
-            let sps = h264::annex_b_nals(encoded.data())[0];
+            let sps = nal_units(encoded.data())[0];
+            let read = Sps::read(sps).unwrap();
+            assert_eq!(read.shown, (size.width(), size.height()));
             // Constrained Baseline: profile 66 (0x42), constraint 1 set.
             assert_eq!(sps[1], 0x42, "profile");
             assert_ne!(sps[2] & 0x40, 0, "constraint_set1");

@@ -4,6 +4,7 @@
 //! start codes, SPS and PPS at the head of each keyframe).
 
 use disvoice_client_core::media::MediaError;
+use disvoice_protocol::h264::nal_units;
 
 /// Start code written in front of each NAL.
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
@@ -65,33 +66,6 @@ pub(crate) fn avcc_to_annex_b<'a>(
     Ok(keyframe)
 }
 
-/// NALs of an Annex B stream (3- or 4-byte start codes), without the zeros
-/// preceding the next code. What precedes the first code is ignored.
-pub(crate) fn annex_b_nals(data: &[u8]) -> Vec<&[u8]> {
-    let mut starts = Vec::new();
-    let mut index = 0;
-    while index + 3 <= data.len() {
-        if data[index..index + 3] == [0, 0, 1] {
-            starts.push(index + 3);
-            index += 3;
-        } else {
-            index += 1;
-        }
-    }
-    let mut nals = Vec::with_capacity(starts.len());
-    for (position, &start) in starts.iter().enumerate() {
-        let end = starts.get(position + 1).map_or(data.len(), |next| next - 3);
-        let mut nal = &data[start..end.max(start)];
-        while let [rest @ .., 0] = nal {
-            nal = rest;
-        }
-        if !nal.is_empty() {
-            nals.push(nal);
-        }
-    }
-    nals
-}
-
 /// Annex B frame prepared for VideoToolbox.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct AccessUnit<'a> {
@@ -106,7 +80,7 @@ pub(crate) struct AccessUnit<'a> {
 /// Annex B frame → separate parameter sets and NALs in AVCC format.
 pub(crate) fn annex_b_to_avcc(data: &[u8]) -> Result<AccessUnit<'_>, MediaError> {
     let mut unit = AccessUnit::default();
-    for nal in annex_b_nals(data) {
+    for nal in nal_units(data) {
         match nal_type(nal) {
             Some(NAL_SPS) => unit.sps = Some(nal),
             Some(NAL_PPS) => unit.pps = Some(nal),
@@ -147,7 +121,7 @@ mod tests {
         assert!(key);
         let expected = [&[0, 0, 0, 1], SPS, &[0, 0, 0, 1], PPS, &[0, 0, 0, 1], IDR].concat();
         assert_eq!(out, expected);
-        assert_eq!(annex_b_nals(&out), vec![SPS, PPS, IDR]);
+        assert_eq!(nal_units(&out), vec![SPS, PPS, IDR]);
     }
 
     #[test]
@@ -191,7 +165,7 @@ mod tests {
         assert_eq!(unit.pps, Some(PPS));
         // The delimiter (9) is removed, the IDR keeps its escape byte.
         assert_eq!(unit.avcc, avcc(&[IDR]));
-        assert_eq!(annex_b_nals(&[1, 2, 3]), Vec::<&[u8]>::new());
+        assert_eq!(nal_units(&[1, 2, 3]), Vec::<&[u8]>::new());
     }
 
     #[test]

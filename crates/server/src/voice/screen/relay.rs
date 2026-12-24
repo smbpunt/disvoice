@@ -1,6 +1,6 @@
 //! Senders to viewers (F120, F125, F461, F468): pure logic, without
 //! network. Which slot receives which frame, when to request a key frame,
-//! and what the bitrate caps let through. Everything is per stream, that is
+//! and what the limits let through (`limits`). Everything is per stream, that is
 //! per version of a video.
 //!
 //! - A slot receives nothing as long as its tracks are not ready
@@ -15,12 +15,12 @@
 //!   frame of the stream as long as one waits, at the pace of the limiter. A
 //!   picture lost on the way to a viewer (PLI) also asks for one, but not
 //!   more often than their own limit.
-//! - A gap in the flow (frame refused by the cap, or gap in what
+//! - A gap in the flow (frame refused by the limits, or gap in what
 //!   the sender sent) puts all the slots served by the stream back to
 //!   waiting for a key frame, and requests it: none receives a frame
 //!   it could not decode. Likewise when the sender's session
 //!   is reopened.
-//! - The cap counts what is relayed: a frame that nobody can
+//! - The limits count what is relayed: a frame that nobody can
 //!   receive does not wear it down, so that an awaited key frame finds room there.
 
 mod flows;
@@ -31,7 +31,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ErrorCode, ShareAudio, TrackRole, UserId, VideoBitrate, VideoSlot, VideoVersion, VideoView,
+    ErrorCode, ShareAudio, TrackRole, UserId, VideoLimits, VideoSlot, VideoVersion, VideoView,
 };
 
 use super::stream::Stream;
@@ -47,31 +47,31 @@ pub(crate) struct Fanout {
     videos: HashMap<VideoId, Video>,
     viewers: HashMap<UserId, Viewer>,
     tracks: Tracks,
-    cap: VideoBitrate,
+    limits: VideoLimits,
 }
 
 impl Fanout {
-    /// No video; the full version of a share is capped at `cap`.
-    pub(crate) fn new(cap: VideoBitrate) -> Self {
+    /// No video; those to come are held within these limits.
+    pub(crate) fn new(limits: VideoLimits) -> Self {
         Self {
             videos: HashMap::new(),
             viewers: HashMap::new(),
             tracks: Tracks::default(),
-            cap,
+            limits,
         }
     }
 
-    /// New cap, applied live to all shares.
-    pub(crate) fn set_cap(&mut self, cap: VideoBitrate, now: Instant) {
-        self.cap = cap;
+    /// New limits, applied live to all shares.
+    pub(crate) fn set_limits(&mut self, limits: VideoLimits, now: Instant) {
+        self.limits = limits;
         for video in self.videos.values_mut() {
-            video.set_cap(cap, now);
+            video.set_limits(&limits, now);
         }
     }
 
     /// `sharer` starts sharing, with or without sound.
     pub(crate) fn start_share(&mut self, sharer: UserId, audio: ShareAudio, now: Instant) {
-        let video = Video::share(audio, self.cap, now);
+        let video = Video::share(audio, &self.limits, now);
         self.videos.insert(VideoId::share(sharer), video);
     }
 

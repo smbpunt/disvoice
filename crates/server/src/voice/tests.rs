@@ -113,7 +113,7 @@ async fn setup_with_hub(
         crate::announce::fixed(None),
         hub.clone(),
         HashSet::new(),
-        VideoBitrate::DEFAULT,
+        VideoLimits::default(),
     )
     .unwrap();
     (voice, task, inboxes, hub)

@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
-use disvoice_protocol::AdminToken;
+use disvoice_protocol::{AdminToken, VideoLimits};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -29,7 +29,7 @@ use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
-use crate::server_info::{LayoutStore, SettingsStore};
+use crate::server_info::{LayoutStore, SettingsStore, video_limits};
 use crate::storage::Database;
 use crate::voice::{VoiceHandle, VoiceTask};
 pub use error::StartError;
@@ -50,6 +50,7 @@ pub struct RunningServer {
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<()>,
     voice: VoiceTask,
+    videos: VoiceHandle,
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
     previews: JoinHandle<()>,
@@ -75,6 +76,13 @@ impl RunningServer {
     /// startup, failed ones included (F274).
     pub fn gif_drop_decodings(&self) -> u64 {
         self.gif_drop.decodings()
+    }
+
+    /// Holds the videos within these limits from now on (F474), as the
+    /// settings of an admin do. Neither written in the database nor
+    /// announced: the next setting replaces them.
+    pub fn hold_videos(&self, limits: VideoLimits) {
+        self.videos.set_video_limits(limits);
     }
 
     /// Admin token still valid at startup, as displayed in the logs (F42).
@@ -223,14 +231,8 @@ async fn bind_websocket(
     Ok((tcp, local_addr))
 }
 
-/// Bitrate ceiling of a screen share (F125), read from the database.
-async fn share_cap(database: &Database) -> Result<disvoice_protocol::VideoBitrate, StartError> {
-    let settings = database.call(|store| store.server_settings()).await??;
-    Ok(settings.share_max_bitrate)
-}
-
 /// Starts the registry of the sessions and the voice relay, from the layout,
-/// the muted users and the share ceiling read from the database.
+/// the muted users and the limits of the videos read from the database.
 async fn spawn_voice(
     database: &Database,
     udp: UdpSocket,
@@ -238,10 +240,11 @@ async fn spawn_voice(
 ) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
     let layout = database.call(|store| store.layout()).await??;
     let muted = database.call(|store| store.muted_users()).await??;
-    let share_cap = share_cap(database).await?;
+    let settings = database.call(|store| store.server_settings()).await??;
+    let limits = video_limits(settings.share_max_bitrate);
     let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, share_cap)?;
+    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, limits)?;
     Ok((hub, voice, task))
 }
 
@@ -282,6 +285,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
     let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
+    let videos = voice.clone();
     let (previews, demands) = Previews::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
@@ -317,6 +321,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         shutdown,
         task,
         voice: voice_task,
+        videos,
         mirror,
         gif_drop,
         previews,

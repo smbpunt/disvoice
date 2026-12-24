@@ -44,7 +44,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{ErrorCode, UserId, VideoBitrate};
+use disvoice_protocol::{ErrorCode, UserId, VideoLimits};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -105,13 +105,13 @@ impl VoiceTask {
 /// Starts the voice tasks on the already opened UDP port. `announced`
 /// is the public address to announce to clients, kept up to date (NAT,
 /// Docker); `muted`: the mutes kept in the database (F109);
-/// `share_cap`: the bitrate ceiling of a share (F125).
+/// `limits`: those of the videos (F125, F474).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Announced,
     hub: HubHandle,
     muted: HashSet<UserId>,
-    share_cap: VideoBitrate,
+    limits: VideoLimits,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
     let endpoint = Endpoint::new(socket.local_addr()?, announced);
     receive::enlarge_buffer(&socket);
@@ -123,7 +123,7 @@ pub(crate) fn spawn(
         socket: Arc::clone(&socket),
         crypto: Arc::clone(&crypto),
         endpoint: endpoint.clone(),
-        cap: share_cap,
+        limits,
         routes: routes.clone(),
     };
     let (screen, screen_datagrams, screen_tasks) = screen::spawn(screen_setup)?;

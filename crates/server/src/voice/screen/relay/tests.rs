@@ -7,9 +7,11 @@ mod views;
 
 use std::time::Duration;
 
-use disvoice_protocol::{VideoKind, ViewAudio, ViewMark, ViewVersion};
+use disvoice_protocol::h264::fake_picture_head;
+use disvoice_protocol::{VideoBitrate, VideoKind, ViewAudio, ViewMark, ViewVersion};
 
 use super::*;
+use crate::voice::screen::inspect::Contents;
 
 fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()
@@ -63,7 +65,7 @@ fn connect(fanout: &mut Fanout, id: u64) {
 /// Users 1 (with sound) and 2 (without) share, and their sessions are
 /// established; those of the viewers are not.
 fn fanout(now: Instant) -> Fanout {
-    let mut fanout = Fanout::new(VideoBitrate::DEFAULT);
+    let mut fanout = Fanout::new(VideoLimits::default());
     fanout.start_share(user(1), ShareAudio::WithAudio, now);
     fanout.start_share(user(2), ShareAudio::Silent, now);
     connect(&mut fanout, 1);
@@ -77,13 +79,27 @@ fn watch(fanout: &mut Fanout, viewer: u64, sharer: u64) {
     fanout.set_views(user(viewer), &[view(0, sharer)]);
 }
 
-/// Frame of 320 bytes, following the previous one.
-fn image(keyframe: bool) -> FrameInfo {
+/// Limits of the shares at `kbps`, otherwise those by default.
+fn capped(kbps: u32) -> VideoLimits {
+    VideoLimits {
+        share_bitrate: VideoBitrate::from_kbps(kbps).unwrap(),
+        ..VideoLimits::default()
+    }
+}
+
+/// Frame of `bytes` bytes, following the previous one, of a picture that
+/// fits in every definition.
+fn frame(bytes: usize, keyframe: bool) -> FrameInfo {
     FrameInfo {
-        bytes: 320,
-        keyframe,
+        bytes,
+        contents: Contents::of(&fake_picture_head(keyframe.then_some((640, 360)))),
         contiguous: true,
     }
+}
+
+/// The same, of 320 bytes.
+fn image(keyframe: bool) -> FrameInfo {
+    frame(320, keyframe)
 }
 
 /// Viewers who receive this picture.
@@ -234,16 +250,11 @@ fn a_gap_from_the_sharer_waits_for_a_keyframe() {
 #[test]
 fn an_image_over_the_cap_waits_for_the_next_keyframe() {
     let now = Instant::now();
-    let mut fanout = Fanout::new(VideoBitrate::from_kbps(1000).unwrap());
+    let mut fanout = Fanout::new(capped(1000));
     fanout.start_share(user(1), ShareAudio::Silent, now);
     connect(&mut fanout, 1);
     watch(&mut fanout, 3, 1);
     assert_eq!(due(&mut fanout, now), [1]);
-    let frame = |bytes, keyframe| FrameInfo {
-        bytes,
-        keyframe,
-        contiguous: true,
-    };
     assert_eq!(video_at(&mut fanout, 1, frame(100_000, true), now), [3]);
     let refused = video_at(&mut fanout, 1, frame(30_000, false), now);
     assert!(refused.is_empty(), "beyond one second of cap");
@@ -298,21 +309,17 @@ fn stopped_shares_and_departures_release_everyone() {
 #[test]
 fn the_cap_holds_each_share_and_changes_live() {
     let now = Instant::now();
-    let mut fanout = Fanout::new(VideoBitrate::from_kbps(1000).unwrap());
+    let mut fanout = Fanout::new(capped(1000));
     fanout.start_share(user(1), ShareAudio::Silent, now);
     connect(&mut fanout, 1);
     watch(&mut fanout, 3, 1);
-    let keyframe = |bytes| FrameInfo {
-        bytes,
-        keyframe: true,
-        contiguous: true,
-    };
+    let keyframe = |bytes| frame(bytes, true);
     // 125,000 bytes per second, one second of burst: a frame that
     // fills it passes, the next one does not.
     assert_eq!(video_at(&mut fanout, 1, keyframe(125_000), now), [3]);
     let soon = now + Duration::from_millis(10);
     assert!(video_at(&mut fanout, 1, keyframe(2_000), soon).is_empty());
-    fanout.set_cap(VideoBitrate::from_kbps(8000).unwrap(), soon);
+    fanout.set_limits(capped(8000), soon);
     assert_eq!(video_at(&mut fanout, 1, keyframe(900_000), soon), [3]);
 }
 

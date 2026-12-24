@@ -68,6 +68,13 @@ impl Slot {
         self.serving
     }
 
+    /// Version whose cap counts the sound it hears: the one it receives, or,
+    /// between two pictures, the one it waits for.
+    pub(super) fn sounds_with(&self) -> Option<VideoVersion> {
+        self.serving
+            .or_else(|| self.awaited().filter(|_| self.started))
+    }
+
     /// Version whose key frame is missing.
     pub(super) fn awaited(&self) -> Option<VideoVersion> {
         wanted_version(&self.view).filter(|wanted| self.serving != Some(*wanted))

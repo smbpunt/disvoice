@@ -1,3 +1,5 @@
+use disvoice_protocol::h264::Sps;
+
 use super::*;
 
 /// Bit writer to build SPSes and slice headers.
@@ -159,30 +161,14 @@ fn b_slices_and_bare_keyframes_are_refused() {
     );
 }
 
+/// The size itself is tested with its reader (`disvoice_protocol::h264`).
 #[test]
-fn the_picture_size_comes_from_the_sps_with_cropping() {
-    assert_eq!(
-        picture_size(&baseline_sps(0xe0, 120, 68, 4)),
-        Some((1920, 1080))
-    );
-    assert_eq!(
-        picture_size(&baseline_sps(0xe0, 40, 23, 0)),
-        Some((640, 368))
-    );
-    assert_eq!(
-        picture_size(&baseline_sps(0xe0, 40, 23, 4)),
-        Some((640, 360))
-    );
-    assert_eq!(picture_size(&[0x67, BASELINE]), None);
-    // Cropping larger than the frame.
-    assert_eq!(picture_size(&baseline_sps(0xe0, 1, 1, 9)), None);
-    let data = annex_b(&[&PPS, &baseline_sps(0, 2, 2, 0)], true);
-    assert_eq!(first_sps(&data).and_then(picture_size), Some((32, 32)));
-}
-
-#[test]
-fn escaped_bytes_are_removed_before_reading() {
-    assert_eq!(sps::unescape(&[0, 0, 3, 1, 0, 0, 3]), vec![0, 0, 1, 0, 0]);
+fn the_picture_size_comes_from_the_first_sps() {
+    let size = |data: &[u8]| first_sps(data).and_then(Sps::read).map(|sps| sps.shown);
+    let data = annex_b(&[&PPS, &baseline_sps(0xe0, 120, 68, 4)], true);
+    assert_eq!(size(&data), Some((1920, 1080)));
+    assert_eq!(size(&annex_b(&[&PPS], true)), None);
+    assert_eq!(size(&[0, 0, 1, 0x67]), None);
 }
 
 /// PPS with identifier `id`, followed by the byte `tail` to tell them apart.
@@ -254,15 +240,10 @@ fn malformed_streams_give_errors_without_panicking() {
         cases.push(data);
     }
     for data in &cases {
-        for nal in nal_units(data) {
-            let _ = picture_size(nal);
-        }
         let mut params = ParameterSets::default();
         let _ = access_unit(data, &mut params);
         let _ = access_unit(data, &mut params);
     }
     let mut params = ParameterSets::default();
     assert_eq!(access_unit(&[], &mut params), Err(StreamError::NoNal));
-    assert_eq!(picture_size(&[0x67]), None);
-    assert_eq!(first_sps(&[0, 0, 1, 0x67]).and_then(picture_size), None);
 }

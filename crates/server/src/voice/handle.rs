@@ -5,7 +5,7 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, SelfVoice, SessionDescription,
-    SpeakingState, UserId, VideoBitrate, VoiceLeaveReason, VoiceState,
+    SpeakingState, UserId, VideoLimits, VoiceLeaveReason, VoiceState,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -159,9 +159,10 @@ impl VoiceHandle {
         self.screen.candidate(who, candidate).await
     }
 
-    /// New bitrate ceiling of a share (F125), applied live.
-    pub(crate) fn set_share_bitrate(&self, cap: VideoBitrate) {
-        self.screen.set_bitrate(cap);
+    /// New limits of the videos (F125, F472, F474), applied live by the
+    /// relay. The settings of an admin all go through here.
+    pub(crate) fn set_video_limits(&self, limits: VideoLimits) {
+        self.screen.set_limits(limits);
     }
 
     /// SDP offer of the client; `local_ip` is the server address as seen by them.

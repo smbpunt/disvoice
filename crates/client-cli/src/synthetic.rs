@@ -3,13 +3,14 @@
 //! - Opus: header (magic, sender, sequence number, send time) then padding
 //!   up to the size of a real 20 ms frame at the channel bitrate. Screen
 //!   share audio has the same shape.
-//! - H.264 (screen share): a fake Annex B picture, SPS, PPS and IDR slice
-//!   for a keyframe, plain slice otherwise, whose header is written as
+//! - H.264 (screen share): a fake Annex B picture, true SPS and PPS and an
+//!   IDR slice for a keyframe, plain slice otherwise, whose header is written as
 //!   ASCII hexadecimal so it never imitates a start code (00 00 01).
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use disvoice_protocol::h264::fake_picture_head;
 use disvoice_protocol::{Bitrate, UserId};
 
 /// Magic bytes of fake frames.
@@ -65,6 +66,9 @@ pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
 /// Magic bytes of fake pictures.
 const VIDEO_MAGIC: [u8; 4] = *b"DVV|";
 
+/// Size of the pictures, true in their SPS: the server reads it (F474).
+const VIDEO_SIZE: (u32, u32) = (1920, 1080);
+
 /// Length of the ASCII header of a picture: three fields of 16 hexadecimal
 /// digits, each followed by a `|`.
 const VIDEO_HEADER_BYTES: usize = 3 * 17;
@@ -72,14 +76,7 @@ const VIDEO_HEADER_BYTES: usize = 3 * 17;
 /// Builds a fake H.264 picture of `size` bytes (at least its header),
 /// keyframe or not.
 pub(crate) fn encode_video(header: Header, keyframe: bool, size: usize) -> Vec<u8> {
-    let mut data = Vec::with_capacity(size);
-    if keyframe {
-        data.extend_from_slice(&[0, 0, 0, 1, 0x67, b'S', b'P', b'S', b'!']);
-        data.extend_from_slice(&[0, 0, 0, 1, 0x68, b'P', b'P', b'S']);
-        data.extend_from_slice(&[0, 0, 0, 1, 0x65]);
-    } else {
-        data.extend_from_slice(&[0, 0, 0, 1, 0x41]);
-    }
+    let mut data = fake_picture_head(keyframe.then_some(VIDEO_SIZE));
     data.extend_from_slice(&VIDEO_MAGIC);
     let fields = format!(
         "{:016x}|{:016x}|{:016x}|",

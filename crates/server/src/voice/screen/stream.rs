@@ -1,7 +1,7 @@
 //! What the senders send: one stream per version of a video, and the sound
 //! of a share.
 
-use disvoice_protocol::{TrackRole, VideoKind, VideoVersion};
+use disvoice_protocol::{TrackRole, UserId, VideoKind, VideoVersion};
 
 use crate::voice::views::VideoId;
 
@@ -13,6 +13,12 @@ pub(crate) struct Stream {
 }
 
 impl Stream {
+    /// This version of this video of `user`.
+    pub(crate) fn of(user: UserId, kind: VideoKind, version: VideoVersion) -> Self {
+        let video = VideoId { user, kind };
+        Self { video, version }
+    }
+
     /// Track that carries it in the session of its sender.
     pub(crate) fn role(self) -> TrackRole {
         match (self.video.kind, self.version) {
