@@ -7,7 +7,9 @@
 use disvoice_protocol::{ChannelId, MessageId};
 
 use super::super::command::Command;
-use super::super::intent::{Intent, MessageMenuIntent, NotifyIntent, ReactIntent};
+use super::super::intent::{
+    FilesIntent, Intent, MessageMenuIntent, NotifyIntent, PictureIntent, ReactIntent,
+};
 use super::super::states::ServerStates;
 use super::{AppModel, share_viewer};
 use crate::servers::ServerId;
@@ -102,9 +104,9 @@ fn shows(
 
 /// Actions that leave an open menu as it is: what is not a gesture of the
 /// user (system, thread position, other windows, the pointer over a
-/// reaction), and the opening of a menu, which replaces it. Every variant
+/// reaction or a picture), and the opening of a menu, which replaces it. Every variant
 /// is named: a new action must say whether it closes the menu.
-fn keeps_menu(intent: &Intent) -> bool {
+pub(super) fn keeps_menu(intent: &Intent) -> bool {
     match intent {
         Intent::SystemAppearance(_) | Intent::ThreadScrolled(_) | Intent::ReleaseSlider(_) => true,
         // The menu of the server opens the dialog: a window, like the others.
@@ -117,6 +119,7 @@ fn keeps_menu(intent: &Intent) -> bool {
             MessageMenuIntent::Open(_) => true,
             MessageMenuIntent::Close => false,
         },
+        Intent::Select(_) => false,
         Intent::React(action) => match action {
             ReactIntent::Pointer(..) => true,
             ReactIntent::OpenForDraft
@@ -145,6 +148,9 @@ fn keeps_menu(intent: &Intent) -> bool {
         Intent::JoinFromHome(..) | Intent::ShowAllMentions | Intent::Library(_) => false,
         Intent::Friends(_) | Intent::LinkPreview(_) => false,
         Intent::Pins(_) | Intent::Reply(_) | Intent::Search(_) | Intent::Direct(_) => false,
+        Intent::Files(FilesIntent::Pictures(
+            PictureIntent::Hover(_) | PictureIntent::Unhover(_),
+        )) => true,
         Intent::Files(_) | Intent::Gifs(_) => intent.reports_drawing(),
         // Voice, settings and administration.
         Intent::JoinVoice(_) | Intent::LeaveVoice | Intent::ToggleMic => false,

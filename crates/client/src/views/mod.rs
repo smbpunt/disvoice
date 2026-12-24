@@ -47,6 +47,11 @@ pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
+#[expect(
+    dead_code,
+    reason = "first drawn by the launcher (T176), which removes this"
+)]
+pub(crate) mod select;
 mod server_photo;
 pub(crate) mod servers;
 pub(crate) mod settings;
@@ -95,6 +100,8 @@ pub(crate) struct Ctx<'a> {
     /// Place of the watched share image, recorded by the call view
     /// (F185) and painted over it by [`viewer::ShareViewer`].
     pub(crate) video_slot: &'a viewer::VideoSlot,
+    /// The open list of the dropdowns (F484), owned by the root.
+    pub(crate) open_list: &'a select::OpenList,
     /// Picture cache of the window, owned by the root (F240 to F242).
     pub(crate) pictures: &'a Entity<attachments::PictureCache>,
     /// Pictures the thread drew in this draw (F240).

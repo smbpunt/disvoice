@@ -195,6 +195,10 @@ pub(crate) struct Sizes {
     pub(crate) folder_menu: Pixels,
     /// Width of the menu of a message (F226).
     pub(crate) message_menu: Pixels,
+    /// Least width of the list of a dropdown (F484).
+    pub(crate) select_menu: Pixels,
+    /// Height of a value of a dropdown.
+    pub(crate) select_row: Pixels,
     /// Avatar of the call view (F181).
     pub(crate) avatar_xl: Pixels,
     /// Badge of the muted microphone or headset pictogram on an avatar of the
@@ -357,6 +361,8 @@ impl Sizes {
             library_card: px(320.),
             folder_menu: px(220.),
             message_menu: px(200.),
+            select_menu: px(160.),
+            select_row: px(32.),
             avatar_xl: px(132.),
             avatar_badge: px(34.),
             ring: px(3.),

@@ -110,6 +110,7 @@ impl AppModel {
             Intent::Reply(action) => self.reply_intent(action, states),
             Intent::Search(action) => self.search_intent(action, states),
             Intent::MessageMenu(action) => self.message_menu_intent(action, states),
+            Intent::Select(action) => self.select_intent(action),
             Intent::Files(action) => self.files_intent(action, states),
             Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),

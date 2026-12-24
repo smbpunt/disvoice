@@ -6,7 +6,7 @@ use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{
-    DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent,
+    DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent, SelectIntent,
 };
 use super::super::modal::Modal;
 use super::super::panels::Panel;
@@ -21,6 +21,11 @@ impl AppModel {
         if let Some(same) = same_rights_as(intent) {
             return self.accepts(&same);
         }
+        // A dropdown opens where what it offers can be chosen: not under a
+        // window that has just come over it (F484).
+        if let Intent::Select(SelectIntent::Open(list)) = intent {
+            return list.choices.iter().all(|choice| self.accepts(choice));
+        }
         // A clicked link arrives at any time: the model decides (F105).
         // The windows of the watched share are not under the popups of the
         // main window (F154).
@@ -28,6 +33,7 @@ impl AppModel {
         // of a slider too: it only records a value already
         // applied, a popup opened in the meantime must not lose it.
         // The thread's position (F214) is a fact, reported at any time.
+        // The other actions of a dropdown only reach the open one.
         // Quitting (F356) and the icon's menu (F352) always go through: the
         // window may be hidden behind its popups.
         if matches!(
@@ -35,6 +41,7 @@ impl AppModel {
             Intent::OpenInvite(_)
                 | Intent::SystemAppearance(_)
                 | Intent::ReleaseSlider(_)
+                | Intent::Select(_)
                 | Intent::Quit
                 | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
                 | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))

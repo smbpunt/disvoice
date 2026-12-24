@@ -20,6 +20,7 @@ mod profile;
 mod react;
 mod reply;
 mod search;
+mod select;
 mod server_photo;
 mod settings;
 mod share;
@@ -52,6 +53,7 @@ pub use profile::ProfileIntent;
 pub use react::{HoverSpot, PointerMove, ReactIntent};
 pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
+pub use select::{SelectId, SelectIntent, SelectOpening};
 pub use server_photo::ServerPhotoIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
@@ -349,6 +351,8 @@ pub enum Intent {
     Search(SearchIntent),
     /// Menu of a message (F226).
     MessageMenu(MessageMenuIntent),
+    /// Dropdown (F484).
+    Select(SelectIntent),
     /// Files attached to the draft (F234, F235).
     Files(FilesIntent),
     /// GIF library: picker tab and admin menu (F250 to F252).

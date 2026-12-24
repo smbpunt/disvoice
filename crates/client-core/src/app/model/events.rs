@@ -27,7 +27,7 @@ impl AppModel {
         self.remember_room(states);
         self.shown_changed(shown);
         commands.extend(self.settle_thread(states));
-        self.settle_message_menu(states);
+        self.settle_menus(states);
         self.settle_removal(states);
         commands.extend(self.pins_event(event, states));
         commands.extend(self.search_event(event, states));
