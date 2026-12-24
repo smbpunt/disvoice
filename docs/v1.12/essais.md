@@ -1,0 +1,26 @@
+# Disvoice V1.12 — Essais à la main
+
+Partie V1.12 de [ESSAIS.md](../ESSAIS.md). Les essais sont ajoutés tâche par tâche, puis mis en ordre de séance par la recette T183 ; aucun n'est fait.
+
+## Prototype système et affichage (T165)
+
+Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disvoice-t165 proto/v1.12-t165`, puis `crates/proto-t165/bundle.sh picker` (ou `fullscreen`, `camera`) affiche la commande à lancer ; les relevés vont dans `/tmp/<nom>.txt`. **Windows** : artefact `proto-t165-windows` du workflow « Prototypes », gardé 30 jours.
+
+- **T165.1** — Sélecteur de macOS (`picker`), boutons 1 puis 2 : aperçu après le choix, aucune demande « Enregistrement de l'écran », ligne « absente (normal) ». Si la demande apparaît, s'arrêter : la décision de garder ce sélecteur repose dessus.
+- **T165.2** — Partager (3), rouvrir le sélecteur, annuler : « rien ne change », le compteur d'images du partage continue.
+- **T165.3** — Pendant un partage, choisir une autre source puis Partager : l'ancienne continue jusqu'au clic, trou de moins de 500 ms.
+- **T165.4** — Windows, `display.exe --seconds 600`, puis `--light` : processeur sous 50 %, aucune image perdue en léger. Sinon, relancer avec moins de `--webcams` pour trouver le seuil.
+- **T165.5** — Windows, `encoders.exe --seconds 300` : les quatre cadences tenues (60, 15, 30, 15).
+- **T165.6** — Plein écran (`fullscreen`, Mac et PC à deux écrans), « Plein écran (nouvelle fenêtre) » depuis Vidéo A : fenêtres de cet écran « CACHÉE » en moins de 500 ms, celles de l'autre écran « visible ».
+- **T165.7** — Revenir à Disvoice sans quitter le plein écran : « visible » en moins de 500 ms.
+- **T165.8** — Recouvrir Disvoice avec une autre application : pas « CACHÉE ». Noter laquelle des deux règles a raison.
+- **T165.9** — Bouton plein écran du système, puis changement d'écran : états justes. Refaire T87.6 à T87.8 avec le client.
+- **T165.10** — Caméra (`camera`, Mac et PC), Ouvrir puis Fermer : première image en moins de 2 s, voyant éteint à la fermeture. Sur Mac, le premier clic pose la question d'accès : répondre, puis rouvrir.
+- **T165.11** — Accès refusé, caméra déjà prise, caméra débranchée : message clair, « Réglages » ouvre la bonne page.
+- **T165.12** — Mac, `target/release/display --seconds 60 --way ring` : aucune image déchirée ni mélangée.
+
+## Prototype relais (T164), avec la version livrée
+
+- **T164.1** — Vrai serveur Linux, vraie carte réseau, pleine charge (`disvoice-cli loadtest`) depuis une autre machine : voix sans perte.
+- **T164.2** — Spectateur en Wi-Fi faible, 20 passages entre grille et grand : image en moins de 500 ms environ, jamais celle d'une autre personne.
+- **T164.3** — Partage depuis une connexion à 3 à 6 Mbit/s montants : image pleine tout de suite, nette en moins de 6 s environ.

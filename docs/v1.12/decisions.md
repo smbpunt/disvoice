@@ -88,7 +88,7 @@ Tout ce qui suit a été lu dans le code ou dans la documentation, puis relu par
 
 **Client**
 
-- **Version légère** : partage 960×540, 15 images par seconde, 800 kbit/s visés, 1 200 au plus ; webcam 640×360, 15 images par seconde, 300 kbit/s visés, 500 au plus. Valeurs de départ, à ajuster par T164 et T165. Constantes du protocole, pas des réglages.
+- **Version légère** : partage 960×540, 15 images par seconde, 800 kbit/s visés, 2 000 au plus (1 200 avant T165) ; webcam 640×360, 15 images par seconde, 300 kbit/s visés, 500 au plus. Valeurs de départ, à ajuster par T164 et T165. Constantes du protocole, pas des réglages.
 - **Débits visés d'une webcam pleine** : 800 kbit/s en 480p, 1 500 en 720p, 3 000 en 1080p, sous le plafond de l'admin.
 - **Débits d'un partage en 720p** : 2 500 kbit/s visés et 4 000 au plus à 30 images par seconde, 4 000 et 6 000 à 60. Ceux de 1080p et « Source » ne changent pas.
 - **Débit montant partagé** : l'estimation de la session est répartie dans cet ordre : son du partage, versions légères, webcam pleine, le reste au partage plein. `set_bitrate` reçoit la somme des débits visés à chaque changement de versions, pour que str0m sonde la ligne.
@@ -167,3 +167,35 @@ Faits en découpant ou après l'analyse, là où la spec ne disait rien. Les num
 - **16 webcams et 3 partages sous Windows** : non prouvé, le décodage et l'affichage passent par le processeur. Repli prévu : webcams en version légère au-delà d'un nombre mesuré.
 - **Caméra sous macOS** : accès sans doute redemandé à chaque mise à jour, faute de signature stable.
 - **Son et image d'un partage** ne sont pas synchronisés l'un sur l'autre, comme aujourd'hui.
+
+## V1.12 — mesures du prototype T165 (24/12/2026)
+
+Mac M3 Pro, images et sons synthétiques, sans réseau, machine partagée avec T164. Windows, sélecteur, plein écran et caméras : pas encore mesurés (essais T165.1 à T165.11). « Affichée » veut dire dessinée par gpui : personne n'a regardé l'écran. Branche `proto/v1.12-t165`, jamais fusionnée.
+
+- **Encodeurs** : `RealTime` passe à faux. Avec le réglage actuel, un partage 1440p60 seul ne fait que 48 images par seconde, et 38 avec les trois autres encodages. Sans lui, les quatre tiennent leur cadence pendant 5 minutes. Encodage synchrone, un fil par encodeur, pas d'encodeur logiciel.
+- **Réduction d'image** : par le processeur, dans le fil de la version légère. Calcul de 2 ms, jusqu'à 13 ms (p95) quand le processeur ralentit : au-dessus des 5 ms visées, sans gêne à 15 images par seconde.
+- **Source immobile** : encodeur ouvert à la demande, première image en 71 ms (p95), 212 ms au pire, hors réseau. Image répétée à 100 ms, 300 ms, puis chaque seconde : une première image perdue se rattrape en 0,2 s au lieu de 1,1 s.
+- **Bascule de source** : trou de 65 ms au plus, dans les mêmes encodeurs. Deux vraies captures ouvertes ensemble : pas mesuré (T165.3).
+- **Affichage sur Mac** : 3 partages 1080p et 15 webcams 720p tiennent 10 minutes sans perte avant le décodage (fil d'interface : 3,7 ms au p95). Pas de seuil de webcams légères sur Mac.
+- **Tampons d'affichage** : copie dans le fil de décodage, quatre tampons par vidéo réutilisés à tour de rôle. Mémoire de 1 250 à 361 Mio, fil d'interface de 49 à 20 % d'un cœur. Déplacer la copie sans réutiliser les tampons ne suffit pas. Absence de déchirure à vérifier (T165.12).
+- **Fenêtre cachée** : gpui cesse de dessiner, mais les images sont encore copiées (37 % d'un cœur) ; le client doit l'arrêter.
+- **Fil audio** : 3 sons de partage et 16 voix y restent (4,7 ms au p99 au pire, tous pas confondus). Avec la réduction de bruit avancée, les pas qui mixent vont de 5,1 à 7,4 ms au p99, contre 5,5 à 7,2 ms sans aucun partage : le dépassement ne vient pas des partages.
+- **Plafond de la version légère d'un partage : 2 000 kbit/s** au lieu de 1 200 (800 visés, inchangé). Une image clé de texte dense pèse jusqu'à 196 ko, plus que 1 200 kbit/s sur une seconde. Choix de l'orchestrateur, à vérifier dans T171.
+
+Pièges relevés, à lire par T169, T174, T175 et T177 : une caméra annonce aussi des formats en hauteur et en 4:3 ; la caméra virtuelle d'OBS ne donne que du BGRA ; `cx.activate(false)` laisse la fenêtre derrière. Lus sans être essayés : créer l'entrée d'une caméra macOS déclenche la demande d'accès ; garder son verrou jusqu'à `startRunning`, sinon le format est remis à zéro ; une cadence hors plage lève une exception ; un client signé « hardened » aura besoin de `com.apple.security.device.camera` ; sous Windows, le refus d'accès n'arrive qu'à l'ouverture ; `toggle_fullscreen` de gpui est asynchrone, et un plein écran s'ouvre sur l'écran principal sans `display_id`.
+
+## V1.12 — mesures du prototype T164 (24/12/2026)
+
+str0m 0.26.0, Mac M3 Pro et conteneur Linux, faux flux, cartes réseau et liens simulés. (b), (c) et (d) surtout mesurés sur Mac. Branche `proto/v1.12-t164`, jamais fusionnée ; le générateur à reprendre par T182 est `crates/proto-t164/src/generator.rs`.
+
+- **Voix protégée** (a) : la tâche `screen` tourne dans son propre runtime Tokio ; les datagrammes refusés par le système sont gardés dans une file par tâche, vidée quand la socket redevient libre ; tampon de réception agrandi (`socket2`, 212 992 octets suffisent). À pleine charge (16 webcams, 3 partages, 17 spectateurs, 50 clients audio, 711 Mbit/s) : 0 perte de voix, 1,14 ms au p95 au pire. Sans cela, Linux perd 0,2 % de la voix, 3,5 % avec une carte à 1 Gbit/s simulée.
+- **`screen` répartie par spectateur**, en 2 à 4 tâches (35 à 56 % d'un cœur chacune) : l'estimation de débit prend 98 % d'un cœur à une tâche seule.
+- **Cache de renvoi limité à 1 s** par piste (`set_rtx_cache(1000, 1 s, None)`), pour la mémoire : 220 à 280 Mio au lieu de 340 à 460.
+- **Marque de vue** (b) sur chaque paquet, extension RTP n° 5 (`set_extension(5, Extension::with_serializer(…))` des deux côtés, lue dans `ext_vals.user_values`) : aucune image de l'ancienne source sous la nouvelle marque, alors qu'elle arrive encore 1,4 s après l'accord. Le repli des 5 secondes est inutile.
+- **SDP** : 27 lignes `m=` font 34,9 Ko, le message 37,1 Ko. Les limites ne changent pas ; aucune renégociation.
+- **Images clés** : str0m refuse un paquet en retard de plus de 100 sur le plus récent, même renvoyé (`MAX_MISORDER`, non réglable). Une image clé de plus de 100 paquets (environ 115 Ko) envoyée d'un bloc peut donc ne jamais se réparer. L'envoi lissé (`enable_bwe`) supprime ces échecs : il est actif des deux côtés. **Choix de l'orchestrateur** : rester sous 100 paquets est une cible de l'encodeur, pas une limite qui ferait refuser ou jeter une image, car un écran de texte dense dépasse (T165 : jusqu'à 196 Ko).
+- **Débit montant** (c) : `set_bitrate(0, 1000)` en version légère, le désiré de la version pleine au passage, puis la sonde de str0m relancée toutes les 500 ms jusqu'au plein débit. Mesuré : 2 à 5,5 s, sans perte ; les paliers prévus en repli font moins bien. L'objectif de 3 s n'est pas tenu à chaque fois. **Accepté par l'orchestrateur** : l'image pleine s'affiche en moins de 100 ms, seule sa netteté monte ensuite.
+- **Spectateur lent** (d) : estimation de str0m, départ à 6 000 kbit/s, `set_bwe_smoothing(false)`, `set_bitrate(0, somme des versions pleines × 1,1)`, sonde relancée toutes les 2 s sous le désiré, marge de 90 %, remontée après 2 s tenables, une image clé au plus toutes les 2 s par spectateur en perte. Baisse en 1 à 4 s, retour complet en 3 à 8 s, rien de perdu chez les autres. Le spectateur bridé perd 0,5 à 1 s de son de partage pendant la baisse.
+- **Connu** : avec 100 ms de gigue et l'estimation active, un changement de version ou de source prend jusqu'à 1,5 s au p95 (0,24 s sans estimation).
+
+Pièges de str0m, à lire par T168, T171, T173 et T184 : avec `enable_bwe`, rappeler `handle_input(Input::Timeout(now))` tant que `Output::Timeout(t)` donne `t <= now` (le `Link::poll` actuel s'arrête au premier : 78 % d'images perdues) ; une sonde ne part que si le désiré augmente, donc le baisser, faire un tour, puis le remettre ; `minimum` est un bourrage ; identifiants d'extension 1 à 4, 10, 11 et 13 déjà pris ; `user_values` donne la valeur du dernier paquet de l'image. Pas rejoué : la pleine charge de (a) avec l'adaptation et les sondes de (d), à faire par T182.

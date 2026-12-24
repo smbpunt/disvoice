@@ -42,7 +42,11 @@ Décisions :
 - **Bannissement** : par identité seule. **Licence** : AGPL-3.0-or-later (choisie le 28/11/2026, fichier `LICENSE`).
 - **Docker** : build multi-étapes, binaire statique (musl), image finale minimale, données dans un volume `/data`.
 
-## Reprise — état au 22/12/2026
+## Reprise — état au 24/12/2026
+
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étape 93 faite : mesures dans [v1.12/decisions.md](v1.12/decisions.md). Suite : étape 94 (T166, T167).
+
+### Avant la V1.12
 
 **La V1.10 « Vocal » est codée et recettée sur papier** : T153 à T163 faites le 22/12/2026 (étapes 87 à 92), exigences F429 à F447, protocole 11. Version `0.10.0-beta.1` dans `Cargo.toml`, tag `v0.10.0-beta.1` posé. Recette : [v1.10/recette.md](v1.10/recette.md) ; tâches : [v1.10/historique.md](v1.10/historique.md) ; choix : [v1.10/decisions.md](v1.10/decisions.md).
 
@@ -235,8 +239,8 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 ### Tâches
 
-- [ ] **T164** — Prototype : relais du serveur. Tableau ci-dessus.
-- [ ] **T165** — Prototype : système et affichage. Tableaux ci-dessus.
+T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
+
 - [ ] **T166** — Protocole 12 (sensible).
   - Types, messages, version 12, `PROTOCOL.md` ; rôles dans l'offre et leur contrôle côté serveur, réduits aux pistes d'aujourd'hui ; `watch_share`, `unwatch_share`, `share_bitrate_changed` et `share_max_bitrate` retirés ; `match` exhaustifs complétés (client, bot, ligne de commande, serveur). Les limites nouvelles valent leur défaut jusqu'à T172.
   - Le comportement ne change pas : le client regarde toujours un seul partage, par `set_video_views` à une vue pleine sur l'emplacement 0, et le serveur en refuse plus d'une jusqu'à T168. Les autres requêtes répondent `invalid_state` jusqu'à leur tâche.
