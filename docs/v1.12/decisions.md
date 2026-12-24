@@ -61,7 +61,6 @@ Tout ce qui suit a été lu dans le code ou dans la documentation, puis relu par
 - **Autorisation macOS et signature provisoire** (raison du choix de garder le sélecteur du système). Un lanceur qui liste et capture les fenêtres sans ce sélecteur a besoin d'« Enregistrement de l'écran ». Disvoice est signé ad hoc : d'après Apple, une nouvelle version n'est alors pas reconnue, et l'autorisation est perdue ([forum Apple](https://developer.apple.com/forums/thread/795739)). Depuis macOS 15, le système la redemande aussi environ une fois par mois ([TidBITS](https://tidbits.com/2024/08/19/apple-reduces-excessive-sequoia-permission-requests-shifts-to-monthly)). Un rapport non confirmé dit que ScreenCaptureKit refuse tout programme signé ad hoc ([Cap](https://github.com/CapSoftware/Cap/issues/1722)). Que le sélecteur évite toute demande est écrit dans le code (`share/macos/picker.rs`) ; l'essai à la main T29.1 reste à faire, et la décision de Bastien repose dessus.
 - **Autorisation de la caméra et signature provisoire.** Apple écrit que la signature ad hoc est liée à une version précise du programme et que macOS ne peut pas en suivre l'identité ([TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements), qui cite le micro). Déduit : l'accès à la caméra sera sans doute redemandé après chaque mise à jour. Un certificat auto-signé stable (`MACOS_SIGN_IDENTITY` existe dans `scripts/bundle-macos.sh`) devrait l'éviter ; à essayer sur deux versions.
 - **Texte d'autorisation obligatoire.** Sans `NSCameraUsageDescription`, macOS ferme l'application dès qu'elle demande la caméra ([Apple](https://developer.apple.com/documentation/bundleresources/requesting-authorization-for-media-capture-on-macos)).
-- **Caméra virtuelle d'OBS sous Windows.** C'est un filtre DirectShow, qu'une application Media Foundation ne voit pas ([question Microsoft](https://learn.microsoft.com/en-us/answers/questions/872883/which-api-to-use-for-creating-virtual-webcam) ; lu par un sous-agent, pas essayé). Il faut donc lire aussi les caméras DirectShow. L'interface habituelle pour en recevoir les images, `ISampleGrabber`, est marquée abandonnée par [Microsoft](https://learn.microsoft.com/en-us/windows/win32/directshow/isamplegrabber) et absente de la crate `windows` : elle se déclare à la main, avec du code `unsafe`. C'est l'objet de T185, à part pour ne pas retenir la version.
 - **Vignettes Windows.** `PrintWindow` fait dessiner la fenêtre par son application et attend sa réponse ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-printwindow)) : une fenêtre figée la bloque, d'où un fil à part et un délai.
 - **Bordure jaune de Windows** pendant l'aperçu et le partage : le réglage qui l'enlève peut réussir sans effet ([Microsoft](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired), lu par un sous-agent). À constater à la main, acceptée si elle reste.
 
@@ -106,25 +105,33 @@ Tout ce qui suit a été lu dans le code ou dans la documentation, puis relu par
 **Système**
 
 - **Caméras** : trait `CameraSource` à côté de `ScreenSource`, défini avec sa fausse caméra dans T171. Une seule capture par caméra, même si le lanceur l'aperçoit pendant qu'elle filme.
-- **Caméra Windows** : Media Foundation d'abord ; DirectShow seulement pour celles qu'elle ne liste pas, dans un module isolé, sur son propre fil, avec un délai.
+- **Caméra Windows** : Media Foundation, et rien d'autre.
 - **Vignettes Windows** : `PrintWindow` pour les fenêtres, sur un fil à part avec un délai (vignette précédente, puis icône) ; copie réduite pour les écrans. La capture ordinaire d'une image est le repli : elle affiche une bordure.
 - **Clé d'une source Windows** : identité de la fenêtre (poignée et processus) ou de l'écran, stable d'une liste à l'autre.
 - **Sélecteur macOS** : ouvert directement sur les écrans ou sur les fenêtres selon l'onglet, sans les fenêtres de Disvoice.
-- **Dépendances ajoutées** : `objc2-av-foundation` 0.3.2 (famille déjà utilisée), sans ses features par défaut ; des features de `windows` (`PrintWindow`, DirectShow) ; `socket2` si T164 le demande. Rien d'autre.
+- **Dépendances ajoutées** : `objc2-av-foundation` 0.3.2 (famille déjà utilisée), sans ses features par défaut ; des features de `windows` (`PrintWindow`, mise en veille) ; `socket2` si T164 le demande. Rien d'autre.
 
-**Écarté** : simulcast RTP ; seconde socket ou second port pour la vidéo ; mode RTP de str0m ; copie modifiée de gpui (seulement si T165 montre que Windows ne tient pas, et sur décision de Bastien) ; tout lire par DirectShow.
+**Écarté** : simulcast RTP ; seconde socket ou second port pour la vidéo ; mode RTP de str0m ; copie modifiée de gpui (seulement si T165 montre que Windows ne tient pas, et sur décision de Bastien).
 
 ## V1.12 — décision de Bastien (24/12/2026)
 
 - **Sélecteur de macOS gardé pour les écrans et les fenêtres** (F448, F449), ouvert depuis le lanceur de Disvoice. Le lanceur entièrement dessiné par Disvoice demanderait « Enregistrement de l'écran », sans doute à redonner après chaque mise à jour faute de signature Apple payante. À revoir le jour où Disvoice en a une. Une première réponse dans l'autre sens venait d'une question mal posée ; celle-ci la remplace.
 
-## V1.12 — choix de cadrage à valider
+## V1.12 — réponses de Bastien sur le cadrage (24/12/2026)
 
-Faits en découpant ou après l'analyse, là où la spec ne disait rien. Ils n'arrêtent pas le développement. À regarder d'abord : C17, C18, C19.
+- **Caméra au clic seulement** (F449, F453) : aucune caméra ne s'allume à l'ouverture de l'onglet, par confidentialité. Remplace l'ancien C3. Déduit par Claude : la dernière caméra n'est pas retenue, et l'autorisation du système n'est demandée qu'au clic.
+- **Grille en version légère** (C5) : validé.
+- **Connexion trop lente** (C17, F487) : validé.
+- **Pas de veille** pendant qu'un partage regardé est visible (F489, T187). Remplace l'ancien C30.
+- **Aucun réglage perdu au premier démarrage** : `mirror/startup.rs::empty_like` est corrigé pour tous les réglages du fichier, dans T172 (F475).
+- Les autres choix ci-dessous lui ont été signalés comme techniques ou mineurs, et restent tels quels.
+
+## V1.12 — choix de cadrage
+
+Faits en découpant ou après l'analyse, là où la spec ne disait rien. Les numéros manquants ont été remplacés par les réponses ci-dessus ou retirés.
 
 - **C1** — Définitions d'un partage : 720p, 1080p, « Source ». Le 720p est nouveau : sans lui, un admin qui limite à 720p ne laisserait aucun choix (F121, F472).
 - **C2** — Vignettes (Windows) rafraîchies toutes les 3 secondes (F452).
-- **C3** — La dernière caméra est présélectionnée, donc allumée dès qu'on ouvre l'onglet « Caméras » (F453).
 - **C4** — Si personne ne regarde, rien n'est encodé ni envoyé (F468).
 - **C5** — À deux partages ou plus en grille, tous sont en version légère : un texte fin y est moins lisible tant qu'on ne met pas le partage en grand (F468).
 - **C6** — Le premier partage regardé s'entend. S'il s'arrête, aucun autre ne prend sa place seul (F463).
@@ -140,7 +147,6 @@ Faits en découpant ou après l'analyse, là où la spec ne disait rien. Ils n'a
 - **C16** — Les boutons − / + du débit d'un canal et de la parole prioritaire deviennent aussi des menus déroulants (F485).
 - **C17** — Connexion trop lente : Disvoice baisse la qualité pour cette personne seule, puis coupe des webcams, et le lui montre (F487, tâche T184). Sans cette adaptation, ses images se figent. C'est l'ajout le plus important ; il se retire sans toucher au reste.
 - **C18** — Une limite baissée par l'admin est tenue par le serveur en 2 secondes au plus, et non à l'instant (F474).
-- **C19** — OBS sous Windows est une tâche à part (T185), faite en dernier : si elle échoue, la version sort sans la caméra virtuelle d'OBS sous Windows, et c'est dit (F453).
 - **C20** — « Caché par un plein écran » se juge sur ce qui est vraiment recouvert, pas sur l'écran : revenir à Disvoice sans quitter le plein écran relance ses vidéos (F465).
 - **C21** — Fenêtre de Disvoice réduite ou cachée : comme le chat ouvert, partages en version légère avec leur son, webcams coupées (F467).
 - **C22** — Ouvrir le lanceur ou une petite fenêtre par-dessus l'appel ne coupe rien (F467).
@@ -151,12 +157,9 @@ Faits en découpant ou après l'analyse, là où la spec ne disait rien. Ils n'a
 - **C27** — Le dernier volume réglé sert de départ aux partages suivants ; pas de volume gardé par personne (F463).
 - **C28** — La liste des spectateurs est sur l'en-tête du partage et sur sa ligne dans la liste des canaux (F460).
 - **C29** — Effets de gestes de macOS coupés (F488).
-- **C30** — Rien n'empêche l'écran de se mettre en veille pendant un partage ou un visionnage, comme aujourd'hui. Noté, non traité.
 - **C31** — « Changer de source ou de qualité » ouvre le lanceur aux réglages, avec la source en cours (F458).
 - **C32** — Mon propre partage est en petit quand j'en regarde d'autres, et ne compte pas dans la grille (F459).
 - **C33** — Pour un écran ou une fenêtre, l'image vue dans l'aperçu au moment du clic peut être la première envoyée (F486).
-
-**Question déjà ouverte, sans lien avec les choix ci-dessus** : au premier démarrage sur une base neuve, les anciens réglages d'un fichier déjà rempli sont perdus (`mirror/startup.rs::empty_like`). T172 le corrige pour les réglages de F475 ; proposition : le corriger pour tous dans la même tâche, si Bastien est d'accord.
 
 ## V1.12 — limites connues d'avance
 

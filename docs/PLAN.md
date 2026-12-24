@@ -1,6 +1,6 @@
 # Disvoice — Plan d'implémentation
 
-La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T186, est découpée, comparée au code et n'est pas commencée. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
+La spec est dans [SPEC.md](SPEC.md). Ce fichier ne contient que le travail en cours : l'architecture, l'état de reprise et les tâches qui restent. La V1.10, T153 à T163, est faite le 22/12/2026 (comme la V1.9, T140 à T152, la V1.8, T116 à T134, et sa passe de fixes, T135 à T139). La V1.12, T164 à T187, est découpée, comparée au code et n'est pas commencée. Une tâche vérifiée et commitée est cochée, puis déplacée dans l'historique.
 
 Les documents de suivi sont rangés par version, dans `docs/v1.x/` : `spec.md` (choix fonctionnels arrêtés avec Bastien), `exigences.md` (exigences F numérotées), `plan.md` (versions passées), `historique.md`, `decisions.md`, `recette.md`, `essais.md`. Les fichiers du même nom à la racine de `docs/` n'en sont que l'index. Les exigences numérotées (F) sont dans `exigences.md` du dossier de leur version ; [SPEC.md](SPEC.md) ne garde que l'objectif, les principes, les choix techniques, les exigences non fonctionnelles et le périmètre. Une tâche de la version en cours ne lit que ce fichier, [SPEC.md](SPEC.md) et le dossier de sa version ; une exigence F d'une version passée se retrouve par une recherche dans `docs/`.
 
@@ -15,7 +15,7 @@ Quand une nouvelle version commence, la section de la version terminée part dan
 
 ## Versions cadrées
 
-Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; découpée ci-dessous, T164 à T186), [V1.13](v1.13/spec.md) (thèmes), [V1.14](v1.14/spec.md) (musique et vidéos YouTube). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15. Restent à écrire pour les V1.13 et V1.14 : exigences F, choix techniques et tâches.
+Choix fonctionnels arrêtés avec Bastien le 24/12/2026, dans cet ordre : [V1.12](v1.12/spec.md) (partage d'écran, mosaïque, webcam ; découpée ci-dessous, T164 à T187), [V1.13](v1.13/spec.md) (thèmes), [V1.14](v1.14/spec.md) (musique et vidéos YouTube). La V1.11 n'existe pas : « Rôles et salons » est repoussée en V1.15. Restent à écrire pour les V1.13 et V1.14 : exigences F, choix techniques et tâches.
 
 ## Architecture
 
@@ -56,7 +56,7 @@ Décisions :
 
 **Limites connues de la V1.10** (détail dans [v1.10/historique.md](v1.10/historique.md) et [v1.10/recette.md](v1.10/recette.md)) : touche de parole prioritaire relâchée pendant que la boucle du client est occupée, la fin n'atteint le serveur qu'une fois la boucle libre et les autres restent baissés d'ici là ; à l'arrivée dans un canal pendant une parole prioritaire, les autres peuvent être entendus à plein un court instant ; liaison audio perdue sans fermeture propre, la parole prioritaire dure jusqu'à l'expiration ICE (15 à 20 s, non mesuré) ; en réduction de bruit « Avancée », le premier bloc d'après une ouverture attend la purge du réducteur sur le fil qui alimente aussi le haut-parleur (effet audible non mesuré) ; une alerte micro coupé est perdue si le dernier autre participant part juste avant son traitement ; à la toute première entrée en vocal, la chaîne démarre « non coupée par un admin » jusqu'à la réponse du serveur.
 
-**Défaut antérieur confirmé par T155, non corrigé, à décider par Bastien** : au premier démarrage sur une base neuve avec un fichier miroir, les réglages du fichier sont perdus et le fichier est réécrit avec les valeurs par défaut (`mirror/startup.rs::empty_like`) ; évité pour `link_previews` et pour l'atténuation seulement. **Corrigé au passage** : `client-core` avec la seule feature `audio` ne compilait plus depuis T159 (import corrigé par T163 ; ni la CI ni la boucle ne couvrent cette configuration).
+**Défaut antérieur confirmé par T155, à corriger par T172 pour tous les réglages (décision de Bastien, 24/12/2026)** : au premier démarrage sur une base neuve avec un fichier miroir, les réglages du fichier sont perdus et le fichier est réécrit avec les valeurs par défaut (`mirror/startup.rs::empty_like`) ; évité pour `link_previews` et pour l'atténuation seulement. **Corrigé au passage** : `client-core` avec la seule feature `audio` ne compilait plus depuis T159 (import corrigé par T163 ; ni la CI ni la boucle ne couvrent cette configuration).
 
 **La V1.9 « Aperçus de liens » est codée et recettée sur papier** : T140 à T152 faites (étapes 80 à 86, le 21 et le 22/12/2026), exigences F381 à F428, protocole 10. Version `0.9.0-beta.1` dans `Cargo.toml`, tag `v0.9.0-beta.1` posé. Recette : [v1.9/recette.md](v1.9/recette.md) ; tâches : [v1.9/historique.md](v1.9/historique.md) ; choix : [v1.9/decisions.md](v1.9/decisions.md).
 
@@ -118,9 +118,9 @@ Faite le 20/12/2026 : T135 à T139, les six points « À corriger » de la séan
 
 ## V1.12
 
-« Partage d'écran et vidéo » : lanceur de partage, vue de son propre partage, mosaïque, webcam, menus déroulants. Exigences F448 à F488 de [v1.12/exigences.md](v1.12/exigences.md) ; F65, F76, F90, F117, F118, F120 à F125, F129, F136, F154, F181, F185, F262 et F357 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.12/spec.md`, qui fait foi. Choix techniques et choix de cadrage à valider : [v1.12/decisions.md](v1.12/decisions.md). Protocole 12, décrit ci-dessous et écrit dans [PROTOCOL.md](PROTOCOL.md) par T166. Version visée à la fin : `0.12.0-beta.1` (la V1.11 n'existe pas).
+« Partage d'écran et vidéo » : lanceur de partage, vue de son propre partage, mosaïque, webcam, menus déroulants. Exigences F448 à F489 de [v1.12/exigences.md](v1.12/exigences.md) ; F65, F76, F90, F117, F118, F120 à F125, F129, F136, F154, F181, F185, F262 et F357 étendues ou modifiées. Choix fonctionnels arrêtés : `docs/v1.12/spec.md`, qui fait foi. Choix techniques et choix de cadrage, revus par Bastien le 24/12/2026 : [v1.12/decisions.md](v1.12/decisions.md). Protocole 12, décrit ci-dessous et écrit dans [PROTOCOL.md](PROTOCOL.md) par T166. Version visée à la fin : `0.12.0-beta.1` (la V1.11 n'existe pas).
 
-Le premier jet a été comparé au code et à la documentation le 24/12/2026 : ce qui a changé et pourquoi est dans [v1.12/decisions.md](v1.12/decisions.md). F487, F488 et T184 à T186 viennent de là ; les numéros de départ n'ont pas bougé, donc l'ordre des tâches est celui du tableau, pas celui des numéros.
+Le premier jet a été comparé au code et à la documentation le 24/12/2026 : ce qui a changé et pourquoi est dans [v1.12/decisions.md](v1.12/decisions.md). F487, F488, T184 et T186 viennent de là, F489 et T187 des réponses de Bastien ; les numéros de départ n'ont pas bougé, donc l'ordre des tâches est celui du tableau, pas celui des numéros.
 
 F474 (le serveur ne croit pas le client) et F486 (rien ne part sans accord) sont exigées avec leurs tests : les tâches qui les portent ne sont finies que s'ils existent tous et passent.
 
@@ -197,7 +197,7 @@ Les seuils sans renvoi à une exigence sont des propositions : un dépassement s
 | (e) Sélecteur de macOS | Depuis le `.app` signé : aperçu après le choix, sélecteur rouvert pendant un partage, puis annulé. | Aucune demande d'« Enregistrement de l'écran » ; l'ancien partage continue. | S'arrêter et demander : la décision de Bastien repose dessus. |
 | (f) Décodage et affichage sous Windows | Les flux de (a) et les 4 encodages de (b). | Processeur sous 50 %, aucune image perdue en version légère. | Décodage par la carte graphique, puis webcams toujours légères. |
 | (g) Plein écran | Mac et PC à deux écrans : ouverture, retour à Disvoice sans quitter, puis Disvoice recouvert par une autre application, bouton du système, changement d'écran ; essais T87.6 à T87.8 refaits. | Fenêtre cachée ou visible reconnue en moins de 500 ms. | macOS : ordre d'activation des fenêtres. Windows : s'arrêter et demander. |
-| (h) Caméras | macOS : première image, voyant éteint à la fermeture. Windows : caméra ordinaire, puis celle d'OBS lue par DirectShow. | Image en moins de 2 s. | OBS sous Windows : voir T185. |
+| (h) Caméras | macOS : première image, voyant éteint à la fermeture. Windows : de même. | Image en moins de 2 s. | S'arrêter et demander. |
 
 ### Ordre des tâches
 
@@ -212,7 +212,7 @@ Les seuils sans renvoi à une exigence sont des propositions : un dépassement s
 | 99 | T174 — système : caméras | T175 — client : mosaïque |
 | 100 | T176 — client : lanceur | T177 — client : fenêtres et plein écran |
 | 101 | T178 — client : pendant le partage | T179 — client : webcams dans l'appel |
-| 102 | T180 — client : réglages d'admin | T185 — système : caméras DirectShow |
+| 102 | T180 — client : réglages d'admin | T187 — client : pas de veille |
 | 103 | T181 — client : menus déroulants ailleurs | T182 — outils, charge et documentation |
 | 104 | T183 — recette V1.12 et version `0.12.0-beta.1` | — |
 
@@ -224,12 +224,12 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - Étape 98 : `video_views_served` ajoute un `match` dans `client-core`, seul fichier du client touché par T184.
 - Étape 100 : `views/call_bar.rs` à T176, `views/viewer.rs` et `app/viewer_window.rs` à T177. L'aperçu du lanceur passe par la table de rectangles écrite par T175.
 - Étape 101 : `views/viewer.rs`, `views/mosaic.rs` et `app/model/webcam.rs` : T178 a l'envoi, T179 l'affichage. T179 fusionne en second.
-- Étape 102 : T185 ne touche que `crates/platform`.
+- Étape 102 : T187 ne touche ni aux écrans d'administration ni au modèle de T180.
 - Étape 103 : T182 ne touche pas à `crates/client`.
 
-**Niveaux** : T166, T168, T170 à T176, T184, T185 et T186 sont **sensibles** (protocole, serveur, droits, base, son ; T174 à T176, T185 et T186 parce qu'elles portent F486 ou la règle qui décide de ce qui s'entend). T167, T169, T177 à T180 et T182 sont **normales** ; pour T177, l'orchestrateur lit en plus le diff de `video_plan`. T181 est **simple**.
+**Niveaux** : T166, T168, T170 à T176, T184 et T186 sont **sensibles** (protocole, serveur, droits, base, son ; T174 à T176 et T186 parce qu'elles portent F486 ou la règle qui décide de ce qui s'entend). T167, T169, T177 à T180, T182 et T187 sont **normales** ; pour T177, l'orchestrateur lit en plus le diff de `video_plan`. T181 est **simple**.
 
-**Windows** ne se compile pas sur ce Mac : T169, T174 et T185 passent par une PR brouillon pour avoir la CI. **Fichiers proches de 400 lignes** (relevé des décisions) : chaque tâche découpe ceux qu'elle touche avant d'y ajouter.
+**Windows** ne se compile pas sur ce Mac : T169, T174 et T187 passent par une PR brouillon pour avoir la CI. **Fichiers proches de 400 lignes** (relevé des décisions) : chaque tâche découpe ceux qu'elle touche avant d'y ajouter.
 
 ### Tâches
 
@@ -257,8 +257,8 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - (b) Distributeur (horloge, dernière image réencodée à la demande et répétée une fois par seconde, numéro de source), une ou deux versions encodées à la demande, réduction d'image, partage du débit, source et qualité remplacées en direct, image captée publiée pour l'aperçu. Trait `CameraSource` et sa fausse caméra, pour T174 et T186.
   - Exigences : F456, F459 (image), F468 (client), F486 (envoi du partage). Tests : fausses sources, dont une lente, une en échec, une immobile et un encodeur qui rend une image en retard ; aucune image de l'ancienne source après la nouvelle, sur les deux versions ; fenêtre immobile partagée depuis l'aperçu, première image clé perdue puis reçue ; remplacement après 10 minutes de partage simulées, image et son ; une version encodée seulement si voulue ; répartition du débit ; bout en bout avec le vrai serveur.
 - [ ] **T172** — Serveur : limites et configuration (sensible).
-  - Migration `0024`, `webcam` dans `ChannelKind` et `set_channel_webcam`, chemin complet du fichier (lecture, écriture, comparaison, plan, application à chaud, miroir), `set_video_limits`, `video_limits_changed`, webcams éteintes quand le droit part, `crates/server/config/disvoice.toml` commenté. L'annonce d'une limite et sa prise en compte par le relais passent dans le même tour, comme l'atténuation (`Announcements::in_turn`). Les réglages de F475, `share_max_bitrate_kbps` compris, sont repris du fichier au premier démarrage ; le défaut ancien des autres réglages attend la réponse de Bastien.
-  - Exigences : F469, F470, F472 à F475. Tests : chaque clé dans les deux sens, valeur hors bornes refusée avec sa ligne, membre refusé, limite baissée pendant une webcam et pendant un partage, deux changements rapprochés annoncés dans l'ordre, premier démarrage avec un fichier déjà rempli.
+  - Migration `0024`, `webcam` dans `ChannelKind` et `set_channel_webcam`, chemin complet du fichier (lecture, écriture, comparaison, plan, application à chaud, miroir), `set_video_limits`, `video_limits_changed`, webcams éteintes quand le droit part, `crates/server/config/disvoice.toml` commenté. L'annonce d'une limite et sa prise en compte par le relais passent dans le même tour, comme l'atténuation (`Announcements::in_turn`). Au premier démarrage, tous les réglages du fichier sont repris, anciens et nouveaux : `mirror/startup.rs::empty_like` est corrigé pour de bon, et un réglage ajouté plus tard ne doit pas pouvoir y être oublié.
+  - Exigences : F469, F470, F472 à F475. Tests : chaque clé dans les deux sens, valeur hors bornes refusée avec sa ligne, membre refusé, limite baissée pendant une webcam et pendant un partage, deux changements rapprochés annoncés dans l'ordre, premier démarrage avec un fichier où chaque réglage, ancien ou nouveau, a une autre valeur que son défaut.
 - [ ] **T173** — Client : réception de plusieurs vidéos (sensible).
   - Un décodeur par vidéo ouvert hors de la boucle, images et sons au mauvais numéro de vue jetés, socket lue par lots, image gardée pendant un changement de version, 3 voies de son avec volume, rampe et parole prioritaire, voie rendue dès que le partage quitte le plan, libération à la fermeture.
   - Exigences : F461, F463 (son), F465 (image figée), F466, F468 (réception). Tests : trois partages et quatre webcams (client de test) de bout en bout, sons mélangés puis coupés un à un, quatrième partage après l'arrêt d'un des trois, casque coupé, baisse par un prioritaire, mémoire rendue, aucune image sous le mauvais nom après un échange, aucune allocation dans le callback audio, temps d'un pas du fil audio.
@@ -271,14 +271,14 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T174** — Système : caméras (sensible, après T165 et T171). Deux livraisons.
   - (a) macOS : `platform/src/camera/`, `NSCameraUsageDescription`, effets de gestes coupés, autorisation, ouverture des réglages. (b) Windows : Media Foundation par le chargeur existant, conversion et réduction par le système, accès refusé, caméra occupée.
   - Les deux : choix du format, identifiant stable, caméra débranchée ou déjà prise signalée, relâchée quand on la lâche, jamais ouverte sur le fil principal. `ci.yml` : tests `camera::` ajoutés au job Linux, contrôle des imports gardé.
-  - Exigences : F449 (caméra), F453 (liste, sauf OBS sous Windows), F471, F486 (relâche), F488. Tests : choix du format en fonction pure (4:3, 1080p et 360p seulement, rien au-dessus), clé des effets de gestes présente dans le paquet. Essais à la main, depuis le `.app` : voyant éteint, caméra prise par une autre application, accès refusé puis rendu, geste sans effet, OBS sous macOS.
+  - Exigences : F449 (caméra), F453 (liste), F471, F486 (relâche), F488. Tests : choix du format en fonction pure (4:3, 1080p et 360p seulement, rien au-dessus), clé des effets de gestes présente dans le paquet. Essais à la main, depuis le `.app` : voyant éteint, caméra prise par une autre application, accès refusé puis rendu, geste sans effet.
 - [ ] **T175** — Client : mosaïque (sensible, après T167, T173 et T184). Deux livraisons.
   - (a) Chaque action nomme sa vidéo, une place par vidéo, `app/video_plan.rs` écrit en entier (ses entrées de fenêtre et de plein écran arrivent avec T177), taille affichée remontée. Fenêtre à part et plein écran d'aujourd'hui marchent toujours pour une vidéo.
   - (b) Couche vidéo à plusieurs rectangles, `model/mosaic.rs`, `views/mosaic.rs`, « Regarder », « Tout regarder », grille, un en grand, son et volume par partage, petite rangée du haut, place de mon propre partage prévue dans la disposition, images retirées sous un panneau, marque « Connexion lente ».
   - Exigences : F461 à F463, F467, F468 (choix de la version), F487 (affichage). Tests : disposition en fonction pure (1, 2, 3 partages, avec et sans le mien, fenêtre étroite), son par défaut et avec « Tout regarder », partage qui s'arrête, chat ouvert puis fermé, petite fenêtre par-dessus l'appel sans effet, fenêtre redimensionnée autour du seuil.
 - [ ] **T176** — Client : lanceur (sensible, après T167, T169, T174, T175 et T186).
-  - `model/launcher.rs`, `views/launcher/` : onglets, aperçu (en miroir pour la caméra), vignettes ou bouton « Choisir » selon le système, étape des réglages, limites et droits, accès à la caméra ; préférences nouvelles (qualité du partage, définition et identifiant de la caméra) ; menu du bouton pour arrêter ou ajouter. `share_picker.rs` supprimé.
-  - Exigences : F448 à F455, F458 (sauf « Changer »), F469 (onglet grisé), F480 (aperçu), F486 (lanceur). Tests : les relevés de F486, aucune source présélectionnée, caméra relâchée au changement d'onglet, source disparue, source gardée pendant un rafraîchissement, choix gardé au-dessus de la limite, webcam arrêtée depuis le menu.
+  - `model/launcher.rs`, `views/launcher/` : onglets, aperçu (en miroir pour la caméra), vignettes ou bouton « Choisir » selon le système, étape des réglages, limites et droits, accès à la caméra ; préférences nouvelles (qualité du partage, définition de la caméra) ; menu du bouton pour arrêter ou ajouter. `share_picker.rs` supprimé.
+  - Exigences : F448 à F455, F458 (sauf « Changer »), F469 (onglet grisé), F480 (aperçu), F486 (lanceur). Tests : les relevés de F486, aucune source présélectionnée, onglet « Caméras » ouvert sans allumer de caméra, caméra relâchée au changement d'onglet, source disparue, source gardée pendant un rafraîchissement, choix gardé au-dessus de la limite, webcam arrêtée depuis le menu.
 - [ ] **T177** — Client : fenêtres et plein écran (normale, après T175).
   - Une fenêtre par vidéo, plein écrans multiples ouverts sur l'écran de la vidéo, fait « cachée par un plein écran » (`platform/window` sous macOS, ordre d'activation sous Windows), état réel de chaque fenêtre suivi même quand le système le change, places gardées par genre et décalées.
   - Exigences : F464 à F466, F467 (fenêtre réduite). Tests : le tableau du § 3 de la spec en entier, deux écrans, retour à Disvoice sans quitter le plein écran, fenêtre recouverte par une autre application sans plein écran puis avec un plein écran ouvert dans un autre espace, espaces macOS communs aux écrans, sortie par le bouton du système, voix jamais coupées. Essais à la main : deux écrans, macOS et Windows.
@@ -291,9 +291,9 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T180** — Client : réglages d'admin (normale, après T167 et T172).
   - Droit des webcams par canal ; limites vidéo dans l'onglet « Serveur », en menus déroulants.
   - Exigences : F469, F470, F472, F473, F475. Tests : valeur du serveur affichée, changement venu du fichier, refus affiché.
-- [ ] **T185** — Système : caméras DirectShow (sensible, après T174).
-  - Windows seulement, module isolé et fil à part : caméras que Media Foundation ne liste pas, sans doublon ; fermeture propre, délai si le filtre ne répond pas. Si la lecture demande une bibliothèque tierce ou reste instable : s'arrêter et demander ; la version peut sortir sans elle (C19).
-  - Exigences : F453 (OBS sous Windows), F486 (relâche). Tests : fusion des deux listes en fonction pure. Essai à la main : OBS lancé, puis arrêté.
+- [ ] **T187** — Client : pas de veille pendant un partage regardé (normale, après T177).
+  - Un trait dans `crates/platform` (demander, rendre), une version par système ; règle pure dans `client-core`, à partir de l'état des fenêtres tenu par T177. Ne touche pas aux écrans d'administration.
+  - Exigences : F489. Tests : ceux de F489. Essais à la main : macOS et Windows, délai de veille réglé au plus court.
 - [ ] **T181** — Client : menus déroulants ailleurs (simple, après T167 et T180).
   - Les boutons listés par F485, un par un, avec un titre et des valeurs courtes dans les deux langues ; `step_chip` ne sert plus qu'aux flèches de déplacement. Les tests qui lisent le texte de `admin.rs` et `admin_lists.rs` sont adaptés.
   - Exigences : F485. Tests : chaque réglage envoie la même demande qu'avant.
@@ -301,13 +301,13 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
   - `disvoice-cli loadtest` : webcams et vues multiples à partir du générateur de T164, passe finale à 8 et à 16 webcams, chiffres dans les décisions ; `admin_tools/spec.rs`, `docs/MCP.md`, guide d'administration avec la consommation du § « Consommation » corrigée par les mesures, accès à la caméra.
   - Exigences : F475 (outils), exigences non fonctionnelles.
 - [ ] **T183** — Recette V1.12 et version `0.12.0-beta.1` (dev senior).
-  - Chaque exigence F448 à F488 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md) avec ceux des versions passées dont la V1.12 dépend (T29.1, T29.6, T30.1 à T30.6, T87.6 à T87.8), choix pris en route rassemblés pour Bastien, README et `SPEC.md` relus.
+  - Chaque exigence F448 à F489 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md) avec ceux des versions passées dont la V1.12 dépend (T29.1, T29.6, T30.1 à T30.6, T87.6 à T87.8), choix pris en route rassemblés pour Bastien, README et `SPEC.md` relus.
 
 ### Refus à la relecture
 
 Ceux des versions précédentes s'appliquent ([v1.2/plan.md](v1.2/plan.md) à [v1.10/plan.md](v1.10/plan.md)), avec `docs/v1.12/spec.md` comme périmètre. S'ajoutent :
 
-- Une image, un son ou un message qui part avant « Partager » ; une caméra encore ouverte après la fin de son usage ; une caméra ouverte pour faire une vignette.
+- Une image, un son ou un message qui part avant « Partager » ; une caméra encore ouverte après la fin de son usage ; une caméra ouverte pour faire une vignette ou sans clic sur elle.
 - Une limite tenue par le client seul ; une taille d'image crue sur parole ; un lecteur de SPS qui panique ou lit hors bornes ; un second lecteur de SPS.
 - Le serveur qui décode, réduit ou réencode une image ; du simulcast RTP ; une seconde session ou un port de plus.
 - La liste des spectateurs envoyée à un autre que le partageur ou un admin, ou filtrée par le client.

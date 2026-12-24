@@ -27,8 +27,8 @@ Le parcours est celui de TeamSpeak : on choisit la source, puis on règle la qua
 - Sous Windows, « Applications » montre **une vignette par fenêtre** : trois fenêtres Chrome, trois vignettes.
 - Les vignettes sont **rafraîchies toutes les quelques secondes**. Seule la source choisie est vraiment en direct.
 - Une fenêtre réduite n'est pas affichée. Celles de Disvoice non plus, comme aujourd'hui sous Windows.
-- Dans « Caméras », une vignette ne montre que le **nom** de la caméra. L'image n'apparaît que quand on la choisit, pour n'allumer aucune caméra pour rien. Les caméras virtuelles (OBS) y sont.
-- Aucun écran ni aucune fenêtre n'est présélectionné, et aucun historique n'est gardé. La **dernière caméra utilisée**, elle, est présélectionnée quand on ouvre l'onglet « Caméras ».
+- Dans « Caméras », une vignette ne montre que le **nom** de la caméra. **Une caméra ne s'allume qu'au clic sur sa vignette**, jamais à l'ouverture de l'onglet, même s'il n'y en a qu'une : c'est une question de confidentialité.
+- Aucun écran, aucune fenêtre ni aucune caméra n'est présélectionné, et aucun historique n'est gardé.
 - Un clic choisit la source. Il ne lance jamais le partage.
 
 ### Étape 2 : les réglages
@@ -73,6 +73,7 @@ La règle : **on coupe ce que le plein écran cache, on garde ce qui reste visib
 - Tout reprend seul à la sortie du plein écran.
 - Les voix ne sont jamais coupées par cette règle.
 - Une webcam en plein écran suit la même règle.
+- **Veille** : l'écran ne se met pas en veille tant qu'un partage que je regarde est visible.
 
 ### Deux qualités
 
@@ -94,6 +95,7 @@ La règle : **on coupe ce que le plein écran cache, on garde ce qui reste visib
 - **Partages d'écran** : définition et rythme maximaux, en plus du droit par canal et du débit, qui existent déjà. Par défaut, rien n'est limité de plus qu'aujourd'hui.
 - Un choix au-dessus de la limite n'est pas proposé dans les menus. Une limite baissée s'applique tout de suite aux partages et webcams en cours, sans les arrêter.
 - Ils se règlent **dans le client et dans le fichier de configuration**, comme les réglages existants (F80, F81) : un changement dans le client est écrit dans le fichier, un changement du fichier s'applique à chaud.
+- **Aucun réglage du fichier n'est perdu au premier démarrage** d'un serveur neuf, qu'il date de la V1.12 ou d'avant.
 
 ### Allumer et éteindre
 
