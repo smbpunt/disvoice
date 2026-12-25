@@ -215,3 +215,22 @@ fn configuration_tools_describe_the_priority_attenuation() {
         assert!(read.contains(key), "{key}");
     }
 }
+
+/// F475: the configuration tools describe the limits of the videos and the
+/// right to send a webcam, with their values and their defaults.
+#[test]
+fn configuration_tools_describe_the_videos() {
+    let read = ToolName::ReadConfig.spec().description;
+    for key in [
+        "share (qui partage son écran)",
+        "webcam (qui allume sa webcam)",
+        "share_max_definition (\"720p\", \"1080p\" ou \"1440p\", par défaut \"1440p\")",
+        "share_max_frame_rate (30 ou 60, par défaut 60)",
+        "share_max_bitrate_kbps (de 1000 à 20000, par défaut 8000)",
+        "webcams_per_channel (de 1 à 16, par défaut 8)",
+        "webcam_max_definition (\"480p\", \"720p\" ou \"1080p\", par défaut \"1080p\")",
+        "webcam_max_bitrate_kbps (de 500 à 6000, par défaut 3000)",
+    ] {
+        assert!(read.contains(key), "{key}");
+    }
+}

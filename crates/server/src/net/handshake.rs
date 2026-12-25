@@ -173,7 +173,7 @@ async fn admit(
     ws: &mut Ws,
     settings: &ServerSettings,
     challenge: &Challenge,
-    request: AuthRequest,
+    mut request: AuthRequest,
 ) -> Result<Authenticated, ErrorCode> {
     if request.protocol_version != PROTOCOL_VERSION {
         return Err(ErrorCode::UnsupportedVersion {
@@ -182,45 +182,69 @@ async fn admit(
     }
     verify_challenge(&request.public_key, challenge, &request.signature)
         .map_err(|_| ErrorCode::AuthenticationFailed)?;
-    check_password(settings, request.password).await?;
-    // Drawn before registration, so a failure leaves nothing to undo; given
-    // to the registry before `welcome`, so that it is known when the client
-    // uses it (F231).
-    let file_token = random::file_token().map_err(internal)?;
-    let (mut user, avatar, revision) =
-        log_in(context, request.public_key, request.nickname).await?;
-    let joining = Joining {
-        revision,
-        avatar,
-        max_users: settings.max_users,
-        file_token,
-        status: request.status,
-    };
-    let (ticket, outbox) = register(context, &mut user, joining).await?;
-    let serial = ticket.serial;
-    welcome(context, ws, &user, ticket, file_token).await?;
+    check_password(settings, request.password.take()).await?;
+    let (session, welcome) = enter(context, settings.max_users, request).await?;
+    let user = &session.user;
+    if send(ws, &welcome).await.is_err() {
+        let _ = context.hub.leave(user.user_id, session.serial).await;
+        return Err(ErrorCode::Internal);
+    }
     // Connected under a visible status: the readings kept back while
     // invisible go out (F328, F286 extended).
     crate::direct::publish_kept_reads(context, user.user_id).await;
     // Voice stopped: so is the server.
     let _ = context.voice.tell_watchers(user.user_id).await;
-    Ok(Authenticated {
-        user,
-        serial,
-        outbox,
-    })
+    Ok(session)
 }
 
-/// Sends `welcome` to a registered session, with the view read after its
+/// Logs the identity in, registers the session and reads its `welcome`, in
+/// the turn of the announcements: none about an older setting, already under
+/// way, follows a `welcome` that says the newer one (F438, F474). The
+/// `welcome` is sent outside it: a slow client holds nobody up. The login
+/// waits for the turn too: the role and the ban it reads are not those of
+/// before the wait.
+async fn enter(
+    context: &Context,
+    max_users: MaxUsers,
+    request: AuthRequest,
+) -> Result<(Authenticated, ServerMessage), ErrorCode> {
+    // Drawn before registration, so a failure leaves nothing to undo; given
+    // to the registry before `welcome`, so that it is known when the client
+    // uses it (F231).
+    let file_token = random::file_token().map_err(internal)?;
+    let read = async {
+        let (mut user, avatar, revision) =
+            log_in(context, request.public_key, request.nickname).await?;
+        let joining = Joining {
+            revision,
+            avatar,
+            max_users,
+            file_token,
+            status: request.status,
+        };
+        let (ticket, outbox) = register(context, &mut user, joining).await?;
+        let serial = ticket.serial;
+        let welcome = welcome(context, &user, ticket, file_token).await?;
+        let session = Authenticated {
+            user,
+            serial,
+            outbox,
+        };
+        Ok((session, welcome))
+    };
+    let turn = &context.announcements;
+    turn.in_turn(read, async |entered| Ok(entered)).await
+}
+
+/// `welcome` of a registered session, with the view read after its
 /// registration: a later change arrives through broadcast. On failure, the
 /// session leaves the registry.
 async fn welcome(
     context: &Context,
-    ws: &mut Ws,
     user: &LoggedIn,
     ticket: Ticket,
     file_token: FileToken,
-) -> Result<(), ErrorCode> {
+) -> Result<ServerMessage, ErrorCode> {
     let viewer = Viewer::new(user.role, user.history_floor);
     let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let direct = crate::direct::welcome_parts(context, user.user_id).await;
@@ -232,7 +256,7 @@ async fn welcome(
             return Err(error);
         }
     };
-    let welcome = ServerMessage::Welcome(Welcome {
+    Ok(ServerMessage::Welcome(Welcome {
         user_id: user.user_id,
         nickname: user.nickname.clone(),
         role: user.role,
@@ -240,12 +264,7 @@ async fn welcome(
         file_token,
         direct_policy,
         blocked,
-    });
-    if send(ws, &welcome).await.is_err() {
-        let _ = context.hub.leave(user.user_id, ticket.serial).await;
-        return Err(ErrorCode::Internal);
-    }
-    Ok(())
+    }))
 }
 
 /// Registers the session in the registry with its file token; refuses if the

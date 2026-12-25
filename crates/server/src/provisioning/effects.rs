@@ -4,11 +4,11 @@
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
-use crate::server_info::{DirectFeatures, SettingsStore, video_limits};
+use crate::server_info::{DirectFeatures, SettingsStore};
 use disvoice_protocol::{
     Bitrate, DisconnectReason, ErrorCode, FeatureState, GifLibraryState, PriorityAttenuation,
     ProfileEvent, ProfileFeatures, PublicKey, Role, ServerMessage, ServerName, StorageLimits,
-    UserId, VideoBitrate, VideoEvent,
+    UserId, VideoLimits,
 };
 
 use crate::auth::login::UserLookup;
@@ -28,8 +28,8 @@ pub(crate) struct Effects {
     pub(crate) max_users: Option<crate::config::MaxUsers>,
     /// New default bitrate.
     pub(crate) default_bitrate: Option<Bitrate>,
-    /// New bitrate ceiling of a screen share (F125).
-    pub(crate) share_max_bitrate: Option<VideoBitrate>,
+    /// New limits of the videos (F125, F470, F472, F473).
+    pub(crate) video_limits: Option<VideoLimits>,
     /// New attenuation of the priority speaker (F438).
     pub(crate) priority_attenuation: Option<PriorityAttenuation>,
     /// New maximum size of a file and quotas (F259).
@@ -68,7 +68,7 @@ pub(crate) async fn publish(
         server_name,
         max_users,
         default_bitrate,
-        share_max_bitrate,
+        video_limits,
         priority_attenuation,
         storage_limits,
         gif_library,
@@ -85,10 +85,10 @@ pub(crate) async fn publish(
     if let Some(name) = server_name {
         broadcast(context, ServerMessage::ServerRenamed { name }).await?;
     }
-    publish_bitrates(context, default_bitrate, share_max_bitrate).await?;
-    if let Some(percent) = priority_attenuation {
-        crate::attenuation::publish(context, percent).await?;
+    if let Some(bitrate) = default_bitrate {
+        broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
     }
+    publish_in_turn(context, video_limits, priority_attenuation).await?;
     if let Some(max_users) = max_users {
         // Re-read from the database at each connection: nobody is disconnected.
         tracing::info!("maximum users set to {}", max_users.value());
@@ -108,21 +108,19 @@ pub(crate) async fn publish(
     reopen_unbanned(context, unbans).await
 }
 
-/// Everyone hears the new bitrates; the relay applies the new ceiling of a
-/// share live (F125).
-async fn publish_bitrates(
+/// The settings announced in the turn of the announcements, their value read
+/// again: limits of the videos, given to the relay too (F474), attenuation
+/// of the priority speaker (F438).
+async fn publish_in_turn(
     context: &Context,
-    default_bitrate: Option<Bitrate>,
-    share_max_bitrate: Option<VideoBitrate>,
+    video_limits: Option<VideoLimits>,
+    priority_attenuation: Option<PriorityAttenuation>,
 ) -> Result<(), ErrorCode> {
-    if let Some(bitrate) = default_bitrate {
-        broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
+    if let Some(limits) = video_limits {
+        crate::video_limits::publish(context, limits).await?;
     }
-    if let Some(max_bitrate) = share_max_bitrate {
-        let limits = video_limits(max_bitrate);
-        context.voice.set_video_limits(limits).await?;
-        let changed = VideoEvent::VideoLimitsChanged { limits };
-        broadcast(context, ServerMessage::Video(changed)).await?;
+    if let Some(percent) = priority_attenuation {
+        crate::attenuation::publish(context, percent).await?;
     }
     Ok(())
 }

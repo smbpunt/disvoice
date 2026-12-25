@@ -144,7 +144,7 @@ fn execute<S: ConfigWriter>(
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
-        | Change::SetShareMaxBitrate { .. }
+        | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. } => execute_setting(store, change, effects)?,
         Change::SetGifLibrary { .. }
@@ -199,9 +199,9 @@ fn execute_setting<S: ConfigWriter>(
             store.set_default_bitrate(*to)?;
             effects.default_bitrate = Some(*to);
         }
-        Change::SetShareMaxBitrate { to, .. } => {
-            store.set_share_max_bitrate(*to)?;
-            effects.share_max_bitrate = Some(*to);
+        Change::SetVideoLimits { to, .. } => {
+            store.set_video_limits(*to)?;
+            effects.video_limits = Some(*to);
         }
         Change::SetPriorityAttenuation { to, .. } => {
             store.set_priority_attenuation(*to)?;
@@ -268,7 +268,7 @@ fn execute_access<S: ConfigWriter>(
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
-        | Change::SetShareMaxBitrate { .. }
+        | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }

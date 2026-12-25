@@ -54,6 +54,7 @@ fn layout() -> (Vec<CategoryInfo>, Vec<ChannelInfo>) {
         kind: ChannelKind::Voice {
             bitrate: Bitrate::DEFAULT,
             share: SharePolicy::Admins,
+            webcam: SharePolicy::Nobody,
         },
         position: Position(0),
         history: HistoryMode::SinceJoin,
@@ -282,7 +283,7 @@ fn channel_kind_shape() {
     let value: Value = serde_json::to_value(&channels[0]).unwrap();
     assert_eq!(
         value["kind"],
-        json!({"type": "voice", "bitrate": 64, "share": "admins"})
+        json!({"type": "voice", "bitrate": 64, "share": "admins", "webcam": "nobody"})
     );
 }
 

@@ -10,11 +10,16 @@ use disvoice_protocol::{
 use super::frames::{AUDIO_BYTES, Received, Stats};
 use super::sharing::{Part, Sharing};
 use super::{MEDIA_WAIT, ScreenClient, seated, share_as};
-use crate::voice_common::{Member, VoiceServer, full_view, set_views, start, webcam_view};
+use crate::common::Client;
+use crate::voice_common::{
+    Member, VoiceServer, full_view, set_limits, set_views, start_with_admin, webcam_view,
+};
 
 /// Share or webcam of alice on a server of its own.
 pub struct Scene {
     pub server: VoiceServer,
+    /// Outside voice, sets the limits.
+    pub admin: Member,
     pub alice: Member,
     pub sharer: ScreenClient,
 }
@@ -30,17 +35,25 @@ pub fn limits(definition: VideoDefinition, frame_rate: FrameRate, kbps: u32) -> 
 }
 
 impl Scene {
-    /// Starts a server held within `limits`, where alice sends this.
+    /// Starts a server whose admin sets `limits`, where alice sends this.
     pub async fn new(limits: VideoLimits, sharing: Sharing) -> Self {
-        let server = start().await;
-        server.server.hold_videos(limits).await;
+        let client = Client::new();
+        let server = start_with_admin(&client).await;
+        let mut admin = Member::connect_as(&server, client, "chef").await;
+        admin.request(set_limits(limits)).await.unwrap();
         let mut alice = seated(&server, "alice", server.lobby).await;
         let sharer = share_as(&mut alice, sharing).await;
         Self {
             server,
+            admin,
             alice,
             sharer,
         }
+    }
+
+    /// The admin sets `limits` while the video goes on.
+    pub async fn hold(&mut self, limits: VideoLimits) {
+        self.admin.request(set_limits(limits)).await.unwrap();
     }
 
     /// View of the share, in this version.

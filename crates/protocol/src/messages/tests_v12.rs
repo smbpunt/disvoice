@@ -84,7 +84,7 @@ fn constants_of_version_twelve() {
 
 #[test]
 fn share_and_webcam_requests() {
-    use VideoRequest::{SetVideoLimits, StartWebcam, StopWebcam, UpdateShare};
+    use VideoRequest::{SetChannelWebcam, SetVideoLimits, StartWebcam, StopWebcam, UpdateShare};
     let video = ClientMessage::Video;
     assert_client(
         video(UpdateShare {
@@ -102,9 +102,33 @@ fn share_and_webcam_requests() {
         json!({"request_id": 1, "type": "stop_webcam", "user_id": 4}),
     );
     assert_client(
+        video(SetChannelWebcam {
+            channel_id: channel(2),
+            policy: SharePolicy::Nobody,
+        }),
+        json!({"request_id": 1, "type": "set_channel_webcam", "channel_id": 2,
+               "policy": "nobody"}),
+    );
+    assert_client(
         video(SetVideoLimits { limits: limits() }),
         json!({"request_id": 1, "type": "set_video_limits", "limits": limits_json()}),
     );
+}
+
+/// F469: a voice channel carries its right to send a webcam, apart from the
+/// one to share; a text channel has neither.
+#[test]
+fn a_voice_channel_carries_its_webcam_right() {
+    let kind = ChannelKind::Voice {
+        bitrate: Bitrate::DEFAULT,
+        share: SharePolicy::Everyone,
+        webcam: SharePolicy::Admins,
+    };
+    let json = json!({"type": "voice", "bitrate": 64, "share": "everyone", "webcam": "admins"});
+    assert_eq!(serde_json::to_value(kind).unwrap(), json);
+    assert_eq!(serde_json::from_value::<ChannelKind>(json).unwrap(), kind);
+    let absent = json!({"type": "voice", "bitrate": 64, "share": "everyone"});
+    assert!(serde_json::from_value::<ChannelKind>(absent).is_err());
 }
 
 #[test]

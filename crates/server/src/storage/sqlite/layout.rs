@@ -20,22 +20,47 @@ fn position_from_sql(value: i64) -> Result<Position, StoreError> {
     decode(u32::try_from(value)).map(Position)
 }
 
-/// Columns `kind`, `bitrate_kbps` and `share` of a channel; a text channel
-/// keeps the default sharing right, without effect.
-pub(super) fn kind_to_sql(kind: ChannelKind) -> (&'static str, Option<u32>, &'static str) {
+/// Columns `kind`, `bitrate_kbps`, `share` and `webcam` of a channel.
+pub(super) struct KindColumns {
+    pub(super) kind: &'static str,
+    pub(super) bitrate: Option<u32>,
+    pub(super) share: &'static str,
+    pub(super) webcam: &'static str,
+}
+
+/// A text channel keeps the default rights to share and to send a webcam,
+/// without effect.
+pub(super) fn kind_to_sql(kind: ChannelKind) -> KindColumns {
     match kind {
-        ChannelKind::Voice { bitrate, share } => {
-            ("voice", Some(bitrate.kbps()), share_to_sql(share))
-        }
-        ChannelKind::Text => ("text", None, share_to_sql(SharePolicy::default())),
+        ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+        } => KindColumns {
+            kind: "voice",
+            bitrate: Some(bitrate.kbps()),
+            share: share_to_sql(share),
+            webcam: share_to_sql(webcam),
+        },
+        ChannelKind::Text => KindColumns {
+            kind: "text",
+            bitrate: None,
+            share: share_to_sql(SharePolicy::default()),
+            webcam: share_to_sql(SharePolicy::default()),
+        },
     }
 }
 
-fn kind_from_sql(kind: &str, bitrate: Option<u32>, share: &str) -> Result<ChannelKind, StoreError> {
+fn kind_from_sql(
+    kind: &str,
+    bitrate: Option<u32>,
+    [share, webcam]: [&str; 2],
+) -> Result<ChannelKind, StoreError> {
     match (kind, bitrate) {
         ("voice", Some(kbps)) => Ok(ChannelKind::Voice {
             bitrate: decode(Bitrate::from_kbps(kbps))?,
             share: share_from_sql(share)?,
+            webcam: share_from_sql(webcam)?,
         }),
         ("text", None) => Ok(ChannelKind::Text),
         (other, _) => Err(StoreError::Corrupt(format!(
@@ -92,7 +117,7 @@ fn formatting_from_sql(text: &str) -> Result<ChannelFormatting, StoreError> {
     }
 }
 
-/// Sharing right as written in the column `channels.share`.
+/// Right as written in the columns `channels.share` and `channels.webcam`.
 fn share_to_sql(share: SharePolicy) -> &'static str {
     match share {
         SharePolicy::Everyone => "everyone",
@@ -107,7 +132,7 @@ fn share_from_sql(text: &str) -> Result<SharePolicy, StoreError> {
         "admins" => Ok(SharePolicy::Admins),
         "nobody" => Ok(SharePolicy::Nobody),
         other => Err(StoreError::Corrupt(format!(
-            "unknown sharing right: {other}"
+            "unknown right to send a video: {other}"
         ))),
     }
 }
@@ -135,7 +160,8 @@ pub(super) fn retention_from_sql(text: &str) -> Result<Retention, StoreError> {
 }
 
 /// Row read from `channels`: identifier, category, name, type, bitrate,
-/// position, history, access, sharing right, formatting, files, then the
+/// position, history, access, rights to share and to send a webcam,
+/// formatting, files, then the
 /// retention of the files and of the messages.
 type ChannelRow = (
     i64,
@@ -146,14 +172,14 @@ type ChannelRow = (
     i64,
     String,
     String,
-    String,
+    [String; 2],
     String,
     String,
     (String, String),
 );
 
 fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
-    let (id, category, name, kind, bitrate, position, history, audience, share, formatting, files) = (
+    let (id, category, name, kind, bitrate, position, history, audience, rights, formatting, files) = (
         row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10,
     );
     let (keep_files, keep_messages) = row.11;
@@ -161,7 +187,7 @@ fn channel_from_row(row: ChannelRow) -> Result<ChannelInfo, StoreError> {
         id: id_from_sql(id)?,
         category_id: category.map(id_from_sql).transpose()?,
         name: decode(ChannelName::new(name))?,
-        kind: kind_from_sql(&kind, bitrate, &share)?,
+        kind: kind_from_sql(&kind, bitrate, [&rights[0], &rights[1]])?,
         position: position_from_sql(position)?,
         history: history_from_sql(&history)?,
         audience: audience_from_sql(&audience)?,
@@ -178,17 +204,19 @@ fn insert_channels(
     channels: &[NewChannel],
 ) -> Result<(), StoreError> {
     for (index, channel) in channels.iter().enumerate() {
-        let (kind, bitrate, share) = kind_to_sql(channel.kind);
+        let columns = kind_to_sql(channel.kind);
         connection.execute(
-            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, share)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, share,
+                                   webcam)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 category,
                 channel.name.as_str(),
-                kind,
-                bitrate,
+                columns.kind,
+                columns.bitrate,
                 position_to_sql(index)?,
-                share
+                columns.share,
+                columns.webcam
             ],
         )?;
     }
@@ -239,7 +267,7 @@ impl SqliteStore {
         let mut statement = self.connection.prepare(
             "SELECT c.id, c.category_id, c.name, c.kind, c.bitrate_kbps, c.position,
                     c.history, c.audience, c.share, c.formatting, c.files, c.keep_files,
-                    c.keep_messages
+                    c.keep_messages, c.webcam
              FROM channels c LEFT JOIN categories k ON k.id = c.category_id
              WHERE c.place = 'layout'
              ORDER BY k.position IS NOT NULL, k.position, k.id, c.position, c.id",
@@ -254,7 +282,7 @@ impl SqliteStore {
                 row.get(5)?,
                 row.get(6)?,
                 row.get(7)?,
-                row.get(8)?,
+                [row.get(8)?, row.get(13)?],
                 row.get(9)?,
                 row.get(10)?,
                 (row.get(11)?, row.get(12)?),
@@ -291,6 +319,7 @@ mod tests {
         let voice = ChannelKind::Voice {
             bitrate: Bitrate::from_kbps(96).unwrap(),
             share: SharePolicy::Nobody,
+            webcam: SharePolicy::Admins,
         };
         let layout = InitialLayout {
             channels: vec![channel("accueil", ChannelKind::Text)],

@@ -2,9 +2,8 @@
 //! et ses 340 messages ».
 
 use disvoice_protocol::{
-    BanExpiry, ChannelAudience, ChannelFormatting, ChannelKind, ChannelName, CleanupCount,
-    FilePolicy, HistoryMode, Position, PublicKey, QuotaBytes, Retention, SharePolicy,
-    StorageLimits,
+    BanExpiry, ChannelAudience, ChannelFormatting, ChannelName, CleanupCount, FilePolicy,
+    HistoryMode, Position, PublicKey, QuotaBytes, Retention, StorageLimits,
 };
 
 use super::datetime::from_timestamp;
@@ -13,6 +12,8 @@ use super::document::{BanEntry, ChannelSettings, ConfigDocument};
 use super::plan::MessageCounts;
 
 mod features;
+mod kind;
+mod video;
 
 /// Sentence describing the change; `target` gives the name of the destination
 /// categories, `counts` the number of messages lost.
@@ -25,9 +26,7 @@ pub(crate) fn describe(
         Change::RenameServer { from, to } => format!("renomme le serveur « {from} » en « {to} »"),
         Change::SetMaxUsers { from, to } => between(MAX_USERS, from.get(), to.get(), ""),
         Change::SetDefaultBitrate { from, to } => between(BITRATE, from.kbps(), to.kbps(), KBPS),
-        Change::SetShareMaxBitrate { from, to } => {
-            between(SHARE_BITRATE, from.kbps(), to.kbps(), KBPS)
-        }
+        Change::SetVideoLimits { from, to } => video::limits_text(*from, *to),
         Change::SetPriorityAttenuation { from, to } => features::attenuation_text(*from, *to),
         Change::SetStorageLimits { from, to } => storage_text(from, to),
         Change::SetGifLibrary { to, .. } => features::gif_library_text(*to).to_owned(),
@@ -52,7 +51,7 @@ pub(crate) fn describe(
         Change::DeleteCategory { name, .. } => format!("supprime la catégorie « {name} »"),
         Change::CreateChannel {
             channel, parent, ..
-        } => creation_text(channel, place(*parent, target)),
+        } => kind::creation_text(channel, &place(*parent, target)),
         Change::RenameChannel { from, to, .. } => {
             format!("renomme #{from} en #{to}, historique conservé")
         }
@@ -69,22 +68,9 @@ pub(crate) fn describe(
     }
 }
 
-/// « crée le canal vocal #salon dans « Jeux », partage … ».
-fn creation_text(channel: &super::document::ChannelEntry, place: String) -> String {
-    let kind = kind_word(channel.settings.kind);
-    let created = format!("crée le canal {kind} #{} {place}", channel.name);
-    match channel.settings.kind {
-        ChannelKind::Voice { share, .. } if share != SharePolicy::default() => {
-            format!("{created}, {}", share_text(share))
-        }
-        ChannelKind::Voice { .. } | ChannelKind::Text => created,
-    }
-}
-
 const NETWORK: &str = "modifie le réseau, pris en compte au prochain redémarrage seulement";
 const MAX_USERS: &str = "le maximum d'utilisateurs";
 const BITRATE: &str = "le débit par défaut";
-const SHARE_BITRATE: &str = "le débit maximal d'un partage d'écran";
 const KBPS: &str = " kbit/s";
 
 /// « passe X de A à B ».
@@ -213,13 +199,6 @@ fn short_key(key: &PublicKey) -> String {
     format!("{start}…{end}")
 }
 
-fn kind_word(kind: ChannelKind) -> &'static str {
-    match kind {
-        ChannelKind::Voice { .. } => "vocal",
-        ChannelKind::Text => "texte",
-    }
-}
-
 /// « hors catégorie » ou « dans « Jeux » ».
 fn place(parent: Parent, target: &ConfigDocument) -> String {
     let categories = target.categories();
@@ -238,7 +217,7 @@ fn place(parent: Parent, target: &ConfigDocument) -> String {
 
 /// What changes in the settings of a channel.
 fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
-    let mut parts = kind_delta(from.kind, to.kind);
+    let mut parts = kind::kind_delta(from.kind, to.kind);
     if from.history != to.history {
         parts.push(match to.history {
             HistoryMode::Full => "historique complet pour tous".to_owned(),
@@ -273,67 +252,10 @@ fn settings_delta(from: &ChannelSettings, to: &ChannelSettings) -> Vec<String> {
     parts
 }
 
-/// What changes in the kind of a channel: bitrate and right to share.
-fn kind_delta(from: ChannelKind, to: ChannelKind) -> Vec<String> {
-    match (from, to) {
-        (ChannelKind::Text, ChannelKind::Text) => Vec::new(),
-        (
-            ChannelKind::Voice {
-                bitrate: old,
-                share: old_share,
-            },
-            ChannelKind::Voice { bitrate, share },
-        ) => {
-            let mut parts = Vec::new();
-            if old != bitrate {
-                parts.push(format!("débit {} → {} kbit/s", old.kbps(), bitrate.kbps()));
-            }
-            if old_share != share {
-                parts.push(share_text(share).to_owned());
-            }
-            parts
-        }
-        (ChannelKind::Text, ChannelKind::Voice { bitrate, share }) => {
-            vec![
-                format!("devient vocal à {} kbit/s", bitrate.kbps()),
-                share_text(share).to_owned(),
-            ]
-        }
-        (ChannelKind::Voice { .. }, ChannelKind::Text) => vec!["devient texte".to_owned()],
-    }
-}
-
-/// Sharing right, in plain language (F119).
-fn share_text(share: SharePolicy) -> &'static str {
-    match share {
-        SharePolicy::Everyone => "partage d'écran ouvert à tous",
-        SharePolicy::Admins => "partage d'écran réservé aux admins",
-        SharePolicy::Nobody => "partage d'écran interdit",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use disvoice_protocol::Bitrate;
-
-    /// F119: the plan text states the sharing right of a channel that
-    /// becomes voice, or whose right changes.
-    #[test]
-    fn share_right_is_spelled_out() {
-        let voice = |share| ChannelKind::Voice {
-            bitrate: Bitrate::DEFAULT,
-            share,
-        };
-        let became = kind_delta(ChannelKind::Text, voice(SharePolicy::Nobody));
-        assert_eq!(
-            became,
-            ["devient vocal à 64 kbit/s", "partage d'écran interdit"]
-        );
-        let changed = kind_delta(voice(SharePolicy::Everyone), voice(SharePolicy::Admins));
-        assert_eq!(changed, ["partage d'écran réservé aux admins"]);
-        assert!(kind_delta(voice(SharePolicy::Admins), voice(SharePolicy::Admins)).is_empty());
-    }
+    use disvoice_protocol::ChannelKind;
 
     /// F236: the plan text states the new file setting of a channel.
     #[test]

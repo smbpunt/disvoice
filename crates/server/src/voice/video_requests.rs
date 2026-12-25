@@ -13,7 +13,8 @@ use crate::net::Context;
 use crate::net::dispatch::Caller;
 use crate::rights::{Action, Ownership, authorize, authorize_video, video_policy};
 
-/// Handles a request of protocol 12.
+/// Handles a request of protocol 12; those of an admin on the settings go to
+/// `layout` (F469) and `video_limits` (F470, F472, F473).
 ///
 /// `update_share` asks for no right again: a share in progress is allowed,
 /// a right that leaves stops it (F119).
@@ -39,8 +40,12 @@ pub(crate) async fn handle(
         VideoRequest::StopWebcam { user_id } => {
             stop(context, caller, user_id, VideoKind::Webcam).await
         }
-        // Until T172.
-        VideoRequest::SetVideoLimits { .. } => Err(ErrorCode::InvalidState),
+        VideoRequest::SetChannelWebcam { channel_id, policy } => {
+            crate::layout::set_webcam(context, caller, channel_id, policy).await
+        }
+        VideoRequest::SetVideoLimits { limits } => {
+            crate::video_limits::set(context, caller, limits).await
+        }
     }
 }
 
@@ -80,7 +85,7 @@ async fn start(
         .ok_or(ErrorCode::InvalidState)?;
     let layout = read_layout(context).await?;
     let channel_kind = voice_channel(&layout, channel)?.kind;
-    let policy = video_policy(channel_kind, kind, context.webcam_right);
+    let policy = video_policy(channel_kind, kind);
     // Role from the registry: a very recent promotion or demotion
     // already counts.
     authorize_video(current_role(context, caller).await?, policy)?;

@@ -5,15 +5,18 @@ use std::sync::Arc;
 
 use disvoice_protocol::ServerPassword;
 
-use super::startup::{Base, OnDisk, Startup, decide};
-use super::sync::{FileChange, Mirror, Synced};
+use super::startup::{Base, OnDisk, Startup, StartupError, decide};
+use super::sync::{Mirror, Synced};
 use super::watch::Watcher;
 use super::write::{blocking, read_optional, set_aside, write_atomic};
-use super::{MirrorPaths, apply_file, apply_only, render_from_base, rewrite_from_base};
-use crate::bootstrap::{BootstrapStore, InitialSettings, initial_settings};
+use super::{
+    MirrorError, MirrorPaths, Work, apply_file, apply_only, render_from_base, rewrite_from_base,
+};
+use crate::bootstrap::{BootstrapStore, initial_settings};
 use crate::clock::Clock;
 use crate::config::{Change, LegacyFile, NetworkConfig};
 use crate::hub::LayoutRevisions;
+use crate::provisioning::{InvalidConfig, ProvisioningError};
 use crate::server::StartError;
 use crate::storage::Database;
 
@@ -91,15 +94,15 @@ async fn execute(
     let path = paths.file.display();
     let synced = match decision {
         Startup::Seed {
-            change,
+            file,
             write_default,
-        } => seed_from(context, change, write_default).await?,
+        } => seed_from(context, file, write_default).await?,
         Startup::Sync {
             synced: _,
             change: Some(change),
         } => {
             tracing::info!("{path} modified during the shutdown: changes applied");
-            applied(context, change, None).await?
+            applied(context, change.file, Work::Change(change.changes)).await?
         }
         Startup::Sync {
             synced,
@@ -135,50 +138,61 @@ async fn execute(
 /// identifiers written into the file.
 async fn seed_from(
     context: &BootContext<'_>,
-    change: FileChange,
+    file: Synced,
     write_default: bool,
 ) -> Result<Synced, StartError> {
     let path = context.paths.file.clone();
     if write_default {
-        let text = change.file.text.clone();
+        let text = file.text.clone();
         blocking(move || write_atomic(&path, &text)).await?;
         tracing::info!(
             "default configuration written to {}",
             context.paths.file.display()
         );
     }
-    let name = change.file.document.settings().name.clone();
+    let name = file.document.settings().name.clone();
     let now = context.clock.now();
     let settings = initial_settings(name, context.password.clone(), now).await?;
-    let synced = applied(context, change, Some(settings)).await?;
+    let synced = applied(context, file, Work::Seed(settings)).await?;
     tracing::info!("first start: database created from the configuration");
     Ok(synced)
 }
 
-/// Applies a file and returns the new synchronized version. With
-/// `seed` (empty database), the database is first initialized, in the same
-/// transaction.
+/// Applies a file and returns the new synchronized version.
 async fn applied(
     context: &BootContext<'_>,
-    change: FileChange,
-    seed: Option<InitialSettings>,
+    file: Synced,
+    work: Work,
 ) -> Result<Synced, StartError> {
     let now = context.clock.now();
     let applied = apply_file(
         context.database,
         context.paths,
-        change,
-        seed,
+        file,
+        work,
         now,
         context.revisions,
     )
-    .await?;
+    .await
+    .map_err(refused)?;
     tracing::info!(
         "configuration applied from {}:\n{}",
         context.paths.file.display(),
         applied.outcome.summary
     );
     Ok(applied.synced)
+}
+
+/// A file refused once the database was created or read says where, like one
+/// refused at its reading.
+fn refused(error: MirrorError) -> StartError {
+    match error {
+        MirrorError::Provisioning(ProvisioningError::Invalid { line, message }) => {
+            let error = InvalidConfig { line, message };
+            StartError::Config(StartupError::InvalidFile(error).to_string())
+        }
+        error => error.into(),
+    }
 }
 
 /// Rewrites the file if the database changed without it.

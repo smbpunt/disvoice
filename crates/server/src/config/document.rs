@@ -7,7 +7,7 @@ use std::hash::Hash;
 use disvoice_protocol::{
     BanExpiry, Bitrate, CategoryId, CategoryName, ChannelAudience, ChannelFormatting, ChannelId,
     ChannelKind, ChannelName, FeatureState, GifLibraryState, HistoryMode, PriorityAttenuation,
-    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoBitrate,
+    ProfileFeatures, PublicKey, Retention, ServerName, StorageLimits, VideoLimits,
 };
 
 use super::{MaxUsers, NetworkConfig};
@@ -26,8 +26,9 @@ pub(crate) struct ServerSettings {
     pub(crate) max_users: MaxUsers,
     /// Bitrate of new voice channels.
     pub(crate) default_bitrate: Bitrate,
-    /// Bitrate ceiling of a screen share (F125).
-    pub(crate) share_max_bitrate: VideoBitrate,
+    /// Limits of the videos, one set for the whole server (F125, F470, F472,
+    /// F473).
+    pub(crate) video: VideoLimits,
     /// How much a priority speaker lowers the others, for the whole server
     /// (F437).
     pub(crate) priority_attenuation: PriorityAttenuation,
@@ -63,7 +64,8 @@ pub(crate) struct BanEntry {
 /// Own settings of a channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ChannelSettings {
-    /// Text, or voice with its bitrate and its right to share.
+    /// Text, or voice with its bitrate and its rights to share and to send
+    /// a webcam.
     pub(crate) kind: ChannelKind,
     /// Full history or since arrival.
     pub(crate) history: HistoryMode,

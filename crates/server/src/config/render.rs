@@ -16,9 +16,12 @@ pub(crate) use blocks::{
 
 mod blocks;
 pub(crate) mod comments;
+mod kind;
 mod previews;
+mod video;
 
 pub(crate) use previews::{apply_preview_domains, apply_previews, previews_table};
+pub(crate) use video::change_video_limits;
 
 /// New file, fully commented.
 pub(crate) fn render(document: &ConfigDocument) -> String {
@@ -91,14 +94,7 @@ fn root_fields(root: &mut Table, document: &ConfigDocument, style: Style) {
         comments::DEFAULT_BITRATE,
         style,
     );
-    let share = toml_edit::Value::from(i64::from(settings.share_max_bitrate.kbps()));
-    set_field(
-        root,
-        word::SHARE_MAX_BITRATE,
-        share,
-        comments::SHARE_MAX_BITRATE,
-        style,
-    );
+    video::apply_video_limits(root, settings.video, style);
     apply_priority_attenuation(root, settings.priority_attenuation, style);
     let admins = admins_value(document.admins());
     set_field(root, word::ADMINS, admins, comments::ADMINS, style);

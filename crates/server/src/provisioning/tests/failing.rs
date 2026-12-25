@@ -120,12 +120,12 @@ impl<S: LimitsWriter> LimitsWriter for Failing<'_, S> {
         self.spend()?;
         self.inner.set_default_bitrate(bitrate)
     }
-    fn set_share_max_bitrate(
+    fn set_video_limits(
         &mut self,
-        bitrate: disvoice_protocol::VideoBitrate,
+        limits: disvoice_protocol::VideoLimits,
     ) -> Result<(), StoreError> {
         self.spend()?;
-        self.inner.set_share_max_bitrate(bitrate)
+        self.inner.set_video_limits(limits)
     }
     fn set_priority_attenuation(
         &mut self,

@@ -53,6 +53,7 @@ fn with_second_voice_channel(harness: &mut Harness) {
         kind: ChannelKind::Voice {
             share: SharePolicy::Everyone,
             bitrate: Bitrate::DEFAULT,
+            webcam: SharePolicy::Everyone,
         },
         position: Position(1),
         history: disvoice_protocol::HistoryMode::default(),

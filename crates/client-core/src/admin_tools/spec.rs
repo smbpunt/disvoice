@@ -148,7 +148,18 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     par pas de 10, 70 par défaut, appliqué à chaud) dit de combien les autres \
     voix et le son des partages sont baissés chez les auditeurs pendant la \
     parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de \
-    leur niveau ; 0 n'a aucun effet ; 100 les coupe.";
+    leur niveau ; 0 n'a aucun effet ; 100 les coupe. \
+    Vidéos : par canal vocal, share (qui partage son écran) et webcam (qui \
+    allume sa webcam), chacun \"everyone\" (par défaut), \"admins\" ou \
+    \"nobody\" ; à la racine, facultatifs et appliqués à chaud, \
+    share_max_definition (\"720p\", \"1080p\" ou \"1440p\", par défaut \
+    \"1440p\"), share_max_frame_rate (30 ou 60, par défaut 60), \
+    share_max_bitrate_kbps (de 1000 à 20000, par défaut 8000), \
+    webcams_per_channel (de 1 à 16, par défaut 8), webcam_max_definition \
+    (\"480p\", \"720p\" ou \"1080p\", par défaut \"1080p\") et \
+    webcam_max_bitrate_kbps (de 500 à 6000, par défaut 3000). Retirer un \
+    droit arrête aussitôt les partages ou les webcams qui ne sont plus \
+    permis ; baisser webcams_per_channel n'éteint aucune webcam.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \

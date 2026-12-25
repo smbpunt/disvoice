@@ -1,0 +1,76 @@
+# Every setting of the file, each with another value than on a new server.
+# A setting added to the file is added here: `provisioning/tests/seeding.rs`
+# says so. Read by that test and by `tests/first_start.rs`.
+config_version = 2
+name = "Tout changé"
+server_photo = false
+max_users = 7
+default_bitrate_kbps = 96
+share_max_definition = "720p"
+share_max_frame_rate = 30
+share_max_bitrate_kbps = 6000
+webcams_per_channel = 3
+webcam_max_definition = "480p"
+webcam_max_bitrate_kbps = 900
+priority_attenuation_percent = 20
+admins = ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+
+[network]
+bind_address = "127.0.0.1"
+websocket_port = 0
+audio_port = 0
+
+[storage]
+max_file_mb = 3
+total_quota_mb = 500
+member_quota_mb = 50
+alert_percent = 60
+gif_library = "disabled"
+
+[profile]
+photos = false
+links = false
+taglines = false
+
+[direct_messages]
+enabled = false
+groups = false
+keep = 30
+
+[link_previews]
+enabled = false
+allowed_domains = ["permis.example"]
+blocked_domains = ["refuse.example"]
+
+[[bans]]
+public_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+expires = 2126-12-05T18:00:00Z
+
+[[channels]]
+name = "réservé"
+type = "voice"
+bitrate_kbps = 48
+share = "admins"
+webcam = "nobody"
+history = "full"
+audience = "admins"
+formatting = "disabled"
+files = "nobody"
+keep_files = 7
+keep_messages = 30
+
+[[categories]]
+name = "Jeux"
+
+[[categories.channels]]
+name = "partie"
+type = "voice"
+bitrate_kbps = 96
+share = "nobody"
+webcam = "admins"
+history = "since_join"
+audience = "everyone"
+formatting = "enabled"
+files = "everyone"
+keep_files = "forever"
+keep_messages = "forever"

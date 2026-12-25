@@ -223,6 +223,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
     let voice = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
+        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     Welcome {
         user_id: user(ME),

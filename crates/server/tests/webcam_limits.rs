@@ -184,7 +184,7 @@ async fn the_bitrate_of_each_version_is_held() {
         light: Some(light),
         ..Sharing::webcam(30, 4000)
     };
-    let scene = Scene::new(limits(VideoDefinition::P1080, 2000), sending).await;
+    let mut scene = Scene::new(limits(VideoDefinition::P1080, 2000), sending).await;
     let start = Instant::now();
     let (_bob, first) = scene.viewer("bob", scene.webcam(ViewVersion::Full)).await;
     let (_carol, second) = scene
@@ -196,7 +196,7 @@ async fn the_bitrate_of_each_version_is_held() {
     assert_capped(&first.snapshot(), start, 2000);
 
     let lower = limits(VideoDefinition::P1080, 1000);
-    scene.server.server.hold_videos(lower).await;
+    scene.hold(lower).await;
     let lowered = Instant::now() + MARGIN;
     tokio::time::sleep(Duration::from_secs(4)).await;
     assert_capped(&first.stop().await, lowered, 1000);
@@ -208,12 +208,12 @@ async fn the_bitrate_of_each_version_is_held() {
 /// most; one that sets itself within the delay goes on without a cut.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lowered_limit_holds_after_two_seconds() {
-    let scene = Scene::new(limits(VideoDefinition::P1080, 3000), full(P1080, 30)).await;
+    let mut scene = Scene::new(limits(VideoDefinition::P1080, 3000), full(P1080, 30)).await;
     let view = scene.webcam(ViewVersion::Full);
     let (_bob, viewer) = scene.viewer("bob", view).await;
     receives(&viewer, 20).await;
     let smaller = limits(VideoDefinition::P720, 3000);
-    scene.server.server.hold_videos(smaller).await;
+    scene.hold(smaller).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     scene.sharer.send(full(P720, 30)).await;
     tokio::time::sleep(GRACE).await;
@@ -222,7 +222,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
 
     let smaller = limits(VideoDefinition::P480, 3000);
     let lowered = Instant::now();
-    scene.server.server.hold_videos(smaller).await;
+    scene.hold(smaller).await;
     tokio::time::sleep(GRACE + Duration::from_secs(2)).await;
     let stats = viewer.stop().await;
     let last = stats.frames.last().unwrap().at;

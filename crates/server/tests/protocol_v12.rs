@@ -1,8 +1,8 @@
 //! Protocol 12 (T166), against a real server: a version 11 client is
 //! refused; values out of range and offers whose roles do not go with their
-//! lines too; so are the lists of views that contradict themselves, and the
-//! requests of the tasks to come answer `invalid_state`. A share watched from
-//! end to end: `screen_relay.rs`; several at once: `screen_views.rs`.
+//! lines too; so are the lists of views that contradict themselves. A share
+//! watched from end to end: `screen_relay.rs`; several at once:
+//! `screen_views.rs`; the settings of the admins: `video_settings.rs`.
 
 mod common;
 mod raw_common;
@@ -13,14 +13,13 @@ mod voice_common;
 use common::{Client, config, start_server};
 use disvoice_protocol::{
     ClientMessage, ErrorCode, MediaId, OfferSession, OfferedTrack, PROTOCOL_VERSION, RequestId,
-    ServerMessage, TrackRole, UserId, VideoKind, VideoLimits, VideoRequest, VideoSlot, VideoView,
-    ViewAudio, ViewVersion,
+    ServerMessage, TrackRole, UserId, VideoKind, VideoSlot, VideoView, ViewAudio, ViewVersion,
 };
 use raw_common::{Raw, Received};
 use screen_common::frames::frames_from;
 use screen_common::{KBPS, MEDIA_WAIT, Part, ScreenClient, screen_offer, seated, share, watch};
 use tokio_tungstenite::tungstenite::Message;
-use voice_common::{Member, full_view, join, set_views, start, start_with_admin};
+use voice_common::{Member, full_view, set_views, start};
 
 /// A client speaking version 11 (0.10.0) receives `unsupported_version` with
 /// version 12, then the connection closes.
@@ -75,25 +74,6 @@ async fn frames_out_of_bounds_are_malformed() {
         };
         assert_eq!(error, ErrorCode::MalformedMessage, "{body}");
     }
-}
-
-/// Until T172, `set_video_limits` answers `invalid_state`, to an admin too,
-/// and changes nothing.
-#[tokio::test]
-async fn requests_of_the_tasks_to_come_are_refused() {
-    let client = Client::new();
-    let server = start_with_admin(&client).await;
-    let mut admin = Member::connect_as(&server, client, "chef").await;
-    admin.request(join(server.lobby)).await.unwrap();
-    let request = VideoRequest::SetVideoLimits {
-        limits: VideoLimits::default(),
-    };
-    let answer = admin.request(ClientMessage::Video(request)).await;
-    assert_eq!(answer, Err(ErrorCode::InvalidState));
-    let newcomer = Member::connect(&server, "arrivant").await;
-    let welcomed = &newcomer.connection.welcome().server;
-    assert_eq!(welcomed.video_limits, VideoLimits::default());
-    assert_eq!(welcomed.webcams, []);
 }
 
 /// Lists around the valid `view` that contradict themselves or the slots.

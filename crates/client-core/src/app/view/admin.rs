@@ -138,7 +138,7 @@ fn channel_view(
         .position(|id| *id == channel.id)
         .unwrap_or_default();
     let (bitrate, share) = match channel.kind {
-        ChannelKind::Voice { bitrate, share } => (Some(bitrate), Some(share)),
+        ChannelKind::Voice { bitrate, share, .. } => (Some(bitrate), Some(share)),
         ChannelKind::Text => (None, None),
     };
     let category = channel

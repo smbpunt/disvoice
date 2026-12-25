@@ -22,6 +22,7 @@ mod settings;
 mod storage;
 mod uploads;
 mod users;
+mod video_limits;
 
 use std::path::Path;
 

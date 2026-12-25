@@ -77,6 +77,7 @@ fn seeded<S: Store>(mut store: S) -> S {
     let voice = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
+        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     let layout = InitialLayout {
         channels: vec![channel("accueil", ChannelKind::Text)],

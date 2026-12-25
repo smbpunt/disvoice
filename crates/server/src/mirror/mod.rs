@@ -29,7 +29,7 @@ use crate::provisioning::{
     BACKUP_DIR, FileApplied, ProvisioningError, Stamp, apply_changes, read_state, seed_and_apply,
 };
 use crate::storage::{Database, StoreError};
-use sync::{FileChange, RewriteError, Synced, rewrite};
+use sync::{RewriteError, Synced, rewrite};
 use write::{SYNCED_FILE, blocking, replace_if, write_atomic};
 
 /// Link from the sessions to the mirror: "a client changed the
@@ -120,40 +120,51 @@ struct Applied {
     revision: LayoutRevision,
 }
 
+/// What a file does to the database.
+#[derive(Debug)]
+enum Work {
+    /// First start: the empty database is initialized, then takes everything
+    /// the file says, in the same transaction.
+    Seed(InitialSettings),
+    /// Its changes since the last synchronized version.
+    Change(Vec<Change>),
+}
+
 /// Applies the changes of the file to the current state (backup before
 /// any deletion), then rewrites it so that it describes the state:
-/// identifiers of the creations, changes of the clients. With `seed`, the
-/// empty database is first initialized, in the same transaction.
+/// identifiers of the creations, changes of the clients.
 async fn apply_file(
     database: &Database,
     paths: &MirrorPaths,
-    change: FileChange,
-    seed: Option<InitialSettings>,
+    file: Synced,
+    work: Work,
     now: Timestamp,
     revisions: &LayoutRevisions,
 ) -> Result<Applied, MirrorError> {
-    let network = change.file.network().clone();
-    let (changes, backups, revisions) = (change.changes, paths.backups.clone(), revisions.clone());
+    let (target, backups, revisions) = (file.clone(), paths.backups.clone(), revisions.clone());
     let stamp = Stamp { now, author: None };
     let (outcome, revision, state) = database
         .call(move |store| {
-            let outcome = match &seed {
-                Some(settings) => seed_and_apply(store, settings, &network, &changes, stamp)?,
-                None => apply_changes(store, &network, &changes, stamp, &backups)?,
+            let network = target.network();
+            let outcome = match &work {
+                Work::Seed(settings) => {
+                    seed_and_apply(store, settings, (&target.document, &target.text), stamp)?
+                }
+                Work::Change(changes) => apply_changes(store, network, changes, stamp, &backups)?,
             };
             let revision = revisions.next();
-            Ok::<_, ProvisioningError>((outcome, revision, read_state(store, &network)?))
+            Ok::<_, ProvisioningError>((outcome, revision, read_state(store, network)?))
         })
         .await??;
     // An edit that arrived in the meantime is not overwritten: the synchronized
     // version then stays the applied file, so that the next
     // edit undoes neither the creations nor the changes of the clients.
-    let (synced, written) = match rewrite(&change.file, &state)? {
-        Some(rewritten) => match replace(paths, &change.file.text, &rewritten.text).await? {
+    let (synced, written) = match rewrite(&file, &state)? {
+        Some(rewritten) => match replace(paths, &file.text, &rewritten.text).await? {
             Some(text) => (rewritten, Some(text)),
-            None => (change.file, None),
+            None => (file, None),
         },
-        None => (change.file, None),
+        None => (file, None),
     };
     save_synced(paths, &synced.text).await?;
     Ok(Applied {

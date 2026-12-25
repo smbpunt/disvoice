@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::ids::{ChannelId, UserId};
-use crate::types::share::{ShareAudio, ShareInfo, ShareSource, ShareStopReason};
+use crate::types::share::{ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason};
 use crate::types::video::{VideoKind, VideoLimits};
 use crate::types::views::{ServedViews, VideoViews, WantedVersions};
 
@@ -89,6 +89,13 @@ pub enum VideoRequest {
     SetVideoViews {
         /// Complete list.
         views: VideoViews,
+    },
+    /// Sets who can send a webcam in a voice channel (admins, F469).
+    SetChannelWebcam {
+        /// Channel to edit.
+        channel_id: ChannelId,
+        /// New right.
+        policy: SharePolicy,
     },
     /// Sets the limits of the videos (admins, F470, F472, F473).
     SetVideoLimits {

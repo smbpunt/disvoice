@@ -51,6 +51,7 @@ fn audio_follows_the_voice_channel_and_its_bitrate() {
             info.kind = ChannelKind::Voice {
                 share: disvoice_protocol::SharePolicy::Everyone,
                 bitrate: Bitrate::from_kbps(96).unwrap(),
+                webcam: disvoice_protocol::SharePolicy::Everyone,
             };
         }
     }

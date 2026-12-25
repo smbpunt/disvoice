@@ -37,7 +37,8 @@ pub(crate) const HEADER: &str = "\
 # - champs d'un canal : id, name, type (\"voice\" ou \"text\"), bitrate_kbps
 #   (vocal seulement, 32 à 128 ; absent : débit par défaut), share (vocal
 #   seulement : \"everyone\", \"admins\" ou \"nobody\" ; absent :
-#   \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
+#   \"everyone\"), webcam (vocal seulement : mêmes valeurs que share ;
+#   absent : \"everyone\"), history (\"since_join\" ou \"full\" ; absent :
 #   \"since_join\"), audience (\"everyone\" ou \"admins\" ; absent :
 #   \"everyone\"), formatting (\"enabled\" ou \"disabled\" ; absent :
 #   \"enabled\"), files (\"everyone\", \"admins\" ou \"nobody\" ; absent :
@@ -60,8 +61,18 @@ pub(crate) const MAX_USERS: &str = "Nombre maximum d'utilisateurs connectés en 
      Au-delà, les nouvelles connexions sont refusées.";
 pub(crate) const DEFAULT_BITRATE: &str =
     "Débit audio par défaut des canaux vocaux, en kbit/s, de 32 à 128.";
+pub(crate) const SHARE_MAX_DEFINITION: &str = "Définition maximale d'un partage d'écran : « 720p », « 1080p » ou « 1440p ».\n\
+     Appliquée à chaud.";
+pub(crate) const SHARE_MAX_FRAME_RATE: &str =
+    "Images par seconde d'un partage d'écran, au plus : 30 ou 60. Appliqué à chaud.";
 pub(crate) const SHARE_MAX_BITRATE: &str = "Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 ; au-delà, le\n\
      serveur ignore le surplus. Appliqué à chaud.";
+pub(crate) const WEBCAMS_PER_CHANNEL: &str = "Nombre maximum de webcams allumées en même temps dans un canal vocal, de 1 à\n\
+     16. Le baisser n'éteint aucune webcam : les suivantes sont refusées.";
+pub(crate) const WEBCAM_MAX_DEFINITION: &str = "Définition maximale d'une webcam : « 480p », « 720p » ou « 1080p ». Appliquée\n\
+     à chaud.";
+pub(crate) const WEBCAM_MAX_BITRATE: &str = "Débit maximal d'une webcam, en kbit/s, de 500 à 6000 ; au-delà, le serveur\n\
+     ignore le surplus. Appliqué à chaud.";
 pub(crate) const PRIORITY_ATTENUATION: &str = "Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de\n\
      10. Baisse des autres voix et du son des partages quand un admin prend la\n\
      parole prioritaire. 0 : aucun effet ; 100 : les autres sont coupés.\n\
@@ -148,6 +159,8 @@ pub(crate) const CHANNEL_TYPE: &str =
     "« voice » : canal vocal, avec son chat ; « text » : canal texte seul.";
 pub(crate) const CHANNEL_BITRATE: &str = "Débit audio de ce canal vocal, en kbit/s, de 32 à 128.";
 pub(crate) const CHANNEL_SHARE: &str = "Qui peut partager son écran dans ce canal vocal : « everyone » (tout le\n\
+     monde), « admins » (admins seulement) ou « nobody » (personne).";
+pub(crate) const CHANNEL_WEBCAM: &str = "Qui peut allumer sa webcam dans ce canal vocal : « everyone » (tout le\n\
      monde), « admins » (admins seulement) ou « nobody » (personne).";
 pub(crate) const CHANNEL_HISTORY: &str = "« since_join » : chacun ne lit que les messages postés depuis son arrivée ;\n\
      « full » : tout l'historique est lisible.";

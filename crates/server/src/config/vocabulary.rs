@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     ChannelAudience, ChannelFormatting, ChannelType, FilePolicy, GifLibraryState, HistoryMode,
-    Retention, SharePolicy,
+    Retention, SharePolicy, VideoDefinition,
 };
 
 pub(crate) const CONFIG_VERSION: &str = "config_version";
@@ -11,7 +11,12 @@ pub(crate) const NAME: &str = "name";
 pub(crate) const SERVER_PHOTO: &str = "server_photo";
 pub(crate) const MAX_USERS: &str = "max_users";
 pub(crate) const DEFAULT_BITRATE: &str = "default_bitrate_kbps";
+pub(crate) const SHARE_MAX_DEFINITION: &str = "share_max_definition";
+pub(crate) const SHARE_MAX_FRAME_RATE: &str = "share_max_frame_rate";
 pub(crate) const SHARE_MAX_BITRATE: &str = "share_max_bitrate_kbps";
+pub(crate) const WEBCAMS_PER_CHANNEL: &str = "webcams_per_channel";
+pub(crate) const WEBCAM_MAX_DEFINITION: &str = "webcam_max_definition";
+pub(crate) const WEBCAM_MAX_BITRATE: &str = "webcam_max_bitrate_kbps";
 pub(crate) const PRIORITY_ATTENUATION: &str = "priority_attenuation_percent";
 pub(crate) const ADMINS: &str = "admins";
 pub(crate) const PASSWORD: &str = "password";
@@ -54,6 +59,7 @@ pub(crate) const BITRATE: &str = "bitrate_kbps";
 pub(crate) const HISTORY: &str = "history";
 pub(crate) const AUDIENCE: &str = "audience";
 pub(crate) const SHARE: &str = "share";
+pub(crate) const WEBCAM: &str = "webcam";
 pub(crate) const FORMATTING: &str = "formatting";
 pub(crate) const FILES: &str = "files";
 pub(crate) const KEEP_FILES: &str = "keep_files";
@@ -68,7 +74,12 @@ pub(crate) const ROOT_KEYS: &[&str] = &[
     SERVER_PHOTO,
     MAX_USERS,
     DEFAULT_BITRATE,
+    SHARE_MAX_DEFINITION,
+    SHARE_MAX_FRAME_RATE,
     SHARE_MAX_BITRATE,
+    WEBCAMS_PER_CHANNEL,
+    WEBCAM_MAX_DEFINITION,
+    WEBCAM_MAX_BITRATE,
     PRIORITY_ATTENUATION,
     ADMINS,
     NETWORK,
@@ -112,6 +123,7 @@ pub(crate) const CHANNEL_KEYS: &[&str] = &[
     HISTORY,
     AUDIENCE,
     SHARE,
+    WEBCAM,
     FORMATTING,
     FILES,
     KEEP_FILES,
@@ -171,7 +183,8 @@ pub(crate) fn audience_from(word: &str) -> Option<ChannelAudience> {
     )
 }
 
-/// Word of the file for the sharing right of a voice channel.
+/// Word of the file for the right to share, or to send a webcam, of a voice
+/// channel.
 pub(crate) fn share_word(share: SharePolicy) -> &'static str {
     match share {
         SharePolicy::Everyone => "everyone",
@@ -180,7 +193,7 @@ pub(crate) fn share_word(share: SharePolicy) -> &'static str {
     }
 }
 
-/// Sharing right from its word.
+/// Right to share or to send a webcam from its word.
 pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
     find_word(
         [
@@ -189,6 +202,30 @@ pub(crate) fn share_from(word: &str) -> Option<SharePolicy> {
             SharePolicy::Nobody,
         ],
         share_word,
+        word,
+    )
+}
+
+/// Word of the file for the definition of a video (F472, F473).
+pub(crate) fn definition_word(definition: VideoDefinition) -> &'static str {
+    match definition {
+        VideoDefinition::P480 => "480p",
+        VideoDefinition::P720 => "720p",
+        VideoDefinition::P1080 => "1080p",
+        VideoDefinition::P1440 => "1440p",
+    }
+}
+
+/// Definition of a video from its word.
+pub(crate) fn definition_from(word: &str) -> Option<VideoDefinition> {
+    find_word(
+        [
+            VideoDefinition::P480,
+            VideoDefinition::P720,
+            VideoDefinition::P1080,
+            VideoDefinition::P1440,
+        ],
+        definition_word,
         word,
     )
 }

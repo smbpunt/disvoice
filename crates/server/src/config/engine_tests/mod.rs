@@ -20,6 +20,7 @@ mod profile;
 mod roundtrip;
 mod rules;
 mod server_photo;
+mod video;
 
 pub(super) const KEY_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub(super) const KEY_C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";

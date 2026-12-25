@@ -2,7 +2,7 @@
 //! (F119, F469): after a change of right, of role, or a video announced
 //! during that change.
 
-use disvoice_protocol::{ChannelId, ErrorCode, Role, SharePolicy, ShareStopReason};
+use disvoice_protocol::{ChannelId, ErrorCode, Role, ShareStopReason};
 
 use crate::hub::OnlineSession;
 use crate::net::{Context, internal};
@@ -20,7 +20,7 @@ pub(crate) async fn stop_unallowed_videos(context: &Context) -> Result<(), Error
     let voice = context.voice.snapshot().await.map_err(internal)?;
     let layout = read_layout(context).await?;
     let sessions = context.hub.sessions().await.map_err(internal)?;
-    let unallowed = unallowed_videos(voice.videos(), &layout, context.webcam_right, &sessions);
+    let unallowed = unallowed_videos(voice.videos(), &layout, &sessions);
     if unallowed.is_empty() {
         return Ok(());
     }
@@ -28,13 +28,12 @@ pub(crate) async fn stop_unallowed_videos(context: &Context) -> Result<(), Error
     context.voice.video(order).await
 }
 
-/// Videos that the right of their channel no longer authorizes; `webcams`:
-/// that of the webcams. A sender unknown to the registry is treated as a
-/// member; a vanished channel is left to the voice exit (`left_voice`).
+/// Videos that the right of their channel no longer authorizes. A sender
+/// unknown to the registry is treated as a member; a vanished channel is left
+/// to the voice exit (`left_voice`).
 fn unallowed_videos(
     videos: impl Iterator<Item = (VideoId, ChannelId)>,
     layout: &Layout,
-    webcams: SharePolicy,
     sessions: &[OnlineSession],
 ) -> Vec<VideoId> {
     let unallowed = |(video, channel): &(VideoId, ChannelId)| {
@@ -45,14 +44,14 @@ fn unallowed_videos(
             .iter()
             .find(|session| session.user.user_id == video.user)
             .map_or(Role::Member, |session| session.user.role);
-        authorize_video(role, video_policy(channel.kind, video.kind, webcams)).is_err()
+        authorize_video(role, video_policy(channel.kind, video.kind)).is_err()
     };
     videos.filter(unallowed).map(|(video, _)| video).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ChannelAudience, ChannelInfo, ChannelKind, UserId};
+    use disvoice_protocol::{ChannelAudience, ChannelInfo, ChannelKind, SharePolicy, UserId};
 
     use super::super::tests::{channel, layout, session};
     use super::*;
@@ -62,12 +61,13 @@ mod tests {
     }
 
     /// Channels 1 to 3, whose shares go to the admins, to nobody and to
-    /// everyone.
-    fn channels() -> Layout {
+    /// everyone; `webcam`: right to send a webcam in the three of them.
+    fn channels(webcam: SharePolicy) -> Layout {
         let voice = |id, share| ChannelInfo {
             kind: ChannelKind::Voice {
                 bitrate: disvoice_protocol::Bitrate::DEFAULT,
                 share,
+                webcam,
             },
             ..channel(id, ChannelAudience::Everyone)
         };
@@ -84,10 +84,10 @@ mod tests {
     #[test]
     fn videos_no_longer_allowed_are_listed() {
         let sessions = [session(1, Role::Member), session(2, Role::Admin)];
-        let unallowed = |video: fn(UserId) -> VideoId, webcams| {
+        let unallowed = |video: fn(UserId) -> VideoId, webcam| {
             let videos = [(1, 1), (2, 1), (2, 2), (3, 1), (1, 3), (1, 9)]
                 .map(|(id, room)| (video(user(id)), ChannelId::new(room).unwrap()));
-            let listed = unallowed_videos(videos.into_iter(), &channels(), webcams, &sessions);
+            let listed = unallowed_videos(videos.into_iter(), &channels(webcam), &sessions);
             assert!(listed.iter().all(|listed| *listed == video(listed.user)));
             listed
                 .iter()

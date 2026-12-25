@@ -12,7 +12,7 @@ use disvoice_protocol::{
 use crate::server_info::Layout;
 
 mod kind;
-use kind::{new_channel_kind, with_bitrate, with_share};
+use kind::{new_channel_kind, with_bitrate, with_share, with_webcam};
 
 /// Layout change requested by an admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +70,11 @@ pub(crate) enum LayoutEdit {
         channel_id: ChannelId,
         share: SharePolicy,
     },
+    /// New right to send a webcam in a voice channel (F469).
+    SetChannelWebcam {
+        channel_id: ChannelId,
+        webcam: SharePolicy,
+    },
     /// New chat formatting of a channel (F199).
     SetChannelFormatting {
         channel_id: ChannelId,
@@ -94,7 +99,8 @@ pub(crate) enum LayoutError {
     /// Unknown channel or category.
     #[error("channel or category not found")]
     NotFound,
-    /// Bitrate or sharing right requested for a text channel.
+    /// Bitrate, or right to share or to send a webcam, requested for a text
+    /// channel.
     #[error("the channel is not a voice channel")]
     NotVoice,
 }
@@ -159,7 +165,7 @@ pub(crate) fn plan(
         LayoutEdit::SetChannelBitrate {
             channel_id,
             bitrate,
-        } => set_bitrate(layout, channel_id, bitrate),
+        } => set_kind(layout, channel_id, |kind| with_bitrate(kind, bitrate)),
         LayoutEdit::SetChannelHistory {
             channel_id,
             history,
@@ -168,7 +174,12 @@ pub(crate) fn plan(
             channel_id,
             audience,
         } => update_channel(layout, channel_id, |c| ChannelInfo { audience, ..c }),
-        LayoutEdit::SetChannelShare { channel_id, share } => set_share(layout, channel_id, share),
+        LayoutEdit::SetChannelShare { channel_id, share } => {
+            set_kind(layout, channel_id, |kind| with_share(kind, share))
+        }
+        LayoutEdit::SetChannelWebcam { channel_id, webcam } => {
+            set_kind(layout, channel_id, |kind| with_webcam(kind, webcam))
+        }
         LayoutEdit::SetChannelFormatting {
             channel_id,
             formatting,
@@ -309,19 +320,15 @@ fn rename_channel(
     update_channel(layout, id, |channel| ChannelInfo { name, ..channel })
 }
 
-fn set_bitrate(layout: &Layout, id: ChannelId, bitrate: Bitrate) -> Result<Vec<Step>, LayoutError> {
+/// Stores channel `id`, its kind modified by `change`.
+fn set_kind(
+    layout: &Layout,
+    id: ChannelId,
+    change: impl FnOnce(ChannelKind) -> Result<ChannelKind, LayoutError>,
+) -> Result<Vec<Step>, LayoutError> {
     let channel = find_channel(layout, id)?;
     let channel = ChannelInfo {
-        kind: with_bitrate(channel.kind, bitrate)?,
-        ..channel.clone()
-    };
-    Ok(vec![Step::SaveChannels(vec![channel])])
-}
-
-fn set_share(layout: &Layout, id: ChannelId, share: SharePolicy) -> Result<Vec<Step>, LayoutError> {
-    let channel = find_channel(layout, id)?;
-    let channel = ChannelInfo {
-        kind: with_share(channel.kind, share)?,
+        kind: change(channel.kind)?,
         ..channel.clone()
     };
     Ok(vec![Step::SaveChannels(vec![channel])])

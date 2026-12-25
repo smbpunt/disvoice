@@ -76,6 +76,7 @@ fn new_category_and_channel_go_last() {
         kind: ChannelKind::Voice {
             bitrate: Bitrate::DEFAULT,
             share: SharePolicy::Everyone,
+            webcam: SharePolicy::Everyone,
         },
         position: Position(3),
     };
@@ -187,12 +188,14 @@ fn bitrate_applies_to_voice_channels_only() {
     let voice = ChannelKind::Voice {
         bitrate: Bitrate::DEFAULT,
         share: SharePolicy::Admins,
+        webcam: SharePolicy::Nobody,
     };
     assert_eq!(
         with_bitrate(voice, bitrate),
         Ok(ChannelKind::Voice {
             bitrate,
-            share: SharePolicy::Admins
+            share: SharePolicy::Admins,
+            webcam: SharePolicy::Nobody,
         })
     );
     assert_eq!(
@@ -213,16 +216,42 @@ fn share_policy_applies_to_voice_channels_only() {
     let voice = ChannelKind::Voice {
         bitrate: Bitrate::from_kbps(96).unwrap(),
         share: SharePolicy::Everyone,
+        webcam: SharePolicy::Admins,
     };
     assert_eq!(
         with_share(voice, SharePolicy::Nobody),
         Ok(ChannelKind::Voice {
             bitrate: Bitrate::from_kbps(96).unwrap(),
-            share: SharePolicy::Nobody
+            share: SharePolicy::Nobody,
+            webcam: SharePolicy::Admins,
         })
     );
     assert_eq!(
         with_share(ChannelKind::Text, SharePolicy::Admins),
+        Err(LayoutError::NotVoice)
+    );
+}
+
+/// F469: the right to send a webcam is set on a voice channel only, without
+/// touching its bitrate nor its sharing right.
+#[test]
+fn webcam_right_applies_to_voice_channels_only() {
+    let edit = LayoutEdit::SetChannelWebcam {
+        channel_id: chan(1),
+        webcam: SharePolicy::Nobody,
+    };
+    assert_eq!(run(edit), Err(LayoutError::NotVoice));
+    let voice = |webcam| ChannelKind::Voice {
+        bitrate: Bitrate::from_kbps(96).unwrap(),
+        share: SharePolicy::Admins,
+        webcam,
+    };
+    assert_eq!(
+        with_webcam(voice(SharePolicy::Everyone), SharePolicy::Nobody),
+        Ok(voice(SharePolicy::Nobody))
+    );
+    assert_eq!(
+        with_webcam(ChannelKind::Text, SharePolicy::Admins),
         Err(LayoutError::NotVoice)
     );
 }

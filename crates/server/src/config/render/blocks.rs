@@ -4,8 +4,8 @@
 
 use crate::server_info::DirectFeatures;
 use disvoice_protocol::{
-    BanExpiry, CategoryId, CategoryName, ChannelKind, FeatureState, GifLibraryState,
-    PriorityAttenuation, ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
+    BanExpiry, CategoryId, CategoryName, FeatureState, GifLibraryState, PriorityAttenuation,
+    ProfileFeatures, PublicKey, QuotaBytes, Retention, StorageLimits,
 };
 use toml_edit::{Array, Item, Key, Table, Value};
 
@@ -307,23 +307,10 @@ pub(crate) fn channel_table(channel: &ChannelEntry, style: Style, header: &str) 
     table
 }
 
-/// Writes type, bitrate, sharing right, history, access, formatting, file
-/// setting and retention of a channel.
+/// Writes type, bitrate, rights to share and to send a webcam, history,
+/// access, formatting, file setting and retention of a channel.
 pub(crate) fn apply_channel_settings(table: &mut Table, settings: &ChannelSettings, style: Style) {
-    let kind = Value::from(word::channel_type_word(settings.kind.channel_type()));
-    set_field(table, word::TYPE, kind, comments::CHANNEL_TYPE, style);
-    match settings.kind {
-        ChannelKind::Voice { bitrate, share } => {
-            let kbps = Value::from(i64::from(bitrate.kbps()));
-            set_field(table, word::BITRATE, kbps, comments::CHANNEL_BITRATE, style);
-            let share = Value::from(word::share_word(share));
-            set_field(table, word::SHARE, share, comments::CHANNEL_SHARE, style);
-        }
-        ChannelKind::Text => {
-            table.remove(word::BITRATE);
-            table.remove(word::SHARE);
-        }
-    }
+    super::kind::apply_kind(table, settings.kind, style);
     let history = Value::from(word::history_word(settings.history));
     set_field(
         table,

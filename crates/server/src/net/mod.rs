@@ -12,11 +12,11 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_protocol::{ErrorCode, SharePolicy};
+use disvoice_protocol::ErrorCode;
 use tokio::sync::{mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 
-use crate::attenuation::Announcements;
+use crate::announcements::Announcements;
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
 use crate::files::Files;
@@ -38,15 +38,13 @@ pub(crate) struct Context {
     pub(crate) hub: HubHandle,
     /// Voice task (presence and WebRTC relay).
     pub(crate) voice: VoiceHandle,
-    /// Right to send a webcam in every voice channel, until each has its own
-    /// (T172).
-    pub(crate) webcam_right: SharePolicy,
     /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
-    /// Turn of the announcements of the attenuation (F438).
-    pub(crate) attenuation: Announcements,
+    /// Turn of the announcements of the attenuation (F438) and of the limits
+    /// of the videos (F474).
+    pub(crate) announcements: Announcements,
     /// Clock.
     pub(crate) clock: Arc<dyn Clock>,
     /// TLS acceptor.
