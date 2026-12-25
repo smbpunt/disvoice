@@ -79,3 +79,28 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Mesures** : 8 secondes de réseau très mauvais dans la vraie chaîne : 1 figé sur 20 avant, 120 sur 120 reviennent après, en 12,9 s au plus. Son seul, simulé : 8 figés sur 48 avant, 0 après. Une connexion vraiment lente n'est pas poussée au-dessus de son débit.
   - **Trouvé grâce à deux tests instables**, corrigés : `the_image_recovers_after_five_percent_loss` (Windows ; machine lente prise pour une connexion lente, cause reproduite ici par une priorité basse, supposée pour la CI) et `a_webcam_releases_its_camera_however_it_ends` (Linux ; course du test, caméra bien libérée). 202 passages sur 202 pour chacun.
   - **Tests** : `a_link_left_congested_with_nothing_to_send_is_found_again`, `a_link_left_lossy_with_only_a_sound_to_send_is_found_again`, `a_link_that_says_nothing_any_more_is_estimated_again`.
+
+### Étape 110
+
+- [x] **T197** — Protocole 13 (dev senior, sensible).
+  - **Fait le 25/12/2026** : types, messages, codes et bornes du thème de serveur, `PROTOCOL_VERSION` à 13, `docs/PROTOCOL.md` ; `messages/auth.rs` et `config_events.rs` sortis des fichiers trop longs, JSON inchangé.
+  - **Exigences** (types et messages) : F506, F507, F512 : `crates/protocol` (`tests_v13.rs`), `crates/server/tests/protocol_v13.rs` ; F513 : `crates/server/tests/theme_format.rs` fige les clés et bornes du format avec la version du protocole.
+  - **Limites** : le test figé ne voit pas la modification d'une ligne existante, ni les règles sur les noms et les caractères refusés.
+  - **Revue** : diff lu en entier par l'orchestrateur ; `code-review medium`, trois remarques, deux corrigées, une notée (X30). Seize mutations, une sans effet possible.
+
+### Étape 111
+
+- [x] **T198** — Serveur : thème du serveur (dev senior, sensible).
+  - **Fait le 25/12/2026** : migration `0025`, `server_theme/` (contrôle, transaction, annonces dans le même tour que l'atténuation), `rights/server_theme.rs`, `GET /themes/<ThemeId>`, quota, ligne du stockage dans le client, le MCP et le bot.
+  - **Exigences** : F506, F507, F512, F513 : `crates/server/tests/server_theme*.rs` (import, refus, ordre, stockage), `storage/migrations/tests_0025.rs` ; F255, F259, F80 et F81 étendues.
+  - **Mesure** (tout sur le même Mac) : 50 clients vocaux et 50 téléchargements de 1 Mio à la fois toutes les 5 secondes : aucune perte, retard inchangé (p95 sous 2 ms). En boucle sans pause, environ 3 500 par seconde : aucune perte, p95 de 20 à 57 ms.
+  - **Limites** : le serveur ne décode pas les pixels, une image coupée après son en-tête passe et les clients s'en passent ; le rôle relu juste avant l'écriture n'a pas de test ; pas essayé sur une vraie carte réseau.
+  - **Revue** : code et migration lus en entier par l'orchestrateur ; `code-review medium`, six remarques mineures. Vingt mutations, dix-huit attrapées, une sans effet.
+
+### Étape 112
+
+- [x] **T199** — Client : thème de serveur (dev senior, sensible).
+  - **Fait le 25/12/2026** : règle du thème affiché dans `app/themes/shown.rs`, copies dans `server-themes/` (`app/themes/server/`), demandes et attente au hasard (`server/session.rs`), « Ignorer les thèmes des serveurs », `docs/THEMES.md`.
+  - **Exigences** : F507 à F510 (`model/tests/server_theme*.rs`, `runtime/tests/server_theme.rs` avec le vrai serveur, `server_theme/hostile.rs` avec un faux). **F511** : `the_home_never_takes_the_theme_of_a_server`, `the_settings_never_take_the_theme_of_a_server`, `the_settings_hide_the_image_too`, `the_way_out_of_an_unreadable_theme_stays_readable`, avec un thème dont tous les textes sont invisibles. F493 inchangé et vert.
+  - **Limites** : un serveur hostile qui change de thème sans arrêt fait écrire le client sans arrêt, comme pour les photos de serveur ; si le disque refuse l'écriture, l'image est retéléchargée à chaque retour sur le serveur. Rien vu à l'écran.
+  - **Revue** : règle, copies, demandes et tests de F511 lus par l'orchestrateur ; `code-review medium`, quatre remarques, une corrigée, une en partie. Vingt-trois mutations attrapées.
