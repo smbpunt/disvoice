@@ -93,5 +93,5 @@ pub use servers::{
     ReconnectPolicy, RequestError, RetryCause, ServerEvent, ServerEventKind, ServerFrame, ServerId,
     ServerManager, StopReason, SystemJitter, UnusableAddress, VoiceIo, VoiceSender, VoiceStatus,
 };
-pub use state::ServerState;
+pub use state::{ServerState, WantedOfMine};
 pub use voice::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError, VoiceSession};

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use disvoice_protocol::{VideoBitrate, VideoVersion};
+use disvoice_protocol::{VideoLimits, VideoVersion};
 
 use super::super::ShareSender;
 use super::rig::{FULL, Hand, LIGHT, Notebook, QUIET, Rig, WAIT, prepare, until, versions};
@@ -149,7 +149,7 @@ async fn the_old_source_goes_on_when_the_new_one_fails() {
     let seen = rig.sent_on(FULL).len();
     rig.wait_sent(1, seen + 3, &BOTH);
     assert!(rig.sent.iter().all(|shot| shot.tag == 1));
-    assert!(!*rig.sender.ended().borrow());
+    assert!(!*rig.sender.video.ended().borrow());
 }
 
 /// F456: a change of quality only makes sense for the share in progress: once
@@ -165,7 +165,7 @@ async fn a_change_of_quality_does_not_start_a_share_of_its_own() {
     let quality = ShareQuality::default();
     let prepared = PreparedShare::start_again(same, quality).await.unwrap();
     rig.sender.stop().await;
-    let started = ShareSender::start(prepared, VideoBitrate::DEFAULT, versions(&[FULL]));
+    let started = ShareSender::start(prepared, VideoLimits::default(), versions(&[FULL]));
     assert!(matches!(started, Err(MediaError::Stopped)));
     assert_eq!(window.push(2), Delivery::Closed, "capture released");
 }

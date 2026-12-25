@@ -40,7 +40,7 @@ async fn nothing_is_encoded_before_share_then_only_the_last_preview_image() {
     assert!(notebook.shots().iter().all(|shot| shot.index == 9));
     assert!(rig.sent_on(FULL)[0].keyframe && rig.sent_on(LIGHT)[0].keyframe);
     // F459: my own share shows what was captured here.
-    let shown = rig.sender.shown().borrow().clone().unwrap();
+    let shown = rig.sender.video.shown().borrow().clone().unwrap();
     assert_eq!(crate::media::fake::read_pattern(&shown), (1, 9));
 }
 
@@ -99,7 +99,7 @@ async fn a_version_is_encoded_only_while_it_is_wanted() {
 
     for (wanted, other) in [(LIGHT, FULL), (FULL, LIGHT)] {
         let before = notebook.shots().len();
-        rig.sender.want(versions(&[wanted]));
+        rig.sender.video.want(versions(&[wanted]));
         until("the other version closed", || {
             notebook.open.load(Ordering::Relaxed) == 1
                 && notebook.shots()[before..]
@@ -113,7 +113,7 @@ async fn a_version_is_encoded_only_while_it_is_wanted() {
         assert!(since.iter().all(|shot| shot.version != other), "{since:?}");
         assert!(rig.sent_on(wanted)[0].keyframe);
     }
-    rig.sender.want(versions(&[]));
+    rig.sender.video.want(versions(&[]));
     until("both closed", || notebook.open.load(Ordering::Relaxed) == 0);
     let settled = notebook.shots().len();
     std::thread::sleep(QUIET);
@@ -145,7 +145,7 @@ async fn a_share_waits_for_the_next_session_without_encoding() {
     window.push(1);
     let mut rig = Rig::share(prepared, &[FULL], Duration::ZERO);
     rig.wait_sent(1, 1, &[FULL]);
-    rig.sender.unplug();
+    rig.sender.video.unplug();
     let settled = notebook.shots().len();
     assert_eq!(window.push(2), crate::media::Delivery::Queued);
     std::thread::sleep(QUIET);
@@ -154,9 +154,9 @@ async fn a_share_waits_for_the_next_session_without_encoding() {
     let last = since.len() <= 1 && since.iter().all(|shot| shot.index == 1);
     assert!(last, "encoded for nobody: {since:?}");
 
-    rig.session = super::rig::FakeSession::new(rig.sender.bell(), 100);
+    rig.session = super::rig::FakeSession::new(rig.sender.video.bell(), 100);
     rig.sent.clear();
-    rig.sender.plug(rig.session.outlet());
+    rig.sender.video.plug(rig.session.outlet());
     rig.wait_sent(1, 1, &[FULL]);
     let first = rig.sent_on(FULL)[0];
     assert!(first.keyframe && first.index == 2, "{first:?}");

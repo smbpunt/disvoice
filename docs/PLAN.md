@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 à 97 faites (T164 à T173) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 98 : T184 et T186. Suite : étape 99 (T174, T175).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T173, T184 et T186 (étapes 93 à 98) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 99 : T174 (macOS fait sur la branche `v1.12/t174`, Windows en cours par une PR brouillon) et T175. Suite : étape 100 (T176, T177).
 
 ### Avant la V1.12
 
@@ -241,12 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T184** — Serveur : spectateur trop lent (sensible, après T164, T168 et T170).
-  - `enable_bwe` et `set_bitrate` par spectateur, `fit.rs`, `video_views_served` ; l'état arrive dans `client-core`, l'affichage est fait par T175.
-  - Exigences : F487. Tests : ordre des baisses et des remontées en fonction pure, pas d'aller-retour autour d'un seuil ; vrai serveur : un spectateur bridé, les autres sans perte, voix intactes, qualité revenue quand le lien remonte, aucune image sous le mauvais nom après un échange chez le spectateur bridé.
-- [ ] **T186** — Client : envoi de la webcam et limites (sensible, après T170, T171 et T172).
-  - La webcam passe par le distributeur de T171, avec une première image captée après le clic, une seule capture par caméra pour l'envoi et l'aperçu, webcam et partage ensemble, réglage sur `video_limits_changed`, arrêt sur chaque cause.
-  - Exigences : F456 (caméra), F457, F471 (réduction), F472 et F473 (client), F476 (client), F486 (caméra). Tests : fausse caméra fermée dans chaque cas de F486, limite baissée pendant l'envoi, réglage refusé par la caméra puis ancien réglage rendu, webcam et partage de bout en bout avec le vrai serveur, pas de rallumage après une reconnexion.
 - [ ] **T174** — Système : caméras (sensible, après T165 et T171). Deux livraisons.
   - (a) macOS : `platform/src/camera/`, `NSCameraUsageDescription`, effets de gestes coupés, autorisation, ouverture des réglages. (b) Windows : Media Foundation par le chargeur existant, conversion et réduction par le système, accès refusé, caméra occupée.
   - Les deux : choix du format, identifiant stable, caméra débranchée ou déjà prise signalée, relâchée quand on la lâche, jamais ouverte sur le fil principal. `ci.yml` : tests `camera::` ajoutés au job Linux, contrôle des imports gardé.

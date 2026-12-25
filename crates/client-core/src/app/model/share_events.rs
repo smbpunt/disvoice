@@ -9,7 +9,7 @@ use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
 use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, request};
-use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
+use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated, WebcamLabel};
 use crate::media::{PickError, SendState};
 use crate::servers::{RequestError, ServerId};
 
@@ -39,10 +39,15 @@ impl AppModel {
                 };
                 vec![Command::Share(ShareCommand::Begin(server))]
             }
+            (ShareRequest::StartWebcam(turn), _) => self.webcam_acked(server, turn),
             (ShareRequest::Views(number), _) => self.views_accepted(server, number),
-            (ShareRequest::Start, _) | (ShareRequest::Stop | ShareRequest::StopOther, _) => {
-                Vec::new()
-            }
+            (
+                ShareRequest::Start
+                | ShareRequest::Stop
+                | ShareRequest::StopOther
+                | ShareRequest::StopWebcam,
+                _,
+            ) => Vec::new(),
         }
     }
 
@@ -65,6 +70,11 @@ impl AppModel {
                     ShareText::Refused(start_refusal(error, zone, lang)).text(lang)
                 }));
                 vec![Command::Share(ShareCommand::Discard)]
+            }
+            ShareRequest::StartWebcam(turn) => self.webcam_refused(turn, error),
+            ShareRequest::StopWebcam => {
+                self.webcam_stop_failed(error);
+                Vec::new()
             }
             ShareRequest::Views(number) => self.views_refused(server, number, error, states),
             ShareRequest::Stop | ShareRequest::StopOther => {
@@ -150,6 +160,7 @@ impl AppModel {
                 self.share.can_watch = available;
                 Vec::new()
             }
+            ShareEvent::Webcam(event) => self.webcam_event(event, states),
         };
         commands.extend(self.share_reconcile(states));
         commands
@@ -223,11 +234,13 @@ impl AppModel {
         commands
     }
 
-    /// `screen` session lost, voice still there: the outgoing share resumes
-    /// (F476) and the watched one is requested again on a new session, at most
-    /// [`MAX_RETRIES`] times in a row. Then both stop.
+    /// `screen` session lost, voice still there: the outgoing share and the
+    /// webcam resume (F476) and the watched share is requested again on a new
+    /// session, at most [`MAX_RETRIES`] times in a row. Then all stop.
     fn session_lost(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let sending = matches!(self.share.outgoing, Outgoing::Live { .. });
+        let sharing = matches!(self.share.outgoing, Outgoing::Live { .. });
+        let filming = self.webcam.is_live();
+        let sending = sharing || filming;
         let watching = self.share.watching.sharer();
         let Some((server, _)) = self.share.place.filter(|_| sending || watching.is_some()) else {
             return Vec::new();
@@ -246,7 +259,10 @@ impl AppModel {
             self.notice = Some(ShareLabel::WatchingLinkLost.translated());
             commands = self.stop_watching();
         }
-        if sending {
+        if filming {
+            commands.extend(self.webcam_cut(states, WebcamLabel::LinkLost.translated()));
+        }
+        if sharing {
             // The one the others were counting on: said rather than the other.
             let notice = ShareLabel::SendingLinkLost.translated();
             commands.extend(self.sending_stopped(states, notice));
@@ -258,6 +274,7 @@ impl AppModel {
     /// share window place to keep if it closed.
     pub(super) fn share_reconcile(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = self.close_lost_share(states);
+        commands.extend(self.end_forbidden_preview(states));
         commands.extend(self.keep_window_place());
         commands
     }
@@ -274,12 +291,13 @@ impl AppModel {
         // Voice link dropped but place kept server side, joined: it learns of
         // the stop, otherwise the share would stay announced without an image,
         // and the watched one would still be sent for nobody (F468). Voice left
-        // or server offline: it already stopped both.
+        // or server offline: it already stopped everything.
         let online = self.slot(place.0).is_some_and(super::Slot::is_online);
         let mut commands = Vec::new();
         let withdrawn = self.share.views.withdraw();
         if online && states.active_voice() == Some(place) {
             commands = self.stop_own_share(states);
+            commands.extend(self.stop_webcam(states));
             commands.extend(
                 withdrawn.map(|(number, message)| {
                     request(place.0, message, ShareRequest::Views(number))
@@ -288,6 +306,7 @@ impl AppModel {
         }
         self.share.place = None;
         self.share.outgoing = Outgoing::Idle;
+        self.webcam.forget();
         self.share.retries = 0;
         self.unwatched();
         commands.push(Command::Share(ShareCommand::Close));

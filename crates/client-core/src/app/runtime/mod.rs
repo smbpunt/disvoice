@@ -33,6 +33,7 @@ mod transfer_start;
 mod transfer_tasks;
 mod transfers;
 mod visit;
+mod webcam;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -72,6 +73,7 @@ pub use start::LaunchError;
 pub(crate) use start::launch_full;
 use transfers::Transfers;
 pub use visit::Closing;
+pub use webcam::CameraImages;
 
 /// Launch settings.
 pub struct AppConfig {
@@ -108,6 +110,7 @@ pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
     videos: share_videos::VideoFeeds,
+    cameras: watch::Receiver<CameraImages>,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -151,6 +154,12 @@ impl AppHandle {
     /// images.
     pub fn videos(&self) -> WatchedVideos {
         self.videos.all.clone()
+    }
+
+    /// Images of one's own cameras: that of the launcher and that of the
+    /// webcam, not mirrored.
+    pub fn cameras(&self) -> watch::Receiver<CameraImages> {
+        self.cameras.clone()
     }
 
     /// Saving of the last visit, to request when the client

@@ -15,6 +15,7 @@ mod nicknames;
 mod peers;
 mod priority;
 mod server_photo;
+mod videos;
 mod wanted_versions;
 
 fn id<M>(value: u64) -> disvoice_protocol::Id<M> {

@@ -1,0 +1,31 @@
+//! Webcam, in French.
+
+use crate::i18n::video::{WebcamLabel, WebcamText};
+
+pub(crate) fn label(label: WebcamLabel) -> &'static str {
+    match label {
+        WebcamLabel::JoinVoice => "Rejoignez un canal vocal pour allumer votre webcam",
+        WebcamLabel::NotAllowed => "Vous n'avez pas le droit d'allumer votre webcam dans ce canal",
+        WebcamLabel::NoLongerAllowed => "La webcam n'est plus permise dans ce canal",
+        WebcamLabel::StoppedByAdmin => "Un admin a éteint votre webcam",
+        WebcamLabel::CameraGone => "La caméra n'est plus disponible : webcam éteinte",
+        WebcamLabel::PreviewGone => "La caméra choisie n'est plus disponible",
+        WebcamLabel::LinkLost => "Webcam éteinte : liaison vidéo perdue",
+        WebcamLabel::LimitReached => "ce canal a déjà toutes ses webcams",
+        WebcamLabel::Forbidden => "le droit de ce canal ne vous le permet pas",
+        WebcamLabel::JoinFirst => "rejoignez d'abord le canal vocal, ou éteignez votre webcam",
+        WebcamLabel::NoCamera => "aucune caméra sur ce système",
+    }
+}
+
+pub(crate) fn text(text: &WebcamText) -> String {
+    match text {
+        WebcamText::Refused(reason) => format!("Webcam refusée : {reason}"),
+        WebcamText::StopFailed(reason) => format!("Arrêt de la webcam impossible : {reason}"),
+        WebcamText::OpenFailed(reason) => format!("Caméra impossible à ouvrir : {reason}"),
+        WebcamText::ChangeRefused(reason) => {
+            format!("Changement impossible, votre webcam continue comme avant : {reason}")
+        }
+        WebcamText::Interrupted(reason) => format!("Webcam éteinte : {reason}"),
+    }
+}

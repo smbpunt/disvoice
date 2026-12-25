@@ -1,40 +1,60 @@
-//! Sending side of the `screen` session: frames of the outgoing share on the
-//! track of their version, what the encoding threads are told of it, and the
-//! upstream bitrate asked of str0m ([`Uplink`]).
+//! Sending side of the `screen` session: frames of the outgoing share and of
+//! the webcam on the track of their version, what the encoding threads are told
+//! of it, and the upstream bitrate asked of str0m ([`Uplink`]), then shared
+//! out between them ([`Demand`]).
 //!
 //! [`Uplink`]: super::Uplink
 
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{TrackRole, VideoVersion};
+use disvoice_protocol::{TrackRole, VideoKind, VideoVersion};
 use str0m::Input;
 use str0m::bwe::Bitrate;
 use str0m::media::{Frequency, MediaTime, Mid};
 
 use super::{Transport, VIDEO_CLOCK};
-use crate::media::EncodedFrame;
+use crate::media::{Demand, EncodedFrame};
 use crate::voice::screen_transport::outgoing::{Content, Media, SenderSignals};
 use crate::voice::screen_transport::tracks::{picture_role, sound_role};
 use crate::voice::{OutgoingFrame, SAMPLES_PER_FRAME};
 
 const VERSIONS: [VideoVersion; 2] = [VideoVersion::Full, VideoVersion::Light];
 
-impl Transport {
-    /// Another outgoing share, or none: the media left by the previous one is
-    /// no longer sent. What is already known of the link is passed on.
-    pub(super) fn plug_sender(&mut self, signals: Option<Arc<SenderSignals>>) {
-        if let (Some(signals), Some(kbps)) = (&signals, self.uplink.estimate()) {
-            signals.set_estimate_kbps(kbps);
+/// Outgoing videos: a share and a webcam at most (F457).
+#[derive(Debug, Default)]
+pub(super) struct Senders {
+    share: Option<Arc<SenderSignals>>,
+    webcam: Option<Arc<SenderSignals>>,
+}
+
+impl Senders {
+    fn of(&mut self, kind: VideoKind) -> &mut Option<Arc<SenderSignals>> {
+        match kind {
+            VideoKind::Share => &mut self.share,
+            VideoKind::Webcam => &mut self.webcam,
         }
-        self.sender = signals;
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Arc<SenderSignals>> {
+        self.share.iter().chain(&self.webcam)
+    }
+}
+
+impl Transport {
+    /// Another outgoing video of this kind, or none: the media left by the
+    /// previous one is no longer sent. What is already known of the link is
+    /// passed on.
+    pub(super) fn plug_sender(&mut self, kind: VideoKind, signals: Option<Arc<SenderSignals>>) {
+        *self.senders.of(kind) = signals;
+        self.publish_rooms();
         self.publish_sender_state();
     }
 
-    /// Sends a frame of the outgoing share, if it is still the current one
+    /// Sends a frame of an outgoing video, if it is still the current one
     /// and someone still receives it (F468).
     pub(super) fn send(&mut self, Media { from, content }: Media) {
-        let current = self.sender.as_ref();
+        let current = self.senders.of(from.kind()).as_ref();
         if !current.is_some_and(|current| Arc::ptr_eq(current, &from)) {
             return;
         }
@@ -96,13 +116,12 @@ impl Transport {
     /// The server asks for a key frame on this track: only the version it
     /// carries makes one.
     pub(super) fn keyframe_asked(&self, mid: Mid) {
-        let Some(signals) = &self.sender else {
-            return;
-        };
         let role = self.negotiation.lines().role(mid);
-        for version in VERSIONS {
-            if role == Some(picture_role(signals.kind(), version)) {
-                signals.version(version).ask_keyframe();
+        for signals in self.senders.iter() {
+            for version in VERSIONS {
+                if role == Some(picture_role(signals.kind(), version)) {
+                    signals.version(version).ask_keyframe();
+                }
             }
         }
     }
@@ -111,14 +130,26 @@ impl Transport {
     /// established session and a negotiated track only, str0m would silently
     /// lose the frame otherwise.
     pub(super) fn publish_sender_state(&self) {
-        let Some(signals) = &self.sender else {
+        let connected = *self.connected.borrow();
+        for signals in self.senders.iter() {
+            for version in VERSIONS {
+                let role = picture_role(signals.kind(), version);
+                let negotiated = self.negotiation.lines().mid(role).is_some();
+                signals.version(version).set_ready(connected && negotiated);
+            }
+        }
+    }
+
+    /// Shares out the link, once something is known of it.
+    fn publish_rooms(&self) {
+        let Some(estimate) = self.uplink.estimate() else {
             return;
         };
-        let connected = *self.connected.borrow();
-        for version in VERSIONS {
-            let role = picture_role(signals.kind(), version);
-            let negotiated = self.negotiation.lines().mid(role).is_some();
-            signals.version(version).set_ready(connected && negotiated);
+        for signals in self.senders.iter() {
+            for version in VERSIONS {
+                let room = self.demand.room(signals.kind(), version, estimate);
+                signals.version(version).set_room_kbps(room);
+            }
         }
     }
 
@@ -126,13 +157,14 @@ impl Transport {
     pub(super) fn estimated(&mut self, estimate: Bitrate) {
         let kbps = (estimate.as_u64() / 1000).clamp(1, u64::from(u32::MAX)) as u32;
         self.uplink.estimated(kbps);
-        if let Some(signals) = &self.sender {
-            signals.set_estimate_kbps(kbps);
-        }
+        self.publish_rooms();
     }
 
-    /// Bitrate one would like to send from now on.
-    pub(super) fn desire(&mut self, kbps: u32, now: Instant) {
+    /// What one would like to send from now on.
+    pub(super) fn desire(&mut self, demand: Demand, now: Instant) {
+        self.demand = demand;
+        self.publish_rooms();
+        let kbps = demand.desired_kbps();
         if self.uplink.desire(kbps, now) {
             self.set_bitrate(kbps);
         }

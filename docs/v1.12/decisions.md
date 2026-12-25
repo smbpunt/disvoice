@@ -234,3 +234,12 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X14** (T173) — La réception suit la liste voulue dès le clic, sans attendre la réponse du serveur : les numéros de vue suffisent à trier. À un refus, la liste précédente reprend.
 
 - **X15** (T172) — `set_video_limits` remplace les six limites d'un coup : si deux admins en changent deux différentes au même moment, le dernier l'emporte.
+
+- **X16** (T186) — La caméra s'ouvre à la définition choisie, et les limites du serveur réduisent à l'encodage : une limite qui change s'applique à l'image suivante, sans rouvrir la caméra. Son propre aperçu reste donc à la taille captée.
+- **X17** (T186) — Débits visés d'une webcam : 800, 1 500 et 3 000 kbit/s en 480p, 720p et 1080p, toujours sous le plafond de l'admin. Quand la liaison montante est étroite, passent d'abord le son du partage, puis sa version légère, puis la webcam, puis le partage plein.
+- **À voir avec l'interface (T178, T179)** : une webcam dont les images clés dépassent le plafond de l'admin n'est signalée que dans le journal.
+
+- **X18** (T184) — Un spectateur n'est baissé qu'après 2 secondes sans meilleure mesure de sa connexion, puis une demi-seconde de dépassement. La remontée attend 4 secondes où elle tiendrait, et jusqu'à 32 secondes si les précédentes n'ont pas tenu.
+- **X19** (T184) — Sur une connexion déjà jugée lente, une vidéo qu'on ouvre commence en version légère.
+- **X20** (T184) — Quand l'image d'un partage est coupée mais pas son son, le partageur envoie quand même la version légère : le son ne part qu'avec une version.
+- **Limites connues** (T184) : une machine à court de processeur peut être prise pour une connexion lente ; un spectateur baissé reste sur la version pleine si le partageur n'envoie jamais la légère ; `screen_changes::a_slot_that_changes_line_restarts_from_a_keyframe` a échoué une fois sur une machine très chargée.

@@ -8,7 +8,7 @@ use str0m::change::SdpOffer;
 use super::*;
 use crate::media::{EncodedFrame, FrameKind};
 use crate::voice::screen_transport::outgoing::Content;
-use crate::voice::screen_transport::{ScreenOffer, TrackGroup};
+use crate::voice::screen_transport::{ScreenOffer, SenderSignals, TrackGroup};
 
 mod link;
 mod receiving;
@@ -151,7 +151,7 @@ async fn a_lost_frame_asks_for_a_key_frame_of_its_version_only() {
         (asked(&old), asked(&current)),
         ([true, false], [true, false])
     );
-    client.plug_sender(Some(Arc::clone(&current)));
+    client.plug_sender(VideoKind::Share, Some(Arc::clone(&current)));
     client.send(picture(&old, VideoVersion::Full));
     assert_eq!((asked(&old), asked(&current)), ([false; 2], [false; 2]));
     // No track yet.
@@ -171,7 +171,7 @@ async fn a_key_frame_request_reaches_the_version_of_its_track() {
     client.accept_answer(&answer(&mut server, &offer)).unwrap();
     let none = WantedVersions::default();
     let signals = Arc::new(SenderSignals::new(VideoKind::Share, &none, Arc::default()));
-    client.plug_sender(Some(Arc::clone(&signals)));
+    client.plug_sender(VideoKind::Share, Some(Arc::clone(&signals)));
     let mid = |role| client.negotiation.lines().mid(role).unwrap();
     for (role, asked) in [
         (TrackRole::ShareFull, [true, false]),
@@ -183,4 +183,49 @@ async fn a_key_frame_request_reaches_the_version_of_its_track() {
             .map(|version| signals.version(version).take_keyframe());
         assert_eq!(taken, asked, "{role:?}");
     }
+}
+
+/// F457: a share and a webcam on one session: each is asked for its own key
+/// frames and has its part of the link; without the webcam, the share goes on.
+#[tokio::test]
+async fn a_share_and_a_webcam_share_the_session_without_mixing() {
+    const FULL: VideoVersion = VideoVersion::Full;
+    let (mut client, mut server) = (client().await, server());
+    let filming = TrackGroup::Sent(VideoKind::Webcam);
+    let offer = client.want(&[SHARING, filming]).unwrap().unwrap();
+    assert_eq!(lines(&offer, "a=sendonly"), 5);
+    client.accept_answer(&answer(&mut server, &offer)).unwrap();
+    let full = WantedVersions::new(vec![FULL]).unwrap();
+    let [share, webcam] = [VideoKind::Share, VideoKind::Webcam].map(|kind| {
+        let signals = Arc::new(SenderSignals::new(kind, &full, Arc::default()));
+        client.plug_sender(kind, Some(Arc::clone(&signals)));
+        assert!(signals.version(FULL).take_keyframe(), "first image");
+        signals
+    });
+    let mid = client.negotiation.lines().mid(TrackRole::WebcamFull);
+    client.keyframe_asked(mid.unwrap());
+    assert!(webcam.version(FULL).take_keyframe());
+    assert!(!share.version(FULL).take_keyframe());
+
+    let demand = |full| crate::media::VideoDemand { full, light: None };
+    let both = Demand {
+        share: demand(Some(4_000)),
+        webcam: demand(Some(1_500)),
+    };
+    client.desire(both, Instant::now());
+    client.estimated(Bitrate::kbps(4_000));
+    let room = |signals: &SenderSignals| signals.version(FULL).room_kbps().unwrap();
+    assert!(room(&webcam) >= 1_500);
+    assert_eq!(room(&webcam) - room(&share), 1_500);
+
+    client.plug_sender(VideoKind::Webcam, None);
+    let left = Demand {
+        share: demand(Some(4_000)),
+        ..Demand::default()
+    };
+    client.desire(left, Instant::now());
+    assert_eq!(room(&share), room(&webcam), "what the webcam had");
+    // What the webcam left in the queue is dropped without a word.
+    client.send(picture(&webcam, FULL));
+    assert!(!webcam.version(FULL).take_keyframe());
 }

@@ -1,14 +1,13 @@
 //! Tests of an encoding thread, one look at a time: what changes between the
 //! look and the encoding.
 
-use disvoice_protocol::{VideoBitrate, WantedVersions};
+use disvoice_protocol::{VideoLimits, WantedVersions};
 
 use super::super::hub::{NewSound, Takeover};
 use super::*;
 use crate::media::fake::pattern;
 use crate::media::fake_backend::FakeShareSystem;
-use crate::media::pacing::Smoothness;
-use crate::media::{FrameSize, VideoFrame};
+use crate::media::{ShareQuality, VideoFrame};
 use crate::voice::screen_transport::fake::{FakeSession, Handed};
 
 const FULL: VideoVersion = VideoVersion::Full;
@@ -20,11 +19,12 @@ fn image(index: u32) -> VideoFrame {
 /// Worker of the full version, its hub fed by a source, and a session where
 /// someone receives it.
 fn rig() -> (VideoWorker, Arc<Hub>, SourceNumber, FakeSession) {
-    let hub = Arc::new(Hub::new(VideoBitrate::DEFAULT, Duration::ZERO));
+    let terms = Terms::share(ShareQuality::default(), &VideoLimits::default());
+    let hub = Arc::new(Hub::new(terms, Duration::ZERO));
     let session = plugged(&hub);
     let takeover = Takeover {
         sound: NewSound::Replaced(None),
-        smoothness: Smoothness::Standard,
+        terms,
     };
     let source = hub.take_over(Some(image(1)), takeover);
     let worker = VideoWorker::new(
@@ -32,9 +32,9 @@ fn rig() -> (VideoWorker, Arc<Hub>, SourceNumber, FakeSession) {
         Arc::clone(&hub),
         Arc::new(FakeShareSystem::new(1)),
         Arc::default(),
-        Pacing::new(FULL, Smoothness::Standard, VideoBitrate::DEFAULT),
+        &terms,
     );
-    (worker.unwrap(), hub, source, session)
+    (worker, hub, source, session)
 }
 
 fn plugged(hub: &Hub) -> FakeSession {
@@ -76,7 +76,7 @@ fn an_image_captured_during_a_repeat_does_not_take_the_stream_back() {
 #[test]
 fn the_estimate_of_a_lost_session_is_forgotten_with_it() {
     let (mut worker, hub, _, session) = rig();
-    session.estimate(500);
+    session.leave(FULL, 400);
     worker.step(hub.glance().unwrap());
     let slow = worker.pacing.target(Instant::now());
     let _next = plugged(&hub);

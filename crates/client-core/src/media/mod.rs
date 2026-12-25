@@ -16,6 +16,7 @@
 
 mod backend;
 mod bgra;
+mod camera;
 mod display;
 #[cfg(test)]
 pub(crate) mod fake;
@@ -40,17 +41,21 @@ pub use backend::{
     PickDone, PickError, PickRequest, PickedShare, ScreenName, ShareSupport, SourceKey,
     SourceOption, SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
 };
+pub use camera::{CameraKey, CameraSink, CameraSource, CameraSystem};
 pub use display::{DisplayBuffer, LatestPicture, Picture, ViewDecoder};
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
+pub(crate) use pacing::split::Demand;
+#[cfg(test)]
+pub(crate) use pacing::split::VideoDemand;
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};
-pub use screen::{PausedShare, ScreenShare};
+pub use screen::{PausedVideos, ScreenShare};
 #[cfg(test)]
 pub(crate) use screen::{lose, offer as offer_tracks};
-pub use sender::{PreparedShare, SameSource, SendState, ShareInputs};
+pub use sender::{Cameras, OpenCamera, PreparedShare, Retuned, SameSource, SendState, ShareInputs};
 pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
-    CameraSource, CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink,
-    ShareAudioSource, VideoDecoder, VideoEncoder,
+    CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,
+    VideoDecoder, VideoEncoder,
 };
 pub use views::VideoId;
 

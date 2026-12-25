@@ -46,6 +46,8 @@ pub(crate) mod search;
 pub(crate) mod shown;
 mod unread;
 mod video;
+
+pub use video::WantedOfMine;
 mod voice;
 mod window;
 
@@ -55,7 +57,7 @@ use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
     PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
-    ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits,
+    ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -102,9 +104,13 @@ pub struct ServerState {
     controls: DirectControls,
     voice: VoicePresence,
     shares: Vec<ShareInfo>,
+    /// Webcams that are on (F478).
+    webcams: Vec<WebcamInfo>,
+    /// Who watches each share, as far as I may know it (F460).
+    share_watchers: HashMap<UserId, Vec<UserId>>,
     /// Limits of the videos, for the whole server (F125, F470 to F473).
     video_limits: VideoLimits,
-    wanted: video::WantedOfMine,
+    wanted: WantedOfMine,
     /// My views served less than I ask (F487), as the server last said.
     lowered: ServedViews,
     /// How much a priority speaker lowers the others, as the server last
@@ -159,8 +165,10 @@ impl ServerState {
             controls: DirectControls::served(server.features),
             voice: VoicePresence::new(me, &server.voice_states),
             shares: server.shares.clone(),
+            webcams: server.webcams.clone(),
+            share_watchers: HashMap::new(),
             video_limits: server.video_limits,
-            wanted: video::WantedOfMine::default(),
+            wanted: WantedOfMine::default(),
             lowered: ServedViews::default(),
             priority_attenuation: server.priority_attenuation_percent,
             file_limits: server.file_limits,
@@ -355,7 +363,7 @@ impl ServerState {
     fn user_left(&mut self, user_id: UserId) {
         self.users.retain(|known| known.user_id != user_id);
         self.voice.left(user_id);
-        self.shares.retain(|share| share.user_id != user_id);
+        self.videos_of_left(user_id);
     }
 
     fn message_created(&mut self, message: &ChatMessage) {

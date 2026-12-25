@@ -119,7 +119,10 @@ fn screen_signals_are_told_apart() {
     let admin = stopped(1, ShareStopReason::StoppedByAdmin);
     assert_eq!(
         ScreenSignal::from_message(&admin, &context(None, None)),
-        Some(ScreenSignal::OwnShareEnded(ShareStopReason::StoppedByAdmin))
+        Some(ScreenSignal::OwnEnded(
+            VideoKind::Share,
+            ShareStopReason::StoppedByAdmin
+        ))
     );
     let other = stopped(2, ShareStopReason::LeftVoice);
     let [bob, carol] = [2, 3].map(|id| VideoId::share(user(id)));
@@ -148,15 +151,14 @@ fn screen_signals_are_told_apart() {
         ScreenSignal::from_message(&voice, &context(None, None)),
         None
     );
-    let cap = VideoBitrate::from_kbps(6000).unwrap();
     let limits = VideoLimits {
-        share_bitrate: cap,
+        share_bitrate: disvoice_protocol::VideoBitrate::from_kbps(6000).unwrap(),
         ..VideoLimits::default()
     };
     let changed = ServerMessage::Video(VideoEvent::VideoLimitsChanged { limits });
     assert_eq!(
         ScreenSignal::from_message(&changed, &context(None, None)),
-        Some(ScreenSignal::Cap(cap))
+        Some(ScreenSignal::Limits(limits))
     );
     let versions = WantedVersions::new(vec![VideoVersion::Light]).unwrap();
     let wanted = |kind| {
@@ -164,9 +166,10 @@ fn screen_signals_are_told_apart() {
         let event = VideoEvent::VideoVersionsWanted { kind, versions };
         ScreenSignal::from_message(&ServerMessage::Video(event), &context(None, None))
     };
-    let share = Some(ScreenSignal::Wanted(versions.clone()));
-    assert_eq!(wanted(VideoKind::Share), share);
-    assert_eq!(wanted(VideoKind::Webcam), None);
+    for kind in [VideoKind::Share, VideoKind::Webcam] {
+        let signal = ScreenSignal::Wanted(kind, versions.clone());
+        assert_eq!(wanted(kind), Some(signal));
+    }
     let unrelated = ServerMessage::UserDisconnected { user_id: user(2) };
     assert_eq!(
         ScreenSignal::from_message(&unrelated, &context(Some(&bob), None)),
@@ -215,4 +218,14 @@ fn a_webcam_that_stops_is_not_the_share_of_the_same_person() {
     let signal = |watched| ScreenSignal::from_message(&stopped, &context(Some(watched), None));
     assert_eq!(signal(&webcam), Some(ScreenSignal::WatchedEnded(webcam)));
     assert_eq!(signal(&share), None);
+    let mine = ServerMessage::Video(VideoEvent::WebcamStopped {
+        user_id: user(1),
+        channel_id: ChannelId::new(1).unwrap(),
+        reason: ShareStopReason::StoppedByAdmin,
+    });
+    let ended = ScreenSignal::OwnEnded(VideoKind::Webcam, ShareStopReason::StoppedByAdmin);
+    assert_eq!(
+        ScreenSignal::from_message(&mine, &context(None, None)),
+        Some(ended)
+    );
 }

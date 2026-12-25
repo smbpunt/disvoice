@@ -1,7 +1,8 @@
 //! Videos as the server tells them (protocol 12).
 
 use disvoice_protocol::{
-    ShareInfo, UserId, VideoEvent, VideoKind, VideoSlot, ViewMark, ViewVersion, WantedVersions,
+    ChannelId, ChannelKind, Role, ShareInfo, SharePolicy, UserId, VideoEvent, VideoKind,
+    VideoLimits, VideoSlot, ViewMark, ViewVersion, WantedVersions, WebcamInfo,
 };
 
 use super::ServerState;
@@ -10,9 +11,11 @@ use super::ServerState;
 /// it once, sometimes before my share is linked to its session, and does not
 /// repeat it: the last list is kept here.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct WantedOfMine {
-    share: WantedVersions,
-    webcam: WantedVersions,
+pub struct WantedOfMine {
+    /// Of my share.
+    pub share: WantedVersions,
+    /// Of my webcam.
+    pub webcam: WantedVersions,
 }
 
 impl WantedOfMine {
@@ -44,6 +47,40 @@ impl ServerState {
         }
     }
 
+    /// Those of both.
+    pub fn wanted_of_mine(&self) -> &WantedOfMine {
+        &self.wanted
+    }
+
+    /// Webcams that are on, in the order they were turned on (F478).
+    pub fn webcams(&self) -> &[WebcamInfo] {
+        &self.webcams
+    }
+
+    /// Limits of the shares and webcams (F470, F472, F473).
+    pub fn video_limits(&self) -> VideoLimits {
+        self.video_limits
+    }
+
+    /// Who watches the share of `sharer`, by increasing identifier (F460):
+    /// known to the sharer and the admins only, empty for anyone else.
+    pub fn share_watchers(&self, sharer: UserId) -> &[UserId] {
+        self.share_watchers.get(&sharer).map_or(&[], Vec::as_slice)
+    }
+
+    /// Does the right of this voice channel let me turn on my webcam (F469)?
+    /// The server remains the judge.
+    pub fn may_film(&self, channel_id: ChannelId) -> bool {
+        match self.channel(channel_id).map(|channel| channel.kind) {
+            Some(ChannelKind::Voice { webcam, .. }) => match webcam {
+                SharePolicy::Everyone => true,
+                SharePolicy::Admins => self.role == Role::Admin,
+                SharePolicy::Nobody => false,
+            },
+            Some(ChannelKind::Text) | None => false,
+        }
+    }
+
     pub(super) fn share_started(&mut self, share: ShareInfo) {
         self.share_stopped(share.user_id);
         self.shares.push(share);
@@ -51,7 +88,30 @@ impl ServerState {
 
     pub(super) fn share_stopped(&mut self, user_id: UserId) {
         self.shares.retain(|share| share.user_id != user_id);
+        self.share_watchers.remove(&user_id);
         self.nothing_wanted(user_id, VideoKind::Share);
+    }
+
+    fn webcam_stopped(&mut self, user_id: UserId) {
+        self.webcams.retain(|webcam| webcam.user_id != user_id);
+        self.nothing_wanted(user_id, VideoKind::Webcam);
+    }
+
+    /// Someone disconnected: their videos went with them.
+    pub(super) fn videos_of_left(&mut self, user_id: UserId) {
+        self.share_stopped(user_id);
+        self.webcam_stopped(user_id);
+    }
+
+    /// The channels I no longer see take their videos with them: the server
+    /// does not say that they stop.
+    pub(super) fn forget_videos_of_gone_channels(&mut self) {
+        let known = |id: ChannelId| self.channels.iter().any(|channel| channel.id == id);
+        self.shares.retain(|share| known(share.channel_id));
+        self.webcams.retain(|webcam| known(webcam.channel_id));
+        let shares = &self.shares;
+        self.share_watchers
+            .retain(|sharer, _| shares.iter().any(|share| share.user_id == *sharer));
     }
 
     /// A video that starts or stops is wanted by nobody: the server does not
@@ -79,13 +139,21 @@ impl ServerState {
             VideoEvent::VideoVersionsWanted { kind, versions } => {
                 *self.wanted.of(*kind) = versions.clone();
             }
-            VideoEvent::WebcamStarted { user_id, .. }
-            | VideoEvent::WebcamStopped { user_id, .. } => {
-                self.nothing_wanted(*user_id, VideoKind::Webcam);
+            VideoEvent::WebcamStarted {
+                user_id,
+                channel_id,
+            } => {
+                self.webcam_stopped(*user_id);
+                self.webcams.push(WebcamInfo {
+                    user_id: *user_id,
+                    channel_id: *channel_id,
+                });
+            }
+            VideoEvent::WebcamStopped { user_id, .. } => self.webcam_stopped(*user_id),
+            VideoEvent::ShareWatchers { user_id, watchers } => {
+                self.share_watchers.insert(*user_id, watchers.clone());
             }
             VideoEvent::VideoViewsServed { views } => self.lowered = views.clone(),
-            // The viewers come with the task that shows them.
-            VideoEvent::ShareWatchers { .. } => {}
         }
     }
 }

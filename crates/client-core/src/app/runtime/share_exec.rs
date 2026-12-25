@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ClientMessage, VideoBitrate, VideoKind, VideoViews, WantedVersions};
+use disvoice_protocol::{ClientMessage, VideoLimits, VideoViews};
 use tokio::sync::oneshot::{self, error::TryRecvError};
 
 use super::Engine;
@@ -17,6 +17,7 @@ use crate::media::{
     ShareQuality, SourcePicker, VideoId,
 };
 use crate::servers::{ServerEvent, ServerEventKind, ServerId};
+use crate::state::WantedOfMine;
 
 impl Engine {
     /// Executes a share effect; returns the effects that follow from it.
@@ -37,13 +38,10 @@ impl Engine {
             ShareCommand::Begin(server) => self.begin_share(server).await,
             ShareCommand::Resume(server) => self.resume_share(server).await,
             ShareCommand::StopSending => {
-                self.share.stop_paused().await;
-                if let Some(screen) = self.share.screen.as_mut() {
-                    screen.share.stop_sharing().await;
-                    screen.ended = None;
-                }
+                self.share.stop_sharing().await;
                 None
             }
+            ShareCommand::Webcam(command) => self.webcam_command(command).await,
             ShareCommand::Receive { server, views } => self.receive_views(server, &views).await,
             ShareCommand::Unwatch => match self.share.screen.as_ref().map(|open| open.server) {
                 Some(server) => self.receive_views(server, &VideoViews::default()).await,
@@ -51,6 +49,7 @@ impl Engine {
             },
             ShareCommand::Close => {
                 self.share.discard();
+                self.share.webcam.release();
                 self.share.close_screen().await;
                 None
             }
@@ -121,11 +120,11 @@ impl Engine {
         };
         // A watched video may have stopped.
         self.share.show_videos();
-        // Share stopped by the server: its source is no longer followed.
-        if let Some(screen) = self.share.screen.as_mut()
-            && !screen.share.is_sharing()
-        {
-            screen.ended = None;
+        self.share.show_cameras();
+        // Video stopped by the server: its source is no longer followed.
+        if let Some(screen) = self.share.screen.as_mut() {
+            screen.ended.take_if(|_| !screen.share.is_sharing());
+            screen.camera_ended.take_if(|_| !screen.share.is_filming());
         }
         match event {
             Some(event) => self.model.share_event(event, &self.manager),
@@ -180,15 +179,16 @@ impl Engine {
             return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
         };
         // A viewer may have come between the announcement and now.
-        let terms = self.share_terms(server);
-        let (Some((cap, wanted)), Ok(())) = (terms, self.ensure_screen(server).await) else {
+        let terms = self.video_terms(server);
+        let (Some((limits, wanted)), Ok(())) = (terms, self.ensure_screen(server).await) else {
             release(prepared);
             return Some(ShareEvent::BeginFailed(
                 ShareLabel::VideoLinkFailed.translated(),
             ));
         };
         let screen = self.share.screen.as_mut()?;
-        match screen.share.start_sharing(prepared, cap, wanted).await {
+        let started = screen.share.start_sharing(prepared, limits, wanted.share);
+        match started.await {
             Ok(offer) => {
                 screen.ended = screen.share.source_ended();
                 self.send_offer(offer).await
@@ -197,32 +197,33 @@ impl Engine {
         }
     }
 
-    /// The session was lost under the share: it goes on with a new one (F476).
+    /// The session was lost under the share and the webcam: they go on with a
+    /// new one (F476).
     async fn resume_share(&mut self, server: ServerId) -> Option<ShareEvent> {
-        let terms = self.share_terms(server);
-        let (Some((cap, wanted)), Ok(())) = (terms, self.ensure_screen(server).await) else {
+        let terms = self.video_terms(server);
+        let (Some((limits, wanted)), Ok(())) = (terms, self.ensure_screen(server).await) else {
             return Some(ShareEvent::SessionLost);
         };
         let screen = self.share.screen.as_mut()?;
         let paused = self.share.paused.take()?;
-        match screen.share.resume_sharing(paused, cap, wanted).await {
+        match screen.share.resume(paused, limits, wanted).await {
             Ok(offer) => {
                 screen.ended = screen.share.source_ended();
+                screen.camera_ended = screen.share.camera_ended();
                 self.send_offer(offer).await
             }
             Err((paused, error)) => {
-                tracing::warn!("share not resumed: {error}");
+                tracing::warn!("videos not resumed: {error}");
                 self.share.paused = Some(paused);
                 Some(self.lose_screen().await)
             }
         }
     }
 
-    /// Ceiling of the server and versions someone receives, now.
-    fn share_terms(&self, server: ServerId) -> Option<(VideoBitrate, WantedVersions)> {
+    /// Limits of the server and versions someone receives, now.
+    fn video_terms(&self, server: ServerId) -> Option<(VideoLimits, WantedOfMine)> {
         let state = self.manager.state(server)?;
-        let wanted = state.wanted_versions(VideoKind::Share).clone();
-        Some((state.share_max_bitrate(), wanted))
+        Some((state.video_limits(), state.wanted_of_mine().clone()))
     }
 
     /// Receives these views and no other, on an open session: what does not
@@ -253,7 +254,7 @@ impl Engine {
     }
 
     /// Opens the `screen` session on this server, if needed.
-    async fn ensure_screen(&mut self, server: ServerId) -> Result<(), ()> {
+    pub(super) async fn ensure_screen(&mut self, server: ServerId) -> Result<(), ()> {
         if self
             .share
             .screen
@@ -282,7 +283,7 @@ impl Engine {
     }
 
     /// Sends the offer returned by the chain and signals it to it.
-    async fn send_offer(&mut self, offer: Option<ClientMessage>) -> Option<ShareEvent> {
+    pub(super) async fn send_offer(&mut self, offer: Option<ClientMessage>) -> Option<ShareEvent> {
         let offer = offer?;
         let server = self.share.screen.as_ref()?.server;
         match self.manager.screen_offer(server, offer).await {
@@ -298,7 +299,7 @@ impl Engine {
     }
 
     /// The session can no longer be used: closed, and reported lost.
-    async fn lose_screen(&mut self) -> ShareEvent {
+    pub(super) async fn lose_screen(&mut self) -> ShareEvent {
         self.share.lose_screen().await;
         ShareEvent::SessionLost
     }
@@ -370,6 +371,6 @@ async fn open(
 }
 
 /// Share chain failure, in each language.
-fn media(error: &MediaError) -> Translated {
+pub(super) fn media(error: &MediaError) -> Translated {
     Translated::new(|lang| ErrorText::Media(error).text(lang))
 }

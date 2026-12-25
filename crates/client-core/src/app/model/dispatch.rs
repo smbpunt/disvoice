@@ -100,6 +100,7 @@ impl AppModel {
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),
+            Intent::Webcam(action) => self.webcam_intent(action, states),
             Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),
             Intent::ShowAllMentions => self.show_all_mentions(),

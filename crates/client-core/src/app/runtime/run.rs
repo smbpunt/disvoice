@@ -236,11 +236,14 @@ impl Engine {
             .set_status(self.model.status_now(&self.manager));
     }
 
-    /// Closes the share, the audio chain and the connections.
+    /// Closes the share, the cameras, the audio chain and the connections.
     async fn stop(mut self) {
         self.transfers.stop();
         self.share.discard();
+        self.share.webcam.release();
+        self.share.give_up_wakes();
         self.share.close_screen().await;
+        self.share.webcam.all_off().await;
         self.audio.stop(&mut self.bridge).await;
         self.manager.shutdown().await;
     }

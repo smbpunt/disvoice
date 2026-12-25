@@ -55,6 +55,7 @@ mod transfer_stops;
 mod transfers;
 mod unheard;
 mod voice;
+mod webcam;
 
 use std::path::Path;
 use std::sync::mpsc as std_mpsc;

@@ -51,6 +51,8 @@ mod settings;
 mod share;
 mod translated;
 #[cfg(feature = "share")]
+mod video;
+#[cfg(feature = "share")]
 mod voice;
 #[cfg(feature = "share")]
 mod welcome;
@@ -100,6 +102,8 @@ pub use settings::{SavedFile, SettingsLabel, SettingsPageLabel, SettingsText};
 #[cfg(feature = "share")]
 pub use share::{ShareLabel, ShareText, ViewerLabel};
 pub use translated::Translated;
+#[cfg(feature = "share")]
+pub use video::{WebcamLabel, WebcamText};
 #[cfg(feature = "share")]
 pub use voice::{VoiceLabel, VoiceText};
 #[cfg(feature = "share")]

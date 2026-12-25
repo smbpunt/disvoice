@@ -46,6 +46,7 @@ pub(crate) async fn launch_full(
     let (answers, answered) = mpsc::unbounded_channel();
     let (visits, visit_requests) = mpsc::unbounded_channel();
     let (share, videos) = ShareDriver::new(config.share.take());
+    let cameras = share.webcam.images();
     #[cfg(test)]
     let share_probe = share.inbox.clone();
     #[cfg(test)]
@@ -64,6 +65,7 @@ pub(crate) async fn launch_full(
         intents,
         views,
         videos,
+        cameras,
         visits,
         task,
         #[cfg(test)]

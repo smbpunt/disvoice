@@ -10,6 +10,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use disvoice_protocol::VideoDefinition;
+
 use super::MediaError;
 
 /// Largest accepted dimension, in pixels (beyond 4K).
@@ -35,6 +37,16 @@ impl FrameSize {
         width: 2560,
         height: 1440,
     };
+
+    /// Box of a definition.
+    pub fn of(definition: VideoDefinition) -> Self {
+        Self::constant(definition.size())
+    }
+
+    /// Size of a constant of the protocol, whose sides are even and bounded.
+    pub(crate) const fn constant((width, height): (u32, u32)) -> Self {
+        Self { width, height }
+    }
 
     /// Validates a size: even dimensions, from 2 to [`MAX_DIMENSION`].
     pub fn new(width: u32, height: u32) -> Result<Self, MediaError> {
@@ -294,6 +306,25 @@ mod tests {
         assert!(FrameSize::new(0, 1080).is_err());
         assert!(FrameSize::new(4098, 1080).is_err());
         assert_eq!(size(1920, 1080).nv12_len(), 1920 * 1080 * 3 / 2);
+    }
+
+    #[test]
+    fn the_sizes_of_the_protocol_are_valid() {
+        use disvoice_protocol::{LIGHT_SHARE_SIZE, LIGHT_WEBCAM_SIZE};
+
+        let definitions = [
+            VideoDefinition::P480,
+            VideoDefinition::P720,
+            VideoDefinition::P1080,
+            VideoDefinition::P1440,
+        ];
+        for definition in definitions {
+            let (width, height) = definition.size();
+            assert_eq!(FrameSize::of(definition), size(width, height));
+        }
+        for (width, height) in [LIGHT_SHARE_SIZE, LIGHT_WEBCAM_SIZE] {
+            assert_eq!(FrameSize::constant((width, height)), size(width, height));
+        }
     }
 
     #[test]

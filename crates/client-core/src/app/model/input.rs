@@ -7,6 +7,7 @@ use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{
     DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent, SelectIntent,
+    WebcamIntent,
 };
 use super::super::modal::Modal;
 use super::super::panels::Panel;
@@ -26,28 +27,7 @@ impl AppModel {
         if let Intent::Select(SelectIntent::Open(list)) = intent {
             return list.choices.iter().all(|choice| self.accepts(choice));
         }
-        // A clicked link arrives at any time: the model decides (F105).
-        // The windows of the watched share are not under the popups of the
-        // main window (F154).
-        // What the system says (appearance) always goes through. The release
-        // of a slider too: it only records a value already
-        // applied, a popup opened in the meantime must not lose it.
-        // The thread's position (F214) is a fact, reported at any time.
-        // The other actions of a dropdown only reach the open one.
-        // Quitting (F356) and the icon's menu (F352) always go through: the
-        // window may be hidden behind its popups.
-        if matches!(
-            intent,
-            Intent::OpenInvite(_)
-                | Intent::SystemAppearance(_)
-                | Intent::ReleaseSlider(_)
-                | Intent::Select(_)
-                | Intent::Quit
-                | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
-                | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))
-        ) || intent.reports_drawing()
-            || share_viewer::from_viewer_windows(intent)
-        {
+        if always_accepted(intent) {
             return true;
         }
         match (self.modals.front(), &self.form) {
@@ -331,6 +311,34 @@ fn tab_arrival(from: Field, to: Field) -> FocusArrival {
     } else {
         FocusArrival::Tab
     }
+}
+
+/// Actions that go through whatever is open on screen.
+fn always_accepted(intent: &Intent) -> bool {
+    // A clicked link arrives at any time: the model decides (F105).
+    // The windows of the watched share are not under the popups of the
+    // main window (F154).
+    // What the system says (appearance) always goes through. The release
+    // of a slider too: it only records a value already
+    // applied, a popup opened in the meantime must not lose it.
+    // The thread's position (F214) is a fact, reported at any time.
+    // The other actions of a dropdown only reach the open one.
+    // Quitting (F356) and the icon's menu (F352) always go through: the
+    // window may be hidden behind its popups.
+    // Turning a camera off too: a popup come over the launcher must not
+    // leave its light on (F486).
+    matches!(
+        intent,
+        Intent::OpenInvite(_)
+            | Intent::SystemAppearance(_)
+            | Intent::ReleaseSlider(_)
+            | Intent::Select(_)
+            | Intent::Quit
+            | Intent::Webcam(WebcamIntent::Dismiss | WebcamIntent::Stop)
+            | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
+            | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))
+    ) || intent.reports_drawing()
+        || share_viewer::from_viewer_windows(intent)
 }
 
 /// Only the actions of the open popup go through.

@@ -5,15 +5,17 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use disvoice_protocol::{ShareSource, UserId, VideoBitrate, WantedVersions};
+use disvoice_protocol::{ShareSource, UserId, VideoLimits, WantedVersions, WebcamDefinition};
 use tokio::sync::mpsc;
 
+use super::super::fake::camera::{FakeCameras, Light};
 use super::super::fake::pattern;
 use super::super::traits::{CaptureRequest, Delivery, FrameSink, ShareAudioSink};
 use super::watching::decoder;
 use super::{FrameSize, PreparedShare, ScreenShare, ShareInputs, TestCodecs, WAIT};
 use crate::media::views::ViewList;
-use crate::media::{MediaError, ScreenSource, ShareAudioSource};
+use crate::media::{Cameras, MediaError, ScreenSource, ShareAudioSource};
+use crate::state::WantedOfMine;
 
 /// Screen source that keeps its entry, to see when the chain closes it.
 #[derive(Clone, Default)]
@@ -93,7 +95,7 @@ async fn a_chain_dropped_without_close_stops_everything() {
     share
         .start_sharing(
             prepared(&probe).await,
-            VideoBitrate::DEFAULT,
+            VideoLimits::default(),
             WantedVersions::default(),
         )
         .await
@@ -131,7 +133,7 @@ async fn a_share_that_cannot_start_leaves_nothing_behind() {
     let started = share
         .start_sharing(
             prepared(&probe).await,
-            VideoBitrate::DEFAULT,
+            VideoLimits::default(),
             WantedVersions::default(),
         )
         .await;
@@ -139,6 +141,36 @@ async fn a_share_that_cannot_start_leaves_nothing_behind() {
     assert!(!share.is_sharing());
     assert_eq!(share.send_state(), None);
     probe.wait_closed().await;
+}
+
+/// F476, F486: a webcam turned on over a session that has just been lost goes
+/// on with the next one, its camera opened once; given up, it is released.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_webcam_turned_on_over_a_lost_session_waits_for_the_next_one() {
+    let fake = FakeCameras::default();
+    let cameras = Cameras::new(Arc::new(fake.clone()));
+    let key = FakeCameras::key(1);
+    let camera = cameras.open(&key, WebcamDefinition::MAX).await.unwrap();
+    let mut share = open().await;
+    share.lose_session().await;
+    let codecs = Arc::new(TestCodecs::default());
+    let limits = VideoLimits::default();
+    let started = share.start_webcam(camera, codecs, limits, WantedVersions::default());
+    assert!(started.await.is_err());
+    assert!(share.is_filming());
+
+    let paused = share.close_keeping_videos().await.expect("webcam kept");
+    let mut next = open().await;
+    let wanted = WantedOfMine::default();
+    let offer = next.resume(paused, limits, wanted).await;
+    assert!(offer.unwrap().is_some(), "tracks of the webcam");
+    assert_eq!(fake.lights(), [Light::On(1)]);
+
+    let paused = next.close_keeping_videos().await.expect("webcam kept");
+    drop(paused);
+    let released = tokio::time::timeout(WAIT, cameras.released());
+    released.await.expect("still filming");
+    assert!(!fake.is_on(1));
 }
 
 /// A source that stops by itself (window closed, screen unplugged) tells
@@ -152,7 +184,7 @@ async fn a_source_that_ends_by_itself_is_reported() {
     share
         .start_sharing(
             prepared(&probe).await,
-            VideoBitrate::DEFAULT,
+            VideoLimits::default(),
             WantedVersions::default(),
         )
         .await

@@ -13,6 +13,9 @@ use super::Bell;
 use crate::media::EncodedFrame;
 use crate::voice::OutgoingFrame;
 
+/// Room of a version while the link has no estimate.
+const NO_ESTIMATE: u32 = u32::MAX;
+
 /// Signals of one version, read lock-free.
 #[derive(Debug)]
 pub(crate) struct VersionSignals {
@@ -23,6 +26,9 @@ pub(crate) struct VersionSignals {
     wanted: AtomicBool,
     /// A key frame is asked for; reset by the encoding thread.
     keyframe: AtomicBool,
+    /// What the link leaves to this version, in kbit/s; [`NO_ESTIMATE`] as
+    /// long as nothing is known of it.
+    room_kbps: AtomicU32,
     /// Rung at each change that gives something to encode.
     bell: Arc<Bell>,
 }
@@ -33,6 +39,7 @@ impl VersionSignals {
             ready: AtomicBool::new(false),
             wanted: AtomicBool::new(false),
             keyframe: AtomicBool::new(false),
+            room_kbps: AtomicU32::new(NO_ESTIMATE),
             bell,
         }
     }
@@ -50,6 +57,17 @@ impl VersionSignals {
     /// Is a key frame asked for? Asked once.
     pub(crate) fn take_keyframe(&self) -> bool {
         self.keyframe.swap(false, Ordering::Relaxed)
+    }
+
+    /// Bitrate the link leaves to this version, in kbit/s, if it has an
+    /// estimate.
+    pub(crate) fn room_kbps(&self) -> Option<u32> {
+        Some(self.room_kbps.load(Ordering::Relaxed)).filter(|kbps| *kbps != NO_ESTIMATE)
+    }
+
+    pub(super) fn set_room_kbps(&self, kbps: u32) {
+        self.room_kbps
+            .store(kbps.min(NO_ESTIMATE - 1), Ordering::Relaxed);
     }
 
     /// The rest would not decode, or a viewer waits: a key frame is due.
@@ -83,9 +101,6 @@ pub(crate) struct SenderSignals {
     kind: VideoKind,
     full: VersionSignals,
     light: VersionSignals,
-    /// Estimated upstream bandwidth of the whole session, in kbit/s; 0: no
-    /// estimate.
-    estimate_kbps: AtomicU32,
 }
 
 impl SenderSignals {
@@ -96,14 +111,13 @@ impl SenderSignals {
             kind,
             full: VersionSignals::new(Arc::clone(&bell)),
             light: VersionSignals::new(bell),
-            estimate_kbps: AtomicU32::new(0),
         };
         signals.want(wanted);
         signals
     }
 
     /// Share or webcam.
-    pub(super) fn kind(&self) -> VideoKind {
+    pub(crate) fn kind(&self) -> VideoKind {
         self.kind
     }
 
@@ -127,15 +141,6 @@ impl SenderSignals {
     /// Does someone receive this video? Its sound goes with any version.
     pub(crate) fn is_watched(&self) -> bool {
         self.full.is_wanted() || self.light.is_wanted()
-    }
-
-    /// Estimate of the upstream bandwidth, in kbit/s, if there is one.
-    pub(crate) fn estimate_kbps(&self) -> Option<u32> {
-        Some(self.estimate_kbps.load(Ordering::Relaxed)).filter(|kbps| *kbps > 0)
-    }
-
-    pub(super) fn set_estimate_kbps(&self, kbps: u32) {
-        self.estimate_kbps.store(kbps, Ordering::Relaxed);
     }
 }
 

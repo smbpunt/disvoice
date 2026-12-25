@@ -1,11 +1,13 @@
-//! Where a captured source pushes its images ([`FrameSink`]). Before
+//! Where a captured source pushes its images ([`FrameSink`], [`CameraSink`]). Before
 //! "Share", they only go to the preview: nothing here knows an encoder nor
 //! the session (F486). At the click, the source is plugged into the hub of the
 //! outgoing video, which decides from then on.
 //!
 //! [`FrameSink`]: crate::media::FrameSink
+//! [`CameraSink`]: crate::media::CameraSink
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use tokio::sync::watch;
 
@@ -19,7 +21,12 @@ enum Stage {
     /// To the preview alone.
     Preview,
     /// To the outgoing video.
-    Live(Arc<Hub>, SourceNumber),
+    Live {
+        hub: Arc<Hub>,
+        source: SourceNumber,
+        /// Click of a camera: what it captured before is not sent.
+        since: Option<Instant>,
+    },
     /// Nowhere: the source may stop.
     Closed,
 }
@@ -46,12 +53,21 @@ impl Feed {
     /// Image captured. The lock is only held to hand it over: no copy, no
     /// encoding.
     pub(crate) fn push(&self, frame: VideoFrame) -> Delivery {
+        self.push_captured(frame, Instant::now())
+    }
+
+    /// Image captured at `captured`: a camera may deliver it later, after the
+    /// click.
+    pub(crate) fn push_captured(&self, frame: VideoFrame, captured: Instant) -> Delivery {
         match &*self.stage() {
             Stage::Preview => {
                 self.preview.send_replace(Some(Arc::new(frame)));
                 Delivery::Queued
             }
-            Stage::Live(hub, source) => hub.push(*source, frame),
+            Stage::Live { since, .. } if since.is_some_and(|since| captured < since) => {
+                Delivery::Early
+            }
+            Stage::Live { hub, source, .. } => hub.push(*source, frame),
             Stage::Closed => Delivery::Closed,
         }
     }
@@ -60,7 +76,7 @@ impl Feed {
     pub(crate) fn end(&self) {
         let stage = self.stage();
         self.ended.send_replace(true);
-        if let Stage::Live(hub, source) = &*stage {
+        if let Stage::Live { hub, source, .. } = &*stage {
             hub.end(*source);
         }
     }
@@ -70,15 +86,32 @@ impl Feed {
     /// preview, the one under the user's eyes: it goes first, as a still
     /// window gives no other (F486).
     pub(crate) fn go_live(&self, hub: &Arc<Hub>, takeover: Takeover) {
+        let first = |last: Option<Arc<VideoFrame>>| last.map(Arc::unwrap_or_clone);
+        self.plug(hub, takeover, None, first);
+    }
+
+    /// "Share" on a camera: nothing it captured before this instant is sent
+    /// (F486).
+    pub(crate) fn go_live_from_now(&self, hub: &Arc<Hub>, takeover: Takeover) {
+        self.plug(hub, takeover, Some(Instant::now()), |_| None);
+    }
+
+    fn plug(
+        &self,
+        hub: &Arc<Hub>,
+        takeover: Takeover,
+        since: Option<Instant>,
+        first: impl FnOnce(Option<Arc<VideoFrame>>) -> Option<VideoFrame>,
+    ) {
         let mut stage = self.stage();
         // The preview closes with the click.
-        let first = self.preview.send_replace(None);
-        let first = first.map(Arc::unwrap_or_clone);
+        let first = first(self.preview.send_replace(None));
         let source = hub.take_over(first, takeover);
         if *self.ended.borrow() {
             hub.end(source);
         }
-        *stage = Stage::Live(Arc::clone(hub), source);
+        let hub = Arc::clone(hub);
+        *stage = Stage::Live { hub, source, since };
     }
 
     /// Nothing is wanted from the source any more.

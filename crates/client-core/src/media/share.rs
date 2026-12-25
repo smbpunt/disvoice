@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use super::views::VideoId;
 use disvoice_protocol::{
     MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio, ShareStopReason,
-    UserId, VideoBitrate, VideoEvent, VideoKind, WantedVersions,
+    UserId, VideoEvent, VideoKind, VideoLimits, WantedVersions,
 };
 
 /// Minimum interval between two key frame requests from a viewer: the
@@ -211,13 +211,13 @@ pub(crate) enum ScreenSignal {
     Answer(SessionDescription),
     /// The server refused the pending offer (error tied to its request).
     OfferRefused,
-    /// New bitrate ceiling of the shares (F125).
-    Cap(VideoBitrate),
-    /// Versions of our own share that someone receives (F468).
-    Wanted(WantedVersions),
-    /// Our own share is stopped (by us, an admin, the channel's
-    /// right or leaving voice, F124).
-    OwnShareEnded(ShareStopReason),
+    /// New limits of the shares and the webcams (F125, F472, F473).
+    Limits(VideoLimits),
+    /// Versions of our own share or webcam that someone receives (F468).
+    Wanted(VideoKind, WantedVersions),
+    /// Our own share or webcam is stopped (by us, an admin, the channel's
+    /// right or leaving voice, F124, F476).
+    OwnEnded(VideoKind, ShareStopReason),
     /// A watched video is stopped.
     WatchedEnded(VideoId),
 }
@@ -234,17 +234,13 @@ pub(crate) struct SignalContext<'a> {
 }
 
 impl SignalContext<'_> {
-    fn share_stopped(&self, user: UserId, reason: ShareStopReason) -> Option<ScreenSignal> {
-        if user == self.me {
-            Some(ScreenSignal::OwnShareEnded(reason))
+    fn stopped(&self, video: VideoId, reason: ShareStopReason) -> Option<ScreenSignal> {
+        if video.user == self.me {
+            Some(ScreenSignal::OwnEnded(video.kind, reason))
         } else {
-            self.watched_ended(VideoId::share(user))
+            let watched = self.watched.contains(&video);
+            watched.then_some(ScreenSignal::WatchedEnded(video))
         }
-    }
-
-    fn watched_ended(&self, video: VideoId) -> Option<ScreenSignal> {
-        let watched = self.watched.contains(&video);
-        watched.then_some(ScreenSignal::WatchedEnded(video))
     }
 
     fn error(&self, request: Option<RequestId>) -> Option<ScreenSignal> {
@@ -268,7 +264,7 @@ impl ScreenSignal {
             ServerMessage::Video(event) => Self::from_video(event, context),
             ServerMessage::ShareStopped {
                 user_id, reason, ..
-            } => context.share_stopped(*user_id, *reason),
+            } => context.stopped(VideoId::share(*user_id), *reason),
             ServerMessage::Error { request_id, .. } => context.error(*request_id),
             ServerMessage::SdpOffer { .. }
             | ServerMessage::IceCandidate { .. }
@@ -331,16 +327,19 @@ impl ScreenSignal {
     /// the end of a webcam.
     fn from_video(event: &VideoEvent, context: &SignalContext<'_>) -> Option<Self> {
         match event {
-            VideoEvent::VideoLimitsChanged { limits } => Some(Self::Cap(limits.share_bitrate)),
-            VideoEvent::VideoVersionsWanted { kind, versions } => match kind {
-                VideoKind::Share => Some(Self::Wanted(versions.clone())),
-                // The webcam is not sent yet.
-                VideoKind::Webcam => None,
-            },
-            VideoEvent::WebcamStopped { user_id, .. } => context.watched_ended(VideoId {
-                user: *user_id,
-                kind: VideoKind::Webcam,
-            }),
+            VideoEvent::VideoLimitsChanged { limits } => Some(Self::Limits(*limits)),
+            VideoEvent::VideoVersionsWanted { kind, versions } => {
+                Some(Self::Wanted(*kind, versions.clone()))
+            }
+            VideoEvent::WebcamStopped {
+                user_id, reason, ..
+            } => {
+                let video = VideoId {
+                    user: *user_id,
+                    kind: VideoKind::Webcam,
+                };
+                context.stopped(video, *reason)
+            }
             VideoEvent::ShareUpdated { .. }
             | VideoEvent::WebcamStarted { .. }
             | VideoEvent::VideoViewsServed { .. }

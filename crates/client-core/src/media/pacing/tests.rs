@@ -1,22 +1,49 @@
 //! Tests of the bitrate and pace rules.
 
-use disvoice_protocol::WantedVersions;
+use disvoice_protocol::{VideoBitrate, VideoKind, VideoLimits, VideoVersion, WantedVersions};
 
-use super::split::{MAX_ESTIMATE_KBPS, desired_kbps, room};
+use super::split::{Demand, MAX_ESTIMATE_KBPS};
 use super::*;
 
 fn cap(kbps: u32) -> VideoBitrate {
     VideoBitrate::from_kbps(kbps).unwrap()
 }
 
+fn terms(smoothness: Smoothness, share_bitrate: VideoBitrate) -> Terms {
+    let quality = ShareQuality {
+        smoothness,
+        ..ShareQuality::default()
+    };
+    let limits = VideoLimits {
+        share_bitrate,
+        ..VideoLimits::default()
+    };
+    Terms::share(quality, &limits)
+}
+
+fn pacing(version: VideoVersion, smoothness: Smoothness, cap: VideoBitrate) -> Pacing {
+    Pacing::new(*terms(smoothness, cap).version(version))
+}
+
 fn full(smoothness: Smoothness, cap: VideoBitrate) -> Pacing {
-    Pacing::new(VideoVersion::Full, smoothness, cap)
+    pacing(VideoVersion::Full, smoothness, cap)
+}
+
+/// What a share asks of the link for these versions.
+fn demand(smoothness: Smoothness, cap_kbps: u32, versions: &[VideoVersion]) -> Demand {
+    let versions = WantedVersions::new(versions.to_vec()).unwrap();
+    Demand {
+        share: terms(smoothness, cap(cap_kbps)).demand(&versions),
+        ..Demand::default()
+    }
 }
 
 fn target(smoothness: Smoothness, cap_kbps: u32, estimate: Option<u32>) -> EncoderTarget {
     let mut pacing = full(smoothness, cap(cap_kbps));
     if let Some(estimate) = estimate {
-        pacing.set_room(Some(room(VideoVersion::Full, estimate, false)));
+        let (kind, version) = (VideoKind::Share, VideoVersion::Full);
+        let demand = demand(smoothness, cap_kbps, &[version]);
+        pacing.set_room(Some(demand.room(kind, version, estimate)));
     }
     pacing.target(Instant::now())
 }
@@ -85,7 +112,7 @@ fn the_bitrate_floor_stays_under_the_lowest_cap() {
     let floor = pacing.target(start);
     assert_eq!(floor.bitrate_kbps, MIN_BITRATE_KBPS);
     assert!(floor.max_bitrate_kbps >= floor.bitrate_kbps);
-    const { assert!(MIN_BITRATE_KBPS < (1_000 - SHARE_AUDIO_KBPS) * CAP_HEADROOM_PERCENT / 100) };
+    const { assert!(MIN_BITRATE_KBPS < (1_000 - SHARE_AUDIO_KBPS) * 85 / 100) };
 }
 
 #[test]
@@ -106,7 +133,8 @@ fn the_server_cap_bounds_everything_and_follows_its_changes() {
     let low = pacing.target(Instant::now());
     assert_eq!(low.bitrate_kbps, (1_000 - 128) * 85 / 100);
     assert!(low.frame_rate < 30);
-    pacing.follow(Smoothness::Standard, cap(20_000));
+    let raised = terms(Smoothness::Standard, cap(20_000));
+    pacing.follow(*raised.version(VideoVersion::Full));
     assert_eq!(pacing.target(Instant::now()).bitrate_kbps, 4_000);
 }
 
@@ -181,8 +209,7 @@ fn the_frame_gate_keeps_the_average_rate() {
 #[test]
 fn the_desired_bitrate_is_that_of_the_wanted_versions() {
     let desired = |smoothness, cap_kbps, versions: &[VideoVersion]| {
-        let versions = WantedVersions::new(versions.to_vec()).unwrap();
-        desired_kbps(smoothness, cap(cap_kbps), &versions)
+        demand(smoothness, cap_kbps, versions).desired_kbps()
     };
     let (full, light) = (VideoVersion::Full, VideoVersion::Light);
     assert_eq!(desired(Smoothness::Fluid, 8_000, &[]), 0);
@@ -210,7 +237,7 @@ fn the_desired_bitrate_is_that_of_the_wanted_versions() {
 #[test]
 fn each_version_has_its_own_target() {
     let now = Instant::now();
-    let mut light = Pacing::new(VideoVersion::Light, Smoothness::Fluid, cap(20_000));
+    let mut light = pacing(VideoVersion::Light, Smoothness::Fluid, cap(20_000));
     let expected = EncoderTarget {
         bitrate_kbps: 800,
         max_bitrate_kbps: (2_500 - 128) * 85 / 100,
@@ -222,12 +249,13 @@ fn each_version_has_its_own_target() {
     assert_eq!(light.judge_keyframe(156_250, now), KeyframeVerdict::Send);
     let verdict = light.judge_keyframe(254_000, now);
     assert_eq!(verdict, KeyframeVerdict::SendAndSlowDown);
-    let mut capped = Pacing::new(VideoVersion::Light, Smoothness::Standard, cap(1_000));
+    let mut capped = pacing(VideoVersion::Light, Smoothness::Standard, cap(1_000));
     assert_eq!(capped.target(now).bitrate_kbps, (1_000 - 128) * 85 / 100);
     assert_eq!(capped.keyframe_budget(), 62_500);
 
     let mut changed = full(Smoothness::Standard, cap(8_000));
     assert_eq!(changed.target(now).frame_rate, 30);
-    changed.follow(Smoothness::Fluid, cap(8_000));
+    let fluid = terms(Smoothness::Fluid, cap(8_000));
+    changed.follow(*fluid.version(VideoVersion::Full));
     assert_eq!(changed.target(now), target(Smoothness::Fluid, 8_000, None));
 }

@@ -14,6 +14,7 @@ use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
 use super::share_viewer::ViewerPlace;
+use super::webcam_events::WebcamEvent;
 use crate::audio::{HeardShares, UserVolume};
 use crate::i18n::{ShareLabel, ShareText, Translated};
 use crate::media::views::ViewList;
@@ -105,10 +106,12 @@ pub(crate) enum ShareEvent {
     SessionLost,
     /// Does a decoder exist (F129)? If not, watching is impossible.
     WatchSupport(bool),
+    /// What became of a camera.
+    Webcam(WebcamEvent),
 }
 
-/// Reopenings of the session in a row, for the outgoing share and for the
-/// watched one.
+/// Reopenings of the session in a row, for the outgoing share, the webcam and
+/// the watched one.
 pub(crate) const MAX_RETRIES: u32 = 3;
 
 /// Screen share state.

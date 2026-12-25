@@ -177,6 +177,7 @@ async fn choosing_a_source_tells_the_server_nothing() {
     let backend = ShareBackend {
         picker: Arc::clone(&picker) as _,
         codecs: Arc::new(FakeShareSystem::new(3)),
+        cameras: None,
     };
     let mut alice = Client::launch_sharing(backend).await;
     alice.add_server(&server, "alice").await;

@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, PinState, ServerPassword,
-    VideoViews,
 };
 
 use super::audio_prefs::AudioPrefs;
@@ -20,6 +19,10 @@ use crate::fingerprint::Fingerprint;
 use crate::i18n::AdminAction;
 use crate::server_list::ServerList;
 use crate::servers::ServerId;
+
+mod video;
+
+pub(crate) use video::{ShareCommand, ShareRequest, WebcamChoice, WebcamCommand};
 
 /// Where a connection to open comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,8 +126,9 @@ impl Purpose {
     pub(crate) fn wants_ack(&self) -> bool {
         matches!(
             self,
-            Self::Share(ShareRequest::Start | ShareRequest::Views(_))
-                | Self::SendFiles(_)
+            Self::Share(
+                ShareRequest::Start | ShareRequest::StartWebcam(_) | ShareRequest::Views(_)
+            ) | Self::SendFiles(_)
                 | Self::Gif(_)
                 | Self::Card(_)
                 | Self::Profile(_)
@@ -170,51 +174,6 @@ pub(crate) enum Asked {
     Members(u64),
     /// My blocked members, for the "Profile" tab (F335), by its ticket.
     Blocked(u64),
-}
-
-/// Screen share request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShareRequest {
-    /// `start_share`: share announcement.
-    Start,
-    /// `stop_share` of one's own share.
-    Stop,
-    /// `stop_share` of someone else's share, by an admin (F124).
-    StopOther,
-    /// What one watches (`set_video_views`), by the number of the list.
-    Views(crate::media::views::ListNumber),
-}
-
-/// Screen share effect, executed by the engine's share chain.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ShareCommand {
-    /// List the sources of the picker drawn by the client.
-    ListSources,
-    /// Open a source of the list, or the system's picker,
-    /// and start its capture at this quality.
-    Open {
-        request: crate::media::PickRequest,
-        quality: crate::media::ShareQuality,
-    },
-    /// Drop the open source, never announced.
-    Discard,
-    /// Link the capture to this server's `screen` session (after the `ack`
-    /// of `start_share`).
-    Begin(ServerId),
-    /// Link the share in progress to a new `screen` session, the previous one
-    /// being lost (F476).
-    Resume(ServerId),
-    /// Stop the capture and encoding of the outgoing share.
-    StopSending,
-    /// Receive these views and no other, on an open `screen` session, with the
-    /// slots and marks of the `set_video_views` that asks for them: a video
-    /// that stays is not interrupted. Before its `ack`, whose refusal is
-    /// followed by the previous list.
-    Receive { server: ServerId, views: VideoViews },
-    /// Receive nothing any more.
-    Unwatch,
-    /// Close the `screen` session: voice left or lost.
-    Close,
 }
 
 /// Effect on the launch at session start (F355).
