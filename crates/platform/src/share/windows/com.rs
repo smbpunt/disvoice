@@ -26,17 +26,17 @@ const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// Turns a system error into a codec error, with what
 /// failed.
-pub(super) fn failed(what: &'static str) -> impl FnOnce(windows::core::Error) -> MediaError {
+pub(crate) fn failed(what: &'static str) -> impl FnOnce(windows::core::Error) -> MediaError {
     move |error| MediaError::Codec(format!("{what} : {error}"))
 }
 
 /// Multithreaded COM apartment of the current thread, left on `Drop`. Not
 /// `Send`: the guard stays on the thread that entered.
-pub(super) struct ComApartment(PhantomData<*const ()>);
+pub(crate) struct ComApartment(PhantomData<*const ()>);
 
 impl ComApartment {
     /// Enters the multithreaded apartment (MTA), which also serves WinRT.
-    pub(super) fn multithreaded() -> Result<Self, MediaError> {
+    pub(crate) fn multithreaded() -> Result<Self, MediaError> {
         // SAFETY: COM initialisation of the current thread; only a success
         // (S_OK or S_FALSE) builds the guard that calls
         // `CoUninitialize`, once, on this same thread.

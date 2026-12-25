@@ -39,23 +39,23 @@ mod rates;
 mod sizing;
 mod stable_size;
 mod thumbnail;
-mod ticks;
+pub(crate) mod ticks;
 mod version;
 
 #[cfg(windows)]
 mod capture;
 #[cfg(windows)]
-mod com;
+pub(crate) mod com;
 #[cfg(windows)]
-mod decoder;
+pub(crate) mod decoder;
 #[cfg(windows)]
 mod encoder;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
-mod mf;
+pub(crate) mod mf;
 #[cfg(windows)]
-mod mfplat;
+pub(crate) mod mfplat;
 #[cfg(windows)]
 mod share_audio;
 #[cfg(all(test, windows))]

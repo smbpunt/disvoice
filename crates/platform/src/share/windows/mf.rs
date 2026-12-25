@@ -51,7 +51,7 @@ pub(super) fn video_type(
 }
 
 /// In-memory sample that contains a copy of `data`.
-pub(super) fn memory_sample(
+pub(crate) fn memory_sample(
     api: Mfplat,
     data: &[u8],
     time: i64,

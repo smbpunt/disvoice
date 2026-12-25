@@ -1,4 +1,5 @@
-//! Which format of a camera is read (F471), and at which rate: pure rules.
+//! Which format of a camera is read (F471), and at which rate where it is
+//! chosen apart from the format (macOS): pure rules.
 
 use disvoice_client_core::media::{CaptureRequest, FrameSize};
 
@@ -47,7 +48,7 @@ pub(super) fn choose(formats: &[Format], request: CaptureRequest) -> Option<usiz
     let wanted = f64::from(request.frame_rate);
     let cost = |format: &Format| {
         let missing = (wanted - SAME_RATE - format.max_rate).max(0.0);
-        let excess = (format.max_rate - wanted).max(0.0);
+        let excess = (format.max_rate - wanted - SAME_RATE).max(0.0);
         (format.size.pixels(), missing, excess)
     };
     enough
@@ -60,6 +61,7 @@ pub(super) fn choose(formats: &[Format], request: CaptureRequest) -> Option<usiz
 }
 
 /// Rates a format accepts, in images per second.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct RateRange {
     pub(super) min: f64,
@@ -68,6 +70,7 @@ pub(super) struct RateRange {
 
 /// Rate to ask of a format: any other value than one it announces is an error,
 /// which on macOS ends the application.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Rate {
     /// The highest one of the range at this position, as the camera writes it.
@@ -81,6 +84,7 @@ pub(super) enum Rate {
 /// without a range: the camera keeps its own.
 ///
 /// [`Film`]: super::instant::Film
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn rate(ranges: &[RateRange], wanted: u32) -> Option<Rate> {
     let wanted = f64::from(wanted);
     let same = |range: &RateRange| (range.max - wanted).abs() <= SAME_RATE;
@@ -181,6 +185,9 @@ mod tests {
         let formats = [10.0, 60.0, 29.97, 24.0].map(|rate| at(1280, 720, rate));
         assert_eq!(choose(&formats, request(P720)), Some(2));
         assert_eq!(choose(&formats[..2], request(P720)), Some(1));
+        // The same rate written twice: the first one.
+        let formats = [30.000_03, 30.0, 29.97].map(|rate| at(1280, 720, rate));
+        assert_eq!(choose(&formats, request(P720)), Some(0));
     }
 
     #[test]
