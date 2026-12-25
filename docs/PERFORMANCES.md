@@ -1,0 +1,333 @@
+# Disvoice — Performances et taille
+
+Audit du 25/12/2026 sur le commit `618abb3d` (version `0.13.0-beta.1`), et suivi des corrections. Huit agents Opus ont analysé chacun une zone ; trois vérificateurs (Fable, Opus, Sonnet) ont relu chaque point dans le code. Sur 54 points, aucun n'est faux et 39 sont confirmés sans réserve par les trois. Leurs corrections sont déjà intégrées ici.
+
+| Section | Contenu | Points |
+| --- | --- | --- |
+| [1. D'abord](#1-dabord) | Gain net, peu d'effort | 19 |
+| [2. Ensuite](#2-ensuite) | Gain plus petit, effort ou risque plus grand | 11 |
+| [3. En attente d'une mesure](#3-en-attente-dune-mesure) | À ne pas commencer sans chiffres | 5 |
+| [4. Écartés](#4-écartés) | Ne valent pas la peine | 19 |
+
+**Lire les chiffres**
+
+- **Mesuré** : relevé sur un banc d'essai, Mac M3 Pro, machine partagée. Les comptages sont sûrs, les durées sont à prendre à 20 ou 30 % près.
+- **Simulé** : programme qui rejoue la logique du code, sans vrai matériel.
+- **Estimé** : calculé à partir du code ou d'une autre mesure.
+- Rien n'a été mesuré sous Windows, sur x86_64, sur une vraie carte réseau, ni dans le client réel à l'écran.
+- « % d'un cœur » : part d'un seul cœur du processeur. **Effort** : S (moins de 50 lignes), M, L.
+
+Les bancs et prototypes sont dans `/private/tmp/disvoice-perf-audit/` tant que ce dossier temporaire existe.
+
+## Suivi
+
+Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier remplace `PLAN.md` pour ce travail : un point fini est coché ici, avec le gain relevé ou « non mesuré ».
+
+| Étape | Lot A — serveur et publication | Lot B — audio et vidéo | Lot C — client |
+| --- | --- | --- | --- |
+| 1 (section 1) | R1, D1, D3, S1 et S2, T1 et T5, T2 | V1, V2 et V4, V3, A1, A2 | M1, M3, I3, D4, D2 |
+| 2 (section 2) | S4, T4, R4 | T3, puis A5, A4, A3, V7 | M2, I1, M6 |
+
+**Niveaux** (ceux de la « Boucle de travail » de [PLAN.md](PLAN.md)) : R1, D1, D3, S1, S2, S4, R4, A1 à A5 et T3 sont **sensibles** (serveur, base ou audio temps réel). Les autres sont **normaux**.
+
+**Croisements connus**
+
+- `Cargo.toml` et `Cargo.lock` : T1 et T5 à l'étape 1 ; R4 et T4 (lot A), T3 et A4 (lot B) à l'étape 2. Le lot A fusionne en premier.
+- `release.yml` et `bundle-macos.sh` : lot A seul.
+- `audio/denoise/deepfilter.rs` : T4 (lot A) à l'étape 2 ; le lot B n'y touche pas.
+- **Fichiers proches de 400 lignes**, à découper avant d'y ajouter : `client/src/root.rs`, `servers/link/online.rs`, `model/transfers/pictures.rs`, `server/src/net/handshake.rs`, `audio/worker.rs`, `client/src/chat_list.rs`.
+
+**Règles propres à ce travail**
+
+- Aucun point des sections 1 et 2 ne demande de migration ni de nouveau message de protocole.
+- Un point est fini quand un test protège le comportement et que le gain est relevé si un banc le permet. Sinon, écrire « non mesuré ».
+- Une autre session travaille sur `main` (V1.13 puis V1.14) : ne pas pousser sur `main`, ne pas modifier `PLAN.md` ni les dossiers `docs/v1.13/` et `docs/v1.14/`.
+- La publication (T1, T2, T4) se vérifie par un lancement manuel de `release.yml` sur la branche : tout est compilé, rien n'est publié.
+- Chaque worktree de dev peut prendre 30 à 70 Go. Sous 100 Go libres, ne pas en ouvrir un de plus.
+
+---
+
+## 1. D'abord
+
+### Lot A — serveur et publication
+
+- [ ] **R1 — Réutiliser les pistes de voix** (M). C'est un défaut, pas seulement un coût.
+  - **Où** : `crates/server/src/voice/tracks.rs:45` (`open`), `:62` (`stop`), `:91` (`stop_track`) ; `voice/sdp.rs:180` ; `voice/relay/seats.rs:187-191`, `:234` ; `voice/peer.rs:143` ; limite `crates/protocol/src/constants.rs:59`.
+  - **Constat** : chaque arrivée ajoute une ligne au SDP de chaque autre membre, et str0m ne recycle pas une ligne arrêtée. À 48 Kio, l'offre n'est plus envoyée (« SDP offer not sent »). Mesuré avec le vrai serveur : A reste, B entre et sort ; après 60 visites, A n'entend plus rien des 10 suivantes. La limite compte aussi les membres présents : à environ 950 caractères par membre, un canal de 50 est déjà presque au plafond.
+  - **À faire** : au départ d'un membre, garder la piste négociée dans un état libre au lieu de l'arrêter. À l'arrivée suivante, prendre une piste libre et n'envoyer que `voice_track`, sans offre. Ouvrir les pistes manquantes par groupes de 8.
+  - **Protocole** : rien à changer. `docs/PROTOCOL.md:668` prévoit la réutilisation d'un `mid`, et le client suit le dernier `voice_track` (`client-core/src/voice/transport.rs:140`, `:223`). L'étiquette `user-<id>` du SDP garde l'ancien nom : personne ne doit s'y fier.
+  - **Attention** : un paquet peut arriver avant son `voice_track` et être attribué un instant à l'ancien occupant.
+  - **Tests** : 100 allées et venues avec un vrai serveur, puis la voix est entendue ; aucune trame mal attribuée ; aucune offre au remplacement d'un membre.
+- [ ] **D1 — Limiter les vérifications de mot de passe simultanées** (S).
+  - **Où** : `crates/server/src/net/handshake.rs:341-357`, appelé ligne 185 ; `auth/password.rs:46`, `:64`.
+  - **Constat** : 19 Mio par calcul Argon2, sans limite. 100 connexions ensemble : 1,6 à 1,9 Gio (mesuré). Cas réel : tout le monde revient après un redémarrage, sur un serveur avec mot de passe.
+  - **À faire** : un `tokio::sync::Semaphore` de 4 places dans le contexte du serveur. La place doit suivre le calcul dans le `spawn_blocking`, sinon un client qui se déconnecte la libère alors que le calcul continue. Ne pas changer les paramètres d'Argon2.
+  - **Gain** : pic de 79 Mio (mesuré).
+  - **Attention** : le délai de connexion du client est de 15 s ; la file doit rester bien en dessous.
+- [ ] **D3 — Réduire le tampon de lecture WebSocket** (S).
+  - **Où** : `crates/server/src/net/transport.rs:26-30` ; `crates/client-core/src/connection.rs:230-232`.
+  - **À faire** : `.read_buffer_size(8 * 1024)` des deux côtés, au lieu des 128 Kio par défaut. Les gros messages passent toujours, en plusieurs lectures.
+  - **Gain** : 11,8 Mio pour 100 sessions (mesuré).
+- [ ] **S1 — Ne plus recompiler les requêtes SQLite à chaque appel** (S).
+  - **Où** : `crates/server/src/storage/sqlite/mod.rs:53-65` ; appels sans cache dans `chat.rs:194, 214, 234, 246`, `chat/read_state.rs:17, 33, 56`, `preview_settings.rs:25`, `mentions.rs` et l'écriture de l'index de recherche.
+  - **Constat** : 500 recompilations sur 500 exécutions, même pour des requêtes en cache (mesuré, reproduit par deux vérificateurs). rusqlite efface les valeurs en rendant une requête au cache, ce qui la périme. Le cache ne garde que 16 requêtes. L'option STAT4 n'y est pour rien.
+  - **À faire**, les trois ensemble : `set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)`, `set_prepared_statement_cache_capacity(128)`, et `prepare_cached` aux endroits cités.
+  - **Gain** (mesuré) : lire un message de 66 à 4 µs, envoyer de 211 à environ 100 µs.
+  - **Attention** : comparer les plans avant et après, surtout la liste des conversations privées.
+- [ ] **S2 — « Marquer comme lu » sans relire le message** (S, avec S1).
+  - **Où** : `crates/server/src/chat/store.rs:338-359` (`require_readable`) ; `chat/place.rs:116-139`.
+  - **Constat** : la requête la plus fréquente du chat, une par message et par lecteur, lit tout le message pour son seul canal.
+  - **À faire** : une lecture qui ne rend que `channel_id`. Garder `NotFound` pour un message d'un autre canal ou d'avant l'arrivée du membre.
+  - **Gain** : de 84 à 6 µs avec S1 (mesuré).
+- [ ] **T1 — Profil de publication du client** (S).
+  - **Où** : `Cargo.toml` (aucun profil), `.github/workflows/release.yml:244`, `:354`, `scripts/bundle-macos.sh:47-48`.
+  - **Constat** : le client est publié sans LTO et avec ses symboles. Seules les images Docker sont optimisées.
+  - **À faire** : un profil `dist` qui hérite de `release`, avec `lto = "fat"`, `codegen-units = 1` et sans symboles dans le binaire livré ; `--profile dist` dans la publication et le script. Les chemins passent à `target/dist/`. Garder le binaire avec symboles en artefact de CI, pour lire les rapports de plantage.
+  - **Gain** (mesuré, arm64) : binaire de 68,6 à 44,8 Mo, `.dmg` de 31,0 à 26,5 Mo. Windows : environ 16 % (estimé).
+  - **Attention** : l'édition de liens prend 5,1 Gio. Si la CI manque de mémoire ou approche ses 60 minutes, passer à `lto = "thin"` (48,2 Mo).
+- [ ] **T5 — `tract` compilé pour la taille** (S, dans le profil de T1).
+  - **À faire** : `opt-level = "s"` sur `tract-core`, `-data`, `-onnx`, `-hir`, `-nnef`, `-pulse`, `-onnx-opl` et `-pulse-opl`. Pas `tract-linalg`, qui contient les calculs.
+  - **Gain** (mesuré, après T1) : 44,8 à 41,2 Mo installés. Un bloc audio de 10 ms coûte 3 à 5 % de plus, soit 0,16 ms.
+- [ ] **T2 — `.dmg` au format ULMO** (S).
+  - **Où** : `scripts/bundle-macos.sh:100`, remplacer `-format UDZO` par `-format ULMO`.
+  - **Gain** (mesuré deux fois) : 31 à 23 Mo seul, 19,3 Mo avec T1 et T5. Demande macOS 10.15, le client exige déjà 11.0.
+
+### Lot B — audio et vidéo
+
+- [ ] **V1 — Gamme de couleurs du décodeur Mac** (S).
+  - **Où** : `crates/platform/src/share/macos/decoder.rs:219` ; coût payé dans `surface.rs:112-114` et `nv12.rs:126`.
+  - **Constat** : le décodeur choisit la gamme limitée pour une vidéo venue de Windows, puis chaque image est convertie octet par octet.
+  - **À faire** : ne demander que `FORMAT_FULL_RANGE` et corriger le commentaire. Garder la conversion, encore utile aux caméras.
+  - **Gain** (mesuré) : 10,3 à 3,8 % d'un cœur en 1080p60, 16,5 à 5,2 % en 1440p60.
+  - **Attention** : écart de couleur de 2 à 4 sur 255 au plus.
+- [ ] **V2 — Réduction d'image par deux** (S).
+  - **Où** : `crates/client-core/src/media/sender/reduce.rs:75`, `:110`.
+  - **À faire** : quand la taille est exactement divisée par deux, moyenne de quatre pixels `(a + b + c + d + 2) >> 2`, deux lignes à la fois ; sinon le code actuel. Arrondir la taille de capture à un multiple de 4 (`output_size`, `platform/src/share/macos/capture.rs:116` et l'équivalent Windows) pour en faire profiter les écrans de MacBook.
+  - **Gain** (mesuré, encodage compris) : 4,0 à 0,9 % d'un cœur en 1080p, 1,9 à 0,7 % pour une webcam 720p.
+  - **Test** : résultat identique octet pour octet entre les deux chemins.
+- [ ] **V4 — Couleurs des caméras BT.601** (S, avec V2).
+  - **Où** : `crates/platform/src/camera/matrix.rs:33-50`.
+  - **À faire** : calculer une ligne de décalages, puis l'ajouter aux deux lignes de luminosité, dans un tampon neuf.
+  - **Gain** (mesuré) : 5,6 à 1,2 % d'un cœur en 720p30, pour ces caméras seulement. Résultat identique exigé.
+- [ ] **V3 — Conversion des couleurs sous Windows** (S).
+  - **Où** : `crates/client-core/src/media/bgra.rs:45-79`, appelé par `crates/client/src/views/video.rs:249-251`.
+  - **À faire** : calcul sur 16 bits, ligne par ligne, couleur calculée une fois pour deux lignes. **Pas** de réglage `x86-64-v2` : il exclut de vieux PC, c'est à Bastien de le décider.
+  - **Gain** (estimé d'après un comptage d'instructions) : 21 à 12 % d'un cœur en 1080p60.
+  - **Attention** : écart de 3 sur 255 au plus, donc une tolérance bornée dans les tests de `bgra.rs`.
+- [ ] **A1 — Avance du haut-parleur sous Windows** (S).
+  - **Où** : `crates/client-core/src/audio/device.rs:100-101` (`fetch_max`), `:134-136` ; `audio/worker/paths.rs:124-126`.
+  - **Constat** : l'avance garde pour toujours le plus gros appel vu. Sous Windows, le premier appel demande tout le tampon (environ 1 056 échantillons, estimé), les suivants 480. Lié à la limite « jusqu'à 200 ms de retard » de `docs/v1.12/decisions.md:220`.
+  - **À faire** : un maximum glissant dans `PlaybackSource`. Monter tout de suite, redescendre au maximum de la dernière fenêtre de 1 à 2 s, ignorer le premier appel. Ni verrou ni allocation. Écrire au journal la taille des deux premiers appels, hors du callback.
+  - **Gain** (simulé) : 20 ms de latence en moins, et plus de retard permanent après un à-coup.
+  - **Tests** : `device.rs` (`period()`), `a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice`.
+- [ ] **A2 — Taille des tampons audio sur Mac** (S).
+  - **Où** : `crates/client-core/src/audio/cpal_device.rs:43-44`, `:75-76` ; `audio/jitter.rs:133-136`.
+  - **Constat** : macOS donne 512 échantillons (relevé sur ce Mac), qui tombent mal avec les trames de 960. Le tampon de gigue prend ce décalage pour un réseau irrégulier et ajoute de l'attente.
+  - **À faire** : sous macOS, tampon fixe de 10 ms au micro et de 5 ms en sortie, **les deux ensemble**, avec repli sur le réglage du système si cpal refuse. Ne rien changer sous Windows.
+  - **Gain** (simulé) : 13 à 17 ms de latence en moins. L'audit estime un Mac vers 100 ms avec les réglages par défaut, pour une cible de 80 ms dans [SPEC.md](SPEC.md).
+  - **Attention** : garder la marge de sortie de 10 ms.
+
+### Lot C — client
+
+- [ ] **M1 — Compression des PNG envoyés** (S).
+  - **Où** : `crates/client-core/src/files/encode.rs:71` ; `files/thumbnail.rs:105`.
+  - **Constat** : `PngEncoder::new` compresse au plus faible. Le PNG dépasse souvent l'original, et la capture part alors en JPEG, avec perte.
+  - **À faire** : `CompressionType::Default` aux deux endroits. Le filtre adaptatif est déjà celui par défaut.
+  - **Gain** (mesuré sur trois images fabriquées) : 46, 19 et 14 % de moins. 9 à 32 ms de plus par envoi, hors du fil de l'interface.
+- [ ] **M3 — Recherche des images du fil** (S).
+  - **Où** : `crates/client-core/src/app/model/transfers/pictures.rs:61-70`, `:350`, `:372` ; `transfers/thread_gifs.rs:100`.
+  - **À faire** : une table fichier vers message, construite une fois par passage, au lieu de parcourir tous les messages pour chaque image. Ne rien faire s'il n'y a aucune image.
+  - **Gain** (mesuré sur prototype) : 0,57 à 0,015 ms par réveil avec 1 000 messages et 200 images.
+- [ ] **I3 — Ne rien dessiner derrière la page des réglages** (S).
+  - **Où** : `crates/client/src/root.rs:336-342` ; page opaque dans `views/settings.rs:44-55`.
+  - **À faire** : ne pas construire `panels` quand la page des réglages est ouverte. Les autres fenêtres ont un voile transparent et gardent le dessin dessous.
+  - **Gain** (mesuré) : 2,5 à 0,2 ms par dessin, 20 fois par seconde sur l'onglet Audio.
+  - **Attention** : garder la liste des GIF proches, sinon ils sont jetés puis retéléchargés. Vérifier le focus (`root.rs:152`), la position du fil et l'opacité avec un thème importé.
+- [ ] **D4 — Voir une coupure réseau plus tôt** (S).
+  - **Où** : `crates/client-core/src/servers/link/mod.rs:42-50` ; `link/online.rs:156`, `:164-174`.
+  - **Constat** : ping toutes les 10 s, coupure jugée après 30 s de silence mais regardée seulement au ping, donc 30 à 40 s.
+  - **À faire** : après chaque ping, armer un délai de 10 s ; si aucune trame n'arrive avant, la connexion est perdue. Toute trame reçue compte. La cadence du ping ne change pas.
+  - **Gain** (estimé) : environ 20 s de moins.
+  - **Attention** : reconnexions de trop sur un lien très lent. Test avec des réponses en retard mais présentes.
+- [ ] **D2 — Réutiliser les connexions pour les images** (M).
+  - **Où** : `crates/client-core/src/files/transfer/http.rs:145-166`, `:252-285` ; `app/runtime/transfers.rs:33`, `:37`.
+  - **Constat** : une connexion TCP et TLS neuve par photo, miniature ou GIF. Le serveur accepte déjà plusieurs requêtes par connexion et ferme après 10 s de silence (`docs/PROTOCOL.md:832`).
+  - **À faire** : garder au plus 4 connexions de lecture par serveur (adresse et empreinte). Une connexion y revient quand sa réponse est lue en entier, et part après 8 s. Si une connexion gardée se révèle fermée, un seul nouvel essai sur une neuve. Un transfert annulé ou en échec jette la sienne ; les envois gardent la leur. Passer les photos de 2 à 4 à la fois.
+  - **Gain** (mesuré, 50 photos à 40 ms d'aller-retour) : 3,4 s à 1,2 s, et 0,7 s à quatre de front.
+  - **Tests** : `files/transfer/http_tests.rs`, `runtime/tests/photo_fetches.rs`, annulation, deux empreintes jamais mélangées.
+
+---
+
+## 2. Ensuite
+
+### Lot A — serveur et publication
+
+- [ ] **S4 — Rétention** (S). Utile seulement si une durée de conservation est réglée.
+  - **Où** : `crates/server/src/cleanup/plan.rs:127-145` ; `storage/sqlite/storage.rs:27-40`, `:100-108`.
+  - **Constat** (mesuré, canal de 148 000 messages) : 48 ms par heure quand rien n'est à supprimer ; 1 406 transactions par heure si les fichiers expirent mais pas les messages.
+  - **À faire** : `ORDER BY +m.id` pour passer par l'index des dates ; séparer messages expirés et messages dont seuls les fichiers expirent.
+  - **Gain** (mesuré) : 48 ms à 17 µs ; 1 406 transactions à une seule.
+  - **Attention** : la première purge d'un gros canal retrie à chaque page de 100. Tests : `cleanup/plan/tests.rs`, `storage_cleanup.rs`, `direct_retention.rs`.
+- [ ] **T4 — Modèle de réduction de bruit en un seul exemplaire** (M).
+  - **Où** : `Cargo.toml:39` (`default-model`), `crates/client-core/src/audio/denoise/deepfilter.rs:40`, `release.yml:281` (`lipo`).
+  - **Constat** : 7,98 Mo par architecture, donc deux fois dans le binaire universel.
+  - **À faire** : sur macOS, une copie dans `Contents/Resources`, lue par `DfParams::new(chemin)`, avec repli sur le modèle embarqué hors du `.app`. Le son ne change pas.
+  - **Gain** : environ 8 Mo sur l'universel (calculé).
+  - **À ne pas livrer sans écoute** : les poids arrondis à 16 bits (7,98 à 5,09 Mo, mesuré) changent légèrement le son. À ranger dans les essais.
+- [ ] **R4 — Rythme d'envoi vidéo de str0m** (S en code, M avec la validation).
+  - **Où** : str0m 0.26.0 `src/pacer/leaky.rs:125-143`, appelé par `crates/server/src/voice/link.rs:185`.
+  - **Constat** : str0m refait un tour complet de session après chaque paquet vidéo.
+  - **À faire** : une copie de str0m épinglée par `[patch.crates-io]`, avec ce changement dans `register_send` :
+
+    ```rust
+    // Same queue, still inside the burst: the next packet needs no new pass over the session.
+    if self.probe_queue.is_empty() && self.adjusted_bitrate > Bitrate::ZERO {
+        let burst = PACING.min(MAX_BURST_SIZE / self.adjusted_bitrate);
+        let inside = self.media_debt / self.adjusted_bitrate < burst;
+        if let Some(queue) = self.queue_states.iter_mut().find(|q| q.midrid == from) {
+            queue.snapshot.packet_count = queue.snapshot.packet_count.saturating_sub(1);
+            if inside && queue.snapshot.packet_count > 0 {
+                self.next_poll_queue = Some(from);
+                self.needs_timeout_before_next_poll = false;
+            }
+        }
+    }
+    ```
+
+  - **Gain** (mesuré) : 34 % par paquet ; serveur de 204 à 187 % et de 222 à 177 % d'un cœur à pleine charge vidéo.
+  - **Attention** : str0m a posé cette barrière exprès. Lancer ses tests, puis `loadtest` avec un spectateur lent et les sondes de débit (T164, T182, F487). Ne rien livrer si l'estimation de débit change.
+
+### Lot B — audio et vidéo
+
+- [ ] **T3 — NEON pour l'annulation d'écho sur Mac M** (S, avant A5).
+  - **Où** : `Cargo.toml:111-112` ; cause dans `webrtc-audio-processing/meson.build:168-170` ; appels `crates/client-core/src/audio/echo.rs:63`, `:73`.
+  - **Constat** : l'option `neon` vaut `auto`, et le script teste `enabled()`, faux pour `auto`. Aucun fichier n'est compilé avec NEON.
+  - **À faire** : notre copie de la dépendance déjà épinglée, avec `-Dneon=enabled` pour `aarch64` dans son `build.rs`.
+  - **Gain** (mesuré, signal synthétique) : 126 à 46 µs par bloc de 10 ms, soit 0,8 % d'un cœur pendant tout le vocal.
+  - **Tests** : ceux d'`echo.rs`, surtout le retard (`DELAY`, ligne 16).
+- [ ] **A5 — Casque coupé : ne plus traiter le micro** (M, après T3).
+  - **Où** : `crates/client-core/src/audio/capture.rs:275-290` ; `audio/gate.rs:202-212`.
+  - **À faire** : casque coupé, hors test du micro et hors onglet Audio, sauter écho, réduction de bruit et niveau, et vider les blocs. **Rien à changer micro coupé** : F443 détecte la voix après réduction de bruit. Rien non plus en push-to-talk relâché.
+  - **Gain** (somme de coûts mesurés) : 1,7 à 3,6 % d'un cœur, à rechiffrer après T3.
+  - **Tests** : `worker/tests/{closed,reopening,unheard,noise}.rs` ; retour du son juste après la réouverture.
+- [ ] **A4 — Priorité des fils audio sous Windows** (M).
+  - **Où** : `Cargo.toml:33` ; `crates/client-core/src/audio/engine.rs:352-362`.
+  - **À faire** : l'option `realtime` de cpal, qui ne couvre que ses propres fils, **et** la priorité du fil `disvoice-audio`, qui mixe. Sans `unsafe` hors de ce que `CLAUDE.md` permet.
+  - **Gain** : moins de coupures quand un jeu occupe la machine, non chiffré.
+  - **Attention** : `disvoice-audio` peut allouer et attendre la réduction « Avancée ». Si une priorité élevée pose problème en test, livrer l'option de cpal seule et ranger le reste dans les essais.
+- [ ] **A3 — Opus en faible délai** (S).
+  - **Où** : `crates/client-core/src/audio/codec.rs:28-47`.
+  - **À faire** : `Application::LowDelay` à partir de 96 kbit/s, `Voip` en dessous. L'application ne change pas après la première trame : `set_bitrate` recrée l'encodeur au passage du seuil.
+  - **Gain** (mesuré) : 4 ms. Rien au débit par défaut (64 kbit/s), où le changement attend une écoute avec pertes.
+- [ ] **V7 — Aperçu de son propre partage à 15 images par seconde** (S).
+  - **Où** : `crates/client-core/src/app/runtime/own_images.rs:104-151`.
+  - **À faire** : plafonner cette boucle à 15. La webcam en miroir garde sa cadence.
+  - **Gain** (estimé) : la moitié à trois quarts d'un coût de 10 à 21 % d'un cœur sous Windows, de 1 à 2 % sur Mac.
+  - **À noter** pour Bastien : l'aperçu de soi est moins fluide.
+
+### Lot C — client
+
+- [ ] **M2 — Ne plus refabriquer tous les messages à chaque réveil** (M).
+  - **Où** : `crates/client-core/src/app/runtime/mod.rs:356-366` ; `runtime/run.rs:100`, `:107` ; `app/view/chat.rs:44-56`, `:128` ; `client/src/chat_list.rs:235`.
+  - **Constat** (mesuré) : 0,38 ms par réveil à 300 messages, 1,1 ms à 1 000, jusqu'à 60 ou 120 fois par seconde en défilant.
+  - **À faire** : garder le dernier `Arc<[MessageView]>` et le réutiliser pour une liste blanche de réveils qui ne peuvent pas toucher aux messages : `Rows`, `SpeakingChanged`, `Edit` et `Caret` du champ de saisie, niveau du micro et journaux, lecture d'inactivité. Hors de la liste, tout est refait. Raccourci `Arc::ptr_eq` dans `chat_list.rs`.
+  - **Ne pas y mettre** : `Near`, la progression des transferts, les accusés de lecture.
+  - **Test** : en test, reconstruire quand même et vérifier l'égalité, pour que toute la suite serve de garde-fou.
+  - **Gain** (estimé) : 82 % par réveil à 300 messages, 94 % à 1 000.
+- [ ] **I1 — Découper la fenêtre en panneaux gardés en cache** (L).
+  - **Où** : `crates/client/src/root.rs:192-239`, `:249-297`, `:363-393` ; `shell.rs:82` ; `views/main_area.rs:64-94`.
+  - **Constat** (mesuré, sans la carte graphique) : molette, GIF, curseur, parole et survol des salons redessinent toute la fenêtre, 2,3 ms avec 20 membres et 4,1 à 4,4 ms avec 100. Le survol d'un message ne coûte presque rien.
+  - **À faire** : une entité par panneau (salons, centre, colonne de droite, barre du haut, barre d'appel), chacune avec `.cached()` et une taille fixe. `Root` n'est plus en cache, car des caches imbriqués ne servent à rien dans GPUI 0.2.2. `show()` compare l'ancienne et la nouvelle vue, et ne notifie que les panneaux changés.
+  - **Piège principal** : `PictureCache::sweep` libère ce que le dernier dessin n'a pas demandé (`root.rs:264`, `views/attachments/cache.rs:99-116`). Un panneau rejoué depuis son cache perdrait ses photos : il faut un cache d'images ou un balayage par panneau. `near.after_draw` et `video_places.clear()` (`root.rs:265`, `:270`) sont aussi liés au dessin de la racine.
+  - **Gain** (mesuré sur prototype, sans photo) : 0,9 à 1,8 ms par dessin.
+  - **Tests** : photos encore affichées après 100 dessins d'un autre panneau, menus flottants, focus.
+- [ ] **M6 — Garder les derniers GIF** (S à M).
+  - **Où** : `crates/client-core/src/app/model/transfers/thread_gifs.rs:113-118` ; `app/model/gifs/pictures.rs:114`, `:137-146`.
+  - **Constat** : un GIF sorti de l'écran est jeté, puis retéléchargé en entier au retour.
+  - **À faire** : une réserve de 16 Mio pour le canal affiché, le plus ancien part d'abord, vidée au changement de canal. Miniatures de l'onglet GIF gardées jusqu'à sa fermeture, 8 Mio au plus.
+  - **Gain** (estimé) : 1,2 s par retour sur un GIF de 3 Mo à 20 Mbit/s.
+  - **Attention** : la mémoire du client dépasse déjà sa cible de 150 Mo dans certains cas.
+
+---
+
+## 3. En attente d'une mesure
+
+Ne pas commencer ces points avant la mesure indiquée.
+
+- **R2 — Remplacer l'allocateur mémoire de l'image Docker** (`crates/server/src/main.rs`, `Dockerfile:14`). Gain mesuré : 144 à 99 % d'un cœur à pleine charge vidéo, rien à charge moyenne. Mais 2 passages sur 6 échouent au test de charge avec `mimalloc` (trames mal attribuées, images perdues) et aucun avec l'allocateur actuel. La mémoire passe d'environ 230 à 325 Mio, au-dessus de la cible de 256 Mo. **À comprendre d'abord : ces échecs.**
+- **R6 — Garder 500 ms de paquets à renvoyer au lieu de 1 s** (`crates/server/src/voice/screen/peer.rs:41-42`). 40 à 58 Mio de moins à 17 spectateurs (mesuré). Revient sur un choix de T164. **À mesurer : une liaison lente avec pertes.**
+- **R3 — Envoi groupé des paquets vidéo sous Linux** (`crates/server/src/voice/outbox.rs:43`, `:85`). Aucun gain net en boucle locale, 17 à 23 % d'un cœur estimés sur un vrai réseau. Faisable sans `unsafe`, en écrivant l'en-tête octet par octet. **À mesurer : un vrai chemin réseau.**
+- **V9 — Décoder sur la carte graphique sous Windows** (`crates/platform/src/share/windows/decoder.rs:5-7`). 40 à 60 % d'un cœur en 1080p60, estimé. Gros chantier. **Essais T165.4 et T182.2 d'abord, après V3.**
+- **V10 — Envoi sous Windows sans attendre la carte graphique** (`crates/platform/src/share/windows/gpu.rs:216`, `:231`). **À mesurer : la durée de l'attente pendant un jeu.**
+
+R2, R3 et R4 ensemble font passer le serveur de 204-222 % à 68-117 % d'un cœur à pleine charge vidéo (mesuré, deux passages).
+
+## 4. Écartés
+
+- **Gain trop faible**
+  - D5 : l'écoute des touches se réveille 4 fois par seconde (0,015 % d'un cœur).
+  - S8 : identifiant écrit deux fois dans un index (5 Mo par million de messages).
+  - A6 : le fil audio se réveille toutes les 2 ms (1 ms de latence, avec un risque sur le début de la voix).
+  - M4 : une vue publiée par événement (inutile après M2).
+  - T8 : image Docker en zstd (1,7 Mo, avec un risque sur les vieux Docker).
+- **Copie de GPUI à entretenir**
+  - D6 : GPUI se réveille à chaque image de l'écran (0,46 % d'un cœur).
+  - T7 : formats d'image inutiles (0,46 Mo à télécharger).
+- **Mauvais échange**
+  - A7 : mixer par 10 ms triple les trames masquées pour 3 à 5 ms.
+  - T6 : shaders précompilés, une demi-seconde une seule fois, contre la décision T4 de la V1.
+  - V6 et V8 : partager les tampons du système sur Mac, environ 2 % d'un cœur pour un changement de type central.
+- **Cas trop rares à l'échelle visée**
+  - S3 : non-lus d'un membre très en retard (0,45 s à 400 000 non-lus).
+  - S5 : somme des tailles de fichiers (5 ms à 100 000 fichiers).
+  - S6 : onglet Stockage (0,4 s de blocage, réservé à l'admin).
+  - S9 : écriture d'un fichier sous le verrou des envois (8 à 10 ms).
+  - M7 : pas de plafond de messages gardés (visible après des milliers de messages).
+  - V5 : redessins de plusieurs vidéos au-delà de 60 Hz.
+- **Presque sans objet après I1**
+  - I2 : ne construire que les membres visibles.
+  - I4 : cadencer ensemble les GIF.
+
+## 5. Vérifié, rien à gagner
+
+- **Serveur** : bibliothèque de chiffrement, `fsync` par message, réglages de cache SQLite, requêtes de réactions, diffusion JSON, recherche de session, compression des messages.
+- **Client** : analyse du texte (déjà en cache), fil de messages (déjà virtualisé), fond animé, relais des trames audio, décodage des voix, minuteries du moteur.
+- **Taille** : dépendances en double (5 Kio), polices, `panic = "abort"` (casserait le repli de la réduction de bruit), `.dockerignore`.
+
+## 6. Refus à la relecture
+
+- Un comportement visible qui change, hors V7 et des écarts de couleur de V1 et V3.
+- Un gain annoncé sans mesure, ou repris de ce fichier comme s'il venait d'être relevé.
+- Une migration, un nouveau message ou un changement de version du protocole.
+- **R1** : une ligne SDP arrêtée au départ d'un membre ; une offre envoyée au simple remplacement d'un membre.
+- **D1** : une place rendue avant la fin du calcul ; des paramètres Argon2 affaiblis.
+- **A1, A2** : un verrou, une allocation ou un journal dans un callback audio ; un seul des deux sens changé sur Mac.
+- **A5** : un traitement sauté micro coupé ou en push-to-talk.
+- **M2** : un réveil ajouté à la liste blanche sans la vérification d'égalité en test.
+- **I1** : des photos libérées alors qu'elles sont encore à l'écran.
+- **V2, V4** : un résultat différent de l'actuel, même d'une unité.
+- Un point des sections 3 ou 4 traité au passage.
+
+## 7. Essais à la main
+
+Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à la fin du travail.
+
+- **A1** (Windows) — Relever au journal la taille des deux premiers appels du haut-parleur ; écouter un vocal de 10 minutes, puis après un gros à-coup.
+- **A2** (Mac) — Vocal avec les haut-parleurs intégrés, un casque USB et un casque Bluetooth : ni coupure, ni craquement.
+- **A3** — Écouter `LowDelay` à 96 kbit/s, puis à 64 avec des pertes réseau, avant d'étendre le changement à 64.
+- **A4** (Windows) — Vocal pendant un jeu qui prend tout le processeur.
+- **T3** (Mac M) — Appel sur haut-parleurs : l'écho est aussi bien retiré qu'avant.
+- **T4** — Écouter la réduction « Avancée » avec le modèle arrondi à 16 bits, avant de le livrer.
+- **V1, V3** — Regarder un partage Windows depuis le Mac, puis un partage Mac depuis Windows : couleurs justes.
+- **V7** — Dire si l'aperçu de son propre partage à 15 images par seconde convient.
+- **D4** — Changer de réseau Wi-Fi client ouvert : la coupure est vue en 10 à 20 s ; aucune reconnexion de trop en partage de connexion mobile.
+- **I1** — Défiler, survoler, ouvrir menus et photos dans un serveur chargé : rien ne manque, rien ne clignote.
+- **T1, T2** — Installer le `.dmg` et le zip Windows produits par la CI.
+
+## 8. Relevé hors sujet
+
+Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne démarre pas sur un Mac qui ne l'a pas. Ni `release.yml` ni `bundle-macos.sh` ne le contrôlent. Le `.dmg` publié n'a pas été vérifié : `otool -L` sur son binaire le dira.
+
+## 9. Décisions prises en route
+
+À remplir par l'orchestrateur.
