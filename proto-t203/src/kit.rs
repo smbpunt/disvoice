@@ -15,7 +15,7 @@ use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{SearchText, VideoId};
-use crate::reason::{Reason, classify, error_line};
+use crate::reason::{Reason, classify, error_line, read_info};
 use crate::ytdlp::{Client, Engine, Job, Tools};
 use crate::{opus_toc, report, sound, update};
 
@@ -268,21 +268,12 @@ impl Kit {
             let tools = self.tools.clone();
             // The first version has nothing to be compared with.
             let witness = |new: &Path| -> Result<()> {
-                if old.is_none() {
-                    return Ok(());
-                }
-                let id = VideoId::parse(lines(VIDEOS)[0])?;
                 let tools = Tools {
                     ytdlp: new.into(),
-                    cache: None,
                     ..tools
                 };
-                let answer = tools.text(&Job::Describe(&id), LIMIT)?;
-                ensure!(
-                    answer.ok,
-                    "{}",
-                    error_line(&answer.stderr).unwrap_or("no answer")
-                );
+                let good = |_| try_sound(lines(VIDEOS)[0], &tools).is_ok();
+                ensure!(old.is_none() || (0..3).any(good), "no sound");
                 Ok(())
             };
             let at = now();
@@ -342,7 +333,7 @@ impl Kit {
     fn request(&self, kind: Kind, subject: &str, tools: &Tools) -> Outcome {
         let broken = |e: anyhow::Error| (Reason::Unknown, Some(format!("{e:#}")));
         if kind == Kind::Sound {
-            return self.sound(subject, tools);
+            return try_sound(subject, tools);
         }
         let engine = match kind {
             Kind::SoundWithDeno => Some(Engine::Deno),
@@ -354,7 +345,7 @@ impl Kit {
                 client: Client::Script(engine),
                 ..tools.clone()
             };
-            return self.sound(subject, &tools);
+            return try_sound(subject, &tools);
         }
         let answer = match kind {
             Kind::Search => {
@@ -368,54 +359,54 @@ impl Kit {
         }
         .map_err(broken)?;
         let json: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap_or_default();
-        let complete = match kind {
-            Kind::Search => json["entries"].as_array().is_some_and(|e| !e.is_empty()),
-            _ => json["duration"].is_number(),
-        };
-        if answer.ok && complete {
-            return Ok(answer.took);
-        }
-        let error = error_line(&answer.stderr).map(str::to_owned);
-        Err((classify(&answer.stderr, answer.timed_out), error))
-    }
-
-    /// Time to the first packet; a success needs ten good seconds.
-    fn sound(&self, subject: &str, tools: &Tools) -> Outcome {
-        let broken = |e: anyhow::Error| (Reason::Unknown, Some(format!("{e:#}")));
-        let id = VideoId::parse(subject).map_err(broken)?;
-        let running = tools.start(&Job::Sound(&id)).map_err(broken)?;
-        let started = running.started;
-        let path = tools.tmp.join("son.webm");
-        let mut opened = sound::open(running, &path, 2 << 20).map_err(broken)?;
-        let mut first = None;
-        let mut good = 0;
-        while good < 500 && started.elapsed() < LIMIT {
-            let Some(frame) = opened.first() else { break };
-            first.get_or_insert_with(|| started.elapsed());
-            let right = opus_toc::read(&frame.data).is_some_and(|t| t.micros == 20_000);
-            if !right || frame.data.len() > 1000 {
-                break;
-            }
-            good += 1;
-        }
-        let status = if first.is_none() {
-            opened.running.wait(LIMIT)
+        let error = || error_line(&answer.stderr).map(str::to_owned);
+        let result = if kind == Kind::Describe {
+            read_info(&json, &answer.stderr, answer.timed_out)
+        } else if json["entries"].as_array().is_some_and(|e| !e.is_empty()) {
+            Ok(())
         } else {
-            Some(true)
+            Err(classify(&answer.stderr, answer.timed_out))
         };
-        let demuxer = opened.demuxer.as_ref().err().map(|e| format!("{e:#}"));
-        let stderr = opened.stop();
-        let _ = fs::remove_file(path);
-        match first {
-            Some(first) if good == 500 => Ok(first),
-            Some(_) => Err((
-                Reason::Unknown,
-                Some(format!("{good} trames bonnes sur 500")),
-            )),
-            None => {
-                let error = error_line(&stderr).map(str::to_owned).or(demuxer);
-                Err((classify(&stderr, status.is_none()), error))
-            }
+        result.map(|()| answer.took).map_err(|r| (r, error()))
+    }
+}
+
+/// Time to the first packet; a success needs ten good seconds.
+fn try_sound(subject: &str, tools: &Tools) -> Outcome {
+    let broken = |e: anyhow::Error| (Reason::Unknown, Some(format!("{e:#}")));
+    let id = VideoId::parse(subject).map_err(broken)?;
+    let running = tools.start(&Job::Sound(&id)).map_err(broken)?;
+    let started = running.started;
+    let path = tools.tmp.join("son.webm");
+    let mut opened = sound::open(running, &path, 2 << 20).map_err(broken)?;
+    let mut first = None;
+    let mut good = 0;
+    while good < 500 && started.elapsed() < LIMIT {
+        let Some(frame) = opened.first() else { break };
+        first.get_or_insert_with(|| started.elapsed());
+        let right = opus_toc::read(&frame.data).is_some_and(|t| t.micros == 20_000);
+        if !right || frame.data.len() > 1000 {
+            break;
+        }
+        good += 1;
+    }
+    let status = if first.is_none() {
+        opened.running.wait(LIMIT)
+    } else {
+        Some(true)
+    };
+    let demuxer = opened.demuxer.as_ref().err().map(|e| format!("{e:#}"));
+    let stderr = opened.stop();
+    let _ = fs::remove_file(path);
+    match first {
+        Some(first) if good == 500 => Ok(first),
+        Some(_) => Err((
+            Reason::Unknown,
+            Some(format!("{good} trames bonnes sur 500")),
+        )),
+        None => {
+            let error = error_line(&stderr).map(str::to_owned).or(demuxer);
+            Err((classify(&stderr, status.is_none()), error))
         }
     }
 }

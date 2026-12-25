@@ -1,6 +1,7 @@
 //! Error lines of `yt-dlp` turned into the failure reasons of protocol 14.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -81,7 +82,9 @@ const RULES: &[(&str, Reason)] = &[
     ("requires payment", Reason::NotPlayable),
     ("drm protected", Reason::NotPlayable),
     ("requested format is not available", Reason::NotPlayable),
+    ("unviewable", Reason::NotPlayable),
     ("video unavailable", Reason::NotFound),
+    ("video is unavailable", Reason::NotFound),
     ("video is not available", Reason::NotFound),
     ("http error 403", Reason::LinkRefused),
     ("unable to download", Reason::Network),
@@ -97,11 +100,37 @@ pub fn classify(stderr: &str, timed_out: bool) -> Reason {
     let Some(line) = error_line(stderr) else {
         return Reason::Unknown;
     };
-    let line = line.to_lowercase().replace('\u{2019}', "'");
-    RULES
-        .iter()
-        .find(|(text, _)| line.contains(text))
-        .map_or(Reason::Unknown, |(_, reason)| *reason)
+    by_rules(line).unwrap_or(Reason::Unknown)
+}
+
+fn by_rules(text: &str) -> Option<Reason> {
+    let text = text.to_lowercase().replace('\u{2019}', "'");
+    let mut rules = RULES.iter();
+    rules
+        .find(|(words, _)| text.contains(words))
+        .map(|(_, r)| *r)
+}
+
+/// Information of a video: `Ok` when it has a sound we can play. The reasons
+/// are then warnings, the state and the duration being given all the same.
+pub fn read_info(info: &Value, stderr: &str, timed_out: bool) -> Result<(), Reason> {
+    if matches!(
+        info["live_status"].as_str(),
+        Some("is_live" | "is_upcoming" | "post_live")
+    ) {
+        return Err(Reason::Live);
+    }
+    if info["format_id"].is_string() {
+        return Ok(());
+    }
+    if !info.is_object() {
+        return Err(classify(stderr, timed_out));
+    }
+    let said: String = stderr
+        .lines()
+        .filter(|l| l.starts_with("WARNING: [youtube]"))
+        .collect();
+    Err(by_rules(&said).unwrap_or(Reason::NotPlayable))
 }
 
 pub fn error_line(stderr: &str) -> Option<&str> {

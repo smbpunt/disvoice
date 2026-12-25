@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
 use crate::ids::{PlaylistId, SearchText, VideoId};
-use crate::reason::{classify, error_line};
+use crate::reason::{classify, error_line, read_info};
 use crate::ytdlp::{Answer, Job, Tools};
 use crate::{opus_toc, sound};
 
@@ -134,6 +134,12 @@ fn describe(tools: &Tools, id: &str) -> Result<Value> {
     let answer = tools.text(&Job::Describe(&VideoId::parse(id)?), LIMIT)?;
     let info: Value = serde_json::from_slice(&answer.stdout).unwrap_or_default();
     let mut record = outcome(&answer);
+    if let Err(reason) = read_info(&info, &answer.stderr, answer.timed_out) {
+        record["ok"] = false.into();
+        record["reason"] = json!(reason);
+        record["protocol"] = reason.protocol().into();
+        record["stop"] = reason.stops_everything().into();
+    }
     record["json_bytes"] = answer.stdout.len().into();
     for field in [
         "duration",

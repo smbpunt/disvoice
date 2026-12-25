@@ -114,6 +114,8 @@ impl Tools {
                 text.query(*count)
             }
             Job::Describe(id) => {
+                // Without this, a live video is only "No video formats found".
+                args.push("--ignore-no-formats-error".into());
                 args.extend([format, "--dump-single-json"].map(String::from));
                 id.url()
             }
