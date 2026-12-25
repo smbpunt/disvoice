@@ -1,0 +1,36 @@
+DISVOICE - ESSAI T203.1 : yt-dlp DEPUIS CE NAS, PENDANT 48 HEURES
+
+Le programme fait une petite demande à YouTube toutes les 5 minutes (une
+recherche, des informations ou les premières secondes d'un son) et note si
+elle réussit. Aucun compte, aucun port ouvert, rien d'autre que ce dossier.
+
+Ouvrir un terminal (SSH) sur le NAS. Selon le NAS, ajouter « sudo » devant
+chaque commande « docker ».
+
+1. COPIER ce dossier sur le NAS, puis s'y placer :
+     cd /chemin/du/dossier
+
+2. LANCER :
+     docker load -i image.tar.gz
+     docker compose up -d
+   (Sur un vieux NAS : « docker-compose up -d », avec un tiret.)
+
+3. VOIR OÙ ÇA EN EST :
+     docker logs --tail 5 disvoice-essai-ytdlp
+   La première demande part tout de suite. Le NAS peut redémarrer : l'essai
+   continue là où il en était.
+
+4. AU BOUT DE 48 HEURES, la dernière ligne dit « ESSAI TERMINÉ » : plus
+   aucune demande n'est faite. RÉCUPÉRER LE RÉSULTAT et le renvoyer :
+     docker cp disvoice-essai-ytdlp:/data/resultat.txt .
+   Il ne contient ni adresse IP ni information personnelle. En cas d'échecs,
+   joindre aussi le journal :
+     docker cp disvoice-essai-ytdlp:/data/journal.txt .
+
+5. TOUT ENLEVER :
+     docker compose down -v
+     docker rmi disvoice-essai-ytdlp:1
+   puis supprimer le dossier.
+
+En cas de message « exec format error » à l'étape 2 : c'est le dossier de
+l'autre type de processeur, prendre l'autre (amd64 : Intel ou AMD ; arm64 : ARM).

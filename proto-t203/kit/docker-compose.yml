@@ -1,0 +1,22 @@
+# Essai T203.1 de Disvoice. Mode d'emploi : LISEZMOI.txt.
+services:
+  essai:
+    image: disvoice-essai-ytdlp:1
+    container_name: disvoice-essai-ytdlp
+    # Repart seul après un redémarrage du NAS, là où il en était.
+    restart: unless-stopped
+    # Aucun port ouvert, aucun privilège, rien d'inscriptible hors du volume.
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=64m"]
+    mem_limit: 512m
+    pids_limit: 150
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
+    volumes: ["donnees:/data"]
+
+volumes:
+  donnees:
