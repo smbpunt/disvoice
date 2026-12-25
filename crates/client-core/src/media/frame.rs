@@ -26,6 +26,12 @@ pub struct FrameSize {
 }
 
 impl FrameSize {
+    /// 720p.
+    pub const HD: Self = Self {
+        width: 1280,
+        height: 720,
+    };
+
     /// 1080p.
     pub const FULL_HD: Self = Self {
         width: 1920,

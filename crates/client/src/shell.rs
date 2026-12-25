@@ -1,7 +1,7 @@
 //! Root of the main window: the backdrop ([`Backdrop`], F157) under everything
 //! else, then the application ([`Root`]) and, on top, the images of
-//! the watched videos ([`ShareViewer`], F185, F461), painted at the places
-//! the call view leaves them ([`VideoPlaces`]). These are sibling entities; the backdrop
+//! the watched videos and of the launcher ([`ShareViewer`], F185, F461), painted
+//! at the places the call view leaves them ([`VideoPlaces`]). These are sibling entities; the backdrop
 //! and `Root` are drawn cached (`AnyView::cached`): a share image
 //! only redraws its surface and its layer, never the backdrop, the
 //! call view, the chat or the channels.
@@ -42,6 +42,7 @@ impl Shell {
         let sender = engine.sender();
         let videos = Videos {
             feeds: engine.videos(),
+            preview: engine.launcher_preview(),
             intents: Intents::new(engine.sender()),
         };
         let places = VideoPlaces::default();

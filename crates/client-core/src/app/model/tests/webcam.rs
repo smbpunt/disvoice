@@ -6,12 +6,13 @@ use disvoice_protocol::{
     VideoRequest, WebcamDefinition,
 };
 
-use super::share::{A, in_voice, share_commands, share_request};
+use super::share::{A, in_voice, launcher, share_commands, share_request};
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{
     Command, Purpose, ShareCommand, ShareRequest, WebcamChoice, WebcamCommand,
 };
-use crate::app::intent::{Intent, WebcamIntent};
+use crate::app::intent::{Intent, LauncherIntent, LauncherTab, WebcamIntent};
+use crate::app::model::launcher::CameraTrouble;
 use crate::app::model::{ShareEvent, WebcamEvent};
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
 use crate::media::CameraKey;
@@ -49,9 +50,28 @@ pub(super) fn act(harness: &mut Harness, action: WebcamIntent) -> Vec<Command> {
     harness.intent(Intent::Webcam(action))
 }
 
+/// Click on a camera of the launcher, opened on its tab first if need be.
 pub(super) fn choose(harness: &mut Harness, choice: WebcamChoice) -> Vec<Command> {
+    launcher(harness, LauncherIntent::Open(LauncherTab::Cameras));
     let WebcamChoice { camera, definition } = choice;
     act(harness, WebcamIntent::Choose { camera, definition })
+}
+
+/// To the settings, then "Share".
+pub(super) fn share(harness: &mut Harness) -> Vec<Command> {
+    let mut commands = launcher(harness, LauncherIntent::Next);
+    commands.extend(launcher(harness, LauncherIntent::Share));
+    commands
+}
+
+/// Closes the launcher.
+pub(super) fn close(harness: &mut Harness) -> Vec<Command> {
+    launcher(harness, LauncherIntent::Close)
+}
+
+/// What the launcher says went wrong.
+pub(super) fn problem(harness: &Harness) -> Option<String> {
+    harness.view().launcher?.problem
 }
 
 pub(super) fn engine(harness: &mut Harness, event: WebcamEvent) -> Vec<Command> {
@@ -90,7 +110,7 @@ pub(super) fn previewed(harness: &mut Harness) {
 /// "front" films for the channel.
 pub(super) fn filming(harness: &mut Harness) {
     previewed(harness);
-    act(harness, WebcamIntent::Share);
+    share(harness);
     harness.message(A, started());
     let commands = answer(harness, harness.model.webcam.turn, Ok(()));
     assert_eq!(effects(&commands), [WebcamCommand::Begin(A)]);
@@ -111,17 +131,14 @@ fn a_camera_is_announced_at_share_only() {
     assert_eq!(share_request(&commands), None);
     let opening = (CameraPreviewView::Opening, WebcamSendingView::Off, false);
     assert_eq!(state(&harness), opening);
-    assert!(
-        act(&mut harness, WebcamIntent::Share).is_empty(),
-        "no image"
-    );
+    assert!(share(&mut harness).is_empty(), "no image");
     assert!(engine(&mut harness, WebcamEvent::PreviewOpened(Ok(()))).is_empty());
     let open = (CameraPreviewView::Open, WebcamSendingView::Off, true);
     assert_eq!(state(&harness), open);
     // Chosen again: it is not opened again.
     assert!(choose(&mut harness, front()).is_empty());
 
-    let commands = act(&mut harness, WebcamIntent::Share);
+    let commands = share(&mut harness);
     assert_eq!(effects(&commands), [WebcamCommand::Announce]);
     let start = Some((START, ShareRequest::StartWebcam(1)));
     assert_eq!(share_request(&commands), start);
@@ -141,15 +158,16 @@ fn a_camera_is_announced_at_share_only() {
     assert!(act(&mut harness, WebcamIntent::Stop).is_empty());
 }
 
-/// F486: a camera that is not sent has nowhere to go outside voice, nor without
-/// the right: it is not even opened.
+/// F486: a camera that is not sent has nowhere to go outside voice: the launcher
+/// does not even open.
 #[test]
 fn a_camera_without_a_channel_to_film_for_is_not_opened() {
     let mut harness = Harness::new();
     assert!(choose(&mut harness, front()).is_empty());
     let notice = harness.view().notice;
-    let join = "Rejoignez un canal vocal pour allumer votre webcam";
+    let join = "Rejoignez un canal vocal pour partager";
     assert_eq!(notice.as_deref(), Some(join));
+    assert!(harness.view().launcher.is_none());
 }
 
 /// F469, F470: refusal in plain words; the camera is released.
@@ -167,7 +185,7 @@ fn a_refused_webcam_releases_its_camera() {
     ] {
         let mut harness = in_voice(Role::Member);
         previewed(&mut harness);
-        act(&mut harness, WebcamIntent::Share);
+        share(&mut harness);
         let commands = answer(&mut harness, 1, Err(code));
         assert_eq!(effects(&commands), [WebcamCommand::Stop]);
         assert_eq!(share_request(&commands), None, "the server knows");
@@ -176,17 +194,16 @@ fn a_refused_webcam_releases_its_camera() {
     }
 }
 
-/// A camera that does not open says why, and can be chosen again.
+/// F449: a camera that does not open says why in the launcher, and can be
+/// chosen again.
 #[test]
 fn a_camera_that_does_not_open_is_explained() {
     let mut harness = in_voice(Role::Member);
     choose(&mut harness, front());
-    engine(
-        &mut harness,
-        WebcamEvent::PreviewOpened(Err("prise par une autre application".into())),
-    );
-    let notice = "Caméra impossible à ouvrir : prise par une autre application";
-    assert_eq!(harness.view().notice.as_deref(), Some(notice));
+    let trouble = CameraTrouble::Other("réglage inconnu".into());
+    engine(&mut harness, WebcamEvent::PreviewOpened(Err(trouble)));
+    let text = "Caméra impossible à ouvrir : réglage inconnu";
+    assert_eq!(problem(&harness).as_deref(), Some(text));
     let commands = choose(&mut harness, front());
     assert_eq!(effects(&commands), [WebcamCommand::Preview(front())]);
 }
@@ -204,7 +221,7 @@ fn another_camera_replaces_the_one_that_films_at_share_only() {
     let both = (CameraPreviewView::Open, WebcamSendingView::On, true);
     assert_eq!(state(&harness), both);
 
-    let commands = act(&mut harness, WebcamIntent::Share);
+    let commands = share(&mut harness);
     assert_eq!(effects(&commands), [WebcamCommand::Replace]);
     assert_eq!(share_request(&commands), None, "still the same webcam");
     assert_eq!(state(&harness).1, WebcamSendingView::Changing);
@@ -219,7 +236,7 @@ fn another_camera_replaces_the_one_that_films_at_share_only() {
     assert_eq!(state(&harness).0, CameraPreviewView::Shared);
     choose(&mut harness, back.clone());
     engine(&mut harness, WebcamEvent::PreviewOpened(Ok(())));
-    act(&mut harness, WebcamIntent::Share);
+    share(&mut harness);
     assert!(engine(&mut harness, WebcamEvent::Changed).is_empty());
     choose(&mut harness, back);
     assert_eq!(state(&harness).0, CameraPreviewView::Shared);
@@ -235,13 +252,13 @@ fn the_camera_that_films_is_shown_in_the_launcher_without_opening_it_again() {
     assert!(choose(&mut harness, front()).is_empty());
     let shared = (CameraPreviewView::Shared, WebcamSendingView::On, true);
     assert_eq!(state(&harness), shared);
-    assert!(act(&mut harness, WebcamIntent::Dismiss).is_empty());
+    assert!(close(&mut harness).is_empty());
     let closed = (CameraPreviewView::Off, WebcamSendingView::On, false);
     assert_eq!(state(&harness), closed);
 
     let better = chosen("front", VideoDefinition::P1080);
     assert!(choose(&mut harness, better.clone()).is_empty());
-    let commands = act(&mut harness, WebcamIntent::Share);
+    let commands = share(&mut harness);
     let retune = WebcamCommand::Retune(better.definition);
     assert_eq!(effects(&commands), std::slice::from_ref(&retune));
     // F456: refused, the previous setting stays the one of the webcam.
@@ -250,11 +267,11 @@ fn the_camera_that_films_is_shown_in_the_launcher_without_opening_it_again() {
         WebcamEvent::ChangeRefused("réglage refusé".into()),
     );
     choose(&mut harness, better);
-    let commands = act(&mut harness, WebcamIntent::Share);
+    let commands = share(&mut harness);
     assert_eq!(effects(&commands), [retune], "not kept: asked again");
     engine(&mut harness, WebcamEvent::Changed);
     choose(&mut harness, front());
-    assert!(!act(&mut harness, WebcamIntent::Share).is_empty());
+    assert!(!share(&mut harness).is_empty());
 }
 
 /// Turned off then on again at once: the answers of the first turn, still on
@@ -263,10 +280,10 @@ fn the_camera_that_films_is_shown_in_the_launcher_without_opening_it_again() {
 fn the_answers_of_the_previous_turn_do_not_touch_the_next_one() {
     let mut harness = in_voice(Role::Member);
     previewed(&mut harness);
-    act(&mut harness, WebcamIntent::Share);
+    share(&mut harness);
     act(&mut harness, WebcamIntent::Stop);
     previewed(&mut harness);
-    act(&mut harness, WebcamIntent::Share);
+    share(&mut harness);
 
     harness.message(A, started());
     assert!(answer(&mut harness, 1, Ok(())).is_empty());

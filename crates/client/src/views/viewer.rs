@@ -25,11 +25,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    AppView, Intent, TileStage, TileView, VideoId, VideoIntent, ViewerPlace, ViewerView,
+    AppView, Intent, LauncherView, TileStage, TileView, VideoId, VideoIntent, ViewerPlace,
+    ViewerView,
 };
+use disvoice_client_core::i18n::Lang;
 use gpui::{
-    App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Task, Window, WindowHandle, div,
+    App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Task, Window, WindowHandle, div,
 };
 use tokio::sync::watch;
 
@@ -58,6 +60,8 @@ pub(crate) struct ShareViewer {
     places: VideoPlaces,
     windows: HashMap<VideoId, WindowHandle<ShareWindow>>,
     fullscreens: HashMap<VideoId, WindowHandle<FullscreenViewer>>,
+    /// Image of the launcher, painted at its place there (F480).
+    preview: Option<(VideoId, Entity<VideoSurface>)>,
     _views: Task<()>,
 }
 
@@ -72,12 +76,16 @@ impl ShareViewer {
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let (viewers, tiles) = {
+                let (viewers, tiles, preview) = {
                     let view = views.borrow_and_update();
-                    (view.share.viewers.clone(), view.tiles_on_screen())
+                    let preview = view.launcher.as_ref().and_then(LauncherView::video);
+                    let preview = preview.map(|video| (video, view.lang));
+                    (view.share.viewers.clone(), view.tiles_on_screen(), preview)
                 };
-                let updated =
-                    this.update_in(cx, |this, window, cx| this.set(viewers, tiles, window, cx));
+                let updated = this.update_in(cx, |this, window, cx| {
+                    this.set(viewers, tiles, window, cx);
+                    this.set_preview(preview, window, cx);
+                });
                 if updated.is_err() || views.changed().await.is_err() {
                     break;
                 }
@@ -93,6 +101,7 @@ impl ShareViewer {
             places,
             windows: HashMap::new(),
             fullscreens: HashMap::new(),
+            preview: None,
             _views: task,
         }
     }
@@ -123,6 +132,27 @@ impl ShareViewer {
         }
         self.viewers = viewers;
         self.tiles = tiles;
+        cx.notify();
+    }
+
+    /// Shows the image of the launcher, or removes it.
+    fn set_preview(
+        &mut self,
+        shown: Option<(VideoId, Lang)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let video = shown.map(|(video, _)| video);
+        if self.preview.as_ref().map(|(video, _)| *video) == video {
+            return;
+        }
+        if let Some((_, surface)) = self.preview.take() {
+            surface.update(cx, |surface, _| surface.release(window));
+        }
+        self.preview = shown.map(|shown| {
+            let surface = cx.new(|cx| VideoSurface::preview(shown, &self.videos, window, cx));
+            (shown.0, surface)
+        });
         cx.notify();
     }
 
@@ -244,6 +274,9 @@ impl Render for ShareViewer {
         let tiles: Vec<_> = tiles
             .filter_map(|tile| self.tile(tile, window, cx))
             .collect();
+        let preview = self.preview.clone().map(|(video, surface)| {
+            in_place(video, &self.places, move |_| surface.into_any_element())
+        });
         // Layer on top of the root: only its tiles stop a click. When one has
         // the keyboard, its keys do not go through the root.
         div()
@@ -255,5 +288,6 @@ impl Render for ShareViewer {
             .on_action(|_: &FocusNext, window, _| window.focus_next())
             .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
             .children(tiles)
+            .children(preview)
     }
 }

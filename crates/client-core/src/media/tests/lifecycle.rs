@@ -5,7 +5,9 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use disvoice_protocol::{ShareSource, UserId, VideoLimits, WantedVersions, WebcamDefinition};
+use disvoice_protocol::{
+    ShareAudio, ShareSource, UserId, VideoLimits, WantedVersions, WebcamDefinition,
+};
 use tokio::sync::mpsc;
 
 use super::super::fake::camera::{FakeCameras, Light};
@@ -69,6 +71,15 @@ impl ShareAudioSource for Probe {
     }
 }
 
+async fn until(seen: impl Fn() -> bool) {
+    let polled = tokio::time::timeout(WAIT, async {
+        while !seen() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    });
+    polled.await.expect("released");
+}
+
 async fn open() -> ScreenShare {
     let me = UserId::new(1).unwrap();
     ScreenShare::open(IpAddr::V4(Ipv4Addr::LOCALHOST), me)
@@ -84,6 +95,35 @@ async fn prepared(probe: &Probe) -> PreparedShare {
         quality: Default::default(),
     };
     PreparedShare::start(inputs).await.unwrap()
+}
+
+/// F454: another quality in the launcher takes over the sound of the capture it
+/// replaces, without a cut; left out of the share, the sound is no longer
+/// captured and the picture goes on.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sound_of_a_preview_goes_on_or_is_left_out() {
+    let probe = Probe::default();
+    let mut first = prepared(&probe).await;
+    let silent = || {
+        let sound = probe.audio.lock().unwrap();
+        sound.as_ref().is_none_or(ShareAudioSink::is_closed)
+    };
+    let picture = probe.frames.lock().unwrap().clone().expect("captured");
+    let image = || pattern(FrameSize::new(64, 36).unwrap(), 1, 0);
+    let same = first.same_source().expect("not handed over");
+    let quality = Default::default();
+    let mut second = PreparedShare::start_again(same, quality).await.unwrap();
+    second.take_sound(&mut first);
+    drop(first);
+    until(|| picture.push(image()) == Delivery::Closed).await;
+    assert!(!silent(), "the same capture");
+    assert_eq!(second.audio(), ShareAudio::WithAudio);
+
+    second.mute();
+    assert_eq!(second.audio(), ShareAudio::Silent);
+    until(silent).await;
+    let frames = probe.frames.lock().unwrap().clone().expect("captured");
+    assert_ne!(frames.push(image()), Delivery::Closed);
 }
 
 /// A3: dropped without `close`, the chain stops its encoding and

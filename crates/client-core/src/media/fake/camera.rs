@@ -42,6 +42,10 @@ struct State {
     delay: Duration,
     /// The openings wait.
     held: bool,
+    /// What the system answers of the access (F449).
+    access: CameraAccess,
+    /// Times its settings were opened.
+    settings_opened: usize,
     /// The user does not answer the question of the system (F449).
     asking: bool,
     /// Openings waiting now.
@@ -78,6 +82,8 @@ impl FakeCameras {
             formats,
             delay: Duration::ZERO,
             held: false,
+            access: CameraAccess::Granted,
+            settings_opened: 0,
             asking: false,
             waiting: 0,
             sink: None,
@@ -150,6 +156,17 @@ impl FakeCameras {
         self.change(|state| state.asking = true);
     }
 
+    /// What the system answers of the access from now on; refused, no camera
+    /// opens.
+    pub(crate) fn set_access(&self, access: CameraAccess) {
+        self.change(|state| state.access = access);
+    }
+
+    /// Times the settings of the system were opened.
+    pub(crate) fn settings_opened(&self) -> usize {
+        self.change(|state| state.settings_opened)
+    }
+
     /// Openings held right now.
     pub(crate) fn openings_held(&self) -> usize {
         self.change(|state| state.waiting)
@@ -206,13 +223,14 @@ impl CameraList for FakeCameras {
     }
 }
 
-/// Always granted.
 impl CameraPermission for FakeCameras {
     fn access(&self) -> CameraAccess {
-        CameraAccess::Granted
+        self.change(|state| state.access)
     }
 
-    fn open_settings(&self) {}
+    fn open_settings(&self) {
+        self.change(|state| state.settings_opened += 1);
+    }
 }
 
 impl CameraSystem for FakeCameras {
@@ -248,6 +266,9 @@ impl CameraSource for FakeCamera {
             return Err(MediaError::Stopped);
         }
         state.asked.push((self.tag, request.max_size));
+        if state.access == CameraAccess::Denied {
+            return Err(CameraError::Denied.into());
+        }
         // Like many real ones: taken, it does not open a second time.
         if state.is_on(self.tag) {
             return Err(CameraError::Busy.into());

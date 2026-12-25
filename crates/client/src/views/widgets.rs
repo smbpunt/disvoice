@@ -338,6 +338,13 @@ pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
         .child(text.into())
 }
 
+/// Text cut at the end of its first line, with an ellipsis. Where a row wraps
+/// or shrinks, GPUI measures a text before its width is known and keeps that
+/// one: `truncate` then cuts it anywhere.
+pub(crate) fn one_line(text: Div) -> Div {
+    text.line_clamp(1).text_ellipsis()
+}
+
 /// Section title in capitals (categories, settings groups).
 pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
     caption(text.to_uppercase(), t).font_weight(t.weight.semibold)

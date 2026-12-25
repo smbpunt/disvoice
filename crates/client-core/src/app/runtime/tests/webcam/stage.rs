@@ -17,7 +17,7 @@ use super::super::profile::reader;
 use super::super::share_faults::until;
 use super::super::voice::join_salon;
 use super::super::{Client, WAIT, channel, server_on};
-use crate::app::intent::{Intent, WebcamIntent};
+use crate::app::intent::{Intent, LauncherIntent, LauncherTab, WebcamIntent};
 use crate::app::runtime::ShareBackend;
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
 use crate::connection::Connection;
@@ -26,8 +26,8 @@ use crate::media::fake::{OpenH264Decoder, OpenH264Encoder, read_pattern};
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::views::{ViewList, WantedVideo};
 use crate::media::{
-    EncodedFrame, EncoderTarget, FrameKind, FrameSize, MediaError, VideoCodecs, VideoDecoder,
-    VideoEncoder, VideoFrame, VideoId,
+    EncodedFrame, EncoderTarget, FrameKind, FrameSize, MediaError, SourcePicker, VideoCodecs,
+    VideoDecoder, VideoEncoder, VideoFrame, VideoId,
 };
 
 /// Observation of an absence.
@@ -118,12 +118,17 @@ pub(super) struct Stage {
 }
 
 impl Stage {
+    /// The system has its own picker, which answers with the screen [`SCREEN`].
     pub(super) async fn set() -> Self {
+        Self::with_picker(Arc::new(FakeShareSystem::new(SCREEN))).await
+    }
+
+    pub(super) async fn with_picker(picker: Arc<dyn SourcePicker>) -> Self {
         let data = tempfile::tempdir().expect("temporary folder");
         let server = server_on(data.path(), 0).await;
         let (cameras, codecs) = (FakeCameras::default(), Recorder::default());
         let backend = ShareBackend {
-            picker: Arc::new(FakeShareSystem::new(SCREEN)),
+            picker,
             codecs: Arc::new(codecs.clone()),
             cameras: Some(Arc::new(cameras.clone())),
         };
@@ -208,6 +213,17 @@ impl Stage {
         assert!(self.views.accepted(number));
     }
 
+    /// Bob watches the share of Alice once it is announced.
+    pub(super) async fn bob_watches_share(&mut self) {
+        let alice = self.alice_id;
+        self.bob_sees(|message| match message {
+            ServerMessage::ShareStarted { share } => (share.user_id == alice).then_some(()),
+            _ => None,
+        })
+        .await;
+        self.bob_watches(&[VideoKind::Share]).await;
+    }
+
     /// The server announces that the webcam of Alice is off.
     pub(super) async fn announced_off(&mut self) {
         let alice = self.alice_id;
@@ -245,8 +261,20 @@ impl Stage {
         self.alice.send(Intent::Webcam(action));
     }
 
-    /// The camera `tag` chosen in the launcher.
+    pub(super) fn launcher(&self, action: LauncherIntent) {
+        self.alice.send(Intent::Launcher(action));
+    }
+
+    /// To the settings, then "Share".
+    pub(super) fn share(&self) {
+        self.launcher(LauncherIntent::Next);
+        self.launcher(LauncherIntent::Share);
+    }
+
+    /// The camera `tag` chosen in the launcher, opened on its tab first.
     pub(super) fn choose(&self, tag: u8, definition: VideoDefinition) {
+        self.launcher(LauncherIntent::Open(LauncherTab::Cameras));
+        self.launcher(LauncherIntent::ShowTab(LauncherTab::Cameras));
         self.act(WebcamIntent::Choose {
             camera: FakeCameras::key(tag),
             definition: WebcamDefinition::new(definition).unwrap(),
@@ -276,6 +304,24 @@ impl Stage {
         shown.await.expect("image of the preview");
     }
 
+    /// The preview of the launcher shows this source; returns its image, as it
+    /// is drawn.
+    pub(super) async fn shows(&self, tag: u8, read: impl Fn(&VideoFrame) -> u8) -> VideoFrame {
+        let shown = self.alice.app.launcher_preview();
+        let looking = async {
+            loop {
+                let picture = shown.borrow().first().map(|video| video.pictures.clone());
+                let picture = picture.and_then(|picture| picture.borrow().clone());
+                if let Some(picture) = picture.filter(|picture| read(picture.frame()) == tag) {
+                    return VideoFrame::clone(picture.frame());
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let looking = tokio::time::timeout(WAIT, looking).await;
+        looking.expect("image in the preview")
+    }
+
     /// The webcam of Alice reaches this state.
     pub(super) async fn sending(&mut self, state: WebcamSendingView) {
         self.alice
@@ -288,7 +334,7 @@ impl Stage {
     /// The camera `tag` films for the channel, and Bob watches it.
     pub(super) async fn film(&mut self, tag: u8) {
         self.preview(tag).await;
-        self.act(WebcamIntent::Share);
+        self.share();
         self.sending(WebcamSendingView::On).await;
         self.bob_watches(&[VideoKind::Webcam]).await;
         self.codecs.films(tag).await;

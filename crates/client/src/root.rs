@@ -21,6 +21,7 @@ use crate::keys::{Cancel, FocusNext, FocusPrevious};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
+use crate::views::launcher::Thumbnails;
 use crate::views::select::OpenList;
 use crate::views::{self, Ctx, VideoPlaces};
 
@@ -48,6 +49,8 @@ pub(crate) struct Root {
     pictures: Entity<PictureCache>,
     /// Pictures the thread drew (F240).
     near: NearPictures,
+    /// Thumbnails of the launcher (F452).
+    thumbnails: Thumbnails,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -101,6 +104,7 @@ impl Root {
             video_places,
             pictures,
             near: NearPictures::default(),
+            thumbnails: Thumbnails::default(),
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -246,6 +250,7 @@ impl Render for Root {
         PictureCache::sweep(&self.pictures, window, cx);
         self.near.after_draw(window, &self.intents);
         let view = Arc::clone(&self.view);
+        self.thumbnails.follow(view.launcher.as_ref(), window);
         let theme = theme::current(cx);
         // The call view will record the place of the videos it draws.
         self.video_places.clear();
@@ -263,6 +268,7 @@ impl Render for Root {
             open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,
+            thumbnails: &self.thumbnails,
         };
         self.keys(&view, cx)
             .relative()
@@ -310,7 +316,7 @@ impl Root {
 
 /// Top row (F164, F220, F228), main part and call bar in voice (F166), with
 /// a margin that shows the backdrop around the panels (F158), then what
-/// goes on top: modal window, share source picker, and the strip that
+/// goes on top: modal window, launcher of the shares, and the strip that
 /// stands for the top row over them.
 fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpui::AnyElement> {
     let panels = panels(view, ctx, window, cx).into_any_element();
@@ -326,14 +332,13 @@ fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpu
         .modal
         .as_ref()
         .map(|modal| views::modals::render(modal, ctx, cx));
-    let picker = view
-        .share
-        .picker
+    let launcher = view
+        .launcher
         .as_ref()
-        .map(|picker| views::share_picker::render(picker, ctx));
+        .map(|launcher| views::launcher::render(launcher, ctx));
     // Over them all, the window still moves and keeps its buttons (F228).
     let frame = views::top_bar::frame(window, ctx.theme);
-    [Some(panels), viewer, modal, picker, frame]
+    [Some(panels), viewer, modal, launcher, frame]
         .into_iter()
         .flatten()
         .collect()

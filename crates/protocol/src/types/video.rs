@@ -123,6 +123,16 @@ impl WebcamDefinition {
     /// Largest one, the limit of a server never set.
     pub const MAX: WebcamDefinition = WebcamDefinition(VideoDefinition::P1080);
 
+    /// What a webcam is sent in unless its owner chooses otherwise (F471).
+    pub const DEFAULT: WebcamDefinition = WebcamDefinition(VideoDefinition::P720);
+
+    /// Every definition, from the smallest.
+    pub const ALL: [WebcamDefinition; 3] = [
+        WebcamDefinition(VideoDefinition::P480),
+        WebcamDefinition::DEFAULT,
+        WebcamDefinition::MAX,
+    ];
+
     /// Validates and builds the definition.
     pub fn new(definition: VideoDefinition) -> Result<Self, ValidationError> {
         definition

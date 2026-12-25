@@ -6,17 +6,13 @@ use crate::media::CameraError;
 /// Short label of the webcam.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebcamLabel {
-    /// Camera chosen outside voice.
-    JoinVoice,
-    /// Camera chosen without the right of the channel (F469).
-    NotAllowed,
     /// Right withdrawn while the camera was on (F469).
     NoLongerAllowed,
     /// Turned off by an admin (F477).
     StoppedByAdmin,
     /// Camera unplugged or taken away while it was filming for the channel.
     CameraGone,
-    /// Same, in the launcher.
+    /// Camera of the launcher unplugged or taken away.
     PreviewGone,
     /// Video link lost for good.
     LinkLost,

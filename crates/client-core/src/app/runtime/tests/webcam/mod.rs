@@ -1,9 +1,11 @@
 //! One's own webcam end to end, from the application, against a real server and
 //! with fake cameras: nothing before "Share" (F486), one capture for the
 //! launcher and the channel, changes while it is on (F456, F471), and the video
-//! link lost under it (F476). What turns it off is in [`ends`].
+//! link lost under it (F476). What turns it off is in [`ends`], the launcher with
+//! every kind of source in [`launcher`].
 
 mod ends;
+mod launcher;
 mod stage;
 mod watched;
 
@@ -13,7 +15,7 @@ use disvoice_protocol::{ClientMessage, VideoDefinition, VideoKind, VideoLimits, 
 
 use super::share::share;
 use super::share_faults::until;
-use crate::app::intent::WebcamIntent;
+use crate::app::intent::LauncherIntent;
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
 use crate::media::FrameSize;
 use crate::media::fake::camera::Light;
@@ -33,7 +35,7 @@ async fn nothing_leaves_the_client_before_share() {
     stage.preview(1).await;
     stage.choose(1, VideoDefinition::P1080);
     stage.preview(2).await;
-    stage.act(WebcamIntent::Dismiss);
+    stage.launcher(LauncherIntent::Close);
     stage.off(2).await;
     stage.preview(1).await;
     tokio::time::sleep(QUIET).await;
@@ -42,7 +44,7 @@ async fn nothing_leaves_the_client_before_share() {
     assert!(stage.codecs.shots().is_empty(), "encoded before \"Share\"");
 
     let click = Instant::now();
-    stage.act(WebcamIntent::Share);
+    stage.share();
     stage.sending(WebcamSendingView::On).await;
     stage.bob_watches(&[VideoKind::Webcam]).await;
     stage.codecs.films(1).await;
@@ -72,14 +74,14 @@ async fn the_launcher_and_the_channel_use_the_same_camera() {
         .await;
     let images = stage.alice.app.cameras().borrow().clone();
     assert!(images.preview.is_none() && images.sent.is_some());
-    stage.act(WebcamIntent::Dismiss);
+    stage.launcher(LauncherIntent::Close);
     stage.codecs.films(1).await;
     assert_eq!(stage.cameras.lights(), [Light::On(1)], "one capture");
 
     stage.alice.app.sent().take_messages();
     stage.cameras.refuse(1, VideoDefinition::P1080, true);
     stage.choose(1, VideoDefinition::P1080);
-    stage.act(WebcamIntent::Share);
+    stage.share();
     stage
         .alice
         .wait("refusal said", |view| {
@@ -91,7 +93,7 @@ async fn the_launcher_and_the_channel_use_the_same_camera() {
         .await;
     stage.codecs.films(1).await;
     stage.choose(1, VideoDefinition::P720);
-    stage.act(WebcamIntent::Share);
+    stage.share();
     let codecs = stage.codecs.clone();
     let hd = FrameSize::of(VideoDefinition::P720);
     until("images in the new definition", || {
@@ -119,7 +121,7 @@ async fn another_camera_replaces_the_one_that_films() {
     assert!(stage.codecs.shots().iter().all(|shot| shot.0 == 1));
     assert!(stage.cameras.is_on(1) && stage.cameras.is_on(2));
 
-    stage.act(WebcamIntent::Share);
+    stage.share();
     let cameras = stage.cameras.clone();
     until("the first camera released", || !cameras.is_on(1)).await;
     stage.codecs.films(2).await;
@@ -139,7 +141,7 @@ async fn the_webcam_and_the_share_resume_when_the_video_link_is_lost() {
     let mut stage = Stage::set().await;
     share(&mut stage.alice).await;
     stage.preview(1).await;
-    stage.act(WebcamIntent::Share);
+    stage.share();
     stage.sending(WebcamSendingView::On).await;
     stage
         .bob_watches(&[VideoKind::Share, VideoKind::Webcam])
@@ -182,7 +184,7 @@ async fn lowered_limits_apply_to_the_webcam_that_films() {
     let mut stage = Stage::set().await;
     stage.film(1).await;
     stage.choose(1, VideoDefinition::P720);
-    stage.act(WebcamIntent::Share);
+    stage.share();
     let hd = FrameSize::of(VideoDefinition::P720);
     let codecs = stage.codecs.clone();
     until("images in 720p", || {

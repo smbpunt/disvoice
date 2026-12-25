@@ -1,18 +1,18 @@
 //! Share image covered (F185), without a network: everything the root
 //! paints over the main window (each blocking window or
-//! panel, the source picker) removes the image from the call view;
+//! panel, the launcher) removes the image from the call view;
 //! with nothing over it, it is there.
 
 use disvoice_protocol::{ErrorCode, Role, ShareAudio};
 
 use super::Harness;
 use super::invite::link;
-use super::share::{A, in_voice, started};
-use super::share_picker::window;
+use super::launcher::window;
+use super::share::{A, answered, in_voice, launcher, started};
 use super::share_watch::{self, drawn, two_shares, watch};
 use super::{BOB, open_card};
-use crate::app::intent::{AdminIntent, DirectIntent, Intent, ShareIntent};
-use crate::app::model::ShareEvent;
+use crate::app::intent::{AdminIntent, DirectIntent, Intent, LauncherIntent, LauncherTab};
+use crate::app::model::LauncherEvent;
 use crate::app::view::{ModalView, TileStage};
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
@@ -123,15 +123,15 @@ fn every_popup_covers_the_picture() {
     }
 }
 
-/// F185: the source picker covers the image; cancelled, it comes back.
+/// F185, F467: the launcher covers the image; closed, it comes back.
 #[test]
-fn the_source_picker_covers_the_picture() {
+fn the_launcher_covers_the_picture() {
     let mut harness = watching(Role::Member);
-    harness.intent(Intent::Share(ShareIntent::Open));
-    let listed = ShareEvent::Listed(Some(vec![window(41, "Notes")]));
-    harness.model.share_event(listed, &harness.states);
-    assert!(harness.view().share.picker.is_some());
+    launcher(&mut harness, LauncherIntent::Open(LauncherTab::Windows));
+    let listed = LauncherEvent::Listed(Some(vec![window(41, "Notes")]));
+    answered(&mut harness, listed);
+    assert!(harness.view().launcher.is_some());
     assert_eq!(stage(&harness), (Some(TileStage::Covered), true));
-    harness.intent(Intent::Share(ShareIntent::CancelPicker));
+    launcher(&mut harness, LauncherIntent::Close);
     assert_eq!(stage(&harness), (Some(TileStage::Video), false));
 }

@@ -9,8 +9,8 @@ use disvoice_protocol::{
 
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
-use crate::app::intent::{Intent, ShareIntent};
-use crate::app::model::ShareEvent;
+use crate::app::intent::{Intent, LauncherIntent, LauncherTab, ShareIntent};
+use crate::app::model::{LauncherEvent, ShareEvent};
 use crate::media::{PickRequest, SendState, ShareSupport, UnavailableReason};
 use std::time::Duration;
 
@@ -27,6 +27,7 @@ pub(super) fn in_voice(role: Role) -> Harness {
     harness
         .model
         .set_share_support(ShareSupport::Available, true);
+    harness.model.set_cameras_here(true);
     harness.connect(1, "Alpha", role);
     harness.intent(Intent::SelectServer(A));
     harness.intent(Intent::JoinVoice(channel(SALON)));
@@ -70,24 +71,34 @@ pub(super) fn started(id: u64, audio: ShareAudio) -> ServerMessage {
     }
 }
 
-/// "Share" until the announcement: system picker, source open.
+/// Action on the launcher.
+pub(super) fn launcher(harness: &mut Harness, action: LauncherIntent) -> Vec<Command> {
+    harness.intent(Intent::Launcher(action))
+}
+
+/// Answer of the engine to the launcher.
+pub(super) fn answered(harness: &mut Harness, event: LauncherEvent) -> Vec<Command> {
+    let event = ShareEvent::Launcher(event);
+    harness.model.share_event(event, &harness.states)
+}
+
+/// From the button to the announcement: launcher, system picker, source open,
+/// settings, "Share".
 fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
-    let commands = harness.intent(Intent::Share(ShareIntent::Open));
-    assert_eq!(share_commands(&commands), [ShareCommand::ListSources]);
-    let commands = harness
-        .model
-        .share_event(ShareEvent::Listed(None), &harness.states);
-    assert!(commands.is_empty());
-    let commands = harness.intent(Intent::Share(ShareIntent::OpenSystemPicker));
+    assert!(launcher(harness, LauncherIntent::Open(LauncherTab::Screens)).is_empty());
+    assert!(answered(harness, LauncherEvent::Listed(None)).is_empty());
+    let commands = launcher(harness, LauncherIntent::PickInSystem);
     assert!(matches!(
         share_commands(&commands).as_slice(),
         [ShareCommand::Open {
-            request: PickRequest::System(None),
+            request: PickRequest::System(Some(ShareSource::Screen)),
             ..
         }]
     ));
-    let opened = ShareEvent::Opened(Ok((ShareSource::Screen, audio)));
-    harness.model.share_event(opened, &harness.states)
+    let opened = LauncherEvent::Opened(Ok((ShareSource::Screen, audio)));
+    assert!(answered(harness, opened).is_empty(), "not announced yet");
+    assert!(launcher(harness, LauncherIntent::Next).is_empty());
+    launcher(harness, LauncherIntent::Share)
 }
 
 /// Share announced and accepted.
@@ -108,7 +119,8 @@ pub(super) fn go_live(harness: &mut Harness, audio: ShareAudio) {
 fn sharing_goes_from_the_button_to_the_permanent_indicator() {
     let mut harness = in_voice(Role::Member);
     let button = harness.view().share.button.expect("button in voice");
-    assert!(button.enabled);
+    let open = Intent::Launcher(LauncherIntent::Open(LauncherTab::Screens));
+    assert_eq!(button.intent, Some(open.clone()));
 
     let commands = announce(&mut harness, ShareAudio::WithAudio);
     let start = ClientMessage::StartShare {
@@ -132,7 +144,8 @@ fn sharing_goes_from_the_button_to_the_permanent_indicator() {
     let sending = view.share.sending.expect("indicateur");
     assert_eq!(sending.label, "Vous partagez votre écran");
     assert!(sending.live && sending.silent.is_none() && sending.error.is_none());
-    assert!(!view.share.button.expect("bouton").enabled);
+    let menu = Intent::Launcher(LauncherIntent::ToggleMenu);
+    assert_eq!(view.share.button.expect("button").intent, Some(menu));
 
     let commands = harness.intent(Intent::Share(ShareIntent::Stop));
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
@@ -167,10 +180,13 @@ fn refusals_are_readable() {
             Err(RequestError::Rejected(code)),
             &harness.states,
         );
-        assert_eq!(share_commands(&commands), [ShareCommand::Discard]);
+        assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
         let view = harness.view();
         assert_eq!(view.notice.as_deref(), Some(notice));
-        assert!(view.share.sending.is_none() && view.share.button.expect("bouton").enabled);
+        assert!(view.share.sending.is_none());
+        // It opens the launcher again.
+        let open = Intent::Launcher(LauncherIntent::Open(LauncherTab::Screens));
+        assert_eq!(view.share.button.expect("button").intent, Some(open));
     }
 }
 
@@ -322,14 +338,16 @@ fn unavailability_is_shown_with_its_reason() {
     harness
         .model
         .set_share_support(ShareSupport::Unavailable(too_old), false);
+    harness.model.set_cameras_here(false);
     let button = harness.view().share.button.expect("button in voice");
-    assert!(!button.enabled);
+    assert_eq!(button.intent, None);
     assert_eq!(
         button.hint,
         "Partage d'écran indisponible : il faut macOS 14 ou plus"
     );
-    assert!(harness.intent(Intent::Share(ShareIntent::Open)).is_empty());
-    assert!(harness.view().share.picker.is_none());
+    let open = LauncherIntent::Open(LauncherTab::Screens);
+    assert!(launcher(&mut harness, open).is_empty());
+    assert!(harness.view().launcher.is_none());
 
     harness.message(A, started(super::BOB, ShareAudio::WithAudio));
     let item = harness
@@ -355,7 +373,7 @@ fn a_stop_before_the_ack_releases_the_source() {
         reason: ShareStopReason::NotAllowed,
     };
     let commands = harness.message(A, stopped);
-    assert_eq!(share_commands(&commands), [ShareCommand::Discard]);
+    assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
     assert_eq!(
         harness.view().notice.as_deref(),
         Some("Le partage d'écran n'est plus permis dans ce canal")

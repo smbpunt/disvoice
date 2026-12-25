@@ -43,6 +43,7 @@ mod text_field;
 mod thread;
 mod time;
 mod video_plan;
+mod video_prefs;
 mod view;
 mod viewer_frame;
 mod viewer_window;
@@ -132,6 +133,8 @@ pub use intent::{DomainList, LinkPreviewIntent};
 /// Arrangement of "Your servers" (F173 to F179).
 pub use intent::{DropTarget, LibraryIntent};
 pub use intent::{HoverSpot, PointerMove, ReactIntent};
+/// Launcher (F448 to F455).
+pub use intent::{LauncherIntent, LauncherTab};
 /// Notifications (F341 to F349).
 pub use intent::{LevelTarget, NotifyIntent};
 /// Recherche (F220, F222).
@@ -183,12 +186,11 @@ pub use view::{
     IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
     MemberMenuView, MemberView, MembersView, MessageView, MicTestView, ModalView, ModerationAction,
     ModerationView, NavTab, NicknameNoteView, NotificationsView, OfflineView, ParentOption,
-    ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView,
-    RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem, ServerPhotoView,
-    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
-    ShortcutsView, SliderView, SourceItemView, SpeakingView, StatusTone, SuggestionView,
-    TitleBarView, TokenView, ToolbarButtonView, ViewerSoundView, ViewerView, VoiceBarView,
-    VoiceIcon, VoiceLinkView,
+    ParticipantIcon, ParticipantView, PasswordView, PushToTalkView, RemoveServerView, RoleChange,
+    SendingView, ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView,
+    ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView,
+    SliderView, SpeakingView, StatusTone, SuggestionView, TitleBarView, TokenView,
+    ToolbarButtonView, ViewerSoundView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -239,6 +241,10 @@ pub use view::{FriendView, FriendVoiceView, FriendsServerView, FriendsView};
 pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
+};
+pub use view::{
+    LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
+    LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,
 };
 /// Videos watched in the call view (F461, F462).
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};

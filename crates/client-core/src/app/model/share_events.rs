@@ -2,15 +2,15 @@
 //! those of the engine's share chain, and alignment with the voice
 //! (leaving voice closes the `screen` session).
 
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, ShareStopReason, UserId};
+use disvoice_protocol::{ChannelId, ErrorCode, ShareStopReason, UserId};
 
 use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, request};
+use super::share::{MAX_RETRIES, Outgoing, ShareEvent, request};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated, WebcamLabel};
-use crate::media::{PickError, SendState};
+use crate::media::SendState;
 use crate::servers::{RequestError, ServerId};
 
 /// Refusal of `start_share`, in plain words (F118, F119).
@@ -31,10 +31,10 @@ impl AppModel {
             return Vec::new();
         }
         match (why, &self.share.outgoing) {
-            (ShareRequest::Start, Outgoing::Announcing { source, audio }) => {
+            (ShareRequest::Start, Outgoing::Announcing { source, sound }) => {
                 self.share.outgoing = Outgoing::Live {
                     source: *source,
-                    audio: *audio,
+                    sound: *sound,
                     too_large: false,
                 };
                 vec![Command::Share(ShareCommand::Begin(server))]
@@ -66,7 +66,7 @@ impl AppModel {
                 self.notice = Some(Translated::new(|lang| {
                     ShareText::Refused(start_refusal(error, zone, lang)).text(lang)
                 }));
-                vec![Command::Share(ShareCommand::Discard)]
+                vec![Command::Share(ShareCommand::StopSending)]
             }
             ShareRequest::StartWebcam(turn) => self.webcam_refused(turn, error),
             ShareRequest::StopWebcam => {
@@ -102,18 +102,11 @@ impl AppModel {
             return Vec::new();
         };
         let mut commands = Vec::new();
-        // Announced but not yet accepted: the source is still waiting to be
-        // linked, it is dropped; in progress: the capture stops.
-        let local = match self.share.outgoing {
-            Outgoing::Announcing { .. } => Some(ShareCommand::Discard),
-            Outgoing::Live { .. } => Some(ShareCommand::StopSending),
-            Outgoing::Idle | Outgoing::Picker(_) => None,
-        };
         // The stop by an admin has its banner (mine) or its sound only (that
         // of another): see `alerts` (F134, F136).
-        if let Some(local) = local.filter(|_| sharer == state.user_id()) {
+        if self.share.outgoing != Outgoing::Idle && sharer == state.user_id() {
             self.share.outgoing = Outgoing::Idle;
-            commands.push(Command::Share(local));
+            commands.push(Command::Share(ShareCommand::StopSending));
             if reason == ShareStopReason::NotAllowed {
                 self.notice = Some(ShareLabel::NoLongerAllowed.translated());
             }
@@ -129,8 +122,7 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         let mut commands = match event {
-            ShareEvent::Listed(sources) => self.sources_listed(sources),
-            ShareEvent::Opened(result) => self.source_opened(result),
+            ShareEvent::Launcher(event) => self.launcher_event(event),
             ShareEvent::BeginFailed(error) => {
                 let notice = Translated::new(|lang| {
                     ShareText::Interrupted(error.text(lang).to_owned()).text(lang)
@@ -164,65 +156,6 @@ impl AppModel {
         };
         commands.extend(self.share_reconcile(states));
         commands
-    }
-
-    fn sources_listed(&mut self, sources: Option<Vec<crate::media::SourceOption>>) -> Vec<Command> {
-        if self.share.outgoing != Outgoing::Picker(PickerStage::Loading) {
-            return Vec::new();
-        }
-        match sources {
-            Some(list) => {
-                self.share.outgoing = Outgoing::Picker(PickerStage::List(list));
-                Vec::new()
-            }
-            None => {
-                self.share.outgoing = Outgoing::Picker(PickerStage::SystemReady);
-                Vec::new()
-            }
-        }
-    }
-
-    /// Source opened: the share is announced, with the sound actually
-    /// captured (F122). Otherwise, the failure is said, except a cancelled choice.
-    fn source_opened(
-        &mut self,
-        result: Result<
-            (
-                disvoice_protocol::ShareSource,
-                disvoice_protocol::ShareAudio,
-            ),
-            PickError,
-        >,
-    ) -> Vec<Command> {
-        let waiting = matches!(
-            self.share.outgoing,
-            Outgoing::Picker(PickerStage::Opening { .. })
-        );
-        let place = self.share.place.filter(|_| waiting);
-        match (result, place) {
-            (Ok((source, audio)), Some((server, _))) => {
-                self.share.outgoing = Outgoing::Announcing { source, audio };
-                let message = ClientMessage::StartShare { source, audio };
-                vec![request(server, message, ShareRequest::Start)]
-            }
-            (Ok(_), None) => vec![Command::Share(ShareCommand::Discard)],
-            (Err(error), _) if waiting => {
-                self.share.outgoing = Outgoing::Idle;
-                self.notice = match error {
-                    PickError::Cancelled => None,
-                    PickError::Unavailable(reason) => Some(Translated::new(|lang| {
-                        ShareText::Unavailable(reason).text(lang)
-                    })),
-                    PickError::Gone => Some(ShareLabel::PickedSourceGone.translated()),
-                    PickError::Minimized => Some(ShareLabel::PickedWindowMinimized.translated()),
-                    PickError::Failed(why) => Some(Translated::new(|lang| {
-                        ShareText::PickFailed(why.clone()).text(lang)
-                    })),
-                };
-                Vec::new()
-            }
-            (Err(_), _) => Vec::new(),
-        }
     }
 
     /// The outgoing share stops on our side: the server is notified.
@@ -270,11 +203,12 @@ impl AppModel {
     }
 
     /// After each action or event: `screen` session lost, what is received of
-    /// the watched videos, then window place to keep if one closed.
+    /// the watched videos, what the launcher may still capture, then window
+    /// place to keep if one closed.
     pub(super) fn share_reconcile(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let mut commands = self.close_lost_share(states);
         commands.extend(self.follow_videos(states));
-        commands.extend(self.end_forbidden_preview(states));
+        commands.extend(self.settle_launcher(states));
         commands.extend(self.keep_window_place());
         commands
     }
@@ -307,6 +241,7 @@ impl AppModel {
         self.share.place = None;
         self.share.outgoing = Outgoing::Idle;
         self.webcam.forget();
+        self.launcher = None;
         self.share.retries = 0;
         self.share.watched.retain(|_| false);
         self.share.follow.session_gone();

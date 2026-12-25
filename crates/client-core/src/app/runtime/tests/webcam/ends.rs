@@ -14,10 +14,10 @@ use super::super::voice::connected;
 use super::super::{WAIT, server_on, shown};
 use super::stage::{QUIET, Stage, about_webcam};
 use crate::app::command::WebcamChoice;
-use crate::app::intent::{Intent, WebcamIntent};
+use crate::app::intent::{Intent, LauncherIntent, LauncherTab, WebcamIntent};
 use crate::app::runtime::ShareBackend;
 use crate::app::runtime::share::ShareDriver;
-use crate::app::view::{CameraPreviewView, WebcamSendingView};
+use crate::app::view::{AppView, CameraPreviewView, WebcamSendingView};
 use crate::connection::{ConnectRequest, connect};
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
@@ -43,6 +43,35 @@ async fn right_given_back(stage: &mut Stage) {
     chosen.expect("camera accepted");
 }
 
+/// F453, F469: the right withdrawn then given back while the tab is shown: the
+/// cameras are read again, one plugged in meanwhile included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_cameras_are_read_again_once_the_right_is_back() {
+    fn cameras(view: &AppView) -> usize {
+        let open = view.launcher.as_ref();
+        open.map_or(0, |open| open.tiles().len())
+    }
+    let mut stage = Stage::set().await;
+    stage.cameras.plug(&[1]);
+    stage.on(LauncherTab::Cameras).await;
+    stage
+        .alice
+        .wait("a camera", |view| cameras(view) == 1)
+        .await;
+    let nobody = webcam_right(&stage, SharePolicy::Nobody);
+    stage.bob_asks(nobody).await;
+    stage
+        .alice
+        .wait("no right", |view| cameras(view) == 0)
+        .await;
+    stage.cameras.plug(&[1, 2]);
+    let everyone = webcam_right(&stage, SharePolicy::Everyone);
+    stage.bob_asks(everyone).await;
+    stage.alice.wait("both", |view| cameras(view) == 2).await;
+    assert!(stage.cameras.lights().is_empty());
+    stage.end().await;
+}
+
 /// F486: a camera seen in the launcher alone is released when another one is
 /// chosen, when the launcher or its tab is closed, when the right is withdrawn
 /// and when the channel is left. Closed while the camera opens, it does not
@@ -54,13 +83,13 @@ async fn a_camera_of_the_launcher_is_released_when_its_use_ends() {
     stage.preview(2).await;
     let cameras = stage.cameras.clone();
     until("the first camera released", || !cameras.is_on(1)).await;
-    stage.act(WebcamIntent::Dismiss);
+    stage.launcher(LauncherIntent::Close);
     stage.off(2).await;
 
     stage.cameras.hold_openings(true);
     stage.choose(1, VideoDefinition::P480);
     until("an opening under way", || cameras.openings_held() == 1).await;
-    stage.act(WebcamIntent::Dismiss);
+    stage.launcher(LauncherIntent::Close);
     stage.cameras.hold_openings(false);
     stage.off(1).await;
 
@@ -72,7 +101,10 @@ async fn a_camera_of_the_launcher_is_released_when_its_use_ends() {
     let openings = stage.openings();
     stage.choose(1, VideoDefinition::P480);
     let notice = "Vous n'avez pas le droit d'allumer votre webcam dans ce canal";
-    let refused = |view: &crate::app::view::AppView| view.notice.as_deref() == Some(notice);
+    let refused = |view: &AppView| {
+        let cameras = view.launcher.as_ref().and_then(|open| open.tabs.last());
+        cameras.is_some_and(|tab| tab.blocked.as_deref() == Some(notice))
+    };
     stage.alice.wait("the right said", refused).await;
     assert_eq!(stage.openings(), openings);
 
@@ -193,7 +225,7 @@ async fn a_refused_webcam_releases_its_camera() {
     let bob_films = ClientMessage::Video(VideoRequest::StartWebcam);
     stage.bob_asks(bob_films).await;
     stage.preview(1).await;
-    stage.act(WebcamIntent::Share);
+    stage.share();
     let refused = "Webcam refusée : ce canal a déjà toutes ses webcams";
     stage
         .alice
@@ -225,7 +257,7 @@ async fn a_webcam_does_not_come_back_with_the_server() {
                     .share
                     .button
                     .as_ref()
-                    .is_some_and(|button| button.enabled)
+                    .is_some_and(|button| button.intent.is_some())
         })
         .await;
     tokio::time::sleep(QUIET).await;

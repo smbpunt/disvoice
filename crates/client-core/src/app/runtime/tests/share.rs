@@ -8,17 +8,21 @@ use std::sync::Arc;
 use disvoice_protocol::{ShareSource, UserId};
 
 use super::admin::redeem;
+use super::share_faults::until;
 use super::voice::join_salon;
 use super::{Client, WAIT, channel};
-use crate::app::intent::{Intent, ShareIntent, VideoIntent};
+use crate::app::intent::{Intent, LauncherIntent, LauncherTab, ShareIntent, VideoIntent};
 use crate::app::runtime::{ShareBackend, VideoFeed};
-use crate::app::view::{AppView, PickerStageView, ShareItemView};
+use crate::app::view::{AppView, LauncherBodyView, LauncherPreviewView, ShareItemView};
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
     CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceKey, SourceOption,
     SourceTitle, UnavailableReason, VideoId,
 };
+
+/// What the preview says before any choice.
+const NOTHING: &str = "Votre choix s'affichera ici. Rien ne part avant « Partager ».";
 
 /// Client with the fake share system, pattern `tag`.
 pub(super) async fn sharing_client(tag: u8) -> (Client, Arc<FakeShareSystem>) {
@@ -55,26 +59,45 @@ pub(super) async fn participant(client: &mut Client, name: &str) -> UserId {
         .user
 }
 
-/// Screen share, chosen in the "system picker".
-pub(super) async fn share(client: &mut Client) {
+/// Launcher open on this tab.
+pub(super) async fn open_launcher(client: &mut Client, tab: LauncherTab) {
     client
         .wait("\"Share\" offered", |view| {
-            view.share
-                .button
-                .as_ref()
-                .is_some_and(|button| button.enabled)
+            let button = view.share.button.as_ref();
+            button.is_some_and(|button| button.intent.is_some())
         })
         .await;
-    client.send(Intent::Share(ShareIntent::Open));
+    client.send(Intent::Launcher(LauncherIntent::Open(tab)));
+}
+
+/// "Next" then "Share", once a source is in the preview.
+pub(super) async fn share_shown(client: &mut Client) {
     client
-        .wait("system picker to open", |view| {
-            view.share
-                .picker
-                .as_ref()
-                .is_some_and(|picker| picker.stage == PickerStageView::System)
+        .wait("something in the preview", |view| {
+            let launcher = view.launcher.as_ref();
+            launcher.is_some_and(|launcher| launcher.forward.intent.is_some())
         })
         .await;
-    client.send(Intent::Share(ShareIntent::OpenSystemPicker));
+    client.send(Intent::Launcher(LauncherIntent::Next));
+    client.send(Intent::Launcher(LauncherIntent::Share));
+}
+
+/// Screen chosen in the "system picker", in the preview or on its way there.
+pub(super) async fn pick_in_system(client: &mut Client) {
+    open_launcher(client, LauncherTab::Screens).await;
+    client
+        .wait("system picker offered", |view| {
+            let launcher = view.launcher.as_ref();
+            launcher.is_some_and(|open| matches!(open.body, LauncherBodyView::System(_)))
+        })
+        .await;
+    client.send(Intent::Launcher(LauncherIntent::PickInSystem));
+}
+
+/// Screen share, chosen in the "system picker".
+pub(super) async fn share(client: &mut Client) {
+    pick_in_system(client).await;
+    share_shown(client).await;
     client
         .wait("partage en cours", |view| {
             view.share
@@ -264,8 +287,8 @@ async fn two_shares_silent_share_source_end_and_leaving_voice() {
     server.shutdown().await;
 }
 
-/// Picker drawn by the client (Windows): sources listed, choice
-/// cancelled then choice of a window; system without share: button
+/// Sources listed by the client (Windows): choice cancelled, then choice of a
+/// window and of its quality (F454); system without share: button
 /// unavailable with its reason (F129).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn client_drawn_picker_and_unavailable_system() {
@@ -293,24 +316,33 @@ async fn client_drawn_picker_and_unavailable_system() {
 
     let view = bob.views.borrow().clone();
     let button = view.share.button.as_ref().expect("button in voice");
-    assert!(!button.enabled);
+    assert!(button.intent.is_none());
     assert_eq!(
         button.hint,
         "Partage d'écran indisponible : composant du système manquant : Media Foundation"
     );
 
     let listed = |view: &AppView| {
-        view.share.picker.as_ref().is_some_and(
-            |picker| matches!(&picker.stage, PickerStageView::List(items) if items.len() == 2),
+        view.launcher.as_ref().is_some_and(
+            |open| matches!(&open.body, LauncherBodyView::Sources { tiles, .. } if tiles.len() == 2),
         )
     };
     alice_system.will_pick(FakePick::Cancel);
-    alice.send(Intent::Share(ShareIntent::Open));
+    open_launcher(&mut alice, LauncherTab::Windows).await;
     alice.wait("sources listed", listed).await;
-    alice.send(Intent::Share(ShareIntent::Pick(0)));
+    let pick = |key| Intent::Launcher(LauncherIntent::PickSource(SourceKey(key)));
+    alice.send(pick(7));
+    until("the first choice asked", || {
+        alice_system.picked().len() == 1
+    })
+    .await;
     alice
         .wait("choice cancelled, without a message", |view| {
-            view.share.picker.is_none() && view.share.sending.is_none() && view.notice.is_none()
+            let launcher = view.launcher.as_ref().expect("still open");
+            listed(view)
+                && launcher.preview == LauncherPreviewView::Text(NOTHING.to_owned())
+                && launcher.problem.is_none()
+                && view.notice.is_none()
         })
         .await;
 
@@ -318,11 +350,25 @@ async fn client_drawn_picker_and_unavailable_system() {
         tag: 1,
         audio: true,
     });
-    alice.send(Intent::Share(ShareIntent::Open));
-    alice.wait("sources listed", listed).await;
-    alice.send(Intent::Share(ShareIntent::ToggleDefinition));
-    alice.send(Intent::Share(ShareIntent::ToggleSmoothness));
-    alice.send(Intent::Share(ShareIntent::Pick(1)));
+    alice.send(pick(8));
+    let shown = |view: &AppView| {
+        let launcher = view.launcher.as_ref();
+        launcher.is_some_and(|launcher| launcher.forward.intent.is_some())
+    };
+    alice.wait("the window in the preview", shown).await;
+    alice.send(Intent::Launcher(LauncherIntent::Next));
+    for (action, captured) in [
+        (LauncherIntent::SetDefinition(Definition::Source), 2),
+        (LauncherIntent::SetSmoothness(Smoothness::Fluid), 3),
+    ] {
+        alice.send(Intent::Launcher(action));
+        until("captured in the new quality", || {
+            alice_system.capture_requests().len() == captured
+        })
+        .await;
+        alice.wait("the window in the preview", shown).await;
+    }
+    alice.send(Intent::Launcher(LauncherIntent::Share));
     alice
         .wait("window shared", |view| {
             view.share.sending.as_ref().is_some_and(|sending| {

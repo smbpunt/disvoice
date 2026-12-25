@@ -16,6 +16,7 @@ use super::share_exec::media;
 use crate::app::command::{WebcamChoice, WebcamCommand};
 use crate::app::model::ShareEvent;
 use crate::app::model::WebcamEvent;
+use crate::app::model::launcher::CameraTrouble;
 use crate::i18n::{ShareLabel, WebcamLabel};
 use crate::media::{CameraSystem, Cameras, LatestFrame, MediaError, OpenCamera, Retuned};
 use crate::servers::ServerId;
@@ -198,7 +199,8 @@ impl ShareDriver {
                         self.webcam.preview = Some(Previewed { camera, ended });
                         Ok(())
                     }
-                    Err(error) => Err(media(&error)),
+                    Err(MediaError::Camera(error)) => Err(CameraTrouble::Refused(error)),
+                    Err(error) => Err(CameraTrouble::Other(media(&error))),
                 })
             }
             CameraWake::Retuned(turn, retuned) => {
@@ -289,8 +291,20 @@ impl Engine {
     pub(super) async fn webcam_command(&mut self, command: WebcamCommand) -> Option<ShareEvent> {
         let webcam = &mut self.share.webcam;
         let event = match command {
+            WebcamCommand::List => {
+                if let Some(cameras) = self.share.cameras() {
+                    self.share.launcher.read_cameras(cameras);
+                }
+                None
+            }
+            WebcamCommand::OpenSettings => {
+                if let Some(cameras) = self.share.cameras() {
+                    drop(tokio::task::spawn_blocking(move || cameras.open_settings()));
+                }
+                None
+            }
             WebcamCommand::Preview(choice) => (!webcam.open_preview(choice)).then(|| {
-                let reason = WebcamLabel::NoCamera.translated();
+                let reason = CameraTrouble::Other(WebcamLabel::NoCamera.translated());
                 ShareEvent::Webcam(WebcamEvent::PreviewOpened(Err(reason)))
             }),
             WebcamCommand::EndPreview => {
@@ -302,17 +316,7 @@ impl Engine {
                 None
             }
             WebcamCommand::Begin(server) => self.begin_webcam(server).await,
-            WebcamCommand::Replace => {
-                let camera = webcam.preview.take().map(|preview| preview.camera);
-                let replaced = match camera {
-                    Some(camera) => self.share.film_with(camera).await,
-                    None => Err(MediaError::Stopped),
-                };
-                Some(ShareEvent::Webcam(match replaced {
-                    Ok(()) => WebcamEvent::Changed,
-                    Err(error) => WebcamEvent::ChangeRefused(media(&error)),
-                }))
-            }
+            WebcamCommand::Replace => Some(ShareEvent::Webcam(self.replace_camera().await)),
             WebcamCommand::Retune(definition) => {
                 if let Some(camera) = self.share.lend_camera() {
                     self.share.webcam.retune(camera, definition);
@@ -326,6 +330,19 @@ impl Engine {
         };
         self.share.show_cameras();
         event
+    }
+
+    /// The camera of the preview films in place of the current one.
+    async fn replace_camera(&mut self) -> WebcamEvent {
+        let camera = self.share.webcam.preview.take();
+        let replaced = match camera {
+            Some(preview) => self.share.film_with(preview.camera).await,
+            None => Err(MediaError::Stopped),
+        };
+        match replaced {
+            Ok(()) => WebcamEvent::Changed,
+            Err(error) => WebcamEvent::ChangeRefused(media(&error)),
+        }
     }
 
     /// Links the announced camera to the `screen` session (F476).

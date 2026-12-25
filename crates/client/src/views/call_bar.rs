@@ -2,23 +2,24 @@
 //! voice, settings excluded (F166, F182): link status (F07) and, outside
 //! the call view, the channel and the server, which lead back to it, and the share
 //! being watched (F185); voices volume; microphone and headset (F21, F139);
-//! screen share ("Partager" F117, F129; indicator and "Arrêter"
-//! F122, F124, F125); "Quitter".
+//! "Partager", which opens the launcher or the menu to stop and to add (F448,
+//! F458), beside what is shared (F117, F122, F125); "Quitter".
 //! Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
-    AppView, CallBarView, Intent, SendingView, ShareIntent, ShareView, VoiceBarView, VoiceLinkView,
+    AppView, CallBarView, Intent, LauncherIntent, SendingView, ShareButtonView, ShareMenuRow,
+    ShareView, VoiceBarView, VoiceLinkView,
 };
-use disvoice_client_core::i18n::{ShareLabel, VoiceLabel};
+use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
-    Div, InteractiveElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div,
+    Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::Ctx;
-use super::controls::{chip, danger_chip, mute_buttons};
+use super::controls::{chip, mute_buttons};
 use super::slider::slider;
-use super::widgets::{ButtonKind, button, caption, error_text, raised};
+use super::widgets::{ButtonKind, button, caption, error_text, floating_menu, one_line, raised};
 use crate::tooltip::Tooltip;
 
 /// Call bar, centered at the bottom of the screen; nothing outside voice. Never wider
@@ -136,71 +137,118 @@ fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
         )
 }
 
-/// "Partager", or the indicator of the emitted share while it lasts.
+/// What is shared (permanent indicators), then the button that opens the launcher or its menu.
 fn share(share: &ShareView, ctx: &Ctx) -> Option<Div> {
-    if let Some(sending) = &share.sending {
-        return Some(sending_bar(sending, ctx));
-    }
     let button = share.button.as_ref()?;
-    let on_click = button
-        .enabled
-        .then(|| ctx.intents.on_click(Intent::Share(ShareIntent::Open)));
+    let t = ctx.theme;
+    let webcam = share.webcam.as_ref().map(|text| {
+        let label = div()
+            .text_size(t.text.sm)
+            .font_weight(t.weight.medium)
+            .text_color(t.color.online_text)
+            .child(SharedString::from(text.clone()));
+        one_line(label)
+    });
+    // One under the other, never pushed out by the buttons.
+    let shown = share.sending.is_some() || webcam.is_some();
+    let indicators = div()
+        .flex()
+        .flex_col()
+        .min_w(t.size.call_link_min)
+        .children(share.sending.iter().flat_map(|shared| sending(shared, ctx)))
+        .children(webcam);
     Some(
-        div().flex().flex_none().child(
-            chip(
-                "share-open",
-                ShareLabel::ShareScreen.text(ctx.lang),
-                false,
-                on_click,
-                ctx.theme,
-            )
-            .tooltip(Tooltip::text(button.hint.clone())),
-        ),
+        div()
+            .flex()
+            .items_center()
+            .gap(t.space.md)
+            .min_w_0()
+            .children(shown.then_some(indicators))
+            .child(share_button(button, ctx)),
     )
 }
 
+/// The one button, its menu open above it (F458).
+fn share_button(view: &ShareButtonView, ctx: &Ctx) -> Div {
+    let on_click = view
+        .intent
+        .clone()
+        .map(|intent| ctx.intents.on_click(intent));
+    let label = view.label.clone();
+    let button = chip(
+        "share-open",
+        label,
+        view.menu.is_some(),
+        on_click,
+        ctx.theme,
+    );
+    div()
+        .relative()
+        .flex()
+        .flex_none()
+        .child(button.tooltip(Tooltip::text(view.hint.clone())))
+        .children(view.menu.as_ref().map(|rows| share_menu(rows, ctx)))
+}
+
+fn share_menu(rows: &[ShareMenuRow], ctx: &Ctx) -> impl IntoElement + use<> {
+    let t = ctx.theme;
+    let hover = t.color.hover;
+    let rows = rows.iter().enumerate().map(|(place, row)| {
+        div()
+            .id(("share-menu", place))
+            .px(t.space.lg)
+            .py(t.space.sm)
+            .rounded(t.radius.md)
+            .cursor_pointer()
+            .whitespace_nowrap()
+            .text_size(t.text.md)
+            .text_color(t.color.text)
+            .hover(move |style| style.bg(hover))
+            .child(SharedString::from(row.label.clone()))
+            .on_click(ctx.intents.on_click_here(row.intent.clone()))
+    });
+    let outside = ctx.intents.clone();
+    let body = raised(t)
+        .on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
+            // Stopped before what is under it, the button included, which would
+            // open it again.
+            if event.button == MouseButton::Left {
+                cx.stop_propagation();
+            }
+            outside.send(Intent::Launcher(LauncherIntent::CloseMenu));
+        })
+        .absolute()
+        .bottom_full()
+        .right_0()
+        .mb(t.space.xs)
+        .flex()
+        .flex_col()
+        .p(t.space.xs)
+        .rounded(t.radius.xl)
+        .children(rows);
+    floating_menu(body)
+}
+
 /// Permanent indicator: what is shared, "sans son" (F122), the
-/// current problem (F125), and "Arrêter".
-fn sending_bar(sending: &SendingView, ctx: &Ctx) -> Div {
+/// current problem (F125). One line each, all in the column of the indicators: in a box
+/// of their own they would be measured at its smallest width, and cut there.
+fn sending(sending: &SendingView, ctx: &Ctx) -> impl Iterator<Item = Div> + use<> {
     let t = ctx.theme;
     let color = if sending.live {
         t.color.online_text
     } else {
         t.color.pending_ink
     };
-    div()
-        .flex()
-        .items_center()
-        .gap(t.space.md)
-        .min_w_0()
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .min_w_0()
-                .child(
-                    div()
-                        .text_size(t.text.sm)
-                        .font_weight(t.weight.medium)
-                        .text_color(color)
-                        .truncate()
-                        .child(SharedString::from(sending.label.clone())),
-                )
-                .children(
-                    sending
-                        .silent
-                        .clone()
-                        .map(|text| caption(text, t).truncate()),
-                )
-                .children(error_text(sending.error.as_ref(), t).map(|text| text.truncate())),
-        )
-        .child(
-            danger_chip(
-                "share-stop",
-                ShareLabel::Stop.text(ctx.lang),
-                ctx.intents.on_click(Intent::Share(ShareIntent::Stop)),
-                t,
-            )
-            .flex_none(),
-        )
+    let label = div()
+        .text_size(t.text.sm)
+        .font_weight(t.weight.medium)
+        .text_color(color)
+        .child(SharedString::from(sending.label.clone()));
+    let silent = sending.silent.clone();
+    let silent = silent.map(|text| caption(text, t));
+    let error = error_text(sending.error.as_ref(), t);
+    [Some(label), silent, error]
+        .into_iter()
+        .flatten()
+        .map(one_line)
 }

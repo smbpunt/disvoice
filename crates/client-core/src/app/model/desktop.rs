@@ -142,6 +142,7 @@ impl AppModel {
             )
             | None => {}
         }
+        commands.extend(self.read_cameras_again());
         commands
     }
 

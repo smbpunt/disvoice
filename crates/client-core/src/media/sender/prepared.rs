@@ -128,6 +128,36 @@ impl PreparedShare {
         })
     }
 
+    /// The source seen in this preview, to capture it again in another
+    /// quality, its sound left out ([`Self::take_sound`]). `None` once handed
+    /// over.
+    pub(crate) fn same_source(&self) -> Option<SameSource> {
+        let (screen, _) = self.capture.as_ref()?;
+        Some(SameSource {
+            screen: screen.again(),
+            audio: self.audio,
+            codecs: Arc::clone(&self.codecs),
+        })
+    }
+
+    /// Takes over the sound of the capture this one replaces, which goes on
+    /// without a cut: same source, another quality.
+    pub(crate) fn take_sound(&mut self, previous: &mut Self) {
+        if let (Some((_, sound @ PreparedSound::Unchanged(_))), Some((_, kept))) =
+            (&mut self.capture, &mut previous.capture)
+        {
+            *sound = std::mem::replace(kept, PreparedSound::Silent);
+        }
+    }
+
+    /// Leaves the sound out of the share (F454): its capture stops.
+    pub(crate) fn mute(&mut self) {
+        self.audio = announced_audio(false);
+        if let Some((_, sound)) = &mut self.capture {
+            release(std::mem::replace(sound, PreparedSound::Silent));
+        }
+    }
+
     /// Screen or window, to announce through `start_share`.
     pub fn source(&self) -> ShareSource {
         self.kind

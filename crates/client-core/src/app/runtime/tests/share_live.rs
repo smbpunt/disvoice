@@ -1,21 +1,15 @@
-//! Around a share, end to end against a real server: what leaves the client
-//! before "Share" (F486), and a `screen` session lost under the sharer (F476).
+//! A `screen` session lost under the sharer, end to end against a real server
+//! (F476).
 
-use std::sync::Arc;
-
-use disvoice_protocol::{ClientMessage, ShareSource};
+use disvoice_protocol::ClientMessage;
 
 use super::share::{frame_tagged, participant, share, share_offered, sharing_client, watch};
 use super::share_faults::until;
 use super::voice::join_salon;
 use super::{Client, WAIT};
-use crate::app::intent::{Intent, ShareIntent, VideoIntent};
-use crate::app::runtime::ShareBackend;
-use crate::app::view::PickerStageView;
+use crate::app::intent::{Intent, VideoIntent};
+use crate::media::VideoId;
 use crate::media::fake::read_pattern;
-use crate::media::fake_backend::FakeShareSystem;
-use crate::media::fake_pickers::FakeWindowsPicker;
-use crate::media::{SourceKey, SourceOption, SourceTitle, VideoId};
 
 /// Images after the loss of the session that only a resumed share gives: 4 s
 /// at 30 per second, far more than what was still on its way.
@@ -152,69 +146,5 @@ async fn a_slow_decoder_holds_nothing_up_and_only_serves_what_is_still_watched()
     for client in [alice, bob, carole] {
         client.shutdown().await;
     }
-    server.shutdown().await;
-}
-
-/// The picker opens on its sources.
-async fn list_sources(client: &mut Client) {
-    client.send(Intent::Share(ShareIntent::Open));
-    client
-        .wait("sources listed", |view| {
-            let picker = view.share.picker.as_ref();
-            picker.is_some_and(|picker| matches!(picker.stage, PickerStageView::List(_)))
-        })
-        .await;
-}
-
-/// F486: the choice of a source, its quality and its cancellation send nothing
-/// at all to the server. Witness: the same record sees the share announced.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn choosing_a_source_tells_the_server_nothing() {
-    let data = tempfile::tempdir().expect("temporary folder");
-    let server = super::server(data.path()).await;
-    let window = SourceOption {
-        key: SourceKey(3),
-        kind: ShareSource::Window,
-        title: SourceTitle::Window("Notes".to_owned()),
-        process: None,
-    };
-    let picker = Arc::new(FakeWindowsPicker::new(vec![window]));
-    let backend = ShareBackend {
-        picker: Arc::clone(&picker) as _,
-        codecs: Arc::new(FakeShareSystem::new(3)),
-        cameras: None,
-    };
-    let mut alice = Client::launch_sharing(backend).await;
-    alice.add_server(&server, "alice").await;
-    join_salon(&mut alice).await;
-    alice
-        .wait("\"Share\" offered", |view| {
-            let button = view.share.button.as_ref();
-            button.is_some_and(|button| button.enabled)
-        })
-        .await;
-
-    alice.app.sent().take_messages();
-    list_sources(&mut alice).await;
-    alice.send(Intent::Share(ShareIntent::ToggleSmoothness));
-    alice.send(Intent::Share(ShareIntent::CancelPicker));
-    alice
-        .wait("picker closed", |view| view.share.picker.is_none())
-        .await;
-    list_sources(&mut alice).await;
-    let sent = alice.app.sent().take_messages();
-    assert!(sent.is_empty(), "told to the server: {sent:?}");
-    assert!(picker.captures.started().is_empty());
-
-    alice.send(Intent::Share(ShareIntent::Pick(0)));
-    alice
-        .wait("shared", |view| {
-            let sending = view.share.sending.as_ref();
-            sending.is_some_and(|sending| sending.live)
-        })
-        .await;
-    assert!(stops_or_starts(&alice.app.sent().take_messages()));
-
-    alice.shutdown().await;
     server.shutdown().await;
 }

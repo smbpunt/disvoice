@@ -10,7 +10,7 @@ use super::super::share_faults::until;
 use super::super::voice::join_salon;
 use super::super::{Client, WAIT};
 use super::stage::Stage;
-use crate::app::intent::{Intent, VideoIntent, WebcamIntent};
+use crate::app::intent::{Intent, VideoIntent};
 use crate::app::video_plan::DrawnSize;
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
 use crate::media::{FrameSize, VideoId};
@@ -61,7 +61,7 @@ async fn a_webcam_drawn_larger_is_received_in_full() {
             view.webcam.preview == CameraPreviewView::Open
         })
         .await;
-    stage.act(WebcamIntent::Share);
+    stage.share();
     stage.sending(WebcamSendingView::On).await;
 
     let video = VideoId {

@@ -229,6 +229,17 @@ impl Engine {
         self.forget_logs();
         self.follow_presence();
         self.quiet.follow(self.model.wants_quiet());
+        self.follow_launcher();
+    }
+
+    /// The engine lists, draws and prepares for the launcher only what it
+    /// shows now.
+    fn follow_launcher(&mut self) {
+        let place = self.model.launcher.as_ref().map(|launcher| launcher.place);
+        let state = place.and_then(|(server, _)| self.manager.state(server));
+        let me = state.map(|state| state.user_id());
+        let needs = self.model.launcher_needs(&self.manager);
+        self.share.follow_launcher(needs, me);
     }
 
     /// The system is read only while the rule can change something; the
@@ -244,6 +255,7 @@ impl Engine {
     async fn stop(mut self) {
         self.transfers.stop();
         self.share.discard();
+        self.share.drop_announced();
         self.share.webcam.release();
         self.share.give_up_wakes();
         self.share.close_screen().await;

@@ -65,8 +65,6 @@ impl AppModel {
     /// `values`; when it is not one of them it is still shown, and stays
     /// until another is chosen. `label` names a value, `intent` is what
     /// choosing it sends.
-    // First used by the launcher (T176), which removes this.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn select<T: PartialEq>(
         &self,
         id: SelectId,

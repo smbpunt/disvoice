@@ -47,6 +47,7 @@ pub(crate) async fn launch_full(
     let (visits, visit_requests) = mpsc::unbounded_channel();
     let (share, videos) = ShareDriver::new(config.share.take());
     let cameras = share.webcam.images();
+    let launcher_preview = share.launcher.preview();
     #[cfg(test)]
     let share_probe = share.inbox.clone();
     #[cfg(test)]
@@ -66,6 +67,7 @@ pub(crate) async fn launch_full(
         views,
         videos,
         cameras,
+        launcher_preview,
         visits,
         task,
         #[cfg(test)]
@@ -179,6 +181,7 @@ pub(super) async fn initial_model(
 ) -> Result<AppModel, LaunchError> {
     let mut model = AppModel::new(saved, config.zone);
     if let Some(backend) = config.share.clone() {
+        model.set_cameras_here(backend.cameras.is_some());
         model.set_share_support(share_support(backend).await?, true);
     }
     model.set_interface(interface, &config.locale, config.appearance);

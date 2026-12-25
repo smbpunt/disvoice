@@ -25,6 +25,7 @@ pub(crate) mod fake_backend;
 #[cfg(test)]
 pub(crate) mod fake_pickers;
 mod frame;
+mod mirror;
 mod pacing;
 mod screen;
 mod sender;
@@ -45,8 +46,10 @@ pub use camera::{
     CameraAccess, CameraError, CameraKey, CameraList, CameraOption, CameraPermission, CameraSink,
     CameraSource, CameraSystem, CamerasChanged,
 };
+pub(crate) use display::DisplayBuffers;
 pub use display::{DisplayBuffer, LatestPicture, Picture, ViewDecoder};
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
+pub(crate) use mirror::mirrored;
 pub(crate) use pacing::split::Demand;
 #[cfg(test)]
 pub(crate) use pacing::split::VideoDemand;

@@ -2,8 +2,8 @@
 //! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
 //! (F301), "Hide link previews" (F396), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
-//! "Start minimized" (F350, F355), storage alert banners
-//! closed by server, and date of the
+//! "Start minimized" (F350, F355), settings of the launcher (F454), storage
+//! alert banners closed by server, and date of the
 //! last visit, which is used only for the greeting sentence
 //! (F167), kept in `interface.json` of the client folder. Tolerant
 //! reading: an unknown value gives the default without losing
@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use super::audio_prefs::lenient;
 use super::storage_alert::AlertClosings;
+use super::video_prefs::VideoPrefs;
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::LanguageChoice;
 use crate::presence::{AutoAway, AwayDelay};
@@ -230,6 +231,10 @@ pub(crate) struct InterfacePrefs {
     /// absent: unchecked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) start_minimized: StartMinimized,
+    /// Settings of the launcher (F454); unreadable or absent: 1080p at 30
+    /// images per second with sound, webcam in 720p.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) video: VideoPrefs,
     /// Storage alert banners closed (F267), by server address;
     /// unreadable or absent: none closed.
     #[serde(

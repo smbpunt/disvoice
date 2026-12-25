@@ -1,6 +1,7 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
+mod launcher;
 mod outbound;
 
 /// R4: the server header no longer has the "Retirer" link; the channels

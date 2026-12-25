@@ -9,6 +9,7 @@
 
 mod colors;
 mod emoji;
+mod launcher;
 mod metrics;
 mod pictures;
 mod search;
@@ -25,6 +26,7 @@ use gpui::{App, Global};
 
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
+pub(crate) use launcher::LauncherSizes;
 pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;
 pub(crate) use search::SearchSizes;
@@ -54,6 +56,8 @@ pub(crate) struct Theme {
     pub(crate) search: SearchSizes,
     /// Controls of the watched share in the call view.
     pub(crate) viewer: ViewerSizes,
+    /// Launcher of the shares (F448).
+    pub(crate) launcher: LauncherSizes,
     /// Files of a message and image viewer (F240 to F243).
     pub(crate) pictures: PictureSizes,
     /// Top row, title bar of the window (F228), where the client draws it.
@@ -87,6 +91,7 @@ impl Theme {
             emoji: EmojiSizes::new(),
             search: SearchSizes::new(),
             viewer: ViewerSizes::new(),
+            launcher: LauncherSizes::new(),
             pictures: PictureSizes::new(),
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             title_bar: TitleBarSizes::new(),

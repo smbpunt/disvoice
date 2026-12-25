@@ -119,6 +119,10 @@ mod reactions;
 #[cfg(feature = "share")]
 pub use reactions::ReactionText;
 #[cfg(feature = "share")]
+mod launcher;
+#[cfg(feature = "share")]
+pub use launcher::LauncherLabel;
+#[cfg(feature = "share")]
 mod library;
 #[cfg(feature = "share")]
 pub use library::{LibraryLabel, LibraryText};

@@ -1,72 +1,124 @@
 //! Screen share on screen: projection of the share state (model)
 //! and of the shares announced by the server (server state).
 
-use disvoice_protocol::{ChannelId, Role, ShareAudio, VideoKind, ViewAudio};
+use disvoice_protocol::{ChannelId, Role, ShareAudio, ShareSource, VideoKind, ViewAudio};
 
-use super::super::intent::{Intent, Slider, VideoIntent};
+use super::super::intent::{
+    Intent, LauncherIntent, LauncherTab, ShareIntent, Slider, VideoIntent, WebcamIntent,
+};
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::model::watched::{WatchState, Watched};
-use super::super::model::{AppModel, Outgoing, PickerStage};
+use super::super::model::webcam::Filming;
+use super::super::model::{AppModel, Outgoing, SentSound};
 use super::super::states::ServerStates;
 use super::panels::slider;
 use super::share_types::{
-    PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
-    SourceItemView, ViewerSoundView, ViewerView,
+    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerSoundView,
+    ViewerView,
 };
 use super::voice::nickname;
-use crate::i18n::{Lang, ShareLabel, ShareText, ViewerLabel};
-use crate::media::{ShareSupport, SourceOption, SourceTitle, VideoId};
+use crate::i18n::{LauncherLabel, ShareLabel, ShareText, ViewerLabel};
+use crate::media::{ShareSupport, VideoId};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// Screen share, outside the channel list.
 pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
-    let share = &model.share;
     let in_voice = model.voice_place(states).is_some();
     ShareView {
-        button: in_voice.then(|| button(model)),
+        button: in_voice.then(|| button(model, states)),
         sending: sending(model, states),
-        picker: match &share.outgoing {
-            Outgoing::Picker(stage) => Some(picker(model, stage)),
-            Outgoing::Idle | Outgoing::Announcing { .. } | Outgoing::Live { .. } => None,
-        },
+        webcam: own_webcam(model),
         viewers: viewers(model, states),
     }
 }
 
-fn button(model: &AppModel) -> ShareButtonView {
+/// The one button (F448): it opens the launcher or, once something of mine is
+/// shared, the menu to stop or add (F458).
+fn button(model: &AppModel, states: &dyn ServerStates) -> ShareButtonView {
     let lang = model.lang();
-    match model.share.support {
-        ShareSupport::Unavailable(reason) => ShareButtonView {
-            enabled: false,
-            hint: ShareText::Unavailable(reason).text(lang),
-        },
-        ShareSupport::Available => {
-            let idle = model.share.outgoing == Outgoing::Idle;
-            let hint = if idle {
-                ShareLabel::ShareButton
-            } else {
-                ShareLabel::AlreadySharing
-            };
-            ShareButtonView {
-                enabled: idle,
-                hint: hint.text(lang).to_owned(),
-            }
-        }
+    let text = |label: LauncherLabel| label.text(lang).to_owned();
+    if model.shares_something() {
+        return ShareButtonView {
+            label: text(LauncherLabel::MenuButton),
+            hint: text(LauncherLabel::MenuHint),
+            intent: Some(Intent::Launcher(LauncherIntent::ToggleMenu)),
+            menu: model.share.menu.then(|| menu(model, states)),
+        };
     }
+    let open = Intent::Launcher(LauncherIntent::Open(LauncherTab::Screens));
+    let hint = match model.share.support {
+        ShareSupport::Unavailable(reason) if !model.can_share_here() => {
+            ShareText::Unavailable(reason).text(lang)
+        }
+        ShareSupport::Unavailable(_) | ShareSupport::Available => text(LauncherLabel::OpenHint),
+    };
+    ShareButtonView {
+        label: text(LauncherLabel::OpenButton),
+        hint,
+        intent: model.can_share_here().then_some(open),
+        menu: None,
+    }
+}
+
+/// Only the useful rows (F458).
+fn menu(model: &AppModel, states: &dyn ServerStates) -> Vec<ShareMenuRow> {
+    let mut rows = Vec::new();
+    let mut row = |label: LauncherLabel, intent| {
+        rows.push(ShareMenuRow {
+            label: label.text(model.lang()).to_owned(),
+            intent,
+        });
+    };
+    let sharing = match model.share.outgoing {
+        Outgoing::Idle => None,
+        Outgoing::Announcing { source, .. } | Outgoing::Live { source, .. } => Some(source),
+    };
+    let stop = Intent::Share(ShareIntent::Stop);
+    match sharing {
+        Some(ShareSource::Screen) => row(LauncherLabel::StopScreen, stop),
+        Some(ShareSource::Window) => row(LauncherLabel::StopWindow, stop),
+        None => {}
+    }
+    let filming = model.webcam.filming != Filming::Off;
+    if filming {
+        row(
+            LauncherLabel::StopWebcam,
+            Intent::Webcam(WebcamIntent::Stop),
+        );
+    }
+    let open = |tab| Intent::Launcher(LauncherIntent::Open(tab));
+    let possible = |tab| model.tab_block(tab, states).is_none();
+    if !filming && possible(LauncherTab::Cameras) {
+        row(LauncherLabel::AddWebcam, open(LauncherTab::Cameras));
+    }
+    if sharing.is_none() && possible(LauncherTab::Screens) {
+        row(LauncherLabel::AddShare, open(LauncherTab::Screens));
+    }
+    rows
+}
+
+/// Permanent indication that my webcam is on.
+fn own_webcam(model: &AppModel) -> Option<String> {
+    let label = match model.webcam.filming {
+        Filming::Off => return None,
+        Filming::Announcing { .. } => LauncherLabel::WebcamStarting,
+        Filming::Live { .. } => LauncherLabel::WebcamOn,
+    };
+    Some(label.text(model.lang()).to_owned())
 }
 
 /// Permanent indicator of the outgoing share (F117), missing sound (F122), image
 /// too heavy for the ceiling (F125).
 fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
-    let (source, audio, live, too_large) = match model.share.outgoing {
-        Outgoing::Announcing { source, audio } => (source, audio, false, false),
+    let (source, sound, live, too_large) = match model.share.outgoing {
+        Outgoing::Announcing { source, sound } => (source, sound, false, false),
         Outgoing::Live {
             source,
-            audio,
+            sound,
             too_large,
-        } => (source, audio, true, too_large),
-        Outgoing::Idle | Outgoing::Picker(_) => return None,
+        } => (source, sound, true, too_large),
+        Outgoing::Idle => return None,
     };
     let lang = model.lang();
     let label = if live {
@@ -79,56 +131,18 @@ fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
         .place
         .and_then(|(server, _)| states.state(server))
         .map(|state| state.share_max_bitrate().kbps());
+    let silent = match sound {
+        SentSound::Sent => None,
+        SentSound::LeftOut => Some(ShareLabel::Silent),
+        SentSound::NotCaptured => Some(ShareLabel::SilentSource),
+    };
     let error = too_large.then(|| ShareText::TooLarge(cap.map(|kbps| kbps / 1000)).text(lang));
     Some(SendingView {
         label: label.text(lang).to_owned(),
         live,
-        silent: (audio == ShareAudio::Silent)
-            .then(|| ShareLabel::SilentSource.text(lang).to_owned()),
+        silent: silent.map(|label| label.text(lang).to_owned()),
         error,
     })
-}
-
-fn picker(model: &AppModel, stage: &PickerStage) -> PickerView {
-    let quality = model.share.quality;
-    let lang = model.lang();
-    let waiting = |label: ShareLabel| PickerStageView::Waiting(label.text(lang).to_owned());
-    let stage_view = match stage {
-        PickerStage::Loading => PickerStageView::Loading,
-        PickerStage::List(sources) => PickerStageView::List(
-            sources
-                .iter()
-                .enumerate()
-                .map(|item| source_item(item, lang))
-                .collect(),
-        ),
-        PickerStage::SystemReady => PickerStageView::System,
-        PickerStage::Opening { system: true } => waiting(ShareLabel::ChooseInSystem),
-        PickerStage::Opening { system: false } => waiting(ShareLabel::Opening),
-    };
-    PickerView {
-        can_change_quality: model.share.quality_open(),
-        stage: stage_view,
-        definition: ShareLabel::Definition(quality.definition)
-            .text(lang)
-            .to_owned(),
-        smoothness: ShareLabel::Smoothness(quality.smoothness)
-            .text(lang)
-            .to_owned(),
-    }
-}
-
-fn source_item((index, source): (usize, &SourceOption), lang: Lang) -> SourceItemView {
-    let kind = ShareLabel::SourceKind(source.kind).text(lang);
-    let process = source.process.as_deref().map(|name| format!(" · {name}"));
-    SourceItemView {
-        index,
-        title: match &source.title {
-            SourceTitle::Screen(screen) => ShareText::Screen(*screen).text(lang),
-            SourceTitle::Window(title) => title.clone(),
-        },
-        detail: format!("{kind}{}", process.unwrap_or_default()),
-    }
 }
 
 fn viewers(model: &AppModel, states: &dyn ServerStates) -> Vec<ViewerView> {

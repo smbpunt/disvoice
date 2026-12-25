@@ -10,6 +10,7 @@ mod field;
 mod files;
 mod friends;
 mod gifs;
+mod launcher;
 mod library;
 mod link_preview;
 mod member_card;
@@ -46,6 +47,7 @@ pub use field::Field;
 pub use files::{Attachable, DraftFileId, FilesIntent, PictureIntent, SendId, ViewerStep};
 pub use friends::FriendsIntent;
 pub use gifs::GifIntent;
+pub use launcher::{LauncherIntent, LauncherTab};
 pub use library::{DropTarget, LibraryIntent};
 pub use link_preview::{DomainList, LinkPreviewIntent};
 pub use member_card::{CardAnchor, CardTarget, MemberCardIntent};
@@ -335,6 +337,8 @@ pub enum Intent {
     Video(VideoIntent),
     /// One's own webcam (F471, F476).
     Webcam(WebcamIntent),
+    /// Launcher: what to share, seen before it goes out (F448 to F455).
+    Launcher(LauncherIntent),
     /// Click on an entry of "Talking about you": displays this room of this
     /// server (F170).
     OpenHomeChannel(ServerId, ChannelId),

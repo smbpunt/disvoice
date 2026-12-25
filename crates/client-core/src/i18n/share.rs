@@ -5,31 +5,17 @@
 use disvoice_protocol::ShareSource;
 
 use super::{Lang, Translated, en, fr};
-use crate::media::{Definition, ScreenName, Smoothness, UnavailableReason};
+use crate::media::{ScreenName, UnavailableReason};
 
 /// Libellé court du partage d'écran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShareLabel {
-    /// Nature d'une source, dans la liste du choix.
-    SourceKind(ShareSource),
     /// Son propre partage, en clair.
     Own(ShareSource),
-    /// Bulle du bouton « Partager ».
-    ShareButton,
-    /// Bulle du bouton pendant un partage.
-    AlreadySharing,
     /// Partage annoncé, pas encore accepté.
     Announcing,
     /// Source partagée sans son (F122).
     SilentSource,
-    /// Choix confié à la fenêtre du système.
-    ChooseInSystem,
-    /// Source en cours d'ouverture.
-    Opening,
-    /// Définition choisie (F121).
-    Definition(Definition),
-    /// Rythme choisi.
-    Smoothness(Smoothness),
     /// Image demandée, pas encore reçue.
     RequestingImage,
     /// Partage regardé sans son.
@@ -76,16 +62,8 @@ pub enum ShareLabel {
     PickedSourceGone,
     /// The window chosen in the list is minimised (F451).
     PickedWindowMinimized,
-    /// Bouton qui ouvre le choix de la source, et titre du choix (F117).
-    ShareScreen,
     /// Arrêt du partage émis, ou d'un autre par un admin (F124).
     Stop,
-    /// Sources en cours de recherche.
-    SearchingSources,
-    /// Bouton qui ouvre le choix du système (macOS).
-    ChooseSource,
-    /// Aucune source à partager.
-    NoSource,
 }
 
 impl ShareLabel {

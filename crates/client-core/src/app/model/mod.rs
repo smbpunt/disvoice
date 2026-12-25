@@ -29,6 +29,9 @@ mod identity;
 mod input;
 mod interface;
 mod jump;
+pub(crate) mod launcher;
+mod launcher_actions;
+mod launcher_events;
 mod library;
 mod link_previews;
 pub(crate) mod member_card;
@@ -103,11 +106,13 @@ pub(crate) use alerts::{Addressing, MessagePlace, message_cue};
 pub(crate) use bodies::Place;
 #[cfg(test)]
 pub(crate) use bodies::analyse;
+pub(crate) use launcher_events::{LauncherEvent, LauncherNeeds, Previewed, TabBlock};
+pub(crate) use launcher_events::{definitions, paces};
 pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use navigation::{Pane, Screen};
 pub(crate) use presence::STATUSES;
 use settings::Grip;
-pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel};
+pub(crate) use share::{Outgoing, SentSound, ShareEvent, ShareModel};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use slot::Slot;
 pub(crate) use voice::{AudioPlan, server_muted};
@@ -173,6 +178,8 @@ pub(crate) struct AppModel {
     /// Outgoing and watched screen share (F117–F125).
     pub(crate) share: ShareModel,
     pub(crate) webcam: webcam::WebcamModel,
+    /// Launcher, if it is open (F448).
+    pub(crate) launcher: Option<launcher::Launcher>,
     /// What the event banners keep (F134).
     alerts: alerts::AlertMemory,
     /// Build and system, for "About" and the export (F147,
@@ -267,6 +274,7 @@ impl AppModel {
             focus_moved: None,
             share: ShareModel::default(),
             webcam: webcam::WebcamModel::default(),
+            launcher: None,
             alerts: alerts::AlertMemory::default(),
             about: AboutInfo::default(),
             data_dir: PathBuf::new(),
@@ -309,6 +317,7 @@ impl AppModel {
             || self.select_takes(&intent)
             || self.message_menu_takes(&intent)
             || self.status_menu_takes(&intent)
+            || self.share_menu_takes(&intent)
         {
             return Vec::new();
         }

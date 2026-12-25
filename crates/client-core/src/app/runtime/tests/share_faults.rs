@@ -7,13 +7,13 @@ use std::sync::Arc;
 use disvoice_protocol::{ShareSource, UserId};
 
 use super::share::{
-    client_on, feed, frame_tagged, participant, share, share_offered, sharing_client, watch,
+    client_on, feed, frame_tagged, participant, pick_in_system, share, share_offered, share_shown,
+    sharing_client, watch,
 };
 use super::voice::join_salon;
 use super::{Client, WAIT};
-use crate::app::intent::{Intent, ShareIntent, VideoIntent};
+use crate::app::intent::{Intent, LauncherIntent, VideoIntent};
 use crate::app::runtime::ShareBackend;
-use crate::app::view::PickerStageView;
 use crate::media::VideoId;
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::fake_pickers::FakeMacPicker;
@@ -156,15 +156,8 @@ async fn a_fourth_share_in_a_channel_is_refused_by_the_server() {
         super::share::shares(view).len() == 3
     })
     .await;
-    dave.send(Intent::Share(ShareIntent::Open));
-    dave.wait("system picker to open", |view| {
-        view.share
-            .picker
-            .as_ref()
-            .is_some_and(|picker| picker.stage == PickerStageView::System)
-    })
-    .await;
-    dave.send(Intent::Share(ShareIntent::OpenSystemPicker));
+    pick_in_system(dave).await;
+    share_shown(dave).await;
     dave.wait("refus dit", |view| {
         view.share.sending.is_none()
             && view.notice.as_deref()
@@ -195,22 +188,13 @@ async fn a_late_answer_of_the_system_picker_starts_no_capture() {
     join_salon(&mut alice).await;
 
     for (opening, tag) in [(1, 7), (2, 8)] {
-        alice.send(Intent::Share(ShareIntent::Open));
-        alice
-            .wait("system picker offered", |view| {
-                view.share
-                    .picker
-                    .as_ref()
-                    .is_some_and(|picker| picker.stage == PickerStageView::System)
-            })
-            .await;
-        alice.send(Intent::Share(ShareIntent::OpenSystemPicker));
+        pick_in_system(&mut alice).await;
         until("system picker open", || picker.openings().len() == opening).await;
         // The first choice is abandoned before the answer, not the second.
         if opening == 1 {
-            alice.send(Intent::Share(ShareIntent::CancelPicker));
+            alice.send(Intent::Launcher(LauncherIntent::Close));
             alice
-                .wait("picker closed", |view| view.share.picker.is_none())
+                .wait("launcher closed", |view| view.launcher.is_none())
                 .await;
         }
         picker.choose(tag, ShareSource::Window);

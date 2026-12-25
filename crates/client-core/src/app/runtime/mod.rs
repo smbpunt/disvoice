@@ -16,6 +16,7 @@ mod files;
 mod idle;
 mod inbound;
 mod input;
+mod launcher;
 mod logs;
 #[cfg(feature = "measure")]
 pub(crate) mod measure;
@@ -111,6 +112,7 @@ pub struct AppHandle {
     views: watch::Receiver<Arc<AppView>>,
     videos: WatchedVideos,
     cameras: watch::Receiver<CameraImages>,
+    launcher_preview: WatchedVideos,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -155,6 +157,13 @@ impl AppHandle {
     /// webcam, not mirrored.
     pub fn cameras(&self) -> watch::Receiver<CameraImages> {
         self.cameras.clone()
+    }
+
+    /// Preview of the launcher (F450): a video while it shows one, that of my
+    /// share or of my webcam, my camera already in a mirror (F480). Seen by me
+    /// alone.
+    pub fn launcher_preview(&self) -> WatchedVideos {
+        self.launcher_preview.clone()
     }
 
     /// Saving of the last visit, to request when the client

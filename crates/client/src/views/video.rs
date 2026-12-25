@@ -58,6 +58,8 @@ enum Shown {
 pub(crate) struct Videos {
     /// Images of each, from the engine.
     pub(crate) feeds: WatchedVideos,
+    /// The one of the launcher, seen by the user alone (F480).
+    pub(crate) preview: WatchedVideos,
     pub(crate) intents: Intents,
 }
 
@@ -67,8 +69,9 @@ pub(crate) struct VideoSurface {
     picture: Option<Shown>,
     intents: Intents,
     /// Size at which the model believes this video is drawn, or the one just
-    /// reported to it.
-    drawn: Rc<Cell<Option<DrawnSize>>>,
+    /// reported to it; `None` for the preview of the launcher, of which there
+    /// is a single version.
+    drawn: Option<Rc<Cell<Option<DrawnSize>>>>,
     /// Language of the wait for the first frame (F187).
     lang: Lang,
     /// Received in less than what is displayed, the connection being too slow
@@ -85,8 +88,40 @@ impl VideoSurface {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut feed = VideoFeed::new(videos.feeds.clone(), viewer.video);
-        let task = cx.spawn_in(window, async move |this, cx| {
+        let feed = VideoFeed::new(videos.feeds.clone(), viewer.video);
+        Self {
+            video: viewer.video,
+            picture: None,
+            intents: videos.intents.clone(),
+            drawn: Some(Rc::new(Cell::new(viewer.drawn))),
+            lang: viewer.lang,
+            slow: viewer.slow,
+            _feed: Self::draw_each(feed, window, cx),
+        }
+    }
+
+    /// Follows the images of the launcher's preview.
+    pub(crate) fn preview(
+        (video, lang): (VideoId, Lang),
+        videos: &Videos,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let feed = VideoFeed::new(videos.preview.clone(), video);
+        Self {
+            video,
+            picture: None,
+            intents: videos.intents.clone(),
+            drawn: None,
+            lang,
+            slow: false,
+            _feed: Self::draw_each(feed, window, cx),
+        }
+    }
+
+    /// Shows each image of `feed` as it comes.
+    fn draw_each(mut feed: VideoFeed, window: &Window, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn_in(window, async move |this, cx| {
             while let Some(picture) = feed.next().await {
                 let picture = match picture {
                     Some(Picture::Frame(frame)) => {
@@ -105,21 +140,14 @@ impl VideoSurface {
                     break;
                 }
             }
-        });
-        Self {
-            video: viewer.video,
-            picture: None,
-            intents: videos.intents.clone(),
-            drawn: Rc::new(Cell::new(viewer.drawn)),
-            lang: viewer.lang,
-            slow: viewer.slow,
-            _feed: task,
-        }
+        })
     }
 
     /// New state of the same video: displayed language, size known, mark.
     pub(crate) fn follow(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
-        self.drawn.set(viewer.drawn);
+        if let Some(drawn) = &self.drawn {
+            drawn.set(viewer.drawn);
+        }
         if (viewer.lang, viewer.slow) != (self.lang, self.slow) {
             (self.lang, self.slow) = (viewer.lang, viewer.slow);
             cx.notify();
@@ -127,10 +155,10 @@ impl VideoSurface {
     }
 
     /// Tells the model, at each drawing, when the width crosses a threshold.
-    fn width_report(&self) -> impl IntoElement + use<> {
-        let (video, drawn) = (self.video, Rc::clone(&self.drawn));
+    fn width_report(&self) -> Option<impl IntoElement + use<>> {
+        let (video, drawn) = (self.video, Rc::clone(self.drawn.as_ref()?));
         let intents = self.intents.clone();
-        canvas(
+        let report = canvas(
             move |bounds, window, _| {
                 let width = f32::from(bounds.size.width) * window.scale_factor();
                 if let Some(size) = DrawnSize::crossed(drawn.get(), width) {
@@ -141,7 +169,8 @@ impl VideoSurface {
             |_, _, _, _| {},
         )
         .absolute()
-        .inset_0()
+        .inset_0();
+        Some(report)
     }
 
     /// Replaces the displayed image; the old one leaves the atlas.
@@ -243,6 +272,6 @@ impl Render for VideoSurface {
             .bg(t.color.video)
             .child(content)
             .children(self.slow.then(|| slow_mark(self.lang, &t)))
-            .child(self.width_report())
+            .children(self.width_report())
     }
 }

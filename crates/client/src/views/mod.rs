@@ -29,6 +29,7 @@ pub(crate) mod home;
 pub(crate) mod home_calm;
 pub(crate) mod home_cards;
 pub(crate) mod image_viewer;
+pub(crate) mod launcher;
 mod link_preview;
 mod link_warning;
 pub(crate) mod logs;
@@ -48,14 +49,11 @@ pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
 pub(crate) mod search_results;
-// First drawn by the launcher (T176), which removes this.
-#[expect(dead_code)]
 pub(crate) mod select;
 mod server_photo;
 pub(crate) mod servers;
 pub(crate) mod settings;
 mod settings_cues;
-pub(crate) mod share_picker;
 pub(crate) mod share_window;
 pub(crate) mod shortcuts;
 pub(crate) mod side_panel;
@@ -108,6 +106,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) pictures: &'a Entity<attachments::PictureCache>,
     /// Pictures the thread drew in this draw (F240).
     pub(crate) near: &'a attachments::NearPictures,
+    /// Thumbnails of the launcher, owned by the root (F452).
+    pub(crate) thumbnails: &'a launcher::Thumbnails,
 }
 
 impl Ctx<'_> {

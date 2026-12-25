@@ -73,9 +73,7 @@ pub type LatestPicture = watch::Receiver<Option<Picture>>;
 /// Decoder of one video and its display buffers.
 pub struct ViewDecoder {
     decoder: Box<dyn VideoDecoder>,
-    codecs: Arc<dyn VideoCodecs>,
-    buffers: [Option<Arc<dyn DisplayBuffer>>; BUFFERS],
-    next: usize,
+    buffers: DisplayBuffers,
 }
 
 impl ViewDecoder {
@@ -84,9 +82,7 @@ impl ViewDecoder {
     pub fn open(codecs: Arc<dyn VideoCodecs>) -> Result<Self, MediaError> {
         Ok(Self {
             decoder: codecs.decoder()?,
-            codecs,
-            buffers: [const { None }; BUFFERS],
-            next: 0,
+            buffers: DisplayBuffers::new(codecs),
         })
     }
 
@@ -96,6 +92,30 @@ impl ViewDecoder {
     }
 
     /// Makes a decoded picture ready for the screen.
+    pub(crate) fn prepare(&mut self, frame: VideoFrame) -> Result<Picture, MediaError> {
+        self.buffers.prepare(frame)
+    }
+}
+
+/// Display buffers of one video.
+pub(crate) struct DisplayBuffers {
+    codecs: Arc<dyn VideoCodecs>,
+    buffers: [Option<Arc<dyn DisplayBuffer>>; BUFFERS],
+    next: usize,
+}
+
+impl DisplayBuffers {
+    /// None created yet.
+    pub(crate) fn new(codecs: Arc<dyn VideoCodecs>) -> Self {
+        Self {
+            codecs,
+            buffers: [const { None }; BUFFERS],
+            next: 0,
+        }
+    }
+
+    /// Makes a picture ready for the screen. Copies it: never to be called
+    /// from a Tokio task.
     pub(crate) fn prepare(&mut self, frame: VideoFrame) -> Result<Picture, MediaError> {
         // In turn: the buffer filled the longest ago comes first, so that the
         // graphics card is done with it.

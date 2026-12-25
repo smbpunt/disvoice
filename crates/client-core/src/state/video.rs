@@ -72,12 +72,23 @@ impl ServerState {
     /// The server remains the judge.
     pub fn may_film(&self, channel_id: ChannelId) -> bool {
         match self.channel(channel_id).map(|channel| channel.kind) {
-            Some(ChannelKind::Voice { webcam, .. }) => match webcam {
-                SharePolicy::Everyone => true,
-                SharePolicy::Admins => self.role == Role::Admin,
-                SharePolicy::Nobody => false,
-            },
+            Some(ChannelKind::Voice { webcam, .. }) => self.allows(webcam),
             Some(ChannelKind::Text) | None => false,
+        }
+    }
+
+    /// Does the right of this voice channel let me share a screen or a window
+    /// (F119)? The server remains the judge.
+    pub fn may_share(&self, channel_id: ChannelId) -> bool {
+        self.channel_share(channel_id)
+            .is_some_and(|policy| self.allows(policy))
+    }
+
+    fn allows(&self, policy: SharePolicy) -> bool {
+        match policy {
+            SharePolicy::Everyone => true,
+            SharePolicy::Admins => self.role == Role::Admin,
+            SharePolicy::Nobody => false,
         }
     }
 

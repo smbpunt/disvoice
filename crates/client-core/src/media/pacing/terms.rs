@@ -4,13 +4,13 @@
 //! lowered during the video apply from the next image on.
 
 use disvoice_protocol::{
-    FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, LIGHT_WEBCAM_MAX_KBPS,
+    LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, LIGHT_WEBCAM_MAX_KBPS,
     LIGHT_WEBCAM_SIZE, VideoDefinition, VideoLimits, VideoVersion, WEBCAM_FRAME_RATE,
     WantedVersions, WebcamDefinition,
 };
 
 use super::split::VideoDemand;
-use super::{EncoderTarget, SHARE_AUDIO_KBPS, ShareQuality, Smoothness};
+use super::{EncoderTarget, SHARE_AUDIO_KBPS, ShareQuality};
 use crate::media::frame::FrameSize;
 
 /// Share of the ceiling (sound deducted) left to the encoder: its regulation
@@ -67,16 +67,12 @@ pub(crate) struct Terms {
 impl Terms {
     /// Share in the quality chosen, under the limits of the server.
     pub(crate) fn share(quality: ShareQuality, limits: &VideoLimits) -> Self {
-        let smoothness = match limits.share_frame_rate {
-            FrameRate::Fps30 => Smoothness::Standard,
-            FrameRate::Fps60 => quality.smoothness,
-        };
+        let quality = quality.within(limits);
         let cap_kbps = limits.share_bitrate.kbps();
-        let largest = FrameSize::of(limits.share_definition.get());
         Self {
             full: VersionTerms {
-                bounds: quality.definition.max_size().fit_within(largest),
-                aim: smoothness.aim(),
+                bounds: quality.definition.max_size(),
+                aim: quality.aim(),
                 cap_kbps,
                 sound_kbps: SHARE_AUDIO_KBPS,
             },
@@ -142,10 +138,10 @@ impl Terms {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::{ShareDefinition, WebcamBitrate};
+    use disvoice_protocol::{FrameRate, ShareDefinition, WebcamBitrate};
 
     use super::*;
-    use crate::media::Definition;
+    use crate::media::{Definition, Smoothness};
 
     const FULL: VideoVersion = VideoVersion::Full;
     const LIGHT: VideoVersion = VideoVersion::Light;
@@ -178,8 +174,18 @@ mod tests {
         };
         let terms = Terms::share(best, &low);
         assert_eq!(size(&terms, FULL), (1280, 720));
-        assert_eq!(terms.version(FULL).aim, Smoothness::Standard.aim());
+        // The bitrates of a 720p share, not those of the one chosen.
+        let aim = terms.version(FULL).aim;
+        assert_eq!((aim.bitrate_kbps, aim.max_bitrate_kbps), (2_500, 4_000));
+        assert_eq!(aim.frame_rate, 30);
         assert_eq!(size(&terms, LIGHT), LIGHT_SHARE_SIZE);
+        let smooth_hd = ShareQuality {
+            definition: Definition::Hd,
+            smoothness: Smoothness::Fluid,
+        };
+        let aim = Terms::share(smooth_hd, &open).version(FULL).aim;
+        assert_eq!((aim.bitrate_kbps, aim.max_bitrate_kbps), (4_000, 6_000));
+        assert_eq!(aim.frame_rate, 60);
         let standard = Terms::share(ShareQuality::default(), &open);
         assert_eq!(size(&standard, FULL), (1920, 1080));
         assert_eq!(standard.version(FULL).aim.frame_rate, 30);

@@ -1,4 +1,8 @@
+use disvoice_protocol::WebcamDefinition;
+
 use super::*;
+use crate::app::video_prefs::ShareSound;
+use crate::media::{Definition, Smoothness};
 
 /// F273: a file from before the setting, or with an unknown value,
 /// plays the GIFs; unticked, it is kept from one launch to the next.
@@ -54,6 +58,12 @@ fn choices_survive_a_restart() {
         away_delay: AwayDelay::Minutes30,
         close_to_tray: CloseToTray::Off,
         start_minimized: StartMinimized::On,
+        video: VideoPrefs {
+            definition: Definition::Source,
+            smoothness: Smoothness::Fluid,
+            sound: ShareSound::Off,
+            webcam: WebcamDefinition::MAX,
+        },
         storage_alerts: AlertClosings::new(),
     };
     chosen.save(dir.path()).unwrap();
@@ -220,4 +230,32 @@ fn the_window_settings_have_their_defaults_and_are_kept() {
     assert!(text.contains(r#""close_to_tray": "off""#), "{text}");
     assert!(text.contains(r#""start_minimized": "on""#), "{text}");
     assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), changed);
+}
+
+/// F454: the settings of the launcher of a file from before it, or unreadable,
+/// are the default ones, each apart; nothing says which source was chosen
+/// (F451, F453).
+#[test]
+fn unreadable_launcher_settings_give_the_default_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    let read = |text: &str| {
+        std::fs::write(&path, text).unwrap();
+        InterfacePrefs::load(dir.path()).unwrap().video
+    };
+    let default = read(r#"{"theme":"dark"}"#);
+    assert_eq!(default.definition, Definition::FullHd);
+    assert_eq!(default.smoothness, Smoothness::Standard);
+    assert_eq!(default.sound, ShareSound::On);
+    assert_eq!(default.webcam, WebcamDefinition::DEFAULT);
+    let half = r#"{"video":{"definition":"8k","sound":"off","webcam":"1440p"}}"#;
+    let sound = ShareSound::Off;
+    assert_eq!(read(half), VideoPrefs { sound, ..default });
+    assert_eq!(read(r#"{"video":3}"#), default);
+
+    InterfacePrefs::default().save(dir.path()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let keys: Vec<_> = saved["video"].as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["definition", "smoothness", "sound", "webcam"]);
 }

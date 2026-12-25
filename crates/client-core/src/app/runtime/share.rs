@@ -9,6 +9,8 @@
 //! result comes back through a mailbox, marked with a generation
 //! number to discard that of a choice abandoned in the meantime.
 
+mod source;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,12 +18,13 @@ use disvoice_protocol::VideoView;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
+use super::launcher::{LauncherDriver, LauncherWake};
 use super::share_videos::{VideoPublisher, WatchedVideos};
 use super::webcam::{CameraWake, WebcamDriver};
 use crate::app::model::ShareEvent;
 use crate::media::{
     CameraSystem, MediaError, PausedVideos, PickError, PreparedShare, ScreenShare, SendState,
-    SourceOption, SourcePicker, VideoCodecs, ViewDecoder,
+    SourcePicker, VideoCodecs, ViewDecoder,
 };
 use crate::servers::ServerId;
 use crate::voice::IncomingFrame;
@@ -43,8 +46,8 @@ pub struct ShareBackend {
 
 /// What wakes the chain.
 pub(super) enum Wake {
-    /// Sources listed for the choice of this generation.
-    Listed(u64, Option<Vec<SourceOption>>),
+    /// Something for the launcher.
+    Launcher(LauncherWake),
     /// Source opened (or failure) for the choice of this generation.
     Opened(u64, Result<PreparedShare, PickError>),
     /// New state of the `screen` session.
@@ -107,16 +110,21 @@ impl Screen {
 pub(super) struct ShareDriver {
     pub(super) backend: Option<ShareBackend>,
     pub(super) screen: Option<Screen>,
-    /// Source opened, not yet linked to the session.
+    /// Source of the launcher, seen in its preview alone.
     pub(super) prepared: Option<PreparedShare>,
+    /// Its end, followed as long as it lasts.
+    pub(super) source_ended: Option<watch::Receiver<bool>>,
+    /// Source shared, waiting for the `ack` of `start_share`.
+    pub(super) announced: Option<PreparedShare>,
+    pub(super) launcher: LauncherDriver,
     /// Outgoing videos whose session was lost, until the next one (F476).
     pub(super) paused: Option<PausedVideos>,
     pub(super) webcam: WebcamDriver,
     /// Number of the source choice in progress.
-    pub(super) generation: u64,
+    generation: u64,
     /// Held as long as that choice is wanted: dropped, its capture never
     /// starts (F448).
-    pub(super) picking: Option<oneshot::Sender<()>>,
+    picking: Option<oneshot::Sender<()>>,
     pub(super) inbox: mpsc::UnboundedSender<Wake>,
     wakes: mpsc::UnboundedReceiver<Wake>,
     videos: VideoPublisher,
@@ -135,6 +143,9 @@ impl ShareDriver {
             backend,
             screen: None,
             prepared: None,
+            source_ended: None,
+            announced: None,
+            launcher: LauncherDriver::new(inbox.clone()),
             paused: None,
             webcam: WebcamDriver::new(cameras, inbox.clone()),
             generation: 0,
@@ -182,6 +193,9 @@ impl ShareDriver {
             Some(wake) = self.wakes.recv() => wake,
             state = changed(connected) => Wake::Connection(state),
             () = followed_end(ended) => Wake::SourceEnded,
+            () = followed_end(self.source_ended.as_mut()) => {
+                Wake::Launcher(LauncherWake::SourceEnded)
+            }
             () = followed_end(camera_ended) => Wake::Camera(CameraWake::CameraEnded),
             () = self.webcam.preview_ended() => Wake::Camera(CameraWake::PreviewEnded),
             _ = self.tick.tick(), if sharing => Wake::Tick,
@@ -196,9 +210,7 @@ impl ShareDriver {
         audio: mpsc::Sender<IncomingFrame>,
     ) -> Option<ShareEvent> {
         match wake {
-            Wake::Listed(generation, sources) => {
-                (generation == self.generation).then_some(ShareEvent::Listed(sources))
-            }
+            Wake::Launcher(wake) => self.launcher_wake(wake).map(ShareEvent::Launcher),
             Wake::Opened(generation, result) => self.opened(generation, result),
             Wake::Connection(Link::Up) => {
                 let screen = self.screen.as_mut()?;
@@ -236,50 +248,11 @@ impl ShareDriver {
         }
     }
 
-    fn opened(
-        &mut self,
-        generation: u64,
-        result: Result<PreparedShare, PickError>,
-    ) -> Option<ShareEvent> {
-        if generation != self.generation {
-            // Choice abandoned in the meantime.
-            if let Ok(prepared) = result {
-                release(prepared);
-            }
-            return None;
-        }
-        let announced = match result {
-            Ok(prepared) => {
-                let announced = (prepared.source(), prepared.audio());
-                if let Some(previous) = self.prepared.replace(prepared) {
-                    release(previous);
-                }
-                Ok(announced)
-            }
-            Err(error) => Err(error),
-        };
-        Some(ShareEvent::Opened(announced))
-    }
-
-    /// Abandons the choice in progress: its answer will be ignored.
-    pub(super) fn next_generation(&mut self) {
-        self.generation += 1;
-        self.picking = None;
-    }
-
     /// Nothing is waited for any more: a source or a camera that has just opened
     /// is released with the answer that brought it.
     pub(super) fn give_up_wakes(&mut self) {
         self.wakes.close();
         while self.wakes.try_recv().is_ok() {}
-    }
-
-    /// Drops the open source and discards the choice in progress.
-    pub(super) fn discard(&mut self) {
-        self.next_generation();
-        if let Some(prepared) = self.prepared.take() {
-            release(prepared);
-        }
     }
 
     /// Publishes the images of what the session receives now, to call after
@@ -317,8 +290,10 @@ impl ShareDriver {
         self.show_cameras();
     }
 
-    /// Stops the outgoing share, its session there or not; a webcam goes on.
+    /// Stops the outgoing share, linked or only announced, its session there
+    /// or not; a webcam goes on.
     pub(super) async fn stop_sharing(&mut self) {
+        self.drop_announced();
         if let Some(paused) = self.paused.take() {
             self.paused = paused.without_share().await;
         }
@@ -331,9 +306,8 @@ impl ShareDriver {
 
 impl Drop for ShareDriver {
     fn drop(&mut self) {
-        if let Some(prepared) = self.prepared.take() {
-            release(prepared);
-        }
+        let held = [self.prepared.take(), self.announced.take()];
+        held.into_iter().flatten().for_each(release);
     }
 }
 

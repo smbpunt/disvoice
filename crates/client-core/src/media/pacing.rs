@@ -12,6 +12,9 @@
 
 use std::time::{Duration, Instant};
 
+use disvoice_protocol::{FrameRate, VideoDefinition, VideoLimits};
+use serde::{Deserialize, Serialize};
+
 use super::frame::FrameSize;
 
 pub(crate) mod split;
@@ -45,7 +48,8 @@ const OVERSIZE_FLOOR_PERCENT: u32 = 30;
 const OVERSIZE_RECOVERY: Duration = Duration::from_secs(10);
 
 /// Share pace (F121).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Smoothness {
     /// 30 frames per second, by default.
     #[default]
@@ -55,6 +59,9 @@ pub enum Smoothness {
 }
 
 impl Smoothness {
+    /// Every pace, from the lowest.
+    pub const ALL: [Self; 2] = [Self::Standard, Self::Fluid];
+
     /// Frames per second targeted.
     pub fn frame_rate(self) -> u32 {
         match self {
@@ -63,24 +70,23 @@ impl Smoothness {
         }
     }
 
-    /// 4 Mbit/s targeted and 6 at most at 30 frames per second, 6 and 8 at
-    /// 60.
-    fn aim(self) -> EncoderTarget {
-        let (bitrate_kbps, max_bitrate_kbps) = match self {
-            Self::Standard => (4_000, 6_000),
-            Self::Fluid => (6_000, 8_000),
-        };
-        EncoderTarget {
-            bitrate_kbps,
-            max_bitrate_kbps,
-            frame_rate: self.frame_rate(),
+    /// The highest one the server allows (F472).
+    pub(crate) fn highest(limits: &VideoLimits) -> Self {
+        match limits.share_frame_rate {
+            FrameRate::Fps30 => Self::Standard,
+            FrameRate::Fps60 => Self::Fluid,
         }
     }
 }
 
-/// Share resolution (F121).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// Share resolution (F121), from the smallest.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Definition {
+    /// Up to 720p.
+    Hd,
     /// Up to 1080p, by default.
     #[default]
     FullHd,
@@ -89,11 +95,25 @@ pub enum Definition {
 }
 
 impl Definition {
+    /// Every definition, from the smallest.
+    pub const ALL: [Self; 3] = [Self::Hd, Self::FullHd, Self::Source];
+
     /// Maximum size of the captured images.
     pub fn max_size(self) -> FrameSize {
         match self {
+            Self::Hd => FrameSize::HD,
             Self::FullHd => FrameSize::FULL_HD,
             Self::Source => FrameSize::QUAD_HD,
+        }
+    }
+
+    /// The highest one the server allows (F472).
+    pub(crate) fn highest(limits: &VideoLimits) -> Self {
+        match limits.share_definition.get() {
+            // The first does not exist for a share.
+            VideoDefinition::P480 | VideoDefinition::P720 => Self::Hd,
+            VideoDefinition::P1080 => Self::FullHd,
+            VideoDefinition::P1440 => Self::Source,
         }
     }
 }
@@ -105,6 +125,35 @@ pub struct ShareQuality {
     pub definition: Definition,
     /// Target pace.
     pub smoothness: Smoothness,
+}
+
+impl ShareQuality {
+    /// The same, brought down to what the server allows (F454, F472).
+    pub(crate) fn within(self, limits: &VideoLimits) -> Self {
+        let smoothness = match Smoothness::highest(limits) {
+            Smoothness::Standard => Smoothness::Standard,
+            Smoothness::Fluid => self.smoothness,
+        };
+        Self {
+            definition: self.definition.min(Definition::highest(limits)),
+            smoothness,
+        }
+    }
+
+    /// Bitrates targeted and at most, in kbit/s: less in 720p.
+    fn aim(self) -> EncoderTarget {
+        let (bitrate_kbps, max_bitrate_kbps) = match (self.definition, self.smoothness) {
+            (Definition::Hd, Smoothness::Standard) => (2_500, 4_000),
+            (Definition::FullHd | Definition::Source, Smoothness::Standard)
+            | (Definition::Hd, Smoothness::Fluid) => (4_000, 6_000),
+            (Definition::FullHd | Definition::Source, Smoothness::Fluid) => (6_000, 8_000),
+        };
+        EncoderTarget {
+            bitrate_kbps,
+            max_bitrate_kbps,
+            frame_rate: self.smoothness.frame_rate(),
+        }
+    }
 }
 
 /// What is asked of the encoder.

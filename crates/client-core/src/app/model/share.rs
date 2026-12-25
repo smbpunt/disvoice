@@ -1,6 +1,6 @@
-//! Screen share, interface side (F117–F125, F129): outgoing share (source
-//! choice, announcement, permanent indicator, stop) and plain-words server
-//! refusal. The server decides
+//! Screen share, interface side (F117–F125, F129): outgoing share
+//! (announcement, permanent indicator, stop) and plain-words server refusal;
+//! what to share is chosen in `launcher`. The server decides
 //! everything; this module holds the displayed state and returns the effects that the
 //! engine's share chain executes ([`ShareCommand`]). The server's and the chain's
 //! responses are in `share_events`; the watched videos, in `watched`,
@@ -13,16 +13,14 @@ use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::intent::ShareIntent;
 use super::super::states::ServerStates;
 use super::AppModel;
+use super::launcher_events::LauncherEvent;
 use super::video_follow::VideoFollow;
 use super::watched::WatchList;
 use super::webcam_events::WebcamEvent;
 use crate::audio::HeardShares;
-use crate::i18n::{ShareLabel, ShareText, Translated};
+use crate::i18n::Translated;
 use crate::media::views::ViewList;
-use crate::media::{
-    Definition, PickError, PickRequest, SendState, ShareQuality, ShareSupport, Smoothness,
-    SourceOption, VideoId,
-};
+use crate::media::{SendState, ShareSupport, VideoId};
 use crate::servers::{ServerId, VoiceStatus};
 
 /// Where the `screen` session lives: server and active voice channel.
@@ -33,44 +31,46 @@ pub(crate) type Place = (ServerId, ChannelId);
 pub(crate) enum Outgoing {
     /// Nothing.
     Idle,
-    /// Source picker open.
-    Picker(PickerStage),
     /// Source open, `start_share` sent: waiting for the `ack`.
     Announcing {
         source: ShareSource,
-        audio: ShareAudio,
+        sound: SentSound,
     },
     /// Announced and linked to the session: the image goes out (F117).
     Live {
         source: ShareSource,
-        audio: ShareAudio,
+        sound: SentSound,
         /// Key frames too big for the server's ceiling (F125).
         too_large: bool,
     },
 }
 
-/// Source picker step.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum PickerStage {
-    /// List of sources requested from the system.
-    Loading,
-    /// Sources of the picker drawn by the client (Windows).
-    List(Vec<SourceOption>),
-    /// The system has its own picker (macOS), not yet opened: the
-    /// quality can still change (F121).
-    SystemReady,
-    /// Source being opened; `system`: chosen in the system
-    /// picker (macOS), still open.
-    Opening { system: bool },
+/// Sound of the outgoing share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SentSound {
+    /// It goes out with the image.
+    Sent,
+    /// The user left it out (F454).
+    LeftOut,
+    /// The system does not capture it (F122).
+    NotCaptured,
+}
+
+impl SentSound {
+    /// What the server is told.
+    pub(crate) fn audio(self) -> ShareAudio {
+        match self {
+            Self::Sent => ShareAudio::WithAudio,
+            Self::LeftOut | Self::NotCaptured => ShareAudio::Silent,
+        }
+    }
 }
 
 /// Response of the engine's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareEvent {
-    /// Sources of the client's picker, or `None`: the system has its own.
-    Listed(Option<Vec<SourceOption>>),
-    /// Source opened and capture started, or choice failure.
-    Opened(Result<(ShareSource, ShareAudio), PickError>),
+    /// Answer to the launcher.
+    Launcher(LauncherEvent),
     /// The announced share could not be linked to the session.
     BeginFailed(Translated),
     /// This watched video cannot be decoded.
@@ -100,9 +100,9 @@ pub(crate) struct ShareModel {
     pub(crate) support: ShareSupport,
     /// Does a decoder exist? If not, watching is impossible too.
     pub(crate) can_watch: bool,
-    /// Quality chosen in the picker (F121).
-    pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
+    /// The menu of the share button is open (F458).
+    pub(crate) menu: bool,
     /// Videos of the others one watches (F461).
     pub(crate) watched: WatchList,
     /// What is asked of the server for them.
@@ -120,8 +120,8 @@ impl Default for ShareModel {
         Self {
             support: ShareSupport::Unavailable(crate::media::UnavailableReason::NotSupported),
             can_watch: false,
-            quality: ShareQuality::default(),
             outgoing: Outgoing::Idle,
+            menu: false,
             watched: WatchList::default(),
             views: ViewList::default(),
             follow: VideoFollow::default(),
@@ -132,22 +132,6 @@ impl Default for ShareModel {
 }
 
 impl ShareModel {
-    /// The source picker is open.
-    pub(crate) fn picker_open(&self) -> bool {
-        matches!(self.outgoing, Outgoing::Picker(_))
-    }
-
-    /// Resolution and frame rate can still change (F121): the source
-    /// is not yet chosen.
-    pub(crate) fn quality_open(&self) -> bool {
-        matches!(
-            self.outgoing,
-            Outgoing::Picker(
-                PickerStage::Loading | PickerStage::List(_) | PickerStage::SystemReady
-            )
-        )
-    }
-
     /// Watched shares whose sound is received, each at its volume: the audio
     /// chain gives a lane to these only (F463).
     pub(crate) fn heard(&self) -> HeardShares {
@@ -176,6 +160,11 @@ impl AppModel {
         self.share.can_watch = can_watch;
     }
 
+    /// Does this system have cameras to offer, plugged in or not (F448)?
+    pub(crate) fn set_cameras_here(&mut self, here: bool) {
+        self.webcam.here = here;
+    }
+
     /// Active voice where to share or watch: joined channel, connected
     /// server and established voice link.
     pub(crate) fn voice_place(&self, states: &dyn ServerStates) -> Option<Place> {
@@ -195,108 +184,19 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         match action {
-            ShareIntent::Open => self.open_picker(states),
-            ShareIntent::Pick(index) => self.pick_source(index),
-            ShareIntent::OpenSystemPicker => self.open_system_picker(),
-            ShareIntent::ToggleDefinition => {
-                if self.share.quality_open() {
-                    let definition = &mut self.share.quality.definition;
-                    *definition = match definition {
-                        Definition::FullHd => Definition::Source,
-                        Definition::Source => Definition::FullHd,
-                    };
-                }
-                Vec::new()
-            }
-            ShareIntent::ToggleSmoothness => {
-                if self.share.quality_open() {
-                    let smoothness = &mut self.share.quality.smoothness;
-                    *smoothness = match smoothness {
-                        Smoothness::Standard => Smoothness::Fluid,
-                        Smoothness::Fluid => Smoothness::Standard,
-                    };
-                }
-                Vec::new()
-            }
-            ShareIntent::CancelPicker => self.cancel_picker(),
             ShareIntent::Stop => self.stop_own_share(states),
             ShareIntent::StopOther(user) => self.stop_other(user, states),
-        }
-    }
-
-    /// "Share" (F117): only in an established voice, on a
-    /// system that allows it (F129). The server judges the rest.
-    fn open_picker(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if let ShareSupport::Unavailable(reason) = self.share.support {
-            self.notice = Some(Translated::new(|lang| {
-                ShareText::Unavailable(reason).text(lang)
-            }));
-            return Vec::new();
-        }
-        if self.share.outgoing != Outgoing::Idle {
-            return Vec::new();
-        }
-        let Some(place) = self.voice_place(states) else {
-            self.notice = Some(ShareLabel::JoinVoiceToShare.translated());
-            return Vec::new();
-        };
-        self.share.place = Some(place);
-        self.share.outgoing = Outgoing::Picker(PickerStage::Loading);
-        vec![Command::Share(ShareCommand::ListSources)]
-    }
-
-    fn pick_source(&mut self, index: usize) -> Vec<Command> {
-        let Outgoing::Picker(PickerStage::List(sources)) = &self.share.outgoing else {
-            return Vec::new();
-        };
-        let Some(key) = sources.get(index).map(|source| source.key) else {
-            return Vec::new();
-        };
-        self.share.outgoing = Outgoing::Picker(PickerStage::Opening { system: false });
-        vec![Command::Share(ShareCommand::Open {
-            request: PickRequest::Listed(key),
-            quality: self.share.quality,
-        })]
-    }
-
-    /// Opens the system picker with the chosen quality.
-    fn open_system_picker(&mut self) -> Vec<Command> {
-        if self.share.outgoing != Outgoing::Picker(PickerStage::SystemReady) {
-            return Vec::new();
-        }
-        self.share.outgoing = Outgoing::Picker(PickerStage::Opening { system: true });
-        vec![Command::Share(ShareCommand::Open {
-            request: PickRequest::System(None),
-            quality: self.share.quality,
-        })]
-    }
-
-    /// Picker closed; a source being opened will be dropped, even
-    /// if chosen later in the system picker (its answer is
-    /// discarded): the user is never blocked behind the veil.
-    pub(super) fn cancel_picker(&mut self) -> Vec<Command> {
-        let Outgoing::Picker(stage) = &self.share.outgoing else {
-            return Vec::new();
-        };
-        let opening = matches!(stage, PickerStage::Opening { .. });
-        self.share.outgoing = Outgoing::Idle;
-        if opening {
-            vec![Command::Share(ShareCommand::Discard)]
-        } else {
-            Vec::new()
         }
     }
 
     /// "Stop" (F124): the capture stops right away, the server
     /// is notified.
     pub(super) fn stop_own_share(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let local = match self.share.outgoing {
-            Outgoing::Announcing { .. } => ShareCommand::Discard,
-            Outgoing::Live { .. } => ShareCommand::StopSending,
-            Outgoing::Idle | Outgoing::Picker(_) => return Vec::new(),
-        };
+        if self.share.outgoing == Outgoing::Idle {
+            return Vec::new();
+        }
         self.share.outgoing = Outgoing::Idle;
-        let mut commands = vec![Command::Share(local)];
+        let mut commands = vec![Command::Share(ShareCommand::StopSending)];
         // `stop_share` only if the server is synchronized.
         let server = self.share.place.map(|(server, _)| server);
         if let Some((server, state)) = server.and_then(|id| Some((id, states.state(id)?))) {

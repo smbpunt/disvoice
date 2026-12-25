@@ -4,30 +4,19 @@ use disvoice_protocol::ShareSource;
 
 use crate::i18n::share::{ShareLabel, ShareText, ViewerLabel};
 use crate::i18n::{ErrorText, Lang};
-use crate::media::{Definition, Smoothness};
 
 pub(crate) fn label(label: ShareLabel) -> &'static str {
     match label {
-        ShareLabel::SourceKind(ShareSource::Screen) => "Écran",
-        ShareLabel::SourceKind(ShareSource::Window) => "Fenêtre",
         ShareLabel::Own(ShareSource::Screen) => "Vous partagez votre écran",
         ShareLabel::Own(ShareSource::Window) => "Vous partagez une fenêtre",
-        ShareLabel::ShareButton => "Partager votre écran ou une fenêtre",
-        ShareLabel::AlreadySharing => "Partage déjà en cours",
         ShareLabel::Announcing => "Annonce du partage…",
         ShareLabel::SilentSource => "Sans son : le système ne capture pas le son de cette source",
-        ShareLabel::ChooseInSystem => "Choisissez l'écran ou la fenêtre dans la fenêtre du système",
-        ShareLabel::Opening => "Ouverture de la source…",
-        ShareLabel::Definition(Definition::FullHd) => "Définition : 1080p",
-        ShareLabel::Definition(Definition::Source) => "Définition : Source (jusqu'à 1440p)",
-        ShareLabel::Smoothness(Smoothness::Standard) => "Rythme : 30 images/s",
-        ShareLabel::Smoothness(Smoothness::Fluid) => "Rythme : Fluide (60 images/s)",
         ShareLabel::RequestingImage => "Demande de l'image…",
         ShareLabel::Silent => "Sans son",
         ShareLabel::VolumeSlider => "Volume du partage",
         ShareLabel::ExitFullscreen => "Quitter le plein écran",
         ShareLabel::Fullscreen => "Plein écran",
-        ShareLabel::JoinVoiceToShare => "Rejoignez un canal vocal pour partager votre écran",
+        ShareLabel::JoinVoiceToShare => "Rejoignez un canal vocal pour partager",
         ShareLabel::JoinVoiceToWatch => "Rejoignez le canal vocal du partage pour le regarder",
         ShareLabel::NoLongerAllowed => "Le partage d'écran n'est plus permis dans ce canal",
         ShareLabel::SourceClosed => "La source partagée s'est fermée : partage arrêté",
@@ -49,11 +38,7 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::PickedWindowMinimized => {
             "La fenêtre choisie est réduite : restaurez-la pour la partager"
         }
-        ShareLabel::ShareScreen => "Partager l'écran",
         ShareLabel::Stop => "Arrêter",
-        ShareLabel::SearchingSources => "Recherche des écrans et des fenêtres…",
-        ShareLabel::ChooseSource => "Choisir l'écran ou la fenêtre…",
-        ShareLabel::NoSource => "Aucun écran ni fenêtre à partager.",
     }
 }
 

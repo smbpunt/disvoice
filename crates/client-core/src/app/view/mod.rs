@@ -25,6 +25,8 @@ mod home_busy;
 mod home_calm;
 mod home_types;
 mod image_viewer;
+mod launcher;
+mod launcher_types;
 mod library;
 mod link_preview;
 mod link_warning;
@@ -96,6 +98,11 @@ pub use home_types::{
     HomeView, LiveRoomView, MentionEntryView, MentionMessageView, ServerChipView,
 };
 pub use image_viewer::{ImageViewerView, ViewerFileView, WholeView};
+/// Launcher (F448 to F455).
+pub use launcher_types::{
+    LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
+    LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,
+};
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use link_preview::{
     CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, PreviewRemoveView,
@@ -136,8 +143,8 @@ pub use server_types::{
 };
 pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{
-    PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
-    SourceItemView, ViewerSoundView, ViewerView,
+    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerSoundView,
+    ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
@@ -175,7 +182,8 @@ impl AppModel {
         let share = share::view(self, states);
         // The images hide under what the root paints on top, deduced from
         // the view itself.
-        let covered = covers(modal.as_ref(), share.picker.as_ref());
+        let launcher = launcher::view(self, states);
+        let covered = covers(modal.as_ref(), launcher.as_ref());
         let in_call = mosaic::in_call(self, &share.viewers, covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
@@ -201,6 +209,7 @@ impl AppModel {
             call: navigation::call_bar(self, states),
             controls: voice::controls(self, states),
             share,
+            launcher,
             webcam: webcam::view(self),
             lang: self.lang(),
             appearance: self.appearance(),
@@ -246,12 +255,12 @@ impl AppModel {
 }
 
 /// Does the root paint something over the main window:
-/// blocking window or panel ([`ModalView`]), source picker
-/// ([`PickerView`])? A single rule, for the root
+/// blocking window or panel ([`ModalView`]), launcher
+/// ([`LauncherView`])? A single rule, for the root
 /// ([`AppView::covered`]) and for the share's image, which would go in front
 /// (F185).
-fn covers(modal: Option<&ModalView>, picker: Option<&PickerView>) -> bool {
-    modal.is_some() || picker.is_some()
+fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>) -> bool {
+    modal.is_some() || launcher.is_some()
 }
 
 impl AppView {
@@ -277,16 +286,16 @@ impl AppView {
     }
 
     /// Something is painted over the main window: blocking window,
-    /// panel, source picker or image viewer. The images are then removed
+    /// panel, launcher or image viewer. The images are then removed
     /// from the call view (F185, F467).
     pub fn covered(&self) -> bool {
-        covers(self.modal.as_ref(), self.share.picker.as_ref()) || self.image_viewer().is_some()
+        covers(self.modal.as_ref(), self.launcher.as_ref()) || self.image_viewer().is_some()
     }
 
     /// Do ← and → go to the image viewer (F242)? Not while a window or
-    /// the source picker is drawn over it: they take the keys first.
+    /// the launcher is drawn over it: they take the keys first.
     pub fn viewer_takes_keys(&self) -> bool {
-        self.image_viewer().is_some() && !covers(self.modal.as_ref(), self.share.picker.as_ref())
+        self.image_viewer().is_some() && !covers(self.modal.as_ref(), self.launcher.as_ref())
     }
 
     /// The image viewer of the displayed chat, if open (F242).
@@ -306,6 +315,11 @@ impl AppModel {
     /// picker (F203), otherwise the composer if one can
     /// write.
     fn focus_target(&self, modal: Option<&ModalView>, main: &MainView) -> (Option<Field>, u64) {
+        // Drawn over everything, without a field: what is typed must not go to
+        // a hidden one.
+        if self.launcher.is_some() {
+            return (None, 0);
+        }
         if let Some(form) = self.keyboard_form() {
             return focus::current(form, self.focus_moved);
         }

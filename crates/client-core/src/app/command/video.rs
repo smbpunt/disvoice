@@ -1,7 +1,7 @@
 //! Effects and requests of the outgoing and watched videos: screen share and
 //! webcam.
 
-use disvoice_protocol::{VideoViews, WebcamDefinition};
+use disvoice_protocol::{ShareAudio, VideoViews, WebcamDefinition};
 
 use crate::media::views::ListNumber;
 use crate::media::{CameraKey, PickRequest, ShareQuality, VideoId};
@@ -28,23 +28,29 @@ pub(crate) enum ShareRequest {
 /// Screen share effect, executed by the engine's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareCommand {
-    /// List the sources of the picker drawn by the client.
-    ListSources,
-    /// Open a source of the list, or the system's picker,
-    /// and start its capture at this quality.
+    /// Open a source of the list, or the system's picker, and start its
+    /// capture at this quality, for the preview of the launcher alone. The
+    /// previous one goes on until then.
     Open {
         request: PickRequest,
         quality: ShareQuality,
     },
-    /// Drop the open source, never announced.
+    /// Capture the source of the preview again, at this quality, instead of
+    /// the capture in progress.
+    Recapture(ShareQuality),
+    /// Drop the source of the preview, open or not yet.
     Discard,
+    /// "Share": keep the source of the preview for the channel, with or
+    /// without its sound, until the `ack` of `start_share`.
+    Announce(ShareAudio),
     /// Link the capture to this server's `screen` session (after the `ack`
     /// of `start_share`).
     Begin(ServerId),
     /// Link the share and the webcam in progress to a new `screen` session, the
     /// previous one being lost (F476).
     Resume(ServerId),
-    /// Stop the capture and encoding of the outgoing share.
+    /// Stop the capture and encoding of the outgoing share, announced or
+    /// linked.
     StopSending,
     /// Receive these views and no other, on an open `screen` session, with the
     /// slots and marks of the `set_video_views` that asks for them: a video
@@ -73,6 +79,11 @@ pub(crate) struct WebcamChoice {
 /// Effect on the cameras.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum WebcamCommand {
+    /// Read the cameras there are and the access the system gives, turning
+    /// none on and asking the user nothing (F453).
+    List,
+    /// Open the settings of the system where that access is given (F449).
+    OpenSettings,
     /// Open this camera in the preview of the launcher, instead of the
     /// previous one: nothing of it is sent (F486).
     Preview(WebcamChoice),

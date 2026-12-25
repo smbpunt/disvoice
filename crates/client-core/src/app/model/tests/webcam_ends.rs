@@ -4,15 +4,16 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{
-    ChannelKind, ErrorCode, Role, ServerMessage, SharePolicy, ShareStopReason,
-};
+use disvoice_protocol::{ErrorCode, Role, SharePolicy, ShareStopReason};
 
+use super::launcher_menu::rights;
 use super::share::{A, go_live, in_voice, share_commands, share_request};
-use super::webcam::{act, effects, engine, filming, previewed, started, state, stop, stopped};
+use super::webcam::{
+    act, close, effects, engine, filming, previewed, problem, share, started, state, stop, stopped,
+};
 use super::{Harness, SALON, channel};
 use crate::app::command::{Command, ShareCommand, ShareRequest, WebcamCommand};
-use crate::app::intent::{Intent, WebcamIntent};
+use crate::app::intent::{Intent, LauncherIntent, WebcamIntent};
 use crate::app::model::share::MAX_RETRIES;
 use crate::app::model::{ShareEvent, WebcamEvent};
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
@@ -47,7 +48,7 @@ fn cut() -> ServerEventKind {
 #[test]
 fn a_camera_not_sent_is_released_with_the_launcher() {
     let mut harness = with_camera(false);
-    let commands = act(&mut harness, WebcamIntent::Dismiss);
+    let commands = close(&mut harness);
     assert_eq!(effects(&commands), [WebcamCommand::EndPreview]);
     assert_eq!(share_request(&commands), None);
     assert_eq!(state(&harness), OFF);
@@ -111,7 +112,7 @@ fn the_server_turns_the_webcam_off() {
         assert_eq!(state(&harness), OFF);
 
         let mut harness = with_camera(false);
-        act(&mut harness, WebcamIntent::Share);
+        share(&mut harness);
         harness.message(A, started());
         let commands = harness.message(A, stopped(reason));
         assert_eq!(effects(&commands), [WebcamCommand::Stop]);
@@ -124,20 +125,7 @@ fn the_server_turns_the_webcam_off() {
 #[test]
 fn a_right_withdrawn_releases_the_camera_of_the_launcher() {
     let mut harness = with_camera(false);
-    let mut server = super::welcome("Alpha", Role::Member).server;
-    let place = channel(SALON);
-    let salon = server.channels.iter_mut().find(|info| info.id == place);
-    let ChannelKind::Voice { webcam, .. } = &mut salon.unwrap().kind else {
-        panic!("voice channel expected");
-    };
-    *webcam = SharePolicy::Nobody;
-    let commands = harness.message(
-        A,
-        ServerMessage::LayoutChanged {
-            categories: server.categories,
-            channels: server.channels,
-        },
-    );
+    let commands = rights(&mut harness, SharePolicy::Everyone, SharePolicy::Nobody);
     assert_eq!(effects(&commands), [WebcamCommand::EndPreview]);
     assert_eq!(state(&harness), OFF);
     previewed(&mut harness);
@@ -160,6 +148,8 @@ fn a_camera_that_goes_away_turns_the_webcam_off() {
     assert_eq!(effects(&commands), [WebcamCommand::EndPreview]);
     assert_eq!(share_request(&commands), None);
     assert_eq!(state(&harness), OFF);
+    let gone = "La caméra choisie n'est plus disponible";
+    assert_eq!(problem(&harness).as_deref(), Some(gone));
 }
 
 fn lost(harness: &mut Harness) -> Vec<Command> {
@@ -215,13 +205,15 @@ fn stopping_one_does_not_stop_the_other() {
 /// the launcher and turning the webcam off always go through.
 #[test]
 fn a_popup_does_not_keep_a_camera_on() {
+    let close = Intent::Launcher(LauncherIntent::Close);
+    let stop = Intent::Webcam(WebcamIntent::Stop);
     for (sent, action, effect) in [
-        (false, WebcamIntent::Dismiss, WebcamCommand::EndPreview),
-        (true, WebcamIntent::Stop, WebcamCommand::Stop),
+        (false, close, WebcamCommand::EndPreview),
+        (true, stop, WebcamCommand::Stop),
     ] {
         let mut harness = with_camera(sent);
         harness.intent(Intent::OpenAddServer);
-        let commands = act(&mut harness, action);
+        let commands = harness.intent(action);
         assert_eq!(effects(&commands), [effect]);
         assert_eq!(state(&harness), OFF);
     }

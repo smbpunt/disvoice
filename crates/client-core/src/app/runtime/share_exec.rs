@@ -23,16 +23,20 @@ impl Engine {
     /// Executes a share effect; returns the effects that follow from it.
     pub(super) async fn share_command(&mut self, command: ShareCommand) -> Vec<Command> {
         let event = match command {
-            ShareCommand::ListSources => {
-                self.list_sources();
-                None
-            }
             ShareCommand::Open { request, quality } => {
                 self.open_source(request, quality);
                 None
             }
+            ShareCommand::Recapture(quality) => {
+                self.recapture(quality);
+                None
+            }
             ShareCommand::Discard => {
                 self.share.discard();
+                None
+            }
+            ShareCommand::Announce(audio) => {
+                self.share.announce(audio);
                 None
             }
             ShareCommand::Begin(server) => self.begin_share(server).await,
@@ -55,6 +59,7 @@ impl Engine {
             }
             ShareCommand::Close => {
                 self.share.discard();
+                self.share.drop_announced();
                 self.share.webcam.release();
                 self.share.close_screen().await;
                 None
@@ -138,34 +143,10 @@ impl Engine {
         }
     }
 
-    /// Sources of the client's picker, listed outside the engine. New
-    /// generation: the response of an abandoned listing is discarded.
-    fn list_sources(&mut self) {
-        self.share.next_generation();
-        let Some(backend) = self.share.backend.clone() else {
-            let _ = self
-                .share
-                .inbox
-                .send(Wake::Listed(self.share.generation, Some(Vec::new())));
-            return;
-        };
-        let generation = self.share.generation;
-        let inbox = self.share.inbox.clone();
-        tokio::spawn(async move {
-            let sources = tokio::task::spawn_blocking(move || backend.picker.sources())
-                .await
-                .unwrap_or(Some(Vec::new()));
-            let _ = inbox.send(Wake::Listed(generation, sources));
-        });
-    }
-
     /// Source choice and start of its capture, outside the engine: the
     /// system picker waits for the user.
     fn open_source(&mut self, request: PickRequest, quality: ShareQuality) {
-        self.share.next_generation();
-        let (picking, abandoned) = oneshot::channel();
-        self.share.picking = Some(picking);
-        let generation = self.share.generation;
+        let (generation, abandoned) = self.share.start_picking();
         let inbox = self.share.inbox.clone();
         let Some(backend) = self.share.backend.clone() else {
             let unavailable = PickError::Unavailable(crate::media::UnavailableReason::NotSupported);
@@ -179,9 +160,27 @@ impl Engine {
         });
     }
 
+    /// Captures the source of the preview again in another quality, next to
+    /// the capture it replaces.
+    fn recapture(&mut self, quality: ShareQuality) {
+        let source = self.share.prepared.as_ref();
+        let source = source.and_then(PreparedShare::same_source);
+        let (generation, _abandoned) = self.share.start_picking();
+        let inbox = self.share.inbox.clone();
+        tokio::spawn(async move {
+            let result = match source {
+                Some(source) => PreparedShare::start_again(source, quality)
+                    .await
+                    .map_err(|error| PickError::Failed(error.to_string())),
+                None => Err(PickError::Gone),
+            };
+            let _ = inbox.send(Wake::Opened(generation, result));
+        });
+    }
+
     /// Links the announced source to the `screen` session (F117).
     async fn begin_share(&mut self, server: ServerId) -> Option<ShareEvent> {
-        let Some(prepared) = self.share.prepared.take() else {
+        let Some(prepared) = self.share.announced.take() else {
             return Some(ShareEvent::BeginFailed(ShareLabel::SourceLost.translated()));
         };
         // A viewer may have come between the announcement and now.

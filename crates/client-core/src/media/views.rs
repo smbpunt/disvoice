@@ -28,6 +28,12 @@ impl VideoId {
         Self { user, kind }
     }
 
+    /// Webcam of `user`.
+    pub(crate) fn webcam(user: UserId) -> Self {
+        let kind = VideoKind::Webcam;
+        Self { user, kind }
+    }
+
     /// Video of this view.
     pub(crate) fn of(view: &VideoView) -> Self {
         Self {

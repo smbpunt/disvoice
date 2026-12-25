@@ -4,8 +4,6 @@ use crate::i18n::video::{WebcamLabel, WebcamText};
 
 pub(crate) fn label(label: WebcamLabel) -> &'static str {
     match label {
-        WebcamLabel::JoinVoice => "Rejoignez un canal vocal pour allumer votre webcam",
-        WebcamLabel::NotAllowed => "Vous n'avez pas le droit d'allumer votre webcam dans ce canal",
         WebcamLabel::NoLongerAllowed => "La webcam n'est plus permise dans ce canal",
         WebcamLabel::StoppedByAdmin => "Un admin a éteint votre webcam",
         WebcamLabel::CameraGone => "La caméra n'est plus disponible : webcam éteinte",

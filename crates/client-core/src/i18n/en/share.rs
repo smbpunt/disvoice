@@ -4,30 +4,19 @@ use disvoice_protocol::ShareSource;
 
 use crate::i18n::share::{ShareLabel, ShareText, ViewerLabel};
 use crate::i18n::{ErrorText, Lang};
-use crate::media::{Definition, Smoothness};
 
 pub(crate) fn label(label: ShareLabel) -> &'static str {
     match label {
-        ShareLabel::SourceKind(ShareSource::Screen) => "Screen",
-        ShareLabel::SourceKind(ShareSource::Window) => "Window",
         ShareLabel::Own(ShareSource::Screen) => "You are sharing your screen",
         ShareLabel::Own(ShareSource::Window) => "You are sharing a window",
-        ShareLabel::ShareButton => "Share your screen or a window",
-        ShareLabel::AlreadySharing => "Already sharing",
         ShareLabel::Announcing => "Announcing the share…",
         ShareLabel::SilentSource => "No sound: the system does not capture this source's sound",
-        ShareLabel::ChooseInSystem => "Choose the screen or window in the system window",
-        ShareLabel::Opening => "Opening the source…",
-        ShareLabel::Definition(Definition::FullHd) => "Resolution: 1080p",
-        ShareLabel::Definition(Definition::Source) => "Resolution: Source (up to 1440p)",
-        ShareLabel::Smoothness(Smoothness::Standard) => "Frame rate: 30 fps",
-        ShareLabel::Smoothness(Smoothness::Fluid) => "Frame rate: Smooth (60 fps)",
         ShareLabel::RequestingImage => "Requesting the image…",
         ShareLabel::Silent => "No sound",
         ShareLabel::VolumeSlider => "Share volume",
         ShareLabel::ExitFullscreen => "Exit full screen",
         ShareLabel::Fullscreen => "Full screen",
-        ShareLabel::JoinVoiceToShare => "Join a voice channel to share your screen",
+        ShareLabel::JoinVoiceToShare => "Join a voice channel to share",
         ShareLabel::JoinVoiceToWatch => "Join the share's voice channel to watch it",
         ShareLabel::NoLongerAllowed => "Screen sharing is no longer allowed in this channel",
         ShareLabel::SourceClosed => "The shared source was closed: share stopped",
@@ -42,11 +31,7 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::VideoLinkFailed => "video link unavailable",
         ShareLabel::NoDecoder => "no video decoder on this system",
         ShareLabel::DecoderInterrupted => "decoder interrupted",
-        ShareLabel::ShareScreen => "Share screen",
         ShareLabel::Stop => "Stop",
-        ShareLabel::SearchingSources => "Looking for screens and windows…",
-        ShareLabel::ChooseSource => "Choose the screen or window…",
-        ShareLabel::NoSource => "No screen or window to share.",
         ShareLabel::PickerInterrupted => "picker interrupted",
         ShareLabel::PickedSourceGone => "The chosen source is gone",
         ShareLabel::PickedWindowMinimized => {

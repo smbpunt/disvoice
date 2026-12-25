@@ -27,6 +27,15 @@ impl AppModel {
         if let Intent::Select(SelectIntent::Open(list)) = intent {
             return list.choices.iter().all(|choice| self.accepts(choice));
         }
+        // Drawn over everything else, a panel or a window that comes under it
+        // does not take its actions away. Closing it must always go through:
+        // it would leave a camera on (F486).
+        if let Intent::Launcher(_) | Intent::Webcam(WebcamIntent::Choose { .. }) | Intent::Cancel =
+            intent
+            && self.launcher.is_some()
+        {
+            return true;
+        }
         if always_accepted(intent) {
             return true;
         }
@@ -211,14 +220,14 @@ impl AppModel {
         }
     }
 
-    /// Esc: share source picker, password or confirmation window,
+    /// Esc: launcher, password or confirmation window,
     /// form, panel (first what it has in progress), each drawn over the
     /// image viewer, then the image viewer (F242),
     /// emoji picker (F203), then, displayed chat, edit of a
     /// message, then reply band (F211).
     pub(super) fn cancel(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        if self.share.picker_open() {
-            return self.cancel_picker();
+        if self.launcher.is_some() {
+            return self.close_launcher();
         }
         if let Some(
             Modal::Password(_)
@@ -325,8 +334,7 @@ fn always_accepted(intent: &Intent) -> bool {
     // The other actions of a dropdown only reach the open one.
     // Quitting (F356) and the icon's menu (F352) always go through: the
     // window may be hidden behind its popups.
-    // Turning a camera off too: a popup come over the launcher must not
-    // leave its light on (F486).
+    // Turning one's webcam off too.
     matches!(
         intent,
         Intent::OpenInvite(_)
@@ -334,7 +342,7 @@ fn always_accepted(intent: &Intent) -> bool {
             | Intent::ReleaseSlider(_)
             | Intent::Select(_)
             | Intent::Quit
-            | Intent::Webcam(WebcamIntent::Dismiss | WebcamIntent::Stop)
+            | Intent::Webcam(WebcamIntent::Stop)
             | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
             | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))
     ) || intent.reports_drawing()

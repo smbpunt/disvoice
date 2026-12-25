@@ -7,8 +7,10 @@ use super::super::command::{Command, ShareCommand, WebcamCommand};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
+use super::launcher::{CameraTrouble, Problem};
 use super::webcam::{Filming, Preview};
 use crate::i18n::{ConnectionText, Lang, Translated, WebcamLabel, WebcamText};
+use crate::media::CameraAccess;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -16,7 +18,7 @@ use crate::state::ServerState;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum WebcamEvent {
     /// The camera of the launcher films, or could not be opened.
-    PreviewOpened(Result<(), Translated>),
+    PreviewOpened(Result<(), CameraTrouble>),
     /// The camera of the launcher went away.
     PreviewEnded,
     /// The camera could not be linked to the session.
@@ -153,7 +155,7 @@ impl AppModel {
         match event {
             WebcamEvent::PreviewOpened(result) => self.camera_opened(result),
             WebcamEvent::PreviewEnded => {
-                self.notice = Some(WebcamLabel::PreviewGone.translated());
+                self.camera_trouble(CameraTrouble::Lost);
                 self.end_camera_preview()
             }
             WebcamEvent::BeginFailed(reason) | WebcamEvent::CameraLost(reason) => {
@@ -180,33 +182,28 @@ impl AppModel {
         }
     }
 
-    fn camera_opened(&mut self, result: Result<(), Translated>) -> Vec<Command> {
+    fn camera_opened(&mut self, result: Result<(), CameraTrouble>) -> Vec<Command> {
         let Preview::Opening(choice) = &self.webcam.preview else {
             return Vec::new();
         };
         match result {
             Ok(()) => self.webcam.preview = Preview::Open(choice.clone()),
-            Err(reason) => {
+            Err(trouble) => {
                 self.webcam.preview = Preview::Off;
-                self.notice = Some(with_reason(WebcamText::OpenFailed, &reason));
+                self.camera_trouble(trouble);
             }
         }
-        Vec::new()
+        // The system may have just asked for the access.
+        match self.launcher.as_ref().map(|open| open.cameras.access) {
+            Some(CameraAccess::NotAsked | CameraAccess::Denied) => self.read_cameras_again(),
+            Some(CameraAccess::Granted) | None => Vec::new(),
+        }
     }
 
-    /// The right to film withdrawn while the launcher shows a camera: it has no
-    /// use any more. The server turns off the one that goes out.
-    pub(super) fn end_forbidden_preview(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let Some((server, channel)) = self.share.place else {
-            return Vec::new();
-        };
-        let allowed = states
-            .state(server)
-            .is_none_or(|state| state.may_film(channel));
-        if allowed || self.webcam.preview == Preview::Off {
-            return Vec::new();
+    /// Said in the launcher, where the camera was chosen (F449).
+    fn camera_trouble(&mut self, trouble: CameraTrouble) {
+        if let Some(launcher) = &mut self.launcher {
+            launcher.problem = Some(Problem::Camera(trouble));
         }
-        self.notice = Some(WebcamLabel::NoLongerAllowed.translated());
-        self.end_camera_preview()
     }
 }

@@ -1,8 +1,8 @@
 //! Screen share on screen (F117–F125, F129): "Share" button,
-//! permanent indicator of the outgoing share, source picker, shares in
+//! permanent indicator of the outgoing share, shares in
 //! progress of a voice channel and watched share.
 
-use super::super::intent::VideoIntent;
+use super::super::intent::{Intent, VideoIntent};
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::video_plan::DrawnSize;
 use super::super::viewer_window::WindowPlacement;
@@ -16,21 +16,34 @@ use crate::servers::ServerId;
 pub struct ShareView {
     /// "Share" button, in voice only.
     pub button: Option<ShareButtonView>,
-    /// Permanent indicator while sharing, with "Stop".
+    /// Permanent indicator while sharing.
     pub sending: Option<SendingView>,
-    /// Source picker open.
-    pub picker: Option<PickerView>,
+    /// Permanent indicator while my webcam is on.
+    pub webcam: Option<String>,
     /// Watched videos, in the order they were added (F461).
     pub viewers: Vec<ViewerView>,
 }
 
-/// "Share" button (F117, F129).
+/// "Share" button (F448).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareButtonView {
-    /// Clickable: capable system, nothing in progress.
-    pub enabled: bool,
+    /// "Share", or "Manage" once something is shared.
+    pub label: String,
     /// Tooltip: the action, or why it is impossible.
     pub hint: String,
+    /// What a click sends; `None`: nothing can be shared on this computer.
+    pub intent: Option<Intent>,
+    /// The menu open over it (F458).
+    pub menu: Option<Vec<ShareMenuRow>>,
+}
+
+/// Row of the menu of the button (F458).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShareMenuRow {
+    /// "Stop the webcam", "Add the webcam"...
+    pub label: String,
+    /// What a click sends.
+    pub intent: Intent,
 }
 
 /// Indicator of the outgoing share.
@@ -44,43 +57,6 @@ pub struct SendingView {
     pub silent: Option<String>,
     /// Current problem, in plain words (F125).
     pub error: Option<String>,
-}
-
-/// Source picker (F117, F121).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PickerView {
-    /// What the picker shows.
-    pub stage: PickerStageView,
-    /// "Resolution: 1080p" or "Resolution: Source (1440p)".
-    pub definition: String,
-    /// "Frame rate: 30 frames/s" or "Frame rate: Smooth (60 frames/s)".
-    pub smoothness: String,
-    /// The two settings can still change.
-    pub can_change_quality: bool,
-}
-
-/// Picker content.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PickerStageView {
-    /// List being prepared.
-    Loading,
-    /// Sources to choose from (client picker).
-    List(Vec<SourceItemView>),
-    /// System picker to open (macOS), once the quality is chosen.
-    System,
-    /// Chosen source, or system picker open: the text says so.
-    Waiting(String),
-}
-
-/// Source offered in the client picker.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceItemView {
-    /// Place in the list, to be returned by `ShareIntent::Pick`.
-    pub index: usize,
-    /// Window title or screen name.
-    pub title: String,
-    /// "Screen", "Window · notepad.exe".
-    pub detail: String,
 }
 
 /// Share in progress in a voice channel (F120).

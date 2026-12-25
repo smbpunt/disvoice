@@ -6,10 +6,11 @@
 use std::mem::{Discriminant, discriminant};
 
 use super::super::command::Command;
-use super::super::intent::{Intent, SelectId, SelectIntent, SelectOpening};
+use super::super::intent::{Intent, LauncherTab, SelectId, SelectIntent, SelectOpening};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::AppModel;
+use super::launcher::Step;
 use super::message_menu::keeps_menu;
 
 /// The open dropdown, if any.
@@ -32,7 +33,7 @@ struct Surroundings {
     modal: bool,
     form: bool,
     panel: Option<Discriminant<Panel>>,
-    picker: bool,
+    launcher: Option<(LauncherTab, Step)>,
 }
 
 impl SelectMenu {
@@ -157,7 +158,7 @@ impl AppModel {
             modal: self.modals.front().is_some(),
             form: self.form.is_some(),
             panel: self.panel.as_ref().map(discriminant),
-            picker: self.share.picker_open(),
+            launcher: self.launcher.as_ref().map(|open| (open.tab, open.step)),
         }
     }
 

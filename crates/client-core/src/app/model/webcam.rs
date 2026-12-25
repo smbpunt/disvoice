@@ -8,11 +8,11 @@
 use disvoice_protocol::{ClientMessage, VideoRequest};
 
 use super::super::command::{Command, ShareCommand, ShareRequest, WebcamChoice, WebcamCommand};
-use super::super::intent::WebcamIntent;
+use super::super::intent::{LauncherTab, WebcamIntent};
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::share::request;
-use crate::i18n::{Translated, WebcamLabel};
+use crate::i18n::Translated;
 use crate::media::CameraKey;
 
 /// Camera seen in the launcher.
@@ -27,6 +27,24 @@ pub(crate) enum Preview {
     Open(WebcamChoice),
     /// It already films for the channel: same capture, never a second one.
     Shared(WebcamChoice),
+}
+
+impl Preview {
+    /// The camera chosen, open or not yet.
+    pub(crate) fn choice(&self) -> Option<&WebcamChoice> {
+        match self {
+            Self::Off => None,
+            Self::Opening(choice) | Self::Open(choice) | Self::Shared(choice) => Some(choice),
+        }
+    }
+
+    /// Does it film?
+    pub(crate) fn is_seen(&self) -> bool {
+        match self {
+            Self::Off | Self::Opening(_) => false,
+            Self::Open(_) | Self::Shared(_) => true,
+        }
+    }
 }
 
 /// Camera that films for the channel.
@@ -57,6 +75,8 @@ impl Filming {
 /// State of one's own webcam.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct WebcamModel {
+    /// Does this system have cameras to offer, plugged in or not (F448)?
+    pub(crate) here: bool,
     pub(crate) preview: Preview,
     pub(crate) filming: Filming,
     /// Number of the last turning on.
@@ -103,27 +123,27 @@ impl AppModel {
             WebcamIntent::Choose { camera, definition } => {
                 self.choose_camera(WebcamChoice { camera, definition }, states)
             }
-            WebcamIntent::Dismiss => self.end_camera_preview(),
-            WebcamIntent::Share => self.share_camera(),
             WebcamIntent::Stop => self.stop_webcam(states),
         }
     }
 
-    /// Camera chosen in the launcher. Without a channel where it could be sent,
-    /// it is not opened.
-    fn choose_camera(&mut self, choice: WebcamChoice, states: &dyn ServerStates) -> Vec<Command> {
-        let Some((server, channel)) = self.voice_place(states) else {
-            self.notice = Some(WebcamLabel::JoinVoice.translated());
+    /// Camera clicked in the launcher: opened there and nowhere else, so that
+    /// a click arriving after its closing turns nothing on (F486).
+    pub(super) fn choose_camera(
+        &mut self,
+        mut choice: WebcamChoice,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let blocked = self.tab_block(LauncherTab::Cameras, states).is_some();
+        let limits = self.launcher_limits(states).filter(|_| !blocked);
+        let (Some(launcher), Some(limits)) = (&mut self.launcher, limits) else {
             return Vec::new();
         };
-        let allowed = states
-            .state(server)
-            .is_some_and(|state| state.may_film(channel));
-        if !allowed {
-            self.notice = Some(WebcamLabel::NotAllowed.translated());
-            return self.end_camera_preview();
+        if launcher.tab != LauncherTab::Cameras {
+            return Vec::new();
         }
-        self.share.place = Some((server, channel));
+        launcher.problem = None;
+        choice.definition = choice.definition.min(limits.webcam_definition);
         if self.webcam.filming.camera() == Some(&choice.camera) {
             let ended = self.end_camera_preview();
             self.webcam.preview = Preview::Shared(choice);
@@ -148,7 +168,7 @@ impl AppModel {
     }
 
     /// "Share" on the camera chosen.
-    fn share_camera(&mut self) -> Vec<Command> {
+    pub(super) fn share_camera(&mut self) -> Vec<Command> {
         if !self.webcam.can_share() {
             return Vec::new();
         }

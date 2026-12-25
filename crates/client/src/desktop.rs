@@ -14,7 +14,8 @@
 use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppHandle, CloseAction, DesktopBackend, DesktopIntent, Intent, NotifyIntent, tray_intent,
+    AppHandle, CloseAction, DesktopBackend, DesktopIntent, Intent, LauncherIntent, NotifyIntent,
+    tray_intent,
 };
 use disvoice_client_core::desktop::{NotifierEvent, TrayEvent};
 use disvoice_platform::autostart;
@@ -131,6 +132,9 @@ fn hide(intents: &UnboundedSender<Intent>, cx: &mut App) {
         window.hide();
     }
     let _ = intents.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    // Out of sight, what it shows is no longer captured, a camera above all
+    // (F486).
+    let _ = intents.send(Intent::Launcher(LauncherIntent::Close));
 }
 
 /// Brings the main window back in front, at its place (F353): the one

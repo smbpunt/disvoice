@@ -111,6 +111,8 @@ log = "0.4"
 # encoders and decoders are the system's (`crates/platform`).
 openh264 = { version = "=0.9.10", default-features = false, features = ["source"] }
 tempfile.workspace = true
+# Paused clock (refresh of the launcher every 3 seconds, F452).
+tokio = { workspace = true, features = ["test-util"] }
 
 # Measurement bench for "Advanced" reduction (T33): time per block, latency,
 # silence. Built for Windows by `release.yml` (artifact
