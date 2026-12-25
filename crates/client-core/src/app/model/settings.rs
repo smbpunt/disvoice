@@ -23,6 +23,7 @@ use crate::audio::{
     MicTestPhase, NoiseReduction, NoiseStatus, Toggle, UserVolume, VoiceThreshold,
 };
 use crate::i18n::{ErrorText, Lang, SavedFile, SettingsText, Translated};
+use crate::media::VideoId;
 use crate::servers::ServerId;
 
 /// Slider held during a click or drag (R6) and its value at
@@ -171,7 +172,10 @@ impl AppModel {
             Slider::Threshold => Some(self.prefs.audio.threshold.dbfs()),
             Slider::Gain => Some(self.prefs.audio.gain.db()),
             Slider::CueVolume => Some(f32::from(self.prefs.audio.cue_volume.percent())),
-            Slider::ShareVolume => Some(f32::from(self.prefs.audio.share_volume.percent())),
+            Slider::ShareVolume(sharer) => {
+                let watched = self.share.watched.get(VideoId::share(sharer))?;
+                Some(f32::from(watched.volume.percent()))
+            }
             Slider::VoiceVolume => Some(f32::from(self.prefs.voice_volume.percent())),
             Slider::UserVolume(user) => {
                 let Some(Panel::MemberCard(card)) = &self.panel else {
@@ -246,8 +250,12 @@ impl AppModel {
                     self.prefs.audio.cue_volume = volume;
                 }
             }
-            Slider::ShareVolume => {
-                if let Ok(volume) = UserVolume::from_percent(percent(value)) {
+            Slider::ShareVolume(sharer) => {
+                if let Ok(volume) = UserVolume::from_percent(percent(value))
+                    && let Some(watched) = self.share.watched.get_mut(VideoId::share(sharer))
+                {
+                    watched.volume = volume;
+                    // Where the next share watched starts (F463).
                     self.prefs.audio.share_volume = volume;
                 }
             }

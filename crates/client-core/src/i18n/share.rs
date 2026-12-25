@@ -158,6 +158,8 @@ pub enum ShareText {
     /// Barre d'appel hors de la vue d'appel : un partage est regardé
     /// (F185).
     Watching(String),
+    /// The same with several watched shares: how many.
+    WatchingSeveral(usize),
     /// Partage d'un autre, dans la liste des canaux.
     Sharing(String, ShareSource),
     /// Partage refusé, avec la raison.

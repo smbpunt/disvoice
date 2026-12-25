@@ -22,7 +22,7 @@ use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 fn stage(harness: &Harness) -> (Option<ShareStage>, bool) {
     let shown = call(harness).expect("call view");
     let view = harness.view();
-    assert_eq!(view.share_in_call(), !view.covered());
+    assert_eq!(view.video_in_call().is_some(), !view.covered());
     (shown.share.map(|share| share.stage), view.covered())
 }
 

@@ -18,6 +18,7 @@ use crate::backdrop::Backdrop;
 use crate::intents::Intents;
 use crate::root::Root;
 use crate::theme;
+use crate::views::video::Videos;
 use crate::views::viewer::{ShareViewer, VideoSlot};
 
 /// Content of the main window.
@@ -38,11 +39,13 @@ impl Shell {
     ) -> Self {
         let views = engine.views();
         let sender = engine.sender();
-        let feed = engine.video();
-        let intents = Intents::new(engine.sender());
+        let videos = Videos {
+            feeds: engine.videos(),
+            intents: Intents::new(engine.sender()),
+        };
         let slot = VideoSlot::default();
         let shown = slot.clone();
-        let viewer = cx.new(|cx| ShareViewer::new(views, feed, intents, shown, window, cx));
+        let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
         let root = cx.new(|cx| Root::new(engine, log_file, slot, window, cx));
         let backdrop = cx.new(|cx| Backdrop::new(window, cx));
         let activation = cx.observe_window_activation(window, move |_, window, _| {

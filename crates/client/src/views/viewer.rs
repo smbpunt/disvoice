@@ -1,5 +1,5 @@
-//! Image of the watched share in the call view (F185), and share
-//! windows (F154).
+//! Image of the watched video in the call view (F185), and windows of each
+//! (F154).
 //!
 //! The image is not in the root tree: a notified entity
 //! redraws every view that contains it, and the root (chat,
@@ -14,17 +14,18 @@
 //!
 //! [`ShareViewer`] also opens and closes, following the model, the separate
 //! window ([`super::share_window`]) and the full-screen window
-//! ([`super::viewer_window`]). A single decoding chain (that of the
-//! engine) and a single image displayed at a time: each change
-//! first removes the image from where it no longer is, then shows it where
-//! it goes.
+//! ([`super::viewer_window`]) of each video. A single decoding chain per
+//! video (that of the engine) and a single image of it displayed at a time:
+//! each change first removes the image from where it no longer is, then shows
+//! it where it goes.
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::panic::Location;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppView, Intent, ShareIntent, VideoFeed, ViewerView};
+use disvoice_client_core::app::{AppView, Intent, VideoId, VideoIntent, ViewerPlace, ViewerView};
 use gpui::{
     AnyElement, App, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, Render, Style,
@@ -32,10 +33,9 @@ use gpui::{
 };
 use tokio::sync::watch;
 
-use super::share_window::{self, ShareWindow, show_video};
-use super::video::VideoSurface;
+use super::share_window::{self, ShareWindow};
+use super::video::{VideoSurface, Videos, show_video};
 use super::viewer_window::{self, FullscreenViewer};
-use crate::intents::Intents;
 
 /// Place of the image in the call view, in window coordinates:
 /// recorded by the call view, read by [`ShareViewer`].
@@ -60,128 +60,133 @@ impl VideoSlot {
     }
 }
 
-/// Watched share: its image in the call view, its windows.
+/// Watched videos: the image in the call view, the windows of each.
 pub(crate) struct ShareViewer {
-    intents: Intents,
-    feed: VideoFeed,
-    viewer: Option<ViewerView>,
-    /// The image is on screen at the center of the call view (model).
-    in_call: bool,
+    videos: Videos,
+    viewers: Vec<ViewerView>,
+    /// The video whose image is on screen at the center of the call view
+    /// (model).
+    in_call: Option<VideoId>,
     /// Image in the call view; absent elsewhere.
     surface: Option<Entity<VideoSurface>>,
     slot: VideoSlot,
-    window: Option<WindowHandle<ShareWindow>>,
-    fullscreen: Option<WindowHandle<FullscreenViewer>>,
+    windows: HashMap<VideoId, WindowHandle<ShareWindow>>,
+    fullscreens: HashMap<VideoId, WindowHandle<FullscreenViewer>>,
     _views: Task<()>,
 }
 
 impl ShareViewer {
-    /// Follows the engine screens to keep only the watched share.
+    /// Follows the engine screens to keep only the watched videos.
     pub(crate) fn new(
         mut views: watch::Receiver<Arc<AppView>>,
-        feed: VideoFeed,
-        intents: Intents,
+        videos: Videos,
         slot: VideoSlot,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let (viewer, in_call) = {
+                let (viewers, in_call) = {
                     let view = views.borrow_and_update();
-                    (view.share.viewer.clone(), view.share_in_call())
+                    (view.share.viewers.clone(), view.video_in_call())
                 };
-                let updated =
-                    this.update_in(cx, |this, window, cx| this.set(viewer, in_call, window, cx));
+                let updated = this.update_in(cx, |this, window, cx| {
+                    this.set(viewers, in_call, window, cx)
+                });
                 if updated.is_err() || views.changed().await.is_err() {
                     break;
                 }
             }
         });
         Self {
-            intents,
-            feed,
-            viewer: None,
-            in_call: false,
+            videos,
+            viewers: Vec::new(),
+            in_call: None,
             surface: None,
             slot,
-            window: None,
-            fullscreen: None,
+            windows: HashMap::new(),
+            fullscreens: HashMap::new(),
             _views: task,
         }
     }
 
-    /// New state of the watched share; nothing to do if it did not change.
-    /// Removes the image from where it no longer is before showing it elsewhere.
+    /// New state of the watched videos; nothing to do if it did not change.
+    /// Removes each image from where it no longer is before showing it
+    /// elsewhere.
     fn set(
         &mut self,
-        viewer: Option<ViewerView>,
-        in_call: bool,
+        viewers: Vec<ViewerView>,
+        in_call: Option<VideoId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if viewer == self.viewer && in_call == self.in_call {
+        if viewers == self.viewers && in_call == self.in_call {
             return;
         }
-        let fullscreen = viewer.as_ref().filter(|viewer| viewer.place.fullscreen());
-        if fullscreen.is_none()
-            && let Some(handle) = self.fullscreen.take()
-        {
-            viewer_window::close(handle, cx);
+        let shown = viewers.iter().find(|viewer| Some(viewer.video) == in_call);
+        self.close_gone(&viewers, cx);
+        if in_call != self.in_call {
+            show_video(&mut self.surface, None, &self.videos, window, cx);
         }
-        if !in_call {
-            show_video(&mut self.surface, None, &self.feed, window, cx);
+        for viewer in viewers.iter().filter(|viewer| viewer.place.window_open()) {
+            self.follow_window(viewer, cx);
         }
-        self.follow_window(viewer.as_ref(), cx);
-        if in_call {
-            let lang = viewer.as_ref().map(|viewer| viewer.lang);
-            show_video(&mut self.surface, lang, &self.feed, window, cx);
+        show_video(&mut self.surface, shown, &self.videos, window, cx);
+        for viewer in viewers.iter().filter(|viewer| viewer.place.fullscreen()) {
+            self.follow_fullscreen(viewer, cx);
         }
-        match (fullscreen, self.fullscreen) {
-            (Some(viewer), Some(handle)) => {
-                viewer_window::follow_lang(handle, &viewer.title, viewer.lang, cx);
-            }
-            (Some(viewer), None) => self.open_fullscreen(viewer, cx),
-            (None, _) => {}
-        }
-        self.viewer = viewer;
+        self.viewers = viewers;
         self.in_call = in_call;
         cx.notify();
     }
 
-    /// Opens, updates or closes the separate window (F154).
-    fn follow_window(&mut self, viewer: Option<&ViewerView>, cx: &mut Context<Self>) {
-        let wanted = viewer.filter(|viewer| viewer.place.window_open());
-        match (wanted, self.window.take()) {
-            (Some(viewer), Some(handle)) => {
-                let updated = handle.update(cx, |share, window, cx| {
-                    share.set(viewer.clone(), window, cx);
-                });
-                // Window gone without going through the model: it brings the
-                // share back into the call view, as for a close by
-                // the system.
-                match updated {
-                    Ok(()) => self.window = Some(handle),
-                    Err(_) => self.intents.send(Intent::Share(ShareIntent::BringBack)),
-                }
-            }
-            (Some(viewer), None) => {
-                self.window = share_window::open(viewer, self.feed.clone(), &self.intents, cx);
-                // Window refused: the model brings the share back into the call
-                // view.
-                if self.window.is_none() {
-                    self.intents.send(Intent::Share(ShareIntent::BringBack));
-                }
-            }
-            (None, Some(handle)) => share_window::close(handle, cx),
-            (None, None) => {}
+    /// Closes the windows whose video left them, or is no longer watched.
+    fn close_gone(&mut self, viewers: &[ViewerView], cx: &mut Context<Self>) {
+        let placed = |video: &VideoId, open: fn(ViewerPlace) -> bool| {
+            let mut viewers = viewers.iter();
+            viewers.any(|viewer| viewer.video == *video && open(viewer.place))
+        };
+        let gone = |video: &VideoId, _: &mut _| !placed(video, ViewerPlace::fullscreen);
+        for (_, handle) in self.fullscreens.extract_if(gone) {
+            viewer_window::close(handle, cx);
+        }
+        let gone = |video: &VideoId, _: &mut _| !placed(video, ViewerPlace::window_open);
+        for (_, handle) in self.windows.extract_if(gone) {
+            share_window::close(handle, cx);
         }
     }
 
-    /// Opens the full-screen window, on the screen of the separate window if
-    /// it is open, otherwise on the main screen.
-    fn open_fullscreen(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
-        let display = self.window.and_then(|handle| {
+    /// Opens or updates the separate window of a video (F154).
+    fn follow_window(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
+        let open = match self.windows.remove(&viewer.video) {
+            Some(handle) => {
+                let updated = handle.update(cx, |share, window, cx| {
+                    share.set(viewer.clone(), window, cx);
+                });
+                updated.is_ok().then_some(handle)
+            }
+            None => share_window::open(viewer, self.videos.clone(), cx),
+        };
+        match open {
+            Some(handle) => {
+                self.windows.insert(viewer.video, handle);
+            }
+            // Window refused, or gone without going through the model: it
+            // brings the video back into the call view, as for a close by the
+            // system.
+            None => self.act(VideoIntent::BringBack(viewer.video)),
+        }
+    }
+
+    /// Opens or updates the full-screen window of a video: it opens on the
+    /// screen of its separate window if there is one, otherwise on the main
+    /// screen.
+    fn follow_fullscreen(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
+        if let Some(handle) = self.fullscreens.get(&viewer.video) {
+            viewer_window::follow(*handle, viewer, cx);
+            return;
+        }
+        let display = self.windows.get(&viewer.video).and_then(|handle| {
             handle
                 .update(cx, |_, window, cx| {
                     window.display(cx).map(|display| display.id())
@@ -189,14 +194,17 @@ impl ShareViewer {
                 .ok()
                 .flatten()
         });
-        let feed = self.feed.clone();
-        self.fullscreen =
-            viewer_window::open(&viewer.title, viewer.lang, feed, &self.intents, display, cx);
-        // Window refused: the model goes back to where it came from.
-        if self.fullscreen.is_none() {
-            self.intents
-                .send(Intent::Share(ShareIntent::ExitFullscreen));
+        match viewer_window::open(viewer, &self.videos, display, cx) {
+            Some(handle) => {
+                self.fullscreens.insert(viewer.video, handle);
+            }
+            // Window refused: the model goes back to where it came from.
+            None => self.act(VideoIntent::ExitFullscreen(viewer.video)),
         }
+    }
+
+    fn act(&self, action: VideoIntent) {
+        self.videos.intents.send(Intent::Video(action));
     }
 }
 

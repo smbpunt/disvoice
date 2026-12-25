@@ -89,6 +89,7 @@ pub(crate) fn text(text: &ShareText) -> String {
         ShareText::WindowTitle(name) => format!("{name} — partage d'écran"),
         ShareText::OpenInWindow(name) => format!("Partage de {name} ouvert dans une fenêtre"),
         ShareText::Watching(name) => format!("Vous regardez le partage de {name}"),
+        ShareText::WatchingSeveral(count) => format!("Vous regardez {count} partages"),
         ShareText::Sharing(name, ShareSource::Screen) => format!("{name} partage son écran"),
         ShareText::Sharing(name, ShareSource::Window) => format!("{name} partage une fenêtre"),
         ShareText::Refused(reason) => format!("Partage refusé : {reason}"),

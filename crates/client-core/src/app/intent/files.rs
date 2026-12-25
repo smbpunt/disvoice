@@ -52,7 +52,8 @@ impl super::Intent {
     /// A report of what the screen drew (the thread's position, the
     /// pictures and rows near the visible zone, the GIFs of a list) or of
     /// the window's state (in the foreground or not, F324), of the icon
-    /// (in place or not, F350) or of the focus that left a field (F376),
+    /// (in place or not, F350), of the focus that left a field (F376) or of
+    /// the size at which a video is drawn (F468),
     /// not a gesture of the user: it closes no
     /// menu and passes every panel.
     pub(crate) fn reports_drawing(&self) -> bool {
@@ -64,6 +65,7 @@ impl super::Intent {
                     super::DesktopIntent::Foreground(_) | super::DesktopIntent::TrayAvailable(_)
                 )
                 | Self::Gifs(super::GifIntent::Near(_))
+                | Self::Video(super::VideoIntent::Drawn(..))
                 | Self::Files(FilesIntent::Pictures(
                     PictureIntent::Near(_) | PictureIntent::Rows { .. }
                 ))

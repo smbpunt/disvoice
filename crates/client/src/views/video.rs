@@ -1,7 +1,8 @@
-//! Image of a watched share (T18, T31), in its own GPUI entity:
+//! Image of a watched video (T18, T31), in its own GPUI entity:
 //! a new frame only redraws it, not the chat or the channel
-//! list. Only the last frame counts: the engine stream
-//! (`tokio::sync::watch`) overwrites those the display did not take.
+//! list. Only the last frame counts: the engine stream ([`VideoFeed`])
+//! overwrites those the display did not take. Wherever it is drawn, it
+//! reports its width to the model, which chooses the version (F468).
 //!
 //! macOS: the image arrives in a buffer of the system, filled by the
 //! decoding thread, which goes as is to Metal (`gpui::surface`).
@@ -10,9 +11,13 @@
 //! is removed from the atlas on each new one (`drop_image`), otherwise the
 //! memory would grow with every frame.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
-use disvoice_client_core::app::VideoFeed;
+use disvoice_client_core::app::{
+    DrawnSize, Intent, VideoFeed, VideoId, VideoIntent, ViewerView, WatchedVideos,
+};
 use disvoice_client_core::i18n::{Lang, ViewerLabel};
 #[cfg(target_os = "macos")]
 use disvoice_client_core::media::DisplayBuffer;
@@ -20,12 +25,13 @@ use disvoice_client_core::media::{Picture, VideoFrame};
 #[cfg(target_os = "macos")]
 use disvoice_platform::share::video_surface;
 use gpui::{
-    AnyElement, AppContext as _, Context, IntoElement, ObjectFit, ParentElement as _, Render,
-    RenderImage, Styled as _, StyledImage as _, Task, Window, div, img,
+    AnyElement, AppContext as _, Context, Entity, IntoElement, ObjectFit, ParentElement as _,
+    Render, RenderImage, Styled as _, StyledImage as _, Task, Window, canvas, div, img,
 };
 use image::{Frame, RgbaImage};
 
 use super::widgets::caption;
+use crate::intents::Intents;
 use crate::theme;
 
 /// Environment variable that forces image display on macOS.
@@ -47,26 +53,38 @@ enum Shown {
     Image(Arc<RenderImage>),
 }
 
-/// Last image of a watched share.
+/// The watched videos, for the places that draw them.
+#[derive(Clone)]
+pub(crate) struct Videos {
+    /// Images of each, from the engine.
+    pub(crate) feeds: WatchedVideos,
+    pub(crate) intents: Intents,
+}
+
+/// Last image of a watched video.
 pub(crate) struct VideoSurface {
+    video: VideoId,
     picture: Option<Shown>,
+    intents: Intents,
+    /// Size at which the model believes this video is drawn, or the one just
+    /// reported to it.
+    drawn: Rc<Cell<Option<DrawnSize>>>,
     /// Language of the wait for the first frame (F187).
     lang: Lang,
     _feed: Task<()>,
 }
 
 impl VideoSurface {
-    /// Follows the engine image stream in this window.
+    /// Follows the images of a video in this window.
     pub(crate) fn new(
-        feed: VideoFeed,
-        lang: Lang,
+        viewer: &ViewerView,
+        videos: &Videos,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let mut feed = VideoFeed::new(videos.feeds.clone(), viewer.video);
         let task = cx.spawn_in(window, async move |this, cx| {
-            let mut feed = feed;
-            loop {
-                let picture = feed.borrow_and_update().clone();
+            while let Some(picture) = feed.next().await {
                 let picture = match picture {
                     Some(Picture::Frame(frame)) => {
                         let converted = cx.background_spawn(async move { to_image(&frame) });
@@ -80,24 +98,46 @@ impl VideoSurface {
                     None => None,
                 };
                 let shown = this.update_in(cx, |this, window, cx| this.show(picture, window, cx));
-                if shown.is_err() || feed.changed().await.is_err() {
+                if shown.is_err() {
                     break;
                 }
             }
         });
         Self {
+            video: viewer.video,
             picture: None,
-            lang,
+            intents: videos.intents.clone(),
+            drawn: Rc::new(Cell::new(viewer.drawn)),
+            lang: viewer.lang,
             _feed: task,
         }
     }
 
-    /// Displayed language, followed when it changes.
-    pub(crate) fn set_lang(&mut self, lang: Lang, cx: &mut Context<Self>) {
-        if lang != self.lang {
-            self.lang = lang;
+    /// New state of the same video: displayed language, size known.
+    pub(crate) fn follow(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
+        self.drawn.set(viewer.drawn);
+        if viewer.lang != self.lang {
+            self.lang = viewer.lang;
             cx.notify();
         }
+    }
+
+    /// Tells the model, at each drawing, when the width crosses a threshold.
+    fn width_report(&self) -> impl IntoElement + use<> {
+        let (video, drawn) = (self.video, Rc::clone(&self.drawn));
+        let intents = self.intents.clone();
+        canvas(
+            move |bounds, window, _| {
+                let width = f32::from(bounds.size.width) * window.scale_factor();
+                if let Some(size) = DrawnSize::crossed(drawn.get(), width) {
+                    drawn.set(Some(size));
+                    intents.send(Intent::Video(VideoIntent::Drawn(video, size)));
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
     }
 
     /// Replaces the displayed image; the old one leaves the atlas.
@@ -115,9 +155,32 @@ impl VideoSurface {
         if let Some(Shown::Image(old)) = std::mem::replace(&mut self.picture, next)
             && let Err(error) = window.drop_image(old)
         {
-            tracing::debug!("share image already removed: {error}");
+            tracing::debug!("image already removed: {error}");
         }
     }
+}
+
+/// Shows a video at a location (`shown`), or removes it (`None`): the surface
+/// is created when the video arrives and removed from the atlas when it leaves
+/// or gives its place to another. Nothing is decoded here.
+pub(crate) fn show_video<T>(
+    slot: &mut Option<Entity<VideoSurface>>,
+    shown: Option<&ViewerView>,
+    videos: &Videos,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
+    if let Some(surface) = slot.take() {
+        match shown.filter(|viewer| viewer.video == surface.read(cx).video) {
+            Some(viewer) => {
+                surface.update(cx, |surface, cx| surface.follow(viewer, cx));
+                *slot = Some(surface);
+                return;
+            }
+            None => surface.update(cx, |surface, _| surface.release(window)),
+        }
+    }
+    *slot = shown.map(|viewer| cx.new(|cx| VideoSurface::new(viewer, videos, window, cx)));
 }
 
 /// Conversion to BGRA, the byte order that `RenderImage` expects.
@@ -153,11 +216,13 @@ impl Render for VideoSurface {
                 .into_any_element(),
         };
         div()
+            .relative()
             .flex()
             .items_center()
             .justify_center()
             .size_full()
             .bg(t.color.video)
             .child(content)
+            .child(self.width_report())
     }
 }

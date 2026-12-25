@@ -62,7 +62,9 @@ impl AppModel {
             Intent::ToggleDeafen => self.toggle_deafen(),
             Intent::Slide(slider, point) => self.slide(slider, point),
             Intent::ReleaseSlider(slider) => self.release_slider(slider),
-            Intent::PlaceViewerWindow(placement) => self.place_viewer_window(placement),
+            Intent::PlaceViewerWindow(video, placement) => {
+                self.place_viewer_window(video, placement)
+            }
             Intent::OpenSettings => self.open_settings(),
             Intent::ShowSettingsTab(tab) => self.show_settings_tab(tab, states),
             Intent::FilterLogs(filter) => self.filter_logs(filter),
@@ -100,6 +102,7 @@ impl AppModel {
             Intent::Admin(action) => self.admin(action, states),
             Intent::Moderate(action) => self.moderate(action, states),
             Intent::Share(action) => self.share_intent(action, states),
+            Intent::Video(action) => self.video_intent(action, states),
             Intent::Webcam(action) => self.webcam_intent(action, states),
             Intent::OpenHomeChannel(id, channel) => self.open_home_channel(id, channel, states),
             Intent::JoinFromHome(id, channel) => self.join_from_home(id, channel, states),

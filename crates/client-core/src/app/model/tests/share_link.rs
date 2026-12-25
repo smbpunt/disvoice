@@ -62,13 +62,13 @@ fn a_share_and_the_one_watched_resume_together() {
         let commands = lost(&mut harness);
         let both = [ShareCommand::Resume(A), receive(BOB, 1)];
         assert_eq!(share_commands(&commands), both);
-        watch_answer(&mut harness, BOB, Ok(())).clear();
+        watch_answer(&mut harness, &[BOB], Ok(())).clear();
     }
     let commands = lost(&mut harness);
-    let both = [ShareCommand::Unwatch, ShareCommand::StopSending];
-    assert_eq!(share_commands(&commands), both);
+    // The session that received is already gone.
+    assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
     let view = harness.view();
-    assert!(view.share.viewer.is_none() && view.share.sending.is_none());
+    assert!(view.share.viewers.is_empty() && view.share.sending.is_none());
 
     // Stopped while the link was down: nothing left to resume.
     let mut harness = in_voice(Role::Member);

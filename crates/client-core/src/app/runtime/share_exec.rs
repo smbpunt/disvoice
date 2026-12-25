@@ -47,6 +47,12 @@ impl Engine {
                 Some(server) => self.receive_views(server, &VideoViews::default()).await,
                 None => None,
             },
+            ShareCommand::Hide(hidden) => {
+                if let Some(screen) = self.share.screen.as_mut() {
+                    screen.share.hide(&hidden);
+                }
+                None
+            }
             ShareCommand::Close => {
                 self.share.discard();
                 self.share.webcam.release();

@@ -10,7 +10,7 @@
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
-    ShareIntent, ShareItemView,
+    ShareIntent, ShareItemView, VideoIntent,
 };
 use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
@@ -214,14 +214,16 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
 /// an admin (F124), "sans son" (F122).
 fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.sharer));
-    let action = |intent| ctx.intents.on_click_here(Intent::Share(intent));
+    let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.video.user));
+    let action = |intent| ctx.intents.on_click_here(intent);
     let watch = if share.watching {
         chip(
             id("watching"),
             ViewerLabel::StopWatching.text(ctx.lang),
             true,
-            Some(action(ShareIntent::StopWatching)),
+            Some(action(Intent::Video(VideoIntent::StopWatching(
+                share.video,
+            )))),
             t,
         )
     } else {
@@ -231,7 +233,7 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
             false,
             share
                 .can_watch
-                .then(|| action(ShareIntent::Watch(share.sharer))),
+                .then(|| action(Intent::Video(VideoIntent::Watch(share.video)))),
             t,
         )
     };
@@ -257,7 +259,7 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
             row.child(danger_chip(
                 id("stop"),
                 ShareLabel::Stop.text(ctx.lang),
-                action(ShareIntent::StopOther(share.sharer)),
+                action(Intent::Share(ShareIntent::StopOther(share.video.user))),
                 t,
             ))
         })

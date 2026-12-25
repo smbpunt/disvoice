@@ -108,7 +108,7 @@ impl AppModel {
         let own = matches!(
             intent,
             Intent::Profile(ProfileIntent::ToggleStatusMenu | ProfileIntent::ChooseStatus(_))
-                | Intent::PlaceViewerWindow(_)
+                | Intent::PlaceViewerWindow(..)
                 | Intent::SystemAppearance(_)
                 | Intent::React(ReactIntent::Pointer(..))
         ) || intent.reports_drawing();

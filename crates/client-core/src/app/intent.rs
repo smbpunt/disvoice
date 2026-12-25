@@ -25,6 +25,7 @@ mod server_photo;
 mod settings;
 mod share;
 mod storage;
+mod video;
 mod webcam;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
@@ -36,6 +37,7 @@ use super::viewer_window::WindowPlacement;
 use crate::audio::{Activation, DeviceChoice, MouseButton, NoiseReduction};
 use crate::i18n::LanguageChoice;
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
+use crate::media::VideoId;
 use crate::servers::ServerId;
 pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
 pub use desktop::DesktopIntent;
@@ -59,6 +61,7 @@ pub use server_photo::ServerPhotoIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
 pub use storage::{CleanupChoice, StorageIntent};
+pub use video::VideoIntent;
 pub use webcam::WebcamIntent;
 
 /// Slider setting.
@@ -75,8 +78,8 @@ pub enum Slider {
     /// Volume of the call bar's voices, applied on top of the volume
     /// of each user (F182).
     VoiceVolume,
-    /// Volume of the watched share (F123).
-    ShareVolume,
+    /// Volume of the watched share of this person (F123, F463).
+    ShareVolume(UserId),
 }
 
 /// Point of a slider bar where one clicks or drags: offset
@@ -246,9 +249,9 @@ pub enum Intent {
     /// bar, on the bar or elsewhere: the value reached is
     /// saved, once, if it changed since the press (R6).
     ReleaseSlider(Slider),
-    /// The watched share window moved or changed size: its
+    /// The separate window of this video moved or changed size: its
     /// place is kept (F154).
-    PlaceViewerWindow(WindowPlacement),
+    PlaceViewerWindow(VideoId, WindowPlacement),
     /// Opens the settings page, on the audio tab (F61).
     OpenSettings,
     /// Displays a tab of the settings page (F61).
@@ -326,8 +329,10 @@ pub enum Intent {
     /// Voice moderation from a participant's card, for an admin
     /// (F108, F110, F111); the server remains the sole judge of rights.
     Moderate(Moderation),
-    /// Screen share (F117–F124).
+    /// One's own screen share (F117–F124).
     Share(ShareIntent),
+    /// The videos one watches (F461 to F468).
+    Video(VideoIntent),
     /// One's own webcam (F471, F476).
     Webcam(WebcamIntent),
     /// Click on an entry of "Talking about you": displays this room of this

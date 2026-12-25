@@ -142,7 +142,8 @@ impl AppModel {
                 Vec::new()
             }
             ServerMessage::ShareStarted { share } => {
-                self.video_changed(server, share.channel_id, share.user_id, states)
+                self.video_changed(server, share.channel_id, share.user_id, states);
+                Vec::new()
             }
             ServerMessage::ShareStopped {
                 user_id,

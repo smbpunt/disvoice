@@ -4,30 +4,30 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::ShareSource;
+use disvoice_protocol::{ShareSource, UserId};
 
 use super::share::{
-    client_on, frame_tagged, participant, share, share_offered, sharing_client, watch,
+    client_on, feed, frame_tagged, participant, share, share_offered, sharing_client, watch,
 };
 use super::voice::join_salon;
 use super::{Client, WAIT};
-use crate::app::intent::{Intent, ShareIntent};
+use crate::app::intent::{Intent, ShareIntent, VideoIntent};
 use crate::app::runtime::ShareBackend;
 use crate::app::view::PickerStageView;
+use crate::media::VideoId;
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::fake_pickers::FakeMacPicker;
 
 /// Waits for the shown image to disappear, then come back with the pattern
 /// `tag`: the session was reopened and the share requested again.
-async fn image_comes_back(client: &Client, tag: u8) {
-    let mut video = client.app.video();
+async fn image_comes_back(client: &Client, sharer: UserId, tag: u8) {
+    let mut feed = feed(client, sharer);
     let cleared = tokio::time::timeout(WAIT, async {
-        while video.borrow_and_update().is_some() {
-            video.changed().await.expect("moteur actif");
-        }
+        while feed.next().await.expect("engine running").is_some() {}
     });
+    client.app.lose_screen_session();
     cleared.await.expect("image removed during the recovery");
-    frame_tagged(client, tag).await;
+    frame_tagged(client, sharer, tag).await;
 }
 
 /// Video session lost under Bob (like an ICE failure): a new
@@ -47,12 +47,11 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
     share(&mut alice).await;
     watch(&mut bob, alice_id, 1).await;
 
-    bob.app.lose_screen_session();
-    image_comes_back(&bob, 1).await;
+    image_comes_back(&bob, alice_id, 1).await;
     let view = bob.views.borrow().clone();
     assert!(view.notice.is_none(), "silent resume: {view:?}");
-    let viewer = view.share.viewer.as_ref().expect("share still watched");
-    assert_eq!(viewer.sharer, alice_id);
+    let viewer = view.share.viewers.first().expect("share still watched");
+    assert_eq!(viewer.video, VideoId::share(alice_id));
 
     alice.shutdown().await;
     bob.shutdown().await;
@@ -76,16 +75,16 @@ async fn a_decoder_failure_is_explained() {
     share_offered(&mut bob, alice_id).await;
 
     bob_system.break_decoder();
-    bob.send(Intent::Share(ShareIntent::Watch(alice_id)));
+    bob.send(Intent::Video(VideoIntent::Watch(VideoId::share(alice_id))));
     bob.wait("failure said", |view| {
-        view.share.viewer.is_none()
+        view.share.viewers.is_empty()
             && view.notice.as_deref()
                 == Some(
                     "Impossible d'afficher le partage : codec vidéo : décodeur de test en panne",
                 )
     })
     .await;
-    assert!(bob.app.video().borrow().is_none());
+    assert!(bob.app.videos().borrow().is_empty());
 
     alice.shutdown().await;
     bob.shutdown().await;
@@ -109,7 +108,7 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
     let alice_id = participant(&mut bob, "alice").await;
     share(&mut alice).await;
     share_offered(&mut bob, alice_id).await;
-    bob.send(Intent::Share(ShareIntent::Watch(alice_id)));
+    bob.send(Intent::Video(VideoIntent::Watch(VideoId::share(alice_id))));
     alice
         .wait("heavy image signalled", |view| {
             view.share
@@ -120,7 +119,9 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
         })
         .await;
     // Nobody receives it any more: nothing is refused either.
-    bob.send(Intent::Share(ShareIntent::StopWatching));
+    bob.send(Intent::Video(VideoIntent::StopWatching(VideoId::share(
+        alice_id,
+    ))));
     alice
         .wait("no more error", |view| {
             let sending = view.share.sending.as_ref();

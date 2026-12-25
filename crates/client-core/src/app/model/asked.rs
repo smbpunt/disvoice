@@ -51,7 +51,7 @@ impl AppModel {
             (Purpose::Gif(why), result) => self.gif_answered(server, why, result),
             (Purpose::Profile(part), result) => self.profile_answered(server, part, result, states),
             (Purpose::Share(why), Ok(())) => self.share_acked(server, why),
-            (Purpose::Share(why), Err(error)) => self.share_failed(server, why, &error, states),
+            (Purpose::Share(why), Err(error)) => self.share_failed(why, &error),
             (Purpose::Card(why), Ok(())) => self.card_acked(server, why),
             (Purpose::Choice(choice), result) => self.choice_answered(server, choice, result),
             (Purpose::PreviewSettings(why), result) => {

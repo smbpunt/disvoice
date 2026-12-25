@@ -1,0 +1,35 @@
+//! Actions on the videos of the others, shares and webcams (F461 to F468):
+//! each names its video.
+
+use crate::app::video_plan::DrawnSize;
+use crate::media::VideoId;
+
+/// User action on the videos one watches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VideoIntent {
+    /// "Watch": adds this video to those one watches (F461).
+    Watch(VideoId),
+    /// "Watch all": adds every share in progress in one's voice channel
+    /// (F461).
+    WatchAll,
+    /// Takes this video away; the others stay.
+    StopWatching(VideoId),
+    /// Turns the sound of this share on or off, for me (F463).
+    ToggleSound(VideoId),
+    /// Shows this video of the call view large, the others small, or goes back
+    /// to the grid if it already is (F462).
+    ToggleLarge(VideoId),
+    /// "Open in a window": this video goes into its separate window (F154).
+    OpenWindow(VideoId),
+    /// "Bring back", or separate window closed by the system: the video
+    /// returns to the call view, still watched (F154, F185).
+    BringBack(VideoId),
+    /// Switches this video to fullscreen, or back.
+    ToggleFullscreen(VideoId),
+    /// Leaves fullscreen (Escape, window closed): back to the call view or to
+    /// the separate window.
+    ExitFullscreen(VideoId),
+    /// This video is now drawn at this size: a report of the drawing, sent
+    /// only when [`DrawnSize::crossed`] gives one (F468).
+    Drawn(VideoId, DrawnSize),
+}

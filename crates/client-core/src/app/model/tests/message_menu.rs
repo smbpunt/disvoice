@@ -13,14 +13,17 @@ use disvoice_protocol::{
 use super::call::in_call;
 use super::pins::{DONE, SERVER, chat, opened, page, shown};
 use super::replies::created;
-use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, message_id};
+use super::{ANNONCES, BOB, DISCUSSION, Harness, ME, SALON, channel, message, message_id, user};
 use crate::app::intent::{
     Field, HoverSpot, Intent, MessageMenuIntent, PinIntent, PointerMove, ReactIntent, ReplyIntent,
+    VideoIntent,
 };
 use crate::app::thread::{Reading, ScrollReport};
+use crate::app::video_plan::DrawnSize;
 use crate::app::view::CenterView;
 use crate::app::view::MessageAction::{self, CopyText, Delete, Edit, Pin, React, Reply, Unpin};
 use crate::app::view::{ActionEffect, MessageActionView};
+use crate::media::VideoId;
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, ServerId, StopReason};
 
 /// Entries of the menu of message `id`, read with the menu open; the menu
@@ -231,6 +234,11 @@ fn a_choice_or_a_click_outside_closes_the_menu() {
         PointerMove::Entered,
     );
     harness.intent(Intent::React(hover));
+    assert_eq!(open_on(&harness), [160]);
+    // The width of a video changed: no gesture either.
+    let video = VideoId::share(user(BOB));
+    let drawn = VideoIntent::Drawn(video, DrawnSize::Large);
+    harness.intent(Intent::Video(drawn));
     assert_eq!(open_on(&harness), [160]);
     harness.intent(reply);
     assert!(open_on(&harness).is_empty());

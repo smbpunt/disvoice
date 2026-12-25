@@ -16,7 +16,7 @@ use disvoice_protocol::VideoView;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
-use super::share_videos::{VideoFeeds, VideoPublisher};
+use super::share_videos::{VideoPublisher, WatchedVideos};
 use super::webcam::{CameraWake, WebcamDriver};
 use crate::app::model::ShareEvent;
 use crate::media::{
@@ -125,7 +125,7 @@ pub(super) struct ShareDriver {
 
 impl ShareDriver {
     /// Chain at rest; the decoder check starts in a background task.
-    pub(super) fn new(backend: Option<ShareBackend>) -> (Self, VideoFeeds) {
+    pub(super) fn new(backend: Option<ShareBackend>) -> (Self, WatchedVideos) {
         let (inbox, wakes) = mpsc::unbounded_channel();
         let (videos, feeds) = VideoPublisher::new();
         let mut tick = tokio::time::interval(SEND_STATE_POLL);

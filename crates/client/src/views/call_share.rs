@@ -8,7 +8,7 @@
 //! computed by `client-core`.
 
 use disvoice_client_core::app::{
-    CallShareView, CallView, Intent, ParticipantView, ShareIntent, ShareStage, ViewerView,
+    CallShareView, CallView, Intent, ParticipantView, ShareStage, VideoIntent, ViewerView,
 };
 use disvoice_client_core::i18n::{ViewerLabel, VoiceLabel};
 use gpui::{
@@ -141,12 +141,10 @@ fn controls_row(id: &'static str, viewer: &ViewerView, commands: Div, ctx: &Ctx)
                 )
                 .children(viewer.status.clone().map(|text| caption(text, t))),
         )
-        .child(div().w(t.size.call_volume).flex_none().child(slider(
-            &viewer.volume,
-            "share-volume",
-            ctx.intents,
-            t,
-        )))
+        .children(viewer.sound.as_ref().map(|sound| {
+            let volume = slider(&sound.volume, "share-volume", ctx.intents, t);
+            div().w(t.size.call_volume).flex_none().child(volume)
+        }))
         .child(commands)
 }
 
@@ -156,7 +154,7 @@ struct Command {
     id: &'static str,
     label: SharedString,
     icon: &'static str,
-    intent: Option<ShareIntent>,
+    intent: Option<VideoIntent>,
 }
 
 /// "Plein écran", "Ouvrir dans une fenêtre" and "Ne plus regarder" (F154):
@@ -172,20 +170,22 @@ fn commands(viewer: &ViewerView, ctx: &Ctx) -> (Div, Div) {
             id: "viewer-fullscreen",
             label: viewer.fullscreen_button.clone().into(),
             icon: fullscreen_icon,
-            intent: Some(ShareIntent::ToggleFullscreen),
+            intent: Some(VideoIntent::ToggleFullscreen(viewer.video)),
         },
         Command {
             id: "viewer-window",
             label: ViewerLabel::OpenInWindow.text(ctx.lang).into(),
             icon: icons::OPEN_WINDOW,
             // Inactive in full screen (F154).
-            intent: viewer.window_button.then_some(ShareIntent::OpenWindow),
+            intent: viewer
+                .window_button
+                .then_some(VideoIntent::OpenWindow(viewer.video)),
         },
         Command {
             id: "viewer-stop",
             label: ViewerLabel::StopWatching.text(ctx.lang).into(),
             icon: icons::STOP_WATCHING,
-            intent: Some(ShareIntent::StopWatching),
+            intent: Some(VideoIntent::StopWatching(viewer.video)),
         },
     ];
     let t = ctx.theme;
@@ -224,8 +224,8 @@ fn icon_chip(command: &Command, ctx: &Ctx) -> Stateful<Div> {
     clickable(base, on_click, t)
 }
 
-fn click(intent: ShareIntent, ctx: &Ctx) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-    ctx.intents.on_click(Intent::Share(intent))
+fn click(intent: VideoIntent, ctx: &Ctx) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    ctx.intents.on_click(Intent::Video(intent))
 }
 
 /// Place of the image: recorded to paint the image in it, full-screen

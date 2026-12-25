@@ -136,7 +136,7 @@ pub use server_types::{
 pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
-    SourceItemView, ViewerView,
+    SourceItemView, ViewerSoundView, ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
@@ -165,6 +165,7 @@ use super::model::{AppModel, Screen};
 use super::states::ServerStates;
 use crate::i18n::ConnectionText;
 use crate::invite::Invite;
+use crate::media::VideoId;
 use crate::servers::ConnectionStatus;
 
 impl AppModel {
@@ -175,7 +176,7 @@ impl AppModel {
         // The share's image hides under what the root paints
         // on top, deduced from the view itself.
         let covered = covers(modal.as_ref(), share.picker.as_ref());
-        let in_call = share::in_call(self, share.viewer.as_ref(), covered);
+        let in_call = share::in_call(self, &share.viewers, covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         let title_bar = navigation::title_bar(self, &main);
@@ -254,20 +255,18 @@ fn covers(modal: Option<&ModalView>, picker: Option<&PickerView>) -> bool {
 }
 
 impl AppView {
-    /// Is the watched share's image on screen, in the centre of the call
-    /// view (F185)? Outside the call view, under a blocking window
-    /// or fullscreen, no: the share continues without it.
-    pub fn share_in_call(&self) -> bool {
+    /// The watched video whose image is on screen, in the centre of the call
+    /// view (F185). Outside the call view, under a blocking window
+    /// or fullscreen, none: the videos continue without it.
+    pub fn video_in_call(&self) -> Option<VideoId> {
         let MainView::Server(server) = &self.main else {
-            return false;
+            return None;
         };
-        match &server.center {
-            CenterView::Call(call) => call
-                .share
-                .as_ref()
-                .is_some_and(|share| share.stage == ShareStage::Video),
-            CenterView::Chat(_) | CenterView::NoChannel => false,
-        }
+        let share = match &server.center {
+            CenterView::Call(call) => call.share.as_ref()?,
+            CenterView::Chat(_) | CenterView::NoChannel => return None,
+        };
+        (share.stage == ShareStage::Video).then_some(share.viewer.video)
     }
 
     /// Something is painted over the main window: blocking window,

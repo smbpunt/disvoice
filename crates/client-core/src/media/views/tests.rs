@@ -20,6 +20,12 @@ fn sent(list: &mut ViewList) -> Option<(ListNumber, Vec<(u64, u8)>)> {
     Some((number, views.collect()))
 }
 
+/// Sharers of the list the server last accepted.
+fn served(list: &ViewList) -> Vec<u64> {
+    let views = list.served().as_slice().iter();
+    views.map(|view| view.user_id.get()).collect()
+}
+
 /// F120: one watches a single share, in full version and with its sound, on
 /// the first slot; or nothing.
 #[test]
@@ -56,14 +62,14 @@ fn one_list_flies_at_a_time_and_the_last_one_wins() {
     list.watch(None);
     list.watch(Some(user(BOB)));
     assert_eq!(sent(&mut list), None);
-    assert!(list.accepted(first) && !list.is_served());
+    assert!(list.accepted(first) && list.is_due());
     let (second, views) = sent(&mut list).unwrap();
     assert_eq!(views, [(BOB, 3)]);
     // An answer already given says nothing any more.
     assert!(!list.accepted(first) && !list.refused(first));
     assert_eq!(sent(&mut list), None, "still in flight");
-    assert!(list.accepted(second) && list.is_served());
-    assert_eq!(list.served(), Some(user(BOB)));
+    assert!(list.accepted(second) && !list.is_due());
+    assert_eq!(served(&list), [BOB]);
     assert_eq!(sent(&mut list), None);
 }
 
@@ -88,8 +94,9 @@ fn each_change_of_video_has_a_new_mark_and_a_repeat_keeps_it() {
     assert_eq!(ask(Some(BOB)), Some(vec![(BOB, 3)]));
 }
 
-/// Refused, the server keeps the previous list: it is taken back as it was,
-/// without sending it again.
+/// Refused, the server keeps the previous list, and the refused one does not
+/// leave again as it is; the previous one taken back leaves once, in case the
+/// answer was only lost.
 #[test]
 fn a_refused_list_leaves_the_previous_one() {
     let mut list = ViewList::default();
@@ -99,11 +106,13 @@ fn a_refused_list_leaves_the_previous_one() {
     list.watch(Some(user(BOB)));
     let (number, _) = sent(&mut list).unwrap();
     assert!(list.refused(number));
-    assert_eq!(list.served(), Some(user(ALICE)));
-    list.resume();
+    assert_eq!(served(&list), [ALICE]);
     assert_eq!(sent(&mut list), None);
-    list.send_again();
-    assert_eq!(sent(&mut list).unwrap().1, [(ALICE, 1)]);
+    list.watch(Some(user(ALICE)));
+    let (number, views) = sent(&mut list).unwrap();
+    assert_eq!(views, [(ALICE, 3)]);
+    assert!(list.accepted(number));
+    assert_eq!(sent(&mut list), None);
 }
 
 /// Voice lost with a request in flight: the empty list follows it at once,
@@ -125,7 +134,7 @@ fn what_is_withdrawn_does_not_come_back() {
     let (number, views) = sent(&mut list).unwrap();
     assert_eq!(views, [(ALICE, 2)]);
     assert!(!list.accepted(late) && !list.accepted(withdrawn));
-    assert_eq!(list.served(), None);
+    assert_eq!(served(&list), [0; 0]);
     assert!(list.accepted(number));
 }
 
@@ -194,7 +203,7 @@ fn a_change_of_version_or_sound_keeps_the_view() {
         };
         assert_eq!((view.version, view.audio), (version, given));
         assert_eq!(places(&list), [(0, ALICE, 1)]);
-        assert!(list.accepted(number) && list.is_served());
+        assert!(list.accepted(number) && !list.is_due());
     }
     let loud = wanted(ALICE, VideoKind::Webcam, ViewVersion::Full, ViewAudio::On);
     list.show(&[loud]);

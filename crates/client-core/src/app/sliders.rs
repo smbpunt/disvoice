@@ -34,7 +34,7 @@ fn range(slider: Slider) -> Range {
             max: MicGain::MAX_DB,
             step: 1.0,
         },
-        Slider::UserVolume(_) | Slider::ShareVolume => Range {
+        Slider::UserVolume(_) | Slider::ShareVolume(_) => Range {
             min: 0.0,
             max: f32::from(UserVolume::MAX_PERCENT),
             step: 10.0,
@@ -83,9 +83,10 @@ pub(crate) fn text_in(slider: Slider, value: f32, lang: Lang) -> String {
     match slider {
         Slider::Threshold => format!("{value:.0} dBFS"),
         Slider::Gain => format!("{value:+.0} dB"),
-        Slider::UserVolume(_) | Slider::CueVolume | Slider::ShareVolume | Slider::VoiceVolume => {
-            percent(lang, value)
-        }
+        Slider::UserVolume(_)
+        | Slider::CueVolume
+        | Slider::ShareVolume(_)
+        | Slider::VoiceVolume => percent(lang, value),
     }
 }
 
@@ -122,7 +123,8 @@ mod tests {
         assert_eq!(value_at(Slider::CueVolume, at(1000)), 100.0);
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
         assert_eq!(value_at(user, at(1000)), 200.0);
-        assert_eq!(value_at(Slider::ShareVolume, at(500)), 100.0);
+        let share = Slider::ShareVolume(disvoice_protocol::UserId::new(1).unwrap());
+        assert_eq!(value_at(share, at(500)), 100.0);
     }
 
     /// R6: beyond an edge, the bound on that side.
@@ -173,7 +175,8 @@ mod tests {
     fn values_follow_the_language() {
         let user = Slider::UserVolume(disvoice_protocol::UserId::new(1).unwrap());
         assert_eq!(text_in(user, 150.0, Lang::En), "150%");
-        assert_eq!(text_in(Slider::ShareVolume, 50.0, Lang::En), "50%");
+        let share = Slider::ShareVolume(disvoice_protocol::UserId::new(1).unwrap());
+        assert_eq!(text_in(share, 50.0, Lang::En), "50%");
         assert_eq!(text_in(Slider::Gain, 3.0, Lang::En), "+3 dB");
         assert_eq!(text_in(Slider::Threshold, -35.0, Lang::En), "-35 dBFS");
     }

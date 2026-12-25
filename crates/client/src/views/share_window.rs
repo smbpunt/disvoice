@@ -1,15 +1,15 @@
-//! Watched share in its separate window (F154): normal window,
-//! resizable and movable, with the video, the share volume,
+//! Watched video in its separate window (F154): normal window,
+//! resizable and movable, with the video, its volume if it is a share,
 //! "Plein écran", "Ramener" and "Arrêter de regarder". The model
 //! decides where the share is and where to open the window; here, we open it,
 //! fill it, and give back to the model its close by the system and every
 //! change of place.
 
 use disvoice_client_core::app::{
-    Intent, Screen, ScreenRect, ShareIntent, VideoFeed, ViewerPlace, ViewerView, WindowPlacement,
+    Intent, Screen, ScreenRect, VideoId, VideoIntent, ViewerPlace, ViewerView, WindowPlacement,
     viewer_window_placement,
 };
-use disvoice_client_core::i18n::{Lang, ViewerLabel};
+use disvoice_client_core::i18n::ViewerLabel;
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _,
     PlatformDisplay, Render, Styled as _, Subscription, Window, WindowBounds, WindowHandle,
@@ -18,15 +18,14 @@ use gpui::{
 
 use super::controls::chip;
 use super::slider::slider;
-use super::video::VideoSurface;
+use super::video::{VideoSurface, Videos, show_video};
 use super::widgets::caption;
 use crate::intents::Intents;
 use crate::theme::{self, Theme};
 
 /// Content of the share window.
 pub(crate) struct ShareWindow {
-    intents: Intents,
-    feed: VideoFeed,
+    videos: Videos,
     viewer: ViewerView,
     /// Image, absent during full screen: a single surface at a time.
     surface: Option<Entity<VideoSurface>>,
@@ -36,8 +35,7 @@ pub(crate) struct ShareWindow {
 impl ShareWindow {
     fn new(
         viewer: ViewerView,
-        feed: VideoFeed,
-        intents: Intents,
+        videos: Videos,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -45,19 +43,20 @@ impl ShareWindow {
         // view, then it is the one that has the window closed. A view
         // published in between therefore finds it still open, and does not
         // reopen it.
-        let closing = intents.clone();
+        let (closing, video) = (videos.intents.clone(), viewer.video);
         window.on_window_should_close(cx, move |_, _| {
-            closing.send(Intent::Share(ShareIntent::BringBack));
+            closing.send(Intent::Video(VideoIntent::BringBack(video)));
             false
         });
         let bounds = cx.observe_window_bounds(window, |this, window, cx| {
             if let Some(placement) = placement_of(window, cx) {
-                this.intents.send(Intent::PlaceViewerWindow(placement));
+                let video = this.viewer.video;
+                let moved = Intent::PlaceViewerWindow(video, placement);
+                this.videos.intents.send(moved);
             }
         });
         let mut this = Self {
-            intents,
-            feed,
+            videos,
             viewer: viewer.clone(),
             surface: None,
             _bounds: bounds,
@@ -66,11 +65,11 @@ impl ShareWindow {
         this
     }
 
-    /// New state of the watched share: image shown here only outside
-    /// full screen; title following the watched share.
+    /// New state of the watched video: image shown here only outside
+    /// full screen; title following it.
     pub(crate) fn set(&mut self, viewer: ViewerView, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = (viewer.place == ViewerPlace::Window).then_some(viewer.lang);
-        show_video(&mut self.surface, shown, &self.feed, window, cx);
+        let shown = (viewer.place == ViewerPlace::Window).then_some(&viewer);
+        show_video(&mut self.surface, shown, &self.videos, window, cx);
         if viewer.window_title != self.viewer.window_title {
             window.set_window_title(&viewer.window_title);
         }
@@ -79,38 +78,12 @@ impl ShareWindow {
     }
 }
 
-/// Shows the image at a location (`shown` then gives the displayed
-/// language), or removes it (`None`): the surface is created when the image
-/// arrives and removed from the atlas when it leaves. The stream is the single
-/// one of the engine: nothing is decoded here.
-pub(crate) fn show_video<T>(
-    slot: &mut Option<Entity<VideoSurface>>,
-    shown: Option<Lang>,
-    feed: &VideoFeed,
-    window: &mut Window,
-    cx: &mut Context<T>,
-) {
-    match (shown, slot.take()) {
-        (Some(lang), Some(surface)) => {
-            surface.update(cx, |surface, cx| surface.set_lang(lang, cx));
-            *slot = Some(surface);
-        }
-        (Some(lang), None) => {
-            let feed = feed.clone();
-            *slot = Some(cx.new(|cx| VideoSurface::new(feed, lang, window, cx)));
-        }
-        (None, Some(surface)) => surface.update(cx, |surface, _| surface.release(window)),
-        (None, None) => {}
-    }
-}
-
 /// Opens the share window at the place given by the model; `None` if
 /// the system refuses it (the model then brings the share back into the
 /// call view).
 pub(crate) fn open(
     viewer: &ViewerView,
-    feed: VideoFeed,
-    intents: &Intents,
+    videos: Videos,
     cx: &mut App,
 ) -> Option<WindowHandle<ShareWindow>> {
     let displays = cx.displays();
@@ -140,9 +113,9 @@ pub(crate) fn open(
         }),
         ..WindowOptions::default()
     };
-    let (viewer, intents) = (viewer.clone(), intents.clone());
+    let viewer = viewer.clone();
     let opened = cx.open_window(options, move |window, cx| {
-        cx.new(|cx| ShareWindow::new(viewer, feed, intents, window, cx))
+        cx.new(|cx| ShareWindow::new(viewer, videos, window, cx))
     });
     match opened {
         Ok(handle) => Some(handle),
@@ -156,7 +129,7 @@ pub(crate) fn open(
 /// Closes the share window.
 pub(crate) fn close(handle: WindowHandle<ShareWindow>, cx: &mut App) {
     let closed = handle.update(cx, |share, window, cx| {
-        show_video(&mut share.surface, None, &share.feed, window, cx);
+        show_video(&mut share.surface, None, &share.videos, window, cx);
         window.remove_window();
     });
     if closed.is_err() {
@@ -247,13 +220,14 @@ impl Render for ShareWindow {
             .text_color(t.color.text)
             .text_size(t.text.md)
             .child(body)
-            .child(controls(&self.viewer, &self.intents, &t))
+            .child(controls(&self.viewer, &self.videos.intents, &t))
     }
 }
 
-/// State, volume and controls of the share, under the image.
+/// State, volume and controls of the video, under the image.
 fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
-    let share = |intent| intents.on_click(Intent::Share(intent));
+    let action =
+        |action: fn(VideoId) -> VideoIntent| intents.on_click(Intent::Video(action(viewer.video)));
     let lang = viewer.lang;
     div()
         .flex()
@@ -264,7 +238,12 @@ fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoEleme
         .border_color(t.color.divider)
         .bg(t.color.panel)
         .children(viewer.status.clone().map(|text| caption(text, t)))
-        .child(slider(&viewer.volume, "window-share-volume", intents, t))
+        .children(
+            viewer
+                .sound
+                .as_ref()
+                .map(|sound| slider(&sound.volume, "window-share-volume", intents, t)),
+        )
         .child(
             div()
                 .flex()
@@ -273,21 +252,21 @@ fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoEleme
                     "window-fullscreen",
                     viewer.fullscreen_button.clone(),
                     false,
-                    Some(share(ShareIntent::ToggleFullscreen)),
+                    Some(action(VideoIntent::ToggleFullscreen)),
                     t,
                 ))
                 .child(chip(
                     "window-bring-back",
                     ViewerLabel::BringBack.text(lang),
                     false,
-                    Some(share(ShareIntent::BringBack)),
+                    Some(action(VideoIntent::BringBack)),
                     t,
                 ))
                 .child(chip(
                     "window-stop",
                     ViewerLabel::StopWatchingWindow.text(lang),
                     false,
-                    Some(share(ShareIntent::StopWatching)),
+                    Some(action(VideoIntent::StopWatching)),
                     t,
                 )),
         )
