@@ -91,8 +91,7 @@ pub enum PictureIntent {
     },
     /// The pointer entered this GIF of the thread: it is animated (F241).
     Hover(FileId),
-    /// The pointer left this GIF: its animation stops, its memory is let
-    /// go.
+    /// The pointer left this GIF: its animation stops.
     Unhover(FileId),
     /// Click on a thumbnail: the viewer opens on it (F242).
     Open {

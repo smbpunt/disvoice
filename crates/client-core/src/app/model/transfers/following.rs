@@ -94,16 +94,19 @@ impl Pictures {
                 .map(|picture| cancel(former, picture, FetchPart::Thumbnail)),
         );
         self.stop_playing(former, commands);
+        self.reserve.clear();
         if let Some(viewer) = self.viewer.take() {
             drop_whole(former, viewer.current().clone(), &viewer.whole, commands);
         }
     }
 
-    /// Nothing drawn near the visible zone, fetched, playing or opened.
+    /// Nothing drawn near the visible zone, fetched, playing, kept or
+    /// opened.
     fn nothing_to_follow(&self) -> bool {
         self.thumbnails.is_idle()
             && self.hovered.is_none()
             && self.playing.is_empty()
+            && self.reserve.is_empty()
             && self.viewer.is_none()
     }
 

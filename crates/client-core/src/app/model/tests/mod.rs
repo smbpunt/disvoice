@@ -24,6 +24,7 @@ mod focus_arrival;
 mod formatting;
 mod friends;
 mod gif_autoplay;
+mod gif_reserve;
 mod gifs;
 mod harness;
 mod history;

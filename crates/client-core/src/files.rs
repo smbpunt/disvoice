@@ -14,6 +14,12 @@ pub(crate) mod attach;
     not(feature = "share"),
     allow(dead_code, reason = "read by `app` (`share`)")
 )]
+pub(crate) mod budget;
+#[cfg(feature = "files")]
+#[cfg_attr(
+    not(feature = "share"),
+    allow(dead_code, reason = "read by `app` (`share`)")
+)]
 pub(crate) mod decode;
 #[cfg(feature = "files")]
 #[cfg_attr(

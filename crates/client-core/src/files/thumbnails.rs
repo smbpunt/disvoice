@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use disvoice_protocol::ChannelId;
 
+use super::budget::leaving;
 use super::picture_id::PictureId;
 use crate::servers::ServerId;
 
@@ -219,7 +220,7 @@ impl Thumbnails {
 
     /// Beyond the budget, the oldest thumbnails not shown leave.
     fn trim(&mut self) {
-        let mut spare: Vec<(u64, PictureId, usize)> = self
+        let spare = self
             .entries
             .iter()
             .filter(|(picture, _)| !self.shown.contains(picture))
@@ -228,16 +229,8 @@ impl Thumbnails {
                 Entry::Asked | Entry::Failed => None,
             })
             .collect();
-        let mut total = self.kept_bytes();
-        spare.sort_unstable_by(|(seen, picture, _), (other, beside, _)| {
-            (seen, picture).cmp(&(other, beside))
-        });
-        for (_, picture, bytes) in spare {
-            if total <= BUDGET {
-                break;
-            }
+        for picture in leaving(spare, self.kept_bytes(), BUDGET) {
             self.entries.remove(&picture);
-            total -= bytes;
         }
     }
 }

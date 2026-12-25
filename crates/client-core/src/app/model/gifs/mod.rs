@@ -213,7 +213,8 @@ impl AppModel {
 
     /// After each action and event: the list follows what is shown. A
     /// list no longer shown is dropped with its pictures; a new search,
-    /// or another place, starts a new list from its first page. The tab
+    /// which keeps the thumbnails, or another place starts a new list from
+    /// its first page. The tab
     /// of a picker that may no longer show it goes back to the emojis.
     pub(super) fn settle_gifs(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let online: Vec<ServerId> = (self.slots.iter())
@@ -248,14 +249,28 @@ impl AppModel {
             }
             return commands;
         }
-        let mut commands = self.files.gifs.pictures.release();
-        self.files.gifs.browse = None;
-        self.files.gifs.near.clear();
-        self.files.gifs.error = None;
+        let same_tab = (current.as_ref())
+            .zip(wanted.as_ref())
+            .is_some_and(|(from, to)| (from.0, from.1) == (to.0, to.1));
+        let mut commands = self.leave_list(same_tab);
         if let Some((server, owner, text)) = wanted {
             commands.extend(self.start_list(server, owner, text));
         }
         commands
+    }
+
+    /// The list shown is no longer the one wanted; its thumbnails stay for
+    /// another search in the same tab.
+    fn leave_list(&mut self, same_tab: bool) -> Vec<Command> {
+        let gifs = &mut self.files.gifs;
+        gifs.browse = None;
+        gifs.near.clear();
+        gifs.error = None;
+        if same_tab {
+            gifs.pictures.list_changed()
+        } else {
+            gifs.pictures.release()
+        }
     }
 
     /// A new list, from its first page.

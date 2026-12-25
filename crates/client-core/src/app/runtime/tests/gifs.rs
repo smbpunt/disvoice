@@ -240,12 +240,7 @@ async fn thumbnails_and_whole_gifs_come_from_the_server() {
     alice.add_server(&server, "alice").await;
     redeem(&mut alice, &token.to_hex()).await;
     open_gif_admin(&mut alice).await;
-    let chat_gif = gif_file(3);
-    import(
-        &mut alice,
-        &[("chat.gif", chat_gif.clone()), ("chien.gif", gif_file(4))],
-    )
-    .await;
+    import_26(&mut alice).await;
 
     let mut bob = Client::launch().await;
     bob.add_server(&server, "bob").await;
@@ -253,7 +248,7 @@ async fn thumbnails_and_whole_gifs_come_from_the_server() {
     let view = bob
         .wait("thumbnails", |view| {
             let cells = cells(picker_list(view));
-            cells.len() == 2
+            cells.len() == 24
                 && cells
                     .iter()
                     .all(|cell| matches!(cell.thumbnail, ThumbnailView::Ready(_)))
@@ -268,14 +263,10 @@ async fn thumbnails_and_whole_gifs_come_from_the_server() {
     }
     let chat_cell = listed
         .iter()
-        .find(|cell| cell.name == "chat")
-        .expect("chat");
-    let chien_cell = listed
-        .iter()
-        .find(|cell| cell.name == "chien")
-        .expect("chien");
-    plays_whole(&mut bob, chat_cell, &chat_gif).await;
-    unavailable_once_removed(&mut alice, &mut bob, (chat_cell, chien_cell)).await;
+        .find(|cell| cell.name == "chat-00")
+        .expect("chat-00");
+    plays_whole(&mut bob, chat_cell, &gif_file(0)).await;
+    unavailable_once_removed(&mut alice, &mut bob).await;
     alice.shutdown().await;
     bob.shutdown().await;
     server.shutdown().await;
@@ -290,39 +281,29 @@ fn open_gif_tab(client: &mut Client) {
     client.send(Intent::Gifs(GifIntent::ShowTab));
 }
 
-/// Bob scrolls "chat" away (its thumbnail leaves), alice removes it, bob
-/// draws it again: `404`, "unavailable".
-async fn unavailable_once_removed(
-    alice: &mut Client,
-    bob: &mut Client,
-    (chat_cell, chien_cell): (&GifCellView, &GifCellView),
-) {
-    // Scrolled away, its thumbnail leaves; removed meanwhile, it is
-    // refused when drawn again.
-    bob.send(Intent::Gifs(GifIntent::Near(vec![chien_cell.gif.clone()])));
-    bob.wait("thumbnail let go", |view| {
-        cells(picker_list(view))
-            .iter()
-            .any(|cell| cell.name == "chat" && cell.thumbnail == ThumbnailView::Waiting)
-    })
-    .await;
-    let view = alice.views.borrow().clone();
-    let removed = cells(admin_gifs(&view).and_then(|gifs| gifs.list.as_ref()))
-        .into_iter()
-        .find(|cell| cell.name == "chat")
-        .expect("chat in the admin list");
-    alice.send(Intent::Gifs(GifIntent::Remove(removed.gif)));
-    alice
-        .wait("removed", |view| {
-            names(admin_gifs(view).and_then(|gifs| gifs.list.as_ref())) == ["chien"]
-        })
-        .await;
-    let drawn = vec![chat_cell.gif.clone(), chien_cell.gif.clone()];
-    bob.send(Intent::Gifs(GifIntent::Near(drawn)));
+/// The next page of bob brings GIFs he did not draw yet; alice removes the
+/// last one, bob draws it: `404`, "unavailable".
+async fn unavailable_once_removed(alice: &mut Client, bob: &mut Client) {
+    page_through(bob).await;
+    let removed = cells(picker_list(&bob.views.borrow()))
+        .pop()
+        .expect("last GIF");
+    assert_eq!(removed.thumbnail, ThumbnailView::Waiting, "not drawn");
+    let listed = |view: &AppView| {
+        let list = admin_gifs(view).and_then(|gifs| gifs.list.as_ref());
+        names(list).len()
+    };
+    alice.wait("first page", |view| listed(view) == 24).await;
+    alice.send(Intent::Gifs(GifIntent::More));
+    alice.wait("whole list", |view| listed(view) == 26).await;
+    alice.send(Intent::Gifs(GifIntent::Remove(removed.gif.clone())));
+    // Accepted: the list starts again from its first page.
+    alice.wait("removed", |view| listed(view) == 24).await;
+    bob.send(Intent::Gifs(GifIntent::Near(vec![removed.gif.clone()])));
     bob.wait("404 said", |view| {
-        cells(picker_list(view))
-            .iter()
-            .any(|cell| cell.name == "chat" && matches!(cell.thumbnail, ThumbnailView::Missing(_)))
+        cells(picker_list(view)).iter().any(|cell| {
+            cell.gif == removed.gif && matches!(cell.thumbnail, ThumbnailView::Missing(_))
+        })
     })
     .await;
 }

@@ -3,7 +3,10 @@
 //! it drew one), and the whole GIF under the pointer (`GET /gifs/<id>`),
 //! one at a time, dropped when the pointer leaves, when it is scrolled
 //! away or when the list is no longer shown. Only the thumbnails near the
-//! visible zone stay in memory, however many pages were loaded. Everything
+//! visible zone are fetched, however many pages were loaded; those already
+//! there stay until the tab closes, another search included, within a
+//! budget: those drawn longest ago leave first, never one drawn now.
+//! Everything
 //! goes through the transfers of the engine (4 at once per server, the
 //! same line as the files). A thumbnail that failed is not asked again
 //! before the server's next session.
@@ -19,12 +22,16 @@ use crate::app::model::AppModel;
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::pictures::{FetchPart, MAX_SHOWN_BYTES};
 use crate::app::model::transfers::viewer::Whole;
+use crate::files::budget::leaving;
 use crate::files::display::PictureUse;
 use crate::servers::ServerId;
 
 /// Thumbnails asked while the list has drawn nothing yet: its first
 /// screen, one page.
 const FIRST_SCREEN: usize = disvoice_protocol::GIF_PAGE_SIZE;
+
+/// Bytes of thumbnails kept, those drawn now included.
+const BUDGET: usize = 8 * 1024 * 1024;
 
 /// A picture of a GIF to fetch into memory, for the engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +47,11 @@ pub(crate) struct GifFetchOrder {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Thumb {
     Asked,
-    Ready(Arc<[u8]>),
+    /// Its bytes, and when the list last drew it.
+    Ready {
+        bytes: Arc<[u8]>,
+        seen: u64,
+    },
 }
 
 /// Where the thumbnail of a GIF stands, for the screen.
@@ -59,6 +70,7 @@ pub(crate) struct GifPictures {
     thumbnails: HashMap<String, (GifId, Thumb)>,
     /// Thumbnails that failed, per server, until its next session.
     failed: HashMap<ServerId, HashSet<String>>,
+    clock: u64,
     /// The GIF playing under the pointer.
     pub(crate) hovered: Option<(GifId, Whole)>,
 }
@@ -71,7 +83,7 @@ impl GifPictures {
             .get(&server)
             .is_some_and(|failed| failed.contains(gif.as_str()));
         match self.thumbnails.get(gif.as_str()) {
-            Some((_, Thumb::Ready(bytes))) => ThumbState::Ready(bytes),
+            Some((_, Thumb::Ready { bytes, .. })) => ThumbState::Ready(bytes),
             Some((_, Thumb::Asked)) => ThumbState::Waiting,
             None if failed => ThumbState::Failed,
             None => ThumbState::Waiting,
@@ -92,10 +104,19 @@ impl GifPictures {
         self.thumbnails.len()
     }
 
+    /// Bytes of the thumbnails in memory.
+    pub(crate) fn kept_bytes(&self) -> usize {
+        let weight = |(_, thumb): &(GifId, Thumb)| match thumb {
+            Thumb::Asked => 0,
+            Thumb::Ready { bytes, .. } => bytes.len(),
+        };
+        self.thumbnails.values().map(weight).sum()
+    }
+
     /// The thumbnails of the GIFs near the visible zone (`near`, or the
-    /// first screen while it is empty) are fetched; the others leave
-    /// memory, their fetches cancelled. The GIF playing stops once it is no
-    /// longer drawn.
+    /// first screen while it is empty) are fetched; the fetches of the
+    /// others are cancelled. The GIF playing stops once it is no longer
+    /// drawn.
     pub(super) fn settle(&mut self, browse: Option<&Browse>, near: &[GifId]) -> Vec<Command> {
         let Some(browse) = browse else {
             return Vec::new();
@@ -111,7 +132,7 @@ impl GifPictures {
                 .filter(|item| near.contains(&item.id))
                 .collect()
         };
-        let mut commands = self.forget_far(server, &wanted);
+        let mut commands = self.draw(server, &wanted);
         let failed = self.failed.get(&server);
         for item in wanted {
             let known = self.thumbnails.contains_key(item.id.as_str())
@@ -133,16 +154,53 @@ impl GifPictures {
         commands
     }
 
-    /// The thumbnails no longer wanted leave memory, or stop being fetched.
-    fn forget_far(&mut self, server: ServerId, wanted: &[&GifItem]) -> Vec<Command> {
+    /// The list draws `wanted`: the thumbnails of the others stop being
+    /// fetched, and stay within the budget if they arrived.
+    fn draw(&mut self, server: ServerId, wanted: &[&GifItem]) -> Vec<Command> {
+        let wanted: HashSet<&str> = wanted.iter().map(|item| item.id.as_str()).collect();
+        self.clock += 1;
+        let clock = self.clock;
         let mut commands = Vec::new();
         self.thumbnails.retain(|id, (gif, thumb)| {
-            let kept = wanted.iter().any(|item| item.id.as_str() == id);
-            if !kept && *thumb == Thumb::Asked {
-                commands.push(cancel(server, gif.clone(), FetchPart::Thumbnail));
+            let drawn = wanted.contains(id.as_str());
+            match thumb {
+                Thumb::Ready { seen, .. } if drawn => *seen = clock,
+                Thumb::Asked if !drawn => {
+                    commands.push(cancel(server, gif.clone(), FetchPart::Thumbnail));
+                    return false;
+                }
+                Thumb::Ready { .. } | Thumb::Asked => {}
             }
-            kept
+            true
         });
+        self.trim();
+        commands
+    }
+
+    /// Beyond the budget, the thumbnails drawn longest ago leave, never
+    /// those drawn now.
+    fn trim(&mut self) {
+        let spare = (self.thumbnails.iter())
+            .filter_map(|(id, (_, thumb))| match thumb {
+                Thumb::Ready { bytes, seen } if *seen < self.clock => {
+                    Some((*seen, id.clone(), bytes.len()))
+                }
+                Thumb::Ready { .. } | Thumb::Asked => None,
+            })
+            .collect();
+        for id in leaving(spare, self.kept_bytes(), BUDGET) {
+            self.thumbnails.remove(&id);
+        }
+    }
+
+    /// Another search in the same tab: nothing of the former list is
+    /// fetched nor plays any more; the thumbnails already there stay.
+    pub(super) fn list_changed(&mut self) -> Vec<Command> {
+        let Some(server) = self.server else {
+            return Vec::new();
+        };
+        let mut commands = self.draw(server, &[]);
+        self.stop(&mut commands);
         commands
     }
 
@@ -191,7 +249,11 @@ impl GifPictures {
                     return;
                 };
                 match got {
-                    Whole::Ready(bytes) => *thumb = Thumb::Ready(bytes),
+                    Whole::Ready(bytes) => {
+                        let seen = self.clock;
+                        *thumb = Thumb::Ready { bytes, seen };
+                        self.trim();
+                    }
                     Whole::Loading | Whole::Failed | Whole::TooLarge => {
                         self.thumbnails.remove(gif.as_str());
                         let failed = self.failed.entry(server).or_default();

@@ -1,5 +1,6 @@
 //! Pictures of the shown GIFs (F250): thumbnails asked with the page that
-//! brings them, only those near the visible zone kept, one GIF playing at
+//! brings them, only those near the visible zone fetched, those that
+//! arrived kept within a budget, one GIF playing at
 //! a time (thread included), everything let go when the tab closes, a
 //! failed thumbnail asked again with the next session.
 
@@ -12,7 +13,7 @@ use super::super::Harness;
 use super::super::pictures::{cancels, file_id, picture, thread};
 use super::super::pins::{SERVER, opened};
 use super::{answer, asked, cancelled, fetched, gif, gif_id, gif_tab, picker};
-use crate::app::intent::{GifIntent, Intent, PictureIntent, ReactIntent};
+use crate::app::intent::{Field, GifIntent, Intent, PictureIntent, ReactIntent};
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::pictures::FetchPart;
 use crate::app::view::GifListBody;
@@ -61,10 +62,10 @@ fn thumbnails_are_asked_with_the_page() {
 }
 
 /// F250: however many pages were loaded, only the thumbnails of the rows
-/// drawn stay in memory; those scrolled away leave, their fetches on
-/// their way cancelled, and come back when drawn again.
+/// drawn are fetched; the fetches of those scrolled away are cancelled,
+/// and asked again when drawn again.
 #[test]
-fn only_the_thumbnails_near_the_visible_zone_are_kept() {
+fn only_the_thumbnails_near_the_visible_zone_are_fetched() {
     let mut harness = opened(Role::Member);
     let mut ticket = gif_tab(&mut harness);
     for page in 0..5 {
@@ -91,14 +92,73 @@ fn only_the_thumbnails_near_the_visible_zone_are_kept() {
         "first screen asked"
     );
     assert_eq!(harness.model.files.gifs.pictures.held(), 6);
-    arrived(&mut harness, "g60", FetchPart::Thumbnail);
     let commands = harness.intent(near(&["g0"]));
     assert_eq!(fetched(&commands, FetchPart::Thumbnail), ["g0"]);
-    assert_eq!(
-        harness.model.files.gifs.pictures.held(),
-        1,
-        "g60's bytes let go"
-    );
+    assert_eq!(harness.model.files.gifs.pictures.held(), 1);
+}
+
+/// The first screen of GIFs "a" to "e", the thumbnails of the first four
+/// arrived with this weight.
+fn screen(weight: usize) -> Harness {
+    let mut harness = opened(Role::Member);
+    let ticket = gif_tab(&mut harness);
+    let list = ["a", "b", "c", "d", "e"].map(gif).to_vec();
+    answer(&mut harness, ticket, list, None);
+    for id in ["a", "b", "c", "d"] {
+        thumbnail(&mut harness, id, weight);
+    }
+    harness
+}
+
+fn thumbnail(harness: &mut Harness, id: &str, weight: usize) {
+    let event = TransferEvent::GifFetched {
+        server: SERVER,
+        gif: gif_id(id),
+        part: FetchPart::Thumbnail,
+        bytes: vec![0; weight].into(),
+    };
+    harness.model.transfer_event(event, &harness.states);
+}
+
+fn thumbnails_asked(harness: &mut Harness, ids: &[&str]) -> Vec<String> {
+    fetched(&harness.intent(near(ids)), FetchPart::Thumbnail)
+}
+
+/// A thumbnail scrolled away, or of a former search, is drawn again
+/// without a request until the tab closes.
+#[test]
+fn a_thumbnail_seen_again_is_not_asked_again_while_the_tab_is_open() {
+    let mut harness = screen(100);
+    assert!(thumbnails_asked(&mut harness, &["a"]).is_empty());
+    assert!(thumbnails_asked(&mut harness, &["c", "d"]).is_empty());
+    let search = |text: &str| Intent::Edit(Field::EmojiSearch, text.into());
+    let searched = harness.intent(search("chat"));
+    let (ticket, _) = asked(&searched)[0];
+    let commands = answer(&mut harness, ticket, vec![gif("b"), gif("f")], None);
+    assert_eq!(fetched(&commands, FetchPart::Thumbnail), ["f"]);
+    // Closed: everything leaves, and is asked again.
+    harness.intent(Intent::React(ReactIntent::ClosePicker));
+    assert_eq!(harness.model.files.gifs.pictures.kept_bytes(), 0);
+    let ticket = gif_tab(&mut harness);
+    let commands = answer(&mut harness, ticket, vec![gif("a")], None);
+    assert_eq!(fetched(&commands, FetchPart::Thumbnail), ["a"]);
+}
+
+/// 8 MiB at most: those drawn longest ago leave first, never those drawn
+/// now.
+#[test]
+fn beyond_the_budget_the_thumbnails_drawn_longest_ago_leave() {
+    const MIB: usize = 1024 * 1024;
+    let mut harness = screen(2 * MIB);
+    let kept = |harness: &Harness| harness.model.files.gifs.pictures.kept_bytes();
+    thumbnails_asked(&mut harness, &["a", "b"]);
+    thumbnails_asked(&mut harness, &["b", "d"]);
+    assert_eq!(thumbnails_asked(&mut harness, &["d", "e"]), ["e"]);
+    assert_eq!(kept(&harness), 8 * MIB, "full, e on its way");
+    thumbnail(&mut harness, "e", 2 * MIB);
+    assert_eq!(kept(&harness), 8 * MIB);
+    let all = ["a", "b", "c", "d", "e"];
+    assert_eq!(thumbnails_asked(&mut harness, &all), ["c"]);
 }
 
 /// F250: one GIF plays at a time; it stops when the pointer leaves, when
