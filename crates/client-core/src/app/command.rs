@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, PinState, ServerPassword,
+    ThemeId,
 };
 
 use super::audio_prefs::AudioPrefs;
@@ -15,7 +16,10 @@ use super::interface_prefs::InterfacePrefs;
 use super::library::Library;
 use super::themes::import::PreparedTheme;
 use super::themes::library::ImportedId;
+use super::themes::server::disk::DiskChange as ServerThemeDisk;
+use super::themes::server::session::ImageOrder;
 
+use crate::address::ServerAddress;
 use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
 use crate::fingerprint::Fingerprint;
@@ -185,6 +189,8 @@ pub(crate) enum Asked {
     Members(u64),
     /// My blocked members, for the "Profile" tab (F335), by its ticket.
     Blocked(u64),
+    /// Theme of the server (F509), by its ticket.
+    ServerTheme(u64),
 }
 
 /// Effect on the launch at session start (F355).
@@ -362,6 +368,15 @@ pub(crate) enum Command {
     ForgetTheme(ImportedId),
     /// Read the image of the imported theme just chosen (F502).
     ReadThemePicture(ImportedId),
+    /// Read the image of the theme of the server just displayed (F509).
+    ReadServerThemePicture(ServerAddress, ThemeId),
+    /// Fetch the image of the theme of a server (F509).
+    FetchThemeImage(ImageOrder),
+    /// Stop fetching it.
+    CancelThemeImage(ServerId, ThemeId),
+    /// Write or erase the copy of the theme of a server (F509): a failure is
+    /// only logged.
+    ServerThemeDisk(ServerThemeDisk),
     /// The system's notifications (F341, F348).
     Notify(NotifyCommand),
     /// Save the notification settings and levels (F342, F349).

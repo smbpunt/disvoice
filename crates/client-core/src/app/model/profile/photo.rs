@@ -178,6 +178,7 @@ impl AppModel {
             .or_else(|event| self.server_photo_transfer(event))
             .or_else(|event| self.import_transfer(event))
             .or_else(|event| self.avatar_transfer(event))
+            .or_else(|event| self.theme_transfer(event))
     }
 
     /// A step of the upload of my picture; any other transfer is handed

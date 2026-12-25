@@ -90,6 +90,7 @@ impl AppModel {
             Intent::SetTheme(theme) => self.set_theme(theme),
             Intent::Theme(action) => self.theme_intent(action),
             Intent::ToggleFixedBackdrop => self.toggle_fixed_backdrop(),
+            Intent::ToggleServerThemes => self.toggle_server_themes(),
             Intent::SetLanguage(language) => self.set_language(language),
             Intent::SystemAppearance(appearance) => self.system_appearance_changed(appearance),
             Intent::PathChosen(path) => self.path_chosen(&path),

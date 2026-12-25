@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, ThemeId, UploadId};
 use futures_util::future::BoxFuture;
 use futures_util::stream::BoxStream;
 use hyper::StatusCode;
@@ -61,8 +61,9 @@ pub(crate) fn system_downloads() -> Option<PathBuf> {
 
 /// What a download or a thumbnail is asked for: a file of a message, a
 /// GIF of the library by its opaque identifier (F254), never by a
-/// `FileId`, or a picture of a link preview by its own (F388, F427), never
-/// by an address.
+/// `FileId`, a picture of a link preview by its own (F388, F427), never
+/// by an address, or the background image of the theme of the server by the
+/// identifier of that theme (F509).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Remote {
     /// `GET /files/<id>`.
@@ -71,6 +72,8 @@ pub(crate) enum Remote {
     Gif(GifId),
     /// `GET /previews/<id>`.
     Preview(PreviewPictureId),
+    /// `GET /themes/<id>`.
+    Theme(ThemeId),
 }
 
 /// Most bytes of the display version of a direct image link (F388); its
@@ -84,25 +87,26 @@ impl Remote {
             Self::File(file) => format!("/files/{}", file.get()),
             Self::Gif(gif) => format!("/gifs/{}", gif.as_str()),
             Self::Preview(picture) => format!("/previews/{}", picture.as_str()),
+            Self::Theme(theme) => format!("/themes/{}", theme.to_hex()),
         }
     }
 
     /// Path of its thumbnail. A picture of a preview has none of its own:
     /// its thumbnail is another picture, with its own identifier, so its
-    /// path is its own.
+    /// path is its own. A theme has none, and is never asked for one.
     pub(crate) fn thumbnail_path(&self) -> String {
         match self {
             Self::File(_) | Self::Gif(_) => format!("{}/thumbnail", self.path()),
-            Self::Preview(_) => self.path(),
+            Self::Preview(_) | Self::Theme(_) => self.path(),
         }
     }
 
     /// Is the size given to [`FileTransport::download`] the exact size of
-    /// the body? A file or a GIF announces its size; a picture of a preview
+    /// the body? A file, a GIF or a theme announces its size; a picture of a preview
     /// does not, and the size given is the most it may weigh.
     pub(crate) fn exact_size(&self) -> bool {
         match self {
-            Self::File(_) | Self::Gif(_) => true,
+            Self::File(_) | Self::Gif(_) | Self::Theme(_) => true,
             Self::Preview(_) => false,
         }
     }
@@ -265,6 +269,8 @@ mod tests {
         let preview = Remote::Preview(PreviewPictureId::new("p_1-Z").expect("identifier"));
         assert_eq!(preview.path(), "/previews/p_1-Z");
         assert_eq!(preview.thumbnail_path(), "/previews/p_1-Z");
+        let theme = Remote::Theme(ThemeId::from_bytes([0xA5; 16]));
+        assert_eq!(theme.path(), format!("/themes/{}", "a5".repeat(16)));
         let avatar = AvatarId::new("x_9-Z").expect("identifier");
         assert_eq!(photo_path(&avatar), "/avatars/x_9-Z");
     }

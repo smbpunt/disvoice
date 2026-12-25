@@ -6,6 +6,7 @@ use crate::app::audio_prefs::{AudioPrefs, AudioPrefsError};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::library::Library;
 use crate::app::server_photos::{ServerPhotos, disk};
+use crate::app::themes::server::ServerCopies;
 use crate::app::themes::{self, Themes};
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
@@ -25,7 +26,7 @@ pub(super) struct Loaded {
     /// Interface settings (F161, F186).
     pub(super) interface: InterfacePrefs,
     /// The themes: those embedded in the client (F493), then the imported
-    /// ones (F503).
+    /// ones (F503) and the copies of those of the servers (F509).
     pub(super) themes: Themes,
     /// Arrangement of "Your servers" (F179).
     pub(super) library: Library,
@@ -48,6 +49,7 @@ pub(super) fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
     let listed: Vec<_> = saved.iter().map(|server| server.address.clone()).collect();
     let interface = InterfacePrefs::load_or_default(dir);
     let imported = themes::disk::load(dir, interface.theme);
+    let of_servers = ServerCopies::loaded(themes::server::disk::load(dir, &listed));
     Ok(Loaded {
         identity,
         known: KnownServers::load(dir)?,
@@ -56,7 +58,9 @@ pub(super) fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
         passwords: load_passwords(dir),
         prefs,
         prefs_error,
-        themes: Themes::load()?.with_imported(imported),
+        themes: Themes::load()?
+            .with_imported(imported)
+            .with_servers(of_servers),
         interface,
         library: Library::load_or_default(dir),
         notifications: NotificationPrefs::load_or_default(dir),

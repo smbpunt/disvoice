@@ -5,7 +5,7 @@
 
 use std::io::Cursor;
 
-use image::{Frame, ImageDecoder as _, ImageReader, Limits};
+use image::{Frame, ImageDecoder, ImageReader, Limits};
 
 use super::{DisplayError, to_bgra};
 
@@ -104,6 +104,22 @@ pub fn decode_still(bytes: &[u8], usage: PictureUse) -> Result<Frame, DisplayErr
 
 /// The same, for a picture of these bounds.
 pub(crate) fn decode_within(bytes: &[u8], bounds: StillBounds) -> Result<Frame, DisplayError> {
+    let decoder = opened(bytes, bounds)?;
+    let image = image::DynamicImage::from_decoder(decoder).map_err(DisplayError::of)?;
+    let mut pixels = image.into_rgba8();
+    to_bgra(&mut pixels);
+    Ok(Frame::new(pixels))
+}
+
+/// Width and height the header of a picture gives, if they hold in these
+/// bounds; no pixel is decoded.
+#[cfg_attr(not(feature = "share"), expect(dead_code, reason = "themes only"))]
+pub(crate) fn sides_within(bytes: &[u8], bounds: StillBounds) -> Result<(u32, u32), DisplayError> {
+    Ok(opened(bytes, bounds)?.dimensions())
+}
+
+/// The decoder of a picture whose header holds in these bounds.
+fn opened(bytes: &[u8], bounds: StillBounds) -> Result<impl ImageDecoder, DisplayError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| DisplayError::Unreadable(error.to_string()))?;
@@ -115,10 +131,7 @@ pub(crate) fn decode_within(bytes: &[u8], bounds: StillBounds) -> Result<Frame, 
     if !bounds.hold(u64::from(width), u64::from(height), STILL_BYTES_PER_PIXEL) {
         return Err(DisplayError::TooLarge);
     }
-    let image = image::DynamicImage::from_decoder(decoder).map_err(DisplayError::of)?;
-    let mut pixels = image.into_rgba8();
-    to_bgra(&mut pixels);
-    Ok(Frame::new(pixels))
+    Ok(decoder)
 }
 
 #[cfg(test)]

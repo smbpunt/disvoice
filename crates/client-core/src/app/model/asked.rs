@@ -31,6 +31,7 @@ impl AppModel {
             }
             Asked::Members(ticket) => self.members_found(ticket, result),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
+            Asked::ServerTheme(ticket) => self.server_theme_answered(server, ticket, result),
         };
         commands.extend(self.settle_photos(states));
         commands

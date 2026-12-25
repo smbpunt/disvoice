@@ -274,6 +274,8 @@ pub enum Intent {
     Theme(ThemeIntent),
     /// "Fixed backdrop" in the "Appearance" tab (F498).
     ToggleFixedBackdrop,
+    /// "Ignore server themes" in the "Appearance" tab (F510).
+    ToggleServerThemes,
     /// Language chosen in the "Appearance" tab (F186).
     SetLanguage(LanguageChoice),
     /// System appearance, given by the interface at launch and at

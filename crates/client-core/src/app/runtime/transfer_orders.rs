@@ -9,6 +9,7 @@ use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::app::model::transfers::outbox::SendId;
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
+use crate::app::themes::server::session::ImageOrder;
 use crate::servers::ServerId;
 
 /// A transfer waiting for its turn.
@@ -20,6 +21,8 @@ pub(super) enum Order {
     Gif(GifFetchOrder),
     /// A profile picture (F300).
     Photo(ServerId, AvatarId),
+    /// The background image of a server's theme (F509).
+    Theme(ImageOrder),
 }
 
 impl Order {
@@ -30,13 +33,18 @@ impl Order {
             Self::Fetch(order) => order.place.0,
             Self::Gif(order) => order.server,
             Self::Photo(server, _) => *server,
+            Self::Theme(order) => order.server,
         }
     }
 
     pub(super) fn is_of(&self, send: SendId) -> bool {
         match self {
             Self::Upload(order) => order.send == send,
-            Self::Download(_) | Self::Fetch(_) | Self::Gif(_) | Self::Photo(..) => false,
+            Self::Download(_)
+            | Self::Fetch(_)
+            | Self::Gif(_)
+            | Self::Photo(..)
+            | Self::Theme(_) => false,
         }
     }
 
@@ -52,6 +60,7 @@ impl Order {
             )),
             Self::Gif(order) => Some(gif_key(order.server, &order.gif, order.part)),
             Self::Photo(server, avatar) => Some(photo_key(*server, avatar)),
+            Self::Theme(order) => Some(TransferKey::Theme(order.server, order.theme)),
         }
     }
 }
@@ -73,6 +82,7 @@ pub(super) fn is_photo_of(key: &TransferKey, server: ServerId) -> bool {
         TransferKey::Upload(..)
         | TransferKey::Download(..)
         | TransferKey::Fetch(..)
-        | TransferKey::Gif(..) => false,
+        | TransferKey::Gif(..)
+        | TransferKey::Theme(..) => false,
     }
 }

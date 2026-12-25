@@ -6,28 +6,27 @@
 //! back through [`Transfers::next`]; the bytes moved are read by
 //! [`Transfers::moved`].
 
+mod fetches;
+
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use disvoice_protocol::{AvatarId, FileId, GifId};
+use disvoice_protocol::{AvatarId, FileId, GifId, ThemeId};
 use tokio::sync::{mpsc, watch};
 use tokio::task::AbortHandle;
 
-use crate::app::model::gifs::pictures::GifFetchOrder;
 use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::app::model::transfers::outbox::SendId;
-use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
+use crate::app::model::transfers::pictures::FetchPart;
 use crate::app::model::transfers::sending::UploadOrder;
 use crate::app::model::transfers::{TransferEvent, TransferKey};
 use crate::files::picture_id::PictureId;
-use crate::files::transfer::{FileTransport, Progress, Remote};
+use crate::files::transfer::{FileTransport, Progress};
 use crate::servers::{FileAccess, PendingUpload, RequestError, ServerId};
 
 pub(super) use super::transfer_orders::Order;
 use super::transfer_orders::{gif_key, is_photo_of, photo_key};
-use super::transfer_tasks::{
-    Reporter, UploadJob, download, fetch, fetch_photo, fetch_remote, upload,
-};
+use super::transfer_tasks::{Reporter, UploadJob, download, upload};
 
 /// Transfers at once per server, as the server allows.
 const TRANSFERS_PER_SERVER: usize = 4;
@@ -174,93 +173,6 @@ impl Transfers {
         );
     }
 
-    /// Fetches a picture into memory.
-    pub(super) fn start_fetch(&mut self, order: FetchOrder, access: Option<FileAccess>) {
-        let (place, picture, part) = (order.place, order.picture.clone(), order.part);
-        let key = TransferKey::Fetch(place.0, picture.clone(), part);
-        let transport = Arc::clone(&self.transport);
-        let job = async move {
-            match fetch(transport.as_ref(), order, access).await {
-                Ok(bytes) => TransferEvent::Fetched {
-                    place,
-                    picture,
-                    part,
-                    bytes,
-                },
-                Err(why) => TransferEvent::FetchFailed {
-                    place,
-                    picture,
-                    part,
-                    why,
-                },
-            }
-        };
-        self.run_fetch((key, place.0), job);
-    }
-
-    /// Fetches a picture of a GIF of the library into memory (F250).
-    pub(super) fn start_gif_fetch(&mut self, order: GifFetchOrder, access: Option<FileAccess>) {
-        let (server, gif, part) = (order.server, order.gif.clone(), order.part);
-        let key = gif_key(server, &gif, part);
-        let transport = Arc::clone(&self.transport);
-        let job = async move {
-            let wanted = (Remote::Gif(gif.clone()), part, order.size);
-            match fetch_remote(transport.as_ref(), wanted, access).await {
-                Ok(bytes) => TransferEvent::GifFetched {
-                    server,
-                    gif,
-                    part,
-                    bytes,
-                },
-                Err(_) => TransferEvent::GifFetchFailed { server, gif, part },
-            }
-        };
-        self.run_fetch((key, server), job);
-    }
-
-    /// Fetches a profile picture into memory (F300).
-    pub(super) fn start_photo_fetch(
-        &mut self,
-        (server, avatar): (ServerId, AvatarId),
-        access: Option<FileAccess>,
-    ) {
-        let key = photo_key(server, &avatar);
-        let transport = Arc::clone(&self.transport);
-        let job = async move {
-            match fetch_photo(transport.as_ref(), avatar.clone(), access).await {
-                Ok(bytes) => TransferEvent::PhotoFetched {
-                    server,
-                    avatar,
-                    bytes,
-                },
-                Err(why) => TransferEvent::PhotoFetchFailed {
-                    server,
-                    avatar,
-                    why,
-                },
-            }
-        };
-        self.run_fetch((key, server), job);
-    }
-
-    /// Runs a fetch into memory; its outcome is told to the model.
-    fn run_fetch(
-        &mut self,
-        (key, server): (TransferKey, ServerId),
-        job: impl Future<Output = TransferEvent> + Send + 'static,
-    ) {
-        let done = self.reporter();
-        let task = tokio::spawn(async move { done.send(job.await) });
-        let running = Running {
-            task_number: self.started,
-            server,
-            task: task.abort_handle(),
-            progress: Progress::default(),
-            kind: RunningKind::Download,
-        };
-        self.keep(key, running);
-    }
-
     /// Stops the uploads of a send: those waiting leave the line, those
     /// running stop at once, except one still waiting for its grant,
     /// which reports it first (so that it is cancelled) then stops.
@@ -276,7 +188,8 @@ impl Transfers {
                     | TransferKey::Download(..)
                     | TransferKey::Fetch(..)
                     | TransferKey::Gif(..)
-                    | TransferKey::Photo(..),
+                    | TransferKey::Photo(..)
+                    | TransferKey::Theme(..),
                     _,
                 ) => {}
             }
@@ -302,6 +215,12 @@ impl Transfers {
     /// Stops fetching a profile picture, or takes it out of the line.
     pub(super) fn cancel_photo_fetch(&mut self, server: ServerId, avatar: &AvatarId) {
         self.stop_one(photo_key(server, avatar));
+    }
+
+    /// Stops fetching the image of a server's theme, or takes it out of the
+    /// line.
+    pub(super) fn cancel_theme_fetch(&mut self, server: ServerId, theme: ThemeId) {
+        self.stop_one(TransferKey::Theme(server, theme));
     }
 
     fn stop_one(&mut self, key: TransferKey) {

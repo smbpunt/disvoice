@@ -74,6 +74,15 @@ fn the_fixed_backdrop_is_a_box_of_the_tab() {
     assert!(section(PAGE, "\"fixed-backdrop\"", "))").contains("fixed.intent.clone()"));
 }
 
+/// F510: so is "Ignore server themes", drawn like the others.
+#[test]
+fn ignoring_the_server_themes_is_a_box_of_the_tab() {
+    let ignore = section(PAGE, "\"ignore-server-themes\"", "))");
+    assert!(ignore.contains("&ignore.label") && ignore.contains("ignore.on"));
+    assert!(ignore.contains("ignore.intent.clone()"));
+    assert!(PAGE.contains("&view.ignore_server_themes"));
+}
+
 /// F494, F504: a long name ends with an ellipsis, closed, in the list and in
 /// the rows; a greyed value has its reason whole, and no click.
 #[test]

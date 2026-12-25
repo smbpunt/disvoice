@@ -32,10 +32,10 @@ impl AppModel {
         self.interface.language.resolve(self.system_lang)
     }
 
-    /// Applied theme: the chosen one, or the system's (F161, F162).
+    /// Applied theme: that of the server on screen (F508), or the chosen one,
+    /// or the system's (F161, F162).
     pub(crate) fn theme(&self) -> Arc<Theme> {
-        self.themes
-            .shown(self.interface.theme, self.system_appearance)
+        self.themes.in_scene(&self.theme_scene())
     }
 
     /// The two themes "System" goes between (F162).
@@ -43,17 +43,15 @@ impl AppModel {
         self.themes.of_system()
     }
 
-    /// An imported theme that cannot be read is not chosen (F504).
+    /// An imported theme that cannot be read is not chosen (F504). The image
+    /// of the new one is read by [`Self::settle_themes`].
     pub(super) fn set_theme(&mut self, theme: ThemeChoice) -> Vec<Command> {
         if self.interface.theme == theme || !self.themes.offers(theme) {
             return Vec::new();
         }
         self.interface.theme = theme;
         self.forget_import_report(theme);
-        let picture = self.themes.imported.follow(theme);
-        let mut commands = vec![Command::SaveInterface(self.interface.clone())];
-        commands.extend(picture.map(Command::ReadThemePicture));
-        commands
+        vec![Command::SaveInterface(self.interface.clone())]
     }
 
     /// "Fixed backdrop" (F498).

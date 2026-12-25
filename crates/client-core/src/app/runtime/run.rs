@@ -118,7 +118,12 @@ impl Engine {
     /// Waits for the next thing to handle; `None` once the interface is
     /// gone.
     async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
-        let unheard = self.model.unheard_changes_in();
+        // `settle` then takes the alert off, or asks for the image.
+        let due = [
+            self.model.unheard_changes_in(),
+            self.model.theme_image_due_in(),
+        ];
+        let due = due.into_iter().flatten().min();
         let resized = self.model.videos_settle_in();
         let woken = tokio::select! {
             inbound = inbox.intents.recv() => match inbound? {
@@ -182,7 +187,7 @@ impl Engine {
                 self.model.typing_tick();
                 Woken::Refresh(Vec::new())
             }
-            () = tokio::time::sleep(unheard.unwrap_or_default()), if unheard.is_some() => {
+            () = tokio::time::sleep(due.unwrap_or_default()), if due.is_some() => {
                 Woken::Refresh(Vec::new())
             }
             () = tokio::time::sleep(resized.unwrap_or_default()), if resized.is_some() => {
@@ -228,13 +233,14 @@ impl Engine {
         Vec::new()
     }
 
-    /// After each wake-up: effects executed, audio chain set, the alert
+    /// After each wake-up: effects executed, themes followed, audio chain set, the alert
     /// "nobody hears you" taken off once it no longer holds, logs forgotten if no longer displayed, presence and the system's
     /// "Do not disturb" mode followed, its request for fewer animations read
     /// on the return to the foreground; the screen is published by the
     /// caller.
     async fn settle(&mut self, commands: Vec<Command>) {
         self.execute(commands).await;
+        self.follow_themes().await;
         self.drive_audio().await;
         self.model.settle_unheard(&self.manager);
         self.forget_logs();

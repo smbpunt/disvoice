@@ -9,13 +9,24 @@ use crate::app::intent::{Intent, SelectIntent, Slider};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, SelectView, ServerView};
 use crate::server_list::ServerList;
-use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
+use crate::servers::{ConnectionStatus, Jitter, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
 
 /// Model and server states, kept as the engine keeps them.
 pub(crate) struct Harness {
     pub(super) model: AppModel,
     pub(super) states: TestStates,
+    /// Draw of the wait before the image of a theme changed live (F509).
+    pub(super) spread: Drawn,
+}
+
+/// Randomness that always draws this number.
+pub(super) struct Drawn(pub(super) f64);
+
+impl Jitter for Drawn {
+    fn sample(&self) -> f64 {
+        self.0
+    }
 }
 
 impl Harness {
@@ -26,11 +37,18 @@ impl Harness {
         Self {
             model,
             states: TestStates::default(),
+            spread: Drawn(0.5),
         }
     }
 
+    /// The themes follow, as after each thing that wakes the engine.
+    pub(super) fn settle_themes(&mut self) -> Vec<Command> {
+        self.model.settle_themes(&self.states, &self.spread)
+    }
+
     pub(super) fn intent(&mut self, intent: Intent) -> Vec<Command> {
-        let commands = self.model.handle_intent(intent, &self.states);
+        let mut commands = self.model.handle_intent(intent, &self.states);
+        commands.extend(self.settle_themes());
         self.apply_local(&commands);
         self.model.settle_unheard(&self.states);
         self.model.sync_bodies(&self.states);
@@ -60,9 +78,10 @@ impl Harness {
                 self.states.open.remove(&server);
             }
         }
-        let commands = self
+        let mut commands = self
             .model
             .handle_event(&ServerEvent { server, kind }, &self.states);
+        commands.extend(self.settle_themes());
         self.apply_local(&commands);
         // Like the engine before each published screen.
         self.model.settle_unheard(&self.states);

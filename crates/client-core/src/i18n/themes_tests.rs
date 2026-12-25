@@ -184,6 +184,7 @@ fn the_documentation_quotes_what_the_client_says() {
         ThemeLabel::Import,
         ThemeLabel::ImportedTitle,
         ThemeLabel::FixedBackdrop,
+        ThemeLabel::IgnoreServerThemes,
         ThemeLabel::Replace,
     ] {
         let quoted = format!("« {} »", label.text(Lang::Fr));

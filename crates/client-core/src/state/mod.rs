@@ -44,6 +44,7 @@ mod reactions;
 #[cfg(feature = "share")]
 pub(crate) mod search;
 pub(crate) mod shown;
+mod theme;
 mod unread;
 mod video;
 
@@ -57,7 +58,7 @@ use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
     PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
-    ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits, WebcamInfo,
+    ServerName, ServerSnapshot, ShareInfo, StorageAlert, ThemeId, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -124,6 +125,8 @@ pub struct ServerState {
     member_count: MemberCount,
     /// Picture of the server, as it last said (F363).
     photo: Option<AvatarId>,
+    /// Theme of the server, as it last said (F506).
+    theme: Option<ThemeId>,
     /// Messages in my direct message with each member (F373).
     peers: Peers,
     /// Settings of the link previews, once the server told them (F398).
@@ -177,6 +180,7 @@ impl ServerState {
             profile_features: server.profile_features,
             member_count: server.member_count,
             photo: server.photo.clone(),
+            theme: server.theme,
             peers: Peers::new(&server.direct_peers),
             link_preview_settings: None,
         }
@@ -227,8 +231,8 @@ impl ServerState {
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
-            // Protocol 13 (theme of the server): not followed yet (T199).
-            ServerMessage::Theme(_) => {}
+            // Protocol 13 (theme of the server): `theme.rs`.
+            ServerMessage::Theme(event) => self.theme_event(event),
             // Protocol 12 (several videos): `video.rs`.
             ServerMessage::Video(event) => self.video_event(event),
             // Protocol 11 (priority speaker): `priority.rs`.
@@ -329,16 +333,6 @@ impl ServerState {
     /// Server name.
     pub fn name(&self) -> &ServerName {
         &self.name
-    }
-
-    /// Public or password-protected.
-    pub fn access(&self) -> ServerAccess {
-        self.access
-    }
-
-    /// Bitrate of new voice channels.
-    pub fn default_bitrate(&self) -> Bitrate {
-        self.default_bitrate
     }
 
     /// Categories, in display order.

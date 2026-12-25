@@ -211,7 +211,7 @@ impl AppModel {
             ServerMessage::Direct(_) => self.conversation_event(server, message, states),
             // Followed by the server state; banner of the previews: `alerts`.
             ServerMessage::LinkPreview(_) | ServerMessage::Priority(_) => Vec::new(),
-            // Protocol 13 (theme of the server): not followed yet (T199).
+            // Followed by the server state, then by `settle_themes`.
             ServerMessage::Theme(_) => Vec::new(),
         }
     }

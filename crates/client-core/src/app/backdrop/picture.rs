@@ -9,7 +9,7 @@ use std::sync::Arc;
 use disvoice_theme::{MAX_PREPARED_PIXELS, MAX_PREPARED_SIDE};
 use image::Frame;
 
-use crate::files::display::{DisplayError, StillBounds, decode_within};
+use crate::files::display::{DisplayError, StillBounds, decode_within, sides_within};
 
 /// Bounds of a prepared image (X8), in decoded bytes.
 const BOUNDS: StillBounds = StillBounds::of_pixels(MAX_PREPARED_SIDE, MAX_PREPARED_PIXELS);
@@ -29,6 +29,17 @@ impl BackdropPicture {
     /// Is it the same image, whether it is the same one in memory or not?
     pub(crate) fn same_file(&self, other: &Self) -> bool {
         self.0 == other.0
+    }
+
+    /// Its file.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Width and height its header gives, those of a prepared image at most;
+    /// no pixel is decoded.
+    pub(crate) fn sides(&self) -> Result<(u32, u32), DisplayError> {
+        sides_within(&self.0, BOUNDS)
     }
 
     /// Its pixels, in BGRA. One larger than a prepared image, or damaged, is

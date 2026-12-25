@@ -519,4 +519,10 @@ Un thème importé peut devenir illisible plus tard. Il reste dans le menu, gris
 | Version plus récente | Ce thème a été importé par une version plus récente de Disvoice. Mettez Disvoice à jour, ou retirez-le. |
 | Un thème de trop | Il y a plus de 32 thèmes importés, le maximum. Retirez-en un, puis relancez Disvoice. |
 
-Un administrateur pourra aussi donner un thème à son serveur, dans une prochaine étape.
+## 9. Le thème d'un serveur
+
+Un serveur peut avoir son propre thème. Il s'applique tant que ce serveur est à l'écran, avec les fenêtres à part. L'accueil, « Vos serveurs » et les réglages gardent toujours le vôtre.
+
+Pour garder votre thème partout, cochez « Ignorer les thèmes des serveurs », dans « Apparence ».
+
+Un administrateur pourra donner un thème à son serveur depuis Disvoice, dans une prochaine étape.

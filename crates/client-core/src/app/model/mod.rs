@@ -60,6 +60,7 @@ pub(crate) mod replies;
 pub(crate) mod search;
 mod select;
 pub(crate) mod server_photo;
+pub(crate) mod server_theme;
 mod servers;
 mod settings;
 pub(crate) mod share;

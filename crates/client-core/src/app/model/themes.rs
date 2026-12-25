@@ -161,12 +161,6 @@ impl AppModel {
         }
     }
 
-    /// Image of the applied theme (F502).
-    pub(crate) fn backdrop_picture(&self) -> Option<BackdropPicture> {
-        self.themes
-            .picture(self.interface.theme, self.system_appearance)
-    }
-
     /// Escape in the "Appearance" tab: gives up the question asked. `false`
     /// if there was none.
     pub(super) fn cancel_theme_question(&mut self) -> bool {
