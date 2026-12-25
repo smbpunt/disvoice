@@ -26,7 +26,7 @@ use super::capture::{Capture, Device as _};
 use super::library::{Library, apart};
 use super::reader::{Camera, Event};
 use fake::{AGE, Behaviour, FakeDevice, Shown};
-use pictures::{SIZE, bgra, jpeg, middles, nv12, shown, wanted, yuy2};
+use pictures::{HD, SIZE, bgra, jpeg, middles, nv12, shown, wanted, yuy2};
 
 fn device(formats: Vec<Shown>, behaviour: Behaviour) -> FakeDevice {
     FakeDevice {
@@ -111,17 +111,21 @@ fn the_picture_is_the_same_from_every_format() {
         ("NV12, BT.709", nv12(SIZE, (1, 2))),
         ("NV12, BT.709, full", nv12(SIZE, (1, 1))),
         ("NV12, BT.601", nv12(SIZE, (2, 2))),
-        ("YUY2, BT.709", yuy2((1, 2))),
-        ("YUY2, BT.601", yuy2((2, 2))),
-        ("BGRA", bgra(false)),
-        ("BGRA, bottom up", bgra(true)),
+        ("YUY2, BT.709", yuy2(SIZE, (1, 2))),
+        ("YUY2, BT.601", yuy2(SIZE, (2, 2))),
+        ("YUY2, BT.709, HD", yuy2(HD, (1, 2))),
+        ("YUY2, BT.601, HD", yuy2(HD, (2, 2))),
+        ("BGRA", bgra(SIZE, false)),
+        ("BGRA, bottom up", bgra(SIZE, true)),
+        ("BGRA, HD", bgra(HD, false)),
         ("JPEG", jpeg((0, 0))),
         ("JPEG, BT.601", jpeg((2, 1))),
     ];
     let mut wrong = Vec::new();
     for (name, format) in formats {
+        let size = format.size;
         let frame = filmed(&device(vec![format], Behaviour::Films));
-        assert_eq!((frame.size().width(), frame.size().height()), SIZE);
+        assert_eq!((frame.size().width(), frame.size().height()), size);
         let read = middles(&frame);
         let expected = wanted(frame.range());
         println!(
@@ -165,8 +169,8 @@ fn a_format_nobody_can_read_is_left_out() {
 fn an_image_is_read_with_the_instant_of_its_capture() {
     let formats = [
         ("NV12", nv12(SIZE, (1, 2))),
-        ("YUY2", yuy2((2, 2))),
-        ("BGRA", bgra(true)),
+        ("YUY2", yuy2(SIZE, (2, 2))),
+        ("BGRA", bgra(SIZE, true)),
         ("JPEG", jpeg((0, 0))),
     ];
     for (name, format) in formats {

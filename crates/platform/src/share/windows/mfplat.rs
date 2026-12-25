@@ -77,12 +77,16 @@ pub(super) fn is_present() -> bool {
     })
 }
 
-/// Loads the library `name` of Media Foundation.
-pub(crate) fn load(name: PCWSTR) -> Result<HMODULE, MediaError> {
+/// Loads the system library `name`.
+pub(crate) fn load(name: PCWSTR) -> windows::core::Result<HMODULE> {
     // SAFETY: system library loaded by its name, in the system
     // folder only (no hijacking through the current folder).
     unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-        .map_err(|_| MediaError::Unavailable(format!("{COMPONENT} absent")))
+}
+
+/// A library of Media Foundation is missing.
+pub(crate) fn absent(_: windows::core::Error) -> MediaError {
+    MediaError::Unavailable(format!("{COMPONENT} absent"))
 }
 
 /// Resolves `name` in `module`, as type `F` (function pointer).
@@ -94,13 +98,14 @@ pub(crate) fn load(name: PCWSTR) -> Result<HMODULE, MediaError> {
 pub(crate) unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError> {
     // SAFETY: module loaded, zero-terminated name (`s!`).
     let Some(address) = (unsafe { GetProcAddress(module, name) }) else {
-        return Err(MediaError::Unavailable(
-            "Media Foundation incomplète (fonction absente)".into(),
-        ));
+        // SAFETY: zero-terminated name (`s!`).
+        let name = unsafe { name.display() };
+        let missing = format!("missing system function: {name}");
+        return Err(MediaError::Unavailable(missing));
     };
     if size_of::<F>() != size_of_val(&address) {
         return Err(MediaError::Unavailable(
-            "pointeur de fonction inattendu".into(),
+            "unexpected function pointer".into(),
         ));
     }
     // SAFETY: two function pointers of the same size (checked); the
@@ -134,7 +139,7 @@ impl MediaFoundation {
     /// Loads `mfplat.dll` and calls `MFStartup` (without the network
     /// sources); `Unavailable` if the library is missing.
     pub(crate) fn start() -> Result<Self, MediaError> {
-        let module = load(w!("mfplat.dll"))?;
+        let module = load(w!("mfplat.dll")).map_err(absent)?;
         // SAFETY: `module` is `mfplat.dll`, loaded just above.
         let resolved = unsafe { resolve(module) }.and_then(|api| {
             // SAFETY: function resolved, library loaded; balanced

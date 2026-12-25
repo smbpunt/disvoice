@@ -47,20 +47,19 @@ pub(super) struct Coding {
 /// Coding of the NV12 images read as `output` from a camera that films in
 /// `native`, of subtype `subtype`.
 pub(super) fn coding(output: Tags, native: Tags, subtype: u32) -> Coding {
-    let native = if RGB.contains(&subtype) {
-        // Its matrix, if any, is not that of the conversion.
-        Tags::default()
-    } else {
-        native
-    };
+    let is_rgb = RGB.contains(&subtype);
+    // Its tags, if any, are not those of the conversion.
+    let native = if is_rgb { Tags::default() } else { native };
     let first = |values: [u32; 2]| values.into_iter().find(|value| *value != 0);
     let is_jpeg = subtype == MJPG;
     Coding {
         // `BT601` and `FCC47`, nearly the same. Not said: BT.709, as
-        // documented, except for JPEG, which has only one.
+        // documented, except for JPEG, which has only one, and for RGB, that
+        // the system converts to BT.601 without saying so (measured by the
+        // tests of this folder).
         is_bt601: match first([output.matrix, native.matrix]) {
             Some(matrix) => matches!(matrix, 2 | 7),
-            None => is_jpeg,
+            None => is_jpeg || is_rgb,
         },
         range: match first([output.range, native.range]) {
             Some(1) => ColorRange::Full,
@@ -104,7 +103,9 @@ mod tests {
         let nothing = tags(0, 0);
         assert_eq!(read(nothing, nothing, NV12), (false, ColorRange::Limited));
         assert_eq!(read(nothing, nothing, MJPG), (true, ColorRange::Full));
-        // RGB has no matrix of its own.
-        assert_eq!(read(nothing, old, 22), (false, ColorRange::Limited));
+        // RGB has no matrix of its own; that of the conversion is BT.601.
+        let hd = tags(BT709, FULL);
+        assert_eq!(read(nothing, hd, 22), (true, ColorRange::Limited));
+        assert_eq!(read(hd, nothing, 22), (false, ColorRange::Full));
     }
 }

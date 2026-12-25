@@ -32,13 +32,17 @@ impl Dates {
     /// Date of an image, in nanoseconds: the one its driver gave (`driver`),
     /// already on the clock of the system. Without it, the time of the sample
     /// (`time`), counted from the start of the stream: the stream started
-    /// after it was asked to, so the date found can only be too early.
-    pub(super) fn date(&mut self, driver: Option<u64>, time: i64) -> i128 {
+    /// after it was asked to, so the date found can only be too early. `clock`
+    /// is the time of the system once the image is there.
+    pub(super) fn date(&mut self, driver: Option<u64>, time: i64, clock: i64) -> i128 {
         let date = match driver.filter(|date| *date != 0) {
             Some(date) => i128::from(date),
             None => {
                 let started = self.started;
-                let origin = *self.origin.get_or_insert(if time >= started {
+                // The one that makes the first image the most recent.
+                let gap = |date: i64| clock.abs_diff(date);
+                let is_system = gap(time) < gap(started.saturating_add(time));
+                let origin = *self.origin.get_or_insert(if is_system {
                     Origin::System
                 } else {
                     Origin::Stream
@@ -64,7 +68,7 @@ mod tests {
     #[test]
     fn the_date_of_the_driver_is_kept() {
         let mut dates = Dates::from(500 * SECOND);
-        let date = dates.date(Some(502 * SECOND as u64), 7);
+        let date = dates.date(Some(502 * SECOND as u64), 7, 503 * SECOND);
         assert_eq!(date, i128::from(502 * SECOND) * NANOS);
     }
 
@@ -73,23 +77,30 @@ mod tests {
     #[test]
     fn a_time_of_the_stream_counts_from_before_its_start() {
         let mut dates = Dates::from(500 * SECOND);
-        assert_eq!(dates.date(None, 0), i128::from(500 * SECOND) * NANOS);
+        assert_eq!(
+            dates.date(None, 0, 501 * SECOND),
+            i128::from(500 * SECOND) * NANOS
+        );
         // Zero is no date.
-        let date = dates.date(Some(0), 2 * SECOND);
+        let date = dates.date(Some(0), 2 * SECOND, 503 * SECOND);
         assert_eq!(date, i128::from(502 * SECOND) * NANOS);
         // Even once it films for longer than the machine had been running.
-        let date = dates.date(None, 600 * SECOND);
+        let date = dates.date(None, 600 * SECOND, 1_101 * SECOND);
         assert_eq!(date, i128::from(1_100 * SECOND) * NANOS);
-        assert_eq!(dates.date(None, -5), i128::from(500 * SECOND) * NANOS);
+        assert_eq!(
+            dates.date(None, -5, 1_102 * SECOND),
+            i128::from(500 * SECOND) * NANOS
+        );
     }
 
-    /// Some sources date their samples on the clock of the system.
+    /// Some sources date their samples on the clock of the system, the first
+    /// one a little before the start if they already filmed.
     #[test]
     fn a_time_already_on_the_clock_of_the_system_is_kept() {
         let mut dates = Dates::from(500 * SECOND);
-        for time in [501, 502, 9_000] {
-            let date = dates.date(None, time * SECOND);
-            assert_eq!(date, i128::from(time * SECOND) * NANOS);
+        for time in [500 * SECOND - 300_000, 501 * SECOND, 9_000 * SECOND] {
+            let date = dates.date(None, time, time + 400_000);
+            assert_eq!(date, i128::from(time) * NANOS);
         }
     }
 }

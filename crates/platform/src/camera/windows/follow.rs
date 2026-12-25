@@ -12,6 +12,7 @@ use windows::Win32::Devices::DeviceAndDriverInstallation::{
 };
 use windows::core::{GUID, s, w};
 
+use crate::share::windows::com::failed;
 use crate::share::windows::mfplat::{load, symbol};
 
 /// `KSCATEGORY_CAPTURE`, the one Microsoft names to follow a camera, and
@@ -43,7 +44,7 @@ unsafe impl Send for Follower {}
 
 impl Follower {
     pub(super) fn new(changed: CamerasChanged) -> Result<Self, MediaError> {
-        let module = load(w!("cfgmgr32.dll"))?;
+        let module = load(w!("cfgmgr32.dll")).map_err(failed("cfgmgr32.dll"))?;
         // SAFETY: signatures copied from the `link!` macros of `windows` 0.62.2
         // (`Win32/Devices/DeviceAndDriverInstallation/mod.rs`); the library is
         // never unloaded.

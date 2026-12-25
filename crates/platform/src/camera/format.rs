@@ -48,7 +48,7 @@ pub(super) fn choose(formats: &[Format], request: CaptureRequest) -> Option<usiz
     let wanted = f64::from(request.frame_rate);
     let cost = |format: &Format| {
         let missing = (wanted - SAME_RATE - format.max_rate).max(0.0);
-        let excess = (format.max_rate - wanted).max(0.0);
+        let excess = (format.max_rate - wanted - SAME_RATE).max(0.0);
         (format.size.pixels(), missing, excess)
     };
     enough
@@ -185,6 +185,9 @@ mod tests {
         let formats = [10.0, 60.0, 29.97, 24.0].map(|rate| at(1280, 720, rate));
         assert_eq!(choose(&formats, request(P720)), Some(2));
         assert_eq!(choose(&formats[..2], request(P720)), Some(1));
+        // The same rate written twice: the first one.
+        let formats = [30.000_03, 30.0, 29.97].map(|rate| at(1280, 720, rate));
+        assert_eq!(choose(&formats, request(P720)), Some(0));
     }
 
     #[test]

@@ -12,6 +12,9 @@ use crate::camera::matrix::tests::{BT601, BT709, code};
 
 pub(super) const SIZE: (u32, u32) = (320, 240);
 
+/// The same picture, stretched: the system may choose its colours by the size.
+pub(super) const HD: (u32, u32) = (1280, 720);
+
 /// Colours of the picture: top left, top right, bottom left, bottom right.
 pub(super) const QUARTERS: [[f64; 3]; 4] = [
     [180.0, 60.0, 50.0],
@@ -20,7 +23,9 @@ pub(super) const QUARTERS: [[f64; 3]; 4] = [
     [224.0, 171.0, 138.0],
 ];
 
-/// The same picture, as a webcam compresses it.
+/// The same picture, as a webcam compresses it: 360 rows, which are not a whole
+/// number of the blocks of a decoder, like 1080.
+const JPEG_SIZE: (u32, u32) = (640, 360);
 pub(super) const JPEG: &[u8] = include_bytes!("quarters.jpg");
 
 pub(super) fn unit(colour: [f64; 3]) -> [f64; 3] {
@@ -66,31 +71,35 @@ pub(super) fn nv12(size: (u32, u32), tags: (u32, u32)) -> Shown {
 }
 
 /// Picture in YUY2, limited range.
-pub(super) fn yuy2(tags: (u32, u32)) -> Shown {
+pub(super) fn yuy2(size: (u32, u32), tags: (u32, u32)) -> Shown {
     let matrix = if tags.0 == 2 { BT601 } else { BT709 };
     let mut data = Vec::new();
-    for y in 0..SIZE.1 {
-        for x in (0..SIZE.0).step_by(2) {
-            let colour = unit(quarter((x, y), SIZE));
+    for y in 0..size.1 {
+        for x in (0..size.0).step_by(2) {
+            let colour = unit(quarter((x, y), size));
             let [y, u, v] = code(colour, matrix, ColorRange::Limited);
             data.extend_from_slice(&[y, u, y, v]);
         }
     }
-    shown(MFVideoFormat_YUY2, tags, data)
+    Shown {
+        size,
+        ..shown(MFVideoFormat_YUY2, tags, data)
+    }
 }
 
 /// Picture in BGRA, from its bottom row if `is_bottom_up`.
-pub(super) fn bgra(is_bottom_up: bool) -> Shown {
+pub(super) fn bgra(size: (u32, u32), is_bottom_up: bool) -> Shown {
     let mut data = Vec::new();
-    for row in 0..SIZE.1 {
-        let y = if is_bottom_up { SIZE.1 - 1 - row } else { row };
-        for x in 0..SIZE.0 {
-            let [r, g, b] = quarter((x, y), SIZE).map(|value| value as u8);
+    for row in 0..size.1 {
+        let y = if is_bottom_up { size.1 - 1 - row } else { row };
+        for x in 0..size.0 {
+            let [r, g, b] = quarter((x, y), size).map(|value| value as u8);
             data.extend_from_slice(&[b, g, r, 255]);
         }
     }
-    let stride = SIZE.0 as i32 * 4;
+    let stride = size.0 as i32 * 4;
     Shown {
+        size,
         stride: Some(if is_bottom_up { -stride } else { stride }),
         ..shown(MFVideoFormat_RGB32, (0, 0), data)
     }
@@ -115,7 +124,10 @@ pub(super) fn middles(frame: &VideoFrame) -> [[u8; 3]; 4] {
 
 /// Picture in JPEG, by a camera that gives its images in `tags`.
 pub(super) fn jpeg(tags: (u32, u32)) -> Shown {
-    shown(MFVideoFormat_MJPG, tags, JPEG.to_vec())
+    Shown {
+        size: JPEG_SIZE,
+        ..shown(MFVideoFormat_MJPG, tags, JPEG.to_vec())
+    }
 }
 
 /// What [`middles`] reads of the picture in the coding of the chain.

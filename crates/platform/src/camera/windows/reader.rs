@@ -255,7 +255,7 @@ impl Camera {
         let Carried(sample) = answer.sample.as_ref()?;
         // SAFETY: reads an attribute of a live sample.
         let driver = unsafe { sample.GetUINT64(&MFSampleExtension_DeviceTimestamp) }.ok();
-        let date = self.dates.date(driver, answer.time);
+        let date = self.dates.date(driver, answer.time, answer.clock);
         let captured = captured_at(answer.now, i128::from(answer.clock) * 100, date)?;
         let timestamp = self.film.keep(date)?;
         let Coding { is_bt601, range } = self.output.coding;

@@ -13,7 +13,7 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::core::{HRESULT, Interface as _, s, w};
 
 use crate::share::windows::com::ComApartment;
-use crate::share::windows::mfplat::{MediaFoundation, Mfplat, load, owned, symbol};
+use crate::share::windows::mfplat::{MediaFoundation, Mfplat, absent, load, owned, symbol};
 
 type EnumFn = unsafe extern "system" fn(*mut c_void, *mut *mut *mut c_void, *mut u32) -> HRESULT;
 type ReaderFn = unsafe extern "system" fn(*mut c_void, *mut c_void, *mut *mut c_void) -> HRESULT;
@@ -30,7 +30,8 @@ impl Library {
     /// unloaded: Media Foundation may still run their code on its own threads
     /// when a camera has just been released.
     pub(super) fn load() -> Result<Self, MediaError> {
-        let (devices, reader) = (load(w!("mf.dll"))?, load(w!("mfreadwrite.dll"))?);
+        let devices = load(w!("mf.dll")).map_err(absent)?;
+        let reader = load(w!("mfreadwrite.dll")).map_err(absent)?;
         // SAFETY: signatures copied from the `link!` macros of `windows` 0.62.2
         // (`Win32/Media/MediaFoundation/mod.rs`).
         unsafe {
