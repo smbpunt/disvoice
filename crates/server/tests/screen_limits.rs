@@ -10,8 +10,8 @@ mod voice_common;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_SIZE, VideoDefinition, VideoView, ViewAudio, ViewMark,
-    ViewVersion,
+    FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, VideoDefinition,
+    VideoView, ViewAudio, ViewMark, ViewVersion,
 };
 use screen_common::KBPS;
 use screen_common::frames::{Received, assert_resumes_on_keyframes};
@@ -191,10 +191,11 @@ async fn hold_bitrate(cap: u32, light: u32) {
 }
 
 /// F474, bitrate: twice the cap is held at the cap, in each version. That of
-/// the light one is the smaller of 2,000 kbit/s and the cap of the admin.
+/// the light one is the smaller of its own and the cap of the admin.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_bitrate_of_each_version_is_held() {
-    tokio::join!(hold_bitrate(3000, 2000), hold_bitrate(1000, 1000));
+    let light = LIGHT_SHARE_MAX_KBPS;
+    tokio::join!(hold_bitrate(light + 1000, light), hold_bitrate(1000, 1000));
 }
 
 /// F474, limit lowered: a client who changes nothing goes on for 2 seconds at

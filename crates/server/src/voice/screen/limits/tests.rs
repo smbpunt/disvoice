@@ -199,7 +199,7 @@ fn the_light_version_has_fixed_limits() {
         let limits = limits(VideoDefinition::P1440, FrameRate::Fps60, kbps);
         Rules::share(&limits, VideoVersion::Light)
     };
-    assert_eq!(at(8_000).kbps, 2_000);
+    assert_eq!(at(8_000).kbps, LIGHT_SHARE_MAX_KBPS);
     assert_eq!(at(1_000).kbps, 1_000);
     let now = Instant::now();
     let mut gate = Gate::new(at(8_000), now);

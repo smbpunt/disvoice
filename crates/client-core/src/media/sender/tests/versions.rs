@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use super::super::clock::STEP;
 use super::rig::{FULL, Hand, LIGHT, Notebook, QUIET, Rig, prepare, until, versions};
 use crate::media::fake::StereoBeep;
 
@@ -65,8 +66,12 @@ async fn a_still_image_is_repeated_and_encoded_again_on_demand() {
     rig.wait_sent(1, 4, &[FULL]);
     let sent = rig.sent_on(FULL);
     assert!(sent[0].keyframe && sent[1..].iter().all(|shot| !shot.keyframe));
+    // The repeats count from the encoding of the first image, which the common
+    // clock may have dated two steps later: one for the source that took over,
+    // one for its image. Never more, however loaded the machine is.
+    let ahead = STEP * 2;
     for (repeat, after) in sent[1..].iter().zip([100, 300, 1_300]) {
-        let gap = repeat.at - sent[0].at;
+        let gap = repeat.at + ahead - sent[0].at;
         assert!(
             gap >= Duration::from_millis(after),
             "{gap:?} for {after} ms"
@@ -101,8 +106,7 @@ async fn a_version_is_encoded_only_while_it_is_wanted() {
                     .iter()
                     .any(|shot| shot.version == wanted)
         });
-        // What the other one was encoding at that moment.
-        std::thread::sleep(Duration::from_millis(50));
+        // Its thread closed it: nothing of it is being encoded any more.
         let settled = notebook.shots().len();
         std::thread::sleep(QUIET);
         let since = notebook.shots()[settled..].to_vec();
@@ -142,11 +146,13 @@ async fn a_share_waits_for_the_next_session_without_encoding() {
     let mut rig = Rig::share(prepared, &[FULL], Duration::ZERO);
     rig.wait_sent(1, 1, &[FULL]);
     rig.sender.unplug();
-    std::thread::sleep(Duration::from_millis(50));
     let settled = notebook.shots().len();
     assert_eq!(window.push(2), crate::media::Delivery::Queued);
     std::thread::sleep(QUIET);
-    assert_eq!(notebook.shots().len(), settled, "encoded for nobody");
+    let since = notebook.shots()[settled..].to_vec();
+    // At most the image that was being encoded when the session was lost.
+    let last = since.len() <= 1 && since.iter().all(|shot| shot.index == 1);
+    assert!(last, "encoded for nobody: {since:?}");
 
     rig.session = super::rig::FakeSession::new(rig.sender.bell(), 100);
     rig.sent.clear();
