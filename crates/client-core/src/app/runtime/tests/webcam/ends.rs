@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    BanDuration, ClientMessage, Nickname, SharePolicy, VideoDefinition, VideoLimits, VideoRequest,
-    WebcamDefinition, WebcamsPerChannel,
+    BanDuration, ChannelId, ClientMessage, Nickname, SharePolicy, VideoDefinition, VideoLimits,
+    VideoRequest, WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::super::share_faults::until;
@@ -41,6 +41,15 @@ async fn right_given_back(stage: &mut Stage) {
     };
     let chosen = tokio::time::timeout(WAIT, chosen).await;
     chosen.expect("camera accepted");
+}
+
+/// Alice is in voice in this channel, as she sees it.
+async fn in_channel(stage: &mut Stage, channel: ChannelId) {
+    let here = |view: &AppView| {
+        let place = view.voice.as_ref().map(|bar| bar.channel);
+        connected(view) && place == Some(channel)
+    };
+    stage.alice.wait("in the channel", here).await;
 }
 
 /// F453, F469: the right withdrawn then given back while the tab is shown: the
@@ -150,14 +159,12 @@ async fn a_webcam_releases_its_camera_however_it_ends() {
     };
     stage.bob_asks(moved).await;
     stage.off(1).await;
+    // The camera goes off before Alice knows that she moved: until then, going
+    // back to the channel where she believes she is does nothing.
+    in_channel(&mut stage, other).await;
     let back = stage.salon;
     stage.alice.send(Intent::JoinVoice(back));
-    stage
-        .alice
-        .wait("back in the channel", |view| {
-            connected(view) && view.voice.as_ref().is_some_and(|bar| bar.channel == back)
-        })
-        .await;
+    in_channel(&mut stage, back).await;
     tokio::time::sleep(QUIET).await;
     assert_eq!(stage.openings(), openings, "never by itself");
 
