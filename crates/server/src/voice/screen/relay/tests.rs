@@ -1,7 +1,9 @@
 //! Tests of the screen relay logic: one view per viewer, as in V1.2. Several
 //! views and versions: `tests/views.rs`; requests of key frames:
-//! `tests/keyframes.rs`; webcams: `tests/webcams.rs`.
+//! `tests/keyframes.rs`; webcams: `tests/webcams.rs`; slow links:
+//! `tests/adapt.rs`.
 
+mod adapt;
 mod keyframes;
 mod views;
 mod webcams;

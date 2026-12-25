@@ -7,10 +7,12 @@ use disvoice_protocol::{
 };
 
 use super::share::{A, share_commands, share_request, started};
-use super::share_watch::{CAROLE, receive, two_shares, watch, watch_answer, watches_nothing};
+use super::share_watch::{
+    CAROLE, only_viewer, share, two_shares, watch, watch_answer, watches_nothing,
+};
 use super::{BOB, Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, ShareCommand};
-use crate::app::intent::{Intent, ShareIntent, Slider};
+use crate::app::intent::{Intent, Slider, VideoIntent};
 use crate::app::model::ShareEvent;
 use crate::audio::{HeardShares, UserVolume};
 use crate::i18n::ShareLabel;
@@ -41,8 +43,8 @@ fn stopped(sharer: u64) -> ServerMessage {
     }
 }
 
-fn click(harness: &mut Harness, intent: ShareIntent) -> Vec<Command> {
-    harness.intent(Intent::Share(intent))
+fn click(harness: &mut Harness, intent: VideoIntent) -> Vec<Command> {
+    harness.intent(Intent::Video(intent))
 }
 
 /// Each video of another that starts or stops in my channel sends the same
@@ -71,7 +73,7 @@ fn the_list_leaves_again_when_a_video_starts_or_stops() {
         let commands = harness.message(A, message);
         assert_eq!(list(&commands), Some(vec![(BOB, 1)]));
         assert!(share_commands(&commands).is_empty());
-        let answered = watch_answer(&mut harness, BOB, Ok(()));
+        let answered = watch_answer(&mut harness, &[BOB], Ok(()));
         assert!(answered.is_empty(), "{answered:?}");
     }
     // Mine is not one I could watch.
@@ -84,19 +86,21 @@ fn the_list_leaves_again_when_a_video_starts_or_stops() {
 #[test]
 fn one_list_flies_at_a_time() {
     let mut harness = two_shares();
-    let commands = click(&mut harness, ShareIntent::Watch(user(BOB)));
+    let commands = click(&mut harness, VideoIntent::Watch(share(BOB)));
     assert_eq!(list(&commands), Some(vec![(BOB, 1)]));
-    let commands = click(&mut harness, ShareIntent::Watch(user(CAROLE)));
-    assert_eq!(share_commands(&commands), [receive(CAROLE, 2)]);
+    let commands = click(&mut harness, VideoIntent::Watch(share(CAROLE)));
+    let views = harness.model.share.views.wanted().clone();
+    let both = ShareCommand::Receive { server: A, views };
+    assert_eq!(share_commands(&commands), [both]);
     assert_eq!(list(&commands), None);
     let commands = harness.message(A, started(DAVE, ShareAudio::Silent));
     assert_eq!(list(&commands), None);
 
-    let commands = watch_answer(&mut harness, BOB, Ok(()));
+    let commands = watch_answer(&mut harness, &[BOB], Ok(()));
     assert!(share_commands(&commands).is_empty(), "{commands:?}");
-    assert_eq!(list(&commands), Some(vec![(CAROLE, 2)]));
+    assert_eq!(list(&commands), Some(vec![(BOB, 1), (CAROLE, 2)]));
     // The session already awaits that one.
-    let commands = watch_answer(&mut harness, CAROLE, Ok(()));
+    let commands = watch_answer(&mut harness, &[BOB, CAROLE], Ok(()));
     assert!(commands.is_empty(), "{commands:?}");
 }
 
@@ -108,15 +112,15 @@ fn stopping_during_the_wait_ends_with_nothing_watched() {
     let refused = Err(RequestError::Rejected(ErrorCode::InvalidState));
     for answer in [Ok(()), refused] {
         let mut harness = two_shares();
-        click(&mut harness, ShareIntent::Watch(user(BOB)));
-        let commands = click(&mut harness, ShareIntent::StopWatching);
+        click(&mut harness, VideoIntent::Watch(share(BOB)));
+        let commands = click(&mut harness, VideoIntent::StopWatching(share(BOB)));
         assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
         assert_eq!(list(&commands), None);
-        let commands = watch_answer(&mut harness, BOB, answer);
+        let commands = watch_answer(&mut harness, &[BOB], answer);
         assert!(share_commands(&commands).is_empty(), "{commands:?}");
         assert!(watches_nothing(&commands));
         let view = harness.view();
-        assert!(view.share.viewer.is_none() && view.notice.is_none());
+        assert!(view.share.viewers.is_empty() && view.notice.is_none());
     }
 }
 
@@ -126,19 +130,19 @@ fn stopping_during_the_wait_ends_with_nothing_watched() {
 fn a_dropped_voice_link_withdraws_what_was_watched() {
     for answered in [true, false] {
         let mut harness = two_shares();
-        click(&mut harness, ShareIntent::Watch(user(BOB)));
+        click(&mut harness, VideoIntent::Watch(share(BOB)));
         if answered {
-            watch_answer(&mut harness, BOB, Ok(()));
+            watch_answer(&mut harness, &[BOB], Ok(()));
         }
         let dropped = VoiceStatus::Interrupted(channel(SALON));
         let commands = harness.event(A, ServerEventKind::Voice(dropped));
         assert_eq!(share_commands(&commands), [ShareCommand::Close]);
         assert!(watches_nothing(&commands));
-        assert!(harness.view().share.viewer.is_none());
+        assert!(harness.view().share.viewers.is_empty());
 
         let linked = VoiceStatus::Connected(channel(SALON));
         harness.event(A, ServerEventKind::Voice(linked));
-        let commands = click(&mut harness, ShareIntent::Watch(user(BOB)));
+        let commands = click(&mut harness, VideoIntent::Watch(share(BOB)));
         assert_eq!(list(&commands), Some(vec![(BOB, 2)]));
     }
 }
@@ -151,10 +155,10 @@ fn a_repeated_list_refused_changes_nothing() {
     watch(&mut harness, BOB);
     harness.message(A, stopped(CAROLE));
     let refused = Err(RequestError::Rejected(ErrorCode::InvalidState));
-    let commands = watch_answer(&mut harness, BOB, refused);
+    let commands = watch_answer(&mut harness, &[BOB], refused);
     assert!(commands.is_empty(), "{commands:?}");
     let view = harness.view();
-    assert_eq!(view.share.viewer.expect("watched").sharer, user(BOB));
+    assert_eq!(only_viewer(&harness).video, share(BOB));
     assert_eq!(view.notice, None);
 }
 
@@ -172,18 +176,19 @@ fn the_audio_plan_follows_what_is_watched() {
         HeardShares::new([(user(sharer), volume)])
     };
     assert_eq!(heard(&harness), HeardShares::default());
-    click(&mut harness, ShareIntent::Watch(user(BOB)));
+    click(&mut harness, VideoIntent::Watch(share(BOB)));
     assert_eq!(heard(&harness), at(BOB, 100));
-    watch_answer(&mut harness, BOB, Ok(()));
-    harness.click(Slider::ShareVolume, 250);
+    watch_answer(&mut harness, &[BOB], Ok(()));
+    harness.click(Slider::ShareVolume(user(BOB)), 250);
     assert_eq!(heard(&harness), at(BOB, 50));
-    // Refused: the one before is heard again.
-    click(&mut harness, ShareIntent::Watch(user(CAROLE)));
+    // Another one is added without its sound, refused or not.
+    click(&mut harness, VideoIntent::Watch(share(CAROLE)));
+    assert_eq!(heard(&harness), at(BOB, 50));
+    click(&mut harness, VideoIntent::ToggleSound(share(BOB)));
+    assert_eq!(heard(&harness), HeardShares::default());
+    click(&mut harness, VideoIntent::ToggleSound(share(CAROLE)));
     assert_eq!(heard(&harness), at(CAROLE, 50));
-    let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
-    watch_answer(&mut harness, CAROLE, refused);
-    assert_eq!(heard(&harness), at(BOB, 50));
-    click(&mut harness, ShareIntent::StopWatching);
+    click(&mut harness, VideoIntent::StopWatching(share(CAROLE)));
     assert_eq!(heard(&harness), HeardShares::default());
 }
 

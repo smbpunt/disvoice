@@ -2,12 +2,13 @@
 //! permanent indicator of the outgoing share, source picker, shares in
 //! progress of a voice channel and watched share.
 
-use disvoice_protocol::UserId;
-
+use super::super::intent::VideoIntent;
 use super::super::model::share_viewer::ViewerPlace;
+use super::super::video_plan::DrawnSize;
 use super::super::viewer_window::WindowPlacement;
 use super::panel_types::SliderView;
 use crate::i18n::Lang;
+use crate::media::VideoId;
 use crate::servers::ServerId;
 
 /// Screen share, outside the channel list.
@@ -19,11 +20,11 @@ pub struct ShareView {
     pub sending: Option<SendingView>,
     /// Source picker open.
     pub picker: Option<PickerView>,
-    /// Watched share.
-    pub viewer: Option<ViewerView>,
+    /// Watched videos, in the order they were added (F461).
+    pub viewers: Vec<ViewerView>,
 }
 
-/// Bouton « Partager » (F117, F129).
+/// "Share" button (F117, F129).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareButtonView {
     /// Clickable: capable system, nothing in progress.
@@ -37,7 +38,7 @@ pub struct ShareButtonView {
 pub struct SendingView {
     /// "You are sharing a window", "Announcing the share…".
     pub label: String,
-    /// L'image part.
+    /// The picture is being sent.
     pub live: bool,
     /// Share without sound, told to the sharer (F122).
     pub silent: Option<String>,
@@ -85,11 +86,11 @@ pub struct SourceItemView {
 /// Share in progress in a voice channel (F120).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareItemView {
-    /// Partageur.
-    pub sharer: UserId,
+    /// The share, to name in the actions.
+    pub video: VideoId,
     /// "alice shares their screen", "… a window".
     pub label: String,
-    /// Sans son (F122).
+    /// Without sound (F122).
     pub silent: bool,
     /// Currently watched.
     pub watching: bool,
@@ -99,31 +100,48 @@ pub struct ShareItemView {
     pub can_stop: bool,
 }
 
-/// Watched share (F120, F123).
+impl ShareItemView {
+    /// What the button of the share does: "Watch", or "Stop watching" when it
+    /// is `watching` (F461); `None`: no button.
+    pub fn watch_button(&self) -> Option<VideoIntent> {
+        if self.watching {
+            Some(VideoIntent::StopWatching(self.video))
+        } else {
+            self.can_watch.then_some(VideoIntent::Watch(self.video))
+        }
+    }
+}
+
+/// Watched video, share or webcam (F120, F123, F461).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewerView {
-    /// Server of the share.
+    /// Server of the video.
     pub server: ServerId,
-    /// Partageur.
-    pub sharer: UserId,
-    /// "alice's screen".
+    /// Whose video, to name in the actions and to find its images.
+    pub video: VideoId,
+    /// "alice's screen"; the nickname alone for a webcam.
     pub title: String,
     /// Image requested, not yet accepted by the server.
     pub waiting: bool,
     /// State line under the title: "Requesting the image…", otherwise "No
     /// sound" (F122), otherwise nothing.
     pub status: Option<String>,
-    /// Share volume, apart from the voices (F123).
-    pub volume: SliderView,
+    /// Sound of the share; none for a webcam (F463).
+    pub sound: Option<ViewerSoundView>,
+    /// Shown large in the call view, the others small (F462).
+    pub large: bool,
+    /// My connection being too slow, the server sends less than what is
+    /// displayed would need: "Connexion lente" (F487).
+    pub slow: bool,
+    /// Size at which the model believes it is drawn, to pass to
+    /// [`DrawnSize::crossed`] with the real width (F468).
+    pub drawn: Option<DrawnSize>,
     /// Where it is watched: call view, separate window or fullscreen
     /// (F154, F185).
     pub place: ViewerPlace,
     /// Fullscreen button: "Fullscreen", or "Exit
     /// fullscreen" when it is open.
     pub fullscreen_button: String,
-    /// "Open in a window" offered: share in the call view,
-    /// not fullscreen.
-    pub window_button: bool,
     /// Title of the separate window: "alice — screen share".
     pub window_title: String,
     /// Reminder of the main window as long as the separate window is
@@ -137,4 +155,15 @@ pub struct ViewerView {
     /// Displayed language, for the texts that the share windows
     /// ask the catalogues for themselves (F187).
     pub lang: Lang,
+}
+
+/// Sound of a watched share (F123, F463).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewerSoundView {
+    /// Turned on, for me.
+    pub on: bool,
+    /// Button that turns it off, or on.
+    pub button: String,
+    /// Its volume, apart from the voices and from the other shares.
+    pub volume: SliderView,
 }

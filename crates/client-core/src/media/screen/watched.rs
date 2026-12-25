@@ -4,15 +4,17 @@
 //! ([`ScreenShare::decode`]).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use disvoice_protocol::{ClientMessage, VideoSlot, VideoView, VideoViews};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 
 use super::{ScreenShare, offer};
-use crate::media::display::{LatestPicture, Picture, ViewDecoder};
+use crate::media::MediaError;
+use crate::media::display::{LatestPicture, ViewDecoder};
+use crate::media::viewer::{self, Showcase};
 use crate::media::views::VideoId;
-use crate::media::{MediaError, viewer};
 use crate::voice::IncomingFrame;
 use crate::voice::screen_transport::{TrackGroup, ViewerRoutes};
 
@@ -20,12 +22,13 @@ use crate::voice::screen_transport::{TrackGroup, ViewerRoutes};
 pub(super) struct Watched {
     view: VideoView,
     pictures: LatestPicture,
+    showcase: Arc<Showcase>,
     decoding: Decoding,
 }
 
 enum Decoding {
     /// The decoder is being opened.
-    Opening(watch::Sender<Option<Picture>>),
+    Opening,
     Started(JoinHandle<()>),
 }
 
@@ -59,11 +62,12 @@ impl ScreenShare {
             match self.watched.get_mut(&view.slot) {
                 Some(watched) => watched.view = *view,
                 None => {
-                    let (publish, pictures) = watch::channel(None);
+                    let (showcase, pictures) = Showcase::new();
                     let watched = Watched {
                         view: *view,
                         pictures,
-                        decoding: Decoding::Opening(publish),
+                        showcase,
+                        decoding: Decoding::Opening,
                     };
                     self.watched.insert(view.slot, watched);
                     added.push(*view);
@@ -97,12 +101,13 @@ impl ScreenShare {
         let Some(watched) = awaiting else {
             return Self::unused(decoder);
         };
-        let Decoding::Opening(publish) = &watched.decoding else {
+        if let Decoding::Started(_) = watched.decoding {
             return Self::unused(decoder);
-        };
+        }
         let key = (view.slot, view.mark);
         let outlet = self.session.decoder_outlet(key);
-        let (thread, video) = viewer::start(decoder, publish.clone(), outlet)?;
+        let showcase = Arc::clone(&watched.showcase);
+        let (thread, video) = viewer::start(decoder, showcase, outlet)?;
         watched.decoding = Decoding::Started(thread);
         let routes = ViewerRoutes { video, audio };
         Ok(self.session.plug_decoder(key, routes).await?)
@@ -127,6 +132,19 @@ impl ScreenShare {
         }
     }
 
+    /// These watched videos, and no other, are drawn nowhere: they are still
+    /// decoded, but their pictures are not prepared for the screen. A video
+    /// that comes back has its last one at once.
+    pub fn hide(&mut self, hidden: &[VideoId]) {
+        for watched in self.watched.values() {
+            if hidden.contains(&VideoId::of(&watched.view)) {
+                watched.showcase.hide();
+            } else {
+                watched.showcase.show();
+            }
+        }
+    }
+
     /// Watched videos, and the last picture of each.
     pub fn videos(&self) -> Vec<(VideoView, LatestPicture)> {
         let watched = self.watched.values();
@@ -148,7 +166,7 @@ impl ScreenShare {
     fn retain(&mut self, keep: impl Fn(&VideoView) -> bool) -> Vec<JoinHandle<()>> {
         let gone = self.watched.extract_if(.., |_, held| !keep(&held.view));
         gone.filter_map(|(_, held)| match held.decoding {
-            Decoding::Opening(_) => None,
+            Decoding::Opening => None,
             Decoding::Started(thread) => Some(thread),
         })
         .collect()

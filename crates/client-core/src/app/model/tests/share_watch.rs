@@ -1,4 +1,4 @@
-//! Watched share, without a network: one at a time, switch, refusal then
+//! Watched shares, without a network: several together, refusal then
 //! new request, session lost then resumed, stop by an admin,
 //! fullscreen, saved share volume.
 
@@ -7,12 +7,15 @@ use disvoice_protocol::{
     VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
+use super::call::call;
 use super::share::{A, in_voice, share_commands, share_request, started};
 use super::{BOB, Harness, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
-use crate::app::intent::{Intent, ShareIntent, Slider};
+use crate::app::intent::{Intent, ShareIntent, Slider, VideoIntent};
 use crate::app::model::ShareEvent;
 use crate::app::model::share::MAX_RETRIES;
+use crate::app::view::{ShareItemView, TileStage, ViewerView};
+use crate::media::VideoId;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
 /// Third participant, who also shares.
@@ -55,112 +58,144 @@ pub(super) fn receive(sharer: u64, mark: u8) -> ShareCommand {
     }
 }
 
+/// Share of this person.
+pub(super) fn share(sharer: u64) -> VideoId {
+    VideoId::share(user(sharer))
+}
+
+/// The only watched video, on screen.
+pub(super) fn only_viewer(harness: &Harness) -> ViewerView {
+    let mut viewers = harness.view().share.viewers;
+    assert_eq!(viewers.len(), 1, "{viewers:?}");
+    viewers.remove(0)
+}
+
+/// The videos whose picture the call view has on screen, in the order of the
+/// tiles.
+pub(super) fn drawn(harness: &Harness) -> Vec<VideoId> {
+    let view = harness.view();
+    let tiles = view.mosaic().map(|mosaic| mosaic.tiles.iter());
+    let drawn = tiles.into_iter().flatten();
+    let drawn = drawn.filter(|tile| tile.stage == TileStage::Video);
+    drawn.map(|tile| tile.viewer.video).collect()
+}
+
+/// What the only tile of the call view shows; `None`: the avatars are large.
+pub(super) fn stage(harness: &Harness) -> Option<TileStage> {
+    let call = call(harness).expect("call view");
+    let mosaic = call.mosaic?;
+    let [tile] = &mosaic.tiles[..] else {
+        panic!("one tile: {:?}", mosaic.tiles);
+    };
+    Some(tile.stage)
+}
+
+/// Answer to the list in flight, which must ask for the shares of `sharers`,
+/// in the order of the slots.
 pub(super) fn watch_answer(
     harness: &mut Harness,
-    sharer: u64,
+    sharers: &[u64],
     result: Result<(), RequestError>,
 ) -> Vec<Command> {
-    let (number, watched) = harness.model.share.views.in_flight().expect("list sent");
-    assert_eq!(watched, Some(user(sharer)), "answer to another list");
+    let (number, views) = harness.model.share.views.in_flight().expect("list sent");
+    let asked: Vec<_> = views.as_slice().iter().map(VideoId::of).collect();
+    let expected: Vec<_> = sharers.iter().copied().map(share).collect();
+    assert_eq!(asked, expected, "answer to another list");
     let purpose = Purpose::Share(ShareRequest::Views(number));
     harness
         .model
         .request_answered(A, purpose, result, &harness.states)
 }
 
-/// Request and acceptance of `sharer`'s share, once the end of the previous
-/// watching is accepted.
-pub(super) fn watch(harness: &mut Harness, sharer: u64) {
-    if let Some((number, _)) = harness.model.share.views.in_flight() {
+/// The server accepts everything asked of it.
+pub(super) fn accept_lists(harness: &mut Harness) {
+    while let Some((number, _)) = harness.model.share.views.in_flight() {
         let purpose = Purpose::Share(ShareRequest::Views(number));
         let answered = harness
             .model
             .request_answered(A, purpose, Ok(()), &harness.states);
-        assert!(answered.is_empty(), "{answered:?}");
+        assert!(share_commands(&answered).is_empty(), "{answered:?}");
     }
-    let commands = harness.intent(Intent::Share(ShareIntent::Watch(user(sharer))));
-    let asked = harness.model.share.views.wanted().as_slice();
-    let mark = asked.first().expect("a view asked for").mark.0;
-    assert_eq!(share_commands(&commands), [receive(sharer, mark)]);
-    let commands = watch_answer(harness, sharer, Ok(()));
-    assert!(share_commands(&commands).is_empty(), "{commands:?}");
 }
 
-/// F120: only one share watched; watching another replaces it.
+/// Request and acceptance of `sharer`'s share, once what was asked before is
+/// accepted.
+pub(super) fn watch(harness: &mut Harness, sharer: u64) {
+    accept_lists(harness);
+    let commands = harness.intent(Intent::Video(VideoIntent::Watch(share(sharer))));
+    let views = harness.model.share.views.wanted().clone();
+    let asked = views.as_slice().iter().map(VideoId::of);
+    assert!(asked.into_iter().any(|video| video == share(sharer)));
+    let receive = ShareCommand::Receive { server: A, views };
+    assert_eq!(share_commands(&commands), [receive]);
+    accept_lists(harness);
+}
+
+/// F461: a share watched is added to the one watched already; the same one
+/// again changes nothing.
 #[test]
-fn one_share_is_watched_at_a_time() {
+fn shares_are_watched_together() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let viewer = harness.view().share.viewer.expect("watched share");
+    let viewer = only_viewer(&harness);
     assert_eq!(
         (viewer.title.as_str(), viewer.status),
         ("Écran de bob", None)
     );
-    // The same: nothing to redo.
-    assert!(
-        harness
-            .intent(Intent::Share(ShareIntent::Watch(user(BOB))))
-            .is_empty()
-    );
+    let again = harness.intent(Intent::Video(VideoIntent::Watch(share(BOB))));
+    assert!(again.is_empty(), "{again:?}");
 
     watch(&mut harness, CAROLE);
-    let view = harness.view();
-    let viewer = view.share.viewer.expect("watched share");
-    assert_eq!(viewer.sharer, user(CAROLE));
-    assert_eq!(viewer.status.as_deref(), Some("Sans son"));
-    let salon = harness
-        .server_view()
-        .groups
-        .into_iter()
-        .flat_map(|group| group.channels)
-        .find(|item| item.id == channel(SALON))
-        .expect("salon");
-    let watched: Vec<_> = salon.shares.iter().filter(|item| item.watching).collect();
-    assert_eq!(watched.len(), 1);
-    assert_eq!(watched[0].sharer, user(CAROLE));
-    assert!(
-        salon
-            .shares
-            .iter()
-            .all(|item| item.can_watch && !item.can_stop)
-    );
+    let viewers = harness.view().share.viewers;
+    let shown: Vec<_> = viewers.iter().map(|viewer| viewer.video).collect();
+    assert_eq!(shown, [share(BOB), share(CAROLE)]);
+    assert_eq!(viewers[1].status.as_deref(), Some("Sans son"));
+    let items = shares_of_the_room(&harness);
+    assert_eq!(items.len(), 2);
+    for item in items {
+        assert!(item.watching && item.can_watch && !item.can_stop);
+    }
 }
 
-/// Refusal to watch: the old share resumes, then a new
+/// Shares in progress in my voice room, in the channel list.
+fn shares_of_the_room(harness: &Harness) -> Vec<ShareItemView> {
+    let groups = harness.server_view().groups.into_iter();
+    let mut channels = groups.flat_map(|group| group.channels);
+    let room = channels.find(|item| item.id == channel(SALON));
+    room.expect("salon").shares
+}
+
+/// Refusal to watch: only the share just asked for goes away, then a new
 /// request goes through.
 #[test]
-fn a_refused_watch_resumes_the_previous_share_then_a_new_one_works() {
+fn a_refused_watch_leaves_the_other_share_then_a_new_one_works() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    harness.intent(Intent::Share(ShareIntent::Watch(user(CAROLE))));
+    harness.intent(Intent::Video(VideoIntent::Watch(share(CAROLE))));
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
-    let commands = watch_answer(&mut harness, CAROLE, refused);
+    let commands = watch_answer(&mut harness, &[BOB, CAROLE], refused);
     // Under its first number: its picture goes on.
     assert_eq!(share_commands(&commands), [receive(BOB, 1)]);
-    let view = harness.view();
     assert_eq!(
-        view.notice.as_deref(),
+        harness.view().notice.as_deref(),
         Some("Impossible de regarder ce partage : ce partage s'est arrêté")
     );
-    assert_eq!(view.share.viewer.expect("repris").sharer, user(BOB));
+    assert_eq!(only_viewer(&harness).video, share(BOB));
 
     watch(&mut harness, CAROLE);
-    assert_eq!(
-        harness.view().share.viewer.expect("watched").sharer,
-        user(CAROLE)
-    );
+    assert_eq!(harness.view().share.viewers.len(), 2);
 }
 
 /// Refusal without a previous share: nothing watched any more.
 #[test]
 fn a_refused_first_watch_shows_nothing() {
     let mut harness = two_shares();
-    harness.intent(Intent::Share(ShareIntent::Watch(user(BOB))));
+    harness.intent(Intent::Video(VideoIntent::Watch(share(BOB))));
     let refused = Err(RequestError::Rejected(ErrorCode::InvalidState));
-    let commands = watch_answer(&mut harness, BOB, refused);
+    let commands = watch_answer(&mut harness, &[BOB], refused);
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let view = harness.view();
-    assert!(view.share.viewer.is_none());
+    assert!(view.share.viewers.is_empty());
     assert_eq!(
         view.notice.as_deref(),
         Some("Impossible de regarder ce partage : rejoignez le canal vocal de ce partage")
@@ -179,9 +214,9 @@ fn a_lost_session_is_resumed_a_few_times() {
             .share_event(ShareEvent::SessionLost, &harness.states);
         assert_eq!(share_commands(&commands), [receive(BOB, 1)]);
         assert!(share_request(&commands).is_some(), "the list leaves again");
-        let viewer = harness.view().share.viewer.expect("en reprise");
+        let viewer = only_viewer(&harness);
         assert_eq!(viewer.status.as_deref(), Some("Demande de l'image…"));
-        watch_answer(&mut harness, BOB, Ok(()));
+        watch_answer(&mut harness, &[BOB], Ok(()));
     }
     harness
         .model
@@ -191,14 +226,14 @@ fn a_lost_session_is_resumed_a_few_times() {
             .model
             .share_event(ShareEvent::SessionLost, &harness.states);
         assert_eq!(share_commands(&commands).len(), 1);
-        watch_answer(&mut harness, BOB, Ok(()));
+        watch_answer(&mut harness, &[BOB], Ok(()));
     }
     let commands = harness
         .model
         .share_event(ShareEvent::SessionLost, &harness.states);
     assert!(watches_nothing(&commands));
     let view = harness.view();
-    assert!(view.share.viewer.is_none());
+    assert!(view.share.viewers.is_empty());
     assert_eq!(
         view.notice.as_deref(),
         Some("Partage regardé interrompu : liaison vidéo perdue")
@@ -211,16 +246,8 @@ fn a_lost_session_is_resumed_a_few_times() {
 fn an_admin_stop_is_seen_by_the_viewer() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    harness.intent(Intent::Share(ShareIntent::ToggleFullscreen));
-    assert!(
-        harness
-            .view()
-            .share
-            .viewer
-            .expect("watched")
-            .place
-            .fullscreen()
-    );
+    harness.intent(Intent::Video(VideoIntent::ToggleFullscreen(share(BOB))));
+    assert!(only_viewer(&harness).place.fullscreen());
     let stopped = ServerMessage::ShareStopped {
         user_id: user(BOB),
         channel_id: channel(SALON),
@@ -229,7 +256,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     let commands = harness.message(A, stopped);
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let view = harness.view();
-    assert!(view.share.viewer.is_none() && !harness.model.share.viewer.fullscreen());
+    assert!(view.share.viewers.is_empty() && harness.model.share.watched.is_empty());
     // Witness: nothing displayed, only the sound (F136).
     assert_eq!(view.notice, None);
     assert!(commands.iter().any(|command| matches!(
@@ -268,29 +295,34 @@ fn an_admin_can_stop_another_share() {
 fn the_share_volume_is_saved() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let commands = harness.click(Slider::ShareVolume, 250);
+    let commands = harness.click(Slider::ShareVolume(user(BOB)), 250);
     let [Command::SaveAudio(prefs)] = commands.as_slice() else {
         panic!("enregistrement attendu : {commands:?}");
     };
     assert_eq!(prefs.audio.share_volume.percent(), 50);
-    let volume = harness.view().share.viewer.expect("watched").volume;
+    let volume = only_viewer(&harness).sound.expect("sound").volume;
     assert_eq!((volume.value.as_str(), volume.permille), ("50 %", 250));
 }
 
-/// Quick switch: Bob watches Carole, requests another share then a
-/// third immediately stopped. The server accepts the first, refuses the
-/// second: it is the first, which the server sends, that is displayed.
+/// Quick clicks: Carole is watched, then another share is asked for and a
+/// third one at once. The server accepts the first list, refuses the second:
+/// the first two stay, only the third one goes away.
 #[test]
-fn a_quick_switch_refused_resumes_what_the_server_sends() {
+fn a_refusal_after_quick_clicks_takes_only_the_last_one_away() {
     let mut harness = two_shares();
     harness.message(A, started(DAVE, ShareAudio::WithAudio));
     watch(&mut harness, CAROLE);
-    harness.intent(Intent::Share(ShareIntent::Watch(user(BOB))));
-    harness.intent(Intent::Share(ShareIntent::Watch(user(DAVE))));
-    assert!(share_commands(&watch_answer(&mut harness, BOB, Ok(()))).is_empty());
+    harness.intent(Intent::Video(VideoIntent::Watch(share(BOB))));
+    harness.intent(Intent::Video(VideoIntent::Watch(share(DAVE))));
+    let commands = watch_answer(&mut harness, &[CAROLE, BOB], Ok(()));
+    assert!(share_commands(&commands).is_empty(), "{commands:?}");
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
-    let commands = watch_answer(&mut harness, DAVE, refused);
-    assert_eq!(share_commands(&commands), [receive(BOB, 2)]);
+    watch_answer(&mut harness, &[CAROLE, BOB, DAVE], refused);
+    let viewers = harness.view().share.viewers.into_iter();
+    let shown: Vec<_> = viewers
+        .map(|viewer| (viewer.video, viewer.waiting))
+        .collect();
+    assert_eq!(shown, [(share(CAROLE), false), (share(BOB), false)]);
 }
 
 /// "Watch" is only offered once the voice link is established.

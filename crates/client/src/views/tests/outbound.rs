@@ -37,7 +37,7 @@ const ADDRESS_SOURCES: [&str; 5] = [
 
 /// Every source file of the client, with its path from `src/` and its
 /// code: comment lines left out.
-fn sources() -> Vec<(String, String)> {
+pub(super) fn sources() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = Vec::new();
     let mut pending = vec![root.clone()];

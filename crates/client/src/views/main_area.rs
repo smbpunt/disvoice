@@ -8,7 +8,8 @@
 //! (F283).
 
 use disvoice_client_core::app::{
-    AppView, CenterView, Intent, MainView, NicknameNoteView, OfflineView, ServerView, ShareIntent,
+    AppView, CenterView, Intent, MainView, NicknameNoteView, OfflineView, ServerView, VideoIntent,
+    ViewerView,
 };
 use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel, WelcomeLabel};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
@@ -85,7 +86,7 @@ fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div 
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .children(share_reminder(view, ctx))
+                .children(share_reminders(view, ctx))
                 .child(center.flex_1().min_h_0())
                 .children(call_bar::render(view, ctx)),
         )
@@ -146,15 +147,23 @@ fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
         .flex()
         .flex_col()
         .gap(ctx.theme.space.md)
-        .children(share_reminder(view, ctx))
+        .children(share_reminders(view, ctx))
         .child(body.flex_1().min_h_0())
 }
 
-/// Share watched in its separate window: reminder above the chat, with
-/// "Ramener", as long as the view gives it (F154).
-fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
+/// Videos watched in their separate window: a reminder of each above the chat,
+/// with "Ramener", as long as the view gives it (F154).
+fn share_reminders(view: &AppView, ctx: &Ctx) -> Vec<Div> {
+    let viewers = view.share.viewers.iter().enumerate();
+    viewers
+        .filter_map(|(rank, viewer)| share_reminder(rank, viewer, ctx))
+        .collect()
+}
+
+fn share_reminder(rank: usize, viewer: &ViewerView, ctx: &Ctx) -> Option<Div> {
     let t = ctx.theme;
-    let reminder = view.share.viewer.as_ref()?.reminder.as_ref()?;
+    let reminder = viewer.reminder.as_ref()?;
+    let bring_back = Intent::Video(VideoIntent::BringBack(viewer.video));
     Some(
         panel(t)
             .flex()
@@ -168,10 +177,10 @@ fn share_reminder(view: &AppView, ctx: &Ctx) -> Option<Div> {
             .text_size(t.text.md)
             .child(SharedString::from(reminder.clone()))
             .child(chip(
-                "share-reminder-bring-back",
+                ("share-reminder-bring-back", rank),
                 ViewerLabel::BringBack.text(ctx.lang),
                 false,
-                Some(ctx.intents.on_click(Intent::Share(ShareIntent::BringBack))),
+                Some(ctx.intents.on_click(bring_back)),
                 t,
             )),
     )

@@ -1,0 +1,134 @@
+//! Sounds and banner of the server events (F134 to F138): the rule is in
+//! [`super::alerts`], here what it reads of the model and what it changes in
+//! it.
+
+use disvoice_protocol::ServerMessage;
+
+use super::super::command::Command;
+use super::super::states::ServerStates;
+use super::AppModel;
+use super::alerts::{Alert, Known, alert, channel_info, moved_banner, stop_alert};
+use crate::i18n::{AlertText, Translated};
+use crate::servers::{ServerId, StopReason};
+use crate::state::ServerState;
+
+impl AppModel {
+    /// Sound and banner of a message, from what I know.
+    pub(super) fn message_alert(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let memory = &self.alerts;
+        let known = Known {
+            state,
+            my_channel: states
+                .active_voice()
+                .filter(|(active, _)| *active == server)
+                .map(|(_, channel)| channel),
+            last_room: memory
+                .room
+                .as_ref()
+                .filter(|(at, ..)| *at == server)
+                .map(|(_, channel, name)| (*channel, name.as_str())),
+            redeeming: memory.redeeming == Some(server),
+            previous_role: memory.roles.get(&server).copied(),
+        };
+        let mut found = alert(message, &known);
+        self.alerts.roles.insert(server, state.role());
+        self.follow_alert(server, message, state, &mut found);
+        self.raise(found)
+    }
+
+    /// What the model keeps of a message for what follows: the token has had
+    /// its answer; the name of a channel where I was moved, still unknown,
+    /// arrives with the refreshed view.
+    fn follow_alert(
+        &mut self,
+        server: ServerId,
+        message: &ServerMessage,
+        state: &ServerState,
+        found: &mut Alert,
+    ) {
+        if let ServerMessage::RoleChanged { user_id, .. } = message
+            && *user_id == state.user_id()
+        {
+            self.alerts.redeeming = None;
+        }
+        if let ServerMessage::VoiceMoved { channel_id } = message {
+            self.alerts.pending_move = found.banner.is_none().then_some((server, *channel_id));
+        }
+        if matches!(
+            message,
+            ServerMessage::ViewRefreshed { .. } | ServerMessage::LayoutChanged { .. }
+        ) && let Some(banner) = self.pending_move_banner(server, state)
+        {
+            found.banner = Some(banner);
+        }
+    }
+
+    /// Pending "moved" banner, if the channel is now known.
+    fn pending_move_banner(&mut self, server: ServerId, state: &ServerState) -> Option<AlertText> {
+        let (at, channel) = self.alerts.pending_move?;
+        let banner = channel_info(state, channel)
+            .filter(|_| at == server)
+            .map(|info| moved_banner(&state.name().to_string(), &info.name.to_string()))?;
+        self.alerts.pending_move = None;
+        Some(banner)
+    }
+
+    /// End of session announced: kicked or banned (F134, F135).
+    pub(super) fn stopped_alert(
+        &mut self,
+        server: ServerId,
+        reason: &StopReason,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let name = match (states.state(server), self.slot(server)) {
+            (Some(state), _) => state.name().to_string(),
+            (None, Some(slot)) => slot.saved.address.to_string(),
+            (None, None) => return Vec::new(),
+        };
+        let found = stop_alert(&name, reason, self.zone);
+        self.raise(found)
+    }
+
+    /// Displays the banner (it replaces the previous one) and returns the sound, if it
+    /// is to be played.
+    fn raise(&mut self, found: Alert) -> Vec<Command> {
+        if let Some(banner) = found.banner {
+            self.notice = Some(Translated::new(|lang| banner.text(lang)));
+        }
+        found
+            .cue
+            .and_then(|kind| self.cue_command(kind))
+            .into_iter()
+            .collect()
+    }
+
+    /// Keeps the name of my voice channel: a channel made reserved disappears
+    /// from the state before I leave it (F134). A pending "moved" banner
+    /// on a server where I am no longer in voice is forgotten.
+    pub(super) fn remember_room(&mut self, states: &dyn ServerStates) {
+        let active = states.active_voice();
+        if let Some((at, _)) = self.alerts.pending_move
+            && active.map(|(server, _)| server) != Some(at)
+        {
+            self.alerts.pending_move = None;
+        }
+        let Some((server, channel)) = active else {
+            return;
+        };
+        let name = states
+            .state(server)
+            .and_then(|state| channel_info(state, channel))
+            .map(|info| info.name.to_string());
+        if let Some(name) = name {
+            self.alerts.room = Some((server, channel, name));
+        }
+    }
+}

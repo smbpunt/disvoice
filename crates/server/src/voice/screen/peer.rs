@@ -13,11 +13,14 @@ use disvoice_protocol::{
     ErrorCode, H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, OfferedTracks,
     SessionDescription, TrackRole, VideoSlot,
 };
+use str0m::bwe::{Bitrate, BweKind};
 use str0m::change::SdpOffer;
 use str0m::config::CryptoProvider;
 use str0m::media::{KeyframeRequestKind, MediaData, Mid, Pt};
 use str0m::{Event, Rtc};
 
+use super::downlink::Downlink;
+use super::fit::Desired;
 use super::mark::with_marks;
 use super::relay::Target;
 use super::stream::Content;
@@ -38,6 +41,11 @@ pub(super) struct SessionId(pub(super) u64);
 const RESEND_PACKETS: usize = 1000;
 const RESEND_AGE: Duration = Duration::from_secs(1);
 
+/// Bitrate that the link of a viewer is supposed to allow before anything is
+/// known of it (F487), as measured by T164. The first probes correct it within
+/// a few round trips.
+const INITIAL_ESTIMATE: Bitrate = Bitrate::kbps(6_000);
+
 /// What the session returns to its task.
 #[derive(Debug)]
 pub(super) enum PeerEvent {
@@ -48,6 +56,8 @@ pub(super) enum PeerEvent {
     Media(Content, Arc<MediaData>),
     /// The viewer lost a picture on this slot (PLI or FIR).
     PictureLost(VideoSlot),
+    /// New estimate of the link towards the viewer, in kbit/s (F487).
+    Estimate(u32),
 }
 
 /// Active lines of the last offer and their roles, already checked.
@@ -101,6 +111,7 @@ pub(super) struct ScreenPeer {
     /// DTLS fingerprint of the offer that opened it: an offer with another
     /// fingerprint comes from a new session of the client.
     remote_fingerprint: Option<String>,
+    downlink: Downlink,
 }
 
 impl ScreenPeer {
@@ -121,6 +132,11 @@ impl ScreenPeer {
             true,
             H264_PROFILE_LEVEL_ID,
         );
+        // The estimate brings the pacing: the pictures leave spread out, the
+        // sounds at once. Not smoothed: `fit` has its own delays.
+        let config = config
+            .enable_bwe(Some(INITIAL_ESTIMATE))
+            .set_bwe_smoothing(false);
         let config = with_marks(config.enable_opus(true, false));
         Ok(Self {
             link: Link::open(config, crypto, candidate, now)?,
@@ -130,6 +146,7 @@ impl ScreenPeer {
             connected: false,
             audio: Throttle::new(ThrottlePolicy::MEDIA, now),
             remote_fingerprint: dtls_fingerprint(offer).map(str::to_owned),
+            downlink: Downlink::default(),
         })
     }
 
@@ -192,7 +209,43 @@ impl ScreenPeer {
 
     /// Next deadline of the session.
     pub(super) fn deadline(&self) -> Instant {
-        self.link.deadline()
+        let link = self.link.deadline();
+        self.downlink
+            .deadline()
+            .map_or(link, |probe| probe.min(link))
+    }
+
+    /// Bitrates to look for on the link of the viewer (F487).
+    pub(super) fn desire(&mut self, desired: Desired, now: Instant) {
+        self.downlink.desire(desired, now);
+        self.set_bitrate(desired.full);
+        self.link.timeout(now);
+    }
+
+    /// Advances the time of the session. If its link is to be probed again,
+    /// the desired bitrate goes down for one turn: str0m only probes when it
+    /// grows.
+    pub(super) fn advance(
+        &mut self,
+        now: Instant,
+        outbox: &mut Outbox,
+        events: &mut Vec<PeerEvent>,
+    ) {
+        self.link.timeout(now);
+        let Some(low) = self.downlink.probe(now) else {
+            return;
+        };
+        self.set_bitrate(low);
+        self.link.timeout(now);
+        self.poll(outbox, events);
+        self.set_bitrate(self.downlink.desired());
+        self.link.timeout(now);
+    }
+
+    /// No minimum: str0m would reach it with padding.
+    fn set_bitrate(&mut self, desired_kbps: u32) {
+        let desired = Bitrate::kbps(u64::from(desired_kbps));
+        self.link.rtc().bwe().set_bitrate(Bitrate::ZERO, desired);
     }
 
     /// Is the session still usable?
@@ -213,6 +266,7 @@ impl ScreenPeer {
             tracks,
             connected,
             audio,
+            downlink,
             ..
         } = self;
         link.poll(outbox, |event| match event {
@@ -238,6 +292,11 @@ impl ScreenPeer {
                 if let Some(TrackRole::View { slot }) = tracks.role(request.mid) {
                     events.push(PeerEvent::PictureLost(slot));
                 }
+            }
+            Event::EgressBitrateEstimate(BweKind::Twcc { estimate, .. }) => {
+                let kbps = u32::try_from(estimate.as_u64() / 1000).unwrap_or(u32::MAX);
+                downlink.estimated(kbps, Instant::now());
+                events.push(PeerEvent::Estimate(kbps));
             }
             // Statistics, tracks added…: ignored.
             _ => {}

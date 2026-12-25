@@ -67,3 +67,20 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T186.1** (après T176) — Choisir une caméra, la partager, l'arrêter, fermer l'application : le voyant ne s'allume qu'au choix et s'éteint à chaque fin.
 - **T186.2** (après T176) — Passer de 720p à 1080p pendant l'envoi : l'image se fige un instant puis reprend ; si la caméra refuse, l'ancien réglage revient avec un message.
 - **T186.3** (après T176) — Couper le réseau pendant la webcam, puis le rétablir : si le serveur a été perdu, elle reste éteinte.
+
+- **T184.1** (après T175) — Regarder un partage sur un vrai Wi-Fi faible (avec T168.2) : l'image passe en version légère sans se figer longtemps, les autres ne voient aucun changement.
+- **T184.2** (après T175) — Un partage et deux webcams, connexion bridée : les webcams baissent, puis le partage, puis les webcams se coupent ; le son du partage continue.
+- **T184.3** — Parler pendant T184.2 : voix nettes dans les deux sens.
+- **T184.4** — Enlever la limite : tout revient seul en qualité pleine, sans va-et-vient.
+
+- **T175.1** — Un partage : regarder, fenêtre à part, plein écran, Échap, « Ramener » : l'image suit, à un seul endroit à la fois.
+- **T175.2** — Ouvrir un chat 10 secondes puis revenir : le son continue, l'image revient nette.
+- **T175.3** (après T179) — Redimensionner une webcam autour de 640 pixels : pas d'aller-retour de qualité.
+- **T175.4** (macOS et Windows) — Deux puis trois vrais partages : même taille, proportions gardées, image fluide.
+- **T175.5** — Cliquer une vignette, puis une autre, puis la grande : en grand, échange, retour à la grille.
+- **T175.6** — Survoler une petite vignette, lire les infobulles, régler le volume en sortant de la vignette : la barre reste jusqu'au relâchement, seul ce partage change.
+- **T175.7** — Tab, Entrée, Échap dans l'appel : cadre visible, chaque bouton atteignable.
+- **T175.8** — Ouvrir une carte de membre pendant l'appel : images retirées, son continu, retour à la fermeture.
+- **T175.9** — Fenêtre à sa taille minimale avec trois partages : rien ne se chevauche.
+- **T175.10** — Brider la connexion d'un spectateur : « Connexion lente » apparaît, puis disparaît.
+- **T175.11** — « Tout regarder », puis « Ne plus regarder » un par un : un seul son au départ, aucun autre ne s'active seul.

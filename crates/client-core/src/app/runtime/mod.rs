@@ -109,7 +109,7 @@ pub struct AppConfig {
 pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
-    videos: share_videos::VideoFeeds,
+    videos: WatchedVideos,
     cameras: watch::Receiver<CameraImages>,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
@@ -144,16 +144,11 @@ impl AppHandle {
         self.views.clone()
     }
 
-    /// Image of the first watched share (F120), apart from the screens: only
-    /// the video view redraws at each image.
-    pub fn video(&self) -> VideoFeed {
-        self.videos.first.clone()
-    }
-
     /// All the watched videos (F461), shares and webcams, each with its own
-    /// images.
+    /// images ([`VideoFeed`]), apart from the screens: only the video views
+    /// redraw at each image.
     pub fn videos(&self) -> WatchedVideos {
-        self.videos.all.clone()
+        self.videos.clone()
     }
 
     /// Images of one's own cameras: that of the launcher and that of the

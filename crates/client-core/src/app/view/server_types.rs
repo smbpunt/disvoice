@@ -220,6 +220,8 @@ pub struct ChannelItem {
     pub in_voice: bool,
     /// Screen shares in progress in a voice channel (F120).
     pub shares: Vec<ShareItemView>,
+    /// "Watch all" (F461), offered under several shares.
+    pub watch_all: Option<Intent>,
     /// Action of a click on the channel: display a text channel, join
     /// a voice channel.
     pub action: Intent,

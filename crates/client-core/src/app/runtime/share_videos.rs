@@ -4,21 +4,15 @@
 //! engine: one can take a second.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use disvoice_protocol::{VideoKind, VideoSlot, VideoView, ViewMark};
+use disvoice_protocol::{VideoSlot, VideoView, ViewMark};
 use tokio::sync::{mpsc, watch};
-use tokio::task::JoinHandle;
 
 use super::share::{ShareDriver, Wake, release};
 use crate::app::model::ShareEvent;
 use crate::i18n::{ErrorText, Translated};
 use crate::media::{LatestPicture, MediaError, Picture, VideoCodecs, VideoId, ViewDecoder};
 use crate::voice::{IncomingFrame, VoiceError};
-
-/// Image of the first watched share, the latest only; `None` when nothing
-/// is watched.
-pub type VideoFeed = watch::Receiver<Option<Picture>>;
 
 /// A watched video and its latest picture. A new one is published each time
 /// a video starts being watched, even the same one again.
@@ -34,42 +28,88 @@ pub struct WatchedVideo {
 /// All the watched videos; changes only when one is added or taken away.
 pub type WatchedVideos = watch::Receiver<Vec<WatchedVideo>>;
 
-/// What the interface reads.
-#[derive(Clone)]
-pub(super) struct VideoFeeds {
-    pub(super) first: VideoFeed,
-    pub(super) all: WatchedVideos,
+/// Pictures of one video, for the place that draws it: they go on under a new
+/// session, or if the video is watched again.
+#[derive(Debug, Clone)]
+pub struct VideoFeed {
+    videos: WatchedVideos,
+    video: VideoId,
+    pictures: Option<LatestPicture>,
+}
+
+impl VideoFeed {
+    /// Follows `video` among those watched, there already or not.
+    pub fn new(videos: WatchedVideos, video: VideoId) -> Self {
+        Self {
+            videos,
+            video,
+            pictures: None,
+        }
+    }
+
+    /// Waits for what is to be drawn next: the last picture, first the one
+    /// there already is, or `Some(None)` while there is none any more. `None`
+    /// once the engine has stopped. Nothing is lost if the wait is given up.
+    pub async fn next(&mut self) -> Option<Option<Picture>> {
+        loop {
+            if self.lost() {
+                return Some(None);
+            }
+            tokio::select! {
+                changed = self.videos.changed() => changed.ok()?,
+                Ok(()) = changed(self.pictures.as_mut()) => {
+                    let pictures = self.pictures.as_mut()?;
+                    return Some(pictures.borrow_and_update().clone());
+                }
+            }
+        }
+    }
+
+    /// Takes the pictures of the video as it is watched now; `true` if it has
+    /// just gone.
+    fn lost(&mut self) -> bool {
+        let video = self.video;
+        let found = {
+            let videos = self.videos.borrow_and_update();
+            let mut videos = videos.iter();
+            videos
+                .find(|watched| watched.video == video)
+                .map(|watched| watched.pictures.clone())
+        };
+        let Some(mut found) = found else {
+            return self.pictures.take().is_some();
+        };
+        let held = self.pictures.as_ref();
+        if !held.is_some_and(|held| held.same_channel(&found)) {
+            // The one there already is counts as new.
+            found.mark_changed();
+            self.pictures = Some(found);
+        }
+        false
+    }
+}
+
+/// Waits for the next picture; for ever without a video.
+async fn changed(pictures: Option<&mut LatestPicture>) -> Result<(), watch::error::RecvError> {
+    match pictures {
+        Some(pictures) => pictures.changed().await,
+        None => std::future::pending().await,
+    }
 }
 
 /// "Engine" end of the published images.
 pub(super) struct VideoPublisher {
-    first: watch::Sender<Option<Picture>>,
-    all: watch::Sender<Vec<WatchedVideo>>,
+    videos: watch::Sender<Vec<WatchedVideo>>,
     /// What is published, to change only what changed.
     shown: Vec<(VideoSlot, ViewMark)>,
-    forward: Option<(VideoSlot, ViewMark, JoinHandle<()>)>,
-    /// Number of the task that publishes in `first`: aborted, one may still be
-    /// running, and must not publish after the next.
-    turn: Arc<AtomicU64>,
 }
 
 impl VideoPublisher {
     /// Nothing published yet.
-    pub(super) fn new() -> (Self, VideoFeeds) {
-        let (first, single) = watch::channel(None);
-        let (all, videos) = watch::channel(Vec::new());
-        let publisher = Self {
-            first,
-            all,
-            shown: Vec::new(),
-            forward: None,
-            turn: Arc::default(),
-        };
-        let feeds = VideoFeeds {
-            first: single,
-            all: videos,
-        };
-        (publisher, feeds)
+    pub(super) fn new() -> (Self, WatchedVideos) {
+        let (videos, feed) = watch::channel(Vec::new());
+        let shown = Vec::new();
+        (Self { videos, shown }, feed)
     }
 
     /// Videos watched now, in the order of their slots.
@@ -79,58 +119,11 @@ impl VideoPublisher {
             return;
         }
         self.shown = keys;
-        let mut shares = videos.iter();
-        let share = shares.find(|(view, _)| view.kind == VideoKind::Share);
-        self.follow_first(share);
         let videos = videos.into_iter().map(|(view, pictures)| WatchedVideo {
             video: VideoId::of(&view),
             pictures,
         });
-        self.all.send_replace(videos.collect());
-    }
-
-    /// Publishes the pictures of the first share, unless it already does.
-    fn follow_first(&mut self, share: Option<&(VideoView, LatestPicture)>) {
-        let followed = self.forward.as_ref().map(|(slot, mark, _)| (*slot, *mark));
-        if followed == share.map(|(view, _)| key(view)) {
-            return;
-        }
-        self.stop();
-        let Some((view, pictures)) = share else {
-            return;
-        };
-        let (first, mut pictures) = (self.first.clone(), pictures.clone());
-        let turn = Arc::clone(&self.turn);
-        let mine = turn.load(Ordering::Acquire);
-        let task = tokio::spawn(async move {
-            while pictures.changed().await.is_ok() {
-                let picture = pictures.borrow_and_update().clone();
-                // Under the lock of the feed, which `stop` takes after having
-                // changed the turn.
-                first.send_if_modified(|shown| {
-                    let current = turn.load(Ordering::Acquire) == mine;
-                    if current {
-                        *shown = picture;
-                    }
-                    current
-                });
-            }
-        });
-        self.forward = Some((view.slot, view.mark, task));
-    }
-
-    fn stop(&mut self) {
-        self.turn.fetch_add(1, Ordering::AcqRel);
-        if let Some((.., task)) = self.forward.take() {
-            task.abort();
-        }
-        self.first.send_replace(None);
-    }
-}
-
-impl Drop for VideoPublisher {
-    fn drop(&mut self) {
-        self.stop();
+        self.videos.send_replace(videos.collect());
     }
 }
 

@@ -1,16 +1,19 @@
-//! Decoders that open while something else changes, without a server.
+//! Decoders that open while something else changes, and what the interface
+//! follows of the watched videos, without a server.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use disvoice_protocol::{UserId, VideoView};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use crate::app::model::ShareEvent;
 use crate::app::runtime::share::{Screen, ShareDriver};
+use crate::app::runtime::{VideoFeed, WatchedVideo};
+use crate::media::fake::{pattern, read_pattern};
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::views::ViewList;
-use crate::media::{MediaError, ScreenShare, VideoId, ViewDecoder};
+use crate::media::{FrameSize, MediaError, Picture, ScreenShare, VideoId, ViewDecoder};
 use crate::servers::ServerId;
 
 /// Chain that receives the share of user 2, its decoder not open yet.
@@ -59,4 +62,47 @@ async fn only_a_decoder_that_does_not_open_is_reported() {
     assert!(opened(&mut driver, &view, decoder()).await.is_none());
     driver.screen = None;
     assert!(opened(&mut driver, &view, decoder()).await.is_none());
+}
+
+/// A place on screen follows its video and no other: pictures there already,
+/// new ones, video gone, then watched again.
+#[tokio::test]
+async fn a_feed_follows_one_video_when_it_goes_and_comes_back() {
+    let video = |id| VideoId::share(UserId::new(id).unwrap());
+    let picture = |tag| {
+        let frame = pattern(FrameSize::new(640, 360).unwrap(), tag, 0);
+        Some(Picture::Frame(Arc::new(frame)))
+    };
+    let tag = |picture: Option<Option<Picture>>| {
+        let picture = picture.expect("still followed");
+        picture.map(|picture| read_pattern(picture.frame()).0)
+    };
+    let watched = |id, pictures| WatchedVideo {
+        video: video(id),
+        pictures,
+    };
+    let (publisher, videos) = watch::channel(Vec::new());
+    let mut feed = VideoFeed::new(videos, video(1));
+    let (first, pictures) = watch::channel(picture(1));
+    let (other, others) = watch::channel(picture(2));
+    publisher.send_replace(vec![watched(2, others), watched(1, pictures.clone())]);
+    assert_eq!(tag(feed.next().await), Some(1), "there already");
+    other.send_replace(picture(3));
+    first.send_replace(picture(4));
+    assert_eq!(tag(feed.next().await), Some(4));
+    // The other one goes away: nothing changes for this one.
+    publisher.send_replace(vec![watched(1, pictures)]);
+    first.send_replace(picture(5));
+    assert_eq!(tag(feed.next().await), Some(5));
+
+    drop(first);
+    publisher.send_replace(Vec::new());
+    assert_eq!(tag(feed.next().await), None);
+    let (again, pictures) = watch::channel(None);
+    publisher.send_replace(vec![watched(1, pictures)]);
+    assert_eq!(tag(feed.next().await), None, "no picture yet");
+    again.send_replace(picture(6));
+    assert_eq!(tag(feed.next().await), Some(6));
+    drop(publisher);
+    assert!(feed.next().await.is_none(), "engine stopped");
 }

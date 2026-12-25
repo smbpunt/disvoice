@@ -18,6 +18,7 @@ mod chat;
 pub(crate) mod desktop;
 pub(crate) mod direct;
 mod dispatch;
+mod event_alerts;
 mod events;
 mod follow;
 pub(crate) mod friends;
@@ -35,6 +36,7 @@ pub(crate) mod member_picker;
 mod mentions;
 mod message_menu;
 mod moderation;
+pub(crate) mod mosaic;
 mod navigation;
 mod nickname;
 pub(crate) mod notifications;
@@ -65,7 +67,9 @@ pub(crate) mod storage;
 pub(crate) mod transfers;
 pub(crate) mod typing;
 mod unheard;
+mod video_follow;
 mod voice;
+pub(crate) mod watched;
 pub(crate) mod webcam;
 mod webcam_events;
 
@@ -103,7 +107,7 @@ pub(crate) use mentions::{candidates, mentions_me};
 pub(crate) use navigation::{Pane, Screen};
 pub(crate) use presence::STATUSES;
 use settings::Grip;
-pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
+pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use slot::Slot;
 pub(crate) use voice::{AudioPlan, server_muted};
@@ -349,7 +353,7 @@ impl AppModel {
         let keeps = matches!(
             intent,
             Intent::ToggleServerMenu
-                | Intent::PlaceViewerWindow(_)
+                | Intent::PlaceViewerWindow(..)
                 | Intent::SystemAppearance(_)
                 | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::SetLevel(..))
         );

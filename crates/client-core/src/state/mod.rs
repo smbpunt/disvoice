@@ -56,8 +56,8 @@ use std::collections::HashMap;
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelId, ChannelInfo, ChatMessage, FileLimits,
     GifLibraryState, LinkPreviewSettings, MemberCount, MessageId, Nickname, OnlineUser,
-    PriorityAttenuation, ProfileFeatures, Role, ServerAccess, ServerMessage, ServerName,
-    ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits, WebcamInfo,
+    PriorityAttenuation, ProfileFeatures, Role, ServedViews, ServerAccess, ServerMessage,
+    ServerName, ServerSnapshot, ShareInfo, StorageAlert, UserId, VideoLimits, WebcamInfo,
 };
 
 use crate::connection::Welcome;
@@ -111,6 +111,8 @@ pub struct ServerState {
     /// Limits of the videos, for the whole server (F125, F470 to F473).
     video_limits: VideoLimits,
     wanted: WantedOfMine,
+    /// My views served less than I ask (F487), as the server last said.
+    lowered: ServedViews,
     /// How much a priority speaker lowers the others, as the server last
     /// said (F437).
     priority_attenuation: PriorityAttenuation,
@@ -167,6 +169,7 @@ impl ServerState {
             share_watchers: HashMap::new(),
             video_limits: server.video_limits,
             wanted: WantedOfMine::default(),
+            lowered: ServedViews::default(),
             priority_attenuation: server.priority_attenuation_percent,
             file_limits: server.file_limits,
             gif_library: server.gif_library,

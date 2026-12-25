@@ -116,6 +116,7 @@ impl Engine {
     /// gone.
     async fn next_commands(&mut self, inbox: &mut Inbox) -> Option<Woken> {
         let unheard = self.model.unheard_changes_in();
+        let resized = self.model.videos_settle_in();
         let woken = tokio::select! {
             inbound = inbox.intents.recv() => match inbound? {
                 Inbound::Intent(intent) => {
@@ -173,6 +174,9 @@ impl Engine {
             }
             () = tokio::time::sleep(unheard.unwrap_or_default()), if unheard.is_some() => {
                 Woken::Refresh(Vec::new())
+            }
+            () = tokio::time::sleep(resized.unwrap_or_default()), if resized.is_some() => {
+                Woken::Refresh(self.model.settle_videos(&self.manager))
             }
             _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
             _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),

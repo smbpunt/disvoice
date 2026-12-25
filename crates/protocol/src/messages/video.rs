@@ -46,7 +46,8 @@ pub enum VideoEvent {
     /// The server lowers or raises the videos of a viewer whose connection
     /// is too slow (F487), sent to them only.
     VideoViewsServed {
-        /// What is served, for each of their views.
+        /// The views served with less than they ask; a view that is not here
+        /// is served as asked, all of them if it is empty.
         views: ServedViews,
     },
     /// Who watches a share (F460), sent to its sharer and to the admins who

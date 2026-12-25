@@ -34,6 +34,7 @@ mod mentions;
 mod modal;
 mod modal_types;
 mod moderation;
+mod mosaic;
 mod navigation;
 pub(crate) mod notification;
 mod notifications;
@@ -75,9 +76,7 @@ pub use admin_types::{
 };
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
-pub use call_types::{
-    CallShareView, CallView, MemberMenuView, MemberView, MembersView, ShareStage,
-};
+pub use call_types::{CallView, MemberMenuView, MemberView, MembersView};
 pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
 pub use direct::{DirectRowView, DirectSectionView, EntryClosedView};
 pub use draft_files::DraftFileView;
@@ -106,6 +105,8 @@ pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
 pub use moderation::{ModerationAction, ModerationView};
+/// Videos watched in the call view (F461, F462).
+pub use mosaic::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 pub use navigation::{CallBarView, NavTab, TitleBarView};
 pub use notifications::{LevelMenuView, LevelOption, NotificationsView};
 pub use panel_types::{
@@ -136,7 +137,7 @@ pub use server_types::{
 pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
-    SourceItemView, ViewerView,
+    SourceItemView, ViewerSoundView, ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
@@ -172,10 +173,10 @@ impl AppModel {
     pub(crate) fn view(&self, states: &dyn ServerStates) -> AppView {
         let modal = modal::view(self, states).or_else(|| panels::view(self, states));
         let share = share::view(self, states);
-        // The share's image hides under what the root paints
-        // on top, deduced from the view itself.
+        // The images hide under what the root paints on top, deduced from
+        // the view itself.
         let covered = covers(modal.as_ref(), share.picker.as_ref());
-        let in_call = share::in_call(self, share.viewer.as_ref(), covered);
+        let in_call = mosaic::in_call(self, &share.viewers, covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         let title_bar = navigation::title_bar(self, &main);
@@ -208,7 +209,7 @@ impl AppModel {
         }
     }
 
-    fn main_view(&self, states: &dyn ServerStates, in_call: Option<&share::InCall>) -> MainView {
+    fn main_view(&self, states: &dyn ServerStates, in_call: Option<&mosaic::InCall>) -> MainView {
         if self.screen == Screen::Servers {
             return MainView::Servers(Box::new(library::view(self, states)));
         }
@@ -254,25 +255,30 @@ fn covers(modal: Option<&ModalView>, picker: Option<&PickerView>) -> bool {
 }
 
 impl AppView {
-    /// Is the watched share's image on screen, in the centre of the call
-    /// view (F185)? Outside the call view, under a blocking window
-    /// or fullscreen, no: the share continues without it.
-    pub fn share_in_call(&self) -> bool {
+    /// The videos watched in the call view on screen (F185, F461). Outside
+    /// the call view, none: they continue without their image.
+    pub fn mosaic(&self) -> Option<&MosaicView> {
         let MainView::Server(server) = &self.main else {
-            return false;
+            return None;
         };
         match &server.center {
-            CenterView::Call(call) => call
-                .share
-                .as_ref()
-                .is_some_and(|share| share.stage == ShareStage::Video),
-            CenterView::Chat(_) | CenterView::NoChannel => false,
+            CenterView::Call(call) => call.mosaic.as_ref(),
+            CenterView::Chat(_) | CenterView::NoChannel => None,
         }
     }
 
+    /// The tiles to paint: none under what covers the main window, the
+    /// pictures would go in front of it (F467).
+    pub fn tiles_on_screen(&self) -> Vec<TileView> {
+        let tiles = self.mosaic().map(|mosaic| mosaic.tiles.iter());
+        let tiles = tiles.into_iter().flatten();
+        let tiles = tiles.filter(|tile| tile.stage != TileStage::Covered);
+        tiles.cloned().collect()
+    }
+
     /// Something is painted over the main window: blocking window,
-    /// panel, source picker or image viewer. The share's image is
-    /// then removed from the call view (F185).
+    /// panel, source picker or image viewer. The images are then removed
+    /// from the call view (F185, F467).
     pub fn covered(&self) -> bool {
         covers(self.modal.as_ref(), self.share.picker.as_ref()) || self.image_viewer().is_some()
     }

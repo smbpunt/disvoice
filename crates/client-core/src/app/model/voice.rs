@@ -240,7 +240,7 @@ impl AppModel {
             admin_mute: admin_mute(states),
             priority_right: priority_right(states),
             duck: duck(states),
-            shares: self.share.heard(self.prefs.audio.share_volume),
+            shares: self.share.heard(),
             unheard: self.unheard_settings(states),
             channel: voice,
         })

@@ -155,6 +155,11 @@ impl Gate {
         }
     }
 
+    /// Bitrate allowed, in kbit/s.
+    pub(crate) fn kbps(&self) -> u32 {
+        self.rules.kbps
+    }
+
     /// New rules, applied live. A new bitrate starts again with a full second
     /// in advance.
     pub(crate) fn set_rules(&mut self, rules: Rules, now: Instant) {

@@ -112,8 +112,8 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         // The menu of the server opens the dialog: a window, like the others.
         Intent::ServerPhoto(_) => false,
         Intent::FieldLeft(_) => true,
-        Intent::PlaceViewerWindow(_) | Intent::Share(_) | Intent::Slide(..) => {
-            share_viewer::from_viewer_windows(intent)
+        Intent::PlaceViewerWindow(..) | Intent::Share(_) | Intent::Video(_) | Intent::Slide(..) => {
+            intent.reports_drawing() || share_viewer::from_viewer_windows(intent)
         }
         Intent::MessageMenu(action) => match action {
             MessageMenuIntent::Open(_) => true,

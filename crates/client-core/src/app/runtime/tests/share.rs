@@ -1,6 +1,6 @@
 //! Screen share end to end, from the application, against a real
 //! server, with the fake share system (test pattern and codec):
-//! share, watch and receive the image, switch, stop by an admin
+//! share, watch and receive the image, two shares together, stop by an admin
 //! (F117, F120, F124), closed source (F124), share without sound (F122).
 
 use std::sync::Arc;
@@ -10,14 +10,14 @@ use disvoice_protocol::{ShareSource, UserId};
 use super::admin::redeem;
 use super::voice::join_salon;
 use super::{Client, WAIT, channel};
-use crate::app::intent::{Intent, ShareIntent};
-use crate::app::runtime::ShareBackend;
+use crate::app::intent::{Intent, ShareIntent, VideoIntent};
+use crate::app::runtime::{ShareBackend, VideoFeed};
 use crate::app::view::{AppView, PickerStageView, ShareItemView};
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::{FakePick, FakeShareSystem};
 use crate::media::{
     CaptureRequest, Definition, PickRequest, ShareSupport, Smoothness, SourceKey, SourceOption,
-    SourceTitle, UnavailableReason,
+    SourceTitle, UnavailableReason, VideoId,
 };
 
 /// Client with the fake share system, pattern `tag`.
@@ -85,16 +85,20 @@ pub(super) async fn share(client: &mut Client) {
         .await;
 }
 
-/// Waits for a decoded image of the pattern `tag` in the video view.
-pub(super) async fn frame_tagged(client: &Client, tag: u8) {
-    let mut video = client.app.video();
+/// Images of the share of `sharer`, as its place on screen follows them.
+pub(super) fn feed(client: &Client, sharer: UserId) -> VideoFeed {
+    VideoFeed::new(client.app.videos(), VideoId::share(sharer))
+}
+
+/// Waits for a decoded image of the pattern `tag` in the share of `sharer`.
+pub(super) async fn frame_tagged(client: &Client, sharer: UserId, tag: u8) {
+    let mut feed = feed(client, sharer);
     let seen = tokio::time::timeout(WAIT, async {
         loop {
-            let frame = video.borrow_and_update().clone();
-            if frame.is_some_and(|picture| read_pattern(picture.frame()).0 == tag) {
+            let picture = feed.next().await.expect("engine running");
+            if picture.is_some_and(|picture| read_pattern(picture.frame()).0 == tag) {
                 return;
             }
-            video.changed().await.expect("moteur actif");
         }
     });
     seen.await.expect("pattern image received");
@@ -106,7 +110,7 @@ pub(super) async fn share_offered(client: &mut Client, sharer: UserId) {
         .wait("share offered", |view| {
             shares(view)
                 .iter()
-                .any(|item| item.sharer == sharer && item.can_watch)
+                .any(|item| item.video == VideoId::share(sharer) && item.can_watch)
         })
         .await;
 }
@@ -114,16 +118,14 @@ pub(super) async fn share_offered(client: &mut Client, sharer: UserId) {
 /// Watches the share of `sharer` and waits for its image.
 pub(super) async fn watch(client: &mut Client, sharer: UserId, tag: u8) {
     share_offered(client, sharer).await;
-    client.send(Intent::Share(ShareIntent::Watch(sharer)));
+    client.send(Intent::Video(VideoIntent::Watch(VideoId::share(sharer))));
     client
         .wait("share watched", |view| {
-            view.share
-                .viewer
-                .as_ref()
-                .is_some_and(|viewer| viewer.sharer == sharer && !viewer.waiting)
+            let mut viewers = view.share.viewers.iter();
+            viewers.any(|viewer| viewer.video == VideoId::share(sharer) && !viewer.waiting)
         })
         .await;
-    frame_tagged(client, tag).await;
+    frame_tagged(client, sharer, tag).await;
 }
 
 /// Alice shares, Bob watches and receives the image; an admin stops the
@@ -149,9 +151,9 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
 
     carole
         .wait("\"Stop\" offered to the admin", |view| {
-            shares(view)
-                .iter()
-                .any(|item| item.sharer == alice_id && item.can_stop && !item.can_watch)
+            shares(view).iter().any(|item| {
+                item.video == VideoId::share(alice_id) && item.can_stop && !item.can_watch
+            })
         })
         .await;
     carole.send(Intent::Share(ShareIntent::StopOther(alice_id)));
@@ -164,10 +166,10 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
         .await;
     // Witness: he sees it, without a banner (F136).
     bob.wait("Bob sees it", |view| {
-        view.share.viewer.is_none() && shares(view).is_empty() && view.notice.is_none()
+        view.share.viewers.is_empty() && shares(view).is_empty() && view.notice.is_none()
     })
     .await;
-    assert!(bob.app.video().borrow().is_none(), "no more image shown");
+    assert!(bob.app.videos().borrow().is_empty(), "no more image shown");
 
     alice.shutdown().await;
     bob.shutdown().await;
@@ -175,11 +177,11 @@ async fn alice_shares_bob_watches_and_an_admin_stops_it() {
     server.shutdown().await;
 }
 
-/// Bob switches from one share to another; the share without sound is signalled
+/// Bob watches one share then another with it (F461); the share without sound is signalled
 /// (F122); a closed source stops the share, announced to all; leaving
 /// voice stops the share.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn switching_silent_share_source_end_and_leaving_voice() {
+async fn two_shares_silent_share_source_end_and_leaving_voice() {
     let data = tempfile::tempdir().expect("dossier temporaire");
     let server = super::server(data.path()).await;
     let (mut alice, alice_system) = sharing_client(1).await;
@@ -205,7 +207,7 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
 
     watch(&mut bob, alice_id, 1).await;
     let view = bob.views.borrow().clone();
-    let viewer = view.share.viewer.as_ref().expect("share watched");
+    let viewer = view.share.viewers.first().expect("share watched");
     assert_eq!(
         viewer.status.as_deref(),
         Some("Sans son"),
@@ -214,17 +216,21 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
     assert!(
         shares(&view)
             .iter()
-            .any(|item| item.sharer == alice_id && item.silent)
+            .any(|item| item.video == VideoId::share(alice_id) && item.silent)
     );
-    // Switch: only one share watched, the image changes pattern.
+    // Added: each has its own image, and the first keeps the only sound asked
+    // for (F463).
     watch(&mut bob, carole_id, 3).await;
     let view = bob.views.borrow().clone();
-    let watched: Vec<_> = shares(&view)
-        .into_iter()
-        .filter(|item| item.watching)
+    assert!(shares(&view).iter().all(|item| item.watching));
+    let heard: Vec<_> = view
+        .share
+        .viewers
+        .iter()
+        .map(|viewer| viewer.sound.as_ref().is_some_and(|sound| sound.on))
         .collect();
-    assert_eq!(watched.len(), 1);
-    assert_eq!(watched[0].sharer, carole_id);
+    assert_eq!(heard, [true, false]);
+    frame_tagged(&bob, alice_id, 1).await;
 
     // The window shared by Alice closes.
     alice_system.end_source();
@@ -236,7 +242,9 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
         })
         .await;
     bob.wait("stop announced", |view| {
-        !shares(view).iter().any(|item| item.sharer == alice_id)
+        !shares(view)
+            .iter()
+            .any(|item| item.video == VideoId::share(alice_id))
     })
     .await;
 
@@ -246,7 +254,7 @@ async fn switching_silent_share_source_end_and_leaving_voice() {
         .wait("plus de partage", |view| view.share.sending.is_none())
         .await;
     bob.wait("partage parti", |view| {
-        shares(view).is_empty() && view.share.viewer.is_none()
+        shares(view).is_empty() && view.share.viewers.is_empty()
     })
     .await;
 

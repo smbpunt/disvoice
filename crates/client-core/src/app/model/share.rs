@@ -1,9 +1,10 @@
 //! Screen share, interface side (F117–F125, F129): outgoing share (source
-//! choice, announcement, permanent indicator, stop), watched share (only
-//! one at a time, switching) and plain-words server refusal. The server decides
+//! choice, announcement, permanent indicator, stop) and plain-words server
+//! refusal. The server decides
 //! everything; this module holds the displayed state and returns the effects that the
 //! engine's share chain executes ([`ShareCommand`]). The server's and the chain's
-//! responses are in `share_events`; the watched share, in `share_watch`; where the share is
+//! responses are in `share_events`; the watched videos, in `watched`,
+//! `share_watch` and `video_follow`; where each is
 //! watched (call view, window, fullscreen), in `share_viewer`.
 
 use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId, ViewAudio};
@@ -11,11 +12,11 @@ use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserI
 use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::intent::ShareIntent;
 use super::super::states::ServerStates;
-use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
-use super::share_viewer::ViewerPlace;
+use super::video_follow::VideoFollow;
+use super::watched::WatchList;
 use super::webcam_events::WebcamEvent;
-use crate::audio::{HeardShares, UserVolume};
+use crate::audio::HeardShares;
 use crate::i18n::{ShareLabel, ShareText, Translated};
 use crate::media::views::ViewList;
 use crate::media::{
@@ -63,28 +64,6 @@ pub(crate) enum PickerStage {
     Opening { system: bool },
 }
 
-/// Watched share: only one at a time (F120).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Watching {
-    /// Nothing.
-    None,
-    /// Asked for (`set_video_views`), not yet accepted: already awaited, its
-    /// image shows as soon as it arrives.
-    Requested { sharer: UserId },
-    /// Accepted.
-    Viewing { sharer: UserId },
-}
-
-impl Watching {
-    /// Share requested or watched.
-    pub(crate) fn sharer(self) -> Option<UserId> {
-        match self {
-            Self::None => None,
-            Self::Requested { sharer } | Self::Viewing { sharer } => Some(sharer),
-        }
-    }
-}
-
 /// Response of the engine's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareEvent {
@@ -124,14 +103,12 @@ pub(crate) struct ShareModel {
     /// Quality chosen in the picker (F121).
     pub(crate) quality: ShareQuality,
     pub(crate) outgoing: Outgoing,
-    pub(crate) watching: Watching,
-    /// The same, as told to the server.
+    /// Videos of the others one watches (F461).
+    pub(crate) watched: WatchList,
+    /// What is asked of the server for them.
     pub(crate) views: ViewList,
-    /// Where the share is watched: call view, window or fullscreen
-    /// (F154, F185).
-    pub(crate) viewer: ViewerPlace,
-    /// Last place of the share window, kept on its closing.
-    pub(crate) window_moved: Option<WindowPlacement>,
+    /// What the chain and the rule of the versions follow.
+    pub(super) follow: VideoFollow,
     /// Place of the `screen` session, as long as it can serve.
     pub(crate) place: Option<Place>,
     /// Reopenings of the session since the last established one.
@@ -145,10 +122,9 @@ impl Default for ShareModel {
             can_watch: false,
             quality: ShareQuality::default(),
             outgoing: Outgoing::Idle,
-            watching: Watching::None,
+            watched: WatchList::default(),
             views: ViewList::default(),
-            viewer: ViewerPlace::Call,
-            window_moved: None,
+            follow: VideoFollow::default(),
             place: None,
             retries: 0,
         }
@@ -172,12 +148,15 @@ impl ShareModel {
         )
     }
 
-    /// Watched shares whose sound is received, at this volume: the audio
+    /// Watched shares whose sound is received, each at its volume: the audio
     /// chain gives a lane to these only (F463).
-    pub(crate) fn heard(&self, volume: UserVolume) -> HeardShares {
+    pub(crate) fn heard(&self) -> HeardShares {
         let views = self.views.wanted().as_slice().iter();
         let heard = views.filter(|view| view.audio == ViewAudio::On);
-        HeardShares::new(heard.map(|view| (view.user_id, volume)))
+        HeardShares::new(heard.filter_map(|view| {
+            let watched = self.watched.get(VideoId::of(view))?;
+            Some((view.user_id, watched.volume))
+        }))
     }
 }
 
@@ -241,13 +220,7 @@ impl AppModel {
             }
             ShareIntent::CancelPicker => self.cancel_picker(),
             ShareIntent::Stop => self.stop_own_share(states),
-            ShareIntent::Watch(sharer) => self.watch_in_call(sharer, states),
-            ShareIntent::StopWatching => self.stop_watching(),
             ShareIntent::StopOther(user) => self.stop_other(user, states),
-            ShareIntent::ToggleFullscreen
-            | ShareIntent::ExitFullscreen
-            | ShareIntent::OpenWindow
-            | ShareIntent::BringBack => self.move_viewer(action, states),
         }
     }
 

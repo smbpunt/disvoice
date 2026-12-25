@@ -1,7 +1,7 @@
 //! Root of the main window: the backdrop ([`Backdrop`], F157) under everything
-//! else, then the application ([`Root`]) and, on top, the image of the
-//! watched share ([`ShareViewer`], F185), painted at the place the call
-//! view leaves it ([`VideoSlot`]). These are sibling entities; the backdrop
+//! else, then the application ([`Root`]) and, on top, the images of
+//! the watched videos ([`ShareViewer`], F185, F461), painted at the places
+//! the call view leaves them ([`VideoPlaces`]). These are sibling entities; the backdrop
 //! and `Root` are drawn cached (`AnyView::cached`): a share image
 //! only redraws its surface and its layer, never the backdrop, the
 //! call view, the chat or the channels.
@@ -18,7 +18,9 @@ use crate::backdrop::Backdrop;
 use crate::intents::Intents;
 use crate::root::Root;
 use crate::theme;
-use crate::views::viewer::{ShareViewer, VideoSlot};
+use crate::views::VideoPlaces;
+use crate::views::video::Videos;
+use crate::views::viewer::ShareViewer;
 
 /// Content of the main window.
 pub(crate) struct Shell {
@@ -38,12 +40,14 @@ impl Shell {
     ) -> Self {
         let views = engine.views();
         let sender = engine.sender();
-        let feed = engine.video();
-        let intents = Intents::new(engine.sender());
-        let slot = VideoSlot::default();
-        let shown = slot.clone();
-        let viewer = cx.new(|cx| ShareViewer::new(views, feed, intents, shown, window, cx));
-        let root = cx.new(|cx| Root::new(engine, log_file, slot, window, cx));
+        let videos = Videos {
+            feeds: engine.videos(),
+            intents: Intents::new(engine.sender()),
+        };
+        let places = VideoPlaces::default();
+        let shown = places.clone();
+        let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
+        let root = cx.new(|cx| Root::new(engine, log_file, places, window, cx));
         let backdrop = cx.new(|cx| Backdrop::new(window, cx));
         let activation = cx.observe_window_activation(window, move |_, window, _| {
             let active = window.is_window_active();
@@ -71,7 +75,7 @@ impl Render for Shell {
             .cached(StyleRefinement::default().absolute().inset_0().size_full());
         let app = AnyView::from(self.root.clone())
             .cached(StyleRefinement::default().flex_1().h_full().min_w_0());
-        // The image comes after the root: it reads the place the
+        // The images come after the root: they read the places the
         // call view just recorded.
         div()
             .relative()

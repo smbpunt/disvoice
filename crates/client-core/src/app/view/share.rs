@@ -1,21 +1,21 @@
 //! Screen share on screen: projection of the share state (model)
 //! and of the shares announced by the server (server state).
 
-use disvoice_protocol::{ChannelId, Role, ShareAudio};
+use disvoice_protocol::{ChannelId, Role, ShareAudio, VideoKind, ViewAudio};
 
-use super::super::intent::Slider;
-use super::super::model::share_viewer::{ViewerOrigin, ViewerPlace};
-use super::super::model::{AppModel, Outgoing, PickerStage, Watching};
+use super::super::intent::{Intent, Slider, VideoIntent};
+use super::super::model::share_viewer::ViewerPlace;
+use super::super::model::watched::{WatchState, Watched};
+use super::super::model::{AppModel, Outgoing, PickerStage};
 use super::super::states::ServerStates;
 use super::panels::slider;
 use super::share_types::{
     PickerStageView, PickerView, SendingView, ShareButtonView, ShareItemView, ShareView,
-    SourceItemView, ViewerView,
+    SourceItemView, ViewerSoundView, ViewerView,
 };
 use super::voice::nickname;
-use super::{CallShareView, ShareStage};
-use crate::i18n::{Lang, ShareLabel, ShareText};
-use crate::media::{ShareSupport, SourceOption, SourceTitle};
+use crate::i18n::{Lang, ShareLabel, ShareText, ViewerLabel};
+use crate::media::{ShareSupport, SourceOption, SourceTitle, VideoId};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -30,7 +30,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
             Outgoing::Picker(stage) => Some(picker(model, stage)),
             Outgoing::Idle | Outgoing::Announcing { .. } | Outgoing::Live { .. } => None,
         },
-        viewer: viewer(model, states),
+        viewers: viewers(model, states),
     }
 }
 
@@ -131,28 +131,37 @@ fn source_item((index, source): (usize, &SourceOption), lang: Lang) -> SourceIte
     }
 }
 
-fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
-    let (server, channel) = model.share.place?;
-    let (sharer, waiting) = match model.share.watching {
-        Watching::None => return None,
-        Watching::Requested { sharer, .. } => (sharer, true),
-        Watching::Viewing { sharer } => (sharer, false),
-    };
+fn viewers(model: &AppModel, states: &dyn ServerStates) -> Vec<ViewerView> {
+    let videos = model.share.watched.iter();
+    videos
+        .filter_map(|watched| viewer(model, states, watched))
+        .collect()
+}
+
+fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Option<ViewerView> {
+    let (server, _) = model.share.place?;
     let state = states.state(server)?;
-    let info = state
-        .shares()
-        .iter()
-        .find(|share| share.user_id == sharer && share.channel_id == channel);
-    let name = nickname(state, sharer);
     let lang = model.lang();
-    let title = ShareText::SharedBy(info.map(|share| share.source), name.clone()).text(lang);
-    let silent = info.is_some_and(|share| share.audio == ShareAudio::Silent);
-    let place = model.share.viewer;
+    let video = watched.video;
+    // None for a webcam. The model keeps only what its channel holds.
+    let mut shares = state.shares().iter();
+    let share = shares.find(|share| VideoId::share(share.user_id) == video);
+    let name = nickname(state, video.user);
+    let (title, window_title) = match video.kind {
+        VideoKind::Share => (
+            ShareText::SharedBy(share.map(|share| share.source), name.clone()).text(lang),
+            ShareText::WindowTitle(name.clone()).text(lang),
+        ),
+        VideoKind::Webcam => (name.clone(), name.clone()),
+    };
+    let waiting = watched.state != WatchState::Viewing;
+    let silent = share.is_some_and(|share| share.audio == ShareAudio::Silent);
     let status = if waiting {
         Some(ShareLabel::RequestingImage)
     } else {
         silent.then_some(ShareLabel::Silent)
     };
+    let place = watched.place;
     let fullscreen_button = if place.fullscreen() {
         ShareLabel::ExitFullscreen
     } else {
@@ -160,19 +169,17 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
     };
     Some(ViewerView {
         server,
-        sharer,
+        video,
         title,
         waiting,
         status: status.map(|status| status.text(lang).to_owned()),
-        volume: slider(
-            model,
-            Slider::ShareVolume,
-            ShareLabel::VolumeSlider.text(lang),
-        ),
+        sound: sound(model, watched),
+        large: model.share.watched.large() == Some(video),
+        slow: model.served_less(video, states),
+        drawn: watched.drawn,
         place,
         fullscreen_button: fullscreen_button.text(lang).to_owned(),
-        window_button: place == ViewerPlace::Call,
-        window_title: ShareText::WindowTitle(name.clone()).text(lang),
+        window_title,
         reminder: place
             .window_open()
             .then(|| ShareText::OpenInWindow(name).text(lang)),
@@ -181,40 +188,43 @@ fn viewer(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
     })
 }
 
-/// Voice room of the watched share, and what its call view shows of it.
-pub(super) type InCall = ((ServerId, ChannelId), CallShareView);
-
-/// Watched share to place in the call view of its room (F185), and
-/// that room; nothing if there is none (nothing watched, or watched in its
-/// own window). `covered`: the root paints something over
-/// the main window ([`super::covers`]).
-pub(super) fn in_call(
-    model: &AppModel,
-    viewer: Option<&ViewerView>,
-    covered: bool,
-) -> Option<InCall> {
-    let place = model.share.place?;
-    let stage = match model.share.viewer {
-        ViewerPlace::Call if covered => ShareStage::Covered,
-        ViewerPlace::Call => ShareStage::Video,
-        ViewerPlace::Fullscreen(ViewerOrigin::Call) => ShareStage::Fullscreen,
-        ViewerPlace::Window | ViewerPlace::Fullscreen(ViewerOrigin::Window) => return None,
+fn sound(model: &AppModel, watched: &Watched) -> Option<ViewerSoundView> {
+    let video = watched.video;
+    let on = watched.sound == ViewAudio::On;
+    let button = if on {
+        ViewerLabel::MuteShare
+    } else {
+        ViewerLabel::UnmuteShare
     };
-    let viewer = viewer?.clone();
-    Some((place, CallShareView { stage, viewer }))
+    (video.kind == VideoKind::Share).then(|| ViewerSoundView {
+        on,
+        button: button.text(model.lang()).to_owned(),
+        volume: slider(
+            model,
+            Slider::ShareVolume(video.user),
+            ShareLabel::VolumeSlider.text(model.lang()),
+        ),
+    })
 }
 
 /// "You are watching {nickname}'s share", for the call bar outside
-/// the call view (F185), when the share is shown nowhere
-/// else (its own window has its reminder, fullscreen is visible).
+/// the call view (F185), when a share is shown nowhere
+/// else (its own window has its reminder, fullscreen is visible); how many,
+/// when there are several.
 pub(super) fn watching(model: &AppModel, states: &dyn ServerStates) -> Option<String> {
-    if model.share.viewer != ViewerPlace::Call {
-        return None;
-    }
-    let sharer = model.share.watching.sharer()?;
-    let (server, _) = model.share.place?;
-    let state = states.state(server)?;
-    Some(ShareText::Watching(nickname(state, sharer)).text(model.lang()))
+    let mut hidden = model.share.watched.iter().filter(|watched| {
+        watched.place == ViewerPlace::Call && watched.video.kind == VideoKind::Share
+    });
+    let first = hidden.next()?;
+    let text = match hidden.count() {
+        0 => {
+            let (server, _) = model.share.place?;
+            let state = states.state(server)?;
+            ShareText::Watching(nickname(state, first.video.user))
+        }
+        others => ShareText::WatchingSeveral(others + 1),
+    };
+    Some(text.text(model.lang()))
 }
 
 /// Shares in progress in a voice channel (F120), with "Watch" in
@@ -230,7 +240,6 @@ pub(super) fn items(
         .share
         .place
         .is_none_or(|place| place == (server, channel));
-    let watched = here.then_some(model.share.watching.sharer()).flatten();
     // "Watch" only once the voice link is established: before,
     // the model would refuse the request.
     let linked = in_voice && model.voice_linked(server, channel);
@@ -246,14 +255,23 @@ pub(super) fn items(
                 let name = nickname(state, share.user_id);
                 ShareText::Sharing(name, share.source).text(model.lang())
             };
+            let video = VideoId::share(share.user_id);
             ShareItemView {
-                sharer: share.user_id,
+                video,
                 label,
                 silent: share.audio == ShareAudio::Silent,
-                watching: watched == Some(share.user_id),
+                watching: here && model.share.watched.get(video).is_some(),
                 can_watch: linked && !mine && model.share.can_watch,
                 can_stop: state.role() == Role::Admin && !mine,
             }
         })
         .collect()
+}
+
+/// "Watch all" (F461) under the shares of a voice channel: only where there
+/// are several to watch, and one at least is not watched yet.
+pub(super) fn watch_all(items: &[ShareItemView]) -> Option<Intent> {
+    let several = items.iter().filter(|share| share.can_watch).count() > 1;
+    let left = |share: &ShareItemView| share.can_watch && !share.watching;
+    (several && items.iter().any(left)).then_some(Intent::Video(VideoIntent::WatchAll))
 }

@@ -9,7 +9,7 @@ use super::share::{frame_tagged, participant, share, share_offered, sharing_clie
 use super::share_faults::until;
 use super::voice::join_salon;
 use super::{Client, WAIT};
-use crate::app::intent::{Intent, ShareIntent};
+use crate::app::intent::{Intent, ShareIntent, VideoIntent};
 use crate::app::runtime::ShareBackend;
 use crate::app::view::PickerStageView;
 use crate::media::fake::read_pattern;
@@ -21,9 +21,10 @@ use crate::media::{SourceKey, SourceOption, SourceTitle, VideoId};
 /// at 30 per second, far more than what was still on its way.
 const RESUMED: u32 = 120;
 
-/// Number of the last image shown to `client`.
+/// Number of the last image shown to `client`, who watches one video.
 fn shown(client: &Client) -> Option<u32> {
-    let picture = client.app.video().borrow().clone();
+    let videos = client.app.videos();
+    let picture = videos.borrow().first()?.pictures.borrow().clone();
     picture.map(|picture| read_pattern(picture.frame()).1)
 }
 
@@ -112,17 +113,24 @@ async fn a_slow_decoder_holds_nothing_up_and_only_serves_what_is_still_watched()
     assert!(watched().is_empty());
 
     bob_system.hold_decoders(true);
+    let watch = |sharer| Intent::Video(VideoIntent::Watch(VideoId::share(sharer)));
+    let stop = |sharer| Intent::Video(VideoIntent::StopWatching(VideoId::share(sharer)));
     for sharer in [alice_id, carole_id] {
-        bob.send(Intent::Share(ShareIntent::Watch(sharer)));
+        bob.send(watch(sharer));
         // Accepted by the server, without waiting for the decoder.
         bob.wait("share watched", |view| {
-            let viewer = view.share.viewer.as_ref();
-            viewer.is_some_and(|viewer| viewer.sharer == sharer && !viewer.waiting)
+            let mut viewers = view.share.viewers.iter();
+            viewers.any(|viewer| viewer.video == VideoId::share(sharer) && !viewer.waiting)
         })
         .await;
         assert_eq!(watched(), [VideoId::share(sharer)]);
+        assert!(shown(&bob).is_none());
+        // The first goes away while its decoder opens.
+        if sharer == alice_id {
+            bob.send(stop(sharer));
+            until("nothing watched", || watched().is_empty()).await;
+        }
     }
-    assert!(bob.app.video().borrow().is_none());
     bob_system.hold_decoders(false);
     let mut pictures = videos.borrow()[0].pictures.clone();
     let first = tokio::time::timeout(WAIT, pictures.wait_for(Option::is_some)).await;
@@ -132,13 +140,10 @@ async fn a_slow_decoder_holds_nothing_up_and_only_serves_what_is_still_watched()
         .clone();
     let first = first.expect("an image");
     assert_eq!(read_pattern(first.frame()).0, 3);
-    frame_tagged(&bob, 3).await;
+    frame_tagged(&bob, carole_id, 3).await;
 
-    bob.send(Intent::Share(ShareIntent::StopWatching));
-    until("nothing watched any more", || {
-        watched().is_empty() && bob.app.video().borrow().is_none()
-    })
-    .await;
+    bob.send(stop(carole_id));
+    until("nothing watched any more", || watched().is_empty()).await;
     assert!(
         pictures.wait_for(Option::is_none).await.is_err(),
         "decoder freed"

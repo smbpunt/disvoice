@@ -1,17 +1,16 @@
-//! Where the share is watched (F120, F154, F185): call view of the
+//! Where each video is watched (F120, F154, F185, F464): call view of the
 //! main window, separate window, fullscreen, and kept place of the
 //! separate window. The interface opens and closes its windows from this state.
 
-use disvoice_protocol::UserId;
-
 use super::super::command::Command;
-use super::super::intent::{Intent, ShareIntent, Slider};
+use super::super::intent::{Intent, Slider, VideoIntent};
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
-use super::{AppModel, Watching};
+use super::AppModel;
+use super::watched::WatchState;
+use crate::media::VideoId;
 
-/// Where the share is watched. A single decoded image, shown in a single
-/// place at a time.
+/// Where a video is watched. Its image is shown in a single place at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewerPlace {
     /// In the main window's call view, in place of the
@@ -26,17 +25,26 @@ pub enum ViewerPlace {
     Fullscreen(ViewerOrigin),
 }
 
-/// What the share goes back to on leaving fullscreen.
+/// What the video goes back to on leaving fullscreen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewerOrigin {
     /// The main window's call view.
     Call,
-    /// The share window, left open behind fullscreen.
+    /// Its separate window, left open behind fullscreen.
     Window,
 }
 
+/// Move of a video from one place to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ViewerMove {
+    OpenWindow,
+    BringBack,
+    ToggleFullscreen,
+    ExitFullscreen,
+}
+
 impl ViewerPlace {
-    /// Is the share window open (showing the image, or left
+    /// Is the separate window open (showing the image, or left
     /// behind fullscreen)? The main window then no longer has
     /// the image, but the reminder.
     pub fn window_open(self) -> bool {
@@ -48,42 +56,32 @@ impl ViewerPlace {
         matches!(self, Self::Fullscreen(_))
     }
 
-    /// Place after a user action on the watched share.
+    /// Place after a user action on a watched video.
     /// The window opens as soon as requested; fullscreen waits for the image.
-    fn after(self, action: ShareIntent, watching: Watching) -> Self {
-        let viewing = matches!(watching, Watching::Viewing { .. });
+    fn after(self, action: ViewerMove, state: WatchState) -> Self {
+        let viewing = state == WatchState::Viewing;
         match action {
-            ShareIntent::OpenWindow => match self {
-                Self::Call if watching.sharer().is_some() => Self::Window,
+            ViewerMove::OpenWindow => match self {
+                Self::Call => Self::Window,
                 place => place,
             },
-            ShareIntent::BringBack => match self {
+            ViewerMove::BringBack => match self {
                 Self::Window => Self::Call,
                 // Window closed behind fullscreen: Esc will lead to
                 // the call view.
                 Self::Fullscreen(ViewerOrigin::Window) => Self::Fullscreen(ViewerOrigin::Call),
                 place => place,
             },
-            ShareIntent::ToggleFullscreen => match self {
+            ViewerMove::ToggleFullscreen => match self {
                 Self::Call if viewing => Self::Fullscreen(ViewerOrigin::Call),
                 Self::Window if viewing => Self::Fullscreen(ViewerOrigin::Window),
                 Self::Fullscreen(origin) => origin.into(),
                 place => place,
             },
-            ShareIntent::ExitFullscreen => match self {
+            ViewerMove::ExitFullscreen => match self {
                 Self::Fullscreen(origin) => origin.into(),
                 place => place,
             },
-            ShareIntent::Open
-            | ShareIntent::Pick(_)
-            | ShareIntent::OpenSystemPicker
-            | ShareIntent::ToggleDefinition
-            | ShareIntent::ToggleSmoothness
-            | ShareIntent::CancelPicker
-            | ShareIntent::Stop
-            | ShareIntent::Watch(_)
-            | ShareIntent::StopWatching
-            | ShareIntent::StopOther(_) => self,
         }
     }
 }
@@ -98,21 +96,26 @@ impl From<ViewerOrigin> for ViewerPlace {
 }
 
 impl AppModel {
-    /// Fullscreen, separate window, "Bring back" (F154). The share that
-    /// comes back to the call view ("Bring back", closing of its window
-    /// by the system, exit from fullscreen started from the call view)
+    /// Fullscreen, separate window, "Bring back" (F154), for this video alone.
+    /// One that comes back to the call view ("Bring back", closing of its
+    /// window by the system, exit from fullscreen started from the call view)
     /// brings it back on screen, like "Watch" (F185); except under a blocking
     /// window that refuses this screen change (like "Back to
     /// the call" of the call bar): the screen does not change, and the call
     /// bar says the share is watched.
     pub(super) fn move_viewer(
         &mut self,
-        action: ShareIntent,
+        video: VideoId,
+        action: ViewerMove,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let before = self.share.viewer;
-        self.share.viewer = before.after(action, self.share.watching);
-        let back = before != ViewerPlace::Call && self.share.viewer == ViewerPlace::Call;
+        let Some(watched) = self.share.watched.get(video) else {
+            return Vec::new();
+        };
+        let before = watched.place;
+        let after = before.after(action, watched.state);
+        self.share.watched.move_to(video, after);
+        let back = before != ViewerPlace::Call && after == ViewerPlace::Call;
         if back && self.accepts(&Intent::OpenCall) {
             self.open_call(states)
         } else {
@@ -120,38 +123,27 @@ impl AppModel {
         }
     }
 
-    /// "Watch" (F120, F185): the share is displayed in place of the
-    /// avatars, and the call view of its room comes on screen (from the
-    /// room's chat, for example). Watched in its separate window, it stays
-    /// there, and the screen does not change.
-    pub(super) fn watch_in_call(
-        &mut self,
-        sharer: UserId,
-        states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        let mut commands = self.watch(sharer, states);
-        if self.share.watching.sharer() == Some(sharer) && self.share.viewer == ViewerPlace::Call {
-            commands.extend(self.open_call(states));
-        }
-        commands
-    }
-
-    /// The share window moved or changed size: its place is
+    /// The separate window of this video moved or changed size: its place is
     /// remembered, without writing or changing the screen; it will be kept on
     /// the window's closing (F154).
-    pub(super) fn place_viewer_window(&mut self, placement: WindowPlacement) -> Vec<Command> {
-        self.share.window_moved = Some(placement);
+    pub(super) fn place_viewer_window(
+        &mut self,
+        video: VideoId,
+        placement: WindowPlacement,
+    ) -> Vec<Command> {
+        if let Some(watched) = self.share.watched.get_mut(video)
+            && watched.place.window_open()
+        {
+            watched.moved = Some(placement);
+        }
         Vec::new()
     }
 
-    /// Share window closed ("Bring back", by the system, end of
+    /// Separate window closed ("Bring back", by the system, end of
     /// watching): its last place is kept, for the next opening
     /// and the next launch, in a single write.
     pub(super) fn keep_window_place(&mut self) -> Vec<Command> {
-        if self.share.viewer.window_open() {
-            return Vec::new();
-        }
-        let Some(placement) = self.share.window_moved.take() else {
+        let Some(placement) = self.share.watched.closed_window() else {
             return Vec::new();
         };
         if self.prefs.viewer_window.as_ref() == Some(&placement) {
@@ -162,21 +154,22 @@ impl AppModel {
     }
 }
 
-/// Action coming from the share window or fullscreen: it goes through
-/// whatever is open in the main window, otherwise the model's
+/// Action coming from the separate window of a video or fullscreen: it goes
+/// through whatever is open in the main window, otherwise the model's
 /// state and the open windows would diverge (window closed by the
 /// system under a popup, for example).
 pub(super) fn from_viewer_windows(intent: &Intent) -> bool {
     matches!(
         intent,
-        Intent::PlaceViewerWindow(_)
-            | Intent::Share(
-                ShareIntent::ToggleFullscreen
-                    | ShareIntent::ExitFullscreen
-                    | ShareIntent::BringBack
-                    | ShareIntent::StopWatching
+        Intent::PlaceViewerWindow(..)
+            | Intent::Video(
+                VideoIntent::ToggleFullscreen(_)
+                    | VideoIntent::ExitFullscreen(_)
+                    | VideoIntent::BringBack(_)
+                    | VideoIntent::ToggleSound(_)
+                    | VideoIntent::StopWatching(_)
             )
-            | Intent::Slide(Slider::ShareVolume, _)
+            | Intent::Slide(Slider::ShareVolume(_), _)
     )
 }
 
@@ -191,32 +184,14 @@ mod tests {
         ViewerPlace::Fullscreen(ViewerOrigin::Window),
     ];
 
-    /// Nothing watched: no action leaves the call view.
-    #[test]
-    fn nothing_moves_without_a_watched_share() {
-        for action in [
-            ShareIntent::OpenWindow,
-            ShareIntent::ToggleFullscreen,
-            ShareIntent::BringBack,
-        ] {
-            assert_eq!(
-                ViewerPlace::Call.after(action, Watching::None),
-                ViewerPlace::Call
-            );
-        }
-    }
-
     /// Image requested, not yet accepted: the window opens, not
     /// fullscreen.
     #[test]
     fn the_window_opens_before_the_picture_comes() {
-        let requested = Watching::Requested {
-            sharer: UserId::new(2).unwrap(),
-        };
-        let place = ViewerPlace::Call.after(ShareIntent::OpenWindow, requested);
+        let place = ViewerPlace::Call.after(ViewerMove::OpenWindow, WatchState::Requested);
         assert_eq!(place, ViewerPlace::Window);
         assert_eq!(
-            place.after(ShareIntent::ToggleFullscreen, requested),
+            place.after(ViewerMove::ToggleFullscreen, WatchState::Requested),
             ViewerPlace::Window
         );
     }
@@ -227,16 +202,5 @@ mod tests {
         assert_eq!(open, [false, true, false, true]);
         let full: Vec<_> = ALL.iter().map(|place| place.fullscreen()).collect();
         assert_eq!(full, [false, false, true, true]);
-    }
-
-    /// Another action on the share does not move the image.
-    #[test]
-    fn other_actions_keep_the_place() {
-        for place in ALL {
-            let viewing = Watching::Viewing {
-                sharer: UserId::new(2).unwrap(),
-            };
-            assert_eq!(place.after(ShareIntent::Open, viewing), place);
-        }
     }
 }

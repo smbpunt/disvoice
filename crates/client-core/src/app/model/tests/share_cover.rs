@@ -6,24 +6,22 @@
 use disvoice_protocol::{ErrorCode, Role, ShareAudio};
 
 use super::Harness;
-use super::call::call;
 use super::invite::link;
 use super::share::{A, in_voice, started};
 use super::share_picker::window;
-use super::share_watch::{two_shares, watch};
+use super::share_watch::{self, drawn, two_shares, watch};
 use super::{BOB, open_card};
 use crate::app::intent::{AdminIntent, DirectIntent, Intent, ShareIntent};
 use crate::app::model::ShareEvent;
-use crate::app::view::{ModalView, ShareStage};
+use crate::app::view::{ModalView, TileStage};
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
 
 /// What takes the place of the avatars, and whether the view says it is covered.
-fn stage(harness: &Harness) -> (Option<ShareStage>, bool) {
-    let shown = call(harness).expect("call view");
-    let view = harness.view();
-    assert_eq!(view.share_in_call(), !view.covered());
-    (shown.share.map(|share| share.stage), view.covered())
+fn stage(harness: &Harness) -> (Option<TileStage>, bool) {
+    let covered = harness.view().covered();
+    assert_eq!(drawn(harness).is_empty(), covered);
+    (share_watch::stage(harness), covered)
 }
 
 /// Bob watched in the call view, with role `role`; a second
@@ -38,7 +36,7 @@ fn watching(role: Role) -> Harness {
     };
     watch(&mut harness, BOB);
     harness.connect_in_background(2, "Beta", Role::Member);
-    assert_eq!(stage(&harness), (Some(ShareStage::Video), false));
+    assert_eq!(stage(&harness), (Some(TileStage::Video), false));
     harness
 }
 
@@ -121,7 +119,7 @@ fn every_popup_covers_the_picture() {
         let harness = open(kind);
         let modal = harness.view().modal.expect("open window");
         assert_eq!(rank(&modal), kind, "{modal:?}");
-        assert_eq!(stage(&harness), (Some(ShareStage::Covered), true));
+        assert_eq!(stage(&harness), (Some(TileStage::Covered), true));
     }
 }
 
@@ -133,7 +131,7 @@ fn the_source_picker_covers_the_picture() {
     let listed = ShareEvent::Listed(Some(vec![window(41, "Notes")]));
     harness.model.share_event(listed, &harness.states);
     assert!(harness.view().share.picker.is_some());
-    assert_eq!(stage(&harness), (Some(ShareStage::Covered), true));
+    assert_eq!(stage(&harness), (Some(TileStage::Covered), true));
     harness.intent(Intent::Share(ShareIntent::CancelPicker));
-    assert_eq!(stage(&harness), (Some(ShareStage::Video), false));
+    assert_eq!(stage(&harness), (Some(TileStage::Video), false));
 }

@@ -113,7 +113,7 @@ impl ListRule for VideoViewsRule {
 /// Everything a viewer watches; empty: nothing.
 pub type VideoViews = BoundedList<VideoViewsRule>;
 
-/// What the server really serves of a view (F487).
+/// What the server serves of a view it had to lower (F487).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServedView {
     /// Slot of the view.
@@ -121,7 +121,8 @@ pub struct ServedView {
     /// Number of the view: a slot given to another video in the meantime
     /// does not take the state of the previous one.
     pub mark: ViewMark,
-    /// Version served.
+    /// Version served; `Paused`: no picture, though the sound of a share may
+    /// go on.
     pub version: ViewVersion,
 }
 

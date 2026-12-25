@@ -13,7 +13,7 @@ use disvoice_protocol::{
 };
 
 /// A video of the channel: the share or the webcam of someone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VideoId {
     /// Who sends it.
     pub user: UserId,
@@ -64,10 +64,13 @@ struct InFlight {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ViewList {
     wanted: VideoViews,
-    /// The wanted list is still to be sent.
-    to_send: bool,
+    /// To be sent even unchanged.
+    again: bool,
     in_flight: Option<InFlight>,
     accepted: VideoViews,
+    /// The last list sent, if it was refused, or lost: not sent again as it
+    /// is, and what the server really has is no longer certain.
+    refused: Option<VideoViews>,
     /// Number of the last view: a new one each time a slot changes video, so
     /// that what the server still sends of the previous one can be told
     /// apart.
@@ -77,7 +80,8 @@ pub(crate) struct ViewList {
 
 impl ViewList {
     /// Watches the share of `sharer` in full and with its sound, and nothing
-    /// else; or nothing any more.
+    /// else; or nothing any more (tests).
+    #[cfg(test)]
     pub(crate) fn watch(&mut self, sharer: Option<UserId>) {
         let share = sharer.map(|sharer| WantedVideo {
             video: VideoId::share(sharer),
@@ -123,7 +127,6 @@ impl ViewList {
         views.sort_by_key(|view| view.slot.get());
         // One view per slot: never more than the list may hold.
         self.wanted = VideoViews::new(views).unwrap_or_default();
-        self.to_send = *self.last_sent() != self.wanted;
     }
 
     /// What one wants to receive now, sent or not.
@@ -136,16 +139,17 @@ impl ViewList {
     /// views of the videos that are not there). Nothing to say again when
     /// nothing is watched.
     pub(crate) fn send_again(&mut self) {
-        self.to_send |= !self.wanted.as_slice().is_empty();
+        self.again |= !self.wanted.as_slice().is_empty();
     }
 
     /// List to send now, if any: none while another one waits for its
     /// answer.
     pub(crate) fn next(&mut self) -> Option<(ListNumber, ClientMessage)> {
-        if !self.to_send || self.in_flight.is_some() {
+        if self.in_flight.is_some() || !self.is_due() {
             return None;
         }
-        self.to_send = false;
+        self.again = false;
+        self.refused = None;
         self.number = ListNumber(self.number.0 + 1);
         let views = self.wanted.clone();
         self.in_flight = Some(InFlight {
@@ -154,6 +158,17 @@ impl ViewList {
         });
         let request = VideoRequest::SetVideoViews { views };
         Some((self.number, ClientMessage::Video(request)))
+    }
+
+    /// Is the wanted list still to be sent, now or after the answer to the one
+    /// in flight?
+    pub(crate) fn is_due(&self) -> bool {
+        let last = match (&self.in_flight, &self.refused) {
+            (Some(sent), _) => &sent.views,
+            (None, Some(refused)) => refused,
+            (None, None) => &self.accepted,
+        };
+        self.again || *last != self.wanted
     }
 
     /// The server accepted this list; `false` if its answer was no longer
@@ -169,7 +184,11 @@ impl ViewList {
     /// This list was refused, or lost: the server keeps the one it had
     /// accepted. `false` if its answer was no longer awaited.
     pub(crate) fn refused(&mut self, number: ListNumber) -> bool {
-        self.answered(number).is_some()
+        let Some(views) = self.answered(number) else {
+            return false;
+        };
+        self.refused = Some(views);
+        true
     }
 
     fn answered(&mut self, number: ListNumber) -> Option<VideoViews> {
@@ -178,21 +197,9 @@ impl ViewList {
             .map(|sent| sent.views)
     }
 
-    /// Does the server send what one wants to watch?
-    pub(crate) fn is_served(&self) -> bool {
-        self.accepted == self.wanted
-    }
-
-    /// First share the server sends, as far as we know.
-    pub(crate) fn served(&self) -> Option<UserId> {
-        watched(&self.accepted)
-    }
-
-    /// Goes back to what the server already sends, under the same number:
-    /// nothing to send.
-    pub(crate) fn resume(&mut self) {
-        self.wanted = self.accepted.clone();
-        self.to_send = false;
+    /// List the server last accepted.
+    pub(crate) fn served(&self) -> &VideoViews {
+        &self.accepted
     }
 
     /// Voice lost: nothing is watched any more, and the answers still to
@@ -200,39 +207,29 @@ impl ViewList {
     /// something: it follows the one in flight without waiting, and its own
     /// answer is not awaited.
     pub(crate) fn withdraw(&mut self) -> Option<(ListNumber, ClientMessage)> {
-        let sent = [self.last_sent(), &self.accepted];
-        let watched = sent.iter().any(|views| !views.as_slice().is_empty());
+        let sent = self.in_flight.as_ref().map(|sent| &sent.views);
+        let lists = [sent, self.refused.as_ref(), Some(&self.accepted)];
+        let again = lists
+            .into_iter()
+            .flatten()
+            .any(|views| !views.as_slice().is_empty());
         *self = Self {
             mark: self.mark,
             number: self.number,
+            again,
             ..Self::default()
         };
-        self.to_send = watched;
         let withdrawn = self.next();
         self.in_flight = None;
         withdrawn
     }
 
-    /// List awaiting its answer, and the share it watches (tests).
+    /// List awaiting its answer (tests).
     #[cfg(test)]
-    pub(crate) fn in_flight(&self) -> Option<(ListNumber, Option<UserId>)> {
+    pub(crate) fn in_flight(&self) -> Option<(ListNumber, &VideoViews)> {
         let sent = self.in_flight.as_ref()?;
-        Some((sent.number, watched(&sent.views)))
+        Some((sent.number, &sent.views))
     }
-
-    fn last_sent(&self) -> &VideoViews {
-        self.in_flight
-            .as_ref()
-            .map_or(&self.accepted, |sent| &sent.views)
-    }
-}
-
-/// First share of the list.
-fn watched(views: &VideoViews) -> Option<UserId> {
-    let mut views = views.as_slice().iter();
-    views
-        .find(|view| view.kind == VideoKind::Share)
-        .map(|view| view.user_id)
 }
 
 /// Slots that receive this kind of video.

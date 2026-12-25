@@ -2,7 +2,7 @@
 //! the bar places the value under the point, bounded and rounded to the step, and
 //! the handle follows. Expected values written apart from the model's calculation.
 
-use super::share_watch::{two_shares, watch};
+use super::share_watch::{CAROLE, only_viewer, two_shares, watch};
 use super::{BOB, Harness, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider};
@@ -54,10 +54,10 @@ fn audio_slider(
 fn share_volume_along_the_bar() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    let shown = |harness: &Harness| harness.view().share.viewer.expect("watched").volume;
+    let shown = |harness: &Harness| only_viewer(harness).sound.expect("sound").volume;
     click_along(
         &mut harness,
-        Slider::ShareVolume,
+        Slider::ShareVolume(user(BOB)),
         ["0 %", "100 %", "200 %"],
         shown,
     );
@@ -207,6 +207,28 @@ fn a_release_anywhere_saves() {
     assert_eq!(saved_cue_volumes(&released), [100]);
 }
 
+/// F463: the volume the next share starts at is saved even when the share
+/// dragged comes back to where it was, another having been set meanwhile.
+#[test]
+fn the_volume_of_the_next_share_is_always_saved() {
+    let mut harness = two_shares();
+    watch(&mut harness, BOB);
+    watch(&mut harness, CAROLE);
+    let starts_at = |commands: &[Command]| match commands {
+        [Command::SaveAudio(prefs)] => Some(prefs.audio.share_volume.percent()),
+        _ => None,
+    };
+    let bob = Slider::ShareVolume(user(BOB));
+    let carole = Slider::ShareVolume(user(CAROLE));
+    harness.intent(slide(bob, 250));
+    let released = harness.intent(Intent::ReleaseSlider(bob));
+    assert_eq!(starts_at(&released), Some(50));
+    harness.intent(slide(carole, 300));
+    harness.intent(slide(carole, 500));
+    let released = harness.intent(Intent::ReleaseSlider(carole));
+    assert_eq!(starts_at(&released), Some(100));
+}
+
 /// R6: same rule for the call bar's voices volume, that
 /// of a user and that of the share; a slider whose release
 /// was lost is saved when another is grabbed.
@@ -214,7 +236,7 @@ fn a_release_anywhere_saves() {
 fn every_volume_saves_on_release() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
-    for slider in [Slider::VoiceVolume, Slider::ShareVolume] {
+    for slider in [Slider::VoiceVolume, Slider::ShareVolume(user(BOB))] {
         assert!(harness.intent(slide(slider, 100)).is_empty());
         assert!(harness.intent(slide(slider, 300)).is_empty());
         let released = harness.intent(Intent::ReleaseSlider(slider));
@@ -224,12 +246,12 @@ fn every_volume_saves_on_release() {
         );
     }
     harness.intent(slide(Slider::VoiceVolume, 700));
-    let switched = harness.intent(slide(Slider::ShareVolume, 900));
+    let switched = harness.intent(slide(Slider::ShareVolume(user(BOB)), 900));
     assert!(
         matches!(switched.as_slice(), [Command::SaveAudio(prefs)] if prefs.voice_volume.percent() == 70),
         "{switched:?}"
     );
-    harness.intent(Intent::ReleaseSlider(Slider::ShareVolume));
+    harness.intent(Intent::ReleaseSlider(Slider::ShareVolume(user(BOB))));
 
     let mut harness = Harness::new();
     harness.connect(1, "Alpha", Role::Member);

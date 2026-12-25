@@ -1,8 +1,8 @@
-//! Screen share actions (F117–F124).
+//! Actions on one's own screen share (F117–F124), and "Stop" on another's.
 
 use disvoice_protocol::UserId;
 
-/// User action on screen share.
+/// User action on the outgoing screen share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShareIntent {
     /// "Share": opens the source picker (F117).
@@ -20,21 +20,6 @@ pub enum ShareIntent {
     CancelPicker,
     /// "Stop": stops one's own share (F124).
     Stop,
-    /// "Watch" this share; replaces the one being watched (F120).
-    Watch(UserId),
-    /// Ne regarde plus rien.
-    StopWatching,
     /// Stops someone else's share, for an admin (F124).
     StopOther(UserId),
-    /// Switches the watched share to full screen, or back.
-    ToggleFullscreen,
-    /// Leaves full screen (Escape, window closed): back to the
-    /// call view or to the share window.
-    ExitFullscreen,
-    /// "Open in a window": the watched share goes into its
-    /// separate window (F154).
-    OpenWindow,
-    /// "Bring back", or share window closed by the system: the
-    /// share returns to the call view, still watched (F154, F185).
-    BringBack,
 }

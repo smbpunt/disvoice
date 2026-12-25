@@ -8,6 +8,7 @@
 pub mod frames;
 pub mod gaps;
 mod marks;
+mod narrow;
 mod roles;
 pub mod scene;
 mod session;
@@ -155,6 +156,20 @@ pub enum Network {
     Lossy(u32),
     /// Loses all those that arrive this soon after the first one.
     LosesStart(Duration),
+    /// Everything goes through a link of this many kbit/s, with the queue and
+    /// the delay of a home connection: beyond, it loses what does not fit,
+    /// whatever it is. What it loses can be sent again.
+    Narrow(u32),
+}
+
+/// What a client tells the server of its link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reports {
+    /// Nothing: the server never takes it for a slow one (F487), however late
+    /// a loaded machine makes it read its packets.
+    Nothing,
+    /// When each packet arrives, like the real client.
+    Link,
 }
 
 /// Client of the `screen` session.
@@ -172,8 +187,12 @@ impl ScreenClient {
     /// Prepares the session on the interface through which `member` reaches the
     /// server; returns the offer `sdp_offer` to send.
     pub async fn start(member: &Member, part: Part) -> (Self, ClientMessage) {
+        Self::start_with(member, part, Reports::Nothing).await
+    }
+
+    async fn start_with(member: &Member, part: Part, reports: Reports) -> (Self, ClientMessage) {
         let local_ip = member.connection.local_addr().unwrap().ip();
-        let (session, (sdp, tracks)) = Session::new(local_ip, part).await;
+        let (session, (sdp, tracks)) = Session::new(local_ip, part, reports).await;
         let stats = Arc::clone(&session.stats);
         let (answers, inbox) = mpsc::channel(4);
         let (offers, renegotiations) = mpsc::channel(1);
@@ -196,7 +215,12 @@ impl ScreenClient {
 
     /// Opens the session: sends the offer and passes the server answer.
     pub async fn open(member: &mut Member, part: Part) -> Self {
-        let (client, offer) = Self::start(member, part).await;
+        Self::open_with(member, part, Reports::Nothing).await
+    }
+
+    /// The same, telling the server this.
+    pub async fn open_with(member: &mut Member, part: Part, reports: Reports) -> Self {
+        let (client, offer) = Self::start_with(member, part, reports).await;
         client.negotiate(member, offer).await;
         client
     }

@@ -55,7 +55,8 @@ fn relayed_at_once(rate: u32, count: u32) -> usize {
         ..VideoLimits::default()
     };
     let shard = ShardLink { orders, deliveries };
-    let mut router = Router::new(limits, vec![shard]);
+    let (lowered, _lowered) = mpsc::unbounded_channel();
+    let mut router = Router::new(limits, vec![shard], lowered);
     let start = Instant::now();
     let slot = VideoSlot::FIRST;
     let view = VideoView {

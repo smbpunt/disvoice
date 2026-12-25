@@ -42,6 +42,7 @@ mod storage_alert;
 mod text_field;
 mod thread;
 mod time;
+mod video_plan;
 mod view;
 mod viewer_frame;
 mod viewer_window;
@@ -58,6 +59,8 @@ pub use crate::files::display::{
 /// A picture of the thread: an attached image or a picture of a link
 /// preview (F240, F386).
 pub use crate::files::picture_id::PictureId;
+/// A video, share or webcam, that the actions name (F461).
+pub use crate::media::VideoId;
 /// Notification level of a server or a place (F342).
 pub use crate::notify::Level as NotifyLevel;
 pub use about::{AboutInfo, BuildInfo, SystemInfo};
@@ -108,6 +111,8 @@ pub use intent::ProfileIntent;
 pub use intent::ReplyIntent;
 /// Picture of the server (F361, F362).
 pub use intent::ServerPhotoIntent;
+/// Actions on the videos one watches (F461 to F468).
+pub use intent::VideoIntent;
 /// Actions on one's own webcam (F456, F476).
 pub use intent::WebcamIntent;
 pub use intent::{
@@ -138,6 +143,8 @@ pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
 pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
+/// Where the videos go in the call view (F459, F462).
+pub use model::mosaic::{MosaicLayout, MosaicShape, MosaicSizes, TileRect, mosaic_layout};
 /// Key of a profile picture in memory, named by the avatars (F300).
 pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
@@ -154,6 +161,8 @@ pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
+/// Size at which a video is drawn (F468).
+pub use video_plan::DrawnSize;
 pub use view::member_card::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView,
     MemberCardView,
@@ -167,19 +176,19 @@ pub use view::profile::{
 pub use view::{
     AboutView, AddServerView, AdminCategoryView, AdminChannelView, AdminMemberView, AdminView,
     AppView, AppearanceOption, AppearanceView, AttenuationView, AudioView, BanOption, BanView,
-    CallBarView, CallShareView, CallStatus, CallView, CenterView, ChannelGroup, ChannelItem,
-    ChannelKindView, ChannelSettingView, ChatCall, ChatKindView, ChatView, ComposerView,
-    ConnectionBadge, ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView,
-    EntryClosedView, ExportStatus, ExportView, FieldView, FingerprintView, HistoryView,
-    HomeCardView, HomeView, IconTone, IdentityView, LevelMenuView, LevelOption, LevelView,
-    LogsView, MainView, MemberMenuView, MemberView, MembersView, MessageView, MicTestView,
-    ModalView, ModerationAction, ModerationView, NavTab, NicknameNoteView, NotificationsView,
-    OfflineView, ParentOption, ParticipantIcon, ParticipantView, PasswordView, PickerStageView,
-    PickerView, PushToTalkView, RemoveServerView, RoleChange, SendingView, ServerItem,
-    ServerMenuItem, ServerPhotoView, ServerView, SettingsView, ShareButtonView, ShareItemView,
-    ShareStage, ShareView, ShortcutRowView, ShortcutsView, SliderView, SourceItemView,
-    SpeakingView, StatusTone, SuggestionView, TitleBarView, TokenView, ToolbarButtonView,
-    ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    CallBarView, CallStatus, CallView, CenterView, ChannelGroup, ChannelItem, ChannelKindView,
+    ChannelSettingView, ChatCall, ChatKindView, ChatView, ComposerView, ConnectionBadge,
+    ControlsView, DeviceOption, DevicesView, DirectRowView, DirectSectionView, EntryClosedView,
+    ExportStatus, ExportView, FieldView, FingerprintView, HistoryView, HomeCardView, HomeView,
+    IconTone, IdentityView, LevelMenuView, LevelOption, LevelView, LogsView, MainView,
+    MemberMenuView, MemberView, MembersView, MessageView, MicTestView, ModalView, ModerationAction,
+    ModerationView, NavTab, NicknameNoteView, NotificationsView, OfflineView, ParentOption,
+    ParticipantIcon, ParticipantView, PasswordView, PickerStageView, PickerView, PushToTalkView,
+    RemoveServerView, RoleChange, SendingView, ServerItem, ServerMenuItem, ServerPhotoView,
+    ServerView, SettingsView, ShareButtonView, ShareItemView, ShareView, ShortcutRowView,
+    ShortcutsView, SliderView, SourceItemView, SpeakingView, StatusTone, SuggestionView,
+    TitleBarView, TokenView, ToolbarButtonView, ViewerSoundView, ViewerView, VoiceBarView,
+    VoiceIcon, VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{
@@ -231,6 +240,8 @@ pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
 };
+/// Videos watched in the call view (F461, F462).
+pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
 pub use view::{QuoteView, ReplyBandView};

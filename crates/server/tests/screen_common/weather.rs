@@ -38,23 +38,26 @@ impl Weather {
         }
     }
 
+    /// What the network is now.
+    pub(super) fn network(&self) -> Network {
+        *self.network.borrow()
+    }
+
     /// Is this datagram lost? Only those of the pictures are, whose payload
     /// type stays readable in the encrypted packet.
     pub(super) fn loses(&mut self, datagram: &[u8]) -> bool {
         if self.network.has_changed().unwrap_or(false) {
             self.network.mark_unchanged();
             self.first = None;
+            self.packets = 0;
         }
         let [128..=191, kind, ..] = datagram else {
             return false;
         };
         let network = *self.network.borrow();
         let kind = kind & 0x7F;
-        if network == Network::Sound {
-            return false;
-        }
         if kind == H264_RTX_PAYLOAD_TYPE {
-            return true;
+            return matches!(network, Network::Lossy(_) | Network::LosesStart(_));
         }
         if kind != H264_PAYLOAD_TYPE {
             return false;
@@ -62,7 +65,7 @@ impl Weather {
         self.packets += 1;
         let first = *self.first.get_or_insert_with(Instant::now);
         match network {
-            Network::Sound => false,
+            Network::Sound | Network::Narrow(_) => false,
             Network::Lossy(every) => self.packets.is_multiple_of(every),
             Network::LosesStart(duration) => first.elapsed() < duration,
         }

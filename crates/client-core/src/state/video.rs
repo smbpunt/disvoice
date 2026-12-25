@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     ChannelId, ChannelKind, Role, ShareInfo, SharePolicy, UserId, VideoEvent, VideoKind,
-    VideoLimits, WantedVersions, WebcamInfo,
+    VideoLimits, VideoSlot, ViewMark, ViewVersion, WantedVersions, WebcamInfo,
 };
 
 use super::ServerState;
@@ -28,6 +28,16 @@ impl WantedOfMine {
 }
 
 impl ServerState {
+    /// Version really served to this view of mine, under this mark, when my
+    /// connection is too slow for what I ask (F487): lighter, or paused if its
+    /// picture is cut. `None`: served as asked.
+    pub fn lowered_view(&self, slot: VideoSlot, mark: ViewMark) -> Option<ViewVersion> {
+        let mut views = self.lowered.as_slice().iter();
+        views
+            .find(|view| (view.slot, view.mark) == (slot, mark))
+            .map(|view| view.version)
+    }
+
     /// Versions of my share or of my webcam to encode and send (F468):
     /// none until the server asks for one.
     pub fn wanted_versions(&self, kind: VideoKind) -> &WantedVersions {
@@ -143,8 +153,7 @@ impl ServerState {
             VideoEvent::ShareWatchers { user_id, watchers } => {
                 self.share_watchers.insert(*user_id, watchers.clone());
             }
-            // Never sent yet: what is served comes with the task that shows it.
-            VideoEvent::VideoViewsServed { .. } => {}
+            VideoEvent::VideoViewsServed { views } => self.lowered = views.clone(),
         }
     }
 }

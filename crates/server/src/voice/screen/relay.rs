@@ -22,7 +22,10 @@
 //!   is reopened.
 //! - The limits count what is relayed: a frame that nobody can
 //!   receive does not wear it down, so that an awaited key frame finds room there.
+//! - A viewer whose link is too slow is served less than they ask, alone
+//!   (`adapt`, F487): their slots change version like on their own request.
 
+mod adapt;
 mod flows;
 mod frames;
 mod viewer;
@@ -34,8 +37,10 @@ use disvoice_protocol::{
     ErrorCode, ShareAudio, TrackRole, UserId, VideoLimits, VideoSlot, VideoVersion, VideoView,
 };
 
+use super::estimate::Estimates;
 use super::stream::Stream;
 use crate::voice::views::VideoId;
+use adapt::Adapted;
 use flows::{Tracks, Video};
 pub(crate) use frames::FrameInfo;
 pub(crate) use viewer::Target;
@@ -48,6 +53,12 @@ pub(crate) struct Fanout {
     viewers: HashMap<UserId, Viewer>,
     tracks: Tracks,
     limits: VideoLimits,
+    /// Videos started so far.
+    started: u64,
+    /// Next look at the links of the viewers.
+    next_fit: Option<Instant>,
+    /// What this calls for, not taken yet.
+    adapted: Adapted,
 }
 
 impl Fanout {
@@ -58,6 +69,9 @@ impl Fanout {
             viewers: HashMap::new(),
             tracks: Tracks::default(),
             limits,
+            started: 0,
+            next_fit: None,
+            adapted: Adapted::default(),
         }
     }
 
@@ -80,15 +94,17 @@ impl Fanout {
     }
 
     fn start(&mut self, id: VideoId, audio: ShareAudio, now: Instant) {
-        let video = Video::new(id.kind, audio, &self.limits, now);
+        self.started += 1;
+        let video = Video::new(id.kind, audio, self.started, &self.limits, now);
         self.videos.insert(id, video);
     }
 
     /// The share of `sharer` now has this sound (F456); its picture goes on,
-    /// whatever its source.
+    /// whatever its source, whose bitrate is to be measured again.
     pub(crate) fn update_share(&mut self, sharer: UserId, audio: ShareAudio) {
         if let Some(video) = self.videos.get_mut(&VideoId::share(sharer)) {
             video.audio = audio;
+            video.forget_weights();
         }
     }
 
@@ -101,6 +117,7 @@ impl Fanout {
             if let Some(viewer) = self.viewers.get_mut(&user) {
                 viewer.slots.retain(|slot| VideoId::of(&slot.view) != id);
             }
+            self.fit(user, None);
         }
     }
 
@@ -122,6 +139,7 @@ impl Fanout {
         }
         // Kept without views: the limit of their losses goes on.
         self.viewers.entry(user).or_default().set_views(&known);
+        self.fit(user, None);
         for view in &known {
             self.ask_awaited(user, view.slot);
         }
@@ -154,6 +172,14 @@ impl Fanout {
     /// for a key frame, a stream makes all those it served wait for one.
     pub(crate) fn set_tracks(&mut self, user: UserId, roles: Vec<TrackRole>) {
         let before = self.tracks.replace(user, roles.clone());
+        if let Some(viewer) = self.viewers.get_mut(&user) {
+            // A new session knows nothing of its link, nor of what to look for.
+            if roles.is_empty() {
+                viewer.estimates = Estimates::default();
+            }
+            viewer.desired = None;
+            self.fit(user, None);
+        }
         for role in &before {
             if let (TrackRole::View { slot }, false) = (role, roles.contains(role)) {
                 self.restart(user, *slot);
@@ -271,7 +297,7 @@ impl Fanout {
     }
 
     /// Next key frame request waiting for the end of an interval, after
-    /// `now`.
+    /// `now`, or next look at the links of the viewers.
     pub(crate) fn next_deadline(&self, now: Instant) -> Option<Instant> {
         let requests = self
             .videos
@@ -283,7 +309,7 @@ impl Fanout {
             .values()
             .filter(|viewer| viewer.has_lost())
             .filter_map(|viewer| viewer.losses.deadline(now));
-        requests.chain(losses).min()
+        requests.chain(losses).chain(self.fit_deadline(now)).min()
     }
 }
 

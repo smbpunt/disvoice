@@ -5,6 +5,8 @@
 //!
 //! - The router (`router`) owns the rules (`relay`): who receives which
 //!   frame, when a key frame is requested, what the limits let through.
+//! - `fit` chooses what a viewer on too slow a link receives in less (F487);
+//!   the viewers and the senders learn it through the voice task.
 //! - The shards (`shard`) own the `screen` sessions, each those of part of
 //!   the users, and receive their datagrams from the receive loop: they
 //!   carry the cost of the encryption, which grows with the viewers.
@@ -16,15 +18,20 @@
 //! precedes the offer that follows it.
 
 mod budget;
+mod downlink;
+mod estimate;
+mod fit;
 mod inspect;
 mod keyframe;
 mod limits;
 mod mark;
+mod messages;
 mod peer;
 mod relay;
 mod router;
 mod shard;
 mod stream;
+mod weight;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -44,9 +51,10 @@ use super::DATAGRAM_QUEUE;
 use super::demux::{Datagram, RouteChange};
 use super::link::Endpoint;
 use super::presence::Participant;
-use super::views::VideoId;
+use super::views::{VideoId, ViewsLowered};
+use messages::{Inboxes, RouterLink};
 use router::{Router, ShardLink};
-use shard::{Inboxes, RouterLink, Shard};
+use shard::Shard;
 
 /// Maximum wait without a deadline.
 const IDLE_WAKEUP: Duration = Duration::from_secs(1);
@@ -181,6 +189,8 @@ pub(crate) struct Setup {
     pub(crate) limits: VideoLimits,
     /// Routing table of the receive loop.
     pub(crate) routes: mpsc::UnboundedSender<RouteChange>,
+    /// Viewers served less than they ask (F487), towards the voice task.
+    pub(crate) lowered: mpsc::UnboundedSender<ViewsLowered>,
 }
 
 /// Datagram queues of the shards.
@@ -264,7 +274,7 @@ pub(crate) fn spawn(setup: Setup) -> std::io::Result<(ScreenHandle, ScreenInboxe
         tasks.push(runtime.spawn(shard::run(shard, inbox)));
     }
     let (commands, command_inbox) = mpsc::unbounded_channel();
-    let router = Router::new(setup.limits, links);
+    let router = Router::new(setup.limits, links, setup.lowered);
     tasks.push(runtime.spawn(router::run(router, command_inbox, event_inbox)));
     let tasks = ScreenTasks {
         tasks,

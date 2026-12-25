@@ -1,29 +1,37 @@
-//! Watched share (F120): one at a time, asked for by the whole list of views
-//! (`set_video_views`, [`ViewList`]), sent again when the `screen` session
-//! opens again and each time a video of the channel starts or stops.
-//!
-//! [`ViewList`]: crate::media::views::ViewList
+//! Watched videos (F461 to F463): what the user does with them, and the
+//! answers of the server and of the chain. What is then asked of the server
+//! follows from the list, in `video_follow`.
 
-use disvoice_protocol::{ChannelId, ErrorCode, UserId, VideoEvent};
+use disvoice_protocol::{ChannelId, ErrorCode, UserId, VideoEvent, VideoKind, VideoView};
 
-use super::super::command::{Command, ShareCommand, ShareRequest};
+use super::super::command::Command;
+use super::super::intent::VideoIntent;
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::{Watching, request};
-use super::share_viewer::ViewerPlace;
+use super::share::Place;
+use super::share_viewer::{ViewerMove, ViewerPlace};
+use super::watched::{WatchState, Watched};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
 use crate::media::VideoId;
 use crate::media::views::ListNumber;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
-/// Share of `sharer` in progress in `channel`?
-fn shares_in(state: &ServerState, channel: ChannelId, sharer: UserId) -> bool {
-    state
-        .shares()
-        .iter()
-        .any(|share| share.user_id == sharer && share.channel_id == channel)
+/// Channel where this video is in progress, if it is.
+fn channel_of(state: &ServerState, video: VideoId) -> Option<ChannelId> {
+    match video.kind {
+        VideoKind::Share => {
+            let mut shares = state.shares().iter();
+            let share = shares.find(|share| share.user_id == video.user)?;
+            Some(share.channel_id)
+        }
+        VideoKind::Webcam => {
+            let mut webcams = state.webcams().iter();
+            let webcam = webcams.find(|webcam| webcam.user_id == video.user)?;
+            Some(webcam.channel_id)
+        }
+    }
 }
 
 /// Refusal to watch a share, in plain words (F120).
@@ -37,121 +45,177 @@ fn watch_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> Stri
 }
 
 impl AppModel {
-    /// "Watch" (F120): a share of the voice channel one is in; it
-    /// replaces the one that was being watched.
-    pub(super) fn watch(&mut self, sharer: UserId, states: &dyn ServerStates) -> Vec<Command> {
-        let Some((server, channel)) = self.voice_place(states) else {
+    pub(super) fn video_intent(
+        &mut self,
+        action: VideoIntent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let watched = &mut self.share.watched;
+        match action {
+            VideoIntent::Watch(video) => return self.watch(video, states),
+            VideoIntent::WatchAll => return self.watch_all(states),
+            VideoIntent::StopWatching(video) => watched.retain(|other| other.video != video),
+            VideoIntent::ToggleSound(video) => watched.toggle_sound(video),
+            VideoIntent::ToggleLarge(video) => watched.toggle_large(video),
+            VideoIntent::Drawn(video, size) => self.video_drawn(video, size),
+            VideoIntent::OpenWindow(video) => {
+                return self.move_viewer(video, ViewerMove::OpenWindow, states);
+            }
+            VideoIntent::BringBack(video) => {
+                return self.move_viewer(video, ViewerMove::BringBack, states);
+            }
+            VideoIntent::ToggleFullscreen(video) => {
+                return self.move_viewer(video, ViewerMove::ToggleFullscreen, states);
+            }
+            VideoIntent::ExitFullscreen(video) => {
+                return self.move_viewer(video, ViewerMove::ExitFullscreen, states);
+            }
+        }
+        Vec::new()
+    }
+
+    /// Where one can watch, said otherwise.
+    fn watch_place(&mut self, states: &dyn ServerStates) -> Option<Place> {
+        let place = self.voice_place(states);
+        if place.is_none() {
             self.notice = Some(ShareLabel::JoinVoiceToWatch.translated());
+        }
+        place.filter(|_| self.share.can_watch)
+    }
+
+    /// "Watch" (F120, F185, F461): a video of the voice channel one is in is
+    /// added to those already watched, in place of the avatars, and the call
+    /// view of its room comes on screen (from the room's chat, for example).
+    fn watch(&mut self, video: VideoId, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.watch_place(states) else {
             return Vec::new();
         };
         let Some(state) = states.state(server) else {
             return Vec::new();
         };
-        let mine = sharer == state.user_id();
-        if !self.share.can_watch || mine || !shares_in(state, channel, sharer) {
+        if video.user == state.user_id() {
             return Vec::new();
         }
-        if self.share.watching.sharer() == Some(sharer) {
+        match channel_of(state, video) {
+            Some(at) if at == channel => {}
+            Some(_) => return Vec::new(),
+            None => {
+                // Clicked at the moment it stopped.
+                self.say_ended(video);
+                return Vec::new();
+            }
+        }
+        self.add_watched((server, channel), [video]);
+        let place = self.share.watched.get(video).map(|watched| watched.place);
+        if place == Some(ViewerPlace::Call) {
+            self.open_call(states)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// "Watch all" (F461): the shares in progress now, the oldest first.
+    fn watch_all(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let Some((server, channel)) = self.watch_place(states) else {
+            return Vec::new();
+        };
+        let Some(state) = states.state(server) else {
+            return Vec::new();
+        };
+        let others = state
+            .shares()
+            .iter()
+            .filter(|share| share.channel_id == channel && share.user_id != state.user_id());
+        let videos: Vec<_> = others.map(|share| VideoId::share(share.user_id)).collect();
+        if videos.is_empty() {
             return Vec::new();
         }
-        self.share.place = Some((server, channel));
+        self.add_watched((server, channel), videos);
+        self.open_call(states)
+    }
+
+    fn add_watched(&mut self, place: Place, videos: impl IntoIterator<Item = VideoId>) {
+        self.share.place = Some(place);
         self.share.retries = 0;
-        self.share.views.watch(Some(sharer));
-        self.request_view(server, sharer)
-    }
-
-    /// The session follows what one wants to watch at once: what the server
-    /// still sends of the previous share is not shown.
-    fn request_view(&mut self, server: ServerId, sharer: UserId) -> Vec<Command> {
-        self.share.watching = Watching::Requested { sharer };
-        let mut commands = vec![self.receive_wanted(server)];
-        commands.extend(self.send_views(server));
-        commands
-    }
-
-    /// The `screen` session receives what one wants to watch, and nothing else.
-    fn receive_wanted(&self, server: ServerId) -> Command {
-        let views = self.share.views.wanted().clone();
-        Command::Share(ShareCommand::Receive { server, views })
-    }
-
-    /// Sends the list of views, if it is due and none is in flight.
-    fn send_views(&mut self, server: ServerId) -> Option<Command> {
-        let (number, message) = self.share.views.next()?;
-        Some(request(server, message, ShareRequest::Views(number)))
-    }
-
-    pub(super) fn stop_watching(&mut self) -> Vec<Command> {
-        let Some((server, _)) = self.share.place else {
-            return Vec::new();
-        };
-        if self.share.watching == Watching::None {
-            return Vec::new();
+        let volume = self.prefs.audio.share_volume;
+        for video in videos {
+            self.share.watched.add(video, volume);
         }
-        self.unwatched();
-        let mut commands = vec![Command::Share(ShareCommand::Unwatch)];
-        commands.extend(self.send_views(server));
-        commands
     }
 
-    /// Nothing watched any more: the share window and fullscreen
-    /// close (F154).
-    pub(super) fn unwatched(&mut self) {
-        self.share.watching = Watching::None;
-        self.share.viewer = ViewerPlace::Call;
-        self.share.views.watch(None);
-    }
-
-    /// List accepted: a newer one leaves; the share asked for is no longer
-    /// awaited, once it is the one the server sends.
-    pub(super) fn views_accepted(&mut self, server: ServerId, number: ListNumber) -> Vec<Command> {
-        if !self.share.views.accepted(number) {
-            return Vec::new();
+    /// A share asked for is not there any more: said, otherwise the click
+    /// would seem to do nothing.
+    fn say_ended(&mut self, video: VideoId) {
+        if video.kind == VideoKind::Share {
+            self.notice = Some(Translated::new(|lang| {
+                ShareText::WatchFailed(ShareLabel::Ended.text(lang).to_owned()).text(lang)
+            }));
         }
-        if let Watching::Requested { sharer } = self.share.watching
-            && self.share.views.is_served()
-        {
-            self.share.watching = Watching::Viewing { sharer };
-        }
-        self.send_views(server).into_iter().collect()
     }
 
-    /// List refused: a newer one leaves instead; otherwise the share the
-    /// server still sends resumes, if it is still there.
-    pub(super) fn views_refused(
+    /// The videos that are no longer in the channel go away, their window and
+    /// fullscreen with them (F154). The server does not refuse a view of a
+    /// video that has just stopped: one still awaited is said here.
+    pub(super) fn drop_ended_videos(
         &mut self,
-        server: ServerId,
-        number: ListNumber,
-        error: &RequestError,
+        (server, channel): Place,
         states: &dyn ServerStates,
-    ) -> Vec<Command> {
-        if !self.share.views.refused(number) {
-            return Vec::new();
-        }
-        if let Some(newer) = self.send_views(server) {
-            return vec![newer];
-        }
-        let Watching::Requested { sharer } = self.share.watching else {
-            // Nothing new was asked for: what is watched does not change.
-            tracing::debug!("list of views refused: {error}");
-            return Vec::new();
+    ) {
+        let Some(state) = states.state(server) else {
+            return;
         };
+        let there = |video| channel_of(state, video) == Some(channel);
+        let missed = self.share.watched.iter().find_map(|watched| {
+            let missed = watched.state == WatchState::Requested && !there(watched.video);
+            missed.then_some(watched.video)
+        });
+        self.share.watched.retain(|watched| there(watched.video));
+        if let Some(video) = missed {
+            self.say_ended(video);
+        }
+    }
+
+    /// List accepted: the videos it holds are no longer awaited.
+    pub(super) fn views_accepted(&mut self, number: ListNumber) {
+        if self.share.views.accepted(number) {
+            // Under the number wanted now: one taken away then watched again
+            // meanwhile is still awaited.
+            let wanted = self.share.views.wanted().as_slice();
+            let same = |view: &&VideoView| {
+                let mut wanted = wanted.iter();
+                wanted.any(|other| (other.slot, other.mark) == (view.slot, view.mark))
+            };
+            let views = self.share.views.served().as_slice();
+            for view in views.iter().filter(same) {
+                if let Some(watched) = self.share.watched.get_mut(VideoId::of(view)) {
+                    watched.state = WatchState::Viewing;
+                }
+            }
+        }
+    }
+
+    /// List refused: a newer one leaves instead, if there is one; otherwise
+    /// the videos still awaited are given up, and those the server already
+    /// sends go on.
+    pub(super) fn views_refused(&mut self, number: ListNumber, error: &RequestError) {
+        if !self.share.views.refused(number) || self.share.views.is_due() {
+            return;
+        }
+        let awaited = |watched: &Watched| watched.state != WatchState::Viewing;
+        let share = {
+            let mut watched = self.share.watched.iter();
+            watched.any(|held| awaited(held) && held.video.kind == VideoKind::Share)
+        };
+        self.share.watched.retain(|watched| !awaited(watched));
+        // Nobody clicked for the rest: nothing new was asked for, or a webcam.
+        if !share {
+            tracing::warn!("list of views refused: {error}");
+            return;
+        }
         let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
             ShareText::WatchFailed(watch_refusal(error, zone, lang)).text(lang)
         }));
-        let place = self.share.place.map(|(_, channel)| channel);
-        let place = place.zip(states.state(server));
-        let resumed = self.share.views.served().filter(|served| {
-            *served != sharer
-                && place.is_some_and(|(channel, state)| shares_in(state, channel, *served))
-        });
-        let Some(sharer) = resumed else {
-            return self.stop_watching();
-        };
-        self.share.views.resume();
-        self.share.watching = Watching::Viewing { sharer };
-        vec![self.receive_wanted(server)]
     }
 
     /// A video of `user` started or stopped: the list leaves again if it is
@@ -162,19 +226,18 @@ impl AppModel {
         channel: ChannelId,
         user: UserId,
         states: &dyn ServerStates,
-    ) -> Vec<Command> {
+    ) {
         let mine = states
             .state(server)
             .is_some_and(|state| state.user_id() == user);
-        if mine || self.share.place != Some((server, channel)) {
-            return Vec::new();
+        if !mine && self.share.place == Some((server, channel)) {
+            self.share.views.send_again();
         }
-        self.share.views.send_again();
-        self.send_views(server).into_iter().collect()
     }
 
     /// Message of protocol 12. The share chain reads the limits and the
-    /// versions to send itself.
+    /// versions to send itself; the views served less than asked are read in
+    /// the server state (F487).
     pub(super) fn video_event(
         &mut self,
         server: ServerId,
@@ -187,16 +250,16 @@ impl AppModel {
                 channel_id,
             } => {
                 self.webcam_started(server, *user_id, states);
-                self.video_changed(server, *channel_id, *user_id, states)
+                self.video_changed(server, *channel_id, *user_id, states);
+                Vec::new()
             }
             VideoEvent::WebcamStopped {
                 user_id,
                 channel_id,
                 reason,
             } => {
-                let mut commands = self.webcam_stopped(server, *user_id, *reason, states);
-                commands.extend(self.video_changed(server, *channel_id, *user_id, states));
-                commands
+                self.video_changed(server, *channel_id, *user_id, states);
+                self.webcam_stopped(server, *user_id, *reason, states)
             }
             VideoEvent::ShareUpdated { .. }
             | VideoEvent::VideoVersionsWanted { .. }
@@ -206,19 +269,21 @@ impl AppModel {
         }
     }
 
-    pub(super) fn view_failed(&mut self, video: VideoId, error: &Translated) -> Vec<Command> {
-        if self.share.watching.sharer().map(VideoId::share) != Some(video) {
-            return Vec::new();
+    /// This video cannot be decoded: it goes away, the others stay.
+    pub(super) fn view_failed(&mut self, video: VideoId, error: &Translated) {
+        if self.share.watched.get(video).is_none() {
+            return;
         }
-        self.notice = Some(Translated::new(|lang| {
-            ShareText::ViewFailed(error.text(lang).to_owned()).text(lang)
-        }));
-        self.stop_watching()
-    }
-
-    /// The watched share is requested again, on a new `screen` session.
-    pub(super) fn watch_again(&mut self, server: ServerId, sharer: UserId) -> Vec<Command> {
-        self.share.views.send_again();
-        self.request_view(server, sharer)
+        self.share.watched.retain(|watched| watched.video != video);
+        match video.kind {
+            VideoKind::Share => {
+                self.notice = Some(Translated::new(|lang| {
+                    ShareText::ViewFailed(error.text(lang).to_owned()).text(lang)
+                }));
+            }
+            VideoKind::Webcam => {
+                tracing::warn!("webcam not displayed: {}", error.text(Lang::En));
+            }
+        }
     }
 }

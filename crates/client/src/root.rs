@@ -17,13 +17,12 @@ use gpui::{
 
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
-use crate::keys::Cancel;
+use crate::keys::{Cancel, FocusNext, FocusPrevious};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::select::OpenList;
-use crate::views::viewer::VideoSlot;
-use crate::views::{self, Ctx};
+use crate::views::{self, Ctx, VideoPlaces};
 
 /// Application window.
 pub(crate) struct Root {
@@ -42,8 +41,8 @@ pub(crate) struct Root {
     open_list: OpenList,
     /// Client log file.
     log_file: PathBuf,
-    /// Place of the share image in the call view (F185).
-    video_slot: VideoSlot,
+    /// Places of the videos (F185, F461), read by the layer above.
+    video_places: VideoPlaces,
     /// Picture cache of the window: thumbnails, the GIF under the pointer,
     /// the image of the viewer (F240 to F242).
     pictures: Entity<PictureCache>,
@@ -66,7 +65,7 @@ impl Root {
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
-        video_slot: VideoSlot,
+        video_places: VideoPlaces,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -99,7 +98,7 @@ impl Root {
             pending_focus: Some((first.focus, first.focus_arrival)),
             open_list: OpenList::new(cx.focus_handle()),
             log_file,
-            video_slot,
+            video_places,
             pictures,
             near: NearPictures::default(),
             _engine: engine,
@@ -138,10 +137,13 @@ impl Root {
         // is drawn cached, it redraws here.
         subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
         // The open list of a dropdown is no longer drawn (its row is gone,
-        // its values changed): nothing has the keyboard any more.
-        subscriptions.push(cx.on_focus_lost(window, |root, _, _| {
+        // its values changed): nothing has the keyboard any more. The same for
+        // the button of a video that goes away: the window takes it back.
+        subscriptions.push(cx.on_focus_lost(window, |root, window, _| {
             if root.view.open_select.is_some() {
                 root.intents.send(Intent::Select(SelectIntent::Close));
+            } else {
+                window.focus(&root.focus);
             }
         }));
         subscriptions
@@ -245,8 +247,8 @@ impl Render for Root {
         self.near.after_draw(window, &self.intents);
         let view = Arc::clone(&self.view);
         let theme = theme::current(cx);
-        // The call view will record the place of the image if it draws it.
-        self.video_slot.clear();
+        // The call view will record the place of the videos it draws.
+        self.video_places.clear();
         self.open_list
             .window_height
             .set(window.viewport_size().height);
@@ -257,7 +259,7 @@ impl Render for Root {
             inputs: &self.inputs,
             chat_list: &self.chat_list,
             log_file: &self.log_file,
-            video_slot: &self.video_slot,
+            video_places: &self.video_places,
             open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,
@@ -282,6 +284,11 @@ impl Root {
             .key_context("Root")
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
+            // From the window itself, Tab goes to the videos of the call view.
+            .when(view.mosaic().is_some() && !view.covered(), |root| {
+                root.on_action(|_: &FocusNext, window, _| window.focus_next())
+                    .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
+            })
             // Push-to-talk key capture (F100): the root has the
             // focus, it receives the keyboard.
             .when(view.captures_input(), |root| {

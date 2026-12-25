@@ -4,6 +4,8 @@ use disvoice_protocol::{MediaId, OfferedTrack};
 
 use super::*;
 
+mod pacing;
+
 #[test]
 fn share_audio_is_bounded_like_voice() {
     assert!(admits_audio(320));

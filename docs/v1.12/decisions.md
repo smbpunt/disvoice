@@ -222,7 +222,7 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X6** (T168) — Limite baissée : l'ancienne taille et l'ancien rythme sont tolérés 2 secondes, le nouveau débit s'applique tout de suite. Une version que plus personne ne regarde est retirée par le serveur après 2 secondes.
 - **X7** (T168) — Une image de plus de 64 unités H.264, ou qui contient un type qu'un encodeur de notre profil n'envoie pas, est refusée. Limite connue : un client modifié peut cacher des images partielles dans une trame, dans la limite de ces 64 unités et du plafond de débit.
 - **X8** (T171) — Une coupure de la seule liaison vidéo du partageur n'arrête plus son partage : l'envoi reprend avec elle (F476 dit « comme pour un partage », alors que le partage s'arrêtait). Fait par T171 (b).
-- **Envoi lissé** : absent du serveur jusqu'à T184. D'ici là, une image clé de plus de 100 paquets dont un paquet se perd peut figer l'image jusqu'à 2 secondes.
+- **Envoi lissé** : présent des deux côtés depuis T184. Une image clé de plus de 100 paquets dont un paquet se perd est réparée quand elle part à moins de 20 Mbit/s environ, le cas d'un partage regardé seul. Au-delà (connexion rapide et plusieurs vidéos regardées), plus de 100 paquets peuvent passer avant que le client redemande celui qui manque, et l'image peut encore figer jusqu'à 2 secondes.
 - **Bourrage** : un partage ouvert sans spectateur envoie environ 85 kbit/s de bourrage de str0m, sans image ni son (T171).
 - **X9** (T171) — Au clic sur « Partager » pour une nouvelle source, l'ancienne s'arrête aussitôt, même si la nouvelle tarde : les spectateurs gardent la dernière image.
 - **X10** (T171) — Première image clé de la version légère au-dessus de la cible de 115 Ko sur un texte dense (219 à 254 Ko), les suivantes en dessous (59 à 88 Ko). VideoToolbox ignore une limite plus serrée.
@@ -238,3 +238,14 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X16** (T186) — La caméra s'ouvre à la définition choisie, et les limites du serveur réduisent à l'encodage : une limite qui change s'applique à l'image suivante, sans rouvrir la caméra. Son propre aperçu reste donc à la taille captée.
 - **X17** (T186) — Débits visés d'une webcam : 800, 1 500 et 3 000 kbit/s en 480p, 720p et 1080p, toujours sous le plafond de l'admin. Quand la liaison montante est étroite, passent d'abord le son du partage, puis sa version légère, puis la webcam, puis le partage plein.
 - **À voir avec l'interface (T178, T179)** : une webcam dont les images clés dépassent le plafond de l'admin n'est signalée que dans le journal.
+
+- **X18** (T184) — Un spectateur n'est baissé qu'après 2 secondes sans meilleure mesure de sa connexion, puis une demi-seconde de dépassement. La remontée attend 4 secondes où elle tiendrait, et jusqu'à 32 secondes si les précédentes n'ont pas tenu.
+- **X19** (T184) — Sur une connexion déjà jugée lente, une vidéo qu'on ouvre commence en version légère.
+- **X20** (T184) — Quand l'image d'un partage est coupée mais pas son son, le partageur envoie quand même la version légère : le son ne part qu'avec une version.
+- **Limites connues** (T184) : une machine à court de processeur peut être prise pour une connexion lente ; un spectateur baissé reste sur la version pleine si le partageur n'envoie jamais la légère ; `screen_changes::a_slot_that_changes_line_restarts_from_a_keyframe` a échoué une fois sur une machine très chargée.
+
+- **X21** (T175) — « Tout regarder » s'affiche à partir de deux partages, et donne le son au plus ancien, même s'il n'en a pas ; à aucun si j'en regardais déjà un.
+- **X22** (T175) — La page des réglages compte comme « vue d'appel non affichée » ; les autres panneaux et petites fenêtres, non.
+- **X23** (T175) — Un clic sur une autre petite vignette l'échange avec la grande ; un clic sur la grande revient à la grille. Un partage en grand resté seul n'est plus « en grand » : le suivant arrive en grille.
+- **X24** (T175) — Le nom d'un partage reste affiché quand il y en a plusieurs ; ses boutons apparaissent au survol ou au clavier. Sous 120 pixels de haut, le volume disparaît, le bouton de son reste.
+- **X25** (T175) — Une vidéo cachée est encore décodée, car les images suivantes en dépendent, mais plus copiée pour l'écran.

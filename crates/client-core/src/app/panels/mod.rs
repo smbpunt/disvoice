@@ -80,7 +80,8 @@ impl Panel {
                 | Intent::LeaveVoice
                 | Intent::Share(_)
                 | Intent::Webcam(_)
-                | Intent::Slide(Slider::ShareVolume | Slider::VoiceVolume, _)
+                | Intent::Video(_)
+                | Intent::Slide(Slider::ShareVolume(_) | Slider::VoiceVolume, _)
         ) || intent.reports_drawing()
         {
             return true;

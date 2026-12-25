@@ -14,7 +14,7 @@ pub(crate) mod attachments;
 pub(crate) mod audio_settings;
 pub(crate) mod call;
 pub(crate) mod call_bar;
-pub(crate) mod call_share;
+mod call_row;
 pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
@@ -39,6 +39,7 @@ pub(crate) mod message;
 pub(crate) mod message_actions;
 pub(crate) mod modals;
 pub(crate) mod moderation;
+mod mosaic;
 mod notifications;
 pub(crate) mod participants;
 pub(crate) mod pins;
@@ -65,6 +66,8 @@ mod tests;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;
 pub(crate) mod video;
+mod video_places;
+mod video_tile;
 pub(crate) mod viewer;
 pub(crate) mod viewer_window;
 pub(crate) mod widgets;
@@ -80,6 +83,7 @@ use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::Theme;
+pub(crate) use video_places::VideoPlaces;
 
 /// What the views need in addition to the screen to draw.
 pub(crate) struct Ctx<'a> {
@@ -95,9 +99,9 @@ pub(crate) struct Ctx<'a> {
     /// Log file, opened by "Ouvrir le fichier" of the logs
     /// view (F64, F149); the engine rereads the same one.
     pub(crate) log_file: &'a Path,
-    /// Place of the watched share image, recorded by the call view
-    /// (F185) and painted over it by [`viewer::ShareViewer`].
-    pub(crate) video_slot: &'a viewer::VideoSlot,
+    /// Places of the videos, recorded by the views that show them (F185,
+    /// F461); [`viewer::ShareViewer`] paints them there.
+    pub(crate) video_places: &'a VideoPlaces,
     /// The open list of the dropdowns (F484), owned by the root.
     pub(crate) open_list: &'a select::OpenList,
     /// Picture cache of the window, owned by the root (F240 to F242).

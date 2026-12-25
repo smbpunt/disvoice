@@ -5,6 +5,7 @@
 
 mod ends;
 mod stage;
+mod watched;
 
 use std::time::{Duration, Instant};
 

@@ -76,6 +76,62 @@ fn attach_is_a_plus_beside_the_emoji_button() {
     assert!(tools.contains("attach_button") && tools.contains("emoji_button"));
 }
 
+/// F461, F467: the main window shows a video in one place only, the layer,
+/// at the places recorded by the root; each window of its own has the other.
+#[test]
+fn no_video_is_painted_elsewhere() {
+    let mut painting = Vec::new();
+    for (name, source) in outbound::sources() {
+        let painted = source.contains("show_video(&mut") || source.contains("VideoSurface::new");
+        if painted && !name.ends_with("tests.rs") {
+            painting.push(name);
+        }
+    }
+    painting.sort();
+    let expected = [
+        "views/share_window.rs",
+        "views/video.rs",
+        "views/viewer.rs",
+        "views/viewer_window.rs",
+    ];
+    assert_eq!(painting, expected);
+    let layer = include_str!("viewer.rs");
+    assert!(layer.contains("view.tiles_on_screen()") && !layer.contains("mosaic()"));
+    let root = section(include_str!("mosaic.rs"), "fn place(", "\n}");
+    assert!(root.contains("TileStage::Covered => place,"));
+}
+
+/// F462: a picture keeps its proportions in its tile, whatever the system;
+/// F487: the mark goes with the picture, in the call, in its window and in
+/// fullscreen, as long as the model says so.
+#[test]
+fn a_video_keeps_its_proportions_and_carries_its_mark() {
+    let video = include_str!("video.rs");
+    let render = section(video, "impl Render for VideoSurface", "\n}");
+    assert_eq!(render.matches("ObjectFit::Contain").count(), 2);
+    assert_eq!(video.matches("ObjectFit::").count(), 2);
+    assert!(render.contains("self.slow.then(|| slow_mark("));
+    assert!(section(video, "fn slow_mark", "\n}").contains("ViewerLabel::SlowConnection"));
+}
+
+/// F462, F463: a tile draws the buttons the model gives it, all of them, with
+/// what they send, on one line or stacked; an active one takes the keyboard.
+#[test]
+fn every_button_of_a_tile_is_drawn_and_reachable() {
+    let tile = include_str!("video_tile.rs");
+    for version in ["fn labels(", "fn icons("] {
+        let drawn = section(tile, version, "\n}");
+        assert!(drawn.contains("tile.view.buttons.iter()"), "{version}");
+        assert!(drawn.contains("on_click_here(Intent::Video(intent))"));
+        assert!(drawn.contains("reachable("), "{version}");
+    }
+    let reachable = section(tile, "fn reachable", "\n}");
+    assert!(reachable.contains("button.intent.is_some()") && reachable.contains(".tab_index(0)"));
+    assert!(!tile.contains("VideoIntent::"));
+    let stacked = section(tile, "fn over", "\n}");
+    assert!(stacked.contains(".flex_wrap()"));
+}
+
 /// Text of `source` from `start` up to the first `end` that follows.
 fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let from = source.find(start).expect("start");

@@ -46,6 +46,7 @@ mod server_photo;
 mod share;
 mod share_faults;
 mod share_live;
+mod share_plan;
 mod share_videos;
 mod shortcuts;
 mod storage;
