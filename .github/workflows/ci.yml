@@ -275,17 +275,6 @@ jobs:
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           cargo test -p disvoice-platform --features share --locked -- --nocapture
 
-      - name: TEMPORARY, cameras over and over
-        run: |
-          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          $failed = 0
-          foreach ($round in 1..25) {
-            cargo test -q -p disvoice-platform --features share --lib --locked -- camera::windows share::windows
-            if ($LASTEXITCODE -ne 0) { $failed++; "ROUND $round FAILED: $LASTEXITCODE" }
-          }
-          "ROUNDS FAILED: $failed"
-          if ($failed) { exit 1 }
-
       # Media Foundation is loaded at run time (absent from N editions):
       # no binary must import it, otherwise it does not start without it.
       - name: No static import of Media Foundation
