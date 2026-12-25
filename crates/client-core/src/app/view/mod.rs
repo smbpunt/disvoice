@@ -65,6 +65,7 @@ mod types;
 mod unheard;
 mod voice;
 mod voice_types;
+mod webcam;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
@@ -155,6 +156,7 @@ pub use types::{
 };
 pub use unheard::{UnheardSettingsView, UnheardView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
+pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
 
 use super::field_text::FieldText;
 use super::focus;
@@ -198,6 +200,7 @@ impl AppModel {
             call: navigation::call_bar(self, states),
             controls: voice::controls(self, states),
             share,
+            webcam: webcam::view(self),
             lang: self.lang(),
             appearance: self.appearance(),
             photos: self.photo_bytes(),

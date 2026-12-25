@@ -1,6 +1,6 @@
 //! Three shares and four webcams at once (F461), against a real server. The
-//! webcams come from a test client: the one of the application comes later
-//! (T174).
+//! webcams come from a bare session, without a camera: `filming` has the one of
+//! the application.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,7 +38,7 @@ impl Webcam {
         let signals = Arc::new(signals);
         let session = peer.share.session();
         session
-            .set_sender(Some(Arc::clone(&signals)))
+            .set_sender(VideoKind::Webcam, Some(Arc::clone(&signals)))
             .await
             .unwrap();
         let outlet = session.media_outlet(Arc::clone(&signals));

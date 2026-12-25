@@ -1,0 +1,31 @@
+//! Webcam, in English.
+
+use crate::i18n::video::{WebcamLabel, WebcamText};
+
+pub(crate) fn label(label: WebcamLabel) -> &'static str {
+    match label {
+        WebcamLabel::JoinVoice => "Join a voice channel to turn on your webcam",
+        WebcamLabel::NotAllowed => "You are not allowed to turn on your webcam in this channel",
+        WebcamLabel::NoLongerAllowed => "Webcams are no longer allowed in this channel",
+        WebcamLabel::StoppedByAdmin => "An admin turned off your webcam",
+        WebcamLabel::CameraGone => "The camera is no longer available: webcam off",
+        WebcamLabel::PreviewGone => "The chosen camera is no longer available",
+        WebcamLabel::LinkLost => "Webcam off: video link lost",
+        WebcamLabel::LimitReached => "this channel already has all its webcams",
+        WebcamLabel::Forbidden => "this channel does not allow you to",
+        WebcamLabel::JoinFirst => "join the voice channel first, or turn off your webcam",
+        WebcamLabel::NoCamera => "no camera on this system",
+    }
+}
+
+pub(crate) fn text(text: &WebcamText) -> String {
+    match text {
+        WebcamText::Refused(reason) => format!("Webcam refused: {reason}"),
+        WebcamText::StopFailed(reason) => format!("Cannot turn off the webcam: {reason}"),
+        WebcamText::OpenFailed(reason) => format!("Cannot open the camera: {reason}"),
+        WebcamText::ChangeRefused(reason) => {
+            format!("Cannot change it, your webcam goes on as before: {reason}")
+        }
+        WebcamText::Interrupted(reason) => format!("Webcam off: {reason}"),
+    }
+}

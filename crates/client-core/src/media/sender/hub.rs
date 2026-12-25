@@ -12,11 +12,11 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{VideoBitrate, VideoVersion};
+use disvoice_protocol::VideoVersion;
 use tokio::sync::watch;
 
 use super::clock::StreamClock;
-use crate::media::pacing::Smoothness;
+use crate::media::pacing::Terms;
 use crate::media::traits::{AudioQueue, Delivery};
 use crate::media::{EncodedFrame, LatestFrame, VideoFrame};
 use crate::voice::OutgoingFrame;
@@ -41,14 +41,7 @@ pub(crate) enum NewSound {
 /// What changes with a source.
 pub(crate) struct Takeover {
     pub(crate) sound: NewSound,
-    pub(crate) smoothness: Smoothness,
-}
-
-/// What the session and the server impose on both versions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Rules {
-    pub(super) cap: VideoBitrate,
-    pub(super) smoothness: Smoothness,
+    pub(crate) terms: Terms,
 }
 
 /// Last captured image, dated by the common clock.
@@ -64,7 +57,7 @@ pub(super) struct Glance {
     pub(super) now: Duration,
     pub(super) source: SourceNumber,
     pub(super) image: Option<Captured>,
-    pub(super) rules: Rules,
+    pub(super) terms: Terms,
     /// Session to send to; `None` while it is lost (F476).
     pub(super) link: Option<Arc<MediaOutlet>>,
 }
@@ -88,7 +81,7 @@ struct State {
     image: Option<Captured>,
     /// Images captured so far, all sources together.
     captured: u64,
-    rules: Rules,
+    terms: Terms,
     link: Option<Arc<MediaOutlet>>,
     sound: SoundNumber,
     /// Sound of a new source, until its thread takes it.
@@ -111,18 +104,15 @@ pub(crate) struct Hub {
 }
 
 impl Hub {
-    /// Hub without a source yet, under the server's ceiling `cap`.
-    pub(super) fn new(cap: VideoBitrate, age: Duration) -> Self {
+    /// Hub without a source yet.
+    pub(super) fn new(terms: Terms, age: Duration) -> Self {
         let state = State {
             clock: StreamClock::default(),
             source: SourceNumber::default(),
             since: Duration::ZERO,
             image: None,
             captured: 0,
-            rules: Rules {
-                cap,
-                smoothness: Smoothness::default(),
-            },
+            terms,
             link: None,
             sound: SoundNumber::default(),
             new_sound: None,
@@ -146,7 +136,7 @@ impl Hub {
             state.clock.restart_source();
             state.since = state.clock.tick(now);
             state.image = None;
-            state.rules.smoothness = takeover.smoothness;
+            state.terms = takeover.terms;
             if let NewSound::Replaced(mut queue) = takeover.sound {
                 // Heard before the click: thrown away.
                 if let Some(queue) = &mut queue {
@@ -197,9 +187,9 @@ impl Hub {
         self.change(|state, _| state.link = link.map(Arc::new));
     }
 
-    /// New ceiling of the server.
-    pub(super) fn set_cap(&self, cap: VideoBitrate) {
-        self.change(|state, _| state.rules.cap = cap);
+    /// New limits of the server, or another quality of the same source.
+    pub(super) fn set_terms(&self, terms: Terms) {
+        self.change(|state, _| state.terms = terms);
     }
 
     /// The video is over: its threads stop.
@@ -221,7 +211,7 @@ impl Hub {
             now: self.now(),
             source: state.source,
             image: state.image.clone(),
-            rules: state.rules,
+            terms: state.terms,
             link: state.link.clone(),
         })
     }

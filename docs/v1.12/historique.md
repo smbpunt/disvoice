@@ -60,3 +60,11 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F469, F470, F472 à F475 : `video_settings.rs`, `video_settings_file.rs`, `first_start.rs`, `config/engine_tests/video.rs`, `provisioning/tests/seeding.rs`, `webcam_limits.rs`, `screen_limits.rs`, et côté bot et MCP `admin_tools_videos.rs`. Huit pannes volontaires, chacune vue par un test.
   - **Revue** : `code-review medium`, quatre remarques, trois corrigées. Diff relu par l'orchestrateur.
   - **Au passage** : `shutdown` rendait la main avant la fermeture de la base ; corrigé avec son test, c'était la cause d'un test instable de la V1.10. Les requêtes sur les canaux lisent le rôle au registre : une rétrogradation toute récente compte déjà.
+
+### Étape 98
+
+- [x] **T186** — Client : envoi de la webcam et limites (dev senior, sensible).
+  - **Fait le 25/12/2026** : une ouverture à la fois par caméra (`media/sender/camera.rs`), images triées par leur instant de capture (`media/camera.rs`, `CameraSink::push(image, instant)`), `WebcamSender` sur le même distributeur que le partage, une seule règle de réduction (`sender/reduce.rs`), réglages suivis sur `video_limits_changed` sans rouvrir la caméra, webcam et partage repris ensemble après une coupure de la liaison vidéo. État des webcams, des spectateurs et des limites dans `ServerState`.
+  - **Pour T174** : `CameraSystem` et `CameraSource`, puis `ShareBackend.cameras`. **Pour T176** : `Intent::Webcam(Choose, Dismiss, Share, Stop)` ; le lanceur envoie `Dismiss` à sa fermeture, au changement d'onglet et au choix d'une autre source.
+  - **Exigences** : F486 (caméra) phrase par phrase dans `app/runtime/tests/webcam/`, `media/sender/tests/webcam.rs` et `app/model/tests/webcam*.rs` ; F456, F457, F471, F472, F473, F476.
+  - **Revue** : `code-review medium`, quatre remarques, deux corrigées. Diff relu par l'orchestrateur contre F486.

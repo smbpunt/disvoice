@@ -187,6 +187,7 @@ async fn a_late_answer_of_the_system_picker_starts_no_capture() {
     let backend = ShareBackend {
         picker: Arc::clone(&picker) as _,
         codecs: Arc::new(FakeShareSystem::new(1)),
+        cameras: None,
     };
     let mut alice = Client::launch_sharing(backend).await;
     alice.add_server(&server, "alice").await;

@@ -185,12 +185,19 @@ impl AppModel {
             VideoEvent::WebcamStarted {
                 user_id,
                 channel_id,
+            } => {
+                self.webcam_started(server, *user_id, states);
+                self.video_changed(server, *channel_id, *user_id, states)
             }
-            | VideoEvent::WebcamStopped {
+            VideoEvent::WebcamStopped {
                 user_id,
                 channel_id,
-                ..
-            } => self.video_changed(server, *channel_id, *user_id, states),
+                reason,
+            } => {
+                let mut commands = self.webcam_stopped(server, *user_id, *reason, states);
+                commands.extend(self.video_changed(server, *channel_id, *user_id, states));
+                commands
+            }
             VideoEvent::ShareUpdated { .. }
             | VideoEvent::VideoVersionsWanted { .. }
             | VideoEvent::VideoViewsServed { .. }

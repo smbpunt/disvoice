@@ -2,12 +2,12 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use disvoice_protocol::WantedVersions;
+use disvoice_protocol::{VideoLimits, WantedVersions};
 
 use super::*;
 use crate::media::fake::pattern;
 use crate::media::traits::audio_queue;
-use crate::media::{FrameKind, FrameSize};
+use crate::media::{FrameKind, FrameSize, ShareQuality};
 use crate::voice::screen_transport::fake::{FakeSession, Handed};
 
 const FULL: VideoVersion = VideoVersion::Full;
@@ -20,14 +20,18 @@ fn encoded(at: Duration) -> EncodedFrame {
     EncodedFrame::new(vec![1], FrameKind::Key, at).unwrap()
 }
 
+fn terms() -> Terms {
+    Terms::share(ShareQuality::default(), &VideoLimits::default())
+}
+
 fn hub() -> Hub {
-    Hub::new(VideoBitrate::DEFAULT, Duration::ZERO)
+    Hub::new(terms(), Duration::ZERO)
 }
 
 fn takeover(sound: NewSound) -> Takeover {
     Takeover {
         sound,
-        smoothness: Smoothness::Standard,
+        terms: terms(),
     }
 }
 

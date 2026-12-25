@@ -1,5 +1,5 @@
 //! `screen` session task: str0m `Rtc`, UDP socket, tracks and routes
-//! of the outgoing ([`sending`]) and watched videos ([`receiving`]).
+//! of the outgoing ([`mod@sending`]) and watched videos ([`receiving`]).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -18,12 +18,15 @@ use super::mark::with_marks;
 use super::reception::Receptions;
 use super::tracks::Negotiation;
 use super::uplink::Uplink;
-use super::{Media, Order, SenderSignals};
+use super::{Media, Order};
+use crate::media::Demand;
 use crate::voice::VoiceError;
 
 mod offers;
 mod receiving;
 mod sending;
+
+use sending::Senders;
 
 /// UDP receive buffer size.
 const DATAGRAM_BUFFER: usize = 2048;
@@ -56,7 +59,8 @@ pub(super) struct Transport {
     /// nothing in the session before the answer).
     pending: Option<SdpPendingOffer>,
     negotiation: Negotiation,
-    sender: Option<Arc<SenderSignals>>,
+    senders: Senders,
+    demand: Demand,
     uplink: Uplink,
     receptions: Receptions,
     connected: watch::Sender<bool>,
@@ -89,7 +93,8 @@ impl Transport {
             local,
             pending: None,
             negotiation: Negotiation::default(),
-            sender: None,
+            senders: Senders::default(),
+            demand: Demand::default(),
             uplink: Uplink::default(),
             receptions: Receptions::default(),
             connected,
@@ -144,8 +149,8 @@ impl Transport {
             Order::Refused(reply) => {
                 let _ = reply.send(self.refuse());
             }
-            Order::Sender(signals) => self.plug_sender(signals),
-            Order::Desire(kbps) => self.desire(kbps, Instant::now()),
+            Order::Sender(kind, signals) => self.plug_sender(kind, signals),
+            Order::Desire(demand) => self.desire(demand, Instant::now()),
             Order::Receive(views) => self.receptions.follow(&views),
             Order::Decoder(view, routes) => {
                 if self.receptions.plug(view, routes, Instant::now()) {

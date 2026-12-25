@@ -31,6 +31,7 @@ pub(super) async fn client_on(system: FakeShareSystem) -> (Client, Arc<FakeShare
     let backend = ShareBackend {
         picker: Arc::clone(&system) as _,
         codecs: Arc::clone(&system) as _,
+        cameras: None,
     };
     (Client::launch_sharing(backend).await, system)
 }

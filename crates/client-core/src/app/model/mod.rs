@@ -66,6 +66,8 @@ pub(crate) mod transfers;
 pub(crate) mod typing;
 mod unheard;
 mod voice;
+pub(crate) mod webcam;
+mod webcam_events;
 
 #[cfg(test)]
 mod tests;
@@ -105,6 +107,7 @@ pub(crate) use share::{Outgoing, PickerStage, ShareEvent, ShareModel, Watching};
 pub(crate) use shortcuts::WatchRequest;
 pub(crate) use slot::Slot;
 pub(crate) use voice::{AudioPlan, server_muted};
+pub(crate) use webcam_events::WebcamEvent;
 
 /// Interface state.
 #[derive(Debug, Clone)]
@@ -165,6 +168,7 @@ pub(crate) struct AppModel {
     pub(crate) focus_moved: Option<FocusMove>,
     /// Outgoing and watched screen share (F117–F125).
     pub(crate) share: ShareModel,
+    pub(crate) webcam: webcam::WebcamModel,
     /// What the event banners keep (F134).
     alerts: alerts::AlertMemory,
     /// Build and system, for "About" and the export (F147,
@@ -258,6 +262,7 @@ impl AppModel {
             grip: None,
             focus_moved: None,
             share: ShareModel::default(),
+            webcam: webcam::WebcamModel::default(),
             alerts: alerts::AlertMemory::default(),
             about: AboutInfo::default(),
             data_dir: PathBuf::new(),

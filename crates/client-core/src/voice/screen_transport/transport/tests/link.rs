@@ -63,7 +63,7 @@ async fn sharing(server: &mut Server) -> (Transport, Arc<SenderSignals>) {
     client.accept_answer(&answer).unwrap();
     let full = WantedVersions::new(vec![VideoVersion::Full]).unwrap();
     let signals = Arc::new(SenderSignals::new(VideoKind::Share, &full, Arc::default()));
-    client.plug_sender(Some(Arc::clone(&signals)));
+    client.plug_sender(VideoKind::Share, Some(Arc::clone(&signals)));
     establish(&mut client, server).await;
     (client, signals)
 }

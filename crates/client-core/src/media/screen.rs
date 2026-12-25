@@ -1,5 +1,6 @@
 //! Share chain of a voice participant: their `screen` session, the
-//! share they send and the videos they watch (F117, F120–F123, F461). Like
+//! share and the webcam they send and the videos they watch (F117, F120–F123,
+//! F457, F461). Like
 //! [`crate::VoiceSession`], it does not read the WebSocket: the caller
 //! gives it each server message ([`ScreenShare::handle_server_message`])
 //! and sends the offers it returns.
@@ -13,8 +14,13 @@
 //!   or [`super::PreparedShare::start_again`] ([`ScreenShare::same_source`]), seen in
 //!   its preview, then, at "Share", `update_share` and, after the `ack`,
 //!   [`ScreenShare::replace_source`]; no offer;
-//! - session lost during a share (F476): [`ScreenShare::close_keeping_share`],
-//!   then [`ScreenShare::resume_sharing`] on the next session;
+//! - webcam (F471): [`super::Cameras::open`] for the preview, `start_webcam`,
+//!   then, after the `ack`, [`ScreenShare::start_webcam`] with the same camera
+//!   and the returned offer; [`ScreenShare::replace_camera`] for another one,
+//!   without a word to the server;
+//! - session lost during a share or a webcam (F476):
+//!   [`ScreenShare::close_keeping_videos`], then [`ScreenShare::resume`] on the
+//!   next session;
 //! - watch: [`ScreenShare::receive`] with the whole list of views, then
 //!   `set_video_views` with the same list, then [`ScreenShare::offer_views`]
 //!   (nothing to offer to switch from one video to another: the server changes
@@ -28,28 +34,29 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     ClientMessage, OfferSession, OfferedTracks, RequestId, ServerMessage, SessionDescription,
-    UserId,
+    UserId, VideoKind,
 };
 use tokio::sync::watch;
 
 use super::MediaError;
-use super::sender::ShareSender;
 use super::share::{ScreenSignal, SignalContext};
 use super::views::VideoId;
 use crate::voice::VoiceError;
 use crate::voice::screen_transport::{ScreenOffer, ScreenSession, TrackGroup};
 
 mod outgoing;
+mod sent;
 mod watched;
 
-pub use outgoing::PausedShare;
+pub use sent::PausedVideos;
+use sent::SentVideos;
 use watched::WatchedVideos;
 
 /// `screen` session of a voice participant, and its shares.
 pub struct ScreenShare {
     me: UserId,
     session: ScreenSession,
-    sender: Option<ShareSender>,
+    sent: SentVideos,
     watched: WatchedVideos,
     /// Request of the offer awaiting its answer.
     offer: Option<RequestId>,
@@ -64,7 +71,7 @@ impl ScreenShare {
         Ok(Self {
             me,
             session,
-            sender: None,
+            sent: SentVideos::default(),
             watched: WatchedVideos::new(),
             offer: None,
         })
@@ -82,8 +89,8 @@ impl ScreenShare {
     }
 
     /// Handles a server message if it concerns the share chain:
-    /// SDP answer of the `screen` session, new ceiling, versions to send, end of the outgoing
-    /// share or of a watched video. Returns the next offer to send, if any.
+    /// SDP answer of the `screen` session, new limits, versions to send, end of the
+    /// outgoing share, of the webcam or of a watched video. Returns the next offer to send, if any.
     pub async fn handle_server_message(
         &mut self,
         message: &ServerMessage,
@@ -110,23 +117,20 @@ impl ScreenShare {
                 let next = self.session.refused().await?;
                 return offer_message(next);
             }
-            Some(ScreenSignal::Cap(cap)) => {
-                if let Some(sender) = &mut self.sender {
-                    sender.set_cap(cap);
-                    let desired = sender.desired_kbps();
-                    self.session.desire(desired).await?;
-                }
+            Some(ScreenSignal::Limits(limits)) => {
+                self.sent.set_limits(limits);
+                self.desire_again().await;
             }
-            Some(ScreenSignal::Wanted(versions)) => {
-                if let Some(sender) = &mut self.sender {
-                    sender.want(versions);
-                    let desired = sender.desired_kbps();
-                    self.session.desire(desired).await?;
-                }
+            Some(ScreenSignal::Wanted(kind, versions)) => {
+                self.sent.want(kind, versions);
+                self.desire_again().await;
             }
-            Some(ScreenSignal::OwnShareEnded(reason)) => {
-                tracing::info!("share stopped: {reason:?}");
-                self.stop_sharing().await;
+            Some(ScreenSignal::OwnEnded(kind, reason)) => {
+                tracing::info!("{kind:?} stopped: {reason:?}");
+                match kind {
+                    VideoKind::Share => self.stop_sharing().await,
+                    VideoKind::Webcam => self.stop_webcam().await,
+                }
             }
             Some(ScreenSignal::WatchedEnded(video)) => self.video_ended(video).await?,
             None => {}
@@ -134,10 +138,11 @@ impl ScreenShare {
         Ok(None)
     }
 
-    /// Closes the session and stops the shares (the server also closes the
+    /// Closes the session and stops the videos (the server also closes the
     /// session when one leaves voice).
     pub async fn close(mut self) {
         self.stop_sharing().await;
+        self.stop_webcam().await;
         self.unwatch().await;
         self.session.close().await;
     }
@@ -178,6 +183,7 @@ impl std::fmt::Debug for ScreenShare {
             .debug_struct("ScreenShare")
             .field("me", &self.me)
             .field("sharing", &self.is_sharing())
+            .field("filming", &self.is_filming())
             .field("watched", &self.watched.len())
             .finish_non_exhaustive()
     }

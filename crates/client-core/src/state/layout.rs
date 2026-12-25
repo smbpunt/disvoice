@@ -45,14 +45,10 @@ impl ServerState {
         let mut chats = std::mem::take(&mut self.chats);
         chats.retain(|id, _| self.keeps_chat(*id, channels));
         self.chats = chats;
-        // The participants of a deleted channel leave it, its shares
+        // The participants of a deleted channel leave it, its videos
         // with them.
         self.voice.layout_changed(channels);
-        self.shares.retain(|share| {
-            channels
-                .iter()
-                .any(|channel| channel.id == share.channel_id)
-        });
+        self.forget_videos_of_gone_channels();
     }
 
     /// Limits of the files on this server (F234, F259).

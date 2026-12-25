@@ -1,4 +1,4 @@
-//! Encoding thread of one version of the outgoing share picture: last image of
+//! Encoding thread of one version of an outgoing video: last image of
 //! the [`Hub`] → rhythm ([`Cadence`]) → size of the version → encoder set by
 //! [`Pacing`] → hub → session. The encoder is opened when someone receives the
 //! version, and closed when nobody does any more (F468). A key frame is forced
@@ -14,10 +14,10 @@ use disvoice_protocol::VideoVersion;
 
 use super::cadence::{Cadence, Due, Output};
 use super::hub::{Captured, Fate, Glance, Hub, SourceNumber};
-use super::light::Reducer;
-use crate::media::pacing::{EncoderTarget, KeyframeVerdict, Pacing, split};
+use super::reduce::Reducer;
+use crate::media::pacing::{EncoderTarget, KeyframeVerdict, Pacing, Terms};
 use crate::media::share::{FramePlan, OutgoingShare};
-use crate::media::{EncodedFrame, FrameKind, MediaError, VideoCodecs, VideoEncoder};
+use crate::media::{EncodedFrame, FrameKind, FrameSize, MediaError, VideoCodecs, VideoEncoder};
 use crate::voice::screen_transport::MediaOutlet;
 
 /// Age beyond which an image leaves with the instant of its encoding rather
@@ -42,8 +42,7 @@ pub(super) struct VideoWorker {
     blocked: Arc<AtomicBool>,
     encoder: Option<Box<dyn VideoEncoder>>,
     target: Option<EncoderTarget>,
-    /// Present for the light version.
-    reducer: Option<Reducer>,
+    reducer: Reducer,
     pacing: Pacing,
     share: OutgoingShare,
     cadence: Cadence,
@@ -58,6 +57,8 @@ struct Task {
     source: SourceNumber,
     link: Arc<MediaOutlet>,
     target: EncoderTarget,
+    /// Box in which the image must fit.
+    bounds: FrameSize,
     keyframe: bool,
     again: bool,
     now: Duration,
@@ -69,26 +70,22 @@ impl VideoWorker {
         hub: Arc<Hub>,
         codecs: Arc<dyn VideoCodecs>,
         blocked: Arc<AtomicBool>,
-        pacing: Pacing,
-    ) -> Result<Self, MediaError> {
-        let reducer = match version {
-            VideoVersion::Full => None,
-            VideoVersion::Light => Some(Reducer::new()?),
-        };
-        Ok(Self {
+        terms: &Terms,
+    ) -> Self {
+        Self {
             version,
             hub,
             codecs,
             blocked,
             encoder: None,
             target: None,
-            reducer,
-            pacing,
+            reducer: Reducer::default(),
+            pacing: Pacing::new(*terms.version(version)),
             share: OutgoingShare::default(),
             cadence: Cadence::default(),
             following: Following::default(),
             last: Duration::ZERO,
-        })
+        }
     }
 
     pub(super) fn run(mut self) {
@@ -125,6 +122,7 @@ impl VideoWorker {
                     source: glance.source,
                     link,
                     target,
+                    bounds: glance.terms.version(self.version).bounds,
                     keyframe,
                     again,
                     now: glance.now,
@@ -163,13 +161,8 @@ impl VideoWorker {
         if version.take_keyframe() {
             self.share.keyframe_requested();
         }
-        self.pacing
-            .follow(glance.rules.smoothness, glance.rules.cap);
-        let light = signals.version(VideoVersion::Light).is_wanted();
-        let room = signals
-            .estimate_kbps()
-            .map(|estimate| split::room(self.version, estimate, light));
-        self.pacing.set_room(room);
+        self.pacing.follow(*glance.terms.version(self.version));
+        self.pacing.set_room(version.room_kbps());
     }
 
     fn encode(&mut self, task: Task) {
@@ -210,9 +203,7 @@ impl VideoWorker {
                 None => return Ok(None),
             }
         }
-        if let Some(reducer) = &mut self.reducer {
-            frame = reducer.reduce(frame)?;
-        }
+        frame = self.reducer.reduce(frame, task.bounds)?;
         let at = frame.timestamp();
         self.last = at;
         let kind = if task.keyframe {

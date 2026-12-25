@@ -1,5 +1,6 @@
 //! Borders of the share chain with the system (F129): capture of
-//! the screen or a window, share sound, H.264 encoder and decoder.
+//! the screen or a window, share sound, H.264 encoder and decoder (the cameras
+//! have theirs, `media::camera`).
 //! Defined here, on the consumer side; implemented by `crates/platform`
 //! (ScreenCaptureKit and VideoToolbox on macOS, Windows.Graphics.Capture,
 //! WASAPI and Media Foundation on Windows) and by the test fakes
@@ -32,11 +33,13 @@ pub enum Delivery {
     /// The image is the last one now: shown, and encoded if someone receives
     /// it.
     Queued,
+    /// Captured before "Share": thrown away, the next ones are awaited (F486).
+    Early,
     /// The share is over, or goes on with another source: this one may stop.
     Closed,
 }
 
-/// Where a [`ScreenSource`] or a [`CameraSource`] pushes its images. Never
+/// Where a [`ScreenSource`] pushes its images. Never
 /// waits for the encoders: only the last image is kept, and an encoder that is
 /// late never sees the ones in between. Callable from a capture system
 /// callback, which is not a real-time audio callback: it takes a brief lock,
@@ -173,16 +176,6 @@ pub trait ScreenSource: Send {
     /// other one replaces it (F456). Captures nothing before its
     /// own [`Self::start`].
     fn again(&self) -> Box<dyn ScreenSource>;
-}
-
-/// Camera, chosen beforehand (F471). Opened by [`Self::start`] only, and
-/// released as soon as it is dropped: its light goes out (F486). Never two
-/// for one camera, which does not always open twice.
-pub trait CameraSource: Send {
-    /// Opens the camera, which pushes its images into `sink` like a
-    /// [`ScreenSource`]. A camera that goes away (unplugged, taken by
-    /// another application) says so through [`FrameSink::end`].
-    fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError>;
 }
 
 /// Share sound (F122): the system's without Disvoice's voice for

@@ -108,6 +108,8 @@ pub use intent::ProfileIntent;
 pub use intent::ReplyIntent;
 /// Picture of the server (F361, F362).
 pub use intent::ServerPhotoIntent;
+/// Actions on one's own webcam (F456, F476).
+pub use intent::WebcamIntent;
 pub use intent::{
     AdminIntent, AdminTab, AdminTarget, BanChoice, CueIntent, DesktopIntent, DirectIntent, Field,
     Intent, KeyPress, LogLevelFilter, Moderation, ModifierKey, Modifiers, ParticipantIntent,
@@ -145,8 +147,8 @@ pub use monogram::{Monogram, Tint};
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
-    AppConfig, AppHandle, Closing, DesktopBackend, IDLE_PERIOD, LaunchError, ShareBackend,
-    VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,
+    AppConfig, AppHandle, CameraImages, Closing, DesktopBackend, IDLE_PERIOD, LaunchError,
+    ShareBackend, VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,
 };
 pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).
@@ -200,6 +202,8 @@ pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,
     MentionEntryView, MentionMessageView, ServerChipView,
 };
+/// One's own webcam (F471).
+pub use view::{CameraPreviewView, WebcamSendingView, WebcamView};
 /// Link previews and the warning before opening a link (F384 to F387).
 pub use view::{
     CardThumbnailView, LinkPreviewView, LinkWarningView, PreviewCardView, PreviewImageView,

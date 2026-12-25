@@ -17,10 +17,11 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
 use super::share_videos::{VideoFeeds, VideoPublisher};
+use super::webcam::{CameraWake, WebcamDriver};
 use crate::app::model::ShareEvent;
 use crate::media::{
-    MediaError, PausedShare, PickError, PreparedShare, ScreenShare, SendState, SourceOption,
-    SourcePicker, VideoCodecs, ViewDecoder,
+    CameraSystem, MediaError, PausedVideos, PickError, PreparedShare, ScreenShare, SendState,
+    SourceOption, SourcePicker, VideoCodecs, ViewDecoder,
 };
 use crate::servers::ServerId;
 use crate::voice::IncomingFrame;
@@ -36,6 +37,8 @@ pub struct ShareBackend {
     pub picker: Arc<dyn SourcePicker>,
     /// H.264 encoder and decoder.
     pub codecs: Arc<dyn VideoCodecs>,
+    /// Cameras; `None`: no webcam on this system.
+    pub cameras: Option<Arc<dyn CameraSystem>>,
 }
 
 /// What wakes the chain.
@@ -48,6 +51,8 @@ pub(super) enum Wake {
     Connection(Link),
     /// The shared source stopped by itself.
     SourceEnded,
+    /// What becomes of a camera.
+    Camera(CameraWake),
     /// Poll of the send state.
     Tick,
     /// Can a decoder be created (checked at launch)?
@@ -78,6 +83,8 @@ pub(super) struct Screen {
     up: bool,
     /// End of the outgoing share's source, followed as long as it goes out.
     pub(super) ended: Option<watch::Receiver<bool>>,
+    /// Same for the camera of the webcam.
+    pub(super) camera_ended: Option<watch::Receiver<bool>>,
     /// Last send state returned to the model.
     sent: Option<SendState>,
 }
@@ -90,6 +97,7 @@ impl Screen {
             share,
             up: false,
             ended: None,
+            camera_ended: None,
             sent: None,
         }
     }
@@ -101,8 +109,9 @@ pub(super) struct ShareDriver {
     pub(super) screen: Option<Screen>,
     /// Source opened, not yet linked to the session.
     pub(super) prepared: Option<PreparedShare>,
-    /// Outgoing share whose session was lost, until the next one (F476).
-    pub(super) paused: Option<PausedShare>,
+    /// Outgoing videos whose session was lost, until the next one (F476).
+    pub(super) paused: Option<PausedVideos>,
+    pub(super) webcam: WebcamDriver,
     /// Number of the source choice in progress.
     pub(super) generation: u64,
     /// Held as long as that choice is wanted: dropped, its capture never
@@ -121,11 +130,13 @@ impl ShareDriver {
         let (videos, feeds) = VideoPublisher::new();
         let mut tick = tokio::time::interval(SEND_STATE_POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        let cameras = backend.as_ref().and_then(|share| share.cameras.clone());
         let driver = Self {
             backend,
             screen: None,
             prepared: None,
             paused: None,
+            webcam: WebcamDriver::new(cameras, inbox.clone()),
             generation: 0,
             picking: None,
             inbox,
@@ -159,14 +170,20 @@ impl ShareDriver {
             .as_ref()
             .is_some_and(|screen| screen.share.is_sharing());
         let screen = self.screen.as_mut();
-        let (connected, ended) = match screen {
-            Some(screen) => (Some(&mut screen.connected), screen.ended.as_mut()),
-            None => (None, None),
+        let (connected, ended, camera_ended) = match screen {
+            Some(screen) => (
+                Some(&mut screen.connected),
+                screen.ended.as_mut(),
+                screen.camera_ended.as_mut(),
+            ),
+            None => (None, None, None),
         };
         tokio::select! {
             Some(wake) = self.wakes.recv() => wake,
             state = changed(connected) => Wake::Connection(state),
-            () = source_end(ended) => Wake::SourceEnded,
+            () = followed_end(ended) => Wake::SourceEnded,
+            () = followed_end(camera_ended) => Wake::Camera(CameraWake::CameraEnded),
+            () = self.webcam.preview_ended() => Wake::Camera(CameraWake::PreviewEnded),
             _ = self.tick.tick(), if sharing => Wake::Tick,
         }
     }
@@ -199,6 +216,7 @@ impl ShareDriver {
                 self.screen.as_mut()?.ended = None;
                 Some(ShareEvent::SourceEnded)
             }
+            Wake::Camera(wake) => self.camera_wake(wake).await.map(ShareEvent::Webcam),
             Wake::Decoder(available) => Some(ShareEvent::WatchSupport(available)),
             Wake::DecoderOpened(view, opened) => self.decoder_opened(&view, opened, audio).await,
             #[cfg(test)]
@@ -249,6 +267,13 @@ impl ShareDriver {
         self.picking = None;
     }
 
+    /// Nothing is waited for any more: a source or a camera that has just opened
+    /// is released with the answer that brought it.
+    pub(super) fn give_up_wakes(&mut self) {
+        self.wakes.close();
+        while self.wakes.try_recv().is_ok() {}
+    }
+
     /// Drops the open source and discards the choice in progress.
     pub(super) fn discard(&mut self) {
         self.next_generation();
@@ -272,21 +297,34 @@ impl ShareDriver {
     }
 
     /// Closes a `screen` session that can no longer be used; the outgoing
-    /// share waits for the next one, its source still captured (F476).
+    /// videos wait for the next one, their sources still captured (F476).
     pub(super) async fn lose_screen(&mut self) {
         let screen = self.screen.take();
         self.show_videos();
         if let Some(screen) = screen
-            && let Some(paused) = screen.share.close_keeping_share().await
+            && let Some(paused) = screen.share.close_keeping_videos().await
         {
             self.paused = Some(paused);
         }
+        self.show_cameras();
     }
 
-    /// Stops the share that was waiting for a session, if any.
-    pub(super) async fn stop_paused(&mut self) {
+    /// Stops the videos that were waiting for a session, if any.
+    async fn stop_paused(&mut self) {
         if let Some(paused) = self.paused.take() {
             paused.stop().await;
+        }
+        self.show_cameras();
+    }
+
+    /// Stops the outgoing share, its session there or not; a webcam goes on.
+    pub(super) async fn stop_sharing(&mut self) {
+        if let Some(paused) = self.paused.take() {
+            self.paused = paused.without_share().await;
+        }
+        if let Some(screen) = &mut self.screen {
+            screen.share.stop_sharing().await;
+            screen.ended = None;
         }
     }
 }
@@ -318,13 +356,13 @@ async fn changed(connected: Option<&mut watch::Receiver<bool>>) -> Link {
     }
 }
 
-/// End of the outgoing share's source; waits forever otherwise.
-async fn source_end(ended: Option<&mut watch::Receiver<bool>>) {
+/// End of a source; waits forever otherwise.
+pub(super) async fn followed_end(ended: Option<&mut watch::Receiver<bool>>) {
     let Some(ended) = ended else {
         return std::future::pending().await;
     };
     if ended.wait_for(|ended| *ended).await.is_err() {
-        // Share stopped: nothing left to follow.
+        // Source dropped: nothing left to follow.
         std::future::pending::<()>().await;
     }
 }

@@ -2,7 +2,7 @@
 //! its own UDP socket (the server routes the first STUN of an address by
 //! its `ufrag`, one socket per session), in its own task. It carries the
 //! outgoing share (H.264 video 108 and its RTX 109 in two versions, stereo Opus
-//! sound) and the videos being watched: a receiving video track per slot, and a
+//! sound), the webcam (two versions as well) and the videos being watched: a receiving video track per slot, and a
 //! receiving audio track for those of the shares. The server changes the
 //! source of a slot without renegotiating, and marks what it sends there with
 //! the number of the view ([`mark`]).
@@ -16,7 +16,7 @@
 //! Dropped without [`ScreenSession::close`], the session stops anyway:
 //! the task is interrupted, which closes the socket and drops the `Rtc` (with no
 //! DTLS end); the decoding threads see the session closed and stop. The
-//! encoding threads belong to the share, which outlives the session: it
+//! encoding threads belong to the outgoing video, which outlives the session: it
 //! unplugs them, or stops them.
 //!
 //! The decisions (key frame requested, frame to decode) come from
@@ -30,12 +30,13 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{OfferedTrack, VideoSlot, VideoViews, ViewMark};
+use disvoice_protocol::{OfferedTrack, VideoKind, VideoSlot, VideoViews, ViewMark};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
 use super::{IncomingFrame, VoiceError};
+use crate::media::Demand;
 
 mod bell;
 mod mark;
@@ -99,10 +100,11 @@ enum Order {
     /// The server refused the pending offer; returns the next offer if
     /// tracks were requested since.
     Refused(Reply),
-    /// Outgoing share: signals of its encoding threads, or end of the share.
-    Sender(Option<Arc<SenderSignals>>),
-    /// Bitrate one would like to send, in kbit/s.
-    Desire(u32),
+    /// Outgoing video of this kind: signals of its encoding threads, or its
+    /// end.
+    Sender(VideoKind, Option<Arc<SenderSignals>>),
+    /// What one would like to send.
+    Desire(Demand),
     /// Views to receive, and no other.
     Receive(VideoViews),
     /// The decoder of a view is open.
@@ -194,18 +196,20 @@ impl ScreenSession {
         self.ask(Order::Refused).await
     }
 
-    /// Plugs (or unplugs) the encoding threads of the outgoing share.
+    /// Plugs (or unplugs) the encoding threads of the outgoing share, or of
+    /// the webcam.
     pub(crate) async fn set_sender(
         &self,
+        kind: VideoKind,
         signals: Option<Arc<SenderSignals>>,
     ) -> Result<(), VoiceError> {
-        self.order(Order::Sender(signals)).await
+        self.order(Order::Sender(kind, signals)).await
     }
 
-    /// Everything one would like to send, in kbit/s: the session looks for a
-    /// link that carries it.
-    pub(crate) async fn desire(&self, kbps: u32) -> Result<(), VoiceError> {
-        self.order(Order::Desire(kbps)).await
+    /// Everything one would like to send: the session looks for a link that
+    /// carries it, and shares it out.
+    pub(crate) async fn desire(&self, demand: Demand) -> Result<(), VoiceError> {
+        self.order(Order::Desire(demand)).await
     }
 
     /// Views to receive from now on, and no other: what arrives for another,

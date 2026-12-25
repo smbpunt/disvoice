@@ -1,8 +1,7 @@
-//! Light version of a share (F468): the captured image reduced on the
-//! processor, in the thread of that version (T165), by area average. Text
-//! stays readable, where taking one pixel out of two would cut its strokes.
-
-use disvoice_protocol::LIGHT_SHARE_SIZE;
+//! Reduction of an outgoing image to the box of its version (F468, F471,
+//! F472, F473), on the processor, in the thread of that version (T165), by area
+//! average. Text stays readable, where taking one pixel out of two would cut
+//! its strokes. The only place where an image changes size on its way out.
 
 use crate::media::{FrameSize, MediaError, VideoFrame};
 
@@ -62,35 +61,28 @@ impl Tables {
     }
 }
 
-/// Reduces the images of a share to its light version.
-#[derive(Debug)]
+/// Reduces the images of one version.
+#[derive(Debug, Default)]
 pub(super) struct Reducer {
-    bounds: FrameSize,
     tables: Option<Tables>,
     /// Output row being added up.
     row: Vec<u16>,
 }
 
 impl Reducer {
-    /// Reducer to the size of the light version of a share.
-    pub(super) fn new() -> Result<Self, MediaError> {
-        let (width, height) = LIGHT_SHARE_SIZE;
-        Ok(Self {
-            bounds: FrameSize::new(width, height)?,
-            tables: None,
-            row: Vec::new(),
-        })
-    }
-
-    /// The image at the size of the light version, its proportions kept; one
-    /// already small enough does not change.
-    pub(super) fn reduce(&mut self, frame: VideoFrame) -> Result<VideoFrame, MediaError> {
-        let (from, to) = (frame.size(), frame.size().fit_within(self.bounds));
+    /// The image reduced to fit in `bounds`, its proportions kept; one already
+    /// small enough does not change: never enlarged.
+    pub(super) fn reduce(
+        &mut self,
+        frame: VideoFrame,
+        bounds: FrameSize,
+    ) -> Result<VideoFrame, MediaError> {
+        let (from, to) = (frame.size(), frame.size().fit_within(bounds));
         if from == to {
             return Ok(frame);
         }
         let tables = match self.tables.take() {
-            Some(tables) if tables.from == from => tables,
+            Some(tables) if (tables.from, tables.to) == (from, to) => tables,
             _ => Tables::new(from, to),
         };
         let mut small = Vec::with_capacity(tables.to.nv12_len());
@@ -148,6 +140,8 @@ fn plane<const C: usize>(
 mod tests {
     use std::time::Duration;
 
+    use disvoice_protocol::{LIGHT_SHARE_SIZE, VideoDefinition};
+
     use super::*;
     use crate::media::ColorRange;
     use crate::media::fake::{pattern, read_pattern};
@@ -168,7 +162,8 @@ mod tests {
     /// a small window as it is.
     #[test]
     fn a_reduced_image_keeps_its_content_and_its_proportions() {
-        let mut reducer = Reducer::new().unwrap();
+        let mut reducer = Reducer::default();
+        let light = FrameSize::constant(LIGHT_SHARE_SIZE);
         for (size, small) in [
             (FrameSize::QUAD_HD, (960, 540)),
             (FrameSize::FULL_HD, (960, 540)),
@@ -176,7 +171,7 @@ mod tests {
             (FrameSize::new(606, 1080).unwrap(), (302, 540)),
         ] {
             let sent = pattern(size, 5, 1_234).with_timestamp(Duration::from_secs(9));
-            let reduced = reducer.reduce(sent.clone()).unwrap();
+            let reduced = reducer.reduce(sent.clone(), light).unwrap();
             assert_eq!((reduced.size().width(), reduced.size().height()), small);
             assert_eq!(reduced.timestamp(), sent.timestamp());
             // Upright, the squares of the pattern are too narrow to be read.
@@ -188,7 +183,7 @@ mod tests {
         let mut data: Vec<u8> = [[0u8; 1280], [255; 1280]].concat().repeat(1440);
         data.extend([90u8, 200].repeat(size.pixels() / 4));
         let halves = VideoFrame::new(size, ColorRange::Full, Duration::ZERO, data).unwrap();
-        let reduced = reducer.reduce(halves).unwrap();
+        let reduced = reducer.reduce(halves, light).unwrap();
         for row in reduced.luma().chunks(960) {
             assert!(row[..480].iter().all(|value| *value == 0));
             assert!(row[480..].iter().all(|value| *value == 255));
@@ -196,6 +191,27 @@ mod tests {
         assert!(reduced.chroma().chunks(2).all(|pair| pair == [90, 200]));
 
         let window = pattern(FrameSize::new(640, 360).unwrap(), 1, 7);
-        assert_eq!(reducer.reduce(window.clone()).unwrap(), window);
+        assert_eq!(reducer.reduce(window.clone(), light).unwrap(), window);
+    }
+
+    /// F471: a camera of another shape or larger than asked for: reduced to the
+    /// definition chosen, never enlarged nor distorted. The box may change from
+    /// one image to the next (F472, F473).
+    #[test]
+    fn the_box_may_change_under_the_same_source() {
+        let mut reducer = Reducer::default();
+        let size = |width, height| FrameSize::new(width, height).unwrap();
+        for (from, definition, to) in [
+            (size(1920, 1080), VideoDefinition::P720, size(1280, 720)),
+            (size(1920, 1080), VideoDefinition::P480, size(852, 480)),
+            (size(1920, 1080), VideoDefinition::P1080, size(1920, 1080)),
+            (size(1600, 1200), VideoDefinition::P720, size(960, 720)),
+            (size(640, 480), VideoDefinition::P1080, size(640, 480)),
+        ] {
+            let sent = pattern(from, 3, 77);
+            let reduced = reducer.reduce(sent, FrameSize::of(definition)).unwrap();
+            assert_eq!(reduced.size(), to, "{from:?} in {definition:?}");
+            assert_eq!(read_pattern(&reduced), (3, 77));
+        }
     }
 }

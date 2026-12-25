@@ -63,3 +63,7 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T172.1** — Webcam allumée, mettre `webcam = "nobody"` sur le canal dans le fichier : elle s'éteint aussitôt, un partage en cours continue.
 - **T172.2** — `webcams_per_channel = 17` : le journal donne la ligne et « de 1 à 16 », rien ne change.
 - **T172.3** — Premier démarrage sur un dossier vide avec un fichier déjà rempli : tous les réglages sont ceux du fichier, y compris après un redémarrage.
+
+- **T186.1** (après T176) — Choisir une caméra, la partager, l'arrêter, fermer l'application : le voyant ne s'allume qu'au choix et s'éteint à chaque fin.
+- **T186.2** (après T176) — Passer de 720p à 1080p pendant l'envoi : l'image se fige un instant puis reprend ; si la caméra refuse, l'ancien réglage revient avec un message.
+- **T186.3** (après T176) — Couper le réseau pendant la webcam, puis le rétablir : si le serveur a été perdu, elle reste éteinte.

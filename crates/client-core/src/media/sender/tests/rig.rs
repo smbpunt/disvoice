@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{ShareSource, VideoBitrate, VideoVersion, WantedVersions};
+use disvoice_protocol::{ShareSource, VideoLimits, VideoVersion, WantedVersions};
 
 use super::super::{PreparedShare, ShareInputs, ShareSender};
 use crate::media::fake::{pattern, read_pattern};
@@ -122,6 +122,8 @@ pub(super) struct Shot {
 #[derive(Default)]
 pub(super) struct Notebook {
     pub(super) shots: Mutex<Vec<Shot>>,
+    /// Size of each of these images.
+    pub(super) sizes: Mutex<Vec<FrameSize>>,
     pub(super) targets: Mutex<Vec<EncoderTarget>>,
     /// Encoders open now.
     pub(super) open: AtomicUsize,
@@ -134,6 +136,11 @@ pub(super) struct Notebook {
 impl Notebook {
     pub(super) fn shots(&self) -> Vec<Shot> {
         self.shots.lock().unwrap().clone()
+    }
+
+    /// Size of the images encoded, from the `from`th on.
+    pub(super) fn sizes_since(&self, from: usize) -> Vec<FrameSize> {
+        self.sizes.lock().unwrap()[from..].to_vec()
     }
 }
 
@@ -176,6 +183,7 @@ impl VideoEncoder for NoteEncoder {
     ) -> Result<Option<EncodedFrame>, MediaError> {
         let (tag, index) = read_pattern(frame);
         let version = if frame.size() == size() { FULL } else { LIGHT };
+        self.notebook.sizes.lock().unwrap().push(frame.size());
         self.notebook.shots.lock().unwrap().push(Shot {
             version,
             tag,
@@ -183,8 +191,8 @@ impl VideoEncoder for NoteEncoder {
             keyframe: wanted == FrameKind::Key,
             at: frame.timestamp(),
         });
-        let index = u8::try_from(index).unwrap();
-        let encoded = EncodedFrame::new(vec![tag, index], wanted, frame.timestamp())?;
+        let data = [&[tag], index.to_be_bytes().as_slice()].concat();
+        let encoded = EncodedFrame::new(data, wanted, frame.timestamp())?;
         self.held.push(encoded);
         Ok((self.held.len() > self.notebook.late).then(|| self.held.remove(0)))
     }
@@ -201,9 +209,9 @@ impl Drop for NoteEncoder {
     }
 }
 
-/// An outgoing share and all that surrounds it.
-pub(super) struct Rig {
-    pub(super) sender: ShareSender,
+/// An outgoing video, a share by default, and all that surrounds it.
+pub(super) struct Rig<S = ShareSender> {
+    pub(super) sender: S,
     pub(super) session: FakeSession,
     /// Pictures and sound frames handed to the session so far.
     pub(super) sent: Vec<Shot>,
@@ -228,11 +236,18 @@ pub(super) async fn prepare(
 impl Rig {
     /// "Share" on `prepared`, `age` after the start, for these versions.
     pub(super) fn share(prepared: PreparedShare, wanted: &[VideoVersion], age: Duration) -> Self {
-        let cap = VideoBitrate::DEFAULT;
-        let sender = ShareSender::start_aged(prepared, cap, versions(wanted), age);
+        let limits = VideoLimits::default();
+        let sender = ShareSender::start_aged(prepared, limits, versions(wanted), age);
         let mut sender = sender.unwrap();
-        let session = FakeSession::new(sender.bell(), 10_000);
-        sender.plug(session.outlet());
+        let session = FakeSession::new(sender.video.bell(), 10_000);
+        sender.video.plug(session.outlet());
+        Self::of(sender, session)
+    }
+}
+
+impl<S> Rig<S> {
+    /// `sender`, plugged into `session`.
+    pub(super) fn of(sender: S, session: FakeSession) -> Self {
         Self {
             sender,
             session,
@@ -248,7 +263,7 @@ impl Rig {
                 Handed::Picture(version, frame) => self.sent.push(Shot {
                     version,
                     tag: frame.data()[0],
-                    index: u32::from(frame.data()[1]),
+                    index: u32::from_be_bytes(frame.data()[1..].try_into().unwrap()),
                     keyframe: frame.is_keyframe(),
                     at: frame.timestamp(),
                 }),

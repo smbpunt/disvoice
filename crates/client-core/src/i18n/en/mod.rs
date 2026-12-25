@@ -57,6 +57,8 @@ pub(super) mod settings;
 #[cfg(feature = "share")]
 pub(super) mod share;
 #[cfg(feature = "share")]
+pub(super) mod video;
+#[cfg(feature = "share")]
 pub(super) mod voice;
 #[cfg(feature = "share")]
 pub(super) mod welcome;

@@ -131,6 +131,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
             | ReactIntent::Toggle(..)
             | ReactIntent::Clear(..) => false,
         },
+        Intent::Webcam(_) => false,
         // Typing and forms.
         Intent::Edit(..) | Intent::Submit(_) | Intent::Cancel | Intent::DismissOutside => false,
         Intent::FocusNext(_) | Intent::FocusPrevious(_) | Intent::ArrowUp(_) => false,

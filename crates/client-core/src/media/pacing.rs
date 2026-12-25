@@ -1,4 +1,4 @@
-//! Bitrate and pacing of an outgoing share (F121, F125), pure logic: according to the
+//! Bitrate and pacing of an outgoing video (F121, F125, F473), pure logic: according to the
 //! chosen mode, the server's ceiling and the session's bandwidth estimate,
 //! how many kbit/s and frames per second to ask of the
 //! encoder. The resolution never drops here: when bitrate is lacking,
@@ -12,18 +12,15 @@
 
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, VideoBitrate, VideoVersion};
-
 use super::frame::FrameSize;
 
 pub(crate) mod split;
+mod terms;
+
+pub(crate) use terms::{Terms, VersionTerms};
 
 /// Bitrate of the share sound, counted by the server in the same ceiling.
 const SHARE_AUDIO_KBPS: u32 = 128;
-
-/// Share of the ceiling (sound deducted) left to the encoder: its regulation
-/// sometimes overshoots the target.
-const CAP_HEADROOM_PERCENT: u32 = 85;
 
 /// Minimum pace: below it, the share is no longer watchable, better
 /// a blurry image than none.
@@ -121,14 +118,6 @@ pub struct EncoderTarget {
     pub frame_rate: u32,
 }
 
-/// What the light version of a share aims at, whatever the quality chosen
-/// (F468).
-const LIGHT_AIM: EncoderTarget = EncoderTarget {
-    bitrate_kbps: 800,
-    max_bitrate_kbps: LIGHT_SHARE_MAX_KBPS,
-    frame_rate: LIGHT_FRAME_RATE,
-};
-
 /// Fate of an encoded key frame, according to its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum KeyframeVerdict {
@@ -147,14 +136,10 @@ pub(crate) enum KeyframeVerdict {
     Unsendable,
 }
 
-/// Bitrate of a version of an outgoing share.
+/// Bitrate of a version of an outgoing video.
 #[derive(Debug, Clone)]
 pub(crate) struct Pacing {
-    version: VideoVersion,
-    /// What it is encoded at when nothing limits it.
-    aim: EncoderTarget,
-    /// Server's ceiling for this version, in kbit/s.
-    cap_kbps: u32,
+    terms: VersionTerms,
     /// What the link leaves to this version, in kbit/s ([`split::room`]).
     room_kbps: Option<u32>,
     /// Bitrate allowed after too-big key frames, in percent.
@@ -163,29 +148,20 @@ pub(crate) struct Pacing {
 }
 
 impl Pacing {
-    /// Bitrate of `version` of a share at pace `smoothness`, under the
-    /// server's ceiling `cap`, with no estimate of the link yet.
-    pub(crate) fn new(version: VideoVersion, smoothness: Smoothness, cap: VideoBitrate) -> Self {
-        let mut pacing = Self {
-            version,
-            aim: LIGHT_AIM,
-            cap_kbps: 0,
+    /// Bitrate of a version, with no estimate of the link yet.
+    pub(crate) fn new(terms: VersionTerms) -> Self {
+        Self {
+            terms,
             room_kbps: None,
             oversize_percent: 100,
             last_oversize: None,
-        };
-        pacing.follow(smoothness, cap);
-        pacing
+        }
     }
 
-    /// Quality chosen (F456) and server's ceiling (`video_limits_changed`), as
-    /// they are now. The light version has its own pace, and a ceiling of its
-    /// own under the server's.
-    pub(crate) fn follow(&mut self, smoothness: Smoothness, cap: VideoBitrate) {
-        (self.aim, self.cap_kbps) = match self.version {
-            VideoVersion::Full => (smoothness.aim(), cap.kbps()),
-            VideoVersion::Light => (LIGHT_AIM, cap.kbps().min(LIGHT_SHARE_MAX_KBPS)),
-        };
+    /// Quality chosen (F456) and server's limits (`video_limits_changed`), as
+    /// they are now.
+    pub(crate) fn follow(&mut self, terms: VersionTerms) {
+        self.terms = terms;
     }
 
     /// What the link leaves to this version, in kbit/s; `None` while it has no
@@ -203,8 +179,10 @@ impl Pacing {
             self.oversize_percent = 100;
             self.last_oversize = None;
         }
-        let allowed = room_under(self.cap_kbps).min(self.room_kbps.unwrap_or(u32::MAX));
-        let (wanted, peak) = (self.aim.bitrate_kbps, self.aim.max_bitrate_kbps);
+        let link = self.room_kbps.unwrap_or(u32::MAX);
+        let allowed = self.terms.room_kbps().min(link);
+        let aim = self.terms.aim;
+        let (wanted, peak) = (aim.bitrate_kbps, aim.max_bitrate_kbps);
         // A key frame that is too big reduces the bitrate actually requested,
         // even under the ceiling.
         let bitrate_kbps =
@@ -212,7 +190,7 @@ impl Pacing {
         let max_bitrate_kbps = (peak.min(allowed) * self.oversize_percent / 100).max(bitrate_kbps);
         // Under half of the target bitrate, the frames per second drop
         // by as much, never the resolution.
-        let full = self.aim.frame_rate;
+        let full = aim.frame_rate;
         let frame_rate = (u64::from(full) * u64::from(bitrate_kbps) * 2 / u64::from(wanted))
             .clamp(u64::from(MIN_FRAME_RATE), u64::from(full)) as u32;
         EncoderTarget {
@@ -248,13 +226,8 @@ impl Pacing {
 
     /// Bytes of one second of ceiling.
     fn second_of_cap(&self) -> usize {
-        self.cap_kbps as usize * 1000 / 8
+        self.terms.cap_kbps as usize * 1000 / 8
     }
-}
-
-/// What a ceiling of `cap_kbps` leaves to the encoder, in kbit/s.
-fn room_under(cap_kbps: u32) -> u32 {
-    cap_kbps.saturating_sub(SHARE_AUDIO_KBPS) * CAP_HEADROOM_PERCENT / 100
 }
 
 /// Sorting of captured images according to the target pace: a source can deliver

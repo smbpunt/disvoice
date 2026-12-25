@@ -4,6 +4,7 @@
 mod audio;
 mod chain;
 mod codecs;
+mod filming;
 mod lifecycle;
 mod memory;
 mod negotiation;
@@ -181,9 +182,9 @@ impl Peer {
             audio: announced,
         })
         .await;
-        let cap = self.connection.welcome().server.video_limits.share_bitrate;
+        let limits = self.connection.welcome().server.video_limits;
         let wanted = self.wanted.clone();
-        let started = self.share.start_sharing(prepared, cap, wanted).await;
+        let started = self.share.start_sharing(prepared, limits, wanted).await;
         let offer = started.unwrap();
         (announced, offer)
     }

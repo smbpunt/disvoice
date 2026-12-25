@@ -25,6 +25,7 @@ mod server_photo;
 mod settings;
 mod share;
 mod storage;
+mod webcam;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
@@ -58,6 +59,7 @@ pub use server_photo::ServerPhotoIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
 pub use storage::{CleanupChoice, StorageIntent};
+pub use webcam::WebcamIntent;
 
 /// Slider setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -326,6 +328,8 @@ pub enum Intent {
     Moderate(Moderation),
     /// Screen share (F117–F124).
     Share(ShareIntent),
+    /// One's own webcam (F471, F476).
+    Webcam(WebcamIntent),
     /// Click on an entry of "Talking about you": displays this room of this
     /// server (F170).
     OpenHomeChannel(ServerId, ChannelId),

@@ -71,6 +71,8 @@ pub struct AppView {
     pub controls: ControlsView,
     /// Screen share outgoing and watched (F117–F125).
     pub share: super::ShareView,
+    /// One's own webcam, for the launcher and for the channel.
+    pub webcam: super::WebcamView,
     /// Displayed language (F186): the interface views ask the `i18n`
     /// module for their texts in this language.
     pub lang: Lang,

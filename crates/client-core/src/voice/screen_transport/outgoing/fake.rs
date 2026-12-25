@@ -19,7 +19,7 @@ pub(crate) enum Handed {
     Sound(OutgoingFrame),
 }
 
-/// Fake session of a share.
+/// Fake session of one outgoing video.
 pub(crate) struct FakeSession {
     signals: Arc<SenderSignals>,
     outlet: MediaOutlet,
@@ -30,8 +30,13 @@ impl FakeSession {
     /// Established session, its tracks negotiated, with room for `capacity`
     /// frames.
     pub(crate) fn new(bell: &Arc<Bell>, capacity: usize) -> Self {
+        Self::of(VideoKind::Share, bell, capacity)
+    }
+
+    /// Same, for a share or a webcam.
+    pub(crate) fn of(kind: VideoKind, bell: &Arc<Bell>, capacity: usize) -> Self {
         let none = WantedVersions::default();
-        let signals = SenderSignals::new(VideoKind::Share, &none, Arc::clone(bell));
+        let signals = SenderSignals::new(kind, &none, Arc::clone(bell));
         for version in [VideoVersion::Full, VideoVersion::Light] {
             signals.version(version).set_ready(true);
         }
@@ -53,9 +58,9 @@ impl FakeSession {
         self.signals.version(version).ask_keyframe();
     }
 
-    /// The link is estimated at `kbps`.
-    pub(crate) fn estimate(&self, kbps: u32) {
-        self.signals.set_estimate_kbps(kbps);
+    /// The link leaves `kbps` to this version.
+    pub(crate) fn leave(&self, version: VideoVersion, kbps: u32) {
+        self.signals.version(version).set_room_kbps(kbps);
     }
 
     /// Next thing handed over, if there is one already.

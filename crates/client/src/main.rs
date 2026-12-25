@@ -206,6 +206,8 @@ fn start_engine(
         share: Some(ShareBackend {
             picker: system.clone(),
             codecs: system,
+            // Those of the system come with T174.
+            cameras: None,
         }),
         about: about(),
         // System language (F186): read once at launch, before the
