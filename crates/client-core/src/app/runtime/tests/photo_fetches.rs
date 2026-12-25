@@ -1,6 +1,6 @@
 //! F300: profile pictures fetched into memory by the transfers of the
-//! engine, by their identifier, at most two at once per server so that
-//! files and GIFs keep two of the server's four places.
+//! engine, by their identifier, never on all of the server's four places:
+//! one stays free for the files and the GIFs, two when some wait.
 
 use std::sync::Arc;
 
@@ -76,10 +76,31 @@ async fn a_picture_comes_into_memory_by_its_identifier() {
     assert!(!transfers.active());
 }
 
-/// Two pictures at most at once per server: a third waits while a
-/// thumbnail starts, and goes once a picture is done.
+/// Three pictures at once per server, the fourth place free: a thumbnail
+/// asked for meanwhile starts at once. A second one waits for a place,
+/// which the pictures in the line do not take from it.
 #[tokio::test]
-async fn two_pictures_at_most_at_once_per_server() {
+async fn pictures_leave_a_place_to_what_is_asked_for_next() {
+    let fake = FakeTransport::held();
+    fake.serve(b"pixels");
+    let mut transfers = Transfers::new(Arc::new(fake.clone()));
+    let hold = SessionHold::new();
+    for id in ["pa", "pb", "pc", "pd", "pe"] {
+        transfers.queue(Order::Photo(SERVER, avatar(id)));
+    }
+    assert_eq!(start_all(&mut transfers, &hold), ["pa", "pb", "pc"]);
+    transfers.queue(thumbnail(7));
+    transfers.queue(thumbnail(8));
+    assert_eq!(start_all(&mut transfers, &hold), ["file 7"]);
+    next(&mut transfers).await;
+    // Whatever ended: the thumbnail, not a picture queued long before it.
+    assert_eq!(start_all(&mut transfers, &hold)[0], "file 8");
+}
+
+/// Two pictures at most at once per server while something else waits: a
+/// third waits while a thumbnail starts, and goes once nothing else does.
+#[tokio::test]
+async fn two_pictures_at_most_at_once_beside_something_else() {
     let fake = FakeTransport::held();
     fake.serve(b"pixels");
     let mut transfers = Transfers::new(Arc::new(fake.clone()));
@@ -88,8 +109,13 @@ async fn two_pictures_at_most_at_once_per_server() {
         transfers.queue(Order::Photo(SERVER, avatar(id)));
     }
     transfers.queue(thumbnail(7));
-    assert_eq!(start_all(&mut transfers, &hold), ["pa", "pb", "file 7"]);
-    next(&mut transfers).await;
+    transfers.queue(thumbnail(8));
+    transfers.queue(thumbnail(9));
+    let started = start_all(&mut transfers, &hold);
+    assert_eq!(started, ["pa", "pb", "file 7", "file 8"]);
+    transfers.cancel_fetch(SERVER, FileId::new(7).unwrap().into(), FetchPart::Thumbnail);
+    assert_eq!(start_all(&mut transfers, &hold), ["file 9"]);
+    transfers.cancel_fetch(SERVER, FileId::new(8).unwrap().into(), FetchPart::Thumbnail);
     assert_eq!(start_all(&mut transfers, &hold), ["pc"]);
 }
 

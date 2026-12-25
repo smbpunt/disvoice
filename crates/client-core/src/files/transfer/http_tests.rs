@@ -21,6 +21,9 @@ use crate::fingerprint::Fingerprint;
 use crate::servers::FileAccess;
 use crate::servers::files::SessionHold;
 
+#[path = "reuse_tests.rs"]
+mod reuse;
+
 /// Bounds every test: a step without a delay would hang here.
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -55,9 +58,8 @@ enum Script {
     Answer(u64, &'static [u8]),
 }
 
-/// A TLS server with the real server's certificate, playing `script` on
-/// each connection.
-async fn scripted(data: &Path, script: Script) -> SocketAddr {
+/// TLS with the real server's certificate.
+fn acceptor(data: &Path) -> TlsAcceptor {
     let certificate = CertificateDer::from_pem_file(data.join("cert.pem")).unwrap();
     let key = PrivateKeyDer::from_pem_file(data.join("key.pem")).unwrap();
     let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -67,7 +69,13 @@ async fn scripted(data: &Path, script: Script) -> SocketAddr {
         .with_no_client_auth()
         .with_single_cert(vec![certificate], key)
         .unwrap();
-    let acceptor = TlsAcceptor::from(Arc::new(config));
+    TlsAcceptor::from(Arc::new(config))
+}
+
+/// A TLS server with the real server's certificate, playing `script` on
+/// each connection.
+async fn scripted(data: &Path, script: Script) -> SocketAddr {
+    let acceptor = acceptor(data);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move {

@@ -65,14 +65,3 @@ pub(super) fn photo_key(server: ServerId, avatar: &AvatarId) -> TransferKey {
 pub(super) fn gif_key(server: ServerId, gif: &GifId, part: FetchPart) -> TransferKey {
     TransferKey::Gif(server, gif.as_str().to_owned(), part)
 }
-
-/// Is `key` the fetch of a profile picture of `server`?
-pub(super) fn is_photo_of(key: &TransferKey, server: ServerId) -> bool {
-    match key {
-        TransferKey::Photo(at, _) => *at == server,
-        TransferKey::Upload(..)
-        | TransferKey::Download(..)
-        | TransferKey::Fetch(..)
-        | TransferKey::Gif(..) => false,
-    }
-}
