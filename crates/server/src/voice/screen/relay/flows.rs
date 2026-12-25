@@ -90,6 +90,16 @@ impl Video {
         }
     }
 
+    /// What was measured of the versions that are not sent any more counts less
+    /// and less.
+    pub(super) fn fade_weights(&mut self, kind: VideoKind, now: Instant) {
+        let versions = [VideoVersion::Full, VideoVersion::Light];
+        for version in versions {
+            let usual = usual_kbps(kind, version);
+            self.flow_mut(version).meter.fade(usual, now);
+        }
+    }
+
     /// What was measured no longer holds.
     pub(super) fn forget_weights(&mut self) {
         self.full.meter = Meter::default();

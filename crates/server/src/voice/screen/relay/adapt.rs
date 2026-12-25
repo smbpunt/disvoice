@@ -8,18 +8,18 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{ShareAudio, UserId, VideoSlot, VideoVersion};
 
-use super::super::fit::{Ask, Served, desired_kbps};
+use super::super::fit::{Ask, Desired, Served};
 use super::super::weight::Weight;
 use super::Fanout;
 use super::flows::Video;
 use super::viewer::Viewer;
-use crate::voice::views::{VideoId, ViewsLowered};
+use crate::voice::views::{LoweredView, VideoId, ViewsLowered};
 
 /// How often the links are looked at again: the bitrates of the videos change
 /// without a new estimate, and so does time.
 const FIT_INTERVAL: Duration = Duration::from_millis(250);
 
-/// Change of the desired bitrate worth a new probe, in percent.
+/// Change of the desired bitrates worth a new probe, in percent.
 const DESIRED_STEP_PERCENT: u32 = 10;
 
 /// What the viewers' links call for outside of the relay.
@@ -27,8 +27,8 @@ const DESIRED_STEP_PERCENT: u32 = 10;
 pub(crate) struct Adapted {
     /// Viewers whose lowered views changed.
     pub(crate) lowered: Vec<ViewsLowered>,
-    /// New bitrates to look for, in kbit/s.
-    pub(crate) desires: Vec<(UserId, u32)>,
+    /// New bitrates to look for.
+    pub(crate) desires: Vec<(UserId, Desired)>,
 }
 
 impl Fanout {
@@ -44,6 +44,9 @@ impl Fanout {
             return;
         }
         self.next_fit = Some(now + FIT_INTERVAL);
+        for (id, video) in &mut self.videos {
+            video.fade_weights(id.kind, now);
+        }
         let watching = self
             .viewers
             .iter()
@@ -92,33 +95,30 @@ impl Fanout {
                 changed.push(slot.view.slot);
             }
         }
-        let lowered: Vec<_> = viewer
-            .slots
-            .iter()
-            .filter_map(|slot| slot.lowered())
-            .collect();
+        let lowered = lowered(viewer, &asks);
         if lowered != viewer.told {
             tracing::debug!("user {user}: {} views lowered", lowered.len());
             viewer.told.clone_from(&lowered);
             let viewer = user;
             self.adapted.lowered.push(ViewsLowered { viewer, lowered });
         }
-        self.desire(user, desired_kbps(&asks));
+        self.desire(user, Desired::of(&asks));
         changed
     }
 
-    /// Has the session of `user` look for this bitrate, if it differs enough
-    /// from the one it looks for.
-    fn desire(&mut self, user: UserId, kbps: u32) {
+    /// Has the session of `user` look for these bitrates, if they differ enough
+    /// from those it looks for.
+    fn desire(&mut self, user: UserId, new: Desired) {
         let Some(viewer) = self.viewers.get_mut(&user) else {
             return;
         };
-        let near = viewer
+        let near = |new: u32, old: u32| new.abs_diff(old) <= old / 100 * DESIRED_STEP_PERCENT;
+        let known = viewer
             .desired
-            .is_some_and(|desired| kbps.abs_diff(desired) <= desired / 100 * DESIRED_STEP_PERCENT);
-        if !near {
-            viewer.desired = Some(kbps);
-            self.adapted.desires.push((user, kbps));
+            .is_some_and(|old| near(new.asked, old.asked) && near(new.full, old.full));
+        if !known {
+            viewer.desired = Some(new);
+            self.adapted.desires.push((user, new));
         }
     }
 }
@@ -126,6 +126,20 @@ impl Fanout {
 /// Does this viewer watch something, on a link of which something is known?
 fn is_followed(viewer: &Viewer) -> bool {
     viewer.estimates.best().is_some() && !viewer.slots.is_empty()
+}
+
+/// Views of `viewer` served in less than `asks`.
+fn lowered(viewer: &Viewer, asks: &[Ask]) -> Vec<LoweredView> {
+    let has_sound = |video| asks.iter().any(|ask| ask.video == video && ask.has_sound);
+    let lowered = viewer.slots.iter().filter_map(|slot| {
+        let lowered = slot.lowered()?;
+        Some(LoweredView {
+            // A silent share has nothing to go on sending for its sound.
+            sound: lowered.sound && has_sound(VideoId::of(&slot.view)),
+            ..lowered
+        })
+    });
+    lowered.collect()
 }
 
 /// Views of `viewer`, by the order in which their videos were turned on.

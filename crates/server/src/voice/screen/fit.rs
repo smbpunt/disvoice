@@ -30,14 +30,15 @@ const MARGIN_PERCENT: u32 = 90;
 
 /// Bitrate to look for on the link, compared to what everything weighs: beyond
 /// what the margin takes, otherwise the last step up would never be
-/// affordable.
-const DESIRED_PERCENT: u32 = 120;
+/// affordable, small changes that are not passed on (`relay::adapt`) included.
+const DESIRED_PERCENT: u32 = 125;
 
 /// Time that an excess lasts before a step down.
 const LOWER_AFTER: Duration = Duration::from_millis(500);
 
-/// Time that a step up stays affordable before it is taken.
-const RAISE_AFTER: Duration = Duration::from_secs(2);
+/// Time that a step up stays affordable before it is taken: clearly longer than
+/// what a single estimate counts for (`estimate`), which may be wrong.
+const RAISE_AFTER: Duration = Duration::from_secs(4);
 
 /// The same at most, after rises that did not hold.
 const MAX_RAISE_AFTER: Duration = Duration::from_secs(32);
@@ -137,18 +138,34 @@ fn after(ask: &Ask, steps: &[Step]) -> Served {
     served
 }
 
-/// Bitrate of the link to look for, in kbit/s: enough to serve all the full
-/// versions, those asked light included, so that the estimate is ready when
-/// one of them grows.
-pub(crate) fn desired_kbps(asks: &[Ask]) -> u32 {
-    let full = |ask: &Ask| {
-        let served = Served {
-            version: ask.asked.version.map(|_| VideoVersion::Full),
-            ..ask.asked
+/// Bitrates to look for on a link, in kbit/s.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Desired {
+    /// Enough to serve everything as asked.
+    pub(crate) asked: u32,
+    /// Enough to serve all the full versions, those asked light included, so
+    /// that the estimate is ready when one of them grows.
+    pub(crate) full: u32,
+}
+
+impl Desired {
+    /// For these views.
+    pub(crate) fn of(asks: &[Ask]) -> Self {
+        let enough = |version: fn(VideoVersion) -> VideoVersion| {
+            let load = |ask: &Ask| {
+                let served = Served {
+                    version: ask.asked.version.map(version),
+                    ..ask.asked
+                };
+                ask.load(served, |weight| weight.likely().max(weight.usual))
+            };
+            asks.iter().map(load).sum::<u32>() / 100 * DESIRED_PERCENT
         };
-        ask.load(served, |weight| weight.likely().max(weight.usual))
-    };
-    asks.iter().map(full).sum::<u32>() / 100 * DESIRED_PERCENT
+        Self {
+            asked: enough(|asked| asked),
+            full: enough(|_| VideoVersion::Full),
+        }
+    }
 }
 
 /// Position of a viewer on their ladder.
@@ -201,23 +218,26 @@ impl Fit {
         self.steps = steps;
         (self.excess, self.spare) = (None, None);
         if let Some(kbps) = estimate_kbps.filter(|_| short) {
-            self.taken = self.taken.max(self.affordable(asks, kbps));
+            self.taken = self.taken.max(self.affordable(asks, kbps, 0));
         }
     }
 
     /// Looks at `now` at this estimate of the link.
     pub(crate) fn follow_link(&mut self, asks: &[Ask], estimate_kbps: u32, now: Instant) {
         self.follow_views(asks, Some(estimate_kbps));
-        let affordable = self.affordable(asks, estimate_kbps);
         if self.load(asks, self.taken, Weight::proven) > budget(estimate_kbps) {
             self.spare = None;
             let since = *self.excess.get_or_insert(now);
             if now.saturating_duration_since(since) >= LOWER_AFTER {
                 self.excess = None;
-                self.lower(affordable, now);
+                // Never back to a higher step, even if a full version happens
+                // to be lighter than the light one.
+                let next = self.taken + 1;
+                self.lower(self.affordable(asks, estimate_kbps, next), now);
             }
         } else {
             self.excess = None;
+            let affordable = self.affordable(asks, estimate_kbps, 0);
             if affordable >= self.taken {
                 self.spare = None;
                 return;
@@ -231,11 +251,8 @@ impl Fit {
         }
     }
 
-    /// Goes down to `taken` steps, if it is lower.
+    /// Goes down to `taken` steps.
     fn lower(&mut self, taken: usize, now: Instant) {
-        if taken <= self.taken {
-            return;
-        }
         self.taken = taken;
         if let Some(raised) = self.raised.take() {
             let held = now.saturating_duration_since(raised) >= HELD;
@@ -247,9 +264,10 @@ impl Fit {
         }
     }
 
-    /// Fewest steps down that fit in this estimate; all of them if none does.
-    fn affordable(&self, asks: &[Ask], estimate_kbps: u32) -> usize {
-        (0..self.steps.len())
+    /// Fewest steps down that fit in this estimate, at least `from`; all of
+    /// them if none does.
+    fn affordable(&self, asks: &[Ask], estimate_kbps: u32, from: usize) -> usize {
+        (from..self.steps.len())
             .find(|taken| self.load(asks, *taken, Weight::likely) <= budget(estimate_kbps))
             .unwrap_or(self.steps.len())
     }

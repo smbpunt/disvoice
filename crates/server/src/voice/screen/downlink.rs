@@ -6,8 +6,15 @@
 
 use std::time::{Duration, Instant};
 
+use super::fit::Desired;
+
 /// Interval between two probes while the estimate is under what is desired.
 const PROBE_INTERVAL: Duration = Duration::from_secs(2);
+
+/// The same when everything is served as asked, and the estimate only covers
+/// less than all the full versions: a probe fills for a moment the queue of the
+/// link, which the voices share.
+const SPARE_INTERVAL: Duration = Duration::from_secs(15);
 
 /// The same when something is happening: the estimate has just fallen, and a
 /// hiccup must be told from a slow link before anything is served in less; or
@@ -17,10 +24,10 @@ const CLOSE_INTERVAL: Duration = Duration::from_millis(500);
 /// Time during which the probes are that close.
 const CLOSE_FOR: Duration = Duration::from_secs(2);
 
-/// Desired bitrate of the session of a viewer and its estimate, in kbit/s.
+/// Desired bitrates of the session of a viewer and its estimate, in kbit/s.
 #[derive(Debug, Default)]
 pub(super) struct Downlink {
-    desired: u32,
+    desired: Desired,
     estimate: Option<u32>,
     /// The estimate is under what is desired.
     short: bool,
@@ -33,16 +40,16 @@ pub(super) struct Downlink {
 }
 
 impl Downlink {
-    /// Bitrate desired from `now` on; its growth is itself a probe.
-    pub(super) fn desire(&mut self, kbps: u32, now: Instant) {
-        self.desired = kbps;
+    /// Bitrates desired from `now` on; their growth is itself a probe.
+    pub(super) fn desire(&mut self, desired: Desired, now: Instant) {
+        self.desired = desired;
         self.probed_at = Some(now);
         self.compare(now);
     }
 
     /// Bitrate desired.
     pub(super) fn desired(&self) -> u32 {
-        self.desired
+        self.desired.full
     }
 
     /// Estimate of the link from `now` on.
@@ -55,7 +62,7 @@ impl Downlink {
         let Some(estimate) = self.estimate else {
             return;
         };
-        let short = estimate < self.desired;
+        let short = estimate < self.desired.full;
         let fell = short && !self.short;
         let found_more = estimate > self.probed_from.saturating_mul(3) / 2;
         if fell || found_more {
@@ -72,8 +79,10 @@ impl Downlink {
         let close = self.close_until.is_some_and(|until| probed_at < until);
         let interval = if close {
             CLOSE_INTERVAL
-        } else {
+        } else if self.estimate < Some(self.desired.asked) {
             PROBE_INTERVAL
+        } else {
+            SPARE_INTERVAL
         };
         Some(probed_at + interval)
     }
@@ -105,12 +114,28 @@ mod tests {
         (from..to).step_by(100).filter(due).collect()
     }
 
+    fn desired(asked: u32, full: u32) -> Desired {
+        Desired { asked, full }
+    }
+
+    /// All that is asked for is served, in light version: the link is only
+    /// looked at once in a while.
+    #[test]
+    fn a_link_that_is_enough_for_what_is_asked_is_hardly_probed() {
+        let start = Instant::now();
+        let mut downlink = Downlink::default();
+        downlink.desire(desired(800, 5_000), start);
+        downlink.estimated(850, start);
+        let found = probes(&mut downlink, start, 0, 40_000);
+        assert_eq!(found, [500, 1_000, 1_500, 2_000, 17_000, 32_000]);
+    }
+
     #[test]
     fn a_short_link_is_probed_until_it_is_enough() {
         let start = Instant::now();
         let at = |millis| start + Duration::from_millis(millis);
         let mut downlink = Downlink::default();
-        downlink.desire(5_000, start);
+        downlink.desire(desired(5_000, 5_000), start);
         assert_eq!(downlink.deadline(), None, "nothing known of the link");
         // Closely at first, then once in a while.
         downlink.estimated(900, start);
@@ -128,7 +153,7 @@ mod tests {
         // The link gets worse, then nothing is watched any more.
         downlink.estimated(900, at(20_000));
         assert!(downlink.deadline().is_some_and(|due| due <= at(20_000)));
-        downlink.desire(0, at(20_000));
+        downlink.desire(Desired::default(), at(20_000));
         assert!(probes(&mut downlink, start, 20_000, 30_000).is_empty());
     }
 }

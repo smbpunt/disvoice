@@ -11,6 +11,7 @@ use str0m::media::MediaData;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::AnswerReply;
+use super::fit::Desired;
 use super::inspect::Contents;
 use super::peer::SessionId;
 use super::relay::Target;
@@ -38,8 +39,8 @@ pub(super) enum Order {
     Close(UserId),
     /// Requests a key frame of this stream from its sender.
     RequestKeyframe(Stream),
-    /// Bitrate to look for on the link of this viewer, in kbit/s (F487).
-    Desire(UserId, u32),
+    /// Bitrates to look for on the link of this viewer (F487).
+    Desire(UserId, Desired),
 }
 
 /// A frame to relay to viewers of this shard.

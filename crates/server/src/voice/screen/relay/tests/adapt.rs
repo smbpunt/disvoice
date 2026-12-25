@@ -124,7 +124,7 @@ fn a_slow_viewer_goes_light_alone_and_comes_back() {
     assert_eq!(audio(&mut scene.fanout, 1), [3, 4]);
 
     scene.estimated(20_000);
-    scene.play(3);
+    scene.play(5);
     assert_eq!(scene.told(), [vec![]], "everything as asked");
     assert_eq!(scene.send(stream(1, FULL), false), [4], "no key frame yet");
     assert_eq!(scene.send(stream(1, FULL), true), [3, 4]);
@@ -158,6 +158,64 @@ fn the_sound_of_a_share_is_the_last_to_go() {
     );
 }
 
+/// A probe that finds too much for a moment gives nothing back: a slow link
+/// would be flooded at each mistake.
+#[test]
+fn an_estimate_that_does_not_last_raises_nobody() {
+    let mut scene = Scene::new();
+    scene.play(2);
+    scene.estimated(2_000);
+    scene.play(3);
+    assert_eq!(scene.told().len(), 1);
+    for _ in 0..3 {
+        scene.estimated(20_000);
+        scene.play(1);
+        scene.estimated(2_000);
+        scene.play(5);
+        assert_eq!(scene.told(), Vec::<Vec<_>>::new());
+    }
+}
+
+/// F468: a silent share whose picture is cut has nothing left to send, one
+/// with a sound goes on with its light version.
+#[test]
+fn a_silent_share_that_is_cut_has_nothing_left_to_send() {
+    for (audio, sound) in [(ShareAudio::Silent, false), (ShareAudio::WithAudio, true)] {
+        let mut scene = Scene::new();
+        scene.fanout.update_share(user(1), audio);
+        scene.play(2);
+        scene.estimated(200);
+        scene.play(3);
+        let told = scene.told().pop().unwrap();
+        assert_eq!(told[0], lowered(view(0, 1), None, sound), "{audio:?}");
+    }
+}
+
+/// F487: the peak of a full version that nobody receives any more does not keep
+/// it out of reach for ever: once its usual bitrate fits, it is tried again.
+#[test]
+fn a_past_peak_does_not_keep_a_viewer_down() {
+    let mut scene = Scene::new();
+    scene.fanout.set_views(user(3), &[view(0, 1)]);
+    // The most that the limits let through, 8,000 kbit/s, on a link of 6,000.
+    scene.estimated(6_000);
+    for _ in 0..100 {
+        scene.now += Duration::from_millis(50);
+        let picture = frame(60_000, false);
+        picture_at(&mut scene.fanout, stream(1, FULL), picture, scene.now);
+        scene.fanout.adapt(scene.now);
+    }
+    let share_light = lowered(view(0, 1), Some(LIGHT), true);
+    assert_eq!(scene.told().last(), Some(&vec![share_light]));
+    let fell = scene.now;
+    while scene.fanout.take_adapted().lowered.is_empty() {
+        scene.now += Duration::from_millis(250);
+        let waited = scene.now.saturating_duration_since(fell);
+        assert!(waited < Duration::from_secs(300), "never tried again");
+        scene.fanout.adapt(scene.now);
+    }
+}
+
 /// What was told follows the views: a view given to another video, a video
 /// that stops and a departure leave nothing lowered behind them.
 #[test]
@@ -180,9 +238,10 @@ fn what_is_told_follows_the_views() {
     scene.fanout.set_views(user(3), &[view(0, 1)]);
     scene.play(1);
     assert_eq!(scene.told(), [vec![share_light]]);
-    // The next share of the slot starts light, the link being known.
+    // The next share of the slot, a silent one, starts light, the link being
+    // known.
     scene.fanout.set_views(user(3), &[view(0, 2)]);
-    let next = lowered(view(0, 2), Some(LIGHT), true);
+    let next = lowered(view(0, 2), Some(LIGHT), false);
     assert_eq!(scene.told(), [vec![next]]);
     scene.fanout.left(user(3));
     assert_eq!(scene.told(), [vec![]]);
@@ -199,7 +258,7 @@ fn a_session_is_told_the_bitrate_to_look_for() {
     scene.fanout.set_views(user(3), &[view(0, 1)]);
     let desires = |scene: &mut Scene| scene.fanout.take_adapted().desires;
     let one = desires(&mut scene);
-    assert!(matches!(one[..], [(viewer, 4_201..)] if viewer == user(3)));
+    assert!(matches!(one[..], [(viewer, desired)] if viewer == user(3) && desired.full > 4_200));
     scene.fanout.set_views(user(3), &[view(0, 1)]);
     scene.play(1);
     assert!(desires(&mut scene).is_empty(), "nothing new");

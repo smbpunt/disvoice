@@ -185,7 +185,12 @@ impl Router {
             }
             ShardEvent::PictureMissed(stream) => self.fanout.picture_missed(stream),
             ShardEvent::PictureLost { user, slot } => self.fanout.picture_lost(user, slot),
-            ShardEvent::Estimate { user, kbps, at } => self.fanout.estimated(user, kbps, at),
+            ShardEvent::Estimate { user, kbps, at } => {
+                // Of someone who just left: nothing to keep.
+                if self.seats.contains_key(&user) {
+                    self.fanout.estimated(user, kbps, at);
+                }
+            }
         }
     }
 
@@ -246,8 +251,8 @@ impl Router {
     fn adapt(&mut self, now: Instant) {
         self.fanout.adapt(now);
         let adapted = self.fanout.take_adapted();
-        for (user, kbps) in adapted.desires {
-            self.order(user, Order::Desire(user, kbps));
+        for (user, desired) in adapted.desires {
+            self.order(user, Order::Desire(user, desired));
         }
         for lowered in adapted.lowered {
             // Voice task stopped: the server is stopping.

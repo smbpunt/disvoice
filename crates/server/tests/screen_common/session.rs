@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::{OfferedTrack, TrackRole};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::media::{
-    Direction, Frequency, KeyframeRequestKind, MediaData, MediaKind, MediaTime, Mid, Pt,
+    Direction, Frequency, KeyframeRequestKind, MediaData, MediaKind, MediaTime, Mid,
 };
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, Input, Output, Rtc};
@@ -24,12 +24,12 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use super::frames::{Received, Sound, Stats, Units, read_sound, read_video, sound_frame};
 use super::gaps::Packets;
-use super::marks::{with_marks, without_reports};
+use super::marks::client_config;
 use super::narrow::Narrow;
 use super::roles::{line, next_role, offered};
 use super::sharing::{Outgoing, Part, Sharing, Track, source_ticks, ticks};
 use super::weather::{Weather, open_socket};
-use super::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network, Reports};
+use super::{Network, Reports};
 
 /// Datagrams held at most during a renegotiation (beyond that, the
 /// test has another problem).
@@ -74,19 +74,7 @@ impl Session {
     pub(super) async fn new(local_ip: IpAddr, part: Part, reports: Reports) -> (Self, RoledOffer) {
         let socket = open_socket(local_ip).await;
         let local = socket.local_addr().unwrap();
-        let mut config = Rtc::builder().clear_codecs();
-        config.codec_config().add_h264(
-            Pt::from(H264_PAYLOAD_TYPE),
-            Some(Pt::from(H264_RTX_PAYLOAD_TYPE)),
-            true,
-            H264_PROFILE_LEVEL_ID,
-        );
-        let config = config.enable_opus(true, false);
-        let config = match reports {
-            Reports::Link => config,
-            Reports::Nothing => without_reports(config),
-        };
-        let mut rtc = with_marks(config).build(Instant::now());
+        let mut rtc = client_config(reports).build(Instant::now());
         rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
         let mut changes = rtc.sdp_api();
         let mut tracks = Vec::new();

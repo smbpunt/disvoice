@@ -5,7 +5,7 @@ use std::time::Instant;
 use disvoice_protocol::{UserId, VideoSlot, VideoVersion, VideoView, ViewMark};
 
 use super::super::estimate::Estimates;
-use super::super::fit::{Fit, Served};
+use super::super::fit::{Desired, Fit, Served};
 use super::super::keyframe::LossLimiter;
 use crate::voice::views::{LoweredView, VideoId, wanted_version};
 
@@ -185,8 +185,8 @@ pub(super) struct Viewer {
     pub(super) fit: Fit,
     /// Estimates of their link; none without a session.
     pub(super) estimates: Estimates,
-    /// Bitrate their session was told to look for, in kbit/s.
-    pub(super) desired: Option<u32>,
+    /// Bitrates their session was told to look for.
+    pub(super) desired: Option<Desired>,
     /// Last lowered views told.
     pub(super) told: Vec<LoweredView>,
 }

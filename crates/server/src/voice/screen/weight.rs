@@ -11,12 +11,17 @@ use disvoice_protocol::{VideoKind, VideoVersion};
 const WINDOW: Duration = Duration::from_secs(1);
 
 /// Without a picture for this long, the version was not being sent: what was
-/// measured before is kept as it is.
+/// measured before is kept, and only fades slowly ([`FADE_INTERVAL`]).
 const GAP: Duration = Duration::from_secs(3);
 
 /// What is left of the highest bitrate after each quieter window, in percent:
 /// a still screen that moves now and then does not look light at once.
 const DECAY_PERCENT: u32 = 90;
+
+/// How often the bitrate of a version that is not sent any more fades the same
+/// way towards its usual one: the peak of a video that ended would keep those
+/// it lowered down for ever.
+const FADE_INTERVAL: Duration = Duration::from_secs(20);
 
 /// Weight on the way of 100 bytes of pictures, RTP headers included.
 const HEADERS_PERCENT: u64 = 105;
@@ -70,6 +75,8 @@ struct Window {
 pub(crate) struct Meter {
     window: Option<Window>,
     kbps: Option<u32>,
+    /// Last time it faded without a picture.
+    faded: Option<Instant>,
 }
 
 impl Meter {
@@ -103,6 +110,19 @@ impl Meter {
             window.bytes += bytes as u64;
         }
         self.window = Some(window);
+    }
+
+    /// Fades towards `usual`, in kbit/s, if nothing was received for a while at
+    /// `now`.
+    pub(crate) fn fade(&mut self, usual: u32, now: Instant) {
+        let received = self.window.map(|window| window.start);
+        let Some((kbps, since)) = self.kbps.zip(received.max(self.faded)) else {
+            return;
+        };
+        if kbps > usual && now.saturating_duration_since(since) >= FADE_INTERVAL {
+            self.kbps = Some((kbps / 100 * DECAY_PERCENT).max(usual));
+            self.faded = Some(now);
+        }
     }
 
     fn close(&mut self, bytes: u64, elapsed: Duration) {
@@ -168,6 +188,32 @@ mod tests {
         // Not sent for a minute, then again.
         meter.count(50, false, quiet + Duration::from_secs(60));
         assert_eq!(meter.kbps(), Some(faded));
+    }
+
+    /// F487: the peak of a version that nobody receives any more goes back to
+    /// the usual bitrate, no lower; one still sent does not fade.
+    #[test]
+    fn a_peak_that_is_not_sent_any_more_fades() {
+        let start = Instant::now();
+        let mut meter = Meter::default();
+        // 12,180 kbit/s.
+        let end = send(&mut meter, 50_000, 40, start);
+        meter.fade(4_200, end);
+        let peak = meter.kbps().unwrap();
+        assert!(peak > 12_000, "{peak}");
+        let mut now = end;
+        let mut fades = 0;
+        while meter.kbps() > Some(4_200) {
+            let before = meter.kbps();
+            now += Duration::from_secs(1);
+            meter.fade(4_200, now);
+            fades += u32::from(meter.kbps() != before);
+        }
+        let waited = now.saturating_duration_since(end);
+        assert!((10..=12).contains(&fades), "{fades}");
+        assert!(waited > FADE_INTERVAL * (fades - 1), "{waited:?}");
+        meter.fade(4_200, now + Duration::from_secs(600));
+        assert_eq!(meter.kbps(), Some(4_200));
     }
 
     #[test]

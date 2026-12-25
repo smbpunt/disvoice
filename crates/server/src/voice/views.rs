@@ -65,7 +65,7 @@ pub(crate) struct LoweredView {
     pub(crate) mark: ViewMark,
     /// Version of the picture; `None`: cut.
     pub(crate) version: Option<VideoVersion>,
-    /// Is the sound still received, if the share has one?
+    /// Is there a sound, still received?
     pub(crate) sound: bool,
 }
 

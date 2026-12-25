@@ -109,9 +109,9 @@ impl Shard {
                 }
                 self.poll(sender, Instant::now());
             }
-            Order::Desire(user, kbps) => {
+            Order::Desire(user, desired) => {
                 if let Some(peer) = self.peers.get_mut(&user) {
-                    peer.desire(kbps, Instant::now());
+                    peer.desire(desired, Instant::now());
                 }
                 self.poll(user, Instant::now());
             }

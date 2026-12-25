@@ -20,6 +20,7 @@ use str0m::media::{KeyframeRequestKind, MediaData, Mid, Pt};
 use str0m::{Event, Rtc};
 
 use super::downlink::Downlink;
+use super::fit::Desired;
 use super::mark::with_marks;
 use super::relay::Target;
 use super::stream::Content;
@@ -214,10 +215,10 @@ impl ScreenPeer {
             .map_or(link, |probe| probe.min(link))
     }
 
-    /// Bitrate to look for on the link of the viewer, in kbit/s (F487).
-    pub(super) fn desire(&mut self, kbps: u32, now: Instant) {
-        self.downlink.desire(kbps, now);
-        self.set_bitrate(kbps);
+    /// Bitrates to look for on the link of the viewer (F487).
+    pub(super) fn desire(&mut self, desired: Desired, now: Instant) {
+        self.downlink.desire(desired, now);
+        self.set_bitrate(desired.full);
         self.link.timeout(now);
     }
 

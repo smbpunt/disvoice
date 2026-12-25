@@ -135,7 +135,7 @@ fn everything_goes_down_in_order_and_comes_back_in_reverse() {
         assert_eq!(served(&fit, &asks), views, "down to {load}");
     }
     for (views, load) in RUNGS.into_iter().rev() {
-        now = hold(&mut fit, &asks, enough_for(load), now, 4);
+        now = hold(&mut fit, &asks, enough_for(load), now, 5);
         assert_eq!(served(&fit, &asks), views, "up to {load}");
     }
 }
@@ -160,9 +160,9 @@ fn a_step_waits_for_its_delay() {
     fit.follow_link(&asks, 20_000, at(2_000));
     fit.follow_link(&asks, 1_000, at(3_000));
     fit.follow_link(&asks, 20_000, at(3_500));
-    fit.follow_link(&asks, 20_000, at(5_499));
+    fit.follow_link(&asks, 20_000, at(7_499));
     assert_eq!(fit.taken, 8);
-    fit.follow_link(&asks, 20_000, at(5_500));
+    fit.follow_link(&asks, 20_000, at(7_500));
     assert_eq!(fit.taken, 0);
 }
 
@@ -191,7 +191,7 @@ fn a_link_at_the_edge_of_a_step_does_not_go_back_and_forth() {
     let fast = |tick: u64, _| if tick.is_multiple_of(2) { 4_300 } else { 5_000 };
     assert!(changes(fast) <= 1);
     let slow = |tick: u64, _| {
-        if (tick / 12).is_multiple_of(2) {
+        if (tick / 24).is_multiple_of(2) {
             4_300
         } else {
             5_000
@@ -200,7 +200,7 @@ fn a_link_at_the_edge_of_a_step_does_not_go_back_and_forth() {
     let slowly = changes(slow);
     assert!((1..=5).contains(&slowly), "{slowly}");
     let deceived = changes(|_, taken| if taken == 0 { 4_300 } else { 6_000 });
-    // 2, 4, 8, 16, then 32 seconds: twenty rises in ten minutes, not hundreds.
+    // 4, 8, 16, then 32 seconds: twenty rises in ten minutes, not hundreds.
     assert!((10..=45).contains(&deceived), "{deceived}");
 }
 
@@ -307,7 +307,36 @@ fn the_desired_bitrate_makes_the_top_affordable() {
         ask
     });
     let asks: Vec<Ask> = measured.collect();
-    hold(&mut fit, &asks, desired_kbps(&asks), now, 3);
+    let desired = Desired::of(&asks);
+    // Even if the session was told of a tenth less.
+    hold(&mut fit, &asks, desired.asked / 11 * 10, now, 5);
     assert_eq!(fit.taken, 0);
-    assert_eq!(desired_kbps(&[]), 0);
+    assert_eq!(desired.asked, desired.full);
+    assert_eq!(Desired::of(&[]), Desired::default());
+}
+
+/// A view asked light is served with less than what is looked for: the rest is
+/// for when it grows.
+#[test]
+fn the_full_version_of_a_light_view_is_looked_for_too() {
+    let mut light = ask(webcam(1));
+    light.asked.version = LIGHT;
+    (light.full.usual, light.light.usual) = (1_600, 330);
+    let desired = Desired::of(&[light]);
+    assert_eq!((desired.asked, desired.full), (375, 2_000));
+}
+
+/// A sender short of bandwidth may send a full version lighter than the light
+/// one: a viewer whose link carries neither goes on down all the same.
+#[test]
+fn a_light_version_heavier_than_the_full_one_is_cut() {
+    let mut fit = Fit::default();
+    let now = hold(&mut fit, &[ask(share(1))], 1_100, Instant::now(), 1);
+    assert_eq!(fit.taken, 1);
+    let starved = Ask {
+        full: measured(50),
+        ..ask(share(1))
+    };
+    hold(&mut fit, &[starved], 600, now, 1);
+    assert_eq!(served(&fit, &[starved]), [(None, true)]);
 }

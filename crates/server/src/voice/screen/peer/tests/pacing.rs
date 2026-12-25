@@ -183,7 +183,11 @@ impl Scene {
 #[test]
 fn a_lost_packet_of_a_large_key_frame_is_repaired() {
     let mut scene = Scene::new(Duration::from_millis(50));
-    scene.peer.desire(5_000, scene.now);
+    let desired = Desired {
+        asked: 5_000,
+        full: 5_000,
+    };
+    scene.peer.desire(desired, scene.now);
     scene.run(Duration::from_secs(3));
     for lost in [2, 5, 61, 120, 200] {
         scene.sent.clear();
