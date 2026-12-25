@@ -1,12 +1,52 @@
 //! What one watches, as asked of the server (`set_video_views`), pure logic:
 //! the whole list each time, a single request in flight, the last list wins.
-//! For now, one share at most, in full version and with its sound, on the
-//! first slot.
+//!
+//! What to watch, in which version and with or without its sound, is said by
+//! the caller ([`ViewList::show`]); this module only gives each video its
+//! slot and its number, and keeps them as long as the video is watched. The
+//! `screen` session is given the same list ([`ViewList::wanted`]): it throws
+//! away whatever does not carry these numbers.
 
 use disvoice_protocol::{
-    ClientMessage, UserId, VideoKind, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio,
-    ViewMark, ViewVersion,
+    ClientMessage, MAX_VIDEO_VIEWS, UserId, VideoKind, VideoRequest, VideoSlot, VideoView,
+    VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
+
+/// A video of the channel: the share or the webcam of someone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VideoId {
+    /// Who sends it.
+    pub user: UserId,
+    /// Their share or their webcam.
+    pub kind: VideoKind,
+}
+
+impl VideoId {
+    /// Share of `user`.
+    pub(crate) fn share(user: UserId) -> Self {
+        let kind = VideoKind::Share;
+        Self { user, kind }
+    }
+
+    /// Video of this view.
+    pub(crate) fn of(view: &VideoView) -> Self {
+        Self {
+            user: view.user_id,
+            kind: view.kind,
+        }
+    }
+}
+
+/// A video to receive, and how.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct WantedVideo {
+    pub(crate) video: VideoId,
+    /// Paused, its last picture stays and nothing is received of it (F465).
+    pub(crate) version: ViewVersion,
+    /// Only a share that is not paused has a sound: `On` is `Off` for the
+    /// others.
+    pub(crate) audio: ViewAudio,
+}
 
 /// Number of a list sent: an answer that is no longer awaited is recognised.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -36,17 +76,59 @@ pub(crate) struct ViewList {
 }
 
 impl ViewList {
-    /// Watches the share of `sharer` and nothing else, or nothing any more.
+    /// Watches the share of `sharer` in full and with its sound, and nothing
+    /// else; or nothing any more.
     pub(crate) fn watch(&mut self, sharer: Option<UserId>) {
-        if watched(&self.wanted) == sharer {
-            return;
-        }
-        self.wanted = sharer.map_or_else(VideoViews::default, |sharer| {
-            self.mark = self.mark.next();
-            // One view: always a valid list.
-            VideoViews::new(vec![full_view(sharer, self.mark)]).unwrap_or_default()
+        let share = sharer.map(|sharer| WantedVideo {
+            video: VideoId::share(sharer),
+            version: ViewVersion::Full,
+            audio: ViewAudio::On,
         });
+        self.show(share.as_slice());
+    }
+
+    /// Watches these videos and no other. One already watched keeps its slot
+    /// and its number, whatever changes of its version or sound: its picture
+    /// stays. A new one takes a free slot, under a new number; beyond the
+    /// slots there are, or twice the same, it is left out.
+    pub(crate) fn show(&mut self, videos: &[WantedVideo]) {
+        let mut views: Vec<VideoView> = Vec::with_capacity(videos.len());
+        let find = |views: &[VideoView], video| {
+            let mut views = views.iter();
+            views.find(|view| VideoId::of(view) == video).copied()
+        };
+        let mut added = Vec::new();
+        for wanted in videos {
+            if find(&views, wanted.video).is_some() {
+                continue;
+            }
+            match find(self.wanted.as_slice(), wanted.video) {
+                Some(held) => views.push(view(wanted, held.slot, held.mark)),
+                None => added.push(wanted),
+            }
+        }
+        // Once every slot kept is known.
+        for wanted in added {
+            let taken = |slot| views.iter().any(|view| view.slot == slot);
+            let free = slots(wanted.video.kind).find(|slot| !taken(*slot));
+            match free {
+                Some(slot) if find(&views, wanted.video).is_none() => {
+                    self.mark = self.mark.next();
+                    views.push(view(wanted, slot, self.mark));
+                }
+                Some(_) => {}
+                None => tracing::debug!("no slot left for {:?}", wanted.video),
+            }
+        }
+        views.sort_by_key(|view| view.slot.get());
+        // One view per slot: never more than the list may hold.
+        self.wanted = VideoViews::new(views).unwrap_or_default();
         self.to_send = *self.last_sent() != self.wanted;
+    }
+
+    /// What one wants to receive now, sent or not.
+    pub(crate) fn wanted(&self) -> &VideoViews {
+        &self.wanted
     }
 
     /// To be sent again even unchanged: the `screen` session opens again, or
@@ -101,7 +183,7 @@ impl ViewList {
         self.accepted == self.wanted
     }
 
-    /// Share the server sends, as far as we know.
+    /// First share the server sends, as far as we know.
     pub(crate) fn served(&self) -> Option<UserId> {
         watched(&self.accepted)
     }
@@ -145,18 +227,33 @@ impl ViewList {
     }
 }
 
+/// First share of the list.
 fn watched(views: &VideoViews) -> Option<UserId> {
-    views.as_slice().first().map(|view| view.user_id)
+    let mut views = views.as_slice().iter();
+    views
+        .find(|view| view.kind == VideoKind::Share)
+        .map(|view| view.user_id)
 }
 
-fn full_view(sharer: UserId, mark: ViewMark) -> VideoView {
+/// Slots that receive this kind of video.
+fn slots(kind: VideoKind) -> impl Iterator<Item = VideoSlot> {
+    (0..MAX_VIDEO_VIEWS as u64)
+        .filter_map(|index| VideoSlot::new(index).ok())
+        .filter(move |slot| slot.kind() == kind)
+}
+
+fn view(wanted: &WantedVideo, slot: VideoSlot, mark: ViewMark) -> VideoView {
+    let audible = match (wanted.video.kind, wanted.version) {
+        (VideoKind::Share, ViewVersion::Full | ViewVersion::Light) => wanted.audio,
+        (VideoKind::Share, ViewVersion::Paused) | (VideoKind::Webcam, _) => ViewAudio::Off,
+    };
     VideoView {
-        slot: VideoSlot::FIRST,
+        slot,
         mark,
-        user_id: sharer,
-        kind: VideoKind::Share,
-        version: ViewVersion::Full,
-        audio: ViewAudio::On,
+        user_id: wanted.video.user,
+        kind: wanted.video.kind,
+        version: wanted.version,
+        audio: audible,
     }
 }
 

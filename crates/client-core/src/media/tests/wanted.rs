@@ -50,7 +50,7 @@ async fn nothing_is_encoded_nor_sent_while_nobody_watches() {
         let heard = tokio::time::timeout(WAIT, audio.recv()).await;
         assert!(heard.expect("sound of the share").is_some());
 
-        bob.ask_view(None).await;
+        bob.watch_nothing().await;
         alice.follow_wanted().await;
         // What was being encoded or was in the queue.
         tokio::time::sleep(QUIET).await;

@@ -3,13 +3,13 @@
 //! volume (F24) → mixing, in 20 ms frames at 48 kHz. The interface
 //! sounds (F58) are added to the mix.
 //!
-//! The watched share's sound (F122, F123) follows the same path in its
-//! own lane: jitter buffer, stereo decoding, share volume, then
-//! added to the voice (mono, copied left and right) in the played
-//! stereo frame. "Headset muted" mutes it too. The limiter goes through
-//! only once, on the final stereo frame ([`PlaybackPipeline::render`]).
+//! The sounds of the watched shares (F122, F123, F463) follow the same path
+//! in lanes of their own ([`ShareLanes`]), added to the voice (mono, copied
+//! left and right) in the played stereo frame. "Headset muted" mutes them
+//! too. The limiter goes through only once, on the final stereo frame
+//! ([`PlaybackPipeline::render`]).
 //!
-//! Under a priority speaker (F433), each voice and the share go through their
+//! Under a priority speaker (F433), each voice and each share go through their
 //! own fade, on top of their volume; the interface sounds do not.
 
 use std::collections::hash_map::Entry;
@@ -18,30 +18,22 @@ use std::time::Duration;
 
 use disvoice_protocol::UserId;
 
-use super::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder, VoiceDecoder};
+use super::codec::{STEREO_FRAME_SAMPLES, VoiceDecoder};
 use super::cue::{CueKind, CuePlayer};
-use super::duck::{Duck, Ramp, Rise};
+use super::duck::{Duck, Ramp};
 use super::jitter::{JitterBuffer, Playout};
-use super::mixer::{add_share, add_voice, limit, spread};
+use super::mixer::{add_voice, limit, spread};
 use super::settings::{CueVolume, MuteState, UserVolume};
+use super::shares::{HeardShares, ShareLanes};
 use super::{AudioError, FRAME_SAMPLES, IncomingFrame};
 
 /// A speaker silent for this delay is forgotten (buffer and decoder).
-const IDLE_SPEAKER: Duration = Duration::from_secs(10);
+pub(super) const IDLE_SPEAKER: Duration = Duration::from_secs(10);
 
 /// Voice of another participant.
 struct Speaker {
     jitter: JitterBuffer,
     decoder: VoiceDecoder,
-    last_frame: Duration,
-    ramp: Ramp,
-}
-
-/// Watched share's sound: that of a single sharer at a time.
-struct ShareStream {
-    sharer: UserId,
-    jitter: JitterBuffer,
-    decoder: ShareAudioDecoder,
     last_frame: Duration,
     ramp: Ramp,
 }
@@ -55,9 +47,7 @@ pub(crate) struct PlaybackPipeline {
     cues: CuePlayer,
     voice: [f32; FRAME_SAMPLES],
     mix: [f32; FRAME_SAMPLES],
-    share: Option<ShareStream>,
-    share_volume: UserVolume,
-    share_frame: [f32; STEREO_FRAME_SAMPLES],
+    shares: ShareLanes,
     stereo: [f32; STEREO_FRAME_SAMPLES],
 }
 
@@ -76,9 +66,7 @@ impl PlaybackPipeline {
             cues,
             voice: [0.0; FRAME_SAMPLES],
             mix: [0.0; FRAME_SAMPLES],
-            share: None,
-            share_volume: UserVolume::NORMAL,
-            share_frame: [0.0; STEREO_FRAME_SAMPLES],
+            shares: ShareLanes::new(),
             stereo: [0.0; STEREO_FRAME_SAMPLES],
         }
     }
@@ -99,11 +87,11 @@ impl PlaybackPipeline {
         self.cues.is_playing()
     }
 
-    /// Forgets the voices and the received share sound (channel left); an
+    /// Forgets the voices and the received share sounds (channel left); an
     /// interface sound in progress continues.
     pub(crate) fn forget_voices(&mut self) {
         self.speakers.clear();
-        self.share = None;
+        self.shares.forget();
     }
 
     /// Whom a priority speaker lowers (F433): each source heads there from its
@@ -113,47 +101,26 @@ impl PlaybackPipeline {
             let (level, rise) = (duck.voice_level(*user), duck.voice_rise(*user));
             speaker.ramp.head_for(level, rise);
         }
-        if let Some(stream) = &mut self.share {
-            stream.ramp.head_for(duck.share_level(), Rise::Slow);
-        }
+        self.shares.set_duck(&duck);
         self.duck = duck;
     }
 
-    /// Volume of the watched share (F123), separate from that of the voices.
-    pub(crate) fn set_share_volume(&mut self, volume: UserVolume) {
-        self.share_volume = volume;
+    /// Shares heard from now on, each at its own volume, separate from those of
+    /// the voices (F123, F463).
+    pub(crate) fn hear_shares(&mut self, heard: &HeardShares, now: Duration) {
+        self.shares.follow(heard, now, self.mute.plays());
     }
 
-    /// Files a share sound frame received at `now`. A frame from
-    /// another sharer (switch) replaces the lane: different clocks.
+    /// Files a share sound frame received at `now`.
     pub(crate) fn push_share(
         &mut self,
         frame: IncomingFrame,
         now: Duration,
     ) -> Result<(), AudioError> {
-        if self
-            .share
-            .as_ref()
-            .is_none_or(|stream| stream.sharer != frame.user_id)
-        {
-            self.share = Some(ShareStream {
-                sharer: frame.user_id,
-                jitter: JitterBuffer::new(),
-                decoder: ShareAudioDecoder::new()?,
-                last_frame: now,
-                ramp: Ramp::at(self.duck.share_level()),
-            });
-        }
-        let Some(stream) = self.share.as_mut() else {
-            return Ok(());
-        };
-        stream.last_frame = now;
-        let index = frame.rtp_time / FRAME_SAMPLES as u64;
-        stream.jitter.push(index, frame.payload, now);
-        Ok(())
+        self.shares.push(frame, now)
     }
 
-    /// Adds the share sound to the mono frame `voice` (voice, interface
+    /// Adds the share sounds to the mono frame `voice` (voice, interface
     /// sounds, microphone test playback) and returns the interleaved
     /// stereo frame to play, passed once through the limiter.
     pub(crate) fn render(
@@ -162,22 +129,7 @@ impl PlaybackPipeline {
         now: Duration,
     ) -> &[f32; STEREO_FRAME_SAMPLES] {
         spread(voice, &mut self.stereo);
-        if self
-            .share
-            .as_ref()
-            .is_some_and(|stream| now.saturating_sub(stream.last_frame) >= IDLE_SPEAKER)
-        {
-            self.share = None;
-        }
-        if let Some(stream) = &mut self.share {
-            let playout = stream.jitter.pop(now);
-            if self.mute.plays() && decode_share(stream, playout, &mut self.share_frame) {
-                stream.ramp.fade(&mut self.share_frame, 2);
-                add_share(&mut self.stereo, &self.share_frame, self.share_volume);
-            } else {
-                stream.ramp.skip_frame();
-            }
-        }
+        self.shares.add_to(&mut self.stereo, now, self.mute.plays());
         limit(&mut self.stereo);
         &self.stereo
     }
@@ -252,29 +204,6 @@ fn decode(speaker: &mut Speaker, playout: Playout, voice: &mut [f32; FRAME_SAMPL
         Ok(()) => true,
         Err(error) => {
             tracing::debug!("voice decoding: {error}");
-            false
-        }
-    }
-}
-
-/// Decodes or conceals the share's frame; `false` if there is nothing to play.
-fn decode_share(
-    stream: &mut ShareStream,
-    playout: Playout,
-    frame: &mut [f32; STEREO_FRAME_SAMPLES],
-) -> bool {
-    let result = match playout {
-        Playout::Idle => return false,
-        Playout::Frame(packet) => stream
-            .decoder
-            .decode(&packet, frame)
-            .or_else(|_| stream.decoder.decode(&[], frame)),
-        Playout::Lost => stream.decoder.decode(&[], frame),
-    };
-    match result {
-        Ok(()) => true,
-        Err(error) => {
-            tracing::debug!("share sound decoding: {error}");
             false
         }
     }

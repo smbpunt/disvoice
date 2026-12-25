@@ -1,4 +1,5 @@
-//! OpenH264 codecs that count the images they are made to encode.
+//! OpenH264 codecs that count the images they are made to encode, and the
+//! decoders still open.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,9 +14,15 @@ use crate::media::{
 #[derive(Default)]
 pub(super) struct TestCodecs {
     encoded: Arc<AtomicUsize>,
+    decoders: Arc<()>,
 }
 
 impl TestCodecs {
+    /// Decoders open now.
+    pub(super) fn open_decoders(&self) -> usize {
+        Arc::strong_count(&self.decoders) - 1
+    }
+
     /// Images encoded so far, all versions together.
     pub(super) fn encoded(&self) -> usize {
         self.encoded.load(Ordering::Relaxed)
@@ -31,7 +38,21 @@ impl VideoCodecs for TestCodecs {
     }
 
     fn decoder(&self) -> Result<Box<dyn VideoDecoder>, MediaError> {
-        Ok(Box::new(OpenH264Decoder::new()?))
+        Ok(Box::new(CountedDecoder {
+            inner: OpenH264Decoder::new()?,
+            _open: Arc::clone(&self.decoders),
+        }))
+    }
+}
+
+struct CountedDecoder {
+    inner: OpenH264Decoder,
+    _open: Arc<()>,
+}
+
+impl VideoDecoder for CountedDecoder {
+    fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, MediaError> {
+        self.inner.decode(data)
     }
 }
 

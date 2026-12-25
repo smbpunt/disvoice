@@ -1,7 +1,7 @@
 //! Engine screen share chain (F117–F125): the `screen` session
 //! ([`ScreenShare`]) of the active voice, the source opened before the announcement and
-//! the watched share's image, published for the interface. Thin layer: the
-//! model decides ([`crate::app::command::ShareCommand`]), this module
+//! the images of the watched videos, published for the interface
+//! ([`super::share_videos`]). Thin layer: the model decides ([`crate::app::command::ShareCommand`]), this module
 //! executes and returns what arrives ([`ShareEvent`]).
 //!
 //! Choosing the source and opening the capture can take
@@ -12,16 +12,18 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use disvoice_protocol::VideoView;
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::task::JoinHandle;
 use tokio::time::{Interval, MissedTickBehavior};
 
+use super::share_videos::{VideoFeeds, VideoPublisher};
 use crate::app::model::ShareEvent;
 use crate::media::{
-    LatestFrame, PausedShare, PickError, PreparedShare, ScreenShare, SendState, SourceOption,
-    SourcePicker, VideoCodecs, VideoFrame,
+    MediaError, PausedShare, PickError, PreparedShare, ScreenShare, SendState, SourceOption,
+    SourcePicker, VideoCodecs, ViewDecoder,
 };
 use crate::servers::ServerId;
+use crate::voice::IncomingFrame;
 
 /// Poll of the outgoing share's send state (F125).
 const SEND_STATE_POLL: Duration = Duration::from_millis(500);
@@ -35,10 +37,6 @@ pub struct ShareBackend {
     /// H.264 encoder and decoder.
     pub codecs: Arc<dyn VideoCodecs>,
 }
-
-/// Image of the watched share, the latest only; `None` when nothing
-/// is watched.
-pub type VideoFeed = watch::Receiver<Option<Arc<VideoFrame>>>;
 
 /// What wakes the chain.
 pub(super) enum Wake {
@@ -54,6 +52,8 @@ pub(super) enum Wake {
     Tick,
     /// Can a decoder be created (checked at launch)?
     Decoder(bool),
+    /// The decoder of this view is open, or could not be.
+    DecoderOpened(VideoView, Result<ViewDecoder, MediaError>),
     /// Cuts the `screen` session under the chain, like an ICE loss
     /// (tests).
     #[cfg(test)]
@@ -110,16 +110,15 @@ pub(super) struct ShareDriver {
     pub(super) picking: Option<oneshot::Sender<()>>,
     pub(super) inbox: mpsc::UnboundedSender<Wake>,
     wakes: mpsc::UnboundedReceiver<Wake>,
-    video: watch::Sender<Option<Arc<VideoFrame>>>,
-    forward: Option<JoinHandle<()>>,
+    videos: VideoPublisher,
     tick: Interval,
 }
 
 impl ShareDriver {
     /// Chain at rest; the decoder check starts in a background task.
-    pub(super) fn new(backend: Option<ShareBackend>) -> (Self, VideoFeed) {
+    pub(super) fn new(backend: Option<ShareBackend>) -> (Self, VideoFeeds) {
         let (inbox, wakes) = mpsc::unbounded_channel();
-        let (video, feed) = watch::channel(None);
+        let (videos, feeds) = VideoPublisher::new();
         let mut tick = tokio::time::interval(SEND_STATE_POLL);
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let driver = Self {
@@ -131,12 +130,11 @@ impl ShareDriver {
             picking: None,
             inbox,
             wakes,
-            video,
-            forward: None,
+            videos,
             tick,
         };
         driver.check_decoder();
-        (driver, feed)
+        (driver, feeds)
     }
 
     /// Checks outside the engine that a decoder is created (F129); the response
@@ -173,8 +171,13 @@ impl ShareDriver {
         }
     }
 
-    /// Handles a wake-up; returns what the model must know.
-    pub(super) async fn wake(&mut self, wake: Wake) -> Option<ShareEvent> {
+    /// Handles a wake-up; returns what the model must know. `audio`: where the
+    /// sound of a share goes.
+    pub(super) async fn wake(
+        &mut self,
+        wake: Wake,
+        audio: mpsc::Sender<IncomingFrame>,
+    ) -> Option<ShareEvent> {
         match wake {
             Wake::Listed(generation, sources) => {
                 (generation == self.generation).then_some(ShareEvent::Listed(sources))
@@ -197,6 +200,7 @@ impl ShareDriver {
                 Some(ShareEvent::SourceEnded)
             }
             Wake::Decoder(available) => Some(ShareEvent::WatchSupport(available)),
+            Wake::DecoderOpened(view, opened) => self.decoder_opened(&view, opened, audio).await,
             #[cfg(test)]
             Wake::LoseSession => {
                 crate::media::lose(self.screen.as_ref()?.share.session()).await;
@@ -253,24 +257,12 @@ impl ShareDriver {
         }
     }
 
-    /// Publishes the watched share's image, the latest only.
-    pub(super) fn show(&mut self, mut frames: LatestFrame) {
-        self.hide();
-        let video = self.video.clone();
-        self.forward = Some(tokio::spawn(async move {
-            while frames.changed().await.is_ok() {
-                let frame = frames.borrow_and_update().clone();
-                video.send_replace(frame);
-            }
-        }));
-    }
-
-    /// No image published any more.
-    pub(super) fn hide(&mut self) {
-        if let Some(forward) = self.forward.take() {
-            forward.abort();
-        }
-        self.video.send_replace(None);
+    /// Publishes the images of what the session receives now, to call after
+    /// each change.
+    pub(super) fn show_videos(&mut self) {
+        let screen = self.screen.as_ref();
+        let videos = screen.map(|screen| screen.share.videos());
+        self.videos.show(videos.unwrap_or_default());
     }
 
     /// Closes the `screen` session and everything that depends on it.
@@ -282,8 +274,9 @@ impl ShareDriver {
     /// Closes a `screen` session that can no longer be used; the outgoing
     /// share waits for the next one, its source still captured (F476).
     pub(super) async fn lose_screen(&mut self) {
-        self.hide();
-        if let Some(screen) = self.screen.take()
+        let screen = self.screen.take();
+        self.show_videos();
+        if let Some(screen) = screen
             && let Some(paused) = screen.share.close_keeping_share().await
         {
             self.paused = Some(paused);
@@ -300,9 +293,6 @@ impl ShareDriver {
 
 impl Drop for ShareDriver {
     fn drop(&mut self) {
-        if let Some(forward) = self.forward.take() {
-            forward.abort();
-        }
         if let Some(prepared) = self.prepared.take() {
             release(prepared);
         }

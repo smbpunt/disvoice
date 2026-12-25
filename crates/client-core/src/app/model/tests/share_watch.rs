@@ -3,8 +3,8 @@
 //! fullscreen, saved share volume.
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason, VideoRequest,
-    VideoViews,
+    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason, VideoKind,
+    VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
 use super::share::{A, in_voice, share_commands, share_request, started};
@@ -38,6 +38,23 @@ pub(super) fn watches_nothing(commands: &[Command]) -> bool {
     })
 }
 
+/// The session receives this share and nothing else, in full and with its
+/// sound, under this number.
+pub(super) fn receive(sharer: u64, mark: u8) -> ShareCommand {
+    let view = VideoView {
+        slot: VideoSlot::FIRST,
+        mark: ViewMark(mark),
+        user_id: user(sharer),
+        kind: VideoKind::Share,
+        version: ViewVersion::Full,
+        audio: ViewAudio::On,
+    };
+    ShareCommand::Receive {
+        server: A,
+        views: VideoViews::new(vec![view]).expect("one view"),
+    }
+}
+
 pub(super) fn watch_answer(
     harness: &mut Harness,
     sharer: u64,
@@ -62,13 +79,11 @@ pub(super) fn watch(harness: &mut Harness, sharer: u64) {
         assert!(answered.is_empty(), "{answered:?}");
     }
     let commands = harness.intent(Intent::Share(ShareIntent::Watch(user(sharer))));
-    assert_eq!(share_commands(&commands), [ShareCommand::AwaitView(A)]);
+    let asked = harness.model.share.views.wanted().as_slice();
+    let mark = asked.first().expect("a view asked for").mark.0;
+    assert_eq!(share_commands(&commands), [receive(sharer, mark)]);
     let commands = watch_answer(harness, sharer, Ok(()));
-    let view = ShareCommand::View {
-        server: A,
-        sharer: user(sharer),
-    };
-    assert_eq!(share_commands(&commands), [view]);
+    assert!(share_commands(&commands).is_empty(), "{commands:?}");
 }
 
 /// F120: only one share watched; watching another replaces it.
@@ -120,11 +135,8 @@ fn a_refused_watch_resumes_the_previous_share_then_a_new_one_works() {
     harness.intent(Intent::Share(ShareIntent::Watch(user(CAROLE))));
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
     let commands = watch_answer(&mut harness, CAROLE, refused);
-    let resumed = ShareCommand::View {
-        server: A,
-        sharer: user(BOB),
-    };
-    assert_eq!(share_commands(&commands), [resumed]);
+    // Under its first number: its picture goes on.
+    assert_eq!(share_commands(&commands), [receive(BOB, 1)]);
     let view = harness.view();
     assert_eq!(
         view.notice.as_deref(),
@@ -165,7 +177,7 @@ fn a_lost_session_is_resumed_a_few_times() {
         let commands = harness
             .model
             .share_event(ShareEvent::SessionLost, &harness.states);
-        assert_eq!(share_commands(&commands), [ShareCommand::AwaitView(A)]);
+        assert_eq!(share_commands(&commands), [receive(BOB, 1)]);
         assert!(share_request(&commands).is_some(), "the list leaves again");
         let viewer = harness.view().share.viewer.expect("en reprise");
         assert_eq!(viewer.status.as_deref(), Some("Demande de l'image…"));
@@ -278,11 +290,7 @@ fn a_quick_switch_refused_resumes_what_the_server_sends() {
     assert!(share_commands(&watch_answer(&mut harness, BOB, Ok(()))).is_empty());
     let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
     let commands = watch_answer(&mut harness, DAVE, refused);
-    let shown = ShareCommand::View {
-        server: A,
-        sharer: user(BOB),
-    };
-    assert_eq!(share_commands(&commands), [shown]);
+    assert_eq!(share_commands(&commands), [receive(BOB, 2)]);
 }
 
 /// "Watch" is only offered once the voice link is established.

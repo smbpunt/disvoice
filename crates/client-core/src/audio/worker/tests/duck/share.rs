@@ -98,12 +98,9 @@ fn nothing_stays_lowered_once_i_have_the_priority() {
 /// 15 %.
 #[test]
 fn the_volume_of_the_share_still_applies() {
-    let settings = AudioSettings {
-        share_volume: UserVolume::from_percent(50).unwrap(),
-        ..plain_settings()
-    };
     let sources = [share(ALICE, 300.0)];
-    let lowered = played(settings, &sources, true, |scene| {
+    let lowered = played(plain_settings(), &sources, true, |scene| {
+        scene.hear_shares(UserVolume::from_percent(50).unwrap());
         scene.duck(others(70, &[ALICE]));
         scene.play_to(1_000);
     });

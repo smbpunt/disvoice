@@ -5,9 +5,13 @@
 //! "unavailable" elsewhere) and by the test fakes. The client passes them
 //! at application launch (`app::ShareBackend`).
 
+use std::sync::Arc;
+
 use disvoice_protocol::ShareSource;
 
 use super::MediaError;
+use super::display::DisplayBuffer;
+use super::frame::FrameSize;
 use super::source_picture::SourcePicture;
 use super::traits::{ScreenSource, ShareAudioSource, VideoDecoder, VideoEncoder};
 
@@ -202,8 +206,18 @@ pub trait VideoCodecs: Send + Sync {
     /// Encoder of an outgoing share.
     fn encoder(&self) -> Result<Box<dyn VideoEncoder>, MediaError>;
 
-    /// Decoder of a watched share.
+    /// Decoder of a watched video.
     fn decoder(&self) -> Result<Box<dyn VideoDecoder>, MediaError>;
+
+    /// New buffer where the pictures of this size are prepared for the
+    /// screen; `None` (by default) where they are drawn from memory.
+    fn display_buffer(
+        &self,
+        size: FrameSize,
+    ) -> Result<Option<Arc<dyn DisplayBuffer>>, MediaError> {
+        let _ = size;
+        Ok(None)
+    }
 }
 
 #[cfg(test)]

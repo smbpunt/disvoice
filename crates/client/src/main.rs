@@ -197,7 +197,8 @@ fn start_engine(
         .context("starting the Tokio runtime")?;
     // System screen share (F117, F129): picker, capture and
     // codecs of `disvoice-platform`, unavailable where it does not exist.
-    let system = Arc::new(SystemShare::new());
+    let system = SystemShare::new().with_plain_pictures(views::video::plain_pictures());
+    let system = Arc::new(system);
     let config = AppConfig {
         data_dir,
         zone: TimeZoneChoice::Local,

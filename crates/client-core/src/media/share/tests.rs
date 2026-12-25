@@ -48,8 +48,7 @@ fn the_sharer_starts_and_restarts_on_keyframes() {
 #[test]
 fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
     let start = Instant::now();
-    let mut gate = WatchGate::new(user(2));
-    assert_eq!(gate.sharer(), user(2));
+    let mut gate = WatchGate::default();
     // Before the first key frame: ignored, and requested right away
     // (the server's may have been lost during a switch), then no
     // more than once per interval. No sound either.
@@ -94,7 +93,7 @@ fn the_viewer_decodes_from_a_keyframe_and_asks_again_after_a_loss() {
 #[test]
 fn an_answer_applied_before_the_first_keyframe_asks_for_one() {
     let start = Instant::now();
-    let mut gate = WatchGate::new(user(2));
+    let mut gate = WatchGate::default();
     assert!(gate.answered(start));
     // Not twice within the interval, nor once the key frame is received.
     assert!(!gate.answered(start));
@@ -102,10 +101,10 @@ fn an_answer_applied_before_the_first_keyframe_asks_for_one() {
     assert!(!gate.answered(start + KEYFRAME_REQUEST_INTERVAL));
 }
 
-fn context(watched: Option<u64>, offer: Option<u32>) -> SignalContext {
+fn context(watched: Option<&VideoId>, offer: Option<u32>) -> SignalContext<'_> {
     SignalContext {
         me: user(1),
-        watched: watched.map(user),
+        watched: watched.map_or(&[], std::slice::from_ref),
         offer: offer.map(RequestId),
     }
 }
@@ -123,12 +122,13 @@ fn screen_signals_are_told_apart() {
         Some(ScreenSignal::OwnShareEnded(ShareStopReason::StoppedByAdmin))
     );
     let other = stopped(2, ShareStopReason::LeftVoice);
+    let [bob, carol] = [2, 3].map(|id| VideoId::share(user(id)));
     assert_eq!(
-        ScreenSignal::from_message(&other, &context(Some(2), None)),
-        Some(ScreenSignal::WatchedShareEnded)
+        ScreenSignal::from_message(&other, &context(Some(&bob), None)),
+        Some(ScreenSignal::WatchedEnded(bob))
     );
     assert_eq!(
-        ScreenSignal::from_message(&other, &context(Some(3), None)),
+        ScreenSignal::from_message(&other, &context(Some(&carol), None)),
         None
     );
     let sdp = SessionDescription::new("v=0").unwrap();
@@ -169,7 +169,7 @@ fn screen_signals_are_told_apart() {
     assert_eq!(wanted(VideoKind::Webcam), None);
     let unrelated = ServerMessage::UserDisconnected { user_id: user(2) };
     assert_eq!(
-        ScreenSignal::from_message(&unrelated, &context(Some(2), None)),
+        ScreenSignal::from_message(&unrelated, &context(Some(&bob), None)),
         None
     );
 }
@@ -197,4 +197,22 @@ fn only_the_error_of_the_pending_offer_refuses_it() {
         ScreenSignal::from_message(&error(Some(7)), &context(None, None)),
         None
     );
+}
+
+/// The share and the webcam of someone end apart.
+#[test]
+fn a_webcam_that_stops_is_not_the_share_of_the_same_person() {
+    let stopped = ServerMessage::Video(VideoEvent::WebcamStopped {
+        user_id: user(2),
+        channel_id: ChannelId::new(1).unwrap(),
+        reason: ShareStopReason::Stopped,
+    });
+    let share = VideoId::share(user(2));
+    let webcam = VideoId {
+        kind: VideoKind::Webcam,
+        ..share
+    };
+    let signal = |watched| ScreenSignal::from_message(&stopped, &context(Some(watched), None));
+    assert_eq!(signal(&webcam), Some(ScreenSignal::WatchedEnded(webcam)));
+    assert_eq!(signal(&share), None);
 }

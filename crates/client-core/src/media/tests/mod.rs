@@ -9,7 +9,10 @@ mod memory;
 mod negotiation;
 mod proxy;
 mod replace;
+mod several;
 mod wanted;
+mod watching;
+mod webcams;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,18 +23,14 @@ use disvoice_protocol::{
 };
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
-use tokio::sync::mpsc;
 
-use super::fake::{OpenH264Decoder, TestPattern, psnr, read_pattern};
+use super::fake::TestPattern;
 use super::views::ViewList;
-use super::{
-    FrameSize, MediaError, PreparedShare, ScreenShare, ShareAudioSource, ShareInputs, ShareQuality,
-    VideoFrame,
-};
-use crate::voice::IncomingFrame;
+use super::{FrameSize, PreparedShare, ScreenShare, ShareAudioSource, ShareInputs, ShareQuality};
 use crate::{ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect};
 use codecs::TestCodecs;
 use proxy::LossyProxy;
+use watching::{first_frame_of, frames_until, frames_while};
 
 /// Maximum delay of condition waits: wide, so that a slow or loaded
 /// machine (2-core CI runner, software OpenH264 at 1080p)
@@ -78,6 +77,8 @@ struct Peer {
     answered_at: Option<Instant>,
     /// Quality of the shares started by this participant.
     quality: ShareQuality,
+    /// Codecs of the videos this participant watches.
+    decoders: Arc<TestCodecs>,
     _dir: TempDir,
 }
 
@@ -108,6 +109,7 @@ impl Peer {
             answer_delay: Duration::ZERO,
             answered_at: None,
             quality: ShareQuality::default(),
+            decoders: Arc::default(),
             _dir: dir,
         };
         peer.request(ClientMessage::JoinVoice {
@@ -186,51 +188,6 @@ impl Peer {
         (announced, offer)
     }
 
-    /// Watches `sharer`; returns the received share sound.
-    async fn watch(&mut self, sharer: &mut Peer) -> mpsc::Receiver<IncomingFrame> {
-        let (offer, received) = self.start_watch(sharer).await;
-        self.negotiate(offer).await;
-        received
-    }
-
-    /// `set_video_views`, which the sharer follows, then plugs in the
-    /// decoder; returns the offer, not yet sent, and the received share
-    /// sound.
-    async fn start_watch(
-        &mut self,
-        sharer: &mut Peer,
-    ) -> (Option<ClientMessage>, mpsc::Receiver<IncomingFrame>) {
-        self.ask_view(Some(sharer.id())).await;
-        sharer.follow_wanted().await;
-        let sharer = sharer.id();
-        let (audio, received) = mpsc::channel(1_000);
-        let decoder = Box::new(OpenH264Decoder::new().unwrap());
-        let offer = self.share.watch(sharer, decoder, audio).await.unwrap();
-        (offer, received)
-    }
-
-    /// List of views with the share of `sharer` alone, or nothing: sent and
-    /// accepted.
-    async fn ask_view(&mut self, sharer: Option<UserId>) {
-        self.share.await_view().await.unwrap();
-        self.views.watch(sharer);
-        let (number, message) = self.views.next().expect("list to send");
-        self.request(message).await;
-        assert!(self.views.accepted(number));
-    }
-
-    /// Waits for the next `video_versions_wanted`: [`Self::expect`] passes it
-    /// to the chain.
-    async fn follow_wanted(&mut self) {
-        self.expect(|message| {
-            matches!(
-                message,
-                ServerMessage::Video(VideoEvent::VideoVersionsWanted { .. })
-            )
-        })
-        .await;
-    }
-
     /// Sends the offer and passes each answer to the chain, until there is
     /// no offer left to make.
     async fn negotiate(&mut self, mut offer: Option<ClientMessage>) {
@@ -293,76 +250,4 @@ impl Peer {
 
 fn salon(connection: &Connection) -> ChannelId {
     connection.welcome().server.channels[0].id
-}
-
-/// Decoded image read back: label, number, size and quality.
-#[derive(Debug, Clone, Copy)]
-struct Seen {
-    tag: u8,
-    index: u32,
-    size: FrameSize,
-    psnr: f64,
-}
-
-/// Reads back a decoded image and compares it with the sent image.
-fn seen(frame: &VideoFrame) -> Seen {
-    let (tag, index) = read_pattern(frame);
-    let sent = super::fake::pattern(frame.size(), tag, index);
-    Seen {
-        tag,
-        index,
-        size: frame.size(),
-        psnr: psnr(&sent, frame),
-    }
-}
-
-/// Images mounted by `viewer` (each new published image), as long as
-/// `more` asks for it; fails after [`WAIT`]. `more` is also rechecked without a
-/// new image: it may be waiting for something else (lost packets).
-async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> Vec<Seen> {
-    let mut frames = viewer.share.frames().expect("watched share");
-    let deadline = Instant::now() + WAIT;
-    let mut seen_frames = Vec::new();
-    while more(&seen_frames) {
-        assert!(
-            Instant::now() < deadline,
-            "waited too long: {} images seen",
-            seen_frames.len()
-        );
-        if let Ok(changed) =
-            tokio::time::timeout(Duration::from_millis(100), frames.changed()).await
-        {
-            changed.expect("decoding thread stopped");
-            let frame: Option<Arc<VideoFrame>> = frames.borrow_and_update().clone();
-            if let Some(frame) = frame {
-                seen_frames.push(seen(&frame));
-            }
-        }
-    }
-    seen_frames
-}
-
-/// Waits until `viewer` has mounted `count` images; returns them.
-async fn frames_until(viewer: &Peer, count: usize) -> Vec<Seen> {
-    frames_while(viewer, |seen| seen.len() < count).await
-}
-
-/// Waits for the first image mounted by `viewer`, which must come from the
-/// share labelled `tag`: an image from another share fails the
-/// test.
-async fn first_frame_of(viewer: &Peer, tag: u8) -> Seen {
-    let mut frames = viewer.share.frames().expect("watched share");
-    tokio::time::timeout(WAIT, async {
-        loop {
-            frames.changed().await.unwrap();
-            let frame = frames.borrow_and_update().clone();
-            if let Some(frame) = frame {
-                let seen = seen(&frame);
-                assert_eq!(seen.tag, tag, "image from another share: {seen:?}");
-                return seen;
-            }
-        }
-    })
-    .await
-    .expect("share image expected")
 }

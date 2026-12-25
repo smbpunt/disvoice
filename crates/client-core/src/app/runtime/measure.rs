@@ -26,6 +26,7 @@ use tokio::sync::{mpsc, watch};
 
 use self::assets::{Assets, THREAD_LEN, WHOLE, is_gif, thumbnail_sides};
 use super::AppHandle;
+use super::share_videos::VideoPublisher;
 use crate::address::ServerAddress;
 use crate::app::command::{Command, Origin};
 use crate::app::intent::Intent;
@@ -90,16 +91,16 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
     let (publish, views) = watch::channel(Arc::new(bench.view()));
     let (intents, received) = mpsc::unbounded_channel();
     let (visits, requests) = mpsc::unbounded_channel();
-    let (frames, video) = watch::channel(None);
+    let (publisher, videos) = VideoPublisher::new();
     let task = tokio::spawn(async move {
         // Kept open while the engine runs.
-        let _open = (frames, requests);
+        let _open = (publisher, requests);
         bench.run(received, publish).await;
     });
     Some(AppHandle {
         intents,
         views,
-        video,
+        videos,
         visits,
         task,
         #[cfg(test)]

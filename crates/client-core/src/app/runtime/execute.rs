@@ -55,7 +55,7 @@ impl Engine {
                 server,
                 message,
                 purpose,
-            } => self.request(server, message, purpose),
+            } => return self.request_then_offer(server, message, purpose).await,
             Command::Ask {
                 server,
                 message,

@@ -206,6 +206,8 @@ impl Hub {
             state.closed = true;
             state.link = None;
             state.image = None;
+            // Its thread may stop without having taken it.
+            state.new_sound = None;
         });
     }
 

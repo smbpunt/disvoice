@@ -4,7 +4,7 @@
 use disvoice_protocol::{ClientMessage, Role, ShareAudio};
 
 use super::share::{A, go_live, in_voice, share_commands, share_request};
-use super::share_watch::{two_shares, watch, watch_answer};
+use super::share_watch::{receive, two_shares, watch, watch_answer};
 use super::{BOB, Harness};
 use crate::app::command::{Command, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent};
@@ -60,7 +60,7 @@ fn a_share_and_the_one_watched_resume_together() {
     watch(&mut harness, BOB);
     for _ in 0..MAX_RETRIES {
         let commands = lost(&mut harness);
-        let both = [ShareCommand::Resume(A), ShareCommand::AwaitView(A)];
+        let both = [ShareCommand::Resume(A), receive(BOB, 1)];
         assert_eq!(share_commands(&commands), both);
         watch_answer(&mut harness, BOB, Ok(())).clear();
     }

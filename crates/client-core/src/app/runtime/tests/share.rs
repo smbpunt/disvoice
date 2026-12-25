@@ -90,7 +90,7 @@ pub(super) async fn frame_tagged(client: &Client, tag: u8) {
     let seen = tokio::time::timeout(WAIT, async {
         loop {
             let frame = video.borrow_and_update().clone();
-            if frame.is_some_and(|frame| read_pattern(&frame).0 == tag) {
+            if frame.is_some_and(|picture| read_pattern(picture.frame()).0 == tag) {
                 return;
             }
             video.changed().await.expect("moteur actif");

@@ -1,7 +1,8 @@
 //! Negotiation of the `screen` session with a str0m `Rtc` in the role of
 //! the server: successive offers, refusal and unacceptable answer.
 
-use disvoice_protocol::{VideoKind, VideoVersion, WantedVersions};
+use disvoice_protocol::{TrackRole, VideoKind, VideoSlot, VideoVersion, WantedVersions};
+use str0m::RtcConfig;
 use str0m::change::SdpOffer;
 
 use super::*;
@@ -10,6 +11,7 @@ use crate::voice::screen_transport::outgoing::Content;
 use crate::voice::screen_transport::{ScreenOffer, TrackGroup};
 
 mod link;
+mod receiving;
 
 const WATCHING: TrackGroup = TrackGroup::Received(VideoSlot::FIRST);
 const SHARING: TrackGroup = TrackGroup::Sent(VideoKind::Share);
@@ -22,10 +24,15 @@ async fn client() -> Transport {
 
 /// Peer that answers the offers, like the server (ICE-lite).
 fn server() -> Rtc {
-    Rtc::builder()
+    server_with(|config| config)
+}
+
+/// Same, its configuration completed.
+fn server_with(complete: impl FnOnce(RtcConfig) -> RtcConfig) -> Rtc {
+    let config = Rtc::builder()
         .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
-        .set_ice_lite(true)
-        .build(Instant::now())
+        .set_ice_lite(true);
+    complete(config).build(Instant::now())
 }
 
 fn answer(server: &mut Rtc, offer: &ScreenOffer) -> String {

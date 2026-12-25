@@ -24,6 +24,7 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,
 };
+use super::shares::HeardShares;
 use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
@@ -47,7 +48,7 @@ pub struct VoiceLink {
     pub outgoing: mpsc::Receiver<OutgoingFrame>,
     /// Opus frames of the other participants.
     pub incoming: mpsc::Sender<IncomingFrame>,
-    /// Stereo Opus frames of the watched share's sound (F122, F123), the
+    /// Stereo Opus frames of the watched shares' sounds (F122, F123), the
     /// sharer in `user_id`: played at their own volume, without echo
     /// cancellation or noise reduction.
     pub share: mpsc::Sender<IncomingFrame>,
@@ -254,12 +255,10 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Volume of the watched share (F123), separate from that of the voices;
-    /// "Headset muted" mutes it too.
-    pub fn set_share_volume(&mut self, volume: UserVolume) -> Result<(), AudioError> {
-        self.command(Command::ShareVolume(volume))?;
-        self.settings.share_volume = volume;
-        Ok(())
+    /// Shares heard, each at its own volume (F123, F463); none before the
+    /// first call. "Headset muted" mutes them too.
+    pub(crate) fn set_shares(&self, heard: HeardShares) -> Result<(), AudioError> {
+        self.command(Command::Shares(heard))
     }
 
     /// Replaces all the per-user volumes (F24), for example when

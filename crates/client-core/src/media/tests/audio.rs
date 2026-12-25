@@ -1,21 +1,21 @@
 //! Watched share sound played by the real audio engine (test
-//! devices), against a real server: `ScreenShare::watch` linked to
+//! devices), against a real server: `ScreenShare::decode` linked to
 //! `VoiceLink::share`, share volume and headset muted (F123).
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::fake::{OpenH264Decoder, StereoBeep};
+use super::super::fake::StereoBeep;
 use super::{Peer, WAIT, server, small};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
-use crate::audio::{AdminMute, Devices, PlaybackSource};
+use crate::audio::{AdminMute, Devices, HeardShares, PlaybackSource};
 use crate::input::MicKeys;
 use crate::{AudioEngine, AudioSettings, MuteState, NoiseReduction, UserVolume};
 use disvoice_protocol::Bitrate;
 
 /// Audio engine on a test stereo speaker; returns the speaker.
-async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
+pub(super) async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
     let (devices, streams) = FakeDevices::new(&["a"], 48_000, 2);
     let devices = Arc::new(Devices {
         inputs: Box::new(devices.clone()),
@@ -42,7 +42,10 @@ async fn engine() -> (AudioEngine, crate::VoiceLink, PlaybackSource) {
 }
 
 /// What the speaker plays during `duration`, channel by channel.
-async fn listen(speaker: &mut PlaybackSource, duration: Duration) -> (Vec<f32>, Vec<f32>) {
+pub(super) async fn listen(
+    speaker: &mut PlaybackSource,
+    duration: Duration,
+) -> (Vec<f32>, Vec<f32>) {
     let (mut left, mut right) = (Vec::new(), Vec::new());
     for _ in 0..duration.as_millis() / 10 {
         let mut out = [0.0f32; 960];
@@ -103,7 +106,7 @@ async fn played_second(
 
 /// Waits for the speaker to go quiet, then checks one second of
 /// silence: an absence is observed over a fixed window.
-async fn silence(speaker: &mut PlaybackSource) {
+pub(super) async fn silence(speaker: &mut PlaybackSource) {
     let deadline = tokio::time::Instant::now() + WAIT;
     while !played(&listen(speaker, Duration::from_millis(200)).await.0).is_empty() {
         assert!(
@@ -113,6 +116,10 @@ async fn silence(speaker: &mut PlaybackSource) {
     }
     let (left, right) = listen(speaker, Duration::from_secs(1)).await;
     assert_eq!((rms(&left), rms(&right)), (0.0, 0.0));
+}
+
+fn percent(percent: u16) -> UserVolume {
+    UserVolume::from_percent(percent).unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -125,14 +132,11 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
         .share_pattern(small(), 1, Box::new(StereoBeep::default()))
         .await;
     let (mut engine, link, mut speaker) = engine().await;
-    bob.ask_view(Some(alice.id())).await;
+    let heard = |volume| HeardShares::new([(alice.id(), volume)]);
+    let (full_volume, half_volume) = (heard(UserVolume::NORMAL), heard(percent(50)));
+    engine.set_shares(full_volume).unwrap();
+    let offer = bob.ask_view(Some(alice.id()), &link.share).await;
     alice.follow_wanted().await;
-    let decoder = Box::new(OpenH264Decoder::new().unwrap());
-    let offer = bob
-        .share
-        .watch(alice.id(), decoder, link.share.clone())
-        .await
-        .unwrap();
     bob.negotiate(offer).await;
 
     // One second played at full volume, the time for it to arrive.
@@ -140,11 +144,7 @@ async fn the_watched_share_is_played_by_the_engine_at_its_own_volume() {
     let full = rms(&left);
     assert!(full > 1.5 * rms(&right), "stereo lost");
 
-    engine
-        .set_share_volume(UserVolume::from_percent(50).unwrap())
-        .unwrap();
-    // Kept in the settings, saved by the interface (F123).
-    assert_eq!(engine.settings().share_volume.percent(), 50);
+    engine.set_shares(half_volume).unwrap();
     let (left, _) = played_second(&mut speaker, |level| level < 0.75 * full).await;
     let half = rms(&left);
     assert!((half / full - 0.5).abs() < 0.15, "{half} / {full}");

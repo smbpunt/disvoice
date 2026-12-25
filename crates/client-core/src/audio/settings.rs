@@ -373,7 +373,7 @@ pub struct AudioSettings {
     /// 100%. The identifiers being specific to a server, the interface
     /// keeps one table per server.
     pub user_volumes: BTreeMap<UserId, UserVolume>,
-    /// Volume of the watched share (F123), separate from that of the voices.
+    /// Volume a share starts at (F123, F463), separate from that of the voices.
     pub share_volume: UserVolume,
 }
 

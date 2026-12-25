@@ -128,3 +128,90 @@ fn what_is_withdrawn_does_not_come_back() {
     assert_eq!(list.served(), None);
     assert!(list.accepted(number));
 }
+
+fn wanted(id: u64, kind: VideoKind, version: ViewVersion, audio: ViewAudio) -> WantedVideo {
+    WantedVideo {
+        video: VideoId {
+            user: user(id),
+            kind,
+        },
+        version,
+        audio,
+    }
+}
+
+fn share(id: u64) -> WantedVideo {
+    wanted(id, VideoKind::Share, ViewVersion::Full, ViewAudio::On)
+}
+
+fn webcam(id: u64) -> WantedVideo {
+    wanted(id, VideoKind::Webcam, ViewVersion::Light, ViewAudio::Off)
+}
+
+/// Slot, sender and `mark` of each view wanted.
+fn places(list: &ViewList) -> Vec<(u64, u64, u8)> {
+    let views = list.wanted().as_slice().iter();
+    views
+        .map(|view| (view.slot.get(), view.user_id.get(), view.mark.0))
+        .collect()
+}
+
+/// F461: the shares go to the slots with sound, the webcams to the others;
+/// one taken away leaves the rest where it is, and the next one takes its
+/// slot under a new number.
+#[test]
+fn each_video_keeps_its_slot_and_a_new_one_takes_a_free_slot() {
+    let mut list = ViewList::default();
+    list.show(&[share(4), webcam(4), share(5), webcam(6), share(6)]);
+    let first = [(0, 4, 1), (1, 5, 3), (2, 6, 5), (3, 4, 2), (4, 6, 4)];
+    assert_eq!(places(&list), first);
+    list.show(&[webcam(6), share(6), share(4)]);
+    assert_eq!(places(&list), [(0, 4, 1), (2, 6, 5), (4, 6, 4)]);
+    list.show(&[share(7), webcam(8), webcam(6), share(6), share(4)]);
+    let after = [(0, 4, 1), (1, 7, 6), (2, 6, 5), (3, 8, 7), (4, 6, 4)];
+    assert_eq!(places(&list), after);
+    // Swapped in one go: another number, so another video.
+    list.show(&[share(9), share(6), share(4)]);
+    assert_eq!(places(&list), [(0, 4, 1), (1, 9, 8), (2, 6, 5)]);
+}
+
+/// F465, F466, F468: another version, a pause and the sound change neither the
+/// slot nor the number; a pause and a webcam have no sound.
+#[test]
+fn a_change_of_version_or_sound_keeps_the_view() {
+    let mut list = ViewList::default();
+    let states = [
+        (ViewVersion::Full, ViewAudio::On, ViewAudio::On),
+        (ViewVersion::Light, ViewAudio::On, ViewAudio::On),
+        (ViewVersion::Paused, ViewAudio::On, ViewAudio::Off),
+        (ViewVersion::Full, ViewAudio::Off, ViewAudio::Off),
+    ];
+    for (version, asked, given) in states {
+        list.show(&[wanted(ALICE, VideoKind::Share, version, asked)]);
+        let (number, _) = list.next().expect("a list to send");
+        let [view] = list.wanted().as_slice() else {
+            panic!("one view: {:?}", list.wanted());
+        };
+        assert_eq!((view.version, view.audio), (version, given));
+        assert_eq!(places(&list), [(0, ALICE, 1)]);
+        assert!(list.accepted(number) && list.is_served());
+    }
+    let loud = wanted(ALICE, VideoKind::Webcam, ViewVersion::Full, ViewAudio::On);
+    list.show(&[loud]);
+    assert_eq!(list.wanted().as_slice()[0].audio, ViewAudio::Off);
+}
+
+/// 3 shares and 16 webcams at most; one too many, or the same twice, is left
+/// out without costing the others their place.
+#[test]
+fn nineteen_videos_fit_and_no_more() {
+    let mut list = ViewList::default();
+    let shares = (1..=4).map(share);
+    let webcams = (1..=17).map(webcam);
+    let all: Vec<_> = shares.chain(webcams).chain([share(1), webcam(2)]).collect();
+    list.show(&all);
+    let slots: Vec<_> = places(&list).iter().map(|(slot, ..)| *slot).collect();
+    assert_eq!(slots, (0..19).collect::<Vec<_>>());
+    let views = list.wanted().as_slice();
+    assert!(views.iter().all(|view| view.slot.kind() == view.kind));
+}

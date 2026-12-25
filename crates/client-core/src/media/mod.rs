@@ -6,16 +6,17 @@
 //! Outgoing share: source → NV12 images → preview, then, from "Share" on, a hub
 //! ([`sender`]) → one H.264 encoding thread per version someone receives (bitrate and
 //! pacing according to the ceiling and the bandwidth estimate) → `screen` session; share sound → stereo
-//! Opus 128 kbit/s → same session. Watched share: `screen` session →
-//! images to decode (starting from a key frame) → decoding thread → latest
-//! image ([`LatestFrame`]); sound → audio engine ([`crate::VoiceLink::share`]),
-//! played at its own volume.
+//! Opus 128 kbit/s → same session. Watched videos: `screen` session →
+//! images to decode (starting from a key frame) → one decoding thread each →
+//! latest image, ready for the screen ([`LatestPicture`]); sound of the shares
+//! → audio engine ([`crate::VoiceLink::share`]), each at its own volume.
 //!
 //! Available with the `share` feature (default); the MCP and the bot do
 //! without it.
 
 mod backend;
 mod bgra;
+mod display;
 #[cfg(test)]
 pub(crate) mod fake;
 #[cfg(test)]
@@ -39,21 +40,26 @@ pub use backend::{
     PickDone, PickError, PickRequest, PickedShare, ScreenName, ShareSupport, SourceKey,
     SourceOption, SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
 };
+pub use display::{DisplayBuffer, LatestPicture, Picture, ViewDecoder};
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};
-#[cfg(test)]
-pub(crate) use screen::lose;
 pub use screen::{PausedShare, ScreenShare};
+#[cfg(test)]
+pub(crate) use screen::{lose, offer as offer_tracks};
 pub use sender::{PreparedShare, SameSource, SendState, ShareInputs};
 pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
     CameraSource, CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink,
     ShareAudioSource, VideoDecoder, VideoEncoder,
 };
-pub use viewer::LatestFrame;
+pub use views::VideoId;
 
 use crate::audio::AudioError;
 use crate::voice::VoiceError;
+
+/// Last image of a source captured here (preview, own share); `None` before
+/// the first.
+pub type LatestFrame = tokio::sync::watch::Receiver<Option<std::sync::Arc<VideoFrame>>>;
 
 /// Share chain error.
 #[derive(Debug, thiserror::Error)]

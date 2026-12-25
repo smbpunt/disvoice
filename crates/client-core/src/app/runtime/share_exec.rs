@@ -4,17 +4,17 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ClientMessage, UserId, VideoBitrate, VideoKind, WantedVersions};
+use disvoice_protocol::{ClientMessage, VideoBitrate, VideoKind, VideoViews, WantedVersions};
 use tokio::sync::oneshot::{self, error::TryRecvError};
 
 use super::Engine;
 use super::share::{Screen, Wake, release};
-use crate::app::command::{Command, ShareCommand};
+use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::model::ShareEvent;
 use crate::i18n::{ErrorText, ShareLabel, Translated};
 use crate::media::{
     MediaError, PickError, PickRequest, PickedShare, PreparedShare, ScreenShare, ShareInputs,
-    ShareQuality, SourcePicker,
+    ShareQuality, SourcePicker, VideoId,
 };
 use crate::servers::{ServerEvent, ServerEventKind, ServerId};
 
@@ -44,15 +44,11 @@ impl Engine {
                 }
                 None
             }
-            ShareCommand::AwaitView(server) => self.await_view(server).await,
-            ShareCommand::View { server, sharer } => self.view_share(server, sharer).await,
-            ShareCommand::Unwatch => {
-                self.share.hide();
-                if let Some(screen) = self.share.screen.as_mut() {
-                    screen.share.unwatch().await;
-                }
-                None
-            }
+            ShareCommand::Receive { server, views } => self.receive_views(server, &views).await,
+            ShareCommand::Unwatch => match self.share.screen.as_ref().map(|open| open.server) {
+                Some(server) => self.receive_views(server, &VideoViews::default()).await,
+                None => None,
+            },
             ShareCommand::Close => {
                 self.share.discard();
                 self.share.close_screen().await;
@@ -65,9 +61,38 @@ impl Engine {
         }
     }
 
+    /// Sends a request. A list of views is followed by the offer of the tracks
+    /// it still needs, never sent before it: the server refuses the offer of
+    /// someone who neither shares nor watches anything.
+    pub(super) async fn request_then_offer(
+        &mut self,
+        server: ServerId,
+        message: ClientMessage,
+        purpose: Purpose,
+    ) -> Vec<Command> {
+        let views = matches!(purpose, Purpose::Share(ShareRequest::Views(_)));
+        self.request(server, message, purpose);
+        let screen = self.share.screen.as_mut();
+        let Some(screen) = screen.filter(|screen| views && screen.server == server) else {
+            return Vec::new();
+        };
+        let event = match screen.share.offer_views().await {
+            Ok(offer) => self.send_offer(offer).await,
+            Err(error) => {
+                tracing::warn!("\"screen\" session: {error}");
+                Some(self.lose_screen().await)
+            }
+        };
+        match event {
+            Some(event) => self.model.share_event(event, &self.manager),
+            None => Vec::new(),
+        }
+    }
+
     /// Share chain wake-up.
     pub(super) async fn share_wake(&mut self, wake: Wake) -> Vec<Command> {
-        match self.share.wake(wake).await {
+        let audio = self.bridge.share_audio();
+        match self.share.wake(wake, audio).await {
             Some(event) => self.model.share_event(event, &self.manager),
             None => Vec::new(),
         }
@@ -94,6 +119,8 @@ impl Engine {
                 Some(self.lose_screen().await)
             }
         };
+        // A watched video may have stopped.
+        self.share.show_videos();
         // Share stopped by the server: its source is no longer followed.
         if let Some(screen) = self.share.screen.as_mut()
             && !screen.share.is_sharing()
@@ -198,49 +225,31 @@ impl Engine {
         Some((state.share_max_bitrate(), wanted))
     }
 
-    /// Cuts the shown image, on an open session, before the list of views
-    /// that changes it (F120).
-    async fn await_view(&mut self, server: ServerId) -> Option<ShareEvent> {
+    /// Receives these views and no other, on an open session: what does not
+    /// change goes on, what goes away is freed, and the decoders of what
+    /// arrives open outside the engine. The offer, if any, follows the
+    /// request ([`Self::request_then_offer`]).
+    async fn receive_views(&mut self, server: ServerId, views: &VideoViews) -> Option<ShareEvent> {
         if self.ensure_screen(server).await.is_err() {
             return Some(ShareEvent::SessionLost);
         }
-        self.share.hide();
         let screen = self.share.screen.as_mut()?;
-        match screen.share.await_view().await {
-            Ok(()) => None,
+        let added = match screen.share.receive(views).await {
+            Ok(added) => added,
             Err(error) => {
                 tracing::warn!("\"screen\" session: {error}");
-                Some(self.lose_screen().await)
+                return Some(self.lose_screen().await);
             }
-        }
-    }
-
-    /// Decodes and publishes the accepted share.
-    async fn view_share(&mut self, server: ServerId, sharer: UserId) -> Option<ShareEvent> {
-        let failed = |why: ShareLabel| Some(ShareEvent::ViewFailed(why.translated()));
-        let Some(backend) = self.share.backend.clone() else {
-            return failed(ShareLabel::NoDecoder);
         };
-        let decoder = match tokio::task::spawn_blocking(move || backend.codecs.decoder()).await {
-            Ok(Ok(decoder)) => decoder,
-            Ok(Err(error)) => return Some(ShareEvent::ViewFailed(media(&error))),
-            Err(_) => return failed(ShareLabel::DecoderInterrupted),
-        };
-        let audio = self.bridge.share_audio();
-        let screen = self
-            .share
-            .screen
-            .as_mut()
-            .filter(|screen| screen.server == server)?;
-        match screen.share.watch(sharer, decoder, audio).await {
-            Ok(offer) => {
-                if let Some(frames) = screen.share.frames() {
-                    self.share.show(frames);
-                }
-                self.send_offer(offer).await
-            }
-            Err(error) => Some(ShareEvent::ViewFailed(media(&error))),
+        self.share.show_videos();
+        for view in added {
+            let Some(backend) = &self.share.backend else {
+                let error = ShareLabel::NoDecoder.translated();
+                return Some(ShareEvent::ViewFailed(VideoId::of(&view), error));
+            };
+            self.share.open_decoder(Arc::clone(&backend.codecs), view);
         }
+        None
     }
 
     /// Opens the `screen` session on this server, if needed.

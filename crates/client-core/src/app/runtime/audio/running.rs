@@ -5,8 +5,8 @@ use tokio::sync::watch;
 
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, Level, MicTestPhase, NoiseStatus,
-    PriorityRight, PriorityVoice, UnheardSettings,
+    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, HeardShares, Level, MicTestPhase,
+    NoiseStatus, PriorityRight, PriorityVoice, UnheardSettings,
 };
 use crate::servers::ServerId;
 
@@ -20,6 +20,8 @@ pub(super) struct Running {
     pub(super) priority_right: PriorityRight,
     /// Whom a priority speaker lowers, as last sent (F433).
     pub(super) duck: Duck,
+    /// Shares heard, as last sent (F463); none at first.
+    shares: HeardShares,
     pub(super) speaking: watch::Receiver<SpeakingState>,
     pub(super) level: watch::Receiver<Level>,
     pub(super) mic_test: watch::Receiver<MicTestPhase>,
@@ -55,7 +57,17 @@ impl Running {
             admin_mute,
             priority_right,
             duck,
+            shares: HeardShares::default(),
         }
+    }
+
+    /// Shares heard from now on (F463).
+    pub(super) fn hear(&mut self, shares: HeardShares) -> Result<(), AudioError> {
+        if shares != self.shares {
+            self.engine.set_shares(shares.clone())?;
+            self.shares = shares;
+        }
+        Ok(())
     }
 
     /// Sends the engine what the plan changes, devices aside.
@@ -79,6 +91,7 @@ impl Running {
             self.engine.set_duck(plan.duck.clone())?;
             self.duck = plan.duck.clone();
         }
+        self.hear(plan.shares.clone())?;
         let (unheard, channel) = self.watched;
         if plan.unheard != unheard {
             self.engine.set_unheard(plan.unheard)?;
@@ -92,7 +105,7 @@ impl Running {
 }
 
 /// Instant settings: gain, threshold, processing, activation mode,
-/// microphone and headset, volumes (including the share's), interface sounds.
+/// microphone and headset, volumes of the voices, interface sounds.
 fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), AudioError> {
     let current = engine.settings().clone();
     if wanted.gain != current.gain {
@@ -118,9 +131,6 @@ fn apply_values(engine: &mut AudioEngine, wanted: &AudioSettings) -> Result<(), 
     }
     if wanted.cue_volume != current.cue_volume {
         engine.set_cue_volume(wanted.cue_volume)?;
-    }
-    if wanted.share_volume != current.share_volume {
-        engine.set_share_volume(wanted.share_volume)?;
     }
     Ok(())
 }

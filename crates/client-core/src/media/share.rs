@@ -5,6 +5,7 @@
 
 use std::time::{Duration, Instant};
 
+use super::views::VideoId;
 use disvoice_protocol::{
     MediaSession, RequestId, ServerMessage, SessionDescription, ShareAudio, ShareStopReason,
     UserId, VideoBitrate, VideoEvent, VideoKind, WantedVersions,
@@ -120,36 +121,29 @@ pub(crate) enum FrameVerdict {
     SkipAndRequest,
 }
 
-/// Watched share, as seen by the `screen` session: we decode only from
+/// Watched video, as seen by the `screen` session: we decode only from
 /// a key frame, and any non-contiguous image (lost packets) makes us
 /// wait and ask again for the next one. The sound is played only after the
-/// first key frame, as the server relays it: a frame still on its
-/// way from the share watched before does not take the name of this one.
+/// first key frame, as the server relays it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WatchGate {
-    sharer: UserId,
     awaiting_keyframe: bool,
     started: bool,
     last_request: Option<Instant>,
 }
 
-impl WatchGate {
-    /// We start watching `sharer`: nothing is decoded before its
-    /// first key frame.
-    pub(crate) fn new(sharer: UserId) -> Self {
+impl Default for WatchGate {
+    /// We start watching: nothing is decoded before the first key frame.
+    fn default() -> Self {
         Self {
-            sharer,
             awaiting_keyframe: true,
             started: false,
             last_request: None,
         }
     }
+}
 
-    /// Watched sharer.
-    pub(crate) fn sharer(&self) -> UserId {
-        self.sharer
-    }
-
+impl WatchGate {
     /// Can the share sound be played?
     pub(crate) fn audio_allowed(&self) -> bool {
         self.started
@@ -224,30 +218,33 @@ pub(crate) enum ScreenSignal {
     /// Our own share is stopped (by us, an admin, the channel's
     /// right or leaving voice, F124).
     OwnShareEnded(ShareStopReason),
-    /// The watched share is stopped.
-    WatchedShareEnded,
+    /// A watched video is stopped.
+    WatchedEnded(VideoId),
 }
 
 /// What the chain knows when a message arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct SignalContext {
+pub(crate) struct SignalContext<'a> {
     /// User of the session.
     pub(crate) me: UserId,
-    /// Watched share.
-    pub(crate) watched: Option<UserId>,
+    /// Watched videos.
+    pub(crate) watched: &'a [VideoId],
     /// Request of the offer awaiting its answer, if the caller gave it.
     pub(crate) offer: Option<RequestId>,
 }
 
-impl SignalContext {
+impl SignalContext<'_> {
     fn share_stopped(&self, user: UserId, reason: ShareStopReason) -> Option<ScreenSignal> {
         if user == self.me {
             Some(ScreenSignal::OwnShareEnded(reason))
-        } else if Some(user) == self.watched {
-            Some(ScreenSignal::WatchedShareEnded)
         } else {
-            None
+            self.watched_ended(VideoId::share(user))
         }
+    }
+
+    fn watched_ended(&self, video: VideoId) -> Option<ScreenSignal> {
+        let watched = self.watched.contains(&video);
+        watched.then_some(ScreenSignal::WatchedEnded(video))
     }
 
     fn error(&self, request: Option<RequestId>) -> Option<ScreenSignal> {
@@ -259,13 +256,16 @@ impl ScreenSignal {
     /// Extracts what concerns the share chain. The server never makes
     /// an offer in the `screen` session nor sends a candidate there
     /// (ICE-lite); voice has its own session.
-    pub(crate) fn from_message(message: &ServerMessage, context: &SignalContext) -> Option<Self> {
+    pub(crate) fn from_message(
+        message: &ServerMessage,
+        context: &SignalContext<'_>,
+    ) -> Option<Self> {
         match message {
             ServerMessage::SdpAnswer { session, sdp } => match session {
                 MediaSession::Screen => Some(Self::Answer(sdp.clone())),
                 MediaSession::Voice => None,
             },
-            ServerMessage::Video(event) => Self::from_video(event),
+            ServerMessage::Video(event) => Self::from_video(event, context),
             ServerMessage::ShareStopped {
                 user_id, reason, ..
             } => context.share_stopped(*user_id, *reason),
@@ -327,9 +327,9 @@ impl ScreenSignal {
         }
     }
 
-    /// Among the messages of protocol 12, the limits and the versions to
-    /// send.
-    fn from_video(event: &VideoEvent) -> Option<Self> {
+    /// Among the messages of protocol 12: the limits, the versions to send, and
+    /// the end of a webcam.
+    fn from_video(event: &VideoEvent, context: &SignalContext<'_>) -> Option<Self> {
         match event {
             VideoEvent::VideoLimitsChanged { limits } => Some(Self::Cap(limits.share_bitrate)),
             VideoEvent::VideoVersionsWanted { kind, versions } => match kind {
@@ -337,9 +337,12 @@ impl ScreenSignal {
                 // The webcam is not sent yet.
                 VideoKind::Webcam => None,
             },
+            VideoEvent::WebcamStopped { user_id, .. } => context.watched_ended(VideoId {
+                user: *user_id,
+                kind: VideoKind::Webcam,
+            }),
             VideoEvent::ShareUpdated { .. }
             | VideoEvent::WebcamStarted { .. }
-            | VideoEvent::WebcamStopped { .. }
             | VideoEvent::VideoViewsServed { .. }
             | VideoEvent::ShareWatchers { .. } => None,
         }

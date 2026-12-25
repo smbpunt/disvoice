@@ -23,7 +23,7 @@ mod stereo;
 mod surface;
 mod version;
 
-pub(crate) use surface::pixel_buffer;
+pub(crate) use surface::SurfaceBuffer;
 
 #[cfg(test)]
 mod tests;
