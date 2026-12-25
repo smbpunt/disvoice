@@ -6,7 +6,7 @@ use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-use tokio_tungstenite::tungstenite::{Message, Utf8Bytes};
+use tokio_tungstenite::tungstenite::{Bytes, Message, Utf8Bytes};
 
 /// WebSocket of a client, over TLS, upgraded from its first HTTP request.
 pub(crate) type Ws = WebSocketStream<TokioIo<Upgraded>>;
@@ -17,6 +17,22 @@ pub(crate) enum Incoming {
     /// Valid frame.
     Frame(ClientFrame),
     /// Unreadable frame (invalid JSON, binary, out-of-bounds value).
+    Malformed,
+    /// Reply to a `ping`: its payload.
+    Pong(Bytes),
+    /// Connection closed or in error.
+    Closed,
+}
+
+/// First frame of a session, where only `auth` is expected.
+#[derive(Debug)]
+pub(crate) enum FirstReceived {
+    /// Valid frame.
+    Frame(ClientFrame),
+    /// `auth` of another protocol version that does not decode in this one,
+    /// answered by `unsupported_version` rather than `malformed_message`.
+    OtherVersion(RequestId),
+    /// Unreadable frame.
     Malformed,
     /// Connection closed or in error.
     Closed,
@@ -30,16 +46,24 @@ pub(crate) fn websocket_config() -> WebSocketConfig {
 }
 
 /// Decodes the text of a client frame.
-pub(crate) fn decode(text: &str) -> Incoming {
+fn decode(text: &str) -> Incoming {
     match serde_json::from_str(text) {
         Ok(frame) => Incoming::Frame(frame),
         Err(_) => Incoming::Malformed,
     }
 }
 
+/// Decodes the text of the first frame.
+fn decode_first(text: &str) -> FirstReceived {
+    match serde_json::from_str(text) {
+        Ok(frame) => FirstReceived::Frame(frame),
+        Err(_) => other_version(text).map_or(FirstReceived::Malformed, FirstReceived::OtherVersion),
+    }
+}
+
 /// `auth` of another protocol version, which may not decode as a frame of
 /// this one (a field added or removed since): the number of its request.
-pub(crate) fn other_version(text: &str) -> Option<RequestId> {
+fn other_version(text: &str) -> Option<RequestId> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let auth = value.get("type")?.as_str()? == "auth";
     let version = value.get("protocol_version")?.as_u64()?;
@@ -52,16 +76,19 @@ pub(crate) fn other_version(text: &str) -> Option<RequestId> {
 enum Received {
     Text(Utf8Bytes),
     Binary,
+    Pong(Bytes),
     Closed,
 }
 
-/// Waits for the next useful text (ping/pong are handled by tungstenite).
-async fn next_text(ws: &mut Ws) -> Received {
+/// Waits for the next useful text or pong (the pings of the client are
+/// answered by tungstenite).
+async fn next_received(ws: &mut Ws) -> Received {
     loop {
         return match ws.next().await {
             Some(Ok(Message::Text(text))) => Received::Text(text),
             Some(Ok(Message::Binary(_))) => Received::Binary,
-            Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => continue,
+            Some(Ok(Message::Pong(payload))) => Received::Pong(payload),
+            Some(Ok(Message::Ping(_) | Message::Frame(_))) => continue,
             Some(Ok(Message::Close(_)) | Err(_)) | None => Received::Closed,
         };
     }
@@ -69,26 +96,24 @@ async fn next_text(ws: &mut Ws) -> Received {
 
 /// Waits for the next useful frame.
 pub(crate) async fn receive(ws: &mut Ws) -> Incoming {
-    match next_text(ws).await {
+    match next_received(ws).await {
         Received::Text(text) => decode(text.as_str()),
         Received::Binary => Incoming::Malformed,
+        Received::Pong(payload) => Incoming::Pong(payload),
         Received::Closed => Incoming::Closed,
     }
 }
 
-/// Waits for the first frame of a session, the `auth`. `Err`: an `auth` of
-/// another protocol version that does not decode in this one, answered by
-/// `unsupported_version` rather than `malformed_message`.
-pub(crate) async fn receive_auth(ws: &mut Ws) -> Result<Incoming, RequestId> {
-    match next_text(ws).await {
-        Received::Text(text) => match decode(text.as_str()) {
-            Incoming::Malformed => {
-                other_version(text.as_str()).map_or(Ok(Incoming::Malformed), Err)
-            }
-            incoming => Ok(incoming),
-        },
-        Received::Binary => Ok(Incoming::Malformed),
-        Received::Closed => Ok(Incoming::Closed),
+/// Waits for the first frame of a session. A pong is ignored: no ping was
+/// sent yet.
+pub(crate) async fn receive_first(ws: &mut Ws) -> FirstReceived {
+    loop {
+        return match next_received(ws).await {
+            Received::Text(text) => decode_first(text.as_str()),
+            Received::Binary => FirstReceived::Malformed,
+            Received::Pong(_) => continue,
+            Received::Closed => FirstReceived::Closed,
+        };
     }
 }
 
@@ -96,6 +121,13 @@ pub(crate) async fn receive_auth(ws: &mut Ws) -> Result<Incoming, RequestId> {
 pub(crate) async fn send(ws: &mut Ws, message: &ServerMessage) -> Result<(), SendError> {
     let text = serde_json::to_string(message).map_err(|_| SendError)?;
     ws.send(Message::text(text)).await.map_err(|_| SendError)
+}
+
+/// Sends a WebSocket ping: the client returns `payload` once it has read what
+/// was sent before (RFC 6455, 5.5.3).
+pub(crate) async fn ping(ws: &mut Ws, payload: Bytes) -> Result<(), SendError> {
+    let ping = Message::Ping(payload);
+    ws.send(ping).await.map_err(|_| SendError)
 }
 
 /// Send failure: the connection is lost.

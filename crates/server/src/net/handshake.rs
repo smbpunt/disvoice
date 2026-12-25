@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 
 mod attempts;
 
-use super::transport::{Incoming, Ws, receive_auth, send};
+use super::transport::{FirstReceived, Ws, receive_first, send};
 use super::{Context, internal};
 use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::auth::password::{self, PasswordCheck};
@@ -134,14 +134,16 @@ async fn prepare(context: &Context) -> Result<(ServerSettings, Challenge), Error
 
 /// Waits for the `auth` message, the only one accepted before authentication.
 async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
-    let frame = match tokio::time::timeout(AUTH_TIMEOUT, receive_auth(ws)).await {
+    let frame = match tokio::time::timeout(AUTH_TIMEOUT, receive_first(ws)).await {
         Err(_) => return Some(FirstFrame::Refused(None, ErrorCode::HandshakeTimeout)),
-        Ok(Err(request_id)) => return Some(FirstFrame::OtherVersion(request_id)),
-        Ok(Ok(Incoming::Closed)) => return None,
-        Ok(Ok(Incoming::Malformed)) => {
+        Ok(FirstReceived::OtherVersion(request_id)) => {
+            return Some(FirstFrame::OtherVersion(request_id));
+        }
+        Ok(FirstReceived::Closed) => return None,
+        Ok(FirstReceived::Malformed) => {
             return Some(FirstFrame::Refused(None, ErrorCode::MalformedMessage));
         }
-        Ok(Ok(Incoming::Frame(frame))) => frame,
+        Ok(FirstReceived::Frame(frame)) => frame,
     };
     let ClientMessage::Auth {
         protocol_version,

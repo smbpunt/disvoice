@@ -639,7 +639,7 @@ Un utilisateur est dans au plus un canal vocal par serveur ; le client garantit 
 | C → S | `set_self_voice` | `state: SelfVoice` | change son état micro/casque pendant qu'on est en vocal (F140). Hors vocal : `invalid_state` |
 | C → S | `sdp_offer` | `session: OfferSession`, `sdp` | ouvre la session WebRTC |
 | S → C | `sdp_answer` | `session`, `sdp` | réponse du serveur |
-| S → C | `sdp_offer` | `session`, `sdp` | renégociation à l'initiative du serveur (pistes ajoutées ou retirées) |
+| S → C | `sdp_offer` | `session`, `sdp` | renégociation à l'initiative du serveur (pistes ajoutées) |
 | C → S | `sdp_answer` | `session`, `sdp` | réponse du client à une renégociation |
 | C → S, S → C | `ice_candidate` | `session`, `candidate` | candidat ICE (facultatif : le serveur annonce ses candidats dans le SDP) |
 | S → C | `voice_track` | `user_id`, `mid` | la piste audio `mid` de la session `voice` porte la voix de cet utilisateur (volume par utilisateur F24, tampon de gigue par locuteur) |
@@ -653,7 +653,7 @@ Séquence type :
 
 1. `join_voice` → le serveur diffuse `voice_joined` (`joined`).
 2. Le client envoie `sdp_offer` (une piste audio Opus en envoi) → le serveur répond `sdp_answer`.
-3. Le serveur ajoute une piste par autre participant : `sdp_offer` du serveur → `sdp_answer` du client, et un `voice_track` par piste.
+3. Chaque autre participant a une piste, annoncée par un `voice_track`. S'il en manque, le serveur en ajoute par groupes de 8 (moins si l'offre devenait trop grande) : `sdp_offer` du serveur → `sdp_answer` du client.
 4. Le serveur relaie l'audio Opus sans le décoder. Le client encode au débit du canal (`bitrate`) ; en V1, le serveur ne l'impose pas : il borne seulement la taille d'une trame (1275 octets, le maximum d'Opus) et la cadence (voir « Transport »).
 5. `leave_voice` (ou déconnexion) → `voice_left` diffusé (`left`, ou `disconnected`), session WebRTC fermée.
 
@@ -665,7 +665,8 @@ Précisions :
 
 - Le serveur est ICE-lite et annonce un seul candidat hôte : l'adresse publique de sa configuration (`public_audio_address`, derrière un NAT ou dans Docker ; un nom d'hôte y est résolu au démarrage puis chaque minute, la dernière adresse connue restant annoncée si le DNS ne répond pas) si elle est connue, sinon son adresse d'écoute, ou, s'il écoute sur toutes les interfaces, l'adresse par laquelle le client l'a joint en TCP.
 - Une offre client de la session `voice` ne contient que des m-lines audio (sinon `invalid_state`) ; un SDP illisible donne `malformed_message`.
-- Les `voice_track` d'une renégociation précèdent l'`sdp_offer` qui ajoute leurs pistes. Une piste retirée peut voir son `mid` réutilisé : le dernier `voice_track` fait foi.
+- Les `voice_track` d'une renégociation précèdent l'`sdp_offer` qui ajoute leurs pistes. Une piste n'est jamais retirée : celle d'un membre qui part est donnée à un suivant par un `voice_track` seul, sans offre. Le dernier `voice_track` d'un `mid` fait foi ; le nom de flux du SDP ne désigne personne.
+- Après chaque `voice_track`, le serveur envoie un ping WebSocket (RFC 6455) et ne relaie la voix annoncée qu'au retour du pong : le client doit donc traiter ses messages dans l'ordre, et avoir appliqué le `voice_track` avant de lire la suite. Juste après un changement d'occupant, il ignore 200 ms de trames de cette piste, qui peuvent être celles de l'occupant précédent.
 - Chaque `join_voice` (même vers le même canal) ferme la session WebRTC précédente : le client en ouvre une nouvelle par `sdp_offer`. Seule la connexion qui a rejoint le canal peut négocier ou signaler qu'elle parle (`invalid_state` sinon). Au plus 16 `ice_candidate` par session.
 - `leave_voice` hors d'un canal vocal est accepté sans effet. La déconnexion, l'expulsion, le bannissement, la sortie par un admin ou la suppression du canal font quitter le canal (`voice_left`).
 - **État micro/casque** (F140) : `self_voice` n'est qu'un affichage, le serveur ne coupe rien (le client cesse déjà d'envoyer sa voix, F21). Il est gardé pour la place vocale et oublié à la sortie du vocal ; le client le renvoie dans chaque `join_voice`, reconnexion comprise. Un déplacement le garde. Il ne remplace pas `server_mute`, qui reste à part. Seule la connexion qui a rejoint le canal peut le changer ; `set_self_voice` vers l'état déjà connu est accepté sans rien diffuser. Tous les rôles peuvent le changer.
