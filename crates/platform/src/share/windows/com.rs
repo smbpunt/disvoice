@@ -35,8 +35,10 @@ pub(crate) fn failed(what: &'static str) -> impl FnOnce(windows::core::Error) ->
 pub(crate) struct ComApartment(PhantomData<*const ()>);
 
 impl ComApartment {
-    /// Enters the multithreaded apartment (MTA), which also serves WinRT.
+    /// Enters the multithreaded apartment (MTA), which also serves WinRT, and
+    /// outlives this thread.
     pub(crate) fn multithreaded() -> Result<Self, MediaError> {
+        crate::com::keep_multithreaded().map_err(failed("CoIncrementMTAUsage"))?;
         // SAFETY: COM initialisation of the current thread; only a success
         // (S_OK or S_FALSE) builds the guard that calls
         // `CoUninitialize`, once, on this same thread.

@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T180, T184, T186 et T187 (étapes 93 à 102) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent sous Windows (`0xc0000005`, branche `v1.12/t174-fix`) ; étape 103, T181 (branche `v1.12/t181`) et T182 (branche `v1.12/t182`).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T180, T184, T186 et T187 (étapes 93 à 102) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : étape 103, T181 (branche `v1.12/t181`) et T182 (branche `v1.12/t182`).
 
 ### Avant la V1.12
 

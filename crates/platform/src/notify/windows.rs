@@ -138,6 +138,9 @@ fn register_app_id() {
 
 /// The toasts' thread: the orders, until the handle is dropped.
 fn run(events: &Arc<NotifierEvents>, orders: &mpsc::Receiver<Order>) {
+    if let Err(error) = crate::com::keep_multithreaded() {
+        tracing::warn!("COM not kept for the toasts: {error}");
+    }
     // SAFETY: once, on this thread, before any WinRT call; balanced by
     // `CoUninitialize` below when it succeeded.
     let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();

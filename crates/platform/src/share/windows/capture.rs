@@ -30,7 +30,10 @@ use super::picker::Target;
 /// Is Windows.Graphics.Capture there (Windows 10 1903 and later, excluding
 /// server editions without a desktop)?
 pub(super) fn is_supported() -> bool {
-    GraphicsCaptureSession::IsSupported().unwrap_or(false)
+    // Asked for from any thread, most often outside COM.
+    crate::com::keep_multithreaded()
+        .and_then(|()| GraphicsCaptureSession::IsSupported())
+        .unwrap_or(false)
 }
 
 /// Why a capture stops.
