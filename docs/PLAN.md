@@ -47,8 +47,8 @@ Décisions :
 **V1.14 en cours** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` se pose dès la CI verte de T201.
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
-- **T203** (prototype `yt-dlp`) : en cours, branche `proto/v1.14-ytdlp`. Les 48 h sur le NAS de Bastien ne bloquent que la seconde livraison.
-- **Suite** : T204, protocole 14 (étape 116).
+- **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
+- **En cours** : T204, protocole 14 (étape 116, branche `v1.14/t204`).
 
 ### Avant la V1.14
 
@@ -263,7 +263,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : les vidéos**
 
 - [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
-- [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus.
+- [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
 - [ ] **T204** — Protocole 14 (sensible, après T202 et T203).
   - Types, messages des deux connexions, `MessageContent` à deux cas, version 14, `PROTOCOL.md`, `match` complétés partout, client et bot compris, sans rien dessiner de neuf. Les demandes répondent `invalid_state` jusqu'à leur tâche.
   - Exigences : types et messages de F514 à F523, F539, F545. Tests : bornes et forme JSON ; chaque forme de lien, liens hostiles ; `opus_duration`.

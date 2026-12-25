@@ -10,3 +10,12 @@ Partie V1.14 de [ESSAIS.md](../ESSAIS.md).
 - **T202.4** (macOS) — Vidéo jouée pendant un partage d'écran avec le son : s'entend-elle deux fois ?
 - **T202.5** (macOS et Windows, avec le vrai client) — Touche pour parler et Échap, clavier dans la vidéo.
 - **T202.6** — À la première publicité, noter l'heure et garder le dossier `journaux`.
+
+## Prototype de `yt-dlp` (T203)
+
+- **T203.1** (NAS, 48 h, **attendu avant T218**) — Attendu : 95 % de réussites, recherche sous 4 s et premier son sous 8 s (p95).
+  1. En bas de [cette page](https://github.com/smbpunt/disvoice/actions/runs/51865951225) (gardée jusqu'au 25/03/2027), télécharger `disvoice-essai-ytdlp-amd64` (Intel, AMD) ou `disvoice-essai-ytdlp-arm64`. Décompresser, copier le dossier sur le NAS, s'y placer en SSH.
+  2. `docker load -i image.tar.gz`, puis `docker compose up -d`.
+  3. Suivre : `docker logs --tail 5 disvoice-essai-ytdlp`.
+  4. Après 48 h (« ESSAI TERMINÉ ») : `docker cp disvoice-essai-ytdlp:/data/resultat.txt .`, et l'envoyer à la session.
+  5. Tout enlever : `docker compose down -v`, puis `docker rmi disvoice-essai-ytdlp:1`.
