@@ -8,12 +8,12 @@ use disvoice_protocol::{ErrorCode, Role};
 
 use super::call::{call, chat_channel};
 use super::share::{A, share_commands};
-use super::share_watch::{only_viewer, share, two_shares, watch, watch_answer};
+use super::share_watch::{drawn, only_viewer, share, stage, two_shares, watch, watch_answer};
 use super::{BOB, DISCUSSION, Harness, channel};
 use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, VideoIntent};
 use crate::app::model::share_viewer::ViewerPlace;
-use crate::app::view::{MainView, ShareStage};
+use crate::app::view::{MainView, TileStage};
 use crate::media::VideoId;
 use crate::servers::{RequestError, ServerId};
 
@@ -26,12 +26,7 @@ fn bob(action: fn(VideoId) -> VideoIntent) -> Intent {
 /// in the centre.
 fn call_view_with_the_picture(harness: &Harness) {
     assert_eq!(harness.model.selected(), Some(A));
-    let shown = call(harness).expect("call view");
-    assert_eq!(
-        shown.share.map(|share| share.stage),
-        Some(ShareStage::Video)
-    );
-    assert!(harness.view().video_in_call().is_some());
+    assert_eq!(stage(harness), Some(TileStage::Video));
     assert_eq!(only_viewer(harness).video, share(BOB));
 }
 
@@ -130,11 +125,11 @@ fn a_refused_watch_leaves_the_call_view_with_its_avatars() {
     let commands = watch_answer(&mut harness, &[BOB], refused);
     assert_eq!(share_commands(&commands), [ShareCommand::Unwatch]);
     let shown = call(&harness).expect("call view");
-    assert_eq!(shown.share, None);
+    assert_eq!(shown.mosaic, None);
     assert!(!shown.participants.is_empty());
     let view = harness.view();
     assert!(view.share.viewers.is_empty());
-    assert!(!view.video_in_call().is_some());
+    assert!(drawn(&harness).is_empty());
     assert!(view.notice.is_some());
     assert_eq!(view.call.expect("call bar").watching, None);
 }

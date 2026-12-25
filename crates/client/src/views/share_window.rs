@@ -248,6 +248,10 @@ fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoEleme
             div()
                 .flex()
                 .gap(t.space.xs)
+                .children(viewer.sound.as_ref().map(|sound| {
+                    let toggle = Some(action(VideoIntent::ToggleSound));
+                    chip("window-sound", sound.button.clone(), false, toggle, t)
+                }))
                 .child(chip(
                     "window-fullscreen",
                     viewer.fullscreen_button.clone(),

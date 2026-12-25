@@ -73,7 +73,10 @@ fn a_size_reported_leaves_the_open_window() {
 fn a_view_lowered_by_the_server_is_marked_and_still_asked() {
     let mut harness = everything();
     done(&mut harness, VideoIntent::Watch(share(BOB)));
-    let slow = |harness: &Harness| harness.view().share.viewers[0].slow;
+    let slow = |harness: &Harness| {
+        let view = harness.view();
+        view.mosaic().expect("tiles").tiles[0].viewer.slow
+    };
     assert!(!slow(&harness));
     let served = |mark, version: Option<ViewVersion>| {
         let view = |version| ServedView {

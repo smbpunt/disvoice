@@ -1,0 +1,191 @@
+//! Videos watched in the call view (F185, F461, F462): one tile each, all the
+//! same size or one large, with its name, its buttons and what a click on it
+//! does. Where the tiles go is the rule of [`super::super::model::mosaic`].
+
+use disvoice_protocol::{ChannelId, VideoKind};
+
+use super::ViewerView;
+use crate::app::intent::VideoIntent;
+use crate::app::model::AppModel;
+use crate::app::model::mosaic::MosaicShape;
+use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
+use crate::i18n::ViewerLabel;
+use crate::servers::ServerId;
+
+/// What takes the place of the avatars.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MosaicView {
+    /// One tile per video, in the order they were added; never empty.
+    pub tiles: Vec<TileView>,
+    /// What to give to [`crate::app::mosaic_layout`]: `shares` are the tiles.
+    pub shape: MosaicShape,
+}
+
+/// Tile of a video.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileView {
+    /// What the tile shows.
+    pub stage: TileStage,
+    /// The video: title, state, sound.
+    pub viewer: ViewerView,
+    /// Its name stays in sight: there are several. Otherwise it comes with
+    /// the buttons, nothing over the picture.
+    pub named: bool,
+    /// What a click on the picture does: large, or back to the grid (F462);
+    /// nothing for a tile alone or in fullscreen.
+    pub click: Option<VideoIntent>,
+    /// Its buttons, in order.
+    pub buttons: Vec<VideoButtonView>,
+}
+
+/// What a tile shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileStage {
+    /// The image.
+    Video,
+    /// The image is fullscreen (F154): a reminder in its place.
+    Fullscreen,
+    /// A blocking window, a panel or the source picker covers
+    /// the main window: the image's place stays empty (F467).
+    Covered,
+}
+
+/// Button of a video.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoButtonView {
+    /// Which one, for its icon.
+    pub button: VideoButton,
+    /// Its label, or its tooltip when only its icon is drawn (F263).
+    pub label: String,
+    /// What it does; `None`: drawn, inactive.
+    pub intent: Option<VideoIntent>,
+}
+
+/// Buttons of a video in the call view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VideoButton {
+    /// Its sound is on: cuts it (F463).
+    Mute,
+    /// Its sound is off: turns it on (F463).
+    Unmute,
+    /// Shows it large (F462).
+    Enlarge,
+    /// All the same size again (F462).
+    Grid,
+    /// Fullscreen (F154).
+    Fullscreen,
+    /// Leaves fullscreen.
+    ExitFullscreen,
+    /// In a window of its own (F154).
+    OpenWindow,
+    /// Not watched any more (F461).
+    Stop,
+}
+
+/// Voice room of the watched videos, and what its call view shows of them.
+pub(super) type InCall = ((ServerId, ChannelId), MosaicView);
+
+/// The watched videos to place in the call view of their room (F185, F461),
+/// and that room; nothing if there are none (nothing watched, or watched in
+/// windows of their own). `covered`: the root paints something over the main
+/// window ([`super::covers`]). A webcam has a tile only when it is the large
+/// one; otherwise its place is that of its owner.
+pub(super) fn in_call(model: &AppModel, viewers: &[ViewerView], covered: bool) -> Option<InCall> {
+    let place = model.share.place?;
+    let shown = viewers.iter().filter_map(|viewer| {
+        let kind = viewer.video.kind == VideoKind::Share || viewer.large;
+        stage(viewer.place, covered)
+            .filter(|_| kind)
+            .map(|stage| (stage, viewer))
+    });
+    let shown: Vec<_> = shown.collect();
+    if shown.is_empty() {
+        return None;
+    }
+    let several = shown.len() > 1;
+    let shape = MosaicShape {
+        shares: shown.len(),
+        large: shown.iter().position(|(_, viewer)| viewer.large),
+        // My own share is not drawn in the call yet (F459, T178).
+        mine: false,
+    };
+    let tiles = shown.into_iter();
+    let tiles = tiles.map(|(stage, viewer)| tile(stage, viewer, several));
+    let tiles = tiles.collect();
+    Some((place, MosaicView { tiles, shape }))
+}
+
+/// What the tile of a video watched there shows; `None`: it has none, its
+/// window has it.
+fn stage(place: ViewerPlace, covered: bool) -> Option<TileStage> {
+    match place {
+        ViewerPlace::Call if covered => Some(TileStage::Covered),
+        ViewerPlace::Call => Some(TileStage::Video),
+        ViewerPlace::Fullscreen(ViewerOrigin::Call) => Some(TileStage::Fullscreen),
+        ViewerPlace::Window | ViewerPlace::Fullscreen(ViewerOrigin::Window) => None,
+    }
+}
+
+fn tile(stage: TileStage, viewer: &ViewerView, several: bool) -> TileView {
+    let resizes = several && viewer.place == ViewerPlace::Call;
+    TileView {
+        stage,
+        viewer: viewer.clone(),
+        named: several,
+        click: resizes.then_some(VideoIntent::ToggleLarge(viewer.video)),
+        buttons: buttons(viewer, resizes),
+    }
+}
+
+/// Buttons of a tile: its sound, its size among the others (`resizes`),
+/// "Fullscreen", "Open in a window", inactive in fullscreen (F154), and "Stop
+/// watching".
+fn buttons(viewer: &ViewerView, resizes: bool) -> Vec<VideoButtonView> {
+    let (video, lang) = (viewer.video, viewer.lang);
+    let button = |button, label: &str, intent| VideoButtonView {
+        button,
+        label: label.to_owned(),
+        intent,
+    };
+    let sound = viewer.sound.as_ref().map(|sound| {
+        let kind = if sound.on {
+            VideoButton::Mute
+        } else {
+            VideoButton::Unmute
+        };
+        button(kind, &sound.button, Some(VideoIntent::ToggleSound(video)))
+    });
+    let size = resizes.then(|| {
+        let (kind, label) = if viewer.large {
+            (VideoButton::Grid, ViewerLabel::BackToGrid)
+        } else {
+            (VideoButton::Enlarge, ViewerLabel::Enlarge)
+        };
+        let intent = VideoIntent::ToggleLarge(video);
+        button(kind, label.text(lang), Some(intent))
+    });
+    let full = if viewer.place.fullscreen() {
+        VideoButton::ExitFullscreen
+    } else {
+        VideoButton::Fullscreen
+    };
+    let window = (viewer.place == ViewerPlace::Call).then_some(VideoIntent::OpenWindow(video));
+    let always = [
+        button(
+            full,
+            &viewer.fullscreen_button,
+            Some(VideoIntent::ToggleFullscreen(video)),
+        ),
+        button(
+            VideoButton::OpenWindow,
+            ViewerLabel::OpenInWindow.text(lang),
+            window,
+        ),
+        button(
+            VideoButton::Stop,
+            ViewerLabel::StopWatching.text(lang),
+            Some(VideoIntent::StopWatching(video)),
+        ),
+    ];
+    sound.into_iter().chain(size).chain(always).collect()
+}

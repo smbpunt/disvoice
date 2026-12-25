@@ -7,13 +7,14 @@ use disvoice_protocol::{
     VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
+use super::call::call;
 use super::share::{A, in_voice, share_commands, share_request, started};
 use super::{BOB, Harness, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{Intent, ShareIntent, Slider, VideoIntent};
 use crate::app::model::ShareEvent;
 use crate::app::model::share::MAX_RETRIES;
-use crate::app::view::{ShareItemView, ViewerView};
+use crate::app::view::{ShareItemView, TileStage, ViewerView};
 use crate::media::VideoId;
 use crate::servers::{RequestError, ServerEventKind, VoiceStatus};
 
@@ -67,6 +68,26 @@ pub(super) fn only_viewer(harness: &Harness) -> ViewerView {
     let mut viewers = harness.view().share.viewers;
     assert_eq!(viewers.len(), 1, "{viewers:?}");
     viewers.remove(0)
+}
+
+/// The videos whose picture the call view has on screen, in the order of the
+/// tiles.
+pub(super) fn drawn(harness: &Harness) -> Vec<VideoId> {
+    let view = harness.view();
+    let tiles = view.mosaic().map(|mosaic| mosaic.tiles.iter());
+    let drawn = tiles.into_iter().flatten();
+    let drawn = drawn.filter(|tile| tile.stage == TileStage::Video);
+    drawn.map(|tile| tile.viewer.video).collect()
+}
+
+/// What the only tile of the call view shows; `None`: the avatars are large.
+pub(super) fn stage(harness: &Harness) -> Option<TileStage> {
+    let call = call(harness).expect("call view");
+    let mosaic = call.mosaic?;
+    let [tile] = &mosaic.tiles[..] else {
+        panic!("one tile: {:?}", mosaic.tiles);
+    };
+    Some(tile.stage)
 }
 
 /// Answer to the list in flight, which must ask for the shares of `sharers`,

@@ -10,7 +10,7 @@
 
 use disvoice_client_core::app::{
     AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
-    ShareIntent, ShareItemView, VideoIntent,
+    ShareIntent, ShareItemView,
 };
 use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
@@ -208,6 +208,22 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .map(|participant| participants::row(participant, ctx)),
         )
         .children(channel.shares.iter().map(|share| share_row(share, ctx)))
+        .children(watch_all(channel, ctx))
+}
+
+/// "Tout regarder" (F461), under the shares of a channel that has several.
+fn watch_all(channel: &ChannelItem, ctx: &Ctx) -> Option<Div> {
+    let t = ctx.theme;
+    let intent = channel.watch_all.clone()?;
+    let button = chip(
+        SharedString::from(format!("watch-all-{}", channel.id)),
+        ViewerLabel::WatchAll.text(ctx.lang),
+        false,
+        Some(ctx.intents.on_click_here(intent)),
+        t,
+    );
+    let row = div().flex().justify_end().pl(t.size.indent);
+    Some(row.py(t.space.hair).child(button))
 }
 
 /// Share in progress in this channel (F120): "Regarder", "Arrêter" for
@@ -216,27 +232,16 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.video.user));
     let action = |intent| ctx.intents.on_click_here(intent);
-    let watch = if share.watching {
-        chip(
-            id("watching"),
-            ViewerLabel::StopWatching.text(ctx.lang),
-            true,
-            Some(action(Intent::Video(VideoIntent::StopWatching(
-                share.video,
-            )))),
-            t,
-        )
-    } else {
-        chip(
-            id("watch"),
-            ViewerLabel::Watch.text(ctx.lang),
-            false,
-            share
-                .can_watch
-                .then(|| action(Intent::Video(VideoIntent::Watch(share.video)))),
-            t,
-        )
-    };
+    let watch = share.watch_button().map(|intent| {
+        let label = if share.watching {
+            ViewerLabel::StopWatching
+        } else {
+            ViewerLabel::Watch
+        };
+        let on_click = Some(action(Intent::Video(intent)));
+        let label = label.text(ctx.lang);
+        chip(id("watch"), label, share.watching, on_click, t)
+    });
     div()
         .flex()
         .items_center()
@@ -254,7 +259,7 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
         .when(share.silent, |row| {
             row.child(caption(ViewerLabel::SilentInList.text(ctx.lang), t))
         })
-        .when(share.can_watch || share.watching, |row| row.child(watch))
+        .children(watch)
         .when(share.can_stop, |row| {
             row.child(danger_chip(
                 id("stop"),

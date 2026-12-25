@@ -9,8 +9,8 @@ use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
 use super::{
-    CenterView, MembersView, ServerView, StorageAlertView, call, channels, chat, direct, presence,
-    share, side, storage, voice,
+    CenterView, MembersView, ServerView, StorageAlertView, call, channels, chat, direct, mosaic,
+    presence, side, storage, voice,
 };
 use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
@@ -23,7 +23,7 @@ impl AppModel {
         state: &ServerState,
         states: &dyn ServerStates,
         invite: Option<String>,
-        in_call: Option<&share::InCall>,
+        in_call: Option<&mosaic::InCall>,
     ) -> ServerView {
         let lang = self.lang();
         let active_voice = states
@@ -110,7 +110,7 @@ impl AppModel {
     }
 
     /// Centre: the call view when the displayed room is the voice room one
-    /// is in (F181), with the share watched in it (F185), otherwise the
+    /// is in (F181), with the videos watched in it (F185), otherwise the
     /// chat of the displayed channel (F184).
     fn center(
         &self,
@@ -118,17 +118,17 @@ impl AppModel {
         state: &ServerState,
         states: &dyn ServerStates,
         active_voice: Option<ChannelId>,
-        in_call: Option<&share::InCall>,
+        in_call: Option<&mosaic::InCall>,
     ) -> CenterView {
         if let Some(channel) = active_voice.filter(|_| self.call_shown(states)) {
-            let shared = in_call
+            let mosaic = in_call
                 .filter(|(place, _)| *place == (slot.id, channel))
-                .map(|(_, shared)| shared.clone());
+                .map(|(_, mosaic)| mosaic.clone());
             return CenterView::Call(Box::new(call::view(
                 self,
                 state,
                 (slot.id, channel),
-                shared,
+                mosaic,
             )));
         }
         chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {

@@ -105,6 +105,7 @@ impl WatchList {
             self.left = gone.moved.or(self.left.take());
             self.large.take_if(|large| *large == gone.video);
         }
+        self.forget_large_alone();
     }
 
     /// Every video is to be asked for again, on a new session.
@@ -150,7 +151,19 @@ impl WatchList {
         watched.settled = None;
         if place.window_open() {
             self.large.take_if(|large| *large == video);
+            self.forget_large_alone();
         }
+    }
+
+    /// Large is said among several: once no other share is left in the call
+    /// view, the next one added is the same size as those there (F462).
+    fn forget_large_alone(&mut self) {
+        let mut videos = self.videos.iter();
+        let others = videos.any(|watched| {
+            let share = watched.video.kind == VideoKind::Share;
+            share && !watched.place.window_open() && self.large != Some(watched.video)
+        });
+        self.large.take_if(|_| !others);
     }
 
     /// The versions follow the sizes reported so far.

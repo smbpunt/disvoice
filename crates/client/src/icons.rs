@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use disvoice_client_core::app::{FormatButton, MessageAction, VoiceIcon};
+use disvoice_client_core::app::{FormatButton, MessageAction, VideoButton, VoiceIcon};
 use gpui::{AssetSource, SharedString};
 
 const MIC: &str = "icons/mic.svg";
@@ -67,15 +67,22 @@ const QUOTE: &str = "icons/quote.svg";
 const LIST: &str = "icons/list.svg";
 const EYE_OFF: &str = "icons/eye-off.svg";
 
+/// Sound of a watched share, on and off (F463).
+const VOLUME: &str = "icons/volume-2.svg";
+const VOLUME_OFF: &str = "icons/volume-x.svg";
+/// A video large, or all the same size (F462).
+const ENLARGE: &str = "icons/maximize-2.svg";
+const GRID: &str = "icons/layout-grid.svg";
+
 /// Commands of the watched share reduced to their icon (F263): "Plein
 /// écran".
-pub(crate) const FULLSCREEN: &str = "icons/maximize.svg";
+const FULLSCREEN: &str = "icons/maximize.svg";
 /// "Quitter le plein écran".
-pub(crate) const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
+const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
 /// "Ouvrir dans une fenêtre".
-pub(crate) const OPEN_WINDOW: &str = "icons/external-link.svg";
+const OPEN_WINDOW: &str = "icons/external-link.svg";
 /// "Ne plus regarder", the drawing of [`EYE_OFF`].
-pub(crate) const STOP_WATCHING: &str = EYE_OFF;
+const STOP_WATCHING: &str = EYE_OFF;
 
 /// Actions of a message: hover bar and menu (F226, F227). React and Pin
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
@@ -89,7 +96,7 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 41] = [
+const EMBEDDED: [(&str, &[u8]); 45] = [
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
@@ -155,6 +162,10 @@ const EMBEDDED: [(&str, &[u8]); 41] = [
     (PENCIL, include_bytes!("../assets/icons/pencil.svg")),
     (PIN_OFF, include_bytes!("../assets/icons/pin-off.svg")),
     (TRASH, include_bytes!("../assets/icons/trash-2.svg")),
+    (VOLUME, include_bytes!("../assets/icons/volume-2.svg")),
+    (VOLUME_OFF, include_bytes!("../assets/icons/volume-x.svg")),
+    (ENLARGE, include_bytes!("../assets/icons/maximize-2.svg")),
+    (GRID, include_bytes!("../assets/icons/layout-grid.svg")),
     (FULLSCREEN, include_bytes!("../assets/icons/maximize.svg")),
     (
         EXIT_FULLSCREEN,
@@ -225,6 +236,21 @@ pub(crate) fn message_action(action: MessageAction) -> &'static str {
     }
 }
 
+/// Icon of a button of a watched video (F462, F463): what it does, except
+/// the sound, whose icon says how it is.
+pub(crate) fn video_button(button: VideoButton) -> &'static str {
+    match button {
+        VideoButton::Mute => VOLUME,
+        VideoButton::Unmute => VOLUME_OFF,
+        VideoButton::Enlarge => ENLARGE,
+        VideoButton::Grid => GRID,
+        VideoButton::Fullscreen => FULLSCREEN,
+        VideoButton::ExitFullscreen => EXIT_FULLSCREEN,
+        VideoButton::OpenWindow => OPEN_WINDOW,
+        VideoButton::Stop => STOP_WATCHING,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,6 +303,7 @@ mod tests {
             .chain(FormatButton::ALL.map(format))
             .chain([REPLY, PENCIL, PIN_OFF, TRASH])
             .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
+            .chain([VOLUME, VOLUME_OFF, ENLARGE, GRID])
             .chain([PLUS, REVEAL, BELL_OFF])
             .collect();
         for path in &icons {
@@ -316,6 +343,25 @@ mod tests {
         paths.sort_unstable();
         paths.dedup();
         assert_eq!(paths.len(), ALL.len());
+    }
+
+    /// F462, F463: each button of a video has its own icon.
+    #[test]
+    fn each_video_button_has_its_own_icon() {
+        let buttons = [
+            VideoButton::Mute,
+            VideoButton::Unmute,
+            VideoButton::Enlarge,
+            VideoButton::Grid,
+            VideoButton::Fullscreen,
+            VideoButton::ExitFullscreen,
+            VideoButton::OpenWindow,
+            VideoButton::Stop,
+        ];
+        let mut paths = buttons.map(video_button).to_vec();
+        paths.sort_unstable();
+        paths.dedup();
+        assert_eq!(paths.len(), buttons.len());
     }
 
     /// F226: each action of a message has its own icon.

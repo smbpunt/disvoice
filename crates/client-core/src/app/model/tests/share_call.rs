@@ -12,20 +12,14 @@ use disvoice_protocol::{
 use super::alerts::{JEUX, voice_joined, voice_left, with_voice_channel};
 use super::call::{call, chat_channel};
 use super::share::{A, share_commands};
-use super::share_watch::{CAROLE, only_viewer, share, two_shares, watch, watches_nothing};
+use super::share_watch::{
+    CAROLE, drawn, only_viewer, share, stage, two_shares, watch, watches_nothing,
+};
 use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, open_card, user};
 use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, VideoIntent};
-use crate::app::view::{CallBarView, ShareStage};
+use crate::app::view::{CallBarView, TileStage};
 use crate::servers::{ServerEventKind, VoiceStatus};
-
-/// What takes the place of the avatars, the call view being displayed.
-fn stage(harness: &Harness) -> Option<ShareStage> {
-    call(harness)
-        .expect("call view")
-        .share
-        .map(|share| share.stage)
-}
 
 fn call_bar(harness: &Harness) -> CallBarView {
     harness.view().call.expect("call bar")
@@ -44,9 +38,8 @@ fn still_watching(harness: &Harness, version: ViewVersion) {
 /// Nothing watched: the avatars come back large.
 fn avatars_back(harness: &Harness) {
     assert!(harness.view().share.viewers.is_empty());
-    assert!(!harness.view().video_in_call().is_some());
     if let Some(call) = call(harness) {
-        assert_eq!(call.share, None);
+        assert_eq!(call.mosaic, None);
     }
 }
 
@@ -59,9 +52,8 @@ fn watching_puts_the_share_in_place_of_the_avatars() {
     assert_eq!(stage(&harness), None);
     let members = harness.server_view().members;
     watch(&mut harness, BOB);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
-    let view = harness.view();
-    assert!(view.video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Video));
+    assert_eq!(drawn(&harness), [share(BOB)]);
     let names: Vec<_> = call(&harness)
         .expect("call view")
         .participants
@@ -70,7 +62,6 @@ fn watching_puts_the_share_in_place_of_the_avatars() {
         .collect();
     assert_eq!(names, ["bob"]);
     let viewer = only_viewer(&harness);
-    assert!(viewer.window_button);
     assert_eq!(
         viewer.sound.expect("sound").volume.label,
         "Volume du partage"
@@ -88,7 +79,7 @@ fn watching_from_the_voice_chat_shows_the_call_view() {
     harness.intent(Intent::SelectChannel(channel(SALON)));
     assert_eq!(call(&harness), None);
     watch(&mut harness, BOB);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
 }
 
 /// F185: opening a chat does not cut the share; outside the call
@@ -101,7 +92,7 @@ fn opening_a_chat_keeps_the_share() {
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
     still_watching(&harness, ViewVersion::Light);
     assert_eq!(chat_channel(&harness), Some(channel(DISCUSSION)));
-    assert!(!harness.view().video_in_call().is_some());
+    assert!(drawn(&harness).is_empty());
     let bar = call_bar(&harness);
     assert!(bar.place.is_some());
     assert_eq!(
@@ -110,7 +101,7 @@ fn opening_a_chat_keeps_the_share() {
     );
     harness.intent(Intent::OpenCall);
     still_watching(&harness, ViewVersion::Full);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
     assert_eq!(call_bar(&harness).watching, None);
 }
 
@@ -140,7 +131,7 @@ fn the_voice_chat_then_back_keeps_the_share() {
     assert!(call_bar(&harness).watching.is_some());
     harness.intent(Intent::JoinVoice(channel(SALON)));
     still_watching(&harness, ViewVersion::Full);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
 }
 
 /// On the home, the share continues, without an image, and the call bar
@@ -151,7 +142,7 @@ fn the_home_screen_keeps_the_share() {
     watch(&mut harness, BOB);
     harness.intent(Intent::OpenHome);
     still_watching(&harness, ViewVersion::Light);
-    assert!(!harness.view().video_in_call().is_some());
+    assert!(drawn(&harness).is_empty());
     assert!(call_bar(&harness).watching.is_some());
 }
 
@@ -230,22 +221,22 @@ fn a_move_by_an_admin_ends_the_share() {
     assert!(share_commands(&commands).contains(&ShareCommand::Close));
     avatars_back(&harness);
     let shown = call(&harness).expect("call view");
-    assert_eq!((shown.channel, shown.share), (channel(JEUX), None));
+    assert_eq!((shown.channel, shown.mosaic), (channel(JEUX), None));
     assert_eq!(call_bar(&harness).watching, None);
 }
 
-/// Two shares watched (F461), of which the call view draws one: the last
-/// added, or the large one.
+/// Two shares watched (F461): the call view draws both, one of them large or
+/// not; elsewhere, the call bar says how many.
 #[test]
-fn the_call_view_draws_one_of_the_two_shares() {
+fn the_call_view_draws_the_two_shares() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
     watch(&mut harness, CAROLE);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
-    assert_eq!(harness.view().video_in_call(), Some(share(CAROLE)));
+    assert_eq!(drawn(&harness), [share(BOB), share(CAROLE)]);
     harness.intent(Intent::Video(VideoIntent::ToggleLarge(share(BOB))));
-    assert_eq!(harness.view().video_in_call(), Some(share(BOB)));
+    assert_eq!(drawn(&harness), [share(BOB), share(CAROLE)]);
     harness.intent(Intent::SelectChannel(channel(DISCUSSION)));
+    assert!(drawn(&harness).is_empty());
     assert_eq!(
         call_bar(&harness).watching.as_deref(),
         Some("Vous regardez 2 partages")
@@ -262,12 +253,12 @@ fn a_popup_covers_the_picture() {
     assert!(share_commands(&commands).is_empty(), "{commands:?}");
     still_watching(&harness, ViewVersion::Full);
     assert!(harness.view().modal.is_some());
-    assert_eq!(stage(&harness), Some(ShareStage::Covered));
-    assert!(!harness.view().video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Covered));
+    assert!(drawn(&harness).is_empty());
     harness.intent(Intent::Cancel);
     assert!(harness.view().modal.is_none());
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
-    assert!(harness.view().video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Video));
+    assert!(!drawn(&harness).is_empty());
 }
 
 /// "Stop watching" from the call view: the avatars come back,

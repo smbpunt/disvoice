@@ -63,6 +63,7 @@ fn item(
         voice::PriorityMark::Shown,
     );
     let activity = home::channel_activity(state, channel.id, model.counting(slot.id));
+    let shares = share::items(model, slot.id, state, channel.id, in_voice);
     ChannelItem {
         id: channel.id,
         name: channel.name.to_string(),
@@ -79,7 +80,8 @@ fn item(
         selected: slot.channel == Some(channel.id),
         participants,
         in_voice,
-        shares: share::items(model, slot.id, state, channel.id, in_voice),
+        watch_all: share::watch_all(&shares),
+        shares,
         // A clicked voice room is joined, or brings back its call view if
         // one is already in it (F184).
         action: match channel.kind {

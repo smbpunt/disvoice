@@ -3,8 +3,8 @@
 
 use disvoice_protocol::{ChannelId, Role, ShareAudio, VideoKind, ViewAudio};
 
-use super::super::intent::Slider;
-use super::super::model::share_viewer::{ViewerOrigin, ViewerPlace};
+use super::super::intent::{Intent, Slider, VideoIntent};
+use super::super::model::share_viewer::ViewerPlace;
 use super::super::model::watched::{WatchState, Watched};
 use super::super::model::{AppModel, Outgoing, PickerStage};
 use super::super::states::ServerStates;
@@ -14,8 +14,7 @@ use super::share_types::{
     SourceItemView, ViewerSoundView, ViewerView,
 };
 use super::voice::nickname;
-use super::{CallShareView, ShareStage};
-use crate::i18n::{Lang, ShareLabel, ShareText};
+use crate::i18n::{Lang, ShareLabel, ShareText, ViewerLabel};
 use crate::media::{ShareSupport, SourceOption, SourceTitle, VideoId};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -180,7 +179,6 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
         drawn: watched.drawn,
         place,
         fullscreen_button: fullscreen_button.text(lang).to_owned(),
-        window_button: place == ViewerPlace::Call,
         window_title,
         reminder: place
             .window_open()
@@ -192,37 +190,21 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
 
 fn sound(model: &AppModel, watched: &Watched) -> Option<ViewerSoundView> {
     let video = watched.video;
+    let on = watched.sound == ViewAudio::On;
+    let button = if on {
+        ViewerLabel::MuteShare
+    } else {
+        ViewerLabel::UnmuteShare
+    };
     (video.kind == VideoKind::Share).then(|| ViewerSoundView {
-        on: watched.sound == ViewAudio::On,
+        on,
+        button: button.text(model.lang()).to_owned(),
         volume: slider(
             model,
             Slider::ShareVolume(video.user),
             ShareLabel::VolumeSlider.text(model.lang()),
         ),
     })
-}
-
-/// Voice room of the watched videos, and what its call view shows of them.
-pub(super) type InCall = ((ServerId, ChannelId), CallShareView);
-
-/// Watched video to place in the call view of its room (F185), and
-/// that room; nothing if there is none (nothing watched, or watched in
-/// windows of their own). The call view draws one only: the large one, or the
-/// last added. `covered`: the root paints something over the main window
-/// ([`super::covers`]).
-pub(super) fn in_call(model: &AppModel, viewers: &[ViewerView], covered: bool) -> Option<InCall> {
-    let place = model.share.place?;
-    let here = |viewer: &&ViewerView| !viewer.place.window_open();
-    let large = viewers.iter().find(|viewer| viewer.large);
-    let viewer = large.or_else(|| viewers.iter().rfind(here))?;
-    let stage = match viewer.place {
-        ViewerPlace::Call if covered => ShareStage::Covered,
-        ViewerPlace::Call => ShareStage::Video,
-        ViewerPlace::Fullscreen(ViewerOrigin::Call) => ShareStage::Fullscreen,
-        ViewerPlace::Window | ViewerPlace::Fullscreen(ViewerOrigin::Window) => return None,
-    };
-    let viewer = viewer.clone();
-    Some((place, CallShareView { stage, viewer }))
 }
 
 /// "You are watching {nickname}'s share", for the call bar outside
@@ -284,4 +266,12 @@ pub(super) fn items(
             }
         })
         .collect()
+}
+
+/// "Watch all" (F461) under the shares of a voice channel: only where there
+/// are several to watch, and one at least is not watched yet.
+pub(super) fn watch_all(items: &[ShareItemView]) -> Option<Intent> {
+    let several = items.iter().filter(|share| share.can_watch).count() > 1;
+    let left = |share: &ShareItemView| share.can_watch && !share.watching;
+    (several && items.iter().any(left)).then_some(Intent::Video(VideoIntent::WatchAll))
 }

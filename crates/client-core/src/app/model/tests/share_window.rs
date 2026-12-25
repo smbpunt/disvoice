@@ -7,15 +7,16 @@ use std::time::Duration;
 
 use disvoice_protocol::{ServerMessage, ShareStopReason};
 
-use super::call::call;
 use super::share::{A, share_commands};
-use super::share_watch::{CAROLE, only_viewer, share, two_shares, watch, watches_nothing};
+use super::share_watch::{
+    CAROLE, drawn, only_viewer, share, stage, two_shares, watch, watches_nothing,
+};
 use super::{BOB, Harness, SALON, channel, user};
 use crate::app::audio_prefs::AudioPrefs;
 use crate::app::command::{Command, ShareCommand};
 use crate::app::intent::{Intent, VideoIntent};
 use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
-use crate::app::view::ShareStage;
+use crate::app::view::{TileStage, VideoButton};
 use crate::app::viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
 use crate::media::VideoId;
 use crate::servers::{ConnectionStatus, RetryCause, ServerEventKind, VoiceStatus};
@@ -27,14 +28,6 @@ fn bob(action: fn(VideoId) -> VideoIntent) -> Intent {
 
 fn place(harness: &Harness) -> ViewerPlace {
     only_viewer(harness).place
-}
-
-/// What takes the place of the avatars in the call view (F185).
-fn stage(harness: &Harness) -> Option<ShareStage> {
-    call(harness)
-        .expect("call view")
-        .share
-        .map(|share| share.stage)
 }
 
 /// Bob watched, in his separate window.
@@ -64,11 +57,11 @@ fn opening_the_window_moves_the_share_out_of_the_call_view() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
     assert_eq!(place(&harness), ViewerPlace::Call);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
     let commands = harness.intent(bob(VideoIntent::OpenWindow));
     assert!(share_commands(&commands).is_empty());
     assert_eq!(stage(&harness), None);
-    assert!(!harness.view().video_in_call().is_some());
+    assert!(drawn(&harness).is_empty());
     let shown = only_viewer(&harness);
     assert_eq!(shown.place, ViewerPlace::Window);
     assert!(shown.place.window_open());
@@ -78,7 +71,6 @@ fn opening_the_window_moves_the_share_out_of_the_call_view() {
         Some("Partage de bob ouvert dans une fenêtre")
     );
     assert_eq!(shown.window, None);
-    assert!(!shown.window_button);
 }
 
 /// The reminder only lives with the window; it is part of the share's
@@ -89,7 +81,6 @@ fn the_reminder_follows_the_window_only() {
     let mut harness = two_shares();
     watch(&mut harness, BOB);
     assert_eq!(only_viewer(&harness).reminder, None);
-    assert!(only_viewer(&harness).window_button);
     harness.intent(bob(VideoIntent::OpenWindow));
     harness.intent(Intent::OpenSettings);
     assert!(only_viewer(&harness).reminder.is_some());
@@ -118,8 +109,8 @@ fn bringing_back_puts_the_share_in_the_call_view() {
     let shown = only_viewer(&harness);
     assert_eq!((shown.place, shown.video), (ViewerPlace::Call, share(BOB)));
     assert_eq!(shown.reminder, None);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
-    assert!(harness.view().video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Video));
+    assert!(!drawn(&harness).is_empty());
 }
 
 /// Window closed by the system, even under a popup of the main
@@ -133,8 +124,8 @@ fn closing_the_window_by_the_system_brings_the_share_back() {
     harness.intent(bob(VideoIntent::BringBack));
     let shown = only_viewer(&harness);
     assert_eq!((shown.place, shown.video), (ViewerPlace::Call, share(BOB)));
-    assert_eq!(stage(&harness), Some(ShareStage::Covered));
-    assert!(!harness.view().video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Covered));
+    assert!(drawn(&harness).is_empty());
     // The opening, though, starts from the main window: blocked.
     harness.intent(bob(VideoIntent::OpenWindow));
     assert_eq!(place(&harness), ViewerPlace::Call);
@@ -172,15 +163,18 @@ fn fullscreen_from_the_call_view_returns_to_it() {
     watch(&mut harness, BOB);
     harness.intent(bob(VideoIntent::ToggleFullscreen));
     assert_eq!(place(&harness), ViewerPlace::Fullscreen(ViewerOrigin::Call));
-    assert_eq!(stage(&harness), Some(ShareStage::Fullscreen));
-    assert!(!harness.view().video_in_call().is_some());
+    assert_eq!(stage(&harness), Some(TileStage::Fullscreen));
+    assert!(drawn(&harness).is_empty());
     // "Open in a window" is not offered in fullscreen.
     let shown = only_viewer(&harness);
-    assert!(!shown.window_button);
+    let mosaic = harness.view().mosaic().cloned().expect("tile");
+    let buttons = mosaic.tiles[0].buttons.iter();
+    let mut window = buttons.filter(|button| button.button == VideoButton::OpenWindow);
+    assert_eq!(window.next().expect("button").intent, None);
     assert_eq!(shown.fullscreen_button, "Quitter le plein écran");
     harness.intent(bob(VideoIntent::ExitFullscreen));
     assert_eq!(place(&harness), ViewerPlace::Call);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
 }
 
 /// Window closed during fullscreen: Esc leads to the call view.
@@ -217,7 +211,7 @@ fn another_share_leaves_the_window_as_it_is() {
         Some("Partage de bob ouvert dans une fenêtre")
     );
     assert_eq!(viewers[1].reminder, None);
-    assert_eq!(harness.view().video_in_call(), Some(share(CAROLE)));
+    assert_eq!(drawn(&harness), [share(CAROLE)]);
 }
 
 /// End of watching, window open (and fullscreen from the window):
@@ -288,7 +282,7 @@ fn the_next_share_opens_in_the_call_view() {
     harness.intent(bob(VideoIntent::StopWatching));
     watch(&mut harness, CAROLE);
     assert_eq!(place(&harness), ViewerPlace::Call);
-    assert_eq!(stage(&harness), Some(ShareStage::Video));
+    assert_eq!(stage(&harness), Some(TileStage::Video));
 }
 
 /// Size and position: movements are retained without writing or a

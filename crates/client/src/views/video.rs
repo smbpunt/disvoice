@@ -25,14 +25,14 @@ use disvoice_client_core::media::{Picture, VideoFrame};
 #[cfg(target_os = "macos")]
 use disvoice_platform::share::video_surface;
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, IntoElement, ObjectFit, ParentElement as _,
+    AnyElement, AppContext as _, Context, Div, Entity, IntoElement, ObjectFit, ParentElement as _,
     Render, RenderImage, Styled as _, StyledImage as _, Task, Window, canvas, div, img,
 };
 use image::{Frame, RgbaImage};
 
 use super::widgets::caption;
 use crate::intents::Intents;
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// Environment variable that forces image display on macOS.
 const FORCE_IMAGE: &str = "DISVOICE_VIDEO_IMAGE";
@@ -71,6 +71,9 @@ pub(crate) struct VideoSurface {
     drawn: Rc<Cell<Option<DrawnSize>>>,
     /// Language of the wait for the first frame (F187).
     lang: Lang,
+    /// Received in less than what is displayed, the connection being too slow
+    /// (F487).
+    slow: bool,
     _feed: Task<()>,
 }
 
@@ -109,15 +112,16 @@ impl VideoSurface {
             intents: videos.intents.clone(),
             drawn: Rc::new(Cell::new(viewer.drawn)),
             lang: viewer.lang,
+            slow: viewer.slow,
             _feed: task,
         }
     }
 
-    /// New state of the same video: displayed language, size known.
+    /// New state of the same video: displayed language, size known, mark.
     pub(crate) fn follow(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
         self.drawn.set(viewer.drawn);
-        if viewer.lang != self.lang {
-            self.lang = viewer.lang;
+        if (viewer.lang, viewer.slow) != (self.lang, self.slow) {
+            (self.lang, self.slow) = (viewer.lang, viewer.slow);
             cx.notify();
         }
     }
@@ -193,6 +197,21 @@ fn to_image(frame: &VideoFrame) -> Arc<RenderImage> {
     Arc::new(RenderImage::new([Frame::new(image)]))
 }
 
+/// "Connexion lente" (F487), wherever the video is shown.
+fn slow_mark(lang: Lang, t: &Theme) -> Div {
+    div()
+        .absolute()
+        .left(t.space.xs)
+        .bottom(t.space.xs)
+        .px(t.space.md)
+        .py(t.space.hair)
+        .rounded(t.radius.sm)
+        .bg(t.color.raised)
+        .text_size(t.text.sm)
+        .text_color(t.color.pending_ink)
+        .child(ViewerLabel::SlowConnection.text(lang))
+}
+
 impl Render for VideoSurface {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(cx);
@@ -223,6 +242,7 @@ impl Render for VideoSurface {
             .size_full()
             .bg(t.color.video)
             .child(content)
+            .children(self.slow.then(|| slow_mark(self.lang, &t)))
             .child(self.width_report())
     }
 }

@@ -104,6 +104,9 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("enter", Submit, input),
         KeyBinding::new("tab", FocusNext, input),
         KeyBinding::new("shift-tab", FocusPrevious, input),
+        // Outside the fields: from video to video in the call view (F462).
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
         // Composer: Shift+Enter inserts a line break, Enter
         // sends (F197); multi-line selection; bold and
         // italic (F196).
@@ -237,6 +240,16 @@ mod tests {
             assert_eq!(action(keys, TEXT_INPUT), None, "{keys}");
         }
         assert_eq!(action("enter", TEXT_INPUT), Some(Submit.name()));
+    }
+
+    /// F462: Tab goes on outside the fields, to the videos of the call view
+    /// and their buttons; the fields keep theirs.
+    #[test]
+    fn tab_works_in_and_out_of_the_fields() {
+        for context in ["Root", TEXT_INPUT, MULTILINE_INPUT] {
+            assert_eq!(action("tab", context), Some(FocusNext.name()));
+            assert_eq!(action("shift-tab", context), Some(FocusPrevious.name()));
+        }
     }
 
     /// Typed `keys` give `expected` in every field, one line or several.

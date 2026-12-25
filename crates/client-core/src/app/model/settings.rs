@@ -32,6 +32,9 @@ use crate::servers::ServerId;
 pub(super) struct Grip {
     slider: Slider,
     start: f32,
+    /// Volume the next share would have started at: moved with that of any
+    /// share (F463).
+    share_volume: UserVolume,
 }
 
 impl AppModel {
@@ -202,6 +205,7 @@ impl AppModel {
             self.grip = Some(Grip {
                 slider,
                 start: current,
+                share_volume: self.prefs.audio.share_volume,
             });
         }
         let value = sliders::value_at(slider, point);
@@ -224,7 +228,9 @@ impl AppModel {
         let Some(grip) = self.grip.take() else {
             return Vec::new();
         };
-        if self.slider_value(grip.slider) == Some(grip.start) {
+        let unchanged = self.slider_value(grip.slider) == Some(grip.start)
+            && self.prefs.audio.share_volume == grip.share_volume;
+        if unchanged {
             Vec::new()
         } else {
             vec![self.save_audio()]

@@ -2,6 +2,7 @@
 //! permanent indicator of the outgoing share, source picker, shares in
 //! progress of a voice channel and watched share.
 
+use super::super::intent::VideoIntent;
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::video_plan::DrawnSize;
 use super::super::viewer_window::WindowPlacement;
@@ -23,7 +24,7 @@ pub struct ShareView {
     pub viewers: Vec<ViewerView>,
 }
 
-/// Bouton « Partager » (F117, F129).
+/// "Share" button (F117, F129).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareButtonView {
     /// Clickable: capable system, nothing in progress.
@@ -37,7 +38,7 @@ pub struct ShareButtonView {
 pub struct SendingView {
     /// "You are sharing a window", "Announcing the share…".
     pub label: String,
-    /// L'image part.
+    /// The picture is being sent.
     pub live: bool,
     /// Share without sound, told to the sharer (F122).
     pub silent: Option<String>,
@@ -89,7 +90,7 @@ pub struct ShareItemView {
     pub video: VideoId,
     /// "alice shares their screen", "… a window".
     pub label: String,
-    /// Sans son (F122).
+    /// Without sound (F122).
     pub silent: bool,
     /// Currently watched.
     pub watching: bool,
@@ -97,6 +98,18 @@ pub struct ShareItemView {
     pub can_watch: bool,
     /// "Stop" offered to an admin, for another's share (F124).
     pub can_stop: bool,
+}
+
+impl ShareItemView {
+    /// What the button of the share does: "Watch", or "Stop watching" when it
+    /// is `watching` (F461); `None`: no button.
+    pub fn watch_button(&self) -> Option<VideoIntent> {
+        if self.watching {
+            Some(VideoIntent::StopWatching(self.video))
+        } else {
+            self.can_watch.then_some(VideoIntent::Watch(self.video))
+        }
+    }
 }
 
 /// Watched video, share or webcam (F120, F123, F461).
@@ -129,9 +142,6 @@ pub struct ViewerView {
     /// Fullscreen button: "Fullscreen", or "Exit
     /// fullscreen" when it is open.
     pub fullscreen_button: String,
-    /// "Open in a window" offered: share in the call view,
-    /// not fullscreen.
-    pub window_button: bool,
     /// Title of the separate window: "alice — screen share".
     pub window_title: String,
     /// Reminder of the main window as long as the separate window is
@@ -152,6 +162,8 @@ pub struct ViewerView {
 pub struct ViewerSoundView {
     /// Turned on, for me.
     pub on: bool,
+    /// Button that turns it off, or on.
+    pub button: String,
     /// Its volume, apart from the voices and from the other shares.
     pub volume: SliderView,
 }

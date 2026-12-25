@@ -2,7 +2,7 @@
 //! the bar places the value under the point, bounded and rounded to the step, and
 //! the handle follows. Expected values written apart from the model's calculation.
 
-use super::share_watch::{only_viewer, two_shares, watch};
+use super::share_watch::{CAROLE, only_viewer, two_shares, watch};
 use super::{BOB, Harness, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider};
@@ -205,6 +205,28 @@ fn a_release_anywhere_saves() {
     assert!(harness.view().modal.is_none(), "settings closed again");
     let released = harness.intent(Intent::ReleaseSlider(Slider::CueVolume));
     assert_eq!(saved_cue_volumes(&released), [100]);
+}
+
+/// F463: the volume the next share starts at is saved even when the share
+/// dragged comes back to where it was, another having been set meanwhile.
+#[test]
+fn the_volume_of_the_next_share_is_always_saved() {
+    let mut harness = two_shares();
+    watch(&mut harness, BOB);
+    watch(&mut harness, CAROLE);
+    let starts_at = |commands: &[Command]| match commands {
+        [Command::SaveAudio(prefs)] => Some(prefs.audio.share_volume.percent()),
+        _ => None,
+    };
+    let bob = Slider::ShareVolume(user(BOB));
+    let carole = Slider::ShareVolume(user(CAROLE));
+    harness.intent(slide(bob, 250));
+    let released = harness.intent(Intent::ReleaseSlider(bob));
+    assert_eq!(starts_at(&released), Some(50));
+    harness.intent(slide(carole, 300));
+    harness.intent(slide(carole, 500));
+    let released = harness.intent(Intent::ReleaseSlider(carole));
+    assert_eq!(starts_at(&released), Some(100));
 }
 
 /// R6: same rule for the call bar's voices volume, that

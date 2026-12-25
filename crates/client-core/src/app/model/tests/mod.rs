@@ -45,6 +45,7 @@ mod mention_spans;
 mod mentions;
 mod message_menu;
 mod moderation;
+mod mosaic;
 mod navigation;
 mod nickname;
 mod nickname_views;

@@ -8,7 +8,7 @@ use super::super::intent::CardTarget;
 use super::super::model::AppModel;
 use super::super::monogram::Monogram;
 use super::voice::PriorityMark;
-use super::{CallShareView, CallStatus, CallView, MemberView, MembersView, SpeakingView, voice};
+use super::{CallStatus, CallView, MemberView, MembersView, MosaicView, SpeakingView, voice};
 use crate::i18n::{Lang, VoiceLabel, VoiceText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -52,13 +52,13 @@ pub(super) fn status(presence: Presence) -> CallStatus {
     }
 }
 
-/// Call view of the voice room `channel` (F181), with the share watched
-/// in it (F185).
+/// Call view of the voice room `channel` (F181), with the videos
+/// watched in it (F185, F461).
 pub(super) fn view(
     model: &AppModel,
     state: &ServerState,
     (server, channel): (ServerId, ChannelId),
-    share: Option<CallShareView>,
+    mosaic: Option<MosaicView>,
 ) -> CallView {
     let lang = model.lang();
     let participants = voice::participants(model, state, (server, channel), PriorityMark::Shown);
@@ -68,7 +68,7 @@ pub(super) fn view(
             .unwrap_or_else(|| VoiceLabel::UnnamedChannel.text(lang).to_owned()),
         count: participants.len().to_string(),
         participants,
-        share,
+        mosaic,
     }
 }
 

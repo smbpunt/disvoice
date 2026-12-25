@@ -1,14 +1,14 @@
-//! Image of the watched video in the call view (F185), and windows of each
-//! (F154).
+//! Images of the watched videos in the call view (F185, F461), and windows of
+//! each (F154).
 //!
-//! The image is not in the root tree: a notified entity
+//! The images are not in the root tree: a notified entity
 //! redraws every view that contains it, and the root (chat,
 //! channels, call view) would be redrawn on every frame. [`ShareViewer`]
 //! is therefore a sibling entity of the root, laid on top of it. The call
-//! view only draws an empty place ([`VideoSlot::marker`]), whose
-//! rectangle it records when it is placed on screen; [`ShareViewer`]
-//! paints the image ([`VideoSurface`], in its own entity) in that
-//! rectangle, in the same draw turn. A new frame only redraws
+//! view only draws empty places, whose rectangle it records when they are put
+//! on screen ([`VideoPlaces`]); [`ShareViewer`] paints in each its image
+//! ([`VideoSurface`], in its own entity) and what goes over it
+//! ([`super::video_tile`]), in the same draw turn. A new frame only redraws
 //! the surface, this layer and the shell; the root and the backdrop, cached,
 //! are reused as they are.
 //!
@@ -21,55 +21,41 @@
 
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::panic::Location;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use disvoice_client_core::app::{AppView, Intent, VideoId, VideoIntent, ViewerPlace, ViewerView};
+use disvoice_client_core::app::{
+    AppView, Intent, TileStage, TileView, VideoId, VideoIntent, ViewerPlace, ViewerView,
+};
 use gpui::{
-    AnyElement, App, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, Render, Style,
-    Styled as _, Task, Window, WindowHandle, canvas, div,
+    App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, Styled as _, Task, Window, WindowHandle, div,
 };
 use tokio::sync::watch;
 
+use super::VideoPlaces;
 use super::share_window::{self, ShareWindow};
 use super::video::{VideoSurface, Videos, show_video};
+use super::video_places::{InPlace, in_place};
+use super::video_tile::{self, Tile};
 use super::viewer_window::{self, FullscreenViewer};
+use crate::keys::{Cancel, FocusNext, FocusPrevious};
+use crate::theme;
 
-/// Place of the image in the call view, in window coordinates:
-/// recorded by the call view, read by [`ShareViewer`].
-#[derive(Clone, Default)]
-pub(crate) struct VideoSlot(Rc<Cell<Option<Bounds<Pixels>>>>);
-
-impl VideoSlot {
-    /// Forgets the place: the root is redrawn, perhaps without it.
-    pub(crate) fn clear(&self) {
-        self.0.set(None);
-    }
-
-    /// Empty place, of the full size of its parent, which records its
-    /// rectangle when it is placed on screen.
-    pub(crate) fn marker(&self) -> impl IntoElement {
-        let slot = self.clone();
-        canvas(
-            move |bounds, _, _| slot.0.set(Some(bounds)),
-            |_, _, _, _| {},
-        )
-        .size_full()
-    }
-}
-
-/// Watched videos: the image in the call view, the windows of each.
+/// Watched videos: the images in the call view, the windows of each.
 pub(crate) struct ShareViewer {
     videos: Videos,
     viewers: Vec<ViewerView>,
-    /// The video whose image is on screen at the center of the call view
-    /// (model).
-    in_call: Option<VideoId>,
-    /// Image in the call view; absent elsewhere.
-    surface: Option<Entity<VideoSurface>>,
-    slot: VideoSlot,
+    /// Tiles of the call view on screen, without those a window covers
+    /// (F467).
+    tiles: Vec<TileView>,
+    /// Keyboard of each tile.
+    focuses: HashMap<VideoId, FocusHandle>,
+    /// Images in the call view, one per tile that shows its video.
+    surfaces: HashMap<VideoId, Entity<VideoSurface>>,
+    /// Tile whose volume was last pressed.
+    dragged: Rc<Cell<Option<VideoId>>>,
+    places: VideoPlaces,
     windows: HashMap<VideoId, WindowHandle<ShareWindow>>,
     fullscreens: HashMap<VideoId, WindowHandle<FullscreenViewer>>,
     _views: Task<()>,
@@ -80,19 +66,18 @@ impl ShareViewer {
     pub(crate) fn new(
         mut views: watch::Receiver<Arc<AppView>>,
         videos: Videos,
-        slot: VideoSlot,
+        places: VideoPlaces,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let (viewers, in_call) = {
+                let (viewers, tiles) = {
                     let view = views.borrow_and_update();
-                    (view.share.viewers.clone(), view.video_in_call())
+                    (view.share.viewers.clone(), view.tiles_on_screen())
                 };
-                let updated = this.update_in(cx, |this, window, cx| {
-                    this.set(viewers, in_call, window, cx)
-                });
+                let updated =
+                    this.update_in(cx, |this, window, cx| this.set(viewers, tiles, window, cx));
                 if updated.is_err() || views.changed().await.is_err() {
                     break;
                 }
@@ -101,9 +86,11 @@ impl ShareViewer {
         Self {
             videos,
             viewers: Vec::new(),
-            in_call: None,
-            surface: None,
-            slot,
+            tiles: Vec::new(),
+            focuses: HashMap::new(),
+            surfaces: HashMap::new(),
+            dragged: Rc::default(),
+            places,
             windows: HashMap::new(),
             fullscreens: HashMap::new(),
             _views: task,
@@ -116,28 +103,71 @@ impl ShareViewer {
     fn set(
         &mut self,
         viewers: Vec<ViewerView>,
-        in_call: Option<VideoId>,
+        tiles: Vec<TileView>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if viewers == self.viewers && in_call == self.in_call {
+        if viewers == self.viewers && tiles == self.tiles {
             return;
         }
-        let shown = viewers.iter().find(|viewer| Some(viewer.video) == in_call);
         self.close_gone(&viewers, cx);
-        if in_call != self.in_call {
-            show_video(&mut self.surface, None, &self.videos, window, cx);
-        }
+        self.remove_gone(&tiles, window, cx);
         for viewer in viewers.iter().filter(|viewer| viewer.place.window_open()) {
             self.follow_window(viewer, cx);
         }
-        show_video(&mut self.surface, shown, &self.videos, window, cx);
+        for tile in &tiles {
+            self.follow_tile(tile, window, cx);
+        }
         for viewer in viewers.iter().filter(|viewer| viewer.place.fullscreen()) {
             self.follow_fullscreen(viewer, cx);
         }
         self.viewers = viewers;
-        self.in_call = in_call;
+        self.tiles = tiles;
         cx.notify();
+    }
+
+    /// Removes the images, and the keyboard, of the tiles that no longer show
+    /// them.
+    fn remove_gone(&mut self, tiles: &[TileView], window: &mut Window, cx: &mut Context<Self>) {
+        let tile = |video: &VideoId| tiles.iter().find(|tile| tile.viewer.video == *video);
+        let shown = |video: &VideoId| tile(video).is_some_and(|t| t.stage == TileStage::Video);
+        for (_, surface) in self.surfaces.extract_if(|video, _| !shown(video)) {
+            show_video(&mut Some(surface), None, &self.videos, window, cx);
+        }
+        self.focuses.retain(|video, _| tile(video).is_some());
+    }
+
+    /// Shows or updates the image of a tile.
+    fn follow_tile(&mut self, tile: &TileView, window: &mut Window, cx: &mut Context<Self>) {
+        let video = tile.viewer.video;
+        self.focuses
+            .entry(video)
+            .or_insert_with(|| cx.focus_handle().tab_stop(true).tab_index(0));
+        if tile.stage == TileStage::Video {
+            let mut surface = self.surfaces.remove(&video);
+            show_video(&mut surface, Some(&tile.viewer), &self.videos, window, cx);
+            self.surfaces
+                .extend(surface.map(|surface| (video, surface)));
+        }
+    }
+
+    /// The tile of a video, painted at its place.
+    fn tile(&self, view: &TileView, window: &Window, cx: &App) -> Option<InPlace> {
+        let video = view.viewer.video;
+        let focus = self.focuses.get(&video)?.clone();
+        let picture = self.surfaces.get(&video).cloned();
+        let tile = Tile {
+            view: view.clone(),
+            focused: focus.contains_focused(window, cx),
+            focus,
+            dragged: Rc::clone(&self.dragged),
+            dragging: cx.has_active_drag(),
+            intents: self.videos.intents.clone(),
+            theme: theme::current(cx),
+        };
+        Some(in_place(video, &self.places, move |room| {
+            video_tile::render(&tile, picture.map(IntoElement::into_any_element), room)
+        }))
     }
 
     /// Closes the windows whose video left them, or is no longer watched.
@@ -209,90 +239,21 @@ impl ShareViewer {
 }
 
 impl Render for ShareViewer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // Action-less layer on top of the root: it stops no click.
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tiles = self.tiles.iter();
+        let tiles: Vec<_> = tiles
+            .filter_map(|tile| self.tile(tile, window, cx))
+            .collect();
+        // Layer on top of the root: only its tiles stop a click. When one has
+        // the keyboard, its keys do not go through the root.
         div()
             .absolute()
             .inset_0()
-            .children(self.surface.clone().map(|surface| InSlot {
-                slot: self.slot.clone(),
-                surface,
-                child: None,
+            .on_action(cx.listener(|this, _: &Cancel, _, _| {
+                this.videos.intents.send(Intent::Cancel);
             }))
-    }
-}
-
-/// Surface of the image, placed at the rectangle recorded by the call view in the
-/// same draw turn (the root is placed before this layer). Without a recorded
-/// place (call view not yet up to date), nothing is painted.
-struct InSlot {
-    slot: VideoSlot,
-    surface: Entity<VideoSurface>,
-    child: Option<AnyElement>,
-}
-
-impl IntoElement for InSlot {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
-impl Element for InSlot {
-    type RequestLayoutState = ();
-    type PrepaintState = ();
-
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, Self::RequestLayoutState) {
-        (window.request_layout(Style::default(), [], cx), ())
-    }
-
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        self.child = self.slot.0.get().map(|place| {
-            let mut child = div()
-                .w(place.size.width)
-                .h(place.size.height)
-                .child(self.surface.clone())
-                .into_any_element();
-            child.prepaint_as_root(place.origin, place.size.into(), window, cx);
-            child
-        });
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        _: &mut Self::PrepaintState,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        if let Some(child) = &mut self.child {
-            child.paint(window, cx);
-        }
+            .on_action(|_: &FocusNext, window, _| window.focus_next())
+            .on_action(|_: &FocusPrevious, window, _| window.focus_prev())
+            .children(tiles)
     }
 }

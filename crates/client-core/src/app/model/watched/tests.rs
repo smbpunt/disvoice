@@ -83,6 +83,38 @@ fn the_large_one_is_in_the_call_view() {
     assert_eq!(list.large(), None);
 }
 
+/// F462: with no other share left in the call view, the large one is a video
+/// like the others: the next one added is the same size.
+#[test]
+fn the_large_one_left_alone_is_no_longer_large() {
+    let three = || {
+        let mut list = list(&[share(1), share(2), webcam(3)]);
+        list.toggle_large(share(1));
+        list
+    };
+    let mut stopped = three();
+    stopped.retain(|watched| watched.video != share(2));
+    assert_eq!(stopped.large(), None);
+    let mut moved = three();
+    moved.move_to(share(2), ViewerPlace::Fullscreen(ViewerOrigin::Call));
+    assert_eq!(moved.large(), Some(share(1)), "its place is kept");
+    moved.move_to(share(2), ViewerPlace::Window);
+    assert_eq!(moved.large(), None);
+    let mut webcam_left = three();
+    webcam_left.retain(|watched| watched.video != webcam(3));
+    assert_eq!(
+        webcam_left.large(),
+        Some(share(1)),
+        "share 2 is still there"
+    );
+    let mut webcam_large = three();
+    webcam_large.toggle_large(webcam(3));
+    webcam_large.retain(|watched| watched.video != share(1));
+    assert_eq!(webcam_large.large(), Some(webcam(3)));
+    webcam_large.retain(|watched| watched.video != share(2));
+    assert_eq!(webcam_large.large(), None);
+}
+
 /// F468: a video moved to another place is measured again there.
 #[test]
 fn a_move_forgets_the_size() {

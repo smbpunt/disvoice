@@ -2,8 +2,8 @@
 //! participant count, the button of its chat (F184), then the large avatars,
 //! ringed with the accent when they speak, with the pictogram of a muted microphone or
 //! headset and a single state under the name. A click on an avatar
-//! opens the profile (F24). A watched share takes the place of the avatars
-//! ([`super::call_share`], F185). Everything is computed by `client-core`.
+//! opens the profile (F24). The watched videos take the place of the
+//! avatars ([`super::mosaic`], F185). Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
 use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
@@ -14,16 +14,16 @@ use gpui::{
 
 use super::controls::square_button;
 use super::widgets::{AvatarSize, Face, avatar, raised, speaking_ring};
-use super::{Ctx, call_share, participants};
+use super::{Ctx, mosaic, participants};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Call view, in place of the chat: the large avatars, or the watched
-/// share with the small avatars above (F185).
+/// videos with the small avatars above (F185).
 pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
-    let body = match &call.share {
-        Some(share) => call_share::render(call, share, ctx),
+    let body = match &call.mosaic {
+        Some(videos) => mosaic::render(call, videos, ctx),
         None => avatars(call, ctx),
     };
     div()

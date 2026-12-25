@@ -114,6 +114,19 @@ pub enum ViewerLabel {
     StopWatching,
     /// Ne plus regarder, depuis la fenêtre à part (F154).
     StopWatchingWindow,
+    /// Watches every share of the channel (F461).
+    WatchAll,
+    /// Cuts the sound of a watched share (F463).
+    MuteShare,
+    /// Turns it on.
+    UnmuteShare,
+    /// Shows a video large, the others small (F462).
+    Enlarge,
+    /// All the same size again (F462).
+    BackToGrid,
+    /// Mark of a video the server sends in less than what is displayed, the
+    /// connection being too slow (F487).
+    SlowConnection,
     /// Partage sans son, dans la liste des canaux (F122).
     SilentInList,
     /// Ouvre le partage regardé dans une fenêtre à part (F154).

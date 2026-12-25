@@ -3,13 +3,13 @@
 
 use disvoice_protocol::{ChannelId, UserId};
 
-use super::{ParticipantView, ViewerView};
+use super::{MosaicView, ParticipantView};
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 
 /// Call view: the voice room one is in, its participants large
-/// (F181), or small above the watched share (F185). The room's chat
+/// (F181), or small above the watched shares (F185). The room's chat
 /// opens through a button, which sends `Intent::SelectChannel(channel)`
 /// (F184).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,32 +23,9 @@ pub struct CallView {
     /// Participants, with the ring of who speaks, the microphone and headset
     /// pictograms and the state under the name; a click opens the card.
     pub participants: Vec<ParticipantView>,
-    /// Share watched in the call view (F185): it takes the place of the
-    /// avatars, which go small above. Absent: avatars large.
-    pub share: Option<CallShareView>,
-}
-
-/// Share watched in the call view (F185), with what is needed to
-/// draw it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CallShareView {
-    /// What takes the place of the avatars.
-    pub stage: ShareStage,
-    /// Title, state, volume and controls of the share (F122, F123, F154).
-    pub viewer: ViewerView,
-}
-
-/// What takes the place of the avatars when a share is watched in the
-/// call view (F185).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShareStage {
-    /// The share's image.
-    Video,
-    /// The image is fullscreen (F154): a reminder in its place.
-    Fullscreen,
-    /// A blocking window, a panel or the source picker covers
-    /// the main window: the image's place stays empty.
-    Covered,
+    /// Videos watched in the call view (F185, F461): they take the place of
+    /// the avatars, which go small above. Absent: avatars large.
+    pub mosaic: Option<MosaicView>,
 }
 
 /// Online members column (F183). The protocol does not give the
