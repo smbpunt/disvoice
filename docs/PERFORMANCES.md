@@ -231,20 +231,23 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Gain** (somme de coûts mesurés) : 1,7 à 3,6 % d'un cœur, à rechiffrer après T3.
   - **Tests** : `worker/tests/{closed,reopening,unheard,noise}.rs` ; retour du son juste après la réouverture.
   - **Fait** : casque coupé, par bloc de 10 ms : de 47 à 8 µs sans réduction de bruit, de 95 à 8 en Standard, de 230 à 8-19 en Avancée (mesuré, T3 compris). Soit 0,5 à 4 % d'un cœur ramenés à 0,1 ou 0,2 %.
-- [ ] **A4 — Priorité des fils audio sous Windows** (M).
+- [x] **A4 — Priorité des fils audio sous Windows** (M).
   - **Où** : `Cargo.toml:33` ; `crates/client-core/src/audio/engine.rs:352-362`.
   - **À faire** : l'option `realtime` de cpal, qui ne couvre que ses propres fils, **et** la priorité du fil `disvoice-audio`, qui mixe. Sans `unsafe` hors de ce que `CLAUDE.md` permet.
   - **Gain** : moins de coupures quand un jeu occupe la machine, non chiffré.
   - **Attention** : `disvoice-audio` peut allouer et attendre la réduction « Avancée ». Si une priorité élevée pose problème en test, livrer l'option de cpal seule et ranger le reste dans les essais.
-- [ ] **A3 — Opus en faible délai** (S).
+  - **Fait** : non mesuré, rien n'a tourné sous Windows avec un jeu. Un test de la CI Windows vérifie que le système accorde la priorité.
+- [x] **A3 — Opus en faible délai** (S).
   - **Où** : `crates/client-core/src/audio/codec.rs:28-47`.
   - **À faire** : `Application::LowDelay` à partir de 96 kbit/s, `Voip` en dessous. L'application ne change pas après la première trame : `set_bitrate` recrée l'encodeur au passage du seuil.
   - **Gain** (mesuré) : 4 ms. Rien au débit par défaut (64 kbit/s), où le changement attend une écoute avec pertes.
-- [ ] **V7 — Aperçu de son propre partage à 15 images par seconde** (S).
+  - **Fait** : 4,0 ms de moins à partir de 96 kbit/s (mesuré). La qualité n'y perd rien, pertes réseau comprises : 0,73 au lieu de 1,01 d'écart à l'original sans perte, 1,70 au lieu de 1,95 avec 5 % de pertes.
+- [x] **V7 — Aperçu de son propre partage à 15 images par seconde** (S).
   - **Où** : `crates/client-core/src/app/runtime/own_images.rs:104-151`.
   - **À faire** : plafonner cette boucle à 15. La webcam en miroir garde sa cadence.
   - **Gain** (estimé) : la moitié à trois quarts d'un coût de 10 à 21 % d'un cœur sous Windows, de 1 à 2 % sur Mac.
   - **À noter** pour Bastien : l'aperçu de soi est moins fluide.
+  - **Fait** : sur Mac, 0,2 à 1,3 % d'un cœur de moins pour un partage 1080p60 (calculé à partir du coût mesuré d'une image). Non mesuré sous Windows.
 
 ### Lot C — client
 
@@ -337,8 +340,8 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 
 - **A1** (Windows) — Relever au journal la taille des deux premiers appels du haut-parleur ; écouter un vocal de 10 minutes, puis après un gros à-coup.
 - **A2** (Mac) — Vocal avec les haut-parleurs intégrés, un casque USB et un casque Bluetooth : ni coupure, ni craquement. Brancher aussi un casque pendant l'appel : macOS change alors la sortie sans prévenir le client, et le micro peut rester seul à 10 ms.
-- **A3** — Écouter `LowDelay` à 96 kbit/s, puis à 64 avec des pertes réseau, avant d'étendre le changement à 64.
-- **A4** (Windows) — Vocal pendant un jeu qui prend tout le processeur.
+- **A3** — Écouter `LowDelay` à 96 kbit/s, changer le débit du canal pendant que quelqu'un parle, puis à 64 avec des pertes réseau, avant d'étendre le changement à 64.
+- **A4** (Windows) — Vocal pendant un jeu qui prend tout le processeur, en « Standard » puis en « Avancée ». Le journal ne doit pas dire « audio thread at normal priority ».
 - **T3** (Mac M) — Appel sur haut-parleurs : l'écho est aussi bien retiré qu'avant.
 - **A5** — Sur haut-parleurs, couper le casque une minute, le rétablir et parler aussitôt : ni écho, ni souffle, début de phrase entier.
 - **T4** — Écouter la réduction « Avancée » avec le modèle arrondi à 16 bits, avant de le livrer.
@@ -354,6 +357,10 @@ Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne d
 
 Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble peuvent recevoir « trop de tentatives ». Cela existait déjà ; le client réessaie seul.
 
+À chaque réouverture du micro, si la voix est déjà là, les autres entendent 6 à 8 dB de trop pendant environ 25 ms (mesuré à 64 et 96 kbit/s). Cela existait déjà ; le mécanisme d'A3 permettrait de le corriger en une ligne dans `VoiceEncoder::reset()`.
+
+Le FEC d'Opus n'a jamais été activé. Avec 5 % de pertes à 64 kbit/s, il ramènerait l'écart à l'original de 2,09 à 1,52 (mesuré), mais il est incompatible avec `LowDelay`.
+
 ## 9. Décisions prises en route
 
 - **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
@@ -364,6 +371,8 @@ Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble p
 - **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.
 - **M2** — Quatre cas refont tout même pour un réveil de la liste : une commande produite, un menu de message qui se ferme, une photo ou un GIF qui change en mémoire.
 - **M6** — Un GIF retiré de la banque pendant que l'onglet GIF est ouvert garde sa miniature jusqu'à la fermeture ou une nouvelle recherche.
+- **A3** — `LowDelay` ne filtre pas les sons graves : le filtre d'Opus est repris côté client. L'encodeur recréé entend la trame précédente, pour ne pas faire de bosse de volume.
+- **A4** — Le fil de la réduction « Avancée » monte aussi en priorité, car `disvoice-audio` l'attend. La priorité est celle des tâches audio de Windows, bornée par le système. L'option de cpal n'est activée que sous Windows.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
