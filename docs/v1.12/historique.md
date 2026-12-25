@@ -86,7 +86,7 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 25/12/2026**, en deux livraisons (PR brouillon n° 7 pour la CI Windows). `platform/src/camera/` : règles pures communes (`format.rs`, `instant.rs`, `matrix.rs`), AVFoundation sous macOS, Media Foundation chargé à l'exécution sous Windows, un fil par caméra. Liste et changements suivis sans rien ouvrir ; autorisation demandée à la première ouverture seulement ; `Info.plist` : texte de la caméra et gestes coupés, contrôlés par `bundle-macos.sh`.
   - **Pour T176** : `CameraList::{cameras, follow}`, `CameraPermission::{access, open_settings}`, `CameraError::{Denied, Busy, Gone}`. Sous Windows, `access()` dit toujours « accordé » : le bouton des réglages dépend de l'erreur d'ouverture. `WebcamEvent::PreviewOpened` porte encore un texte : y faire passer `CameraError`.
   - **Exigences** : F449, F453, F471, F486 (relâche et date de capture), F488 : tests de `platform/src/camera/` (dont une fausse caméra lue par le vrai Media Foundation en CI), `platform/tests/camera_rules.rs`, `client-core/src/media/fake/camera/tests.rs`.
-  - **Trouvé par la CI Windows** : plantage à la fermeture d'une caméra (Media Foundation travaillait encore), corrigé ; couleurs des formats RGB mesurées.
+  - **Trouvé par la CI Windows** : plantage intermittent, attribué d'abord à la fermeture d'une caméra ; vraie cause ci-dessous ; couleurs des formats RGB mesurées.
   - **Aucune vraie caméra ouverte**, ni sous macOS ni sous Windows : tout est dans les essais.
   - **Revue** : `code-review medium` deux fois, remarques corrigées sauf une (demande d'accès en français seulement, comme celle du micro). Diff relu par l'orchestrateur contre F486.
 
@@ -103,7 +103,9 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F464 à F467, tableau du § 3 en entier : `app/model/tests/windows.rs`, `desktop/window.rs`, `app/viewer_window/tests.rs`. Aucune lecture ne demande « Enregistrement de l'écran » (`nothing_here_asks_for_the_screen_recording_permission`). Quinze mutations, toutes attrapées ; la garde « écran verrouillé » n'a pas de test.
   - **À l'écran** : macOS à un seul écran, fausses vidéos : couvert, retour, réduit, masqué, sortie par le bouton du système. Rien vu sous Windows, ni avec deux écrans.
   - **Limites sous Windows** : une fenêtre à cheval sur deux écrans est jugée sur son écran principal ; une autre application posée sur le plein écran laisse Disvoice coupé.
-  - **Revue** : `code-review medium`, six remarques, toutes traitées. PR brouillon n° 8, CI verte, le job Windows après relance (plantage intermittent des caméras de T174, corrigé à part).
+  - **Revue** : `code-review medium`, six remarques, toutes traitées. PR brouillon n° 8, CI verte, le job Windows après relance (plantage intermittent, corrigé à part).
+  - **Plantage `0xc0000005` des tests Windows, corrigé le 25/12/2026** : la bibliothèque `windows` garde l'adresse des classes WinRT déjà utilisées, et COM déchargeait `GraphicsCapture.dll` à la fin d'un codec. `platform/src/com.rs` garde COM ouvert jusqu'à la fin du processus. Preuve en CI : 43 à 98 plantages sur 100 sans le correctif (disque froid ou processeur chargé, run 51754991729), 0 sur 400 avec (run 51765113045). Test : `platform/tests/com_kept.rs`. Le vrai client n'était sans doute pas touché, son interface gardant COM ouvert. PR brouillon n° 9.
+  - **Test fragile sous Windows** : `a_frozen_window_does_not_prevent_the_others_from_being_drawn`, un échec sur 600 passages, processeur saturé, cause non établie.
 
 ### Étape 101
 
