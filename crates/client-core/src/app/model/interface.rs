@@ -3,6 +3,10 @@
 //! and the applied theme are deduced from the choice and the system at
 //! each screen: a change applies right away, without restarting.
 
+use std::sync::Arc;
+
+use disvoice_theme::Theme;
+
 use super::super::command::Command;
 use super::super::interface_prefs::{Appearance, InterfacePrefs, ThemeChoice};
 use super::AppModel;
@@ -28,10 +32,15 @@ impl AppModel {
         self.interface.language.resolve(self.system_lang)
     }
 
-    /// Applied appearance: the chosen one, or the system's (F161,
-    /// F162).
-    pub(crate) fn appearance(&self) -> Appearance {
-        self.interface.theme.resolve(self.system_appearance)
+    /// Applied theme: the chosen one, or the system's (F161, F162).
+    pub(crate) fn theme(&self) -> Arc<Theme> {
+        self.themes
+            .shown(self.interface.theme, self.system_appearance)
+    }
+
+    /// The two themes "System" goes between (F162).
+    pub(crate) fn system_themes(&self) -> [Arc<Theme>; 2] {
+        self.themes.of_system()
     }
 
     pub(super) fn set_theme(&mut self, theme: ThemeChoice) -> Vec<Command> {

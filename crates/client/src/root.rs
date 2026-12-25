@@ -219,7 +219,7 @@ impl Root {
             .update(cx, |pictures, _| pictures.set_sources(sources));
         // Theme decided by the model (F161, F162), applied to all
         // windows.
-        theme::apply(view.appearance, cx);
+        theme::apply(&view.theme, cx);
         self.view = view;
         cx.notify();
     }

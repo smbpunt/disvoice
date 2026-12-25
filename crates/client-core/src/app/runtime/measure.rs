@@ -34,6 +34,7 @@ use crate::app::intent::Intent;
 use crate::app::model::AppModel;
 use crate::app::model::transfers::TransferEvent;
 use crate::app::states::ServerStates;
+use crate::app::themes::Themes;
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::AppView;
 use crate::connection::Welcome;
@@ -89,6 +90,7 @@ impl ServerStates for Table {
 /// if its fixed server could not be built.
 pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
     let mut bench = Bench::new(case)?;
+    let system_themes = bench.model.system_themes();
     let (publish, views) = watch::channel(Arc::new(bench.view()));
     let (intents, received) = mpsc::unbounded_channel();
     let (visits, requests) = mpsc::unbounded_channel();
@@ -104,6 +106,7 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
     Some(AppHandle {
         intents,
         views,
+        system_themes,
         videos,
         cameras,
         launcher_preview,
@@ -133,7 +136,11 @@ struct Bench {
 
 impl Bench {
     fn new(case: MeasureCase) -> Option<Self> {
-        let mut model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0));
+        let mut model = AppModel::new(
+            ServerList::default(),
+            TimeZoneChoice::Fixed(0),
+            Themes::load().ok()?,
+        );
         model.desktop.foreground = true;
         let mut table = Table(None);
         let saved = SavedServer {

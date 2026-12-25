@@ -241,7 +241,7 @@ impl AppModel {
             launcher,
             webcam: webcam::view(self),
             lang: self.lang(),
-            appearance: self.appearance(),
+            theme: self.theme(),
             photos: self.photo_bytes(),
             desktop: desktop::view(self),
         }

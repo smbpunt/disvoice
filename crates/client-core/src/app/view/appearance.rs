@@ -78,7 +78,7 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
     AppearanceView {
         title: SettingsTab::Appearance.text(lang).to_owned(),
         theme_title: SettingsLabel::ThemeTitle.text(lang).to_owned(),
-        themes: ThemeChoice::ALL
+        themes: ThemeChoice::OFFERED
             .into_iter()
             .map(|theme| AppearanceOption {
                 label: SettingsLabel::Theme(theme).text(lang).to_owned(),

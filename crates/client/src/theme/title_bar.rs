@@ -125,7 +125,10 @@ pub(crate) fn caption_hover(button: CaptionButton, color: &Colors) -> (Hsla, Hsl
 
 #[cfg(test)]
 mod tests {
+    use disvoice_theme::BuiltIn;
+
     use super::*;
+    use crate::theme::built_in;
 
     const ALL: [CaptionButton; 4] = [
         CaptionButton::Minimize,
@@ -150,11 +153,12 @@ mod tests {
         }
     }
 
-    /// F264: "close" is red under the pointer, with a white cross, in light
-    /// and dark; the others are not.
+    /// F264: "close" is red under the pointer, with a white cross, in every
+    /// theme; the others are not.
     #[test]
     fn close_turns_red_on_hover() {
-        for colors in [Colors::light(), Colors::dark()] {
+        for theme in BuiltIn::ALL {
+            let colors = built_in(theme).color;
             let red: Hsla = rgb(0xC42B1C).into();
             assert_eq!(
                 caption_hover(CaptionButton::Close, &colors),

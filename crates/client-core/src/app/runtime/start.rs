@@ -21,6 +21,7 @@ use super::transfers::Transfers;
 use super::{Answer, AppConfig, AppHandle, Engine, ShareBackend, files};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::model::AppModel;
+use crate::app::themes::{NoTheme, Themes};
 use crate::app::view::AppView;
 use crate::audio::{Devices, InputListener};
 use crate::files::transfer::FileTransport;
@@ -40,6 +41,7 @@ pub(crate) async fn launch_full(
     transport: Arc<dyn FileTransport>,
 ) -> Result<AppHandle, LaunchError> {
     let started = start_model(&mut config).await?;
+    let system_themes = started.model.system_themes();
     let (publish, views) = watch::channel(Arc::new(started.model.view(&started.manager)));
     let (intents, sent) = mpsc::unbounded_channel();
     let (forwarded, received) = mpsc::unbounded_channel();
@@ -67,6 +69,7 @@ pub(crate) async fn launch_full(
     Ok(AppHandle {
         intents,
         views,
+        system_themes,
         videos,
         cameras,
         launcher_preview,
@@ -105,7 +108,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
     let (mut manager, voice) =
         ServerManager::new(Arc::clone(&identity), loaded.known, config.manager.clone());
     manager.keep_passwords(loaded.passwords);
-    let mut model = initial_model(config, loaded.saved, loaded.interface).await?;
+    let mut model = initial_model(config, loaded.saved, loaded.interface, loaded.themes).await?;
     model.set_library(loaded.library);
     model.set_notifications(loaded.notifications);
     model.server_photos = loaded.server_photos;
@@ -186,8 +189,9 @@ pub(super) async fn initial_model(
     config: &AppConfig,
     saved: ServerList,
     interface: InterfacePrefs,
+    themes: Themes,
 ) -> Result<AppModel, LaunchError> {
-    let mut model = AppModel::new(saved, config.zone);
+    let mut model = AppModel::new(saved, config.zone, themes);
     if let Some(backend) = config.share.clone() {
         model.set_cameras_here(backend.cameras.is_some());
         model.set_share_support(share_support(backend).await?, true);
@@ -210,6 +214,9 @@ pub enum LaunchError {
     /// Unreadable server list.
     #[error(transparent)]
     ServerList(#[from] ServerListError),
+    /// No theme to draw with (F493).
+    #[error(transparent)]
+    NoTheme(#[from] NoTheme),
     /// The reading of the files was interrupted.
     #[error("lecture des fichiers du client interrompue")]
     Interrupted,

@@ -137,6 +137,8 @@ mod webcam_large;
 mod webcams;
 mod windows;
 
+use std::sync::LazyLock;
+
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
     ChannelName, ChatMessage, MessageBody, MessageId, Nickname, OnlineUser, Position, Role,
@@ -145,6 +147,7 @@ use disvoice_protocol::{
 
 use crate::app::command::Command;
 use crate::app::intent::{Intent, Slider, TrackPoint};
+use crate::app::themes::Themes;
 use crate::connection::Welcome;
 use crate::server_list::SavedServer;
 pub(super) use harness::Harness;
@@ -162,6 +165,12 @@ pub(super) const DISCUSSION: u64 = 1;
 pub(super) const SALON: u64 = 2;
 /// Text channel "annonces", outside a category.
 pub(super) const ANNONCES: u64 = 3;
+
+/// The themes of Disvoice, read once for all the tests.
+pub(super) fn themes() -> Themes {
+    static THEMES: LazyLock<Themes> = LazyLock::new(|| Themes::load().unwrap());
+    THEMES.clone()
+}
 
 pub(super) fn user(id: u64) -> UserId {
     UserId::new(id).unwrap()

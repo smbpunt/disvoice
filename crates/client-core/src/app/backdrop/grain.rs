@@ -1,14 +1,16 @@
 //! Grain tile: the mockup's `feTurbulence` (`fractalNoise`,
 //! frequency 0.85 per point, three octaves, desaturated), approximated by a
-//! periodic gradient noise, laid in `multiply` (light) or in
-//! `soft-light` (dark) at 0.22 opacity.
+//! periodic gradient noise, laid in `multiply` ([`Grain::Light`]) or in
+//! `soft-light` ([`Grain::Dark`]) at 0.22 opacity.
 //!
 //! As in a browser, the noise is computed in linear RGB
 //! (`color-interpolation-filters`) then its gray goes to sRGB before being
 //! blended: that is what the prototype did not do (grain too strong
 //! in light, too weak in dark).
 
-use super::{Appearance, base_color, channels, to_byte};
+use disvoice_theme::{Grain, Rgb};
+
+use super::{channels, to_byte};
 
 /// Side of the tile, in screen pixels.
 pub const TILE: usize = 256;
@@ -28,36 +30,44 @@ pub struct GrainTile {
     pub bgra: Vec<u8>,
 }
 
-/// Grain tile for an appearance and a scale factor (screen pixels
-/// per point).
-pub fn grain_tile(appearance: Appearance, scale: f32) -> GrainTile {
-    // Red component, the darkest of the background: that of the mockup
-    // measurement (the grain has only one color for the three components).
-    let base = channels(base_color(appearance))[0];
+/// Grain tile of a theme on its background, for a scale factor (screen
+/// pixels per point); `None` without grain.
+pub fn grain_tile(grain: Grain, background: Rgb, scale: f32) -> Option<GrainTile> {
+    let blend = match grain {
+        Grain::None => return None,
+        Grain::Light => multiplied,
+        Grain::Dark => softened,
+    };
+    // The darkest component of the background: the red one in the mockup
+    // measurement (the grain has only one color for the three components). At 0,
+    // soft-light changes nothing: a dark grain does not show.
+    let base = channels(background).into_iter().fold(1.0, f32::min);
     let mut bgra = Vec::with_capacity(TILE * TILE * 4);
     for (gray, alpha) in noise(scale) {
-        bgra.extend_from_slice(&overlay(appearance, base, gray, alpha));
+        bgra.extend_from_slice(&blend(base, gray, GRAIN_OPACITY * alpha));
     }
-    GrainTile { size: TILE, bgra }
+    Some(GrainTile { size: TILE, bgra })
 }
 
-/// Pixel of the tile: the blend of the grain over the solid background, written as
-/// a translucent color laid on top.
-fn overlay(appearance: Appearance, base: f32, gray: f32, alpha: f32) -> [u8; 4] {
-    let k = GRAIN_OPACITY * alpha;
-    match appearance {
-        // multiply: c × (1 − k·(1 − g)), i.e. black of opacity k·(1 − g).
-        Appearance::Light => [0, 0, 0, to_byte(k * (1.0 - gray))],
-        // soft-light depends on the background: computed on the solid background, which
-        // approximates the result on the blobs (one level in 255 at most).
-        Appearance::Dark => {
-            let delta = k * (soft_light(base, gray) - base);
-            if delta >= 0.0 {
-                [255, 255, 255, to_byte(delta / (1.0 - base))]
-            } else {
-                [0, 0, 0, to_byte(-delta / base)]
-            }
-        }
+/// Pixel of a light grain of gray `gray` and opacity `k`, written as a
+/// translucent color laid on the background.
+/// multiply: c × (1 − k·(1 − g)), i.e. black of opacity k·(1 − g).
+fn multiplied(_: f32, gray: f32, k: f32) -> [u8; 4] {
+    [0, 0, 0, to_byte(k * (1.0 - gray))]
+}
+
+/// The same for a dark grain. soft-light depends on the background: computed
+/// on the solid background, which approximates the result on the blobs (one
+/// level in 255 at most).
+fn softened(base: f32, gray: f32, k: f32) -> [u8; 4] {
+    let delta = k * (soft_light(base, gray) - base);
+    if delta > 0.0 {
+        [255, 255, 255, to_byte(delta / (1.0 - base))]
+    } else if delta < 0.0 {
+        [0, 0, 0, to_byte(-delta / base)]
+    } else {
+        // Also on pure black or white, which soft-light leaves as they are.
+        [255, 255, 255, 0]
     }
 }
 
@@ -180,15 +190,26 @@ pub fn tile_spans(start: f32, length: f32, scale: f32) -> Vec<TileSpan> {
 
 #[cfg(test)]
 mod tests {
+    use disvoice_theme::{BuiltIn, ColorKey};
+
     use super::*;
+
+    fn background(theme: BuiltIn) -> Rgb {
+        theme.theme().unwrap().colors.get(ColorKey::Background).rgb
+    }
+
+    fn tile(theme: BuiltIn, scale: f32) -> Option<GrainTile> {
+        let grain = theme.theme().unwrap().backdrop.grain;
+        grain_tile(grain, background(theme), scale)
+    }
 
     /// Mean and standard deviation of the red component of the solid background under the tile,
     /// blended as the interface would (straight alpha, bytes).
-    fn stats(appearance: Appearance, scale: f32) -> (f32, f32) {
-        let tile = grain_tile(appearance, scale);
+    fn stats(theme: BuiltIn, scale: f32) -> (f32, f32) {
+        let tile = tile(theme, scale).unwrap();
         // Red component, that of the measurement (background at 246 in light, 16 in
         // dark).
-        let base = f32::from(to_byte(channels(base_color(appearance))[0]));
+        let base = f32::from(to_byte(channels(background(theme))[0]));
         let values: Vec<f32> = tile
             .bgra
             .chunks(4)
@@ -208,20 +229,14 @@ mod tests {
     #[test]
     fn grain_matches_the_mockup() {
         for scale in [1.0, 2.0] {
-            let (mean, deviation) = stats(Appearance::Light, scale);
-            assert!(
-                (mean - 238.5).abs() <= 0.6,
-                "clair ×{scale} : moyenne {mean}"
-            );
+            let (mean, deviation) = stats(BuiltIn::Light, scale);
+            assert!((mean - 238.5).abs() <= 0.6, "light ×{scale}: mean {mean}");
             assert!(
                 (deviation - 2.4).abs() <= 0.4,
                 "light ×{scale}: deviation {deviation}"
             );
-            let (mean, deviation) = stats(Appearance::Dark, scale);
-            assert!(
-                (mean - 17.9).abs() <= 0.3,
-                "sombre ×{scale} : moyenne {mean}"
-            );
+            let (mean, deviation) = stats(BuiltIn::Dark, scale);
+            assert!((mean - 17.9).abs() <= 0.3, "dark ×{scale}: mean {mean}");
             assert!(
                 (deviation - 0.76).abs() <= 0.2,
                 "dark ×{scale}: deviation {deviation}"
@@ -246,7 +261,7 @@ mod tests {
             }
             assert!(
                 seam <= inner * 1.5 + 1e-3,
-                "×{scale} : {seam} contre {inner}"
+                "×{scale}: {seam} against {inner}"
             );
             // Periodic noise: left edge and extended right edge equal.
             let cells = ((TILE as f32 * FREQUENCY / scale).round() as i32).max(1);
@@ -265,18 +280,29 @@ mod tests {
 
     #[test]
     fn grain_depends_on_the_scale_only() {
-        assert_eq!(
-            grain_tile(Appearance::Light, 2.0),
-            grain_tile(Appearance::Light, 2.0)
-        );
-        assert_ne!(
-            grain_tile(Appearance::Light, 1.0),
-            grain_tile(Appearance::Light, 2.0)
-        );
-        assert_eq!(
-            grain_tile(Appearance::Dark, 1.5).bgra.len(),
-            TILE * TILE * 4
-        );
+        let light = |scale| tile(BuiltIn::Light, scale).unwrap();
+        assert_eq!(light(2.0), light(2.0));
+        assert_ne!(light(1.0), light(2.0));
+        let dark = tile(BuiltIn::Dark, 1.5).unwrap();
+        assert_eq!(dark.bgra.len(), TILE * TILE * 4);
+    }
+
+    /// F493: the grain is that of each theme; the three new ones have none.
+    #[test]
+    fn a_theme_without_grain_has_no_tile() {
+        for theme in [BuiltIn::Neon, BuiltIn::BlackAndRed, BuiltIn::LightLines] {
+            assert_eq!(tile(theme, 2.0), None, "{theme:?}");
+        }
+    }
+
+    /// Dark grain on pure black or white: nothing to draw, no division by
+    /// zero.
+    #[test]
+    fn a_dark_grain_leaves_pure_black_and_white_alone() {
+        for background in [Rgb::new(0, 0, 0), Rgb::new(255, 255, 255)] {
+            let tile = grain_tile(Grain::Dark, background, 2.0).unwrap();
+            assert!(tile.bgra.chunks(4).all(|pixel| pixel[3] == 0));
+        }
     }
 
     #[test]

@@ -355,7 +355,7 @@ fn open_window(cx: &mut App, handle: AppHandle, log_file: PathBuf, started: Inst
     keys::bind(handle.sender(), cx);
     // Embedded font (F159) and theme, before the first window (F156).
     fonts::load(cx);
-    theme::install(handle.views().borrow().appearance, cx);
+    theme::install(Arc::clone(&handle.views().borrow().theme), cx);
     let shown = handle.views().borrow().desktop.show_at_launch;
     let options = window_options(shown, cx);
     let intents = handle.sender();

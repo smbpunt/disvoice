@@ -9,7 +9,7 @@
 //! reading: an unknown value gives the default without losing
 //! the other setting.
 //! The applied theme and the displayed language are deduced from the choice and the
-//! system by pure functions ([`ThemeChoice::resolve`],
+//! system by pure functions (`app/themes/shown.rs`,
 //! [`LanguageChoice::resolve`](crate::i18n::LanguageChoice::resolve)).
 
 use std::collections::BTreeMap;
@@ -28,41 +28,40 @@ use crate::presence::{AutoAway, AwayDelay};
 /// Name of the interface settings file in the client folder.
 pub(crate) const INTERFACE_FILE: &str = "interface.json";
 
-/// Light or dark appearance: the system's, or the one applied to the
-/// client.
+/// Light or dark appearance of the system (F162). Never that of the client,
+/// which has themes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Appearance {
-    /// Clair.
+    /// Light.
     Light,
-    /// Sombre.
+    /// Dark.
     Dark,
 }
 
-/// Theme chosen in the settings (F161).
+/// Theme chosen in the settings (F161), or in `interface.json` for those the
+/// settings do not offer yet: one of the five of Disvoice (F493).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeChoice {
     /// The system's, followed when it changes (F162). Default.
     #[default]
     System,
-    /// Clair.
+    /// « Clair ».
     Light,
-    /// Sombre.
+    /// « Sombre ».
     Dark,
+    /// « Néon ».
+    Neon,
+    /// « Noir et rouge ».
+    BlackAndRed,
+    /// « Lignes de lumière ».
+    LightLines,
 }
 
 impl ThemeChoice {
-    /// All the choices, in display order.
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
-
-    /// Appearance applied for this choice and the system appearance.
-    pub fn resolve(self, system: Appearance) -> Appearance {
-        match self {
-            Self::System => system,
-            Self::Light => Appearance::Light,
-            Self::Dark => Appearance::Dark,
-        }
-    }
+    /// The choices the settings offer, in display order; the three new themes
+    /// come with their menu (F494).
+    pub(crate) const OFFERED: [Self; 3] = [Self::System, Self::Light, Self::Dark];
 }
 
 /// "Play GIFs automatically" (F273), ticked by default: the GIFs of the

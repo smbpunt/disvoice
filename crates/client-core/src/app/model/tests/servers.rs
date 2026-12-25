@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use disvoice_protocol::{BanExpiry, ErrorCode, Role, ServerMessage};
 
-use super::{BOB, DISCUSSION, Harness, message, saved, welcome};
+use super::{BOB, DISCUSSION, Harness, message, saved, themes, welcome};
 use crate::app::command::{Command, Origin};
 use crate::app::intent::{Field, Intent};
 use crate::app::model::AppModel;
@@ -60,7 +60,7 @@ fn saved_servers_are_connected_and_listed_at_startup() {
     let mut list = ServerList::default();
     list.add(saved("a.example.org"));
     list.add(saved("b.example.org:9000"));
-    let mut model = AppModel::new(list, TimeZoneChoice::Fixed(0));
+    let mut model = AppModel::new(list, TimeZoneChoice::Fixed(0), themes());
     let commands = model.start();
     assert_eq!(commands.len(), 2);
     for (index, command) in commands.into_iter().enumerate() {

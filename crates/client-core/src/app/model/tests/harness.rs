@@ -3,7 +3,7 @@
 use disvoice_protocol::{Role, ServerMessage};
 
 use super::super::AppModel;
-use super::{TestStates, saved, slide, welcome};
+use super::{TestStates, saved, slide, themes, welcome};
 use crate::app::command::{Command, Origin};
 use crate::app::intent::{Intent, SelectIntent, Slider};
 use crate::app::time::TimeZoneChoice;
@@ -21,7 +21,7 @@ pub(crate) struct Harness {
 impl Harness {
     /// The window in the foreground, as the interface says at opening.
     pub(super) fn new() -> Self {
-        let mut model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0));
+        let mut model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0), themes());
         model.desktop.foreground = true;
         Self {
             model,

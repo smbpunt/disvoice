@@ -1,18 +1,23 @@
 //! Interface theme (F156): all the colors, text sizes,
-//! weights, radii, spacings, dimensions, shadows and fonts, in two
-//! values taken from the mockup, [`Theme::light`] and [`Theme::dark`].
+//! weights, radii, spacings, dimensions, shadows and fonts. Colors, shadows
+//! and backdrop come from the values of a theme file (`disvoice-theme`,
+//! F493); the rest is written here, the same for all.
 //!
 //! The applied theme is a GPUI global value ([`ActiveTheme`]), the
-//! same for all windows of the client. The appearance to apply is
-//! decided by the model (`AppView::appearance`, F161, F162); [`apply`] only
-//! picks the matching value and redraws the windows.
+//! same for all windows of the client. Which one applies is
+//! decided by the model (`AppView::theme`, F161, F162); [`apply`] only
+//! converts its values and redraws the windows.
 
+mod backdrop;
 mod colors;
 mod emoji;
+#[cfg(test)]
+mod identity;
 mod launcher;
 mod metrics;
 mod pictures;
 mod search;
+mod shadows;
 #[cfg(test)]
 mod tests;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -20,16 +25,18 @@ mod title_bar;
 mod viewer;
 
 use std::rc::Rc;
+use std::sync::Arc;
 
-use disvoice_client_core::app::Appearance;
 use gpui::{App, Global};
 
+pub(crate) use backdrop::BackdropPaint;
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use launcher::LauncherSizes;
-pub(crate) use metrics::{Fonts, Opacities, Radii, Shadows, Sizes, Spacing, TextSizes, Weights};
+pub(crate) use metrics::{Fonts, Opacities, Radii, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;
 pub(crate) use search::SearchSizes;
+pub(crate) use shadows::Shadows;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use title_bar::TitleBarSizes;
 #[cfg(target_os = "windows")]
@@ -39,8 +46,6 @@ pub(crate) use viewer::ViewerSizes;
 /// A complete theme.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Theme {
-    /// Appearance this theme is for.
-    pub(crate) appearance: Appearance,
     pub(crate) color: Colors,
     pub(crate) text: TextSizes,
     pub(crate) weight: Weights,
@@ -48,6 +53,7 @@ pub(crate) struct Theme {
     pub(crate) space: Spacing,
     pub(crate) size: Sizes,
     pub(crate) shadow: Shadows,
+    pub(crate) backdrop: BackdropPaint,
     pub(crate) opacity: Opacities,
     pub(crate) font: Fonts,
     /// Emoji picker and reactions.
@@ -66,21 +72,13 @@ pub(crate) struct Theme {
 }
 
 impl Theme {
-    /// Light theme.
-    pub(crate) fn light() -> Self {
-        Self::with(Appearance::Light, Colors::light())
-    }
-
-    /// Dark theme.
-    pub(crate) fn dark() -> Self {
-        Self::with(Appearance::Dark, Colors::dark())
-    }
-
-    fn with(appearance: Appearance, color: Colors) -> Self {
+    /// Theme drawn from these values. Only the colors, the shadows and the
+    /// backdrop depend on them; sizes and shapes are common to all (F156).
+    pub(crate) fn new(values: &disvoice_theme::Theme) -> Self {
         Self {
-            appearance,
-            shadow: Shadows::new(color.shadow),
-            color,
+            color: Colors::new(values),
+            shadow: Shadows::new(&values.shadows),
+            backdrop: BackdropPaint::new(values),
             text: TextSizes::new(),
             weight: Weights::new(),
             radius: Radii::new(),
@@ -99,69 +97,56 @@ impl Theme {
     }
 }
 
-/// The two themes, computed once, and the one that applies.
+/// The theme that applies, the only one there is at a time, with the values
+/// it was drawn from.
 pub(crate) struct ActiveTheme {
-    light: Rc<Theme>,
-    dark: Rc<Theme>,
-    appearance: Appearance,
+    values: Arc<disvoice_theme::Theme>,
+    theme: Rc<Theme>,
 }
 
 impl Global for ActiveTheme {}
 
 impl ActiveTheme {
-    /// The two themes, with `appearance` applied.
-    fn new(appearance: Appearance) -> Self {
+    fn new(values: Arc<disvoice_theme::Theme>) -> Self {
         Self {
-            light: Rc::new(Theme::light()),
-            dark: Rc::new(Theme::dark()),
-            appearance,
+            theme: Rc::new(Theme::new(&values)),
+            values,
         }
     }
 
-    /// The same themes, with `appearance` applied.
-    fn with(&self, appearance: Appearance) -> Self {
-        Self {
-            light: Rc::clone(&self.light),
-            dark: Rc::clone(&self.dark),
-            appearance,
-        }
-    }
-
-    /// Theme of the applied appearance.
-    fn theme(&self) -> Rc<Theme> {
-        match self.appearance {
-            Appearance::Light => Rc::clone(&self.light),
-            Appearance::Dark => Rc::clone(&self.dark),
-        }
+    /// What replaces this theme when the model asks for `values`: nothing if
+    /// they already apply.
+    fn replaced_by(&self, values: &Arc<disvoice_theme::Theme>) -> Option<Self> {
+        let same = Arc::ptr_eq(&self.values, values) || self.values == *values;
+        (!same).then(|| Self::new(Arc::clone(values)))
     }
 }
 
-/// Sets the global theme at launch, before any window, in
-/// the appearance of the model's first view (the system one when the
-/// choice is "System", F162): no flash of another theme.
-pub(crate) fn install(appearance: Appearance, cx: &mut App) {
-    cx.set_global(ActiveTheme::new(appearance));
+/// Sets the global theme at launch, before any window: that of the model's
+/// first view (the system one when the choice is "System", F162), without a
+/// flash of another theme.
+pub(crate) fn install(values: Arc<disvoice_theme::Theme>, cx: &mut App) {
+    cx.set_global(ActiveTheme::new(values));
 }
 
-/// Applies the appearance decided by the model; if it changes, all the
+/// Applies the theme decided by the model; if it changes, all the
 /// windows of the client are redrawn, and those observing the theme
 /// (the backdrop, drawn cached) are notified by `set_global`.
-pub(crate) fn apply(appearance: Appearance, cx: &mut App) {
-    let Some(active) = cx.try_global::<ActiveTheme>() else {
-        return;
-    };
-    if active.appearance == appearance {
-        return;
+pub(crate) fn apply(values: &Arc<disvoice_theme::Theme>, cx: &mut App) {
+    if let Some(next) = cx.global::<ActiveTheme>().replaced_by(values) {
+        cx.set_global(next);
+        cx.refresh_windows();
     }
-    let next = active.with(appearance);
-    cx.set_global(next);
-    cx.refresh_windows();
 }
 
-/// Applied theme; dark if not yet set.
+/// Applied theme. There is always one while a view is drawn: [`install`] runs
+/// before the first window opens.
 pub(crate) fn current(cx: &App) -> Rc<Theme> {
-    match cx.try_global::<ActiveTheme>() {
-        Some(active) => active.theme(),
-        None => Rc::new(Theme::dark()),
-    }
+    Rc::clone(&cx.global::<ActiveTheme>().theme)
+}
+
+/// Theme of Disvoice, for the tests.
+#[cfg(test)]
+pub(crate) fn built_in(theme: disvoice_theme::BuiltIn) -> Theme {
+    Theme::new(&theme.theme().unwrap())
 }

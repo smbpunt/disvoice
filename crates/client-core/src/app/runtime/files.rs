@@ -6,6 +6,7 @@ use crate::app::audio_prefs::{AudioPrefs, AudioPrefsError};
 use crate::app::interface_prefs::InterfacePrefs;
 use crate::app::library::Library;
 use crate::app::server_photos::{ServerPhotos, disk};
+use crate::app::themes::Themes;
 use crate::identity::Identity;
 use crate::known_servers::KnownServers;
 use crate::notify::NotificationPrefs;
@@ -23,6 +24,8 @@ pub(super) struct Loaded {
     pub(super) prefs_error: Option<AudioPrefsError>,
     /// Interface settings (F161, F186).
     pub(super) interface: InterfacePrefs,
+    /// The themes (F493): embedded in the client, read like files.
+    pub(super) themes: Themes,
     /// Arrangement of "Your servers" (F179).
     pub(super) library: Library,
     /// Notification settings and levels (F342, F349).
@@ -51,6 +54,7 @@ pub(super) fn load_files(dir: &std::path::Path) -> Result<Loaded, LaunchError> {
         prefs,
         prefs_error,
         interface: InterfacePrefs::load_or_default(dir),
+        themes: Themes::load()?,
         library: Library::load_or_default(dir),
         notifications: NotificationPrefs::load_or_default(dir),
     })

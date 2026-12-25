@@ -42,6 +42,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use disvoice_theme::Theme;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -113,6 +114,7 @@ pub struct AppConfig {
 pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
+    system_themes: [Arc<Theme>; 2],
     videos: WatchedVideos,
     cameras: watch::Receiver<CameraImages>,
     launcher_preview: WatchedVideos,
@@ -148,6 +150,13 @@ impl AppHandle {
     /// Published screens: the latest is always available.
     pub fn views(&self) -> watch::Receiver<Arc<AppView>> {
         self.views.clone()
+    }
+
+    /// The two themes "System" goes between (F162), light then dark: the
+    /// interface may prepare their backdrops. The one to apply is
+    /// [`AppView::theme`].
+    pub fn system_themes(&self) -> &[Arc<Theme>; 2] {
+        &self.system_themes
     }
 
     /// All the watched videos (F461), shares and webcams, each with its own

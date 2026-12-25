@@ -10,7 +10,7 @@ use super::super::{AppConfig, AppHandle, launch_with};
 use super::WAIT;
 use crate::app::audio_prefs::AUDIO_FILE;
 use crate::app::intent::Intent;
-use crate::app::interface_prefs::{Appearance, INTERFACE_FILE, InterfacePrefs, ThemeChoice};
+use crate::app::interface_prefs::{INTERFACE_FILE, InterfacePrefs, ThemeChoice};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::MainView;
 use crate::audio::Devices;
@@ -19,6 +19,7 @@ use crate::i18n::{Lang, LanguageChoice, WelcomeText};
 use crate::server_list::{SavedServer, ServerList};
 use crate::servers::ManagerOptions;
 use disvoice_protocol::{Nickname, Timestamp};
+use disvoice_theme::BuiltIn;
 
 /// Launches the engine on this folder, with this system language.
 pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
@@ -81,7 +82,10 @@ async fn language_and_theme_survive_a_restart() {
     let app = launch(dir.path(), "fr-FR").await;
     let view = app.views().borrow().clone();
     assert_eq!(view.lang, Lang::En);
-    assert_eq!(view.appearance, Appearance::Light);
+    assert_eq!(*view.theme, BuiltIn::Light.theme().unwrap());
+    let [light, dark] = app.system_themes().clone();
+    assert_eq!(*light, BuiltIn::Light.theme().unwrap());
+    assert_eq!(*dark, BuiltIn::Dark.theme().unwrap());
     app.shutdown().await;
 }
 

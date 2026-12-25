@@ -22,10 +22,10 @@ audio = [
 # codec traits, bitrate pacing, share sound in stereo Opus;
 # and the graphical application model (`app`), which uses it (dates and
 # text segmentation: chrono, unicode-segmentation; message formatting:
-# disvoice-text). The MCP and the bot do without it.
+# disvoice-text; themes: disvoice-theme). The MCP and the bot do without it.
 # The application's debug export (F148) writes its archive here
 # `.zip` (`zip`).
-share = ["audio", "files", "dep:chrono", "dep:disvoice-text", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
+share = ["audio", "files", "dep:chrono", "dep:disvoice-text", "dep:disvoice-theme", "dep:emojis", "dep:unicode-segmentation", "dep:zip"]
 # Files attached to messages (F239): image preparation (`image`, PNG,
 # JPEG, WebP and GIF only), and their transfers (F229, F237, F243): HTTP/1.1
 # client `hyper` over the pinned TLS connection, files read and written by
@@ -51,6 +51,9 @@ cpal = { workspace = true, optional = true }
 deep_filter = { workspace = true, optional = true }
 disvoice-protocol.workspace = true
 disvoice-text = { workspace = true, optional = true }
+# Format of the themes and those of Disvoice (F493), `share` feature: the
+# interface model says which one applies.
+disvoice-theme = { workspace = true, optional = true }
 ed25519-dalek.workspace = true
 # Emoji table of the picker and of `:name:` completion (F203 to F205),
 # `share` feature: the same one as the protocol's `Emoji` type (version

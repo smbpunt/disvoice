@@ -5,7 +5,7 @@
 use disvoice_protocol::ServerMessage;
 
 use super::desktop::{connected, foreground, open_appearance, settings, system_says};
-use super::{ANNONCES, BOB, Harness, message};
+use super::{ANNONCES, BOB, Harness, message, themes};
 use crate::app::command::Command;
 use crate::app::desktop::CloseAction;
 use crate::app::intent::{DesktopIntent, Intent};
@@ -20,7 +20,7 @@ use crate::servers::ServerId;
 /// marked read.
 #[test]
 fn the_window_is_in_the_background_until_the_interface_says() {
-    let model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0));
+    let model = AppModel::new(ServerList::default(), TimeZoneChoice::Fixed(0), themes());
     assert!(!model.desktop.foreground);
     let mut harness = connected();
     foreground(&mut harness, false);

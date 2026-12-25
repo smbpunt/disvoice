@@ -1,8 +1,7 @@
-//! Text sizes, weights, radii, spacings, dimensions, shadows and
-//! fonts, taken from the mockup. The same in light and dark, except
-//! the color of the shadows.
+//! Text sizes, weights, radii, spacings, dimensions and fonts, taken from the
+//! mockup. The same in every theme.
 
-use gpui::{BoxShadow, FontWeight, Pixels, Rgba, point, px};
+use gpui::{FontWeight, Pixels, px};
 
 /// Text sizes.
 #[derive(Debug, Clone, PartialEq)]
@@ -229,15 +228,6 @@ impl Opacities {
     }
 }
 
-/// Shadows: theme color, geometry of the mockup.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Shadows {
-    /// Card (`0 10px 30px -18px`, 0.3).
-    pub(crate) card: BoxShadow,
-    /// Floating element (`0 24px 50px -20px`, 0.35).
-    pub(crate) floating: BoxShadow,
-}
-
 /// Font families.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Fonts {
@@ -367,22 +357,6 @@ impl Sizes {
             avatar_badge: px(34.),
             ring: px(3.),
             members_column: px(248.),
-        }
-    }
-}
-
-impl Shadows {
-    /// Shadows of color `color` (without opacity).
-    pub(crate) fn new(color: Rgba) -> Self {
-        let shadow = |y: f32, blur: f32, spread: f32, a: f32| BoxShadow {
-            color: Rgba { a, ..color }.into(),
-            offset: point(px(0.), px(y)),
-            blur_radius: px(blur),
-            spread_radius: px(spread),
-        };
-        Self {
-            card: shadow(10., 30., -18., 0.3),
-            floating: shadow(24., 50., -20., 0.35),
         }
     }
 }

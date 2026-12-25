@@ -102,6 +102,7 @@ use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
 use super::states::ServerStates;
+use super::themes::Themes;
 use super::thread::Thread;
 use super::time::TimeZoneChoice;
 use crate::audio::{InputError, Level, MicTestAction, MicTestPhase, NoiseStatus};
@@ -199,6 +200,8 @@ pub(crate) struct AppModel {
     /// System language, resolved; French until the interface
     /// has given it.
     system_lang: Lang,
+    /// The themes that can be applied (F493).
+    themes: Themes,
     /// System appearance; dark until the interface
     /// has given it.
     system_appearance: Appearance,
@@ -248,8 +251,9 @@ pub(crate) struct AppModel {
 }
 
 impl AppModel {
-    /// Model at launch, with the list of registered servers (F05).
-    pub(crate) fn new(saved: ServerList, zone: TimeZoneChoice) -> Self {
+    /// Model at launch, with the list of registered servers (F05) and the
+    /// themes at hand.
+    pub(crate) fn new(saved: ServerList, zone: TimeZoneChoice, themes: Themes) -> Self {
         Self {
             saved,
             slots: Vec::new(),
@@ -287,6 +291,7 @@ impl AppModel {
             data_dir: PathBuf::new(),
             interface: InterfacePrefs::default(),
             system_lang: Lang::Fr,
+            themes,
             system_appearance: Appearance::Dark,
             home: home::HomeMemory::default(),
             friends: friends::FriendsMemory::default(),

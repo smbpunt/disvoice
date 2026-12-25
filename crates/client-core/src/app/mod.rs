@@ -40,6 +40,7 @@ mod sliders;
 mod states;
 mod storage_alert;
 mod text_field;
+mod themes;
 mod thread;
 mod time;
 mod video_plan;
@@ -70,8 +71,7 @@ pub use audio_prefs::Disclosure;
 pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
 pub use backdrop::{
-    BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, base_color, blob_images, grain_tile,
-    tile_spans,
+    BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, blob_images, grain_tile, tile_spans,
 };
 /// Buttons reduced to their icon when room is short (F263).
 pub use buttons_fit::ButtonsFit;
@@ -168,6 +168,8 @@ pub use runtime::{
     ShareBackend, VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,
 };
 pub use text_field::{Motion, TextField};
+/// No theme of Disvoice could be read at launch (F493).
+pub use themes::NoTheme;
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;

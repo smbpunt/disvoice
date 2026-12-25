@@ -3,11 +3,16 @@
 
 use gpui::{Hsla, Rgba};
 
-use disvoice_client_core::app::Appearance;
+use disvoice_theme::BuiltIn;
 
-use super::{ActiveTheme, Colors, Theme};
+use super::{Colors, Theme, built_in};
 use crate::views::composer::suggestion_colors;
 use crate::views::widgets::{LinkGround, link_colors};
+
+/// "Light" and "Dark", the two themes these thresholds were set for.
+fn both() -> [(BuiltIn, Theme); 2] {
+    [BuiltIn::Light, BuiltIn::Dark].map(|theme| (theme, built_in(theme)))
+}
 
 /// Opaque color of a translucent color laid on `below`.
 fn over(color: Hsla, below: Rgba) -> Rgba {
@@ -164,10 +169,10 @@ fn colored_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
 #[test]
 fn every_text_pair_is_readable() {
     let mut failures = Vec::new();
-    for theme in [Theme::light(), Theme::dark()] {
+    for (name, theme) in both() {
         for pair in pairs(&theme) {
             let kept = KEPT_FROM_MOCKUP.contains(&pair.name.as_str());
-            let line = format!("{:?} {} : {:.2}", theme.appearance, pair.name, pair.ratio);
+            let line = format!("{name:?} {} : {:.2}", pair.name, pair.ratio);
             if pair.ratio >= pair.minimum {
                 continue;
             }
@@ -209,7 +214,7 @@ fn contrast_matches_known_values() {
 
 #[test]
 fn light_and_dark_differ_but_share_their_metrics() {
-    let (light, dark) = (Theme::light(), Theme::dark());
+    let [(_, light), (_, dark)] = both();
     assert_ne!(light.color, dark.color);
     assert_eq!(light.text, dark.text);
     assert_eq!(light.space, dark.space);
@@ -254,13 +259,13 @@ fn hover_pairs(theme: &Theme) -> Vec<Pair> {
 
 #[test]
 fn hovered_states_stay_readable() {
-    let failures: Vec<String> = [Theme::light(), Theme::dark()]
+    let failures: Vec<String> = both()
         .iter()
-        .flat_map(|theme| {
+        .flat_map(|(name, theme)| {
             hover_pairs(theme)
                 .into_iter()
                 .filter(|pair| pair.ratio < pair.minimum)
-                .map(|pair| format!("{:?} {} : {:.2}", theme.appearance, pair.name, pair.ratio))
+                .map(|pair| format!("{name:?} {} : {:.2}", pair.name, pair.ratio))
                 .collect::<Vec<_>>()
         })
         .collect();
@@ -287,42 +292,29 @@ fn same(a: Hsla, b: Rgba) -> bool {
 /// F160: the coral accent is the same in both themes.
 #[test]
 fn the_accent_is_coral_in_both_themes() {
-    for theme in [Theme::light(), Theme::dark()] {
-        assert!(
-            same(theme.color.accent, hex(0xE2552F)),
-            "{:?}",
-            theme.appearance
-        );
+    for (name, theme) in both() {
+        assert!(same(theme.color.accent, hex(0xE2552F)), "{name:?}");
     }
 }
 
 /// F157, F161: plain background of each theme.
 #[test]
 fn each_theme_has_its_background() {
-    assert!(same(Theme::light().color.background, hex(0xF6F5F2)));
-    assert!(same(Theme::dark().color.background, hex(0x101115)));
+    assert!(same(
+        built_in(BuiltIn::Light).color.background,
+        hex(0xF6F5F2)
+    ));
+    assert!(same(
+        built_in(BuiltIn::Dark).color.background,
+        hex(0x101115)
+    ));
 }
 
 /// F158: the panels let the background show through.
 #[test]
 fn panels_are_translucent_in_both_themes() {
-    for theme in [Theme::light(), Theme::dark()] {
-        assert!(theme.color.panel.a < 1.0, "{:?}", theme.appearance);
-        assert!(theme.color.panel.a > 0.0, "{:?}", theme.appearance);
+    for (name, theme) in both() {
+        assert!(theme.color.panel.a < 1.0, "{name:?}");
+        assert!(theme.color.panel.a > 0.0, "{name:?}");
     }
-}
-
-/// F161, F162: the appearance given by the model chooses the theme.
-#[test]
-fn the_appearance_picks_the_theme() {
-    let active = ActiveTheme::new(Appearance::Dark);
-    assert_eq!(active.theme().appearance, Appearance::Dark);
-    assert_eq!(
-        active.with(Appearance::Light).theme().appearance,
-        Appearance::Light
-    );
-    let light = ActiveTheme::new(Appearance::Light);
-    assert_eq!(light.theme().appearance, Appearance::Light);
-    assert_eq!(*light.theme(), Theme::light());
-    assert_eq!(*light.with(Appearance::Dark).theme(), Theme::dark());
 }

@@ -28,13 +28,47 @@ fn gifs_play_automatically_unless_saved_off() {
     );
 }
 
+/// F493: the five themes of Disvoice are kept by their name.
 #[test]
-fn the_theme_follows_the_choice_then_the_system() {
-    use Appearance::{Dark, Light};
-    assert_eq!(ThemeChoice::System.resolve(Light), Light);
-    assert_eq!(ThemeChoice::System.resolve(Dark), Dark);
-    assert_eq!(ThemeChoice::Light.resolve(Dark), Light);
-    assert_eq!(ThemeChoice::Dark.resolve(Light), Dark);
+fn the_five_themes_are_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    for (theme, name) in [
+        (ThemeChoice::System, "system"),
+        (ThemeChoice::Light, "light"),
+        (ThemeChoice::Dark, "dark"),
+        (ThemeChoice::Neon, "neon"),
+        (ThemeChoice::BlackAndRed, "black_and_red"),
+        (ThemeChoice::LightLines, "light_lines"),
+    ] {
+        std::fs::write(&path, format!(r#"{{"theme":"{name}"}}"#)).unwrap();
+        let read = InterfacePrefs::load(dir.path()).unwrap();
+        assert_eq!(read.theme, theme);
+        read.save(dir.path()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(&format!(r#""theme": "{name}""#)), "{text}");
+        assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), read);
+    }
+}
+
+/// F493: an unknown or unreadable theme is "System", and the rest of the
+/// file is kept; a file that says nothing is "System" too.
+#[test]
+fn an_unknown_theme_is_the_system_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    for theme in [r#""violet""#, r#""Neon""#, r#""""#, "3", "null", "[]", "{}"] {
+        std::fs::write(&path, format!(r#"{{"theme":{theme},"language":"en"}}"#)).unwrap();
+        let read = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(read.theme, ThemeChoice::System, "{theme}");
+        assert_eq!(read.language, LanguageChoice::En, "{theme}");
+    }
+    let damaged: [&[u8]; 4] = [b"", b"[]", br#"{"theme":"neon""#, b"\xff\xfe"];
+    for file in damaged {
+        std::fs::write(&path, file).unwrap();
+        let read = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(read.theme, ThemeChoice::System, "{file:?}");
+    }
 }
 
 /// F161, F186: the choices are kept from one launch to the next.

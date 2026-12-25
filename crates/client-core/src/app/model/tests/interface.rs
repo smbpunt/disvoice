@@ -4,6 +4,7 @@
 //! in the displayed language (F187, F188).
 
 use disvoice_protocol::Role;
+use disvoice_theme::BuiltIn;
 
 use super::Harness;
 use crate::app::command::Command;
@@ -56,22 +57,29 @@ fn the_language_follows_the_system_until_chosen() {
     );
 }
 
+/// F161, F162, F493: the theme published by the model, compared to its file.
+fn assert_shown(harness: &Harness, theme: BuiltIn) {
+    assert_eq!(*harness.view().theme, theme.theme().unwrap(), "{theme:?}");
+}
+
 /// F161, F162: "System" follows the system appearance and its
 /// changes; "Light" or "Dark" win and are saved.
 #[test]
 fn the_theme_follows_the_system_until_chosen() {
     let mut harness = Harness::new();
-    assert_eq!(harness.view().appearance, Appearance::Dark);
+    assert_shown(&harness, BuiltIn::Dark);
     harness.intent(Intent::SystemAppearance(Appearance::Light));
-    assert_eq!(harness.view().appearance, Appearance::Light);
+    assert_shown(&harness, BuiltIn::Light);
     let commands = harness.intent(Intent::SetTheme(ThemeChoice::Dark));
     let prefs = saved(&commands).expect("interface settings saved");
     assert_eq!(prefs.theme, ThemeChoice::Dark);
-    assert_eq!(harness.view().appearance, Appearance::Dark);
+    assert_shown(&harness, BuiltIn::Dark);
     harness.intent(Intent::SystemAppearance(Appearance::Light));
-    assert_eq!(harness.view().appearance, Appearance::Dark);
+    assert_shown(&harness, BuiltIn::Dark);
     harness.intent(Intent::SetTheme(ThemeChoice::System));
-    assert_eq!(harness.view().appearance, Appearance::Light);
+    assert_shown(&harness, BuiltIn::Light);
+    harness.intent(Intent::SystemAppearance(Appearance::Dark));
+    assert_shown(&harness, BuiltIn::Dark);
 }
 
 /// F162: the system appearance is given at launch; with
@@ -85,7 +93,26 @@ fn the_first_view_uses_the_launch_appearance() {
     harness
         .model
         .set_interface(prefs, "fr-FR", Appearance::Light);
-    assert_eq!(harness.view().appearance, Appearance::Light);
+    assert_shown(&harness, BuiltIn::Light);
+}
+
+/// F493: a theme kept in the file applies from the first view, before the
+/// settings offer it; the tab gains no button, and none is marked.
+#[test]
+fn a_theme_the_settings_do_not_offer_yet_applies() {
+    let mut harness = Harness::new();
+    let prefs = InterfacePrefs {
+        theme: ThemeChoice::Neon,
+        ..InterfacePrefs::default()
+    };
+    harness
+        .model
+        .set_interface(prefs, "fr-FR", Appearance::Light);
+    assert_shown(&harness, BuiltIn::Neon);
+    open_appearance(&mut harness);
+    let tab = appearance_tab(&harness);
+    assert_eq!(tab.themes.len(), 3);
+    assert!(tab.themes.iter().all(|theme| !theme.selected));
 }
 
 /// F161, F186: the tab shows "Theme" and "Language" with their choices,

@@ -200,7 +200,7 @@ fn record_to(out: &Path) -> anyhow::Result<()> {
 /// scenario in it.
 fn open(cx: &mut App, handle: AppHandle, memory: Memory, scenario: Scenario) {
     fonts::load(cx);
-    theme::install(handle.views().borrow().appearance, cx);
+    theme::install(Arc::clone(&handle.views().borrow().theme), cx);
     let options = window_options(cx);
     let (intents, views) = (handle.sender(), handle.views());
     let probe = Rc::new(Probe::default());

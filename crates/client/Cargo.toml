@@ -24,6 +24,8 @@ measure = ["disvoice-client-core/measure"]
 disvoice-client-core.workspace = true
 # `share`: system screen share (T31).
 disvoice-platform = { workspace = true, features = ["share"] }
+# Values of the theme to draw, chosen by the engine (F493).
+disvoice-theme.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 dirs.workspace = true

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
+use disvoice_theme::Theme;
 
 use super::super::composer::FormatButton;
 use super::super::field_text::Rewrite;
@@ -15,7 +16,6 @@ use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
 use super::rich::RichText;
 use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, SpeakingView, VoiceIcon};
-use crate::app::interface_prefs::Appearance;
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
 use crate::i18n::Lang;
@@ -78,9 +78,8 @@ pub struct AppView {
     /// Displayed language (F186): the interface views ask the `i18n`
     /// module for their texts in this language.
     pub lang: Lang,
-    /// Appearance to apply (F161, F162). Applied from T47: the
-    /// client stays dark until then.
-    pub appearance: Appearance,
+    /// Theme to apply (F161, F162, F493): the interface decides nothing.
+    pub theme: Arc<Theme>,
     /// The profile pictures in memory, by key (F300): what the screen's
     /// picture cache may decode for the avatars that name one.
     pub photos: Vec<(PhotoKey, Arc<[u8]>)>,
