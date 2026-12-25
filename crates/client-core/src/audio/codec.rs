@@ -7,6 +7,7 @@ use disvoice_protocol::Bitrate;
 use opus::{Application, Channels, Decoder, Encoder};
 
 use super::{AudioError, BoundedSetting, FRAME_SAMPLES, SAMPLE_RATE};
+use rumble::RumbleFilter;
 
 /// Maximum size of an Opus packet.
 const MAX_PACKET: usize = 1275;
@@ -18,48 +19,142 @@ pub(crate) const STEREO_FRAME_SAMPLES: usize = 2 * FRAME_SAMPLES;
 #[cfg(feature = "share")]
 const SHARE_AUDIO_BITS: i32 = 128_000;
 
+/// Bitrate, in kbit/s, from which the voice is encoded with the shortest delay:
+/// 2.5 ms instead of 6.5. Above it, `Voip` no longer encodes speech in its own
+/// way (SILK) but as `LowDelay` does (CELT), so a lost frame is concealed alike.
+/// Below, it would be another codec.
+const LOW_DELAY_FROM: u32 = 96;
+
+/// How the voice is encoded at this bitrate.
+fn application(bitrate: Bitrate) -> Application {
+    if bitrate.kbps() >= LOW_DELAY_FROM {
+        Application::LowDelay
+    } else {
+        Application::Voip
+    }
+}
+
+/// What a packet needs from those before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Prediction {
+    Usual,
+    /// Nothing for the next one: the decoder did not get those before it from
+    /// this encoder.
+    NotForNext,
+}
+
 /// Local voice encoder.
 pub(crate) struct VoiceEncoder {
     encoder: Encoder,
+    application: Application,
+    prediction: Prediction,
+    rumble: RumbleFilter,
+    /// Last frame encoded since the last fresh start.
+    last: Option<[f32; FRAME_SAMPLES]>,
     packet: [u8; MAX_PACKET],
 }
 
 impl VoiceEncoder {
     pub(crate) fn new(bitrate: Bitrate) -> Result<Self, AudioError> {
-        let encoder = Encoder::new(SAMPLE_RATE, Channels::Mono, Application::Voip)
-            .map_err(AudioError::codec)?;
-        let mut voice = Self {
-            encoder,
+        let application = application(bitrate);
+        Ok(Self {
+            encoder: voice_encoder(application, bitrate)?,
+            application,
+            prediction: Prediction::Usual,
+            rumble: RumbleFilter::default(),
+            last: None,
             packet: [0; MAX_PACKET],
-        };
-        voice.set_bitrate(bitrate)?;
-        Ok(voice)
+        })
     }
 
-    /// Sets the bitrate (F26).
+    /// Sets the bitrate (F26). Allocates when it changes the way of encoding,
+    /// which Opus only takes before the first frame: another encoder follows.
     pub(crate) fn set_bitrate(&mut self, bitrate: Bitrate) -> Result<(), AudioError> {
-        let bits = u32::from(bitrate) * 1000;
-        let bits =
-            i32::try_from(bits).map_err(|_| AudioError::OutOfRange(BoundedSetting::Bitrate))?;
-        self.encoder
-            .set_bitrate(opus::Bitrate::Bits(bits))
-            .map_err(AudioError::codec)
+        if application(bitrate) == self.application {
+            return set_bits(&mut self.encoder, bitrate);
+        }
+        self.follow_with(application(bitrate), bitrate)
+    }
+
+    /// Another encoder takes over without a gap nor a jump in level: it first
+    /// hears the previous frame, already sent, and its first packet does
+    /// without those the decoder got from the other one.
+    fn follow_with(
+        &mut self,
+        application: Application,
+        bitrate: Bitrate,
+    ) -> Result<(), AudioError> {
+        let mut encoder = voice_encoder(application, bitrate)?;
+        let mut rumble = RumbleFilter::default();
+        if let Some(last) = &self.last {
+            let last = filtered(application, &mut rumble, last);
+            encoder
+                .encode_float(&last, &mut self.packet)
+                .map_err(AudioError::codec)?;
+        }
+        encoder
+            .set_prediction_disabled(true)
+            .map_err(AudioError::codec)?;
+        self.prediction = Prediction::NotForNext;
+        self.rumble = rumble;
+        self.encoder = encoder;
+        self.application = application;
+        Ok(())
     }
 
     /// Starts afresh: a frame also carries the last milliseconds of the
     /// previous one, which must not go out after an opening (F447).
     pub(crate) fn reset(&mut self) -> Result<(), AudioError> {
+        self.last = None;
+        self.rumble = RumbleFilter::default();
         self.encoder.reset_state().map_err(AudioError::codec)
     }
 
     /// Encodes a 20 ms frame; returns the packet.
     pub(crate) fn encode(&mut self, frame: &[f32; FRAME_SAMPLES]) -> Result<&[u8], AudioError> {
+        let filtered = filtered(self.application, &mut self.rumble, frame);
         let len = self
             .encoder
-            .encode_float(frame, &mut self.packet)
+            .encode_float(&filtered, &mut self.packet)
             .map_err(AudioError::codec)?;
+        if self.prediction == Prediction::NotForNext {
+            self.encoder
+                .set_prediction_disabled(false)
+                .map_err(AudioError::codec)?;
+            self.prediction = Prediction::Usual;
+        }
+        self.last = Some(*frame);
         Ok(&self.packet[..len])
     }
+}
+
+/// The frame without hum nor thumps, where Opus leaves them.
+fn filtered(
+    application: Application,
+    rumble: &mut RumbleFilter,
+    frame: &[f32; FRAME_SAMPLES],
+) -> [f32; FRAME_SAMPLES] {
+    match application {
+        Application::LowDelay => rumble.apply(frame),
+        Application::Voip | Application::Audio => *frame,
+    }
+}
+
+/// New encoder: everything but the bitrate is left to Opus, whichever the
+/// application.
+fn voice_encoder(application: Application, bitrate: Bitrate) -> Result<Encoder, AudioError> {
+    let mut encoder =
+        Encoder::new(SAMPLE_RATE, Channels::Mono, application).map_err(AudioError::codec)?;
+    set_bits(&mut encoder, bitrate)?;
+    Ok(encoder)
+}
+
+fn set_bits(encoder: &mut Encoder, bitrate: Bitrate) -> Result<(), AudioError> {
+    let bits = i32::try_from(bitrate.kbps() * 1000)
+        .map_err(|_| AudioError::OutOfRange(BoundedSetting::Bitrate))?;
+    encoder
+        .set_bitrate(opus::Bitrate::Bits(bits))
+        .map_err(AudioError::codec)
 }
 
 /// Decoder of a speaker's voice.
@@ -167,101 +262,6 @@ impl ShareAudioDecoder {
     }
 }
 
+mod rumble;
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::audio::test_signals::{rising_zero_crossings, rms, sine};
-
-    fn frames(signal: &[f32]) -> impl Iterator<Item = [f32; FRAME_SAMPLES]> + '_ {
-        signal.as_chunks::<FRAME_SAMPLES>().0.iter().copied()
-    }
-
-    #[test]
-    fn opus_round_trip_keeps_level_and_pitch() {
-        let input = sine(440.0, 0.5, 48_000);
-        let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
-        let mut decoder = VoiceDecoder::new().unwrap();
-        let mut output = Vec::new();
-        for frame in frames(&input) {
-            let packet = encoder.encode(&frame).unwrap().to_vec();
-            assert!(!packet.is_empty() && packet.len() <= MAX_PACKET);
-            let mut decoded = [0.0; FRAME_SAMPLES];
-            decoder.decode(&packet, &mut decoded).unwrap();
-            output.extend_from_slice(&decoded);
-        }
-        // After the codec warms up, same level and same pitch.
-        let (input, output) = (&input[9_600..], &output[9_600..]);
-        let ratio = rms(output) / rms(input);
-        assert!((0.8..1.2).contains(&ratio), "rapport de niveau {ratio}");
-        let crossings = rising_zero_crossings(output) as i64;
-        assert!((crossings - rising_zero_crossings(input) as i64).abs() <= 2);
-    }
-
-    #[test]
-    fn bitrate_follows_the_channel_setting() {
-        let input = sine(440.0, 0.5, 48_000);
-        let size = |kbps| {
-            let mut encoder = VoiceEncoder::new(Bitrate::from_kbps(kbps).unwrap()).unwrap();
-            frames(&input)
-                .map(|frame| encoder.encode(&frame).unwrap().len())
-                .sum::<usize>()
-        };
-        let (low, high) = (size(32), size(128));
-        // One second of signal: about 4 KB at 32 kbit/s, 16 KB at 128.
-        assert!(low < 5_000, "{low} bytes at 32 kbit/s");
-        assert!(high > 2 * low, "{high} bytes at 128 kbit/s");
-        let mut encoder = VoiceEncoder::new(Bitrate::from_kbps(32).unwrap()).unwrap();
-        encoder
-            .set_bitrate(Bitrate::from_kbps(128).unwrap())
-            .unwrap();
-    }
-
-    #[test]
-    fn lost_frames_are_concealed() {
-        let mut encoder = VoiceEncoder::new(Bitrate::DEFAULT).unwrap();
-        let mut decoder = VoiceDecoder::new().unwrap();
-        let mut frame = [0.0; FRAME_SAMPLES];
-        for input in frames(&sine(440.0, 0.5, 9_600)) {
-            let packet = encoder.encode(&input).unwrap().to_vec();
-            decoder.decode(&packet, &mut frame).unwrap();
-        }
-        // The lost frame is extrapolated: neither abrupt silence nor saturation.
-        decoder.conceal(&mut frame).unwrap();
-        assert!(rms(&frame) > 0.05, "masquage {}", rms(&frame));
-        assert!(frame.iter().all(|sample| sample.abs() <= 1.0));
-        assert!(decoder.decode(&[0xFF; 3], &mut frame).is_err());
-    }
-
-    #[cfg(feature = "share")]
-    #[test]
-    fn share_audio_keeps_left_and_right_apart() {
-        let (left, right) = (sine(440.0, 0.4, 48_000), sine(1_000.0, 0.2, 48_000));
-        let mut encoder = ShareAudioEncoder::new().unwrap();
-        let mut decoder = ShareAudioDecoder::new().unwrap();
-        let (mut decoded_left, mut decoded_right) = (Vec::new(), Vec::new());
-        for (left, right) in frames(&left).zip(frames(&right)) {
-            let mut stereo = [0.0; STEREO_FRAME_SAMPLES];
-            for (index, pair) in stereo.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-                pair.copy_from_slice(&[left[index], right[index]]);
-            }
-            let packet = encoder.encode(&stereo).unwrap().to_vec();
-            // 128 kbit/s : environ 320 octets par trame de 20 ms.
-            assert!(packet.len() <= MAX_PACKET);
-            let mut out = [0.0; STEREO_FRAME_SAMPLES];
-            decoder.decode(&packet, &mut out).unwrap();
-            decoded_left.extend(out.iter().step_by(2));
-            decoded_right.extend(out.iter().skip(1).step_by(2));
-        }
-        // After the codec warms up: each channel keeps its pitch
-        // and its level.
-        let (decoded_left, decoded_right) = (&decoded_left[9_600..], &decoded_right[9_600..]);
-        let crossings = |signal: &[f32]| rising_zero_crossings(signal) as i64;
-        assert!((crossings(decoded_left) - crossings(&left[9_600..])).abs() <= 2);
-        assert!((crossings(decoded_right) - crossings(&right[9_600..])).abs() <= 2);
-        assert!(rms(decoded_left) > 1.5 * rms(decoded_right));
-        // Lost frame: concealed, without saturation.
-        let mut out = [0.0; STEREO_FRAME_SAMPLES];
-        decoder.decode(&[], &mut out).unwrap();
-        assert!(out.iter().all(|sample| sample.abs() <= 1.0));
-    }
-}
+mod tests;
