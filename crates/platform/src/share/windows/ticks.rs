@@ -7,12 +7,12 @@ use std::time::Duration;
 const TICKS_PER_SECOND: u64 = 10_000_000;
 
 /// Two `u32` in a `u64` (size, frame rate of a media type).
-pub(super) fn pack(high: u32, low: u32) -> u64 {
+pub(crate) fn pack(high: u32, low: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
 
 /// The two `u32` of a `u64` (high part, low part).
-pub(super) fn unpack(packed: u64) -> (u32, u32) {
+pub(crate) fn unpack(packed: u64) -> (u32, u32) {
     ((packed >> 32) as u32, packed as u32)
 }
 

@@ -1,6 +1,6 @@
-//! Border of the cameras with the system (F471, F486), implemented by
-//! `crates/platform` and by the test fakes: which camera, how it is opened, and
-//! where its images arrive.
+//! Border of the cameras with the system (F449, F453, F471, F486), implemented
+//! by `crates/platform` and by the test fakes: which cameras there are, whether
+//! the system allows them, how one is opened, and where its images arrive.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -25,6 +25,41 @@ impl CameraKey {
     }
 }
 
+/// Camera offered by the launcher: its name, and nothing it films (F453).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CameraOption {
+    /// What [`CameraSystem::camera`] takes.
+    pub key: CameraKey,
+    /// Name given by the system.
+    pub name: String,
+}
+
+/// Does the system let Disvoice film (F449)?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraAccess {
+    /// Never asked: the first opening asks.
+    NotAsked,
+    /// Yes, or the system does not ask (Windows): an opening then says if it
+    /// refuses ([`CameraError::Denied`]).
+    Granted,
+    /// No: only the settings of the system change that.
+    Denied,
+}
+
+/// Why a camera does not open, each with its own message (F449).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CameraError {
+    /// The system does not let Disvoice film.
+    #[error("camera access denied")]
+    Denied,
+    /// Taken by another application.
+    #[error("camera in use by another application")]
+    Busy,
+    /// Unplugged.
+    #[error("camera gone")]
+    Gone,
+}
+
 /// Where a [`CameraSource`] pushes its images. Never waits for the encoders,
 /// like a [`super::FrameSink`].
 #[derive(Debug, Clone)]
@@ -46,6 +81,13 @@ impl CameraSink {
     pub fn end(&self) {
         self.feed.end();
     }
+
+    /// Does nobody want this camera any more? An opening that waits, for the
+    /// answer of the user for instance, then gives up without turning it on
+    /// (F486).
+    pub fn is_closed(&self) -> bool {
+        self.feed.is_closed()
+    }
 }
 
 /// Entry of a camera, and where its images arrive: the preview first.
@@ -66,13 +108,38 @@ pub trait CameraSource: Send {
     /// thread, until it is dropped. It is read in its smallest format that
     /// covers `request.max_size`, or in its largest one if none does, and its
     /// images are given at that size: the chain reduces them. They are never
-    /// mirrored: only the display of one's own picture is.
+    /// mirrored: only the display of one's own picture is. This is where the
+    /// system asks the user for the access, if it never did (F449): may then
+    /// last until the answer, or until [`CameraSink::is_closed`].
     fn start(&mut self, request: CaptureRequest, sink: CameraSink) -> Result<(), MediaError>;
+}
+
+/// Called when a camera comes or goes, from any thread.
+pub type CamerasChanged = Box<dyn Fn() + Send + Sync>;
+
+/// Cameras plugged in. Reading them turns none on and asks the user nothing
+/// (F453).
+pub trait CameraList {
+    /// Cameras of the moment, in the order of the system.
+    fn cameras(&self) -> Vec<CameraOption>;
+
+    /// Calls `changed` each time [`Self::cameras`] may have changed, as long
+    /// as this object lives; replaces the previous `changed`.
+    fn follow(&self, changed: CamerasChanged);
+}
+
+/// Access to the cameras, granted by the user to the system (F449).
+pub trait CameraPermission {
+    /// Reads the access, without asking for it.
+    fn access(&self) -> CameraAccess;
+
+    /// Opens the page of the system's settings where it is granted.
+    fn open_settings(&self);
 }
 
 /// Cameras of the system. Its methods may block: never called from a Tokio
 /// task.
-pub trait CameraSystem: Send + Sync {
+pub trait CameraSystem: CameraList + CameraPermission + Send + Sync {
     /// The camera `key`, not opened yet; an error if it is no longer there.
     fn camera(&self, key: &CameraKey) -> Result<Box<dyn CameraSource>, MediaError>;
 }

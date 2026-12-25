@@ -44,12 +44,9 @@ pub const APP_ID: &str = "Disvoice.Client";
 
 /// Page of the system's notification settings (F348).
 #[cfg(target_os = "macos")]
-const SETTINGS_PAGE: (&str, &str) = (
-    "open",
-    "x-apple.systempreferences:com.apple.preference.notifications",
-);
+const SETTINGS_PAGE: &str = "x-apple.systempreferences:com.apple.preference.notifications";
 #[cfg(windows)]
-const SETTINGS_PAGE: (&str, &str) = ("explorer.exe", "ms-settings:notifications");
+const SETTINGS_PAGE: &str = "ms-settings:notifications";
 
 /// The notifications of this system; their events go to `events`, on the
 /// system's thread. To call on the main thread, before the main window
@@ -78,18 +75,10 @@ pub fn open(events: NotifierEvents, tray: &TrayLink) -> Box<dyn Notifier> {
     }
 }
 
-/// Opens the page of the system's notification settings (F348), on a
-/// thread of its own: the command is waited for there, never by the
-/// caller.
+/// Opens the page of the system's notification settings (F348).
 #[cfg(any(target_os = "macos", windows))]
 pub(crate) fn open_settings_page() {
-    let (program, page) = SETTINGS_PAGE;
-    let started = std::thread::Builder::new()
-        .name("disvoice-settings".into())
-        .spawn(move || std::process::Command::new(program).arg(page).status());
-    if let Err(error) = started {
-        tracing::warn!("system settings not opened: {error}");
-    }
+    crate::settings_page::open(SETTINGS_PAGE);
 }
 
 /// Separates the number of a request from its key.

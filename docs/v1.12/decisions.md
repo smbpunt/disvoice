@@ -249,3 +249,8 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X23** (T175) — Un clic sur une autre petite vignette l'échange avec la grande ; un clic sur la grande revient à la grille. Un partage en grand resté seul n'est plus « en grand » : le suivant arrive en grille.
 - **X24** (T175) — Le nom d'un partage reste affiché quand il y en a plusieurs ; ses boutons apparaissent au survol ou au clavier. Sous 120 pixels de haut, le volume disparaît, le bouton de son reste.
 - **X25** (T175) — Une vidéo cachée est encore décodée, car les images suivantes en dépendent, mais plus copiée pour l'écran.
+
+- **X26** (T174) — Une image de caméra est datée 100 ms plus tôt que ce que dit le système : le doute ne peut que la retarder, jamais laisser passer une image d'avant le clic. Une image sans date est écartée.
+- **X27** (T174) — Une caméra est lue dans son plus petit format qui montre autant d'image une fois réduit ; un format sous 20 images par seconde est évité s'il en existe un plus rapide. La réduction reste faite par notre chaîne, pas par le système.
+- **X28** (T174) — Une caméra interrompue par le système ou une autre application pendant l'envoi est traitée comme débranchée : elle s'éteint et ne se rallume pas seule.
+- **Limites connues** (T174) : la caméra virtuelle d'OBS n'apparaîtra sans doute pas sous Windows ; une caméra USB changée de port peut être vue comme une autre ; avec une signature ad hoc, macOS redemandera sans doute l'accès après chaque mise à jour ; une signature Developer ID demandera `com.apple.security.device.camera`.

@@ -82,3 +82,10 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F461 à F463, F467, F468, F487 (affichage), règle de F465 et F466 : `video_plan/tests.rs`, `model/mosaic/tests.rs`, `model/tests/{mosaic,videos,videos_shown}.rs`, `runtime/tests/share_plan.rs` (vrai serveur). Vingt-deux pannes volontaires, toutes vues par un test à la fin.
   - **À l'écran** : 1, 2 et 3 partages vus avec des images de synthèse ; aucun vrai partage essayé.
   - **Revue** : `code-review medium` deux fois, treize remarques, neuf corrigées. Diff relu par l'orchestrateur.
+- [x] **T174** — Système : caméras (dev senior, sensible).
+  - **Fait le 25/12/2026**, en deux livraisons (PR brouillon n° 7 pour la CI Windows). `platform/src/camera/` : règles pures communes (`format.rs`, `instant.rs`, `matrix.rs`), AVFoundation sous macOS, Media Foundation chargé à l'exécution sous Windows, un fil par caméra. Liste et changements suivis sans rien ouvrir ; autorisation demandée à la première ouverture seulement ; `Info.plist` : texte de la caméra et gestes coupés, contrôlés par `bundle-macos.sh`.
+  - **Pour T176** : `CameraList::{cameras, follow}`, `CameraPermission::{access, open_settings}`, `CameraError::{Denied, Busy, Gone}`. Sous Windows, `access()` dit toujours « accordé » : le bouton des réglages dépend de l'erreur d'ouverture. `WebcamEvent::PreviewOpened` porte encore un texte : y faire passer `CameraError`.
+  - **Exigences** : F449, F453, F471, F486 (relâche et date de capture), F488 : tests de `platform/src/camera/` (dont une fausse caméra lue par le vrai Media Foundation en CI), `platform/tests/camera_rules.rs`, `client-core/src/media/fake/camera/tests.rs`.
+  - **Trouvé par la CI Windows** : plantage à la fermeture d'une caméra (Media Foundation travaillait encore), corrigé ; couleurs des formats RGB mesurées.
+  - **Aucune vraie caméra ouverte**, ni sous macOS ni sous Windows : tout est dans les essais.
+  - **Revue** : `code-review medium` deux fois, remarques corrigées sauf une (demande d'accès en français seulement, comme celle du micro). Diff relu par l'orchestrateur contre F486.

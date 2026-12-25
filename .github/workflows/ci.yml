@@ -111,13 +111,13 @@ jobs:
           cargo clippy -p disvoice-client-core --features deepfilter --all-targets --locked -- -D warnings
           cargo nextest run -p disvoice-client-core --features deepfilter --locked -- denoise noise settings mic_test
 
-      # Screen sharing (`share` feature, non-default): on Linux, only the
-      # "unavailable" implementation is compiled and tested (with the pure
-      # rules of `share/windows`, tested everywhere).
-      - name: Sharing unavailable
+      # Screen sharing and cameras (`share` feature, non-default): on Linux,
+      # only the "unavailable" implementation is compiled and tested (with the
+      # pure rules of `share/windows` and `camera`, tested everywhere).
+      - name: Sharing and cameras unavailable
         run: |
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
-          cargo nextest run -p disvoice-platform --features share --locked -- share::
+          cargo nextest run -p disvoice-platform --features share --locked -- share:: camera::
 
   # `disvoice-mcp` and `disvoice-bot` build without the audio chain
   # (`audio` feature of `client-core` disabled): bare runner, without ALSA,

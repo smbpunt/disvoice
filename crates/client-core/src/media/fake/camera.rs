@@ -11,8 +11,8 @@ use disvoice_protocol::VideoDefinition;
 
 use super::{Feeder, pattern};
 use crate::media::{
-    CameraKey, CameraSink, CameraSource, CameraSystem, CaptureRequest, Delivery, FrameSize,
-    MediaError,
+    CameraAccess, CameraError, CameraKey, CameraList, CameraOption, CameraPermission, CameraSink,
+    CameraSource, CameraSystem, CamerasChanged, CaptureRequest, Delivery, FrameSize, MediaError,
 };
 
 /// What happened to the fake cameras, in order.
@@ -25,6 +25,10 @@ pub(crate) enum Light {
 }
 
 struct State {
+    /// Cameras plugged in, by label.
+    plugged: Vec<u8>,
+    /// Told when that list changes.
+    follower: Option<Arc<CamerasChanged>>,
     lights: Vec<Light>,
     /// Sizes asked for, refused ones included.
     asked: Vec<(u8, FrameSize)>,
@@ -38,6 +42,8 @@ struct State {
     delay: Duration,
     /// The openings wait.
     held: bool,
+    /// The user does not answer the question of the system (F449).
+    asking: bool,
     /// Openings waiting now.
     waiting: usize,
     /// Entry of the last camera opened.
@@ -63,6 +69,8 @@ impl FakeCameras {
     /// Cameras that only have these formats, from the smallest.
     pub(crate) fn with_formats(formats: Vec<FrameSize>) -> Self {
         let state = State {
+            plugged: Vec::new(),
+            follower: None,
             lights: Vec::new(),
             asked: Vec::new(),
             captured: Vec::new(),
@@ -70,6 +78,7 @@ impl FakeCameras {
             formats,
             delay: Duration::ZERO,
             held: false,
+            asking: false,
             waiting: 0,
             sink: None,
         };
@@ -135,9 +144,26 @@ impl FakeCameras {
         self.change(|state| state.held = held);
     }
 
+    /// The openings wait for an answer that does not come, until they are
+    /// given up.
+    pub(crate) fn never_answer(&self) {
+        self.change(|state| state.asking = true);
+    }
+
     /// Openings held right now.
     pub(crate) fn openings_held(&self) -> usize {
         self.change(|state| state.waiting)
+    }
+
+    /// Only these cameras are plugged in from now on.
+    pub(crate) fn plug(&self, tags: &[u8]) {
+        let follower = self.change(|state| {
+            state.plugged = tags.to_vec();
+            state.follower.clone()
+        });
+        if let Some(changed) = follower {
+            changed();
+        }
     }
 
     /// The last camera opened is unplugged.
@@ -166,10 +192,32 @@ impl State {
     }
 }
 
+impl CameraList for FakeCameras {
+    fn cameras(&self) -> Vec<CameraOption> {
+        let option = |tag: &u8| CameraOption {
+            key: Self::key(*tag),
+            name: format!("Camera {tag}"),
+        };
+        self.change(|state| state.plugged.iter().map(option).collect())
+    }
+
+    fn follow(&self, changed: CamerasChanged) {
+        self.change(|state| state.follower = Some(Arc::new(changed)));
+    }
+}
+
+/// Always granted.
+impl CameraPermission for FakeCameras {
+    fn access(&self) -> CameraAccess {
+        CameraAccess::Granted
+    }
+
+    fn open_settings(&self) {}
+}
+
 impl CameraSystem for FakeCameras {
     fn camera(&self, key: &CameraKey) -> Result<Box<dyn CameraSource>, MediaError> {
-        let tag = key.as_str().parse();
-        let tag = tag.map_err(|_| MediaError::Unavailable("no such camera".into()))?;
+        let tag = key.as_str().parse().map_err(|_| CameraError::Gone)?;
         Ok(Box::new(FakeCamera {
             tag,
             cameras: self.clone(),
@@ -191,11 +239,18 @@ impl CameraSource for FakeCamera {
         let mut state = state.lock().unwrap();
         state.waiting += 1;
         let mut state = changed.wait_while(state, |state| state.held).unwrap();
+        while state.asking && !sink.is_closed() {
+            let wait = changed.wait_timeout(state, Duration::from_millis(5));
+            state = wait.unwrap().0;
+        }
         state.waiting -= 1;
+        if state.asking {
+            return Err(MediaError::Stopped);
+        }
         state.asked.push((self.tag, request.max_size));
         // Like many real ones: taken, it does not open a second time.
         if state.is_on(self.tag) {
-            return Err(MediaError::Unavailable("camera already in use".into()));
+            return Err(CameraError::Busy.into());
         }
         let refused = state.refused.contains(&(self.tag, request.max_size));
         let format = state.format(request.max_size).filter(|_| !refused);
@@ -263,113 +318,4 @@ impl Film {
 }
 
 #[cfg(test)]
-mod tests {
-    use disvoice_protocol::WebcamDefinition;
-
-    use super::super::read_pattern;
-    use super::*;
-    use crate::media::camera::camera_feed;
-    use crate::media::{Cameras, OpenCamera};
-
-    const WAIT: Duration = Duration::from_secs(30);
-
-    fn definition(definition: VideoDefinition) -> WebcamDefinition {
-        WebcamDefinition::new(definition).unwrap()
-    }
-
-    async fn off(cameras: &FakeCameras, tag: u8) {
-        let off = async {
-            while cameras.is_on(tag) {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        };
-        tokio::time::timeout(WAIT, off)
-            .await
-            .expect("still filming");
-    }
-
-    async fn seen(camera: &OpenCamera) -> (u8, FrameSize) {
-        let mut preview = camera.preview();
-        let seen = tokio::time::timeout(WAIT, preview.wait_for(Option::is_some));
-        let frame = seen.await.unwrap().unwrap().clone().unwrap();
-        (read_pattern(&frame).0, frame.size())
-    }
-
-    /// F486: a camera films from its opening to its release only, in the
-    /// preview alone; taken, it does not open twice: the second opening waits
-    /// for the release of the first.
-    #[tokio::test]
-    async fn a_camera_films_from_its_opening_to_its_release_only() {
-        let fake = FakeCameras::default();
-        let cameras = Cameras::new(Arc::new(fake.clone()));
-        let (key, small) = (FakeCameras::key(6), definition(VideoDefinition::P480));
-        let mut chosen = fake.camera(&key).unwrap();
-        assert!(fake.lights().is_empty(), "chosen, not opened");
-        let camera = cameras.open(&key, small).await.unwrap();
-        assert_eq!(fake.lights(), [Light::On(6)]);
-        let size = FrameSize::of(VideoDefinition::P480);
-        assert_eq!(seen(&camera).await, (6, size));
-
-        let request = CaptureRequest {
-            max_size: size,
-            frame_rate: 30,
-        };
-        assert!(chosen.start(request, camera_feed().0).is_err());
-        drop(chosen);
-        assert_eq!(fake.lights(), [Light::On(6)], "the first goes on");
-        drop(camera);
-        let camera = cameras.open(&key, small).await.unwrap();
-        let lights = [Light::On(6), Light::Off(6), Light::On(6)];
-        assert_eq!(fake.lights(), lights);
-        camera.close().await;
-        assert!(!fake.is_on(6), "off when the closing returns");
-    }
-
-    /// F471: read in the format just above, or in the largest one.
-    #[tokio::test]
-    async fn a_camera_is_read_in_the_format_just_above() {
-        let size = |width, height| FrameSize::new(width, height).unwrap();
-        let formats = vec![size(640, 480), size(1600, 1200)];
-        let fake = FakeCameras::with_formats(formats);
-        let cameras = Cameras::new(Arc::new(fake.clone()));
-        let key = FakeCameras::key(2);
-        for definition in [VideoDefinition::P720, VideoDefinition::P1080] {
-            let definition = WebcamDefinition::new(definition).unwrap();
-            let camera = cameras.open(&key, definition).await.unwrap();
-            assert_eq!(seen(&camera).await, (2, size(1600, 1200)));
-            camera.close().await;
-        }
-    }
-
-    /// F486: an opening nobody waits for any more leaves the camera off,
-    /// whether it had begun or not.
-    #[tokio::test]
-    async fn an_opening_given_up_leaves_no_camera_on() {
-        let fake = FakeCameras::default();
-        let cameras = Cameras::new(Arc::new(fake.clone()));
-        let (key, small) = (FakeCameras::key(1), definition(VideoDefinition::P480));
-        fake.hold_openings(true);
-        let opening = {
-            let (cameras, key) = (cameras.clone(), key.clone());
-            tokio::spawn(async move { cameras.open(&key, small).await })
-        };
-        while fake.openings_held() == 0 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        // Another one waits for its turn.
-        let second = {
-            let (cameras, key) = (cameras.clone(), key.clone());
-            tokio::spawn(async move { cameras.open(&key, small).await })
-        };
-        opening.abort();
-        second.abort();
-        fake.hold_openings(false);
-        let _ = (opening.await, second.await);
-        // Its turn comes once the first is released.
-        let third = cameras.open(&key, small).await.unwrap();
-        let lights = [Light::On(1), Light::Off(1), Light::On(1)];
-        assert_eq!(fake.lights(), lights);
-        drop(third);
-        off(&fake, 1).await;
-    }
-}
+mod tests;

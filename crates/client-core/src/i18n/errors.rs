@@ -4,7 +4,7 @@
 //! venu du système (fichier, périphérique, codec, WebRTC) est repris tel
 //! quel.
 
-use super::{Lang, en};
+use super::{Lang, WebcamLabel, en};
 use crate::app::{AudioPrefsError, InterfacePrefsError, LibraryError};
 use crate::audio::AudioError;
 use crate::identity::IdentityError;
@@ -55,6 +55,10 @@ fn french(text: &ErrorText<'_>) -> String {
         ErrorText::AudioPrefs(error) => error.to_string(),
         ErrorText::InterfacePrefs(error) => error.to_string(),
         ErrorText::ServerList(error) => error.to_string(),
+        // Shown to the user: in the catalogues, not in the log message.
+        ErrorText::Media(MediaError::Camera(error)) => {
+            WebcamLabel::from(*error).text(Lang::Fr).to_owned()
+        }
         ErrorText::Media(error) => error.to_string(),
         ErrorText::Library(error) => error.to_string(),
     }

@@ -149,6 +149,30 @@ mod errors {
         assert_eq!(text, "connection closed");
     }
 
+    /// F449: denied, taken and unplugged each say what they are.
+    #[test]
+    fn each_camera_failure_has_its_own_message() {
+        use crate::media::CameraError::{Busy, Denied, Gone};
+        let texts =
+            |lang| [Denied, Busy, Gone].map(|error| ErrorText::Media(&error.into()).text(lang));
+        assert_eq!(
+            texts(Lang::Fr),
+            [
+                "l'accès à la caméra est refusé dans les réglages du système",
+                "elle est déjà prise par une autre application",
+                "elle n'est plus branchée",
+            ]
+        );
+        assert_eq!(
+            texts(Lang::En),
+            [
+                "access to the camera is denied in the system settings",
+                "another application is already using it",
+                "it is no longer plugged in",
+            ]
+        );
+    }
+
     /// Le réglage hors bornes est nommé dans la langue affichée.
     #[test]
     fn out_of_range_settings_are_named() {

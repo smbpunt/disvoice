@@ -119,6 +119,11 @@ impl Feed {
         *self.stage() = Stage::Closed;
     }
 
+    /// Is nothing wanted from the source any more?
+    pub(crate) fn is_closed(&self) -> bool {
+        matches!(*self.stage(), Stage::Closed)
+    }
+
     /// Last captured image, at the size that will be sent, until "Share".
     pub(crate) fn preview(&self) -> LatestFrame {
         self.preview.subscribe()

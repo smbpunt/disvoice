@@ -41,7 +41,10 @@ pub use backend::{
     PickDone, PickError, PickRequest, PickedShare, ScreenName, ShareSupport, SourceKey,
     SourceOption, SourcePicker, SourceTitle, UnavailableReason, VideoCodecs,
 };
-pub use camera::{CameraKey, CameraSink, CameraSource, CameraSystem};
+pub use camera::{
+    CameraAccess, CameraError, CameraKey, CameraList, CameraOption, CameraPermission, CameraSink,
+    CameraSource, CameraSystem, CamerasChanged,
+};
 pub use display::{DisplayBuffer, LatestPicture, Picture, ViewDecoder};
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub(crate) use pacing::split::Demand;
@@ -75,6 +78,9 @@ pub enum MediaError {
     /// Function unavailable on this system, or refused (permission).
     #[error("indisponible : {0}")]
     Unavailable(String),
+    /// Camera that does not open, for a reason the user can act on (F449).
+    #[error(transparent)]
+    Camera(#[from] CameraError),
     /// Video encoder or decoder error.
     #[error("codec vidéo : {0}")]
     Codec(String),

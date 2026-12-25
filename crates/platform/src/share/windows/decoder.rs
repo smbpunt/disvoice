@@ -8,11 +8,11 @@
 //! the first keyframe, each frame is refused with an error: the
 //! pipeline then asks for a keyframe again.
 
-mod output;
+pub(crate) mod output;
 
 use std::time::Duration;
 
-use disvoice_client_core::media::{FrameSize, MediaError, VideoDecoder, VideoFrame};
+use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoDecoder, VideoFrame};
 use disvoice_protocol::h264::Sps;
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MSH264DecoderMFT, CODECAPI_AVLowLatencyMode, ICodecAPI, IMFTransform, MF_E_NOTACCEPTING,
@@ -185,7 +185,10 @@ impl DecodeSession {
                 Output::StreamChange => {
                     self.layout = OutputLayout::negotiate(&self.transform, self.size)?;
                 }
-                Output::Sample(sample) => *latest = Some(self.layout.read(&sample, self.size)?),
+                Output::Sample(sample) => {
+                    let start = (ColorRange::Limited, Duration::ZERO);
+                    *latest = Some(self.layout.read(&sample, self.size, start)?);
+                }
             }
         }
         Err(MediaError::Codec(

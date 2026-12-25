@@ -2,11 +2,12 @@
 //!
 //! N editions of Windows do not have Media Foundation without the "Media
 //! Feature Pack". A static import (that of the `MF*` functions of the
-//! `windows` crate) would then prevent the whole client from starting. The six
+//! `windows` crate) would then prevent the whole client from starting. The
 //! functions used are therefore resolved here through `LoadLibraryExW` (system
 //! folder only) and `GetProcAddress`; without the library, sharing
 //! is unavailable. The methods of the COM interfaces, called through their
-//! vtable, add no import.
+//! vtable, add no import. The libraries of the cameras go through the same
+//! loader (`camera::windows::library`).
 
 use std::ffi::c_void;
 use std::marker::PhantomData;
@@ -14,13 +15,13 @@ use std::marker::PhantomData;
 use disvoice_client_core::media::MediaError;
 use windows::Win32::Foundation::{E_POINTER, FreeLibrary, HMODULE};
 use windows::Win32::Media::MediaFoundation::{
-    IMFActivate, IMFMediaBuffer, IMFMediaType, IMFSample, MF_VERSION, MFSTARTUP_LITE,
-    MFT_ENUM_FLAG, MFT_REGISTER_TYPE_INFO,
+    IMFActivate, IMFAttributes, IMFMediaBuffer, IMFMediaType, IMFSample, MF_VERSION,
+    MFSTARTUP_LITE, MFT_ENUM_FLAG, MFT_REGISTER_TYPE_INFO,
 };
 use windows::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
-use windows::core::{GUID, HRESULT, Interface, PCSTR, s, w};
+use windows::core::{GUID, HRESULT, Interface, PCSTR, PCWSTR, s, w};
 
 use super::com::failed;
 
@@ -28,6 +29,8 @@ type StartupFn = unsafe extern "system" fn(u32, u32) -> HRESULT;
 type ShutdownFn = unsafe extern "system" fn() -> HRESULT;
 type CreateFn = unsafe extern "system" fn(*mut *mut c_void) -> HRESULT;
 type CreateBufferFn = unsafe extern "system" fn(u32, *mut *mut c_void) -> HRESULT;
+type CreateAttributesFn = unsafe extern "system" fn(*mut *mut c_void, u32) -> HRESULT;
+type SystemTimeFn = unsafe extern "system" fn() -> i64;
 type EnumExFn = unsafe extern "system" fn(
     GUID,
     u32,
@@ -40,7 +43,7 @@ type EnumExFn = unsafe extern "system" fn(
 /// `mfplat.dll` loaded and Media Foundation started; on `Drop`,
 /// `MFShutdown` then release of the library. Not `Send`: it lives
 /// in the thread that uses it.
-pub(super) struct MediaFoundation {
+pub(crate) struct MediaFoundation {
     module: HMODULE,
     api: Mfplat,
     _not_send: PhantomData<*const ()>,
@@ -50,33 +53,40 @@ pub(super) struct MediaFoundation {
 /// state; valid as long as the [`MediaFoundation`] that returned it lives (a
 /// thread's state is always freed before it, see `com::run`).
 #[derive(Clone, Copy)]
-pub(super) struct Mfplat {
+pub(crate) struct Mfplat {
     startup: StartupFn,
     shutdown: ShutdownFn,
     create_media_type: CreateFn,
     create_sample: CreateFn,
     create_memory_buffer: CreateBufferFn,
     enum_ex: EnumExFn,
+    create_attributes: CreateAttributesFn,
+    system_time: SystemTimeFn,
 }
 
 /// Missing component, as the interface displays it.
-pub(super) const COMPONENT: &str =
+pub(crate) const COMPONENT: &str =
     "Media Foundation (édition N de Windows : installer le Media Feature Pack)";
 
 /// Is `mfplat.dll` present? (loaded then released immediately)
 pub(super) fn is_present() -> bool {
-    load_module().is_ok_and(|module| {
+    load(w!("mfplat.dll")).is_ok_and(|module| {
         // SAFETY: balances the successful load just above.
         let _ = unsafe { FreeLibrary(module) };
         true
     })
 }
 
-fn load_module() -> Result<HMODULE, MediaError> {
+/// Loads the system library `name`.
+pub(crate) fn load(name: PCWSTR) -> windows::core::Result<HMODULE> {
     // SAFETY: system library loaded by its name, in the system
     // folder only (no hijacking through the current folder).
-    unsafe { LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
-        .map_err(|_| MediaError::Unavailable(format!("{COMPONENT} absent")))
+    unsafe { LoadLibraryExW(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }
+}
+
+/// A library of Media Foundation is missing.
+pub(crate) fn absent(_: windows::core::Error) -> MediaError {
+    MediaError::Unavailable(format!("{COMPONENT} absent"))
 }
 
 /// Resolves `name` in `module`, as type `F` (function pointer).
@@ -85,16 +95,17 @@ fn load_module() -> Result<HMODULE, MediaError> {
 ///
 /// `F` is a function pointer with the exact signature of the export
 /// `name`.
-unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError> {
+pub(crate) unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError> {
     // SAFETY: module loaded, zero-terminated name (`s!`).
     let Some(address) = (unsafe { GetProcAddress(module, name) }) else {
-        return Err(MediaError::Unavailable(
-            "mfplat.dll incomplète (fonction absente)".into(),
-        ));
+        // SAFETY: zero-terminated name (`s!`).
+        let name = unsafe { name.display() };
+        let missing = format!("missing system function: {name}");
+        return Err(MediaError::Unavailable(missing));
     };
     if size_of::<F>() != size_of_val(&address) {
         return Err(MediaError::Unavailable(
-            "pointeur de fonction inattendu".into(),
+            "unexpected function pointer".into(),
         ));
     }
     // SAFETY: two function pointers of the same size (checked); the
@@ -102,7 +113,7 @@ unsafe fn symbol<F: Copy>(module: HMODULE, name: PCSTR) -> Result<F, MediaError>
     Ok(unsafe { std::mem::transmute_copy::<_, F>(&address) })
 }
 
-/// Resolves the six functions.
+/// Resolves the functions.
 ///
 /// # Safety
 ///
@@ -118,6 +129,8 @@ unsafe fn resolve(module: HMODULE) -> Result<Mfplat, MediaError> {
             create_sample: symbol(module, s!("MFCreateSample"))?,
             create_memory_buffer: symbol(module, s!("MFCreateMemoryBuffer"))?,
             enum_ex: symbol(module, s!("MFTEnumEx"))?,
+            create_attributes: symbol(module, s!("MFCreateAttributes"))?,
+            system_time: symbol(module, s!("MFGetSystemTime"))?,
         })
     }
 }
@@ -125,8 +138,8 @@ unsafe fn resolve(module: HMODULE) -> Result<Mfplat, MediaError> {
 impl MediaFoundation {
     /// Loads `mfplat.dll` and calls `MFStartup` (without the network
     /// sources); `Unavailable` if the library is missing.
-    pub(super) fn start() -> Result<Self, MediaError> {
-        let module = load_module()?;
+    pub(crate) fn start() -> Result<Self, MediaError> {
+        let module = load(w!("mfplat.dll")).map_err(absent)?;
         // SAFETY: `module` is `mfplat.dll`, loaded just above.
         let resolved = unsafe { resolve(module) }.and_then(|api| {
             // SAFETY: function resolved, library loaded; balanced
@@ -150,7 +163,7 @@ impl MediaFoundation {
         }
     }
 
-    pub(super) fn api(&self) -> Mfplat {
+    pub(crate) fn api(&self) -> Mfplat {
         self.api
     }
 }
@@ -172,7 +185,10 @@ impl Drop for MediaFoundation {
 ///
 /// If `result` is a success, `raw` is null or carries an owned
 /// reference to an interface `T`.
-unsafe fn owned<T: Interface>(result: HRESULT, raw: *mut c_void) -> windows::core::Result<T> {
+pub(crate) unsafe fn owned<T: Interface>(
+    result: HRESULT,
+    raw: *mut c_void,
+) -> windows::core::Result<T> {
     result.ok()?;
     if raw.is_null() {
         return Err(E_POINTER.into());
@@ -182,7 +198,23 @@ unsafe fn owned<T: Interface>(result: HRESULT, raw: *mut c_void) -> windows::cor
 }
 
 impl Mfplat {
-    pub(super) fn create_media_type(self) -> Result<IMFMediaType, MediaError> {
+    /// Empty attribute store, for `count` values.
+    pub(crate) fn create_attributes(self, count: u32) -> Result<IMFAttributes, MediaError> {
+        let mut raw = std::ptr::null_mut();
+        // SAFETY: library loaded (see the type); local output that
+        // receives an owned reference.
+        unsafe { owned((self.create_attributes)(&mut raw, count), raw) }
+            .map_err(failed("MFCreateAttributes"))
+    }
+
+    /// Time of the system in 100 ns units, on the clock of
+    /// `QueryPerformanceCounter`.
+    pub(crate) fn system_time(self) -> i64 {
+        // SAFETY: library loaded; the function takes and keeps nothing.
+        unsafe { (self.system_time)() }
+    }
+
+    pub(crate) fn create_media_type(self) -> Result<IMFMediaType, MediaError> {
         let mut raw = std::ptr::null_mut();
         // SAFETY: library loaded (see the type); local output that
         // receives an owned reference.
@@ -190,13 +222,13 @@ impl Mfplat {
             .map_err(failed("MFCreateMediaType"))
     }
 
-    pub(super) fn create_sample(self) -> Result<IMFSample, MediaError> {
+    pub(crate) fn create_sample(self) -> Result<IMFSample, MediaError> {
         let mut raw = std::ptr::null_mut();
         // SAFETY: same.
         unsafe { owned((self.create_sample)(&mut raw), raw) }.map_err(failed("MFCreateSample"))
     }
 
-    pub(super) fn create_memory_buffer(self, length: u32) -> Result<IMFMediaBuffer, MediaError> {
+    pub(crate) fn create_memory_buffer(self, length: u32) -> Result<IMFMediaBuffer, MediaError> {
         let mut raw = std::ptr::null_mut();
         // SAFETY: same.
         unsafe { owned((self.create_memory_buffer)(length, &mut raw), raw) }

@@ -17,7 +17,7 @@
 
 use std::time::Duration;
 
-use disvoice_client_core::media::{FrameSize, MediaError, VideoFrame};
+use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
@@ -246,7 +246,12 @@ fn read_nv12(
                     std::slice::from_raw_parts(base.add(pitch * rows), chroma_len),
                 )
             };
-            frame_from_planes(size, timestamp, (luma, pitch), (chroma, pitch))
+            frame_from_planes(
+                size,
+                (ColorRange::Limited, timestamp),
+                (luma, pitch),
+                (chroma, pitch),
+            )
         }
         _ => Err(MediaError::Codec("texture NV12 illisible".into())),
     };

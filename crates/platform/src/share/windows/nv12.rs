@@ -43,11 +43,11 @@ fn copy_plane(
     Ok(())
 }
 
-/// NV12 frame of `size` (limited range) from a luma plane and a
-/// chroma plane, each with its own stride.
+/// NV12 frame of `size` from a luma plane and a chroma plane, each with its
+/// own stride.
 pub(super) fn frame_from_planes(
     size: FrameSize,
-    timestamp: Duration,
+    (range, timestamp): (ColorRange, Duration),
     (luma, luma_pitch): (&[u8], usize),
     (chroma, chroma_pitch): (&[u8], usize),
 ) -> Result<VideoFrame, MediaError> {
@@ -55,7 +55,7 @@ pub(super) fn frame_from_planes(
     let mut data = Vec::with_capacity(size.nv12_len());
     copy_plane(&mut data, luma, luma_pitch, width, height)?;
     copy_plane(&mut data, chroma, chroma_pitch, width, height / 2)?;
-    VideoFrame::new(size, ColorRange::Limited, timestamp, data)
+    VideoFrame::new(size, range, timestamp, data)
 }
 
 /// NV12 frame from a contiguous buffer: luma over `plane_height` rows of
@@ -66,11 +66,13 @@ pub(super) fn frame_from_buffer(
     pitch: usize,
     plane_height: usize,
     size: FrameSize,
+    (range, timestamp): (ColorRange, Duration),
 ) -> Result<VideoFrame, MediaError> {
     let plane_height = plane_height.max(size.height() as usize);
     let chroma_start = pitch.checked_mul(plane_height).ok_or_else(too_short)?;
     let chroma = bytes.get(chroma_start..).ok_or_else(too_short)?;
-    frame_from_planes(size, Duration::ZERO, (bytes, pitch), (chroma, pitch))
+    let (luma, chroma) = ((bytes, pitch), (chroma, pitch));
+    frame_from_planes(size, (range, timestamp), luma, chroma)
 }
 
 /// Row stride of a contiguous decoded buffer: `MF_MT_DEFAULT_STRIDE` if
@@ -104,6 +106,8 @@ mod tests {
         assert_eq!(contiguous_pitch(None, 0, 606), 606);
     }
 
+    const START: (ColorRange, Duration) = (ColorRange::Limited, Duration::ZERO);
+
     /// Buffer of `pitch` × (`plane_height` + `plane_height / 2`) bytes:
     /// luma `10 + row`, chroma `200 + row`, padding 0.
     fn buffer(width: usize, pitch: usize, plane_height: usize) -> Vec<u8> {
@@ -122,7 +126,7 @@ mod tests {
     fn the_chroma_plane_starts_after_the_aligned_height() {
         let size = FrameSize::new(6, 4).unwrap();
         // Stride of 8, height aligned to 8 (like 1088 for 1080).
-        let frame = frame_from_buffer(&buffer(6, 8, 8), 8, 8, size).unwrap();
+        let frame = frame_from_buffer(&buffer(6, 8, 8), 8, 8, size, START).unwrap();
         assert_eq!(
             frame.luma(),
             [10; 6]
@@ -145,23 +149,22 @@ mod tests {
         let luma_plane = &luma[..plane_len(8, 6, 4).unwrap()];
         let chroma_plane = &luma[chroma_start..chroma_start + plane_len(8, 6, 2).unwrap()];
         assert_eq!(luma_plane.len(), 30);
-        let frame =
-            frame_from_planes(size, Duration::ZERO, (luma_plane, 8), (chroma_plane, 8)).unwrap();
+        let frame = frame_from_planes(size, START, (luma_plane, 8), (chroma_plane, 8)).unwrap();
         assert_eq!(frame.data().len(), size.nv12_len());
         // One byte fewer: refused.
         let short = &chroma_plane[..chroma_plane.len() - 1];
-        assert!(frame_from_planes(size, Duration::ZERO, (luma_plane, 8), (short, 8)).is_err());
+        assert!(frame_from_planes(size, START, (luma_plane, 8), (short, 8)).is_err());
     }
 
     #[test]
     fn bad_pitches_and_short_buffers_are_errors() {
         let size = FrameSize::new(6, 4).unwrap();
         assert!(
-            frame_from_buffer(&buffer(6, 8, 8), 4, 8, size).is_err(),
+            frame_from_buffer(&buffer(6, 8, 8), 4, 8, size, START).is_err(),
             "pitch < width"
         );
-        assert!(frame_from_buffer(&[0; 10], 8, 8, size).is_err());
-        assert!(frame_from_buffer(&[], usize::MAX, 8, size).is_err());
+        assert!(frame_from_buffer(&[0; 10], 8, 8, size, START).is_err());
+        assert!(frame_from_buffer(&[], usize::MAX, 8, size, START).is_err());
         assert_eq!(plane_len(usize::MAX, 1, 3), None);
         assert_eq!(plane_len(8, 6, 0), Some(0));
     }

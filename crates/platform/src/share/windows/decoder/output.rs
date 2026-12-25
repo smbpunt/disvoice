@@ -1,10 +1,13 @@
 //! NV12 output of the decoder: choice of the offered type, and reading of a
-//! decoded buffer (row stride, aligned height) into a [`VideoFrame`].
+//! decoded buffer (row stride, aligned height) into a [`VideoFrame`]. The
+//! images of the cameras are read the same way.
 
-use disvoice_client_core::media::{FrameSize, MediaError, VideoFrame};
+use std::time::Duration;
+
+use disvoice_client_core::media::{ColorRange, FrameSize, MediaError, VideoFrame};
 use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer2, IMFSample, IMFTransform, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE, MF_MT_SUBTYPE,
-    MF2DBuffer_LockFlags_Read, MFVideoFormat_NV12,
+    IMF2DBuffer2, IMFMediaType, IMFSample, IMFTransform, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE,
+    MF_MT_SUBTYPE, MF2DBuffer_LockFlags_Read, MFVideoFormat_NV12,
 };
 use windows::core::Interface as _;
 
@@ -15,7 +18,7 @@ use super::super::ticks::unpack;
 /// Layout of the buffers returned by the decoder. A 2D-access buffer
 /// (`IMF2DBuffer2`, the case of Microsoft's decoders) gives its real stride
 /// at lock time; `stride` only serves contiguous buffers.
-pub(super) struct OutputLayout {
+pub(crate) struct OutputLayout {
     /// Rows of the luma plane in the buffer (aligned to 16).
     plane_height: usize,
     /// Row stride of a contiguous buffer.
@@ -37,33 +40,42 @@ impl OutputLayout {
                 continue;
             }
             // SAFETY: same, and setting of the offered type.
-            unsafe {
-                transform
-                    .SetOutputType(0, &proposed, 0)
-                    .map_err(failed("SetOutputType (NV12)"))?;
-                let (buffer_width, plane_height) = proposed
-                    .GetUINT64(&MF_MT_FRAME_SIZE)
-                    .map_or((size.width(), size.height()), unpack);
-                let default_stride = proposed.GetUINT32(&MF_MT_DEFAULT_STRIDE).ok();
-                return Ok(Self {
-                    plane_height: (plane_height as usize).max(size.height() as usize),
-                    stride: contiguous_pitch(default_stride, buffer_width, size.width()),
-                });
-            }
+            unsafe { transform.SetOutputType(0, &proposed, 0) }
+                .map_err(failed("SetOutputType (NV12)"))?;
+            return Ok(Self::of(&proposed, size));
         }
         Err(MediaError::Codec("pas de sortie NV12".into()))
     }
 
-    /// Copies a decoded buffer, cropped to `size`.
-    pub(super) fn read(
+    /// Layout of the buffers of type `media_type`, NV12, where `size` is
+    /// displayed.
+    pub(crate) fn of(media_type: &IMFMediaType, size: FrameSize) -> Self {
+        // SAFETY: reads of attributes of a live type.
+        let (packed, default_stride) = unsafe {
+            (
+                media_type.GetUINT64(&MF_MT_FRAME_SIZE).ok(),
+                media_type.GetUINT32(&MF_MT_DEFAULT_STRIDE).ok(),
+            )
+        };
+        let (buffer_width, plane_height) = packed.map_or((size.width(), size.height()), unpack);
+        Self {
+            plane_height: (plane_height as usize).max(size.height() as usize),
+            stride: contiguous_pitch(default_stride, buffer_width, size.width()),
+        }
+    }
+
+    /// Copies a decoded buffer, cropped to `size`; its range and its instant
+    /// are those of `as_given`.
+    pub(crate) fn read(
         &self,
         sample: &IMFSample,
         size: FrameSize,
+        as_given: (ColorRange, Duration),
     ) -> Result<VideoFrame, MediaError> {
         // SAFETY: buffer of a live sample returned by the MFT.
         let buffer = unsafe { sample.GetBufferByIndex(0) }.map_err(failed("GetBufferByIndex"))?;
         if let Ok(buffer_2d) = buffer.cast::<IMF2DBuffer2>() {
-            return self.read_2d(&buffer_2d, size);
+            return self.read_2d(&buffer_2d, size, as_given);
         }
         let mut data = std::ptr::null_mut();
         let mut length = 0u32;
@@ -77,7 +89,7 @@ impl OutputLayout {
         } else {
             // SAFETY: `length` bytes readable in the locked memory.
             let bytes = unsafe { std::slice::from_raw_parts(data.cast_const(), length as usize) };
-            self.copy(bytes, pitch, size)
+            self.copy(bytes, pitch, size, as_given)
         };
         // SAFETY: balances the successful lock.
         let _ = unsafe { buffer.Unlock() };
@@ -85,7 +97,12 @@ impl OutputLayout {
     }
 
     /// Reads a 2D-access buffer (row stride returned by the lock).
-    fn read_2d(&self, buffer: &IMF2DBuffer2, size: FrameSize) -> Result<VideoFrame, MediaError> {
+    fn read_2d(
+        &self,
+        buffer: &IMF2DBuffer2,
+        size: FrameSize,
+        as_given: (ColorRange, Duration),
+    ) -> Result<VideoFrame, MediaError> {
         let (mut scanline, mut start) = (std::ptr::null_mut(), std::ptr::null_mut());
         let (mut pitch, mut length) = (0i32, 0u32);
         // SAFETY: read lock, which also returns the start and size
@@ -107,7 +124,7 @@ impl OutputLayout {
                 // SAFETY: `available` bytes readable from `scanline`,
                 // in the locked memory.
                 let bytes = unsafe { std::slice::from_raw_parts(scanline.cast_const(), available) };
-                self.copy(bytes, pitch, size)
+                self.copy(bytes, pitch, size, as_given)
             }
             _ => Err(MediaError::Codec("tampon décodé à l'envers ou vide".into())),
         };
@@ -118,7 +135,13 @@ impl OutputLayout {
 
     /// NV12 planes of a buffer of stride `pitch` (bounds checked by
     /// [`frame_from_buffer`]).
-    fn copy(&self, bytes: &[u8], pitch: usize, size: FrameSize) -> Result<VideoFrame, MediaError> {
-        frame_from_buffer(bytes, pitch, self.plane_height, size)
+    fn copy(
+        &self,
+        bytes: &[u8],
+        pitch: usize,
+        size: FrameSize,
+        as_given: (ColorRange, Duration),
+    ) -> Result<VideoFrame, MediaError> {
+        frame_from_buffer(bytes, pitch, self.plane_height, size, as_given)
     }
 }

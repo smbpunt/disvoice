@@ -84,3 +84,25 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T175.9** — Fenêtre à sa taille minimale avec trois partages : rien ne se chevauche.
 - **T175.10** — Brider la connexion d'un spectateur : « Connexion lente » apparaît, puis disparaît.
 - **T175.11** — « Tout regarder », puis « Ne plus regarder » un par un : un seul son au départ, aucun autre ne s'active seul.
+
+Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
+
+- **T174.1** (macOS) — Choisir la caméra puis annuler ; recommencer, partager, arrêter ; recommencer, quitter le salon : voyant allumé au choix, éteint à chaque fin.
+- **T174.2** (macOS) — Ouvrir l'application et la liste sans rien choisir : aucune question, voyant éteint.
+- **T174.3** (macOS) — Refuser l'accès au premier choix : message, réglages ouverts sur « Caméra » ; accès rendu, la caméra s'ouvre.
+- **T174.4** (macOS) — Lire la question de macOS : elle dit à quoi sert la caméra.
+- **T174.5** (macOS) — Fermer le lanceur pendant la question, puis accepter : le voyant ne s'allume pas.
+- **T174.6** (macOS) — Caméra déjà utilisée ailleurs : elle s'ouvre, ou le message « utilisée ailleurs » s'affiche.
+- **T174.7** (macOS) — Débrancher une caméra USB en aperçu, puis en partage : arrêt net avec message, liste à jour, de retour une fois rebranchée.
+- **T174.8** (macOS 14.4 ou plus) — Pouce levé, deux mains en cœur : aucun effet.
+- **T174.9** (macOS) — Teintes d'une caméra USB vues par un autre membre, comparées à Photo Booth.
+- **T174.10** (macOS) — OBS Virtual Camera, puis iPhone : image à l'endroit, non inversée, fluide.
+- **T174.11** (macOS et Windows) — Partager après quelques secondes d'aperçu : première image rapide, rien d'antérieur au clic.
+- **T174.12** (Windows) — Le même tour que T174.1 : voyant éteint tant qu'on n'a pas choisi, puis à chaque fin.
+- **T174.13** (Windows) — Couper l'accès dans Paramètres > Confidentialité > Caméra : message, bouton qui ouvre cette page ; accès rendu, la caméra s'ouvre.
+- **T174.14** (Windows) — Caméra prise par l'application Caméra ou Teams, et l'inverse : message ou image normale, aucun plantage.
+- **T174.15** (Windows) — Débrancher en aperçu, puis en partage, rebrancher sur le même port : arrêt en quelques secondes, caméra de nouveau proposée.
+- **T174.16** (Windows) — Fermer le lanceur juste après le choix, plusieurs fois vite : voyant éteint, aucun plantage.
+- **T174.17** (Windows) — Webcam USB en 480p, 720p et 1080p : fluide, non déformée, non inversée, teintes proches de l'application Caméra.
+- **T174.19** (Windows N, si disponible) — Disvoice démarre, sans caméra proposée.
+- **T174.20** (Windows) — Caméra virtuelle d'OBS : noter si elle apparaît.
