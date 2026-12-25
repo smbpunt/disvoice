@@ -16,7 +16,8 @@ use crate::app::command::NotifyCommand;
 use crate::app::model::autostart::AutostartOutcome;
 use crate::app::model::desktop::DesktopShown;
 use crate::desktop::{
-    AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, QuietHours, ScreenAwake, TrayIcon,
+    AppBadge, Autostart, AutostartError, LaunchOrigin, MotionSetting, Notifier, QuietHours,
+    ScreenAwake, TrayIcon,
 };
 
 /// The system's desktop integration given at launch.
@@ -38,6 +39,9 @@ pub struct DesktopBackend {
     /// The screen kept on (F489), asked for by the engine outside its
     /// tasks.
     pub awake: Arc<dyn ScreenAwake>,
+    /// The system's request for fewer animations (F497), read by the engine
+    /// outside its tasks.
+    pub motion: Arc<dyn MotionSetting>,
 }
 
 /// What the system offers, for the model at launch.

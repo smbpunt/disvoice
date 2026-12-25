@@ -6,7 +6,7 @@ use super::super::desktop::{CloseAction, close_action, shows_at_launch};
 use super::super::intent::{DesktopIntent, Intent};
 use super::super::interface_prefs::{CloseToTray, StartMinimized};
 use super::super::model::AppModel;
-use crate::desktop::AutostartError;
+use crate::desktop::{AutostartError, MotionPreference};
 use crate::i18n::DesktopLabel;
 
 /// The window's life, as the interface applies it.
@@ -20,6 +20,8 @@ pub struct DesktopView {
     /// Every server is disconnected after "Quit": the interface ends
     /// (F356).
     pub quit: bool,
+    /// The system's request for fewer animations (F497).
+    pub motion: MotionPreference,
 }
 
 /// A checkbox that the system may not allow (F129 extended).
@@ -59,6 +61,7 @@ pub(super) fn view(model: &AppModel) -> DesktopView {
             desktop.tray,
         ),
         quit: model.has_quit(),
+        motion: desktop.motion,
     }
 }
 

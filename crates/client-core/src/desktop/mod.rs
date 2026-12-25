@@ -8,8 +8,9 @@
 //!   the icon near the clock and its menu ([`TrayIcon`], F351, F352), the
 //!   Dock or taskbar badge ([`AppBadge`], F354), the launch at session
 //!   start ([`Autostart`], F355), the notifications ([`Notifier`], F341),
-//!   the system's "Do not disturb" mode ([`QuietHours`], F344) and the
-//!   screen kept on ([`ScreenAwake`], F489). Each system's implementation
+//!   the system's "Do not disturb" mode ([`QuietHours`], F344), the
+//!   screen kept on ([`ScreenAwake`], F489) and the request for fewer
+//!   animations ([`MotionSetting`], F497). Each system's implementation
 //!   lives in `disvoice-platform`, a test one here; the rules that decide
 //!   what they show are pure functions of the application model.
 //! - What can be seen of the windows of Disvoice, from what the system says
@@ -20,6 +21,7 @@ mod awake;
 mod badge;
 #[cfg(all(test, feature = "share"))]
 pub(crate) mod fake;
+mod motion;
 mod notifier;
 mod quiet;
 mod tray;
@@ -28,6 +30,7 @@ mod window;
 pub use autostart::{Autostart, AutostartError, LaunchOrigin};
 pub use awake::ScreenAwake;
 pub use badge::{AppBadge, Badge};
+pub use motion::{MotionPreference, MotionSetting};
 pub use notifier::{Authorization, Notifier, NotifierEvent, NotifierEvents, SystemNotification};
 pub use quiet::{QuietHours, QuietMode};
 pub use tray::{

@@ -13,6 +13,7 @@ use super::idle::IdleDriver;
 use super::inbound;
 use super::input::InputDriver;
 use super::logs::Exports;
+use super::motion::MotionDriver;
 use super::prepare::Preparations;
 use super::quiet::QuietDriver;
 use super::run::Inbox;
@@ -94,6 +95,7 @@ struct Started {
     desktop: DesktopDriver,
     quiet: QuietDriver,
     awake: AwakeDriver,
+    motion: MotionDriver,
 }
 
 /// Reads the files, connects nothing yet, and learns what the system
@@ -118,6 +120,8 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
     let quiet = QuietDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.quiet)));
     model.set_quiet_available(quiet.available());
     let awake = AwakeDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.awake)));
+    let motion = MotionDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.motion)));
+    model.desktop.motion = motion.first().await;
     let (desktop, offered) = DesktopDriver::new(backend);
     model.set_desktop(offered.tray, offered.autostart, offered.launch);
     Ok(Started {
@@ -128,6 +132,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
         desktop,
         quiet,
         awake,
+        motion,
     })
 }
 
@@ -154,6 +159,7 @@ impl Engine {
             desktop,
             quiet,
             awake,
+            motion,
         } = started;
         let input = InputDriver::new(drivers.input, manager.cuts());
         let idle = IdleDriver::new(config.idle, config.idle_period);
@@ -179,6 +185,7 @@ impl Engine {
             desktop,
             quiet,
             awake,
+            motion,
         }
     }
 }

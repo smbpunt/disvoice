@@ -21,6 +21,7 @@ mod launcher;
 mod logs;
 #[cfg(feature = "measure")]
 pub(crate) mod measure;
+mod motion;
 mod own_images;
 mod prepare;
 mod quiet;
@@ -68,6 +69,7 @@ pub use idle::IDLE_PERIOD;
 use idle::IdleDriver;
 use input::InputDriver;
 use logs::Exports;
+use motion::MotionDriver;
 use prepare::Preparations;
 use quiet::QuietDriver;
 use run::ticker;
@@ -280,6 +282,8 @@ struct Engine {
     quiet: QuietDriver,
     /// The screen kept on while a watched share is in sight (F489).
     awake: AwakeDriver,
+    /// Reading of the system's request for fewer animations (F497).
+    motion: MotionDriver,
 }
 
 impl Engine {

@@ -163,6 +163,12 @@ impl Engine {
                 self.model.quiet_read(mode);
                 Woken::Refresh(Vec::new())
             }
+            motion = self.motion.next(), if self.motion.reading() => {
+                if let Some(motion) = motion {
+                    self.model.desktop.motion = motion;
+                }
+                Woken::Refresh(Vec::new())
+            }
             outcome = self.desktop.next(), if self.desktop.reading() => {
                 self.model.autostart_done(outcome);
                 Woken::Event(Vec::new())
@@ -223,7 +229,8 @@ impl Engine {
 
     /// After each wake-up: effects executed, audio chain set, the alert
     /// "nobody hears you" taken off once it no longer holds, logs forgotten if no longer displayed, presence and the system's
-    /// "Do not disturb" mode followed; the screen is published by the
+    /// "Do not disturb" mode followed, its request for fewer animations read
+    /// on the return to the foreground; the screen is published by the
     /// caller.
     async fn settle(&mut self, commands: Vec<Command>) {
         self.execute(commands).await;
@@ -232,6 +239,7 @@ impl Engine {
         self.forget_logs();
         self.follow_presence();
         self.quiet.follow(self.model.wants_quiet());
+        self.motion.follow(self.model.desktop.foreground);
         self.follow_launcher();
         self.follow_own_videos();
     }

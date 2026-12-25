@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::watch;
 
 use super::{
-    AppBadge, Autostart, AutostartError, Badge, Notifier, QuietHours, QuietMode, ScreenAwake,
-    SystemNotification, TrayIcon, TrayLook, TrayMenu,
+    AppBadge, Autostart, AutostartError, Badge, MotionPreference, MotionSetting, Notifier,
+    QuietHours, QuietMode, ScreenAwake, SystemNotification, TrayIcon, TrayLook, TrayMenu,
 };
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -243,5 +243,32 @@ impl ScreenAwake for FakeAwake {
 
     fn release(&self) {
         lock(&self.calls).push(AwakeCall::Release);
+    }
+}
+
+/// Test request for fewer animations: set by the test, as the system's own
+/// switch would be; counts its readings.
+#[derive(Clone, Default)]
+pub(crate) struct FakeMotion {
+    setting: Arc<Mutex<MotionPreference>>,
+    readings: Arc<Mutex<usize>>,
+}
+
+impl FakeMotion {
+    /// The setting changed on the system.
+    pub(crate) fn set(&self, motion: MotionPreference) {
+        *lock(&self.setting) = motion;
+    }
+
+    /// Readings so far.
+    pub(crate) fn readings(&self) -> usize {
+        *lock(&self.readings)
+    }
+}
+
+impl MotionSetting for FakeMotion {
+    fn read(&self) -> MotionPreference {
+        *lock(&self.readings) += 1;
+        *lock(&self.setting)
     }
 }

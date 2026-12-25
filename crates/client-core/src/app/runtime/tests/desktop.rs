@@ -19,9 +19,9 @@ use crate::app::desktop::tray_intent;
 use crate::app::intent::{DesktopIntent, Field, Intent, SettingsTab};
 use crate::app::view::{AppView, ModalView, SettingsView};
 use crate::desktop::fake::{
-    FakeAutostart, FakeAwake, FakeBadge, FakeNotifier, FakeQuiet, FakeTray,
+    FakeAutostart, FakeAwake, FakeBadge, FakeMotion, FakeNotifier, FakeQuiet, FakeTray,
 };
-use crate::desktop::{Badge, LaunchOrigin, TrayAction, TrayVoice};
+use crate::desktop::{Badge, LaunchOrigin, MotionPreference, TrayAction, TrayVoice};
 use crate::files::transfer::HttpTransport;
 use crate::presence::FakeIdle;
 
@@ -33,11 +33,12 @@ pub(super) struct System {
     pub(super) notifier: FakeNotifier,
     quiet: FakeQuiet,
     pub(super) awake: FakeAwake,
+    motion: FakeMotion,
 }
 
 impl System {
     /// The fakes, and what the engine is given of them.
-    pub(super) fn new(quiet: FakeQuiet) -> (Self, DesktopBackend) {
+    pub(super) fn new(quiet: FakeQuiet, motion: FakeMotion) -> (Self, DesktopBackend) {
         let system = Self {
             tray: FakeTray::new(true),
             badge: FakeBadge::default(),
@@ -45,6 +46,7 @@ impl System {
             notifier: FakeNotifier::default(),
             quiet,
             awake: FakeAwake::default(),
+            motion,
         };
         let backend = DesktopBackend {
             tray: Box::new(system.tray.clone()),
@@ -54,6 +56,7 @@ impl System {
             notifier: Box::new(system.notifier.clone()),
             quiet: Arc::new(system.quiet.clone()),
             awake: Arc::new(system.awake.clone()),
+            motion: Arc::new(system.motion.clone()),
         };
         (system, backend)
     }
@@ -76,7 +79,13 @@ pub(super) async fn launch_at(dir: TempDir) -> (Client, System) {
 /// The same with this "Do not disturb" mode of the system, read as soon
 /// as the engine starts.
 pub(super) async fn launch_quiet(dir: TempDir, quiet: FakeQuiet) -> (Client, System) {
-    let (system, backend) = System::new(quiet);
+    launch_on(dir, quiet, FakeMotion::default()).await
+}
+
+/// The same with this request for fewer animations too, read before the
+/// first screen.
+async fn launch_on(dir: TempDir, quiet: FakeQuiet, motion: FakeMotion) -> (Client, System) {
+    let (system, backend) = System::new(quiet, motion);
     let idle = Box::new(FakeIdle::unsupported());
     let client = Client::start(
         dir,
@@ -326,5 +335,44 @@ async fn the_autostart_box_reads_and_sets_the_system() {
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert!(!system.autostart.registered());
     assert_eq!(autostart_box(&alice.views.borrow()), Some((false, true)));
+    alice.shutdown().await;
+}
+
+/// F497: the system's request for fewer animations is read before the first
+/// screen, then each time the window comes back to the foreground, and only
+/// then: changed meanwhile, it reaches the screen at the return, both ways.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fewer_animations_are_read_at_launch_and_on_each_return() {
+    let dir = tempfile::tempdir().expect("temporary folder");
+    let motion = FakeMotion::default();
+    motion.set(MotionPreference::Reduced);
+    let (mut alice, system) = launch_on(dir, FakeQuiet::new(true), motion).await;
+    let foreground = |active| Intent::Desktop(DesktopIntent::Foreground(active));
+    let shows = |motion| move |view: &AppView| view.desktop.motion == motion;
+    assert!(shows(MotionPreference::Reduced)(&alice.views.borrow()));
+    system.motion.set(MotionPreference::Full);
+    alice.send(Intent::OpenSettings);
+    alice.wait("settings", |view| view.modal.is_some()).await;
+    assert!(shows(MotionPreference::Reduced)(&alice.views.borrow()));
+    assert_eq!(system.motion.readings(), 1, "at launch");
+    alice.send(foreground(true));
+    alice
+        .wait("animations again", shows(MotionPreference::Full))
+        .await;
+    // Said again without having left: nothing to read.
+    alice.send(foreground(true));
+    alice.send(foreground(false));
+    system.motion.set(MotionPreference::Reduced);
+    alice.send(Intent::ShowSettingsTab(SettingsTab::Appearance));
+    alice
+        .wait("another tab", |view| autostart_box(view).is_some())
+        .await;
+    assert_eq!(system.motion.readings(), 2, "once per return");
+    assert!(shows(MotionPreference::Full)(&alice.views.borrow()));
+    alice.send(foreground(true));
+    alice
+        .wait("fewer animations", shows(MotionPreference::Reduced))
+        .await;
+    assert_eq!(system.motion.readings(), 3);
     alice.shutdown().await;
 }

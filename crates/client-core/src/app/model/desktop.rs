@@ -14,7 +14,8 @@ use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::{AppModel, server_muted};
 use crate::desktop::{
-    AutostartError, Badge, LaunchOrigin, TrayAction, TrayLook, TrayMenu, TrayVoice,
+    AutostartError, Badge, LaunchOrigin, MotionPreference, TrayAction, TrayLook, TrayMenu,
+    TrayVoice,
 };
 
 /// Where quitting stands (F356).
@@ -45,6 +46,8 @@ pub(crate) struct DesktopState {
     pub(crate) autostart_failed: Option<AutostartError>,
     /// How this run was started (F355).
     pub(crate) launch: LaunchOrigin,
+    /// The system's request for fewer animations, as last read (F497).
+    pub(crate) motion: MotionPreference,
     quitting: Quitting,
 }
 
@@ -57,6 +60,7 @@ impl Default for DesktopState {
             autostart: None,
             autostart_failed: None,
             launch: LaunchOrigin::User,
+            motion: MotionPreference::Full,
             quitting: Quitting::No,
         }
     }

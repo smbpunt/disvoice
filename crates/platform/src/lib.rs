@@ -7,8 +7,8 @@
 //! the application badge ([`badge`]), the launch at session start
 //! ([`autostart`]) and the main window hidden and brought back
 //! ([`window`], with, on macOS only, its move by the drawn title bar),
-//! the system's "Do not disturb" mode ([`quiet`]) and the screen kept on
-//! ([`awake`]).
+//! the system's "Do not disturb" mode ([`quiet`]), the screen kept on
+//! ([`awake`]) and the request for fewer animations ([`motion`]).
 //!
 //! One file per system (`macos`, `windows`) and an "unavailable"
 //! implementation for the others: the Linux client is not developed,
@@ -32,6 +32,7 @@ pub mod camera;
 mod com;
 pub mod idle;
 pub mod input;
+pub mod motion;
 pub mod notify;
 pub mod quiet;
 #[cfg(any(target_os = "macos", windows))]

@@ -53,9 +53,11 @@ objc2 = "=0.6.5"
 # all of AppKit; `NSCell` (check marks, image position) and `NSEvent`
 # (left and right click on the icon) come in addition to T116's list,
 # `NSColor` for the green of the "speaking" image (T137), `NSScreen` and
-# `NSGraphics` for the screen of a window (T177).
+# `NSGraphics` for the screen of a window (T177), `NSWorkspace` and
+# `NSAccessibility` for "Reduce motion" (T193).
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "NSAccessibility",
     "NSApplication",
     "NSButton",
     "NSCell",
@@ -74,6 +76,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSStatusItem",
     "NSView",
     "NSWindow",
+    "NSWorkspace",
     "objc2-core-foundation",
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [

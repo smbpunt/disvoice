@@ -17,7 +17,7 @@ use crate::app::intent::{Intent, ShareIntent, VideoIntent};
 use crate::app::model::share_viewer::ViewerPlace;
 use crate::app::runtime::ShareBackend;
 use crate::app::window_follow::WindowOf;
-use crate::desktop::fake::{AwakeCall, FakeAwake, FakeQuiet};
+use crate::desktop::fake::{AwakeCall, FakeAwake, FakeMotion, FakeQuiet};
 use crate::desktop::{WindowLook, WindowSeen};
 use crate::files::transfer::HttpTransport;
 use crate::media::VideoId;
@@ -35,7 +35,7 @@ async fn bob(server: &RunningServer, nickname: &str) -> (Client, FakeAwake) {
         codecs: shares as _,
         cameras: None,
     };
-    let (system, desktop) = System::new(FakeQuiet::new(true));
+    let (system, desktop) = System::new(FakeQuiet::new(true), FakeMotion::default());
     let idle = Box::new(FakeIdle::unsupported());
     let mut client = Client::start(
         tempfile::tempdir().expect("temporary folder"),
