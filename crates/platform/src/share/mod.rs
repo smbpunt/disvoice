@@ -28,6 +28,8 @@ use macos as imp;
 #[cfg(not(any(target_os = "macos", windows)))]
 use unavailable as imp;
 
+#[cfg(any(test, target_os = "macos", windows))]
+mod output_size;
 mod system;
 
 #[cfg(target_os = "macos")]

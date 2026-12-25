@@ -155,9 +155,9 @@ fn a_1080p_pattern_round_trips_above_30_db() {
 
 #[test]
 fn widths_whose_row_stride_is_padded_round_trip() {
-    // 1670 (16-inch Retina brought down to 1080p) and a small odd source
+    // Two widths that are no multiple of 16, one of them of a small odd source
     // brought down to even: the system buffers have a wider stride.
-    let small = super::capture::output_size((99, 67), FrameSize::FULL_HD).unwrap();
+    let small = super::super::output_size::output_size((99, 67), FrameSize::FULL_HD).unwrap();
     assert_eq!(small, FrameSize::new(98, 66).unwrap());
     for size in [FrameSize::new(1670, 1080).unwrap(), small] {
         if !video_toolbox_or_skip(size) {

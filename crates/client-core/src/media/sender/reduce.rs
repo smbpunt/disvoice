@@ -81,11 +81,22 @@ impl Reducer {
         if from == to {
             return Ok(frame);
         }
+        let small = if is_half(from, to) {
+            halve(&frame, to)
+        } else {
+            self.average(&frame, to)
+        };
+        VideoFrame::new(to, frame.range(), frame.timestamp(), small)
+    }
+
+    /// The planes of `frame` reduced to `to`, whatever the ratio.
+    fn average(&mut self, frame: &VideoFrame, to: FrameSize) -> Vec<u8> {
+        let from = frame.size();
         let tables = match self.tables.take() {
             Some(tables) if (tables.from, tables.to) == (from, to) => tables,
             _ => Tables::new(from, to),
         };
-        let mut small = Vec::with_capacity(tables.to.nv12_len());
+        let mut small = Vec::with_capacity(to.nv12_len());
         let stride = from.width() as usize;
         self.row.resize(stride, 0);
         plane::<1>(
@@ -101,7 +112,45 @@ impl Reducer {
             &mut small,
         );
         self.tables = Some(tables);
-        VideoFrame::new(to, frame.range(), frame.timestamp(), small)
+        small
+    }
+}
+
+/// Is `to` exactly half of `from`, on both sides?
+fn is_half(from: FrameSize, to: FrameSize) -> bool {
+    (from.width(), from.height()) == (2 * to.width(), 2 * to.height())
+}
+
+/// The planes of `frame` reduced to `to`, exactly half of its size: every
+/// weight of [`Reducer::average`] is then a half, and its result is the
+/// rounded mean of four pixels, to the bit.
+fn halve(frame: &VideoFrame, to: FrameSize) -> Vec<u8> {
+    let mut small = vec![0; to.nv12_len()];
+    let (luma, chroma) = small.split_at_mut(to.pixels());
+    let width = to.width() as usize;
+    halve_plane::<1>(frame.luma(), luma, width);
+    halve_plane::<2>(frame.chroma(), chroma, width);
+    small
+}
+
+/// Halves a plane of `C` interleaved channels into `small`, whose rows are
+/// `width` bytes. Two source rows at a time, a loop that the compiler
+/// vectorises.
+fn halve_plane<const C: usize>(source: &[u8], small: &mut [u8], width: usize) {
+    let rows = source.chunks_exact(4 * width);
+    for (rows, small) in rows.zip(small.chunks_exact_mut(width)) {
+        let (top, bottom) = rows.split_at(2 * width);
+        let [top, bottom] = [top, bottom].map(|row| row.as_chunks::<C>().0.as_chunks::<2>().0);
+        let blocks = top.iter().zip(bottom);
+        for (([a, b], [c, d]), pixel) in blocks.zip(small.as_chunks_mut::<C>().0) {
+            for (channel, value) in pixel.iter_mut().enumerate() {
+                let sum: u16 = [a, b, c, d]
+                    .map(|pixel| u16::from(pixel[channel]))
+                    .iter()
+                    .sum();
+                *value = ((sum + 2) >> 2) as u8;
+            }
+        }
     }
 }
 
@@ -192,6 +241,67 @@ mod tests {
 
         let window = pattern(FrameSize::new(640, 360).unwrap(), 1, 7);
         assert_eq!(reducer.reduce(window.clone(), light).unwrap(), window);
+    }
+
+    /// The short way to an exact half gives the bytes of the general one, on
+    /// any content; rows that had a stride, sides whose half is odd in chroma.
+    #[test]
+    fn an_exact_half_is_the_same_to_the_byte_as_the_general_reduction() {
+        let size = |width, height| FrameSize::new(width, height).unwrap();
+        let mut noise = 0x9e37_79b9_u32;
+        let mut random = move |_| {
+            noise ^= noise << 13;
+            noise ^= noise >> 17;
+            noise ^= noise << 5;
+            noise.to_be_bytes()[0]
+        };
+        let sizes = [
+            (4, 4),
+            (12, 4),
+            (20, 36),
+            (180, 100),
+            (1284, 724),
+            (1668, 1080),
+        ];
+        for (width, height) in sizes {
+            let (from, to) = (size(width, height), size(width / 2, height / 2));
+            let (row, stride) = (width as usize, width as usize + 10);
+            let rows = height as usize * 3 / 2;
+            let mut fills: [Box<dyn FnMut(usize) -> u8>; 5] = [
+                Box::new(&mut random),
+                Box::new(|_| 0),
+                Box::new(|_| 255),
+                Box::new(|at| if at % 2 == 0 { 0 } else { 255 }),
+                // Sums of four that end on each rounding.
+                Box::new(|at| (at % 3 + at / 7) as u8),
+            ];
+            for (number, fill) in fills.iter_mut().enumerate() {
+                let mut planes: Vec<u8> = (0..rows * stride).map(fill).collect();
+                // What a margin holds must never be read.
+                for row_of in planes.chunks_exact_mut(stride) {
+                    row_of[row..].fill(if number == 2 { 0 } else { 255 });
+                }
+                let (luma, chroma) = planes.split_at(height as usize * stride);
+                let planes = ((luma, stride), (chroma, stride));
+                let frame = VideoFrame::from_planes(
+                    from,
+                    ColorRange::Full,
+                    Duration::ZERO,
+                    planes.0,
+                    planes.1,
+                )
+                .unwrap();
+                let general = Reducer::default().average(&frame, to);
+                assert!(is_half(from, to));
+                assert!(halve(&frame, to) == general, "{from:?}, content {number}");
+                let reduced = Reducer::default().reduce(frame, to).unwrap();
+                assert_eq!(reduced.size(), to);
+                assert!(reduced.data() == general, "{from:?}, content {number}");
+            }
+        }
+        // One side only, or a pixel away: the general way.
+        assert!(!is_half(size(1670, 1080), size(834, 540)));
+        assert!(!is_half(size(1920, 1080), size(960, 1080)));
     }
 
     /// F471: a camera of another shape or larger than asked for: reduced to the

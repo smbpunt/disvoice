@@ -282,7 +282,11 @@ impl Take {
     fn plug_a_new_microphone(&mut self) {
         let clock = Arc::new(self.rig.clock.clone());
         let second = DeviceChoice::Device("fake:b".into());
-        let link = self.rig.devices.open_input(&second, clock).unwrap();
+        let link = self
+            .rig
+            .devices
+            .open_input(&second, clock, CallLength::System)
+            .unwrap();
         let Ok(FakeStream::Input { sink, .. }) = self.rig.streams.try_recv() else {
             panic!("microphone expected");
         };
