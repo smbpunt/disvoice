@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 : la première livraison est complète, version `0.13.0-beta.1`, tag à poser une fois la CI verte. Seconde livraison : T197 (protocole 13) acceptée sur la branche `v1.13/t197`, à fusionner après le tag ; T198 en cours sur `v1.13/t198`. Suite : T199 (étape 112).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication : run 51845126527. Seconde livraison : T197 à T199 faites, T200 en cours (branche `v1.13/t200`). Suite : T201, recette et version `0.13.0-beta.2` (étape 114).
 
 ### Avant la V1.13
 
@@ -199,15 +199,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : thème de serveur**
 
-- [ ] **T197** — Protocole 13 (sensible).
-  - Types, messages, version 13, `PROTOCOL.md`, `match` complétés. Les requêtes répondent `invalid_state` jusqu'à T198. Test, dans `crates/server`, qui lie la liste des clés du format à la version du protocole.
-  - Exigences : types et messages de F506, F507, F512, F513. Tests : bornes et forme JSON de chaque message.
-- [ ] **T198** — Serveur : thème du serveur (sensible, après T197).
-  - Migration `0025`, `server_theme/`, droits, contrôle des valeurs et de l'en-tête de l'image, route, quota, ligne du stockage (client, MCP et bot).
-  - Exigences : F506, F507, F512, F513 (serveur). Tests avec un vrai serveur : import, remplacement, retrait, membre refusé à chaque étape, admin rétrogradé entre l'envoi et l'import, valeurs et images hostiles, ancien thème gardé après un refus, rien avant le mot de passe, jeton d'un banni, valeurs et image qui ne vont pas ensemble, thème d'un ancien format toujours servi, deux changements rapprochés annoncés dans l'ordre, redémarrage, quota atteint. Mesure : voix pendant que 50 clients téléchargent l'image.
-- [ ] **T199** — Client : thème de serveur (sensible, après T197 et T198).
-  - Demande, téléchargement, copie sur disque, revérification, règle du thème affiché, « Ignorer les thèmes des serveurs », attente au hasard avant l'image.
-  - Exigences : F507 (client), F508 à F511. Tests : règle pure écran par écran ; bout en bout avec le vrai serveur ; copie qui évite toute demande ; thème invalide envoyé par un faux serveur ; « Ignorer » ne télécharge rien ; ceux de F511.
 - [ ] **T200** — Client : import par l'admin (normale, après T194, T198 et T199).
   - `views/admin_theme.rs` : import avec la même liste de problèmes, avertissements, remplacement, retrait.
   - Exigences : F506. Tests : membre sans l'écran, erreurs montrées avant tout envoi, refus du serveur affiché.
