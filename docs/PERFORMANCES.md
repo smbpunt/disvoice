@@ -157,18 +157,20 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Gain** (mesuré) : 2,5 à 0,2 ms par dessin, 20 fois par seconde sur l'onglet Audio.
   - **Attention** : garder la liste des GIF proches, sinon ils sont jetés puis retéléchargés. Vérifier le focus (`root.rs:152`), la position du fil et l'opacité avec un thème importé.
   - **Fait** : dessin de la page Audio de 1,75 à 0,20 ms avec 2 membres, de 3,7 à 0,20 ms avec 100 (mesuré, sans écran). Non vérifié à l'écran.
-- [ ] **D4 — Voir une coupure réseau plus tôt** (S).
+- [x] **D4 — Voir une coupure réseau plus tôt** (S).
   - **Où** : `crates/client-core/src/servers/link/mod.rs:42-50` ; `link/online.rs:156`, `:164-174`.
   - **Constat** : ping toutes les 10 s, coupure jugée après 30 s de silence mais regardée seulement au ping, donc 30 à 40 s.
   - **À faire** : après chaque ping, armer un délai de 10 s ; si aucune trame n'arrive avant, la connexion est perdue. Toute trame reçue compte. La cadence du ping ne change pas.
   - **Gain** (estimé) : environ 20 s de moins.
   - **Attention** : reconnexions de trop sur un lien très lent. Test avec des réponses en retard mais présentes.
-- [ ] **D2 — Réutiliser les connexions pour les images** (M).
+  - **Fait** : coupure vue 10 à 20 s après la dernière trame (temps simulé et vrai serveur). Ancien comportement non mesuré.
+- [x] **D2 — Réutiliser les connexions pour les images** (M).
   - **Où** : `crates/client-core/src/files/transfer/http.rs:145-166`, `:252-285` ; `app/runtime/transfers.rs:33`, `:37`.
   - **Constat** : une connexion TCP et TLS neuve par photo, miniature ou GIF. Le serveur accepte déjà plusieurs requêtes par connexion et ferme après 10 s de silence (`docs/PROTOCOL.md:832`).
   - **À faire** : garder au plus 4 connexions de lecture par serveur (adresse et empreinte). Une connexion y revient quand sa réponse est lue en entier, et part après 8 s. Si une connexion gardée se révèle fermée, un seul nouvel essai sur une neuve. Un transfert annulé ou en échec jette la sienne ; les envois gardent la leur. Passer les photos de 2 à 4 à la fois.
   - **Gain** (mesuré, 50 photos à 40 ms d'aller-retour) : 3,4 s à 1,2 s, et 0,7 s à quatre de front.
   - **Tests** : `files/transfer/http_tests.rs`, `runtime/tests/photo_fetches.rs`, annulation, deux empreintes jamais mélangées.
+  - **Fait** : 50 photos à 40 ms d'aller-retour : de 3,4 à 0,87 s, avec 3 connexions au lieu de 50 (mesuré). Trois photos de front et non quatre, voir la section 9.
 
 ---
 
@@ -349,6 +351,8 @@ Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble p
 - **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
 - **D1** — La limite vaut aussi pour un admin qui change le mot de passe ; le premier démarrage n'y passe pas. `argon2` est optimisé en profil de test.
 - **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
+- **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
+- **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
