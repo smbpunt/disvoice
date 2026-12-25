@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris). Faite en V1.13 : T189. En cours : étape 105, T188 (prototype du fond animé, branche `proto/v1.13`) ; étape 106, T190 (branche `v1.13/t190`), puis T193.
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris). Faites en V1.13 : T189, T190. En cours : T188 (prototype du fond animé, branche `proto/v1.13`), T193 (branche `v1.13/t193`). Suite : étape 107, T191 et T192.
 
 ### Avant la V1.13
 
@@ -197,9 +197,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : thèmes et import**
 
 - [ ] **T188** — Prototype : fond animé. Tableau ci-dessus.
-- [ ] **T190** — Client : les thèmes actuels en fichiers (normale, après T189).
-  - `Theme` construit depuis le crate, tables en dur supprimées, fond lu dans le thème (taches avec leur opacité, grain par thème), `Appearance` réduite au système, choix gardé étendu aux cinq thèmes intégrés (sans bouton avant T195 : les essais de T191 passent par `interface.json`). **Aucun changement visible.**
-  - Exigences : F493. Tests : couleurs et ombres converties égales à la copie figée, sans tolérance ; mêmes octets pour les taches et le grain ; « Système » suit toujours le système.
 - [ ] **T193** — Système : moins d'animations (normale).
   - `platform/motion` pour macOS, Windows et ailleurs, trait à une méthode côté `client-core`, relu au retour au premier plan. L'appel système Windows est en `unsafe` : la liste de `CLAUDE.md` gagne ce cas dans le même changement.
   - Exigences : F497 (système). Tests : faux système. Essais à la main : réglage changé sur les deux systèmes.

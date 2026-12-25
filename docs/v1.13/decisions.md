@@ -212,3 +212,5 @@ Faits en découpant, là où la spec ne disait rien. Présentés à Bastien le 2
 - **X4** (T189) — Un nom d'image ne contient aucun caractère interdit sous Windows et n'est pas un de ses périphériques (`NUL`, `COM1`).
 - **X5** (T189) — Contraste : un texte plus clair qu'un endroit du fond et plus sombre qu'un autre est signalé. Les pastilles d'état ne sont pas jugées sur une ligne survolée ou choisie, leur bord les détache.
 - **X6** (T189) — Un nom de thème avec un émoji composé (« ❤️ ») est refusé : il contient un caractère invisible, ce que F499 interdit à la lettre.
+
+- **X7** (T190) — Un thème intégré illisible est écarté au lancement, avec ses problèmes au journal ; celui du système le remplace. Si aucun ne se lit, le client ne démarre pas et le dit comme ses autres échecs de lancement.
