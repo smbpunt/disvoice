@@ -244,6 +244,15 @@ async fn acknowledge(context: &Context, caller: Caller, read: Vec<MediaId>) {
     }
 }
 
+/// Next frame of the client: the one read before `welcome`, then those of
+/// its connection.
+async fn next_frame(ws: &mut Ws, early: &mut Option<Incoming>) -> Incoming {
+    match early.take() {
+        Some(frame) => frame,
+        None => receive(ws).await,
+    }
+}
+
 /// Loop of an authenticated session.
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local_ip: IpAddr) {
     let user_id = session.user.user_id;
@@ -253,7 +262,7 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local
     tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {
         tokio::select! {
-            incoming = receive(ws) => {
+            incoming = next_frame(ws, &mut session.early) => {
                 let reply = match incoming {
                     Incoming::Closed => break,
                     Incoming::Pong(payload) => {

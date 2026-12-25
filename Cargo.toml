@@ -160,6 +160,13 @@ opt-level = 3
 [profile.dev.package.zeroize]
 opt-level = 3
 
+# Password hashing: unoptimized, one check takes half a second, and a hundred
+# clients waiting for their turn come close to their connection delay.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
 # DeepFilterNet (`deepfilter` feature) built like release even in test:
 # unoptimized, a 10 ms block takes more than 10 ms and the tests of the full
 # chain no longer keep up with real time. Without debug assertions:

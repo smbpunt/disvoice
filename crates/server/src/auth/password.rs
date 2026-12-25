@@ -1,7 +1,7 @@
 //! Server password hashed with Argon2.
 //!
-//! Hashing and verification cost tens of milliseconds of
-//! computation: asynchronous callers go through `spawn_blocking`.
+//! Hashing and verification cost tens of milliseconds of computation and
+//! 19 MiB of memory each: a running server goes through `PasswordWork`.
 
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;

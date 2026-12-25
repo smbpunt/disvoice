@@ -18,6 +18,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 
 use crate::announcements::Announcements;
+use crate::auth::password_work::PasswordWork;
 use crate::clock::Clock;
 use crate::config::NetworkConfig;
 use crate::files::Files;
@@ -48,6 +49,8 @@ pub(crate) struct Context {
     pub(crate) announcements: Announcements,
     /// Clock.
     pub(crate) clock: Arc<dyn Clock>,
+    /// Argon2 computations, a few at a time.
+    pub(crate) passwords: PasswordWork,
     /// TLS acceptor.
     pub(crate) tls: TlsAcceptor,
     /// Counting of attempts by the listening loop (per-IP limit).

@@ -5,4 +5,5 @@ pub(crate) mod admin_token;
 pub(crate) mod limiter;
 pub(crate) mod login;
 pub(crate) mod password;
+pub(crate) mod password_work;
 pub(crate) mod signature;
