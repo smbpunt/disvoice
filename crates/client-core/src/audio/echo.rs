@@ -107,11 +107,13 @@ mod tests {
         (rms(&microphone[tail..]), rms(&output[tail..]))
     }
 
+    /// The bound is just under what the module removes without any NEON code
+    /// (27.2 dB): a faster build must not cancel less.
     #[test]
     fn echo_of_the_reference_is_removed() {
         let (before, after) = echo_rms(Toggle::On);
         let reduction_db = 20.0 * (before / after).log10();
-        assert!(reduction_db > 15.0, "reduction of {reduction_db} dB");
+        assert!(reduction_db > 26.0, "reduction of {reduction_db} dB");
     }
 
     /// F447: the delay given is the one measured, wherever the sound falls in

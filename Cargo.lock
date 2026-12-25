@@ -8290,7 +8290,7 @@ checksum = "142cbc598e3dcf1a71e90109b6169ca9ce28ec1910bf74eef30f3c420ce850a4"
 [[package]]
 name = "webrtc-audio-processing-sys"
 version = "2.1.0"
-source = "git+https://github.com/5060-Solutions/webrtc-audio-processing?rev=79d84c8028de1143a8b2e30506e0b6875bf2a8a9#79d84c8028de1143a8b2e30506e0b6875bf2a8a9"
+source = "git+https://github.com/smbpunt/webrtc-audio-processing?rev=c2a3cdc8a0726b70b3aabb723d0417156a24395c#c2a3cdc8a0726b70b3aabb723d0417156a24395c"
 dependencies = [
  "anyhow",
  "autotools",
