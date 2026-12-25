@@ -31,6 +31,8 @@ pub(super) const FAKE_BLOCKS: usize = 3;
 pub(super) enum Way {
     MicButton,
     HeadsetRestored,
+    /// The same, the chain having stopped processing meanwhile.
+    HeadsetRestoredAfterRest,
     AdminMuteLifted,
     PushToTalkKey,
     /// Priority speaker key, push-to-talk not pressed (F430).
@@ -44,9 +46,10 @@ pub(super) enum Way {
 }
 
 impl Way {
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 10] = [
         Self::MicButton,
         Self::HeadsetRestored,
+        Self::HeadsetRestoredAfterRest,
         Self::AdminMuteLifted,
         Self::PushToTalkKey,
         Self::PriorityKey,
@@ -55,6 +58,23 @@ impl Way {
         Self::CutAndRestoredAtOnce,
         Self::AnnouncedCutEnded,
     ];
+
+    /// Time the microphone stays closed, A playing.
+    fn closed_ms(self) -> usize {
+        match self {
+            // Beyond the silence played before the rest.
+            Self::HeadsetRestoredAfterRest => 2 * BEFORE_MS,
+            Self::MicButton
+            | Self::HeadsetRestored
+            | Self::AdminMuteLifted
+            | Self::PushToTalkKey
+            | Self::PriorityKey
+            | Self::ChainStart
+            | Self::NewMicrophone
+            | Self::CutAndRestoredAtOnce
+            | Self::AnnouncedCutEnded => BEFORE_MS,
+        }
+    }
 }
 
 /// What the microphone captures before the opening.
@@ -117,7 +137,9 @@ impl Take {
         let mut admin = AdminMute::Free;
         match scene.way {
             Way::MicButton => settings.mute = MuteState::MicMuted,
-            Way::HeadsetRestored => settings.mute = MuteState::Deafened,
+            Way::HeadsetRestored | Way::HeadsetRestoredAfterRest => {
+                settings.mute = MuteState::Deafened;
+            }
             Way::AdminMuteLifted => admin = AdminMute::Muted,
             Way::PushToTalkKey
             | Way::PriorityKey
@@ -138,7 +160,11 @@ impl Take {
         if !matches!(scene.way, Way::PushToTalkKey | Way::PriorityKey) {
             rig.keys.push_to_talk.apply(InputEvent::Pressed);
         }
-        let len = (BEFORE_MS + AFTER_MS + 400) * MS;
+        if scene.way == Way::HeadsetRestoredAfterRest {
+            let hidden = Command::LevelDisplay(LevelDisplay::Hidden);
+            rig.commands.send(hidden).unwrap();
+        }
+        let len = (scene.way.closed_ms() + AFTER_MS + 400) * MS;
         Self {
             rig,
             scene,
@@ -259,6 +285,10 @@ impl Take {
             Way::MicButton | Way::HeadsetRestored => {
                 send(&self.rig, Command::Mute(MuteState::Open));
             }
+            Way::HeadsetRestoredAfterRest => {
+                assert_eq!(*self.rig.level.borrow(), Level::SILENCE, "no rest");
+                send(&self.rig, Command::Mute(MuteState::Open));
+            }
             Way::AdminMuteLifted => send(&self.rig, Command::AdminMute(AdminMute::Free)),
             Way::PushToTalkKey => self.rig.keys.push_to_talk.apply(InputEvent::Pressed),
             Way::PriorityKey => self.rig.keys.priority_speaker.apply(InputEvent::Pressed),
@@ -313,7 +343,7 @@ impl Scene {
             }
         } else {
             take.reach_the_level();
-            take.run(BEFORE_MS);
+            take.run(self.way.closed_ms());
         }
         // The opening falls within a block.
         take.wait(178);

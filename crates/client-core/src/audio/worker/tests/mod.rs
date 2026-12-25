@@ -12,21 +12,33 @@ mod load;
 mod noise;
 mod priority;
 mod reopening;
+mod rest;
 mod scene;
 #[cfg(feature = "share")]
 mod share;
 mod unheard;
 mod voice;
 
+use std::collections::BTreeMap;
 use std::sync::mpsc as std_mpsc;
+
+use disvoice_protocol::UserId;
 
 use super::*;
 use crate::audio::call_length::CallLength;
 use crate::audio::clock::ManualClock;
 use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
+use crate::audio::cue::CueKind;
 use crate::audio::device::{InputDevices, OutputDevices, PlaybackSource};
 use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::gate::PriorityRight;
 use crate::audio::input_ring::CaptureSink;
+use crate::audio::level::LevelDisplay;
+use crate::audio::mic_test::MicTestAction;
+use crate::audio::settings::{
+    Activation, MicGain, NoiseReduction, Toggle, UserVolume, VoiceThreshold,
+};
+use crate::audio::shares::HeardShares;
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at, white_noise};
 use crate::audio::{CueVolume, DeviceChoice, FRAME_SAMPLES, MuteState, SAMPLE_RATE};
 use crate::input::{
@@ -215,6 +227,12 @@ fn opened(streams: &std_mpsc::Receiver<FakeStream>) -> (CaptureSink, PlaybackSou
 }
 
 impl Rig {
+    /// Sends a command, applied at once.
+    fn order(&mut self, command: Command) {
+        self.commands.send(command).unwrap();
+        assert_eq!(self.worker.step(), Flow::Continue);
+    }
+
     fn samples_per_tick(&self) -> usize {
         self.rate as usize / 100
     }

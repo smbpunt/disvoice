@@ -5,8 +5,8 @@ use tokio::sync::watch;
 
 use crate::app::model::AudioPlan;
 use crate::audio::{
-    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, HeardShares, Level, MicTestPhase,
-    NoiseStatus, PriorityRight, PriorityVoice, UnheardSettings,
+    AdminMute, AudioEngine, AudioError, AudioSettings, Duck, HeardShares, Level, LevelDisplay,
+    MicTestPhase, NoiseStatus, PriorityRight, PriorityVoice, UnheardSettings,
 };
 use crate::servers::ServerId;
 
@@ -22,6 +22,8 @@ pub(super) struct Running {
     pub(super) duck: Duck,
     /// Shares heard, as last sent (F463); none at first.
     shares: HeardShares,
+    /// Is the microphone level shown, as last sent; shown at first.
+    level_display: LevelDisplay,
     pub(super) speaking: watch::Receiver<SpeakingState>,
     pub(super) level: watch::Receiver<Level>,
     pub(super) mic_test: watch::Receiver<MicTestPhase>,
@@ -36,29 +38,36 @@ pub(super) struct Running {
 pub(super) type Watched = (UnheardSettings, Option<(ServerId, ChannelId)>);
 
 impl Running {
-    pub(super) fn new(
-        engine: AudioEngine,
-        bitrate: Bitrate,
-        admin_mute: AdminMute,
-        priority_right: PriorityRight,
-        duck: Duck,
-        watched: Watched,
-    ) -> Self {
-        Self {
+    /// Chain just started on `plan`; tells it what its start does not take. A
+    /// chain already stopped has no consequence: the next turn sees it.
+    pub(super) fn new(engine: AudioEngine, plan: AudioPlan) -> Self {
+        let mut running = Self {
             speaking: engine.speaking(),
             level: engine.level(),
             mic_test: engine.mic_test(),
             noise: engine.noise_status(),
             unheard: engine.unheard(),
             priority: engine.priority_voice(),
-            watched,
+            watched: (plan.unheard, plan.channel),
             engine,
-            bitrate,
-            admin_mute,
-            priority_right,
-            duck,
+            bitrate: plan.bitrate,
+            admin_mute: plan.admin_mute.unwrap_or_default(),
+            priority_right: plan.priority_right,
+            duck: plan.duck,
             shares: HeardShares::default(),
+            level_display: LevelDisplay::Shown,
+        };
+        let engine = &running.engine;
+        let told = engine
+            .set_priority_right(running.priority_right)
+            .and_then(|()| engine.set_unheard(plan.unheard))
+            .and_then(|()| engine.set_duck(running.duck.clone()))
+            .and_then(|()| running.hear(plan.shares))
+            .and_then(|()| running.show_level(plan.level));
+        if let Err(error) = told {
+            tracing::debug!("start of the audio chain: {error}");
         }
+        running
     }
 
     /// Shares heard from now on (F463).
@@ -66,6 +75,15 @@ impl Running {
         if shares != self.shares {
             self.engine.set_shares(shares.clone())?;
             self.shares = shares;
+        }
+        Ok(())
+    }
+
+    /// Is the microphone level shown from now on (F20)?
+    pub(super) fn show_level(&mut self, level: LevelDisplay) -> Result<(), AudioError> {
+        if level != self.level_display {
+            self.engine.set_level_display(level)?;
+            self.level_display = level;
         }
         Ok(())
     }
@@ -92,6 +110,7 @@ impl Running {
             self.duck = plan.duck.clone();
         }
         self.hear(plan.shares.clone())?;
+        self.show_level(plan.level)?;
         let (unheard, channel) = self.watched;
         if plan.unheard != unheard {
             self.engine.set_unheard(plan.unheard)?;

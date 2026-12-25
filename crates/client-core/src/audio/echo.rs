@@ -15,16 +15,33 @@ use super::{AudioError, BLOCK_SAMPLES, SAMPLE_RATE};
 /// module skips the transform and delays by 238 samples only.
 pub(crate) const DELAY: usize = 430;
 
+/// Most blocks by which the speaker and the microphone get ahead of each other
+/// between two steps: the speaker is fed by frames of two blocks, the
+/// microphone read by calls of about one.
+const MAX_LEAD_CHANGE: usize = 3;
+
+/// Blocks left out while the chain rests.
+#[derive(Debug, Default)]
+struct Skipped {
+    played: usize,
+    captured: usize,
+}
+
 /// Echo cancellation stage, on mono 10 ms blocks at 48 kHz.
 pub(crate) struct EchoCanceller {
     processor: Processor,
     toggle: Toggle,
+    skipped: Skipped,
 }
 
 impl EchoCanceller {
     pub(crate) fn new(toggle: Toggle) -> Result<Self, AudioError> {
         let processor = Processor::new(SAMPLE_RATE).map_err(AudioError::echo)?;
-        let mut canceller = Self { processor, toggle };
+        let mut canceller = Self {
+            processor,
+            toggle,
+            skipped: Skipped::default(),
+        };
         canceller.set(toggle);
         Ok(canceller)
     }
@@ -62,6 +79,37 @@ impl EchoCanceller {
         }
         if let Err(error) = self.processor.analyze_render_frame([&block[..]]) {
             tracing::debug!("echo cancellation, reference: {error}");
+        }
+    }
+
+    /// Leaves out a played block, silent: the chain rests.
+    pub(crate) fn skip_render(&mut self) {
+        self.skipped.played += 1;
+    }
+
+    /// Leaves out a microphone block: the chain rests.
+    pub(crate) fn skip_capture(&mut self) {
+        self.skipped.captured += 1;
+    }
+
+    /// Resumes after a rest, with what the stage learnt of the echo before it.
+    /// That holds only if the microphone is still as far behind the speaker,
+    /// in blocks: silence makes up for the few that one side is ahead of the
+    /// other. A larger difference comes from the devices, whose clocks drift
+    /// apart or one of which stopped: the echo takes the same time as before,
+    /// nothing is to be made up. One more block each way pushes out the sound
+    /// held back since before the rest ([`DELAY`]).
+    pub(crate) fn resume(&mut self) {
+        let Skipped { played, captured } = std::mem::take(&mut self.skipped);
+        let missing = |ahead: usize, behind: usize| match ahead.saturating_sub(behind) {
+            few @ ..=MAX_LEAD_CHANGE => few,
+            _ => 0,
+        };
+        for _ in 0..=missing(played, captured) {
+            self.render(&[0.0; BLOCK_SAMPLES]);
+        }
+        for _ in 0..=missing(captured, played) {
+            self.capture(&mut [0.0; BLOCK_SAMPLES]);
         }
     }
 
@@ -142,5 +190,70 @@ mod tests {
     fn the_stage_can_be_bypassed() {
         let (before, after) = echo_rms(Toggle::Off);
         assert_eq!(before, after);
+    }
+
+    /// Echo left, in dB under the echo itself, over the first 500 ms played
+    /// after 4 s of sound then 3 s of silence. The microphone runs behind the
+    /// speaker by `lead` blocks, `lead_after` once the silence is over. During
+    /// the rest, the speaker's clock gains `drift` blocks on the microphone's.
+    fn echo_after_a_silence(rest: bool, (lead, lead_after): (usize, usize), drift: usize) -> f32 {
+        let mut canceller = EchoCanceller::new(Toggle::On).unwrap();
+        let (sound, silence) = (400, 300);
+        let mut played = white_noise(0.3, (sound + silence + 60) * BLOCK_SAMPLES, 5);
+        played[sound * BLOCK_SAMPLES..(sound + silence) * BLOCK_SAMPLES].fill(0.0);
+        let delay = 30 * 48;
+        let heard: Vec<f32> = (0..played.len())
+            .map(|index| index.checked_sub(delay).map_or(0.0, |i| played[i] * 0.5))
+            .collect();
+        let played = played.as_chunks::<BLOCK_SAMPLES>().0;
+        let heard = heard.as_chunks::<BLOCK_SAMPLES>().0;
+        // The rest starts and ends within the silence.
+        let resting = |block: usize| rest && (sound + 50..sound + silence - 10).contains(&block);
+        let mut output = Vec::new();
+        let mut rendered = 0;
+        for (index, block) in heard.iter().enumerate() {
+            let ahead = if index < sound + 100 {
+                lead
+            } else {
+                lead_after
+            };
+            while rendered < (index + ahead).min(played.len()) {
+                // Both ways rest at the same instant, not at the same block.
+                if resting(index) {
+                    canceller.skip_render();
+                } else {
+                    canceller.render(&played[rendered]);
+                }
+                rendered += 1;
+            }
+            let mut block = *block;
+            if resting(index) {
+                canceller.skip_capture();
+            } else {
+                if rest && index == sound + silence - 10 {
+                    (0..drift).for_each(|_| canceller.skip_render());
+                    canceller.resume();
+                }
+                canceller.capture(&mut block);
+            }
+            output.extend_from_slice(&block);
+        }
+        let first = (sound + silence) * BLOCK_SAMPLES;
+        let after = first..first + 24_000;
+        let echo = rms(&heard.as_flattened()[after.clone()]);
+        20.0 * (echo / rms(&output[after])).log10()
+    }
+
+    /// What was learnt of the echo still serves after a rest, even if one side
+    /// got ahead of the other, or if the devices drifted for a long time.
+    #[test]
+    fn the_echo_is_removed_as_well_just_after_a_rest() {
+        for (leads, drift) in [((2, 2), 0), ((2, 5), 0), ((5, 2), 0), ((2, 2), 9)] {
+            let rested = echo_after_a_silence(true, leads, drift);
+            let worked = echo_after_a_silence(false, leads, 0);
+            println!("{leads:?}, drift {drift}: {rested} dB after a rest, {worked} without");
+            // Beyond 60 dB, nothing is left to hear.
+            assert!(rested > worked.min(60.0), "{rested} dB instead of {worked}");
+        }
     }
 }

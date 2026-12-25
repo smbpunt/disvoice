@@ -18,7 +18,7 @@ use super::cue::CueKind;
 use super::device::Devices;
 use super::duck::Duck;
 use super::gate::{AdminMute, PriorityRight, PriorityVoice};
-use super::level::Level;
+use super::level::{Level, LevelDisplay};
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
@@ -232,6 +232,12 @@ impl AudioEngine {
     /// before the first call.
     pub(crate) fn set_unheard(&self, settings: UnheardSettings) -> Result<(), AudioError> {
         self.command(Command::Unheard(settings))
+    }
+
+    /// Is the microphone level shown (F20)? Taken as shown before the first
+    /// call. Hidden, the microphone is not processed while the headset is muted.
+    pub(crate) fn set_level_display(&self, level: LevelDisplay) -> Result<(), AudioError> {
+        self.command(Command::LevelDisplay(level))
     }
 
     /// Another voice channel without a stop of the engine: a microphone still

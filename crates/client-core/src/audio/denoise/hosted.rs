@@ -149,6 +149,10 @@ impl Slot {
         }
     }
 
+    pub(super) fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+
     pub(super) fn is_ready(&self) -> bool {
         matches!(self, Self::Ready { .. })
     }

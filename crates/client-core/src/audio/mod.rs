@@ -79,6 +79,8 @@ pub(crate) use gate::{AdminMute, PriorityRight, PriorityVoice};
 pub(crate) use input_ring::CaptureSink;
 pub use level::Level;
 #[cfg(feature = "share")]
+pub(crate) use level::LevelDisplay;
+#[cfg(feature = "share")]
 pub(crate) use mic_test::MicTestAction;
 #[cfg(feature = "share")]
 pub use mic_test::MicTestPhase;

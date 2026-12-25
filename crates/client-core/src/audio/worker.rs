@@ -24,31 +24,25 @@
 //! echo cancellation, so that a viewer's microphone on speakers
 //! does not send this sound back into voice.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{Bitrate, SpeakingState, UserId};
+use disvoice_protocol::{Bitrate, SpeakingState};
 use tokio::sync::{mpsc, watch};
 
 use super::capture::{BlockOutput, CapturePipeline};
 use super::clock::Clock;
-use super::cue::{CueKind, CuePlayer};
+use super::cue::CuePlayer;
 use super::device::PlaybackLink;
-use super::duck::Duck;
-use super::gate::{AdminMute, AnnouncedCut, PriorityRight, PriorityVoice, RELEASE_BLOCKS};
+use super::gate::{AdminMute, AnnouncedCut, PriorityVoice, RELEASE_BLOCKS};
 use super::input_ring::CaptureLink;
 use super::level::Level;
-use super::mic_test::{MicTestAction, MicTestPhase};
+use super::mic_test::MicTestPhase;
 use super::playback::PlaybackPipeline;
-use super::settings::{
-    Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
-    VoiceThreshold,
-};
-use super::shares::HeardShares;
-use super::unheard::UnheardSettings;
+use super::settings::AudioSettings;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::MicKeys;
+pub(crate) use command::Command;
 use paths::{InputPath, OutputPath};
 
 /// Pause between two steps.
@@ -61,48 +55,6 @@ const FINISH_LIMIT: Duration = Duration::from_secs(1);
 /// Hold of the keys after their release, in time: counted in blocks, it would
 /// never end with a microphone that delivers nothing.
 const RELEASE_HOLD: Duration = Duration::from_millis(10 * RELEASE_BLOCKS as u64);
-
-/// Engine order to the processing thread.
-pub(crate) enum Command {
-    Gain(MicGain),
-    Threshold(VoiceThreshold),
-    NoiseReduction(NoiseReduction),
-    EchoCancellation(Toggle),
-    Mute(MuteState),
-    /// Voice activation or push-to-talk (F99).
-    Activation(Activation),
-    /// Microphone cut by an admin (F102).
-    AdminMute(AdminMute),
-    /// May the priority speaker key open the microphone (F431)?
-    PriorityRight(PriorityRight),
-    /// When to watch for a voice that nobody hears (F442, F446).
-    Unheard(UnheardSettings),
-    /// Another voice channel, the chain keeps running (F433, F444).
-    ChannelChanged,
-    /// Microphone test (F127).
-    MicTest(MicTestAction),
-    UserVolume(UserId, UserVolume),
-    /// Whom a priority speaker lowers (F433).
-    Duck(Duck),
-    /// Shares heard, each at its own volume (F463).
-    Shares(HeardShares),
-    /// All the volumes, replaced at once.
-    Volumes(BTreeMap<UserId, UserVolume>),
-    Bitrate(Bitrate),
-    /// New microphone, already open: the old one is closed.
-    Input(CaptureLink),
-    /// New speaker, already open: the old one is closed.
-    Output(PlaybackLink),
-    /// Interface sound to play locally (F58).
-    Cue(CueKind),
-    /// Volume of the interface sounds (F60).
-    CueVolume(CueVolume),
-    /// Stop as soon as the current sound has played: nothing is captured or
-    /// sent any more, no voice is played any more.
-    Finish,
-    /// Immediate stop.
-    Stop,
-}
 
 /// Outcome of a step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,6 +211,7 @@ impl Worker {
             }
             Command::PriorityRight(right) => self.capture.set_priority_right(right),
             Command::Unheard(settings) => self.capture.set_unheard(settings),
+            Command::LevelDisplay(level) => self.capture.set_level_display(level),
             Command::ChannelChanged => {
                 self.capture.change_channel();
                 // The voices of the new place start at their own level, not at
@@ -372,6 +325,7 @@ impl Worker {
     }
 }
 
+mod command;
 mod paths;
 #[cfg(test)]
 mod tests;

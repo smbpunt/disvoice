@@ -8,6 +8,8 @@
 //! When the gate opens, nothing captured before goes out (F447): the current
 //! frame is emptied, noise reduction forgets what it heard, and
 //! [`Reopening`] rejects what the stages still hold back.
+//!
+//! Headset muted, the processing rests ([`rest`]).
 
 use disvoice_protocol::{Bitrate, SpeakingState};
 
@@ -18,7 +20,7 @@ use super::gain::apply_gain;
 use super::gate::{
     AdminMute, AnnouncedCut, MicGate, Opening, PriorityRight, PriorityVoice, Testing, Transmit,
 };
-use super::level::Level;
+use super::level::{Level, LevelDisplay};
 use super::mic_test::{MicTest, MicTestAction, MicTestPhase};
 use super::reopen::{CapturedBlock, Reopening};
 use super::settings::{
@@ -28,6 +30,7 @@ use super::unheard::{Unheard, UnheardDetector, UnheardSettings};
 use super::vad::VoiceDetector;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, OutgoingFrame};
 use crate::input::KeyPosition;
+use rest::Rest;
 
 /// Result of a 10 ms block.
 #[derive(Debug)]
@@ -54,6 +57,7 @@ pub(crate) struct CapturePipeline {
     encoder: VoiceEncoder,
     mic_test: MicTest,
     reopening: Reopening,
+    rest: Rest,
     frame: [f32; FRAME_SAMPLES],
     filled: usize,
     /// Does the current frame contain speech?
@@ -86,6 +90,7 @@ impl CapturePipeline {
             encoder: VoiceEncoder::new(bitrate)?,
             mic_test: MicTest::default(),
             reopening: Reopening::default(),
+            rest: Rest::new(),
             frame: [0.0; FRAME_SAMPLES],
             filled: 0,
             voiced: false,
@@ -108,6 +113,11 @@ impl CapturePipeline {
     /// When to watch for a voice that nobody hears (F442, F446).
     pub(crate) fn set_unheard(&mut self, settings: UnheardSettings) {
         self.unheard.set(settings);
+    }
+
+    /// Is the microphone level shown (F20)?
+    pub(crate) fn set_level_display(&mut self, level: LevelDisplay) {
+        self.rest.set_level_display(level);
     }
 
     /// Another voice channel: microphone closed or not, a new cut (F444).
@@ -268,23 +278,22 @@ impl CapturePipeline {
 
     /// 10 ms block played by the speaker: echo reference.
     pub(crate) fn render(&mut self, block: &[f32; BLOCK_SAMPLES]) {
-        self.echo.render(block);
+        self.rest.played(block);
+        if self.at_rest() {
+            self.echo.skip_render();
+        } else {
+            self.echo.render(block);
+        }
     }
 
-    /// Processes a 10 ms block from the microphone.
+    /// Takes a 10 ms block from the microphone; at rest, it only counts.
     pub(crate) fn process(&mut self, captured: CapturedBlock) -> BlockOutput {
-        let CapturedBlock {
-            samples: mut block,
-            stale,
-        } = captured;
-        apply_gain(&mut block, self.gain);
-        self.echo.capture(&mut block);
-        self.reopening.enter(&mut block, stale, self.echo.delay());
-        self.denoise.process(&mut block);
-        let rejected = self
-            .reopening
-            .leave(self.echo.delay() + self.denoise.delay());
-        self.mic_test.record(&block);
+        let (mut block, rejected) = if self.at_rest() {
+            self.echo.skip_capture();
+            ([0.0; BLOCK_SAMPLES], BLOCK_SAMPLES)
+        } else {
+            self.treat(captured)
+        };
         let level = Level::of(&block);
         let transmit = self.gate.next_block();
         let unheard = self.listen_closed(level, transmit);
@@ -305,6 +314,24 @@ impl CapturePipeline {
             frame: self.complete_frame(transmit),
             unheard,
         }
+    }
+
+    /// Gain, echo cancellation, noise reduction, microphone test: the block as
+    /// it may go out, and its first samples that must not.
+    fn treat(&mut self, captured: CapturedBlock) -> ([f32; BLOCK_SAMPLES], usize) {
+        let CapturedBlock {
+            samples: mut block,
+            stale,
+        } = captured;
+        apply_gain(&mut block, self.gain);
+        self.echo.capture(&mut block);
+        self.reopening.enter(&mut block, stale, self.echo.delay());
+        self.denoise.process(&mut block);
+        let rejected = self
+            .reopening
+            .leave(self.echo.delay() + self.denoise.delay());
+        self.mic_test.record(&block);
+        (block, rejected)
     }
 
     /// Listens to a voice that nobody hears. Its result goes nowhere but to
@@ -345,5 +372,6 @@ impl CapturePipeline {
     }
 }
 
+mod rest;
 #[cfg(test)]
 mod tests;

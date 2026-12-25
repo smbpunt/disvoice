@@ -47,9 +47,29 @@ fn check_a(scene: Scene) {
     assert!(leak > LEAKED, "{scene:?}: witness, A only at {leak}");
 }
 
+/// Share of A heard. "Advanced" may still judge B otherwise in one of the two
+/// takes, well after the opening: with it, A above the threshold is checked
+/// against a take without A. A real leak is in both, with its own sign.
 fn trace(scene: Scene) -> f32 {
-    let before = Before::InvertedA;
-    scene.play().trace_of_a(&Scene { before, ..scene }.play())
+    let play = |before| Scene { before, ..scene }.play();
+    let (straight, inverted) = (scene.play(), play(Before::InvertedA));
+    let trace = straight.trace_of_a(&inverted);
+    if trace < HEARD || !is_advanced(scene.level) {
+        return trace;
+    }
+    let without = play(Before::Silence);
+    // Half the difference, where A is now on one side only.
+    let straight = 2.0 * straight.trace_of_a(&without);
+    let inverted = 2.0 * without.trace_of_a(&inverted);
+    trace.min(straight).min(inverted)
+}
+
+fn is_advanced(level: NoiseReduction) -> bool {
+    match level {
+        NoiseReduction::Off | NoiseReduction::Standard => false,
+        #[cfg(feature = "deepfilter")]
+        NoiseReduction::Advanced => true,
+    }
 }
 
 fn without_rejection(scene: Scene) -> Scene {
