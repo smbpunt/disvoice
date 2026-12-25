@@ -52,6 +52,7 @@ pub(crate) fn after_intent(intent: &Intent) -> Messages {
         Intent::Storage(_) | Intent::ServerPhoto(_) | Intent::Profile(_) => Redrawn,
         Intent::MemberCard(_) | Intent::LinkPreview(_) | Intent::Direct(_) => Redrawn,
         Intent::Desktop(_) | Intent::Notify(_) | Intent::Quit => Redrawn,
+        Intent::ToggleServerThemes | Intent::ServerTheme(_) => Redrawn,
     }
 }
 
@@ -85,8 +86,8 @@ fn after_message(message: &ServerMessage) -> Messages {
         M::Pins { .. } | M::SearchResults { .. } | M::UploadReady { .. } | M::Gifs(_) => Redrawn,
         M::FileLimitsChanged { .. } | M::GifLibraryChanged { .. } | M::Storage(_) => Redrawn,
         M::CleanupPlan(_) | M::CleanupApplied(_) | M::HistoryReset { .. } => Redrawn,
-        M::StorageAlert { .. } | M::Config { .. } | M::ConfigPlan { .. } => Redrawn,
-        M::ConfigApplied { .. } | M::Profile(_) | M::Direct(_) | M::LinkPreview(_) => Redrawn,
+        M::StorageAlert { .. } | M::Config(_) | M::Theme(_) => Redrawn,
+        M::Profile(_) | M::Direct(_) | M::LinkPreview(_) => Redrawn,
         M::Priority(_) | M::Video(_) => Redrawn,
     }
 }

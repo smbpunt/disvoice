@@ -159,14 +159,14 @@ fn avatar_and_profile_requests() {
 
 #[test]
 fn auth_carries_the_status() {
-    let auth = ClientMessage::Auth {
+    let auth = ClientMessage::Auth(AuthRequest {
         protocol_version: PROTOCOL_VERSION,
         public_key: PublicKey::from_bytes([1; 32]),
         nickname: nickname("alice"),
         password: None,
         signature: Signature::from_bytes([2; 64]),
         status: Status::Invisible,
-    };
+    });
     let expected = json!({"request_id": 1, "type": "auth", "protocol_version": PROTOCOL_VERSION,
         "public_key": "01".repeat(32), "nickname": "alice", "password": null,
         "signature": "02".repeat(64), "status": "invisible"});
@@ -300,7 +300,7 @@ fn welcome_carries_nickname_and_server_counters() {
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 41,
         "profile_features": {"photos": "enabled", "links": "disabled", "taglines": "enabled"},
-        "photo": null, "direct_peers": [],
+        "photo": null, "theme": null, "direct_peers": [],
         "features": {"direct_messages": "enabled", "groups": "enabled", "server_photo": "enabled",
                      "link_previews": "enabled"}});
     let welcome = json!({"type": "welcome", "user_id": 1, "nickname": "alice",

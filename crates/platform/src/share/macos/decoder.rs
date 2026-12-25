@@ -215,6 +215,9 @@ fn open(format: &CMFormatDescription) -> Result<Session, Failure> {
     let hardware = unsafe { kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder };
     let specification: CFRetained<CFDictionary<CFString, CFType>> =
         CFDictionary::from_slices(&[hardware], &[cf::cf_bool(true)]);
+    // Not `420f` alone, though it would spare the extension of a limited range:
+    // the system then blends each row of chroma with a quarter of the next one,
+    // up to 42 out of 255 off on a coloured edge (measured, no setting avoids it).
     let destination =
         cf::nv12_attributes(&[nv12::FORMAT_VIDEO_RANGE, nv12::FORMAT_FULL_RANGE], None);
     let (sender, outputs) = channel();

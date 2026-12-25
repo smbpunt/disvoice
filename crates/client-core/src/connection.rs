@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    AdminToken, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken, MAX_FRAME_BYTES,
-    Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot,
-    Status, UserId,
+    AdminToken, AuthRequest, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken,
+    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword,
+    ServerSnapshot, Status, UserId,
 };
 use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
@@ -30,6 +30,10 @@ use channel::Channel;
 
 /// Maximum delay to establish the connection and authenticate.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Read buffer of the WebSocket, kept as long as the connection (128 KiB by
+/// default in tungstenite): a larger message is read in several times.
+const READ_BUFFER_BYTES: usize = 8 * 1024;
 
 type Ws = WebSocketStream<TlsStream<TcpStream>>;
 
@@ -228,6 +232,7 @@ async fn open(
         .ok_or(ConnectError::MissingCertificate)?;
     let url = format!("wss://{address}/");
     let config = WebSocketConfig::default()
+        .read_buffer_size(READ_BUFFER_BYTES)
         .max_message_size(Some(MAX_FRAME_BYTES))
         .max_frame_size(Some(MAX_FRAME_BYTES));
     let (ws, _) = tokio_tungstenite::client_async_with_config(url, tls, Some(config))
@@ -262,14 +267,14 @@ async fn authenticate(
         other => return Err(unexpected(&other).into()),
     };
     channel
-        .send(ClientMessage::Auth {
+        .send(ClientMessage::Auth(AuthRequest {
             protocol_version: PROTOCOL_VERSION,
             public_key: identity.public_key(),
             nickname: request.nickname.clone(),
             password: request.password.clone(),
             signature: identity.sign_challenge(&challenge),
             status,
-        })
+        }))
         .await?;
     match channel.receive().await? {
         ServerMessage::Welcome(welcome) => Ok(Welcome {

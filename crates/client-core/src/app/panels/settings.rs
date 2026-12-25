@@ -350,6 +350,7 @@ impl SettingsPanel {
                     Intent::SetTheme(_)
                         | Intent::Theme(_)
                         | Intent::ToggleFixedBackdrop
+                        | Intent::ToggleServerThemes
                         | Intent::SetLanguage(_)
                         | Intent::Files(
                             FilesIntent::SetDownloadFolder(_)

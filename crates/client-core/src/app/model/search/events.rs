@@ -76,7 +76,7 @@ impl AppModel {
             M::Video(_) | M::History { .. } | M::Reactors { .. } => Vec::new(),
             M::ReactionChanged { .. } | M::ReactionCleared { .. } => Vec::new(),
             M::MessagePinned { .. } | M::MessageUnpinned { .. } | M::Pins { .. } => Vec::new(),
-            M::Config { .. } | M::ConfigPlan { .. } | M::ConfigApplied { .. } => Vec::new(),
+            M::Config(_) => Vec::new(),
             // Protocol 6 (files, GIFs, storage): not followed yet.
             M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
             M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
@@ -90,6 +90,8 @@ impl AppModel {
             M::LinkPreview(_) => Vec::new(),
             // Protocol 11 (priority speaker): nothing to do with messages.
             M::Priority(_) => Vec::new(),
+            // Protocol 13 (theme of the server): nothing to do with messages.
+            M::Theme(_) => Vec::new(),
             // A new message does not enter results already
             // displayed: a new search will find it.
             M::MessageCreated { .. } => Vec::new(),

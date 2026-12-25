@@ -9,7 +9,6 @@ use sha2::{Digest as _, Sha256};
 
 use super::import::PreparedTheme;
 use crate::app::backdrop::BackdropPicture;
-use crate::app::interface_prefs::ThemeChoice;
 
 /// Most imported themes (F503), those that cannot be read included.
 pub(crate) const MAX_IMPORTED: usize = 32;
@@ -112,7 +111,7 @@ pub(crate) enum Arrival {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Library {
     entries: Vec<Entry>,
-    /// Image of the chosen theme, the only one in memory (X16).
+    /// Image of the theme that applies, the only one in memory (X16).
     picture: Option<(ImportedId, BackdropPicture)>,
 }
 
@@ -151,6 +150,12 @@ impl Library {
     pub(super) fn picture(&self, id: ImportedId) -> Option<&BackdropPicture> {
         let (held, picture) = self.picture.as_ref()?;
         (*held == id).then_some(picture)
+    }
+
+    /// The theme whose image is in memory.
+    #[cfg(test)]
+    pub(super) fn held(&self) -> Option<ImportedId> {
+        self.picture.as_ref().map(|(id, _)| *id)
     }
 
     /// What importing `theme` would do.
@@ -198,16 +203,9 @@ impl Library {
         }
     }
 
-    /// `choice` is the chosen theme: the image of any other leaves the
-    /// memory. Returns the theme whose image is to be read, if any.
-    pub(crate) fn follow(&mut self, choice: ThemeChoice) -> Option<ImportedId> {
-        self.picture
-            .take_if(|(held, _)| choice != ThemeChoice::Imported(*held));
-        let ThemeChoice::Imported(id) = choice else {
-            return None;
-        };
-        let wanted = self.theme(id)?.backdrop.image.is_some();
-        (wanted && self.picture.is_none()).then_some(id)
+    /// The image leaves the memory, unless it is that of `kept`.
+    pub(super) fn release_all_but(&mut self, kept: Option<ImportedId>) {
+        self.picture.take_if(|(held, _)| kept != Some(*held));
     }
 
     /// The image of `id` has been read.

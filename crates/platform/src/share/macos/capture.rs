@@ -16,9 +16,7 @@ use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use disvoice_client_core::media::{
-    CaptureRequest, Delivery, FrameSink, FrameSize, MAX_DIMENSION, MediaError, ScreenSource,
-};
+use disvoice_client_core::media::{CaptureRequest, Delivery, FrameSink, MediaError, ScreenSource};
 use disvoice_protocol::ShareSource;
 use objc2_core_foundation::CFRetained;
 use objc2_core_video::CVPixelBuffer;
@@ -26,6 +24,7 @@ use screencapturekit::cm::SCFrameStatus;
 use screencapturekit::prelude::*;
 use screencapturekit::stream::delegate_trait::StreamCallbacks;
 
+use super::super::output_size::output_size;
 use super::{cf, pixels};
 
 /// Delay after which a still screen gives its last frame again.
@@ -107,32 +106,6 @@ fn ends_when_inactive(kind: ShareSource) -> bool {
 /// ScreenCaptureKit error.
 fn capture_error(context: &str, error: impl std::fmt::Display) -> MediaError {
     MediaError::Unavailable(format!("{context} : {error}"))
-}
-
-/// Size of the frames: that of the source brought within `max_size` while keeping
-/// its proportions, without enlarging, each side rounded down to even
-/// (F121). The reduction is done on the raw size: bounding each side
-/// first would distort a source larger than [`MAX_DIMENSION`].
-pub(crate) fn output_size(
-    pixel_size: (u32, u32),
-    max_size: FrameSize,
-) -> Result<FrameSize, MediaError> {
-    let (width, height) = (
-        u64::from(pixel_size.0.max(1)),
-        u64::from(pixel_size.1.max(1)),
-    );
-    let (max_width, max_height) = (u64::from(max_size.width()), u64::from(max_size.height()));
-    let (width, height) = if width <= max_width && height <= max_height {
-        (width, height)
-    } else if width * max_height >= height * max_width {
-        // Width is the most constrained side.
-        (max_width, height * max_width / width)
-    } else {
-        (width * max_height / height, max_height)
-    };
-    // Bounded by `max_size`, hence by `MAX_DIMENSION`: the conversion fits.
-    let even = |side: u64| (u32::try_from(side).unwrap_or(MAX_DIMENSION) & !1).max(2);
-    FrameSize::new(even(width), even(height))
 }
 
 /// Minimum interval between two frames: 1 / (rate + 1). With
@@ -363,31 +336,6 @@ mod tests {
     fn a_closed_window_ends_the_share_an_empty_screen_does_not() {
         assert!(ends_when_inactive(ShareSource::Window));
         assert!(!ends_when_inactive(ShareSource::Screen));
-    }
-
-    #[test]
-    fn the_source_is_scaled_down_never_up() {
-        let cases = [
-            // 5K screen and Pro Display XDR: exact 16/9, larger than 4096.
-            ((5120, 2880), (1920, 1080)),
-            ((6016, 3384), (1920, 1080)),
-            // 16-inch Retina: the height decides.
-            ((3456, 2234), (1670, 1080)),
-            // Very narrow, very tall windows.
-            ((100, 3000), (36, 1080)),
-            ((3, 3000), (2, 1080)),
-            ((9000, 9000), (1080, 1080)),
-            // Smaller than the limit: kept, brought down to even.
-            ((1281, 721), (1280, 720)),
-            ((1, 1), (2, 2)),
-        ];
-        for (source, (width, height)) in cases {
-            assert_eq!(
-                output_size(source, FrameSize::FULL_HD).unwrap(),
-                FrameSize::new(width, height).unwrap(),
-                "source {source:?}"
-            );
-        }
     }
 
     #[test]

@@ -27,7 +27,7 @@ fn config_changes() -> Vec<ConfigChange> {
     }]
 }
 
-pub(super) fn all_server_messages() -> Vec<ServerMessage> {
+pub(in crate::messages) fn all_server_messages() -> Vec<ServerMessage> {
     use ServerMessage::*;
     let (categories, channels) = layout();
     let snapshot = ServerSnapshot {
@@ -66,6 +66,7 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
         member_count: MemberCount::new(41).unwrap(),
         profile_features: ProfileFeatures::default(),
         photo: Some(AvatarId::new("s1").unwrap()),
+        theme: Some(ThemeId::from_bytes([7; 16])),
         features: ServerFeatures::default(),
         direct_peers: DirectPeers::default(),
     };
@@ -204,18 +205,18 @@ pub(super) fn all_server_messages() -> Vec<ServerMessage> {
             newer: HistoryState::Complete,
             reactions: Vec::new(),
         },
-        Config {
+        Config(ConfigEvent::Config {
             toml: config_text(),
             revision: ConfigRevision::from_bytes([4; 32]),
-        },
-        ConfigPlan {
+        }),
+        Config(ConfigEvent::ConfigPlan {
             revision: ConfigRevision::from_bytes([4; 32]),
             changes: config_changes(),
-        },
-        ConfigApplied {
+        }),
+        Config(ConfigEvent::ConfigApplied {
             revision: ConfigRevision::from_bytes([5; 32]),
             changes: Vec::new(),
-        },
+        }),
         Error {
             request_id: Some(RequestId(8)),
             error: ErrorCode::InvalidConfig {

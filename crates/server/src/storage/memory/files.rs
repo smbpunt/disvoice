@@ -72,6 +72,7 @@ impl MemoryStore {
             || self.is_in_library(hash)
             || self.is_avatar(hash)
             || self.is_server_photo(hash)
+            || self.is_theme_background(hash)
             || self.is_preview_picture(hash)
     }
 }
@@ -213,7 +214,9 @@ impl AttachmentWriter for MemoryStore {
                 attachment: attachment_of(file, &upload),
                 blob,
                 thumbnail: match upload.spec.content {
-                    UploadContent::File | UploadContent::Avatar { .. } => None,
+                    UploadContent::File
+                    | UploadContent::Avatar { .. }
+                    | UploadContent::Background { .. } => None,
                     UploadContent::Image { .. } => upload.thumbnail.clone(),
                 },
             });

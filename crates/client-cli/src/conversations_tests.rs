@@ -153,6 +153,7 @@ pub(crate) fn snapshot() -> ServerSnapshot {
         member_count: disvoice_protocol::MemberCount::new(3).unwrap(),
         profile_features: disvoice_protocol::ProfileFeatures::default(),
         photo: None,
+        theme: None,
         features: disvoice_protocol::ServerFeatures::default(),
         direct_peers: DirectPeers::new(vec![peer]).unwrap(),
     }

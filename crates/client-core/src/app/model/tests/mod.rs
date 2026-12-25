@@ -3,6 +3,9 @@
 
 mod about;
 mod admin;
+mod admin_theme;
+mod admin_theme_leaving;
+mod admin_theme_sending;
 mod alert_cues;
 mod alert_memory;
 mod alerts;
@@ -101,6 +104,9 @@ mod search_events;
 mod search_follow;
 mod select;
 mod server_photo;
+mod server_theme;
+mod server_theme_image;
+mod server_theme_screens;
 mod server_tiles;
 mod servers;
 mod settings;
@@ -269,6 +275,7 @@ pub(super) fn welcome(name: &str, role: Role) -> Welcome {
             member_count: disvoice_protocol::MemberCount::new(12).unwrap(),
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             photo: None,
+            theme: None,
             features: disvoice_protocol::ServerFeatures::default(),
             direct_peers: disvoice_protocol::DirectPeers::default(),
             shares: Vec::new(),

@@ -72,14 +72,14 @@ fn all_client_messages() -> Vec<ClientMessage> {
     let name = || CategoryName::new("Jeux").unwrap();
     let body = || MessageBody::new("texte").unwrap();
     vec![
-        Auth {
+        Auth(AuthRequest {
             protocol_version: PROTOCOL_VERSION,
             public_key: PublicKey::from_bytes([1; 32]),
             nickname: Nickname::new("alice").unwrap(),
             password: Some(ServerPassword::new("secret").unwrap()),
             signature: Signature::from_bytes([2; 64]),
             status: Status::Online,
-        },
+        }),
         RedeemAdminToken {
             token: AdminToken::from_bytes([3; 16]),
         },
@@ -219,7 +219,7 @@ fn all_client_messages() -> Vec<ClientMessage> {
     ]
 }
 
-mod server_messages;
+pub(super) mod server_messages;
 
 use server_messages::{all_server_messages, config_text, disvoice_mute};
 
@@ -317,7 +317,7 @@ fn auth_password_may_be_omitted() {
     let frame: ClientFrame = serde_json::from_value(json).unwrap();
     assert!(matches!(
         frame.message,
-        ClientMessage::Auth { password: None, .. }
+        ClientMessage::Auth(AuthRequest { password: None, .. })
     ));
 }
 

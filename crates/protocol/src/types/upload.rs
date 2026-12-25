@@ -3,15 +3,21 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{MAX_ATTACHMENTS, MAX_AVATAR_PIXELS, MAX_PIXEL_SIZE};
+use crate::constants::{
+    MAX_ATTACHMENTS, MAX_AVATAR_PIXELS, MAX_PIXEL_SIZE, MAX_THEME_BACKGROUND_PIXELS,
+};
 use crate::error::ValidationError;
-use crate::types::avatar::{AvatarFormat, AvatarPixels};
-use crate::types::files::{FileKind, FileName, FileSize, ImageFormat, PixelSize, ThumbnailSize};
+use crate::types::avatar::{AvatarFormat, AvatarPixels, AvatarPixelsRule};
+use crate::types::bounded::RangeRule;
+use crate::types::files::{
+    FileKind, FileName, FileSize, ImageFormat, PixelSize, PixelSizeRule, ThumbnailSize,
+};
 use crate::types::ids::{ChannelId, FileMarker, Id, UploadMarker};
+use crate::types::theme::{BackgroundDimensions, BackgroundFormat, BackgroundPixelsRule};
 
 /// What an upload will become. In JSON: `{"kind":"channel","channel_id":2}`,
-/// `{"kind":"gif_library"}`, `{"kind":"avatar"}` or
-/// `{"kind":"server_photo"}`.
+/// `{"kind":"gif_library"}`, `{"kind":"avatar"}`,
+/// `{"kind":"server_photo"}` or `{"kind":"theme_background"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum UploadTarget {
@@ -26,10 +32,13 @@ pub enum UploadTarget {
     Avatar,
     /// Picture of the server, by an admin (F361): same rules as `avatar`.
     ServerPhoto,
+    /// Background image of the theme of the server, by an admin (F506).
+    ThemeBackground,
 }
 
 /// Content of an upload: an image always comes with its thumbnail, another
-/// file never; a profile picture is a square image without thumbnail.
+/// file never; a profile picture is a square image without thumbnail, a
+/// background image has no thumbnail either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UploadContent {
     /// Any file.
@@ -53,14 +62,23 @@ pub enum UploadContent {
         /// Width and height.
         side: AvatarPixels,
     },
+    /// Background image, prepared by the client (F502); only for the target
+    /// `theme_background`.
+    Background {
+        /// Format, PNG or JPEG.
+        format: BackgroundFormat,
+        /// Width and height.
+        dimensions: BackgroundDimensions,
+    },
 }
 
-// A profile picture is always a valid image size: both bounds are checked,
-// `UploadContent::kind` relies on them.
+// A profile picture and a background image always have a valid image size:
+// both bounds are checked, `UploadContent::kind` relies on them.
 const _: () = assert!(
-    <crate::types::files::PixelSizeRule as crate::types::bounded::RangeRule>::MIN
-        <= <crate::types::avatar::AvatarPixelsRule as crate::types::bounded::RangeRule>::MIN
+    <PixelSizeRule as RangeRule>::MIN <= <AvatarPixelsRule as RangeRule>::MIN
         && MAX_AVATAR_PIXELS <= MAX_PIXEL_SIZE
+        && <PixelSizeRule as RangeRule>::MIN <= <BackgroundPixelsRule as RangeRule>::MIN
+        && MAX_THEME_BACKGROUND_PIXELS <= MAX_PIXEL_SIZE
 );
 
 impl UploadContent {
@@ -87,13 +105,21 @@ impl UploadContent {
                     height: side,
                 }
             }
+            // Cannot fail: same assertion.
+            UploadContent::Background { format, dimensions } => FileKind::Image {
+                format: format.into(),
+                width: PixelSize::constant(dimensions.width().get()),
+                height: PixelSize::constant(dimensions.height().get()),
+            },
         }
     }
 
-    /// Size of the thumbnail, for an image that is not a profile picture.
+    /// Size of the thumbnail, for an image of a message or of the library.
     pub fn thumbnail_size(self) -> Option<ThumbnailSize> {
         match self {
-            UploadContent::File | UploadContent::Avatar { .. } => None,
+            UploadContent::File
+            | UploadContent::Avatar { .. }
+            | UploadContent::Background { .. } => None,
             UploadContent::Image { thumbnail_size, .. } => Some(thumbnail_size),
         }
     }
@@ -103,15 +129,19 @@ impl UploadContent {
 ///
 /// In JSON: `{"name":"a.png","size":1234,"kind":{…},"thumbnail_size":512}`,
 /// `thumbnail_size` being given if and only if `kind` is an image and the
-/// target is neither `avatar` nor `server_photo`. For these two targets,
-/// `kind` is a square PNG, JPEG or WebP image of at most 256 pixels.
+/// target is `channel` or `gif_library`. For `avatar` and `server_photo`,
+/// `kind` is a square PNG, JPEG or WebP image of at most 256 pixels; for
+/// `theme_background`, a PNG or JPEG image of at most 2,560 pixels a side and
+/// 3,686,400 pixels in all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UploadSpec {
-    /// Name of the file; ignored for a profile picture.
+    /// Name of the file; ignored for a profile picture and a background
+    /// image.
     pub name: FileName,
     /// Size of the file.
     pub size: FileSize,
-    /// Image with its thumbnail, profile picture or other file.
+    /// Image with its thumbnail, profile picture, background image or other
+    /// file.
     pub content: UploadContent,
 }
 
@@ -137,6 +167,7 @@ impl UploadSpec {
             UploadTarget::Avatar | UploadTarget::ServerPhoto => {
                 avatar_content(raw.kind, raw.thumbnail_size)?
             }
+            UploadTarget::ThemeBackground => background_content(raw.kind, raw.thumbnail_size)?,
         };
         Ok(Self {
             name: raw.name,
@@ -180,6 +211,34 @@ fn avatar_content(
     kind: FileKind,
     thumbnail_size: Option<ThumbnailSize>,
 ) -> Result<UploadContent, ValidationError> {
+    let (format, width, height) = bare_image(kind, thumbnail_size)?;
+    if width != height {
+        return Err(ValidationError::Inconsistent { field: "height" });
+    }
+    Ok(UploadContent::Avatar {
+        format: AvatarFormat::try_from(format)?,
+        side: AvatarPixels::new(width.get())?,
+    })
+}
+
+/// A PNG or JPEG image within the bounds of its sides and of its surface,
+/// without thumbnail.
+fn background_content(
+    kind: FileKind,
+    thumbnail_size: Option<ThumbnailSize>,
+) -> Result<UploadContent, ValidationError> {
+    let (format, width, height) = bare_image(kind, thumbnail_size)?;
+    Ok(UploadContent::Background {
+        format: BackgroundFormat::try_from(format)?,
+        dimensions: BackgroundDimensions::new(width.get(), height.get())?,
+    })
+}
+
+/// Format, width and height of an image announced without thumbnail.
+fn bare_image(
+    kind: FileKind,
+    thumbnail_size: Option<ThumbnailSize>,
+) -> Result<(ImageFormat, PixelSize, PixelSize), ValidationError> {
     match (kind, thumbnail_size) {
         (
             FileKind::Image {
@@ -188,15 +247,7 @@ fn avatar_content(
                 height,
             },
             None,
-        ) => {
-            if width != height {
-                return Err(ValidationError::Inconsistent { field: "height" });
-            }
-            Ok(UploadContent::Avatar {
-                format: AvatarFormat::try_from(format)?,
-                side: AvatarPixels::new(width.get())?,
-            })
-        }
+        ) => Ok((format, width, height)),
         (FileKind::Image { .. }, Some(_)) => Err(ValidationError::Inconsistent {
             field: "thumbnail_size",
         }),

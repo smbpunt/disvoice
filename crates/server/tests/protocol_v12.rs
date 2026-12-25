@@ -22,10 +22,9 @@ use tokio_tungstenite::tungstenite::Message;
 use voice_common::{Member, full_view, set_views, start};
 
 /// A client speaking version 11 (0.10.0) receives `unsupported_version` with
-/// version 12, then the connection closes.
+/// the version of the server, then the connection closes.
 #[tokio::test]
 async fn version_eleven_clients_are_refused() {
-    assert_eq!(PROTOCOL_VERSION, 12);
     let data = tempfile::tempdir().unwrap();
     let server = start_server(config(""), data.path()).await;
     let mut raw = Raw::open(server.local_addr()).await;
@@ -34,7 +33,8 @@ async fn version_eleven_clients_are_refused() {
         unreachable!()
     };
     assert_eq!(request_id, Some(RequestId(1)));
-    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version: 12 });
+    let server_version = PROTOCOL_VERSION;
+    assert_eq!(error, ErrorCode::UnsupportedVersion { server_version });
     assert!(matches!(raw.receive().await, Received::Closed));
     server.shutdown().await;
 }

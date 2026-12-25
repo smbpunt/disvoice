@@ -22,7 +22,7 @@ pub use playback::{Offered, Playback};
 pub use retention::Retention;
 pub use still::{PictureUse, decode_still};
 #[cfg(feature = "share")]
-pub(crate) use still::{StillBounds, decode_within};
+pub(crate) use still::{StillBounds, decode_within, sides_within};
 
 /// Why a picture cannot be shown.
 #[derive(Debug, thiserror::Error)]

@@ -313,7 +313,7 @@ impl Sizes {
             channels_column: px(248.),
             settings_column: px(220.),
             dialog: px(460.),
-            dialog_wide: px(640.),
+            dialog_wide: px(730.),
             port_field: px(110.),
             shortcut_label: px(224.),
             channel_mark: px(14.),

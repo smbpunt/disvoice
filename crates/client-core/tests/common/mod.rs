@@ -17,7 +17,7 @@ use disvoice_client_core::{
     ServerAddress, connect,
 };
 use disvoice_protocol::{
-    ClientMessage, ConfigRequest, ConfigText, DeletionPolicy, Nickname, ServerMessage,
+    ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, Nickname, ServerMessage,
 };
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tokio::sync::watch;
@@ -140,7 +140,9 @@ pub async fn switch_direct_off(admin: &mut Connection, key: &str) {
         .await
         .expect("get_config");
     let (toml, revision) = loop {
-        if let ServerMessage::Config { toml, revision } = admin.next_message().await.unwrap() {
+        if let ServerMessage::Config(ConfigEvent::Config { toml, revision }) =
+            admin.next_message().await.unwrap()
+        {
             break (toml.as_str().to_owned(), revision);
         }
     };
@@ -161,7 +163,7 @@ pub async fn switch_direct_off(admin: &mut Connection, key: &str) {
         .expect("apply_config");
     loop {
         match admin.next_message().await.unwrap() {
-            ServerMessage::ConfigApplied { .. } => return,
+            ServerMessage::Config(ConfigEvent::ConfigApplied { .. }) => return,
             ServerMessage::Error { error, .. } => panic!("refused: {error:?}"),
             _ => {}
         }

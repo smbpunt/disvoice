@@ -19,6 +19,8 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 
 use super::AudioError;
+use super::call_length::CallLength;
+use super::call_window::CallWindow;
 use super::clock::Clock;
 use super::input_ring::CaptureLink;
 use super::settings::DeviceChoice;
@@ -41,12 +43,15 @@ pub struct DeviceInfo {
 pub(crate) trait InputDevices: Send + Sync {
     /// Available input devices.
     fn inputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
+    /// Does this device take [`CallLength::Short`]? `false` if it is unknown.
+    fn takes_short_calls(&self, choice: &DeviceChoice) -> bool;
     /// Opens and starts capture on a device; what it captures is dated by
     /// `clock`.
     fn open_input(
         &self,
         choice: &DeviceChoice,
         clock: Arc<dyn Clock>,
+        calls: CallLength,
     ) -> Result<CaptureLink, AudioError>;
 }
 
@@ -54,8 +59,14 @@ pub(crate) trait InputDevices: Send + Sync {
 pub(crate) trait OutputDevices: Send + Sync {
     /// Available output devices.
     fn outputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
+    /// Does this device take [`CallLength::Short`]? `false` if it is unknown.
+    fn takes_short_calls(&self, choice: &DeviceChoice) -> bool;
     /// Opens and starts playback on a device.
-    fn open_output(&self, choice: &DeviceChoice) -> Result<PlaybackLink, AudioError>;
+    fn open_output(
+        &self,
+        choice: &DeviceChoice,
+        calls: CallLength,
+    ) -> Result<PlaybackLink, AudioError>;
 }
 
 /// Input and output devices of the engine.
@@ -74,8 +85,19 @@ pub(crate) type StereoSample = [f32; 2];
 pub(crate) struct PlaybackSource {
     consumer: Consumer<StereoSample>,
     channels: usize,
-    /// Largest call seen, shared with [`PlaybackLink::period`].
-    period: Arc<AtomicUsize>,
+    /// Recent calls, for the lead to keep.
+    window: CallWindow,
+    calls: Arc<SpeakerCalls>,
+}
+
+/// Frames requested by the speaker callback, told to the processing thread; 0
+/// for what has not happened yet.
+#[derive(Default)]
+struct SpeakerCalls {
+    /// Largest recent call.
+    period: AtomicUsize,
+    /// First two calls since the opening.
+    first: [AtomicUsize; 2],
 }
 
 impl PlaybackSource {
@@ -86,7 +108,8 @@ impl PlaybackSource {
         let Self {
             consumer,
             channels: _,
-            period: _,
+            window: _,
+            calls: _,
         } = self;
         vec![Buffer::of_ring(consumer.buffer())]
     }
@@ -96,9 +119,7 @@ impl PlaybackSource {
     /// right on its first two channels and the average on the others;
     /// silence if the processing thread is late.
     pub(crate) fn fill<T: Copy>(&mut self, data: &mut [T], from_f32: fn(f32) -> T) {
-        // Wait-free atomic operation: allowed in the callback.
-        self.period
-            .fetch_max(data.len() / self.channels, Ordering::Relaxed);
+        self.note_call(data.len() / self.channels);
         for frame in data.chunks_exact_mut(self.channels) {
             let [left, right] = self.consumer.pop().unwrap_or([0.0; 2]);
             let middle = from_f32((left + right) * 0.5);
@@ -113,13 +134,36 @@ impl PlaybackSource {
             }
         }
     }
+
+    /// Tells the processing thread how much was just requested; wait-free
+    /// atomic operations only: allowed in the callback.
+    fn note_call(&mut self, frames: usize) {
+        if frames == 0 {
+            return;
+        }
+        let period = self.window.record(frames);
+        self.calls.period.store(period, Ordering::Relaxed);
+        // Written by this callback alone: no other write can come in between.
+        let unset = |size: &&AtomicUsize| size.load(Ordering::Relaxed) == 0;
+        if let Some(size) = self.calls.first.iter().find(unset) {
+            size.store(frames, Ordering::Relaxed);
+        }
+    }
+}
+
+/// Have the sizes of the first two calls been read?
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FirstCalls {
+    Awaited,
+    Taken,
 }
 
 /// "Processing" end of playback.
 pub(crate) struct PlaybackLink {
     pub(crate) producer: Producer<StereoSample>,
     pub(crate) sample_rate: u32,
-    period: Arc<AtomicUsize>,
+    calls: Arc<SpeakerCalls>,
+    first_calls: FirstCalls,
     _stream: StreamGuard,
 }
 
@@ -129,10 +173,28 @@ impl PlaybackLink {
         self.producer.buffer().capacity() - self.producer.slots()
     }
 
-    /// Largest number of samples (per channel) requested at once by
-    /// the speaker callback; 0 before the first call.
+    /// Largest number of samples (per channel) recently requested at once by
+    /// the speaker callback ([`CallWindow`]); 0 before the first call.
     pub(crate) fn period(&self) -> usize {
-        self.period.load(Ordering::Relaxed)
+        self.calls.period.load(Ordering::Relaxed)
+    }
+
+    /// Sizes of the first two calls of the speaker callback, in frames: given
+    /// once per opening, as soon as both are known.
+    pub(crate) fn take_first_calls(&mut self) -> Option<[usize; 2]> {
+        if self.first_calls == FirstCalls::Taken {
+            return None;
+        }
+        let sizes = self
+            .calls
+            .first
+            .each_ref()
+            .map(|size| size.load(Ordering::Relaxed));
+        if sizes.contains(&0) {
+            return None;
+        }
+        self.first_calls = FirstCalls::Taken;
+        Some(sizes)
     }
 }
 
@@ -143,16 +205,18 @@ pub(crate) fn playback_ring(
     channels: u16,
 ) -> (PlaybackSource, impl FnOnce(StreamGuard) -> PlaybackLink) {
     let (producer, consumer) = RingBuffer::<StereoSample>::new(ring_capacity(sample_rate));
-    let period = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(SpeakerCalls::default());
     let source = PlaybackSource {
         consumer,
         channels: usize::from(channels.max(1)),
-        period: Arc::clone(&period),
+        window: CallWindow::new(sample_rate),
+        calls: Arc::clone(&calls),
     };
     let link = move |stream| PlaybackLink {
         producer,
         sample_rate,
-        period,
+        calls,
+        first_calls: FirstCalls::Awaited,
         _stream: stream,
     };
     (source, link)
@@ -180,10 +244,6 @@ mod tests {
         source.fill(&mut out, |sample| (sample * 32_767.0) as i16);
         assert_eq!(out, [8_191, 16_383, 0, 0]);
         assert_eq!(link.queued(), 0);
-        // The largest callback call is retained, per channel.
-        assert_eq!(link.period(), 2);
-        source.fill(&mut [0i16; 2], |sample| sample as i16);
-        assert_eq!(link.period(), 2);
 
         // Mono: the average; beyond two channels, the average too.
         let (mut mono, link) = playback_ring(48_000, 1);
@@ -198,5 +258,58 @@ mod tests {
         let mut out = [0.0f32; 4];
         surround.fill(&mut out, identity);
         assert_eq!(out, [0.25, 0.75, 0.5, 0.5]);
+    }
+
+    /// The lead follows the recent calls, counted per channel: up at once, down
+    /// once the long call is old; reopening the device starts afresh.
+    #[test]
+    fn the_period_is_the_largest_recent_call() {
+        let open = || {
+            let (source, link) = playback_ring(48_000, 2);
+            (source, link(Box::new(())))
+        };
+        let call = |source: &mut PlaybackSource, frames: usize| {
+            source.fill(&mut vec![0.0f32; frames * 2], identity);
+        };
+        let (mut source, link) = open();
+        assert_eq!(link.period(), 0);
+        call(&mut source, 1_056);
+        assert_eq!(link.period(), 1_056);
+        call(&mut source, 480);
+        assert_eq!(link.period(), 480, "the first call does not last");
+        call(&mut source, 1_920);
+        assert_eq!(link.period(), 1_920);
+        call(&mut source, 0);
+        assert_eq!(link.period(), 1_920);
+        for _ in 0..90 {
+            call(&mut source, 480);
+        }
+        assert_eq!(link.period(), 1_920);
+        for _ in 0..115 {
+            call(&mut source, 480);
+        }
+        assert_eq!(link.period(), 480);
+
+        let (mut reopened, link) = open();
+        assert_eq!(link.period(), 0);
+        call(&mut reopened, 1_056);
+        call(&mut reopened, 480);
+        assert_eq!(link.period(), 480);
+    }
+
+    #[test]
+    fn the_first_two_calls_are_told_once() {
+        let (mut source, link) = playback_ring(48_000, 2);
+        let mut link = link(Box::new(()));
+        assert_eq!(link.take_first_calls(), None);
+        for (frames, told) in [
+            (1_056, None),
+            (0, None),
+            (480, Some([1_056, 480])),
+            (512, None),
+        ] {
+            source.fill(&mut vec![0.0f32; frames * 2], identity);
+            assert_eq!(link.take_first_calls(), told, "after {frames} frames");
+        }
     }
 }

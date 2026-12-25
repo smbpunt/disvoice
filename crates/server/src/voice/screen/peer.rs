@@ -19,7 +19,7 @@ use str0m::config::CryptoProvider;
 use str0m::media::{KeyframeRequestKind, MediaData, Mid, Pt};
 use str0m::{Event, Rtc};
 
-use super::downlink::Downlink;
+use super::downlink::{Downlink, Probe};
 use super::fit::Desired;
 use super::mark::with_marks;
 use super::relay::Target;
@@ -222,9 +222,8 @@ impl ScreenPeer {
         self.link.timeout(now);
     }
 
-    /// Advances the time of the session. If its link is to be probed again,
-    /// the desired bitrate goes down for one turn: str0m only probes when it
-    /// grows.
+    /// Advances the time of the session, and probes its link again if it is
+    /// time to.
     pub(super) fn advance(
         &mut self,
         now: Instant,
@@ -232,12 +231,19 @@ impl ScreenPeer {
         events: &mut Vec<PeerEvent>,
     ) {
         self.link.timeout(now);
-        let Some(low) = self.downlink.probe(now) else {
-            return;
-        };
-        self.set_bitrate(low);
-        self.link.timeout(now);
-        self.poll(outbox, events);
+        match self.downlink.probe(now) {
+            None => return,
+            // str0m only probes when the desired bitrate grows.
+            Some(Probe::Grow(low)) => {
+                self.set_bitrate(low);
+                self.link.timeout(now);
+                self.poll(outbox, events);
+            }
+            Some(Probe::Restart(kbps)) => {
+                tracing::debug!("estimation of a silent link started again at {kbps} kbit/s");
+                self.link.rtc().bwe().reset(Bitrate::kbps(kbps.into()));
+            }
+        }
         self.set_bitrate(self.downlink.desired());
         self.link.timeout(now);
     }
@@ -322,8 +328,9 @@ impl ScreenPeer {
         };
         let writer = writer.user_extension_value(target.mark);
         let payload = Arc::clone(&frame.data);
-        if let Err(error) = writer.write(pt, frame.network_time, frame.time, payload) {
-            tracing::debug!("relaying to track {mid} impossible: {error}");
+        match writer.write(pt, frame.network_time, frame.time, payload) {
+            Ok(()) => self.downlink.relayed(),
+            Err(error) => tracing::debug!("relaying to track {mid} impossible: {error}"),
         }
     }
 

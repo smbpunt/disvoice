@@ -12,7 +12,9 @@ use super::admin_channel::channel_view;
 use super::admin_types::{
     AdminCategoryView, AdminMemberView, AdminView, BanOption, BanView, ParentOption, RoleChange,
 };
-use super::{field_view, preview_settings, priority_settings, storage, video_admin, voice};
+use super::{
+    admin_theme, field_view, preview_settings, priority_settings, storage, video_admin, voice,
+};
 use crate::i18n::{AdminLabel, AdminText, Lang, ServersLabel, VoiceText};
 use crate::state::ServerState;
 
@@ -57,6 +59,9 @@ pub(super) fn view(
         removal: storage::removal(panel, state, lang),
         retention: storage::retention_editor(panel, lang),
         link_previews: preview_settings::tab(panel, state, lang),
+        theme: (panel.tab == AdminTab::Theme)
+            .then(|| admin_theme::view(model, panel.server, states))
+            .flatten(),
     })
 }
 

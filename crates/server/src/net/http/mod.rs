@@ -210,5 +210,9 @@ async fn handle(
             let cut = Arc::clone(&connection.cut);
             download::preview(context, grant, id, cut).await
         }
+        Target::Theme(id) => {
+            let cut = Arc::clone(&connection.cut);
+            download::theme(context, grant, id, cut).await
+        }
     }
 }

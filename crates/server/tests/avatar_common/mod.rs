@@ -7,10 +7,10 @@
 use std::net::SocketAddr;
 
 use disvoice_protocol::{
-    AvatarFormat, AvatarId, AvatarPixels, BeginUpload, ClientMessage, ConfigRequest, ConfigText,
-    DeletionPolicy, ErrorCode, FeatureState, FileName, FileRequest, FileSize, FileToken,
-    ProfileEvent, ProfileModeration, ProfileRequest, ServerMessage, UploadContent, UploadId,
-    UploadSpec, UploadTarget, UserId,
+    AvatarFormat, AvatarId, AvatarPixels, BeginUpload, ClientMessage, ConfigEvent, ConfigRequest,
+    ConfigText, DeletionPolicy, ErrorCode, FeatureState, FileName, FileRequest, FileSize,
+    FileToken, ProfileEvent, ProfileModeration, ProfileRequest, ServerMessage, UploadContent,
+    UploadId, UploadSpec, UploadTarget, UserId,
 };
 
 use crate::files_common::{Response, Session, bearer, get, put};
@@ -152,12 +152,13 @@ pub async fn switch_pictures_off(admin: &mut Session) {
         .ask(ClientMessage::Config(ConfigRequest::GetConfig))
         .await;
     answer.unwrap();
-    let is_config = |m: &ServerMessage| matches!(m, ServerMessage::Config { .. });
+    let is_config =
+        |m: &ServerMessage| matches!(m, ServerMessage::Config(ConfigEvent::Config { .. }));
     let config = match before.into_iter().find(is_config) {
         Some(found) => found,
         None => admin.wait_for(is_config).await,
     };
-    let ServerMessage::Config { toml, revision } = config else {
+    let ServerMessage::Config(ConfigEvent::Config { toml, revision }) = config else {
         unreachable!()
     };
     let edited = toml.as_str().replace("photos = true", "photos = false");

@@ -175,10 +175,10 @@ mod tests {
         assert_eq!(value["type"], json!("apply_config"));
         assert_eq!(value["base_revision"], json!("ab".repeat(32)));
         assert_eq!(value["deletions"], json!("refuse"));
-        let plan = ServerMessage::ConfigPlan {
+        let plan = ServerMessage::Config(ConfigEvent::ConfigPlan {
             revision: ConfigRevision::from_bytes([0xab; 32]),
             changes: config_changes(),
-        };
+        });
         let value: Value = serde_json::to_value(&plan).unwrap();
         assert_eq!(
             value["changes"],

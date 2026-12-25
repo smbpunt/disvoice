@@ -1,10 +1,8 @@
-//! What an import or a removal of a theme says (F500, F501, F503, F504): the
+//! What an import or a removal of a theme says (F500, F501, F503 to F506): the
 //! sentence, the problems with their line, the buttons. A long list scrolls by
 //! itself and pushes nothing out of the window.
 
-use disvoice_client_core::app::{
-    Intent, ThemeIntent, ThemeNoticeLine, ThemeNoticeTone, ThemeNoticeView,
-};
+use disvoice_client_core::app::{ThemeNoticeLine, ThemeNoticeTone, ThemeNoticeView};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
@@ -81,7 +79,7 @@ fn buttons(notice: &ThemeNoticeView, ctx: &Ctx) -> Option<Div> {
             )
         }
     });
-    let give_up = ctx.intents.on_click(Intent::Theme(ThemeIntent::Dismiss));
+    let give_up = ctx.intents.on_click(notice.give_up.clone());
     Some(div().flex().gap(t.space.md).children(accept).child(chip(
         "theme-dismiss",
         dismiss,

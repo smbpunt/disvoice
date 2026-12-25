@@ -1,7 +1,7 @@
 //! The three configuration requests of the protocol, authorized by
 //! `Action::ManageConfig`; their responses go to the requester alone.
 
-use disvoice_protocol::{ConfigText, DeletionPolicy, ErrorCode, ServerMessage};
+use disvoice_protocol::{ConfigEvent, ConfigText, DeletionPolicy, ErrorCode, ServerMessage};
 
 use super::{
     ApplyRequest, BACKUP_DIR, ProvisioningError, Stamp, WireRevision, apply_text, current_config,
@@ -21,7 +21,12 @@ pub(crate) async fn get_config(context: &Context, caller: Caller) -> Result<(), 
         .await
         .map_err(internal)??;
     let revision = revision.into();
-    reply(context, caller, ServerMessage::Config { toml, revision }).await
+    reply(
+        context,
+        caller,
+        ServerMessage::Config(ConfigEvent::Config { toml, revision }),
+    )
+    .await
 }
 
 /// `plan_config`: what applying this TOML would change, without modifying anything
@@ -40,10 +45,10 @@ pub(crate) async fn plan_config(
         .call(move |store| plan_text(store, (&network, total_quota), toml.as_str(), base, now))
         .await
         .map_err(internal)??;
-    let message = ServerMessage::ConfigPlan {
+    let message = ServerMessage::Config(ConfigEvent::ConfigPlan {
         revision: planned.revision.into(),
         changes: planned.changes,
-    };
+    });
     reply(context, caller, message).await
 }
 
@@ -84,10 +89,10 @@ pub(crate) async fn apply_config(
         caller.user_id,
         outcome.summary
     );
-    let message = ServerMessage::ConfigApplied {
+    let message = ServerMessage::Config(ConfigEvent::ConfigApplied {
         revision: outcome.revision.into(),
         changes: outcome.changes,
-    };
+    });
     reply(context, caller, message).await?;
     effects::publish(context, outcome.effects, revision).await
 }

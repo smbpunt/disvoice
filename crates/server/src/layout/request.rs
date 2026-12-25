@@ -76,7 +76,7 @@ impl LayoutEdit {
                 channel_id,
                 formatting,
             },
-            ClientMessage::Auth { .. }
+            ClientMessage::Auth(_)
             | ClientMessage::RedeemAdminToken { .. }
             | ClientMessage::JoinVoice { .. }
             | ClientMessage::LeaveVoice
@@ -117,7 +117,8 @@ impl LayoutEdit {
             | ClientMessage::Direct(_)
             | ClientMessage::LinkPreview(_)
             | ClientMessage::Priority(_)
-            | ClientMessage::Video(_) => return None,
+            | ClientMessage::Video(_)
+            | ClientMessage::Theme(_) => return None,
         };
         Some(edit)
     }

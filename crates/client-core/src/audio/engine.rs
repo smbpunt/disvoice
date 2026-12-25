@@ -12,19 +12,20 @@ use std::sync::Arc;
 use disvoice_protocol::{Bitrate, SpeakingState, UserId};
 use tokio::sync::{mpsc, oneshot, watch};
 
+use super::call_length::CallLength;
 use super::clock::{Clock, SystemClock};
 use super::cue::CueKind;
-use super::device::{DeviceInfo, Devices, PlaybackLink};
+use super::device::Devices;
 use super::duck::Duck;
 use super::gate::{AdminMute, PriorityRight, PriorityVoice};
-use super::input_ring::CaptureLink;
 use super::level::Level;
 use super::mic_test::{MicTestAction, MicTestPhase};
 use super::settings::{
-    Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
-    UserVolume, VoiceThreshold,
+    Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
+    VoiceThreshold,
 };
 use super::shares::HeardShares;
+use super::streams::{self, Route};
 use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
@@ -62,6 +63,8 @@ pub struct AudioEngine {
     clock: Arc<dyn Clock>,
     commands: mpsc::UnboundedSender<Command>,
     settings: AudioSettings,
+    /// Length of the calls of both open devices, `None` if they differ.
+    calls: Option<CallLength>,
     level: watch::Receiver<Level>,
     speaking: watch::Receiver<SpeakingState>,
     mic_test: watch::Receiver<MicTestPhase>,
@@ -106,11 +109,13 @@ impl AudioEngine {
         clock: Arc<dyn Clock>,
         keys: MicKeys,
     ) -> Result<(Self, VoiceLink), AudioError> {
-        let (input, output) = (settings.input.clone(), settings.output.clone());
+        let route = Route {
+            input: settings.input.clone(),
+            output: settings.output.clone(),
+        };
         let dated_by = Arc::clone(&clock);
-        let streams = blocking(&devices, move |devices| {
-            let input = devices.inputs.open_input(&input, dated_by)?;
-            Ok((input, devices.outputs.open_output(&output)?))
+        let (streams, calls) = blocking(&devices, move |devices| {
+            streams::open(devices, &route, &dated_by)
         })
         .await?;
         let (commands, commands_rx) = mpsc::unbounded_channel();
@@ -150,6 +155,7 @@ impl AudioEngine {
             clock,
             commands,
             settings,
+            calls: Some(calls),
             level,
             speaking,
             mic_test,
@@ -287,41 +293,6 @@ impl AudioEngine {
     pub fn set_cue_volume(&mut self, volume: CueVolume) -> Result<(), AudioError> {
         self.command(Command::CueVolume(volume))?;
         self.settings.cue_volume = volume;
-        Ok(())
-    }
-
-    /// Available input devices (F22).
-    pub async fn input_devices(&self) -> Result<Vec<DeviceInfo>, AudioError> {
-        blocking(&self.devices, |devices| devices.inputs.inputs()).await
-    }
-
-    /// Available output devices (F22).
-    pub async fn output_devices(&self) -> Result<Vec<DeviceInfo>, AudioError> {
-        blocking(&self.devices, |devices| devices.outputs.outputs()).await
-    }
-
-    /// Changes microphone live (F22); on failure, the old one stays active.
-    pub async fn set_input_device(&mut self, choice: DeviceChoice) -> Result<(), AudioError> {
-        let (device, clock) = (choice.clone(), Arc::clone(&self.clock));
-        let link: CaptureLink = blocking(&self.devices, move |devices| {
-            devices.inputs.open_input(&device, clock)
-        })
-        .await?;
-        self.command(Command::Input(link))?;
-        self.settings.input = choice;
-        Ok(())
-    }
-
-    /// Changes speaker live (F22); on failure, the old one stays
-    /// active.
-    pub async fn set_output_device(&mut self, choice: DeviceChoice) -> Result<(), AudioError> {
-        let device = choice.clone();
-        let link: PlaybackLink = blocking(&self.devices, move |devices| {
-            devices.outputs.open_output(&device)
-        })
-        .await?;
-        self.command(Command::Output(link))?;
-        self.settings.output = choice;
         Ok(())
     }
 

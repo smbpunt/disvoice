@@ -5,7 +5,7 @@
 #![allow(dead_code)]
 
 use disvoice_protocol::{
-    BanDuration, BlockedUser, ChangeAction, ClientMessage, ConfigRequest, ConfigText,
+    BanDuration, BlockedUser, ChangeAction, ClientMessage, ConfigEvent, ConfigRequest, ConfigText,
     DeletionPolicy, DirectEvent, DirectPolicy, DirectRequest, ErrorCode, MemberMatch, MemberQuery,
     PublicKey, ServerMessage, UserId,
 };
@@ -115,7 +115,9 @@ pub async fn apply_edited_with(
 ) -> Vec<ChangeAction> {
     let request = ClientMessage::Config(ConfigRequest::GetConfig);
     let (toml, revision) = answer(admin, request, |m| match m {
-        ServerMessage::Config { toml, revision } => Some((toml.clone(), *revision)),
+        ServerMessage::Config(ConfigEvent::Config { toml, revision }) => {
+            Some((toml.clone(), *revision))
+        }
         _ => None,
     })
     .await
@@ -128,7 +130,7 @@ pub async fn apply_edited_with(
         deletions,
     });
     answer(admin, apply, |m| match m {
-        ServerMessage::ConfigApplied { changes, .. } => {
+        ServerMessage::Config(ConfigEvent::ConfigApplied { changes, .. }) => {
             Some(changes.iter().map(|change| change.action).collect())
         }
         _ => None,

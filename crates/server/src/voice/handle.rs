@@ -4,7 +4,7 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, SelfVoice, SessionDescription,
+    ChannelId, ErrorCode, IceCandidateLine, MediaId, OfferedTracks, SelfVoice, SessionDescription,
     SpeakingState, UserId, VideoLimits, VoiceLeaveReason, VoiceState,
 };
 use tokio::sync::{mpsc, oneshot};
@@ -37,6 +37,10 @@ pub(super) enum Command {
         who: Participant,
         candidate: IceCandidateLine,
         reply: Reply,
+    },
+    TracksRead {
+        who: Participant,
+        mids: Vec<MediaId>,
     },
     Speaking {
         who: Participant,
@@ -218,6 +222,17 @@ impl VoiceHandle {
             reply,
         })
         .await
+    }
+
+    /// The client read the `voice_track` of these tracks: their voices can go
+    /// out.
+    pub(crate) async fn tracks_read(
+        &self,
+        who: Participant,
+        mids: Vec<MediaId>,
+    ) -> Result<(), VoiceClosed> {
+        let command = Command::TracksRead { who, mids };
+        self.commands.send(command).await.map_err(|_| VoiceClosed)
     }
 
     /// Start or end of speech (F25).

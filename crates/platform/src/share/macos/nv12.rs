@@ -103,29 +103,31 @@ pub(crate) fn unpack_plane(
 }
 
 /// Extension of a limited range (16 to 235, chroma 16 to 240) to the
-/// full range: GPUI's display only reads `420f`. Table computed
-/// once per plane, applied row by row.
-pub(crate) struct FullRange([u8; 256]);
+/// full range, the only one that GPUI's display reads (`420f`). By plane, as
+/// the two do not have the same steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FullRange {
+    Luma,
+    Chroma,
+}
 
 impl FullRange {
-    /// Table of a luma plane, or chroma plane (`chroma`); `None`
-    /// for a frame already in full range.
-    pub(crate) fn for_plane(range: ColorRange, chroma: bool) -> Option<Self> {
-        if range == ColorRange::Full {
-            return None;
-        }
-        let (offset, span) = if chroma { (128, 224) } else { (16, 219) };
-        let center = if chroma { 128 } else { 0 };
-        Some(Self(std::array::from_fn(|value| {
-            let scaled = (value as i32 - offset) * 255 / span + center;
-            scaled.clamp(0, 255) as u8
-        })))
-    }
-
-    /// Stretches these values in place.
-    pub(crate) fn apply(&self, values: &mut [u8]) {
-        for value in values {
-            *value = self.0[usize::from(*value)];
+    /// Stretches these values in place. Every step fits in 16 bits, without a
+    /// table: the compiler vectorises these loops.
+    pub(crate) fn apply(self, values: &mut [u8]) {
+        match self {
+            Self::Luma => {
+                for value in values {
+                    let above = u16::from(value.saturating_sub(16));
+                    *value = (above * 255 / 219).min(255) as u8;
+                }
+            }
+            Self::Chroma => {
+                for value in values {
+                    let scaled = (i16::from(*value) - 128) * 255 / 224 + 128;
+                    *value = scaled.clamp(0, 255) as u8;
+                }
+            }
         }
     }
 }
@@ -137,14 +139,40 @@ mod tests {
     #[test]
     fn limited_range_is_stretched_to_full() {
         let mut luma = [16, 235, 0, 255, 126];
-        let table = FullRange::for_plane(ColorRange::Limited, false).unwrap();
-        table.apply(&mut luma);
+        FullRange::Luma.apply(&mut luma);
         assert_eq!(luma, [0, 255, 0, 255, 128]);
         let mut chroma = [16, 128, 240];
-        let table = FullRange::for_plane(ColorRange::Limited, true).unwrap();
-        table.apply(&mut chroma);
+        FullRange::Chroma.apply(&mut chroma);
         assert_eq!(chroma, [1, 128, 255]);
-        assert!(FullRange::for_plane(ColorRange::Full, false).is_none());
+    }
+
+    /// The definition of the extension, value by value, in wide numbers.
+    fn reference(value: u8, plane: FullRange) -> u8 {
+        let (offset, span, center) = match plane {
+            FullRange::Luma => (16, 219, 0),
+            FullRange::Chroma => (128, 224, 128),
+        };
+        let scaled = (i32::from(value) - offset) * 255 / span + center;
+        scaled.clamp(0, 255) as u8
+    }
+
+    /// Every value of both planes, at every length around that of the vectors.
+    #[test]
+    fn the_extension_is_exact_for_every_value_and_length() {
+        for plane in [FullRange::Luma, FullRange::Chroma] {
+            for len in (0..=70).chain([256, 511, 1670]) {
+                for first in 0..=u8::MAX {
+                    let source: Vec<u8> = (0..len).map(|at| first.wrapping_add(at as u8)).collect();
+                    let mut stretched = source.clone();
+                    plane.apply(&mut stretched);
+                    let expected = source.iter().map(|value| reference(*value, plane));
+                    assert!(
+                        stretched.into_iter().eq(expected),
+                        "{plane:?}, {len} from {first}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

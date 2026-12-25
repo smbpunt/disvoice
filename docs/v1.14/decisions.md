@@ -128,3 +128,45 @@ Il demande surtout de **ne pas compliquer** : le but est de regarder une vidéo 
 - **Niveau** : un morceau peut être plus fort qu'un autre.
 - **`yt-dlp`** peut cesser de marcher du jour au lendemain, le temps d'un correctif.
 - **Le programme de musique suit la version du serveur** : les deux images se mettent à jour ensemble.
+
+## V1.14 — mesures de T202 (lecteur YouTube, 25/12/2026)
+
+Branche `proto/v1.14`, dossier `proto-t202/`, jamais fusionnée. Mac M3 Pro chargé par d'autres travaux (charge 18 à 25), environ 65 lectures. Sous Windows, la CI n'a affiché qu'une page de couleur, sans YouTube.
+
+| Mesure (macOS) | Attendu | Obtenu |
+| --- | --- | --- |
+| Identité | aucune erreur 153 sur 10 | 0 ; sans `Referer`, 153 |
+| Lecture avec le son, sans clic | 10 sur 10 | 10 sur 10, image en 1,5 à 3 s |
+| Affichage, taille changée | en place | en place, 111 à 118 images par seconde ; un seul écran, échelle 2 |
+| Écart entre deux clients | moins de 1 s dans 95 % | 100 % plus de 3 s après un ordre (médiane 0,1 à 0,35 s) ; 90 à 98 % transitions comprises |
+| Après un chargement | moins de 5 s | 1,3 à 2 s |
+| Gestes distingués | 20 sur 20, aucune fausse pause | 84 sur 84, 0 faux ; gestes simulés par l'API, pas à la souris |
+| Mémoire | moins de 600 Mo | 485 Mo au plus en 1440p, environ 350 en grande vue ; processus rendus 1 à 2 s après la fermeture |
+
+**Pas mesuré** : publicités (aucune vue), vrais clics et vraies touches, menus au-dessus du lecteur, second écran, son de la vidéo dans un partage, YouTube sous Windows.
+
+**Windows sur la CI** : lecteur invisible dans le mode d'origine de gpui, visible et en place avec `GPUI_DISABLE_DIRECT_COMPOSITION=1` comme avec la fenêtre qui suit ; 60 à 62 images par seconde ; première ouverture en 7 à 9,5 s, puis 1 s ; aucune DLL à livrer. La voie A est donc gardée, sous réserve de T202.1.
+
+**Ce qui corrige les choix techniques ci-dessus**
+
+- **Erreurs** : toujours le code 150, quelle que soit la cause. La raison vient de l'oEmbed : 401 intégration interdite, 403 privée, 400 ou 404 introuvable ; oEmbed 200 puis 150, phrase générale.
+- **Durée** : connue dès que le lecteur est prêt, et non après le début de la lecture. Elle peut changer d'une seconde ensuite.
+- **Direct** : « la durée grandit avec la position » est faux. Règle retenue : durée 0 au moment « prêt » sans erreur, puis position à plus de 30 s du départ demandé, ou au-delà de la durée.
+- **Fenêtre recouverte ou réduite** : YouTube ne met pas la vidéo en pause ; c'est au client de le faire quand F533 le demande.
+- **Rattrapage** : seuil à 0,5 s au lieu de 0,75, sinon deux clients peuvent être à 1,5 s l'un de l'autre. Viser environ 0,5 s plus loin à chaque saut, valeur apprise hors longs chargements.
+
+**Règles retenues pour reconnaître un geste** (T206)
+
+1. Un ordre du client reste en attente jusqu'à ce que l'état demandé soit vu ; rien n'est pris pour un geste entre-temps, sauf si notre saut est arrivé, charge, et que la position part ailleurs.
+2. Pause : état 2 pendant 0,45 s, vidéo déjà partie, lecteur affiché, plus d'une seconde avant la fin. Un chargement est à l'état 3.
+3. Saut : recul de plus de 0,6 s, ou avance de plus de 0,9 s au-delà du temps écoulé.
+4. Reprise : la position avance alors que l'horloge est en pause. Vitesse : valeur non demandée par nous ; hors des quatre permises, on la remet.
+5. Publicité, **supposé** : pas de geste si la durée change de plus de 1,5 s ou si la position n'avance pas après le saut.
+6. Durée rapportée après une seconde de lecture, puis si elle change de 0,5 s ou plus.
+7. Une page qui ne répond plus vaut « inconnu », jamais un geste. Un retardataire saute avant de lancer.
+
+**Conséquences pour la suite**
+
+- **T204** : le rapport `playing`, `pause` et `resume` portent la position (un geste est reconnu 0,5 à 1,2 s après) ; l'horloge `paused` garde la vitesse.
+- **T208** : `loadHTMLString` avec l'adresse de base suffit ; volume réglé avant de lancer ; le client demande la position toutes les 250 ms ; clavier rendu à la vue gpui à chaque clic hors de la vidéo.
+- **T210** : ne jamais changer la taille pendant que gpui tient la fenêtre ; « Chargement… » à la première ouverture.

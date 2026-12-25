@@ -71,6 +71,10 @@ impl AppModel {
         ticket: u64,
         outcome: Result<PreparedTheme, ImportRefusal>,
     ) -> Vec<Command> {
+        if let Some(server) = self.admin_themes.awaiting(ticket) {
+            self.server_theme_prepared(server, outcome);
+            return Vec::new();
+        }
         if !matches!(self.theme_work, ThemeWork::Busy(awaited) if awaited == ticket) {
             return Vec::new();
         }
@@ -159,12 +163,6 @@ impl AppModel {
         if outdated {
             self.theme_work = ThemeWork::Idle;
         }
-    }
-
-    /// Image of the applied theme (F502).
-    pub(crate) fn backdrop_picture(&self) -> Option<BackdropPicture> {
-        self.themes
-            .picture(self.interface.theme, self.system_appearance)
     }
 
     /// Escape in the "Appearance" tab: gives up the question asked. `false`

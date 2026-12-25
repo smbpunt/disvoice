@@ -64,7 +64,7 @@ Les journaux vont sur la sortie d'erreur (niveau réglable par `RUST_LOG`), la s
 | `kick` | Expulse un utilisateur connecté. |
 | `ban` | Bannit un utilisateur, définitivement ou pour `duration_seconds`. |
 | `unban` | Lève le bannissement d'une clé publique (lue dans `[[bans]]`). |
-| `read_storage` | Stockage du serveur : taille de la base, des fichiers, de la banque de GIF, messages privés (conversations, messages, fichiers et poids, rien d'autre), photo du serveur (aucune, ou son poids), aperçus de liens (poids de leurs images, rien d'autre), place libre sur le disque, taille maximale d'un fichier et quotas ; par canal, messages, fichiers et poids ; les 20 plus gros fichiers. Ne modifie rien. |
+| `read_storage` | Stockage du serveur : taille de la base, des fichiers, de la banque de GIF, messages privés (conversations, messages, fichiers et poids, rien d'autre), photo du serveur (aucune, ou son poids), thème du serveur (poids de son image de fond, rien d'autre), aperçus de liens (poids de leurs images, rien d'autre), place libre sur le disque, taille maximale d'un fichier et quotas ; par canal, messages, fichiers et poids ; les 20 plus gros fichiers. Ne modifie rien. |
 | `plan_cleanup` | Ce qu'un nettoyage retirerait (« 312 messages, 85 fichiers, 1,4 Gio »), sans rien supprimer. |
 | `apply_cleanup` | Fait le nettoyage et dit ce qui est réellement parti. Refusé sans `allow_deletions: true`. |
 

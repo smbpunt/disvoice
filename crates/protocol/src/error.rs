@@ -167,8 +167,8 @@ pub enum ErrorCode {
     /// setting; chat of a restricted channel where one is only a voice
     /// guest; managing a group without being its manager; deleting another
     /// participant's message or removing an emoji for everyone in a
-    /// conversation; the picture of the server set, removed or uploaded by
-    /// a member. A target the caller cannot see answers
+    /// conversation; the picture or the theme of the server set, removed or
+    /// uploaded by a member. A target the caller cannot see answers
     /// [`Self::NotFound`].
     Forbidden,
     /// Channel, category, message or user not found; conversation the
@@ -239,7 +239,8 @@ pub enum ErrorCode {
         /// Maximum size of a profile picture.
         max_bytes: AvatarSize,
     },
-    /// The received file is neither a PNG, nor a JPEG, nor a WebP (F298).
+    /// The received file is neither a PNG, nor a JPEG, nor a WebP (F298); for
+    /// the background image of a theme, neither a PNG nor a JPEG (F507).
     NotAnImage,
     /// No direct message possible with this member: one of the two blocked
     /// the other, the member refuses direct messages, or is banned (F336,
@@ -259,6 +260,11 @@ pub enum ErrorCode {
     BlockLimitReached,
     /// The picture of the server is disabled (F366).
     ServerPhotoDisabled,
+    /// The values of the theme are refused by the check the client also runs,
+    /// or they name an image that is not given, or the reverse (F507).
+    InvalidTheme,
+    /// Background image of a theme above 1 MiB (F507).
+    BackgroundTooLarge,
     /// Internal server error.
     Internal,
 }

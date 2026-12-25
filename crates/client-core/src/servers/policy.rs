@@ -235,6 +235,8 @@ fn after_refusal(code: &ErrorCode) -> Decision {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::TotalQuotaLocked => Decision::Stop(StopReason::Refused(code.clone())),
     }
 }

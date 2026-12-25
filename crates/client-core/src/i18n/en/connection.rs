@@ -129,7 +129,9 @@ fn refusal(code: &ErrorCode, zone: TimeZoneChoice) -> String {
         | ErrorCode::ConversationReadOnly
         | ErrorCode::DirectMessagesDisabled
         | ErrorCode::GroupsDisabled
-        | ErrorCode::ServerPhotoDisabled => "Request refused by the server",
+        | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge => "Request refused by the server",
     };
     text.to_owned()
 }

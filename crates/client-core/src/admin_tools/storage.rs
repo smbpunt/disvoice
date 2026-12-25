@@ -49,7 +49,7 @@ pub(crate) fn storage(report: &StorageReport, names: Names<'_>, now: Timestamp) 
 }
 
 /// Sizes, free space and limits, line by line.
-fn totals(report: &StorageReport) -> [(&'static str, String); 10] {
+fn totals(report: &StorageReport) -> [(&'static str, String); 11] {
     let disk = if report.disk_total_bytes == 0 {
         "place inconnue sur ce système".to_owned()
     } else {
@@ -72,6 +72,10 @@ fn totals(report: &StorageReport) -> [(&'static str, String); 10] {
             direct(report.direct_messages),
         ),
         ("photo du serveur", server_photo(report.server_photo_bytes)),
+        (
+            "thème du serveur (hors quota des membres)",
+            server_theme(report.server_theme_bytes),
+        ),
         (
             "aperçus de liens (hors quota des membres)",
             size(report.link_previews_bytes),
@@ -107,6 +111,15 @@ fn direct(storage: DirectStorage) -> String {
 fn server_photo(bytes: u64) -> String {
     match bytes {
         0 => "aucune".to_owned(),
+        bytes => size(bytes),
+    }
+}
+
+/// Weight of the background image of the theme of the server (F512): its
+/// values are in the database.
+fn server_theme(bytes: u64) -> String {
+    match bytes {
+        0 => "aucune image".to_owned(),
         bytes => size(bytes),
     }
 }

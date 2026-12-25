@@ -13,7 +13,10 @@ use super::*;
 /// Largest payload that str0m puts in a packet, and a little less.
 const PACKET_BYTES: usize = 1_100;
 
-/// Packets of the pictures relayed, about.
+/// Size of the packets of a sound, about.
+const SOUND_BYTES: usize = 100;
+
+/// Packets of the large pictures relayed, about.
 const PACKETS: usize = 250;
 
 const VIEW: TrackRole = TrackRole::View {
@@ -31,6 +34,9 @@ struct Scene {
     now: Instant,
     /// One way.
     delay: Duration,
+    /// State of the draw of the packets lost on their way to the client, 40 %
+    /// of them; `None`: no loss.
+    losses: Option<u32>,
     to_client: Wire,
     to_server: Wire,
     /// Packets of pictures sent, retransmissions apart, and the one to lose.
@@ -85,6 +91,7 @@ impl Scene {
             start: now,
             now,
             delay,
+            losses: None,
             to_client: Wire::new(),
             to_server: Wire::new(),
             sent: Vec::new(),
@@ -140,12 +147,26 @@ impl Scene {
                         self.sent.push(self.now);
                     }
                     if !picture || self.lost != Some(self.sent.len()) {
-                        self.to_client.push_back((self.now + self.delay, data));
+                        self.send_to_client(data);
                     }
+                }
+                Output::Event(Event::EgressBitrateEstimate(BweKind::Twcc { estimate, .. })) => {
+                    let kbps = u32::try_from(estimate.as_u64() / 1000).unwrap();
+                    self.peer.downlink.estimated(kbps, self.now);
                 }
                 Output::Event(_) => {}
             }
         }
+    }
+
+    fn send_to_client(&mut self, data: Vec<u8>) {
+        if let Some(state) = &mut self.losses {
+            *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            if (*state >> 16) % 100 < 40 {
+                return;
+            }
+        }
+        self.to_client.push_back((self.now + self.delay, data));
     }
 
     fn poll_client(&mut self) -> Instant {
@@ -162,15 +183,16 @@ impl Scene {
         }
     }
 
-    /// The server relays a key frame of [`PACKETS`].
-    fn relay(&mut self) {
+    /// The server relays a key frame of this many bytes.
+    fn relay(&mut self, bytes: usize) {
         let mut picture = vec![0, 0, 0, 1, 0x65];
-        picture.resize(PACKETS * PACKET_BYTES, 0x5A);
+        picture.resize(bytes, 0x5A);
         let writer = self.peer.link().rtc().writer(self.line).unwrap();
         let pt = writer.payload_params().next().unwrap().pt();
         let elapsed = (self.now - self.start).as_millis();
         let time = MediaTime::new(u64::try_from(elapsed).unwrap() * 90, Frequency::NINETY_KHZ);
         writer.write(pt, self.now, time, picture).unwrap();
+        self.peer.downlink.relayed();
         self.peer.link().timeout(self.now);
     }
 }
@@ -193,7 +215,7 @@ fn a_lost_packet_of_a_large_key_frame_is_repaired() {
         scene.sent.clear();
         scene.pictures.clear();
         scene.lost = Some(lost);
-        scene.relay();
+        scene.relay(PACKETS * PACKET_BYTES);
         scene.run(Duration::from_secs(1));
         assert!(scene.sent.len() > 200, "packet {lost}");
         let at_once = |at: &Instant| scene.sent.iter().filter(|other| *other == at).count();
@@ -201,5 +223,78 @@ fn a_lost_packet_of_a_large_key_frame_is_repaired() {
         assert!(burst < Some(100), "packet {lost}: {burst:?} at once");
         let whole = [PACKETS * PACKET_BYTES];
         assert_eq!(scene.pictures, whole, "packet {lost}");
+    }
+}
+
+const DESIRED: Desired = Desired {
+    asked: 5_000,
+    full: 5_000,
+};
+
+/// Scene whose link gets slower and slower, until little can be served, then
+/// is good again.
+fn congested() -> Scene {
+    let mut scene = Scene::new(Duration::from_millis(20));
+    scene.peer.desire(DESIRED, scene.now);
+    while estimate(&scene) > 500 {
+        scene.relay(4 * PACKET_BYTES);
+        scene.run(Duration::from_millis(33));
+        scene.delay += Duration::from_millis(5);
+        assert!(scene.delay < Duration::from_secs(5), "never congested");
+    }
+    scene.delay = Duration::from_millis(20);
+    scene
+}
+
+fn estimate(scene: &Scene) -> u32 {
+    scene.peer.downlink.estimate().unwrap()
+}
+
+/// F487: everything is cut while the link gets slower and slower. Nothing is
+/// sent any more, so the viewer reports nothing: the link, good again, is found
+/// all the same.
+#[tokio::test]
+async fn a_link_left_congested_with_nothing_to_send_is_found_again() {
+    let mut scene = congested();
+    let cut = scene.now;
+    let mut outbox = outbox().await;
+    while estimate(&scene) < DESIRED.full {
+        let late = scene.now > cut + Duration::from_secs(20);
+        assert!(!late, "still {} kbit/s", estimate(&scene));
+        scene.run(Duration::from_millis(50));
+        scene.peer.advance(scene.now, &mut outbox, &mut Vec::new());
+    }
+}
+
+async fn outbox() -> Outbox {
+    let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    Outbox::new(Arc::new(socket))
+}
+
+/// F487: the same after a link that lost packets, while the sound alone is
+/// sent: its small packets tell little of the link. Not every loss leaves the
+/// estimation stuck, hence the number of them.
+#[tokio::test]
+async fn a_link_left_lossy_with_only_a_sound_to_send_is_found_again() {
+    let mut outbox = outbox().await;
+    for seed in 0..24 {
+        let mut scene = Scene::new(Duration::from_millis(20));
+        scene.peer.desire(DESIRED, scene.now);
+        scene.losses = Some(seed);
+        let good_again = scene.now + Duration::from_secs(5);
+        while scene.now < good_again {
+            let cut = scene.peer.downlink.estimate() < Some(600);
+            scene.relay(if cut { SOUND_BYTES } else { 4 * PACKET_BYTES });
+            scene.run(Duration::from_millis(if cut { 20 } else { 33 }));
+            scene.peer.advance(scene.now, &mut outbox, &mut Vec::new());
+        }
+        scene.losses = None;
+        while estimate(&scene) < DESIRED.full {
+            let late = scene.now > good_again + Duration::from_secs(40);
+            assert!(!late, "seed {seed}: still {} kbit/s", estimate(&scene));
+            scene.relay(SOUND_BYTES);
+            scene.run(Duration::from_millis(20));
+            scene.peer.advance(scene.now, &mut outbox, &mut Vec::new());
+        }
     }
 }

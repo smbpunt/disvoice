@@ -23,6 +23,7 @@ mod reply;
 mod search;
 mod select;
 mod server_photo;
+mod server_theme;
 mod settings;
 mod share;
 mod slider;
@@ -62,6 +63,7 @@ pub use reply::ReplyIntent;
 pub use search::{SearchIntent, SearchScopeChoice};
 pub use select::{SelectId, SelectIntent, SelectOpening};
 pub use server_photo::ServerPhotoIntent;
+pub use server_theme::ServerThemeIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
 pub use slider::{Slider, TrackPoint};
@@ -274,6 +276,8 @@ pub enum Intent {
     Theme(ThemeIntent),
     /// "Fixed backdrop" in the "Appearance" tab (F498).
     ToggleFixedBackdrop,
+    /// "Ignore server themes" in the "Appearance" tab (F510).
+    ToggleServerThemes,
     /// Language chosen in the "Appearance" tab (F186).
     SetLanguage(LanguageChoice),
     /// System appearance, given by the interface at launch and at
@@ -339,6 +343,8 @@ pub enum Intent {
     Storage(StorageIntent),
     /// Picture of the server, for an admin (F361, F362).
     ServerPhoto(ServerPhotoIntent),
+    /// Theme of the server, for an admin (F506).
+    ServerTheme(ServerThemeIntent),
     /// Profile: nickname (F278 to F283).
     Profile(ProfileIntent),
     /// Card of a member (F306 to F311).

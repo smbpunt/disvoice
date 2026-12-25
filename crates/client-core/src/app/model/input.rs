@@ -7,7 +7,7 @@ use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{
     DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent, SelectIntent,
-    ThemeIntent, WebcamIntent,
+    ServerThemeIntent, ThemeIntent, WebcamIntent,
 };
 use super::super::modal::Modal;
 use super::super::panels::Panel;
@@ -211,6 +211,8 @@ impl AppModel {
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
         let card_in_front = self.modals.front().is_none() && self.form.is_none();
         match popup.map(dismiss::outside_click) {
+            // A click beside it does not lose the theme chosen (F506).
+            Some(OutsideClick::Close) if card_in_front && self.offers_server_theme() => Vec::new(),
             Some(OutsideClick::Close) if card_in_front && self.card().is_some() => {
                 self.close_panel();
                 Vec::new()
@@ -277,7 +279,7 @@ impl AppModel {
     /// Esc in a panel: first what it has in progress, then the panel.
     fn cancel_panel(&mut self) {
         let handled = match self.panel.as_mut() {
-            Some(Panel::Admin(admin)) => admin.cancel(),
+            Some(Panel::Admin(admin)) => admin.cancel() || self.cancel_server_theme(),
             Some(Panel::Settings(settings)) => settings.cancel() || self.cancel_theme_question(),
             Some(Panel::MemberCard(card)) => card.cancel(),
             Some(Panel::Token(_) | Panel::Group(_)) | None => false,
@@ -346,6 +348,7 @@ fn always_accepted(intent: &Intent) -> bool {
             | Intent::Select(_)
             | Intent::Quit
             | Intent::Theme(ThemeIntent::Import(_))
+            | Intent::ServerTheme(ServerThemeIntent::Choose(..))
             | Intent::Webcam(WebcamIntent::Stop)
             | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
             | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))

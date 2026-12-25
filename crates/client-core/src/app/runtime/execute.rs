@@ -147,6 +147,12 @@ impl Engine {
             Command::SaveTheme(theme) => return self.save_theme(theme).await,
             Command::ForgetTheme(id) => return self.forget_theme(id).await,
             Command::ReadThemePicture(id) => self.read_theme_picture(id).await,
+            Command::ReadServerThemePicture(address, theme) => {
+                self.read_server_theme_picture(address, theme).await;
+            }
+            Command::FetchThemeImage(order) => self.fetch_theme_image(order),
+            Command::CancelThemeImage(server, theme) => self.cancel_theme_image(server, theme),
+            Command::ServerThemeDisk(change) => self.server_theme_disk(change).await,
             Command::Notify(command) => self.desktop.notify(command),
             Command::SaveNotifications(prefs) => self.save_notifications(prefs).await,
         }

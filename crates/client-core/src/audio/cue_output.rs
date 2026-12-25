@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use super::call_length::CallLength;
 use super::cue::{CUE_SAMPLES, CueKind, waveform};
 use super::device::{Devices, PlaybackLink};
 use super::resample::Resampler;
@@ -24,7 +25,8 @@ pub(crate) fn queue_alone(
     volume: CueVolume,
     kind: CueKind,
 ) -> Result<PlaybackLink, AudioError> {
-    let mut link = devices.outputs.open_output(output)?;
+    // The voice may be starting on this same output: its calls are its own.
+    let mut link = devices.outputs.open_output(output, CallLength::Unchanged)?;
     let factor = volume.factor();
     let scaled: Vec<f32> = waveform(kind)
         .iter()
@@ -114,10 +116,16 @@ mod tests {
             CueKind::Mention,
         )
         .unwrap();
-        let Ok(FakeStream::Output { device, mut source }) = streams.try_recv() else {
-            panic!("sortie attendue");
+        let Ok(FakeStream::Output {
+            device,
+            mut source,
+            calls,
+        }) = streams.try_recv()
+        else {
+            panic!("output expected");
         };
         assert_eq!(device, "casque");
+        assert_eq!(calls, CallLength::Unchanged);
         let mut played = vec![0.0_f32; CUE_SAMPLES * 2];
         source.fill(&mut played, |sample| sample);
         let expected = waveform(CueKind::Mention);

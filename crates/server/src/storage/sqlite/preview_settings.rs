@@ -22,11 +22,8 @@ impl SqliteStore {
     pub(super) fn preview_state(&self) -> Result<FeatureState, StoreError> {
         let state: Option<String> = self
             .connection
-            .query_row(
-                "SELECT link_previews FROM settings WHERE id = 1",
-                [],
-                |row| row.get(0),
-            )
+            .prepare_cached("SELECT link_previews FROM settings WHERE id = 1")?
+            .query_row([], |row| row.get(0))
             .optional()?;
         state.map_or(Ok(FeatureState::Disabled), |state| feature_from_sql(&state))
     }

@@ -69,9 +69,7 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::MessageUnpinned { .. }
         | ServerMessage::Pins { .. }
         | ServerMessage::SearchResults { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::Config(_)
         // Protocol 6: the bot neither sends nor downloads a file
         // (F261); storage answers are read by the tools.
         | ServerMessage::UploadReady { .. }
@@ -99,6 +97,8 @@ pub(crate) fn heard_event(message: ServerMessage) -> Heard {
         | ServerMessage::Priority(_)
         // Protocol 12: nor the videos and their limits.
         | ServerMessage::Video(_)
+        // Protocol 13: nor the theme of the server, which only colors.
+        | ServerMessage::Theme(_)
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }

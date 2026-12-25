@@ -98,6 +98,33 @@ fn the_backdrop_moves_unless_saved_fixed() {
     }
 }
 
+/// F510: a file from before the setting, or with an unreadable value, follows
+/// the themes of the servers and keeps the rest; ticked, it is kept from one
+/// launch to the next.
+#[test]
+fn the_themes_of_the_servers_are_followed_unless_saved_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    std::fs::write(&path, r#"{"theme":"neon"}"#).unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.server_themes, ServerThemes::Followed);
+    let ignored = InterfacePrefs {
+        server_themes: ServerThemes::Followed.toggled(),
+        ..read
+    };
+    ignored.save(dir.path()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(r#""server_themes": "ignored""#), "{text}");
+    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), ignored);
+    for value in [r#""parfois""#, "true", "null", "{}"] {
+        let file = format!(r#"{{"theme":"neon","server_themes":{value}}}"#);
+        std::fs::write(&path, file).unwrap();
+        let read = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(read.server_themes, ServerThemes::Followed, "{value}");
+        assert_eq!(read.theme, ThemeChoice::Neon, "{value}");
+    }
+}
+
 /// F161, F186: the choices are kept from one launch to the next.
 #[test]
 fn choices_survive_a_restart() {
@@ -110,6 +137,7 @@ fn choices_survive_a_restart() {
     let chosen = InterfacePrefs {
         theme: ThemeChoice::Light,
         fixed_backdrop: FixedBackdrop::On,
+        server_themes: ServerThemes::Ignored,
         language: LanguageChoice::En,
         last_visit: Some(Timestamp(1_796_161_200_000)),
         download_dir: Some(dir.path().join("downloads")),

@@ -203,6 +203,7 @@ impl AdminPanel {
             }),
             AdminTab::Storage => Form::AdminStorage(self.storage.total_quota_entry()),
             AdminTab::LinkPreviews => Form::AdminPreviews,
+            AdminTab::Theme => Form::AdminTheme,
         }
     }
 

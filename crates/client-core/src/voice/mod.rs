@@ -11,6 +11,7 @@
 #[cfg(feature = "share")]
 pub(crate) mod screen_transport;
 mod signal;
+mod speakers;
 mod transport;
 
 use std::net::IpAddr;
@@ -153,6 +154,12 @@ impl VoiceSession {
 
     /// Handles a server message if it concerns voice transport;
     /// returns the response to send to the server, if any.
+    ///
+    /// Give the messages in the order of [`Connection::next_message`], each
+    /// one before reading the next: the server takes the pong of the
+    /// connection for proof that a `voice_track` was applied. The requests of
+    /// [`Connection`] that wait for their answer set aside what arrives
+    /// meanwhile: not to be used while in voice.
     pub async fn handle_server_message(
         &self,
         message: &ServerMessage,

@@ -13,6 +13,7 @@ use super::chat::StoredMessage;
 use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
 use crate::files::{Destination, UsageReader};
 use crate::server_photo::ServerPhotoReader;
+use crate::server_theme::background_bytes;
 use crate::storage::StoreError;
 
 impl MemoryStore {
@@ -112,7 +113,9 @@ impl UsageReader for MemoryStore {
             .filter(|upload| upload.owner.user == user)
             .filter(|upload| match upload.destination {
                 Destination::Channel(_) | Destination::Avatar => true,
-                Destination::GifLibrary | Destination::ServerPhoto => false,
+                Destination::GifLibrary
+                | Destination::ServerPhoto
+                | Destination::ThemeBackground => false,
             });
         let pending: u64 = uploads.map(|upload| upload.spec.size.get()).sum();
         Ok(sent + pending + self.avatar_size(user))
@@ -174,6 +177,7 @@ impl StorageReader for MemoryStore {
             gif_library_bytes: self.library_bytes(),
             avatars_bytes: self.avatars_bytes(),
             server_photo_bytes: self.server_photo()?.map_or(0, |photo| photo.size.get()),
+            server_theme_bytes: background_bytes(self)?,
             link_previews_bytes: self.link_previews_bytes(),
             direct: NO_CONVERSATION,
             channels,

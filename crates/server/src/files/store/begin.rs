@@ -1,5 +1,5 @@
 //! `begin_upload` on the storage (F233, F251, F259, F298, F299, F361,
-//! F365): where the upload goes, then its limits, checked and reserved in
+//! F365, F506, F512): where the upload goes, then its limits, checked and reserved in
 //! one transaction.
 
 use disvoice_protocol::{
@@ -70,7 +70,8 @@ impl From<BeginError> for ErrorCode {
 /// once never both pass under a quota that accepts only one. An upload for
 /// the library is not in the member quota (F253); for a profile picture,
 /// the current picture of the member is left out of it (F299); the picture
-/// of the server is in the total quota only (F365).
+/// of the server and the background image of its theme are in the total
+/// quota only (F365, F512).
 pub(crate) fn begin<S>(
     store: &mut S,
     (owner, viewer): (SessionKey, Viewer),
@@ -136,6 +137,7 @@ fn bound_of(destination: Destination) -> SizeBound {
     match destination {
         Destination::Channel(_) | Destination::GifLibrary => SizeBound::File,
         Destination::Avatar | Destination::ServerPhoto => SizeBound::Avatar,
+        Destination::ThemeBackground => SizeBound::Background,
     }
 }
 
@@ -148,7 +150,10 @@ fn member_usage<S: UsageReader>(
 ) -> Result<u64, StoreError> {
     let usage = store.member_usage(owner.user)?;
     match destination {
-        Destination::Channel(_) | Destination::GifLibrary | Destination::ServerPhoto => Ok(usage),
+        Destination::Channel(_)
+        | Destination::GifLibrary
+        | Destination::ServerPhoto
+        | Destination::ThemeBackground => Ok(usage),
         Destination::Avatar => Ok(usage.saturating_sub(store.avatar_bytes(owner.user)?)),
     }
 }
@@ -158,8 +163,9 @@ fn member_usage<S: UsageReader>(
 /// part in and may write to (F317, F332, F336, F340), the library if they
 /// manage it, it is enabled
 /// and the file is announced as a GIF (F251), their profile picture
-/// while pictures are enabled (F298, F312), or the picture of the server
-/// for an admin while it is enabled (F361, F366).
+/// while pictures are enabled (F298, F312), the picture of the server
+/// for an admin while it is enabled (F361, F366), or the background image of
+/// its theme for an admin (F506).
 fn destination<S: ChannelLookup + FileReader>(
     store: &S,
     (user, viewer, now): (UserId, Viewer, Timestamp),
@@ -193,6 +199,10 @@ fn destination<S: ChannelLookup + FileReader>(
             rights::authorize_server_photo(viewer.role)?;
             rights::require_server_photo(parts.server_photo)?;
             Ok(Destination::ServerPhoto)
+        }
+        UploadTarget::ThemeBackground => {
+            rights::authorize_server_theme(viewer.role)?;
+            Ok(Destination::ThemeBackground)
         }
     }
 }

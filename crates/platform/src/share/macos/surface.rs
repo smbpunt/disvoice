@@ -12,9 +12,9 @@ use core_video::pixel_buffer::{
     CVPixelBuffer, CVPixelBufferKeys, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
 };
 use core_video::r#return::kCVReturnSuccess;
-use disvoice_client_core::media::{DisplayBuffer, FrameSize, MediaError, VideoFrame};
+use disvoice_client_core::media::{ColorRange, DisplayBuffer, FrameSize, MediaError, VideoFrame};
 
-use super::nv12;
+use super::nv12::{self, FullRange};
 
 /// Buffer that `gpui::surface` draws without conversion: full range, backed by
 /// an IOSurface and Metal-compatible.
@@ -91,10 +91,10 @@ fn copy_planes(
     height: usize,
 ) -> Result<(), MediaError> {
     let planes = [
-        (0, frame.luma(), height, false),
-        (1, frame.chroma(), height / 2, true),
+        (0, frame.luma(), height, FullRange::Luma),
+        (1, frame.chroma(), height / 2, FullRange::Chroma),
     ];
-    for (index, source, rows, chroma) in planes {
+    for (index, source, rows, extension) in planes {
         // SAFETY: the buffer is locked by the caller until after this
         // function; the address is null if the plane does not exist.
         let base = unsafe { buffer.get_base_address_of_plane(index) }.cast::<u8>();
@@ -109,9 +109,9 @@ fn copy_planes(
         // only reads it.
         let target = unsafe { std::slice::from_raw_parts_mut(base, len) };
         nv12::unpack_plane(source, width, rows, target, stride)?;
-        if let Some(table) = nv12::FullRange::for_plane(frame.range(), chroma) {
+        if frame.range() == ColorRange::Limited {
             for row in target.chunks_mut(stride) {
-                table.apply(&mut row[..width]);
+                extension.apply(&mut row[..width]);
             }
         }
     }
@@ -121,8 +121,6 @@ fn copy_planes(
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
-
-    use disvoice_client_core::media::ColorRange;
 
     use super::*;
 

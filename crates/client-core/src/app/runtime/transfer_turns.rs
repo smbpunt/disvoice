@@ -46,7 +46,11 @@ pub(super) fn next_turn<'a>(
 fn is_photo(order: &Order) -> bool {
     match order {
         Order::Photo(..) => true,
-        Order::Upload(_) | Order::Download(_) | Order::Fetch(_) | Order::Gif(_) => false,
+        Order::Upload(_)
+        | Order::Download(_)
+        | Order::Fetch(_)
+        | Order::Gif(_)
+        | Order::Theme(_) => false,
     }
 }
 
@@ -56,6 +60,7 @@ fn is_photo_key(key: &TransferKey) -> bool {
         TransferKey::Upload(..)
         | TransferKey::Download(..)
         | TransferKey::Fetch(..)
-        | TransferKey::Gif(..) => false,
+        | TransferKey::Gif(..)
+        | TransferKey::Theme(..) => false,
     }
 }

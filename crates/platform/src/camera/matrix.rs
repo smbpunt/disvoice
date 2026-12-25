@@ -29,29 +29,51 @@ const fn matrix(range: ColorRange) -> Matrix {
     }
 }
 
+impl Matrix {
+    /// What a pair of old chroma values adds to the luma of its four pixels:
+    /// 43 at most, either way.
+    fn shift(&self, pair: [u8; 2]) -> i16 {
+        weighted(self.luma, pair) as i16
+    }
+
+    /// The new pair of chroma values.
+    fn chroma(&self, pair: [u8; 2]) -> [u8; 2] {
+        [self.blue, self.red].map(|by| (weighted(by, pair) + 128).clamp(0, 255) as u8)
+    }
+}
+
+/// Weighted sum of the two values of a chroma pair, rounded.
+fn weighted(by: [i32; 2], [u, v]: [u8; 2]) -> i32 {
+    (by[0] * (i32::from(u) - 128) + by[1] * (i32::from(v) - 128) + ONE / 2) >> 16
+}
+
 /// The BT.601 image `frame`, in BT.709.
 pub(super) fn to_bt709(frame: &VideoFrame) -> Result<VideoFrame, MediaError> {
     let matrix = matrix(frame.range());
     let width = frame.size().width() as usize;
-    let mut data = frame.data().to_vec();
+    let mut data = vec![0; frame.data().len()];
     let (luma, chroma) = data.split_at_mut(frame.size().pixels());
-    let sum = |by: [i32; 2], u: i32, v: i32| (by[0] * u + by[1] * v + ONE / 2) >> 16;
-    // One row of chroma for two of luma, one pair for two pixels.
-    for (rows, chroma) in luma
-        .chunks_exact_mut(2 * width)
-        .zip(chroma.chunks_exact_mut(width))
-    {
-        let (top, bottom) = rows.split_at_mut(width);
-        let (top, bottom) = (top.as_chunks_mut::<2>().0, bottom.as_chunks_mut::<2>().0);
-        let blocks = top.iter_mut().zip(bottom);
-        for ((top, bottom), pair) in blocks.zip(chroma.as_chunks_mut::<2>().0) {
-            let (u, v) = (i32::from(pair[0]) - 128, i32::from(pair[1]) - 128);
-            let shift = sum(matrix.luma, u, v);
-            for pixel in top.iter_mut().chain(bottom) {
-                *pixel = (i32::from(*pixel) + shift).clamp(0, 255) as u8;
+    // One row of chroma for two of luma, one pair for two pixels. Short loops,
+    // one thing each: the compiler vectorises them.
+    let mut shifts = vec![[0i16; 2]; width / 2];
+    let old_rows = frame.luma().chunks_exact(2 * width);
+    let old_pairs = frame.chroma().chunks_exact(width);
+    let rows = luma.chunks_exact_mut(2 * width);
+    let pairs = chroma.chunks_exact_mut(width);
+    for ((old_rows, old_pairs), (rows, pairs)) in old_rows.zip(old_pairs).zip(rows.zip(pairs)) {
+        let old_pairs = old_pairs.as_chunks::<2>().0;
+        for (shift, old) in shifts.iter_mut().zip(old_pairs) {
+            *shift = [matrix.shift(*old); 2];
+        }
+        for (new, old) in pairs.as_chunks_mut::<2>().0.iter_mut().zip(old_pairs) {
+            *new = matrix.chroma(*old);
+        }
+        let old_rows = old_rows.chunks_exact(width);
+        for (row, old_row) in rows.chunks_exact_mut(width).zip(old_rows) {
+            let shifted = old_row.iter().zip(shifts.as_flattened());
+            for (new, (old, shift)) in row.iter_mut().zip(shifted) {
+                *new = (i16::from(*old) + shift).clamp(0, 255) as u8;
             }
-            pair[0] = (sum(matrix.blue, u, v) + 128).clamp(0, 255) as u8;
-            pair[1] = (sum(matrix.red, u, v) + 128).clamp(0, 255) as u8;
         }
     }
     VideoFrame::new(frame.size(), frame.range(), frame.timestamp(), data)
@@ -119,6 +141,61 @@ pub(super) mod tests {
                 for (got, wanted) in bytes {
                     assert!(got.abs_diff(*wanted) <= 1, "{colour:?} {range:?}");
                 }
+            }
+        }
+    }
+
+    /// The conversion pixel by pixel, the definition of the result.
+    fn reference(frame: &VideoFrame) -> Vec<u8> {
+        let matrix = matrix(frame.range());
+        let (width, luma) = (frame.size().width() as usize, frame.size().pixels());
+        let sum = |by: [i32; 2], u: i32, v: i32| (by[0] * u + by[1] * v + ONE / 2) >> 16;
+        let mut data = frame.data().to_vec();
+        for (at, pair) in frame.chroma().as_chunks::<2>().0.iter().enumerate() {
+            let (u, v) = (i32::from(pair[0]) - 128, i32::from(pair[1]) - 128);
+            let (x, y) = (at % (width / 2) * 2, at / (width / 2) * 2);
+            for pixel in [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)] {
+                let pixel = &mut data[pixel.1 * width + pixel.0];
+                *pixel = (i32::from(*pixel) + sum(matrix.luma, u, v)).clamp(0, 255) as u8;
+            }
+            data[luma + 2 * at] = (sum(matrix.blue, u, v) + 128).clamp(0, 255) as u8;
+            data[luma + 2 * at + 1] = (sum(matrix.red, u, v) + 128).clamp(0, 255) as u8;
+        }
+        data
+    }
+
+    /// Every pair of chroma values, over lumas of the whole range and those
+    /// that it brings past either end. Then small sizes whose halves are odd,
+    /// read from rows with a stride.
+    #[test]
+    fn the_result_is_that_of_the_conversion_pixel_by_pixel() {
+        let size = FrameSize::new(512, 512).unwrap();
+        for range in [ColorRange::Full, ColorRange::Limited] {
+            for step in 0..16u8 {
+                // The four pixels of a pair.
+                let rows = [
+                    [3 * step, 255 - 3 * step].repeat(256),
+                    [16 * step, 16 * step + 8].repeat(256),
+                ];
+                let mut data = rows.concat().repeat(256);
+                data.extend((0..=u16::MAX).flat_map(u16::to_be_bytes));
+                let frame = VideoFrame::new(size, range, Duration::ZERO, data).unwrap();
+                assert!(to_bt709(&frame).unwrap().data() == reference(&frame));
+            }
+            for (width, height) in [(2, 2), (6, 2), (18, 10), (34, 6), (854, 480)] {
+                let size = FrameSize::new(width, height).unwrap();
+                let (stride, luma) = (width as usize + 6, height as usize);
+                let bytes: Vec<u8> = (0..luma * 3 / 2 * stride)
+                    .map(|at| (at * 167 + at / stride * 29) as u8)
+                    .collect();
+                let (luma, chroma) = bytes.split_at(luma * stride);
+                let (luma, chroma) = ((luma, stride), (chroma, stride));
+                let frame = VideoFrame::from_planes(size, range, Duration::ZERO, luma, chroma);
+                let frame = frame.unwrap();
+                assert!(
+                    to_bt709(&frame).unwrap().data() == reference(&frame),
+                    "{size:?}"
+                );
             }
         }
     }

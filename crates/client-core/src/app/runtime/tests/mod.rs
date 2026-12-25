@@ -46,6 +46,7 @@ mod push_to_talk;
 mod queue_restart;
 mod self_voice;
 mod server_photo;
+mod server_theme;
 mod share;
 mod share_faults;
 mod share_live;

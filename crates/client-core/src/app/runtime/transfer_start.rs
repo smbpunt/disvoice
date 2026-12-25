@@ -2,7 +2,7 @@
 //! line, the waiting ones start where a server has a free place, and the
 //! uploads of a cancelled send are cancelled on the server too.
 
-use disvoice_protocol::{ClientMessage, FileRequest, GifId, UploadId};
+use disvoice_protocol::{ClientMessage, FileRequest, GifId, ThemeId, UploadId};
 
 use super::transfers::Order;
 use crate::app::command::Purpose;
@@ -11,6 +11,7 @@ use crate::app::model::transfers::downloads::DownloadOrder;
 use crate::app::model::transfers::outbox::SendId;
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::UploadOrder;
+use crate::app::themes::server::session::ImageOrder;
 use crate::files::photos::PhotoChange;
 use crate::files::picture_id::PictureId;
 use crate::servers::{RequestError, ServerId};
@@ -54,6 +55,19 @@ impl super::Engine {
         self.start_waiting();
     }
 
+    /// The background image of a server's theme joins the line (F509).
+    pub(super) fn fetch_theme_image(&mut self, order: ImageOrder) {
+        self.transfers.queue(Order::Theme(order));
+        self.start_waiting();
+    }
+
+    /// Stops fetching the image of a theme changed since, or whose server is
+    /// not on screen any more.
+    pub(super) fn cancel_theme_image(&mut self, server: ServerId, theme: ThemeId) {
+        self.transfers.cancel_theme_fetch(server, theme);
+        self.start_waiting();
+    }
+
     /// Stops fetching a picture of the thread no longer wanted: a cancelled
     /// transfer frees its place, the next one starts.
     pub(super) fn cancel_picture(&mut self, server: ServerId, picture: PictureId, part: FetchPart) {
@@ -90,6 +104,7 @@ impl super::Engine {
                 Order::Photo(server, avatar) => {
                     self.transfers.start_photo_fetch((server, avatar), access);
                 }
+                Order::Theme(order) => self.transfers.start_theme_fetch(order, access),
             }
         }
     }

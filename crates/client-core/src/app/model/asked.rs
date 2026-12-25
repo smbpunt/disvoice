@@ -31,6 +31,7 @@ impl AppModel {
             }
             Asked::Members(ticket) => self.members_found(ticket, result),
             Asked::Blocked(ticket) => self.blocked_arrived(server, ticket, result),
+            Asked::ServerTheme(ticket) => self.server_theme_answered(server, ticket, result),
         };
         commands.extend(self.settle_photos(states));
         commands
@@ -60,6 +61,10 @@ impl AppModel {
             (Purpose::VideoLimits, result) => self.video_limits_answered(server, result, states),
             (Purpose::ServerPhoto(step), result) => {
                 self.server_photo_answered(server, step, result)
+            }
+            (Purpose::ServerTheme(ticket), result) => {
+                self.theme_change_answered(server, ticket, result);
+                Vec::new()
             }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),

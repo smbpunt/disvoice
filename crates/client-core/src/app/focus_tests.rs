@@ -3,7 +3,7 @@
 use super::*;
 
 /// All the forms, in each of their states.
-const FORMS: [Form; 21] = [
+const FORMS: [Form; 22] = [
     Form::FolderName,
     Form::MemberNickname,
     Form::AddServer,
@@ -25,6 +25,7 @@ const FORMS: [Form; 21] = [
     Form::AdminStorage(TotalQuotaEntry::Typed),
     Form::AdminStorage(TotalQuotaEntry::Locked),
     Form::AdminPreviews,
+    Form::AdminTheme,
 ];
 
 /// Fields visited by Tab (or Shift+Tab) from the first, one lap plus

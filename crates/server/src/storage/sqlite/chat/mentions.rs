@@ -36,20 +36,20 @@ pub(super) fn write(
     id: i64,
     resolution: &Resolution,
 ) -> Result<(), StoreError> {
-    transaction.execute("DELETE FROM message_mentions WHERE message_id = ?1", [id])?;
+    transaction
+        .prepare_cached("DELETE FROM message_mentions WHERE message_id = ?1")?
+        .execute([id])?;
     let (everyone, users) = match &resolution.mentions {
         MentionSet::Everyone => (true, &[][..]),
         MentionSet::Users { users } => (false, users.as_slice()),
     };
-    transaction.execute(
-        "UPDATE messages SET mentions_everyone = ?2 WHERE id = ?1",
-        params![id, everyone],
-    )?;
+    transaction
+        .prepare_cached("UPDATE messages SET mentions_everyone = ?2 WHERE id = ?1")?
+        .execute(params![id, everyone])?;
+    let mut insert = transaction
+        .prepare_cached("INSERT INTO message_mentions (message_id, user_id) VALUES (?1, ?2)")?;
     for user in users {
-        transaction.execute(
-            "INSERT INTO message_mentions (message_id, user_id) VALUES (?1, ?2)",
-            params![id, id_to_sql(*user)?],
-        )?;
+        insert.execute(params![id, id_to_sql(*user)?])?;
     }
     insert_spans(transaction, id, &resolution.spans)?;
     Ok(())

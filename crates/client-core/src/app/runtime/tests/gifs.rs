@@ -261,11 +261,12 @@ async fn thumbnails_and_whole_gifs_come_from_the_server() {
         };
         assert!(image::load_from_memory(bytes).is_ok(), "a real picture");
     }
-    let chat_cell = listed
+    // The imports end in any order: which ones make the first page varies.
+    let (chat_cell, index) = listed
         .iter()
-        .find(|cell| cell.name == "chat-00")
-        .expect("chat-00");
-    plays_whole(&mut bob, chat_cell, &gif_file(0)).await;
+        .find_map(|cell| Some((cell, cell.name.strip_prefix("chat-")?.parse().ok()?)))
+        .expect("a numbered GIF");
+    plays_whole(&mut bob, chat_cell, &gif_file(index)).await;
     unavailable_once_removed(&mut alice, &mut bob).await;
     alice.shutdown().await;
     bob.shutdown().await;

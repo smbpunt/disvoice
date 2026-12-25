@@ -10,8 +10,8 @@ mod support;
 
 use common::{Client, config_with_admin, start_server};
 use disvoice_protocol::{
-    ClientMessage, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode, PriorityAttenuation,
-    PriorityEvent, PriorityRequest, Role, ServerMessage,
+    ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
+    PriorityAttenuation, PriorityEvent, PriorityRequest, Role, ServerMessage,
 };
 use files_common::Session;
 use mirror_common::{Paths, SETTLE, log_until, mirror_file, start_mirrored};
@@ -234,9 +234,9 @@ async fn apply(root: &mut Session, value: u32) -> Result<(), ErrorCode> {
     let request = ClientMessage::Config(ConfigRequest::GetConfig);
     root.ask(request).await.0.unwrap();
     let config = root
-        .wait_for(|m| matches!(m, ServerMessage::Config { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::Config(ConfigEvent::Config { .. })))
         .await;
-    let ServerMessage::Config { toml, revision } = config else {
+    let ServerMessage::Config(ConfigEvent::Config { toml, revision }) = config else {
         unreachable!()
     };
     let current = "priority_attenuation_percent = 70";

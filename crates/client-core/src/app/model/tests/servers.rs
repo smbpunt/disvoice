@@ -355,6 +355,7 @@ fn removing_a_server_is_confirmed_then_forgets_it() {
             Command::Remove(ServerId(1)),
             Command::SaveServers(list),
             Command::ServerPhotoDisk(_),
+            Command::ServerThemeDisk(_),
         ] if list.iter().count() == 1
     ));
     // The displayed server removed, the home returns (F150).

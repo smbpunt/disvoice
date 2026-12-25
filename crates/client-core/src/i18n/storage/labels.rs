@@ -29,12 +29,20 @@ pub enum StorageLabel {
     ServerPhotoIncluded,
     /// The server has no picture (F369).
     NoServerPhoto,
+    /// The background image of the theme of the server is in the files, and
+    /// in no member's quota (F512).
+    ServerThemeIncluded,
+    /// The theme of the server has no background image, or there is no
+    /// theme: nothing in the files (F512).
+    NoThemeImage,
     /// The files of the direct messages are in the files (F369).
     DirectIncluded,
     /// Weight of the direct messages (F369).
     DirectMessages,
     /// Size of the picture of the server (F365).
     ServerPhoto,
+    /// Size of the background image of the theme of the server (F512).
+    ServerTheme,
     /// Size of the pictures of the link previews (F389).
     LinkPreviews,
     /// The pictures of the link previews are in the files, and in no
@@ -134,9 +142,12 @@ fn french_label(label: StorageLabel) -> &'static str {
         L::PhotosIncluded => "déjà comptées dans les fichiers",
         L::ServerPhotoIncluded => "déjà comptée dans les fichiers",
         L::NoServerPhoto => "aucune",
+        L::ServerThemeIncluded => "déjà compté dans les fichiers, hors quota des membres",
+        L::NoThemeImage => "aucune image",
         L::DirectIncluded => "déjà comptés dans les fichiers",
         L::DirectMessages => "Messages privés",
         L::ServerPhoto => "Photo du serveur",
+        L::ServerTheme => "Thème du serveur",
         L::LinkPreviews => "Aperçus de liens",
         L::PreviewsIncluded => "déjà comptés dans les fichiers, hors quota des membres",
         L::Disk => "Disque",
@@ -202,9 +213,12 @@ fn english_label(label: StorageLabel) -> &'static str {
         L::PhotosIncluded => "already counted in the files",
         L::ServerPhotoIncluded => "already counted in the files",
         L::NoServerPhoto => "none",
+        L::ServerThemeIncluded => "already counted in the files, in no member's quota",
+        L::NoThemeImage => "no image",
         L::DirectIncluded => "already counted in the files",
         L::DirectMessages => "Direct messages",
         L::ServerPhoto => "Server picture",
+        L::ServerTheme => "Server theme",
         L::LinkPreviews => "Link previews",
         L::PreviewsIncluded => "already counted in the files, in no member's quota",
         L::Disk => "Disk",

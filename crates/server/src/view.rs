@@ -18,6 +18,7 @@ use crate::profile::MemberCounter;
 use crate::rights::{self, Viewer};
 use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
+use crate::server_theme::ServerThemeReader;
 use crate::storage::StoreError;
 use crate::voice::{Eviction, priority_requests};
 pub(crate) use videos::stop_unallowed_videos;
@@ -29,7 +30,7 @@ pub(crate) async fn snapshot_for(
     viewer: Viewer,
     users: Vec<OnlineUser>,
 ) -> Result<ServerSnapshot, ErrorCode> {
-    let (settings, layout, member_count, photo) = context
+    let (settings, layout, member_count, photo, theme) = context
         .database
         .call(|store| {
             let read = (
@@ -37,6 +38,7 @@ pub(crate) async fn snapshot_for(
                 store.layout()?,
                 store.member_count()?,
                 store.server_photo()?.map(|photo| photo.id),
+                store.server_theme_id()?,
             );
             Ok::<_, StoreError>(read)
         })
@@ -51,6 +53,7 @@ pub(crate) async fn snapshot_for(
         settings,
         layout,
         photo,
+        theme,
         users,
         voice_states: voice.states,
         shares: voice.shares,
@@ -67,7 +70,7 @@ pub(crate) async fn snapshot_for(
 /// Sends `view_refreshed` to `user` if online: what they are allowed
 /// to see has changed. The users are those they see (F286). Gathered and
 /// sent in the turn of the announcements, for an older setting not to follow
-/// the announcement of a newer one (F438, F474). Who watches the shares follows (F460).
+/// the announcement of a newer one (F438, F474, F506). Who watches the shares follows (F460).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let gather = async {
         let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {

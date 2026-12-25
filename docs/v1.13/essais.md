@@ -47,3 +47,21 @@ Après T195, qui apporte le choix du thème :
 - **T195.5** — Remplacer puis retirer un thème, celui en cours compris.
 - **T195.6** — « Fond fixe » coché puis décoché.
 - **T195.7** — En français, titres de section entiers partout ; noms longs coupés par « … » dans l'appel, la webcam et le choix de source.
+
+- **Correctif F487** — Regarder un partage, dégrader fortement le réseau une dizaine de secondes, puis le rétablir : l'image revient en une quinzaine de secondes.
+
+Après T200, qui apporte l'import par l'admin :
+
+- **T199.1** — Passer d'un serveur à thème à un autre, puis à l'accueil : chacun a ses couleurs, l'accueil celles du membre, sans éclair.
+- **T199.2** — Ouvrir les réglages sur un serveur à thème : ils prennent le thème du membre, celui du serveur revient à la fermeture.
+- **T199.3** — Changer le thème du serveur pendant qu'un membre le regarde : couleurs tout de suite, image en 10 secondes au plus.
+- **T199.4** — Cocher puis décocher « Ignorer les thèmes des serveurs » : effet immédiat dans les deux sens.
+- **T199.5** — Couper le serveur, relancer le client, ouvrir ce serveur : thème et image hors ligne.
+- **T199.6** (macOS et Windows) — Fenêtre à part sur un serveur à thème : même thème que la fenêtre principale.
+
+- **T200.1** — Choisir un fichier avec le sélecteur du système, regarder l'aperçu, le donner au serveur.
+- **T200.2** — Les sept onglets et les longs messages, en français et en anglais.
+- **T200.3** — Avec deux vrais clients : donner, remplacer, retirer un thème.
+- **T200.4** — Quota atteint : retirer le thème en place, puis « Réessayer ».
+- **T200.5** — Couper la connexion pendant l'envoi.
+- **T200.6** — Retirer le rôle admin pendant que l'onglet est ouvert.

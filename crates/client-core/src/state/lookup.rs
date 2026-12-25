@@ -2,12 +2,22 @@
 
 use disvoice_protocol::{
     Bitrate, ChannelAudience, ChannelId, ChannelInfo, ChannelKind, HistoryMode, SelfVoice,
-    ShareInfo, SharePolicy, UserId, VideoBitrate,
+    ServerAccess, ShareInfo, SharePolicy, UserId, VideoBitrate,
 };
 
 use super::ServerState;
 
 impl ServerState {
+    /// Public or password-protected.
+    pub fn access(&self) -> ServerAccess {
+        self.access
+    }
+
+    /// Bitrate of new voice channels.
+    pub fn default_bitrate(&self) -> Bitrate {
+        self.default_bitrate
+    }
+
     /// Screen-share right of a voice channel (F119); `None` for a text
     /// or unknown channel.
     pub fn channel_share(&self, channel_id: ChannelId) -> Option<SharePolicy> {

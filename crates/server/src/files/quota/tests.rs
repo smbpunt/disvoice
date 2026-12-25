@@ -259,3 +259,23 @@ fn a_profile_picture_is_held_to_256_kib() {
         Err(LimitRefusal::Quota(QuotaScope::Member))
     );
 }
+
+/// F502: 1 MiB accepted for a background image, one byte more refused,
+/// whatever the maximum size of a file.
+#[test]
+fn a_background_is_bound_to_1_mib() {
+    let limits = default_limits();
+    let none = Usage::default();
+    let background = |bytes| Asked {
+        bound: SizeBound::Background,
+        ..asked(bytes, 0, false)
+    };
+    let most = disvoice_protocol::MAX_THEME_BACKGROUND_BYTES;
+    assert!(limits.max_file_bytes.get() > most + 1);
+    assert_eq!(check(background(most), limits, none), Ok(()));
+    let refused = check(background(most + 1), limits, none);
+    assert_eq!(
+        refused.map_err(ErrorCode::from),
+        Err(ErrorCode::BackgroundTooLarge)
+    );
+}

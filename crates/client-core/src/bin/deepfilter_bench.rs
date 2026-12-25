@@ -15,7 +15,7 @@
 //! library's test dependencies.
 //!
 //! ```text
-//! cargo run --release -p disvoice-client-core --features deepfilter --bin deepfilter_bench
+//! cargo run --profile dist -p disvoice-client-core --features deepfilter --bin deepfilter_bench
 //! ```
 
 use std::error::Error;
@@ -42,7 +42,7 @@ Usage : deepfilter_bench [--silence-seconds <n>] [--out <fichier>]
   --help                 cette aide
 
 Durée : 1,5 à 2,5 minutes avec les réglages par défaut. Machine au repos,
-binaire compilé en --release.";
+binaire compilé en --profile dist, comme le client publié.";
 
 /// Duration of the run through the reducer thread, played in real time.
 const HOSTED_SECONDS: usize = 30;

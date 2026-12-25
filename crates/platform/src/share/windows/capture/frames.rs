@@ -15,10 +15,11 @@ use windows::Win32::Graphics::Direct3D11::{D3D11_TEXTURE2D_DESC, ID3D11Texture2D
 use windows::Win32::System::WinRT::Direct3D11::IDirect3DDxgiInterfaceAccess;
 use windows::core::Interface as _;
 
+use super::super::super::output_size::output_size;
 use super::super::com::failed;
 use super::super::gpu::Converter;
 use super::super::pacing::FramePacer;
-use super::super::sizing::{even_size, output_size, visible_region};
+use super::super::sizing::{even_size, visible_region};
 use super::super::stable_size::StableSize;
 use super::super::ticks::from_ticks;
 use super::StopReason;
@@ -57,10 +58,7 @@ impl Frames {
         (sink, stop): (FrameSink, Sender<StopReason>),
     ) -> Result<Self, MediaError> {
         let adopted = even_size(initial.Width, initial.Height);
-        converter.prepare(
-            adopted,
-            output_size(adopted.0, adopted.1, request.max_size)?,
-        )?;
+        converter.prepare(adopted, output_size(adopted, request.max_size)?)?;
         Ok(Self {
             state: Mutex::new(FrameState {
                 converter,
@@ -137,7 +135,7 @@ impl Frames {
             (desc.Width, desc.Height),
             adopted,
         );
-        let output = output_size(adopted.0, adopted.1, self.max_size)?;
+        let output = output_size(adopted, self.max_size)?;
         let video = state
             .converter
             .convert(&texture, (adopted, visible), output, at)?;

@@ -354,7 +354,8 @@ impl AppModel {
             | TransferEvent::Fetched { .. }
             | TransferEvent::FetchFailed { .. }
             | TransferEvent::PhotoFetched { .. }
-            | TransferEvent::PhotoFetchFailed { .. } => {}
+            | TransferEvent::PhotoFetchFailed { .. }
+            | TransferEvent::ThemeImage { .. } => {}
         }
         Vec::new()
     }

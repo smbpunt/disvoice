@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{ADMIN_TOKEN_BYTES, CHALLENGE_BYTES};
+use crate::constants::{ADMIN_TOKEN_BYTES, CHALLENGE_BYTES, THEME_ID_BYTES};
 use crate::error::ValidationError;
 
 /// Ed25519 public key of an identity (32 bytes, 64 hex characters).
@@ -27,6 +27,46 @@ pub struct AdminToken(#[serde(with = "hex_array")] [u8; ADMIN_TOKEN_BYTES]);
 /// configurable state (32 bytes, 64 hex characters).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ConfigRevision(#[serde(with = "hex_array")] [u8; 32]);
+
+/// Identifier of a server theme (16 random bytes, 32 hex characters): new at
+/// every import, even of the same file, so a copy kept under it never goes
+/// stale.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ThemeId(#[serde(with = "hex_array")] [u8; THEME_ID_BYTES]);
+
+impl ThemeId {
+    /// Builds the identifier from its raw bytes.
+    pub fn from_bytes(bytes: [u8; THEME_ID_BYTES]) -> Self {
+        Self(bytes)
+    }
+
+    /// Raw bytes of the identifier.
+    pub fn as_bytes(&self) -> &[u8; THEME_ID_BYTES] {
+        &self.0
+    }
+
+    /// Reads the identifier from 32 hexadecimal characters.
+    pub fn from_hex(text: &str) -> Result<Self, ValidationError> {
+        decode_hex(text, "theme_id").map(Self)
+    }
+
+    /// Lowercase hexadecimal representation.
+    pub fn to_hex(&self) -> String {
+        hex::encode(self.0)
+    }
+}
+
+impl fmt::Debug for ThemeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ThemeId({})", self.to_hex())
+    }
+}
+
+impl fmt::Display for ThemeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_hex())
+    }
+}
 
 impl ConfigRevision {
     /// Builds the revision from its raw bytes.

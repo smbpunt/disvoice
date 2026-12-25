@@ -211,7 +211,7 @@ pub(crate) fn admissible(
     check_library((size, thumbnail), limits, server).map_err(|refusal| match refusal {
         LimitRefusal::TooLarge(max) => Refusal::TooLarge(max.get()),
         // Never: an import is held to the maximum size of a file.
-        LimitRefusal::AvatarTooLarge => Refusal::TooLarge(max),
+        LimitRefusal::AvatarTooLarge | LimitRefusal::BackgroundTooLarge => Refusal::TooLarge(max),
         LimitRefusal::Quota(_) => Refusal::Blocked(Blocked::QuotaFull),
         // Never: an import has no pending upload.
         LimitRefusal::TooManyUploads => Refusal::Blocked(Blocked::QuotaFull),

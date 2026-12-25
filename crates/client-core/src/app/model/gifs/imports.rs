@@ -230,7 +230,8 @@ impl AppModel {
             | TransferEvent::Fetched { .. }
             | TransferEvent::FetchFailed { .. }
             | TransferEvent::PhotoFetched { .. }
-            | TransferEvent::PhotoFetchFailed { .. } => return Err(event),
+            | TransferEvent::PhotoFetchFailed { .. }
+            | TransferEvent::ThemeImage { .. } => return Err(event),
         };
         if !self.files.gifs.imports.owns(send) {
             return Err(event);
@@ -278,7 +279,8 @@ impl AppModel {
                 | TransferEvent::GifFetched { .. }
                 | TransferEvent::GifFetchFailed { .. }
                 | TransferEvent::PhotoFetched { .. }
-                | TransferEvent::PhotoFetchFailed { .. },
+                | TransferEvent::PhotoFetchFailed { .. }
+                | TransferEvent::ThemeImage { .. },
                 _,
             ) => return commands,
         }
