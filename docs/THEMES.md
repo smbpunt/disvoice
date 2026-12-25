@@ -198,7 +198,7 @@ Les couleurs transparentes laissent voir ce qu'il y a dessous.
 | `raised` | Ce qui flotte : menus, fenêtres de dialogue, info-bulles. Aussi le bloc avec votre pseudo, en bas à gauche. |
 | `field` | Les champs de saisie, les boutons discrets, les réactions, le fond d'une barre de progression. |
 | `hover` | La ligne sous le pointeur. |
-| `selected` | La ligne choisie (canal, onglet), un message en cours de modification, la piste d'un interrupteur éteint ou d'un curseur. |
+| `selected` | La ligne choisie (canal, conversation, rubrique des réglages), un message en cours de modification, la piste d'un interrupteur éteint ou d'un curseur. |
 | `overlay` | Le voile posé derrière une fenêtre de dialogue ou la visionneuse d'images. |
 
 ### `[colors]` : les traits
@@ -227,11 +227,11 @@ Les couleurs transparentes laissent voir ce qu'il y a dessous.
 <!-- keys: colors -->
 | Clé | Ce qu'elle colore |
 | --- | --- |
-| `solid` | Le bouton principal, la pastille des messages non lus, la partie remplie d'une barre de progression. |
+| `solid` | Le bouton principal, l'onglet ouvert, un petit bouton activé, la pastille des messages non lus, la partie remplie d'une barre de progression. |
 | `on_solid` | Le texte posé sur `solid`. |
 | `accent` | La couleur qui signe le thème : interrupteur allumé, curseur, coche, étoile de favori, pseudo proposé, repère d'un message qui vous mentionne. |
 | `on_accent` | Le texte posé sur `accent`, et le bouton d'un interrupteur allumé. |
-| `accent_soft` | Le fond léger du canal vocal où vous êtes, et des mentions « en vocal ». |
+| `accent_soft` | Le fond léger du canal vocal où vous êtes, des mentions « en vocal » et du mot trouvé par une recherche. |
 | `accent_ink` | Le texte posé sur `accent_soft`. |
 | `accent_text` | Le texte en couleur d'accent : votre nom sur vos messages, un lien d'action survolé, « parle » dans l'appel. |
 | `accent_edge` | La petite barre à gauche du canal vocal où vous êtes. |
@@ -263,7 +263,7 @@ Les couleurs transparentes laissent voir ce qu'il y a dessous.
 | `link` | Les liens dans les messages. |
 | `spoiler` | Un passage caché (le texte et son fond ont la même couleur). |
 | `spoiler_open` | Le fond d'un passage caché une fois révélé. |
-| `selection` | Le texte que vous sélectionnez. |
+| `selection` | Le fond du texte sélectionné dans un champ de saisie. |
 
 ### `[colors]` : les états, les erreurs, la suppression
 
@@ -284,7 +284,7 @@ Les couleurs transparentes laissent voir ce qu'il y a dessous.
 | `on_danger` | Le texte posé sur `danger`. |
 | `danger_text` | Les entrées de menu qui suppriment. |
 | `self_muted` | L'icône du micro ou du casque que vous avez coupé vous-même. |
-| `on_video` | Le texte posé sur le noir autour d'une vidéo. Ce noir, lui, ne change dans aucun thème. |
+| `on_video` | Le texte posé sur le noir autour d'une vidéo (ce noir ne change dans aucun thème), et celui de la visionneuse d'images, posé sur `overlay`. |
 
 ### `[avatars]` : les initiales
 
@@ -324,13 +324,13 @@ La couleur qu'on choisit pour un dossier, parmi cinq. Des couleurs **pleines**.
 
 ### `[fonts]` : les polices
 
-Le reste du texte ne change pas, ni la taille des titres.
+Le reste du texte ne change pas, ni la taille des titres. L'épaisseur des lettres dépend de la police et ne se règle pas.
 
 <!-- keys: fonts -->
 | Clé | Valeurs possibles | Ce qu'elle change |
 | --- | --- | --- |
 | `title` | `"geist"`, `"geist_mono"`, `"instrument_serif"` | Les titres des pages, des fenêtres et des dossiers, le nom du canal dans l'appel. |
-| `section` | `"geist"`, `"geist_mono"` | Les titres de section en majuscules et les libellés des champs. |
+| `section` | `"geist"`, `"geist_mono"` | Les titres de section en majuscules, les libellés des champs et l'état des groupes de réglages. |
 
 `geist` est la police habituelle, `geist_mono` a des lettres de même largeur, `instrument_serif` a des empattements.
 
@@ -426,13 +426,17 @@ Seules les taches bougent. Le quadrillage, les lignes et l'image restent fixes :
 
 ## 5. L'image de fond
 
-Posez l'image **dans le même dossier que le fichier du thème**, puis ajoutez cette table à la fin du fichier :
+Posez l'image **dans le même dossier que le fichier du thème**, puis, dans l'exemple, remplacez tout le bloc `[[backdrop.blobs]]`, jusqu'à la fin du fichier, par ceci :
 
 ```toml
+blobs = []
+
 [backdrop.image]
 file = "fond.png"
 veil = "#0E0F13 90%"
 ```
+
+Sans tache et avec ce voile, les textes de l'exemple restent lisibles sur n'importe quelle image. Vous pouvez garder la tache ou alléger le voile si l'image est sombre ; sinon, Disvoice affichera des [avertissements](#6-garder-les-textes-lisibles).
 
 <!-- keys: backdrop.image -->
 | Clé | Valeur | Ce que c'est |
@@ -450,12 +454,12 @@ On ne choisit que le fichier du thème : Disvoice va chercher l'image à côté.
 
 ## 6. Garder les textes lisibles
 
-À l'import, Disvoice mesure le contraste de chaque texte avec ce qu'il recouvre : panneaux transparents, taches, vignette et image comprises. En dessous de 4,5 pour 1, il affiche un avertissement par couleur, avec l'endroit le plus défavorable. Le thème s'importe quand même.
+À l'import, Disvoice mesure le contraste de chaque texte avec ce qu'il recouvre : panneaux transparents, ombres, halo, taches, vignette et image compris. En dessous de 4,5 pour 1, il affiche un avertissement par couleur, avec l'endroit le plus défavorable. Le thème s'importe quand même.
 
 Pour corriger un avertissement :
 
 - éclaircissez le texte sur un fond sombre, assombrissez-le sur un fond clair ;
-- baissez l'opacité des taches ;
+- baissez l'opacité des taches, ou celle du halo (`speaking`) ;
 - épaississez le voile de l'image (par exemple `90%`).
 
 ## 7. Quand le fichier est refusé
@@ -465,7 +469,7 @@ Disvoice liste tous les problèmes d'un coup, avec leur ligne. Au-delà de 50, i
 | Problème | Que faire |
 | --- | --- |
 | Fichier trop lourd (plus de 16 Kio) | Retirez des commentaires. |
-| Fichier mal formé | Vérifiez la ligne indiquée : guillemet, crochet ou accolade oublié, clé écrite deux fois, texte sur plusieurs lignes. Ce problème est signalé seul. |
+| Fichier mal formé | Vérifiez la ligne indiquée : guillemet, crochet ou accolade oublié, clé écrite deux fois, texte sur plusieurs lignes. Vérifiez aussi que le fichier est enregistré en UTF-8. Ce problème est signalé seul. |
 | Format plus récent | Le thème a été fait pour une version plus récente de Disvoice : mettez Disvoice à jour. Ce problème est signalé seul. |
 | Clé manquante | Ajoutez la clé. L'exemple montre où. |
 | Clé inconnue | Vérifiez l'orthographe et la table où elle se trouve. |

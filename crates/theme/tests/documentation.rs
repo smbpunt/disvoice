@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use disvoice_theme::{Theme, format_outline};
+use disvoice_theme::{ImageTones, Rgb, Theme, format_outline};
 
 const DOCUMENT: &str = include_str!("../../../docs/THEMES.md");
 
@@ -80,11 +80,11 @@ fn whole_example() -> String {
     whole.remove(0)
 }
 
-fn assert_imports_cleanly(file: &str) {
+fn assert_imports_cleanly(file: &str, image: Option<ImageTones>) {
     let theme = Theme::parse(file.as_bytes()).unwrap_or_else(|rejected| {
         panic!("{:?}", rejected.problems());
     });
-    assert_eq!(theme.contrast_warnings(None), []);
+    assert_eq!(theme.contrast_warnings(image), []);
 }
 
 #[test]
@@ -105,16 +105,24 @@ fn the_documented_keys_are_those_of_the_code() {
 
 #[test]
 fn the_example_imports_without_problem_or_warning() {
-    assert_imports_cleanly(&whole_example());
+    assert_imports_cleanly(&whole_example(), None);
 }
 
-/// The image table is shown apart: added where the document says, it is
-/// accepted too.
+/// The image is shown apart: put where the document says, in place of the
+/// blob, it gives no warning whatever the picture, as it promises.
 #[test]
-fn the_example_of_an_image_goes_at_the_end_of_the_file() {
+fn the_example_of_an_image_replaces_the_blob_without_warning() {
     let image = examples()
         .into_iter()
-        .find(|block| block.starts_with("[backdrop.image]"))
+        .find(|block| block.contains("[backdrop.image]"))
         .expect("an example of an image");
-    assert_imports_cleanly(&format!("{}\n{image}", whole_example()));
+    let whole = whole_example();
+    let (before, _) = whole
+        .split_once("[[backdrop.blobs]]")
+        .expect("a blob at the end of the example");
+    let any_picture = ImageTones {
+        lightest: Rgb::new(255, 255, 255),
+        darkest: Rgb::new(0, 0, 0),
+    };
+    assert_imports_cleanly(&format!("{before}{image}"), Some(any_picture));
 }
