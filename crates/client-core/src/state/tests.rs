@@ -9,6 +9,7 @@ mod blocking;
 mod direct;
 mod group_updates;
 mod link_previews;
+mod lowered_views;
 mod mentions;
 mod nicknames;
 mod peers;

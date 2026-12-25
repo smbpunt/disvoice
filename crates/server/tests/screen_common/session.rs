@@ -24,11 +24,12 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Interval;
 
 use super::frames::{Received, Sound, Stats, Units, read_sound, read_video, sound_frame};
-use super::marks::with_marks;
+use super::marks::{with_marks, without_reports};
+use super::narrow::Narrow;
 use super::roles::{line, next_role, offered};
 use super::sharing::{Outgoing, Part, Sharing, Track};
 use super::weather::Weather;
-use super::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network};
+use super::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network, Reports};
 
 /// Datagrams held at most during a renegotiation (beyond that, the
 /// test has another problem).
@@ -67,7 +68,7 @@ pub(super) struct Session {
 }
 
 impl Session {
-    pub(super) async fn new(local_ip: IpAddr, part: Part) -> (Self, RoledOffer) {
+    pub(super) async fn new(local_ip: IpAddr, part: Part, reports: Reports) -> (Self, RoledOffer) {
         let socket = UdpSocket::bind((local_ip, 0)).await.unwrap();
         let local = socket.local_addr().unwrap();
         let mut config = Rtc::builder().clear_codecs();
@@ -77,7 +78,12 @@ impl Session {
             true,
             H264_PROFILE_LEVEL_ID,
         );
-        let mut rtc = with_marks(config.enable_opus(true, false)).build(Instant::now());
+        let config = config.enable_opus(true, false);
+        let config = match reports {
+            Reports::Link => config,
+            Reports::Nothing => without_reports(config),
+        };
+        let mut rtc = with_marks(config).build(Instant::now());
         rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
         let mut changes = rtc.sdp_api();
         let mut tracks = Vec::new();
@@ -114,6 +120,7 @@ impl Session {
     ) {
         let mut buffer = vec![0u8; 2048];
         let mut weather = Weather::new(network);
+        let mut link = Narrow::default();
         let mut audio_tick = tokio::time::interval(Duration::from_millis(20));
         let sharing = match self.part {
             Part::Sharer { sharing, .. } => Some(sharing),
@@ -122,7 +129,11 @@ impl Session {
         let mut video_tick = source_ticks(sharing);
         let sends_audio = sharing.is_some_and(|sharing| sharing.audio);
         loop {
+            while let Some((source, datagram)) = link.pop(Instant::now()) {
+                self.receive(source, &datagram);
+            }
             let deadline = self.poll();
+            let deadline = link.deadline().map_or(deadline, |due| due.min(deadline));
             if !self.rtc.is_alive() {
                 self.stats.lock().unwrap().closed = true;
                 return;
@@ -130,8 +141,10 @@ impl Session {
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => {
                     let (length, source) = received.unwrap();
-                    if !weather.loses(&buffer[..length]) {
-                        self.receive(source, &buffer[..length]);
+                    let datagram = &buffer[..length];
+                    if !weather.loses(datagram) {
+                        link.push(weather.network(), Instant::now(), source, datagram);
+                        self.stats.lock().unwrap().overflowed = link.lost;
                     }
                 }
                 answer = answers.recv() => match answer {

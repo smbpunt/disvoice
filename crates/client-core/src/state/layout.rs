@@ -22,11 +22,13 @@ impl ServerState {
         let conversations = std::mem::take(&mut self.conversations);
         let controls = std::mem::take(&mut self.controls);
         let wanted = std::mem::take(&mut self.wanted);
+        let lowered = std::mem::take(&mut self.lowered);
         let voice = self.voice.clone();
         *self = Self::from_snapshot((self.me, self.nickname.clone()), role, server);
         self.renamed = renamed;
         // Not in the snapshot, and not sent again.
         self.wanted = wanted;
+        self.lowered = lowered;
         self.voice.keep_priority(&voice);
         // My conversations are not in the layout: they stay, their unread
         // those of the snapshot.

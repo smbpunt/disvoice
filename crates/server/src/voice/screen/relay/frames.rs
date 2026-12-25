@@ -59,6 +59,10 @@ impl Fanout {
     ) {
         targets.clear();
         let keyframe = frame.contents.is_keyframe();
+        if let Some(video) = self.videos.get_mut(&stream.video) {
+            let meter = &mut video.flow_mut(stream.version).meter;
+            meter.count(frame.bytes, keyframe, now);
+        }
         if !frame.contiguous && !keyframe {
             self.interrupt(stream);
             return;

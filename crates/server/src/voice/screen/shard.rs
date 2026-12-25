@@ -9,126 +9,18 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, MediaSession, OfferedTracks, SessionDescription, TrackRole,
-    UserId, VideoSlot,
+    ErrorCode, IceCandidateLine, MediaSession, OfferedTracks, SessionDescription, TrackRole, UserId,
 };
-use str0m::media::{MediaData, Mid};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
+use str0m::media::Mid;
 
-use super::inspect::Contents;
+use super::messages::{Delivery, Inboxes, Order, RouterLink, ShardEvent};
 use super::peer::{PeerEvent, ScreenPeer, SessionId};
-use super::relay::Target;
-use super::stream::{Content, Stream};
-use super::{AnswerReply, IDLE_WAKEUP, Setup, relay::may_open};
+use super::{IDLE_WAKEUP, Setup, relay::may_open};
 use crate::voice::DATAGRAM_BATCH;
 use crate::voice::demux::{Datagram, RouteChange, RouteKey};
 use crate::voice::outbox::Outbox;
 use crate::voice::presence::Participant;
 use crate::voice::sdp::parse_screen_offer;
-
-/// Order of the router, handled in order.
-pub(super) enum Order {
-    /// Offer of a session allowed to open.
-    Offer {
-        who: Participant,
-        local_ip: IpAddr,
-        sdp: SessionDescription,
-        tracks: OfferedTracks,
-        reply: AnswerReply,
-    },
-    /// ICE candidate of a session.
-    Candidate {
-        who: Participant,
-        candidate: IceCandidateLine,
-        reply: oneshot::Sender<Result<(), ErrorCode>>,
-    },
-    /// Closes the session of this user, if there is one.
-    Close(UserId),
-    /// Requests a key frame of this stream from its sender.
-    RequestKeyframe(Stream),
-}
-
-/// A frame to relay to viewers of this shard.
-#[derive(Debug)]
-pub(super) struct Delivery {
-    pub(super) content: Content,
-    pub(super) frame: Arc<MediaData>,
-    /// Slots that receive it, in the session they were ready in.
-    pub(super) targets: Vec<(SessionId, Target)>,
-}
-
-/// What a shard tells the router, in order for each user.
-#[derive(Debug)]
-pub(super) enum ShardEvent {
-    /// The session of this user can carry these tracks, and no other; none:
-    /// it is closed.
-    Tracks {
-        user: UserId,
-        session: SessionId,
-        roles: Vec<TrackRole>,
-    },
-    /// Picture received, already inspected: the shards share out this work.
-    Picture {
-        stream: Stream,
-        contents: Contents,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
-    },
-    /// Sound received from the share of this user.
-    Sound {
-        user: UserId,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
-    },
-    /// A picture of this stream was dropped: the router lags.
-    PictureMissed(Stream),
-    /// This viewer lost a picture on this slot.
-    PictureLost { user: UserId, slot: VideoSlot },
-}
-
-/// Way to the router: lossless, except for the frames, whose number is
-/// bounded.
-#[derive(Clone)]
-pub(super) struct RouterLink {
-    pub(super) events: mpsc::UnboundedSender<ShardEvent>,
-    pub(super) places: Arc<Semaphore>,
-}
-
-impl RouterLink {
-    fn tell(&self, event: ShardEvent) {
-        // Router stopped: the server is stopping.
-        let _ = self.events.send(event);
-    }
-
-    /// Hands a frame of `user`, or drops it if the router lags. A lost sound
-    /// calls for nothing.
-    fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>) {
-        let place = Arc::clone(&self.places).try_acquire_owned();
-        let event = match (place, content) {
-            (Ok(place), Content::Picture(kind, version)) => ShardEvent::Picture {
-                stream: Stream::of(user, kind, version),
-                contents: Contents::of(&frame.data),
-                frame,
-                place,
-            },
-            (Err(_), Content::Picture(kind, version)) => {
-                ShardEvent::PictureMissed(Stream::of(user, kind, version))
-            }
-            (Ok(place), Content::Sound) => ShardEvent::Sound { user, frame, place },
-            (Err(_), Content::Sound) => return,
-        };
-        self.tell(event);
-    }
-}
-
-/// Queues read by a shard.
-pub(super) struct Inboxes {
-    pub(super) datagrams: mpsc::Receiver<Datagram>,
-    pub(super) orders: mpsc::UnboundedReceiver<Order>,
-    pub(super) deliveries: mpsc::Receiver<Delivery>,
-}
 
 /// Runs the shard until the end of the receive loop.
 pub(super) async fn run(mut shard: Shard, mut inboxes: Inboxes) {
@@ -216,6 +108,12 @@ impl Shard {
                     peer.request_keyframe(stream.role());
                 }
                 self.poll(sender);
+            }
+            Order::Desire(user, kbps) => {
+                if let Some(peer) = self.peers.get_mut(&user) {
+                    peer.desire(kbps, Instant::now());
+                }
+                self.poll(user);
             }
         }
     }
@@ -310,7 +208,7 @@ impl Shard {
             .collect();
         for user in due {
             if let Some(peer) = self.peers.get_mut(&user) {
-                peer.link().timeout(now);
+                peer.advance(now, &mut self.outbox, &mut self.scratch);
             }
             self.poll(user);
         }
@@ -381,6 +279,9 @@ impl Shard {
                 PeerEvent::Media(content, frame) => self.router.hand(user, content, frame),
                 PeerEvent::PictureLost(slot) => {
                     self.router.tell(ShardEvent::PictureLost { user, slot });
+                }
+                PeerEvent::Estimate(kbps) => {
+                    self.router.tell(ShardEvent::Estimate { user, kbps });
                 }
             }
         }

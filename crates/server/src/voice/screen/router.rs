@@ -13,13 +13,14 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 
 use super::inspect::Contents;
+use super::messages::{Delivery, Order, ShardEvent};
 use super::peer::SessionId;
 use super::relay::{Fanout, FrameInfo, Target, may_open};
-use super::shard::{Delivery, Order, ShardEvent};
 use super::stream::{Content, Stream};
 use super::{Command, IDLE_WAKEUP, VoiceEvent, shard_of};
 use crate::voice::DATAGRAM_BATCH;
 use crate::voice::presence::Participant;
+use crate::voice::views::ViewsLowered;
 
 /// Queues of a shard.
 pub(super) struct ShardLink {
@@ -54,7 +55,9 @@ pub(super) async fn run(
             }
             () = tokio::time::sleep_until(deadline.into()) => {}
         }
-        router.request_keyframes(Instant::now());
+        let now = Instant::now();
+        router.adapt(now);
+        router.request_keyframes(now);
     }
 }
 
@@ -67,18 +70,25 @@ pub(super) struct Router {
     /// Open `screen` session of each user.
     sessions: HashMap<UserId, SessionId>,
     shards: Vec<ShardLink>,
+    /// Way to the voice task, which tells the viewers and the senders.
+    lowered: mpsc::UnboundedSender<ViewsLowered>,
     targets: Vec<Target>,
     due: Vec<Stream>,
 }
 
 impl Router {
     /// No seat, no session; the videos are held within these limits.
-    pub(super) fn new(limits: VideoLimits, shards: Vec<ShardLink>) -> Self {
+    pub(super) fn new(
+        limits: VideoLimits,
+        shards: Vec<ShardLink>,
+        lowered: mpsc::UnboundedSender<ViewsLowered>,
+    ) -> Self {
         Self {
             fanout: Fanout::new(limits),
             seats: HashMap::new(),
             sessions: HashMap::new(),
             shards,
+            lowered,
             targets: Vec::new(),
             due: Vec::new(),
         }
@@ -176,6 +186,7 @@ impl Router {
             }
             ShardEvent::PictureMissed(stream) => self.fanout.picture_missed(stream),
             ShardEvent::PictureLost { user, slot } => self.fanout.picture_lost(user, slot),
+            ShardEvent::Estimate { user, kbps } => self.fanout.estimated(user, kbps, now),
         }
     }
 
@@ -228,6 +239,20 @@ impl Router {
                 let lost: Vec<Target> = lost.targets.iter().map(|(_, target)| *target).collect();
                 on_loss(&mut self.fanout, &lost);
             }
+        }
+    }
+
+    /// Serves less to the viewers whose link is too slow, and more again to
+    /// those whose link allows it (F487).
+    fn adapt(&mut self, now: Instant) {
+        self.fanout.adapt(now);
+        let adapted = self.fanout.take_adapted();
+        for (user, kbps) in adapted.desires {
+            self.order(user, Order::Desire(user, kbps));
+        }
+        for lowered in adapted.lowered {
+            // Voice task stopped: the server is stopping.
+            let _ = self.lowered.send(lowered);
         }
     }
 

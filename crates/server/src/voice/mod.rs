@@ -65,6 +65,7 @@ use orders::{moderate, priority, seat, video};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
 pub(crate) use views::VideoId;
+use views::ViewsLowered;
 use webcams::Webcams;
 
 /// Capacity of the voice command queue.
@@ -123,19 +124,28 @@ pub(crate) fn spawn(
     let crypto = Arc::new(str0m::crypto::from_feature_flags());
     let (routes, route_changes) = mpsc::unbounded_channel();
     let (voice_datagrams, voice_inbox) = mpsc::channel(DATAGRAM_QUEUE);
+    let (lowered, lowered_views) = mpsc::unbounded_channel();
     let screen_setup = screen::Setup {
         socket: Arc::clone(&socket),
         crypto: Arc::clone(&crypto),
         endpoint: endpoint.clone(),
         limits,
         routes: routes.clone(),
+        lowered,
     };
     let (screen, screen_datagrams, screen_tasks) = screen::spawn(screen_setup)?;
     let webcams = Webcams::new(limits.webcams_per_channel);
     let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone(), webcams);
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     let outbox = Outbox::new(Arc::clone(&socket));
-    let voice_task = tokio::spawn(run(outbox, voice_inbox, receiver, relay, hub));
+    let voice_task = tokio::spawn(run(
+        outbox,
+        voice_inbox,
+        receiver,
+        lowered_views,
+        relay,
+        hub,
+    ));
     let (stop, stopped) = oneshot::channel();
     let targets = receive::Targets {
         voice: voice_datagrams,
@@ -154,6 +164,7 @@ async fn run(
     mut outbox: Outbox,
     mut datagrams: mpsc::Receiver<Datagram>,
     mut commands: mpsc::Receiver<Command>,
+    mut lowered_views: mpsc::UnboundedReceiver<ViewsLowered>,
     mut relay: Relay,
     hub: HubHandle,
 ) {
@@ -182,6 +193,10 @@ async fn run(
                 answered = execute(&mut relay, command);
                 relay.announce_views(Instant::now());
                 relay.flush(&mut outbox);
+            }
+            Some(lowered) = lowered_views.recv() => {
+                relay.lower_views(lowered);
+                relay.announce_views(Instant::now());
             }
             () = tokio::time::sleep_until(deadline.into()) => {
                 let now = Instant::now();

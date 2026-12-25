@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+mod payload;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -17,6 +19,8 @@ use disvoice_server::{RunningServer, ServerOptions};
 use tempfile::TempDir;
 
 use crate::common::{Client, config, config_with_admin, options, start_server};
+
+pub use payload::{payload_sender, payload_sequence, synthetic_payload};
 
 /// Maximum wait time for a message.
 pub const WAIT: Duration = Duration::from_secs(10);
@@ -233,22 +237,6 @@ impl Member {
     }
 }
 
-/// Verifiable fake payload: sender identifier, frame number,
-/// then padding up to a realistic size.
-pub fn synthetic_payload(sender: UserId, sequence: u64) -> Vec<u8> {
-    let mut payload = Vec::with_capacity(FRAME_BYTES);
-    payload.extend_from_slice(&sender.get().to_be_bytes());
-    payload.extend_from_slice(&sequence.to_be_bytes());
-    payload.resize(FRAME_BYTES, 0xA5);
-    payload
-}
-
-/// Sender declared in a fake payload.
-pub fn payload_sender(payload: &[u8]) -> Option<u64> {
-    let bytes: [u8; 8] = payload.get(..8)?.try_into().ok()?;
-    Some(u64::from_be_bytes(bytes))
-}
-
 /// Voice participant: sends a frame every 20 ms and counts what it
 /// receives, per speaker.
 pub struct Speaker {
@@ -256,6 +244,10 @@ pub struct Speaker {
     pub session: VoiceSession,
     pub state: ServerState,
     pub received: HashMap<UserId, usize>,
+    /// Holes in what was received of the others.
+    pub missed: usize,
+    /// Next frame expected from each.
+    expected: HashMap<UserId, u64>,
     sequence: u64,
 }
 
@@ -283,6 +275,8 @@ impl Speaker {
             session,
             state,
             received: HashMap::new(),
+            missed: 0,
+            expected: HashMap::new(),
             sequence: 0,
         }
     }
@@ -344,6 +338,7 @@ impl Speaker {
                     );
                     assert_eq!(frame.payload.len(), FRAME_BYTES);
                     *self.received.entry(frame.user_id).or_default() += 1;
+                    self.follow(frame.user_id, &frame.payload);
                 }
                 () = tokio::time::sleep_until(deadline) => {}
             }
@@ -361,15 +356,23 @@ impl Speaker {
         .is_ok()
     }
 
+    /// Counts what is missing before this frame of `speaker`.
+    fn follow(&mut self, speaker: UserId, payload: &[u8]) {
+        let sequence = payload_sequence(payload).unwrap();
+        let expected = self.expected.insert(speaker, sequence + 1);
+        self.missed += usize::from(expected.is_some_and(|expected| expected != sequence));
+    }
+
     fn send_next(&mut self) {
         let payload = synthetic_payload(self.member.user_id, self.sequence);
         let frame = OutgoingFrame {
             sequence: self.sequence,
             payload,
         };
-        self.sequence += 1;
-        // Queue full: frame lost, as in live.
-        let _ = self.session.send_frame(frame);
+        // Queue full: frame lost, as in live, before it was ever sent.
+        if self.session.send_frame(frame).is_ok() {
+            self.sequence += 1;
+        }
     }
 }
 

@@ -4,13 +4,13 @@ use disvoice_protocol::{VideoDefinition, WebcamBitrate, WebcamDefinition};
 
 use super::*;
 
-fn webcam(user_id: u64, version: VideoVersion) -> Stream {
+pub(super) fn webcam(user_id: u64, version: VideoVersion) -> Stream {
     let video = VideoId::webcam(user(user_id));
     Stream { video, version }
 }
 
 /// Full view of the webcam of `user_id`, on the first slot of the webcams.
-fn webcam_view(user_id: u64) -> VideoView {
+pub(super) fn webcam_view(user_id: u64) -> VideoView {
     VideoView {
         slot: slot(3),
         kind: VideoKind::Webcam,

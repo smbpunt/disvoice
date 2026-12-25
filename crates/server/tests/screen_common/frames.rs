@@ -205,6 +205,8 @@ pub struct Stats {
     pub light_requests: u64,
     /// Key frames of the full version sent (sharer).
     pub keyframes_sent: u64,
+    /// Datagrams lost by a link too narrow for them.
+    pub overflowed: u64,
 }
 
 impl Stats {

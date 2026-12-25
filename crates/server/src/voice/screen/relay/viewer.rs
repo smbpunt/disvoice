@@ -2,10 +2,12 @@
 
 use std::time::Instant;
 
-use disvoice_protocol::{UserId, VideoSlot, VideoVersion, VideoView, ViewAudio, ViewMark};
+use disvoice_protocol::{UserId, VideoSlot, VideoVersion, VideoView, ViewMark};
 
+use super::super::estimate::Estimates;
+use super::super::fit::{Fit, Served};
 use super::super::keyframe::LossLimiter;
-use crate::voice::views::{VideoId, wanted_version};
+use crate::voice::views::{LoweredView, VideoId, wanted_version};
 
 /// Where to relay a frame: this slot of this viewer, under this mark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +32,9 @@ pub(super) enum Fate {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Slot {
     pub(super) view: VideoView,
+    /// What it is to receive: all that the view asks for, or less on a slow
+    /// link (F487).
+    served: Served,
     /// Version relayed without a gap since a key frame: the wanted one, or
     /// the previous one until the key frame of the wanted one.
     serving: Option<VideoVersion>,
@@ -48,6 +53,7 @@ impl Slot {
     fn new(view: VideoView) -> Self {
         Self {
             view,
+            served: Served::asked(&view),
             serving: None,
             started: false,
             before_keyframe: (None, false),
@@ -64,6 +70,27 @@ impl Slot {
             && wanted_version(view).is_some()
     }
 
+    /// Receives this from now on. The mark stays; another version starts from
+    /// its key frame, a cut picture stops at once. Returns whether the version
+    /// changed.
+    pub(super) fn serve(&mut self, served: Served) -> bool {
+        let before = std::mem::replace(&mut self.served, served);
+        if served.version.is_none() {
+            self.interrupt();
+        }
+        before.version != served.version
+    }
+
+    /// What it receives, if it is less than what the view asks for.
+    pub(super) fn lowered(&self) -> Option<LoweredView> {
+        (self.served != Served::asked(&self.view)).then_some(LoweredView {
+            slot: self.view.slot,
+            mark: self.view.mark,
+            version: self.served.version,
+            sound: self.served.sound,
+        })
+    }
+
     pub(super) fn serving(&self) -> Option<VideoVersion> {
         self.serving
     }
@@ -77,7 +104,9 @@ impl Slot {
 
     /// Version whose key frame is missing.
     pub(super) fn awaited(&self) -> Option<VideoVersion> {
-        wanted_version(&self.view).filter(|wanted| self.serving != Some(*wanted))
+        self.served
+            .version
+            .filter(|wanted| self.serving != Some(*wanted))
     }
 
     pub(super) fn fate(&self, version: VideoVersion, keyframe: bool) -> Fate {
@@ -127,12 +156,16 @@ impl Slot {
     /// Its tracks start from nothing: neither picture nor sound before a key
     /// frame.
     pub(super) fn restart(&mut self) {
-        *self = Self::new(self.view);
+        *self = Self {
+            served: self.served,
+            ..Self::new(self.view)
+        };
     }
 
-    /// Does it receive the sound of the share?
+    /// Does it receive the sound of the share? One whose picture is cut has no
+    /// key frame to wait for.
     pub(super) fn hears(&self) -> bool {
-        self.started && self.view.audio == ViewAudio::On
+        self.served.sound && (self.started || self.served.version.is_none())
     }
 
     pub(super) fn target(&self, viewer: UserId) -> Target {
@@ -149,6 +182,13 @@ impl Slot {
 pub(super) struct Viewer {
     pub(super) slots: Vec<Slot>,
     pub(super) losses: LossLimiter,
+    pub(super) fit: Fit,
+    /// Estimates of their link; none without a session.
+    pub(super) estimates: Estimates,
+    /// Bitrate their session was told to look for, in kbit/s.
+    pub(super) desired: Option<u32>,
+    /// Last lowered views told.
+    pub(super) told: Vec<LoweredView>,
 }
 
 impl Viewer {

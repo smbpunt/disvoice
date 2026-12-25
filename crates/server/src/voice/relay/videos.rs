@@ -1,5 +1,5 @@
 //! Announced videos and who watches them (F118, F120, F124, F456, F460, F461,
-//! F468, F470, F476): signaling and state. The rules live in `voice::shares`,
+//! F468, F470, F476, F487): signaling and state. The rules live in `voice::shares`,
 //! `voice::webcams`, `voice::views`, `voice::versions` and `voice::watchers`;
 //! here, their effects on presence and broadcasts. The screen task, which
 //! relays the media, learns each change (`VoiceEvent`).
@@ -7,15 +7,15 @@
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, ServerMessage, ShareAudio, ShareSource, ShareStopReason, UserId,
-    VideoEvent, VideoKind, VideoLimits, VideoView, VideoViews,
+    ChannelId, ErrorCode, ServedViews, ServerMessage, ShareAudio, ShareSource, ShareStopReason,
+    UserId, VideoEvent, VideoKind, VideoLimits, VideoView, VideoViews,
 };
 
 use super::{Notice, Relay};
 use crate::voice::VoiceSnapshot;
 use crate::voice::presence::Participant;
 use crate::voice::screen::VoiceEvent;
-use crate::voice::views::VideoId;
+use crate::voice::views::{LoweredView, VideoId, ViewsLowered};
 
 impl Relay {
     /// Voice channel of the session of `who`, if they are in one.
@@ -176,6 +176,18 @@ impl Relay {
         self.views.set(who.user, present.clone());
         self.tell_screen(VoiceEvent::Views(who.user, present));
         Ok(())
+    }
+
+    /// The screen task serves this viewer less than they ask, or everything
+    /// again (F487): they learn it, and the senders send what it takes.
+    pub(crate) fn lower_views(&mut self, lowered: ViewsLowered) {
+        let views = lowered.lowered.iter().map(LoweredView::served).collect();
+        // At most one per slot: the list is always valid.
+        if let Ok(views) = ServedViews::new(views) {
+            let served = ServerMessage::Video(VideoEvent::VideoViewsServed { views });
+            self.notices.push(Notice::To(lowered.viewer, served));
+        }
+        self.views.lower(lowered);
     }
 
     /// Channel where this video is on, if it is.
