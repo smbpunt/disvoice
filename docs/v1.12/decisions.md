@@ -88,7 +88,7 @@ Tout ce qui suit a été lu dans le code ou dans la documentation, puis relu par
 
 **Client**
 
-- **Version légère** : partage 960×540, 15 images par seconde, 800 kbit/s visés, 2 000 au plus (1 200 avant T165) ; webcam 640×360, 15 images par seconde, 300 kbit/s visés, 500 au plus. Valeurs de départ, à ajuster par T164 et T165. Constantes du protocole, pas des réglages.
+- **Version légère** : partage 960×540, 15 images par seconde, 800 kbit/s visés, 2 500 au plus (1 200 avant T165, 2 000 avant T171) ; webcam 640×360, 15 images par seconde, 300 kbit/s visés, 500 au plus. Valeurs de départ, à ajuster par T164 et T165. Constantes du protocole, pas des réglages.
 - **Débits visés d'une webcam pleine** : 800 kbit/s en 480p, 1 500 en 720p, 3 000 en 1080p, sous le plafond de l'admin.
 - **Débits d'un partage en 720p** : 2 500 kbit/s visés et 4 000 au plus à 30 images par seconde, 4 000 et 6 000 à 60. Ceux de 1080p et « Source » ne changent pas.
 - **Débit montant partagé** : l'estimation de la session est répartie dans cet ordre : son du partage, versions légères, webcam pleine, le reste au partage plein. `set_bitrate` reçoit la somme des débits visés à chaque changement de versions, pour que str0m sonde la ligne.
@@ -180,7 +180,7 @@ Mac M3 Pro, images et sons synthétiques, sans réseau, machine partagée avec T
 - **Tampons d'affichage** : copie dans le fil de décodage, quatre tampons par vidéo réutilisés à tour de rôle. Mémoire de 1 250 à 361 Mio, fil d'interface de 49 à 20 % d'un cœur. Déplacer la copie sans réutiliser les tampons ne suffit pas. Absence de déchirure à vérifier (T165.12).
 - **Fenêtre cachée** : gpui cesse de dessiner, mais les images sont encore copiées (37 % d'un cœur) ; le client doit l'arrêter.
 - **Fil audio** : 3 sons de partage et 16 voix y restent (4,7 ms au p99 au pire, tous pas confondus). Avec la réduction de bruit avancée, les pas qui mixent vont de 5,1 à 7,4 ms au p99, contre 5,5 à 7,2 ms sans aucun partage : le dépassement ne vient pas des partages.
-- **Plafond de la version légère d'un partage : 2 000 kbit/s** au lieu de 1 200 (800 visés, inchangé). Une image clé de texte dense pèse jusqu'à 196 ko, plus que 1 200 kbit/s sur une seconde. Choix de l'orchestrateur, à vérifier dans T171.
+- **Plafond de la version légère d'un partage : 2 500 kbit/s** au lieu de 1 200 (2 000 après T165) (800 visés, inchangé). Une image clé de texte dense pèse jusqu'à 196 ko, plus que 1 200 kbit/s sur une seconde. Choix de l'orchestrateur, porté à 2 500 après les mesures de T171 : 245 à 254 Ko pour la première image clé d'un texte dense, soit une seconde entière à 2 000.
 
 Pièges relevés, à lire par T169, T174, T175 et T177 : une caméra annonce aussi des formats en hauteur et en 4:3 ; la caméra virtuelle d'OBS ne donne que du BGRA ; `cx.activate(false)` laisse la fenêtre derrière. Lus sans être essayés : créer l'entrée d'une caméra macOS déclenche la demande d'accès ; garder son verrou jusqu'à `startRunning`, sinon le format est remis à zéro ; une cadence hors plage lève une exception ; un client signé « hardened » aura besoin de `com.apple.security.device.camera` ; sous Windows, le refus d'accès n'arrive qu'à l'ouverture ; `toggle_fullscreen` de gpui est asynchrone, et un plein écran s'ouvre sur l'écran principal sans `display_id`.
 
@@ -218,3 +218,6 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **Défaut du client, présent depuis la V1** : si la sortie son demandait d'un coup plus de 190 ms, le fil audio remplissait sans fin un tampon plein ; plus rien n'était envoyé ni joué. L'avance est maintenant plafonnée à ce que le tampon contient (`audio/worker/paths.rs`, test `a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice`). C'est la cause la plus probable de l'échec de `a_mute_while_the_settings_are_being_written_stops_the_voice`, déjà vu en V1.10 : reproduit à l'identique en retardant le test, la pause elle-même n'est pas visible dans les journaux de la CI.
 - **Défaut de test** : le témoin de `closed_mic` prenait un son d'interface pour la voix d'Alice ; il est plus strict.
 - **Limite connue, à trancher par Bastien** : après un gros à-coup, le son reçu garde jusqu'à 200 ms de retard tant que la sortie n'est pas rouverte, car le plus gros appel n'est jamais oublié. Antérieur à la V1.12.
+
+- **X9** (T171) — Au clic sur « Partager » pour une nouvelle source, l'ancienne s'arrête aussitôt, même si la nouvelle tarde : les spectateurs gardent la dernière image.
+- **X10** (T171) — Première image clé de la version légère au-dessus de la cible de 115 Ko sur un texte dense (219 à 254 Ko), les suivantes en dessous (59 à 88 Ko). VideoToolbox ignore une limite plus serrée.

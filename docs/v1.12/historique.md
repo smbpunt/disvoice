@@ -28,3 +28,12 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 24/12/2026** : sources Windows à clés stables, vignettes (`PrintWindow` sur un fil à part, 1 s au plus par fenêtre), fenêtres réduites, « Ghost » et de Disvoice retirées ; sélecteur de macOS ouvert sur un seul genre, rouvert pendant un partage, réponse tardive ignorée avant toute capture, fenêtre fermée signalée (`on_inactive`, macOS 15.2). Deux faux sélecteurs pour T176. PR brouillon #6, CI verte jobs Windows compris (run 51670702414).
   - **Exigences** : F448 (sélecteur), F449 (aucun appel qui demande « Enregistrement de l'écran » : `no_screen_recording.rs`, une liste de noms, pas une preuve), F451, F452 (système), F456 (deux sources ouvertes, avec les faux seulement).
   - **Revue** : `code-review medium`, huit remarques, toutes traitées.
+
+### Étape 96
+
+- [x] **T171** — Client : session et envoi du partage (dev senior, sensible).
+  - **(a), fait le 25/12/2026** : pistes par rôle ouvertes par groupe, signaux par version, ordres hors de la file des images, `set_bitrate` et sonde relancée toutes les 500 ms, liste des vues renvoyée (une en vol, la dernière gagne). Rien n'est encodé ni envoyé sans spectateur.
+  - **(b), fait le 25/12/2026** : distributeur `media/sender/hub.rs` (horloge commune, dernière image, numéro de source, tout sous un seul verrou), un fil par version, réduction par le processeur, partage du débit, `replace_source`, aperçu, trait `CameraSource` et fausse caméra, reprise du partage après une coupure de la liaison vidéo, `RealTime` à faux sous macOS. Pas encore branché à l'interface (T176, T178) ni à la webcam (T186).
+  - **Exigences** : F456, F459 (image), F468 (client), F476 (reprise du partage), F486 pour le partage (`media/sender/tests/`, `media/tests/replace.rs`, `media/tests/wanted.rs`, `app/runtime/tests/share_live.rs`). Les phrases de F486 sur la caméra sont pour T176 et T186.
+  - **Revue** : `code-review medium` deux fois, dix-sept remarques, quatorze corrigées. Diff relu par l'orchestrateur contre F486.
+  - **Au passage** : `changed_certificate_raises_the_alert_then_trust_reconnects` n'est plus instable (le test n'attendait pas la reconnexion ; 56 passages sur 56 sous charge).

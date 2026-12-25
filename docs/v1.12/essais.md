@@ -42,3 +42,7 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T169.5** — Windows à 150 %, ancienne application : vignette entière, sans bande noire.
 - **T169.6** — Windows, application figée plus de 5 s : les autres vignettes continuent, pas de doublon « (Ne répond pas) ». Noter si la fenêtre figée reste dans la liste.
 - **T169.7** — Windows, deux captures ouvertes ensemble : les deux images avancent.
+
+- **T171.4** — Changer de source puis de qualité pendant un partage (après T178), macOS et Windows : pas d'ancienne image, son continu.
+- **T171.5** — Partager une fenêtre immobile, puis faire arriver un spectateur : l'image s'affiche vite.
+- **T171.6** — Couper brièvement la liaison vidéo du partageur en gardant le vocal : le partage reprend seul.
