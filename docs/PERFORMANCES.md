@@ -248,13 +248,14 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot C — client
 
-- [ ] **M2 — Ne plus refabriquer tous les messages à chaque réveil** (M).
+- [x] **M2 — Ne plus refabriquer tous les messages à chaque réveil** (M).
   - **Où** : `crates/client-core/src/app/runtime/mod.rs:356-366` ; `runtime/run.rs:100`, `:107` ; `app/view/chat.rs:44-56`, `:128` ; `client/src/chat_list.rs:235`.
   - **Constat** (mesuré) : 0,38 ms par réveil à 300 messages, 1,1 ms à 1 000, jusqu'à 60 ou 120 fois par seconde en défilant.
   - **À faire** : garder le dernier `Arc<[MessageView]>` et le réutiliser pour une liste blanche de réveils qui ne peuvent pas toucher aux messages : `Rows`, `SpeakingChanged`, `Edit` et `Caret` du champ de saisie, niveau du micro et journaux, lecture d'inactivité. Hors de la liste, tout est refait. Raccourci `Arc::ptr_eq` dans `chat_list.rs`.
   - **Ne pas y mettre** : `Near`, la progression des transferts, les accusés de lecture.
   - **Test** : en test, reconstruire quand même et vérifier l'égalité, pour que toute la suite serve de garde-fou.
   - **Gain** (estimé) : 82 % par réveil à 300 messages, 94 % à 1 000.
+  - **Fait** : par réveil, de 0,42 à 0,033 ms avec 300 messages et de 1,3 à 0,04 ms avec 1 000 (mesuré, sans le dessin).
 - [ ] **I1 — Découper la fenêtre en panneaux gardés en cache** (L).
   - **Où** : `crates/client/src/root.rs:192-239`, `:249-297`, `:363-393` ; `shell.rs:82` ; `views/main_area.rs:64-94`.
   - **Constat** (mesuré, sans la carte graphique) : molette, GIF, curseur, parole et survol des salons redessinent toute la fenêtre, 2,3 ms avec 20 membres et 4,1 à 4,4 ms avec 100. Le survol d'un message ne coûte presque rien.
@@ -262,12 +263,13 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Piège principal** : `PictureCache::sweep` libère ce que le dernier dessin n'a pas demandé (`root.rs:264`, `views/attachments/cache.rs:99-116`). Un panneau rejoué depuis son cache perdrait ses photos : il faut un cache d'images ou un balayage par panneau. `near.after_draw` et `video_places.clear()` (`root.rs:265`, `:270`) sont aussi liés au dessin de la racine.
   - **Gain** (mesuré sur prototype, sans photo) : 0,9 à 1,8 ms par dessin.
   - **Tests** : photos encore affichées après 100 dessins d'un autre panneau, menus flottants, focus.
-- [ ] **M6 — Garder les derniers GIF** (S à M).
+- [x] **M6 — Garder les derniers GIF** (S à M).
   - **Où** : `crates/client-core/src/app/model/transfers/thread_gifs.rs:113-118` ; `app/model/gifs/pictures.rs:114`, `:137-146`.
   - **Constat** : un GIF sorti de l'écran est jeté, puis retéléchargé en entier au retour.
   - **À faire** : une réserve de 16 Mio pour le canal affiché, le plus ancien part d'abord, vidée au changement de canal. Miniatures de l'onglet GIF gardées jusqu'à sa fermeture, 8 Mio au plus.
   - **Gain** (estimé) : 1,2 s par retour sur un GIF de 3 Mo à 20 Mbit/s.
   - **Attention** : la mémoire du client dépasse déjà sa cible de 150 Mo dans certains cas.
+  - **Fait** : non mesuré. Plus aucune requête au retour sur un GIF gardé (testé). 24 Mio de mémoire de plus au pire.
 
 ---
 
@@ -360,6 +362,8 @@ Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble p
 - **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
 - **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
 - **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.
+- **M2** — Quatre cas refont tout même pour un réveil de la liste : une commande produite, un menu de message qui se ferme, une photo ou un GIF qui change en mémoire.
+- **M6** — Un GIF retiré de la banque pendant que l'onglet GIF est ouvert garde sa miniature jusqu'à la fermeture ou une nouvelle recherche.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
