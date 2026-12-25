@@ -24,3 +24,6 @@ Après T195, qui apporte le choix du thème :
 - **T191.4** — « Noir et rouge » : une erreur est orange, « Supprimer » et « Bannir » sont rouges.
 - **T191.5** (macOS et Windows) — Fenêtre de partage à part, changer de thème : barre sombre avec un thème sombre, celle du système avec un thème clair.
 - **T191.6** (macOS et Windows) — Même fenêtre, passer le système de clair à sombre et inversement : la barre reste sombre avec un thème sombre.
+
+- **T196.1** — Après T195, copier l'exemple de `docs/THEMES.md` et l'importer : accepté sans avertissement, même rendu que « Néon ».
+- **T196.2** — Faire suivre le document à une personne qui ne développe pas (changer l'accent, ajouter une image) : elle y arrive sans aide.

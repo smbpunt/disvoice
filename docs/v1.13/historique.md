@@ -42,3 +42,11 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **À l'écran** : le client a tourné dans les cinq thèmes avec de fausses données, sans plantage ; l'aspect n'a pas été regardé.
   - **Limite** : un thème importé avec un grand halo peut teinter les voisins ou être coupé au bord du défilement.
   - **Revue** : `code-review medium`, neuf remarques, deux écartées (`Colors::new`, mégaphone en accent à cause de F493).
+
+### Étape 108
+
+- [x] **T196** — Documentation : créer un thème (dev junior, simple, revue Opus).
+  - **Fait le 25/12/2026** : [docs/THEMES.md](../THEMES.md) (prise en main, exemple à copier, chaque clé avec son usage et ses bornes, image, contraste, erreurs), une ligne dans le README. La CI se lance pour un push qui ne touche que `docs/THEMES.md` (`paths` au lieu de `paths-ignore`, qui n'accepte pas d'exception).
+  - **Exigence** : F505, tests de `crates/theme/tests/documentation.rs` (`the_documented_keys_are_those_of_the_code`, `the_example_imports_without_problem_or_warning`, `the_example_of_an_image_goes_at_the_end_of_the_file`). Six mutations, toutes attrapées. Les bornes écrites dans le document ne sont pas comparées au code.
+  - **Pour ajouter une clé** : l'écrire dans le tableau qui suit le commentaire `<!-- keys: table -->`, sinon le test échoue.
+  - **Revue** : `code-review medium` par un agent Opus ; l'exemple avec image donnait des avertissements de contraste, corrigé et testé ; neuf descriptions précisées.

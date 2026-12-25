@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T191, T193. En cours : T192 (branche `v1.13/t192`). Suite : étape 108 (T194, T196).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T191, T193, T196. En cours : T192 (branche `v1.13/t192`). Suite : T194 (étape 108).
 
 ### Avant la V1.13
 
@@ -112,7 +112,7 @@ Décisions :
 
 - après chaque fusion : `cargo clippy -p disvoice-bot -p disvoice-mcp --all-targets -- -D warnings`, `cargo clippy -p disvoice-client-core --no-default-features --all-targets -- -D warnings`, puis `gh run list --branch main`. `cargo test --workspace` ne voit pas ces configurations ;
 - le worktree d'un dev part de `origin/main`, pas du `main` local : pousser `main` avant de lancer un dev ;
-- la CI ne se lance pas pour un push qui ne touche que `docs/` ou des `.md` (`paths-ignore` de `ci.yml`) : la CI à lire est alors celle du dernier commit de code ;
+- la CI ne se lance pas pour un push qui ne touche que `docs/` ou des `.md`, sauf `docs/THEMES.md` (`paths` de `ci.yml`) : la CI à lire est alors celle du dernier commit de code ;
 - macOS a son propre workflow (`ci-macos.yml`, « CI macOS ») et ne bloque plus rien : la release sort avec le serveur et le `.zip` Windows, le `.dmg` s'y ajoute quand il est prêt. Faute de runner macOS, relancer les jobs en échec ;
 - le code Windows de `crates/platform` et de `crates/client` ne se compile pas sur le Mac : seule la CI le vérifie ;
 - aucune mesure du client ne peut tourner pendant que Bastien utilise la machine (fenêtre recouverte non dessinée) ;
@@ -202,9 +202,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T194** — Client : import (normale, après T190 et T192).
   - Lecture du fichier et de son image, préparation de l'image (sur le modèle de `profile/photo.rs`), dossier `themes/`, remplacement, retrait, thème illisible au démarrage, préférence du thème choisi.
   - Exigences : F499 à F504 (logique). Tests : import complet, image absente, lourde ou piégée, doublon, remplacement, 33e thème, disque refusé, fichier abîmé au démarrage, fichier d'origine supprimé.
-- [ ] **T196** — Documentation : créer un thème (simple, après T189).
-  - `docs/THEMES.md` : chaque clé et ce qu'elle colore, bornes, image, erreurs, exemple complet partant de « Néon ». Ligne dans le README. La CI ignore `docs/**` : une exception fait passer ce fichier. Le code ne lit `docs/` que dans les tests.
-  - Exigences : F505. Tests : exemple importable sans avertissement ; clés documentées égales à celles du code.
 - [ ] **T195** — Client : menu, aperçu, version (normale, après T191 à T194).
   - Menu déroulant, un seul aperçu, « Importer un thème », liste des problèmes et avertissements, retrait, « Fond fixe » ; textes dans les deux langues. Puis version `0.13.0-beta.1`.
   - Exigences : F494, F498, F500, F501, F503, F504 (écrans). Tests : ordre du menu, thème illisible grisé avec sa raison, chaque problème a son texte dans les deux langues, liste longue qui défile.
