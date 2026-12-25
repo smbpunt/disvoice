@@ -254,3 +254,8 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X27** (T174) — Une caméra est lue dans son plus petit format qui montre autant d'image une fois réduit ; un format sous 20 images par seconde est évité s'il en existe un plus rapide. La réduction reste faite par notre chaîne, pas par le système.
 - **X28** (T174) — Une caméra interrompue par le système ou une autre application pendant l'envoi est traitée comme débranchée : elle s'éteint et ne se rallume pas seule.
 - **Limites connues** (T174) : la caméra virtuelle d'OBS n'apparaîtra sans doute pas sous Windows ; une caméra USB changée de port peut être vue comme une autre ; avec une signature ad hoc, macOS redemandera sans doute l'accès après chaque mise à jour ; une signature Developer ID demandera `com.apple.security.device.camera`.
+
+- **X29** (T176) — Quitter un onglet du lanceur relâche ce qu'il montrait. Une nouvelle source ne remplace la précédente dans l'aperçu qu'une fois ouverte : annuler le sélecteur de macOS ne change rien.
+- **X30** (T176) — Un clic hors du lanceur le ferme ; cacher la fenêtre dans la zone de notification aussi.
+- **X31** (T176) — Le bouton de la barre d'appel s'appelle « Gérer » dès que quelque chose est partagé.
+- **X32** (T176) — Un partage en 720p vise 2 500 kbit/s à 30 images par seconde et 4 000 à 60.

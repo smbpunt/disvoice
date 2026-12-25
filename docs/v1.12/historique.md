@@ -89,3 +89,12 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Trouvé par la CI Windows** : plantage à la fermeture d'une caméra (Media Foundation travaillait encore), corrigé ; couleurs des formats RGB mesurées.
   - **Aucune vraie caméra ouverte**, ni sous macOS ni sous Windows : tout est dans les essais.
   - **Revue** : `code-review medium` deux fois, remarques corrigées sauf une (demande d'accès en français seulement, comme celle du micro). Diff relu par l'orchestrateur contre F486.
+
+### Étape 100
+
+- [x] **T176** — Client : lanceur de partage (dev senior, sensible).
+  - **Fait le 25/12/2026** : `app/model/launcher{,_actions,_events}.rs`, `app/runtime/launcher.rs`, `app/view/launcher.rs`, `views/launcher.rs`. Trois onglets, aperçu peint par la couche vidéo (caméra en miroir, par une copie pour l'écran seulement : `media/mirror.rs`), réglages gardés (`app/video_prefs.rs`), menu « Gérer ». `share_picker.rs` supprimé, feature `measure` réparée.
+  - **Pour T178** : lever `TabBlock::AlreadySharing` pour « Changer », ajouter la ligne dans `view/share.rs::menu` ; `ScreenShare::replace_source` n'est pas encore appelé par l'interface ; changer de caméra ou de définition marche déjà. **Pour T179** : `media::mirrored`.
+  - **Exigences** : F448 à F455, F458 (sauf « Changer »), F467, F469, F480 (aperçu) : `app/model/tests/launcher*.rs`. F486, phrase par phrase : `app/runtime/tests/webcam/{mod,ends,launcher}.rs`, vrai serveur, relevé de toutes les images encodées et de tous les messages, avec témoin.
+  - **À l'écran** : onglets, aperçu, réglages, menu et taille minimale vus avec de fausses données ; ni vraie caméra, ni vrai sélecteur, ni Windows.
+  - **Revue** : `code-review medium`, huit remarques, toutes corrigées. Diff relu par l'orchestrateur contre F486.

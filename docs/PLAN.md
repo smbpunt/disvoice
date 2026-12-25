@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T175, T184 et T186 (étapes 93 à 99) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 100 : T176 (lanceur) et T177 (fenêtres et plein écran). Suite : étape 101 (T178, T179).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T176, T184 et T186 : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 100 : T177 (fenêtres et plein écran, PR brouillon n° 8). Suite : étape 101 (T178, T179).
 
 ### Avant la V1.12
 
@@ -241,9 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T176** — Client : lanceur (sensible, après T167, T169, T174, T175 et T186).
-  - `model/launcher.rs`, `views/launcher/` : onglets, aperçu (en miroir pour la caméra), vignettes ou bouton « Choisir » selon le système, étape des réglages, limites et droits, accès à la caméra ; préférences nouvelles (qualité du partage, définition de la caméra) ; menu du bouton pour arrêter ou ajouter. `share_picker.rs` supprimé.
-  - Exigences : F448 à F455, F458 (sauf « Changer »), F469 (onglet grisé), F480 (aperçu), F486 (lanceur). Tests : les relevés de F486, aucune source présélectionnée, onglet « Caméras » ouvert sans allumer de caméra, caméra relâchée au changement d'onglet, source disparue, source gardée pendant un rafraîchissement, choix gardé au-dessus de la limite, webcam arrêtée depuis le menu.
 - [ ] **T177** — Client : fenêtres et plein écran (normale, après T175).
   - Une fenêtre par vidéo, plein écrans multiples ouverts sur l'écran de la vidéo, fait « cachée par un plein écran » (`platform/window` sous macOS, ordre d'activation sous Windows), état réel de chaque fenêtre suivi même quand le système le change, places gardées par genre et décalées.
   - Exigences : F464 à F466, F467 (fenêtre réduite). Tests : le tableau du § 3 de la spec en entier, deux écrans, retour à Disvoice sans quitter le plein écran, fenêtre recouverte par une autre application sans plein écran puis avec un plein écran ouvert dans un autre espace, espaces macOS communs aux écrans, sortie par le bouton du système, voix jamais coupées. Essais à la main : deux écrans, macOS et Windows.

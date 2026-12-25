@@ -106,3 +106,12 @@ Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
 - **T174.17** (Windows) — Webcam USB en 480p, 720p et 1080p : fluide, non déformée, non inversée, teintes proches de l'application Caméra.
 - **T174.19** (Windows N, si disponible) — Disvoice démarre, sans caméra proposée.
 - **T174.20** (Windows) — Caméra virtuelle d'OBS : noter si elle apparaît.
+
+- **T176.1** (macOS) — « Partager » > « Écrans » > « Choisir », prendre un écran : il apparaît dans l'aperçu, rien chez les autres avant « Partager ». Refaire avec « Applications ».
+- **T176.2** (macOS) — Annuler le sélecteur ; le rouvrir, fermer le lanceur, puis choisir : l'aperçu ne change pas, aucune capture après la fermeture.
+- **T176.3** (macOS) — Premier clic sur une caméra : l'autorisation n'est demandée qu'à ce moment, « Enregistrement de l'écran » jamais ; après un refus, le bouton ouvre la bonne page (avec T174.3).
+- **T176.4** (macOS et Windows) — Se voir en miroir, un texte tenu en main lisible chez l'autre ; voyant éteint au changement d'onglet, à la fermeture et quand la fenêtre est cachée dans la zone de notification.
+- **T176.5** (Windows) — Vignettes rafraîchies toutes les 3 secondes, sans fenêtre réduite ni de Disvoice ; fermer la fenêtre choisie : l'aperçu le dit, « Partager » est inactif.
+- **T176.6** (Windows) — Caméra prise ailleurs, puis accès coupé : deux messages différents, bouton des réglages pour le second seulement.
+- **T176.7** (macOS et Windows) — Écran et webcam partagés : « Gérer » arrête chacun sans toucher l'autre.
+- **T176.8** (macOS et Windows) — Changer définition et rythme : l'aperçu suit, le choix est retrouvé au lancement suivant.
