@@ -3,8 +3,8 @@
 //! key and microphone and headset shortcuts included) and per-user volumes, kept per server
 //! since user identifiers are specific to each server.
 //! The volume of the call bar's voices (F182) is there too.
-//! Two display settings are added: the place of the watched
-//! share window (F154) and the advanced audio settings open or collapsed
+//! Two display settings are added: the places of the windows of the
+//! watched videos (F154, F464) and the advanced audio settings open or collapsed
 //! (F146). Pure type, plus a thin file layer.
 //!
 //! Files from previous versions can be read back: the old
@@ -18,7 +18,7 @@ use std::path::Path;
 use disvoice_protocol::UserId;
 use serde::{Deserialize, Serialize};
 
-use super::viewer_window::WindowPlacement;
+use super::viewer_window::KeptWindows;
 use super::voice_volume::VoiceVolume;
 use crate::address::ServerAddress;
 use crate::audio::{AudioSettings, CueSwitches, InputBinding, Toggle, UserVolume};
@@ -64,10 +64,10 @@ impl Disclosure {
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum AudioPrefsError {
     /// Reading or writing the file.
-    #[error("fichier des réglages audio : {0}")]
+    #[error("audio settings file: {0}")]
     Io(#[from] std::io::Error),
     /// Unreadable or out-of-bounds content.
-    #[error("réglages audio invalides : {0}")]
+    #[error("invalid audio settings: {0}")]
     Invalid(String),
 }
 
@@ -99,11 +99,11 @@ pub(crate) struct AudioPrefs {
     /// Microphone and headset shortcuts (F143, F144); the system's by
     /// default, including for a file from a previous version.
     pub(crate) shortcuts: Shortcuts,
-    /// Last place of the watched share window (F154), kept from one
-    /// launch to the next. Unreadable or absurd: no place kept,
+    /// Last places of the windows of the watched videos (F154, F464), kept
+    /// from one launch to the next. Unreadable or absurd: no place kept,
     /// without losing the other settings.
     #[serde(deserialize_with = "lenient")]
-    pub(crate) viewer_window: Option<WindowPlacement>,
+    pub(crate) viewer_windows: KeptWindows,
     /// Advanced audio settings open or collapsed (F146), kept from one
     /// launch to the next. Unreadable: collapsed, without losing the other
     /// settings.
@@ -114,7 +114,7 @@ pub(crate) struct AudioPrefs {
     /// other settings.
     #[serde(deserialize_with = "lenient")]
     pub(crate) voice_volume: VoiceVolume,
-    /// Volumes par utilisateur, par adresse de serveur.
+    /// Volumes of each user, by server address.
     volumes: BTreeMap<String, Volumes>,
 }
 

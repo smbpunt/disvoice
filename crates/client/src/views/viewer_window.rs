@@ -1,7 +1,8 @@
 //! Watched video in full screen (F120), in its own window: the
 //! main window keeps chat and channels, without redrawing them. Escape, or
 //! the closing of the window by the system, hands control back to the call view
-//! or to the share window.
+//! or to the share window; so does the model when the system takes it out of
+//! full screen (green button of macOS).
 
 use disvoice_client_core::app::{Intent, VideoId, VideoIntent, ViewerView};
 use disvoice_client_core::i18n::{Lang, ViewerLabel};
@@ -83,8 +84,8 @@ fn exit(video: VideoId) -> Intent {
     Intent::Video(VideoIntent::ExitFullscreen(video))
 }
 
-/// Opens the full-screen window on the given screen (that of the
-/// share window, F154), otherwise on the main screen; `None` if the system
+/// Opens the full-screen window on the given screen (that where the
+/// video is, F464), otherwise on the main screen; `None` if the system
 /// refuses it or it cannot be shown (logged; the model then goes back to
 /// where it came from). Each step is logged, for the trials on Windows.
 pub(crate) fn open(

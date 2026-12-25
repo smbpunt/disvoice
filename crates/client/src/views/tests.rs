@@ -101,6 +101,28 @@ fn no_video_is_painted_elsewhere() {
     assert!(root.contains("TileStage::Covered => place,"));
 }
 
+/// F464: a fullscreen opens on the screen where its video is, separate window
+/// or call view, never on the main screen by default; F465: the windows are
+/// read as long as a video is watched, the main one included, and what they
+/// show is only told to the model.
+#[test]
+fn a_fullscreen_opens_where_its_video_is() {
+    let layer = include_str!("viewer.rs");
+    assert!(layer.contains("let main = open_windows::screen(window, cx);"));
+    assert!(layer.contains("windows.follow_fullscreen(viewer, &self.videos, main, cx)"));
+    let windows = include_str!("open_windows.rs");
+    let follow = section(windows, "fn follow_fullscreen(", "\n    }");
+    assert!(follow.contains("self.separate.get(&viewer.video)") && follow.contains("None => main"));
+    let read = section(windows, "fn changes(", "\n    }");
+    for window in ["Main", "Separate", "Fullscreen"] {
+        assert!(read.contains(&format!("WindowOf::{window}")), "{window}");
+    }
+    for (name, source) in outbound::sources() {
+        let decides = source.contains("WindowSeen") || source.contains("WindowLook");
+        assert!(!decides || name.ends_with("tests.rs"), "{name}");
+    }
+}
+
 /// F462: a picture keeps its proportions in its tile, whatever the system;
 /// F487: the mark goes with the picture, in the call, in its window and in
 /// fullscreen, as long as the model says so.

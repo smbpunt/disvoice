@@ -9,6 +9,11 @@
 //!   [`HIDING`]; brought back by `SW_RESTORE` or `SW_SHOW`, then put in the
 //!   foreground.
 //! - Other systems: nothing to hide; the close button quits there.
+//!
+//! Also what the system shows of every window of Disvoice ([`look`], F465,
+//! F467). Only our own windows are asked about, never those of other
+//! applications, nor a title: nothing here needs "Screen Recording" on
+//! macOS. The decision is a pure function of `disvoice-client-core`.
 
 #[cfg(target_os = "macos")]
 mod drag;
@@ -17,6 +22,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
+use disvoice_client_core::desktop::WindowLook;
 use raw_window_handle::HasWindowHandle;
 
 #[cfg(target_os = "macos")]
@@ -82,5 +88,77 @@ impl MainWindow {
         #[cfg(any(target_os = "macos", windows))]
         self.native.reopen();
         self.badge.shown();
+    }
+}
+
+/// A window of Disvoice, main or of a video, whose state is read. Used on the
+/// main thread only.
+pub struct SystemWindow {
+    #[cfg(target_os = "macos")]
+    native: macos::Native,
+    #[cfg(windows)]
+    native: windows::Native,
+}
+
+impl SystemWindow {
+    /// The window behind GPUI's `window`; `None` on another system, off the
+    /// main thread on macOS, or for a handle of another kind.
+    pub fn of(window: &impl HasWindowHandle) -> Option<Self> {
+        let handle = window.window_handle().ok()?.as_raw();
+        #[cfg(target_os = "macos")]
+        {
+            macos::Native::of(handle).map(|native| Self { native })
+        }
+        #[cfg(windows)]
+        {
+            windows::Native::of(handle).map(|native| Self { native })
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
+        {
+            let _ = handle;
+            None
+        }
+    }
+}
+
+/// What the system shows of these windows, in the same order; to be given all
+/// the open ones, since one may cover another. Reads the state of now: cheap
+/// enough to be called ten times a second. `None` while nothing can be said of
+/// them: off the main thread or, on macOS, screen locked or asleep.
+pub fn look(windows: &[&SystemWindow]) -> Option<Vec<WindowLook>> {
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        let windows: Vec<_> = windows.iter().map(|window| &window.native).collect();
+        #[cfg(target_os = "macos")]
+        let (facts, spaces) = macos::read(&windows)?;
+        #[cfg(windows)]
+        let (facts, spaces) = windows::read(&windows);
+        Some(disvoice_client_core::desktop::look(&facts, spaces))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    Some(vec![WindowLook::default(); windows.len()])
+}
+
+#[cfg(test)]
+mod tests {
+    /// F449, F465: the state of the windows never needs "Screen Recording" on
+    /// macOS: neither the list of the windows of the session, nor a title.
+    #[test]
+    fn nothing_here_asks_for_the_screen_recording_permission() {
+        let code = |source: &str| {
+            let lines = source.lines();
+            let lines = lines.filter(|line| !line.trim_start().starts_with("//"));
+            lines.collect::<Vec<_>>().join("\n")
+        };
+        let macos = code(include_str!("macos.rs"));
+        for asks in [
+            "CGWindow",
+            "CGDisplay",
+            "SCShareable",
+            "title",
+            "windowNumber",
+        ] {
+            assert!(!macos.contains(asks), "{asks}");
+        }
     }
 }

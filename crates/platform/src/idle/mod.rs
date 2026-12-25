@@ -30,6 +30,13 @@ use disvoice_client_core::presence::IdleSource;
 #[cfg(any(target_os = "macos", windows, test))]
 use disvoice_client_core::presence::{IdleReading, SessionState};
 
+/// Is the screen locked, or the main display asleep? The windows of the client
+/// are then out of sight (T177).
+#[cfg(target_os = "macos")]
+pub(crate) fn screen_off() -> bool {
+    macos::screen_off()
+}
+
 /// Idle source of this system; on a system with no implementation, one
 /// that always reads [`IdleReading::Unavailable`](disvoice_client_core::presence::IdleReading::Unavailable).
 pub fn idle_source() -> Box<dyn IdleSource> {

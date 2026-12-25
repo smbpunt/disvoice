@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ServerMessage, ShareStopReason};
+use disvoice_protocol::{ServerMessage, ShareStopReason, VideoKind};
 
 use super::share::{A, share_commands};
 use super::share_watch::{
@@ -305,7 +305,7 @@ fn the_window_place_survives_a_restart() {
     let moved = placement("second", rect(2100, 200, 1280, 720));
     let commands = harness.intent(bob(VideoIntent::BringBack));
     let [Command::SaveAudio(prefs)] = commands.as_slice() else {
-        panic!("enregistrement attendu : {commands:?}");
+        panic!("save expected: {commands:?}");
     };
     // Reopened then closed again without moving: nothing to rewrite.
     harness.intent(bob(VideoIntent::OpenWindow));
@@ -322,7 +322,7 @@ fn the_window_place_survives_a_restart() {
     let saved = only_viewer(&relaunched).window.expect("place kept");
     assert_eq!(saved, moved);
     let main = Screen {
-        id: "principal".into(),
+        id: "main".into(),
         bounds: rect(0, 0, 1920, 1080),
     };
     let second = Screen {
@@ -331,13 +331,13 @@ fn the_window_place_survives_a_restart() {
     };
     let screens = [main.clone(), second];
     assert_eq!(
-        viewer_window_placement(Some(&saved), &main, &screens),
+        viewer_window_placement(Some(&saved), &main, &screens, &[]),
         moved
     );
     // Screen unplugged since: centre of the main screen.
     assert_eq!(
-        viewer_window_placement(Some(&saved), &main, std::slice::from_ref(&main)),
-        placement("principal", rect(320, 180, 1280, 720))
+        viewer_window_placement(Some(&saved), &main, std::slice::from_ref(&main), &[]),
+        placement("main", rect(320, 180, 1280, 720))
     );
 }
 
@@ -345,7 +345,7 @@ fn the_window_place_survives_a_restart() {
 #[test]
 fn the_window_place_is_kept_when_watching_ends() {
     let mut harness = in_window();
-    let moved = placement("principal", rect(10, 10, 800, 450));
+    let moved = placement("main", rect(10, 10, 800, 450));
     harness.intent(Intent::PlaceViewerWindow(share(BOB), moved.clone()));
     let commands = harness.intent(bob(VideoIntent::StopWatching));
     assert!(
@@ -353,7 +353,8 @@ fn the_window_place_is_kept_when_watching_ends() {
             .iter()
             .any(|command| matches!(command, Command::SaveAudio(_)))
     );
-    assert_eq!(harness.model.prefs.viewer_window, Some(moved));
+    let kept = &harness.model.prefs.viewer_windows;
+    assert_eq!(kept.of(VideoKind::Share), Some(&moved));
 }
 
 /// The window that moves under a popup is retained too, without closing the
@@ -362,13 +363,14 @@ fn the_window_place_is_kept_when_watching_ends() {
 fn moving_the_window_passes_any_popup() {
     let mut harness = in_window();
     harness.intent(Intent::ToggleServerMenu);
-    let moved = placement("principal", rect(10, 10, 800, 450));
+    let moved = placement("main", rect(10, 10, 800, 450));
     harness.intent(Intent::PlaceViewerWindow(share(BOB), moved));
     assert_eq!(harness.model.server_menu, Some(A));
     harness.intent(Intent::RemoveServer(A));
-    let other = placement("principal", rect(20, 20, 800, 450));
+    let other = placement("main", rect(20, 20, 800, 450));
     harness.intent(Intent::PlaceViewerWindow(share(BOB), other.clone()));
     let commands = harness.intent(bob(VideoIntent::BringBack));
     assert!(matches!(commands.as_slice(), [Command::SaveAudio(_)]));
-    assert_eq!(harness.model.prefs.viewer_window, Some(other));
+    let kept = &harness.model.prefs.viewer_windows;
+    assert_eq!(kept.of(VideoKind::Share), Some(&other));
 }

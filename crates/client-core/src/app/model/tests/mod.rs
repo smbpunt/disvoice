@@ -121,6 +121,7 @@ mod voice_audio;
 mod voice_icons;
 mod webcam;
 mod webcam_ends;
+mod windows;
 
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryInfo, CategoryName, ChannelId, ChannelInfo, ChannelKind,
