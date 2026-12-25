@@ -20,7 +20,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [cold-1, cold-2, cold-3, busy-1, busy-2, coldbusy-1, coldbusy-2, coldbusy-3]
+        include:
+          - { shard: busy-camera, args: "camera::" }
+          - { shard: busy-codecs, args: "share::windows::tests" }
+          - { shard: busy-thumbnails, args: "share::windows::thumbnail::tests" }
+          - { shard: busy-no-camera, args: "--skip camera::" }
+          - { shard: busy-no-thumbnails, args: "--skip thumbnail::tests" }
+          - { shard: busy-no-codecs, args: "--skip share::windows::tests" }
+          - { shard: busy-debugger-1, args: "" }
+          - { shard: busy-debugger-2, args: "" }
     defaults:
       run:
         shell: pwsh
@@ -84,15 +92,18 @@ jobs:
             1..([int]$env:NUMBER_OF_PROCESSORS) | ForEach-Object { Start-Job { while ($true) { [Math]::Sqrt(2) | Out-Null } } | Out-Null }
           }
           $original = $exe
-          $crashed = 0; $failed = 0
-          foreach ($round in 1..100) {
+          $crashed = 0; $failed = 0; $log = Join-Path $env:RUNNER_TEMP "round.log"
+          $arguments = @('${{ matrix.args }}' -split ' ' | Where-Object { $_ })
+          $debug = '${{ matrix.shard }}' -match 'debugger'
+          $rounds = if ($debug) { 0 } else { 50 }
+          for ($round = 1; $round -le $rounds; $round++) {
             $log = Join-Path $env:RUNNER_TEMP "round.log"
             if ($cold) {
               $exe = Join-Path (Split-Path $original) "round$round.exe"
               Copy-Item $original $exe
               [Cache]::Purge() | Out-Null
             }
-            & $exe --nocapture *> $log
+            & $exe --nocapture @arguments *> $log
             $code = $LASTEXITCODE
             if ($cold) { Remove-Item $exe -ErrorAction SilentlyContinue }
             if ($code -ne 0) {
@@ -102,14 +113,21 @@ jobs:
               Get-Content $log -Tail 6
             }
           }
-          "RESULT: 100 rounds, $crashed crashed, $failed failed otherwise"
+          "RESULT: $rounds rounds, $crashed crashed, $failed failed otherwise"
           $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
           "cdb: $(Test-Path $cdb)"
           Get-ChildItem $dumps | Select-Object Name, Length | Format-Table
-          if (Test-Path $cdb) {
-            Get-ChildItem $dumps -Filter *.dmp | Select-Object -First 3 | ForEach-Object {
-              "===== $($_.Name)"
-              & $cdb -z $_.FullName -y "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols;$(Split-Path $original)" -c '.ecxr; kn 40; .echo ALL; ~*kn 25; .echo MODULES; lm; q' 2>&1
+          if ($debug) {
+            $sym = "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols;$(Split-Path $original)"
+            $commands = Join-Path $env:RUNNER_TEMP 'commands.txt'
+            Set-Content $commands '.lastevent; .ecxr; r; kn 40; ub @rip; !address @rip; .echo ALL; ~*kn 30; .echo MODULES; lm; q'
+            $shown = 0
+            foreach ($round in 1..25) {
+              & $cdb -hd -g -G -y $sym -cf $commands $exe --nocapture *> $log
+              if (Select-String -Path $log -Pattern 'c0000005' -Quiet) {
+                "===== ROUND $round crashed"; $shown++
+                if ($shown -le 4) { $all = Get-Content $log; $at = ($all | Select-String 'c0000005' | Select-Object -First 1).LineNumber; $all | Select-Object -Skip ([Math]::Max(0, $at - 12)) }
+              } else { "ROUND $round no crash" }
             }
           }
           if ($crashed -or $failed) { exit 1 } else { exit 0 }
