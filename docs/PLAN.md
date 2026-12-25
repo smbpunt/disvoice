@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T193, T196. En cours : T194 (branche `v1.13/t194`). Suite : T195 puis la version `0.13.0-beta.1` (étape 109).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T193, T196. En cours : T194 (branche `v1.13/t194`). Suite : T195 puis la version `0.13.0-beta.1` (étape 109).
 
 ### Avant la V1.13
 
