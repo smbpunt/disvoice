@@ -10,6 +10,9 @@
 //! everything would stay once nothing is asked any more. What leaves is
 //! handed back once, by value, for the view to release during a draw;
 //! a value replaced (the next frame of a GIF) leaves the same way.
+//!
+//! While a page covers the thread, its rows are not rendered: what their
+//! last frame asked for is held until they are rendered again.
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -18,6 +21,8 @@ use std::hash::Hash;
 #[derive(Debug)]
 pub struct Retention<K, V> {
     frame: u64,
+    /// Last frame before the covered ones: what it asked for stays.
+    held: Option<u64>,
     entries: HashMap<K, (V, u64)>,
     /// Values out of the cache, waiting to be released.
     retired: Vec<V>,
@@ -27,6 +32,7 @@ impl<K, V> Default for Retention<K, V> {
     fn default() -> Self {
         Self {
             frame: 0,
+            held: None,
             entries: HashMap::new(),
             retired: Vec::new(),
         }
@@ -36,19 +42,37 @@ impl<K, V> Default for Retention<K, V> {
 impl<K: Eq + Hash, V> Retention<K, V> {
     /// A new frame begins: what the previous one did not ask for leaves.
     /// Returns every value to release now, each exactly once.
+    /// After covered frames, what they held has this one to be asked for.
     pub fn begin_frame(&mut self) -> Vec<V> {
+        let released = self.advance();
+        self.held = None;
+        released
+    }
+
+    /// A new frame begins under a page that covers the usual ones: what the
+    /// last of them asked for is held, the rest leaves as ever.
+    pub fn begin_covered_frame(&mut self) -> Vec<V> {
+        self.held.get_or_insert(self.frame);
+        self.advance()
+    }
+
+    fn advance(&mut self) -> Vec<V> {
         self.frame += 1;
-        let kept_from = self.frame - 1;
-        let stale = self.entries.extract_if(|_, (_, used)| *used < kept_from);
+        let (kept_from, held) = (self.frame - 1, self.held);
+        let stale = self
+            .entries
+            .extract_if(|_, (_, used)| *used < kept_from && Some(*used) != held);
         self.retired.extend(stale.map(|(_, (value, _))| value));
         std::mem::take(&mut self.retired)
     }
 
     /// Entry asked for by the current frame; it stays one frame more.
     pub fn touch(&mut self, key: &K) -> Option<&mut V> {
-        let frame = self.frame;
+        let (frame, held) = (self.frame, self.held);
         self.entries.get_mut(key).map(|(value, used)| {
-            *used = frame;
+            if Some(*used) != held {
+                *used = frame;
+            }
             value
         })
     }
@@ -79,7 +103,8 @@ impl<K: Eq + Hash, V> Retention<K, V> {
     /// Does an entry wait for the next frame to leave? The view then asks
     /// for one more frame.
     pub fn has_stale(&self) -> bool {
-        !self.retired.is_empty() || self.entries.values().any(|(_, used)| *used < self.frame)
+        let stale = |used: u64| used < self.frame && Some(used) != self.held;
+        !self.retired.is_empty() || self.entries.values().any(|(_, used)| stale(*used))
     }
 
     /// Number of entries.

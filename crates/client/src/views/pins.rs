@@ -141,6 +141,7 @@ pub(crate) fn list(pins: &PinsView, ctx: &Ctx) -> impl IntoElement {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .track_scroll(&ctx.scrolls.of("pins"))
         .children(body)
         .children(more(pins.more, ctx))
 }

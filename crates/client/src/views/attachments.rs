@@ -26,7 +26,7 @@ use gpui::{
     StyledImage as _, div, img, px,
 };
 
-pub(crate) use cache::PictureCache;
+pub(crate) use cache::{Panels, PictureCache};
 use cache::{Source, SourceKind};
 pub(crate) use card::bar;
 use card::card;

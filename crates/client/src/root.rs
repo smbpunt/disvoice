@@ -19,12 +19,17 @@ use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::keys::{Cancel, FocusNext, FocusPrevious};
+use crate::screen;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
-use crate::views::attachments::{self, NearPictures, PictureCache};
+use crate::views::attachments::{self, NearPictures, Panels, PictureCache};
 use crate::views::launcher::Thumbnails;
+use crate::views::scrolls::Scrolls;
 use crate::views::select::OpenList;
 use crate::views::{self, Ctx, VideoPlaces};
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;
 
 /// Application window.
 pub(crate) struct Root {
@@ -50,6 +55,8 @@ pub(crate) struct Root {
     pictures: Entity<PictureCache>,
     /// Pictures the thread drew (F240).
     near: NearPictures,
+    /// Where the panels are scrolled to.
+    scrolls: Scrolls,
     /// Thumbnails of the launcher (F452).
     thumbnails: Thumbnails,
     /// Backdrop of the window, for the preview of the theme (F494).
@@ -109,6 +116,7 @@ impl Root {
             video_places,
             pictures,
             near: NearPictures::default(),
+            scrolls: Scrolls::default(),
             thumbnails: Thumbnails::default(),
             backdrop,
             _engine: engine,
@@ -238,6 +246,22 @@ impl Root {
         cx.notify();
     }
 
+    /// The panels are about to be drawn, or not: under the settings page,
+    /// what their last draw measured, showed and told the model stays true,
+    /// for the draw that brings them back. What the thread did not show yet
+    /// is only fetched from that draw on.
+    fn begin_draw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.view.settings_page() {
+            PictureCache::sweep(&self.pictures, Panels::Covered, window, cx);
+            return;
+        }
+        self.chat_list.recheck_after_frame(window);
+        // The pictures the previous draw did not ask for leave (T75).
+        PictureCache::sweep(&self.pictures, Panels::Drawn, window, cx);
+        self.near.after_draw(window, &self.intents);
+        self.scrolls.begin_draw();
+    }
+
     fn input(&self, field: Field, cx: &gpui::App) -> Option<&Entity<TextInput>> {
         self.inputs
             .iter()
@@ -259,10 +283,7 @@ impl Render for Root {
             Some((None, _)) => window.focus(&self.focus),
             None => {}
         }
-        self.chat_list.recheck_after_frame(window);
-        // The pictures the previous draw did not ask for leave (T75).
-        PictureCache::sweep(&self.pictures, window, cx);
-        self.near.after_draw(window, &self.intents);
+        self.begin_draw(window, cx);
         let view = Arc::clone(&self.view);
         self.thumbnails.follow(view.launcher.as_ref(), window);
         let theme = theme::current(cx);
@@ -282,6 +303,7 @@ impl Render for Root {
             open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,
+            scrolls: &self.scrolls,
             thumbnails: &self.thumbnails,
             backdrop: &self.backdrop,
         };
@@ -292,7 +314,7 @@ impl Render for Root {
             .font_family(theme.font.ui)
             .text_color(theme.color.text)
             .text_size(theme.text.md)
-            .children(screen(&view, &ctx, window, cx))
+            .children(screen::render(&view, &ctx, window, cx))
     }
 }
 
@@ -327,67 +349,4 @@ impl Root {
                 root.on_key_down(views::image_viewer::on_key(self.intents.clone()))
             })
     }
-}
-
-/// Top row (F164, F220, F228), main part and call bar in voice (F166), with
-/// a margin that shows the backdrop around the panels (F158), then what
-/// goes on top: modal window, launcher of the shares, and the strip that
-/// stands for the top row over them.
-fn screen(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> Vec<gpui::AnyElement> {
-    let panels = panels(view, ctx, window, cx).into_any_element();
-    // Nothing on top: the call view then shows the watched share
-    // image; the same rule ([`AppView::covered`]) removes it from there (F185).
-    if !view.covered() {
-        return vec![panels];
-    }
-    let viewer = view
-        .image_viewer()
-        .map(|viewer| views::image_viewer::render(viewer, ctx, window, cx));
-    let modal = view
-        .modal
-        .as_ref()
-        .map(|modal| views::modals::render(modal, ctx, cx));
-    let launcher = view
-        .launcher
-        .as_ref()
-        .map(|launcher| views::launcher::render(launcher, ctx));
-    // Over them all, the window still moves and keeps its buttons (F228).
-    let frame = views::top_bar::frame(window, ctx.theme);
-    [Some(panels), viewer, modal, launcher, frame]
-        .into_iter()
-        .flatten()
-        .collect()
-}
-
-/// Top row, title bar of the window (F228), then main part and call bar.
-fn panels(view: &AppView, ctx: &Ctx, window: &Window, cx: &gpui::App) -> gpui::Div {
-    let t = ctx.theme;
-    let body = div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .gap(t.space.md)
-        .px(t.space.md)
-        .pb(t.space.md)
-        .child(
-            div()
-                .flex()
-                .flex_1()
-                .min_h_0()
-                .child(views::main_area::render(view, ctx, cx)),
-        )
-        // In a server, the call bar is at the bottom of the center column,
-        // aligned with the bottom of the channels and members (R1).
-        .children(
-            (!matches!(view.main, MainView::Server(_)))
-                .then(|| views::call_bar::render(view, ctx))
-                .flatten(),
-        );
-    div()
-        .flex()
-        .flex_col()
-        .size_full()
-        .child(views::top_bar::render(view, ctx, window, cx))
-        .child(body)
 }

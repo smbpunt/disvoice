@@ -9,7 +9,8 @@
 
 use disvoice_protocol::FileId;
 
-use super::pictures::{drop_whole, find_image, plays_in_thread, start_whole};
+use super::pictures::{drop_whole, plays_in_thread, start_whole};
+use super::thread_images::ThreadImages;
 use super::viewer::Whole;
 use crate::app::command::Command;
 use crate::app::interface_prefs::GifAutoplay;
@@ -17,7 +18,6 @@ use crate::app::model::AppModel;
 use crate::files::display::PictureUse;
 use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Place;
-use crate::state::ServerState;
 
 /// What decides whether a GIF of the thread plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,11 +75,12 @@ impl AppModel {
     }
 
     /// After each change: the GIFs that should play start, the others
-    /// stop. `online`: the server of the thread has a live session.
+    /// stop. `images`: those of the loaded messages. `online`: the server of
+    /// the thread has a live session.
     pub(super) fn settle_playing(
         &mut self,
         place: Place,
-        state: &ServerState,
+        images: &ThreadImages<'_>,
         online: bool,
         commands: &mut Vec<Command>,
     ) {
@@ -97,11 +98,11 @@ impl AppModel {
         let candidates = near.iter().copied().chain(hovered).collect::<Vec<_>>();
         let mut wanted = Vec::new();
         for file in candidates {
-            let Some((_, attachment)) = find_image(state, place, file) else {
+            let Some(attachment) = images.find(file) else {
                 continue;
             };
             let gif = ThreadGif {
-                fits: plays_in_thread(&attachment),
+                fits: plays_in_thread(attachment),
                 near: near.contains(&file),
                 hovered: hovered == Some(file),
             };
@@ -119,7 +120,7 @@ impl AppModel {
         pictures.playing = kept;
         for (file, attachment) in wanted {
             if !pictures.playing.iter().any(|(at, _)| *at == file) {
-                let whole = start_whole(place, &attachment, PictureUse::Thumbnail, commands);
+                let whole = start_whole(place, attachment, PictureUse::Thumbnail, commands);
                 pictures.playing.push((file, whole));
             }
         }

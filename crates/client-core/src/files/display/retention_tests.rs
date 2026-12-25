@@ -95,3 +95,48 @@ fn a_retired_value_leaves_with_the_next_frame() {
     assert_eq!(cache.begin_frame(), vec![7]);
     assert_eq!(cache.get_mut(&"gif").copied(), Some(1));
 }
+
+/// A page covers the thread: the pictures of its last frame stay as long
+/// as it does, those of the page leave as ever.
+#[test]
+fn a_covered_thread_keeps_what_its_last_frame_asked_for() {
+    let mut cache = cache();
+    cache.begin_frame();
+    cache.insert("gone", 1);
+    cache.insert("row", 2);
+    cache.insert("avatar", 3);
+    cache.begin_frame();
+    cache.touch(&"row");
+    cache.touch(&"avatar");
+    // Scrolled out just before: not held.
+    assert_eq!(cache.begin_covered_frame(), vec![1]);
+    cache.insert("page", 4);
+    cache.touch(&"avatar");
+    assert!(!cache.has_stale(), "no draw asked for what is held");
+    assert!(cache.begin_covered_frame().is_empty());
+    assert!(cache.has_stale(), "the page left its picture");
+    assert_eq!(cache.begin_covered_frame(), vec![4]);
+    for _ in 0..5 {
+        assert!(cache.begin_covered_frame().is_empty());
+        assert!(!cache.has_stale());
+    }
+    // Uncovered: the first frame finds everything, then the rule is back.
+    assert!(cache.begin_frame().is_empty());
+    assert_eq!(cache.touch(&"row").copied(), Some(2));
+    assert!(cache.has_stale(), "the avatar was not asked for");
+    assert_eq!(cache.begin_frame(), vec![3]);
+    assert_eq!(cache.len(), 1);
+}
+
+/// The frame of a GIF replaced under the page leaves at once.
+#[test]
+fn a_value_retired_under_the_page_leaves() {
+    let mut cache = cache();
+    cache.begin_frame();
+    cache.insert("gif", 1);
+    cache.begin_covered_frame();
+    cache.retire(7);
+    assert!(cache.has_stale());
+    assert_eq!(cache.begin_covered_frame(), vec![7]);
+    assert_eq!(cache.get(&"gif").copied(), Some(1));
+}

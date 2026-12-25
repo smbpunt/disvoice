@@ -52,6 +52,7 @@ pub(crate) mod profile;
 pub(crate) mod reactions;
 mod replies;
 pub(crate) mod rich_text;
+pub(crate) mod scrolls;
 pub(crate) mod search_results;
 pub(crate) mod select;
 mod server_photo;
@@ -116,6 +117,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) pictures: &'a Entity<attachments::PictureCache>,
     /// Pictures the thread drew in this draw (F240).
     pub(crate) near: &'a attachments::NearPictures,
+    /// Where the panels are scrolled to, owned by the root.
+    pub(crate) scrolls: &'a scrolls::Scrolls,
     /// Thumbnails of the launcher, owned by the root (F452).
     pub(crate) thumbnails: &'a launcher::Thumbnails,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).

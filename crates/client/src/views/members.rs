@@ -26,6 +26,7 @@ pub(crate) fn list(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .track_scroll(&ctx.scrolls.of("members"))
         .children(members.members.iter().map(|member| row(member, ctx)))
 }
 

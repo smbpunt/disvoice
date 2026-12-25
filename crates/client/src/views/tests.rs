@@ -1,5 +1,5 @@
-//! What the views must no longer do, checked on their text: the
-//! client has no rendering in tests.
+//! What the views must no longer do, checked on their text: these tests
+//! draw nothing (those that do are in `root/tests.rs`).
 
 mod bubbles;
 mod launcher;

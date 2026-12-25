@@ -70,6 +70,7 @@ mod photos;
 mod picture_excerpts;
 mod picture_motion;
 mod pictures;
+mod pictures_follow;
 mod pin_events;
 mod pin_requests;
 mod pins;

@@ -143,7 +143,8 @@ impl NearPictures {
         .detach();
     }
 
-    fn tell(&self, intents: &Intents) {
+    /// After a draw: what it drew is told to the model if it changed.
+    pub(crate) fn tell(&self, intents: &Intents) {
         let mut seen = self.0.borrow_mut();
         // Kept until the next draw: two callbacks of one frame agree.
         let mut drawn = seen.drawn.clone();
