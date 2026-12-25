@@ -10,7 +10,7 @@ use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard, watch};
 
 use super::preview::Feed;
 use super::release;
-use crate::media::camera::{CameraKey, CameraSource, CameraSystem, camera_feed};
+use crate::media::camera::{CameraKey, CameraSink, CameraSource, CameraSystem, camera_feed};
 use crate::media::{CaptureRequest, FrameSize, LatestFrame, MediaError};
 
 /// Right to open a camera: held until it is released, so that a second opening
@@ -43,17 +43,18 @@ impl Cameras {
     ) -> Result<OpenCamera, MediaError> {
         let lease = self.lease(key).lock_owned().await;
         let (system, key) = (Arc::clone(&self.system), key.clone());
-        // Gone with this future: the thread may start after that.
-        let interest = Arc::new(());
-        let interested = Arc::downgrade(&interest);
+        let (sink, feed) = camera_feed();
+        // Closes the entry with this future: the thread may start after that,
+        // or wait for the answer of the user (F449).
+        let mut interest = Interest(Some(Arc::clone(&feed)));
         let opened = tokio::task::spawn_blocking(move || {
-            if interested.strong_count() == 0 {
+            if sink.is_closed() {
                 return Err(MediaError::Stopped);
             }
-            OpenCamera::start(system.as_ref(), key, definition, lease)
+            OpenCamera::start(system.as_ref(), key, definition, lease, (sink, feed))
         })
         .await;
-        drop(interest);
+        interest.0 = None;
         opened.map_err(|_| MediaError::Stopped)?
     }
 
@@ -92,6 +93,18 @@ impl Cameras {
     }
 }
 
+/// Opening someone waits for: dropped before its end, it closes the entry of
+/// the camera, which then gives up.
+struct Interest(Option<Arc<Feed>>);
+
+impl Drop for Interest {
+    fn drop(&mut self) {
+        if let Some(feed) = self.0.take() {
+            feed.close();
+        }
+    }
+}
+
 /// What became of a camera asked for another definition.
 #[derive(Debug)]
 pub enum Retuned {
@@ -119,9 +132,9 @@ impl OpenCamera {
         key: CameraKey,
         definition: WebcamDefinition,
         lease: Lease,
+        (sink, feed): (CameraSink, Arc<Feed>),
     ) -> Result<Self, MediaError> {
         let mut source = system.camera(&key)?;
-        let (sink, feed) = camera_feed();
         let request = CaptureRequest {
             max_size: FrameSize::of(definition.get()),
             frame_rate: WEBCAM_FRAME_RATE,

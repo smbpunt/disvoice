@@ -44,6 +44,11 @@
 	<string>public.app-category.social-networking</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>@MIN_MACOS@</string>
+	<!-- F488: gestures in front of the camera (balloons, confetti) do nothing by default, from macOS 14.4. -->
+	<key>NSCameraReactionEffectGesturesEnabledDefault</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Disvoice utilise la caméra que vous choisissez pour montrer votre webcam dans les canaux vocaux.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

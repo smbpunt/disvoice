@@ -4,6 +4,7 @@ use crate::app::{AudioPrefsError, InterfacePrefsError, LibraryError};
 use crate::audio::{AudioError, BoundedSetting};
 use crate::connection::ConnectionError;
 use crate::i18n::errors::ErrorText;
+use crate::i18n::{Lang, WebcamLabel};
 use crate::identity::IdentityError;
 use crate::invite::InviteError;
 use crate::media::{MediaError, UnavailableReason};
@@ -118,6 +119,7 @@ fn media(error: &MediaError) -> String {
     match error {
         MediaError::InvalidFrame(detail) => format!("invalid image: {detail}"),
         MediaError::Unavailable(detail) => format!("unavailable: {detail}"),
+        MediaError::Camera(error) => WebcamLabel::from(*error).text(Lang::En).to_owned(),
         MediaError::Codec(detail) => format!("video codec: {detail}"),
         MediaError::Audio(error) => audio(error),
         MediaError::Transport(error) => voice(error),

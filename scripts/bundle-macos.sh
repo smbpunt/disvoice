@@ -64,6 +64,12 @@ assemble_app() {
     # application is opened or copied to /Applications.
     [ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = "disvoice" ] \
         || die "schéma disvoice:// absent de Info.plist"
+    # Camera (F449, F488): without its text, macOS ends the application when it
+    # asks for the access; gestures must trigger no effect.
+    [ -n "$(plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist")" ] \
+        || die "NSCameraUsageDescription missing from Info.plist"
+    [ "$(plutil -extract NSCameraReactionEffectGesturesEnabledDefault raw "$app/Contents/Info.plist")" = "false" ] \
+        || die "gesture effects not disabled in Info.plist"
     printf 'APPL????' > "$app/Contents/PkgInfo"
     # Icon (F163), produced by scripts/make-icons.sh; its name is that of
     # CFBundleIconFile, without the extension.
@@ -76,7 +82,8 @@ assemble_app() {
 
 # Ad hoc signature by default. For a Developer ID identity, it will also need
 # `--options runtime --timestamp` and an entitlements file with
-# `com.apple.security.device.audio-input` (otherwise the microphone is denied).
+# `com.apple.security.device.audio-input` and `com.apple.security.device.camera`
+# (otherwise the microphone and the camera are denied).
 sign_app() {
     local app="$1"
     codesign --force --sign "$IDENTITY" "$app"

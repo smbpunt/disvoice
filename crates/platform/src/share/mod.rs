@@ -9,8 +9,9 @@
 //! Watching a share (decoder) does not depend on [`support`]: it stays
 //! possible where sharing is not.
 
+// Its reading of the system images also serves the cameras.
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 // Also compiled in tests everywhere, to check that it does not panic.
 #[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;

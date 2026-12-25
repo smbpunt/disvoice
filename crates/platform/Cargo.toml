@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-# `share`: screen sharing (`share` module). The sharing traits live
+# `share`: screen sharing and cameras (`share` and `camera` modules). Their traits live
 # in the `share` feature of `client-core`, which pulls in the audio chain: without
 # it, the crate (key, link) can still be checked without a C compiler or
 # audio chain tools. The client enables it (T31).
@@ -18,6 +18,7 @@ share = [
     "dep:core-foundation",
     "dep:core-video",
     "dep:libc",
+    "dep:objc2-av-foundation",
     "dep:objc2-core-audio-types",
     "dep:objc2-core-media",
     "dep:objc2-core-video",
@@ -74,10 +75,16 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "NSArray",
     "NSBundle",
+    "NSDictionary",
     "NSError",
     "NSGeometry",
+    "NSNotification",
+    "NSOperation",
     "NSString",
+    "NSValue",
+    "block2",
     "objc2-core-foundation",
 ] }
 # Launch at session start, `SMAppService.mainApp` (macOS 13 and later).
@@ -103,6 +110,21 @@ objc2-user-notifications = { version = "=0.3.2", default-features = false, featu
 ] }
 # Screen sharing (T29), `share` feature: versions of the T20 prototype.
 libc = { version = "=0.2.191", optional = true }
+# Cameras (T174), `share` feature: without the default features, which pull in
+# all of AVFoundation.
+objc2-av-foundation = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "AVCaptureDevice",
+    "AVCaptureInput",
+    "AVCaptureOutputBase",
+    "AVCaptureSession",
+    "AVCaptureVideoDataOutput",
+    "AVError",
+    "AVMediaFormat",
+    "block2",
+    "dispatch2",
+    "objc2-core-media",
+], optional = true }
 objc2-core-audio-types = { version = "=0.3.2", optional = true }
 objc2-core-media = { version = "=0.3.2", optional = true }
 objc2-core-video = { version = "=0.3.2", optional = true }

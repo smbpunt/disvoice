@@ -1,6 +1,7 @@
 //! Webcam (F456, F469 to F476): refusals, failures, and what turned it off.
 
 use super::{Lang, Translated, en, fr};
+use crate::media::CameraError;
 
 /// Short label of the webcam.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +28,22 @@ pub enum WebcamLabel {
     JoinFirst,
     /// Reason: no camera on this system.
     NoCamera,
+    /// Reason: access refused in the settings of the system (F449).
+    AccessDenied,
+    /// Reason: camera taken by another application (F449).
+    CameraBusy,
+    /// Reason: camera unplugged (F449).
+    CameraMissing,
+}
+
+impl From<CameraError> for WebcamLabel {
+    fn from(error: CameraError) -> Self {
+        match error {
+            CameraError::Denied => Self::AccessDenied,
+            CameraError::Busy => Self::CameraBusy,
+            CameraError::Gone => Self::CameraMissing,
+        }
+    }
 }
 
 impl WebcamLabel {

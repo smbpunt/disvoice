@@ -15,6 +15,9 @@ pub(crate) fn label(label: WebcamLabel) -> &'static str {
         WebcamLabel::Forbidden => "this channel does not allow you to",
         WebcamLabel::JoinFirst => "join the voice channel first, or turn off your webcam",
         WebcamLabel::NoCamera => "no camera on this system",
+        WebcamLabel::AccessDenied => "access to the camera is denied in the system settings",
+        WebcamLabel::CameraBusy => "another application is already using it",
+        WebcamLabel::CameraMissing => "it is no longer plugged in",
     }
 }
 

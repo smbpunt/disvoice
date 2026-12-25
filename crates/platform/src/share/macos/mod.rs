@@ -9,15 +9,15 @@
 //! generated images (`tests`).
 
 mod capture;
-mod cf;
+pub(crate) mod cf;
 mod decoder;
 mod encoded;
 mod encoder;
 mod exclusive;
 mod h264;
-mod nv12;
+pub(crate) mod nv12;
 mod picker;
-mod pixels;
+pub(crate) mod pixels;
 mod share_audio;
 mod stereo;
 mod surface;

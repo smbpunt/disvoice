@@ -1,7 +1,8 @@
 //! Code specific to each system (F129): push-to-talk key and
 //! global shortcuts ([`input`]), `disvoice://` URL scheme and single instance ([`url`]),
 //! and, with the `share` feature, screen sharing (`share`: picker,
-//! capture, sound, video encoder and decoder), and the system idle reading
+//! capture, sound, video encoder and decoder) and the cameras (`camera`),
+//! and the system idle reading
 //! of the automatic "Away" ([`idle`]). The icon near the clock ([`tray`]),
 //! the application badge ([`badge`]), the launch at session start
 //! ([`autostart`]) and the main window hidden and brought back
@@ -23,10 +24,14 @@
 
 pub mod autostart;
 pub mod badge;
+#[cfg(feature = "share")]
+pub mod camera;
 pub mod idle;
 pub mod input;
 pub mod notify;
 pub mod quiet;
+#[cfg(any(target_os = "macos", windows))]
+mod settings_page;
 #[cfg(feature = "share")]
 pub mod share;
 pub mod tray;
