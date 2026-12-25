@@ -16,9 +16,10 @@ pub(crate) mod macos;
 #[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod unavailable;
 // Also compiled in tests everywhere, so that its pure rules (no system
-// call) are checked on any development machine.
+// call) are checked on any development machine. Its use of Media Foundation
+// also serves the cameras.
 #[cfg(any(windows, test))]
-mod windows;
+pub(crate) mod windows;
 
 #[cfg(windows)]
 use self::windows as imp;

@@ -1,4 +1,5 @@
-//! Which format of a camera is read (F471), and at which rate: pure rules.
+//! Which format of a camera is read (F471), and at which rate where it is
+//! chosen apart from the format (macOS): pure rules.
 
 use disvoice_client_core::media::{CaptureRequest, FrameSize};
 
@@ -60,6 +61,7 @@ pub(super) fn choose(formats: &[Format], request: CaptureRequest) -> Option<usiz
 }
 
 /// Rates a format accepts, in images per second.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct RateRange {
     pub(super) min: f64,
@@ -68,6 +70,7 @@ pub(super) struct RateRange {
 
 /// Rate to ask of a format: any other value than one it announces is an error,
 /// which on macOS ends the application.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Rate {
     /// The highest one of the range at this position, as the camera writes it.
@@ -81,6 +84,7 @@ pub(super) enum Rate {
 /// without a range: the camera keeps its own.
 ///
 /// [`Film`]: super::instant::Film
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn rate(ranges: &[RateRange], wanted: u32) -> Option<Rate> {
     let wanted = f64::from(wanted);
     let same = |range: &RateRange| (range.max - wanted).abs() <= SAME_RATE;

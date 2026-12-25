@@ -58,7 +58,7 @@ pub(super) fn to_bt709(frame: &VideoFrame) -> Result<VideoFrame, MediaError> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::time::Duration;
 
     use disvoice_client_core::media::FrameSize;
@@ -66,11 +66,15 @@ mod tests {
     use super::*;
 
     /// Weights of red and blue in the luma of each standard.
-    const BT601: (f64, f64) = (0.299, 0.114);
-    const BT709: (f64, f64) = (0.2126, 0.0722);
+    pub(in crate::camera) const BT601: (f64, f64) = (0.299, 0.114);
+    pub(in crate::camera) const BT709: (f64, f64) = (0.2126, 0.0722);
 
     /// Y, Cb and Cr of a colour, by the definition of the standard.
-    fn code([r, g, b]: [f64; 3], (red, blue): (f64, f64), range: ColorRange) -> [u8; 3] {
+    pub(in crate::camera) fn code(
+        [r, g, b]: [f64; 3],
+        (red, blue): (f64, f64),
+        range: ColorRange,
+    ) -> [u8; 3] {
         let y = red * r + (1.0 - red - blue) * g + blue * b;
         let (u, v) = (
             (b - y) / (2.0 * (1.0 - blue)),

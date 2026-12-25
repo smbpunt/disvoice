@@ -1,6 +1,6 @@
-//! Rules of the camera on macOS that no unit test can hold, read in the code
-//! and in the `Info.plist` of the bundle: a camera is asked for and turned on
-//! in one place each, reached by opening it only (F449, F453, F486), and
+//! Rules of the camera that no unit test can hold, read in the code and in the
+//! `Info.plist` of the macOS bundle: a camera is asked for and turned on in one
+//! place each, reached by opening it only (F449, F453, F486), and
 //! gestures trigger no effect (F488).
 
 use std::path::{Path, PathBuf};
@@ -18,6 +18,12 @@ const RESERVED: &[(&str, &str)] = &[
         "platform/src/camera/macos/capture.rs",
     ),
     ("startRunning", "platform/src/camera/macos/capture.rs"),
+    (
+        "ActivateObject::<IMFMediaSource>",
+        "platform/src/camera/windows/devices.rs",
+    ),
+    // The first request starts the camera.
+    (".ReadSample(", "platform/src/camera/windows/reader.rs"),
 ];
 
 fn crates() -> &'static Path {

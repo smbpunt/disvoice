@@ -39,7 +39,8 @@ pub struct CameraOption {
 pub enum CameraAccess {
     /// Never asked: the first opening asks.
     NotAsked,
-    /// Yes.
+    /// Yes, or the system does not ask (Windows): an opening then says if it
+    /// refuses ([`CameraError::Denied`]).
     Granted,
     /// No: only the settings of the system change that.
     Denied,

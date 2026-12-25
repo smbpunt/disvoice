@@ -2,20 +2,24 @@
 //! [`disvoice_client_core::media`]: [`CameraSystem`].
 //!
 //! - macOS: AVFoundation (`macos`).
+//! - Windows: Media Foundation (`windows`), where it is installed.
 //! - Elsewhere: none, and the client says so.
 //!
 //! What must be right without a camera is in pure functions, tested on every
 //! system: which format is read (`format`), when an image was captured
 //! (`instant`), and its colours (`matrix`).
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod format;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod instant;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod matrix;
+// Its pure rules are also tested everywhere.
+#[cfg(any(windows, test))]
+mod windows;
 
 use std::sync::Arc;
 
@@ -28,7 +32,11 @@ pub fn system() -> Option<Arc<dyn CameraSystem>> {
     {
         Some(Arc::new(macos::MacCameras::default()))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        windows::system()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         None
     }
@@ -40,6 +48,7 @@ mod tests {
 
     #[test]
     fn cameras_exist_where_they_are_implemented() {
-        assert_eq!(system().is_some(), cfg!(target_os = "macos"));
+        let implemented = cfg!(any(target_os = "macos", windows));
+        assert_eq!(system().is_some(), implemented);
     }
 }
