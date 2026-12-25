@@ -13,7 +13,7 @@ use disvoice_protocol::{
     ClientMessage, ErrorCode, LIGHT_FRAME_RATE, LIGHT_WEBCAM_SIZE, ServerMessage, VideoEvent,
     VideoKind, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
 };
-use screen_common::frames::Received;
+use screen_common::gaps::assert_unbroken_from_keyframe;
 use screen_common::scene::{receives, receives_nothing};
 use screen_common::sharing::Track;
 use screen_common::{MEDIA_WAIT, Part, ScreenClient, Sharing, share_as};
@@ -21,14 +21,6 @@ use video_common::{received, seated, start_webcam, state_seen, stop_webcam};
 use voice_common::{Member, full_view, set_views, start, webcam_view};
 
 const P720: (u32, u32) = (1280, 720);
-
-/// Numbers follow one another from a key frame on.
-fn assert_unbroken(frames: &[Received]) {
-    assert!(frames[0].keyframe, "{:?}", frames[0]);
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
-}
 
 /// Waits until this viewer has received 20 more frames on this slot.
 async fn receives_on(viewer: &ScreenClient, slot: u64) {
@@ -64,8 +56,8 @@ async fn a_share_and_a_webcam_go_together() {
     let webcam = viewer.snapshot().on_slot(3);
     receives_on(&viewer, 0).await;
     assert_eq!(viewer.snapshot().on_slot(3).len(), webcam.len(), "off");
-    assert_unbroken(&webcam);
-    assert_unbroken(&viewer.snapshot().on_slot(0));
+    assert_unbroken_from_keyframe(&webcam);
+    assert_unbroken_from_keyframe(&viewer.snapshot().on_slot(0));
 
     alice.request(start_webcam()).await.unwrap();
     bob.request(set_views(&views)).await.unwrap();
@@ -74,8 +66,8 @@ async fn a_share_and_a_webcam_go_together() {
     alice.request(stop_share).await.unwrap();
     receives_on(&viewer, 3).await;
     let stats = viewer.stop().await;
-    assert_unbroken(&stats.on_slot(0));
-    assert_unbroken(&stats.on_slot(3)[webcam.len()..]);
+    assert_unbroken_from_keyframe(&stats.on_slot(0));
+    assert_unbroken_from_keyframe(&stats.on_slot(3)[webcam.len()..]);
     for (slot, kind) in [(0, VideoKind::Share), (3, VideoKind::Webcam)] {
         assert!(stats.on_slot(slot).iter().all(|frame| frame.kind == kind));
     }
@@ -131,7 +123,7 @@ async fn each_viewer_receives_their_version_of_a_webcam() {
     for (_, client, version) in viewers {
         receives(&client, 20).await;
         let frames = client.stop().await.frames;
-        assert_unbroken(&frames);
+        assert_unbroken_from_keyframe(&frames);
         assert!(frames.iter().all(|frame| frame.version == version));
     }
     sender.stop().await;

@@ -1,7 +1,12 @@
 //! What the senders send: one stream per version of a video, and the sound
 //! of a share.
 
+use std::sync::Arc;
+use std::time::Instant;
+
 use disvoice_protocol::{TrackRole, UserId, VideoKind, VideoVersion};
+use str0m::media::MediaData;
+use tokio::sync::OwnedSemaphorePermit;
 
 use crate::voice::views::VideoId;
 
@@ -51,4 +56,15 @@ impl Content {
             TrackRole::View { .. } | TrackRole::ViewAudio { .. } => None,
         }
     }
+}
+
+/// A frame on its way to the router.
+#[derive(Debug)]
+pub(super) struct Incoming {
+    pub(super) frame: Arc<MediaData>,
+    /// When its last packet arrived: the limits judge the pace of the sender,
+    /// not the delay of the router.
+    pub(super) at: Instant,
+    /// Its place in the queue, given back once it is read.
+    pub(super) place: OwnedSemaphorePermit,
 }

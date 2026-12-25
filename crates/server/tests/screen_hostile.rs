@@ -8,6 +8,7 @@ mod voice_common;
 use std::time::Duration;
 
 use disvoice_protocol::{FrameRate, VideoDefinition, ViewAudio, ViewVersion};
+use screen_common::gaps::assert_unbroken_from_keyframe;
 use screen_common::scene::{Scene, assert_fit, limits, receives, receives_nothing};
 use screen_common::sharing::{Shape, Sharing, Track};
 use screen_common::{KBPS, seated, share, watch};
@@ -91,7 +92,7 @@ async fn a_repeated_sps_within_the_limit_passes() {
     receives(&viewer, 20).await;
     let frames = viewer.stop().await.frames;
     assert_eq!(frames[0].units.size, Some(P720));
-    assert!(frames.iter().all(|frame| frame.decodable));
+    assert_unbroken_from_keyframe(&frames);
     scene.sharer.stop().await;
 }
 

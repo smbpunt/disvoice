@@ -1,10 +1,13 @@
 //! What the client of the relay tests offers and sends: its part, the
 //! versions it shares, and the ways its stream can lie (F474).
 
+use std::time::{Duration, Instant};
+
 use disvoice_protocol::h264::{baseline_sps, fake_picture_head, nal_units};
 use disvoice_protocol::{TrackRole, VideoKind, VideoVersion};
+use tokio::time::{Interval, MissedTickBehavior};
 
-use super::frames::{Header, video_header};
+use super::frames::{Header, KEYFRAME_WEIGHT, video_header};
 use super::roles::{sending, slot};
 
 /// Unit that changes nothing. Between two groups of parameters, it also
@@ -76,9 +79,11 @@ pub struct Sharing {
     pub light: Option<Track>,
     /// Also sends the share sound.
     pub audio: bool,
-    /// A key frame asked for goes at once, in addition to the pace, instead
-    /// of replacing the next ordinary frame.
-    pub extra_keyframes: bool,
+    /// Paced like a true client: a key frame asked for goes at once, in
+    /// addition to the pace, instead of replacing the next ordinary frame; and
+    /// what a late machine kept from sending in time is skipped, not sent all
+    /// at once.
+    pub honest: bool,
     /// Full version of their webcam, sent along with their share, at its pace.
     pub along: Option<Track>,
 }
@@ -91,7 +96,7 @@ impl Sharing {
             full: Track::new((1920, 1080), fps, kbps),
             light: None,
             audio: false,
-            extra_keyframes: false,
+            honest: false,
             along: None,
         }
     }
@@ -127,6 +132,21 @@ impl Sharing {
         });
         tracks
     }
+}
+
+/// Pace of the source of this sharing.
+pub(super) fn source_ticks(sharing: Option<Sharing>) -> Interval {
+    let fps = sharing.map_or(1, |sharing| sharing.full.fps);
+    ticks(sharing, Duration::from_secs(1) / fps)
+}
+
+/// Ticks of what this sharing sends at this interval.
+pub(super) fn ticks(sharing: Option<Sharing>, interval: Duration) -> Interval {
+    let mut ticks = tokio::time::interval(interval);
+    if sharing.is_some_and(|sharing| sharing.honest) {
+        ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    }
+    ticks
 }
 
 /// Role of the client in the `screen` session.
@@ -221,6 +241,8 @@ impl Outgoing {
                 kind,
                 version,
                 sequence: 0,
+                origin: 0,
+                sent: Instant::now(),
             },
             time: 0,
             owes_keyframe: true,
@@ -235,9 +257,13 @@ impl Outgoing {
     /// Next frame of this version.
     pub(super) fn next(&mut self, track: Track) -> Frame {
         let keyframe = std::mem::take(&mut self.owes_keyframe);
+        if keyframe {
+            self.header.origin = self.header.sequence;
+        }
         let mut payload = head(track, keyframe);
-        payload.extend_from_slice(&video_header(self.header));
-        let size = track.frame_bytes() * if keyframe { 3 } else { 1 };
+        payload.extend_from_slice(&video_header(&self.header));
+        let weight = if keyframe { KEYFRAME_WEIGHT } else { 1 };
+        let size = track.frame_bytes() * usize::try_from(weight).unwrap();
         payload.resize(size.max(payload.len()), 0x5A);
         if track.shape == Shape::Doubled {
             payload.extend_from_slice(&fake_picture_head(None));

@@ -11,14 +11,17 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     LIGHT_FRAME_RATE, LIGHT_WEBCAM_MAX_KBPS, LIGHT_WEBCAM_SIZE, VideoDefinition, VideoLimits,
-    VideoView, ViewMark, ViewVersion, WebcamBitrate, WebcamDefinition,
+    ViewVersion, WebcamBitrate, WebcamDefinition,
 };
-use screen_common::frames::{Received, Stats, assert_resumes_on_keyframes};
+use screen_common::ScreenClient;
+use screen_common::frames::{Received, Stats};
+use screen_common::gaps::assert_unbroken;
 use screen_common::scene::{
-    Scene, assert_fit, assert_held, bytes, pictures, receives, receives_nothing,
+    Relayed, Scene, assert_fit, assert_held, bytes, goes_on, pictures, receives, receives_nothing,
+    was_held,
 };
 use screen_common::sharing::{Shape, Sharing, Track};
-use voice_common::{Member, set_views};
+use screen_common::witness::assert_loses_nothing;
 
 const P720: (u32, u32) = (1280, 720);
 const P1080: (u32, u32) = (1920, 1080);
@@ -56,13 +59,6 @@ fn with_light(size: (u32, u32), fps: u32) -> Sharing {
     Sharing {
         light: Some(Track::new(size, fps, 250)),
         ..full(P720, 30)
-    }
-}
-
-/// Numbers follow one another.
-fn assert_unbroken(frames: &[Received]) {
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
     }
 }
 
@@ -116,12 +112,13 @@ async fn a_large_picture_on_the_light_track_is_not_relayed() {
     scene.sharer.stop().await;
 }
 
-/// What bob receives in 5 seconds of `version`.
-async fn hurried(sending: Sharing, version: ViewVersion) -> Vec<Received> {
+/// What bob receives in 5 seconds of `version`, held at `pace`.
+async fn hurried(sending: Sharing, version: ViewVersion, pace: usize) -> Vec<Received> {
     let scene = Scene::new(limits(VideoDefinition::P1080, 3000), sending).await;
     let (_bob, viewer) = scene.viewer("bob", scene.webcam(version)).await;
     receives(&viewer, 1).await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    let held = |stats: &Stats| was_held(&stats.frames, &pictures(&stats.frames), pace);
+    goes_on(&viewer, Duration::from_secs(5), held).await;
     let stats = viewer.stop().await;
     scene.sharer.stop().await;
     stats.frames
@@ -141,9 +138,13 @@ async fn the_pace_is_held() {
         ..full(P1080, 30)
     };
     let received = tokio::join!(
-        hurried(full(P1080, 60), ViewVersion::Full),
-        hurried(hidden, ViewVersion::Full),
-        hurried(with_light(LIGHT_WEBCAM_SIZE, 30), ViewVersion::Light),
+        hurried(full(P1080, 60), ViewVersion::Full, PACE),
+        hurried(hidden, ViewVersion::Full, PACE),
+        hurried(
+            with_light(LIGHT_WEBCAM_SIZE, 30),
+            ViewVersion::Light,
+            PACE_LIGHT
+        ),
     );
     for (frames, pace) in [
         (received.0, PACE),
@@ -152,22 +153,26 @@ async fn the_pace_is_held() {
     ] {
         let pictures = pictures(&frames);
         assert_held(&pictures, pace);
-        let total: usize = pictures.iter().map(|(_, count)| count).sum();
-        assert!(total >= 2 * pace, "the relay keeps going: {total}");
-        assert!(assert_resumes_on_keyframes(&frames) >= 1);
+        assert!(was_held(&frames, &pictures, pace), "{pictures:?}");
     }
 }
 
-/// What this viewer received since `from` stays under `kbps`, and shows that
-/// frames beyond it were refused.
-fn assert_capped(stats: &Stats, from: Instant, kbps: u32) {
-    let per_second = usize::try_from(kbps * 125).unwrap();
+/// What this viewer received of what was sent since `from`.
+fn since(stats: &Stats, from: Instant) -> Vec<Relayed> {
     let mut received = bytes(stats);
-    received.retain(|(at, _)| *at >= from);
-    assert_held(&received, per_second);
-    let total: usize = received.iter().map(|(_, bytes)| bytes).sum();
-    assert!(total >= 2 * per_second, "the relay keeps going: {total}");
-    assert!(assert_resumes_on_keyframes(&stats.frames) >= 1);
+    received.retain(|relayed| relayed.sent >= from);
+    received
+}
+
+/// Shows what comes since `from` held at `kbps`: under it, with frames beyond
+/// it refused.
+async fn assert_capped(viewer: &ScreenClient, from: Instant, kbps: u32) {
+    let per_second = usize::try_from(kbps * 125).unwrap();
+    let held = |stats: &Stats| was_held(&stats.frames, &since(stats, from), per_second);
+    goes_on(viewer, Duration::ZERO, held).await;
+    let stats = viewer.snapshot();
+    assert_held(&since(&stats, from), per_second);
+    assert!(held(&stats), "the relay keeps going: {stats:?}");
 }
 
 /// F474, bitrate: twice the cap is held at the cap, in each version, that of
@@ -193,14 +198,16 @@ async fn the_bitrate_of_each_version_is_held() {
     receives(&first, 1).await;
     receives(&second, 1).await;
     tokio::time::sleep(Duration::from_secs(4)).await;
-    assert_capped(&first.snapshot(), start, 2000);
+    assert_capped(&first, start, 2000).await;
 
     let lower = limits(VideoDefinition::P1080, 1000);
     scene.hold(lower).await;
     let lowered = Instant::now() + MARGIN;
     tokio::time::sleep(Duration::from_secs(4)).await;
-    assert_capped(&first.stop().await, lowered, 1000);
-    assert_capped(&second.stop().await, start, LIGHT_WEBCAM_MAX_KBPS);
+    assert_capped(&first, lowered, 1000).await;
+    assert_capped(&second, start, LIGHT_WEBCAM_MAX_KBPS).await;
+    first.stop().await;
+    second.stop().await;
     scene.sharer.stop().await;
 }
 
@@ -225,25 +232,10 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     scene.hold(smaller).await;
     tokio::time::sleep(GRACE + Duration::from_secs(2)).await;
     let stats = viewer.stop().await;
-    let last = stats.frames.last().unwrap().at;
+    let last = stats.frames.last().unwrap().left;
     assert!(last > lowered + Duration::from_millis(1500), "delay left");
     assert!(last < lowered + GRACE + MARGIN, "too large for too long");
     scene.sharer.stop().await;
-}
-
-/// Has a key frame asked for every 500 ms, by new marks.
-async fn restless(member: &mut Member, view: VideoView, until: Instant) {
-    let mut ticks = tokio::time::interval(Duration::from_millis(500));
-    let mut mark = 0u8;
-    while Instant::now() < until {
-        ticks.tick().await;
-        mark = mark.wrapping_add(1);
-        let view = VideoView {
-            mark: ViewMark(mark),
-            ..view
-        };
-        member.request(set_views(&[view])).await.unwrap();
-    }
 }
 
 /// F474, witness: a webcam within the limits, for one minute, with a key frame
@@ -252,37 +244,11 @@ async fn restless(member: &mut Member, view: VideoView, until: Instant) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_honest_webcam_loses_no_picture() {
     let sending = Sharing {
-        extra_keyframes: true,
+        honest: true,
         ..with_light(LIGHT_WEBCAM_SIZE, LIGHT_FRAME_RATE)
     };
     let scene = Scene::new(limits(VideoDefinition::P720, 1500), sending).await;
     let full = scene.webcam(ViewVersion::Full);
     let light = scene.webcam(ViewVersion::Light);
-    let (_bob, first) = scene.viewer("bob", full).await;
-    let (_carol, second) = scene.viewer("carole", light).await;
-    let (mut dave, third) = scene.viewer("dave", full).await;
-    let (mut erin, fourth) = scene.viewer("erin", light).await;
-    for viewer in [&first, &second] {
-        receives(viewer, 1).await;
-    }
-    let until = Instant::now() + Duration::from_secs(60);
-    tokio::join!(
-        restless(&mut dave, full, until),
-        restless(&mut erin, light, until),
-    );
-    let sent = scene.sharer.snapshot();
-    assert!(sent.keyframe_requests >= 100, "{}", sent.keyframe_requests);
-    assert!(sent.light_requests >= 100, "{}", sent.light_requests);
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    let (first, second) = (first.stop().await, second.stop().await);
-    for (stats, fps) in [(&first, 30), (&second, LIGHT_FRAME_RATE)] {
-        assert_unbroken(&stats.frames);
-        assert!(stats.frames.len() >= usize::try_from(fps * 60).unwrap() + 90);
-    }
-    let last = first.frames.last().unwrap().sequence;
-    assert!(last + 1 >= sent.sent.len() as u64, "the end is missing");
-    for viewer in [third, fourth] {
-        viewer.stop().await;
-    }
-    scene.sharer.stop().await;
+    assert_loses_nothing(scene, full, light).await;
 }

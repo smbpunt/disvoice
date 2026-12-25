@@ -114,6 +114,50 @@ webrtc-audio-processing-sys = { git = "https://github.com/5060-Solutions/webrtc-
 [profile.dev.package.openh264-sys2]
 opt-level = 3
 
+# Encryption of the WebRTC packets built optimized even in test: unoptimized,
+# the video tests spend most of their time in it, and on a loaded machine the
+# test clients cannot send as much as they should.
+[profile.dev.package.str0m]
+opt-level = 3
+[profile.dev.package.str0m-rust-crypto]
+opt-level = 3
+[profile.dev.package.dimpl]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.aes-gcm]
+opt-level = 3
+[profile.dev.package.block-buffer]
+opt-level = 3
+[profile.dev.package.cipher]
+opt-level = 3
+[profile.dev.package.crypto-common]
+opt-level = 3
+[profile.dev.package.ctr]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.ghash]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.hybrid-array]
+opt-level = 3
+[profile.dev.package.inout]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3
+[profile.dev.package.polyval]
+opt-level = 3
+[profile.dev.package.sha1]
+opt-level = 3
+[profile.dev.package.subtle]
+opt-level = 3
+[profile.dev.package.universal-hash]
+opt-level = 3
+[profile.dev.package.zeroize]
+opt-level = 3
+
 # DeepFilterNet (`deepfilter` feature) built like release even in test:
 # unoptimized, a 10 ms block takes more than 10 ms and the tests of the full
 # chain no longer keep up with real time. Without debug assertions:

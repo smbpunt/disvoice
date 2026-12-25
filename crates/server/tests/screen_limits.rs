@@ -11,15 +11,18 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
     FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, VideoDefinition,
-    VideoView, ViewAudio, ViewMark, ViewVersion,
+    ViewAudio, ViewVersion,
 };
 use screen_common::KBPS;
-use screen_common::frames::{Received, assert_resumes_on_keyframes};
+use screen_common::frames::{Received, Stats};
+use screen_common::gaps::assert_unbroken;
 use screen_common::scene::{
-    Scene, assert_fit, assert_held, bytes, limits, pictures, receives, receives_nothing,
+    Scene, assert_fit, assert_held, bytes, goes_on, limits, pictures, receives, receives_nothing,
+    was_held,
 };
 use screen_common::sharing::{Shape, Sharing, Track};
-use voice_common::{Member, set_views};
+use screen_common::witness::assert_loses_nothing;
+use voice_common::set_views;
 
 const P720: (u32, u32) = (1280, 720);
 const P1080: (u32, u32) = (1920, 1080);
@@ -38,13 +41,6 @@ fn full(size: (u32, u32), fps: u32) -> Sharing {
     Sharing {
         full: Track::new(size, fps, KBPS),
         ..Sharing::full(fps, KBPS)
-    }
-}
-
-/// Numbers follow one another.
-fn assert_unbroken(frames: &[Received]) {
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
     }
 }
 
@@ -101,15 +97,16 @@ async fn a_large_picture_on_the_light_track_is_not_relayed() {
     scene.sharer.stop().await;
 }
 
-/// What bob receives in 5 seconds of `version` under a limit of 30 pictures
-/// per second.
-async fn hurried(sharing: Sharing, version: ViewVersion) -> Vec<Received> {
+/// What bob receives in 5 seconds of `version`, held at `pace` under a limit of
+/// 30 pictures per second.
+async fn hurried(sharing: Sharing, version: ViewVersion, pace: usize) -> Vec<Received> {
     let limits = limits(VideoDefinition::P1080, FrameRate::Fps30, 8000);
     let scene = Scene::new(limits, sharing).await;
     let view = scene.view(version, ViewAudio::Off);
     let (_bob, viewer) = scene.viewer("bob", view).await;
     receives(&viewer, 1).await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    let held = |stats: &Stats| was_held(&stats.frames, &pictures(&stats.frames), pace);
+    goes_on(&viewer, Duration::from_secs(5), held).await;
     let stats = viewer.stop().await;
     scene.sharer.stop().await;
     stats.frames
@@ -132,9 +129,9 @@ async fn the_pace_is_held() {
         ..full(P1080, 30)
     };
     let received = tokio::join!(
-        hurried(full(P1080, 60), ViewVersion::Full),
-        hurried(hidden, ViewVersion::Full),
-        hurried(light, ViewVersion::Light),
+        hurried(full(P1080, 60), ViewVersion::Full, PACE_30),
+        hurried(hidden, ViewVersion::Full, PACE_30),
+        hurried(light, ViewVersion::Light, PACE_LIGHT),
     );
     for (frames, pace) in [
         (received.0, PACE_30),
@@ -143,9 +140,7 @@ async fn the_pace_is_held() {
     ] {
         let pictures = pictures(&frames);
         assert_held(&pictures, pace);
-        let total: usize = pictures.iter().map(|(_, count)| count).sum();
-        assert!(total >= 2 * pace, "the relay keeps going: {total}");
-        assert!(assert_resumes_on_keyframes(&frames) >= 1);
+        assert!(was_held(&frames, &pictures, pace), "{pictures:?}");
     }
 }
 
@@ -166,7 +161,10 @@ async fn hold_bitrate(cap: u32, light: u32) {
     let (_carol, second) = scene.viewer("carole", view).await;
     receives(&first, 1).await;
     receives(&second, 1).await;
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    let per_second = |kbps: u32| usize::try_from(kbps * 125).unwrap();
+    let held = |kbps| move |stats: &Stats| was_held(&stats.frames, &bytes(stats), per_second(kbps));
+    goes_on(&first, Duration::from_secs(4), held(cap)).await;
+    goes_on(&second, Duration::ZERO, held(light)).await;
     // The sound counts with the full version as long as it is served.
     let mut lighter = second.snapshot();
     lighter.audio.clear();
@@ -175,16 +173,13 @@ async fn hold_bitrate(cap: u32, light: u32) {
     let alone = Instant::now();
     tokio::time::sleep(Duration::from_secs(4)).await;
 
-    let per_second = |kbps: u32| usize::try_from(kbps * 125).unwrap();
     let fuller = first.stop().await;
     for (stats, kbps) in [(&fuller, cap), (&lighter, light)] {
         assert_held(&bytes(stats), per_second(kbps));
-        let total: usize = bytes(stats).iter().map(|(_, bytes)| bytes).sum();
-        assert!(total >= 2 * per_second(kbps), "each version has its own");
-        assert!(assert_resumes_on_keyframes(&stats.frames) >= 1);
+        assert!(held(kbps)(stats), "each version has its own: {stats:?}");
     }
     let mut after = bytes(&second.stop().await);
-    after.retain(|(at, _)| *at >= alone);
+    after.retain(|relayed| relayed.sent >= alone);
     assert!(!after.is_empty());
     assert_held(&after, per_second(light));
     scene.sharer.stop().await;
@@ -214,10 +209,10 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     scene.hold(slower).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
     let mut frames = viewer.snapshot().frames;
-    let during = |frame: &&Received| frame.at > lowered && frame.at < lowered + GRACE;
+    let during = |frame: &&Received| frame.left > lowered && frame.left < lowered + GRACE;
     let tolerated = frames.iter().filter(during).count();
     assert!(tolerated >= 100, "{tolerated} pictures in the delay");
-    frames.retain(|frame| frame.at >= lowered + GRACE + MARGIN);
+    frames.retain(|frame| frame.left >= lowered + GRACE + MARGIN);
     assert!(!frames.is_empty(), "the relay keeps going");
     assert_held(&pictures(&frames), PACE_30);
 
@@ -228,7 +223,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     let lowered = Instant::now();
     scene.hold(smaller).await;
     tokio::time::sleep(GRACE + Duration::from_secs(2)).await;
-    let last = viewer.snapshot().frames.last().unwrap().at;
+    let last = viewer.snapshot().frames.last().unwrap().left;
     assert!(last > lowered + Duration::from_millis(1500), "delay left");
     assert!(last < lowered + GRACE + MARGIN, "too large for too long");
     scene.sharer.send(full(P720, 30)).await;
@@ -259,21 +254,6 @@ async fn a_client_who_follows_a_lowered_limit_loses_nothing() {
     scene.sharer.stop().await;
 }
 
-/// Has a key frame asked for every 500 ms, by new marks.
-async fn restless(member: &mut Member, view: VideoView, until: Instant) {
-    let mut ticks = tokio::time::interval(Duration::from_millis(500));
-    let mut mark = 0u8;
-    while Instant::now() < until {
-        ticks.tick().await;
-        mark = mark.wrapping_add(1);
-        let view = VideoView {
-            mark: ViewMark(mark),
-            ..view
-        };
-        member.request(set_views(&[view])).await.unwrap();
-    }
-}
-
 /// F474, witness: a client within the limits, for one minute, with a key frame
 /// asked for every 500 ms that it adds to its pace: every picture sent is
 /// relayed, in both versions.
@@ -283,42 +263,11 @@ async fn an_honest_client_loses_no_picture() {
     let sharing = Sharing {
         light: Some(Track::new(LIGHT_SHARE_SIZE, LIGHT_FRAME_RATE, 1200)),
         audio: true,
-        extra_keyframes: true,
+        honest: true,
         ..Sharing::full(30, KBPS)
     };
     let scene = Scene::new(limits, sharing).await;
     let full = scene.view(ViewVersion::Full, ViewAudio::On);
     let light = scene.view(ViewVersion::Light, ViewAudio::On);
-    let (_bob, first) = scene.viewer("bob", full).await;
-    let (_carol, second) = scene.viewer("carole", light).await;
-    let (mut dave, third) = scene.viewer("dave", full).await;
-    let (mut erin, fourth) = scene.viewer("erin", light).await;
-    for viewer in [&first, &second] {
-        receives(viewer, 1).await;
-    }
-    let until = Instant::now() + Duration::from_secs(60);
-    tokio::join!(
-        restless(&mut dave, full, until),
-        restless(&mut erin, light, until),
-    );
-    let sent = scene.sharer.snapshot();
-    assert!(sent.keyframe_requests >= 100, "{}", sent.keyframe_requests);
-    assert!(sent.light_requests >= 100, "{}", sent.light_requests);
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    let (first, second) = (first.stop().await, second.stop().await);
-    for (stats, fps) in [(&first, 30), (&second, LIGHT_FRAME_RATE)] {
-        assert_unbroken(&stats.frames);
-        let keyframes = stats.frames.iter().filter(|frame| frame.keyframe);
-        assert!(keyframes.count() >= 100);
-        assert!(stats.frames.len() >= usize::try_from(fps * 60).unwrap() + 90);
-        for pair in stats.audio.windows(2) {
-            assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-        }
-    }
-    let last = first.frames.last().unwrap().sequence;
-    assert!(last + 1 >= sent.sent.len() as u64, "the end is missing");
-    for viewer in [third, fourth] {
-        viewer.stop().await;
-    }
-    scene.sharer.stop().await;
+    assert_loses_nothing(scene, full, light).await;
 }

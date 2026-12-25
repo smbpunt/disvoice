@@ -13,6 +13,7 @@ use disvoice_protocol::{
     VideoEvent, VideoRequest, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
 };
 use screen_common::frames::Stats;
+use screen_common::gaps::{assert_unbroken, assert_unbroken_from_keyframe};
 use screen_common::sharing::Track;
 use screen_common::{
     KBPS, MEDIA_WAIT, Network, Part, ScreenClient, Sharing, assert_no_screen_signaling, seated,
@@ -63,9 +64,7 @@ async fn a_share_changes_source_without_its_viewers_doing_anything() {
     assert!(viewer.wait_until(MEDIA_WAIT, heard).await);
     assert_no_screen_signaling(&mut bob).await;
     let stats = viewer.stop().await;
-    for pair in stats.frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
+    assert_unbroken(&stats.frames);
     sharer.stop().await;
 }
 
@@ -102,9 +101,7 @@ async fn a_viewer_losing_pictures_does_not_disturb_the_others() {
     assert!(lost.clone().any(|frame| frame.keyframe), "it recovers");
 
     let stats = healthy.stop().await;
-    for pair in stats.frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
+    assert_unbroken(&stats.frames);
     assert!(stats.frames.len() as u64 >= seconds * 25);
     sharer.stop().await;
 }
@@ -177,8 +174,9 @@ async fn a_slot_that_changes_line_restarts_from_a_keyframe() {
     };
     assert!(viewer.wait_until(MEDIA_WAIT, moved).await);
     let stats = viewer.stop().await;
-    let undecodable = stats.frames.iter().find(|frame| !frame.decodable);
-    assert!(undecodable.is_none(), "{undecodable:?}");
+    for on_line in stats.frames.chunk_by(|a, b| a.line == b.line) {
+        assert_unbroken_from_keyframe(on_line);
+    }
     sharer.stop().await;
 }
 
