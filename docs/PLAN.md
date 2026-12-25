@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication complète, `.dmg` et zip Windows compris (run 51845126527). Seconde livraison : T197 à T200 faites. La CI de `622e9d50` (run 51848042971) était rouge sous Linux par une course dans un test, `an_invisible_reading_goes_out_at_a_visible_connection` (accusé publié juste après `welcome`), corrigée avec T200. Suite : T201, recette et version `0.13.0-beta.2` (étape 114). En avance : T202, prototype du lecteur, sur la branche `proto/v1.14`.
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication complète, `.dmg` et zip Windows compris (run 51845126527). Seconde livraison : T197 à T200 faites. La CI de `622e9d50` (run 51848042971) était rouge sous Linux par une course dans un test, `an_invisible_reading_goes_out_at_a_visible_connection` (accusé publié juste après `welcome`), corrigée avec T200. Suite : T201, recette et version `0.13.0-beta.2` (étape 114). En avance : **T202**, prototype du lecteur : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md) ; **Windows attend Bastien** (essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt), T210 et T213 ne commencent pas avant. T203, prototype `yt-dlp`, en cours sur la branche `proto/v1.14-ytdlp`.
 
 ### Avant la V1.13
 
@@ -351,7 +351,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : les vidéos**
 
-- [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus.
+- [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus.
 - [ ] **T204** — Protocole 14 (sensible, après T202 et T203).
   - Types, messages des deux connexions, `MessageContent` à deux cas, version 14, `PROTOCOL.md`, `match` complétés partout, client et bot compris, sans rien dessiner de neuf. Les demandes répondent `invalid_state` jusqu'à leur tâche.
