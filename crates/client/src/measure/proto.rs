@@ -476,7 +476,7 @@ impl Bench {
         // Pictures of the thread and glyphs in place.
         sleep(cx, 8.).await;
         match plan {
-            Plan::Cost => self.cost(4, cx).await,
+            Plan::Cost => self.cost(5, cx).await,
             Plan::Rest => self.rest(cx).await,
             Plan::Lines => self.lines(cx).await,
             Plan::Away => self.away(cx).await,
@@ -567,8 +567,8 @@ impl Bench {
             let mut paces = vec![
                 Drive::Fixed,
                 Drive::Timer(12.),
-                Drive::Snapped(12.),
                 Drive::Timer(8.),
+                Drive::Timer(6.),
             ];
             // The other way round every other time: a slow trend cancels out.
             if round % 2 == 1 {
@@ -578,7 +578,6 @@ impl Bench {
                 self.phase("cost", pace, 20., cx).await;
             }
         }
-        self.phase("cost", Drive::Screen, 20., cx).await;
     }
 
     async fn rest(&self, cx: &mut AsyncApp) {
