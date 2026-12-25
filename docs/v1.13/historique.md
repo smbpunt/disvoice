@@ -104,3 +104,13 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F507 à F510 (`model/tests/server_theme*.rs`, `runtime/tests/server_theme.rs` avec le vrai serveur, `server_theme/hostile.rs` avec un faux). **F511** : `the_home_never_takes_the_theme_of_a_server`, `the_settings_never_take_the_theme_of_a_server`, `the_settings_hide_the_image_too`, `the_way_out_of_an_unreadable_theme_stays_readable`, avec un thème dont tous les textes sont invisibles. F493 inchangé et vert.
   - **Limites** : un serveur hostile qui change de thème sans arrêt fait écrire le client sans arrêt, comme pour les photos de serveur ; si le disque refuse l'écriture, l'image est retéléchargée à chaque retour sur le serveur. Rien vu à l'écran.
   - **Revue** : règle, copies, demandes et tests de F511 lus par l'orchestrateur ; `code-review medium`, quatre remarques, une corrigée, une en partie. Vingt-trois mutations attrapées.
+
+### Étape 113
+
+- [x] **T200** — Client : import par l'admin (dev senior, normale).
+  - **Fait le 25/12/2026** : onglet « Thème » de l'administration (thème en place, aperçu, import, remplacement, retrait avec confirmation), envoi de l'image puis de `set_server_theme`, « Réessayer », refus du serveur en français et en anglais, `docs/THEMES.md` §9.
+  - **Exigences** : F500, F501, F506, F507, F510 (`model/tests/admin_theme*.rs`) ; F512 (`runtime/tests/server_theme/import.rs`, avec un vrai serveur et un second client).
+  - **Essai réel** (journaux seulement, avant les corrections de la revue) : import, remplacement, retrait et vingt aperçus de suite sans erreur, mémoire à 251 Mo au plus haut.
+  - **Limites** : après un remplacement, l'image arrive avec l'attente étalée de T199 ; menu fermé puis rouvert entre-temps, l'aperçu est sans image. Avec « Ignorer les thèmes des serveurs », l'aperçu d'un thème déjà en copie n'a pas son image.
+  - **Au passage** : course corrigée dans `an_invisible_reading_goes_out_at_a_visible_connection`, serveur inchangé.
+  - **Revue** : `code-review medium`, sept remarques, cinq corrigées.

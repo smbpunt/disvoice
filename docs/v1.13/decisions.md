@@ -270,3 +270,7 @@ Pour T192 :
 - **X31** (T199) — Réglages ouverts par-dessus un serveur : thème du membre partout, fenêtres à part comprises, car un seul thème s'applique à la fois.
 - **X32** (T199) — Les couleurs sont demandées à tous les serveurs connectés, l'image seulement à celui affiché. « Ignorer » garde les copies : décocher remet les thèmes tout de suite.
 - **X33** (T199) — Une image refusée n'est pas redemandée pour le même thème ; après une panne, elle l'est au retour sur le serveur.
+
+- **X34** (T200) — « Donner au serveur ? » est toujours demandé, avec l'aperçu. Menu fermé, l'envoi continue et son résultat attend dans l'onglet, sans bandeau.
+- **X35** (T200) — Un thème refusé pour quota reste prêt pendant qu'on retire celui en place. La question de retrait se ferme si un autre admin change le thème entre-temps.
+- **X36** (T200) — Le menu d'administration passe de 640 à 730 px pour loger sept onglets.

@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication : run 51845126527. Seconde livraison : T197 à T199 faites, T200 en cours (branche `v1.13/t200`). Suite : T201, recette et version `0.13.0-beta.2` (étape 114).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication complète, `.dmg` et zip Windows compris (run 51845126527). Seconde livraison : T197 à T200 faites. La CI de `622e9d50` (run 51848042971) était rouge sous Linux par une course dans un test, `an_invisible_reading_goes_out_at_a_visible_connection` (accusé publié juste après `welcome`), corrigée avec T200. Suite : T201, recette et version `0.13.0-beta.2` (étape 114). En avance : T202, prototype du lecteur, sur la branche `proto/v1.14`.
 
 ### Avant la V1.13
 
@@ -199,9 +199,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : thème de serveur**
 
-- [ ] **T200** — Client : import par l'admin (normale, après T194, T198 et T199).
-  - `views/admin_theme.rs` : import avec la même liste de problèmes, avertissements, remplacement, retrait.
-  - Exigences : F506. Tests : membre sans l'écran, erreurs montrées avant tout envoi, refus du serveur affiché.
 - [ ] **T201** — Recette V1.13 et version `0.13.0-beta.2` (dev senior).
   - Chaque exigence F490 à F513 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien, `docs/MCP.md`, README et `SPEC.md` relus.
 
