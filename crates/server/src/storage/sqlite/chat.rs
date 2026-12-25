@@ -14,7 +14,8 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql, link_previews, search};
 use crate::chat::{
-    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, Resolution,
+    MentionDirectory, MentionProfile, MessageDraft, MessageLocator, MessageReader, MessageWriter,
+    Resolution,
 };
 use crate::link_preview::frame;
 use crate::rights::{HistoryFloor, Viewer};
@@ -186,12 +187,24 @@ pub(super) fn message_from_row(
     Ok(message)
 }
 
+impl MessageLocator for SqliteStore {
+    fn message_channel(&self, id: MessageId) -> Result<Option<ChannelId>, StoreError> {
+        let channel: Option<i64> = self
+            .connection
+            .prepare_cached("SELECT channel_id FROM messages WHERE id = ?1")?
+            .query_row([id_to_sql(id)?], |row| row.get(0))
+            .optional()?;
+        channel.map(id_from_sql).transpose()
+    }
+}
+
 impl MessageReader for SqliteStore {
     fn message(&self, id: MessageId) -> Result<Option<ChatMessage>, StoreError> {
         let sql = format!("{MESSAGE_COLUMNS} WHERE m.id = ?1");
         let row = self
             .connection
-            .query_row(&sql, [id_to_sql(id)?], read_row)
+            .prepare_cached(&sql)?
+            .query_row([id_to_sql(id)?], read_row)
             .optional()?;
         let previews = self.preview_state()?;
         row.map(|row| message_from_row(row, previews)).transpose()
@@ -211,7 +224,7 @@ impl MessageReader for SqliteStore {
         let before = before.map(id_to_sql).transpose()?;
         let floor = floor_to_sql(floor.unwrap_or_default())?;
         let limit = decode(i64::try_from(limit))?;
-        let mut statement = self.connection.prepare(&sql)?;
+        let mut statement = self.connection.prepare_cached(&sql)?;
         let channel = id_to_sql(channel)?;
         let rows = statement.query_map(params![channel, before, floor, limit], read_row)?;
         let previews = self.preview_state()?;
@@ -231,7 +244,7 @@ impl MessageReader for SqliteStore {
         );
         let floor = floor_to_sql(floor.unwrap_or_default())?;
         let limit = decode(i64::try_from(limit))?;
-        let mut statement = self.connection.prepare(&sql)?;
+        let mut statement = self.connection.prepare_cached(&sql)?;
         let (channel, after) = (id_to_sql(channel)?, id_to_sql(after)?);
         let rows = statement.query_map(params![channel, after, floor, limit], read_row)?;
         let previews = self.preview_state()?;
@@ -243,17 +256,18 @@ impl MessageWriter for SqliteStore {
     /// The message and its indexed words (F221) are written together.
     fn insert_message(&mut self, draft: &MessageDraft) -> Result<MessageId, StoreError> {
         let transaction = self.connection.savepoint()?;
-        transaction.execute(
-            "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
+        transaction
+            .prepare_cached(
+                "INSERT INTO messages (channel_id, author_id, body, created_at, reply_to)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?
+            .execute(params![
                 id_to_sql(draft.channel_id)?,
                 id_to_sql(draft.author_id)?,
                 content::body_to_sql(draft.body.as_ref()),
                 draft.created_at.0,
                 draft.reply_to.map(id_to_sql).transpose()?
-            ],
-        )?;
+            ])?;
         let id = transaction.last_insert_rowid();
         search::index(&transaction, id, content::body_to_sql(draft.body.as_ref()))?;
         transaction.commit()?;

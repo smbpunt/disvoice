@@ -75,12 +75,7 @@ pub(crate) async fn set_server_password(
 ) -> Result<(), ErrorCode> {
     authorize(caller.role, Action::ManageServer)?;
     let digest = match password {
-        Some(password) => Some(
-            tokio::task::spawn_blocking(move || password::hash(&password))
-                .await
-                .map_err(internal)?
-                .map_err(internal)?,
-        ),
+        Some(password) => Some(context.passwords.hash(password).await.map_err(internal)?),
         None => None,
     };
     let access = password::access(digest.as_ref());

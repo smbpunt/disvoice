@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest,
+    ClientFrame, ClientMessage, ConfigRequest, ErrorCode, FileRequest, LinkPreviewRequest, MediaId,
     PriorityRequest, ServerMessage, UserId, VideoRequest, VoiceLeaveReason,
 };
 use tokio::net::TcpStream;
@@ -15,7 +15,8 @@ use super::Context;
 use super::dispatch::{Caller, dispatch};
 use super::handshake::{self, Authenticated};
 use super::http::{self, Admission, Routed};
-use super::transport::{Incoming, Ws, receive, send};
+use super::track_receipts::TrackReceipts;
+use super::transport::{Incoming, SendError, Ws, ping, receive, send};
 use crate::throttle::{Throttle, ThrottlePolicy};
 
 /// Delay to establish TLS. The requests that follow have their own delays:
@@ -217,17 +218,57 @@ async fn slow_down(throttle: &mut Throttle, user_id: UserId) {
     }
 }
 
+/// Sends a message of the registry. After a `voice_track`, a ping tells when
+/// the client has read it.
+async fn deliver(
+    ws: &mut Ws,
+    receipts: &mut TrackReceipts,
+    message: ServerMessage,
+) -> Result<(), SendError> {
+    send(ws, &message).await?;
+    if let ServerMessage::VoiceTrack { mid, .. } = message {
+        let payload = receipts.announced(mid).map_err(|error| {
+            tracing::warn!("connection closed: {error}");
+            SendError
+        })?;
+        ping(ws, payload).await?;
+    }
+    Ok(())
+}
+
+/// Tells the voice task which tracks this pong shows to be read.
+async fn acknowledge(context: &Context, caller: Caller, read: Vec<MediaId>) {
+    if !read.is_empty() {
+        // Voice task stopped: the server is stopping.
+        let _ = context.voice.tracks_read(caller.participant(), read).await;
+    }
+}
+
+/// Next frame of the client: the one read before `welcome`, then those of
+/// its connection.
+async fn next_frame(ws: &mut Ws, early: &mut Option<Incoming>) -> Incoming {
+    match early.take() {
+        Some(frame) => frame,
+        None => receive(ws).await,
+    }
+}
+
 /// Loop of an authenticated session.
 async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local_ip: IpAddr) {
     let user_id = session.user.user_id;
     let mut caller = caller_of(&session, local_ip);
     let mut throttle = Throttle::new(ThrottlePolicy::SIGNALING, Instant::now());
+    let mut receipts = TrackReceipts::default();
     tracing::info!("{} connected (user {user_id})", session.user.nickname);
     loop {
         tokio::select! {
-            incoming = receive(ws) => {
+            incoming = next_frame(ws, &mut session.early) => {
                 let reply = match incoming {
                     Incoming::Closed => break,
+                    Incoming::Pong(payload) => {
+                        acknowledge(context, caller, receipts.answered(&payload)).await;
+                        None
+                    }
                     Incoming::Malformed => {
                         slow_down(&mut throttle, user_id).await;
                         Some(ServerMessage::Error {
@@ -252,7 +293,7 @@ async fn serve(context: &Context, ws: &mut Ws, mut session: Authenticated, local
                     caller.role = *role;
                 }
                 let last = matches!(message, ServerMessage::Disconnected { .. });
-                if send(ws, &message).await.is_err() || last {
+                if deliver(ws, &mut receipts, message).await.is_err() || last {
                     break;
                 }
             }

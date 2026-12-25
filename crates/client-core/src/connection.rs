@@ -31,6 +31,10 @@ use channel::Channel;
 /// Maximum delay to establish the connection and authenticate.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Read buffer of the WebSocket, kept as long as the connection (128 KiB by
+/// default in tungstenite): a larger message is read in several times.
+const READ_BUFFER_BYTES: usize = 8 * 1024;
+
 type Ws = WebSocketStream<TlsStream<TcpStream>>;
 
 /// What the user types to connect (F01). Its `Debug` does not
@@ -228,6 +232,7 @@ async fn open(
         .ok_or(ConnectError::MissingCertificate)?;
     let url = format!("wss://{address}/");
     let config = WebSocketConfig::default()
+        .read_buffer_size(READ_BUFFER_BYTES)
         .max_message_size(Some(MAX_FRAME_BYTES))
         .max_frame_size(Some(MAX_FRAME_BYTES));
     let (ws, _) = tokio_tungstenite::client_async_with_config(url, tls, Some(config))

@@ -2,7 +2,6 @@
 //! UDP port. Sends the client's Opus frames on its track, and returns those
 //! of the other participants, identified by the track that carries them.
 
-use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,6 +15,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
 
+use super::speakers::Speakers;
 use super::{IncomingFrame, OutgoingFrame, SAMPLES_PER_FRAME, VoiceError};
 
 /// UDP receive buffer size.
@@ -38,14 +38,14 @@ pub(super) enum Command {
     Frame(OutgoingFrame),
 }
 
-/// Client WebRTC session and its track → speaker table.
+/// Client WebRTC session and the speaker of each track.
 pub(super) struct Transport {
     rtc: Rtc,
     socket: UdpSocket,
     local: SocketAddr,
     own_mid: Mid,
     pending: Option<SdpPendingOffer>,
-    speakers: HashMap<Mid, UserId>,
+    speakers: Speakers,
     frames: mpsc::Sender<IncomingFrame>,
     connected: watch::Sender<bool>,
 }
@@ -78,7 +78,7 @@ impl Transport {
             local,
             own_mid,
             pending: Some(pending),
-            speakers: HashMap::new(),
+            speakers: Speakers::default(),
             frames,
             connected,
         };
@@ -92,7 +92,14 @@ impl Transport {
             let deadline = self.poll();
             tokio::select! {
                 received = self.socket.recv_from(&mut buffer) => match received {
-                    Ok((length, source)) => self.receive(source, &buffer[..length]),
+                    Ok((length, source)) => {
+                        // A `voice_track` already received comes before the
+                        // voice it announces.
+                        while let Ok(command) = commands.try_recv() {
+                            self.execute(command);
+                        }
+                        self.receive(source, &buffer[..length]);
+                    }
                     Err(error) => tracing::debug!("UDP receive: {error}"),
                 },
                 command = commands.recv() => match command {
@@ -137,7 +144,7 @@ impl Transport {
                 let _ = reply.send(self.accept_offer(&sdp));
             }
             Command::Track(user, mid) => {
-                self.speakers.insert(mid, user);
+                self.speakers.assign(mid, user, Instant::now());
             }
             Command::Candidate(line) => {
                 let text = line.strip_prefix("a=").unwrap_or(&line);
@@ -220,7 +227,8 @@ impl Transport {
                 self.rtc.disconnect();
             }
             Event::MediaData(data) => {
-                let Some(user_id) = self.speakers.get(&data.mid).copied() else {
+                let speaker = self.speakers.speaker_of(data.mid, data.network_time);
+                let Some(user_id) = speaker else {
                     return;
                 };
                 let frame = IncomingFrame {

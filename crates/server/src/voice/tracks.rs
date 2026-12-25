@@ -1,212 +1,179 @@
-//! Outgoing tracks of a participant: one per other member of the channel, which
-//! carries their voice. Pure negotiation logic, without `Rtc` or network;
-//! it is the "who → who" routing table seen from a listener.
+//! Outgoing tracks of a participant: each other member of the channel takes
+//! one, which carries their voice. Pure negotiation logic, without `Rtc` or
+//! network; it is the "who → who" routing table seen from a listener.
+//!
+//! A track is negotiated once and lives as long as the session: whoever
+//! leaves frees theirs, whoever arrives takes a free one, and only
+//! `voice_track` says so. A line stopped in the SDP would never be reused,
+//! and the offer would grow at each arrival up to its maximum size.
 
 use disvoice_protocol::UserId;
 use str0m::media::Mid;
 
-/// Stage of an outgoing track.
+use super::track_clock::TrackClock;
+
+#[cfg(test)]
+mod tests;
+
+/// Tracks opened together, so that the next arrivals find a free one.
+const TRACK_GROUP: usize = 8;
+
+/// Stage of a track.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
-    /// To add to the next offer.
-    ToOpen,
     /// Added in the offer awaiting an answer.
-    Opening(Mid),
-    /// Negotiated: the frames of the source are relayed there.
-    Open(Mid),
-    /// To remove at the next offer.
-    ToStop(Mid),
-    /// Removed in the offer awaiting an answer.
-    Stopping(Mid),
+    Opening,
+    /// Negotiated.
+    Open,
 }
 
 #[derive(Debug, Clone, Copy)]
 struct Track {
-    source: UserId,
+    mid: Mid,
     stage: Stage,
+    /// Whose voice it carries; `None`: free.
+    occupant: Option<UserId>,
+    /// `voice_track` of this track that the client has not read yet. Until it
+    /// has, it would give the voice of the occupant to the previous one.
+    unread: usize,
+    clock: TrackClock,
+}
+
+impl Track {
+    /// Gives the track to `source`, which a `voice_track` will announce.
+    fn give(&mut self, source: UserId) -> (UserId, Mid) {
+        self.occupant = Some(source);
+        self.unread += 1;
+        self.clock.change_speaker();
+        (source, self.mid)
+    }
+}
+
+/// Tracks to add beyond those that are missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Spares {
+    /// Up to a whole group.
+    Group,
+    /// None: the offer would be too large.
+    None,
 }
 
 /// Changes to carry in an SDP offer.
 pub(crate) trait OfferBuilder {
-    /// Adds an audio sending track for `source`; returns its `mid`.
-    fn add_track(&mut self, source: UserId) -> Mid;
-    /// Removes track `mid`.
-    fn stop_track(&mut self, mid: Mid);
+    /// Adds an audio sending track; returns its `mid`.
+    fn add_track(&mut self) -> Mid;
 }
 
 /// Outgoing tracks of a participant.
 #[derive(Debug, Default)]
 pub(crate) struct OutgoingTracks {
+    /// The free ones are ordered by release: the one at rest for the longest
+    /// is given first, so that nothing of its previous occupant remains.
     tracks: Vec<Track>,
+    /// Members still without a track, in their order of arrival.
+    waiting: Vec<UserId>,
 }
 
 impl OutgoingTracks {
     /// Requests a track for the voice of `source`.
     pub(crate) fn open(&mut self, source: UserId) {
-        let wanted = self.tracks.iter().any(|track| {
-            track.source == source
-                && matches!(
-                    track.stage,
-                    Stage::ToOpen | Stage::Opening(_) | Stage::Open(_)
-                )
-        });
-        if !wanted {
-            self.tracks.push(Track {
-                source,
-                stage: Stage::ToOpen,
-            });
+        let served = self.tracks.iter().any(|t| t.occupant == Some(source));
+        if !served && !self.waiting.contains(&source) {
+            self.waiting.push(source);
         }
     }
 
-    /// Removes the track of `source` (they left the channel).
-    pub(crate) fn stop(&mut self, source: UserId) {
-        self.tracks
-            .retain(|track| !(track.source == source && track.stage == Stage::ToOpen));
-        for track in self.tracks.iter_mut().filter(|t| t.source == source) {
-            if let Stage::Opening(mid) | Stage::Open(mid) = track.stage {
-                track.stage = Stage::ToStop(mid);
-            }
+    /// Frees the track of `source` (they left the channel).
+    pub(crate) fn release(&mut self, source: UserId) {
+        self.waiting.retain(|waiting| *waiting != source);
+        let held = self.tracks.iter().position(|t| t.occupant == Some(source));
+        if let Some(index) = held {
+            let mut track = self.tracks.remove(index);
+            track.occupant = None;
+            self.tracks.push(track);
         }
     }
 
-    /// Are there changes left to negotiate?
-    pub(crate) fn has_changes(&self) -> bool {
-        self.tracks
-            .iter()
-            .any(|track| matches!(track.stage, Stage::ToOpen | Stage::ToStop(_)))
+    /// Gives the free tracks to the waiting members; returns (source, `mid`)
+    /// to announce them through `voice_track`.
+    pub(crate) fn assign(&mut self) -> Vec<(UserId, Mid)> {
+        let free = self
+            .tracks
+            .iter_mut()
+            .filter(|track| track.stage == Stage::Open && track.occupant.is_none());
+        // `free` first: it stops without taking a member when it runs out.
+        let given: Vec<_> = free
+            .zip(&self.waiting)
+            .map(|(track, source)| track.give(*source))
+            .collect();
+        self.waiting.drain(..given.len());
+        given
     }
 
-    /// Carries the pending changes in an offer; returns the added
-    /// tracks (source, `mid`) to announce them through `voice_track`.
-    pub(crate) fn plan(&mut self, offer: &mut impl OfferBuilder) -> Vec<(UserId, Mid)> {
-        let mut added = Vec::new();
-        for track in &mut self.tracks {
-            match track.stage {
-                Stage::ToOpen => {
-                    let mid = offer.add_track(track.source);
-                    track.stage = Stage::Opening(mid);
-                    added.push((track.source, mid));
-                }
-                Stage::ToStop(mid) => {
-                    offer.stop_track(mid);
-                    track.stage = Stage::Stopping(mid);
-                }
-                Stage::Opening(_) | Stage::Open(_) | Stage::Stopping(_) => {}
-            }
+    /// Are there members without a track, which only an offer can add?
+    pub(crate) fn lacks_tracks(&self) -> bool {
+        !self.waiting.is_empty()
+    }
+
+    /// Adds the missing tracks to an offer, and `spares`; returns those given
+    /// to the waiting members, to announce them through `voice_track`.
+    pub(crate) fn plan(
+        &mut self,
+        offer: &mut impl OfferBuilder,
+        spares: Spares,
+    ) -> Vec<(UserId, Mid)> {
+        let missing = self.waiting.len();
+        let count = match spares {
+            Spares::Group => missing.next_multiple_of(TRACK_GROUP),
+            Spares::None => missing,
+        };
+        let mut waiting = std::mem::take(&mut self.waiting).into_iter();
+        let mut given = Vec::with_capacity(missing);
+        for _ in 0..count {
+            let mut track = Track {
+                mid: offer.add_track(),
+                stage: Stage::Opening,
+                occupant: None,
+                unread: 0,
+                clock: TrackClock::new(),
+            };
+            given.extend(waiting.next().map(|source| track.give(source)));
+            self.tracks.push(track);
         }
-        added
+        given
     }
 
     /// The client accepted the offer.
     pub(crate) fn confirm(&mut self) {
-        self.tracks
-            .retain(|track| !matches!(track.stage, Stage::Stopping(_)));
         for track in &mut self.tracks {
-            if let Stage::Opening(mid) = track.stage {
-                track.stage = Stage::Open(mid);
-            }
+            track.stage = Stage::Open;
         }
     }
 
-    /// The offer was abandoned: its changes will be renegotiated.
+    /// The offer was abandoned: its tracks do not exist, their occupants wait
+    /// again.
     pub(crate) fn rollback(&mut self) {
-        for track in &mut self.tracks {
-            track.stage = match track.stage {
-                Stage::Opening(_) => Stage::ToOpen,
-                Stage::Stopping(mid) => Stage::ToStop(mid),
-                other => other,
-            };
+        let abandoned = self
+            .tracks
+            .extract_if(.., |track| track.stage == Stage::Opening);
+        let sources: Vec<UserId> = abandoned.filter_map(|track| track.occupant).collect();
+        self.waiting.splice(..0, sources);
+    }
+
+    /// The client read a `voice_track` of `mid`.
+    pub(crate) fn read(&mut self, mid: Mid) {
+        if let Some(track) = self.tracks.iter_mut().find(|track| track.mid == mid) {
+            track.unread = track.unread.saturating_sub(1);
         }
     }
 
-    /// Negotiated track that carries the voice of `source`.
-    pub(crate) fn route(&self, source: UserId) -> Option<Mid> {
-        self.tracks.iter().find_map(|track| match track.stage {
-            Stage::Open(mid) if track.source == source => Some(mid),
-            Stage::Open(_)
-            | Stage::ToOpen
-            | Stage::Opening(_)
-            | Stage::ToStop(_)
-            | Stage::Stopping(_) => None,
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Fake offer: numbers the `mid`s and notes the removals.
-    #[derive(Default)]
-    struct FakeOffer {
-        next: u32,
-        stopped: Vec<Mid>,
-    }
-
-    impl OfferBuilder for FakeOffer {
-        fn add_track(&mut self, _: UserId) -> Mid {
-            self.next += 1;
-            Mid::from(self.next.to_string().as_str())
-        }
-        fn stop_track(&mut self, mid: Mid) {
-            self.stopped.push(mid);
-        }
-    }
-
-    fn user(id: u64) -> UserId {
-        UserId::new(id).unwrap()
-    }
-
-    #[test]
-    fn track_is_routed_only_once_negotiated() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        tracks.open(user(2));
-        assert!(tracks.has_changes());
-        let mut offer = FakeOffer::default();
-        let added = tracks.plan(&mut offer);
-        assert_eq!(added, vec![(user(2), Mid::from("1"))]);
-        assert!(!tracks.has_changes());
-        assert_eq!(tracks.route(user(2)), None);
-        tracks.confirm();
-        assert_eq!(tracks.route(user(2)), Some(Mid::from("1")));
-        assert_eq!(tracks.route(user(3)), None);
-    }
-
-    #[test]
-    fn departure_stops_the_track() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        let mut offer = FakeOffer::default();
-        tracks.plan(&mut offer);
-        tracks.confirm();
-        tracks.stop(user(2));
-        assert_eq!(tracks.route(user(2)), None);
-        tracks.plan(&mut offer);
-        assert_eq!(offer.stopped, vec![Mid::from("1")]);
-        tracks.confirm();
-        assert!(!tracks.has_changes());
-        // Return of the same user: new track.
-        tracks.open(user(2));
-        assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
-    }
-
-    #[test]
-    fn departure_before_negotiation_needs_no_offer() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        tracks.stop(user(2));
-        assert!(!tracks.has_changes());
-    }
-
-    #[test]
-    fn rollback_renegotiates_pending_changes() {
-        let mut tracks = OutgoingTracks::default();
-        tracks.open(user(2));
-        let mut offer = FakeOffer::default();
-        tracks.plan(&mut offer);
-        tracks.rollback();
-        assert!(tracks.has_changes());
-        assert_eq!(tracks.plan(&mut offer), vec![(user(2), Mid::from("2"))]);
+    /// Track that carries the voice of `source`, and its clock: negotiated,
+    /// and known by the client to be theirs.
+    pub(crate) fn route(&mut self, source: UserId) -> Option<(Mid, &mut TrackClock)> {
+        self.tracks
+            .iter_mut()
+            .find(|track| track.occupant == Some(source))
+            .filter(|track| track.stage == Stage::Open && track.unread == 0)
+            .map(|track| (track.mid, &mut track.clock))
     }
 }

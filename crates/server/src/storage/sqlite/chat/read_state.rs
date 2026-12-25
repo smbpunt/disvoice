@@ -14,12 +14,11 @@ impl ReadStateStore for SqliteStore {
     fn last_read(&self, user: UserId, channel: ChannelId) -> Result<Option<MessageId>, StoreError> {
         let last: Option<i64> = self
             .connection
-            .query_row(
+            .prepare_cached(
                 "SELECT last_read_message_id FROM read_states
                  WHERE user_id = ?1 AND channel_id = ?2",
-                [id_to_sql(user)?, id_to_sql(channel)?],
-                |row| row.get(0),
-            )
+            )?
+            .query_row([id_to_sql(user)?, id_to_sql(channel)?], |row| row.get(0))
             .optional()?;
         last.map(id_from_sql).transpose()
     }
@@ -30,13 +29,18 @@ impl ReadStateStore for SqliteStore {
         channel: ChannelId,
         message: MessageId,
     ) -> Result<(), StoreError> {
-        self.connection.execute(
-            "INSERT INTO read_states (user_id, channel_id, last_read_message_id)
-             VALUES (?1, ?2, ?3)
-             ON CONFLICT (user_id, channel_id)
-             DO UPDATE SET last_read_message_id = excluded.last_read_message_id",
-            params![id_to_sql(user)?, id_to_sql(channel)?, id_to_sql(message)?],
-        )?;
+        self.connection
+            .prepare_cached(
+                "INSERT INTO read_states (user_id, channel_id, last_read_message_id)
+                 VALUES (?1, ?2, ?3)
+                 ON CONFLICT (user_id, channel_id)
+                 DO UPDATE SET last_read_message_id = excluded.last_read_message_id",
+            )?
+            .execute(params![
+                id_to_sql(user)?,
+                id_to_sql(channel)?,
+                id_to_sql(message)?
+            ])?;
         Ok(())
     }
 
@@ -53,7 +57,7 @@ impl ReadStateStore for SqliteStore {
         user: UserId,
         floor: HistoryFloor,
     ) -> Result<Vec<UnreadCount>, StoreError> {
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT m.channel_id, COUNT(*),
                     SUM(NOT m.mentions_everyone AND EXISTS (SELECT 1 FROM message_mentions mm
                         WHERE mm.message_id = m.id AND mm.user_id = ?1)),
