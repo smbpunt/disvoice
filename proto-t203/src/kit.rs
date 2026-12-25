@@ -297,7 +297,8 @@ impl Kit {
     }
 
     /// Without script, up to three times while the link of the sound is
-    /// refused (one time in four on 2026-12-25, at random), then with script.
+    /// refused (one time in four on 2026-12-25; the same link stays refused, a
+    /// new one is needed), then with script.
     fn with_tries(&self, kind: Kind, subject: &str) -> (Outcome, u8) {
         let started = Instant::now();
         let first = self.request(kind, subject, &self.tools);

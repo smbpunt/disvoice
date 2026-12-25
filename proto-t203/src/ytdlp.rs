@@ -73,9 +73,6 @@ impl Tools {
             "--no-cookies",
             "--no-cookies-from-browser",
             "--no-update",
-            // The link of the sound is signed for the address that asked for it:
-            // asked by IPv6 and fetched by IPv4, or the reverse, it answers 403.
-            "--force-ipv4",
             "--no-playlist",
             "--no-progress",
             "--color=never",
