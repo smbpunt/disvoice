@@ -103,8 +103,8 @@ Point de départ, relevé sur la maquette puis ajusté : 352 couples par thème 
 | `body` | #C6C7CE | #C9C1BC | #BCCAD6 |
 | `secondary` | #B4B6C0 | #BAB1AB | #ABBBC9 |
 | `muted` | #A9ACB8 | #A39A95 | #9AABBA |
-| `faint` | #989CAC | #9A918C | #8294A5 |
-| `placeholder` | #989CAC | #9A918C | #8294A5 |
+| `faint` | #989CAC | #9A918C | #8A9BAC |
+| `placeholder` | #989CAC | #9A918C | #8A9BAC |
 | `solid` | #ECEAE3 | #EFE9E4 | #E4EEF5 |
 | `on_solid` | #15161A | #161314 | #0A111A |
 | `accent` | #F2D54B | #D7303D | #5FDFFF |
