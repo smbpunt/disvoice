@@ -11,7 +11,7 @@ use crate::audio::reopen::CapturedBlock;
 use crate::audio::resample::Resampler;
 use crate::audio::{BLOCK_SAMPLES, FRAME_SAMPLES, SAMPLE_RATE};
 
-/// Audio kept ahead for the speaker, in ms, beyond the largest
+/// Audio kept ahead for the speaker, in ms, beyond the largest recent
 /// call of its callback: covers the rhythm of the processing thread (`POLL`)
 /// and its delays. More lead would delay the voice by as much (mouth-to-ear
 /// delay).
@@ -125,8 +125,13 @@ impl OutputPath {
         self.link.queued() < (self.link.period() + self.margin).min(self.room)
     }
 
-    /// Writes an interleaved stereo frame.
+    /// Writes an interleaved stereo frame. Also logs, once, what the speaker
+    /// first asked for: the callback itself must not.
     pub(super) fn write(&mut self, frame: &[f32; STEREO_FRAME_SAMPLES]) {
+        if let Some([first, second]) = self.link.take_first_calls() {
+            let rate = self.link.sample_rate;
+            tracing::info!("speaker at {rate} Hz: first calls of {first} then {second} frames");
+        }
         let [left, right] = &mut self.channels;
         for pair in frame.as_chunks::<2>().0 {
             left.push(pair[0]);
