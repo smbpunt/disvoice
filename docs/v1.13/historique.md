@@ -26,4 +26,5 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F497 (système) : `fewer_animations_are_read_at_launch_and_on_each_return` ; vrais systèmes : `the_setting_of_this_mac_is_read`, `the_setting_of_this_windows_is_read`.
   - **Limite** : au retour au premier plan, l'ancienne valeur sert le temps de la lecture ; le fond peut bouger un court instant après un changement du réglage.
   - **Test sensible à la charge** : `alerts::the_deafened_cue_is_heard_in_full`, un échec, puis dix réussites sur dix seul.
+  - **Test instable, plus ancien** : `a_place_set_to_all_notifies_and_its_level_survives_a_relaunch` échoue 2 fois sur 100 seul, autant sur le code de la fin de V1.12 : bob écrit peut-être avant qu'alice soit passée en arrière-plan. À corriger avec T192.
   - **Revue** : `code-review medium`, trois remarques corrigées, deux écartées. PR brouillon n° 11, CI verte sous Linux et Windows.
