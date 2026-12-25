@@ -46,6 +46,13 @@ disvoice-client-core = { workspace = true, features = ["test-support"] }
 # Signs and heights of the embedded fonts (F495); already in the tree of GPUI.
 ttf-parser = "0.25"
 
+# The tests that draw (`src/root/tests.rs`), on macOS only, where the CI tests
+# the client: `gpui/test-support`, a window without a screen, and `measure`, an
+# engine that serves a thread of pictures from memory.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+disvoice-client-core = { workspace = true, features = ["measure"] }
+gpui = { workspace = true, features = ["test-support"] }
+
 [build-dependencies]
 # Exe icon on Windows (build.rs), same version as GPUI's.
 # Without a platform condition: build.rs only calls it for a
