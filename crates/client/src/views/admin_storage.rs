@@ -14,7 +14,7 @@ use super::Ctx;
 use super::admin_lists::row;
 use super::controls::{chip, danger_chip};
 use super::modals::{buttons, confirmation, labeled};
-use super::widgets::{ButtonKind, LinkGround, button, caption, link_on};
+use super::widgets::{ButtonKind, LinkGround, button, capitals, caption, link_on};
 use crate::theme::Theme;
 
 /// "Storage" tab.
@@ -134,10 +134,7 @@ fn locked(value: &str, note: &str, ctx: &Ctx) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.xs)
-        .child(
-            caption(StorageLabel::TotalQuota.text(ctx.lang).to_uppercase(), t)
-                .font_weight(t.weight.semibold),
-        )
+        .child(capitals(StorageLabel::TotalQuota.text(ctx.lang), t))
         .child(
             div()
                 .text_size(t.text.sm)
@@ -321,16 +318,16 @@ pub(crate) fn alert_banner(alert: &StorageAlertView, ctx: &Ctx) -> Div {
         .px(t.space.x2l)
         .py(t.space.sm)
         .rounded(t.radius.xl)
-        .bg(t.color.danger)
+        .bg(t.color.alert)
         .text_size(t.text.md)
         .font_weight(t.weight.medium)
-        .text_color(t.color.on_danger)
+        .text_color(t.color.on_alert)
         .child(SharedString::from(alert.text.clone()))
         .child(link_on(
             "storage-alert-link",
             alert.link.clone(),
             ctx.intents.on_click(alert.action.clone()),
-            LinkGround::Danger,
+            LinkGround::Alert,
             t,
         ))
         .child(div().flex_1())
@@ -338,7 +335,7 @@ pub(crate) fn alert_banner(alert: &StorageAlertView, ctx: &Ctx) -> Div {
             "storage-alert-close",
             CommonLabel::Close.text(ctx.lang),
             ctx.intents.on_click(alert.close.clone()),
-            LinkGround::Danger,
+            LinkGround::Alert,
             t,
         ))
 }

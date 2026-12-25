@@ -1,6 +1,6 @@
 //! Call view (F181): the name of the voice channel one is in, its
 //! participant count, the button of its chat (F184), then the large avatars,
-//! ringed with the accent when they speak, with the pictogram of a muted microphone or
+//! ringed when they speak, with the pictogram of a muted microphone or
 //! headset and a single state under the name. A click on an avatar
 //! opens the profile (F24). A webcam takes the place of the avatar of its
 //! owner ([`super::webcam`], F478); the watched videos, that of them all
@@ -16,7 +16,9 @@ use gpui::{
 };
 
 use super::controls::square_button;
-use super::widgets::{AvatarSize, Face, avatar, one_line, raised, speaking_ring};
+use super::widgets::{
+    AvatarSize, Face, avatar, one_line, raised, speaking_halo, speaking_ring, title_text,
+};
 use super::{Ctx, mosaic, participants, webcam};
 use crate::icons;
 use crate::theme::Theme;
@@ -91,10 +93,8 @@ fn title(call: &CallView, t: &Theme) -> Div {
         .gap(t.space.xl)
         .min_w_0()
         .child(
-            div()
+            title_text(t.text.call_title, t)
                 .truncate()
-                .text_size(t.text.call_title)
-                .font_weight(t.weight.semibold)
                 .text_color(t.color.text)
                 .child(SharedString::from(call.title.clone())),
         )
@@ -176,7 +176,7 @@ fn texts(participant: &ParticipantView, filmed: bool, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let status_color = match participant.status.tone() {
         StatusTone::Accent => t.color.accent_text,
-        StatusTone::Danger => t.color.danger_text,
+        StatusTone::Alert => t.color.alert_text,
         StatusTone::Muted => t.color.muted,
     };
     let icons = participant.icons.iter().filter(|_| filmed);
@@ -215,6 +215,7 @@ fn filmed(participant: &ParticipantView, tile: &TileView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
     webcam::rectangle((participant, tile), (t.size.ring, size), ctx)
+        .shadow(speaking_halo(participant.speaking, t))
         .children(webcam::wait(tile, ctx))
 }
 
@@ -223,7 +224,7 @@ fn photo(participant: &ParticipantView, ctx: &Ctx) -> Div {
     centred.child(ringed(participant, ctx))
 }
 
-/// Large avatar ringed with the accent when speaking (F25), with at the bottom
+/// Large avatar ringed, with its halo, when speaking (F25), with at the bottom
 /// right the pictogram of their muted microphone or headset (F140).
 fn ringed(participant: &ParticipantView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
@@ -251,6 +252,7 @@ fn ringed(participant: &ParticipantView, ctx: &Ctx) -> Div {
     let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
     let picture = avatar(face, size, ctx.pictures, t);
     speaking_ring(participant.speaking, t.size.ring, picture, t)
+        .shadow(speaking_halo(participant.speaking, t))
         .relative()
         .p(t.space.xs)
         .children(badge)

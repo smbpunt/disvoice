@@ -16,7 +16,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
 use super::select::select;
-use super::widgets::{ButtonKind, button, caption, error_text};
+use super::widgets::{ButtonKind, button, capitals, error_text};
 use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_video};
 
 /// Card of the administration menu.
@@ -174,7 +174,7 @@ fn password(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.xl)
-        .child(caption(admin.access.to_uppercase(), t).font_weight(t.weight.semibold))
+        .child(capitals(&admin.access, t))
         .child(labeled(
             AdminLabel::NewPassword.text(ctx.lang),
             ctx.input(Field::ServerPassword, cx),

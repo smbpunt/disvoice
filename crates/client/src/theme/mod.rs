@@ -1,6 +1,6 @@
 //! Interface theme (F156): all the colors, text sizes,
-//! weights, radii, spacings, dimensions, shadows and fonts. Colors, shadows
-//! and backdrop come from the values of a theme file (`disvoice-theme`,
+//! weights, radii, spacings, dimensions, shadows and fonts. Colors, shadows,
+//! fonts of the titles and backdrop come from the values of a theme file (`disvoice-theme`,
 //! F493); the rest is written here, the same for all.
 //!
 //! The applied theme is a GPUI global value ([`ActiveTheme`]), the
@@ -13,6 +13,8 @@ mod colors;
 mod emoji;
 #[cfg(test)]
 mod identity;
+#[cfg(test)]
+mod keys;
 mod launcher;
 mod metrics;
 mod pictures;
@@ -22,6 +24,7 @@ mod shadows;
 mod tests;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod title_bar;
+mod typefaces;
 mod viewer;
 
 use std::rc::Rc;
@@ -33,7 +36,7 @@ pub(crate) use backdrop::BackdropPaint;
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use launcher::LauncherSizes;
-pub(crate) use metrics::{Fonts, Opacities, Radii, Sizes, Spacing, TextSizes, Weights};
+pub(crate) use metrics::{Opacities, Radii, Sizes, Spacing, TextSizes, Weights};
 pub(crate) use pictures::PictureSizes;
 pub(crate) use search::SearchSizes;
 pub(crate) use shadows::Shadows;
@@ -41,11 +44,16 @@ pub(crate) use shadows::Shadows;
 pub(crate) use title_bar::TitleBarSizes;
 #[cfg(target_os = "windows")]
 pub(crate) use title_bar::{CaptionButton, caption_hover};
+#[cfg(test)]
+pub(crate) use typefaces::Face;
+pub(crate) use typefaces::Fonts;
 pub(crate) use viewer::ViewerSizes;
 
 /// A complete theme.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Theme {
+    /// Lighter text than background: for what the system draws.
+    pub(crate) dark: bool,
     pub(crate) color: Colors,
     pub(crate) text: TextSizes,
     pub(crate) weight: Weights,
@@ -72,20 +80,22 @@ pub(crate) struct Theme {
 }
 
 impl Theme {
-    /// Theme drawn from these values. Only the colors, the shadows and the
-    /// backdrop depend on them; sizes and shapes are common to all (F156).
+    /// Theme drawn from these values. Only the colors, the shadows, the
+    /// backdrop and the fonts of the titles depend on them; sizes and shapes
+    /// are common to all (F156).
     pub(crate) fn new(values: &disvoice_theme::Theme) -> Self {
         Self {
+            dark: values.is_dark(),
             color: Colors::new(values),
             shadow: Shadows::new(&values.shadows),
             backdrop: BackdropPaint::new(values),
+            font: Fonts::new(&values.fonts),
             text: TextSizes::new(),
             weight: Weights::new(),
             radius: Radii::new(),
             space: Spacing::new(),
             size: Sizes::new(),
             opacity: Opacities::new(),
-            font: Fonts::new(),
             emoji: EmojiSizes::new(),
             search: SearchSizes::new(),
             viewer: ViewerSizes::new(),

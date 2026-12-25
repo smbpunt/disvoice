@@ -126,7 +126,7 @@ pub(super) fn participant_icons(
     };
     let admin = server_muted.then_some(ParticipantIcon {
         icon: VoiceIcon::MicOff,
-        tone: IconTone::Danger,
+        tone: IconTone::Alert,
     });
     own.into_iter().chain(admin).collect()
 }
@@ -242,7 +242,7 @@ mod tests {
     };
     const MIC_RED: ParticipantIcon = ParticipantIcon {
         icon: VoiceIcon::MicOff,
-        tone: IconTone::Danger,
+        tone: IconTone::Alert,
     };
 
     /// F140, R5: none, coral microphone, coral headset, red microphone, coral headset

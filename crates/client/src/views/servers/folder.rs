@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use super::super::Ctx;
-use super::super::widgets::{caption, error_text, floating_menu, panel, raised};
+use super::super::widgets::{caption, error_text, floating_menu, panel, raised, title_text};
 use super::card::DraggedCard;
 use super::cards;
 use crate::icons;
@@ -91,7 +91,7 @@ fn header(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoElement {
             action(LibraryIntent::ToggleCollapsed(folder.id)),
             ctx,
         ))
-        .child(color_mark(t.color.tint(folder.color).ink, ctx))
+        .child(color_mark(t.color.folder(folder.color), ctx))
         .child(name)
         .child(caption(folder.count.clone(), t))
         .child(div().flex_1())
@@ -108,10 +108,8 @@ fn header(folder: &FolderView, ctx: &Ctx, cx: &App) -> impl IntoElement {
 /// Title of a section.
 fn title(text: &str, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    div()
+    title_text(t.text.xl, t)
         .truncate()
-        .text_size(t.text.xl)
-        .font_weight(t.weight.semibold)
         .text_color(t.color.text)
         .child(SharedString::from(text.to_owned()))
 }
@@ -217,7 +215,7 @@ fn menu_item(name: &str, label: LibraryLabel, intent: LibraryIntent, ctx: &Ctx) 
         .on_click(ctx.intents.on_click(Intent::Library(intent)))
 }
 
-/// Badge of a tint; the folder's own is outlined.
+/// Badge of a color; the folder's own is outlined.
 fn swatch(folder: &FolderView, tint: Tint, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let ring = if folder.color == tint {
@@ -231,7 +229,7 @@ fn swatch(folder: &FolderView, tint: Tint, ctx: &Ctx) -> impl IntoElement {
         .rounded_full()
         .border(t.size.border_thick)
         .border_color(ring)
-        .bg(t.color.tint(tint).ink)
+        .bg(t.color.folder(tint))
         .cursor_pointer()
         .on_click(
             ctx.intents

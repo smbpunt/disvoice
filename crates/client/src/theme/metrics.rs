@@ -1,4 +1,4 @@
-//! Text sizes, weights, radii, spacings, dimensions and fonts, taken from the
+//! Text sizes, weights, radii, spacings and dimensions, taken from the
 //! mockup. The same in every theme.
 
 use gpui::{FontWeight, Pixels, px};
@@ -228,18 +228,6 @@ impl Opacities {
     }
 }
 
-/// Font families.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Fonts {
-    /// Interface font, embedded (F159).
-    pub(crate) ui: &'static str,
-    /// System monospace (fingerprints, logs).
-    pub(crate) mono: &'static str,
-    /// Message code (F192): Geist Mono, embedded. The italic of
-    /// messages is that of Geist (`ui`), also embedded.
-    pub(crate) code: &'static str,
-}
-
 impl TextSizes {
     pub(crate) fn new() -> Self {
         Self {
@@ -360,21 +348,3 @@ impl Sizes {
         }
     }
 }
-
-impl Fonts {
-    pub(crate) fn new() -> Self {
-        Self {
-            ui: crate::fonts::FAMILY,
-            mono: MONO,
-            code: crate::fonts::MONO_FAMILY,
-        }
-    }
-}
-
-/// System monospace: "Menlo" only exists on macOS.
-#[cfg(target_os = "macos")]
-const MONO: &str = "Menlo";
-#[cfg(target_os = "windows")]
-const MONO: &str = "Consolas";
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const MONO: &str = "DejaVu Sans Mono";

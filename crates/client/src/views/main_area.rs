@@ -104,15 +104,15 @@ fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
         .px(t.space.x2l)
         .py(t.space.md)
         .rounded(t.radius.xl)
-        .bg(t.color.danger)
+        .bg(t.color.alert)
         .text_size(t.text.md)
-        .text_color(t.color.on_danger)
+        .text_color(t.color.on_alert)
         .child(SharedString::from(notice.to_owned()))
         .child(link_on(
             "dismiss-notice",
             CommonLabel::Close.text(ctx.lang),
             ctx.intents.on_click(Intent::DismissNotice),
-            LinkGround::Danger,
+            LinkGround::Alert,
             t,
         ))
 }

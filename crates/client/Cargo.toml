@@ -43,6 +43,8 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 # `test-support`: a message view for the thread list tests (T112).
 disvoice-client-core = { workspace = true, features = ["test-support"] }
+# Signs and heights of the embedded fonts (F495); already in the tree of GPUI.
+ttf-parser = "0.25"
 
 [build-dependencies]
 # Exe icon on Windows (build.rs), same version as GPUI's.

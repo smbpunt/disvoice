@@ -21,8 +21,8 @@ text = "#E4EEF5"
 body = "#BCCAD6"
 secondary = "#ABBBC9"
 muted = "#9AABBA"
-faint = "#8294A5"
-placeholder = "#8294A5"
+faint = "#8A9BAC"
+placeholder = "#8A9BAC"
 # Solid button, unread badge
 solid = "#E4EEF5"
 on_solid = "#0A111A"
@@ -93,7 +93,7 @@ section = "geist_mono"
 panel = { color = "#50C8FF 7%", y = 0, blur = 24, spread = 0 }
 card = { color = "#50C8FF 10%", y = 0, blur = 30, spread = 0 }
 floating = { color = "#000000 50%", y = 24, blur = 50, spread = -20 }
-speaking = { color = "#5FDFFF 38%", y = 0, blur = 44, spread = 8 }
+speaking = { color = "#5FDFFF 38%", y = 0, blur = 16, spread = 4 }
 
 [backdrop]
 grain = "none"

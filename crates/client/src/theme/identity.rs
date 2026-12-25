@@ -126,9 +126,19 @@ fn same_shadow(shadow: &BoxShadow, before: &FrozenShadow) {
 #[test]
 fn every_shadow_drawn_is_the_one_of_before() {
     for (theme, frozen) in BOTH {
-        let Shadows { card, floating } = built_in(theme).shadow;
-        same_shadow(&card, &frozen.card);
-        same_shadow(&floating, &frozen.floating);
+        let Shadows {
+            panel,
+            card,
+            floating,
+            speaking,
+        } = built_in(theme).shadow;
+        let ([card], [floating]) = (card.as_slice(), floating.as_slice()) else {
+            panic!("{theme:?}: {card:?} {floating:?}");
+        };
+        same_shadow(card, &frozen.card);
+        same_shadow(floating, &frozen.floating);
+        // Neither the panels nor who speaks had any.
+        assert_eq!((panel, speaking), (Vec::new(), Vec::new()), "{theme:?}");
     }
 }
 

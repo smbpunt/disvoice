@@ -145,7 +145,7 @@ fn handle(place: DefiniteLength, t: &Theme) -> Div {
         .border(t.size.border_thick)
         .border_color(t.color.raised)
         .bg(t.color.accent)
-        .shadow(vec![t.shadow.card.clone()])
+        .shadow(t.shadow.card.clone())
 }
 
 /// Unit conversion: pointer position in the window to whole

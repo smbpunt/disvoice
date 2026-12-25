@@ -5,7 +5,8 @@ use disvoice_client_core::desktop::{ScreenSpaces, WindowFacts, WindowPresence};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSApplication, NSScreen, NSView, NSWindow, NSWindowOcclusionState, NSWindowStyleMask,
+    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameDarkAqua, NSApplication,
+    NSScreen, NSView, NSWindow, NSWindowOcclusionState, NSWindowStyleMask,
 };
 use objc2_foundation::{NSNumber, NSString};
 use raw_window_handle::RawWindowHandle;
@@ -35,6 +36,16 @@ impl Native {
 
     pub(super) fn reopen(&self) {
         self.window.makeKeyAndOrderFront(None);
+    }
+
+    pub(super) fn set_dark_frame(&self, dark: bool) {
+        let appearance = if dark {
+            // SAFETY: a constant string of AppKit, there since macOS 10.14.
+            NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua })
+        } else {
+            None
+        };
+        self.window.setAppearance(appearance.as_deref());
     }
 
     /// `hidden`: is the whole application hidden (Cmd+H)?

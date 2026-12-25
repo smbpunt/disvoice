@@ -45,9 +45,9 @@ pub enum IconTone {
     /// Coral: microphone or headset cut by the user themselves (R5 of the
     /// V1.4 trials, like the `Appel` mockup).
     SelfMuted,
-    /// Red: cut by an admin.
-    Danger,
-    /// Accent, like the ring: priority speaker (F439).
+    /// Alert: cut by an admin.
+    Alert,
+    /// Accent: priority speaker (F439), whose ring has its own color.
     Accent,
 }
 
@@ -83,21 +83,21 @@ pub enum CallStatus {
 /// Color of the state under a name in the call view (F181).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusTone {
-    /// Accent : il parle.
+    /// Accent: they are speaking.
     Accent,
-    /// Red: cut by an admin.
-    Danger,
+    /// Alert: cut by an admin.
+    Alert,
     /// Muted: everything else.
     Muted,
 }
 
 impl CallStatus {
-    /// Color of this state: the accent for speech, like the ring, the
-    /// red for the cut by an admin, like its pictogram (F140).
+    /// Color of this state: the accent for speech, the
+    /// alert for the cut by an admin, like its pictogram (F140).
     pub fn tone(self) -> StatusTone {
         match self {
             CallStatus::Speaking => StatusTone::Accent,
-            CallStatus::AdminMuted => StatusTone::Danger,
+            CallStatus::AdminMuted => StatusTone::Alert,
             CallStatus::Deafened
             | CallStatus::Muted
             | CallStatus::Sharing

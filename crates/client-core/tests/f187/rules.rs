@@ -44,15 +44,16 @@ const WIDGETS: [&str; 7] = [
 
 /// Proper names, units, log format levels and texts never
 /// displayed, as they are in all languages.
-pub const NAMES: [&str; 22] = [
+pub const NAMES: [&str; 23] = [
     // Name of the application and its licence (F147).
     "Disvoice",
     "AGPL-3.0-or-later",
-    // Theme fonts (F159, F192): those of the interface and of the message
-    // code, embedded, and the monospace one of each system
-    // (`theme/metrics.rs`).
+    // Theme fonts (F159, F192, F495): those of the interface, of the message
+    // code and of the serif titles, embedded, and the monospace one of each system
+    // (`theme/typefaces.rs`).
     "Geist",
     "Geist Mono",
+    "Instrument Serif",
     "Menlo",
     "Consolas",
     "DejaVu Sans Mono",

@@ -72,7 +72,7 @@ pub(crate) fn chip(
     clickable(base, on_click, t)
 }
 
-/// Chip for a risky action (hang up, delete).
+/// Chip for an action that takes away (delete, ban, turn off).
 pub(crate) fn danger_chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -194,8 +194,12 @@ fn switch(id: ElementId, label: &str, on: bool, t: &Theme) -> Stateful<Div> {
                     div()
                         .size(knob)
                         .rounded_full()
-                        .bg(t.color.on_accent)
-                        .shadow(vec![t.shadow.card.clone()]),
+                        .bg(if on {
+                            t.color.on_accent
+                        } else {
+                            t.color.knob_off
+                        })
+                        .shadow(t.shadow.card.clone()),
                 ),
         )
         .child(SharedString::from(label.to_owned()))
@@ -245,7 +249,7 @@ fn unheard_text(text: &str, t: &Theme) -> Div {
         .whitespace_nowrap()
         .text_size(t.text.sm)
         .font_weight(t.weight.semibold)
-        .text_color(t.color.danger_text)
+        .text_color(t.color.alert_text)
         .child(SharedString::from(text.to_owned()))
 }
 

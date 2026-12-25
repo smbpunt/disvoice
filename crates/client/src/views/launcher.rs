@@ -22,7 +22,7 @@ use super::Ctx;
 use super::controls::{tab, tab_bar, toggle, toggle_disabled};
 use super::select::select;
 use super::top_bar;
-use super::widgets::{ButtonKind, button, caption, error_text, raised};
+use super::widgets::{ButtonKind, button, caption, error_text, raised, title_text};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -81,12 +81,7 @@ fn header(view: &LauncherView, ctx: &Ctx) -> Div {
         .items_center()
         .justify_between()
         .gap(t.space.md)
-        .child(
-            div()
-                .text_size(t.text.xl)
-                .font_weight(t.weight.semibold)
-                .child(LauncherLabel::Title.text(ctx.lang)),
-        )
+        .child(title_text(t.text.xl, t).child(LauncherLabel::Title.text(ctx.lang)))
         .child(tab_bar(t).children(view.tabs.iter().map(|tab| source_tab(tab, ctx))))
 }
 

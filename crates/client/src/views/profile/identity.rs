@@ -13,7 +13,7 @@ use gpui::{
 
 use super::super::Ctx;
 use super::super::modals::{buttons, card, labeled, paragraph};
-use super::super::widgets::{ButtonKind, button, caption, section_label};
+use super::super::widgets::{ButtonKind, button, capitals, caption, section_label};
 use crate::intents::Intents;
 
 /// Plain-language explanation (F63): what the file is for, what is
@@ -38,9 +38,7 @@ pub(super) fn render(identity: &IdentityView, ctx: &Ctx, cx: &App) -> Div {
                 .flex()
                 .flex_col()
                 .gap(t.space.xs)
-                .child(
-                    caption(title.text(ctx.lang).to_uppercase(), t).font_weight(t.weight.semibold),
-                )
+                .child(capitals(title.text(ctx.lang), t))
                 .child(paragraph(text.text(ctx.lang), t))
         }))
         .child(

@@ -121,6 +121,19 @@ impl SystemWindow {
     }
 }
 
+impl SystemWindow {
+    /// Title bar the system draws: dark, or as it draws it by itself: light
+    /// under Windows, by its own setting on macOS. To be called outside a GPUI
+    /// update: AppKit tells GPUI's view of the change at once, which then
+    /// borrows the application.
+    pub fn set_dark_frame(&self, dark: bool) {
+        #[cfg(any(target_os = "macos", windows))]
+        self.native.set_dark_frame(dark);
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let _ = dark;
+    }
+}
+
 /// What the system shows of these windows, in the same order; to be given all
 /// the open ones, since one may cover another. Reads the state of now: cheap
 /// enough to be called ten times a second. `None` while nothing can be said of

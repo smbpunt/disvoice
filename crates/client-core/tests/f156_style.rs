@@ -111,6 +111,33 @@ fn hand_built_colours_and_shadows_are_found() {
     }
 }
 
+/// F490, F495: a view takes its shadows and its fonts from the theme only.
+#[test]
+fn shadows_and_fonts_from_elsewhere_are_found() {
+    for source in [
+        "div().shadow(vec![])",
+        "div().shadow(HALO.to_vec())",
+        "div().shadow(glow(&t))",
+        "div().font_family(crate::fonts::SERIF_FAMILY)",
+        "div().font_family(FAMILY)",
+        "let face = font(FAMILY);",
+        "run.font.family = SERIF_FAMILY.into();",
+        "let face = Font { family, ..face };",
+    ] {
+        assert_one(source);
+    }
+    for source in [
+        "div().shadow(t.shadow.card.clone())",
+        "div().shadow(speaking_halo(participant.speaking, t))",
+        "div().font_family(t.font.title.family)",
+        "let face = font(t.font.ui);",
+        "run.font.family = t.font.code.into();",
+        "let same = style.font() == face && a.family == b.family;",
+    ] {
+        assert!(found(source).is_empty(), "{source} : {:?}", found(source));
+    }
+}
+
 #[test]
 fn built_weights_and_lengths_are_found() {
     assert_one("div().font_weight(FontWeight(700.))");

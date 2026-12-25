@@ -20,7 +20,7 @@ mod tile;
 #[cfg(feature = "measure")]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
-pub(crate) use ring::{speaking_frame, speaking_ring};
+pub(crate) use ring::{speaking_frame, speaking_halo, speaking_ring};
 pub(crate) use tile::{server_tile, tile_size};
 
 /// Appearance of a button.
@@ -30,8 +30,10 @@ pub(crate) enum ButtonKind {
     Primary,
     /// Secondary action: discreet button.
     Secondary,
-    /// Risky action.
+    /// Action that deletes or bans.
     Danger,
+    /// "Leave" of the call.
+    Leave,
 }
 
 /// Text button; inactive (muted) without a click handler.
@@ -47,6 +49,7 @@ pub(crate) fn button(
         ButtonKind::Primary => (c.solid, c.on_solid, c.solid),
         ButtonKind::Secondary => (c.field, c.text, c.border_strong),
         ButtonKind::Danger => (c.danger, c.on_danger, c.danger),
+        ButtonKind::Leave => (c.leave, c.on_leave, c.leave_border),
     };
     let base = div()
         .id(id.into())
@@ -82,7 +85,8 @@ pub(crate) fn clickable(
     }
 }
 
-/// Square icon button (microphone, headset); `alert` makes it red (muted),
+/// Square icon button (microphone, headset); `alert` gives it
+/// the color of the alerts (muted),
 /// inactive without a handler.
 pub(crate) fn icon_button(
     id: impl Into<ElementId>,
@@ -93,7 +97,7 @@ pub(crate) fn icon_button(
 ) -> Stateful<Div> {
     let c = &t.color;
     let (background, ink) = if alert {
-        (c.danger, c.on_danger)
+        (c.alert, c.on_alert)
     } else {
         (c.field, c.text)
     };
@@ -105,7 +109,7 @@ pub(crate) fn icon_button(
         .p(t.space.sm)
         .rounded(t.radius.md)
         .border(t.size.border)
-        .border_color(if alert { c.danger } else { c.border_strong })
+        .border_color(if alert { c.alert } else { c.border_strong })
         .bg(background)
         .child(svg().path(icon).size(t.size.icon).text_color(ink));
     clickable(base, on_click, t)
@@ -117,7 +121,7 @@ pub(crate) enum LinkGround {
     /// Background, panel, card: light backgrounds in light, dark in dark.
     Panel,
     /// Solid error banner.
-    Danger,
+    Alert,
 }
 
 /// Color of a link at rest and on hover, on its background: on a solid
@@ -125,7 +129,7 @@ pub(crate) enum LinkGround {
 pub(crate) fn link_colors(ground: LinkGround, t: &Theme) -> (Hsla, Hsla) {
     match ground {
         LinkGround::Panel => (t.color.secondary, t.color.accent_text),
-        LinkGround::Danger => (t.color.on_danger, t.color.on_danger),
+        LinkGround::Alert => (t.color.on_alert, t.color.on_alert),
     }
 }
 
@@ -168,6 +172,7 @@ pub(crate) fn panel(t: &Theme) -> Div {
         .border(t.size.border)
         .border_color(t.color.border)
         .bg(t.color.panel)
+        .shadow(t.shadow.panel.clone())
 }
 
 /// Element that floats above the panels: menu, modal window.
@@ -177,7 +182,7 @@ pub(crate) fn raised(t: &Theme) -> Div {
         .border(t.size.border)
         .border_color(t.color.border)
         .bg(t.color.raised)
-        .shadow(vec![t.shadow.floating.clone()])
+        .shadow(t.shadow.floating.clone())
 }
 
 /// Card laid in a page (card of a server, figure of the recap).
@@ -187,7 +192,7 @@ pub(crate) fn card_surface(t: &Theme) -> Div {
         .border(t.size.border)
         .border_color(t.color.border)
         .bg(t.color.card)
-        .shadow(vec![t.shadow.card.clone()])
+        .shadow(t.shadow.card.clone())
 }
 
 /// Counter badge (unread).
@@ -237,7 +242,7 @@ pub(crate) fn badge_color(badge: ConnectionBadge, t: &Theme) -> Hsla {
     match badge {
         ConnectionBadge::Online => t.color.online,
         ConnectionBadge::Connecting | ConnectionBadge::Reconnecting => t.color.pending,
-        ConnectionBadge::Offline => t.color.danger,
+        ConnectionBadge::Offline => t.color.alert,
     }
 }
 
@@ -252,6 +257,16 @@ pub(crate) fn status_badge(status: Status, t: &Theme) -> Div {
     }
 }
 
+/// Box of a title, in the font the theme gives to titles (F495): pages,
+/// windows, folders, channel of the call. Names of people, of servers and of
+/// cards are not titles.
+pub(crate) fn title_text(size: Pixels, t: &Theme) -> Div {
+    div()
+        .text_size(size)
+        .font_family(t.font.title.family)
+        .font_weight(t.font.title.weight)
+}
+
 /// Two-tone title (F158): the first sentence in the text
 /// color, the second muted.
 pub(crate) fn two_tone(
@@ -260,11 +275,9 @@ pub(crate) fn two_tone(
     size: Pixels,
     t: &Theme,
 ) -> Div {
-    div()
+    title_text(size, t)
         .flex()
         .flex_col()
-        .text_size(size)
-        .font_weight(t.weight.semibold)
         .text_color(t.color.text)
         .child(first.into())
         .child(div().text_color(t.color.muted).child(second.into()))
@@ -272,9 +285,7 @@ pub(crate) fn two_tone(
 
 /// Title of a page or section.
 pub(crate) fn heading(text: impl Into<SharedString>, t: &Theme) -> Div {
-    div()
-        .text_size(t.text.title)
-        .font_weight(t.weight.semibold)
+    title_text(t.text.title, t)
         .text_color(t.color.text)
         .child(text.into())
 }
@@ -284,7 +295,7 @@ pub(crate) fn error_text(text: Option<&String>, t: &Theme) -> Option<Div> {
     text.map(|text| {
         div()
             .text_size(t.text.caption)
-            .text_color(t.color.danger_text)
+            .text_color(t.color.alert_text)
             .child(SharedString::from(text.clone()))
     })
 }
@@ -322,9 +333,18 @@ pub(crate) fn one_line(text: Div) -> Div {
     text.line_clamp(1).text_ellipsis()
 }
 
-/// Section title in capitals (categories, settings groups).
+/// Text in capitals, in the font of the section titles (F495): label of a
+/// field, state of a group of settings. It wraps when room is short.
+pub(crate) fn capitals(text: &str, t: &Theme) -> Div {
+    caption(text.to_uppercase(), t)
+        .font_family(t.font.section.family)
+        .font_weight(t.font.section.weight)
+}
+
+/// Section title in capitals (categories, settings groups), on one line: what
+/// is too long ends with an ellipsis (F495).
 pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
-    caption(text.to_uppercase(), t).font_weight(t.weight.semibold)
+    one_line(capitals(text, t)).min_w_0()
 }
 
 /// Clickable card: hand on hover and stronger border.
