@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T194, T196. En cours : T195 et la version `0.13.0-beta.1` (étape 109, branche `v1.13/t195`). Suite : T197, protocole 13 (étape 110).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 : la première livraison est complète, version `0.13.0-beta.1`, tag à poser une fois la CI verte. Seconde livraison : T197 (protocole 13) acceptée sur la branche `v1.13/t197`, à fusionner après le tag ; T198 en cours sur `v1.13/t198`. Suite : T199 (étape 112).
 
 ### Avant la V1.13
 
@@ -196,9 +196,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : thèmes et import**
 
-- [ ] **T195** — Client : menu, aperçu, version (normale, après T191 à T194).
-  - Menu déroulant, un seul aperçu, « Importer un thème », liste des problèmes et avertissements, retrait, « Fond fixe » ; textes dans les deux langues. Puis version `0.13.0-beta.1`.
-  - Exigences : F494, F498, F500, F501, F503, F504 (écrans). Tests : ordre du menu, thème illisible grisé avec sa raison, chaque problème a son texte dans les deux langues, liste longue qui défile.
 
 **Seconde livraison : thème de serveur**
 

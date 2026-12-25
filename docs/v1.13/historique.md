@@ -63,3 +63,13 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** (logique) : F499, F500 (`themes/tests/import.rs`, `model/tests/themes.rs`), F501 (`a_light_image_under_a_thin_veil_warns_without_refusing`), F502 (image absente, lourde, en-tête menteur, lien, tube nommé, métadonnées), F503 et F504 (`themes/tests/disk.rs`, `runtime/tests/themes.rs`). L'exemple de `docs/THEMES.md` s'importe par le chemin complet. F493 : tests de T190 inchangés et verts.
   - **Limites** : deux écritures Unicode d'un même nom vietnamien ou cyrillique comptent pour deux thèmes ; un thème au-delà du 32e n'a pas de nom affichable ; un changement de l'encodeur JPEG peut faire reposer la question de remplacement. Rien sous Windows.
   - **Revue** : `code-review medium`, sept remarques, toutes corrigées.
+
+### Étape 109
+
+- [x] **T195** — Client : menu, aperçu, version (dev senior, normale).
+  - **Fait le 25/12/2026** : menu des thèmes, aperçu unique, « Importer un thème » avec ses problèmes et ses avertissements, remplacement et retrait confirmés, « Fond fixe », textes dans les deux langues ; `docs/THEMES.md` avec les vrais noms de boutons et messages ; version `0.13.0-beta.1`. Code : `client/src/views/themes.rs`, `theme_notice.rs`, `theme_preview.rs`, `client-core/src/app/view/themes.rs`, `theme_notice.rs`, `i18n/themes.rs`.
+  - **Plantage corrigé** : `one_line` (T191, jamais publié) passait par un défaut de GPUI ; en français, l'onglet « Apparence » faisait tomber le client sur « THÈMES IMPORTÉS », et des titres de section perdaient des lettres. Remplacé par un élément à nous, `client/src/views/widgets/one_line.rs`.
+  - **Exigences** (écrans) : F494, F498, F500, F501, F503, F504, F161 étendue : `app/model/tests/theme_menu.rs`, `i18n/themes_tests.rs`, `views/tests/theme_page.rs`. F493 : tests inchangés et verts. Les tests de `crates/client` lisent le code, ils ne dessinent rien.
+  - **Essai réel sur ce Mac**, par un scénario temporaire retiré depuis, sans capture : 9 imports, dont un à 60 problèmes et un nom de 64 « W », menu, 6 changements de thème, 15 allers-retours avec une image, dans les deux langues, sans plantage. L'aspect n'a été vu par personne.
+  - **Limites** : la molette ne fait rien sur une liste de plus de trois lignes qui tient sans défiler ; deux thèmes abîmés sans nom ont le même libellé. Rien sous Windows.
+  - **Revue** : `code-review medium`, aucune remarque bloquante.
