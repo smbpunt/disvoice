@@ -4,6 +4,7 @@
 mod about;
 mod actions;
 mod admin;
+mod admin_channel;
 mod admin_types;
 mod appearance;
 mod attachments;
@@ -80,7 +81,7 @@ pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
 pub use admin_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
-    ChannelSettingView, ParentOption, RoleChange,
+    ParentOption, RoleChange,
 };
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
@@ -131,7 +132,6 @@ pub use panel_types::{
 pub use pins::{MessagePinView, PinItemView, PinsBody, PinsView};
 pub use presence::{StatusChoiceView, StatusMenuView};
 pub use preview_settings::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
-pub use priority_settings::AttenuationView;
 pub use reactions::{
     ActionView, CategoryTabView, ChipView, EmojiCellView, EmojiPickerView, GridKey, PickerContent,
     ReactionsView, TipView,

@@ -4,7 +4,7 @@
 
 use disvoice_client_core::app::{
     AdminCategoryView, AdminChannelView, AdminIntent, AdminTarget, AdminView, ChannelKindView,
-    ChannelSettingView, Field, Intent, Step,
+    Field, Intent, SelectView, Step,
 };
 use disvoice_client_core::i18n::{AdminLabel, CommonLabel};
 use gpui::{
@@ -24,8 +24,8 @@ pub(super) fn admin(
     ctx.intents.on_click(Intent::Admin(action))
 }
 
-/// Button only active if the action is possible.
-pub(super) fn step_chip(
+/// Arrow of a move, only active if the move is possible.
+fn step_chip(
     id: String,
     label: &'static str,
     enabled: bool,
@@ -67,8 +67,7 @@ fn name_or_rename(name: &str, renaming: bool, ctx: &Ctx, cx: &App) -> AnyElement
             .child(ctx.input(Field::Rename, cx))
             .into_any_element()
     } else {
-        // Never squeezed under half the least width of a name: it keeps
-        // room before the category beside it (F272).
+        // Never squeezed under half the least width of a name (F272).
         div()
             .flex_1()
             .min_w(ctx.theme.size.admin_text_min / 2.)
@@ -221,33 +220,6 @@ fn parents(view: &AdminView, ctx: &Ctx) -> Div {
         .children(parents)
 }
 
-/// Bitrate of a voice channel, by step (F26).
-fn bitrate(channel: &AdminChannelView, ctx: &Ctx) -> Option<Div> {
-    let id = |what: &str| format!("channel-{what}-{}", channel.id);
-    let text = channel.bitrate.as_ref()?;
-    Some(
-        div()
-            .flex()
-            .items_center()
-            .gap(ctx.theme.space.xs)
-            .child(step_chip(
-                id("slower"),
-                "−",
-                channel.can_slower,
-                AdminIntent::StepBitrate(channel.id, Step::Down),
-                ctx,
-            ))
-            .child(caption(text.clone(), ctx.theme))
-            .child(step_chip(
-                id("faster"),
-                "+",
-                channel.can_faster,
-                AdminIntent::StepBitrate(channel.id, Step::Up),
-                ctx,
-            )),
-    )
-}
-
 /// Channel: its actions, then its settings on a second row.
 fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
     separated(div().flex().flex_col().gap(ctx.theme.space.xs), ctx)
@@ -255,41 +227,39 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
         .child(channel_settings(channel, ctx))
 }
 
-/// History (F57), access (F73), formatting (F199), files (F236), for a voice
-/// channel the right to share the screen (F119), changed with a click;
-/// retention (F258, F270), which opens its choice; and, for a voice channel,
-/// the right to turn on one's webcam (F469), in a dropdown. The settings wrap
-/// onto as many lines as needed: all stay visible (F272).
+/// Category, history (F57), access (F73), formatting (F199), files (F236),
+/// for a voice channel the bitrate (F26), the rights to share the screen
+/// (F119) and to turn on one's webcam (F469), each in a dropdown; retention
+/// (F258, F270), which opens its choice. The settings wrap onto as many
+/// lines as needed: all stay visible (F272).
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
-    let setting = |what: &str, setting: &ChannelSettingView| {
-        chip(
-            SharedString::from(format!("channel-{what}-{}", channel.id)),
-            setting.label.clone(),
-            setting.highlighted,
-            Some(admin(ctx, setting.action.clone())),
-            ctx.theme,
-        )
-    };
+    let setting = |view: &SelectView| select(view, ctx);
     line(ctx)
         .flex_wrap()
         .items_end()
         .pl(ctx.theme.size.admin_indent)
-        .child(setting("history", &channel.history))
-        .child(setting("audience", &channel.audience))
-        .child(setting("formatting", &channel.formatting))
-        .child(setting("files", &channel.files))
-        .children(channel.share.as_ref().map(|share| setting("share", share)))
+        // A long category name ends with an ellipsis.
+        .child(
+            div()
+                .max_w(ctx.theme.size.admin_text_min)
+                .child(setting(&channel.category)),
+        )
+        .children(channel.bitrate.as_ref().map(setting))
+        .child(setting(&channel.history))
+        .child(setting(&channel.audience))
+        .child(setting(&channel.formatting))
+        .child(setting(&channel.files))
+        .children(channel.share.as_ref().map(setting))
+        .children(channel.webcam.as_ref().map(setting))
         .child(super::admin_retention::retention_chip(
             channel.id,
             &channel.retention,
             ctx,
         ))
-        .children(channel.webcam.as_ref().map(|view| select(view, ctx)))
 }
 
-/// Name and category, then the actions: beside them while the name keeps
-/// its least width, under them otherwise; a long name or category ends
-/// with an ellipsis, the name keeping room before the category (F272).
+/// Name, then the actions: beside it while the name keeps its least width,
+/// under it otherwise; a long name ends with an ellipsis (F272).
 fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let icon = super::widgets::channel_sign(channel.kind);
@@ -306,17 +276,12 @@ fn channel_actions(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
                         .text_color(t.color.faint)
                         .child(icon),
                 )
-                .child(name_or_rename(&channel.name, channel.renaming, ctx, cx))
-                .child(
-                    caption(channel.category.clone(), t)
-                        .max_w(t.size.admin_text_min / 2.)
-                        .truncate(),
-                ),
+                .child(name_or_rename(&channel.name, channel.renaming, ctx, cx)),
         )
         .child(channel_buttons(channel, ctx))
 }
 
-/// Bitrate, moves, rename and delete of a channel, kept together.
+/// Moves, rename and delete of a channel, kept together.
 fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let target = AdminTarget::Channel(channel.id);
@@ -325,7 +290,6 @@ fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
         .flex_wrap()
         .justify_end()
         .ml_auto()
-        .children(bitrate(channel, ctx))
         .child(step_chip(
             id("up"),
             "↑",
@@ -339,13 +303,6 @@ fn channel_buttons(channel: &AdminChannelView, ctx: &Ctx) -> Div {
             channel.can_down,
             AdminIntent::Move(target, Step::Up),
             ctx,
-        ))
-        .child(chip(
-            SharedString::from(id("move")),
-            AdminLabel::NextCategory.text(ctx.lang),
-            false,
-            Some(admin(ctx, AdminIntent::MoveToNextCategory(channel.id))),
-            t,
         ))
         .child(rename_chip(id("rename"), channel.renaming, target, ctx))
         .child(danger_chip(

@@ -2,9 +2,9 @@
 //! and of a participant's voice moderation (F108, F110, F111).
 
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FrameRate, HistoryMode, Role,
-    ServerMute, ShareDefinition, SharePolicy, UserId, VideoBitrate, WebcamBitrate,
-    WebcamDefinition, WebcamsPerChannel,
+    Bitrate, CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FrameRate, HistoryMode,
+    PriorityAttenuation, Role, ServerMute, ShareDefinition, SharePolicy, UserId, VideoBitrate,
+    WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::Step;
@@ -105,14 +105,15 @@ pub enum AdminIntent {
     ConfirmRename,
     /// Moves a category or a channel up or down among its neighbors.
     Move(AdminTarget, Step),
-    /// Puts a channel in the next category (then no category).
-    MoveToNextCategory(ChannelId),
+    /// Puts a channel in this category (`None`: no category), after its
+    /// channels.
+    MoveToCategory(ChannelId, Option<CategoryId>),
     /// Deletes a category or a channel, after confirmation.
     Delete(AdminTarget),
-    /// Bitrate of a voice channel, in steps of 16 kbit/s (F26).
-    StepBitrate(ChannelId, Step),
-    /// Attenuation of the priority speaker, in steps of 10 % (F438).
-    StepAttenuation(Step),
+    /// Bitrate of a voice channel (F26).
+    SetChannelBitrate(ChannelId, Bitrate),
+    /// Attenuation of the priority speaker (F438).
+    SetAttenuation(PriorityAttenuation),
     /// History of a channel: full or since arrival (F57).
     SetChannelHistory(ChannelId, HistoryMode),
     /// Channel for everyone or reserved to admins (F73).

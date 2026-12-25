@@ -28,6 +28,8 @@ pub mod awake;
 pub mod badge;
 #[cfg(feature = "share")]
 pub mod camera;
+#[cfg(windows)]
+mod com;
 pub mod idle;
 pub mod input;
 pub mod notify;

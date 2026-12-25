@@ -1,11 +1,11 @@
 //! Moves of the administration menu (F13): a category among the others, a
-//! channel among its neighbours or to the next category.
+//! channel among its neighbours or to another category.
 
-use disvoice_protocol::{ChannelId, ClientMessage, Position};
+use disvoice_protocol::{CategoryId, ChannelId, ClientMessage, Position};
 
 use super::Request;
 use crate::app::intent::{AdminTarget, Step};
-use crate::app::panels::admin::{moved, next_category};
+use crate::app::panels::admin::moved;
 use crate::i18n::AdminAction;
 use crate::state::ServerState;
 
@@ -43,10 +43,12 @@ pub(super) fn move_target(state: &ServerState, target: AdminTarget, step: Step) 
     }
 }
 
-/// Moves a channel to the end of the next category.
-pub(super) fn move_to_next_category(state: &ServerState, channel_id: ChannelId) -> Option<Request> {
-    let channel = state.channels().iter().find(|c| c.id == channel_id)?;
-    let category_id = next_category(channel.category_id, state.categories());
+/// Moves a channel to the end of `category_id`.
+pub(super) fn move_to_category(
+    state: &ServerState,
+    channel_id: ChannelId,
+    category_id: Option<CategoryId>,
+) -> Option<Request> {
     let count = state
         .channels()
         .iter()

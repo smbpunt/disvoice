@@ -7,7 +7,7 @@ use disvoice_protocol::{
     HistoryMode, Position, Role, ServerMessage,
 };
 
-use super::{BOB, DISCUSSION, Harness, ME, SALON, channel, user};
+use super::{BOB, DISCUSSION, Harness, ME, channel, user};
 use crate::app::command::{Command, Purpose};
 use crate::app::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Field, Intent, Step};
 use crate::app::view::{AdminView, ChannelKindView, ModalView, ServerMenuItem};
@@ -116,8 +116,8 @@ fn create_categories_and_channels() {
     );
 }
 
-/// F57, F73: history and access of a channel, set with a click; the view
-/// follows the state broadcast by the server.
+/// F57, F73: history and access of a channel; the view follows the state
+/// broadcast by the server.
 #[test]
 fn channel_history_and_audience() {
     let mut harness = admin_harness();
@@ -128,30 +128,12 @@ fn channel_history_and_audience() {
             .into_iter()
             .find(|row| row.id == channel(DISCUSSION))
             .unwrap();
-        (row.history, row.audience)
+        (row.history.value, row.audience.value)
     };
     let (history, audience) = shown(&harness);
     assert_eq!(
-        (history.label.as_str(), history.highlighted),
-        ("Historique depuis l'arrivée", false)
-    );
-    assert_eq!(
-        (audience.label.as_str(), audience.highlighted),
-        ("Pour tous", false)
-    );
-    assert_eq!(
-        admin(&mut harness, history.action),
-        Some(ClientMessage::SetChannelHistory {
-            channel_id: channel(DISCUSSION),
-            history: HistoryMode::Full,
-        })
-    );
-    assert_eq!(
-        admin(&mut harness, audience.action),
-        Some(ClientMessage::SetChannelAudience {
-            channel_id: channel(DISCUSSION),
-            audience: ChannelAudience::Admins,
-        })
+        (history.as_str(), audience.as_str()),
+        ("Depuis l'arrivée", "Pour tous")
     );
     let mut layout = harness.states.servers[&A].channels().to_vec();
     for info in &mut layout {
@@ -167,13 +149,8 @@ fn channel_history_and_audience() {
         },
     );
     let (history, audience) = shown(&harness);
-    assert_eq!(history.label, "Historique complet");
-    assert_eq!(audience.label, "Réservé aux admins");
-    assert!(history.highlighted && audience.highlighted);
-    assert_eq!(
-        history.action,
-        AdminIntent::SetChannelHistory(channel(DISCUSSION), HistoryMode::SinceJoin)
-    );
+    assert_eq!(history, "Complet");
+    assert_eq!(audience, "Réservé aux admins");
 }
 
 /// F13: rename and move.
@@ -205,7 +182,7 @@ fn rename_and_move() {
     assert_eq!(
         admin(
             &mut harness,
-            AdminIntent::MoveToNextCategory(channel(DISCUSSION))
+            AdminIntent::MoveToCategory(channel(DISCUSSION), Some(category(2)))
         ),
         Some(ClientMessage::MoveChannel {
             channel_id: channel(DISCUSSION),
@@ -238,34 +215,6 @@ fn delete_after_confirmation() {
         Some(ClientMessage::DeleteCategory {
             category_id: category(1)
         })
-    );
-}
-
-/// F26: bitrate of a voice channel by steps, bounded to 32–128 kbit/s.
-#[test]
-fn channel_bitrate() {
-    let mut harness = admin_harness();
-    let salon = panel(&harness)
-        .channels
-        .into_iter()
-        .find(|item| item.id == channel(SALON))
-        .expect("salon");
-    assert_eq!(salon.bitrate.as_deref(), Some("64 kbit/s"));
-    assert!(salon.can_faster && salon.can_slower);
-    let faster = admin(
-        &mut harness,
-        AdminIntent::StepBitrate(channel(SALON), Step::Up),
-    );
-    assert!(
-        matches!(faster, Some(ClientMessage::SetChannelBitrate { bitrate, .. }) if bitrate.kbps() == 80)
-    );
-    // A text channel has no bitrate.
-    assert_eq!(
-        admin(
-            &mut harness,
-            AdminIntent::StepBitrate(channel(DISCUSSION), Step::Up)
-        ),
-        None
     );
 }
 

@@ -274,17 +274,18 @@ async fn a_refusal_of_the_server_is_said_with_its_reason() {
     let small = write(alice.dir.path(), "small.txt", b"small");
     attach(&mut alice, vec![small]).await;
     alice.send(Intent::Admin(AdminIntent::Open));
-    for expected in ["Fichiers : admins", "Fichiers : personne"] {
+    for expected in ["Admins seulement", "Personne"] {
         let view = alice
             .wait("accueil in the menu", |view| {
                 admin_channel(view, "accueil").is_some()
             })
             .await;
         let row = admin_channel(&view, "accueil").expect("accueil");
-        alice.send(Intent::Admin(row.files.action.clone()));
+        let option = row.files.options.iter().find(|o| o.label == expected);
+        alice.send(option.expect("value offered").intent.clone());
         alice
             .wait(expected, |view| {
-                admin_channel(view, "accueil").is_some_and(|row| row.files.label == expected)
+                admin_channel(view, "accueil").is_some_and(|row| row.files.value == expected)
             })
             .await;
     }

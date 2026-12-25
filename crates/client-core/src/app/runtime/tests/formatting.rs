@@ -32,27 +32,28 @@ fn bold(message: &MessageView) -> bool {
 }
 
 /// Formatting setting of "accueil" in Alice's menu.
-fn formatting_label(view: &AppView) -> Option<&str> {
+fn formatting_value(view: &AppView) -> Option<&str> {
     admin_view(view)?
         .channels
         .iter()
         .find(|row| row.name == "accueil")
-        .map(|row| row.formatting.label.as_str())
+        .map(|row| row.formatting.value.as_str())
 }
 
-/// Alice clicks the formatting setting of "accueil".
+/// Alice chooses the other value of the formatting dropdown of "accueil".
 async fn toggle(alice: &mut Client, expected: &str) {
     let view = alice
         .wait("setting in the menu", |view| {
-            formatting_label(view).is_some()
+            formatting_value(view).is_some()
         })
         .await;
     let row = admin_view(&view)
         .and_then(|admin| admin.channels.iter().find(|row| row.name == "accueil"))
         .expect("accueil");
-    alice.send(Intent::Admin(row.formatting.action.clone()));
+    let other = row.formatting.options.iter().find(|option| !option.chosen);
+    alice.send(other.expect("the other value").intent.clone());
     alice
-        .wait(expected, |view| formatting_label(view) == Some(expected))
+        .wait(expected, |view| formatting_value(view) == Some(expected))
         .await;
 }
 
@@ -95,7 +96,7 @@ async fn formatting_is_shown_revealed_and_switched_live() {
 
     // F199, F200: disabled, the plain text is displayed at Bob's, live.
     alice.send(Intent::Admin(AdminIntent::Open));
-    toggle(&mut alice, "Mise en forme : désactivée").await;
+    toggle(&mut alice, "Désactivée").await;
     bob.wait("texte brut chez Bob", |view| {
         message(view, BODY).is_some_and(|shown| {
             !bold(shown)
@@ -110,7 +111,7 @@ async fn formatting_is_shown_revealed_and_switched_live() {
     })
     .await;
     // Re-enabled: formatting back, spoilers hidden again.
-    toggle(&mut alice, "Mise en forme : activée").await;
+    toggle(&mut alice, "Activée").await;
     bob.wait("formatting back", |view| {
         message(view, BODY).is_some_and(|shown| bold(shown) && hidden(shown) == 2)
     })

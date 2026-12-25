@@ -119,8 +119,7 @@ enum Never {}
 
 /// End of the reader. Released, it may still be at work on the threads of Media
 /// Foundation, which must not be stopped, nor its libraries unloaded, before it
-/// is gone: its callback goes with it. Without this wait, the tests of this
-/// folder end in an access violation.
+/// is gone: its callback goes with it, the closest sign of it there is.
 struct Quiet(mpsc::Receiver<Never>);
 
 impl Drop for Quiet {

@@ -187,9 +187,13 @@ fn admin_texts_wrap_instead_of_overflowing() {
     assert!(outcome.contains(".min_w_0()") && outcome.contains(".flex_shrink_0()"));
     assert!(section(storage, "fn text_line", "\n}").contains(".whitespace_normal()"));
     let lists = include_str!("admin_lists.rs");
-    assert!(section(lists, "fn channel_settings", "\n}").contains(".flex_wrap()"));
-    let actions = section(lists, "fn channel_actions", "\n}");
-    assert!(actions.contains(".flex_wrap()") && actions.contains(".truncate()"));
+    let settings = section(lists, "fn channel_settings", "\n}");
+    assert!(settings.contains(".flex_wrap()"));
+    // A long category name: bounded, and cut by the dropdown's ellipsis.
+    assert!(settings.contains(".max_w(") && settings.contains("&channel.category"));
+    let closed = section(include_str!("select.rs"), "fn closed", "\n}");
+    assert!(closed.contains(".truncate()"));
+    assert!(section(lists, "fn channel_actions", "\n}").contains(".flex_wrap()"));
     let name = section(lists, "fn name_or_rename", "\n}");
     assert!(name.contains(".min_w(ctx.theme.size.admin_text_min / 2.)"));
     assert!(name.contains(".truncate()"));

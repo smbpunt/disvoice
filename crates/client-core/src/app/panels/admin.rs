@@ -1,12 +1,8 @@
-//! Admin menu (F13, F26, F40, F41, F57, F73, F119, F199): state of the
-//! forms and pure rules (bitrate step, ban duration,
-//! positions, settings of a channel). The requests are built by the
-//! model; the server remains the sole judge.
+//! Admin menu (F13, F40, F41): state of the forms and pure rules (ban
+//! duration, positions). The requests are built by the model; the server
+//! remains the sole judge.
 
-use disvoice_protocol::{
-    BanDuration, BanSeconds, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelFormatting,
-    HistoryMode, MAX_BITRATE_KBPS, MIN_BITRATE_KBPS, Position, ServerName, SharePolicy, UserId,
-};
+use disvoice_protocol::{BanDuration, BanSeconds, CategoryId, Position, ServerName, UserId};
 
 use super::super::field_text::{Changes, FieldText, Revisions};
 use super::super::focus::{BanEntry, Form, GifRenaming, Renaming};
@@ -16,9 +12,6 @@ use super::previews::PreviewsPanel;
 use super::storage::StoragePanel;
 use crate::i18n::{AdminLabel, Translated};
 use crate::servers::ServerId;
-
-/// Bitrate step of a voice channel, in kbit/s (F26).
-const BITRATE_STEP: u32 = 16;
 
 /// Ban being prepared.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,55 +218,6 @@ impl AdminPanel {
     }
 }
 
-/// Next bitrate of a voice channel, in steps of 16 kbit/s within 32–128 (F26);
-/// `None` at the limit.
-pub(crate) fn step_bitrate(current: Bitrate, step: Step) -> Option<Bitrate> {
-    let kbps = current.kbps();
-    let next = match step {
-        Step::Up => (kbps / BITRATE_STEP + 1) * BITRATE_STEP,
-        Step::Down => kbps.div_ceil(BITRATE_STEP).saturating_sub(1) * BITRATE_STEP,
-    };
-    let next = next.clamp(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS);
-    (next != kbps)
-        .then(|| Bitrate::from_kbps(next).ok())
-        .flatten()
-}
-
-/// History offered by a channel's button: the other setting (F57).
-pub(crate) fn other_history(current: HistoryMode) -> HistoryMode {
-    match current {
-        HistoryMode::Full => HistoryMode::SinceJoin,
-        HistoryMode::SinceJoin => HistoryMode::Full,
-    }
-}
-
-/// Formatting offered by a channel's button: the other setting
-/// (F199).
-pub(crate) fn other_formatting(current: ChannelFormatting) -> ChannelFormatting {
-    match current {
-        ChannelFormatting::Enabled => ChannelFormatting::Disabled,
-        ChannelFormatting::Disabled => ChannelFormatting::Enabled,
-    }
-}
-
-/// Access offered by a channel's button: the other setting (F73).
-pub(crate) fn other_audience(current: ChannelAudience) -> ChannelAudience {
-    match current {
-        ChannelAudience::Everyone => ChannelAudience::Admins,
-        ChannelAudience::Admins => ChannelAudience::Everyone,
-    }
-}
-
-/// Share right offered by the button of a voice channel: the next
-/// setting, "everyone" after "nobody" (F119).
-pub(crate) fn next_share(current: SharePolicy) -> SharePolicy {
-    match current {
-        SharePolicy::Everyone => SharePolicy::Admins,
-        SharePolicy::Admins => SharePolicy::Nobody,
-        SharePolicy::Nobody => SharePolicy::Everyone,
-    }
-}
-
 /// Duration of the chosen ban (F41).
 pub(crate) fn ban_duration(choice: BanChoice, custom: &str) -> Result<BanDuration, AdminLabel> {
     let seconds = match choice {
@@ -322,22 +266,6 @@ pub(crate) fn moved(index: usize, count: usize, step: Step) -> Option<Position> 
         return None;
     }
     u32::try_from(target).ok().map(Position)
-}
-
-/// Next category of a channel: the first after its own, then none,
-/// then the first.
-pub(crate) fn next_category(
-    current: Option<CategoryId>,
-    categories: &[CategoryInfo],
-) -> Option<CategoryId> {
-    match current {
-        None => categories.first().map(|category| category.id),
-        Some(current) => categories
-            .iter()
-            .skip_while(|category| category.id != current)
-            .nth(1)
-            .map(|category| category.id),
-    }
 }
 
 #[cfg(test)]

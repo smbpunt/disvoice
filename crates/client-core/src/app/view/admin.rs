@@ -3,28 +3,17 @@
 //! categories and channels with what can be done with them, online members, server
 //! name and password.
 
-use disvoice_protocol::{
-    ChannelAudience, ChannelFormatting, ChannelInfo, ChannelKind, FilePolicy, HistoryMode, Role,
-    SharePolicy,
-};
+use disvoice_protocol::Role;
 
-use super::super::intent::{AdminIntent, AdminTab, AdminTarget, BanChoice, Step};
-use super::super::model::transfers::channel_files::next_policy;
-use super::super::panels::admin::{
-    AdminPanel, BanDraft, Pending, moved, next_share, other_audience, other_formatting,
-    other_history, step_bitrate,
-};
+use super::super::intent::{AdminTab, AdminTarget, BanChoice, Step};
+use super::super::panels::admin::{AdminPanel, BanDraft, Pending, moved};
 use super::super::states::ServerStates;
+use super::admin_channel::channel_view;
 use super::admin_types::{
-    AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
-    ChannelSettingView, ParentOption, RoleChange,
+    AdminCategoryView, AdminMemberView, AdminView, BanOption, BanView, ParentOption, RoleChange,
 };
-use super::{
-    channels, field_view, preview_settings, priority_settings, storage, video_admin, voice,
-};
-use crate::i18n::{
-    AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
-};
+use super::{field_view, preview_settings, priority_settings, storage, video_admin, voice};
+use crate::i18n::{AdminLabel, AdminText, Lang, ServersLabel, VoiceText};
 use crate::state::ServerState;
 
 pub(super) fn view(
@@ -61,7 +50,7 @@ pub(super) fn view(
         server_name: field_view(&panel.server_name),
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
-        attenuation: priority_settings::attenuation(state, lang),
+        attenuation: priority_settings::attenuation(model, state),
         video_limits: (panel.tab == AdminTab::Server).then(|| video_admin::limits(model, state)),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
@@ -122,114 +111,6 @@ fn categories(state: &ServerState, renaming: Option<AdminTarget>) -> Vec<AdminCa
             can_down: moved(index, count, Step::Up).is_some(),
         })
         .collect()
-}
-
-fn channel_view(
-    model: &super::super::model::AppModel,
-    state: &ServerState,
-    channel: &ChannelInfo,
-    renaming: Option<AdminTarget>,
-) -> AdminChannelView {
-    let lang = model.lang();
-    let siblings: Vec<_> = state
-        .channels()
-        .iter()
-        .filter(|other| other.category_id == channel.category_id)
-        .map(|other| other.id)
-        .collect();
-    let index = siblings
-        .iter()
-        .position(|id| *id == channel.id)
-        .unwrap_or_default();
-    let (bitrate, share, webcam) = match channel.kind {
-        ChannelKind::Voice {
-            bitrate,
-            share,
-            webcam,
-        } => (Some(bitrate), Some(share), Some(webcam)),
-        ChannelKind::Text => (None, None, None),
-    };
-    AdminChannelView {
-        id: channel.id,
-        name: channel.name.to_string(),
-        kind: channels::kind(&channel.kind),
-        category: category_name(state, channel, lang),
-        bitrate: bitrate.map(|bitrate| format!("{} kbit/s", bitrate.kbps())),
-        can_slower: bitrate.and_then(|b| step_bitrate(b, Step::Down)).is_some(),
-        can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
-        history: history_setting(channel, lang),
-        audience: audience_setting(channel, lang),
-        formatting: formatting_setting(channel, lang),
-        files: files_setting(channel, lang),
-        share: share.map(|share| share_setting(channel, share, lang)),
-        webcam: webcam.map(|right| video_admin::channel_webcam(model, channel.id, right)),
-        retention: storage::retention_setting(channel, lang),
-        renaming: renaming == Some(AdminTarget::Channel(channel.id)),
-        can_up: moved(index, siblings.len(), Step::Down).is_some(),
-        can_down: moved(index, siblings.len(), Step::Up).is_some(),
-    }
-}
-
-/// Name of the category of a channel, or "No category".
-fn category_name(state: &ServerState, channel: &ChannelInfo, lang: Lang) -> String {
-    channel
-        .category_id
-        .and_then(|id| state.categories().iter().find(|category| category.id == id))
-        .map_or_else(
-            || AdminLabel::NoCategory.text(lang).to_owned(),
-            |category| category.name.to_string(),
-        )
-}
-
-/// History of a channel (F57).
-fn history_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
-    ChannelSettingView {
-        label: AdminLabel::HistoryMode(channel.history)
-            .text(lang)
-            .to_owned(),
-        highlighted: channel.history != HistoryMode::default(),
-        action: AdminIntent::SetChannelHistory(channel.id, other_history(channel.history)),
-    }
-}
-
-/// Access to a channel (F73).
-fn audience_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
-    ChannelSettingView {
-        label: AdminLabel::ChannelAudience(channel.audience)
-            .text(lang)
-            .to_owned(),
-        highlighted: channel.audience != ChannelAudience::default(),
-        action: AdminIntent::SetChannelAudience(channel.id, other_audience(channel.audience)),
-    }
-}
-
-/// Chat formatting of a channel, text or voice (F199).
-fn formatting_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
-    ChannelSettingView {
-        label: FormattingLabel::Setting(channel.formatting)
-            .text(lang)
-            .to_owned(),
-        highlighted: channel.formatting != ChannelFormatting::default(),
-        action: AdminIntent::SetChannelFormatting(channel.id, other_formatting(channel.formatting)),
-    }
-}
-
-/// Who may send files in a channel (F236).
-fn files_setting(channel: &ChannelInfo, lang: Lang) -> ChannelSettingView {
-    ChannelSettingView {
-        label: TransferLabel::Policy(channel.files).text(lang).to_owned(),
-        highlighted: channel.files != FilePolicy::default(),
-        action: AdminIntent::SetChannelFiles(channel.id, next_policy(channel.files)),
-    }
-}
-
-/// Right to share the screen of a voice channel (F119).
-fn share_setting(channel: &ChannelInfo, share: SharePolicy, lang: Lang) -> ChannelSettingView {
-    ChannelSettingView {
-        label: AdminLabel::SharePolicy(share).text(lang).to_owned(),
-        highlighted: share != SharePolicy::default(),
-        action: AdminIntent::SetChannelShare(channel.id, next_share(share)),
-    }
 }
 
 fn members(state: &ServerState, lang: Lang) -> Vec<AdminMemberView> {

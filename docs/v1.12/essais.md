@@ -167,3 +167,7 @@ Délai de veille réglé au plus court :
 - **T187.3** (macOS et Windows) — Seulement des webcams, ou mon propre partage : l'écran se met en veille.
 - **T187.4** (macOS et Windows) — Verrouiller la session avec un partage affiché : noter si l'écran s'éteint.
 - **T187.5** (macOS et Windows) — Petite webcam mise en plein écran : texte d'attente jusqu'à la première image.
+
+- **T181.1** (macOS et Windows) — Admin, « Canaux », fenêtre à la taille minimale, catégorie au nom très long : les menus passent à la ligne, le nom est coupé par « … », rien ne sort de la carte.
+- **T181.2** — Ouvrir un menu sur le dernier canal d'une longue liste, faire défiler : la liste reste dans la fenêtre, se ferme au clic dehors ou avec Échap.
+- **T181.3** — Changer la catégorie d'un canal : il passe en dernier dans la catégorie choisie.

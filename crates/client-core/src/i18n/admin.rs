@@ -85,16 +85,28 @@ pub enum AdminLabel {
     Access(ServerAccess),
     /// Channel without a category.
     NoCategory,
+    /// Title of the history of a channel.
+    HistoryTitle,
     /// History of a channel.
     HistoryMode(HistoryMode),
+    /// Title of the access to a channel.
+    AudienceTitle,
     /// Access to a channel.
     ChannelAudience(ChannelAudience),
-    /// Right to share the screen in a channel.
+    /// Title of the chat formatting of a channel.
+    FormattingTitle,
+    /// Title of the right to send files in a channel.
+    FilesTitle,
+    /// Title of the bitrate of a voice channel.
+    BitrateTitle,
+    /// Title of the category of a channel.
+    CategoryTitle,
+    /// Title of the right to share the screen in a channel.
+    ShareRight,
+    /// Who may share their screen or turn on their webcam in a channel.
     SharePolicy(SharePolicy),
     /// Title of the right to turn on one's webcam in a channel (F469).
     WebcamRight,
-    /// Who may turn on their webcam in a channel.
-    WebcamPolicy(SharePolicy),
     /// Title of the limits of the shares (F472).
     ShareLimits,
     /// Title of the limits of the webcams (F470, F473).
@@ -135,8 +147,6 @@ pub enum AdminLabel {
     Categories,
     /// Title of the channels, in capitals.
     Channels,
-    /// Channel to put in the next category.
-    NextCategory,
     /// New text channel.
     TextKind,
     /// New voice channel.
