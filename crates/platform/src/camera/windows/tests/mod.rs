@@ -24,7 +24,8 @@ use windows::core::GUID;
 
 use super::capture::{Capture, Device as _};
 use super::library::{Library, apart};
-use super::reader::{Camera, Event};
+use super::reader::Camera;
+use super::stream::Event;
 use fake::{AGE, Behaviour, FakeDevice, Shown};
 use pictures::{HD, SIZE, bgra, jpeg, middles, nv12, shown, wanted, yuy2};
 
@@ -140,40 +141,44 @@ fn the_picture_is_the_same_from_every_format() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
-/// The sizes from which the converter of Windows changes the coding of RGB.
+/// F471: the converter of Windows chooses the coding of RGB by the size, without
+/// saying so: read right on both sides of its limit.
 #[test]
-fn the_coding_of_rgb_follows_its_size() {
+fn an_rgb_picture_has_the_right_colours_at_every_size() {
     let sizes = [
-        (352, 288),
-        (640, 360),
         (640, 480),
-        (704, 576),
-        (720, 480),
         (720, 576),
-        (736, 480),
-        (768, 576),
         (720, 578),
-        (720, 592),
-        (800, 448),
         (800, 600),
-        (848, 480),
-        (960, 540),
         (1024, 576),
-        (1024, 640),
         (1280, 480),
         (480, 640),
-        (576, 720),
-        (640, 800),
-        (720, 1280),
+        (360, 640),
     ];
     for size in sizes {
         let frame = filmed(&device(vec![bgra(size, false)], Behaviour::Films));
-        println!(
-            "BGRA {size:?}: {:?}, wanted {:?}",
-            middles(&frame)[0],
-            wanted(frame.range())[0]
-        );
+        let (read, expected) = (middles(&frame), wanted(frame.range()));
+        let mut values = read.iter().flatten().zip(expected.iter().flatten());
+        let is_right = values.all(|(a, b)| a.abs_diff(*b) <= 5);
+        assert!(is_right, "{size:?}: {read:?}, not {expected:?}");
     }
+}
+
+/// F486: cameras opened and released without a pause, several at once, while
+/// Media Foundation still works on their last images.
+#[test]
+fn cameras_opened_and_released_over_and_over_leave_nothing_at_work() {
+    std::thread::scope(|scope| {
+        for format in [nv12(SIZE, (1, 2)), yuy2(HD, (2, 2)), jpeg((0, 0))] {
+            scope.spawn(move || {
+                for _ in 0..15 {
+                    let device = device(vec![format.clone()], Behaviour::Films);
+                    filmed(&device);
+                    assert_eq!(device.watch.released.load(SeqCst), 1);
+                }
+            });
+        }
+    });
 }
 
 /// F471: an upright picture stays upright, neither cropped nor enlarged.

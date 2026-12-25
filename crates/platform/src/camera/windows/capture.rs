@@ -13,7 +13,8 @@ use windows::Win32::Media::MediaFoundation::IMFMediaSource;
 
 use super::failure::Failed;
 use super::library::{Library, Session};
-use super::reader::{Camera, Event};
+use super::reader::Camera;
+use super::stream::Event;
 
 /// Pace at which an opening checks that someone still waits for the camera.
 const CHECK: Duration = Duration::from_millis(100);

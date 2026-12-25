@@ -4,7 +4,7 @@
 //!
 //! Listing (`devices`) and following the list (`follow`) open nothing. Only
 //! [`CameraSource::start`] does (`capture`), on a thread of its own that owns
-//! every object of the camera (`reader`) until it is off. Windows asks the user
+//! every object of the camera (`reader`, `stream`) until it is off. Windows asks the user
 //! nothing: a refusal set in its settings is only told by an opening.
 //!
 //! What the reader says about its formats, colours (`formats`) and dates
@@ -28,6 +28,8 @@ mod follow;
 mod library;
 #[cfg(windows)]
 mod reader;
+#[cfg(windows)]
+mod stream;
 #[cfg(windows)]
 mod system;
 #[cfg(all(test, windows))]

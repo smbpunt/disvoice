@@ -23,7 +23,7 @@ const RESERVED: &[(&str, &str)] = &[
         "platform/src/camera/windows/devices.rs",
     ),
     // The first request starts the camera.
-    (".ReadSample(", "platform/src/camera/windows/reader.rs"),
+    (".ReadSample(", "platform/src/camera/windows/stream.rs"),
 ];
 
 fn crates() -> &'static Path {

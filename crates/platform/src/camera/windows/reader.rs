@@ -1,119 +1,30 @@
-//! Camera open: a source reader of Media Foundation, which decodes and
-//! converts to NV12. It calls back at each image (`Receiver`): the thread that
-//! owns the camera never waits inside the system, and can always turn it off.
+//! Camera open: the format it films in, and its images, decoded and converted
+//! to NV12 by the reader of its stream (`stream`).
 
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
 use disvoice_client_core::media::{CaptureRequest, FrameSize, MediaError, VideoFrame};
 use windows::Win32::Media::MediaFoundation::{
-    IMFMediaEvent, IMFMediaSource, IMFMediaType, IMFSample, IMFSourceReader,
-    IMFSourceReaderCallback, IMFSourceReaderCallback_Impl, IMFSourceReaderEx, MF_LOW_LATENCY,
-    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
-    MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_YUV_MATRIX, MF_SOURCE_READER_ALL_STREAMS,
-    MF_SOURCE_READER_ASYNC_CALLBACK, MF_SOURCE_READER_CURRENT_TYPE_INDEX,
-    MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+    IMFMediaSource, IMFMediaType, IMFSourceReader, IMFSourceReaderEx, MF_MT_FRAME_RATE,
+    MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+    MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_YUV_MATRIX, MF_SOURCE_READER_CURRENT_TYPE_INDEX,
     MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED, MF_SOURCE_READERF_ENDOFSTREAM,
     MF_SOURCE_READERF_ERROR, MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED, MFMediaType_Video,
     MFSampleExtension_DeviceTimestamp, MFVideoFormat_NV12,
 };
-use windows::core::{GUID, HRESULT, Interface as _};
+use windows::core::{GUID, Interface as _};
 
 use super::dates::Dates;
 use super::failure::{Failed, at};
 use super::formats::{Coding, Tags, coding, cost};
 use super::library::Session;
+use super::stream::{Answer, Event, STREAM, Stream};
 use crate::camera::format::{Format, choose};
 use crate::camera::instant::{Film, captured_at};
 use crate::camera::matrix::to_bt709;
 use crate::share::windows::decoder::output::OutputLayout;
-use crate::share::windows::mfplat::Mfplat;
 use crate::share::windows::ticks::unpack;
-
-const STREAM: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
-
-/// What the thread of a camera waits for.
-pub(super) enum Event {
-    Answer(Answer),
-    /// Nobody wants the camera any more.
-    Stop,
-}
-
-/// Answer of the reader to a request: an image, or why there is none.
-pub(super) struct Answer {
-    status: HRESULT,
-    flags: u32,
-    /// Time of the sample.
-    time: i64,
-    sample: Option<Carried>,
-    /// Read before `clock`: see `captured_at`.
-    now: Instant,
-    /// Time of the system.
-    clock: i64,
-}
-
-/// Sample on its way to the thread of the camera.
-struct Carried(IMFSample);
-
-// SAFETY: the samples of Media Foundation may be used from any thread, one at
-// a time, and both threads are in the multithreaded apartment.
-unsafe impl Send for Carried {}
-
-/// Called by the reader from the threads of Media Foundation.
-#[windows_core::implement(IMFSourceReaderCallback)]
-struct Receiver {
-    events: Sender<Event>,
-    api: Mfplat,
-}
-
-impl IMFSourceReaderCallback_Impl for Receiver_Impl {
-    fn OnReadSample(
-        &self,
-        status: HRESULT,
-        _stream: u32,
-        flags: u32,
-        time: i64,
-        sample: windows_core::Ref<IMFSample>,
-    ) -> windows_core::Result<()> {
-        let now = Instant::now();
-        let answer = Answer {
-            status,
-            flags,
-            time,
-            sample: sample.cloned().map(Carried),
-            now,
-            clock: self.api.system_time(),
-        };
-        // Released in the meantime: the sample is freed here.
-        let _ = self.events.send(Event::Answer(answer));
-        Ok(())
-    }
-
-    fn OnFlush(&self, _stream: u32) -> windows_core::Result<()> {
-        Ok(())
-    }
-
-    fn OnEvent(
-        &self,
-        _stream: u32,
-        _event: windows_core::Ref<IMFMediaEvent>,
-    ) -> windows_core::Result<()> {
-        Ok(())
-    }
-}
-
-/// Source of the images; off once dropped, whatever still refers to it.
-struct Lit(IMFMediaSource);
-
-impl Drop for Lit {
-    fn drop(&mut self) {
-        // SAFETY: live source; releases the device without waiting for the
-        // last reference.
-        if let Err(error) = unsafe { self.0.Shutdown() } {
-            tracing::debug!("camera: shutdown: {error}");
-        }
-    }
-}
 
 /// Format announced by the camera.
 struct Native {
@@ -186,9 +97,7 @@ impl Output {
 
 /// Camera that films, until dropped.
 pub(super) struct Camera {
-    // First: off before anything else is released.
-    _lit: Lit,
-    reader: IMFSourceReader,
+    stream: Stream,
     output: Output,
     dates: Dates,
     film: Film,
@@ -204,12 +113,10 @@ impl Camera {
         events: Sender<Event>,
         is_given_up: impl Fn() -> bool,
     ) -> Result<Self, Failed> {
-        let lit = Lit(source);
-        let reader = reader(session, &lit.0, events)?;
-        let output = configure(session, &reader, request)?;
+        let stream = Stream::open(session, source, events)?;
+        let output = configure(session, stream.reader(), request)?;
         let camera = Self {
-            _lit: lit,
-            reader,
+            stream,
             output,
             dates: Dates::from(session.api().system_time()),
             film: Film::new(request.frame_rate),
@@ -218,15 +125,8 @@ impl Camera {
         if is_given_up() {
             return Err(MediaError::Stopped.into());
         }
-        camera.ask()?;
+        camera.stream.ask()?;
         Ok(camera)
-    }
-
-    /// Asks for the next image, given as an [`Event`]. The first one turns the
-    /// camera on.
-    fn ask(&self) -> Result<(), Failed> {
-        // SAFETY: live reader, in asynchronous mode: no output is given.
-        unsafe { self.reader.ReadSample(STREAM, 0, None, None, None, None) }.map_err(at("start"))
     }
 
     /// Reads an answer of the reader, and asks for the next one. No image if
@@ -241,10 +141,10 @@ impl Camera {
         if has(MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0)
             || has(MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED.0)
         {
-            self.output = changed(&self.reader)?;
+            self.output = changed(self.stream.reader())?;
         }
         let image = self.read(&answer);
-        self.ask()?;
+        self.stream.ask()?;
         Ok(image)
     }
 
@@ -252,7 +152,7 @@ impl Camera {
     /// one, or for one to leave out: too close to the previous one,
     /// unreadable, or whose instant cannot be told.
     fn read(&mut self, answer: &Answer) -> Option<(VideoFrame, Instant)> {
-        let Carried(sample) = answer.sample.as_ref()?;
+        let sample = answer.sample()?;
         // SAFETY: reads an attribute of a live sample.
         let driver = unsafe { sample.GetUINT64(&MFSampleExtension_DeviceTimestamp) }.ok();
         let date = self.dates.date(driver, answer.time, answer.clock);
@@ -267,34 +167,6 @@ impl Camera {
         };
         let frame = frame.inspect_err(|error| tracing::debug!("unreadable camera image: {error}"));
         Some((frame.ok()?, captured))
-    }
-}
-
-/// Reader of the first video stream of `source`.
-fn reader(
-    session: &Session,
-    source: &IMFMediaSource,
-    events: Sender<Event>,
-) -> Result<IMFSourceReader, Failed> {
-    let api = session.api();
-    let callback: IMFSourceReaderCallback = Receiver { events, api }.into();
-    let attributes = api.create_attributes(3)?;
-    // SAFETY: attributes and values of the types expected, then calls on the
-    // live reader. A camera may have other streams (photo, microphone).
-    unsafe {
-        attributes
-            .SetUnknown(&MF_SOURCE_READER_ASYNC_CALLBACK, &callback)
-            .and_then(|()| {
-                attributes.SetUINT32(&MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, 1)
-            })
-            .and_then(|()| attributes.SetUINT32(&MF_LOW_LATENCY, 1))
-            .map_err(at("attributes of the reader"))?;
-        let reader = session.reader(source, &attributes).map_err(at("reader"))?;
-        reader
-            .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)
-            .and_then(|()| reader.SetStreamSelection(STREAM, true))
-            .map_err(at("stream"))?;
-        Ok(reader)
     }
 }
 
