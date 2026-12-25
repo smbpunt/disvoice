@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, version `0.12.0-beta.1`. Étape 105 : T188 (prototype du fond animé, branche `proto/v1.13`) et T189 (`crates/theme`, branche `v1.13/t189`).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris). Faite en V1.13 : T189. En cours : étape 105, T188 (prototype du fond animé, branche `proto/v1.13`) ; étape 106, T190 (branche `v1.13/t190`), puis T193.
 
 ### Avant la V1.13
 
@@ -197,9 +197,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : thèmes et import**
 
 - [ ] **T188** — Prototype : fond animé. Tableau ci-dessus.
-- [ ] **T189** — `crates/theme` (sensible).
-  - Format du § « Choix techniques » des décisions, lecture par `toml_edit` clé par clé, problèmes typés avec leur ligne (50 au plus), avertissements de contraste, règle pure des bornes de l'image, cinq fichiers de thème, deux copies figées des tables actuelles pour les tests. Reprise d'une clé proche pour un fichier d'un format plus ancien (F513).
-  - Exigences : F492, F493 (valeurs), F499 à F502 (vérification), F513 (reprise). Tests : chaque clé absente, inconnue ou mal écrite, chaque borne, plusieurs erreurs dans un fichier toutes listées, arrêts de tache égaux ou décroissants, TOML à 100 niveaux, `nan`, fichier de 16 385 octets, nom invisible ou réservé, nom d'image avec un chemin ; contraste des trois thèmes ; « Clair » et « Sombre » égaux aux tables d'avant ; liste des clés figée avec le numéro de format.
 - [ ] **T190** — Client : les thèmes actuels en fichiers (normale, après T189).
   - `Theme` construit depuis le crate, tables en dur supprimées, fond lu dans le thème (taches avec leur opacité, grain par thème), `Appearance` réduite au système, choix gardé étendu aux cinq thèmes intégrés (sans bouton avant T195 : les essais de T191 passent par `interface.json`). **Aucun changement visible.**
   - Exigences : F493. Tests : couleurs et ombres converties égales à la copie figée, sans tolérance ; mêmes octets pour les taches et le grain ; « Système » suit toujours le système.

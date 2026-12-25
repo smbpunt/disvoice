@@ -124,7 +124,7 @@ Point de départ, relevé sur la maquette puis ajusté : 352 couples par thème 
 | `mentioned` | #F2D54B 8% | #D7303D 10% | #5FDFFF 8% |
 | `target` | #B9C6F2 12% | #E6DAD0 11% | #A9C8FF 13% |
 | `code` | #FFFFFF 7% | #FFFFFF 7% | #6ED7FF 9% |
-| `link` | #F2D54B | #F2707A | #7FE6FF |
+| `link` | #F2D54B | #F58790 | #7FE6FF |
 | `spoiler` | #3A3C46 | #3B3634 | #2A3A4B |
 | `spoiler_open` | #FFFFFF 8% | #FFFFFF 8% | #6ED7FF 10% |
 | `online` | #5CC98F | #62B58C | #56D6A0 |
@@ -167,7 +167,7 @@ Les taches de la maquette sont placées en pourcentage de la largeur ; l'ancrage
 
 Écarts voulus avec la maquette :
 
-- **Noir et rouge** : le rouge `#D7303D` ne fait que 3,89:1 en texte ; les textes rouges prennent `#F2707A`. « En attente » passe au sable, sinon il se confond avec les alertes orange.
+- **Noir et rouge** : le rouge `#D7303D` ne fait que 3,89:1 en texte ; les textes rouges prennent `#F2707A`, les liens `#F58790` (X1). « En attente » passe au sable, sinon il se confond avec les alertes orange.
 - **`faint` et `placeholder`** éclaircis : la maquette ne tenait pas sur une ligne survolée ou choisie.
 - **Néon** : tache à 14 % au lieu de 16 %, pour que le rouge de « Ne pas déranger » reste à 3:1.
 - **Lignes de lumière** : le contour du salon où l'on est devient la barre fine de gauche, comme dans les deux autres.
@@ -203,3 +203,12 @@ Faits en découpant, là où la spec ne disait rien. Présentés à Bastien le 2
 - **Accents d'Instrument Serif** : la fiche de la police annonce latin et latin étendu, le fichier n'a pas été ouvert. Un test de couverture le garantira ; sinon, une autre serif sous licence OFL.
 - **Première visite d'un serveur à thème** : le thème du membre se voit un instant.
 - **Restauration d'une sauvegarde** : le thème peut revenir sans son image.
+
+## V1.13 — choix pris en route
+
+- **X1** (T189) — Lien de « Noir et rouge » : `#F58790` au lieu de `#F2707A`, illisible dans un message qui me mentionne.
+- **X2** (T189) — « Système » et « System » sont aussi des noms réservés ; la comparaison ignore la casse, les accents et les espaces doubles.
+- **X3** (T189) — `background` est une couleur pleine ; `backdrop.blobs` est obligatoire même sans tache (`blobs = []`).
+- **X4** (T189) — Un nom d'image ne contient aucun caractère interdit sous Windows et n'est pas un de ses périphériques (`NUL`, `COM1`).
+- **X5** (T189) — Contraste : un texte plus clair qu'un endroit du fond et plus sombre qu'un autre est signalé. Les pastilles d'état ne sont pas jugées sur une ligne survolée ou choisie, leur bord les détache.
+- **X6** (T189) — Un nom de thème avec un émoji composé (« ❤️ ») est refusé : il contient un caractère invisible, ce que F499 interdit à la lettre.
