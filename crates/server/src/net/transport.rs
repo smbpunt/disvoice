@@ -38,9 +38,15 @@ pub(crate) enum FirstReceived {
     Closed,
 }
 
-/// Size limits applied to the WebSocket.
+/// Read buffer of a session, kept as long as it lives (128 KiB by default in
+/// tungstenite). It holds nearly every frame whole; a larger one is read in
+/// several times.
+const READ_BUFFER_BYTES: usize = 8 * 1024;
+
+/// Read buffer and size limits applied to the WebSocket.
 pub(crate) fn websocket_config() -> WebSocketConfig {
     WebSocketConfig::default()
+        .read_buffer_size(READ_BUFFER_BYTES)
         .max_message_size(Some(MAX_FRAME_BYTES))
         .max_frame_size(Some(MAX_FRAME_BYTES))
 }
@@ -147,6 +153,8 @@ mod tests {
         assert_eq!(config.max_message_size, Some(MAX_FRAME_BYTES));
         assert_eq!(config.max_frame_size, Some(MAX_FRAME_BYTES));
         assert_eq!(MAX_FRAME_BYTES, 64 * 1024);
+        // The buffer is kept by each session, however small its messages.
+        assert_eq!(config.read_buffer_size, 8 * 1024);
     }
 
     #[test]
