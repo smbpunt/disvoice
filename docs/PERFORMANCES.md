@@ -119,18 +119,20 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Gain** (estimé d'après un comptage d'instructions) : 21 à 12 % d'un cœur en 1080p60.
   - **Attention** : écart de 3 sur 255 au plus, donc une tolérance bornée dans les tests de `bgra.rs`.
   - **Fait** : non mesuré sous Windows. Instructions comptées dans le code compilé pour Windows : 18,75 à environ 5,5 par pixel. Écart de 3 sur 255 au plus.
-- [ ] **A1 — Avance du haut-parleur sous Windows** (S).
+- [x] **A1 — Avance du haut-parleur sous Windows** (S).
   - **Où** : `crates/client-core/src/audio/device.rs:100-101` (`fetch_max`), `:134-136` ; `audio/worker/paths.rs:124-126`.
   - **Constat** : l'avance garde pour toujours le plus gros appel vu. Sous Windows, le premier appel demande tout le tampon (environ 1 056 échantillons, estimé), les suivants 480. Lié à la limite « jusqu'à 200 ms de retard » de `docs/v1.12/decisions.md:220`.
   - **À faire** : un maximum glissant dans `PlaybackSource`. Monter tout de suite, redescendre au maximum de la dernière fenêtre de 1 à 2 s, ignorer le premier appel. Ni verrou ni allocation. Écrire au journal la taille des deux premiers appels, hors du callback.
   - **Gain** (simulé) : 20 ms de latence en moins, et plus de retard permanent après un à-coup.
   - **Tests** : `device.rs` (`period()`), `a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice`.
-- [ ] **A2 — Taille des tampons audio sur Mac** (S).
+  - **Fait** : 20 ms de latence en moins, et 85 à 92 ms de moins après un à-coup de 100 ms, qui ne laisse plus de retard permanent (simulé avec le vrai code). Non mesuré sous Windows.
+- [x] **A2 — Taille des tampons audio sur Mac** (S).
   - **Où** : `crates/client-core/src/audio/cpal_device.rs:43-44`, `:75-76` ; `audio/jitter.rs:133-136`.
   - **Constat** : macOS donne 512 échantillons (relevé sur ce Mac), qui tombent mal avec les trames de 960. Le tampon de gigue prend ce décalage pour un réseau irrégulier et ajoute de l'attente.
   - **À faire** : sous macOS, tampon fixe de 10 ms au micro et de 5 ms en sortie, **les deux ensemble**, avec repli sur le réglage du système si cpal refuse. Ne rien changer sous Windows.
   - **Gain** (simulé) : 13 à 17 ms de latence en moins. L'audit estime un Mac vers 100 ms avec les réglages par défaut, pour une cible de 80 ms dans [SPEC.md](SPEC.md).
   - **Attention** : garder la marge de sortie de 10 ms.
+  - **Fait** : 13 à 18 ms de latence en moins entre deux Mac, et moins de trames masquées (simulé avec le vrai code). Sur ce Mac, la sortie passe bien de 512 à 240 échantillons par appel ; le micro n'a pas été ouvert.
 
 ### Lot C — client
 
@@ -321,7 +323,7 @@ R2, R3 et R4 ensemble font passer le serveur de 204-222 % à 68-117 % d'un cœur
 Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à la fin du travail.
 
 - **A1** (Windows) — Relever au journal la taille des deux premiers appels du haut-parleur ; écouter un vocal de 10 minutes, puis après un gros à-coup.
-- **A2** (Mac) — Vocal avec les haut-parleurs intégrés, un casque USB et un casque Bluetooth : ni coupure, ni craquement.
+- **A2** (Mac) — Vocal avec les haut-parleurs intégrés, un casque USB et un casque Bluetooth : ni coupure, ni craquement. Brancher aussi un casque pendant l'appel : macOS change alors la sortie sans prévenir le client, et le micro peut rester seul à 10 ms.
 - **A3** — Écouter `LowDelay` à 96 kbit/s, puis à 64 avec des pertes réseau, avant d'étendre le changement à 64.
 - **A4** (Windows) — Vocal pendant un jeu qui prend tout le processeur.
 - **T3** (Mac M) — Appel sur haut-parleurs : l'écho est aussi bien retiré qu'avant.
@@ -340,6 +342,7 @@ Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne d
 
 - **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
+- **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
 - **I3** — GPUI oublie le défilement d'une colonne qu'il ne dessine pas : le client le garde maintenant lui-même. Les images du bas du fil arrivées pendant que les réglages sont ouverts ne sont demandées qu'au retour.
 - **Tests du client** — GPUI en mode test (`test-support`) est ajouté en dépendance de test, sur macOS seulement, pour vérifier I3 et I1 avec un vrai dessin. 91 paquets de plus dans `Cargo.lock`, aucun dans les binaires.
