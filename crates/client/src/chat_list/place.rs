@@ -1,6 +1,8 @@
 //! Reading top of the thread when its items change (F32, F35): what
 //! is being read does not move, except for a message arriving before the eyes.
 
+use std::sync::Arc;
+
 use disvoice_client_core::app::MessageView;
 use gpui::Pixels;
 
@@ -77,8 +79,21 @@ impl Changed {
     }
 }
 
-pub(super) fn changed(old: &[MessageView], new: &[MessageView]) -> Changed {
-    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+/// The same slice, given again by the model when nothing may have changed
+/// it, is not compared.
+pub(super) fn changed(old: &Arc<[MessageView]>, new: &Arc<[MessageView]>) -> Changed {
+    if Arc::ptr_eq(old, new) {
+        return Changed {
+            start: new.len(),
+            old_end: new.len(),
+            new_end: new.len(),
+        };
+    }
+    let start = old
+        .iter()
+        .zip(new.iter())
+        .take_while(|(a, b)| a == b)
+        .count();
     let tail = old[start..]
         .iter()
         .rev()

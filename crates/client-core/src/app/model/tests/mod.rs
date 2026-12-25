@@ -36,6 +36,7 @@ mod identity;
 mod interface;
 mod invite;
 mod jump;
+mod kept_messages;
 mod launcher;
 mod launcher_cameras;
 mod launcher_menu;

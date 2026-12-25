@@ -18,8 +18,10 @@ use disvoice_text::{Block, Document, Line, Piece, code_ranges};
 
 use crate::servers::ServerId;
 
+pub(crate) mod drawn;
 pub(crate) mod excerpts;
 pub(crate) mod marked;
+pub(crate) mod wakes;
 
 /// Channel whose messages are kept, with its setting.
 pub(crate) type Place = (ServerId, ChannelId, ChannelFormatting);
@@ -32,6 +34,8 @@ pub(crate) struct Bodies {
     /// Excerpts of the messages quoted by the loaded messages (F212), by
     /// identifier of the quoted message.
     pub(crate) quotes: excerpts::Excerpts,
+    /// The messages of the last published screen.
+    drawn: drawn::Drawn,
 }
 
 /// What an edit changes in a message, and a rename does not: its text as

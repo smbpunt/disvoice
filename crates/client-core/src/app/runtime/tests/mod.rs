@@ -22,6 +22,7 @@ mod formatting;
 mod gifs;
 mod home;
 mod interface;
+mod kept_messages;
 mod library;
 mod logs;
 mod member_card;
