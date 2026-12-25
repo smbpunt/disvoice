@@ -10,6 +10,7 @@ use super::mosaic::seat_tile;
 use super::{TileView, ViewerView};
 use crate::app::intent::VideoIntent;
 use crate::app::model::AppModel;
+use crate::app::model::share_viewer::ViewerPlace;
 use crate::app::states::ServerStates;
 use crate::i18n::{WebcamLabel, WebcamText};
 use crate::media::VideoId;
@@ -182,8 +183,15 @@ fn button(
 
 impl ViewerView {
     /// Is it small, at the place of its owner's photo in the call view or over
-    /// their share, with something under it until its picture comes?
+    /// their share, with something under it until its picture comes? Not in
+    /// fullscreen, even if it keeps its place in the call view.
     pub fn seated(&self) -> bool {
-        self.video.kind == VideoKind::Webcam && !self.large && !self.place.window_open()
+        !self.has_tile() && self.place == ViewerPlace::Call
+    }
+
+    /// In the call view, has it a tile of the mosaic? Otherwise its place is
+    /// that of its owner's photo.
+    pub(super) fn has_tile(&self) -> bool {
+        self.video.kind == VideoKind::Share || self.large
     }
 }

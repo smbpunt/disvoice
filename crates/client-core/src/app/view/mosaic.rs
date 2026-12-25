@@ -104,9 +104,8 @@ pub(super) fn in_call(
 ) -> Option<InCall> {
     let place = model.share.place?;
     let shown = viewers.iter().filter_map(|viewer| {
-        let kind = viewer.video.kind == VideoKind::Share || viewer.large;
         stage(viewer.place, covered)
-            .filter(|_| kind)
+            .filter(|_| viewer.has_tile())
             .map(|stage| (stage, viewer))
     });
     let shown: Vec<_> = shown.collect();
@@ -163,7 +162,7 @@ fn hide_button(label: &str, intent: VideoIntent) -> VideoButtonView {
 /// A webcam at the place of its owner's photo, whose name is beside it (F478).
 /// `None`: it is shown elsewhere.
 pub(super) fn seat_tile(viewer: &ViewerView, covered: bool) -> Option<TileView> {
-    let stage = stage(viewer.place, covered).filter(|_| viewer.seated())?;
+    let stage = stage(viewer.place, covered).filter(|_| !viewer.has_tile())?;
     let reach = match viewer.feed {
         ViewerFeed::Received => Reach::Everywhere,
         ViewerFeed::Own => Reach::HereOnly,

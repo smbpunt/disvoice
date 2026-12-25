@@ -141,7 +141,10 @@ fn a_webcam_goes_fullscreen_and_back() {
     let place = ViewerPlace::Fullscreen(ViewerOrigin::Call);
     assert_eq!(viewer(&harness).place, place);
     assert_eq!(picture(&harness, BOB).stage, TileStage::Fullscreen);
+    // Nothing is under it there: the wait for its picture is written.
+    assert!(!viewer(&harness).seated());
     act(&mut harness, VideoIntent::ExitFullscreen(cam));
+    assert!(viewer(&harness).seated());
     assert_eq!(picture(&harness, BOB).stage, TileStage::Video);
 
     done(&mut harness, VideoIntent::ToggleLarge(cam));
