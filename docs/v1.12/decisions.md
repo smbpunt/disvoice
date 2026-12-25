@@ -269,3 +269,11 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X38** (T178) — « Changer » est proposé aussi quand seule la webcam est partagée. « Partager » sans rien avoir changé ferme le lanceur.
 - **X39** (T178) — Un seul changement à la fois. Si la nouvelle source échoue après l'accord du serveur, l'ancienne est réannoncée.
 - **X40** (T178) — Mon partage se masque et se remet depuis sa ligne dans la liste des canaux, le menu de F458 étant une liste fermée. Chaque nouveau partage démarre affiché.
+
+- **X41** (T179) — Une webcam en échec n'est pas redemandée toute seule : par un clic, si elle est rallumée, ou au retour de la liaison quand c'était la seule cause.
+- **X42** (T179) — « Masquer les webcams » vaut aussi pour celles allumées ensuite, pas pour la mienne. Le choix survit à une coupure de la liaison.
+- **X43** (T179) — Si le serveur refuse la liste alors qu'un partage vient d'être demandé, c'est le partage qui est abandonné et signalé.
+- **X44** (T179) — Un clic sur une webcam la met en grand ; la carte de membre s'ouvre par le nom ou l'état dessous. Ma webcam ne se met pas en grand.
+- **X45** (T179) — La bulle est toujours en version légère. Masquée, elle se réaffiche depuis la place de la photo. Mon propre partage ne porte pas ma webcam.
+- **X46** (T179) — L'extinction par un admin est une ligne sous le canal, à côté des partages, visible des admins seulement.
+- **X47** (T179) — Les spectateurs sont en haut à gauche en plein écran, et dans le bandeau sous l'image dans une fenêtre à part.

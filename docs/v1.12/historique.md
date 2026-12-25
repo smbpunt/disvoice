@@ -114,3 +114,11 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : rien vu à l'écran ; si un admin baisse les limites pendant le partage, mon aperçu reste à la taille capturée. Sans test : la fin de l'ancienne source après un changement refusé, un changement pendant une coupure de session.
   - **Pour T179** : spectateurs dans les fenêtres à part et en plein écran (`ViewerView.watchers` est prêt) ; lire l'état des fenêtres aussi quand seule ma vidéo est affichée.
   - **Revue** : `code-review medium`, sept remarques, toutes corrigées.
+- [x] **T179** — Client : webcams dans l'appel (dev senior, normale, deux livraisons).
+  - **Fait le 25/12/2026** : (a) webcams reçues dès l'entrée, masquage, rectangles à la place des photos, rangée du haut, miroir, échecs dits à leur place (`model/{webcams_seen,gallery}.rs`, `view/webcam_seats.rs`, `views/webcam.rs`) ; (b) mise en grand, fenêtre et plein écran, bulle (`model/bubble.rs`), son, extinction par un admin, spectateurs de F460 dans les fenêtres.
+  - **Exigences** : F477 à F483 : `app/model/tests/{webcams,webcam_failures,webcam_large,bubbles,webcam_admin}.rs`, `model/bubble/tests.rs`, `runtime/own_images/tests.rs` ; vrai serveur : `runtime/tests/webcam/{call,admin}.rs`. Vingt-sept mutations, toutes attrapées après renforcement d'un test.
+  - **À l'écran** : rien vu. Les vues ne sont vérifiées que sur le texte du code, glisser la bulle compris.
+  - **Tests adaptés** : une webcam en grand le reste quand le dernier partage s'arrête (F479).
+  - **Limites** : une webcam sortie de la vue par le défilement reste reçue ; un flux jamais décodable et sans erreur reste sur « En attente de l'image… » ; bulle toujours en 16:9 ; ses boutons ne s'atteignent pas au clavier dans une fenêtre à part ou en plein écran.
+  - **Test sensible à la charge** : `screen_slow::a_slow_viewer_goes_light_alone_then_comes_back`, un échec pendant un passage complet, huit réussites sur huit seul.
+  - **Revue** : `code-review medium`, six puis cinq remarques, toutes corrigées.

@@ -135,3 +135,22 @@ Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
 - **T178.5** (à trois) — Partageur, admin et membre : le membre ne voit pas la liste des spectateurs ; l'admin rétrogradé ne la voit plus.
 - **T178.6** (macOS et Windows) — Couper puis remettre le son du partage par « Changer » : l'image ne s'arrête pas, le son revient.
 - **T178.7** (macOS et Windows) — Changer de webcam pendant un partage d'écran : l'écran continue, la nouvelle webcam ne part qu'à « Partager ».
+
+- **T179.1** (macOS et Windows) — Entrer dans un canal où quelqu'un filme : sa webcam apparaît sans clic, la photo reste jusqu'à la première image.
+- **T179.2** (macOS et Windows) — Allumer sa webcam et lever la main droite : à droite chez moi, à l'endroit chez l'autre.
+- **T179.3** — Masquer une webcam, puis toutes, réafficher ; quitter le canal et revenir : tout est de nouveau visible.
+- **T179.4** — Parler, couper le micro, prendre la voix prioritaire, webcam allumée : anneau à coins droits, simple puis double, pictogramme à côté du nom.
+- **T179.5** — Regarder un partage : webcams dans la rangée du haut, lisibles, sans décalage au défilement.
+- **T179.6** — Fenêtre basse et étroite, beaucoup de participants : on défile jusqu'au premier et au dernier.
+- **T179.7** — Survoler une webcam : « Masquer » apparaît, son clic ne met pas en grand.
+- **T179.8** — Seul avec sa webcam, réduire la fenêtre puis la rouvrir : l'image reprend.
+- **T179.9** — Cliquer sur la webcam d'un autre, sans partage : en grand ; cliquer encore : retour à sa place.
+- **T179.10** — Cliquer sur le nom sous une webcam : la carte s'ouvre.
+- **T179.11** — Webcam en fenêtre à part puis en plein écran ; Échap et « Ramener » : retour au bon endroit, aucun réglage de son.
+- **T179.12** — Regarder le partage de quelqu'un qui se filme : bulle en bas à droite ; la glisser au-delà des bords : elle reste dans l'image, la lâcher ne la met pas en grand.
+- **T179.13** — Même partage en fenêtre à part puis en plein écran : bulle à la même place relative ; Échap marche encore après l'avoir déplacée.
+- **T179.14** — Masquer la bulle puis « Afficher la webcam » : elle revient où elle était ; partage relancé : en bas à droite.
+- **T179.15** — Bulle sur une petite tuile : boutons lisibles, « Masquer » présent.
+- **T179.16** — Quelqu'un allume sa webcam : son joué une fois chez les autres, pas chez lui, différent de celui du partage ; rien à l'extinction.
+- **T179.17** — Un admin éteint une webcam : la personne est prévenue et peut la rallumer.
+- **T179.18** — Admin, partage en fenêtre à part puis en plein écran : nombre et noms des spectateurs.

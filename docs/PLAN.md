@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T178, T184 et T186 : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent des caméras sous Windows (`0xc0000005` à la fermeture, branche `v1.12/t174-fix`) ; étape 101, T179 (branche `v1.12/t179`). Suite : étape 102 (T180, T187).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T179, T184 et T186 (étapes 93 à 101) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent sous Windows (`0xc0000005`, branche `v1.12/t174-fix`) ; étape 102, T180 (branche `v1.12/t180`), T187 à suivre.
 
 ### Avant la V1.12
 
@@ -241,9 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T179** — Client : webcams dans l'appel (normale, après T175, T177 et T186). Deux livraisons.
-  - (a) Rectangles, masquage, miroir, rangée du haut. (b) Bulle, mise en grand, fenêtre, son « Webcam allumée », extinction par un admin.
-  - Exigences : F477 à F483. Tests : webcams reçues dès l'entrée, masquée donc non reçue, rectangle qui garde nom, état et anneau, webcam dans la rangée du haut quand je regarde un partage, mise en grand, en fenêtre et en plein écran, place de la bulle bornée à l'image, bulle dans les trois lieux, son joué une fois et jamais pour la mienne, miroir des deux formats d'image et absent de l'image envoyée.
 - [ ] **T180** — Client : réglages d'admin (normale, après T167 et T172).
   - Droit des webcams par canal ; limites vidéo dans l'onglet « Serveur », en menus déroulants.
   - Exigences : F469, F470, F472, F473, F475. Tests : valeur du serveur affichée, changement venu du fichier, refus affiché.
