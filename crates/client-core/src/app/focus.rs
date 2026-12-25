@@ -39,6 +39,8 @@ pub(crate) enum Form {
     GroupName,
     /// Administration, "Link previews" tab (F398).
     AdminPreviews,
+    /// Administration, "Theme" tab: nothing to type (F506).
+    AdminTheme,
 }
 
 /// Fields of the "Profile" tab: those of the server shown and of the parts
@@ -158,7 +160,7 @@ pub(crate) fn fields(form: Form) -> &'static [Field] {
         Form::MemberNickname => &[Field::MemberNickname],
         Form::MemberPicker => &[Field::MemberQuery],
         Form::GroupName => &[Field::GroupName],
-        Form::AdminGifs(GifRenaming::Hidden) => &[],
+        Form::AdminGifs(GifRenaming::Hidden) | Form::AdminTheme => &[],
         Form::AdminGifs(GifRenaming::Shown) => &[Field::GifName],
         Form::AdminPreviews => &[Field::PreviewAllowedDomain, Field::PreviewBlockedDomain],
     }
@@ -195,6 +197,7 @@ pub(crate) fn initial(form: Form) -> Option<Field> {
         | Form::AdminServer
         | Form::AdminStorage(_)
         | Form::AdminPreviews
+        | Form::AdminTheme
         | Form::Profile(_) => None,
     }
 }

@@ -123,6 +123,7 @@ impl AppModel {
             Intent::Gifs(action) => self.gifs_intent(action, states),
             Intent::Storage(action) => self.storage_intent(action, states),
             Intent::ServerPhoto(action) => self.server_photo_intent(action, states),
+            Intent::ServerTheme(action) => self.admin_theme_intent(action, states),
             Intent::Profile(action) => self.profile_intent(action, states),
             Intent::MemberCard(action) => self.member_card_intent(action, states),
             Intent::LinkPreview(action) => self.link_preview_intent(action, states),

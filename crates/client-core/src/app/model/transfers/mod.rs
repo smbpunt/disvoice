@@ -201,7 +201,7 @@ impl AppModel {
             TransferEvent::PhotoFetched { .. } | TransferEvent::PhotoFetchFailed { .. }
         );
         let mut commands = self
-            .owned_transfer(event)
+            .owned_transfer(event, states)
             .unwrap_or_else(|event| self.file_transfer(event, states));
         if arrived {
             commands.extend(self.settle_photos(states));
@@ -291,6 +291,7 @@ impl AppModel {
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
+            | Purpose::ServerTheme(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

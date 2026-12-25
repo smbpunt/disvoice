@@ -335,6 +335,7 @@ impl AppModel {
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
+            | Purpose::ServerTheme(_)
             | Purpose::Reply(_) => return,
             Purpose::Admin(action) => return self.admin_failed(server, action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),

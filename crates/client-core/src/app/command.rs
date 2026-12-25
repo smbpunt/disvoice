@@ -127,6 +127,9 @@ pub(crate) enum Purpose {
     /// changes made meanwhile wait for its answer, a refusal is said in the
     /// menu.
     VideoLimits,
+    /// The theme of the server given or removed (F506), by its ticket: its
+    /// `ack` ends the import, a refusal is said in the "Theme" tab.
+    ServerTheme(u64),
 }
 
 /// Request on the GIF library.
@@ -150,6 +153,7 @@ impl Purpose {
                 | Self::ServerPhoto(_)
                 | Self::PreviewSettings(_)
                 | Self::VideoLimits
+                | Self::ServerTheme(_)
         )
     }
 

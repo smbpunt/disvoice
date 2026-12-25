@@ -9,6 +9,7 @@ pub(crate) mod admin_members;
 mod admin_previews;
 mod admin_retention;
 pub(crate) mod admin_storage;
+mod admin_theme;
 mod admin_video;
 pub(crate) mod appearance;
 pub(crate) mod attachments;

@@ -10,6 +10,7 @@ use super::library::ImportedId;
 use super::picture::{self, Opened};
 use super::source::{Links, SourceError, read_bounded};
 use crate::app::backdrop::BackdropPicture;
+use disvoice_protocol::ThemeValues;
 use disvoice_theme::{
     ColorKey, ContrastWarning, ImageName, ImageProblem, MAX_IMAGE_BYTES, MAX_THEME_BYTES, Reading,
     Rejected, Theme, ThemeName,
@@ -43,6 +44,8 @@ pub enum ImportRefusal {
 #[derive(Debug, Clone)]
 pub(crate) struct PreparedTheme {
     pub(super) theme: Arc<Theme>,
+    /// The file as its author wrote it.
+    source: Vec<u8>,
     /// Prepared image, if the theme has one.
     pub(crate) picture: Option<BackdropPicture>,
     /// What the client folder keeps, and its digest.
@@ -59,6 +62,17 @@ impl PreparedTheme {
 
     pub(crate) fn name(&self) -> &ThemeName {
         &self.theme.name
+    }
+
+    pub(crate) fn theme(&self) -> &Arc<Theme> {
+        &self.theme
+    }
+
+    /// The file, as a server takes it (F506). Never `None`: what the protocol
+    /// refuses, a theme that imports does not hold.
+    pub(crate) fn values(&self) -> Option<ThemeValues> {
+        let source = std::str::from_utf8(&self.source).ok()?;
+        ThemeValues::new(source).ok()
     }
 }
 
@@ -104,6 +118,7 @@ fn prepare(
         warnings: theme.contrast_warnings(tones.flatten()),
         picture: bytes.map(|bytes| BackdropPicture::new(bytes.into())),
         theme: Arc::new(theme),
+        source: source.to_vec(),
         file,
         digest,
     })

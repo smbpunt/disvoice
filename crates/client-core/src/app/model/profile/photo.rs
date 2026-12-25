@@ -168,17 +168,19 @@ impl AppModel {
     }
 
     /// A step of a transfer of my picture, of the picture of the server,
-    /// of the GIF library or of a profile picture; any other is handed
-    /// back.
+    /// of the GIF library, of a profile picture or of the theme of a server;
+    /// any other is handed back.
     pub(crate) fn owned_transfer(
         &mut self,
         event: TransferEvent,
+        states: &dyn ServerStates,
     ) -> Result<Vec<Command>, TransferEvent> {
         self.photo_transfer(event)
             .or_else(|event| self.server_photo_transfer(event))
             .or_else(|event| self.import_transfer(event))
             .or_else(|event| self.avatar_transfer(event))
             .or_else(|event| self.theme_transfer(event))
+            .or_else(|event| self.background_transfer(event, states))
     }
 
     /// A step of the upload of my picture; any other transfer is handed

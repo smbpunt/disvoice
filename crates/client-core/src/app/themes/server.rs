@@ -83,7 +83,7 @@ impl ServerCopy {
         self.id
     }
 
-    pub(super) fn theme(&self) -> &Arc<Theme> {
+    pub(crate) fn theme(&self) -> &Arc<Theme> {
         &self.theme
     }
 
@@ -136,7 +136,7 @@ impl ServerCopies {
     }
 
     /// Image of the theme of `address`, if it is in memory.
-    pub(super) fn picture(&self, address: &ServerAddress) -> Option<&BackdropPicture> {
+    pub(crate) fn picture(&self, address: &ServerAddress) -> Option<&BackdropPicture> {
         let id = self.get(address)?.id;
         let held = self.held.as_ref()?;
         (held.address == *address && held.theme == id).then_some(&held.picture)

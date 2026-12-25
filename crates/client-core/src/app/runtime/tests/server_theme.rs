@@ -1,8 +1,9 @@
 //! The theme of a server end to end (F507 to F511), against a real server: an
 //! admin gives themes, a member sees them, keeps them, and ignores them. What a
-//! server that lies gives is in [`hostile`].
+//! server that lies gives is in [`hostile`], and the admin menu in [`import`].
 
 mod hostile;
+mod import;
 mod tools;
 
 use std::path::Path;

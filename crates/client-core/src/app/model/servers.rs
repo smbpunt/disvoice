@@ -324,6 +324,7 @@ impl AppModel {
                 uploads: Vec::new(),
             })
             .collect();
+        commands.extend(self.admin_themes.forget(id));
         commands.extend([
             Command::Remove(id),
             Command::SaveServers(self.saved.clone()),

@@ -5,6 +5,7 @@ mod about;
 mod actions;
 mod admin;
 mod admin_channel;
+mod admin_theme;
 mod admin_types;
 mod appearance;
 mod attachments;
@@ -82,6 +83,8 @@ mod webcam_seats;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
+/// The theme of a server, for its admins (F506).
+pub use admin_theme::{AdminThemeView, ThemePreviewView};
 pub use admin_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ParentOption, RoleChange,

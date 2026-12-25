@@ -1,6 +1,7 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
+mod admin_theme;
 mod bubbles;
 mod launcher;
 mod outbound;

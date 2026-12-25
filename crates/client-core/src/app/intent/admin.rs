@@ -25,6 +25,8 @@ pub enum AdminTab {
     Storage,
     /// Link previews: switch and lists of domains (F398 to F400).
     LinkPreviews,
+    /// Theme of the server (F506).
+    Theme,
 }
 
 /// Category or channel targeted by an admin action.

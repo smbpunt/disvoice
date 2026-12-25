@@ -165,6 +165,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         Intent::ToggleEchoCancellation | Intent::Cues(_) | Intent::Unheard(_) => false,
         Intent::SetTheme(_)
         | Intent::Theme(_)
+        | Intent::ServerTheme(_)
         | Intent::ToggleFixedBackdrop
         | Intent::ToggleServerThemes => false,
         Intent::SetLanguage(_) | Intent::PathChosen(_) | Intent::ExportIdentity => false,

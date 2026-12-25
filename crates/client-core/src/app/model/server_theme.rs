@@ -44,6 +44,7 @@ impl AppModel {
         states: &dyn ServerStates,
         spread: &dyn Jitter,
     ) -> Vec<Command> {
+        let mut commands = self.settle_admin_themes(states);
         let shown = self.selected();
         let online = self.slots.iter().filter(|slot| slot.is_online());
         let served = online.filter_map(|slot| {
@@ -63,7 +64,7 @@ impl AppModel {
             self.interface.server_themes,
             (now, spread),
         );
-        let mut commands: Vec<Command> = steps.into_iter().map(order).collect();
+        commands.extend(steps.into_iter().map(order));
         let scene = self.theme_scene();
         commands.extend(self.themes.follow(&scene).map(|picture| match picture {
             PictureOf::Imported(id) => Command::ReadThemePicture(id),

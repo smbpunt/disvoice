@@ -71,6 +71,10 @@ impl AppModel {
         ticket: u64,
         outcome: Result<PreparedTheme, ImportRefusal>,
     ) -> Vec<Command> {
+        if let Some(server) = self.admin_themes.awaiting(ticket) {
+            self.server_theme_prepared(server, outcome);
+            return Vec::new();
+        }
         if !matches!(self.theme_work, ThemeWork::Busy(awaited) if awaited == ticket) {
             return Vec::new();
         }

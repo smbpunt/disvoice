@@ -14,7 +14,7 @@ mod storage_common;
 
 use common::{Client, config_with_admin};
 use direct_common::{
-    direct_with, group_with, hide, listed, mark_read, receipts, received, rename, updates,
+    direct_with, group_with, hide, list, listed, mark_read, receipts, received, rename, updates,
 };
 use disvoice_protocol::{ChannelId, Conversation, MessageId, Status, UserId};
 use files_common::Session;
@@ -136,10 +136,13 @@ async fn an_invisible_reading_goes_out_at_a_visible_connection() {
     let carol = Session::open(address, &Client::new(), "carol").await;
     let (group, message) = read_while_invisible(&mut alice, &mut bob, carol.user_id).await;
     drop(bob);
-    let still = Session::open_as(address, &bob_client, "bob", Status::Invisible).await;
+    let mut still = Session::open_as(address, &bob_client, "bob", Status::Invisible).await;
+    // The kept readings go out after `welcome`, before the first request.
+    list(&mut still).await;
     assert!(receipts(&received(&mut alice).await).is_empty());
     drop(still);
-    let bob = Session::open(address, &bob_client, "bob").await;
+    let mut bob = Session::open(address, &bob_client, "bob").await;
+    list(&mut bob).await;
     assert_eq!(
         receipts(&received(&mut alice).await),
         [(group, bob.user_id, message)]

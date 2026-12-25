@@ -3,6 +3,9 @@
 
 mod about;
 mod admin;
+mod admin_theme;
+mod admin_theme_leaving;
+mod admin_theme_sending;
 mod alert_cues;
 mod alert_memory;
 mod alerts;

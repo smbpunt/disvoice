@@ -62,6 +62,10 @@ impl AppModel {
             (Purpose::ServerPhoto(step), result) => {
                 self.server_photo_answered(server, step, result)
             }
+            (Purpose::ServerTheme(ticket), result) => {
+                self.theme_change_answered(server, ticket, result);
+                Vec::new()
+            }
             (other, Err(error)) => self.request_refused(server, other, &error, states),
             (_, Ok(())) => Vec::new(),
         };

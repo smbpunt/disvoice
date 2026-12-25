@@ -36,6 +36,11 @@ impl BackdropPicture {
         &self.0
     }
 
+    /// Its file, to send it without a copy.
+    pub(crate) fn shared(&self) -> Arc<[u8]> {
+        Arc::clone(&self.0)
+    }
+
     /// Width and height its header gives, those of a prepared image at most;
     /// no pixel is decoded.
     pub(crate) fn sides(&self) -> Result<(u32, u32), DisplayError> {

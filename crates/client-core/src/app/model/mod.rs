@@ -8,6 +8,7 @@
 
 mod about;
 mod admin;
+pub(crate) mod admin_theme;
 mod alerts;
 mod asked;
 pub(crate) mod attach;
@@ -251,6 +252,8 @@ pub(crate) struct AppModel {
     pub(crate) server_photos: super::server_photos::ServerPhotos,
     /// The picture of a server being sent (F361).
     pub(crate) server_photo_work: server_photo::ServerPhotoWork,
+    /// Themes being given to their servers (F506).
+    pub(crate) admin_themes: admin_theme::AdminThemes,
 }
 
 impl AppModel {
@@ -318,6 +321,7 @@ impl AppModel {
             notifications: notifications::NotificationsState::default(),
             server_photos: super::server_photos::ServerPhotos::default(),
             server_photo_work: server_photo::ServerPhotoWork::default(),
+            admin_themes: admin_theme::AdminThemes::default(),
         }
     }
 

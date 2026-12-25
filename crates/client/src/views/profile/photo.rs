@@ -148,10 +148,11 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
 }
 
 /// System picker of one file, sent as `chosen`; the model prepares and
-/// judges it. Also for the picture of the server (F361) and a theme (F503).
+/// judges it. Also for the picture of the server (F361) and a theme (F503,
+/// F506).
 pub(crate) fn pick_file(
     intents: Intents,
-    chosen: fn(std::path::PathBuf) -> Intent,
+    chosen: impl Fn(std::path::PathBuf) -> Intent + Clone + 'static,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_, _, cx| {
         let answer = cx.prompt_for_paths(PathPromptOptions {
@@ -160,7 +161,7 @@ pub(crate) fn pick_file(
             multiple: false,
             prompt: None,
         });
-        let intents = intents.clone();
+        let (intents, chosen) = (intents.clone(), chosen.clone());
         cx.spawn(async move |_| {
             if let Ok(Ok(Some(paths))) = answer.await
                 && let Some(path) = paths.into_iter().next()

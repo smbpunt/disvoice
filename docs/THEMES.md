@@ -525,4 +525,19 @@ Un serveur peut avoir son propre thème. Il s'applique tant que ce serveur est �
 
 Pour garder votre thème partout, cochez « Ignorer les thèmes des serveurs », dans « Apparence ».
 
-Un administrateur pourra donner un thème à son serveur depuis Disvoice, dans une prochaine étape.
+### Donner un thème à votre serveur
+
+Il faut être admin du serveur.
+
+1. Cliquez sur le nom du serveur, puis sur « Administration », onglet « Thème ».
+2. Cliquez sur « Importer un thème » et choisissez votre fichier `.toml`, son image à côté. S'il a des problèmes, ils s'affichent comme au point 7 et rien n'est envoyé.
+3. Regardez l'aperçu, puis cliquez sur « Donner au serveur ». Tous les membres connectés le voient aussitôt.
+
+« Remplacer le thème » en donne un autre. « Retirer le thème » rend à chacun le sien.
+
+Donner un thème au serveur ne l'ajoute pas à vos thèmes importés.
+
+| Ce que dit Disvoice | Que faire |
+| --- | --- |
+| Le serveur n'a plus de place pour l'image | Retirez d'abord le thème en place : son image compte tant qu'elle n'est pas remplacée. Puis cliquez sur « Réessayer ». |
+| La connexion a été coupée | Regardez quel thème est en place, puis cliquez sur « Réessayer » s'il le faut. |
