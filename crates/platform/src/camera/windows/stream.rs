@@ -119,15 +119,11 @@ enum Never {}
 
 /// End of the reader. Released, it may still be at work on the threads of Media
 /// Foundation, which must not be stopped, nor its libraries unloaded, before it
-/// is gone: its callback goes with it. Without this wait, the tests of this
-/// folder end in an access violation.
+/// is gone: its callback goes with it, the closest sign of it there is.
 struct Quiet(mpsc::Receiver<Never>);
 
 impl Drop for Quiet {
     fn drop(&mut self) {
-        if std::env::var("NO_WAIT").is_ok_and(|value| !value.is_empty()) {
-            return;
-        }
         if matches!(self.0.recv_timeout(LET_GO), Err(RecvTimeoutError::Timeout)) {
             tracing::warn!("camera: reader still at work, Media Foundation is left running");
             std::mem::forget(MediaFoundation::start());
