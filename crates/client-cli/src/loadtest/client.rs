@@ -1,7 +1,7 @@
 //! A simulated client of the load test: connects, joins its voice channel,
 //! sends fake frames if it is a speaker and counts what it receives, paced
-//! by the phases given by the orchestrator. With `--screen`, it can also
-//! share its screen or watch a share (`sharing`).
+//! by the phases given by the orchestrator. It can also send and watch
+//! videos (`sharing`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,12 +11,11 @@ use anyhow::{Context, bail};
 use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, OutgoingFrame, VoiceSession, connect,
 };
-use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, UserId};
+use disvoice_protocol::{Bitrate, ChannelId, Nickname, ServerMessage, UserId, VideoKind};
 use tokio::sync::{Semaphore, mpsc, watch};
 
-use super::sharing::{ClientScreen, ScreenPart, ScreenSettings};
+use super::sharing::{ClientScreen, ScreenPart, ScreenResult, ScreenSettings};
 use super::stats::{Counts, ListenerStats, WARMUP_FLAG};
-use crate::screen::ScreenReport;
 use crate::synthetic::{self, Header};
 
 /// Test phase, published by the orchestrator.
@@ -25,7 +24,7 @@ pub(super) enum Phase {
     /// Connecting and joining the channels.
     Joining,
     /// Speakers send warm-up frames; each waits to hear all those of its
-    /// channel (and a sharer, until its `screen` session is established).
+    /// channel (and a sender, until its `screen` session is established).
     WarmUp(Arc<Roster>),
     /// Measurement: each speaker sends exactly the planned number of frames.
     Measure,
@@ -41,8 +40,8 @@ pub(super) type Speakers = HashMap<ChannelId, Vec<UserId>>;
 pub(super) struct Roster {
     /// Speakers of each channel.
     pub(super) speakers: Speakers,
-    /// Sharer of each channel (`--screen`).
-    pub(super) sharers: HashMap<ChannelId, UserId>,
+    /// Videos of each channel.
+    pub(super) videos: HashMap<ChannelId, Vec<(UserId, VideoKind)>>,
 }
 
 /// Role of a client in its channel.
@@ -93,7 +92,7 @@ pub(super) struct ClientShared {
     pub(super) connect_slots: Semaphore,
     /// Measured frames per speaker.
     pub(super) frames: u64,
-    /// Settings of the synthetic screen shares.
+    /// Settings of the synthetic videos.
     pub(super) screen: ScreenSettings,
 }
 
@@ -105,7 +104,7 @@ pub(super) struct ClientResult {
     pub(super) counts: Counts,
     pub(super) delays_us: Vec<u64>,
     /// Result of its `screen` session, if it opened one.
-    pub(super) screen: Option<ScreenReport>,
+    pub(super) screen: Option<ScreenResult>,
 }
 
 /// Connected client, in its channel.
@@ -115,8 +114,6 @@ struct Simulated {
     connection: Connection,
     session: VoiceSession,
     screen: ClientScreen,
-    /// Sharer of its channel, known at warm-up.
-    sharer: Option<UserId>,
     stats: ListenerStats,
     phase: Phase,
     /// Frames sent (RTP numbering).
@@ -190,15 +187,14 @@ impl Simulated {
         };
         let me = connection.welcome().user_id;
         let session = VoiceSession::join(&mut connection, plan.channel).await?;
-        let mut screen = ClientScreen::new(plan.screen, shared.screen);
-        screen.after_join(&mut connection, me).await?;
+        let mut screen = ClientScreen::new(plan.screen, shared.screen, me);
+        screen.after_join(&mut connection).await?;
         Ok(Self {
             plan,
             me,
             connection,
             session,
             screen,
-            sharer: None,
             stats: ListenerStats::new(shared.frames),
             phase: Phase::Joining,
             sent: 0,
@@ -208,14 +204,14 @@ impl Simulated {
         })
     }
 
-    /// Every 20 ms: a frame if it speaks, whatever the share is due;
+    /// Every 20 ms: a frame if it speaks, whatever its videos are due;
     /// returns `true` if the client has just become ready.
     async fn tick(&mut self) -> anyhow::Result<bool> {
         if self.plan.part == Part::Speaker {
             self.speak();
         }
         self.screen
-            .tick(&mut self.connection, self.sharer, Instant::now())
+            .tick(&mut self.connection, Instant::now())
             .await?;
         Ok(self.warmed_up())
     }
@@ -225,7 +221,9 @@ impl Simulated {
     fn enter(&mut self, phase: Phase) -> bool {
         if let Phase::WarmUp(roster) = &phase {
             let me = self.me;
-            self.sharer = roster.sharers.get(&self.plan.channel).copied();
+            let videos = roster.videos.get(&self.plan.channel);
+            self.screen
+                .know(videos.map(Vec::as_slice).unwrap_or_default());
             let others = roster
                 .speakers
                 .get(&self.plan.channel)

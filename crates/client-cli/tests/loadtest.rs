@@ -1,12 +1,13 @@
 //! Reduced end-to-end load test: a real server on a free port and
 //! `disvoice-cli loadtest` with 8 clients on 2 channels for a few seconds,
-//! then with screen shares (`--screen`). The 50-client test remains a
+//! then with screen shares (`--screen`) and with webcams (`--webcams`). The 50-client test remains a
 //! manual command (see `disvoice-cli loadtest --help`).
 //!
-//! The test with shares tolerates a relay p95 of 250 ms: on CI, audio
+//! The tests with videos tolerate a relay p95 of 250 ms: on CI, audio
 //! relay exceeds the 40 ms criterion there without any loss. The delay
 //! criterion is checked by the load test run by hand (acceptance test).
-//! The other thresholds remain those of the tool.
+//! The other thresholds remain those of the tool, but for the first picture
+//! of a view: 5 s, for the same reason.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -15,9 +16,13 @@ use disvoice_server::{Config, ServerOptions, start};
 
 const CLI: &str = env!("CARGO_BIN_EXE_disvoice-cli");
 
-/// Relay p95 delay tolerated with shares, in ms (the spec criterion,
+/// Relay p95 delay tolerated with videos, in ms (the spec criterion,
 /// 40 ms, is measured by hand).
 const SCREEN_LOAD_P95_DELAY_MS: &str = "250";
+
+/// First picture of a view, or of a change of version, tolerated at p95, in ms
+/// (the criterion, 1 s, is measured by hand).
+const FIRST_PICTURE_MS: &str = "5000";
 
 /// Runs `disvoice-cli` outside the runtime (blocking call).
 async fn cli(args: Vec<String>) -> Output {
@@ -144,8 +149,112 @@ async fn screen_shares_run_alongside_the_audio_load() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("0 spectateur(s) sans image, 0 sans image clé"),
+        stdout.contains("Vues : 4, dont 0 sans image ; 0 version(s) sans image clé"),
         "{stdout}"
     );
+    server.shutdown().await;
+}
+
+/// F461, F470, F474: webcams and shares in one channel, where each receives
+/// all those of the others, each under its own name; every view goes light,
+/// then full, is paused, then resumes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn webcams_and_shares_are_all_watched_by_everyone() {
+    let client = tempfile::tempdir().unwrap();
+    let (server, _data) = server_for(client.path()).await;
+    let options = [
+        "--clients",
+        "6",
+        "--channels",
+        "2",
+        "--speakers-per-channel",
+        "1",
+        "--seconds",
+        "10",
+        "--webcams",
+        "3",
+        "--shares",
+        "1",
+        "--webcam-kbps",
+        "500",
+        "--share-kbps",
+        "1000",
+        "--watch-after",
+        "1",
+        "--change-every",
+        "2",
+        "--max-p95-delay-ms",
+        SCREEN_LOAD_P95_DELAY_MS,
+        "--max-first-frame-ms",
+        FIRST_PICTURE_MS,
+    ];
+    let stdout = loadtest(client.path(), &server, &options).await;
+    // The sharer sees 2 webcams, the 2 others the share and 2 webcams, the one
+    // without a webcam the share and 3 webcams.
+    for expected in [
+        "Vidéo : 1 partages, 4 spectateurs, 3 webcams",
+        "Vues : 12, dont 0 sans image ; 0 version(s) sans image clé",
+        "d'une autre vidéo 0",
+        "Première image après un changement de version : médiane",
+        "% d'un cœur en moyenne",
+    ] {
+        assert!(stdout.contains(expected), "{expected}\n{stdout}");
+    }
+    server.shutdown().await;
+}
+
+/// F487: a slow connection among the others is lowered alone; the others lose
+/// no picture and receive at most one more keyframe every 2 s.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_connection_disturbs_nobody() {
+    let client = tempfile::tempdir().unwrap();
+    let (server, _data) = server_for(client.path()).await;
+    let options = [
+        "--clients",
+        "5",
+        "--channels",
+        "1",
+        "--speakers-per-channel",
+        "1",
+        "--seconds",
+        "15",
+        "--webcams",
+        "3",
+        "--watchers",
+        "2",
+        "--slow-watchers",
+        "1",
+        "--webcam-kbps",
+        "1000",
+        "--slow-kbps",
+        "1200",
+        "--max-p95-delay-ms",
+        SCREEN_LOAD_P95_DELAY_MS,
+        "--max-first-frame-ms",
+        FIRST_PICTURE_MS,
+    ];
+    let stdout = loadtest(client.path(), &server, &options).await;
+    let lowered = "Connexions lentes : 1, dont 1 baissées par le serveur";
+    assert!(stdout.contains(lowered), "{stdout}");
+    server.shutdown().await;
+}
+
+/// F470: the tool says what to change rather than measuring refusals.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn more_webcams_than_the_server_takes_are_refused_at_once() {
+    let client = tempfile::tempdir().unwrap();
+    let (server, _data) = server_for(client.path()).await;
+    let args = [
+        "--data-dir",
+        &client.path().display().to_string(),
+        "loadtest",
+        &server.local_addr().to_string(),
+        "--webcams",
+        "9",
+    ];
+    let output = cli(args.map(str::to_owned).to_vec()).await;
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("webcams_per_channel"), "{stderr}");
     server.shutdown().await;
 }

@@ -8,15 +8,17 @@
 //! all the speakers of their channel, then each speaker sends exactly
 //! `seconds × 50` measured frames.
 //!
-//! With `--screen` (T19 prototype load), at the same time: synthetic
-//! screen shares, each in its own channel with its viewers, taken from the
-//! voice clients. Sharers share as soon as they join; viewers watch
-//! `--watch-after` seconds after the measurement starts. Share channels
-//! therefore have more members than the others, but every channel keeps
-//! its speakers: the number of relayed audio frames stays that of the
-//! even split (`Σ speakers × (members − 1)`).
+//! With `--screen` or `--webcams`, synthetic videos at the same time, sent and
+//! watched by the voice clients (`plans`): shares each in its own channel, or
+//! webcams, and shares, all in the first one. Senders open their session as
+//! soon as they join; everyone starts watching `--watch-after` seconds after
+//! the measurement starts. Those channels have more members than the others,
+//! but every channel keeps its speakers: the number of relayed audio frames
+//! stays `Σ speakers × (members − 1)`.
 
+mod args;
 mod client;
+mod cpu;
 mod memory;
 mod plans;
 mod report;
@@ -26,7 +28,7 @@ mod sharing;
 mod stats;
 mod video;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -36,100 +38,33 @@ use disvoice_protocol::{Nickname, ServerPassword};
 use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::task::JoinSet;
 
+pub(crate) use args::LoadtestArgs;
 use client::{ClientPlan, ClientResult, ClientShared, Part, Phase, Progress, Roster};
+use cpu::CpuReading;
 use memory::{MemorySource, MemoryWatch};
 use server::SpawnedServer;
-use sharing::{ScreenPart, ScreenSettings};
+use sharing::ScreenSettings;
 use stats::MemoryReading;
 
 /// Simultaneous authentications (the server blocks an IP beyond 5).
 const CONNECT_SLOTS: usize = 4;
 
+/// Time for the videos to be under way once asked for.
+const SETTLING: Duration = Duration::from_secs(2);
+
 /// Wait for in-flight frames after sending ends.
 const DRAIN: Duration = Duration::from_secs(2);
 
-/// Arguments of `disvoice-cli loadtest`.
-#[derive(Debug, clap::Args)]
-pub(crate) struct LoadtestArgs {
-    /// Adresse du serveur (hôte:port) ; inutile avec --server-bin.
-    address: Option<String>,
-    /// Nombre de clients simulés.
-    #[arg(long, default_value_t = 50)]
-    clients: usize,
-    /// Nombre de canaux vocaux entre lesquels les répartir.
-    #[arg(long, default_value_t = 5)]
-    channels: usize,
-    /// Locuteurs simultanés par canal (les autres écoutent).
-    #[arg(long, default_value_t = 5)]
-    speakers_per_channel: usize,
-    /// Durée de la mesure, en secondes.
-    #[arg(long, default_value_t = 30)]
-    seconds: u64,
-    /// Délai maximal pour que tous entrent et s'entendent, en secondes.
-    #[arg(long, default_value_t = 90)]
-    setup_timeout: u64,
-    /// Mot de passe du serveur, s'il en demande un.
-    #[arg(long, env = "DISVOICE_PASSWORD", hide_env_values = true)]
-    password: Option<String>,
-    /// Jeton admin du premier démarrage, pour créer les canaux du test.
-    #[arg(long)]
-    admin_token: Option<String>,
-    /// Lance ce binaire `disvoice-server` sur la boucle locale (dossier
-    /// temporaire, identité du client admin) et mesure sa mémoire.
-    #[arg(long, conflicts_with_all = ["address", "server_pid", "docker_container"])]
-    server_bin: Option<PathBuf>,
-    /// PID du serveur, pour mesurer sa mémoire.
-    #[arg(long, conflicts_with = "docker_container")]
-    server_pid: Option<u32>,
-    /// Conteneur Docker du serveur, pour mesurer sa mémoire (`docker stats`).
-    #[arg(long)]
-    docker_container: Option<String>,
-    /// Pertes maximales, en pourcentage des trames attendues.
-    #[arg(long, default_value_t = 1.0)]
-    max_loss_percent: f64,
-    /// Délai de relais maximal au 95e centile, en millisecondes. Budget de
-    /// la spec (bouche-oreille < 80 ms en réseau local) moins une trame
-    /// de 20 ms et le tampon de gigue minimal de 20 ms.
-    #[arg(long, default_value_t = 40.0)]
-    max_p95_delay_ms: f64,
-    /// Mémoire maximale du serveur (pic de RSS), en Mio (spec : < 256).
-    #[arg(long, default_value_t = 256.0)]
-    max_rss_mib: f64,
-    /// Ajoute des partages d'écran synthétiques (charge du prototype T19).
-    #[arg(long)]
-    screen: bool,
-    /// Partages d'écran, chacun dans son canal (avec --screen).
-    #[arg(long, default_value_t = 3, requires = "screen")]
-    shares: usize,
-    /// Spectateurs par partage, pris parmi les clients (avec --screen).
-    #[arg(long, default_value_t = 10, requires = "screen")]
-    viewers_per_share: usize,
-    /// Débit d'un partage, en kbit/s (avec --screen).
-    #[arg(long, default_value_t = 6000, requires = "screen")]
-    share_kbps: u32,
-    /// Images par seconde d'un partage (avec --screen).
-    #[arg(long, default_value_t = 30, requires = "screen")]
-    share_fps: u32,
-    /// Délai entre le début de la mesure et `set_video_views`, en secondes.
-    #[arg(long, default_value_t = 2, requires = "screen")]
-    watch_after: u64,
-    /// Première image après `set_video_views` maximale au 95e centile, en
-    /// millisecondes (critère de T19 : < 1 s).
-    #[arg(long, default_value_t = 1000.0, requires = "screen")]
-    max_first_frame_ms: f64,
-}
-
 /// Runs the subcommand.
 pub(crate) fn run(dir: &Path, args: LoadtestArgs) -> anyhow::Result<()> {
-    if args.clients == 0 || args.channels == 0 || args.seconds == 0 {
-        bail!("--clients, --channels and --seconds must be positive");
-    }
+    args.check()?;
     let identity = crate::load_identity(dir)?;
     let spawned = match &args.server_bin {
         Some(binary) => Some(SpawnedServer::start(
             binary,
             identity.public_key(),
             args.clients + 1,
+            &args.video,
         )?),
         None => None,
     };
@@ -190,6 +125,8 @@ pub(crate) struct Measured {
     clients: Vec<ClientResult>,
     setup: Duration,
     memory: MemoryReading,
+    /// Processor time of the server, in percent of one core.
+    cpu_percent: Option<f64>,
     frames_per_speaker: u64,
 }
 
@@ -227,14 +164,42 @@ async fn orchestrate(
         args.seconds
     );
     phase.send_replace(Phase::Measure);
-    tokio::time::sleep(Duration::from_secs(args.seconds) + DRAIN).await;
+    let cpu_percent = measure_cpu(args, memory).await?;
+    tokio::time::sleep(DRAIN).await;
     phase.send_replace(Phase::Done);
     Ok(Measured {
         memory: peak_memory(watch).await?,
         clients: collect(tasks).await?,
         setup,
+        cpu_percent,
         frames_per_speaker: frames,
     })
+}
+
+/// Waits for the end of the measurement; returns the processor time of the
+/// server meanwhile, once everything it relays is under way.
+async fn measure_cpu(
+    args: &LoadtestArgs,
+    source: Option<&MemorySource>,
+) -> anyhow::Result<Option<f64>> {
+    let end = tokio::time::Instant::now() + Duration::from_secs(args.seconds);
+    let settled = if args.video.any() {
+        Duration::from_secs(args.video.watch_after) + SETTLING
+    } else {
+        Duration::ZERO
+    };
+    tokio::time::sleep(settled.min(Duration::from_secs(args.seconds) / 2)).await;
+    let start = read_cpu(source).await?;
+    tokio::time::sleep_until(end).await;
+    let end = read_cpu(source).await?;
+    Ok(start.zip(end).map(|(start, end)| start.percent_until(&end)))
+}
+
+async fn read_cpu(source: Option<&MemorySource>) -> anyhow::Result<Option<CpuReading>> {
+    let Some(source) = source.cloned() else {
+        return Ok(None);
+    };
+    Ok(tokio::task::spawn_blocking(move || CpuReading::now(&source)).await?)
 }
 
 /// What the simulated clients share.
@@ -250,11 +215,7 @@ fn shared(
         known,
         connect_slots: Semaphore::new(CONNECT_SLOTS),
         frames,
-        screen: ScreenSettings {
-            kbps: args.share_kbps,
-            fps: args.share_fps,
-            watch_after: Duration::from_secs(args.watch_after),
-        },
+        screen: ScreenSettings::of(args),
     }
 }
 
@@ -309,7 +270,7 @@ fn run_tag() -> String {
 }
 
 /// Waits until all clients are in their channel; returns the speakers and
-/// the sharer of each channel.
+/// the videos of each channel.
 async fn wait_joined(
     plans: &[ClientPlan],
     progress: &mut mpsc::Receiver<Progress>,
@@ -324,8 +285,9 @@ async fn wait_joined(
                 if plan.part == Part::Speaker {
                     roster.speakers.entry(plan.channel).or_default().push(user);
                 }
-                if plan.screen == ScreenPart::Sharer {
-                    roster.sharers.insert(plan.channel, user);
+                if plan.screen.shares || plan.screen.films {
+                    let videos = roster.videos.entry(plan.channel).or_default();
+                    videos.extend(plan.screen.kinds().map(|kind| (user, kind)));
                 }
             }
             Progress::Ready { .. } => bail!("client ready before the warm-up phase"),

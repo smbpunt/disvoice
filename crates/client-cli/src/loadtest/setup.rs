@@ -6,9 +6,15 @@ use anyhow::{Context, bail};
 use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, ServerState, connect,
 };
-use disvoice_protocol::{AdminToken, Bitrate, ChannelId, ChannelName, ChannelType, Role};
+use disvoice_protocol::{
+    AdminToken, Bitrate, ChannelId, ChannelName, ChannelType, Role, VideoDefinition, VideoLimits,
+};
 
-use super::LoadtestArgs;
+use super::{LoadtestArgs, args::VideoArgs};
+
+/// Definitions of the synthetic videos (`sharing`): 1080p and 720p.
+const SHARE_DEFINITION: VideoDefinition = VideoDefinition::P1080;
+const WEBCAM_DEFINITION: VideoDefinition = VideoDefinition::P720;
 
 /// Voice channel of the test.
 #[derive(Debug, Clone, Copy)]
@@ -36,6 +42,7 @@ pub(super) async fn prepare_channels(
             .context("admin token rejected")?;
     }
     let mut state = ServerState::from_welcome(connection.welcome());
+    check_limits(&state.video_limits(), &args.video)?;
     let channels = if connection.welcome().role == Role::Admin {
         create_missing(&mut connection, &mut state, args.channels).await?
     } else {
@@ -43,6 +50,46 @@ pub(super) async fn prepare_channels(
     };
     connection.close().await?;
     Ok(channels)
+}
+
+/// The server would refuse webcams beyond its number, and cut what goes beyond
+/// its other limits: that would measure its limits, not its load.
+fn check_limits(limits: &VideoLimits, video: &VideoArgs) -> anyhow::Result<()> {
+    let webcams = video.webcams.unwrap_or(0) as u64;
+    if webcams > limits.webcams_per_channel.get() {
+        bail!(
+            "the server takes {} webcams per channel: raise `webcams_per_channel` in its configuration",
+            limits.webcams_per_channel.get()
+        );
+    }
+    let (films, shares) = (webcams > 0, video.any() && video.shares() > 0);
+    let webcam_kbps = u64::from(video.webcam_kbps);
+    let crossed = [
+        (
+            films && webcam_kbps > limits.webcam_bitrate.get(),
+            "webcam_max_bitrate_kbps",
+        ),
+        (
+            films && limits.webcam_definition.get() < WEBCAM_DEFINITION,
+            "webcam_max_definition",
+        ),
+        (
+            shares && video.share_kbps > limits.share_bitrate.kbps(),
+            "share_max_bitrate_kbps",
+        ),
+        (
+            shares && limits.share_definition.get() < SHARE_DEFINITION,
+            "share_max_definition",
+        ),
+        (
+            shares && video.share_fps > limits.share_frame_rate.fps(),
+            "share_max_frame_rate",
+        ),
+    ];
+    if let Some((_, key)) = crossed.iter().find(|(crossed, _)| *crossed) {
+        bail!("the videos of the test go beyond `{key}` of the server");
+    }
+    Ok(())
 }
 
 /// Name of channel number `index` (starting at 1).
@@ -111,4 +158,68 @@ fn existing_voice_channels(state: &ServerState, count: usize) -> anyhow::Result<
         );
     }
     Ok(channels)
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+    use disvoice_protocol::{FrameRate, ShareDefinition, WebcamBitrate, WebcamDefinition};
+
+    use super::*;
+
+    #[derive(Debug, Parser)]
+    struct Line {
+        #[command(flatten)]
+        args: LoadtestArgs,
+    }
+
+    #[test]
+    fn a_limit_that_would_cut_the_videos_is_named() {
+        let refused = |line: &str, limits: VideoLimits| {
+            let words = ["loadtest", "host:1"].into_iter();
+            let args = Line::parse_from(words.chain(line.split_whitespace())).args;
+            check_limits(&limits, &args.video).map_err(|error| error.to_string())
+        };
+        let usual = VideoLimits::default();
+        let small_webcams = VideoLimits {
+            webcam_definition: WebcamDefinition::new(VideoDefinition::P480).unwrap(),
+            ..usual
+        };
+        let small_shares = VideoLimits {
+            share_definition: ShareDefinition::new(VideoDefinition::P720).unwrap(),
+            ..usual
+        };
+        let calm_shares = VideoLimits {
+            share_frame_rate: FrameRate::Fps30,
+            ..usual
+        };
+        let thin_webcams = VideoLimits {
+            webcam_bitrate: WebcamBitrate::new(500).unwrap(),
+            ..usual
+        };
+        let both = "--webcams 8 --shares 3";
+        for (line, limits, key) in [
+            ("--webcams 9", usual, "webcams_per_channel"),
+            (both, small_webcams, "webcam_max_definition"),
+            (both, small_shares, "share_max_definition"),
+            (both, thin_webcams, "webcam_max_bitrate_kbps"),
+            (
+                "--screen --share-kbps 9000",
+                usual,
+                "share_max_bitrate_kbps",
+            ),
+            (
+                "--screen --share-fps 60",
+                calm_shares,
+                "share_max_frame_rate",
+            ),
+        ] {
+            let error = refused(line, limits).unwrap_err();
+            assert!(error.contains(&format!("`{key}`")), "{line}: {error}");
+        }
+        assert_eq!(refused(both, usual), Ok(()));
+        // What is not sent is not limited.
+        assert_eq!(refused("--screen", small_webcams), Ok(()));
+        assert_eq!(refused("--webcams 8", small_shares), Ok(()));
+    }
 }

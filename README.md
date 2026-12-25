@@ -16,6 +16,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
 - Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264), regardé dans le client ou dans une fenêtre à part.
+- Webcam dans les canaux vocaux (8 par canal par défaut, 16 au plus), dans l'appel, en grand, dans une fenêtre à part ou en plein écran.
 - Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
 - Pas de compte central : une identité locale par utilisateur (clés Ed25519), des membres et des admins par serveur.
 - Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
@@ -106,7 +107,7 @@ docker compose up -d --build
 - Retirer un canal du fichier le supprime avec son historique. La base est sauvegardée avant dans `data/backups/`.
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
 - `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal ; `webcam`, avec les mêmes valeurs, qui peut y allumer sa webcam.
-- À la racine, `share_max_definition` (`"720p"`, `"1080p"` ou `"1440p"`, le défaut), `share_max_frame_rate` (30 ou 60, le défaut) et `share_max_bitrate_kbps` (8 000 par défaut) limitent les partages d'écran ; `webcams_per_channel` (8 par défaut, 16 au plus), `webcam_max_definition` (`"480p"`, `"720p"` ou `"1080p"`, le défaut) et `webcam_max_bitrate_kbps` (3 000 par défaut, de 500 à 6 000) limitent les webcams.
+- À la racine, `share_max_definition` (`"720p"`, `"1080p"` ou `"1440p"`, le défaut), `share_max_frame_rate` (30 ou 60, le défaut) et `share_max_bitrate_kbps` (8 000 par défaut) limitent les partages d'écran ; `webcams_per_channel` (8 par défaut, 16 au plus), `webcam_max_definition` (`"480p"`, `"720p"` ou `"1080p"`, le défaut) et `webcam_max_bitrate_kbps` (3 000 par défaut, de 500 à 6 000) limitent les webcams. Baisser `webcams_per_channel` n'éteint aucune webcam : les suivantes sont refusées.
 - `formatting = "enabled" | "disabled"` active ou non la mise en forme des messages d'un canal (activée par défaut).
 - `files = "everyone" | "admins" | "nobody"` règle qui peut envoyer des fichiers dans un canal ; `keep_files` et `keep_messages` (`"forever"`, 7, 30, 90 ou 365 jours) règlent sa rétention. Raccourcir une rétention dans le fichier est une suppression : elle n'est appliquée que si le plan l'autorise.
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.
@@ -116,17 +117,36 @@ docker compose up -d --build
 - `priority_attenuation_percent` (à la racine, 70 par défaut, de 0 à 100 par pas de 10) règle de combien les autres voix et le son des partages sont baissés pendant la parole prioritaire d'un admin : à 70, les autres sont entendus à 30 % de leur niveau ; à 0, aucun effet ; à 100, ils sont coupés.
 - Les GIF déposés dans `data/gifs/` (sous-dossiers compris) entrent seuls dans la banque, environ 30 s plus tard, sous le nom du fichier (`memes/chat-qui-danse`). Le fichier reste dans le dossier ; un GIF retiré de la banque par un admin ne revient pas.
 
-### Débit sortant pour le partage d'écran
+### Consommation des webcams et des partages
 
-Le serveur relaie chaque partage à chacun de ses spectateurs, sans le décoder : le débit sortant est celui d'un partage multiplié par le nombre de spectateurs. Un partage est plafonné par `share_max_bitrate_kbps` (8 000 kbit/s par défaut, image et son compris, de 1 000 à 20 000) ; le client vise 4 Mbit/s à 30 images par seconde (6 au plus), 6 Mbit/s en mode « Fluide » à 60 (8 au plus, ramenés à 6,7 environ sous le plafond par défaut, qui compte aussi le son et garde une marge).
+Le serveur relaie chaque vidéo à chacun de ceux qui la regardent, sans la décoder : son débit sortant est celui d'une vidéo multiplié par le nombre de personnes qui la regardent.
 
-| Exemple | Débit sortant du serveur |
+Webcams, quand tout le monde filme et regarde tout le monde :
+
+| Webcams | Reçu par chaque personne | Envoyé par le serveur |
+| --- | --- | --- |
+| 8 en 720p | 11 Mbit/s | 91 Mbit/s |
+| 16 en 720p | 24 Mbit/s | 390 Mbit/s |
+| 8 en 1080p | 21 Mbit/s | 170 Mbit/s |
+| 16 en 1080p | 45 Mbit/s | 725 Mbit/s |
+| 8 en version légère | 2,4 Mbit/s | 19 Mbit/s |
+| 16 en version légère | 5 Mbit/s | 83 Mbit/s |
+
+Chaque webcam est comptée à 1,5 Mbit/s en 720p, 2,8 en 1080p et 0,3 en version légère. Les chiffres viennent du débit mesuré par webcam regardée, en-têtes réseau compris (8 % de plus), avec des vidéos synthétiques.
+
+Partages d'écran : le client vise 4 Mbit/s à 30 images par seconde (6 au plus), 6 Mbit/s en mode « Fluide » à 60 (8 au plus, ramenés à 6,7 environ sous le plafond par défaut, qui compte aussi le son et garde une marge).
+
+| Exemple | Envoyé par le serveur |
 | --- | --- |
-| 1 partage à 4 Mbit/s, 5 spectateurs | environ 20 Mbit/s |
-| 1 partage au plafond par défaut, 5 spectateurs | jusqu'à 40 Mbit/s |
-| 3 partages à 6 Mbit/s, 10 spectateurs chacun (test de charge) | 180 Mbit/s mesurés |
+| 1 partage à 4 Mbit/s, 5 spectateurs | environ 22 Mbit/s |
+| 1 partage à 6 Mbit/s, 48 spectateurs | 318 Mbit/s (mesuré) |
+| 16 webcams en 720p et 3 partages à 6 Mbit/s, regardés par tous | 730 Mbit/s (mesuré) |
 
-La voix reste négligeable à côté (64 kbit/s par locuteur et par auditeur, par défaut). Sur une connexion montante modeste, baissez `share_max_bitrate_kbps` ou réservez le partage aux admins.
+- **Version légère** : une vidéo affichée en petit est demandée en version légère (0,3 Mbit/s pour une webcam, 0,8 pour un partage). Une vidéo masquée ou que personne ne regarde n'est pas envoyée.
+- **Connexion lente** : le serveur baisse la qualité pour cette personne seule, puis lui coupe des webcams, et Disvoice le lui montre.
+- **Serveur** : dans le cas le plus lourd du tableau, avec 50 personnes connectées, 1,2 cœur et 220 Mio de mémoire (conteneur Linux sur un Mac M3 Pro). Aucune voix perdue.
+
+La voix reste négligeable à côté (64 kbit/s par locuteur et par auditeur, par défaut). Sur une connexion montante modeste, baissez `webcams_per_channel`, `webcam_max_definition`, `webcam_max_bitrate_kbps` et `share_max_bitrate_kbps`, ou réservez les webcams et les partages aux admins.
 
 ### Sans Docker
 
@@ -169,6 +189,7 @@ cargo run --release -p disvoice-client
 | --- | --- | --- |
 | Client, vocal, chat, regarder un partage | macOS 14 ou plus (essayé) ; macOS 11 à 13 : lancement non vérifié | Windows 10 et 11 (x86_64) |
 | Partager son écran | macOS 14 ou plus | Windows 10 (1903) ou plus ; pas sur une édition N sans le pack multimédia |
+| Allumer sa webcam | oui (jamais essayé avec une vraie caméra) | oui, sauf édition N sans le pack multimédia (jamais essayé avec une vraie caméra) |
 | Son d'une application partagée | macOS 14 ou plus | Windows 11 seulement : sous Windows 10, le partage part sans son, et c'est affiché |
 | Touche de push-to-talk et raccourcis globaux | oui, avec l'autorisation ci-dessous (raccourcis micro et son : non essayés dans l'application) | oui (non essayé sur un vrai poste) |
 
@@ -178,9 +199,14 @@ Sur un système qui ne sait pas partager, le bouton « Partager » est grisé av
 
 - **Micro** : demandé à la première utilisation (vocal, ou réglages audio pour l'indicateur de niveau).
 - **Surveillance des saisies** (Réglages système › Confidentialité et sécurité) : pour une touche du clavier en push-to-talk, et pour les raccourcis du micro et du son ; un bouton de souris n'en a pas besoin. Avec les raccourcis par défaut, elle est demandée à la première entrée en vocal, même en activation vocale (non vérifié). Sans elle, le client l'explique, propose d'ouvrir les réglages, et l'activation vocale reste utilisable. L'accessibilité n'est pas demandée : la touche est écoutée sans être interceptée, le jeu la reçoit aussi.
+- **Caméra** : demandée au premier clic sur une caméra dans le lanceur, jamais au démarrage ni à l'entrée en vocal. En cas de refus, Disvoice le dit et propose d'ouvrir les réglages : l'accès se rend dans Réglages système › Confidentialité et sécurité › Caméra.
 - **Partage d'écran** : il passe par le sélecteur du système (macOS 14), qui ne devrait pas demander l'autorisation « Enregistrement de l'écran » pour la source choisie (non vérifié).
 
 Les binaires sont signés ad hoc : après une mise à jour du client, macOS peut redemander ces autorisations (non vérifié).
+
+### Accès à la caméra sous Windows
+
+Rien n'est demandé au premier usage : Windows autorise ou refuse selon Paramètres › Confidentialité et sécurité › Caméra (Paramètres › Confidentialité › Caméra sous Windows 10). « Accès à la caméra » et « Autoriser les applications de bureau à accéder à votre caméra » doivent être activés. En cas de refus, Disvoice le dit et propose d'ouvrir cette page. Non essayé sur un vrai poste.
 
 ### Réduction de bruit « Avancée »
 
@@ -218,7 +244,11 @@ cargo build --release -p disvoice-server -p disvoice-client-cli
   --server-bin ./target/release/disvoice-server --seconds 30
 ```
 
-`--screen` ajoute 3 partages d'écran synthétiques à 6 Mbit/s, regardés par 10 clients chacun.
+- `--screen` ajoute 3 partages d'écran synthétiques à 6 Mbit/s, regardés par 10 clients chacun (`--shares`, `--viewers-per-share`, `--share-kbps`).
+- `--webcams 8` met 8 webcams à 1,5 Mbit/s dans un même canal : chacun regarde toutes les autres, plus un spectateur sans webcam. `--shares 3` y ajoute des partages, `--watchers` des spectateurs, `--webcam-kbps` change le débit.
+- `--light` demande partout la version légère ; `--change-every 5` fait changer les vues toutes les 5 secondes ; `--keyframes-every 5` redemande des images clés ; `--slow-watchers 1` met un spectateur sur une connexion lente (`--slow-kbps`, 5 000 par défaut).
+
+Le rapport donne la voix perdue et son délai, les images perdues, l'attente de la première image, le débit envoyé et reçu, le processeur et la mémoire du serveur. Sous macOS, la mémoire affichée monte bien au-delà de ce que le serveur utilise, car le système garde les pages libérées : la mesurer sous Linux.
 
 ## Administration par un LLM
 
@@ -262,11 +292,10 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 ## Limites connues
 
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
-- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (3 partages, 30 spectateurs, 0 perte de voix).
+- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra.
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
 - Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos) tout ce que la 0.8 ajoute (messages privés, notifications, icône, pastille, photo du serveur, « Amis en ligne ») et les aperçus de liens de la 0.9 (carte, image, croix, onglet d'admin), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.
 - L'absence automatique n'a jamais attendu 15 vraies minutes, ni vu un vrai écran verrouillé : seule sa règle est testée. Sous Windows, l'écran mis en veille sans verrouillage ne fait pas passer « Absent » tout de suite. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
-- En changeant de partage regardé, une image de l'ancien peut s'afficher brièvement.
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - Aucune notification du système n'a encore été affichée par le client, sous macOS comme sous Windows ; leur délai d'affichage n'est pas mesuré. Le client n'étant pas signé, macOS peut ne pas les autoriser.
@@ -276,7 +305,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 - Sur haut-parleurs, un son d'interface peut repartir par le micro.
 - La recherche, les épinglés, les réactions et les réponses ne passent ni par la ligne de commande, ni par le MCP, ni par le bot, qui lisent et envoient les messages comme avant. Ils n'envoient ni ne téléchargent de fichier ; le bot lit seulement leur nom.
 - `disvoice-cli chat edit` et `chat delete` prennent un identifiant de message seul, comme le protocole : son auteur peut ainsi modifier ou supprimer un de ses messages privés depuis la ligne de commande, qui n'en lit ni n'en affiche rien.
-- Hors périmètre : client web, client Linux, webcam, mosaïque de partages, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
+- Hors périmètre : client web, client Linux, flou ou image de fond pour la webcam, webcam en message privé, spoiler sur une image, zoom dans la visionneuse, lien public vers un fichier, banque de GIF publique, sauvegarde des fichiers, bannière et texte libre de statut, couleurs dans les blocs de code, lecture d'une vidéo dans le chat, plusieurs aperçus par message, réglage de proxy, emojis personnalisés, recherche sur plusieurs serveurs à la fois, chiffrement de bout en bout.
 
 ## Licence
 

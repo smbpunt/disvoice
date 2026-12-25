@@ -3,15 +3,15 @@
 //! - Opus: header (magic, sender, sequence number, send time) then padding
 //!   up to the size of a real 20 ms frame at the channel bitrate. Screen
 //!   share audio has the same shape.
-//! - H.264 (screen share): a fake Annex B picture, true SPS and PPS and an
+//! - H.264 (share or webcam): a fake Annex B picture, true SPS and PPS and an
 //!   IDR slice for a keyframe, plain slice otherwise, whose header is written as
-//!   ASCII hexadecimal so it never imitates a start code (00 00 01).
+//!   ASCII so it never imitates a start code (00 00 01).
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::h264::fake_picture_head;
-use disvoice_protocol::{Bitrate, UserId};
+use disvoice_protocol::{Bitrate, UserId, VideoKind, VideoVersion};
 
 /// Magic bytes of fake frames.
 const MAGIC: [u8; 4] = *b"DVSY";
@@ -66,30 +66,56 @@ pub(crate) fn decode(payload: &[u8]) -> Option<Header> {
 /// Magic bytes of fake pictures.
 const VIDEO_MAGIC: [u8; 4] = *b"DVV|";
 
-/// Size of the pictures, true in their SPS: the server reads it (F474).
-const VIDEO_SIZE: (u32, u32) = (1920, 1080);
-
 /// Length of the ASCII header of a picture: three fields of 16 hexadecimal
-/// digits, each followed by a `|`.
-const VIDEO_HEADER_BYTES: usize = 3 * 17;
+/// digits, each followed by a `|`, then the letter of the video.
+const VIDEO_HEADER_BYTES: usize = 3 * 17 + 1;
 
-/// Builds a fake H.264 picture of `size` bytes (at least its header),
-/// keyframe or not.
-pub(crate) fn encode_video(header: Header, keyframe: bool, size: usize) -> Vec<u8> {
-    let mut data = fake_picture_head(keyframe.then_some(VIDEO_SIZE));
+/// What a fake picture says of itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PictureHeader {
+    /// Sender, number in this version of this video, send time.
+    pub(crate) header: Header,
+    /// Share or webcam.
+    pub(crate) kind: VideoKind,
+    /// Version of the video.
+    pub(crate) version: VideoVersion,
+}
+
+/// Every video and version, by the letter that names it in a picture.
+const VIDEO_LETTERS: [(char, VideoKind, VideoVersion); 4] = [
+    ('S', VideoKind::Share, VideoVersion::Full),
+    ('s', VideoKind::Share, VideoVersion::Light),
+    ('W', VideoKind::Webcam, VideoVersion::Full),
+    ('w', VideoKind::Webcam, VideoVersion::Light),
+];
+
+/// Builds a fake H.264 picture of `bytes` bytes (at least its header):
+/// a keyframe with this size, true in its SPS since the server reads it
+/// (F474), or an ordinary picture.
+pub(crate) fn encode_video(
+    picture: &PictureHeader,
+    keyframe: Option<(u32, u32)>,
+    bytes: usize,
+) -> Vec<u8> {
+    let mut data = fake_picture_head(keyframe);
     data.extend_from_slice(&VIDEO_MAGIC);
+    let header = picture.header;
+    let letter = VIDEO_LETTERS
+        .iter()
+        .find(|(_, kind, version)| (*kind, *version) == (picture.kind, picture.version))
+        .map_or('?', |(letter, ..)| *letter);
     let fields = format!(
-        "{:016x}|{:016x}|{:016x}|",
+        "{:016x}|{:016x}|{:016x}|{letter}",
         header.sender, header.sequence, header.sent_at_us
     );
     data.extend_from_slice(fields.as_bytes());
-    data.resize(size.max(data.len()), 0x5A);
+    data.resize(bytes.max(data.len()), 0x5A);
     data
 }
 
 /// Reads the header of a fake picture, and whether it is a keyframe (IDR
 /// slice); `None` if it is not one.
-pub(crate) fn decode_video(data: &[u8]) -> Option<(Header, bool)> {
+pub(crate) fn decode_video(data: &[u8]) -> Option<(PictureHeader, bool)> {
     let start = data
         .windows(VIDEO_MAGIC.len())
         .position(|window| window == VIDEO_MAGIC)?
@@ -102,10 +128,19 @@ pub(crate) fn decode_video(data: &[u8]) -> Option<(Header, bool)> {
         sequence: next()?,
         sent_at_us: next()?,
     };
+    let letter = fields.next()?;
+    let (_, kind, version) = VIDEO_LETTERS
+        .into_iter()
+        .find(|(known, ..)| letter.starts_with(*known))?;
     let keyframe = data[..start]
         .windows(4)
         .any(|window| window[..3] == [0, 0, 1] && window[3] & 0x1F == 5);
-    Some((header, keyframe))
+    let picture = PictureHeader {
+        header,
+        kind,
+        version,
+    };
+    Some((picture, keyframe))
 }
 
 /// Reception counts for one speaker.
@@ -204,15 +239,21 @@ mod tests {
             sequence: 1 << 40,
             sent_at_us: 123_456,
         };
-        let key = encode_video(header, true, 3000);
-        assert_eq!(key.len(), 3000);
-        assert_eq!(decode_video(&key), Some((header, true)));
-        let delta = encode_video(header, false, 10);
-        assert_eq!(decode_video(&delta), Some((header, false)));
+        let picture = |(_, kind, version)| PictureHeader {
+            header,
+            kind,
+            version,
+        };
         // Three start codes in the keyframe, a single one otherwise.
         let starts = |data: &[u8]| data.windows(3).filter(|w| *w == [0, 0, 1]).count();
-        assert_eq!(starts(&key), 3);
-        assert_eq!(starts(&delta), 1);
+        for video in VIDEO_LETTERS.map(picture) {
+            let key = encode_video(&video, Some((1280, 720)), 3000);
+            assert_eq!((key.len(), starts(&key)), (3000, 3));
+            assert_eq!(decode_video(&key), Some((video, true)));
+            let delta = encode_video(&video, None, 10);
+            assert_eq!(starts(&delta), 1);
+            assert_eq!(decode_video(&delta), Some((video, false)));
+        }
         assert_eq!(decode_video(b"pas une image"), None);
     }
 

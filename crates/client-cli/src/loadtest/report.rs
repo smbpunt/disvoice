@@ -1,5 +1,5 @@
-//! Load test report: one line per listener, the totals, the relay delay,
-//! the server memory, the video summary (`--screen`) and the verdict.
+//! Load test report: one line per listener, the totals, the relay delay, the
+//! memory and processor time of the server, the video summary and the verdict.
 
 use anyhow::bail;
 
@@ -27,11 +27,12 @@ pub(super) fn print(
         .collect();
     if let Some(summary) = video::summarize(&measured.clients) {
         video::print(&summary);
-        failures.extend(
-            video::verdict(&summary, args.max_first_frame_ms)
-                .iter()
-                .map(|failure| failure.describe(args.max_first_frame_ms)),
-        );
+        let limits = video::VideoLimits {
+            max_first_frame_ms: args.video.max_first_frame_ms,
+            max_extra_keyframes: args.video.max_extra_keyframes(args.seconds),
+        };
+        let crossed = video::verdict(&summary, limits);
+        failures.extend(crossed.iter().map(|failure| failure.describe(limits)));
     }
     if failures.is_empty() {
         println!("Verdict : RÉUSSI");
@@ -54,7 +55,7 @@ fn print_listeners(measured: &Measured) -> (Counts, Option<Delays>) {
         measured.frames_per_speaker
     );
     println!(
-        "  client  utilisateur  canal  rôle      attendues  reçues  perdues  mal attribuées  partage"
+        "  client  utilisateur  canal  rôle      attendues  reçues  perdues  mal attribuées  vidéo"
     );
     let mut totals = Counts::default();
     let mut delays = Vec::new();
@@ -113,6 +114,10 @@ fn print_totals(
             ms(delays.max_us)
         ),
         None => println!("Délai de relais : aucune trame reçue"),
+    }
+    match measured.cpu_percent {
+        Some(percent) => println!("Processeur du serveur : {percent:.0} % d'un cœur en moyenne"),
+        None => println!("Processeur du serveur : non mesuré (--server-bin ou --server-pid)"),
     }
     match (memory, measured.memory) {
         (Some(source), MemoryReading::Peak(kib)) => {

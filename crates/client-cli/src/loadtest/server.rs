@@ -6,7 +6,12 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
-use disvoice_protocol::PublicKey;
+use disvoice_protocol::{
+    DEFAULT_VIDEO_BITRATE_KBPS, DEFAULT_WEBCAM_BITRATE_KBPS, MAX_VIDEO_BITRATE_KBPS,
+    MAX_WEBCAM_BITRATE_KBPS, PublicKey,
+};
+
+use super::args::VideoArgs;
 
 /// Maximum startup time of a server started by the test.
 const START_TIMEOUT: Duration = Duration::from_secs(15);
@@ -21,8 +26,14 @@ pub(super) struct SpawnedServer {
 
 impl SpawnedServer {
     /// Starts `binary` with a configuration where `admin` is admin and which
-    /// accepts `max_users` users, then waits for its WebSocket port.
-    pub(super) fn start(binary: &Path, admin: PublicKey, max_users: usize) -> anyhow::Result<Self> {
+    /// accepts `max_users` users and these videos, then waits for its
+    /// WebSocket port.
+    pub(super) fn start(
+        binary: &Path,
+        admin: PublicKey,
+        max_users: usize,
+        video: &VideoArgs,
+    ) -> anyhow::Result<Self> {
         let stamp = crate::synthetic::now_us();
         let dir =
             std::env::temp_dir().join(format!("disvoice-charge-{}-{stamp}", std::process::id()));
@@ -30,8 +41,10 @@ impl SpawnedServer {
         let (websocket_port, audio_port) = free_ports()?;
         let config = format!(
             "config_version = 2\nname = \"Test de charge\"\nmax_users = {max_users}\ndefault_bitrate_kbps = 64\n\
+             {}\
              admins = [\"{}\"]\n[network]\nbind_address = \"127.0.0.1\"\n\
              websocket_port = {websocket_port}\naudio_port = {audio_port}\n",
+            video_keys(video),
             admin.to_hex()
         );
         let config_path = dir.join("disvoice.toml");
@@ -95,6 +108,19 @@ impl SpawnedServer {
         let _ = self.child.wait();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+/// Keys of the configuration that let these videos through; a bitrate that no
+/// server allows is refused with the others, once connected.
+fn video_keys(video: &VideoArgs) -> String {
+    let share = video.share_kbps;
+    let webcam = video.webcam_kbps;
+    format!(
+        "webcams_per_channel = {}\nshare_max_bitrate_kbps = {}\nwebcam_max_bitrate_kbps = {}\n",
+        video.webcams.unwrap_or(1),
+        share.clamp(DEFAULT_VIDEO_BITRATE_KBPS, MAX_VIDEO_BITRATE_KBPS),
+        webcam.clamp(DEFAULT_WEBCAM_BITRATE_KBPS, MAX_WEBCAM_BITRATE_KBPS)
+    )
 }
 
 /// Two free ports on the loopback interface (TCP and UDP).
