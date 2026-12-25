@@ -4,26 +4,25 @@
 
 use std::collections::HashMap;
 
-use disvoice_protocol::{
-    ChannelKind, ClientMessage, ErrorCode, RequestId, Role, ServerMessage, ServerMute, UserId,
-};
+use disvoice_protocol::{ChannelKind, ClientMessage, ErrorCode, RequestId, ServerMessage, UserId};
 use tokio::sync::broadcast;
-use tokio::time::{Instant, MissedTickBehavior};
 
 use super::route::{Route, route};
 
+mod cuts;
 mod pending;
 mod rejoin;
 mod self_voice;
+mod silence;
 mod watched;
 use super::voice::{LegEvent, Seat, VoiceLeg};
 use super::{Link, LinkCommand, LinkEvent};
 use crate::connection::{Connection, ConnectionError, Welcome};
-use crate::cut::CutTicket;
 use crate::servers::events::{ServerFrame, VoiceStatus};
 use crate::servers::files::SessionHold;
 use crate::servers::policy::{ConnectionStatus, Interruption};
 use pending::Pending;
+use silence::Heartbeat;
 use watched::Watched;
 
 /// Established connection and what depends on it.
@@ -121,10 +120,7 @@ impl Online<'_> {
     }
 
     async fn serve(&mut self) -> Option<Interruption> {
-        let keepalive = self.link.shared.keepalive;
-        let mut ping =
-            tokio::time::interval_at(Instant::now() + keepalive.interval, keepalive.interval);
-        ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut heartbeat = Heartbeat::new(self.link.shared.keepalive);
         let mut outgoing_open = true;
         // Upcoming microphone and headset changes (the one already sent in
         // `join_voice` is checked on arrival in the channel, F140) and
@@ -153,24 +149,12 @@ impl Online<'_> {
                     Ok(())
                 }
                 change = watched.next() => self.on_change(change).await.map_err(|_| Interruption::Lost),
-                _ = ping.tick() => self.keep_alive().await,
+                beat = heartbeat.next() => self.on_beat(beat, &mut heartbeat).await,
             };
             if let Err(interruption) = step {
                 return Some(interruption);
             }
         }
-    }
-
-    /// Ping, or cut if the server has been silent for too long.
-    async fn keep_alive(&mut self) -> Result<(), Interruption> {
-        if self.connection.idle_for() > self.link.shared.keepalive.timeout {
-            tracing::info!(
-                "{} silent: connection judged lost",
-                self.link.request.address
-            );
-            return Err(Interruption::Lost);
-        }
-        self.connection.ping().await.map_err(|_| Interruption::Lost)
     }
 
     async fn on_message(&mut self, message: ServerMessage) -> Result<(), Interruption> {
@@ -202,45 +186,6 @@ impl Online<'_> {
                 Ok(())
             }
         }
-    }
-
-    /// Announces to the microphone gate what this message closes: the
-    /// microphone, or the priority speaker key when I lose the admin role
-    /// (F431).
-    fn announced_cut(&self, message: &ServerMessage) -> Option<CutTicket> {
-        if self.cuts_my_microphone(message) {
-            return Some(self.link.shared.cuts.announce());
-        }
-        if let ServerMessage::RoleChanged { user_id, role } = message
-            && *user_id == self.me
-        {
-            return self.announced_role(*role);
-        }
-        None
-    }
-
-    /// Announces the loss of the right to speak with priority, for a member
-    /// of the active voice's server.
-    fn announced_role(&self, role: Role) -> Option<CutTicket> {
-        match role {
-            Role::Admin => None,
-            Role::Member => self
-                .link
-                .is_active()
-                .then(|| self.link.shared.cuts.announce_priority_loss()),
-        }
-    }
-
-    /// Does this message close my microphone on the active voice's server
-    /// (F108)?
-    fn cuts_my_microphone(&self, message: &ServerMessage) -> bool {
-        let muted = matches!(
-            message,
-            ServerMessage::ServerMuteChanged { user_id, state: ServerMute::Muted }
-            | ServerMessage::VoiceJoined { user_id, server_mute: ServerMute::Muted, .. }
-                if *user_id == self.me
-        );
-        muted && self.link.is_active()
     }
 
     /// Tracks our place in voice from the broadcast presence.
@@ -376,7 +321,7 @@ impl Online<'_> {
             return;
         }
         if let Some(session) = self.leg.connected_session() {
-            // File pleine : trame perdue, comme en direct.
+            // Queue full: the frame is lost, as it would be live.
             let _ = session.send_frame(frame);
         }
     }

@@ -39,7 +39,7 @@ type Ws = WebSocketStream<TlsStream<TcpStream>>;
 pub struct ConnectRequest {
     /// Host and port.
     pub address: ServerAddress,
-    /// Pseudo.
+    /// Nickname.
     pub nickname: Nickname,
     /// Server password, if the server asks for one.
     pub password: Option<ServerPassword>,
@@ -63,7 +63,7 @@ pub enum ConnectError {
     #[error("network: {0}")]
     Io(#[from] std::io::Error),
     /// TLS handshake.
-    #[error("TLS : {0}")]
+    #[error("TLS: {0}")]
     Tls(#[from] rustls::Error),
     /// The server's certificate changed since the first connection:
     /// possible impersonation. No data was sent.
@@ -104,16 +104,16 @@ pub enum ConnectError {
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectionError {
     /// WebSocket exchange.
-    #[error("WebSocket : {0}")]
+    #[error("WebSocket: {0}")]
     WebSocket(#[from] tokio_tungstenite::tungstenite::Error),
     /// The connection is closed.
-    #[error("connexion fermée")]
+    #[error("connection closed")]
     Closed,
     /// Unexpected or unreadable message.
-    #[error("protocole : {0}")]
+    #[error("protocol: {0}")]
     Protocol(String),
     /// The server refused the request.
-    #[error("refusé par le serveur : {0:?}")]
+    #[error("refused by the server: {0:?}")]
     Rejected(ErrorCode),
 }
 
@@ -335,14 +335,15 @@ impl Connection {
     }
 
     /// Sends a WebSocket ping: the server's pong proves that the
-    /// connection is alive (see [`Self::idle_for`]).
+    /// connection is alive (see [`Self::last_received`]).
     pub(crate) async fn ping(&mut self) -> Result<(), ConnectionError> {
         self.channel.ping().await
     }
 
-    /// Time elapsed since the last frame received from the server.
-    pub(crate) fn idle_for(&self) -> Duration {
-        self.channel.last_received.elapsed()
+    /// When the last frame of the server was read, whatever it is: a
+    /// message, a ping or a pong.
+    pub(crate) fn last_received(&self) -> tokio::time::Instant {
+        self.channel.last_received
     }
 
     /// Closes the connection cleanly.
@@ -353,5 +354,5 @@ impl Connection {
 }
 
 fn unexpected(message: &ServerMessage) -> ConnectionError {
-    ConnectionError::Protocol(format!("message inattendu : {message:?}"))
+    ConnectionError::Protocol(format!("unexpected message: {message:?}"))
 }

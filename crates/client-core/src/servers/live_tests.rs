@@ -9,6 +9,8 @@ use disvoice_protocol::{Nickname, Status};
 use disvoice_server::{Config, RunningServer, ServerOptions};
 use tempfile::TempDir;
 
+mod silence;
+
 use super::{ManagerOptions, ServerEventKind, ServerManager};
 use crate::address::ServerAddress;
 use crate::connection::ConnectRequest;
