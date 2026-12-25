@@ -4,10 +4,9 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{MAX_THUMBNAIL_BYTES, ThumbnailSize};
-use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageError, RgbaImage};
 
-use super::encode::{flatten, jpeg};
+use super::encode::{flatten, jpeg, png};
 
 /// Longest side of a thumbnail, in pixels (T75).
 pub(crate) const THUMBNAIL_SIDE: u32 = 400;
@@ -37,11 +36,10 @@ impl Thumbnail {
     pub(crate) fn of(image: &DynamicImage) -> Result<Option<Self>, ImageError> {
         let (width, height) = fit(image.width(), image.height(), THUMBNAIL_SIDE);
         let small = image.thumbnail_exact(width, height).to_rgba8();
-        if is_translucent(&small) {
-            let png = encode_png(&small)?;
-            if let Some(thumbnail) = Self::bounded(png) {
-                return Ok(Some(thumbnail));
-            }
+        if is_translucent(&small)
+            && let Some(thumbnail) = Self::bounded(encode_png(&small)?)
+        {
+            return Ok(Some(thumbnail));
         }
         let flat = flatten(&small, WHITE);
         for quality in JPEG_QUALITIES {
@@ -102,7 +100,7 @@ fn is_translucent(image: &RgbaImage) -> bool {
 
 fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, ImageError> {
     let mut out = Vec::new();
-    image.write_with_encoder(PngEncoder::new(&mut out))?;
+    image.write_with_encoder(png(&mut out))?;
     Ok(out)
 }
 
@@ -147,6 +145,29 @@ mod tests {
             Some(((100, 50), 0)),
             "not enlarged, still transparent"
         );
+    }
+
+    /// Too heavy at the fastest compression, it lost its transparency.
+    #[test]
+    fn a_translucent_thumbnail_stays_a_png_when_compression_makes_it_fit() {
+        // 4 rows of noise, repeated: 6,400 bytes, 100 times.
+        let mut seed = 0x2545_F491_u32;
+        let band = RgbaImage::from_fn(400, 4, |_, _| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            image::Rgba(seed.to_le_bytes())
+        });
+        let image = RgbaImage::from_fn(400, 400, |x, y| *band.get_pixel(x, y % 4));
+        let mut fast = Vec::new();
+        let encoder = image::codecs::png::PngEncoder::new(&mut fast);
+        assert!(image.write_with_encoder(encoder).is_ok());
+        assert!(fast.len() as u64 > MAX_THUMBNAIL_BYTES, "{}", fast.len());
+        let thumbnail = Thumbnail::of(&DynamicImage::ImageRgba8(image))
+            .ok()
+            .flatten();
+        let thumbnail = thumbnail.as_ref().map(Thumbnail::bytes).unwrap_or_default();
+        assert!(thumbnail.starts_with(b"\x89PNG"));
     }
 
     #[test]

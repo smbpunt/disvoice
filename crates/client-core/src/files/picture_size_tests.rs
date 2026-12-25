@@ -4,6 +4,7 @@
 use image::GenericImageView;
 use image::codecs::gif::GifEncoder;
 use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 
 use super::meta::{chunk, zlib_stored};
 use super::*;
@@ -150,7 +151,7 @@ fn a_translucent_image_is_never_turned_into_a_jpeg() {
 
 #[test]
 fn an_opaque_png_above_the_limit_becomes_a_jpeg_if_lighter() {
-    let source = png(&DynamicImage::ImageRgb8(noise(128, 128)));
+    let source = png_of(&noise(128, 128), CompressionType::Default);
     let (kept, _) = rewritten(ready(&source));
     assert_eq!(
         sniff(&kept),
@@ -165,4 +166,56 @@ fn an_opaque_png_above_the_limit_becomes_a_jpeg_if_lighter() {
     };
     assert_eq!(conversion, Conversion::ToJpeg);
     assert!(bytes.len() < kept.len());
+}
+
+/// Lines of text of a screenshot: 16 glyphs of 8 × 8 px that repeat, in
+/// 4 inks on a plain background.
+fn screenshot() -> RgbImage {
+    let glyphs = noise(16, 2);
+    let line = noise(80, 60);
+    RgbImage::from_fn(640, 480, |x, y| {
+        let Rgb([glyph, ink, _]) = *line.get_pixel(x / 8, y / 8);
+        let bits = glyphs
+            .get_pixel(u32::from(glyph % 16), u32::from(y % 8 > 3))
+            .0;
+        let row = bits[usize::try_from(y % 3).unwrap_or(0)];
+        if row >> (x % 8) & 1 == 0 {
+            return Rgb([24, 26, 32]);
+        }
+        Rgb([
+            [230, 230, 240],
+            [120, 170, 250],
+            [240, 190, 90],
+            [140, 210, 130],
+        ][usize::from(ink % 4)])
+    })
+}
+
+fn png_of(image: &RgbImage, compression: CompressionType) -> Vec<u8> {
+    let mut out = Vec::new();
+    let encoder = PngEncoder::new_with_quality(&mut out, compression, FilterType::Adaptive);
+    assert!(image.write_with_encoder(encoder).is_ok());
+    out
+}
+
+/// Encoded again at the fastest compression, a screenshot outweighed its
+/// original and left as a JPEG, with loss.
+#[test]
+fn a_screenshot_is_sent_as_a_png_without_loss() {
+    let shot = screenshot();
+    let source = png_of(&shot, CompressionType::Default);
+    let fast = png_of(&shot, CompressionType::Fast);
+    let lossy = encode(&decoded(&source), Still::Jpeg, (0, 0));
+    let lossy = lossy.unwrap_or_else(|error| panic!("{error}")).bytes;
+    assert!(
+        fast.len() > source.len() && fast.len() > lossy.len(),
+        "original {}, fast {}, JPEG {}",
+        source.len(),
+        fast.len(),
+        lossy.len()
+    );
+    let (bytes, preview) = rewritten(ready(&source));
+    assert_eq!(preview.format, ImageFormat::Png);
+    assert!(bytes.len() <= source.len());
+    assert_eq!(decoded(&bytes).to_rgb8(), shot, "every pixel kept");
 }
