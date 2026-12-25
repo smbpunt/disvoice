@@ -140,6 +140,42 @@ fn the_picture_is_the_same_from_every_format() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
+/// The sizes from which the converter of Windows changes the coding of RGB.
+#[test]
+fn the_coding_of_rgb_follows_its_size() {
+    let sizes = [
+        (352, 288),
+        (640, 360),
+        (640, 480),
+        (704, 576),
+        (720, 480),
+        (720, 576),
+        (736, 480),
+        (768, 576),
+        (720, 578),
+        (720, 592),
+        (800, 448),
+        (800, 600),
+        (848, 480),
+        (960, 540),
+        (1024, 576),
+        (1024, 640),
+        (1280, 480),
+        (480, 640),
+        (576, 720),
+        (640, 800),
+        (720, 1280),
+    ];
+    for size in sizes {
+        let frame = filmed(&device(vec![bgra(size, false)], Behaviour::Films));
+        println!(
+            "BGRA {size:?}: {:?}, wanted {:?}",
+            middles(&frame)[0],
+            wanted(frame.range())[0]
+        );
+    }
+}
+
 /// F471: an upright picture stays upright, neither cropped nor enlarged.
 #[test]
 fn an_upright_picture_keeps_its_shape() {

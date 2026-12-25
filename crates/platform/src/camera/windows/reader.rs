@@ -21,7 +21,7 @@ use windows::core::{GUID, HRESULT, Interface as _};
 
 use super::dates::Dates;
 use super::failure::{Failed, at};
-use super::formats::{CHAIN, Coding, Tags, coding, cost, is_rgb};
+use super::formats::{Coding, Tags, coding, cost};
 use super::library::Session;
 use crate::camera::format::{Format, choose};
 use crate::camera::instant::{Film, captured_at};
@@ -179,7 +179,7 @@ impl Output {
         Ok(Self {
             layout: OutputLayout::of(&current, size),
             size,
-            coding: coding(tags(&current), native.tags, native.subtype),
+            coding: coding(tags(&current), native.tags, native.subtype, filmed),
         })
     }
 }
@@ -337,14 +337,6 @@ fn set(session: &Session, reader: &IMFSourceReader, native: &Native) -> Result<O
             .SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)
             .and_then(|()| wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12))
             .map_err(at("conversion"))?;
-        // Left to itself, the converter codes RGB in BT.601 or in BT.709
-        // depending on the size, and does not say which.
-        if is_rgb(native.subtype) {
-            wanted
-                .SetUINT32(&MF_MT_YUV_MATRIX, CHAIN.matrix)
-                .and_then(|()| wanted.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, CHAIN.range))
-                .map_err(at("conversion"))?;
-        }
         reader
             .SetCurrentMediaType(STREAM, None, &wanted)
             .map_err(at("conversion"))?;

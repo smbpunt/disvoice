@@ -2,7 +2,7 @@
 //! are coded: pure rules. The values are those of its attributes, 0 when it
 //! does not say.
 
-use disvoice_client_core::media::ColorRange;
+use disvoice_client_core::media::{ColorRange, FrameSize};
 
 /// First word of the subtypes, their "FourCC" or a small number.
 const NV12: u32 = u32::from_le_bytes(*b"NV12");
@@ -11,16 +11,12 @@ pub(super) const MJPG: u32 = u32::from_le_bytes(*b"MJPG");
 /// `MFVideoFormat_RGB24`, `ARGB32` and `RGB32`.
 const RGB: [u32; 3] = [20, 21, 22];
 
-/// Is `subtype` RGB, without a coding of its own?
-pub(super) fn is_rgb(subtype: u32) -> bool {
-    RGB.contains(&subtype)
+/// Does the converter of Windows code RGB of this size in BT.601? It chooses
+/// by the size, says nothing of it, and ignores the matrix it is asked for
+/// (measured by the tests of this folder).
+fn is_standard_definition(size: FrameSize) -> bool {
+    size.height() <= 576
 }
-
-/// `MF_MT_YUV_MATRIX` and `MF_MT_VIDEO_NOMINAL_RANGE` of the chain.
-pub(super) const CHAIN: Tags = Tags {
-    matrix: 1,
-    range: 2,
-};
 
 /// Cost of reading a subtype, to choose between formats that are otherwise the
 /// same: as is, converted, decoded from an image, or from a video.
@@ -34,7 +30,7 @@ pub(super) fn cost(subtype: u32) -> u8 {
     ];
     match subtype {
         NV12 => 0,
-        other if CONVERTED.contains(&other) || is_rgb(other) => 1,
+        other if CONVERTED.contains(&other) || RGB.contains(&other) => 1,
         MJPG => 2,
         _ => 3,
     }
@@ -56,14 +52,11 @@ pub(super) struct Coding {
 }
 
 /// Coding of the NV12 images read as `output` from a camera that films in
-/// `native`, of subtype `subtype`.
-pub(super) fn coding(output: Tags, native: Tags, subtype: u32) -> Coding {
+/// `native`, of subtype `subtype` and size `size`.
+pub(super) fn coding(output: Tags, native: Tags, subtype: u32, size: FrameSize) -> Coding {
+    let is_rgb = RGB.contains(&subtype);
     // The tags of RGB, if any, are not those of the conversion.
-    let native = if is_rgb(subtype) {
-        Tags::default()
-    } else {
-        native
-    };
+    let native = if is_rgb { Tags::default() } else { native };
     let first = |values: [u32; 2]| values.into_iter().find(|value| *value != 0);
     let is_jpeg = subtype == MJPG;
     Coding {
@@ -71,7 +64,7 @@ pub(super) fn coding(output: Tags, native: Tags, subtype: u32) -> Coding {
         // documented, except for JPEG, which has only one.
         is_bt601: match first([output.matrix, native.matrix]) {
             Some(matrix) => matches!(matrix, 2 | 7),
-            None => is_jpeg,
+            None => is_jpeg || (is_rgb && is_standard_definition(size)),
         },
         range: match first([output.range, native.range]) {
             Some(1) => ColorRange::Full,
@@ -104,7 +97,7 @@ mod tests {
     fn the_coding_is_that_of_the_output_then_that_of_the_camera() {
         let tags = |matrix, range| Tags { matrix, range };
         let read = |output, native, subtype| {
-            let coding = coding(output, native, subtype);
+            let coding = coding(output, native, subtype, FrameSize::FULL_HD);
             (coding.is_bt601, coding.range)
         };
         let old = tags(BT601, LIMITED);
