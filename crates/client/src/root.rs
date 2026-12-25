@@ -233,6 +233,10 @@ impl Root {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "measure")]
+        crate::measure::proto::COUNTS
+            .roots
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         match self.pending_focus.take() {
             Some(_) if self.view.open_select.is_some() => self.open_list.take_focus(window, cx),
             Some(_) if self.open_list.give_focus_back(window) => {}

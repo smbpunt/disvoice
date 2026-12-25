@@ -119,6 +119,11 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
     })
 }
 
+/// T188: a background picture, as a JPEG; slow (encoding).
+pub fn measure_background(width: u32, height: u32, seed: u64) -> Option<Arc<[u8]>> {
+    assets::background(width, height, seed)
+}
+
 struct Bench {
     case: MeasureCase,
     model: AppModel,
@@ -229,7 +234,10 @@ impl Bench {
                 };
                 waiting.extend(self.model.handle_event(&event, &self.table));
             } else if let Command::Fetch(order) = command
-                && matches!(self.case, MeasureCase::Pictures | MeasureCase::Gif)
+                && matches!(
+                    self.case,
+                    MeasureCase::Pictures | MeasureCase::Gif | MeasureCase::Photos
+                )
                 && let Some(bytes) = self
                     .assets
                     .as_ref()

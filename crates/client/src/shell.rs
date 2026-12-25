@@ -24,7 +24,7 @@ use crate::views::viewer::ShareViewer;
 
 /// Content of the main window.
 pub(crate) struct Shell {
-    backdrop: Entity<Backdrop>,
+    backdrop: AnyView,
     root: Entity<Root>,
     viewer: Entity<ShareViewer>,
     /// The window in the foreground or not, for the engine (F324).
@@ -50,7 +50,15 @@ impl Shell {
         let shown = places.clone();
         let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
         let root = cx.new(|cx| Root::new(engine, log_file, places, window, cx));
-        let backdrop = cx.new(|cx| Backdrop::new(window, cx));
+        #[cfg(feature = "measure")]
+        let backdrop: AnyView = if crate::measure::proto::on() {
+            cx.new(|cx| crate::measure::neon::Neon::new(window, cx))
+                .into()
+        } else {
+            cx.new(|cx| Backdrop::new(window, cx)).into()
+        };
+        #[cfg(not(feature = "measure"))]
+        let backdrop: AnyView = cx.new(|cx| Backdrop::new(window, cx)).into();
         let activation = cx.observe_window_activation(window, move |_, window, _| {
             let active = window.is_window_active();
             let _ = sender.send(Intent::Desktop(DesktopIntent::Foreground(active)));
@@ -73,7 +81,9 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(cx);
-        let backdrop = AnyView::from(self.backdrop.clone())
+        let backdrop = self
+            .backdrop
+            .clone()
             .cached(StyleRefinement::default().absolute().inset_0().size_full());
         let app = AnyView::from(self.root.clone())
             .cached(StyleRefinement::default().flex_1().h_full().min_w_0());

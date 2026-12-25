@@ -7,7 +7,9 @@
 //! or after `SCENARIO_LIMIT`; the
 //! figures go to the file given with `--measure-out`.
 
+pub(crate) mod neon;
 mod photos;
+pub(crate) mod proto;
 mod scenarios;
 
 use std::cell::{Cell, RefCell};
@@ -132,11 +134,11 @@ impl Memory {
     }
 }
 
-fn mb(kb: u64) -> f64 {
+pub(super) fn mb(kb: u64) -> f64 {
     kb as f64 / 1024.0
 }
 
-fn resident_kb() -> u64 {
+pub(super) fn resident_kb() -> u64 {
     let pid = std::process::id().to_string();
     Command::new("ps")
         .args(["-o", "rss", "-p", &pid])
@@ -181,7 +183,7 @@ pub(crate) fn run(scenario: Scenario, out: PathBuf) -> anyhow::Result<()> {
 }
 
 /// The figures, logs of this module, go to `out`, and nothing else.
-fn record_to(out: &Path) -> anyhow::Result<()> {
+pub(super) fn record_to(out: &Path) -> anyhow::Result<()> {
     let file = std::fs::File::create(out)?;
     let layer = tracing_subscriber::fmt::layer()
         .with_writer(Mutex::new(file))
@@ -262,6 +264,6 @@ fn window_options(cx: &App) -> WindowOptions {
 }
 
 /// Log file of the shell, never written in this mode.
-fn out_log() -> PathBuf {
+pub(super) fn out_log() -> PathBuf {
     std::env::temp_dir().join("disvoice-measure.log")
 }

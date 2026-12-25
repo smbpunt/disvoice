@@ -79,6 +79,10 @@ struct Args {
     #[cfg(feature = "measure")]
     #[arg(long, hide = true, value_enum, requires = "measure_out")]
     measure_pictures: Option<measure::Scenario>,
+    /// T188, throwaway: the drifting backdrop.
+    #[cfg(feature = "measure")]
+    #[arg(long, hide = true, value_enum, requires = "measure_out")]
+    proto_backdrop: Option<measure::proto::Plan>,
     /// File the figures of `--measure-pictures` are written to.
     #[cfg(feature = "measure")]
     #[arg(long, hide = true)]
@@ -91,6 +95,10 @@ fn main() -> anyhow::Result<()> {
     #[cfg(feature = "measure")]
     if let (Some(scenario), Some(out)) = (args.measure_pictures, args.measure_out.clone()) {
         return measure::run(scenario, out);
+    }
+    #[cfg(feature = "measure")]
+    if let (Some(plan), Some(out)) = (args.proto_backdrop, args.measure_out.clone()) {
+        return measure::proto::run(plan, out);
     }
     let data_dir = match args.data_dir {
         Some(dir) => dir,

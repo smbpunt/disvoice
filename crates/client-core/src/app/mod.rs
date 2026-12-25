@@ -162,7 +162,7 @@ pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
-pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
+pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure, measure_background};
 pub use runtime::{
     AppConfig, AppHandle, CameraImages, Closing, DesktopBackend, IDLE_PERIOD, LaunchError,
     ShareBackend, VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,

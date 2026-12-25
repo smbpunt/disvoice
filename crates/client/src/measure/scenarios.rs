@@ -372,7 +372,7 @@ fn newest(view: &AppView) -> Option<(PictureId, Intent)> {
 }
 
 /// Load averages of the machine.
-fn load() -> String {
+pub(super) fn load() -> String {
     std::process::Command::new("sysctl")
         .args(["-n", "vm.loadavg"])
         .output()

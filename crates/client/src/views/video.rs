@@ -190,6 +190,10 @@ impl VideoSurface {
     /// Replaces the displayed image; the old one leaves the atlas.
     fn show(&mut self, next: Option<Shown>, window: &mut Window, cx: &mut Context<Self>) {
         self.replace(next, window);
+        #[cfg(feature = "measure")]
+        crate::measure::proto::COUNTS
+            .shown
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         cx.notify();
     }
 

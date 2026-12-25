@@ -124,3 +124,8 @@ fn animated(width: u32, height: u32) -> Result<Arc<[u8]>, image::ImageError> {
     }
     Ok(Arc::from(bytes))
 }
+
+/// T188: a background picture, as a JPEG.
+pub(super) fn background(width: u32, height: u32, seed: u64) -> Option<Arc<[u8]>> {
+    encode(pattern(width, height, seed), ImageFormat::Jpeg).ok()
+}
