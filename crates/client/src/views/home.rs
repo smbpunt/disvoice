@@ -36,6 +36,7 @@ pub(crate) fn render(home: &HomeView, ctx: &Ctx) -> Div {
             .size_full()
             .p(t.space.x5l)
             .overflow_y_scroll()
+            .track_scroll(&ctx.scrolls.of("home-page"))
             .child(
                 body.flex()
                     .flex_col()

@@ -43,6 +43,7 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .id("channels")
                 .flex_1()
                 .overflow_y_scroll()
+                .track_scroll(&ctx.scrolls.of("channels"))
                 .px(t.space.md)
                 .py(t.space.xl)
                 .children(server.groups.iter().map(|group| group_view(group, ctx)))

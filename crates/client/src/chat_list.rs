@@ -135,7 +135,7 @@ impl ChatList {
         }
     }
 
-    /// Called on every draw: the list with this number is laid out in
+    /// Called on every draw of the panels: the list with this number is laid out in
     /// this frame. After a reset or a set scroll, reports
     /// the place of the thread on the next frame, without requesting one; nothing if
     /// the list changed in the meantime (it will be reported after its own

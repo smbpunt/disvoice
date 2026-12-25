@@ -91,7 +91,7 @@ fn everyone_can_be_scrolled_to() {
     assert!(inner.contains(".content_center()") && !inner.contains("scroll"));
     assert!(outer.contains(".overflow_y_scroll()") && !outer.contains("center"));
     for (view, id) in [(CALL, "call-avatars"), (WEBCAM, "call-gallery")] {
-        assert!(view.contains(&format!("centred(\"{id}\", people)")), "{id}");
+        assert!(view.contains(&format!("centred(\"{id}\", people,")), "{id}");
     }
     assert_eq!(CALL.matches("content_center").count(), 1);
     assert!(!WEBCAM.contains("content_center") && !WEBCAM.contains("_scroll"));

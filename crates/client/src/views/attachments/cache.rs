@@ -26,6 +26,13 @@ use gpui::{
     RenderImage, Resource, SharedString, Task, WeakEntity, Window,
 };
 
+/// Are the panels of the window drawn, or under the settings page?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Panels {
+    Drawn,
+    Covered,
+}
+
 /// Bytes the views offer, by key, as the last screen holds them.
 #[derive(Clone)]
 pub(crate) struct Source {
@@ -98,9 +105,13 @@ impl PictureCache {
 
     /// Start of a draw of the owner: what the previous draw did not ask
     /// for leaves the atlas now, each image once. If something waits to
-    /// leave after this draw, one more draw is asked for.
-    pub(crate) fn sweep(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
-        let released = this.update(cx, |cache, _| cache.retention.begin_frame());
+    /// leave after this draw, one more draw is asked for. While `panels` are
+    /// not drawn, the pictures of their last draw stay.
+    pub(crate) fn sweep(this: &Entity<Self>, panels: Panels, window: &mut Window, cx: &mut App) {
+        let released = this.update(cx, |cache, _| match panels {
+            Panels::Drawn => cache.retention.begin_frame(),
+            Panels::Covered => cache.retention.begin_covered_frame(),
+        });
         for slot in released {
             release(slot, Some(window), cx);
         }

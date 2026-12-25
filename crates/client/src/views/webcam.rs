@@ -12,8 +12,8 @@ use disvoice_client_core::i18n::ViewerLabel;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Bounds, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, canvas, div, px, size,
-    svg,
+    ScrollHandle, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, canvas,
+    div, px, size, svg,
 };
 
 use super::controls::{chip, square_button};
@@ -46,10 +46,11 @@ pub(crate) fn gallery(call: &CallView, ctx: &Ctx) -> Div {
         least: t.viewer.seat_min.into(),
     };
     let margin = t.space.x2l;
+    let scroll = ctx.scrolls.of("call-gallery");
     div().child(
         canvas(
             move |bounds, window, cx| {
-                let mut laid = lay_out(people, bounds, margin, sizes);
+                let mut laid = lay_out(people, bounds, (margin, sizes), &scroll);
                 laid.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
                 laid
             },
@@ -63,8 +64,8 @@ pub(crate) fn gallery(call: &CallView, ctx: &Ctx) -> Div {
 fn lay_out(
     people: Vec<Stateful<Div>>,
     bounds: Bounds<Pixels>,
-    margin: Pixels,
-    sizes: GallerySizes,
+    (margin, sizes): (Pixels, GallerySizes),
+    scroll: &ScrollHandle,
 ) -> AnyElement {
     let room = bounds.size;
     let room = size(room.width - margin * 2., room.height - margin * 2.);
@@ -75,7 +76,7 @@ fn lay_out(
         .gap(px(sizes.gap))
         .p(margin)
         .children(people.map(|one| one.flex_none().w(px(width)).h(px(height))));
-    call::centred("call-gallery", people).into_any_element()
+    call::centred("call-gallery", people, scroll).into_any_element()
 }
 
 /// The rectangle of a webcam, framed when its owner speaks (F25), the size
