@@ -11,11 +11,13 @@ use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
 pub(crate) mod channel_files;
 pub(crate) mod downloads;
 pub(crate) mod edit_files;
+mod following;
 pub(crate) mod outbox;
 pub(crate) mod pictures;
 mod preview_pictures;
 pub(crate) mod sending;
 mod thread_gifs;
+mod thread_images;
 pub(crate) mod viewer;
 mod viewing;
 

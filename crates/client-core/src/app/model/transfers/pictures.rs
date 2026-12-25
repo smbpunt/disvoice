@@ -2,14 +2,13 @@
 //! thumbnails, of the attached images and of the link previews shown,
 //! fetched when their message nears the visible zone, the whole GIFs that
 //! play (`thread_gifs`), the whole image of the viewer (dropped when it
-//! closes). Everything goes
-//! through the transfers of the engine (4 at once per server), and nothing
-//! is fetched without a live file session.
+//! closes). They follow the thread in `following`. Everything goes through
+//! the transfers of the engine (4 at once per server), and nothing is
+//! fetched without a live file session.
 
-use disvoice_protocol::{Attachment, ChatMessage, FileId, FileKind, ImageFormat, MessageId};
+use disvoice_protocol::{Attachment, FileId, FileKind, ImageFormat};
 
-use super::preview_pictures::{ShownPreviews, preview_shown, viewer_pictures};
-use super::viewer::{Followed, Viewer, Whole};
+use super::viewer::{Viewer, Whole};
 use crate::app::command::Command;
 use crate::app::intent::PictureIntent;
 use crate::app::model::AppModel;
@@ -17,7 +16,6 @@ use crate::app::states::ServerStates;
 use crate::files::display::PictureUse;
 use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::{Place, Thumbnails};
-use crate::state::ServerState;
 
 /// Largest picture held whole in memory to be shown (viewer, hovered
 /// GIF); a larger one can still be saved.
@@ -54,48 +52,7 @@ pub(crate) struct Pictures {
     pub(crate) playing: Vec<(FileId, Whole)>,
     pub(crate) viewer: Option<Viewer>,
     /// Was the server of the thread online at the last settle?
-    online: bool,
-}
-
-/// Image `file` among the loaded messages of `channel`, with its message.
-pub(super) fn find_image(
-    state: &ServerState,
-    place: Place,
-    file: FileId,
-) -> Option<(MessageId, Attachment)> {
-    state.messages(place.1).into_iter().find_map(|message| {
-        let attachment = images(message).find(|attachment| attachment.id == file)?;
-        Some((message.id, attachment.clone()))
-    })
-}
-
-/// Is `picture` among the loaded messages of `place`, shown? A picture of
-/// a preview hidden is not.
-fn present(
-    picture: &PictureId,
-    place: Place,
-    (state, previews): (&ServerState, &ShownPreviews<'_>),
-) -> bool {
-    match picture {
-        PictureId::File(file) => find_image(state, place, *file).is_some(),
-        PictureId::Preview(id) => preview_shown(previews, id),
-    }
-}
-
-/// Images of a message, in their order.
-pub(super) fn images(message: &ChatMessage) -> impl Iterator<Item = &Attachment> {
-    message
-        .content
-        .attachments()
-        .iter()
-        .filter(|attachment| is_image(attachment))
-}
-
-fn is_image(attachment: &Attachment) -> bool {
-    match attachment.kind {
-        FileKind::Image { .. } => true,
-        FileKind::File => false,
-    }
+    pub(super) online: bool,
 }
 
 /// Is this attachment an animated picture (a GIF)?
@@ -277,116 +234,6 @@ impl AppModel {
             && viewer.whole == Whole::Loading
         {
             viewer.whole = outcome;
-        }
-    }
-
-    /// After each intent and event: the pictures follow the displayed
-    /// thread. Another thread drops everything (fetches cancelled); a file
-    /// removed (edit, cleanup, reset, new session) leaves; the pictures
-    /// near the visible zone that are loaded and not yet asked for are
-    /// fetched, so a reloaded thread asks again for what it shows; a new
-    /// session may ask again for the thumbnails that failed. A preview
-    /// hidden (spoiler, setting, feature disabled: F393, F396) counts as
-    /// absent: nothing of it is fetched, and what was on its way stops.
-    pub(crate) fn settle_pictures(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let place = self.current();
-        let mut commands = Vec::new();
-        let pictures = &mut self.files.pictures;
-        if let Some(former) = pictures.thumbnails.place()
-            && Some(former) != place
-        {
-            let asked = pictures.thumbnails.follow(place);
-            commands.extend(
-                asked
-                    .into_iter()
-                    .map(|picture| cancel(former, picture, FetchPart::Thumbnail)),
-            );
-            pictures.stop_playing(former, &mut commands);
-            if let Some(viewer) = pictures.viewer.take() {
-                drop_whole(
-                    former,
-                    viewer.current().clone(),
-                    &viewer.whole,
-                    &mut commands,
-                );
-            }
-        }
-        let Some(place) = place else {
-            return commands;
-        };
-        let online = self.slot(place.0).is_some_and(|slot| slot.is_online());
-        let pictures = &mut self.files.pictures;
-        if online && !pictures.online {
-            pictures.thumbnails.renewed(place.0);
-        }
-        pictures.online = online;
-        let Some(state) = states.state(place.0) else {
-            return commands;
-        };
-        // The texts were parsed before the last screen, which drew what
-        // `near` says: a preview the thread drew is decided here the same.
-        let previews = self.shown_previews(state, place);
-        let pictures = &mut self.files.pictures;
-        pictures.follow_thread(place, (state, &previews), &mut commands);
-        self.settle_playing(place, state, online, &mut commands);
-        if online {
-            let pictures = &mut self.files.pictures;
-            pictures.fetch_near(place, (state, &previews), &mut commands);
-        }
-        commands
-    }
-}
-
-impl Pictures {
-    /// The thumbnails near the visible zone, present and not yet asked
-    /// for, are fetched.
-    fn fetch_near(
-        &mut self,
-        place: Place,
-        (state, previews): (&ServerState, &ShownPreviews<'_>),
-        commands: &mut Vec<Command>,
-    ) {
-        let present = |picture: &PictureId| present(picture, place, (state, previews));
-        let fetched = self.thumbnails.refresh(place, present);
-        commands.extend(
-            fetched
-                .into_iter()
-                .map(|picture| fetch(place, picture, FetchPart::Thumbnail, 0)),
-        );
-    }
-
-    /// Files removed from the thread, and previews removed or hidden, leave
-    /// the thumbnails and the viewer (the GIFs that play follow in
-    /// `settle_playing`).
-    fn follow_thread(
-        &mut self,
-        place: Place,
-        (state, previews): (&ServerState, &ShownPreviews<'_>),
-        commands: &mut Vec<Command>,
-    ) {
-        if self.thumbnails.is_empty() && self.viewer.is_none() {
-            return;
-        }
-        let messages = state.messages(place.1);
-        let present = |picture: &PictureId| present(picture, place, (state, previews));
-        let gone = self.thumbnails.retain(present);
-        commands.extend(
-            gone.into_iter()
-                .map(|picture| cancel(place, picture, FetchPart::Thumbnail)),
-        );
-        let Some(viewer) = self.viewer.as_mut() else {
-            return;
-        };
-        let message = messages.iter().find(|message| message.id == viewer.message);
-        let shown = message.map(|message| viewer_pictures(message, viewer.current(), previews));
-        let followed = match shown {
-            Some(shown) => viewer.follow(shown),
-            None => Followed::Gone,
-        };
-        if followed == Followed::Gone
-            && let Some(viewer) = self.viewer.take()
-        {
-            drop_whole(place, viewer.current().clone(), &viewer.whole, commands);
         }
     }
 }

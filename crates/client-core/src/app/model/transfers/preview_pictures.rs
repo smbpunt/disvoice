@@ -9,7 +9,8 @@
 
 use disvoice_protocol::{ChatMessage, LinkPreview, MessageId, PreviewContent, PreviewPictureId};
 
-use super::pictures::{FetchPart, fetch, images};
+use super::pictures::{FetchPart, fetch};
+use super::thread_images::images;
 use super::viewer::Viewer;
 use crate::app::command::Command;
 use crate::app::model::AppModel;

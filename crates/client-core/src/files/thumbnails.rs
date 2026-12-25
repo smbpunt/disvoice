@@ -164,6 +164,11 @@ impl Thumbnails {
         self.entries.is_empty()
     }
 
+    /// Nothing kept, and the thread drew no picture.
+    pub(crate) fn is_idle(&self) -> bool {
+        self.entries.is_empty() && self.near.is_empty()
+    }
+
     /// Keeps only the pictures still in the loaded messages and shown (one
     /// removed by an edit, a cleanup or a reset leaves, and so does a
     /// preview hidden; it comes back with its message). Returns those that
