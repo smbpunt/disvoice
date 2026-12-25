@@ -244,3 +244,7 @@ Pour T192 :
 - **X12** (T191) — La police de titre sert aux pages, aux fenêtres, aux dossiers et au nom du canal de l'appel ; les noms de personnes et de serveurs restent en Geist. La police de section sert aussi aux libellés de champs et aux états.
 - **X13** (T191) — Le halo a la même couleur pour un prioritaire, seul l'anneau change. « Ne pas déranger » garde la couleur de suppression.
 - **X14** (T191) — Avec un thème clair, la barre d'une fenêtre à part suit le système.
+
+- **X15** (T192) — Le fond n'est pas dessiné dans un seul calque comme le conseillait T188 : GPUI y mettrait le voile sous l'image. Seuls les traits partagent un calque.
+- **X16** (T192) — L'image de fond reste en mémoire sous sa forme préparée (1 Mio au plus) et se décode hors du fil de l'interface. Sont gardées les images de « Clair », de « Sombre » et des deux derniers autres thèmes affichés.
+- **X17** (T192) — Le fond s'arrête derrière la page des réglages, opaque, mais pas derrière une fenêtre posée par-dessus, qui le laisse voir. Un pas en retard compte pour 250 ms au plus : le fond ralentit au lieu de sauter.

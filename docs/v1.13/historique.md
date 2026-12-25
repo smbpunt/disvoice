@@ -43,6 +43,14 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limite** : un thème importé avec un grand halo peut teinter les voisins ou être coupé au bord du défilement.
   - **Revue** : `code-review medium`, neuf remarques, deux écartées (`Colors::new`, mégaphone en accent à cause de F493).
 
+- [x] **T192** — Client : fond (dev senior, normale).
+  - **Fait le 25/12/2026** : image et voile, taches qui dérivent (12 pas par seconde au plus, redessin seulement si une tache change de pixel), lignes, grille, horizon, vignette, grain ; préférence `fixed_backdrop` et son intention, la case arrive avec T195 ; surface d'image limitée à 3 686 400 pixels (X8). Code : `client/src/backdrop/`, `client/src/theme/backdrop.rs`, `client-core/src/app/backdrop/`.
+  - **Exigences** : F496 (`a_blob_stays_within_its_reach`, `a_shifted_blob_is_drawn_on_its_pixel`, `only_the_new_themes_move`…), F497 (`the_backdrop_moves_only_if_nothing_holds_it`, `a_timer_exists_only_while_the_backdrop_moves`…), F498 (`the_backdrop_moves_unless_saved_fixed`), F502 pour l'affichage (`a_larger_image_is_refused`, `an_image_has_its_veil`…). Images d'un thème rendues une seule fois (`each_value_leaves_once`). F493 : tests de T190 inchangés et verts. Quatorze mutations, toutes attrapées.
+  - **Test instable corrigé** : `a_place_set_to_all_notifies_and_its_level_survives_a_relaunch` et trois voisins n'attendaient pas que la fenêtre soit passée derrière. Avant : 4 échecs sur 300 ; après : 0 sur 300.
+  - **Essai réel sur ce Mac** : « Néon » bouge, « Sombre » et « Fond fixe » n'ont aucun pas ; 50 changements de thème sans erreur. Lu dans les journaux, aspect non regardé ; fait avant les corrections de la revue.
+  - **Limites** : rien sous Windows ; coût de cette version non mesuré (T188 mesurait un seul calque), ni avec plusieurs webcams affichées, dont la couche se redessine à chaque pas.
+  - **Revue** : `code-review medium`, quatre remarques, toutes corrigées.
+
 ### Étape 108
 
 - [x] **T196** — Documentation : créer un thème (dev junior, simple, revue Opus).

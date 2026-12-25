@@ -27,3 +27,10 @@ Après T195, qui apporte le choix du thème :
 
 - **T196.1** — Après T195, copier l'exemple de `docs/THEMES.md` et l'importer : accepté sans avertissement, même rendu que « Néon ».
 - **T196.2** — Faire suivre le document à une personne qui ne développe pas (changer l'accent, ajouter une image) : elle y arrive sans aide.
+
+- **T192.1** (macOS et Windows) — « Néon », « Noir et rouge », « Lignes de lumière » : taches douces qui dérivent sans saccade ; lignes, vignette ou grille avec horizon nettes, sans couture. Reprend T188.3.
+- **T192.2** — « Néon » : passer à une autre application puis revenir ; ouvrir puis fermer les réglages : le fond repart d'où il était.
+- **T192.3** — « Fond fixe » : le fond ne bouge jamais, même après relance.
+- **T192.4** (Windows, 125 % et 175 %) — Traits d'épaisseur égale, dérive régulière.
+- **T192.5** (après T194) — Thème importé avec image : fenêtre remplie sans déformation, sous son voile.
+- **T192.6** (macOS et Windows) — « Néon » avec plusieurs webcams affichées : noter le processeur, puis avec « Fond fixe ».

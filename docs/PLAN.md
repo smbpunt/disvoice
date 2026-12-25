@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T191, T193, T196. En cours : T192 (branche `v1.13/t192`). Suite : T194 (étape 108).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T193, T196. En cours : T194 (branche `v1.13/t194`). Suite : T195 puis la version `0.13.0-beta.1` (étape 109).
 
 ### Avant la V1.13
 
@@ -196,9 +196,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : thèmes et import**
 
-- [ ] **T192** — Client : fond (normale, après T188, T190 et T193).
-  - Taches, grille, lignes, vignette, horizon et image du thème appliqué ; dérive par minuterie, `backdrop/drift.rs` ; image de l'ancien thème libérée une seule fois ; préférence « Fond fixe » gardée (l'affichage est fait par T195).
-  - Exigences : F496, F497, F498 (préférence et effet), F502 (affichage). Tests : position bornée et continue, sans saut après un arrêt ; flou nul ; préférence illisible ; règle « le fond bouge-t-il ? » dans chaque cas ; aucune minuterie quand elle répond non ; « Clair » et « Sombre » sans minuterie.
 - [ ] **T194** — Client : import (normale, après T190 et T192).
   - Lecture du fichier et de son image, préparation de l'image (sur le modèle de `profile/photo.rs`), dossier `themes/`, remplacement, retrait, thème illisible au démarrage, préférence du thème choisi.
   - Exigences : F499 à F504 (logique). Tests : import complet, image absente, lourde ou piégée, doublon, remplacement, 33e thème, disque refusé, fichier abîmé au démarrage, fichier d'origine supprimé.
