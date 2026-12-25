@@ -6,6 +6,8 @@
 //! formatting (F190 to F202); message targeted by a jump, back to the
 //! latest messages and requested scrolling (F214).
 
+use std::sync::Arc;
+
 use disvoice_protocol::{
     ChannelFormatting, ChannelId, ChatMessage, HistoryAnchor, MAX_MESSAGE_CHARS,
 };
@@ -50,10 +52,12 @@ pub(super) fn view(
         call: ChatCall::of((slot.id, channel_id), voice),
         history,
         newer,
-        messages: loaded
-            .iter()
-            .map(|message| message_view(model, state, message, (place, online), &marks))
-            .collect(),
+        messages: messages(model, || {
+            loaded
+                .iter()
+                .map(|message| message_view(model, state, message, (place, online), &marks))
+                .collect()
+        }),
         back_to_latest: !model.thread.sees_latest(state.window_place(channel_id)),
         scroll: model.thread.order(),
         pins_open: model.side.shown.pins().is_some(),
@@ -65,6 +69,18 @@ pub(super) fn view(
         typing: marks.typing.clone(),
         group: group_actions(info, state, (model.lang(), online)),
     })
+}
+
+/// Messages of the thread: those of the last screen while nothing may have
+/// changed them, otherwise drawn. In tests, always drawn and compared: a
+/// wake-up that wrongly keeps them fails there.
+fn messages(model: &AppModel, draw: impl Fn() -> Arc<[MessageView]>) -> Arc<[MessageView]> {
+    let Some(kept) = model.drawn_messages() else {
+        return draw();
+    };
+    #[cfg(test)]
+    assert_eq!(*kept, draw(), "a wake-up kept messages that changed");
+    Arc::clone(kept)
 }
 
 /// What the header of a displayed group offers (F379).

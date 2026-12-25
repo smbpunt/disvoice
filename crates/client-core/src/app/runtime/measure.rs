@@ -32,6 +32,7 @@ use crate::address::ServerAddress;
 use crate::app::command::{Command, Origin};
 use crate::app::intent::Intent;
 use crate::app::model::AppModel;
+use crate::app::model::bodies::wakes::after_intent;
 use crate::app::model::transfers::TransferEvent;
 use crate::app::states::ServerStates;
 use crate::app::themes::Themes;
@@ -172,8 +173,7 @@ impl Bench {
     }
 
     fn view(&mut self) -> AppView {
-        self.model.sync_bodies(&self.table);
-        self.model.view(&self.table)
+        self.model.next_view(&self.table)
     }
 
     async fn run(
@@ -195,7 +195,9 @@ impl Bench {
             Err(error) => tracing::error!("measuring profile pictures not made: {error}"),
         }
         while let Some(intent) = received.recv().await {
+            let messages = after_intent(&intent);
             let commands = self.model.handle_intent(intent, &self.table);
+            self.model.woken(messages, &commands);
             self.serve(commands);
             if publish.send(Arc::new(self.view())).is_err() {
                 break;

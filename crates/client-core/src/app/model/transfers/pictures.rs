@@ -8,6 +8,7 @@
 
 use disvoice_protocol::{Attachment, FileId, FileKind, ImageFormat};
 
+use super::gif_reserve::GifReserve;
 use super::viewer::{Viewer, Whole};
 use crate::app::command::Command;
 use crate::app::intent::PictureIntent;
@@ -50,6 +51,8 @@ pub(crate) struct Pictures {
     /// The GIFs animated in the thread, with their whole bytes (F241,
     /// F273).
     pub(crate) playing: Vec<(FileId, Whole)>,
+    /// Those that no longer play, to play again without a fetch.
+    pub(crate) reserve: GifReserve,
     pub(crate) viewer: Option<Viewer>,
     /// Was the server of the thread online at the last settle?
     pub(super) online: bool,

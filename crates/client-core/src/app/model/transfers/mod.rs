@@ -12,6 +12,7 @@ pub(crate) mod channel_files;
 pub(crate) mod downloads;
 pub(crate) mod edit_files;
 mod following;
+pub(crate) mod gif_reserve;
 pub(crate) mod outbox;
 pub(crate) mod pictures;
 mod preview_pictures;

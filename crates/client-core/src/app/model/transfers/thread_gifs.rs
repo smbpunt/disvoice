@@ -4,10 +4,11 @@
 //! to play in the thread stays still there (the viewer plays it), nothing
 //! plays under the viewer or the picker's "GIF" tab, and nothing is
 //! fetched without a live session. Each playing GIF is fetched whole and
-//! decoded one frame at a time by the interface; its bytes leave once it
-//! stops.
+//! decoded one frame at a time by the interface; once it stops, its bytes
+//! wait in the reserve of the thread (`gif_reserve`), to play again without
+//! being fetched.
 
-use disvoice_protocol::FileId;
+use disvoice_protocol::{Attachment, FileId};
 
 use super::pictures::{drop_whole, plays_in_thread, start_whole};
 use super::thread_images::ThreadImages;
@@ -110,29 +111,69 @@ impl AppModel {
                 wanted.push((file, attachment));
             }
         }
-        let playing = std::mem::take(&mut pictures.playing);
-        let (kept, gone): (Vec<_>, Vec<_>) = playing
-            .into_iter()
-            .partition(|(file, _)| wanted.iter().any(|(at, _)| at == file));
-        for (file, whole) in gone {
-            drop_whole(place, file.into(), &whole, commands);
-        }
-        pictures.playing = kept;
-        for (file, attachment) in wanted {
-            if !pictures.playing.iter().any(|(at, _)| *at == file) {
-                let whole = start_whole(place, attachment, PictureUse::Thumbnail, commands);
-                pictures.playing.push((file, whole));
-            }
-        }
+        pictures.play(place, wanted, images, commands);
     }
 }
 
 impl super::pictures::Pictures {
+    /// Only the GIFs `wanted` play: the others stop, those that start come
+    /// from the reserve or are fetched. One that left the thread (`images`)
+    /// is not kept.
+    fn play(
+        &mut self,
+        place: Place,
+        wanted: Vec<(FileId, &Attachment)>,
+        images: &ThreadImages<'_>,
+        commands: &mut Vec<Command>,
+    ) {
+        let present = |file| images.find(file).is_some();
+        // Out of the reserve before those that stop come in: they could
+        // send them away.
+        let resumed: Vec<_> = (wanted.iter())
+            .filter_map(|(file, _)| Some((*file, Whole::Ready(self.reserve.take(*file)?))))
+            .collect();
+        let playing = std::mem::take(&mut self.playing);
+        let (kept, gone): (Vec<_>, Vec<_>) = playing
+            .into_iter()
+            .partition(|(file, _)| wanted.iter().any(|(at, _)| at == file));
+        self.playing = kept;
+        self.playing.extend(resumed);
+        for (file, whole) in gone {
+            self.stop(place, (file, whole), present(file), commands);
+        }
+        if !self.reserve.is_empty() {
+            self.reserve.retain(present);
+        }
+        for (file, attachment) in wanted {
+            if !self.playing.iter().any(|(at, _)| *at == file) {
+                let whole = start_whole(place, attachment, PictureUse::Thumbnail, commands);
+                self.playing.push((file, whole));
+            }
+        }
+    }
+
+    /// This GIF stops: its fetch is cancelled, or its bytes go to the
+    /// reserve if its message is still in the thread.
+    fn stop(
+        &mut self,
+        place: Place,
+        (file, whole): (FileId, Whole),
+        present: bool,
+        commands: &mut Vec<Command>,
+    ) {
+        drop_whole(place, file.into(), &whole, commands);
+        if let Whole::Ready(bytes) = whole
+            && present
+        {
+            self.reserve.keep(file, bytes);
+        }
+    }
+
     /// Every GIF of the thread `place` stops; the pointer is forgotten.
     pub(super) fn stop_playing(&mut self, place: Place, commands: &mut Vec<Command>) {
         self.hovered = None;
-        for (file, whole) in self.playing.drain(..) {
-            drop_whole(place, file.into(), &whole, commands);
+        for gif in std::mem::take(&mut self.playing) {
+            self.stop(place, gif, true, commands);
         }
     }
 
