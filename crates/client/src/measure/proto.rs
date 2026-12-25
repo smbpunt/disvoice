@@ -40,6 +40,8 @@ use crate::{fonts, icons, theme, views};
 pub(crate) enum Plan {
     /// Fixed against each pace, interleaved.
     Cost,
+    /// Memory of a window left alone, fixed then moving.
+    Rest,
     /// The ways to paint the lines.
     Lines,
     /// Behind, covered, minimised, hidden, then back.
@@ -475,6 +477,7 @@ impl Bench {
         sleep(cx, 8.).await;
         match plan {
             Plan::Cost => self.cost(4, cx).await,
+            Plan::Rest => self.rest(cx).await,
             Plan::Lines => self.lines(cx).await,
             Plan::Away => self.away(cx).await,
             Plan::Video => self.video(4, cx).await,
@@ -543,6 +546,9 @@ impl Bench {
             mcycles = format_args!("{:.1}", (after.own[1] - before.own[1]) / took * 1e3),
             minstr = format_args!("{:.1}", (after.own[0] - before.own[0]) / took * 1e3),
             mw = format_args!("{:.1}", (after.own[2] - before.own[2]) / took * 1e3),
+            resident = format_args!("{:.0}", after.own[3]),
+            footprint = format_args!("{:.0}", after.own[4]),
+            load = %super::scenarios::load(),
             draws = each[0],
             roots = each[1],
             backdrops = each[2],
@@ -573,6 +579,20 @@ impl Bench {
             }
         }
         self.phase("cost", Drive::Screen, 20., cx).await;
+    }
+
+    async fn rest(&self, cx: &mut AsyncApp) {
+        // No field has the keyboard: no caret, nothing draws any more.
+        let _ = self.window.update(cx, |_, window, _| window.blur());
+        for pace in [
+            Drive::Fixed,
+            Drive::Timer(12.),
+            Drive::Fixed,
+            Drive::Timer(8.),
+            Drive::Fixed,
+        ] {
+            self.phase("rest", pace, 25., cx).await;
+        }
     }
 
     async fn lines(&self, cx: &mut AsyncApp) {
@@ -641,6 +661,11 @@ impl Bench {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             focus,
+            kind: if focus {
+                gpui::WindowKind::Normal
+            } else {
+                gpui::WindowKind::PopUp
+            },
             ..WindowOptions::default()
         };
         let opened = cx.open_window(options, |_, cx| cx.new(|_| Cover));
