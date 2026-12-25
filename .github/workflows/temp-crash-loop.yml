@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [cold-1, cold-2, cold-3, busy-1, busy-2, coldbusy-1, coldbusy-2, coldbusy-3]
     defaults:
       run:
         shell: pwsh
@@ -55,11 +55,46 @@ jobs:
           Set-ItemProperty $key DumpType 2 -Type DWord
           Set-ItemProperty $key DumpCount 5 -Type DWord
           Set-Location crates/platform
+          Add-Type -TypeDefinition @'
+          using System; using System.Runtime.InteropServices;
+          public static class Cache {
+            [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Priv { public int Count; public long Luid; public int Attr; }
+            [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
+            [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LookupPrivilegeValue(string s, string n, out long l);
+            [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr t, bool d, ref Priv n, int l, IntPtr o, IntPtr r);
+            [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+            [DllImport("ntdll.dll")] static extern int NtSetSystemInformation(int c, ref int i, int l);
+            public static string Purge() {
+              IntPtr t; OpenProcessToken(GetCurrentProcess(), 0x28, out t);
+              foreach (var n in new[] { "SeProfileSingleProcessPrivilege", "SeIncreaseQuotaPrivilege" }) {
+                Priv p; p.Count = 1; p.Attr = 2; LookupPrivilegeValue(null, n, out p.Luid);
+                AdjustTokenPrivileges(t, false, ref p, 0, IntPtr.Zero, IntPtr.Zero);
+              }
+              int empty = 2, purge = 4;
+              int a = NtSetSystemInformation(80, ref empty, 4);
+              int b = NtSetSystemInformation(80, ref purge, 4);
+              return a.ToString("X") + " " + b.ToString("X");
+            }
+          }
+          '@
+          $cold = '${{ matrix.shard }}' -match 'cold'
+          $busy = '${{ matrix.shard }}' -match 'busy'
+          "cores: $env:NUMBER_OF_PROCESSORS; purge: $([Cache]::Purge())"
+          if ($busy) {
+            1..([int]$env:NUMBER_OF_PROCESSORS) | ForEach-Object { Start-Job { while ($true) { [Math]::Sqrt(2) | Out-Null } } | Out-Null }
+          }
+          $original = $exe
           $crashed = 0; $failed = 0
           foreach ($round in 1..100) {
             $log = Join-Path $env:RUNNER_TEMP "round.log"
+            if ($cold) {
+              $exe = Join-Path (Split-Path $original) "round$round.exe"
+              Copy-Item $original $exe
+              [Cache]::Purge() | Out-Null
+            }
             & $exe --nocapture *> $log
             $code = $LASTEXITCODE
+            if ($cold) { Remove-Item $exe -ErrorAction SilentlyContinue }
             if ($code -ne 0) {
               if ($code -eq 101) { $failed++ } else { $crashed++ }
               "ROUND $round exit $('0x{0:X8}' -f $code)"
@@ -74,7 +109,7 @@ jobs:
           if (Test-Path $cdb) {
             Get-ChildItem $dumps -Filter *.dmp | Select-Object -First 3 | ForEach-Object {
               "===== $($_.Name)"
-              & $cdb -z $_.FullName -y "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols;$(Split-Path $exe)" -c '.ecxr; kn 40; .echo ALL; ~*kn 25; .echo MODULES; lm; q' 2>&1
+              & $cdb -z $_.FullName -y "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols;$(Split-Path $original)" -c '.ecxr; kn 40; .echo ALL; ~*kn 25; .echo MODULES; lm; q' 2>&1
             }
           }
           if ($crashed -or $failed) { exit 1 } else { exit 0 }
