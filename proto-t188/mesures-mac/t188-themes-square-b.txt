@@ -1,0 +1,12 @@
+   0.118612458s plan=ThemesSquare load={ 5.43 8.50 11.25 }
+  13.446405333s sides=Some((2560, 2560)) change=0 resident=168.1 footprint=272.2
+  14.156311833s sides=Some((2560, 2560)) change=1 resident=220.2 footprint=324.3
+  14.827125750s sides=Some((2560, 2560)) change=2 resident=245.2 footprint=349.3
+  20.338386083s sides=Some((2560, 2560)) change=10 resident=245.2 footprint=349.3
+  27.294003417s sides=Some((2560, 2560)) change=20 resident=245.2 footprint=357.5
+  34.272772875s sides=Some((2560, 2560)) change=30 resident=245.2 footprint=349.3
+  41.210793875s sides=Some((2560, 2560)) change=40 resident=245.2 footprint=349.3
+  48.168687417s sides=Some((2560, 2560)) change=50 resident=245.3 footprint=349.3
+  63.243530667s sides=Some((2560, 2560)) change=51 resident=245.3 footprint=349.3
+  68.251837833s sides=Some((2560, 2560)) change=52 resident=219.8 footprint=332.0
+  68.252059083s done=true

@@ -1,0 +1,12 @@
+   0.160207208s plan=ThemesBare load={ 2.42 6.28 9.96 }
+  13.276776917s sides=None change=0 resident=143.2 footprint=247.2
+  13.909628750s sides=None change=1 resident=143.2 footprint=247.2
+  14.526899458s sides=None change=2 resident=143.2 footprint=249.4
+  19.576300042s sides=None change=10 resident=143.2 footprint=247.2
+  25.838789083s sides=None change=20 resident=143.2 footprint=247.2
+  32.097075583s sides=None change=30 resident=143.2 footprint=247.2
+  38.334459125s sides=None change=40 resident=143.2 footprint=247.2
+  44.609670833s sides=None change=50 resident=143.2 footprint=247.2
+  59.671885625s sides=None change=51 resident=143.3 footprint=247.2
+  64.713594125s sides=None change=52 resident=143.3 footprint=247.3
+  64.713805958s done=true

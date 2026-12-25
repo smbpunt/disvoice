@@ -1,0 +1,26 @@
+   0.190775667s plan=Video load={ 2.41 5.47 9.38 }
+  31.957674833s phase="video" pace=Fixed active=true seconds=20.4 cpu="22.54" gpu="15.78" ws_cpu="29.08" ws_gpu="11.81" mcycles=282.9 minstr=264.7 mw=22.8 resident=182 footprint=293 load={ 1.96 5.06 9.09 } draws=1261 roots=40 backdrops=0 ticks=0 sent=1225 painted=1225 offset=(0.0, 0.0)
+  31.957785250s intervals="video" pace=Fixed p50=16.6 p95=25.0 p99=25.7 max=26.9 over_25_ms=68
+  55.207433667s phase="video" pace=Timer(12.0) active=true seconds=20.0 cpu="23.50" gpu="16.26" ws_cpu="31.92" ws_gpu="12.27" mcycles=298.0 minstr=279.4 mw=23.2 resident=183 footprint=294 load={ 2.12 4.84 8.90 } draws=1330 roots=40 backdrops=220 ticks=221 sent=1200 painted=1201 offset=(0.0, 0.0)
+  55.207531417s intervals="video" pace=Timer(12.0) p50=16.6 p95=24.8 p99=25.5 max=32.4 over_25_ms=51
+  78.460990333s phase="video" pace=Timer(8.0) active=true seconds=20.0 cpu="23.46" gpu="16.63" ws_cpu="32.90" ws_gpu="12.60" mcycles=310.8 minstr=285.5 mw=25.9 resident=183 footprint=294 load={ 1.95 4.58 8.68 } draws=1368 roots=40 backdrops=150 ticks=150 sent=1202 painted=1203 offset=(-3.9031048, 0.23073149)
+  78.461086708s intervals="video" pace=Timer(8.0) p50=16.6 p95=24.9 p99=25.7 max=30.8 over_25_ms=55
+ 101.723619917s phase="video" pace=Timer(8.0) active=true seconds=20.0 cpu="23.41" gpu="16.36" ws_cpu="30.86" ws_gpu="12.26" mcycles=299.9 minstr=276.7 mw=24.6 resident=183 footprint=294 load={ 1.77 4.37 8.51 } draws=1316 roots=40 backdrops=150 ticks=150 sent=1203 painted=1203 offset=(-7.6376915, 0.90947986)
+ 101.723704542s intervals="video" pace=Timer(8.0) p50=16.6 p95=24.7 p99=25.7 max=28.3 over_25_ms=42
+ 124.893181250s phase="video" pace=Timer(12.0) active=true seconds=20.0 cpu="23.75" gpu="17.18" ws_cpu="32.81" ws_gpu="12.61" mcycles=301.0 minstr=281.0 mw=24.5 resident=183 footprint=294 load={ 2.38 4.30 8.37 } draws=1339 roots=40 backdrops=220 ticks=220 sent=1201 painted=1201 offset=(-11.042006, 1.9946673)
+ 124.893281625s intervals="video" pace=Timer(12.0) p50=16.7 p95=24.9 p99=25.9 max=37.3 over_25_ms=58
+ 148.338892000s phase="video" pace=Fixed active=true seconds=20.1 cpu="22.26" gpu="15.46" ws_cpu="29.31" ws_gpu="11.75" mcycles=289.4 minstr=264.3 mw=22.8 resident=183 footprint=294 load={ 2.51 4.17 8.20 } draws=1241 roots=40 backdrops=0 ticks=0 sent=1205 painted=1205 offset=(-14.378938, 3.6592197)
+ 148.338978625s intervals="video" pace=Fixed p50=16.6 p95=24.9 p99=25.5 max=28.0 over_25_ms=52
+ 171.944401542s phase="video" pace=Fixed active=true seconds=20.4 cpu="22.21" gpu="15.57" ws_cpu="29.63" ws_gpu="11.81" mcycles=281.2 minstr=263.9 mw=23.1 resident=183 footprint=294 load={ 2.50 4.06 8.06 } draws=1254 roots=40 backdrops=0 ticks=0 sent=1225 painted=1226 offset=(-14.378938, 3.6592197)
+ 171.944499875s intervals="video" pace=Fixed p50=16.6 p95=24.9 p99=25.5 max=29.9 over_25_ms=52
+ 195.199648167s phase="video" pace=Timer(12.0) active=true seconds=20.1 cpu="23.26" gpu="16.49" ws_cpu="32.03" ws_gpu="12.40" mcycles=302.7 minstr=278.8 mw=24.7 resident=183 footprint=294 load={ 2.54 3.94 7.90 } draws=1330 roots=40 backdrops=221 ticks=221 sent=1205 painted=1205 offset=(-14.378938, 3.6592197)
+ 195.199730083s intervals="video" pace=Timer(12.0) p50=16.7 p95=24.8 p99=25.5 max=32.8 over_25_ms=43
+ 218.453374917s phase="video" pace=Timer(8.0) active=true seconds=20.0 cpu="22.77" gpu="16.11" ws_cpu="30.12" ws_gpu="12.14" mcycles=293.1 minstr=273.9 mw=24.2 resident=183 footprint=294 load={ 2.10 3.72 7.71 } draws=1289 roots=40 backdrops=150 ticks=150 sent=1203 painted=1203 offset=(-16.79982, 5.4887953)
+ 218.453460208s intervals="video" pace=Timer(8.0) p50=16.7 p95=23.3 p99=25.4 max=28.2 over_25_ms=30
+ 241.724556583s phase="video" pace=Timer(8.0) active=true seconds=20.0 cpu="23.50" gpu="16.54" ws_cpu="32.05" ws_gpu="12.37" mcycles=308.7 minstr=278.1 mw=23.7 resident=183 footprint=294 load={ 1.99 3.59 7.57 } draws=1324 roots=40 backdrops=150 ticks=150 sent=1203 painted=1203 offset=(-18.58693, 7.569493)
+ 241.724666792s intervals="video" pace=Timer(8.0) p50=16.6 p95=24.4 p99=25.4 max=28.0 over_25_ms=33
+ 264.965709750s phase="video" pace=Timer(12.0) active=true seconds=20.0 cpu="23.41" gpu="16.47" ws_cpu="31.23" ws_gpu="12.19" mcycles=298.5 minstr=278.6 mw=24.3 resident=183 footprint=294 load={ 2.46 3.56 7.44 } draws=1314 roots=40 backdrops=220 ticks=220 sent=1200 painted=1201 offset=(-19.649988, 9.764812)
+ 264.965880917s intervals="video" pace=Timer(12.0) p50=16.7 p95=24.6 p99=26.2 max=32.0 over_25_ms=48
+ 288.336292458s phase="video" pace=Fixed active=true seconds=20.0 cpu="22.20" gpu="15.88" ws_cpu="28.42" ws_gpu="11.78" mcycles=307.6 minstr=264.9 mw=29.8 resident=183 footprint=294 load={ 2.84 3.55 7.33 } draws=1231 roots=40 backdrops=0 ticks=0 sent=1201 painted=1201 offset=(-19.998726, 12.135478)
+ 288.336372292s intervals="video" pace=Fixed p50=16.7 p95=24.2 p99=25.5 max=33.7 over_25_ms=39
+ 288.336397000s done=true

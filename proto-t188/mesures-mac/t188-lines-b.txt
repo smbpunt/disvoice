@@ -1,0 +1,38 @@
+   0.186087042s plan=Lines load={ 2.84 3.55 7.33 }
+   8.251915792s lines=None
+  21.446508459s phase="lines" pace=Fixed active=true seconds=10.0 cpu="3.66" gpu="0.60" ws_cpu="6.13" ws_gpu="1.76" mcycles=38.8 minstr=53.2 mw=4.0 resident=144 footprint=248 load={ 2.52 3.43 7.19 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(0.0, 0.0)
+  39.729395250s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="7.52" gpu="3.09" ws_cpu="9.04" ws_gpu="3.85" mcycles=72.4 minstr=84.0 mw=5.5 resident=144 footprint=256 load={ 2.88 3.46 7.12 } draws=188 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(0.0, 0.0)
+  39.729447875s lines=Quads
+  53.336383209s phase="lines" pace=Fixed active=true seconds=10.3 cpu="4.62" gpu="0.59" ws_cpu="5.77" ws_gpu="1.30" mcycles=45.1 minstr=64.5 mw=3.5 resident=144 footprint=248 load={ 3.47 3.57 7.11 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-19.945175, 11.112081)
+  71.556603959s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="11.65" gpu="3.31" ws_cpu="10.39" ws_gpu="3.59" mcycles=121.3 minstr=174.2 mw=9.3 resident=144 footprint=250 load={ 3.30 3.53 7.02 } draws=183 roots=30 backdrops=165 ticks=165 sent=0 painted=0 offset=(-19.945175, 11.112081)
+  71.556649584s lines=Layer
+  84.921391000s phase="lines" pace=Fixed active=true seconds=10.0 cpu="3.37" gpu="0.68" ws_cpu="6.25" ws_gpu="1.78" mcycles=40.1 minstr=53.0 mw=4.4 resident=144 footprint=248 load={ 2.57 3.35 6.89 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-2.6267493, 23.896053)
+ 103.189623417s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="6.67" gpu="3.20" ws_cpu="8.85" ws_gpu="3.77" mcycles=75.4 minstr=81.3 mw=7.5 resident=144 footprint=250 load={ 2.81 3.37 6.83 } draws=182 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(-2.6267493, 23.896053)
+ 103.189670042s lines=Strip
+ 116.406773375s phase="lines" pace=Fixed active=true seconds=10.1 cpu="3.56" gpu="0.68" ws_cpu="6.14" ws_gpu="1.73" mcycles=39.0 minstr=52.7 mw=4.7 resident=144 footprint=252 load={ 2.55 3.28 6.74 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(19.593561, 14.406914)
+ 134.702731250s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="7.33" gpu="3.65" ws_cpu="9.24" ws_gpu="3.83" mcycles=73.5 minstr=80.5 mw=5.5 resident=144 footprint=252 load={ 2.94 3.31 6.67 } draws=188 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(19.593561, 14.406914)
+ 134.702779917s lines=Strip
+ 148.264886000s phase="lines" pace=Fixed active=true seconds=10.3 cpu="1.35" gpu="0.46" ws_cpu="5.79" ws_gpu="1.27" mcycles=27.7 minstr=49.6 mw=16.0 resident=144 footprint=252 load={ 3.35 3.39 6.66 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(5.516124, 0.4654405)
+ 166.571369500s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="2.71" gpu="3.11" ws_cpu="6.28" ws_gpu="2.83" mcycles=85.1 minstr=81.7 mw=34.2 resident=99 footprint=252 load={ 6.37 4.05 6.82 } draws=183 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(5.516124, 0.4654405)
+ 166.571490042s lines=Layer
+ 179.926015750s phase="lines" pace=Fixed active=true seconds=10.0 cpu="1.58" gpu="0.56" ws_cpu="4.26" ws_gpu="1.32" mcycles=49.3 minstr=53.5 mw=18.6 resident=99 footprint=252 load={ 6.53 4.21 6.83 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-18.721163, 7.777854)
+ 198.073741459s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="2.52" gpu="2.74" ws_cpu="6.31" ws_gpu="2.74" mcycles=81.2 minstr=82.3 mw=37.6 resident=99 footprint=252 load={ 6.62 4.33 6.82 } draws=181 roots=30 backdrops=165 ticks=165 sent=0 painted=0 offset=(-18.721163, 7.777854)
+ 198.073788834s lines=Quads
+ 211.444781542s phase="lines" pace=Fixed active=true seconds=10.1 cpu="1.97" gpu="0.59" ws_cpu="5.81" ws_gpu="1.49" mcycles=60.9 minstr=69.2 mw=22.6 resident=50 footprint=252 load={ 8.19 4.77 6.94 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-7.754407, 23.061325)
+ 229.632090375s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="4.83" gpu="3.08" ws_cpu="7.21" ws_gpu="3.09" mcycles=143.1 minstr=178.0 mw=50.1 resident=50 footprint=252 load={ 14.16 6.23 7.42 } draws=184 roots=30 backdrops=165 ticks=165 sent=0 painted=0 offset=(-7.754407, 23.061325)
+ 229.632375542s lines=None
+ 243.282779375s phase="lines" pace=Fixed active=true seconds=10.3 cpu="1.93" gpu="0.51" ws_cpu="4.72" ws_gpu="1.40" mcycles=56.1 minstr=52.6 mw=18.8 resident=47 footprint=252 load={ 19.16 7.73 7.93 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(18.033092, 17.18948)
+ 261.504013959s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="3.45" gpu="2.67" ws_cpu="7.36" ws_gpu="3.05" mcycles=104.0 minstr=86.2 mw=34.3 resident=47 footprint=252 load={ 20.81 8.84 8.32 } draws=187 roots=30 backdrops=165 ticks=165 sent=0 painted=0 offset=(18.033092, 17.18948)
+ 261.504252125s lines=None
+ 274.934196584s phase="lines" pace=Fixed active=true seconds=10.1 cpu="1.97" gpu="0.55" ws_cpu="4.82" ws_gpu="1.45" mcycles=59.8 minstr=54.0 mw=17.9 resident=44 footprint=252 load={ 23.90 10.13 8.79 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(9.676033, 1.4978678)
+ 293.209922125s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="3.31" gpu="2.64" ws_cpu="7.21" ws_gpu="2.98" mcycles=103.0 minstr=86.5 mw=36.2 resident=38 footprint=252 load={ 24.66 10.97 9.12 } draws=186 roots=30 backdrops=165 ticks=165 sent=0 painted=0 offset=(9.676034, 1.4978685)
+ 293.210265959s lines=Quads
+ 306.399627375s phase="lines" pace=Fixed active=true seconds=10.0 cpu="2.08" gpu="0.62" ws_cpu="4.86" ws_gpu="1.42" mcycles=63.2 minstr=70.1 mw=22.5 resident=35 footprint=252 load={ 24.88 11.73 9.42 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-16.75999, 5.4519496)
+ 324.595585750s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="5.38" gpu="2.87" ws_cpu="6.50" ws_gpu="2.95" mcycles=104.0 minstr=176.0 mw=48.3 resident=36 footprint=252 load={ 20.09 11.31 9.31 } draws=184 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(-16.75999, 5.4519496)
+ 324.595624709s lines=Layer
+ 337.928375292s phase="lines" pace=Fixed active=true seconds=10.0 cpu="2.98" gpu="0.59" ws_cpu="6.26" ws_gpu="1.58" mcycles=41.4 minstr=53.3 mw=6.5 resident=36 footprint=252 load={ 16.46 10.94 9.22 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(-11.757689, 21.70734)
+ 356.119622959s phase="lines" pace=Timer(12.0) active=true seconds=15.0 cpu="7.11" gpu="3.21" ws_cpu="8.51" ws_gpu="3.51" mcycles=79.3 minstr=83.7 mw=9.8 resident=36 footprint=252 load={ 14.08 10.75 9.19 } draws=187 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(-11.757689, 21.70734)
+ 356.138448250s lines=Strip
+ 369.390495750s phase="lines" pace=Fixed active=true seconds=10.1 cpu="1.19" gpu="0.49" ws_cpu="6.13" ws_gpu="1.23" mcycles=31.7 minstr=53.0 mw=18.4 resident=36 footprint=252 load={ 12.78 10.58 9.14 } draws=20 roots=20 backdrops=0 ticks=0 sent=0 painted=0 offset=(15.508226, 19.577478)
+ 387.593883334s phase="lines" pace=Timer(12.0) active=true seconds=15.1 cpu="2.05" gpu="3.09" ws_cpu="5.03" ws_gpu="2.74" mcycles=61.7 minstr=80.9 mw=31.4 resident=36 footprint=252 load={ 12.18 10.55 9.16 } draws=183 roots=30 backdrops=166 ticks=166 sent=0 painted=0 offset=(15.508224, 19.57748)
+ 387.593948959s done=true

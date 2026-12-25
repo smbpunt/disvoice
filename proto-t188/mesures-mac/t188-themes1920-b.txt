@@ -1,0 +1,12 @@
+   0.152961750s plan=Themes1920 load={ 3.64 7.30 10.58 }
+  13.342069083s sides=Some((1920, 1080)) change=0 resident=143.5 footprint=255.8
+  13.996281041s sides=Some((1920, 1080)) change=1 resident=159.6 footprint=271.8
+  14.667161333s sides=Some((1920, 1080)) change=2 resident=167.5 footprint=271.6
+  19.931192708s sides=Some((1920, 1080)) change=10 resident=167.5 footprint=271.6
+  26.558763208s sides=Some((1920, 1080)) change=20 resident=167.5 footprint=271.6
+  33.167083791s sides=Some((1920, 1080)) change=30 resident=167.5 footprint=271.6
+  39.764752333s sides=Some((1920, 1080)) change=40 resident=167.5 footprint=271.5
+  46.416941208s sides=Some((1920, 1080)) change=50 resident=167.6 footprint=271.5
+  61.433520000s sides=Some((1920, 1080)) change=51 resident=167.6 footprint=271.5
+  66.475117541s sides=Some((1920, 1080)) change=52 resident=159.5 footprint=263.4
+  66.475349208s done=true
