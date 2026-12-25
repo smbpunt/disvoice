@@ -12,6 +12,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Parole prioritaire : un admin qui maintient sa touche dédiée (onglet « Raccourcis », vide par défaut) fait baisser les autres voix et le son des partages chez les auditeurs de son canal vocal.
 - Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un admin, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
 - Interface en thème clair ou sombre (ou celui du système), en français ou en anglais, au choix dans Réglages › Apparence.
+- Thèmes personnalisés : un fichier texte à écrire soi-même, voir [Créer un thème](docs/THEMES.md).
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.

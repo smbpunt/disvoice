@@ -6,9 +6,11 @@ name: CI macOS
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**.md"
+      - "docs/THEMES.md"
   pull_request:
   workflow_call:
 
