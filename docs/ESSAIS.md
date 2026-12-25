@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.13.0-beta.1`, dont les essais sont encore dans [V1.13](v1.13/essais.md) ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; section V1.12 ajoutée le 25/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.13.0-beta.2` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; sections V1.12 et V1.13 ajoutées le 25/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/essais.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/essais.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait), [V1.13](v1.13/essais.md) (rangée le 25/12/2026 par T201 : cinquante-deux essais, aucun fait).
 
 ## Préparation
 
 **Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Une webcam USB en plus de celle du Mac. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.13.0-beta.1` ; protocole 12, comme la `0.12` : un client ou un serveur `0.10` ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.13.0-beta.2` ; protocole 13 : un client ou un serveur `0.13.0-beta.1`, `0.12` ou plus ancien ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -362,6 +362,27 @@ Rien de la V1.12 n'a été essayé sur un vrai écran partagé, une vraie camér
 | **Mesures facultatives** | | |
 | T182.2, T165.4, T165.5, T164.1 | Décodage et encodage sous Windows, charge d'un vrai serveur. | |
 
+## 11 octies. Thèmes V1.13
+
+Rien de la V1.13 n'a été vu à l'écran, ni sous Windows. Chaque essai, son texte entier et la préparation : [V1.13](v1.13/essais.md). S'il faut choisir : T188.1, T190.1, T191.1, T192.1, T201.4, T200.3.
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| **T188.1** (Windows, **à faire en premier**) | Coût du fond animé, avec l'artefact `proto-t188-windows`, gardé jusqu'au 24/01/2027 : lancer `1-mesurer.cmd`, renvoyer `resultat.txt`. **Le résultat décide si le fond est fixe par défaut sous Windows.** | |
+| T188.4, T188.2 | Même artefact : aucun dessin fenêtre derrière ou réduite ; à l'œil, 12 images par seconde contre 8. | |
+| **macOS, seul** | | |
+| T190.1 à T190.4 | « Clair » et « Sombre » comme en `0.12.0-beta.1` ; « Système » suit le système sans éclair (avec T47.3) ; second écran ; choix inconnu dans `interface.json`. | |
+| T191.1 à T191.6, T195.7, T201.3 | Les trois thèmes sur tous les écrans : lisibles, titres entiers, halo de parole, alertes orange en « Noir et rouge », barre des fenêtres à part ; changement immédiat, mémoire stable. | |
+| T192.1, T188.3, T192.2, T192.3, T195.6, T193.1, T193.3, T192.6 | Fond : dérive douce, arrêt et reprise sans saut, « Fond fixe », « Réduire les animations », processeur avec plusieurs webcams. | |
+| T196.1, T196.2, T195.4, T194.1, T192.5, T194.4, T195.1 à T195.3, T195.5, T194.2 | Importer un thème : l'exemple de la documentation, une image, un fichier plein de fautes, remplacer, retirer, fichier abîmé. | |
+| T200.1, T200.2, T199.1, T199.2, T201.4, T199.4 à T199.6, T200.4 | Thème d'un serveur : le donner, chacun ses couleurs, réglages et accueil au membre, sortir d'un thème illisible, « Ignorer », hors ligne, quota atteint. | |
+| **Windows, seul** | Refaire aussi les essais du Mac marqués « macOS et Windows ». | |
+| T193.2, T192.4, T194.3 | « Effets d'animation » coupé ; traits et dérive à 125 % et 175 % ; remplacer puis retirer le thème appliqué. | |
+| **À deux** | | |
+| T200.3, T199.3, T200.5, T200.6 | Donner, remplacer, retirer un thème pendant que l'autre regarde ; connexion coupée ; rôle retiré. | |
+| T201.1 | Mauvaise passe du réseau pendant un partage regardé : l'image revient en une quinzaine de secondes. | |
+| T201.2 | Client `0.12.0-beta.1` et serveur `0.13.0-beta.2`, puis l'inverse : refus clair. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
@@ -400,6 +421,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.9 : 34 choix de cadrage (A1 à A11, R1 à R4, S1 à S12, L1 à L7), [« Choix à valider (V1.9) »](v1.9/essais.md#choix-à-valider-v19), détail dans [v1.9/decisions.md](v1.9/decisions.md) ; s'y ajoutent P1, P2, P4, P6 (après le prototype T140), X1 à X20 (pris en route), dont la mémoire résidente au plafond de décodage, au-dessus de la cible pour un JPEG progressif CMYK ([v1.9/recette.md](v1.9/recette.md#mesures)).
 - V1.10 : 34 choix de cadrage (P1 à P16, M1 à M14, E1 à E4), [« Choix à valider (V1.10) »](v1.10/essais.md#choix-à-valider-v110), détail dans [v1.10/decisions.md](v1.10/decisions.md) ; s'y ajoutent X1 à X25 (pris en route), dont X12 (alerte visible dans la barre d'appel seulement) et X20 (mégaphone et sa licence).
 - V1.12 : 30 choix de cadrage (C1 à C33 sans C3, C19 ni C30 ; C5 et C17 validés le 24/12/2026) et X1 à X54 (pris en route, X53 et X54 étant des mesures), résumés des plus visibles aux plus techniques dans la [recette](v1.12/recette.md#choix-pris-en-route-à-valider), détail dans [v1.12/decisions.md](v1.12/decisions.md). À regarder en premier : X13 et le retard de 200 ms après un à-coup, qui attendent une réponse.
+- V1.13 : 18 choix de cadrage (C1 à C18, présentés à Bastien le 24/12/2026 ; C9 et C12 changés par ses réponses) et X1 à X36 (pris en route), résumés des plus lourds aux plus techniques dans la [recette](v1.13/recette.md#choix-pris-en-route-à-valider), détail dans [v1.13/decisions.md](v1.13/decisions.md). À regarder en premier : X6, X8, X10, X18, X29, X30 et X31 ; le fond animé sous Windows attend T188.1.
 
 ## Annexe — essais retirés
 

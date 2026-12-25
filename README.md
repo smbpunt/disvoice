@@ -13,6 +13,7 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un admin, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
 - Interface en français ou en anglais, et cinq thèmes au choix dans Réglages › Apparence : Clair, Sombre (ou celui du système), Néon, Noir et rouge, Lignes de lumière. Le fond des trois derniers bouge lentement ; « Fond fixe » l'arrête.
 - Thèmes personnalisés : un fichier texte à écrire soi-même, avec une image de fond si on veut, puis « Importer un thème » ; voir [Créer un thème](docs/THEMES.md).
+- Thème de serveur : un admin donne un thème à son serveur (Administration › Thème) ; il s'applique chez tous tant que ce serveur est affiché. L'accueil et les réglages gardent votre thème, et « Ignorer les thèmes des serveurs » (Réglages › Apparence) le garde partout.
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
@@ -55,7 +56,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.13.0-beta.1
+    image: smbpunt/disvoice-server:0.13.0-beta.2
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -76,7 +77,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.13.0-beta.1. La 0.13 garde le protocole de la 0.12 (version 12) : un client et un serveur de ces deux versions se connectent. La 0.10 ne se connecte ni à l'une ni à l'autre : depuis elle, mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.13.0-beta.2. Cette version change le protocole (version 13) : un client 0.13.0-beta.2 ne se connecte ni à un serveur 0.13.0-beta.1, ni à un serveur 0.12 ou plus ancien, et l'inverse non plus ; mettez à jour le serveur et tous les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés, l'image de fond du thème comprise, sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -258,7 +259,7 @@ Les deux programmes se connectent comme un client, avec leur propre identité, �
 
 ### MCP
 
-`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage (poids des aperçus de liens compris), préparer et appliquer un nettoyage, purge des anciens messages privés comprise (refusé sans `allow_deletions`), régler `[link_previews]`. Aucun outil, ni la ligne de commande, n'ouvre, ne liste ni ne lit une conversation privée, ni ne donne le contenu d'un aperçu de lien.
+`disvoice-mcp` donne à un client MCP (Claude Code, par exemple) les outils d'administration : lire, planifier et appliquer la configuration (dont `[profile]`), lister les connectés avec leur profil, expulser, bannir, débannir, lire le stockage (poids des aperçus de liens et du thème du serveur compris), préparer et appliquer un nettoyage, purge des anciens messages privés comprise (refusé sans `allow_deletions`), régler `[link_previews]`. Aucun outil, ni la ligne de commande, n'ouvre, ne liste ni ne lit une conversation privée, ni ne donne le contenu d'un aperçu de lien.
 
 ```bash
 cargo build --release -p disvoice-mcp
@@ -294,6 +295,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 ## Limites connues
 
 - Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais, et rien de la 0.12 ni de la 0.13 n'y a été vu.
+- Les thèmes de la 0.13 (les trois nouveaux, les thèmes importés, ceux des serveurs) n'ont été regardés par personne à l'écran. Le coût du fond animé est mesuré sur un prototype, sur un seul Mac : 1,3 point de processeur en plus en moyenne ; jamais sous Windows. Une grande image de fond ajoute environ 45 Mo de mémoire au client.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra. Le lanceur, la mosaïque, le plein écran et le mode « Connexion lente » n'ont été vus qu'avec de fausses images, ou pas du tout.
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
 - Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos) tout ce que la 0.8 ajoute (messages privés, notifications, icône, pastille, photo du serveur, « Amis en ligne ») et les aperçus de liens de la 0.9 (carte, image, croix, onglet d'admin), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.
