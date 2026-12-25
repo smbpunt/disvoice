@@ -6,15 +6,25 @@
 //! The blobs are computed once per theme, at low resolution
 //! (one texel every [`BLOB_STEP`] points), and the interface stretches them. The
 //! grain tile is [`TILE`] screen pixels on a side and repeats; it
-//! depends on the scale factor, not on the window size. Everything is
+//! depends on the scale factor, not on the window size. The rest (strokes,
+//! vignette, image) is in `motifs`, the movement in `drift`. Everything is
 //! rendered in BGRA with straight alpha, the order GPUI's image expects.
 
 mod blobs;
+mod drift;
 mod grain;
+mod motifs;
+mod picture;
+mod shelf;
 
 pub use blobs::{BLOB_STEP, BlobImage, BlobRect, blob_images};
 use disvoice_theme::Rgb;
+pub(crate) use drift::drifts;
+pub use drift::{BackdropDrift, BackdropScene, BlobShift};
 pub use grain::{GrainTile, TILE, TileSpan, grain_tile, tile_spans};
+pub use motifs::{VignetteImage, cover, stroke_width, strokes, vignette_image};
+pub use picture::BackdropPicture;
+pub use shelf::Shelf;
 
 /// Components 0..1 of a color, in R, G, B order.
 fn channels(color: Rgb) -> [f32; 3] {

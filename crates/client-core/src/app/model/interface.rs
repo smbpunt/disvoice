@@ -51,6 +51,12 @@ impl AppModel {
         vec![Command::SaveInterface(self.interface.clone())]
     }
 
+    /// "Fixed backdrop" (F498).
+    pub(super) fn toggle_fixed_backdrop(&mut self) -> Vec<Command> {
+        self.interface.fixed_backdrop = self.interface.fixed_backdrop.toggled();
+        vec![Command::SaveInterface(self.interface.clone())]
+    }
+
     pub(super) fn set_language(&mut self, language: LanguageChoice) -> Vec<Command> {
         if self.interface.language == language {
             return Vec::new();

@@ -39,6 +39,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         let views = engine.views();
+        let screens = engine.views();
         let sender = engine.sender();
         let videos = Videos {
             feeds: engine.videos(),
@@ -51,7 +52,7 @@ impl Shell {
         let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
         let system_themes = engine.system_themes().clone();
         let root = cx.new(|cx| Root::new(engine, log_file, places, window, cx));
-        let backdrop = cx.new(|cx| Backdrop::new(&system_themes, window, cx));
+        let backdrop = cx.new(|cx| Backdrop::new(screens, &system_themes, window, cx));
         let activation = cx.observe_window_activation(window, move |_, window, _| {
             let active = window.is_window_active();
             let _ = sender.send(Intent::Desktop(DesktopIntent::Foreground(active)));

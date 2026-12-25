@@ -1,7 +1,7 @@
 //! The blobs of a theme: elliptical gradients with three stops
 //! (`radial-gradient(closest-side, …)` of the mockup), blurred
 //! (`filter: blur(…)`), more or less opaque. Their places and colors come
-//! from the theme (F493); their drift is not drawn yet.
+//! from the theme (F493); their movement is in `drift.rs`.
 
 use disvoice_theme::{Anchor, Blob, Stop};
 
@@ -54,7 +54,7 @@ pub struct BlobImage {
     pub height: u32,
     /// BGRA pixels with straight alpha, row by row.
     pub bgra: Vec<u8>,
-    blob: Blob,
+    pub(super) blob: Blob,
 }
 
 impl BlobImage {

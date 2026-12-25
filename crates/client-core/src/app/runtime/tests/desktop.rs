@@ -230,7 +230,7 @@ async fn a_message_stays_unread_with_the_window_in_the_background() {
             channel(view, "accueil").is_some_and(|item| item.selected && item.unread.is_none())
         })
         .await;
-    alice.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    go_behind(&mut alice).await;
     post(&mut bob, accueil, "tu es là ?");
     let unread = |view: &AppView| {
         channel(view, "accueil").is_some_and(|item| item.unread.as_deref() == Some("1"))
@@ -255,6 +255,22 @@ async fn a_message_stays_unread_with_the_window_in_the_background() {
         .await;
     alice.shutdown().await;
     bob.shutdown().await;
+}
+
+/// The window goes behind, and the engine knows it. Its actions are handled
+/// in order, but a message from the server may pass before those that wait:
+/// arrived while the window is still in front, it is read, not notified. A
+/// form opened then closed after them shows that they are done.
+pub(super) async fn go_behind(client: &mut Client) {
+    client.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    client.send(Intent::OpenAddServer);
+    client
+        .wait("form opened, window behind", |view| view.modal.is_some())
+        .await;
+    client.send(Intent::Cancel);
+    client
+        .wait("form closed", |view| view.modal.is_none())
+        .await;
 }
 
 /// Bob writes `body` in `room`.

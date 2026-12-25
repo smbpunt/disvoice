@@ -71,6 +71,33 @@ fn an_unknown_theme_is_the_system_one() {
     }
 }
 
+/// F498: a file from before the setting, or with an unreadable value, lets
+/// the backdrop move and keeps the rest; ticked, it is kept from one launch to
+/// the next.
+#[test]
+fn the_backdrop_moves_unless_saved_fixed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    std::fs::write(&path, r#"{"theme":"neon"}"#).unwrap();
+    let read = InterfacePrefs::load(dir.path()).unwrap();
+    assert_eq!(read.fixed_backdrop, FixedBackdrop::Off);
+    let fixed = InterfacePrefs {
+        fixed_backdrop: FixedBackdrop::Off.toggled(),
+        ..read
+    };
+    fixed.save(dir.path()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(r#""fixed_backdrop": "on""#), "{text}");
+    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), fixed);
+    for value in [r#""parfois""#, "true", "1", "null", "[]", "{}"] {
+        let file = format!(r#"{{"theme":"neon","fixed_backdrop":{value}}}"#);
+        std::fs::write(&path, file).unwrap();
+        let read = InterfacePrefs::load_or_default(dir.path());
+        assert_eq!(read.fixed_backdrop, FixedBackdrop::Off, "{value}");
+        assert_eq!(read.theme, ThemeChoice::Neon, "{value}");
+    }
+}
+
 /// F161, F186: the choices are kept from one launch to the next.
 #[test]
 fn choices_survive_a_restart() {
@@ -82,6 +109,7 @@ fn choices_survive_a_restart() {
     );
     let chosen = InterfacePrefs {
         theme: ThemeChoice::Light,
+        fixed_backdrop: FixedBackdrop::On,
         language: LanguageChoice::En,
         last_visit: Some(Timestamp(1_796_161_200_000)),
         download_dir: Some(dir.path().join("downloads")),

@@ -71,7 +71,9 @@ pub use audio_prefs::Disclosure;
 pub(crate) use audio_prefs::{AudioPrefsError, lenient};
 /// Window background (F157), computed without an interface.
 pub use backdrop::{
-    BLOB_STEP, BlobImage, BlobRect, GrainTile, TILE, TileSpan, blob_images, grain_tile, tile_spans,
+    BLOB_STEP, BackdropDrift, BackdropPicture, BackdropScene, BlobImage, BlobRect, BlobShift,
+    GrainTile, Shelf, TILE, TileSpan, VignetteImage, blob_images, cover, grain_tile, stroke_width,
+    strokes, tile_spans, vignette_image,
 };
 /// Buttons reduced to their icon when room is short (F263).
 pub use buttons_fit::ButtonsFit;
@@ -143,7 +145,7 @@ pub use intent::{SearchIntent, SearchScopeChoice};
 /// Dropdown (F484).
 pub use intent::{SelectId, SelectIntent, SelectOpening};
 pub(crate) use interface_prefs::InterfacePrefsError;
-pub use interface_prefs::{Appearance, ThemeChoice};
+pub use interface_prefs::{Appearance, FixedBackdrop, ThemeChoice};
 pub(crate) use library::LibraryError;
 pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
@@ -175,6 +177,8 @@ pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
 /// Size at which a video is drawn (F468).
 pub use video_plan::DrawnSize;
+/// Backdrop of the window (F496 to F498, F502).
+pub use view::BackdropView;
 pub use view::member_card::{
     CardAdminView, CardButtonView, CardDirectView, CardEdge, CardLinkView, CardStepView,
     MemberCardView,

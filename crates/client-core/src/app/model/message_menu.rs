@@ -163,7 +163,7 @@ pub(super) fn keeps_menu(intent: &Intent) -> bool {
         Intent::CaptureMouse(..) | Intent::ModifiersChanged(_) | Intent::EditShortcut(_) => false,
         Intent::ClearShortcut(_) | Intent::StartMicTest | Intent::StopMicTest => false,
         Intent::ToggleEchoCancellation | Intent::Cues(_) | Intent::Unheard(_) => false,
-        Intent::SetTheme(_) => false,
+        Intent::SetTheme(_) | Intent::ToggleFixedBackdrop => false,
         Intent::SetLanguage(_) | Intent::PathChosen(_) | Intent::ExportIdentity => false,
         Intent::ImportIdentity | Intent::ConfirmImport | Intent::OpenAdminToken => false,
         Intent::RedeemToken | Intent::Admin(_) | Intent::Moderate(_) => false,

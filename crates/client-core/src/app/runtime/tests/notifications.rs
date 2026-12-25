@@ -5,9 +5,9 @@
 //! next launch, the system's settings opened from the tab; the system's
 //! "Do not disturb" mode muting the message sound.
 
-use super::desktop::{launch, launch_at, launch_quiet, post, wait_system};
+use super::desktop::{go_behind, launch, launch_at, launch_quiet, post, wait_system};
 use super::{Client, channel, server};
-use crate::app::intent::{DesktopIntent, Intent, LevelTarget, NotifyIntent, SettingsTab};
+use crate::app::intent::{Intent, LevelTarget, NotifyIntent, SettingsTab};
 use crate::app::view::{AppView, ModalView, SettingsView};
 use crate::desktop::fake::FakeQuiet;
 use crate::desktop::{Authorization, QuietMode};
@@ -53,7 +53,7 @@ async fn a_place_set_to_all_notifies_and_its_level_survives_a_relaunch() {
         LevelTarget::Place(accueil),
         Level::All,
     )));
-    alice.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    go_behind(&mut alice).await;
     let view = bob
         .wait("accueil", |view| channel(view, "accueil").is_some())
         .await;
@@ -158,7 +158,7 @@ async fn the_system_quiet_mode_mutes_the_message_sound() {
         LevelTarget::Place(accueil),
         Level::All,
     )));
-    alice.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    go_behind(&mut alice).await;
     let view = bob
         .wait("accueil", |view| channel(view, "accueil").is_some())
         .await;

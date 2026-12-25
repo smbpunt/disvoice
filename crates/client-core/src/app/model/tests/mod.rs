@@ -8,6 +8,7 @@ mod alert_memory;
 mod alerts;
 mod attach;
 mod awake;
+mod backdrop;
 mod bubbles;
 mod call;
 mod call_chat;

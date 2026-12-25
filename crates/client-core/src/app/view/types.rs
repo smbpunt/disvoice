@@ -80,6 +80,8 @@ pub struct AppView {
     pub lang: Lang,
     /// Theme to apply (F161, F162, F493): the interface decides nothing.
     pub theme: Arc<Theme>,
+    /// Backdrop of the window, besides the values of the theme (F498, F502).
+    pub backdrop: super::BackdropView,
     /// The profile pictures in memory, by key (F300): what the screen's
     /// picture cache may decode for the avatars that name one.
     pub photos: Vec<(PhotoKey, Arc<[u8]>)>,

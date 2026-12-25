@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use gpui::{App, Global};
 
-pub(crate) use backdrop::BackdropPaint;
+pub(crate) use backdrop::{BackdropPaint, HorizonPaint, StrokePaint};
 pub(crate) use colors::{Colors, TintColors};
 pub(crate) use emoji::EmojiSizes;
 pub(crate) use launcher::LauncherSizes;

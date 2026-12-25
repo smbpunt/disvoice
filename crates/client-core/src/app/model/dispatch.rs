@@ -88,6 +88,7 @@ impl AppModel {
             Intent::Cues(action) => self.cues_intent(action),
             Intent::Unheard(action) => self.unheard_intent(action),
             Intent::SetTheme(theme) => self.set_theme(theme),
+            Intent::ToggleFixedBackdrop => self.toggle_fixed_backdrop(),
             Intent::SetLanguage(language) => self.set_language(language),
             Intent::SystemAppearance(appearance) => self.system_appearance_changed(appearance),
             Intent::PathChosen(path) => self.path_chosen(&path),

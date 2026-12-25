@@ -21,6 +21,8 @@ pub use photo::{decode_photo, photo_side};
 pub use playback::{Offered, Playback};
 pub use retention::Retention;
 pub use still::{PictureUse, decode_still};
+#[cfg(feature = "share")]
+pub(crate) use still::{StillBounds, decode_within};
 
 /// Why a picture cannot be shown.
 #[derive(Debug, thiserror::Error)]

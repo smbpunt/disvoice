@@ -309,6 +309,8 @@ pub enum Intent {
     Unheard(UnheardIntent),
     /// Theme chosen in the "Appearance" tab (F161).
     SetTheme(ThemeChoice),
+    /// "Fixed backdrop" in the "Appearance" tab (F498).
+    ToggleFixedBackdrop,
     /// Language chosen in the "Appearance" tab (F186).
     SetLanguage(LanguageChoice),
     /// System appearance, given by the interface at launch and at

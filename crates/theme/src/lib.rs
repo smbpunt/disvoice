@@ -41,8 +41,8 @@ pub use built_in::BuiltIn;
 pub use color::{Color, Percent, Rgb};
 pub use contrast::{ContrastWarning, ImageTones};
 pub use image::{
-    ImageProblem, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_PREPARED_BYTES, MAX_PREPARED_SIDE,
-    check_image_pixels, check_image_weight, prepared_size,
+    ImageProblem, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_PREPARED_BYTES, MAX_PREPARED_PIXELS,
+    MAX_PREPARED_SIDE, check_image_pixels, check_image_weight, prepared_size,
 };
 pub use key::{ColorKey, Colors};
 pub use name::{ImageName, ThemeName};

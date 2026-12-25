@@ -8,6 +8,7 @@ mod admin_channel;
 mod admin_types;
 mod appearance;
 mod attachments;
+mod backdrop;
 mod bubble;
 mod call;
 mod call_types;
@@ -85,6 +86,8 @@ pub use admin_types::{
 };
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
+/// Backdrop of the window (F496 to F498, F502).
+pub use backdrop::BackdropView;
 /// Webcam over the share of the same person (F482).
 pub use bubble::BubbleView;
 pub use call_types::{CallView, MemberMenuView, MemberView, MembersView};
@@ -242,6 +245,7 @@ impl AppModel {
             webcam: webcam::view(self),
             lang: self.lang(),
             theme: self.theme(),
+            backdrop: backdrop::view(self),
             photos: self.photo_bytes(),
             desktop: desktop::view(self),
         }

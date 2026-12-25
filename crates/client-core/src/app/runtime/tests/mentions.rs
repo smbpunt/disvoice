@@ -11,6 +11,7 @@ use disvoice_protocol::{ChannelId, ServerMute};
 use disvoice_server::{Config, RunningServer, ServerOptions, start};
 
 use super::admin::{member_id, redeem};
+use super::desktop::go_behind;
 use super::{Client, channel, open_card, shown};
 use crate::app::intent::{DesktopIntent, Field, Intent, Moderation};
 use crate::app::view::{AppView, Look, ModalView, ModerationView};
@@ -116,7 +117,7 @@ async fn a_mention_typed_in_the_app_is_seen_by_the_other_client() {
     // In the channel displayed by Bob, his window behind: seen,
     // highlighted, sounded (in front, it would stay silent, F344); back
     // in front, it is read.
-    bob.send(Intent::Desktop(DesktopIntent::Foreground(false)));
+    go_behind(&mut bob).await;
     mention_bob(&mut alice).await;
     bob.wait("mention vue par Bob", mention_seen).await;
     mention_cue_heard(&bob).await;

@@ -24,21 +24,54 @@ pub enum PictureUse {
     Viewer,
 }
 
-impl PictureUse {
+/// Greatest size of a still picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct StillBounds {
     /// Longest side accepted, in pixels.
-    fn max_side(self) -> u32 {
-        match self {
-            Self::Thumbnail => 1_024,
-            Self::Viewer => 8_192,
+    max_side: u32,
+    /// Decoded bytes accepted (4 per pixel), allocations of the decoder
+    /// included.
+    max_bytes: u64,
+}
+
+impl StillBounds {
+    /// Bounds of a picture of this longest side and of this many pixels at
+    /// most.
+    #[cfg_attr(not(feature = "share"), expect(dead_code, reason = "themes only"))]
+    pub(crate) const fn of_pixels(max_side: u32, max_pixels: u64) -> Self {
+        Self {
+            max_side,
+            max_bytes: max_pixels * STILL_BYTES_PER_PIXEL,
         }
     }
 
-    /// Decoded bytes accepted (4 per pixel), allocations of the decoder
-    /// included.
-    fn max_bytes(self) -> u64 {
+    fn hold(self, width: u64, height: u64, bytes_per_pixel: u64) -> bool {
+        let side = u64::from(self.max_side);
+        let bytes = u128::from(width) * u128::from(height) * u128::from(bytes_per_pixel);
+        width <= side && height <= side && bytes <= u128::from(self.max_bytes)
+    }
+
+    /// Limits handed to the decoder.
+    fn limits(self) -> Limits {
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(self.max_side);
+        limits.max_image_height = Some(self.max_side);
+        limits.max_alloc = Some(self.max_bytes);
+        limits
+    }
+}
+
+impl PictureUse {
+    const fn bounds(self) -> StillBounds {
         match self {
-            Self::Thumbnail => 4 * 1024 * 1024,
-            Self::Viewer => 64 * 1024 * 1024,
+            Self::Thumbnail => StillBounds {
+                max_side: 1_024,
+                max_bytes: 4 * 1024 * 1024,
+            },
+            Self::Viewer => StillBounds {
+                max_side: 8_192,
+                max_bytes: 64 * 1024 * 1024,
+            },
         }
     }
 
@@ -47,44 +80,39 @@ impl PictureUse {
     /// fetched, then on the file's own, read on its header, before any
     /// pixel is decoded.
     pub fn holds(self, width: u64, height: u64) -> bool {
-        self.within(width, height, STILL_BYTES_PER_PIXEL)
+        self.bounds().hold(width, height, STILL_BYTES_PER_PIXEL)
     }
 
     /// Can a GIF of these sides be played for this use? Its decoder keeps
     /// the canvas, the frame and the one it composes. Asked on the
     /// announced sides, then on the file's own canvas.
     pub fn plays(self, width: u64, height: u64) -> bool {
-        self.within(width, height, ANIMATION_BYTES_PER_PIXEL)
-    }
-
-    fn within(self, width: u64, height: u64, bytes_per_pixel: u64) -> bool {
-        let side = u64::from(self.max_side());
-        let bytes = u128::from(width) * u128::from(height) * u128::from(bytes_per_pixel);
-        width <= side && height <= side && bytes <= u128::from(self.max_bytes())
+        self.bounds().hold(width, height, ANIMATION_BYTES_PER_PIXEL)
     }
 
     /// Limits handed to the decoder.
     pub(super) fn limits(self) -> Limits {
-        let mut limits = Limits::default();
-        limits.max_image_width = Some(self.max_side());
-        limits.max_image_height = Some(self.max_side());
-        limits.max_alloc = Some(self.max_bytes());
-        limits
+        self.bounds().limits()
     }
 }
 
 /// Decodes a PNG, JPEG, WebP or the first frame of a GIF into one BGRA
 /// frame for the screen. A GIF is never decoded whole here.
 pub fn decode_still(bytes: &[u8], usage: PictureUse) -> Result<Frame, DisplayError> {
+    decode_within(bytes, usage.bounds())
+}
+
+/// The same, for a picture of these bounds.
+pub(crate) fn decode_within(bytes: &[u8], bounds: StillBounds) -> Result<Frame, DisplayError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| DisplayError::Unreadable(error.to_string()))?;
-    reader.limits(usage.limits());
+    reader.limits(bounds.limits());
     let decoder = reader.into_decoder().map_err(DisplayError::of)?;
     // The file's own sides, counted in RGBA: the decoder's limit counts
     // its native type (a grey PNG takes a quarter of what it becomes).
     let (width, height) = decoder.dimensions();
-    if !usage.holds(u64::from(width), u64::from(height)) {
+    if !bounds.hold(u64::from(width), u64::from(height), STILL_BYTES_PER_PIXEL) {
         return Err(DisplayError::TooLarge);
     }
     let image = image::DynamicImage::from_decoder(decoder).map_err(DisplayError::of)?;

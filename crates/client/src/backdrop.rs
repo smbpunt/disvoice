@@ -1,90 +1,165 @@
-//! Backdrop of the main window (F157), in its own entity, laid
+//! Backdrop of the main window (F157, F496, F502), in its own entity, laid
 //! under everything else and drawn cached: it only redraws if the
-//! theme, the size or the scale factor changes, never when the window is
-//! idle. The pixels (blobs and grain tile) are computed by
+//! theme, the size or the scale factor changes, or at a step of its drift.
+//! Such a step does not draw the application again, drawn cached, but GPUI
+//! draws the layer of the videos with the shell. The pixels (blobs, vignette and
+//! grain tile) are computed by
 //! `client-core` from the values of the theme (F493), off the interface
 //! thread; here, we stretch and
 //! repeat them (approach B of the T43 prototype, guidelines in `docs/v1.4/decisions.md`).
 //!
-//! - The images of a theme are computed once and kept: a
-//!   `drop_image` only frees the atlas when its whole texture is empty, and
-//!   a second `drop_image` of the same image can free a texture
-//!   still in use (Metal). Nothing is therefore removed from the atlas.
-//! - Those of the two themes of "System" are computed at launch: the system
-//!   goes from one to the other without a flash.
+//! - The images of a theme are computed once, and kept while it is one of the
+//!   last two applied: going from one's own theme to that of a server and back
+//!   computes nothing. Those of the two themes of "System" are computed at
+//!   launch and stay: the system goes from one to the other without a flash.
+//! - What is no longer kept is given back to the atlas once, by this view
+//!   ([`Shelf`]): a second `drop_image` of the same image can free a texture
+//!   still in use (Metal). The view redraws in the same turn.
+//! - The background image is large: only that of the applied theme is kept.
 //! - The grain tile depends on the scale factor: it is recomputed
 //!   when it changes (window moved to another screen), and kept for
 //!   each factor already seen. A size change recomputes nothing.
+//! - The drift ([`BackdropDrift`], in `client-core`) keeps one timer while the
+//!   backdrop moves, and none otherwise (F497).
+
+mod images;
+mod paint;
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::Duration;
 
-use disvoice_client_core::app::{BlobImage, blob_images, grain_tile, tile_spans};
-use disvoice_theme::Grain;
-use gpui::{
-    Bounds, ContentMask, Context, Corners, IntoElement, ParentElement as _, Pixels, Render,
-    RenderImage, Styled as _, Subscription, Window, canvas, div, point, px, size,
+use disvoice_client_core::app::{
+    AppView, BackdropDrift, BackdropPicture, BlobShift, DisplayError, Shelf,
 };
-use image::{Frame, RgbaImage};
+use gpui::{
+    Context, IntoElement, ParentElement as _, Render, RenderImage, Styled as _, Subscription, Task,
+    Window, canvas, div,
+};
+use tokio::sync::watch;
 
+use self::images::{Fixtures, Picture, Prepared, tile};
+use self::paint::Drawing;
 use crate::theme::{self, ActiveTheme, BackdropPaint};
 
-/// A blob ready to stretch: its placement and its image.
-#[derive(Clone)]
-struct Blob {
-    placement: BlobImage,
-    image: Arc<RenderImage>,
-}
-
-/// Grain tile of a scale factor.
-struct Tile {
-    scale: f32,
-    /// `None` while it is computed.
-    image: Option<Arc<RenderImage>>,
-}
-
-/// Images of one theme.
-struct Prepared {
-    paint: BackdropPaint,
-    /// Empty while they are computed.
-    blobs: Vec<Blob>,
-    /// One per scale factor already seen; none for a theme without grain.
-    tiles: Vec<Tile>,
-}
+/// Themes whose images are kept, besides those of "System": one's own and that
+/// of the last server.
+const KEPT_THEMES: usize = 2;
+/// Background images kept: that of the applied theme.
+const KEPT_PICTURES: usize = 1;
 
 /// Window backdrop.
 pub(crate) struct Backdrop {
-    /// Themes already seen; one keeps its place.
-    prepared: Vec<Prepared>,
+    /// Screens of the engine, for what holds the backdrop still and for its
+    /// image.
+    views: watch::Receiver<Arc<AppView>>,
+    prepared: Shelf<BackdropPaint, Prepared>,
+    pictures: Shelf<BackdropPicture, Picture>,
+    drift: BackdropDrift<Task<()>>,
+    /// Shifts of the blobs last drawn.
+    drawn: Vec<BlobShift>,
     /// Scale factor of the window.
     scale: f32,
-    _subscriptions: [Subscription; 2],
+    _following: Task<()>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl Backdrop {
     /// Backdrop of the applied theme, those of `ahead` prepared after it.
     pub(crate) fn new(
+        views: watch::Receiver<Arc<AppView>>,
         ahead: &[Arc<disvoice_theme::Theme>],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let theme = cx.observe_global::<ActiveTheme>(|this, cx| {
-            this.prepare(theme::current(cx).backdrop.clone(), cx);
+        let theme = cx.observe_global_in::<ActiveTheme>(window, |this, window, cx| {
+            this.show_theme(window, cx);
+            this.follow(window, cx);
             cx.notify();
         });
         let bounds = cx.observe_window_bounds(window, |this, window, cx| {
             this.follow_scale(window.scale_factor(), cx);
         });
+        let activation = cx.observe_window_activation(window, Self::follow);
+        let following = Self::follow_views(views.clone(), window, cx);
         let mut this = Self {
-            prepared: Vec::new(),
+            views,
+            prepared: Shelf::new(KEPT_THEMES),
+            pictures: Shelf::new(KEPT_PICTURES),
+            drift: BackdropDrift::default(),
+            drawn: Vec::new(),
             scale: window.scale_factor(),
-            _subscriptions: [theme, bounds],
+            _following: following,
+            _subscriptions: [theme, bounds, activation],
         };
-        this.prepare(theme::current(cx).backdrop.clone(), cx);
+        this.show_theme(window, cx);
         for values in ahead {
-            this.prepare(BackdropPaint::new(values), cx);
+            let paint = BackdropPaint::new(values);
+            let known = this.prepared.get(&paint).is_some();
+            this.prepared.pin(paint.clone(), |_| Prepared::default());
+            if !known {
+                this.compute(paint, cx);
+            }
         }
+        this.follow(window, cx);
         this
+    }
+
+    fn follow_views(
+        mut views: watch::Receiver<Arc<AppView>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        cx.spawn_in(window, async move |this, cx| {
+            while views.changed().await.is_ok() {
+                if this.update_in(cx, Self::follow).is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
+    /// Follows what the engine says and the window: image to show, movement or
+    /// not. Nothing is redrawn unless the image changes.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (scene, picture) = {
+            let view = self.views.borrow();
+            let scene = view.backdrop_scene(window.is_window_active());
+            (scene, view.backdrop.picture.clone())
+        };
+        self.show_picture(picture, window, cx);
+        let now = cx.background_executor().now();
+        self.drift.follow(scene, now, |step| Self::timer(step, cx));
+    }
+
+    /// Timer of the drift, cancelled as soon as it is dropped.
+    fn timer(step: Duration, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(step).await;
+                if this.update(cx, Self::step).is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
+    /// A step of the drift: the view redraws only if a blob changes pixel.
+    fn step(&mut self, cx: &mut Context<Self>) {
+        self.drift.step(cx.background_executor().now());
+        let shifts = self.shifts(&theme::current(cx).backdrop);
+        if shifts != self.drawn {
+            cx.notify();
+        }
+    }
+
+    /// Shifts of the blobs of a theme, now.
+    fn shifts(&self, paint: &BackdropPaint) -> Vec<BlobShift> {
+        let fixtures = self.prepared.get(paint).and_then(Prepared::fixtures);
+        fixtures
+            .into_iter()
+            .flat_map(|fixtures| &fixtures.blobs)
+            .map(|blob| blob.placement.shift(self.drift.moved(), self.scale))
+            .collect()
     }
 
     /// Scale factor of the window, on every change of its bounds:
@@ -94,69 +169,154 @@ impl Backdrop {
             return;
         }
         self.scale = scale;
-        for place in 0..self.prepared.len() {
-            self.compute_tile(place, cx);
+        let known: Vec<_> = self
+            .prepared
+            .iter_mut()
+            .map(|(paint, _)| paint.clone())
+            .collect();
+        for paint in known {
+            self.compute_tile(paint, cx);
         }
         cx.notify();
     }
 
-    /// Starts computing the images of a theme never seen yet.
-    fn prepare(&mut self, paint: BackdropPaint, cx: &mut Context<Self>) {
-        if self.prepared.iter().any(|known| known.paint == paint) {
-            return;
+    /// Images of the applied theme: computed if they are not kept, those of
+    /// the oldest given back.
+    fn show_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paint = theme::current(cx).backdrop.clone();
+        let known = self.prepared.get(&paint).is_some();
+        let left = self.prepared.show(paint.clone(), |_| Prepared::default());
+        release(left.into_iter().flat_map(Prepared::into_images), window, cx);
+        if !known {
+            self.compute(paint, cx);
         }
-        let place = self.prepared.len();
-        self.prepared.push(Prepared {
-            paint,
-            blobs: Vec::new(),
-            tiles: Vec::new(),
-        });
-        self.compute_blobs(place, cx);
-        self.compute_tile(place, cx);
     }
 
-    /// Blobs of the theme at `place`, computed off the interface thread.
-    fn compute_blobs(&self, place: usize, cx: &mut Context<Self>) {
-        let Some(prepared) = self.prepared.get(place) else {
-            return;
-        };
-        let paint = prepared.paint.clone();
+    /// Computes the images of a theme, off the interface thread. If it is no
+    /// longer kept once they are ready, they go without having been drawn.
+    fn compute(&mut self, paint: BackdropPaint, cx: &mut Context<Self>) {
+        let of = paint.clone();
         compute(
-            move || blobs(&paint),
-            move |this, blobs| {
-                if let Some(prepared) = this.prepared.get_mut(place) {
-                    prepared.blobs = blobs;
+            move || Fixtures::compute(&of),
+            {
+                let paint = paint.clone();
+                move |this, fixtures| {
+                    if let Some(prepared) = this.prepared.get_mut(&paint) {
+                        prepared.set_fixtures(fixtures);
+                    }
                 }
             },
             cx,
         );
+        self.compute_tile(paint, cx);
     }
 
-    /// Grain tile of the theme at `place` for the current scale factor, unless
+    /// Grain tile of a theme for the current scale factor, unless
     /// it has no grain, or the tile is already known or on its way.
-    fn compute_tile(&mut self, place: usize, cx: &mut Context<Self>) {
+    fn compute_tile(&mut self, paint: BackdropPaint, cx: &mut Context<Self>) {
         let scale = self.scale;
-        let Some(prepared) = self.prepared.get_mut(place) else {
-            return;
-        };
-        if prepared.paint.grain == Grain::None
-            || prepared.tiles.iter().any(|tile| tile.scale == scale)
-        {
+        let prepared = self.prepared.get_mut(&paint);
+        if !prepared.is_some_and(|prepared| prepared.wants_tile(paint.grain, scale)) {
             return;
         }
-        prepared.tiles.push(Tile { scale, image: None });
-        let paint = prepared.paint.clone();
+        let of = paint.clone();
         compute(
-            move || tile(&paint, scale),
+            move || tile(&of, scale),
             move |this, image| {
-                let prepared = this.prepared.get_mut(place);
-                let mut tiles = prepared.into_iter().flat_map(|known| &mut known.tiles);
-                if let Some(tile) = tiles.find(|tile| tile.scale == scale) {
-                    tile.image = image;
+                if let Some(prepared) = this.prepared.get_mut(&paint) {
+                    prepared.set_tile(scale, image);
                 }
             },
             cx,
         );
+    }
+
+    /// Background image given by the model, already prepared (F502): decoded
+    /// off the interface thread, the former given back at once.
+    fn show_picture(
+        &mut self,
+        picture: Option<BackdropPicture>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let left = match picture {
+            Some(picture) => self
+                .pictures
+                .show(picture, |picture| decode(picture.clone(), window, cx)),
+            None => self.pictures.clear(),
+        };
+        if !left.is_empty() {
+            let images = left.iter().filter_map(Picture::image).cloned();
+            release(images, window, cx);
+            cx.notify();
+        }
+    }
+
+    /// What there is to draw now.
+    fn drawing(&mut self, paint: &BackdropPaint) -> Drawing {
+        self.drawn = self.shifts(paint);
+        let known = self.prepared.get(paint);
+        let picture = self.views.borrow().backdrop.picture.clone();
+        let picture = picture.and_then(|picture| self.pictures.get(&picture)?.image().cloned());
+        Drawing {
+            fixtures: known
+                .and_then(Prepared::fixtures)
+                .cloned()
+                .unwrap_or_default(),
+            tile: known.and_then(|known| known.tile(self.scale)),
+            shifts: self.drawn.clone(),
+            picture: picture.zip(paint.veil),
+            paint: paint.clone(),
+            scale: self.scale,
+        }
+    }
+}
+
+/// Images that leave the atlas: each comes here once, from the shelf that gave
+/// it up, and nothing draws it any more.
+fn release(
+    images: impl Iterator<Item = Arc<RenderImage>>,
+    window: &mut Window,
+    cx: &mut Context<Backdrop>,
+) {
+    for image in images {
+        cx.drop_image(image, Some(window));
+    }
+}
+
+/// Decodes a background image off the interface thread.
+fn decode(picture: BackdropPicture, window: &Window, cx: &mut Context<Backdrop>) -> Picture {
+    let task = cx.spawn_in(window, async move |this, cx| {
+        let source = picture.clone();
+        let decoded = cx
+            .background_executor()
+            .spawn(async move { source.decode() });
+        let decoded = decoded.await;
+        let shown = this.update(cx, |this, cx| {
+            if let Some(slot) = this.pictures.get_mut(&picture) {
+                finish(slot, decoded);
+                cx.notify();
+            }
+        });
+        if shown.is_err() {
+            tracing::debug!("backdrop closed before its image was decoded");
+        }
+    });
+    Picture::Decoding(task)
+}
+
+/// The image of `slot` has been decoded, or refused.
+fn finish(slot: &mut Picture, decoded: Result<image::Frame, DisplayError>) {
+    let ready = match decoded {
+        Ok(frame) => Picture::Ready(Arc::new(RenderImage::new([frame]))),
+        Err(error) => {
+            tracing::warn!("background image not shown: {error}");
+            Picture::Refused
+        }
+    };
+    if let Picture::Decoding(task) = std::mem::replace(slot, ready) {
+        // The task that brings it: let it end by itself.
+        task.detach();
     }
 }
 
@@ -180,57 +340,10 @@ fn compute<T: Send + 'static>(
     .detach();
 }
 
-/// Blobs of a theme, as images.
-fn blobs(paint: &BackdropPaint) -> Vec<Blob> {
-    let started = Instant::now();
-    let images = blob_images(&paint.blobs);
-    let elapsed = started.elapsed().as_millis();
-    tracing::info!("backdrop blobs computed in {elapsed} ms");
-    images
-        .into_iter()
-        .filter_map(|mut placement| {
-            let bgra = std::mem::take(&mut placement.bgra);
-            let image = render_image(placement.width, placement.height, bgra)?;
-            Some(Blob { placement, image })
-        })
-        .collect()
-}
-
-/// Grain tile of a theme, as an image; `None` without grain.
-fn tile(paint: &BackdropPaint, scale: f32) -> Option<Arc<RenderImage>> {
-    let started = Instant::now();
-    let tile = grain_tile(paint.grain, paint.background, scale)?;
-    let elapsed = started.elapsed().as_millis();
-    tracing::info!("backdrop grain (×{scale}) computed in {elapsed} ms");
-    let side = u32::try_from(tile.size).ok()?;
-    render_image(side, side, tile.bgra)
-}
-
-/// GPUI image of BGRA pixels; sizes that do not match are
-/// a computation error, logged, and the element is missing from the backdrop.
-fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
-    match RgbaImage::from_raw(width, height, bgra) {
-        Some(image) => Some(Arc::new(RenderImage::new([Frame::new(image)]))),
-        None => {
-            tracing::warn!("backdrop image of {width} × {height} malformed, ignored");
-            None
-        }
-    }
-}
-
 impl Render for Backdrop {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme::current(cx);
-        let scale = self.scale;
-        let mut known = self.prepared.iter();
-        let (blobs, tile) = match known.find(|known| known.paint == theme.backdrop) {
-            Some(known) => {
-                let tile = known.tiles.iter().find(|tile| tile.scale == scale);
-                let tile = tile.and_then(|tile| tile.image.clone());
-                (known.blobs.clone(), tile)
-            }
-            None => (Vec::new(), None),
-        };
+        let drawing = self.drawing(&theme.backdrop);
         div()
             .size_full()
             .overflow_hidden()
@@ -238,54 +351,9 @@ impl Render for Backdrop {
             .child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, _, window, _| paint(bounds, &blobs, tile, scale, window),
+                    move |bounds, (), window, _| drawing.paint(bounds, window),
                 )
                 .size_full(),
             )
-    }
-}
-
-/// Blobs attached to the corners of `bounds`, then repeated grain.
-fn paint(
-    bounds: Bounds<Pixels>,
-    blobs: &[Blob],
-    tile: Option<Arc<RenderImage>>,
-    scale: f32,
-    window: &mut Window,
-) {
-    let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-    let at = |x: f32, y: f32, w: f32, h: f32| {
-        Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(h)))
-    };
-    for Blob { placement, image } in blobs {
-        let rect = placement.rect(width, height);
-        let content = placement.content(width, height);
-        let mask = ContentMask {
-            bounds: at(content.x, content.y, content.width, content.height),
-        };
-        let target = at(rect.x, rect.y, rect.width, rect.height);
-        window.with_content_mask(Some(mask), |window| {
-            draw(window, target, Arc::clone(image));
-        });
-    }
-    let Some(tile) = tile else {
-        return;
-    };
-    let (left, top) = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
-    let columns = tile_spans(left, width, scale);
-    for row in tile_spans(top, height, scale) {
-        for column in &columns {
-            let target = Bounds::new(
-                point(px(column.start), px(row.start)),
-                size(px(column.length), px(row.length)),
-            );
-            draw(window, target, Arc::clone(&tile));
-        }
-    }
-}
-
-fn draw(window: &mut Window, target: Bounds<Pixels>, image: Arc<RenderImage>) {
-    if let Err(error) = window.paint_image(target, Corners::default(), image, 0, false) {
-        tracing::warn!("backdrop not drawn: {error:#}");
     }
 }

@@ -1,6 +1,6 @@
 //! Persisted interface settings (F161, F186, F243, F267, F273, F288):
 //! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
-//! (F301), "Hide link previews" (F396), "Go away automatically" and
+//! (F301), "Hide link previews" (F396), "Fixed backdrop" (F498), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
 //! "Start minimized" (F350, F355), settings of the launcher (F454), storage
 //! alert banners closed by server, and date of the
@@ -131,6 +131,28 @@ impl LinkPreviews {
     }
 }
 
+/// "Fixed backdrop" (F498), unticked by default. Ticked, the backdrop never
+/// moves, whatever the theme, that of a server included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FixedBackdrop {
+    /// The backdrop moves if the theme says so. Default.
+    #[default]
+    Off,
+    /// The backdrop does not move.
+    On,
+}
+
+impl FixedBackdrop {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::On => Self::Off,
+            Self::Off => Self::On,
+        }
+    }
+}
+
 /// "The close button minimizes to the notification area" (F350), checked
 /// by default: closing the window hides it, the client stays connected.
 /// Unchecked, closing the window quits.
@@ -194,6 +216,9 @@ pub(crate) struct InterfacePrefs {
     /// Chosen theme; unreadable: "System".
     #[serde(deserialize_with = "lenient")]
     pub(crate) theme: ThemeChoice,
+    /// "Fixed backdrop" (F498); unreadable or absent: unticked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) fixed_backdrop: FixedBackdrop,
     /// Chosen language; unreadable: "System".
     #[serde(deserialize_with = "lenient")]
     pub(crate) language: LanguageChoice,
