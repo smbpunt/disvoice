@@ -41,6 +41,68 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 # `test-support`: a message view for the thread list tests (T112).
 disvoice-client-core = { workspace = true, features = ["test-support"] }
+# Native window handle of a GPUI window (`tray_probe` example, T116):
+# same version as GPUI's.
+raw-window-handle = "=0.6.2"
+
+# `tray_probe` example (T116): status item, hidden window, Dock badge,
+# login item. Same versions as `crates/platform`.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libc = "=0.2.191"
+objc2 = "=0.6.5"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSDate", "NSError", "NSGeometry", "NSRunLoop", "NSString", "objc2-core-foundation"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSButton",
+    "NSControl",
+    "NSDockTile",
+    "NSImage",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWindow",
+    "objc2-core-foundation",
+] }
+objc2-service-management = { version = "=0.3.2", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
+# `notify_probe` example (T118): `UNUserNotificationCenter`.
+block2 = "=0.6.2"
+objc2-user-notifications = { version = "=0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationResponse",
+    "UNNotificationSettings",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
+
+# `tray_probe` example (T116): notification area icon, hidden window,
+# taskbar overlay, `Run` key. `notify_probe` example (T118): toasts
+# (`Data_Xml_Dom`, `Foundation`, `UI_Notifications`) and balloons. Same
+# version as `crates/platform`.
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "=0.62.2"
+features = [
+    "Data_Xml_Dom",
+    "Foundation",
+    "UI_Notifications",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
 
 [build-dependencies]
 # Exe icon on Windows (build.rs), same version as GPUI's.

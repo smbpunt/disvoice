@@ -1901,6 +1901,7 @@ name = "disvoice-client"
 version = "0.10.0-beta.1"
 dependencies = [
  "anyhow",
+ "block2",
  "clap",
  "dirs 7.0.0",
  "disvoice-client-core",
@@ -1908,11 +1909,19 @@ dependencies = [
  "embed-resource",
  "gpui",
  "image",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-service-management",
+ "objc2-user-notifications",
+ "raw-window-handle",
  "sys-locale",
  "tokio",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "windows 0.62.2",
 ]
 
 [[package]]
