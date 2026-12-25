@@ -25,8 +25,8 @@ pub(crate) use alert::{current_alert, refresh_alert};
 pub(crate) use blob::{BlobHash, BlobStore, BlobWriter};
 pub(crate) use disk::DiskBlobs;
 pub(crate) use lifecycle::{
-    Files, Received, SettleError, collect, complete_part, end_session, expire, forget_uploads,
-    place, start,
+    Files, Received, SettleError, cancel, collect, complete_part, end_session, expire,
+    forget_uploads, place, start,
 };
 pub(crate) use quota::{
     LimitRefusal, MAX_STORED_QUOTA, TotalQuota, Usage, check_library, check_stored, default_limits,

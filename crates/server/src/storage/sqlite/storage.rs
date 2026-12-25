@@ -11,6 +11,7 @@ use super::{SqliteStore, decode, id_from_sql, id_to_sql};
 use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
 use crate::files::UsageReader;
 use crate::server_photo::ServerPhotoReader;
+use crate::server_theme::background_bytes;
 use crate::storage::StoreError;
 
 /// Reach of the old messages of the conversations.
@@ -304,6 +305,7 @@ impl StorageReader for SqliteStore {
             gif_library_bytes: self.library_bytes()?,
             avatars_bytes: self.avatars_bytes()?,
             server_photo_bytes: self.server_photo()?.map_or(0, |photo| photo.size.get()),
+            server_theme_bytes: background_bytes(self)?,
             link_previews_bytes: self.link_previews_bytes()?,
             direct: self.direct_storage()?,
             channels: self.heaviest_channels()?,

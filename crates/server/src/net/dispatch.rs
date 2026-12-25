@@ -6,8 +6,8 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role,
-    ThemeRequest, UserId, VideoKind,
+    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
+    VideoKind,
 };
 
 use super::{Context, internal};
@@ -19,7 +19,7 @@ use crate::voice::Participant;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::video_requests as video;
-use crate::{administration, attenuation, chat, files, moderation, provisioning};
+use crate::{administration, attenuation, chat, files, moderation, provisioning, server_theme};
 
 /// What the session knows about its user.
 #[derive(Debug, Clone, Copy)]
@@ -210,12 +210,9 @@ pub(crate) async fn dispatch(
             attenuation::set(context, caller, percent).await
         }
         ClientMessage::Video(request) => video::handle(context, caller, request).await,
-        // Not served yet (T198).
-        ClientMessage::Theme(
-            ThemeRequest::SetServerTheme { .. }
-            | ThemeRequest::RemoveServerTheme
-            | ThemeRequest::FetchServerTheme,
-        ) => Err(ErrorCode::InvalidState),
+        ClientMessage::Theme(request) => {
+            server_theme::handle(context, caller, request_id, request).await
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 //! pure logic. The identifiers come from the path, never a name: no disk path
 //! is built from what is received.
 
-use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, PreviewPictureId, ThemeId, UploadId};
 
 use crate::files::Part;
 
@@ -59,6 +59,9 @@ pub(crate) enum Target {
     Avatar(AvatarId),
     /// `GET /previews/<id>` (F388, F428): a picture of a link preview.
     Preview(PreviewPictureId),
+    /// `GET /themes/<id>` (F506): the background image of the theme of the
+    /// server.
+    Theme(ThemeId),
 }
 
 /// Strictly positive identifier written in decimal digits, without sign nor
@@ -132,6 +135,13 @@ pub(crate) fn target(method: &str, path: &str) -> Result<Target, Refusal> {
             return Err(Refusal::MethodNotAllowed);
         }
         return Ok(Target::Preview(id));
+    }
+    if let Some(rest) = path.strip_prefix("/themes/") {
+        let id = ThemeId::from_hex(rest).map_err(|_| Refusal::NotFound)?;
+        if method != "GET" {
+            return Err(Refusal::MethodNotAllowed);
+        }
+        return Ok(Target::Theme(id));
     }
     Err(Refusal::NotFound)
 }
@@ -216,6 +226,27 @@ mod tests {
         let long = format!("/avatars/{}", "a".repeat(129));
         assert_eq!(target("GET", &long), Err(Refusal::NotFound));
         assert_eq!(target("PUT", "/avatars/a"), Err(Refusal::MethodNotAllowed));
+    }
+
+    #[test]
+    fn theme_routes_take_an_identifier_of_32_hexadecimal_characters() {
+        let hex = "00112233445566778899aabbccddeeff";
+        let theme = ThemeId::from_hex(hex).unwrap();
+        let path = format!("/themes/{hex}");
+        assert_eq!(target("GET", &path), Ok(Target::Theme(theme)));
+        assert_eq!(target("PUT", &path), Err(Refusal::MethodNotAllowed));
+        for path in [
+            "/themes/".to_owned(),
+            format!("/themes/{}", &hex[1..]),
+            format!("/themes/{hex}0"),
+            format!("/themes/{hex}/"),
+            format!("/themes/{hex}/thumbnail"),
+            format!("/themes/../themes/{hex}"),
+            format!("/themes/{}zz", &hex[2..]),
+            format!("/theme/{hex}"),
+        ] {
+            assert_eq!(target("GET", &path), Err(Refusal::NotFound), "{path}");
+        }
     }
 
     #[test]

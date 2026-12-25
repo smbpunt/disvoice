@@ -72,6 +72,7 @@ impl MemoryStore {
             || self.is_in_library(hash)
             || self.is_avatar(hash)
             || self.is_server_photo(hash)
+            || self.is_theme_background(hash)
             || self.is_preview_picture(hash)
     }
 }

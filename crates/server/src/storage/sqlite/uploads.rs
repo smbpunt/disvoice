@@ -1,9 +1,9 @@
-//! Pending uploads (migrations 0009, 0011, 0016, 0020): what they are for, the
+//! Pending uploads (migrations 0009, 0011, 0016, 0020, 0025): what they are for, the
 //! announced file, and the contents received with their signature.
 
 use disvoice_protocol::{
-    AvatarFormat, AvatarPixels, FileName, FileSize, PixelSize, ThumbnailSize, Timestamp,
-    UploadContent, UploadId, UploadSpec,
+    AvatarFormat, AvatarPixels, BackgroundDimensions, BackgroundFormat, FileName, FileSize,
+    PixelSize, ThumbnailSize, Timestamp, UploadContent, UploadId, UploadSpec,
 };
 use rusqlite::{OptionalExtension, Row, params, params_from_iter};
 
@@ -48,6 +48,7 @@ fn destination_to_sql(destination: Destination) -> Result<(&'static str, Option<
         Destination::GifLibrary => Ok(("gif_library", None)),
         Destination::Avatar => Ok(("avatar", None)),
         Destination::ServerPhoto => Ok(("server_photo", None)),
+        Destination::ThemeBackground => Ok(("theme_background", None)),
     }
 }
 
@@ -59,6 +60,7 @@ fn destination_from_sql(
         ("gif_library", None) => Ok(Destination::GifLibrary),
         ("avatar", None) => Ok(Destination::Avatar),
         ("server_photo", None) => Ok(Destination::ServerPhoto),
+        ("theme_background", None) => Ok(Destination::ThemeBackground),
         (other, _) => Err(StoreError::Corrupt(format!(
             "invalid upload target: {other}"
         ))),
@@ -96,6 +98,9 @@ fn content_from_sql(
         Destination::Avatar | Destination::ServerPhoto => {
             return avatar_from_sql(format, [width, height, thumbnail]);
         }
+        Destination::ThemeBackground => {
+            return background_from_sql(format, [width, height, thumbnail]);
+        }
         Destination::Channel(_) | Destination::GifLibrary => {}
     }
     match (format, width, height, thumbnail) {
@@ -124,6 +129,23 @@ fn avatar_from_sql(
             })
         }
         _ => Err(StoreError::Corrupt("inconsistent profile picture".into())),
+    }
+}
+
+/// The background image of a theme: a PNG or JPEG, without thumbnail.
+fn background_from_sql(
+    format: Option<String>,
+    [width, height, thumbnail]: [Option<i64>; 3],
+) -> Result<UploadContent, StoreError> {
+    match (format, width, height, thumbnail) {
+        (Some(format), Some(width), Some(height), None) => Ok(UploadContent::Background {
+            format: decode(BackgroundFormat::try_from(format_from_sql(&format)?))?,
+            dimensions: decode(BackgroundDimensions::new(
+                unsigned(width)?,
+                unsigned(height)?,
+            ))?,
+        }),
+        _ => Err(StoreError::Corrupt("inconsistent background image".into())),
     }
 }
 

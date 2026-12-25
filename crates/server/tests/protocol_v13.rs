@@ -1,7 +1,6 @@
 //! Protocol 13 (T197), against a real server: a version 12 client is
-//! refused, and so are frames out of bounds. Until T198 serves the theme of
-//! the server, its requests answer `invalid_state`, nothing is written, and
-//! nothing is announced.
+//! refused, and so are frames out of bounds; a member who asks to change the
+//! theme of the server is refused before anything is written (T198).
 
 mod common;
 mod files_common;
@@ -15,8 +14,8 @@ use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     BackgroundDimensions, BackgroundFormat, BeginUpload, ClientMessage, ErrorCode, FileName,
     FileRequest, FileSize, MAX_THEME_BACKGROUND_BYTES, MAX_THEME_BYTES, PROTOCOL_VERSION,
-    RequestId, ServerMessage, ThemeRequest, ThemeValues, UploadContent, UploadId, UploadSpec,
-    UploadTarget,
+    RequestId, ServerMessage, ThemeEvent, ThemeRequest, ThemeValues, UploadContent, UploadId,
+    UploadSpec, UploadTarget,
 };
 use files_common::{Session, file, stored_files};
 use raw_common::{Raw, Received};
@@ -97,8 +96,9 @@ fn background(size: u64) -> ClientMessage {
     ClientMessage::Files(FileRequest::BeginUpload(begin))
 }
 
-/// Every request about the theme of the server.
-fn theme_requests() -> Vec<ClientMessage> {
+/// Every request that changes the theme of the server, wrong values and
+/// images included.
+fn theme_changes() -> Vec<ClientMessage> {
     let set = |background| {
         ClientMessage::Theme(ThemeRequest::SetServerTheme {
             values: ThemeValues::new("a".repeat(MAX_THEME_BYTES)).unwrap(),
@@ -109,7 +109,6 @@ fn theme_requests() -> Vec<ClientMessage> {
         set(None),
         set(UploadId::new(1).ok()),
         ClientMessage::Theme(ThemeRequest::RemoveServerTheme),
-        ClientMessage::Theme(ThemeRequest::FetchServerTheme),
         background(900),
         background(MAX_THEME_BACKGROUND_BYTES + 1),
     ]
@@ -123,10 +122,11 @@ fn uploads_ever(data: &Path) -> i64 {
     database.query_row(last, [], |row| row.get(0)).unwrap()
 }
 
-/// Whoever asks, admin or member: refused, nothing written, nothing told to
-/// the others.
+/// F507: the role is told before anything else: a member learns nothing of
+/// what is wrong in the request, nothing is written, nothing is announced.
+/// Reading the theme is open to them.
 #[tokio::test]
-async fn theme_requests_are_refused_before_any_write() {
+async fn a_member_changes_no_theme_and_writes_nothing() {
     let data = tempfile::tempdir().unwrap();
     let admin = Client::new();
     let server = start_server(config_with_admin(&admin, GENERAL), data.path()).await;
@@ -135,18 +135,21 @@ async fn theme_requests_are_refused_before_any_write() {
     let mut alice = Session::open(address, &Client::new(), "alice").await;
     assert_eq!(root.server.theme, None);
     assert_eq!(alice.server.theme, None);
-    for session in [&mut root, &mut alice] {
-        for request in theme_requests() {
-            let (answer, _) = session.ask(request.clone()).await;
-            assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
-        }
-    }
-    // Everything sent to alice up to this answer: nothing about a theme.
-    let (_, before) = alice
-        .ask(ClientMessage::Theme(ThemeRequest::FetchServerTheme))
-        .await;
     let told = |message: &ServerMessage| matches!(message, ServerMessage::Theme(_));
+    for request in theme_changes() {
+        let (answer, before) = alice.ask(request.clone()).await;
+        assert_eq!(answer, Err(ErrorCode::Forbidden), "{request:?}");
+        assert!(!before.iter().any(told), "{before:?}");
+    }
+    let read = ClientMessage::Theme(ThemeRequest::FetchServerTheme);
+    let (answer, before) = alice.ask(read).await;
+    assert_eq!(answer, Ok(()));
     assert!(!before.iter().any(told), "{before:?}");
+    let answer = alice.wait_for(told).await;
+    let ServerMessage::Theme(ThemeEvent::ServerTheme { theme, .. }) = answer else {
+        panic!("server_theme expected, got {answer:?}")
+    };
+    assert_eq!(theme, None);
     let report = storage_common::fetch(&mut root).await.unwrap();
     assert_eq!(report.server_theme_bytes, 0);
     assert_eq!(stored_files(data.path()), 0);

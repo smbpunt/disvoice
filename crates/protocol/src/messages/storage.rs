@@ -126,7 +126,8 @@ pub struct StorageReport {
     pub avatars_bytes: u64,
     /// Size of the picture of the server on the disk, in bytes (F369).
     pub server_photo_bytes: u64,
-    /// Size of the theme of the server, in bytes (F512).
+    /// Size of the background image of the theme of the server on the disk, in
+    /// bytes, 0 without one (F512). Its values are in `database_bytes`.
     pub server_theme_bytes: u64,
     /// Size of the pictures of the link previews on the disk, in bytes
     /// (F389).

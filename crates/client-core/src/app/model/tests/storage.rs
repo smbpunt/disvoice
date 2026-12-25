@@ -126,7 +126,7 @@ pub(super) fn figures(files_bytes: u64) -> ServerMessage {
         gif_library_bytes: 3 << 20,
         avatars_bytes: 2 << 20,
         server_photo_bytes: 150 << 10,
-        server_theme_bytes: 0,
+        server_theme_bytes: 700 << 10,
         link_previews_bytes: 512 << 10,
         direct_messages: disvoice_protocol::DirectStorage {
             conversations: 12,
@@ -245,6 +245,7 @@ fn figures_are_shown_with_the_limits() {
             "3 Mo (déjà comptée dans les fichiers)",
             "2 Mo (déjà comptées dans les fichiers)",
             "150 Ko (déjà comptée dans les fichiers)",
+            "700 Ko (déjà compté dans les fichiers, hors quota des membres)",
             "512 Ko (déjà comptés dans les fichiers, hors quota des membres)",
             "12 conversations · 1\u{202f}240 messages · 85 fichiers · 310 Mo (déjà comptés dans les fichiers)",
             "100 Go libres sur 500 Go",

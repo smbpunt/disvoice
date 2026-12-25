@@ -197,10 +197,11 @@ const UNBAN: &str = "Lève le bannissement d'une identité, désignée par sa cl
 const READ_STORAGE: &str = "Lit le stockage du serveur : taille de la base, des fichiers, de la banque \
     de GIF, messages privés (nombre de conversations, de messages, de fichiers \
     et leur poids, rien d'autre ; leurs fichiers comptent aussi dans les \
-    fichiers), photo du serveur (aucune, ou son poids), aperçus de liens \
-    (poids de leurs images seulement, comptées dans le quota total, jamais \
-    dans celui d'un membre ; aucun aperçu n'est montré), place libre sur le \
-    disque, taille maximale d'un fichier et quotas ; par canal, nombre de \
+    fichiers), photo du serveur (aucune, ou son poids), thème du serveur \
+    (poids de son image de fond seulement ; aucun outil ne le lit ni ne le \
+    change), aperçus de liens (poids de leurs images seulement, comptées dans \
+    le quota total, jamais dans celui d'un membre ; aucun aperçu n'est \
+    montré), place libre sur le disque, taille maximale d'un fichier et quotas ; par canal, nombre de \
     messages, de fichiers et leur poids (channel_id) ; les 20 plus gros \
     fichiers (file_id). Aucune conversation privée n'est dans la liste par \
     canal ni dans les plus gros fichiers. Ne modifie rien.";

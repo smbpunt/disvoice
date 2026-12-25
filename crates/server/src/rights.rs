@@ -10,8 +10,8 @@
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
 //! F251, `gifs`), the profiles (F278, F283, F293 to F296, F312, `profile`),
 //! the conversations (F315, F316, F322, F326, F330, `direct`), the picture
-//! of the server (F361, F362, F366, `server_photo`), the link previews
-//! (F395, F398, F428, `previews`).
+//! of the server (F361, F362, F366, `server_photo`), its theme (F506, F507,
+//! `server_theme`), the link previews (F395, F398, F428, `previews`).
 
 pub(crate) mod direct;
 mod files;
@@ -22,6 +22,7 @@ mod previews;
 mod profile;
 mod search;
 mod server_photo;
+mod server_theme;
 mod storage;
 mod video;
 mod voice;
@@ -46,6 +47,7 @@ pub(crate) use search::{Searchable, search_in_channel, search_on_server};
 pub(crate) use server_photo::{
     ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
 };
+pub(crate) use server_theme::authorize_server_theme;
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
 pub(crate) use video::{authorize_video, can_see_watchers, video_policy};
 pub(crate) use voice::{authorize_priority, authorize_voice_moderation, can_see_voice, guest_seat};

@@ -41,6 +41,9 @@ pub(crate) enum Destination {
     Avatar,
     /// The picture of the server, by `set_server_photo` (F361).
     ServerPhoto,
+    /// The background image of the theme of the server, by
+    /// `set_server_theme` (F506).
+    ThemeBackground,
 }
 
 /// Upload to record.

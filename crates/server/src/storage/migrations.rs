@@ -63,6 +63,7 @@ const MIGRATIONS: &[Migration] = &[
         "../../migrations/0023_priority_attenuation.sql"
     )),
     script(include_str!("../../migrations/0024_video_limits.sql")),
+    script(include_str!("../../migrations/0025_server_theme.sql")),
 ];
 
 /// Applies the missing migrations, each in its transaction.
@@ -148,6 +149,9 @@ mod tests_0023;
 
 #[cfg(test)]
 mod tests_0024;
+
+#[cfg(test)]
+mod tests_0025;
 
 #[cfg(test)]
 mod tests {

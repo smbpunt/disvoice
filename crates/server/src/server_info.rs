@@ -3,7 +3,7 @@
 use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelInfo, DirectPeers, FeatureState, FileLimits,
     GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures, Retention,
-    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits,
+    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits, ThemeId,
     UnreadCount, VideoLimits, VoiceState, WebcamInfo,
 };
 
@@ -103,6 +103,8 @@ pub(crate) struct ServerView {
     /// Picture of the server as stored, shown only while enabled (F363,
     /// F366).
     pub(crate) photo: Option<AvatarId>,
+    /// Theme of the server (F506).
+    pub(crate) theme: Option<ThemeId>,
     /// Online users the session sees (F286).
     pub(crate) users: Vec<OnlineUser>,
     /// Presences in all voice channels.
@@ -170,8 +172,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
-        // No theme to announce yet (T198).
-        theme: None,
+        theme: view.theme,
         features: view.settings.features(),
         direct_peers: view.direct_peers,
     }
@@ -228,6 +229,7 @@ mod tests {
                 ],
             },
             photo: None,
+            theme: None,
             users: Vec::new(),
             voice_states: channels
                 .map(|channel_id| VoiceState {
