@@ -282,3 +282,6 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X49** (T180) — Valeurs proposées, en kbit/s : partage 1 000, 2 000, 3 000, 4 000, 6 000, 8 000, 10 000, 12 000, 15 000, 20 000 ; webcam 500, 800, 1 000, 1 500, 2 000, 3 000, 4 000, 5 000, 6 000.
 
 - **X50** (T187) — Un partage derrière une autre application compte comme visible, un panneau ou le lanceur par-dessus l'appel aussi : même réponse que `video_plan`. La page des réglages vaut chat ouvert : la veille redevient normale.
+
+- **X51** (T181) — Les menus ne mettent plus en couleur un réglage différent de celui par défaut, comme le faisaient les anciens boutons : un canal « Admins seulement » se lit dans son menu.
+- **X52** (T181) — Le bouton de rétention reste : il ouvre une rangée où tous les choix sont visibles. Les bascules « GIF » et « Aperçus de liens » aussi, ce sont des interrupteurs.

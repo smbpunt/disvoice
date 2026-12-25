@@ -139,3 +139,11 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Correctif de T179** : une petite webcam mise en plein écran montre le texte d'attente jusqu'à sa première image.
   - **Limites** : la mise en veille elle-même n'a été essayée sur aucun système ; une demande refusée par le système n'est pas refaite tant que le partage reste visible.
   - **Revue** : `code-review medium`, quatre remarques : une corrigée, deux écartées, une sur T180 (reprendre l'ancienne valeur d'une limite avant la réponse du serveur est sans effet : limite connue). PR brouillon n° 10, CI verte partout.
+
+### Étape 103
+
+- [x] **T181** — Client : menus déroulants ailleurs (dev junior, simple).
+  - **Fait le 25/12/2026** : sept menus par canal (`app/view/admin_channel.rs`) et celui de l'atténuation ; intentions `SetChannelBitrate`, `SetAttenuation`, `MoveToCategory`. Définition et rythme du partage : déjà des menus depuis T176. `step_chip` ne sert plus qu'aux flèches.
+  - **Exigences** : F485 : `app/model/tests/{channel_menus,priority_settings}.rs`, la demande exacte de chaque réglage.
+  - **Tests retirés** : ceux des fonctions de défilement supprimées ; leurs vérifications utiles sont reprises dans `channel_menus.rs`.
+  - **Revue** : agent Opus, `code-review medium`, quatre retouches mineures faites par le dev ; un renvoi.
