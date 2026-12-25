@@ -58,6 +58,7 @@ impl AppModel {
             VideoIntent::ToggleSound(video) => watched.toggle_sound(video),
             VideoIntent::ToggleLarge(video) => watched.toggle_large(video),
             VideoIntent::Drawn(video, size) => self.video_drawn(video, size),
+            VideoIntent::Window(window, look) => self.window_looked(window, look),
             VideoIntent::OpenWindow(video) => {
                 return self.move_viewer(video, ViewerMove::OpenWindow, states);
             }

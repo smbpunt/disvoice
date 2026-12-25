@@ -141,11 +141,12 @@ fn the_place_of_a_closed_window_is_given_once() {
         list.move_to(share(id), ViewerPlace::Window);
         list.get_mut(share(id)).unwrap().moved = Some(placement(x));
     }
-    assert_eq!(list.closed_window(), None);
+    let closed = |x| vec![(VideoKind::Share, placement(x))];
+    assert_eq!(list.closed_windows(), []);
     list.move_to(share(1), ViewerPlace::Call);
-    assert_eq!(list.closed_window(), Some(placement(10)));
-    assert_eq!(list.closed_window(), None);
+    assert_eq!(list.closed_windows(), closed(10));
+    assert_eq!(list.closed_windows(), []);
     list.retain(|watched| watched.video != share(2));
-    assert_eq!(list.closed_window(), Some(placement(20)));
-    assert_eq!(list.closed_window(), None);
+    assert_eq!(list.closed_windows(), closed(20));
+    assert_eq!(list.closed_windows(), []);
 }

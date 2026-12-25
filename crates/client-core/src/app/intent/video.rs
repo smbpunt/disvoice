@@ -2,6 +2,8 @@
 //! each names its video.
 
 use crate::app::video_plan::DrawnSize;
+use crate::app::window_follow::WindowOf;
+use crate::desktop::WindowLook;
 use crate::media::VideoId;
 
 /// User action on the videos one watches.
@@ -35,4 +37,9 @@ pub enum VideoIntent {
     /// This video is now drawn at this size: a report of the drawing, sent
     /// only when [`DrawnSize::crossed`] gives one (F468).
     Drawn(VideoId, DrawnSize),
+    /// What the system now shows of this window, or `None` once it is closed:
+    /// a report, sent only when [`WindowReports`] gives one (F465, F467).
+    ///
+    /// [`WindowReports`]: crate::app::WindowReports
+    Window(WindowOf, Option<WindowLook>),
 }

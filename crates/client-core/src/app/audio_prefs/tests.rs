@@ -1,5 +1,7 @@
 //! Tests of the kept audio settings (`audio.json`).
 
+use disvoice_protocol::VideoKind;
+
 use super::*;
 use crate::app::voice_volume::VoiceVolume;
 use crate::audio::{
@@ -54,8 +56,9 @@ fn an_invalid_window_place_keeps_the_audio_settings() {
     let dir = tempfile::tempdir().unwrap();
     let place = |bounds: &str| {
         format!(
-            "{{\"audio\":{{\"cue_volume\":70}},\"viewer_window\":\
-             {{\"screen\":\"a\",\"bounds\":{bounds}}}}}"
+            "{{\"audio\":{{\"cue_volume\":70}},\"viewer_windows\":\
+             {{\"share\":{{\"screen\":\"a\",\"bounds\":{bounds}}},\"webcam\":\
+             {{\"screen\":\"b\",\"bounds\":{{\"x\":1,\"y\":2,\"width\":3,\"height\":4}}}}}}}}"
         )
     };
     for bounds in [
@@ -66,13 +69,16 @@ fn an_invalid_window_place_keeps_the_audio_settings() {
     ] {
         std::fs::write(dir.path().join(AUDIO_FILE), place(bounds)).unwrap();
         let prefs = AudioPrefs::load(dir.path()).unwrap();
-        assert_eq!(prefs.viewer_window, None, "{bounds}");
+        let places = &prefs.viewer_windows;
+        assert_eq!(places.of(VideoKind::Share), None, "{bounds}");
+        assert!(places.of(VideoKind::Webcam).is_some(), "{bounds}");
         assert_eq!(prefs.audio.cue_volume.percent(), 70, "{bounds}");
     }
     let valid = r#"{"x":-10,"y":20,"width":800,"height":600}"#;
     std::fs::write(dir.path().join(AUDIO_FILE), place(valid)).unwrap();
     let prefs = AudioPrefs::load(dir.path()).unwrap();
-    let bounds = prefs.viewer_window.expect("place relue").bounds;
+    let kept = prefs.viewer_windows.of(VideoKind::Share);
+    let bounds = kept.expect("place read back").bounds;
     assert_eq!((bounds.x(), bounds.width()), (-10, 800));
 }
 

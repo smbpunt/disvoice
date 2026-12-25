@@ -8,22 +8,9 @@
 use disvoice_protocol::{VideoKind, ViewAudio, ViewVersion};
 
 use super::model::share_viewer::ViewerPlace;
+use crate::desktop::WindowSeen;
 use crate::media::VideoId;
 use crate::media::views::WantedVideo;
-
-/// What can be seen of a window of Disvoice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-// The windows report the last two with T177; the rule is already whole.
-#[cfg_attr(not(test), expect(dead_code))]
-pub(crate) enum WindowSeen {
-    /// On screen, even behind another application (F465).
-    #[default]
-    Visible,
-    /// Minimized, or hidden in the notification area (F467).
-    Reduced,
-    /// Behind a fullscreen of Disvoice other than its own (F465).
-    Covered,
-}
 
 /// What the main window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

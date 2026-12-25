@@ -1,13 +1,19 @@
 //! The `HWND` of GPUI's window (T116): hidden or minimized as
-//! [`HIDING`](super::HIDING) says, brought back in front.
+//! [`HIDING`](super::HIDING) says, brought back in front; and what the system
+//! says of it (T177).
 
 use std::ffi::c_void;
 
+use disvoice_client_core::desktop::{ScreenSpaces, WindowFacts, WindowPresence};
 use raw_window_handle::RawWindowHandle;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    IsIconic, SW_HIDE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    EnumWindows, GWL_STYLE, GetWindowLongW, IsIconic, IsWindowVisible, SW_HIDE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow, WS_THICKFRAME,
 };
+use windows::core::BOOL;
 
 use super::{HIDING, Hiding};
 
@@ -53,4 +59,86 @@ impl Native {
             let _ = SetForegroundWindow(self.window);
         }
     }
+
+    /// `stack`: every top-level window, the front one first.
+    fn facts(&self, stack: &[isize]) -> WindowFacts {
+        // SAFETY: reads that accept any handle, even that of a window just
+        // closed: they then say "not visible".
+        let (reduced, monitor) = unsafe {
+            let reduced =
+                IsIconic(self.window).as_bool() || !IsWindowVisible(self.window).as_bool();
+            let monitor = MonitorFromWindow(self.window, MONITOR_DEFAULTTONULL);
+            (reduced, monitor)
+        };
+        let presence = if reduced {
+            WindowPresence::Reduced
+        } else if cloaked(self.window) {
+            WindowPresence::OutOfSight
+        } else {
+            WindowPresence::InSight
+        };
+        WindowFacts {
+            presence,
+            fullscreen: frameless(self.window),
+            screen: (!monitor.is_invalid()).then_some(monitor.0 as usize as u64),
+            // A window missing from the list is just closing: under the rest.
+            depth: Some(
+                stack
+                    .iter()
+                    .position(|window| *window == self.id())
+                    .unwrap_or(stack.len()),
+            ),
+        }
+    }
+}
+
+/// What the system says of these windows; a fullscreen never leaves its
+/// screen.
+pub(super) fn read(windows: &[&Native]) -> (Vec<WindowFacts>, ScreenSpaces) {
+    let stack = stack();
+    let facts = windows.iter().map(|window| window.facts(&stack)).collect();
+    (facts, ScreenSpaces::Separate)
+}
+
+/// Top-level windows in their stacking order: an activation brings a window in
+/// front, so it is the order of the last activations.
+fn stack() -> Vec<isize> {
+    let mut stack: Vec<isize> = Vec::new();
+    // SAFETY: the callback only receives this pointer, valid during the whole
+    // synchronous call.
+    let _ = unsafe { EnumWindows(Some(on_window), LPARAM((&raw mut stack) as isize)) };
+    stack
+}
+
+/// `EnumWindows` callback.
+unsafe extern "system" fn on_window(window: HWND, data: LPARAM) -> BOOL {
+    // SAFETY: `data` is the `&mut Vec<isize>` of `stack()`, alive and not
+    // shared during the enumeration.
+    let stack = unsafe { &mut *(data.0 as *mut Vec<isize>) };
+    stack.push(window.0 as isize);
+    true.into()
+}
+
+/// On another virtual desktop?
+fn cloaked(window: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: read in a local value of the size given.
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            window,
+            DWMWA_CLOAKED,
+            (&raw mut cloaked).cast(),
+            size_of::<u32>() as u32,
+        )
+    };
+    read.is_ok() && cloaked != 0
+}
+
+/// In fullscreen: without the frame that every window of the client has
+/// otherwise, even maximized. Its size does not say it: GPUI leaves it as it is
+/// when the window goes to a larger screen.
+fn frameless(window: HWND) -> bool {
+    // SAFETY: a read that accepts any handle.
+    let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
+    style & WS_THICKFRAME.0 == 0
 }

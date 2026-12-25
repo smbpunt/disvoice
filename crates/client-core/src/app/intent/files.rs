@@ -53,7 +53,8 @@ impl super::Intent {
     /// pictures and rows near the visible zone, the GIFs of a list) or of
     /// the window's state (in the foreground or not, F324), of the icon
     /// (in place or not, F350), of the focus that left a field (F376) or of
-    /// the size at which a video is drawn (F468),
+    /// the size at which a video is drawn (F468), or of what the system
+    /// shows of its window (F465),
     /// not a gesture of the user: it closes no
     /// menu and passes every panel.
     pub(crate) fn reports_drawing(&self) -> bool {
@@ -65,7 +66,7 @@ impl super::Intent {
                     super::DesktopIntent::Foreground(_) | super::DesktopIntent::TrayAvailable(_)
                 )
                 | Self::Gifs(super::GifIntent::Near(_))
-                | Self::Video(super::VideoIntent::Drawn(..))
+                | Self::Video(super::VideoIntent::Drawn(..) | super::VideoIntent::Window(..))
                 | Self::Files(FilesIntent::Pictures(
                     PictureIntent::Near(_) | PictureIntent::Rows { .. }
                 ))

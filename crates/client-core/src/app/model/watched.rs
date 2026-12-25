@@ -47,8 +47,8 @@ pub(crate) struct WatchList {
     videos: Vec<Watched>,
     /// The one shown large in the call view (F462).
     large: Option<VideoId>,
-    /// Place of a window closed with its video.
-    left: Option<WindowPlacement>,
+    /// Places of the windows closed with their video.
+    left: Vec<(VideoKind, WindowPlacement)>,
 }
 
 impl WatchList {
@@ -102,7 +102,8 @@ impl WatchList {
     /// turns on by itself (F463).
     pub(crate) fn retain(&mut self, keep: impl Fn(&Watched) -> bool) {
         for gone in self.videos.extract_if(.., |watched| !keep(watched)) {
-            self.left = gone.moved.or(self.left.take());
+            let kind = gone.video.kind;
+            self.left.extend(gone.moved.map(|moved| (kind, moved)));
             self.large.take_if(|large| *large == gone.video);
         }
         self.forget_large_alone();
@@ -173,12 +174,16 @@ impl WatchList {
         }
     }
 
-    /// Last place of a separate window that has just closed, once.
-    pub(crate) fn closed_window(&mut self) -> Option<WindowPlacement> {
+    /// Last places of the separate windows that have just closed, once.
+    pub(crate) fn closed_windows(&mut self) -> Vec<(VideoKind, WindowPlacement)> {
+        let mut places = std::mem::take(&mut self.left);
         let closed = self.videos.iter_mut();
-        let mut closed = closed.filter(|watched| !watched.place.window_open());
-        let moved = closed.find_map(|watched| watched.moved.take());
-        moved.or_else(|| self.left.take())
+        let closed = closed.filter(|watched| !watched.place.window_open());
+        places.extend(closed.filter_map(|watched| {
+            let moved = watched.moved.take()?;
+            Some((watched.video.kind, moved))
+        }));
+        places
     }
 }
 

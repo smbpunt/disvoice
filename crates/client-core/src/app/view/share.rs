@@ -204,7 +204,7 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
         reminder: place
             .window_open()
             .then(|| ShareText::OpenInWindow(name).text(lang)),
-        window: model.prefs.viewer_window.clone(),
+        window: model.prefs.viewer_windows.of(video.kind).cloned(),
         lang,
     })
 }

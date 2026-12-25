@@ -1,19 +1,23 @@
 //! My own share in the call (F459) and who watches a share (F460), without a
 //! network.
 
+use std::time::Duration;
+
 use disvoice_protocol::{Role, ServerMessage, ShareAudio, VideoEvent};
 
 use super::call::salon_item;
 use super::share::{A, go_live, in_voice, launcher, started};
 use super::share_watch::{CAROLE, share, watch};
+use super::storage::advance;
 use super::videos::wanted;
 use super::webcam::filming;
 use super::{BOB, DISCUSSION, Harness, ME, channel, user};
 use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, LauncherIntent, VideoIntent};
 use crate::app::model::{OwnShare, ShareEvent, WebcamEvent};
-use crate::app::video_plan::WindowSeen;
 use crate::app::view::{MosaicView, ShareItemView, TileView, VideoButton, ViewerFeed};
+use crate::app::window_follow::WindowOf;
+use crate::desktop::{WindowLook, WindowSeen};
 use crate::media::SendState;
 
 /// Sharing a screen with its sound.
@@ -117,14 +121,28 @@ fn my_share_is_hidden_then_put_back() {
     assert!(mine(&harness).is_some());
 }
 
+/// The system shows the main window so, and it lasts.
+fn main_window(harness: &mut Harness, seen: WindowSeen) {
+    let look = WindowLook {
+        seen,
+        fullscreen: false,
+    };
+    harness.intent(Intent::Video(VideoIntent::Window(
+        WindowOf::Main,
+        Some(look),
+    )));
+    advance(harness, Duration::from_millis(300));
+    harness.model.settle_videos(&harness.states);
+}
+
 /// Its images are only prepared for a call view one can see.
 #[test]
 fn my_share_is_only_prepared_in_sight() {
     let mut harness = sharing(Role::Member);
     let seen = |harness: &Harness| harness.model.own_share_in_sight(&harness.states);
-    harness.model.share.follow.main_window = WindowSeen::Reduced;
+    main_window(&mut harness, WindowSeen::Reduced);
     assert!(!seen(&harness));
-    harness.model.share.follow.main_window = WindowSeen::Visible;
+    main_window(&mut harness, WindowSeen::Visible);
     launcher(&mut harness, LauncherIntent::Change);
     assert!(!seen(&harness) && harness.view().tiles_on_screen().is_empty());
     launcher(&mut harness, LauncherIntent::Close);

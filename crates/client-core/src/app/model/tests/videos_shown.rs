@@ -16,8 +16,10 @@ use super::{BOB, DISCUSSION, Harness, channel, open_card};
 use crate::app::command::ShareCommand;
 use crate::app::intent::{Intent, VideoIntent};
 use crate::app::model::{AudioPlan, ShareEvent};
-use crate::app::video_plan::{DrawnSize, WindowSeen};
+use crate::app::video_plan::DrawnSize;
+use crate::app::window_follow::WindowOf;
 use crate::audio::HeardShares;
+use crate::desktop::{WindowLook, WindowSeen};
 
 /// F468: sizes reported while resizing change the versions once, 250 ms after
 /// the first one; the last one counts. A click does not wait.
@@ -116,8 +118,14 @@ fn a_covered_window_silences_the_shares_and_no_voice() {
     };
     let before = plan(&harness);
     assert_ne!(before.shares, HeardShares::default());
-    harness.model.share.follow.main_window = WindowSeen::Covered;
-    harness.model.follow_videos(&harness.states);
+    let covered = WindowLook {
+        seen: WindowSeen::Covered,
+        fullscreen: false,
+    };
+    let report = VideoIntent::Window(WindowOf::Main, Some(covered));
+    act(&mut harness, report);
+    advance(&mut harness, Duration::from_millis(300));
+    harness.model.settle_videos(&harness.states);
     assert_eq!(wanted(&harness), [(share(BOB), PAUSED, OFF)]);
     let after = plan(&harness);
     assert_eq!(after.shares, HeardShares::default());

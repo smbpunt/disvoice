@@ -29,6 +29,9 @@ pub(crate) struct ShareWindow {
     viewer: ViewerView,
     /// Image, absent during full screen: a single surface at a time.
     surface: Option<Entity<VideoSurface>>,
+    /// Where it opened, until it moves: a place the user did not choose is not
+    /// kept, or windows opened beside others would drift.
+    opened_at: Option<WindowPlacement>,
     _bounds: Subscription,
 }
 
@@ -49,7 +52,12 @@ impl ShareWindow {
             false
         });
         let bounds = cx.observe_window_bounds(window, |this, window, cx| {
-            if let Some(placement) = placement_of(window, cx) {
+            let placement = placement_of(window, cx);
+            if placement == this.opened_at {
+                return;
+            }
+            if let Some(placement) = placement {
+                this.opened_at = None;
                 let video = this.viewer.video;
                 let moved = Intent::PlaceViewerWindow(video, placement);
                 this.videos.intents.send(moved);
@@ -59,6 +67,7 @@ impl ShareWindow {
             videos,
             viewer: viewer.clone(),
             surface: None,
+            opened_at: placement_of(window, cx),
             _bounds: bounds,
         };
         this.set(viewer, window, cx);
@@ -78,12 +87,14 @@ impl ShareWindow {
     }
 }
 
-/// Opens the share window at the place given by the model; `None` if
+/// Opens the share window at the place given by the model, beside the `others`
+/// already open (F464); `None` if
 /// the system refuses it (the model then brings the share back into the
 /// call view).
 pub(crate) fn open(
     viewer: &ViewerView,
     videos: Videos,
+    others: &[WindowPlacement],
     cx: &mut App,
 ) -> Option<WindowHandle<ShareWindow>> {
     let displays = cx.displays();
@@ -95,8 +106,9 @@ pub(crate) fn open(
         .primary_display()
         .and_then(|display| screen_of(display.as_ref()))
         .or_else(|| screens.first().cloned());
+    let kept = viewer.window.as_ref();
     let placement =
-        primary.map(|primary| viewer_window_placement(viewer.window.as_ref(), &primary, &screens));
+        primary.map(|primary| viewer_window_placement(kept, &primary, &screens, others));
     let display_id = placement.as_ref().and_then(|placement| {
         displays
             .iter()
@@ -124,6 +136,15 @@ pub(crate) fn open(
             None
         }
     }
+}
+
+/// Current place of an open share window.
+pub(crate) fn placement(
+    handle: WindowHandle<ShareWindow>,
+    cx: &mut App,
+) -> Option<WindowPlacement> {
+    let placement = handle.update(cx, |_, window, cx| placement_of(window, cx));
+    placement.ok().flatten()
 }
 
 /// Closes the share window.
