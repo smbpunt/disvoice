@@ -2,6 +2,7 @@
 //! (server manager, files).
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, PinState, ServerPassword,
@@ -12,6 +13,8 @@ use super::composer::SentReply;
 use super::debug_export::ExportRequest;
 use super::interface_prefs::InterfacePrefs;
 use super::library::Library;
+use super::themes::import::PreparedTheme;
+use super::themes::library::ImportedId;
 
 use crate::audio::{CueKind, MicTestAction};
 use crate::connection::ConnectRequest;
@@ -349,6 +352,16 @@ pub(crate) enum Command {
     ServerPhotoDisk(super::server_photos::DiskChange),
     /// Launch at session start (F355).
     Desktop(DesktopCommand),
+    /// Read, check and prepare the chosen theme and its image outside the
+    /// engine task (F500, F502).
+    PrepareTheme { ticket: u64, path: PathBuf },
+    /// Write an imported theme in the client folder, in place of the one of
+    /// the same name (F503).
+    SaveTheme(Arc<PreparedTheme>),
+    /// Erase an imported theme (F504).
+    ForgetTheme(ImportedId),
+    /// Read the image of the imported theme just chosen (F502).
+    ReadThemePicture(ImportedId),
     /// The system's notifications (F341, F348).
     Notify(NotifyCommand),
     /// Save the notification settings and levels (F342, F349).

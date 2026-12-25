@@ -68,6 +68,9 @@ impl AppModel {
         };
         let left = settings.tab();
         settings.show(tab, &mut self.revisions);
+        if left == SettingsTab::Appearance && tab != left {
+            self.dismiss_theme_work();
+        }
         if tab == SettingsTab::Profile && left != tab {
             return self.profile_opened_on(server, states);
         }
@@ -156,7 +159,7 @@ impl AppModel {
     }
 
     /// Displayed tab, if the settings page is open.
-    fn settings_tab(&self) -> Option<SettingsTab> {
+    pub(super) fn settings_tab(&self) -> Option<SettingsTab> {
         match &self.panel {
             Some(Panel::Settings(settings)) => Some(settings.tab()),
             Some(Panel::Admin(_) | Panel::Token(_) | Panel::MemberCard(_) | Panel::Group(_))

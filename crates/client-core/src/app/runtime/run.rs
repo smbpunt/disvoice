@@ -150,6 +150,7 @@ impl Engine {
             Some(done) = self.preparations.next() => Woken::Event(match done {
                 Prepared::File(done) => self.model.file_prepared(done, &self.manager),
                 Prepared::Photo((ticket, outcome)) => self.model.photo_prepared(ticket, outcome),
+                Prepared::Theme((ticket, outcome)) => self.model.theme_prepared(ticket, outcome),
             }),
             Some(event) = self.transfers.next() => {
                 let commands = self.model.transfer_event(event, &self.manager);

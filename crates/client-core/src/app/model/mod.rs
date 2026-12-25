@@ -71,6 +71,7 @@ mod shortcuts;
 mod side;
 mod slot;
 pub(crate) mod storage;
+pub(crate) mod themes;
 pub(crate) mod transfers;
 pub(crate) mod typing;
 mod unheard;
@@ -200,8 +201,9 @@ pub(crate) struct AppModel {
     /// System language, resolved; French until the interface
     /// has given it.
     system_lang: Lang,
-    /// The themes that can be applied (F493).
-    themes: Themes,
+    /// The themes that can be applied (F493), the imported ones included.
+    pub(crate) themes: Themes,
+    pub(crate) theme_work: themes::ThemeWork,
     /// System appearance; dark until the interface
     /// has given it.
     system_appearance: Appearance,
@@ -292,6 +294,7 @@ impl AppModel {
             interface: InterfacePrefs::default(),
             system_lang: Lang::Fr,
             themes,
+            theme_work: themes::ThemeWork::default(),
             system_appearance: Appearance::Dark,
             home: home::HomeMemory::default(),
             friends: friends::FriendsMemory::default(),

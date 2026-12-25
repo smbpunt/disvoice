@@ -4,15 +4,19 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{MAX_THUMBNAIL_BYTES, ThumbnailSize};
-use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
-use image::{DynamicImage, ImageError, RgbImage, RgbaImage};
+use image::{DynamicImage, ImageError, RgbaImage};
+
+use super::encode::{flatten, jpeg};
 
 /// Longest side of a thumbnail, in pixels (T75).
 pub(crate) const THUMBNAIL_SIDE: u32 = 400;
 
 /// JPEG qualities tried in turn until the thumbnail fits in 256 KiB.
 const JPEG_QUALITIES: [u8; 3] = [80, 60, 40];
+
+/// What shows through a transparent pixel of a thumbnail in JPEG.
+const WHITE: [u8; 3] = [u8::MAX; 3];
 
 /// Encoded thumbnail: a PNG when the image has transparent pixels, a JPEG
 /// otherwise; its size is within the protocol's bound.
@@ -39,9 +43,9 @@ impl Thumbnail {
                 return Ok(Some(thumbnail));
             }
         }
-        let flat = flatten(&small);
+        let flat = flatten(&small, WHITE);
         for quality in JPEG_QUALITIES {
-            if let Some(thumbnail) = Self::bounded(encode_jpeg(&flat, quality)?) {
+            if let Some(thumbnail) = Self::bounded(jpeg(&flat, quality)?) {
                 return Ok(Some(thumbnail));
             }
         }
@@ -96,29 +100,9 @@ fn is_translucent(image: &RgbaImage) -> bool {
     image.pixels().any(|pixel| pixel.0[3] < u8::MAX)
 }
 
-/// Transparent pixels laid on white, for a JPEG.
-fn flatten(image: &RgbaImage) -> RgbImage {
-    RgbImage::from_fn(image.width(), image.height(), |x, y| {
-        let [r, g, b, a] = image.get_pixel(x, y).0;
-        let blend = |channel: u8| -> u8 {
-            let alpha = u16::from(a);
-            let mixed = (u16::from(channel) * alpha + 255 * (255 - alpha) + 127) / 255;
-            // A weighted mean of two bytes is a byte.
-            u8::try_from(mixed).unwrap_or(u8::MAX)
-        };
-        image::Rgb([blend(r), blend(g), blend(b)])
-    })
-}
-
 fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, ImageError> {
     let mut out = Vec::new();
     image.write_with_encoder(PngEncoder::new(&mut out))?;
-    Ok(out)
-}
-
-fn encode_jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>, ImageError> {
-    let mut out = Vec::new();
-    image.write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))?;
     Ok(out)
 }
 
@@ -139,7 +123,8 @@ mod tests {
 
     #[test]
     fn an_opaque_thumbnail_is_a_jpeg_and_a_translucent_one_a_png() {
-        let opaque = DynamicImage::ImageRgb8(RgbImage::from_pixel(800, 600, image::Rgb([9, 9, 9])));
+        let opaque =
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(800, 600, image::Rgb([9, 9, 9])));
         let thumbnail = Thumbnail::of(&opaque).ok().flatten();
         let thumbnail = thumbnail.as_ref().map(Thumbnail::bytes).unwrap_or_default();
         assert!(thumbnail.starts_with(&[0xFF, 0xD8, 0xFF]));

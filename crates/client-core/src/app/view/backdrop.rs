@@ -19,8 +19,7 @@ pub struct BackdropView {
 pub(super) fn view(model: &AppModel) -> BackdropView {
     BackdropView {
         fixed: model.interface.fixed_backdrop,
-        // No theme of Disvoice has one: it comes with the imported themes.
-        picture: None,
+        picture: model.backdrop_picture(),
     }
 }
 

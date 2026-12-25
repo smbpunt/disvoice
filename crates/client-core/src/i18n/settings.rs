@@ -17,7 +17,8 @@ pub enum SettingsLabel {
     AdvancedToggle(Disclosure),
     /// Titre du choix du thème (F161).
     ThemeTitle,
-    /// Choix du thème.
+    /// Theme offered; the imported ones have their own name, unless their
+    /// file is too damaged to tell.
     Theme(ThemeChoice),
     /// Titre du choix de la langue (F186).
     LanguageTitle,

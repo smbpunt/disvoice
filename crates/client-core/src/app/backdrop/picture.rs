@@ -26,6 +26,11 @@ impl BackdropPicture {
         Self(bytes)
     }
 
+    /// Is it the same image, whether it is the same one in memory or not?
+    pub(crate) fn same_file(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+
     /// Its pixels, in BGRA. One larger than a prepared image, or damaged, is
     /// refused: before any pixel is decoded for the first.
     pub fn decode(&self) -> Result<Frame, DisplayError> {

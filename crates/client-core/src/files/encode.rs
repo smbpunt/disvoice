@@ -6,7 +6,7 @@
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::codecs::webp::WebPEncoder;
-use image::{DynamicImage, ImageError};
+use image::{DynamicImage, ImageError, Rgb, RgbImage, RgbaImage};
 
 /// Quality of a JPEG encoded again.
 pub(crate) const JPEG_QUALITY: u8 = 90;
@@ -69,9 +69,7 @@ fn encode_as(image: &DynamicImage, still: Still) -> Result<Vec<u8>, ImageError> 
     let mut out = Vec::new();
     match still {
         Still::Png => image.write_with_encoder(PngEncoder::new(&mut out))?,
-        Still::Jpeg => image
-            .to_rgb8()
-            .write_with_encoder(JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY))?,
+        Still::Jpeg => return jpeg(&image.to_rgb8(), JPEG_QUALITY),
         // The only WebP encoder of the `image` crate is lossless.
         Still::Webp if image.color().has_alpha() => image
             .to_rgba8()
@@ -81,6 +79,28 @@ fn encode_as(image: &DynamicImage, still: Still) -> Result<Vec<u8>, ImageError> 
             .write_with_encoder(WebPEncoder::new_lossless(&mut out))?,
     }
     Ok(out)
+}
+
+/// JPEG of this quality.
+pub(crate) fn jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>, ImageError> {
+    let mut out = Vec::new();
+    image.write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))?;
+    Ok(out)
+}
+
+/// The image laid on `background`, for a JPEG.
+pub(crate) fn flatten(image: &RgbaImage, background: [u8; 3]) -> RgbImage {
+    RgbImage::from_fn(image.width(), image.height(), |x, y| {
+        let [r, g, b, a] = image.get_pixel(x, y).0;
+        let alpha = u16::from(a);
+        let blend = |channel: u8, below: u8| -> u8 {
+            let mixed = (u16::from(channel) * alpha + u16::from(below) * (255 - alpha) + 127) / 255;
+            // A weighted mean of two bytes is a byte.
+            u8::try_from(mixed).unwrap_or(u8::MAX)
+        };
+        let [below_r, below_g, below_b] = background;
+        Rgb([blend(r, below_r), blend(g, below_g), blend(b, below_b)])
+    })
 }
 
 /// No pixel lets the background through.

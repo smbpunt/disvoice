@@ -11,7 +11,9 @@ C'est un simple fichier texte. Aucun outil spécial n'est nécessaire.
 3. Dans Disvoice, ouvrez « Réglages », puis « Apparence », puis « Importer un thème », et choisissez votre fichier.
 4. Si le fichier est refusé, corrigez les lignes indiquées et recommencez.
 
-Disvoice garde sa propre copie du thème. Après une modification, importez le fichier à nouveau : un thème de même nom est remplacé, après confirmation.
+Le thème s'ajoute au menu et s'applique. Disvoice garde sa propre copie du thème et de son image : vous pouvez déplacer ou effacer vos fichiers.
+
+Après une modification, importez le fichier à nouveau : un thème de même nom est remplacé, après confirmation. S'il n'a pas changé, Disvoice ne demande rien.
 
 Quelques conseils pour l'éditeur :
 
@@ -182,7 +184,8 @@ Règles du nom :
 
 - de 1 à 64 caractères, sur une ligne ;
 - pas d'espace au début ni à la fin, pas de caractère invisible ;
-- pas le nom d'un thème de Disvoice : Clair, Light, Sombre, Dark, Néon, Neon, Noir et rouge, Black and Red, Lignes de lumière, Light Lines, Système, System. Les majuscules, les accents et les espaces en double ne comptent pas ;
+- deux thèmes importés ont le même nom si seuls changent les majuscules, les accents ou les espaces en double : « Été » et « ete » se remplacent ;
+- pas le nom d'un thème de Disvoice : Clair, Light, Sombre, Dark, Néon, Neon, Noir et rouge, Black and Red, Lignes de lumière, Light Lines, Système, System. Là non plus, les majuscules, les accents et les espaces en double ne comptent pas ;
 - un émoji composé, comme « ❤️ », est refusé : il contient un caractère invisible. Un émoji simple, comme « 🎉 », passe.
 
 ### `[colors]` : les surfaces
@@ -447,10 +450,11 @@ Sans tache et avec ce voile, les textes de l'exemple restent lisibles sur n'impo
 - Formats acceptés : PNG, JPEG ou WebP.
 - Au plus 8 Mio et 32 millions de pixels.
 - Disvoice réduit l'image : 2 560 pixels de côté au plus, et pas plus de surface qu'une image de 2 560 × 1 440 (une image carrée est donc réduite à 1 920 × 1 920). La copie gardée pèse 1 Mio au plus, sans les métadonnées (date, lieu de la photo).
+- Une image transparente est posée sur la couleur `background`.
 - L'image remplit la fenêtre sans être déformée. Ses bords peuvent donc être coupés.
 - Le nom du fichier ne doit contenir aucun de ces caractères : `/ \ : * ? " < > |`. Certains noms réservés par Windows (`CON`, `NUL`, `COM1`…) sont refusés.
 
-On ne choisit que le fichier du thème : Disvoice va chercher l'image à côté.
+On ne choisit que le fichier du thème : Disvoice va chercher l'image à côté. Il ne suit pas un lien symbolique : posez l'image elle-même.
 
 ## 6. Garder les textes lisibles
 
@@ -483,10 +487,16 @@ Disvoice liste tous les problèmes d'un coup, avec leur ligne. Au-delà de 50, i
 | Couleurs d'une tache dans le désordre | Les trois `at` doivent augmenter. |
 | Nom refusé | Vide, trop long, avec un caractère invisible, ou déjà pris par un thème de Disvoice. |
 | Nom d'image refusé | Un nom simple, sans chemin ni caractère interdit. |
-| Image absente ou illisible | Posez-la à côté du fichier du thème, sous le nom exact. |
+| Image absente ou illisible | Posez-la à côté du fichier du thème, sous le nom exact, et non un lien vers elle. |
 | Ce n'est pas une image | PNG, JPEG ou WebP, non abîmée. |
 | Image trop lourde ou trop grande | 8 Mio et 32 millions de pixels au plus. |
 
-Vous pouvez importer 32 thèmes au plus.
+Trois autres refus ne viennent pas du contenu du fichier :
+
+- Disvoice n'arrive pas à lire le fichier choisi : vérifiez qu'il existe encore et que vous avez le droit de l'ouvrir.
+- Vous avez déjà 32 thèmes importés, le maximum : retirez-en un. Remplacer un thème reste possible.
+- Le disque refuse l'écriture (plein ou protégé) : l'ancien thème de même nom, s'il y en a un, reste en place.
+
+Plus tard, un thème importé peut devenir illisible : sa copie est abîmée, ou il a été importé par une version plus récente de Disvoice. Il reste alors dans le menu, grisé, avec la raison. S'il était choisi, « Système » s'applique en attendant, et votre choix est gardé. Importez-le à nouveau, ou retirez-le.
 
 Un administrateur pourra aussi donner un thème à son serveur, dans une prochaine étape.

@@ -53,6 +53,7 @@ mod share_videos;
 mod shortcuts;
 mod storage;
 mod storage_settings;
+mod themes;
 mod transfer_driver;
 mod transfer_stops;
 mod transfers;

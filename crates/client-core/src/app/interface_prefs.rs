@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use super::audio_prefs::lenient;
 use super::storage_alert::AlertClosings;
+use super::themes::library::ImportedId;
 use super::video_prefs::VideoPrefs;
 use crate::files::{Visibility, write_atomic};
 use crate::i18n::LanguageChoice;
@@ -39,7 +40,8 @@ pub enum Appearance {
 }
 
 /// Theme chosen in the settings (F161), or in `interface.json` for those the
-/// settings do not offer yet: one of the five of Disvoice (F493).
+/// settings do not offer yet: one of the five of Disvoice (F493), or an
+/// imported one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeChoice {
@@ -56,6 +58,8 @@ pub enum ThemeChoice {
     BlackAndRed,
     /// « Lignes de lumière ».
     LightLines,
+    /// An imported theme (F503), whether it is still at hand or not.
+    Imported(ImportedId),
 }
 
 impl ThemeChoice {

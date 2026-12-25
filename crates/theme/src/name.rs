@@ -31,9 +31,9 @@ pub struct ThemeName(String);
 
 impl ThemeName {
     /// Name of a theme one imports: not one of those of Disvoice.
-    pub(crate) fn imported(text: &str) -> Result<Self, ProblemKind> {
+    pub fn imported(text: &str) -> Result<Self, ProblemKind> {
         let name = Self::built_in(text)?;
-        if RESERVED.contains(&folded(text).as_str()) {
+        if RESERVED.contains(&name.folded().as_str()) {
             return Err(ProblemKind::ReservedName);
         }
         Ok(name)
@@ -56,6 +56,20 @@ impl ThemeName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The name without what the eye barely sees: case, accents, repeated
+    /// spaces. Two themes whose names fold to the same text have the same
+    /// name (F503), as one that folds to a name of Disvoice is refused.
+    pub fn folded(&self) -> String {
+        let words: Vec<&str> = self.0.split_whitespace().collect();
+        words
+            .join(" ")
+            .to_lowercase()
+            .chars()
+            .filter(|c| !('\u{300}'..='\u{36F}').contains(c))
+            .map(without_accent)
+            .collect()
+    }
 }
 
 impl fmt::Display for ThemeName {
@@ -64,19 +78,31 @@ impl fmt::Display for ThemeName {
     }
 }
 
-/// Name without what the eye barely sees: case, accents, repeated spaces.
-fn folded(name: &str) -> String {
-    let words: Vec<&str> = name.split_whitespace().collect();
-    words
-        .join(" ")
-        .to_lowercase()
-        .chars()
-        .filter(|c| !('\u{300}'..='\u{36F}').contains(c))
-        .map(|c| match c {
-            'è' | 'é' | 'ê' | 'ë' => 'e',
-            other => other,
-        })
-        .collect()
+/// Lower case Latin letter of Europe without its accent; one written with a
+/// combining accent has already lost it.
+fn without_accent(c: char) -> char {
+    match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+        'ď' => 'd',
+        'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => 'g',
+        'ĥ' => 'h',
+        'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' => 'i',
+        'ĵ' => 'j',
+        'ķ' => 'k',
+        'ĺ' | 'ļ' | 'ľ' => 'l',
+        'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
+        'ò'..='ö' | 'ō' | 'ŏ' | 'ő' => 'o',
+        'ŕ' | 'ŗ' | 'ř' => 'r',
+        'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => 's',
+        'ţ' | 'ť' | 'ț' => 't',
+        'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+        'ŵ' => 'w',
+        'ý' | 'ÿ' | 'ŷ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z',
+        other => other,
+    }
 }
 
 /// Name of an image file, without any path (F502): joined to the folder of
@@ -180,6 +206,24 @@ mod tests {
         }
         for name in ["Néon 2", "Clair de lune", "Darker"] {
             assert!(ThemeName::imported(name).is_ok(), "{name}");
+        }
+    }
+
+    /// F503: what makes two names the same.
+    #[test]
+    fn two_names_are_the_same_without_case_accents_nor_repeated_spaces() {
+        let folded = |name| ThemeName::imported(name).unwrap().folded();
+        for (one, other) in [
+            ("Été à  la plage", "ete A la PLAGE"),
+            ("Garçon", "Garc\u{327}on"),
+            ("Ñandú", "nandu"),
+            ("Noč", "Noc\u{30C}"),
+            ("ŻÓŁĆ Őszi Ștefan", "zołc oszi stefan"),
+        ] {
+            assert_eq!(folded(one), folded(other), "{one}, {other}");
+        }
+        for (one, other) in [("Nuit", "Nuit 2"), ("La nuit", "Lanuit"), ("Nuit", "Nuit.")] {
+            assert_ne!(folded(one), folded(other), "{one}, {other}");
         }
     }
 

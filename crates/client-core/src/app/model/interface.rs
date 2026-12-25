@@ -43,12 +43,17 @@ impl AppModel {
         self.themes.of_system()
     }
 
+    /// An imported theme that cannot be read is not chosen (F504).
     pub(super) fn set_theme(&mut self, theme: ThemeChoice) -> Vec<Command> {
-        if self.interface.theme == theme {
+        if self.interface.theme == theme || !self.themes.offers(theme) {
             return Vec::new();
         }
         self.interface.theme = theme;
-        vec![Command::SaveInterface(self.interface.clone())]
+        self.forget_import_report(theme);
+        let picture = self.themes.imported.follow(theme);
+        let mut commands = vec![Command::SaveInterface(self.interface.clone())];
+        commands.extend(picture.map(Command::ReadThemePicture));
+        commands
     }
 
     /// "Fixed backdrop" (F498).

@@ -7,20 +7,20 @@
 //! (P2). Pure functions on bytes, slow on a large image: call them on a
 //! blocking thread. Only the encoded bytes outlive the call.
 
-use std::io::{Cursor, Read as _};
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
 
 use disvoice_protocol::{
     AvatarFormat, AvatarPixels, ImageFormat, MAX_AVATAR_BYTES, MAX_AVATAR_PIXELS,
 };
-use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageError, ImageReader};
+use image::{DynamicImage, ImageError};
 
-use crate::files::encode::is_opaque;
-use crate::files::picture::{fits_in_memory, sniff};
+use crate::files::decode::{self, DecodeRefusal};
+use crate::files::encode::{is_opaque, jpeg};
+use crate::files::picture::sniff;
 
 /// Heaviest file accepted before its preparation (F297): 2 MiB.
 pub(crate) const MAX_PHOTO_FILE_BYTES: u64 = 2 * 1024 * 1024;
@@ -130,27 +130,12 @@ impl SourceFormat {
     }
 }
 
-/// Decodes the image and reads its orientation (an unreadable one counts
-/// as none); the size is checked on the header before the pixels are
-/// allocated. An animated WebP gives its first frame (P7).
+/// Decodes the image (P7: the first frame of an animated WebP).
 fn decode(bytes: &[u8], format: SourceFormat) -> Result<(DynamicImage, Orientation), PhotoRefusal> {
-    let refused = |error: ImageError| match error {
-        ImageError::Limits(_) => PhotoRefusal::TooManyPixels,
-        ImageError::Decoding(_)
-        | ImageError::Encoding(_)
-        | ImageError::Parameter(_)
-        | ImageError::Unsupported(_)
-        | ImageError::IoError(_) => PhotoRefusal::NotAnImage,
-    };
-    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format.codec())
-        .into_decoder()
-        .map_err(refused)?;
-    if !fits_in_memory(decoder.total_bytes()) {
-        return Err(PhotoRefusal::TooManyPixels);
-    }
-    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    let image = DynamicImage::from_decoder(decoder).map_err(refused)?;
-    Ok((image, orientation))
+    decode::decode(bytes, format.codec(), |_, _| true).map_err(|refusal| match refusal {
+        DecodeRefusal::TooManyPixels => PhotoRefusal::TooManyPixels,
+        DecodeRefusal::Unreadable(_) => PhotoRefusal::NotAnImage,
+    })
 }
 
 /// The largest square around the centre of the image.
@@ -210,8 +195,9 @@ fn within_limit(image: &DynamicImage, opaque: bool) -> Result<Option<Vec<u8>>, I
         let bytes = png(image)?;
         return Ok(fits(&bytes).then_some(bytes));
     }
+    let image = image.to_rgb8();
     for quality in JPEG_QUALITIES {
-        let bytes = jpeg(image, quality)?;
+        let bytes = jpeg(&image, quality)?;
         if fits(&bytes) {
             return Ok(Some(bytes));
         }
@@ -221,14 +207,6 @@ fn within_limit(image: &DynamicImage, opaque: bool) -> Result<Option<Vec<u8>>, I
 
 fn fits(bytes: &[u8]) -> bool {
     !bytes.is_empty() && bytes.len() as u64 <= MAX_AVATAR_BYTES
-}
-
-fn jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, ImageError> {
-    let mut out = Vec::new();
-    image
-        .to_rgb8()
-        .write_with_encoder(JpegEncoder::new_with_quality(&mut out, quality))?;
-    Ok(out)
 }
 
 fn png(image: &DynamicImage) -> Result<Vec<u8>, ImageError> {

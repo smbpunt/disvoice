@@ -121,6 +121,7 @@ mod storage_direct;
 mod storage_limits;
 mod storage_settings;
 mod storage_stale;
+mod themes;
 mod transfers;
 mod unheard;
 mod video_admin;

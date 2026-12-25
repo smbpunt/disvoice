@@ -348,6 +348,7 @@ impl SettingsPanel {
                 matches!(
                     intent,
                     Intent::SetTheme(_)
+                        | Intent::Theme(_)
                         | Intent::ToggleFixedBackdrop
                         | Intent::SetLanguage(_)
                         | Intent::Files(

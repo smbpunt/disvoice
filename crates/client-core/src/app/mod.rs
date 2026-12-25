@@ -115,6 +115,8 @@ pub use intent::ProfileIntent;
 pub use intent::ReplyIntent;
 /// Picture of the server (F361, F362).
 pub use intent::ServerPhotoIntent;
+/// Imported themes (F503, F504).
+pub use intent::ThemeIntent;
 /// Actions on the videos one watches (F461 to F468).
 pub use intent::VideoIntent;
 /// Actions on one's own webcam (F456, F476).
@@ -172,6 +174,9 @@ pub use runtime::{
 pub use text_field::{Motion, TextField};
 /// No theme of Disvoice could be read at launch (F493).
 pub use themes::NoTheme;
+/// Imported themes (F500 to F504).
+pub use themes::import::ImportRefusal;
+pub use themes::library::{ImportedId, ThemeFault};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
 pub use time::TimeZoneChoice;
@@ -258,6 +263,8 @@ pub use view::{
     GroupActionsView, GroupNameView, LeaveGroupView, MemberPickerView, PickRowView,
     RemoveParticipantView,
 };
+/// Imported themes (F500 to F504).
+pub use view::{ImportedThemeView, ThemeWarningView, ThemeWorkView};
 pub use view::{
     LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
     LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,

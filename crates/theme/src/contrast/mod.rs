@@ -31,6 +31,31 @@ pub struct ImageTones {
     pub darkest: Rgb,
 }
 
+impl ImageTones {
+    /// Tones of an image, from the colors of its pixels; `None` without any.
+    pub fn of(pixels: impl IntoIterator<Item = Rgb>) -> Option<Self> {
+        // A power for each of the millions of components would take seconds.
+        let light: [f64; 256] = std::array::from_fn(|part| scene::linear(part as f64 / 255.0));
+        let luminance =
+            |color: Rgb| scene::weigh(color.components().map(|part| light[usize::from(part)]));
+        let mut pixels = pixels.into_iter();
+        let first = pixels.next()?;
+        let (mut lightest, mut darkest) = ((luminance(first), first), (luminance(first), first));
+        for color in pixels {
+            let found = luminance(color);
+            if found > lightest.0 {
+                lightest = (found, color);
+            } else if found < darkest.0 {
+                darkest = (found, color);
+            }
+        }
+        Some(Self {
+            lightest: lightest.1,
+            darkest: darkest.1,
+        })
+    }
+}
+
 /// A text that is hard to read: does not prevent the theme from being used.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContrastWarning {

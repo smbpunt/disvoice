@@ -264,3 +264,20 @@ fn a_text_is_judged_on_all_that_is_under_it() {
     let selected = warned(&field, "colors.text").unwrap();
     assert_eq!(selected.on, "colors.selection");
 }
+
+/// F501: the lightest and the darkest are those of the eye, not of the sum of
+/// the components.
+#[test]
+fn the_tones_of_an_image_are_its_extremes_to_the_eye() {
+    let (blue, green) = (Rgb::new(0, 0, 255), Rgb::new(0, 200, 0));
+    let grey = Rgb::new(70, 70, 70);
+    let tones = ImageTones::of([grey, blue, green, grey]);
+    let expected = ImageTones {
+        lightest: green,
+        darkest: grey,
+    };
+    assert_eq!(tones, Some(expected));
+    let alone = ImageTones::of([blue]).unwrap();
+    assert_eq!((alone.lightest, alone.darkest), (blue, blue));
+    assert_eq!(ImageTones::of([]), None);
+}

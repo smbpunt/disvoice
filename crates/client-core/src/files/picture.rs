@@ -12,12 +12,11 @@
 //! pixels would take more than 256 MiB, checked on the dimensions its
 //! header announces, before anything is allocated.
 
-use std::io::Cursor;
-
 use disvoice_protocol::{ImageFormat, PixelSize, UploadContent};
+use image::DynamicImage;
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageError, ImageReader};
 
+use super::decode::{self, DecodeRefusal};
 use super::encode::{Conversion, Still, encode};
 use super::thumbnail::{Thumbnail, fit};
 
@@ -170,35 +169,18 @@ fn rewrite(
     })
 }
 
-/// Decodes the image and reads its EXIF orientation (an unreadable one
-/// counts as none). `None`: the decoder cannot read it. The size is
-/// checked on the header before the pixels are allocated.
+/// Decodes the image. `None`: the decoder cannot read it.
 fn decode(
     bytes: &[u8],
     format: image::ImageFormat,
 ) -> Result<Option<(DynamicImage, Orientation)>, ImageRefusal> {
-    let unreadable = |error: ImageError| match error {
-        ImageError::Limits(_) => Err(ImageRefusal::TooManyPixels),
-        ImageError::Decoding(_)
-        | ImageError::Encoding(_)
-        | ImageError::Parameter(_)
-        | ImageError::Unsupported(_)
-        | ImageError::IoError(_) => {
+    match decode::decode(bytes, format, |_, _| true) {
+        Ok(decoded) => Ok(Some(decoded)),
+        Err(DecodeRefusal::TooManyPixels) => Err(ImageRefusal::TooManyPixels),
+        Err(DecodeRefusal::Unreadable(error)) => {
             tracing::info!("image sent as a plain file: {error}");
             Ok(None)
         }
-    };
-    let mut decoder = match ImageReader::with_format(Cursor::new(bytes), format).into_decoder() {
-        Ok(decoder) => decoder,
-        Err(error) => return unreadable(error),
-    };
-    if !fits_in_memory(decoder.total_bytes()) {
-        return Err(ImageRefusal::TooManyPixels);
-    }
-    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    match DynamicImage::from_decoder(decoder) {
-        Ok(image) => Ok(Some((image, orientation))),
-        Err(error) => unreadable(error),
     }
 }
 

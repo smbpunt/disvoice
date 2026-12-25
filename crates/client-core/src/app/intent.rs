@@ -25,11 +25,13 @@ mod select;
 mod server_photo;
 mod settings;
 mod share;
+mod slider;
 mod storage;
+mod themes;
 mod video;
 mod webcam;
 
-use disvoice_protocol::{ChannelId, MessageId, UserId};
+use disvoice_protocol::{ChannelId, MessageId};
 
 use super::composer::FormatButton;
 use super::interface_prefs::{Appearance, ThemeChoice};
@@ -62,52 +64,11 @@ pub use select::{SelectId, SelectIntent, SelectOpening};
 pub use server_photo::ServerPhotoIntent;
 pub use settings::{CueIntent, LogLevelFilter, SettingsTab, UnheardIntent};
 pub use share::ShareIntent;
+pub use slider::{Slider, TrackPoint};
 pub use storage::{CleanupChoice, StorageIntent};
+pub use themes::ThemeIntent;
 pub use video::VideoIntent;
 pub use webcam::WebcamIntent;
-
-/// Slider setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Slider {
-    /// Voice activation threshold (F20).
-    Threshold,
-    /// Microphone gain (F23).
-    Gain,
-    /// Local volume of a user of the displayed server (F24).
-    UserVolume(UserId),
-    /// Volume of the interface sounds (F60).
-    CueVolume,
-    /// Volume of the call bar's voices, applied on top of the volume
-    /// of each user (F182).
-    VoiceVolume,
-    /// Volume of the watched share of this person (F123, F463).
-    ShareVolume(UserId),
-}
-
-/// Point of a slider bar where one clicks or drags: offset
-/// from its left edge and length of the bar, in whole points. The
-/// offset may go out of the bar (dragging beyond an edge); the
-/// length is never zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TrackPoint {
-    offset: i32,
-    length: u32,
-}
-
-impl TrackPoint {
-    /// Point at `offset` from the left edge of a bar `length` long;
-    /// `None` for a bar of zero length.
-    pub fn new(offset: i32, length: u32) -> Option<Self> {
-        (length > 0).then_some(Self { offset, length })
-    }
-
-    /// Place on the bar, from 0 (left edge) to 1 (right edge), bounded.
-    pub(crate) fn fraction(self) -> f32 {
-        // Points of a window: far from the precision limits of an f64.
-        let fraction = f64::from(self.offset) / f64::from(self.length);
-        fraction.clamp(0.0, 1.0) as f32
-    }
-}
 
 /// Direction of a step (move, bitrate).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -309,6 +270,8 @@ pub enum Intent {
     Unheard(UnheardIntent),
     /// Theme chosen in the "Appearance" tab (F161).
     SetTheme(ThemeChoice),
+    /// Imported themes, in the "Appearance" tab (F503, F504).
+    Theme(ThemeIntent),
     /// "Fixed backdrop" in the "Appearance" tab (F498).
     ToggleFixedBackdrop,
     /// Language chosen in the "Appearance" tab (F186).

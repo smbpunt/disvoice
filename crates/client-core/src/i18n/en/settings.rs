@@ -94,6 +94,7 @@ fn theme(choice: ThemeChoice) -> &'static str {
         ThemeChoice::Neon => "Neon",
         ThemeChoice::BlackAndRed => "Black and Red",
         ThemeChoice::LightLines => "Light Lines",
+        ThemeChoice::Imported(_) => "Imported theme",
     }
 }
 

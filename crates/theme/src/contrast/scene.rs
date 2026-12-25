@@ -164,12 +164,19 @@ pub(super) fn ratio(a: f64, b: f64) -> f64 {
 }
 
 pub(super) fn luminance(shade: Shade) -> f64 {
-    let [red, green, blue] = shade.map(|part| {
-        if part <= 0.039_28 {
-            part / 12.92
-        } else {
-            ((part + 0.055) / 1.055).powf(2.4)
-        }
-    });
+    weigh(shade.map(linear))
+}
+
+/// Light a component gives, from 0 to 1.
+pub(super) fn linear(part: f64) -> f64 {
+    if part <= 0.039_28 {
+        part / 12.92
+    } else {
+        ((part + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// Luminance of three linear components.
+pub(super) fn weigh([red, green, blue]: Shade) -> f64 {
     0.2126 * red + 0.7152 * green + 0.0722 * blue
 }

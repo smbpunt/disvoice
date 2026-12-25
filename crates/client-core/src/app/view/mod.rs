@@ -68,6 +68,7 @@ mod shortcuts;
 mod side;
 mod storage;
 mod storage_types;
+mod themes;
 mod transfers;
 mod types;
 mod unheard;
@@ -164,6 +165,8 @@ pub use storage_types::{
     StorageFiguresView, StorageLimitsView, StorageLineView, StorageView, StoredFileView,
     TotalQuotaView,
 };
+/// Imported themes (F500 to F504).
+pub use themes::{ImportedThemeView, ThemeWarningView, ThemeWorkView};
 pub use transfers::{
     ComposerFilesView, DownloadStage, DownloadView, EditFileView, MessageFileView,
     OutgoingFileView, OutgoingView,

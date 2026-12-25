@@ -26,12 +26,14 @@ mod own_images;
 mod prepare;
 mod quiet;
 mod run;
+mod saves;
 mod share;
 mod share_exec;
 mod share_videos;
 mod start;
 #[cfg(test)]
 mod tests;
+mod themes;
 mod transfer_orders;
 mod transfer_start;
 mod transfer_tasks;

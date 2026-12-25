@@ -7,7 +7,7 @@ use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
 use super::super::intent::{
     DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent, SelectIntent,
-    WebcamIntent,
+    ThemeIntent, WebcamIntent,
 };
 use super::super::modal::Modal;
 use super::super::panels::Panel;
@@ -278,7 +278,7 @@ impl AppModel {
     fn cancel_panel(&mut self) {
         let handled = match self.panel.as_mut() {
             Some(Panel::Admin(admin)) => admin.cancel(),
-            Some(Panel::Settings(settings)) => settings.cancel(),
+            Some(Panel::Settings(settings)) => settings.cancel() || self.cancel_theme_question(),
             Some(Panel::MemberCard(card)) => card.cancel(),
             Some(Panel::Token(_) | Panel::Group(_)) | None => false,
         };
@@ -290,6 +290,7 @@ impl AppModel {
     /// Closes the open panel; if it was the audio tab, the microphone test
     /// is stopped by [`AppModel::handle_intent`].
     pub(super) fn close_panel(&mut self) {
+        self.appearance_left();
         self.panel = None;
     }
 }
@@ -335,6 +336,8 @@ fn always_accepted(intent: &Intent) -> bool {
     // Quitting (F356) and the icon's menu (F352) always go through: the
     // window may be hidden behind its popups.
     // Turning one's webcam off too.
+    // The system's file picker answers whatever has opened since; what the
+    // import has to say waits in its tab (F500).
     matches!(
         intent,
         Intent::OpenInvite(_)
@@ -342,6 +345,7 @@ fn always_accepted(intent: &Intent) -> bool {
             | Intent::ReleaseSlider(_)
             | Intent::Select(_)
             | Intent::Quit
+            | Intent::Theme(ThemeIntent::Import(_))
             | Intent::Webcam(WebcamIntent::Stop)
             | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
             | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))

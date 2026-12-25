@@ -321,3 +321,28 @@ fn unreadable_launcher_settings_give_the_default_ones() {
     let keys: Vec<_> = saved["video"].as_object().unwrap().keys().collect();
     assert_eq!(keys, ["definition", "smoothness", "sound", "webcam"]);
 }
+
+/// F503, F504: an imported theme is kept by its identifier, whether it is at
+/// hand or not; one that is not an identifier gives "System" and costs nothing
+/// else.
+#[test]
+fn an_imported_theme_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(INTERFACE_FILE);
+    let id = "0123456789abcdef0123456789abcdef";
+    let write = |id: &str| {
+        let text = format!(r#"{{"theme":{{"imported":"{id}"}},"fixed_backdrop":"on"}}"#);
+        std::fs::write(&path, text).unwrap();
+        InterfacePrefs::load(dir.path()).unwrap()
+    };
+    let read = write(id);
+    let ThemeChoice::Imported(kept) = read.theme else {
+        panic!("imported theme expected, got {:?}", read.theme);
+    };
+    assert_eq!(String::from(kept), id);
+    read.save(dir.path()).unwrap();
+    assert_eq!(InterfacePrefs::load(dir.path()).unwrap(), read);
+    let read = write("../../etc");
+    assert_eq!(read.theme, ThemeChoice::System);
+    assert_eq!(read.fixed_backdrop, FixedBackdrop::On);
+}

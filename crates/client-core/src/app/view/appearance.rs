@@ -7,6 +7,7 @@
 use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, SettingsTab};
 use super::super::interface_prefs::{GifAutoplay, LinkPreviews, ProfilePhotos, ThemeChoice};
 use super::super::model::AppModel;
+use super::themes::{ImportedThemeView, ThemeWorkView};
 use crate::i18n::{LanguageChoice, LinkPreviewLabel, PictureLabel, SettingsLabel, TransferLabel};
 
 /// A choice of the tab.
@@ -29,6 +30,10 @@ pub struct AppearanceView {
     pub theme_title: String,
     /// "System", "Light", "Dark".
     pub themes: Vec<AppearanceOption>,
+    /// The imported themes, which come after them in the menu (F494).
+    pub imported: Vec<ImportedThemeView>,
+    /// What an import or a removal asks or says (F500 to F504).
+    pub theme_work: ThemeWorkView,
     /// « Langue ».
     pub language_title: String,
     /// "System", "Français", "English".
@@ -86,6 +91,8 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
                 intent: Intent::SetTheme(theme),
             })
             .collect(),
+        imported: super::themes::imported(model),
+        theme_work: super::themes::work(model),
         language_title: SettingsLabel::LanguageTitle.text(lang).to_owned(),
         languages: LanguageChoice::ALL
             .into_iter()
