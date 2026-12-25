@@ -16,7 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
-    DrawnSize, Intent, VideoFeed, VideoId, VideoIntent, ViewerView, WatchedVideos,
+    DrawnSize, Intent, VideoFeed, VideoId, VideoIntent, ViewerFeed, ViewerView, WatchedVideos,
 };
 use disvoice_client_core::i18n::{Lang, ViewerLabel};
 #[cfg(target_os = "macos")]
@@ -60,6 +60,8 @@ pub(crate) struct Videos {
     pub(crate) feeds: WatchedVideos,
     /// The one of the launcher, seen by the user alone (F480).
     pub(crate) preview: WatchedVideos,
+    /// My own share, taken here (F459).
+    pub(crate) own: WatchedVideos,
     pub(crate) intents: Intents,
 }
 
@@ -69,8 +71,8 @@ pub(crate) struct VideoSurface {
     picture: Option<Shown>,
     intents: Intents,
     /// Size at which the model believes this video is drawn, or the one just
-    /// reported to it; `None` for the preview of the launcher, of which there
-    /// is a single version.
+    /// reported to it; `None` for my own images, of which there is a single
+    /// version: the preview of the launcher, my share in the call.
     drawn: Option<Rc<Cell<Option<DrawnSize>>>>,
     /// Language of the wait for the first frame (F187).
     lang: Lang,
@@ -88,12 +90,17 @@ impl VideoSurface {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let feed = VideoFeed::new(videos.feeds.clone(), viewer.video);
+        // Nothing is asked of the server for mine: its size does not matter.
+        let (images, drawn) = match viewer.feed {
+            ViewerFeed::Received => (&videos.feeds, Some(Rc::new(Cell::new(viewer.drawn)))),
+            ViewerFeed::Own => (&videos.own, None),
+        };
+        let feed = VideoFeed::new(images.clone(), viewer.video);
         Self {
             video: viewer.video,
             picture: None,
             intents: videos.intents.clone(),
-            drawn: Some(Rc::new(Cell::new(viewer.drawn))),
+            drawn,
             lang: viewer.lang,
             slow: viewer.slow,
             _feed: Self::draw_each(feed, window, cx),

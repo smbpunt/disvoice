@@ -84,7 +84,7 @@ pub(super) fn answered(harness: &mut Harness, event: LauncherEvent) -> Vec<Comma
 
 /// From the button to the announcement: launcher, system picker, source open,
 /// settings, "Share".
-fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
+pub(super) fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
     assert!(launcher(harness, LauncherIntent::Open(LauncherTab::Screens)).is_empty());
     assert!(answered(harness, LauncherEvent::Listed(None)).is_empty());
     let commands = launcher(harness, LauncherIntent::PickInSystem);
@@ -104,6 +104,11 @@ fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
 /// Share announced and accepted.
 pub(super) fn go_live(harness: &mut Harness, audio: ShareAudio) {
     announce(harness, audio);
+    accepted(harness, audio);
+}
+
+/// The server accepts the share announced.
+pub(super) fn accepted(harness: &mut Harness, audio: ShareAudio) {
     let commands = harness.model.request_answered(
         A,
         Purpose::Share(ShareRequest::Start),

@@ -102,8 +102,7 @@ impl ScreenShare {
     /// the meantime, the old one goes on and the error says so: the server is
     /// then to be told of the old one again.
     pub async fn replace_source(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
-        let sender = self.sent.share.as_mut().ok_or(MediaError::Stopped)?;
-        sender.replace(prepared)?;
+        self.sent.replace_source(prepared)?;
         self.desire_again().await;
         Ok(())
     }
@@ -111,7 +110,7 @@ impl ScreenShare {
     /// The shared source, to prepare it again in another quality
     /// ([`PreparedShare::start_again`]); the current capture goes on.
     pub fn same_source(&self) -> Option<SameSource> {
-        self.sent.share.as_ref().and_then(ShareSender::same_source)
+        self.sent.same_source()
     }
 
     /// "Share" on another camera while the webcam is on, or return of the one
@@ -167,10 +166,15 @@ impl ScreenShare {
         self.sent.share.as_ref().map(|share| share.video.state())
     }
 
+    /// Same for the webcam (F473).
+    pub fn webcam_state(&self) -> Option<SendState> {
+        self.sent.webcam.as_ref().map(|webcam| webcam.video.state())
+    }
+
     /// Image of my own share, as captured here: it does not come back from the
     /// server (F459). Goes on with the next source.
     pub fn shared_frames(&self) -> Option<LatestFrame> {
-        self.sent.share.as_ref().map(|share| share.video.shown())
+        self.sent.shared_frames()
     }
 
     /// Image of my own webcam, as captured here, not mirrored. Goes on with

@@ -71,6 +71,10 @@ impl ProcessLoopback {
 }
 
 impl ShareAudioSource for ProcessLoopback {
+    fn again(&self) -> Box<dyn ShareAudioSource> {
+        Box::new(Self::new(self.loopback))
+    }
+
     fn start(&mut self, sink: ShareAudioSink) -> Result<(), MediaError> {
         self.running = None;
         let stop = Arc::new(AtomicBool::new(false));

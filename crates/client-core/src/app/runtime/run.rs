@@ -230,6 +230,17 @@ impl Engine {
         self.follow_presence();
         self.quiet.follow(self.model.wants_quiet());
         self.follow_launcher();
+        self.follow_own_share();
+    }
+
+    /// The images of my own share are prepared for the call view that draws it
+    /// (F459).
+    fn follow_own_share(&mut self) {
+        let shown = self.model.own_share_in_sight(&self.manager);
+        let place = self.model.share.place.filter(|_| shown);
+        let state = place.and_then(|(server, _)| self.manager.state(server));
+        let me = state.map(|state| state.user_id());
+        self.share.follow_own_share(me);
     }
 
     /// The engine lists, draws and prepares for the launcher only what it

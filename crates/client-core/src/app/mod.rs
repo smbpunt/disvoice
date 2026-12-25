@@ -146,6 +146,8 @@ pub use interface_prefs::{Appearance, ThemeChoice};
 pub(crate) use library::LibraryError;
 pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
+/// My own share in the call view, shown or hidden (F459).
+pub use model::OwnShare;
 /// Where the videos go in the call view (F459, F462).
 pub use model::mosaic::{MosaicLayout, MosaicShape, MosaicSizes, TileRect, mosaic_layout};
 /// Key of a profile picture in memory, named by the avatars (F300).
@@ -190,7 +192,8 @@ pub use view::{
     SendingView, ServerItem, ServerMenuItem, ServerPhotoView, ServerView, SettingsView,
     ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ShortcutRowView, ShortcutsView,
     SliderView, SpeakingView, StatusTone, SuggestionView, TitleBarView, TokenView,
-    ToolbarButtonView, ViewerSoundView, ViewerView, VoiceBarView, VoiceIcon, VoiceLinkView,
+    ToolbarButtonView, ViewerFeed, ViewerSoundView, ViewerView, VoiceBarView, VoiceIcon,
+    VoiceLinkView,
 };
 pub use view::{ActionEffect, MessageAction, MessageActionView};
 pub use view::{

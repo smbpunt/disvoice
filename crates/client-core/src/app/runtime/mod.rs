@@ -20,6 +20,7 @@ mod launcher;
 mod logs;
 #[cfg(feature = "measure")]
 pub(crate) mod measure;
+mod own_images;
 mod prepare;
 mod quiet;
 mod run;
@@ -113,6 +114,7 @@ pub struct AppHandle {
     videos: WatchedVideos,
     cameras: watch::Receiver<CameraImages>,
     launcher_preview: WatchedVideos,
+    own_share: WatchedVideos,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -164,6 +166,12 @@ impl AppHandle {
     /// alone.
     pub fn launcher_preview(&self) -> WatchedVideos {
         self.launcher_preview.clone()
+    }
+
+    /// My own share while the call view shows it (F459): images taken here, not
+    /// received back.
+    pub fn own_share(&self) -> WatchedVideos {
+        self.own_share.clone()
     }
 
     /// Saving of the last visit, to request when the client

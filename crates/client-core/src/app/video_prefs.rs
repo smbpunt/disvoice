@@ -67,6 +67,10 @@ impl VideoPrefs {
             smoothness: self.smoothness,
         }
     }
+
+    pub(crate) fn set_quality(&mut self, quality: ShareQuality) {
+        (self.definition, self.smoothness) = (quality.definition, quality.smoothness);
+    }
 }
 
 fn webcam_definition<'de, D: serde::Deserializer<'de>>(

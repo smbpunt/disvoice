@@ -14,7 +14,7 @@ use crate::media::SendState;
 use crate::servers::{RequestError, ServerId};
 
 /// Refusal of `start_share`, in plain words (F118, F119).
-fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> String {
+pub(super) fn start_refusal(error: &RequestError, zone: TimeZoneChoice, lang: Lang) -> String {
     let label = match error {
         RequestError::Rejected(ErrorCode::ShareLimitReached) => ShareLabel::LimitReached,
         RequestError::Rejected(ErrorCode::Forbidden) => ShareLabel::Forbidden,
@@ -31,13 +31,19 @@ impl AppModel {
             return Vec::new();
         }
         match (why, &self.share.outgoing) {
-            (ShareRequest::Start, Outgoing::Announcing { source, sound }) => {
+            (ShareRequest::Start, Outgoing::Announcing(shared)) => {
                 self.share.outgoing = Outgoing::Live {
-                    source: *source,
-                    sound: *sound,
+                    shared: shared.clone(),
+                    change: None,
                     too_large: false,
                 };
                 vec![Command::Share(ShareCommand::Begin(server))]
+            }
+            (ShareRequest::Update, outgoing) => {
+                let made = outgoing
+                    .is_changing()
+                    .then_some(Command::Share(ShareCommand::Replace));
+                made.into_iter().collect()
             }
             (ShareRequest::StartWebcam(turn), _) => self.webcam_acked(server, turn),
             (ShareRequest::Views(number), _) => {
@@ -46,6 +52,7 @@ impl AppModel {
             }
             (
                 ShareRequest::Start
+                | ShareRequest::UpdateBack
                 | ShareRequest::Stop
                 | ShareRequest::StopOther
                 | ShareRequest::StopWebcam,
@@ -59,7 +66,7 @@ impl AppModel {
         let zone = self.zone;
         match why {
             ShareRequest::Start => {
-                if !matches!(self.share.outgoing, Outgoing::Announcing { .. }) {
+                if !matches!(self.share.outgoing, Outgoing::Announcing(_)) {
                     return Vec::new();
                 }
                 self.share.outgoing = Outgoing::Idle;
@@ -68,6 +75,9 @@ impl AppModel {
                 }));
                 vec![Command::Share(ShareCommand::StopSending)]
             }
+            ShareRequest::Update => self.change_not_announced(error),
+            // The share is over, or its session: the server knows better.
+            ShareRequest::UpdateBack => Vec::new(),
             ShareRequest::StartWebcam(turn) => self.webcam_refused(turn, error),
             ShareRequest::StopWebcam => {
                 self.webcam_stop_failed(error);
@@ -129,6 +139,11 @@ impl AppModel {
                 });
                 self.sending_stopped(states, notice)
             }
+            ShareEvent::Changed => self.source_changed(),
+            ShareEvent::ChangeRefused(reason) => self.source_not_changed(&reason),
+            // What replaces it is on its way: the engine says it again if the
+            // change is not made.
+            ShareEvent::SourceEnded if self.share.outgoing.is_changing() => Vec::new(),
             ShareEvent::SourceEnded => {
                 let notice = ShareLabel::SourceClosed.translated();
                 self.sending_stopped(states, notice)

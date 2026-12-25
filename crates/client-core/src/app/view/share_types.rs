@@ -3,6 +3,7 @@
 //! progress of a voice channel and watched share.
 
 use super::super::intent::{Intent, VideoIntent};
+use super::super::model::OwnShare;
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::video_plan::DrawnSize;
 use super::super::viewer_window::WindowPlacement;
@@ -20,6 +21,8 @@ pub struct ShareView {
     pub sending: Option<SendingView>,
     /// Permanent indicator while my webcam is on.
     pub webcam: Option<String>,
+    /// Why nothing of it goes out, although it is on.
+    pub webcam_error: Option<String>,
     /// Watched videos, in the order they were added (F461).
     pub viewers: Vec<ViewerView>,
 }
@@ -74,6 +77,11 @@ pub struct ShareItemView {
     pub can_watch: bool,
     /// "Stop" offered to an admin, for another's share (F124).
     pub can_stop: bool,
+    /// My own, sent from here: is it shown in the call (F459)? What the
+    /// button "Hide" or "Show" changes.
+    pub own: Option<OwnShare>,
+    /// How many watch it and who, for the sharer and the admins (F460).
+    pub watchers: Option<String>,
 }
 
 impl ShareItemView {
@@ -88,6 +96,15 @@ impl ShareItemView {
     }
 }
 
+/// Where the images of a video come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ViewerFeed {
+    /// Received from the server.
+    Received,
+    /// Taken here, before they leave (F459).
+    Own,
+}
+
 /// Watched video, share or webcam (F120, F123, F461).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewerView {
@@ -95,6 +112,8 @@ pub struct ViewerView {
     pub server: ServerId,
     /// Whose video, to name in the actions and to find its images.
     pub video: VideoId,
+    /// Where these images come from.
+    pub feed: ViewerFeed,
     /// "alice's screen"; the nickname alone for a webcam.
     pub title: String,
     /// Image requested, not yet accepted by the server.
@@ -102,6 +121,9 @@ pub struct ViewerView {
     /// State line under the title: "Requesting the image…", otherwise "No
     /// sound" (F122), otherwise nothing.
     pub status: Option<String>,
+    /// How many watch this share and who, for the sharer and the admins
+    /// (F460).
+    pub watchers: Option<String>,
     /// Sound of the share; none for a webcam (F463).
     pub sound: Option<ViewerSoundView>,
     /// Shown large in the call view, the others small (F462).

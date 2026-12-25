@@ -14,7 +14,7 @@ use super::super::panels::Panel;
 use super::super::states::ServerStates;
 use super::super::video_plan::{self, Candidate, DrawnSize, MainView, Scene, WindowSeen};
 use super::AppModel;
-use super::share::request;
+use super::share::{OwnShare, request};
 use crate::media::VideoId;
 
 /// A resize changes the versions once, at the end of this time (F468); a
@@ -76,6 +76,17 @@ impl AppModel {
             commands.push(request(server, message, ShareRequest::Views(number)));
         }
         commands
+    }
+
+    /// Is my own share drawn in the call view (F459)? Its images are prepared
+    /// for the screen only then.
+    pub(crate) fn own_share_in_sight(&self, states: &dyn ServerStates) -> bool {
+        let scene = self.scene(states);
+        let shown = self.share.outgoing.live().is_some() && self.share.own == OwnShare::Shown;
+        shown
+            && scene.main_view == MainView::Call
+            && scene.main_window == WindowSeen::Visible
+            && self.launcher.is_none()
     }
 
     fn scene(&self, states: &dyn ServerStates) -> Scene {

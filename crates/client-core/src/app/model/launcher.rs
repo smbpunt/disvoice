@@ -12,7 +12,7 @@ use std::sync::Arc;
 use disvoice_protocol::{ShareAudio, ShareSource};
 
 use super::super::intent::LauncherTab;
-use super::share::Place;
+use super::share::{Place, SentSound, SharedSource};
 use crate::i18n::Translated;
 use crate::media::{
     CameraAccess, CameraError, CameraOption, ShareQuality, SourceKey, SourceOption, SourcePicture,
@@ -70,6 +70,19 @@ pub(crate) struct Chosen {
     /// Quality it is captured at.
     pub(crate) quality: ShareQuality,
     pub(crate) presence: Presence,
+    pub(crate) capture: Capture,
+}
+
+/// Which capture the preview shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Capture {
+    /// One opened by the launcher.
+    Own,
+    /// The one that is shared, as it is (F458): nothing more is opened.
+    Shared,
+    /// A second one of the source that is shared, with another setting, to
+    /// replace the first: nothing without that share.
+    SharedAgain,
 }
 
 /// Is the chosen source still there (F452)?
@@ -94,7 +107,7 @@ pub(crate) enum Opened {
     Listed(SourceKey),
     /// Whatever is chosen in the picker of the system, open meanwhile.
     System,
-    /// The source already in the preview, in another quality.
+    /// The source already in the preview, with another setting.
     Same,
 }
 
@@ -125,6 +138,24 @@ pub(crate) enum CameraTrouble {
     Lost,
     /// Another one, as the system tells it.
     Other(Translated),
+}
+
+impl Chosen {
+    /// The source that is shared, as it is.
+    pub(super) fn shared(shared: &SharedSource) -> Self {
+        Self {
+            key: shared.key,
+            title: shared.title.clone(),
+            source: shared.source,
+            audio: match shared.sound {
+                SentSound::Sent | SentSound::LeftOut => ShareAudio::WithAudio,
+                SentSound::NotCaptured => ShareAudio::Silent,
+            },
+            quality: shared.quality,
+            presence: Presence::Here,
+            capture: Capture::Shared,
+        }
+    }
 }
 
 impl Launcher {

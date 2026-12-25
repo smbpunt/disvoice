@@ -83,6 +83,8 @@ const EXIT_FULLSCREEN: &str = "icons/minimize.svg";
 const OPEN_WINDOW: &str = "icons/external-link.svg";
 /// "Ne plus regarder", the drawing of [`EYE_OFF`].
 const STOP_WATCHING: &str = EYE_OFF;
+/// "Masquer" of my own share (F459): put away, as a window is.
+const HIDE_OWN: &str = WINDOW_MINIMIZE;
 
 /// Actions of a message: hover bar and menu (F226, F227). React and Pin
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
@@ -248,6 +250,7 @@ pub(crate) fn video_button(button: VideoButton) -> &'static str {
         VideoButton::ExitFullscreen => EXIT_FULLSCREEN,
         VideoButton::OpenWindow => OPEN_WINDOW,
         VideoButton::Stop => STOP_WATCHING,
+        VideoButton::Hide => HIDE_OWN,
     }
 }
 
@@ -357,6 +360,7 @@ mod tests {
             VideoButton::ExitFullscreen,
             VideoButton::OpenWindow,
             VideoButton::Stop,
+            VideoButton::Hide,
         ];
         let mut paths = buttons.map(video_button).to_vec();
         paths.sort_unstable();

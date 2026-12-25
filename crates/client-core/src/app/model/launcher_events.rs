@@ -10,7 +10,9 @@ use super::super::command::{Command, ShareCommand, WebcamCommand};
 use super::super::intent::LauncherTab;
 use super::super::states::ServerStates;
 use super::AppModel;
-use super::launcher::{CameraShelf, Chosen, Launcher, Listing, Opened, Presence, Problem, Step};
+use super::launcher::{
+    CameraShelf, Capture, Chosen, Launcher, Listing, Opened, Presence, Problem, Step,
+};
 use super::launcher_actions::camera_effect;
 use super::share::Outgoing;
 use super::webcam::Preview;
@@ -47,8 +49,8 @@ pub(crate) enum TabBlock {
     ShareNotAllowed,
     /// Same, for the webcam (F469).
     WebcamNotAllowed,
-    /// A screen or a window is shared already.
-    AlreadySharing,
+    /// A share is being announced: nothing to change yet, nor to add.
+    Starting,
 }
 
 /// What the engine keeps doing for the open launcher.
@@ -67,6 +69,8 @@ pub(crate) struct LauncherNeeds {
 pub(crate) enum Previewed {
     /// Screen or window opened by the launcher.
     Source,
+    /// The one that is shared, chosen in the launcher too.
+    Share,
     /// Camera opened by the launcher.
     Camera,
     /// Camera that films for the channel, chosen in the launcher too.
@@ -95,7 +99,7 @@ impl AppModel {
                 if !state.is_some_and(|(state, channel)| state.may_share(channel)) {
                     return Some(TabBlock::ShareNotAllowed);
                 }
-                (self.share.outgoing != Outgoing::Idle).then_some(TabBlock::AlreadySharing)
+                matches!(self.share.outgoing, Outgoing::Announcing(_)).then_some(TabBlock::Starting)
             }
             LauncherTab::Cameras => {
                 if !self.webcam.here {
@@ -131,7 +135,11 @@ impl AppModel {
                 (Preview::Open(_), _) => Some(Previewed::Camera),
                 (Preview::Shared(_), _) => Some(Previewed::Webcam),
                 (Preview::Off | Preview::Opening(_), Some(chosen)) => {
-                    (chosen.presence == Presence::Here).then_some(Previewed::Source)
+                    let previewed = match chosen.capture {
+                        Capture::Shared => Previewed::Share,
+                        Capture::Own | Capture::SharedAgain => Previewed::Source,
+                    };
+                    (chosen.presence == Presence::Here).then_some(previewed)
                 }
                 (Preview::Off | Preview::Opening(_), None) => None,
             },
@@ -154,7 +162,11 @@ impl AppModel {
         match event {
             LauncherEvent::Listed(sources) => launcher.listed_again(sources),
             LauncherEvent::Pictured(key, picture) => launcher.drawn(key, picture),
-            LauncherEvent::Opened(result) => return launcher.opened(result),
+            LauncherEvent::Opened(result) => {
+                let commands = launcher.opened(result);
+                self.keep_shared_settings();
+                return commands;
+            }
             LauncherEvent::SourceEnded => {
                 if let Some(chosen) = &mut launcher.chosen {
                     chosen.presence = Presence::Gone;
@@ -190,6 +202,12 @@ impl AppModel {
             return Vec::new();
         };
         if self.tab_block(launcher.tab, states).is_some() {
+            return self.release_shown();
+        }
+        let followed = launcher.chosen.as_ref();
+        let followed = followed.is_some_and(|chosen| chosen.capture != Capture::Own);
+        if followed && self.share.outgoing.live().is_none() {
+            // It was that of a share that is over.
             return self.release_shown();
         }
         let nothing = launcher.chosen.is_none() && self.webcam.preview == Preview::Off;
@@ -252,15 +270,21 @@ impl Launcher {
                 return Vec::new();
             }
         };
-        let (key, title) = match opening.what {
+        let (key, title, capture) = match opening.what {
             Opened::Listed(key) => {
                 let title = self.listed(key).map(|source| source.title.clone());
-                (Some(key), title)
+                (Some(key), title, Capture::Own)
             }
-            Opened::System => (None, None),
+            Opened::System => (None, None, Capture::Own),
             Opened::Same => {
                 let same = self.chosen.take();
-                same.map_or((None, None), |chosen| (chosen.key, chosen.title))
+                same.map_or((None, None, Capture::Own), |chosen| {
+                    let capture = match chosen.capture {
+                        Capture::Own => Capture::Own,
+                        Capture::Shared | Capture::SharedAgain => Capture::SharedAgain,
+                    };
+                    (chosen.key, chosen.title, capture)
+                })
             }
         };
         self.chosen = Some(Chosen {
@@ -270,6 +294,7 @@ impl Launcher {
             audio,
             quality: opening.quality,
             presence: Presence::Here,
+            capture,
         });
         Vec::new()
     }

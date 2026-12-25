@@ -43,7 +43,7 @@ fn window(key: u64) -> SourceOption {
 }
 
 /// The screen 1 and the windows 2 and 3, listed by the client.
-fn windows() -> Arc<FakeWindowsPicker> {
+pub(super) fn windows() -> Arc<FakeWindowsPicker> {
     let screen = SourceOption {
         kind: ShareSource::Screen,
         title: SourceTitle::Screen(ScreenName {
@@ -62,7 +62,7 @@ fn tiles(view: &AppView) -> &[SourceTileView] {
 }
 
 impl Stage {
-    async fn launcher_is(&mut self, what: &str, seen: impl Fn(&LauncherView) -> bool) {
+    pub(super) async fn launcher_is(&mut self, what: &str, seen: impl Fn(&LauncherView) -> bool) {
         let open = |view: &AppView| view.launcher.as_ref().is_some_and(&seen);
         self.alice.wait(what, open).await;
     }
@@ -80,13 +80,13 @@ impl Stage {
     }
 
     /// The source `tag` clicked, and seen in the preview.
-    async fn pick(&self, tag: u8) {
+    pub(super) async fn pick(&self, tag: u8) {
         self.launcher(LauncherIntent::PickSource(SourceKey(tag.into())));
         self.shows(tag, straight).await;
     }
 
     /// Everything Alice still had to say is said.
-    async fn quiet(&self) {
+    pub(super) async fn quiet(&self) {
         tokio::time::sleep(QUIET).await;
         self.alice.app.sent().take_messages();
     }

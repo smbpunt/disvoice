@@ -10,7 +10,7 @@ use super::AppModel;
 use super::launcher::{CameraTrouble, Problem};
 use super::webcam::{Filming, Preview};
 use crate::i18n::{ConnectionText, Lang, Translated, WebcamLabel, WebcamText};
-use crate::media::CameraAccess;
+use crate::media::{CameraAccess, SendState};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
@@ -27,6 +27,8 @@ pub(crate) enum WebcamEvent {
     Changed,
     /// It could not be: the previous camera or setting goes on (F456).
     ChangeRefused(Translated),
+    /// New send state of the webcam.
+    SendState(SendState),
     /// The camera that films for the channel went away.
     CameraEnded,
     /// Same, while its setting was changing.
@@ -163,6 +165,10 @@ impl AppModel {
             }
             WebcamEvent::CameraEnded => {
                 self.webcam_cut(states, WebcamLabel::CameraGone.translated())
+            }
+            WebcamEvent::SendState(state) => {
+                self.webcam.too_large = state == SendState::TooLargeForCap;
+                Vec::new()
             }
             WebcamEvent::Changed => {
                 if let Filming::Live { choice, change } = &mut self.webcam.filming

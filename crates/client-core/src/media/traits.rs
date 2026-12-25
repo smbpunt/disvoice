@@ -185,6 +185,11 @@ pub trait ShareAudioSource: Send {
     /// Starts the capture: the source writes into `sink` from its own
     /// thread. An error makes the share go out without sound.
     fn start(&mut self, sink: ShareAudioSink) -> Result<(), MediaError>;
+
+    /// The same sound, to capture it again without choosing the source again:
+    /// a sound left out can be put back while sharing (F456). Captures nothing
+    /// before its own [`Self::start`].
+    fn again(&self) -> Box<dyn ShareAudioSource>;
 }
 
 /// H.264 encoder without B-frames (Constrained Baseline profile `42e01f`).

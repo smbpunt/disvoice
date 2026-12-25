@@ -9,17 +9,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use disvoice_protocol::{ShareSource, UserId};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 
+use super::own_images::{Facing, OwnImages};
 use super::share::{ShareDriver, Wake};
-use super::share_videos::{WatchedVideo, WatchedVideos};
+use super::share_videos::WatchedVideos;
 use crate::app::model::{LauncherEvent, LauncherNeeds, Previewed};
 use crate::media::{
-    CameraAccess, CameraOption, CameraSystem, DisplayBuffers, LatestFrame, MediaError, Picture,
-    SourceKey, SourceOption, SourcePicker, SourcePicture, VideoCodecs, VideoFrame, VideoId,
-    mirrored,
+    CameraAccess, CameraOption, CameraSystem, SourceKey, SourceOption, SourcePicker, SourcePicture,
+    VideoId,
 };
 
 /// Time between two readings of the screens and windows shown (F452).
@@ -51,22 +51,6 @@ impl Drop for Task {
     }
 }
 
-/// How the images of the preview are shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Facing {
-    /// As they are sent.
-    AsSent,
-    /// One's own camera, in a mirror (F480).
-    Mirrored,
-}
-
-/// Image of the preview being prepared for the interface.
-struct Preview {
-    video: VideoId,
-    frames: LatestFrame,
-    _pump: Task,
-}
-
 /// Work in progress for the launcher.
 pub(super) struct LauncherDriver {
     inbox: mpsc::UnboundedSender<Wake>,
@@ -77,8 +61,7 @@ pub(super) struct LauncherDriver {
     /// The system already tells when a camera comes or goes: set by the
     /// reading that asked for it, which may be given up before it runs.
     following: Arc<AtomicBool>,
-    preview: Option<Preview>,
-    shown: watch::Sender<Vec<WatchedVideo>>,
+    preview: OwnImages,
 }
 
 impl LauncherDriver {
@@ -89,14 +72,13 @@ impl LauncherDriver {
             refresh: None,
             reading: None,
             following: Arc::default(),
-            preview: None,
-            shown: watch::channel(Vec::new()).0,
+            preview: OwnImages::default(),
         }
     }
 
     /// The preview, when there is one: this video alone.
     pub(super) fn preview(&self) -> WatchedVideos {
-        self.shown.subscribe()
+        self.preview.videos()
     }
 
     fn spawn<F>(&mut self, work: impl FnOnce(u64, mpsc::UnboundedSender<Wake>) -> F) -> Task
@@ -142,43 +124,6 @@ impl LauncherDriver {
         }));
     }
 
-    /// Prepares the images of `source` from now on, those of a camera in a
-    /// mirror. The same ones go on undisturbed.
-    fn show(
-        &mut self,
-        source: Option<(VideoId, LatestFrame, Facing)>,
-        codecs: &Arc<dyn VideoCodecs>,
-    ) {
-        let same = match (&self.preview, &source) {
-            (Some(shown), Some((video, frames, _))) => {
-                shown.video == *video && shown.frames.same_channel(frames)
-            }
-            (None, None) => true,
-            (Some(_), None) | (None, Some(_)) => false,
-        };
-        if same {
-            return;
-        }
-        self.preview = None;
-        let Some((video, frames, facing)) = source else {
-            self.shown.send_replace(Vec::new());
-            return;
-        };
-        let (pictures, latest) = watch::channel(None);
-        let buffers = DisplayBuffers::new(Arc::clone(codecs));
-        let followed = frames.clone();
-        self.preview = Some(Preview {
-            video,
-            frames,
-            _pump: self.spawn(|_, _| pump(followed, (buffers, facing), pictures)),
-        });
-        let shown = WatchedVideo {
-            video,
-            pictures: latest,
-        };
-        self.shown.send_replace(vec![shown]);
-    }
-
     /// The answer, unless what asked for it was given up meanwhile.
     fn answer(&self, wake: LauncherWake) -> Option<LauncherEvent> {
         let current = |task: Option<&Task>, turn| task.is_some_and(|task| task.turn == turn);
@@ -217,6 +162,7 @@ impl ShareDriver {
                     let prepared = self.prepared.as_ref()?;
                     (VideoId::share(me), prepared.preview(), Facing::AsSent)
                 }
+                Previewed::Share => (VideoId::share(me), self.shared_frames()?, Facing::AsSent),
                 Previewed::Camera => {
                     let frames = images.preview.clone()?;
                     (VideoId::webcam(me), frames, Facing::Mirrored)
@@ -228,8 +174,22 @@ impl ShareDriver {
             };
             Some((video, frames, facing))
         });
-        self.launcher.show(source, &backend.codecs);
+        self.launcher.preview.show(source, &backend.codecs);
         self.follow_cameras(needs.cameras);
+    }
+
+    /// Prepares the images of my own share while it is drawn in the call
+    /// (F459): `me` then, otherwise `None`.
+    pub(super) fn follow_own_share(&mut self, me: Option<UserId>) {
+        let Some(backend) = &self.backend else {
+            return;
+        };
+        let codecs = Arc::clone(&backend.codecs);
+        let source = me.and_then(|me| {
+            let frames = self.shared_frames()?;
+            Some((VideoId::share(me), frames, Facing::AsSent))
+        });
+        self.own.show(source, &codecs);
     }
 
     /// Reads the cameras as soon as they are shown, again after a right
@@ -297,49 +257,6 @@ async fn refresh(
             let _ = inbox.send(Wake::Launcher(LauncherWake::Pictured(turn, key, picture)));
         }
     }
-}
-
-/// Prepares each image for the screen: the last one, those in between are
-/// skipped. The image captured itself is not touched.
-async fn pump(
-    mut frames: LatestFrame,
-    (mut buffers, facing): (DisplayBuffers, Facing),
-    pictures: watch::Sender<Option<Picture>>,
-) {
-    loop {
-        // `None` again once the source is shared: the last image stays.
-        let frame = frames.borrow_and_update().clone();
-        if let Some(frame) = frame {
-            let prepared = tokio::task::spawn_blocking(move || {
-                let picture = prepare(&mut buffers, &frame, facing);
-                (buffers, picture)
-            });
-            let Ok((back, picture)) = prepared.await else {
-                return;
-            };
-            buffers = back;
-            match picture {
-                Ok(picture) => {
-                    pictures.send_replace(Some(picture));
-                }
-                Err(error) => tracing::warn!("image of the preview not shown: {error}"),
-            }
-        }
-        if frames.changed().await.is_err() {
-            return;
-        }
-    }
-}
-
-fn prepare(
-    buffers: &mut DisplayBuffers,
-    frame: &VideoFrame,
-    facing: Facing,
-) -> Result<Picture, MediaError> {
-    buffers.prepare(match facing {
-        Facing::AsSent => frame.clone(),
-        Facing::Mirrored => mirrored(frame)?,
-    })
 }
 
 #[cfg(test)]

@@ -151,12 +151,14 @@ fn share(share: &ShareView, ctx: &Ctx) -> Option<Div> {
     });
     // One under the other, never pushed out by the buttons.
     let shown = share.sending.is_some() || webcam.is_some();
+    let webcam_error = error_text(share.webcam_error.as_ref(), t).map(one_line);
     let indicators = div()
         .flex()
         .flex_col()
         .min_w(t.size.call_link_min)
         .children(share.sending.iter().flat_map(|shared| sending(shared, ctx)))
-        .children(webcam);
+        .children(webcam)
+        .children(webcam_error);
     Some(
         div()
             .flex()

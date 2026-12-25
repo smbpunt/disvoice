@@ -12,6 +12,8 @@ use crate::media::{ScreenName, UnavailableReason};
 pub enum ShareLabel {
     /// Son propre partage, en clair.
     Own(ShareSource),
+    /// My own share, shown in the call (F459).
+    OwnTitle(ShareSource),
     /// Partage annoncé, pas encore accepté.
     Announcing,
     /// Source partagée sans son (F122).
@@ -92,6 +94,10 @@ pub enum ViewerLabel {
     StopWatching,
     /// Ne plus regarder, depuis la fenêtre à part (F154).
     StopWatchingWindow,
+    /// Hides my own share in the call (F459).
+    HideOwn,
+    /// Shows it again.
+    ShowOwn,
     /// Watches every share of the channel (F461).
     WatchAll,
     /// Cuts the sound of a watched share (F463).
@@ -153,8 +159,12 @@ pub enum ShareText {
     WatchingSeveral(usize),
     /// Partage d'un autre, dans la liste des canaux.
     Sharing(String, ShareSource),
+    /// Who watches a share, for the sharer and the admins (F460).
+    Watchers(Vec<String>),
     /// Partage refusé, avec la raison.
     Refused(String),
+    /// Another source or setting impossible: the previous one goes on (F456).
+    ChangeRefused(String),
     /// Arrêt refusé, avec la raison.
     StopFailed(String),
     /// Regarder refusé, avec la raison.

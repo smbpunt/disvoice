@@ -72,7 +72,7 @@ impl Shown<'_> {
             TabBlock::NoCameras => LauncherLabel::NoCamerasHere,
             TabBlock::ShareNotAllowed => LauncherLabel::ShareNotAllowed,
             TabBlock::WebcamNotAllowed => LauncherLabel::WebcamNotAllowed,
-            TabBlock::AlreadySharing => LauncherLabel::AlreadySharing,
+            TabBlock::Starting => LauncherLabel::Starting,
         };
         Some(self.text(label))
     }
@@ -96,7 +96,7 @@ impl Shown<'_> {
         let previewed = self.model.launcher_needs(self.states).preview;
         if let (Some(previewed), Some(me)) = (previewed, me) {
             return LauncherPreviewView::Video(match previewed {
-                Previewed::Source => VideoId::share(me),
+                Previewed::Source | Previewed::Share => VideoId::share(me),
                 Previewed::Camera | Previewed::Webcam => VideoId::webcam(me),
             });
         }
@@ -347,7 +347,11 @@ impl Shown<'_> {
                 self.button(LauncherLabel::Next, next)
             }
             Step::Settings => {
-                let ready = if camera { webcam.can_share() } else { source };
+                let ready = if camera {
+                    webcam.can_share()
+                } else {
+                    self.model.can_share_source()
+                };
                 let share = ready.then_some(LauncherIntent::Share);
                 self.button(LauncherLabel::Share, share)
             }

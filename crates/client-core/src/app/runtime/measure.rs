@@ -95,9 +95,10 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
     let (publisher, videos) = VideoPublisher::new();
     let (camera_images, cameras) = watch::channel(CameraImages::default());
     let (preview, launcher_preview) = watch::channel(Vec::new());
+    let (own, own_share) = watch::channel(Vec::new());
     let task = tokio::spawn(async move {
         // Kept open while the engine runs.
-        let _open = (publisher, camera_images, preview, requests);
+        let _open = (publisher, camera_images, preview, own, requests);
         bench.run(received, publish).await;
     });
     Some(AppHandle {
@@ -106,6 +107,7 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
         videos,
         cameras,
         launcher_preview,
+        own_share,
         visits,
         task,
         #[cfg(test)]

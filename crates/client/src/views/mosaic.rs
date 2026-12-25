@@ -25,6 +25,7 @@ use super::{Ctx, call_row};
 pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let tiles = mosaic.tiles.iter().map(|tile| place(tile, ctx));
+    let mine = mosaic.mine.as_ref().map(|tile| place(tile, ctx));
     let sizes = MosaicSizes {
         // Known once the row is measured.
         row: 0.,
@@ -35,6 +36,7 @@ pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
     div().flex().px(t.space.md).pb(t.space.md).child(Mosaic {
         row: call_row::render(&call.participants, ctx).into_any_element(),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
+        mine: mine.map(IntoElement::into_any_element),
         shape: mosaic.shape,
         sizes,
     })
@@ -66,6 +68,8 @@ fn place(tile: &TileView, ctx: &Ctx) -> Div {
 struct Mosaic {
     row: AnyElement,
     tiles: Vec<AnyElement>,
+    /// My own share (F459).
+    mine: Option<AnyElement>,
     shape: MosaicShape,
     sizes: MosaicSizes,
 }
@@ -119,7 +123,8 @@ impl Element for Mosaic {
         self.sizes.row = row.height.into();
         let room = (bounds.size.width.into(), bounds.size.height.into());
         let layout = mosaic_layout(room, self.shape, self.sizes);
-        for (tile, rect) in self.tiles.iter_mut().zip(layout.shares) {
+        let tiles = self.tiles.iter_mut().zip(layout.shares);
+        for (tile, rect) in tiles.chain(self.mine.iter_mut().zip(layout.mine)) {
             let place = in_window(bounds, rect);
             tile.prepaint_as_root(place.origin, place.size.into(), window, cx);
         }
@@ -136,7 +141,7 @@ impl Element for Mosaic {
         cx: &mut App,
     ) {
         self.row.paint(window, cx);
-        for tile in &mut self.tiles {
+        for tile in self.tiles.iter_mut().chain(&mut self.mine) {
             tile.paint(window, cx);
         }
     }

@@ -9,6 +9,8 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
     match label {
         ShareLabel::Own(ShareSource::Screen) => "Vous partagez votre écran",
         ShareLabel::Own(ShareSource::Window) => "Vous partagez une fenêtre",
+        ShareLabel::OwnTitle(ShareSource::Screen) => "Votre écran",
+        ShareLabel::OwnTitle(ShareSource::Window) => "Votre fenêtre",
         ShareLabel::Announcing => "Annonce du partage…",
         ShareLabel::SilentSource => "Sans son : le système ne capture pas le son de cette source",
         ShareLabel::RequestingImage => "Demande de l'image…",
@@ -47,6 +49,8 @@ pub(crate) fn viewer(label: ViewerLabel) -> &'static str {
         ViewerLabel::Watch => "Regarder",
         ViewerLabel::StopWatching => "Ne plus regarder",
         ViewerLabel::StopWatchingWindow => "Arrêter de regarder",
+        ViewerLabel::HideOwn => "Masquer",
+        ViewerLabel::ShowOwn => "Afficher",
         ViewerLabel::WatchAll => "Tout regarder",
         ViewerLabel::MuteShare => "Couper le son",
         ViewerLabel::UnmuteShare => "Activer le son",
@@ -83,6 +87,14 @@ pub(crate) fn text(text: &ShareText) -> String {
         ShareText::WatchingSeveral(count) => format!("Vous regardez {count} partages"),
         ShareText::Sharing(name, ShareSource::Screen) => format!("{name} partage son écran"),
         ShareText::Sharing(name, ShareSource::Window) => format!("{name} partage une fenêtre"),
+        ShareText::Watchers(names) => match names.as_slice() {
+            [] => "Aucun spectateur".to_owned(),
+            [name] => format!("1 spectateur : {name}"),
+            names => format!("{} spectateurs : {}", names.len(), names.join(", ")),
+        },
+        ShareText::ChangeRefused(reason) => {
+            format!("Changement impossible, votre partage continue comme avant : {reason}")
+        }
         ShareText::Refused(reason) => format!("Partage refusé : {reason}"),
         ShareText::StopFailed(reason) => format!("Arrêt du partage impossible : {reason}"),
         ShareText::WatchFailed(reason) => format!("Impossible de regarder ce partage : {reason}"),

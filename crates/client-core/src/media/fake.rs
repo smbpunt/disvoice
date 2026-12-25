@@ -229,6 +229,13 @@ impl StereoBeep {
 }
 
 impl ShareAudioSource for StereoBeep {
+    fn again(&self) -> Box<dyn ShareAudioSource> {
+        Box::new(Self {
+            tones: self.tones,
+            feeder: None,
+        })
+    }
+
     fn start(&mut self, mut sink: ShareAudioSink) -> Result<(), MediaError> {
         let tones = self.tones;
         self.feeder = Some(Feeder::spawn(move |stop| {
@@ -253,8 +260,12 @@ impl ShareAudioSource for StereoBeep {
 pub(crate) struct NoShareAudio;
 
 impl ShareAudioSource for NoShareAudio {
+    fn again(&self) -> Box<dyn ShareAudioSource> {
+        Box::new(Self)
+    }
+
     fn start(&mut self, _sink: ShareAudioSink) -> Result<(), MediaError> {
-        Err(MediaError::Unavailable("son d'une application".into()))
+        Err(MediaError::Unavailable("sound of an application".into()))
     }
 }
 

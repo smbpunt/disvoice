@@ -9,6 +9,8 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
     match label {
         ShareLabel::Own(ShareSource::Screen) => "You are sharing your screen",
         ShareLabel::Own(ShareSource::Window) => "You are sharing a window",
+        ShareLabel::OwnTitle(ShareSource::Screen) => "Your screen",
+        ShareLabel::OwnTitle(ShareSource::Window) => "Your window",
         ShareLabel::Announcing => "Announcing the share…",
         ShareLabel::SilentSource => "No sound: the system does not capture this source's sound",
         ShareLabel::RequestingImage => "Requesting the image…",
@@ -45,6 +47,8 @@ pub(crate) fn viewer(label: ViewerLabel) -> &'static str {
         ViewerLabel::Watch => "Watch",
         ViewerLabel::StopWatching => "Stop watching",
         ViewerLabel::StopWatchingWindow => "Stop watching",
+        ViewerLabel::HideOwn => "Hide",
+        ViewerLabel::ShowOwn => "Show",
         ViewerLabel::WatchAll => "Watch all",
         ViewerLabel::MuteShare => "Mute",
         ViewerLabel::UnmuteShare => "Unmute",
@@ -81,6 +85,14 @@ pub(crate) fn text(text: &ShareText) -> String {
         ShareText::WatchingSeveral(count) => format!("Watching {count} shares"),
         ShareText::Sharing(name, ShareSource::Screen) => format!("{name} is sharing their screen"),
         ShareText::Sharing(name, ShareSource::Window) => format!("{name} is sharing a window"),
+        ShareText::Watchers(names) => match names.as_slice() {
+            [] => "Nobody is watching".to_owned(),
+            [name] => format!("1 viewer: {name}"),
+            names => format!("{} viewers: {}", names.len(), names.join(", ")),
+        },
+        ShareText::ChangeRefused(reason) => {
+            format!("Cannot change, your share goes on as before: {reason}")
+        }
         ShareText::Refused(reason) => format!("Share refused: {reason}"),
         ShareText::StopFailed(reason) => format!("Cannot stop the share: {reason}"),
         ShareText::WatchFailed(reason) => format!("Cannot watch this share: {reason}"),

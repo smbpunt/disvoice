@@ -367,6 +367,7 @@ impl Engine {
         match started.await {
             Ok(offer) => {
                 screen.camera_ended = screen.share.camera_ended();
+                screen.filmed = None;
                 self.send_offer(offer).await
             }
             // The session was already lost: the webcam goes on with the next one.

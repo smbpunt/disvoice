@@ -26,6 +26,9 @@ pub enum VideoIntent {
     BringBack(VideoId),
     /// Switches this video to fullscreen, or back.
     ToggleFullscreen(VideoId),
+    /// "Hide" my own share in the call, or "Show" it again (F459): it goes on
+    /// for the others.
+    ToggleOwnShare,
     /// Leaves fullscreen (Escape, window closed): back to the call view or to
     /// the separate window.
     ExitFullscreen(VideoId),

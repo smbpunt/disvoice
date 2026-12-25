@@ -9,8 +9,8 @@
 //! a place set to « Rien » (F342, F343), and at the bottom the user panel.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
-    ShareIntent, ShareItemView,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, OwnShare, ServerMenuItem,
+    ServerView, ShareIntent, ShareItemView, VideoIntent,
 };
 use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
 use gpui::prelude::FluentBuilder as _;
@@ -228,7 +228,16 @@ fn watch_all(channel: &ChannelItem, ctx: &Ctx) -> Option<Div> {
 
 /// Share in progress in this channel (F120): "Regarder", "Arrêter" for
 /// an admin (F124), "sans son" (F122).
-fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
+fn share_row(share: &ShareItemView, ctx: &Ctx) -> Div {
+    let row = share_line(share, ctx);
+    div()
+        .flex()
+        .flex_col()
+        .child(row)
+        .children(watchers_row(share, ctx))
+}
+
+fn share_line(share: &ShareItemView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.video.user));
     let action = |intent| ctx.intents.on_click_here(intent);
@@ -260,6 +269,7 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
             row.child(caption(ViewerLabel::SilentInList.text(ctx.lang), t))
         })
         .children(watch)
+        .children(share.own.map(|own| own_chip(own, ctx)))
         .when(share.can_stop, |row| {
             row.child(danger_chip(
                 id("stop"),
@@ -268,6 +278,36 @@ fn share_row(share: &ShareItemView, ctx: &Ctx) -> impl IntoElement {
                 t,
             ))
         })
+}
+
+/// Hides my own share in the call, or shows it again: for me alone (F459).
+fn own_chip(own: OwnShare, ctx: &Ctx) -> impl IntoElement + use<> {
+    let label = match own {
+        OwnShare::Shown => ViewerLabel::HideOwn,
+        OwnShare::Hidden => ViewerLabel::ShowOwn,
+    };
+    let toggle = Intent::Video(VideoIntent::ToggleOwnShare);
+    let on_click = Some(ctx.intents.on_click_here(toggle));
+    chip(
+        "share-own",
+        label.text(ctx.lang),
+        false,
+        on_click,
+        ctx.theme,
+    )
+}
+
+/// Who watches it, for the one who shares and the admins (F460).
+fn watchers_row(share: &ShareItemView, ctx: &Ctx) -> Option<impl IntoElement + use<>> {
+    let t = ctx.theme;
+    let text = share.watchers.clone()?;
+    let id = SharedString::from(format!("share-watchers-{}", share.video.user));
+    let row = caption(text.clone(), t)
+        .id(id)
+        .pl(t.size.indent)
+        .truncate()
+        .tooltip(Tooltip::text(text));
+    Some(row)
 }
 
 /// Name color: accent ink in the voice channel one is in, full if

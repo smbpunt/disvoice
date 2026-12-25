@@ -20,6 +20,14 @@ impl LauncherTab {
     /// The tabs, in the order they are shown.
     pub const ALL: [Self; 3] = [Self::Screens, Self::Windows, Self::Cameras];
 
+    /// The tab of a kind of share.
+    pub(crate) fn of(source: ShareSource) -> Self {
+        match source {
+            ShareSource::Screen => Self::Screens,
+            ShareSource::Window => Self::Windows,
+        }
+    }
+
     /// What a share of this tab is announced as; none for a camera.
     pub fn source(self) -> Option<ShareSource> {
         match self {
@@ -36,6 +44,9 @@ impl LauncherTab {
 pub enum LauncherIntent {
     /// Opens it on this tab, or on the first possible one.
     Open(LauncherTab),
+    /// "Change the source or the quality": opens it at the settings of what is
+    /// shared, the screen or the window before the webcam (F458).
+    Change,
     /// Opens or closes the menu of the button, something being shared already
     /// (F458).
     ToggleMenu,

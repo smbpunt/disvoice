@@ -4,7 +4,7 @@
 use disvoice_protocol::{ChannelKind, Role, ServerMessage, ShareAudio, SharePolicy};
 
 use super::launcher::shown;
-use super::share::{A, go_live, in_voice, launcher, share_commands};
+use super::share::{A, accepted, announce, go_live, in_voice, launcher, share_commands};
 use super::webcam::{close, filming, previewed, share};
 use super::{Harness, SALON, channel};
 use crate::app::command::{Command, ShareCommand, WebcamCommand};
@@ -63,6 +63,8 @@ fn open(tab: LauncherTab) -> Intent {
 /// stopped: back to the launcher.
 #[test]
 fn the_button_opens_a_menu_once_something_is_shared() {
+    let change = Intent::Launcher(LauncherIntent::Change);
+    let change = row("Changer de source ou de qualité", change);
     let share_more = "Partager un écran ou une application";
     let stop_share = Intent::Share(ShareIntent::Stop);
     let stop_webcam = Intent::Webcam(WebcamIntent::Stop);
@@ -81,6 +83,7 @@ fn the_button_opens_a_menu_once_something_is_shared() {
     toggle(&mut harness);
     let expected = [
         row("Arrêter la webcam", stop_webcam.clone()),
+        change.clone(),
         row(share_more, open(LauncherTab::Screens)),
     ];
     assert_eq!(rows(&harness), expected);
@@ -97,6 +100,7 @@ fn the_button_opens_a_menu_once_something_is_shared() {
     let expected = [
         row("Arrêter l'écran", stop_share.clone()),
         row("Arrêter la webcam", stop_webcam),
+        change.clone(),
     ];
     assert_eq!(rows(&harness), expected);
 
@@ -109,6 +113,7 @@ fn the_button_opens_a_menu_once_something_is_shared() {
     toggle(&mut harness);
     let expected = [
         row("Arrêter l'écran", stop_share.clone()),
+        change,
         row("Ajouter la webcam", open(LauncherTab::Cameras)),
     ];
     assert_eq!(rows(&harness), expected);
@@ -141,14 +146,17 @@ fn the_menu_of_the_button_closes_by_itself() {
     assert!(harness.model.modals.front().is_none());
     toggle(&mut harness);
     rights(&mut harness, SharePolicy::Everyone, SharePolicy::Nobody);
-    // The server turns it off itself; the row that adds one is not offered.
+    // The server turns it off itself; the row that adds one is not offered,
+    // nor the one that would change it.
     assert_eq!(rows(&harness).len(), 2);
     let off = super::webcam::stopped(disvoice_protocol::ShareStopReason::NotAllowed);
     harness.message(A, off);
     assert!(button(&harness).menu.is_none());
     go_live(&mut harness, ShareAudio::Silent);
     toggle(&mut harness);
-    assert_eq!(rows(&harness).len(), 1, "no webcam to add");
+    let labels: Vec<_> = rows(&harness).into_iter().map(|row| row.0).collect();
+    let expected = ["Arrêter l'écran", "Changer de source ou de qualité"];
+    assert_eq!(labels, expected, "no webcam to add");
 }
 
 /// F448, F469: no right here: the tab is greyed and says why; the button and
@@ -184,17 +192,24 @@ fn a_tab_without_its_right_is_greyed_and_says_why() {
     assert!(button(&harness).intent.is_some(), "never greyed by a right");
 }
 
-/// F448: a screen already shared: its tabs are greyed, the camera can be
-/// added.
+/// F456, F458: a share being announced cannot be changed yet, nor another one
+/// added: its tabs say so, the camera can be added. Announced, they can be
+/// used, and the menu has its row.
 #[test]
-fn only_the_webcam_is_added_next_to_a_share() {
+fn a_share_is_only_changed_once_it_is_announced() {
     let mut harness = in_voice(Role::Member);
-    go_live(&mut harness, ShareAudio::Silent);
+    announce(&mut harness, ShareAudio::Silent);
+    toggle(&mut harness);
+    let labels: Vec<_> = rows(&harness).into_iter().map(|row| row.0).collect();
+    assert_eq!(labels, ["Arrêter l'écran", "Ajouter la webcam"]);
+    assert!(launcher(&mut harness, LauncherIntent::Change).is_empty());
+    assert!(harness.view().launcher.is_none(), "not yet");
     harness.intent(open(LauncherTab::Windows));
-    let already = "Vous partagez déjà : arrêtez ce partage pour en choisir un autre";
-    let greyed = Some(already.to_owned());
+    let greyed = Some("Votre partage démarre : un instant".to_owned());
     assert_eq!(blocked(&harness), [greyed.clone(), greyed, None]);
     assert!(shown(&harness).tabs[2].shown);
+    accepted(&mut harness, ShareAudio::Silent);
+    assert_eq!(blocked(&harness), [None, None, None]);
 }
 
 /// F129, F448: a system that cannot share screens still offers its cameras; one

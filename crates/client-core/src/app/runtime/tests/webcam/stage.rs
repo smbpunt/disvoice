@@ -18,7 +18,7 @@ use super::super::share_faults::until;
 use super::super::voice::join_salon;
 use super::super::{Client, WAIT, channel, server_on};
 use crate::app::intent::{Intent, LauncherIntent, LauncherTab, WebcamIntent};
-use crate::app::runtime::ShareBackend;
+use crate::app::runtime::{ShareBackend, WatchedVideos};
 use crate::app::view::{CameraPreviewView, WebcamSendingView};
 use crate::connection::Connection;
 use crate::media::fake::camera::{FakeCameras, Light};
@@ -307,19 +307,13 @@ impl Stage {
     /// The preview of the launcher shows this source; returns its image, as it
     /// is drawn.
     pub(super) async fn shows(&self, tag: u8, read: impl Fn(&VideoFrame) -> u8) -> VideoFrame {
-        let shown = self.alice.app.launcher_preview();
-        let looking = async {
-            loop {
-                let picture = shown.borrow().first().map(|video| video.pictures.clone());
-                let picture = picture.and_then(|picture| picture.borrow().clone());
-                if let Some(picture) = picture.filter(|picture| read(picture.frame()) == tag) {
-                    return VideoFrame::clone(picture.frame());
-                }
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        };
-        let looking = tokio::time::timeout(WAIT, looking).await;
-        looking.expect("image in the preview")
+        drawn(self.alice.app.launcher_preview(), tag, read).await
+    }
+
+    /// Same for the call view, where my own share is drawn (F459).
+    pub(super) async fn shows_mine(&self, tag: u8) {
+        let read = |frame: &VideoFrame| read_pattern(frame).0;
+        drawn(self.alice.app.own_share(), tag, read).await;
     }
 
     /// The webcam of Alice reaches this state.
@@ -385,4 +379,20 @@ impl Stage {
         self.stop_server().await;
         self.alice.shutdown().await;
     }
+}
+
+/// Waits for this source among the images prepared for the screen.
+async fn drawn(shown: WatchedVideos, tag: u8, read: impl Fn(&VideoFrame) -> u8) -> VideoFrame {
+    let looking = async {
+        loop {
+            let picture = shown.borrow().first().map(|video| video.pictures.clone());
+            let picture = picture.and_then(|picture| picture.borrow().clone());
+            if let Some(picture) = picture.filter(|picture| read(picture.frame()) == tag) {
+                return VideoFrame::clone(picture.frame());
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let looking = tokio::time::timeout(WAIT, looking).await;
+    looking.expect("image prepared for the screen")
 }

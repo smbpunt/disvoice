@@ -34,8 +34,18 @@ pub struct ShareInputs {
 /// ([`PreparedShare::start_again`]).
 pub struct SameSource {
     pub(super) screen: Box<dyn ScreenSource>,
-    pub(super) audio: ShareAudio,
+    pub(super) sound: SameSound,
     pub(super) codecs: Arc<dyn VideoCodecs>,
+}
+
+/// Its sound. The sources here are not started.
+pub(super) enum SameSound {
+    /// The system cannot capture it.
+    None,
+    /// It is captured already, and goes on with another quality.
+    Captured(Box<dyn ShareAudioSource>),
+    /// Left out of the share: nothing captures it, it is to be started.
+    LeftOut(Box<dyn ShareAudioSource>),
 }
 
 /// Sound of a source that has started.
@@ -44,8 +54,24 @@ pub(super) enum PreparedSound {
     Captured(Box<dyn ShareAudioSource>, AudioQueue),
     /// None: the system cannot capture it.
     Silent,
-    /// That of the share in progress, whose quality alone changes.
-    Unchanged(ShareAudio),
+    /// Left out by the user (F454): not captured. The source, not started, to
+    /// put it back.
+    LeftOut(Box<dyn ShareAudioSource>),
+    /// That of the share in progress, whose quality alone changes. The source,
+    /// not started, for the sound to be left out all the same.
+    Unchanged(Box<dyn ShareAudioSource>),
+}
+
+impl PreparedSound {
+    fn same(&self) -> SameSound {
+        match self {
+            Self::Captured(source, _) | Self::Unchanged(source) => {
+                SameSound::Captured(source.again())
+            }
+            Self::LeftOut(source) => SameSound::LeftOut(source.again()),
+            Self::Silent => SameSound::None,
+        }
+    }
 }
 
 /// Capture started, seen in its preview alone: enough to announce the
@@ -82,9 +108,10 @@ impl PreparedShare {
     }
 
     /// Captures the source of the share in progress in another quality, next
-    /// to the capture that goes out, to replace it at "Share" (F456). Its
-    /// sound does not change: without that share, there is nothing to replace
-    /// and it cannot start another.
+    /// to the capture that goes out, to replace it at "Share" (F456). A sound
+    /// that goes out does not change: without that share, there is nothing to
+    /// replace and it cannot start another. A sound left out is captured, to be
+    /// put back or left out again ([`Self::mute`]).
     pub async fn start_again(
         source: SameSource,
         quality: ShareQuality,
@@ -92,10 +119,21 @@ impl PreparedShare {
         blocking(move || {
             let SameSource {
                 screen,
-                audio,
+                sound,
                 codecs,
             } = source;
-            Self::start_blocking(screen, codecs, quality, || PreparedSound::Unchanged(audio))
+            Self::start_blocking(screen, codecs, quality, || match sound {
+                SameSound::None => PreparedSound::Silent,
+                SameSound::Captured(source) => PreparedSound::Unchanged(source),
+                SameSound::LeftOut(source) => {
+                    let spare = source.again();
+                    match start_sound(source) {
+                        // Another try may do better.
+                        PreparedSound::Silent => PreparedSound::LeftOut(spare),
+                        started => started,
+                    }
+                }
+            })
         })
         .await
     }
@@ -114,9 +152,8 @@ impl PreparedShare {
         screen.start(request, sink)?;
         let sound = sound();
         let audio = match &sound {
-            PreparedSound::Captured(..) => announced_audio(true),
-            PreparedSound::Silent => announced_audio(false),
-            PreparedSound::Unchanged(audio) => *audio,
+            PreparedSound::Captured(..) | PreparedSound::Unchanged(_) => announced_audio(true),
+            PreparedSound::Silent | PreparedSound::LeftOut(_) => announced_audio(false),
         };
         Ok(Self {
             kind: screen.kind(),
@@ -132,10 +169,10 @@ impl PreparedShare {
     /// quality, its sound left out ([`Self::take_sound`]). `None` once handed
     /// over.
     pub(crate) fn same_source(&self) -> Option<SameSource> {
-        let (screen, _) = self.capture.as_ref()?;
+        let (screen, sound) = self.capture.as_ref()?;
         Some(SameSource {
             screen: screen.again(),
-            audio: self.audio,
+            sound: sound.same(),
             codecs: Arc::clone(&self.codecs),
         })
     }
@@ -153,9 +190,20 @@ impl PreparedShare {
     /// Leaves the sound out of the share (F454): its capture stops.
     pub(crate) fn mute(&mut self) {
         self.audio = announced_audio(false);
-        if let Some((_, sound)) = &mut self.capture {
-            release(std::mem::replace(sound, PreparedSound::Silent));
-        }
+        let Some((_, sound)) = &mut self.capture else {
+            return;
+        };
+        *sound = match std::mem::replace(sound, PreparedSound::Silent) {
+            PreparedSound::Captured(source, queue) => {
+                let spare = source.again();
+                release((source, queue));
+                PreparedSound::LeftOut(spare)
+            }
+            PreparedSound::Unchanged(source) | PreparedSound::LeftOut(source) => {
+                PreparedSound::LeftOut(source)
+            }
+            PreparedSound::Silent => PreparedSound::Silent,
+        };
     }
 
     /// Screen or window, to announce through `start_share`.

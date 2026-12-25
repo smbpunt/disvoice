@@ -11,13 +11,14 @@ use super::super::model::watched::{WatchState, Watched};
 use super::super::model::webcam::Filming;
 use super::super::model::{AppModel, Outgoing, SentSound};
 use super::super::states::ServerStates;
+use super::own_share;
 use super::panels::slider;
 use super::share_types::{
-    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerSoundView,
-    ViewerView,
+    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerFeed,
+    ViewerSoundView, ViewerView,
 };
 use super::voice::nickname;
-use crate::i18n::{LauncherLabel, ShareLabel, ShareText, ViewerLabel};
+use crate::i18n::{LauncherLabel, ShareLabel, ShareText, ViewerLabel, WebcamText};
 use crate::media::{ShareSupport, VideoId};
 use crate::servers::ServerId;
 use crate::state::ServerState;
@@ -29,6 +30,7 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> ShareView {
         button: in_voice.then(|| button(model, states)),
         sending: sending(model, states),
         webcam: own_webcam(model),
+        webcam_error: webcam_error(model, states),
         viewers: viewers(model, states),
     }
 }
@@ -70,10 +72,7 @@ fn menu(model: &AppModel, states: &dyn ServerStates) -> Vec<ShareMenuRow> {
             intent,
         });
     };
-    let sharing = match model.share.outgoing {
-        Outgoing::Idle => None,
-        Outgoing::Announcing { source, .. } | Outgoing::Live { source, .. } => Some(source),
-    };
+    let sharing = model.share.outgoing.shared().map(|shared| shared.source);
     let stop = Intent::Share(ShareIntent::Stop);
     match sharing {
         Some(ShareSource::Screen) => row(LauncherLabel::StopScreen, stop),
@@ -86,6 +85,10 @@ fn menu(model: &AppModel, states: &dyn ServerStates) -> Vec<ShareMenuRow> {
             LauncherLabel::StopWebcam,
             Intent::Webcam(WebcamIntent::Stop),
         );
+    }
+    if model.change_tab(states).is_some() {
+        let change = Intent::Launcher(LauncherIntent::Change);
+        row(LauncherLabel::Change, change);
     }
     let open = |tab| Intent::Launcher(LauncherIntent::Open(tab));
     let possible = |tab| model.tab_block(tab, states).is_none();
@@ -108,21 +111,28 @@ fn own_webcam(model: &AppModel) -> Option<String> {
     Some(label.text(model.lang()).to_owned())
 }
 
+/// The images of my webcam are too heavy for the server's ceiling (F473): on,
+/// but seen by nobody.
+fn webcam_error(model: &AppModel, states: &dyn ServerStates) -> Option<String> {
+    let too_large = matches!(model.webcam.filming, Filming::Live { .. }) && model.webcam.too_large;
+    let (server, _) = model.share.place.filter(|_| too_large)?;
+    let cap = states.state(server)?.video_limits().webcam_bitrate.get();
+    Some(WebcamText::TooLarge(cap).text(model.lang()))
+}
+
 /// Permanent indicator of the outgoing share (F117), missing sound (F122), image
 /// too heavy for the ceiling (F125).
 fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
-    let (source, sound, live, too_large) = match model.share.outgoing {
-        Outgoing::Announcing { source, sound } => (source, sound, false, false),
+    let (shared, live, too_large) = match &model.share.outgoing {
+        Outgoing::Announcing(shared) => (shared, false, false),
         Outgoing::Live {
-            source,
-            sound,
-            too_large,
-        } => (source, sound, true, too_large),
+            shared, too_large, ..
+        } => (shared, true, *too_large),
         Outgoing::Idle => return None,
     };
     let lang = model.lang();
     let label = if live {
-        ShareLabel::Own(source)
+        ShareLabel::Own(shared.source)
     } else {
         ShareLabel::Announcing
     };
@@ -131,7 +141,7 @@ fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
         .place
         .and_then(|(server, _)| states.state(server))
         .map(|state| state.share_max_bitrate().kbps());
-    let silent = match sound {
+    let silent = match shared.sound {
         SentSound::Sent => None,
         SentSound::LeftOut => Some(ShareLabel::Silent),
         SentSound::NotCaptured => Some(ShareLabel::SilentSource),
@@ -176,23 +186,20 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
         silent.then_some(ShareLabel::Silent)
     };
     let place = watched.place;
-    let fullscreen_button = if place.fullscreen() {
-        ShareLabel::ExitFullscreen
-    } else {
-        ShareLabel::Fullscreen
-    };
     Some(ViewerView {
         server,
         video,
+        feed: ViewerFeed::Received,
         title,
         waiting,
         status: status.map(|status| status.text(lang).to_owned()),
+        watchers: share.and_then(|share| own_share::watchers(model, state, share.user_id)),
         sound: sound(model, watched),
         large: model.share.watched.large() == Some(video),
         slow: model.served_less(video, states),
         drawn: watched.drawn,
         place,
-        fullscreen_button: fullscreen_button.text(lang).to_owned(),
+        fullscreen_button: fullscreen_label(place).text(lang).to_owned(),
         window_title,
         reminder: place
             .window_open()
@@ -200,6 +207,14 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
         window: model.prefs.viewer_window.clone(),
         lang,
     })
+}
+
+fn fullscreen_label(place: ViewerPlace) -> ShareLabel {
+    if place.fullscreen() {
+        ShareLabel::ExitFullscreen
+    } else {
+        ShareLabel::Fullscreen
+    }
 }
 
 fn sound(model: &AppModel, watched: &Watched) -> Option<ViewerSoundView> {
@@ -257,6 +272,8 @@ pub(super) fn items(
     // "Watch" only once the voice link is established: before,
     // the model would refuse the request.
     let linked = in_voice && model.voice_linked(server, channel);
+    let sent = here && model.share.outgoing.live().is_some();
+    let sent = sent.then_some(model.share.own);
     state
         .shares()
         .iter()
@@ -277,6 +294,8 @@ pub(super) fn items(
                 watching: here && model.share.watched.get(video).is_some(),
                 can_watch: linked && !mine && model.share.can_watch,
                 can_stop: state.role() == Role::Admin && !mine,
+                own: sent.filter(|_| mine),
+                watchers: own_share::watchers(model, state, share.user_id),
             }
         })
         .collect()

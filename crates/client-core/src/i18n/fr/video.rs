@@ -27,6 +27,10 @@ pub(crate) fn text(text: &WebcamText) -> String {
         WebcamText::ChangeRefused(reason) => {
             format!("Changement impossible, votre webcam continue comme avant : {reason}")
         }
+        WebcamText::TooLarge(cap) => format!(
+            "Image trop lourde pour le débit permis aux webcams ({cap} kbit/s) : \
+             rien ne part. Choisissez une définition plus basse."
+        ),
         WebcamText::Interrupted(reason) => format!("Webcam éteinte : {reason}"),
     }
 }

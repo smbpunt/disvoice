@@ -35,11 +35,20 @@ impl Engine {
                 self.share.discard();
                 None
             }
+            ShareCommand::DropPreview => {
+                self.share.drop_preview();
+                None
+            }
             ShareCommand::Announce(audio) => {
                 self.share.announce(audio);
                 None
             }
             ShareCommand::Begin(server) => self.begin_share(server).await,
+            ShareCommand::Replace => Some(self.share.replace_source().await),
+            ShareCommand::KeepCurrent => {
+                self.share.keep_current();
+                None
+            }
             ShareCommand::Resume(server) => self.resume_share(server).await,
             ShareCommand::StopSending => {
                 self.share.stop_sharing().await;
@@ -52,16 +61,11 @@ impl Engine {
                 None => None,
             },
             ShareCommand::Hide(hidden) => {
-                if let Some(screen) = self.share.screen.as_mut() {
-                    screen.share.hide(&hidden);
-                }
+                self.share.hide(&hidden);
                 None
             }
             ShareCommand::Close => {
-                self.share.discard();
-                self.share.drop_announced();
-                self.share.webcam.release();
-                self.share.close_screen().await;
+                self.share.close().await;
                 None
             }
         };
@@ -161,10 +165,10 @@ impl Engine {
     }
 
     /// Captures the source of the preview again in another quality, next to
-    /// the capture it replaces.
+    /// the capture it replaces: that of the launcher, or the one that is
+    /// shared.
     fn recapture(&mut self, quality: ShareQuality) {
-        let source = self.share.prepared.as_ref();
-        let source = source.and_then(PreparedShare::same_source);
+        let source = self.share.same_source();
         let (generation, _abandoned) = self.share.start_picking();
         let inbox = self.share.inbox.clone();
         tokio::spawn(async move {
@@ -196,6 +200,7 @@ impl Engine {
         match started.await {
             Ok(offer) => {
                 screen.ended = screen.share.source_ended();
+                screen.sent = None;
                 self.send_offer(offer).await
             }
             Err(error) => Some(ShareEvent::BeginFailed(media(&error))),

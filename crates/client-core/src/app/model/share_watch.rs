@@ -9,7 +9,7 @@ use super::super::intent::VideoIntent;
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::Place;
+use super::share::{OwnShare, Place};
 use super::share_viewer::{ViewerMove, ViewerPlace};
 use super::watched::{WatchState, Watched};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
@@ -66,6 +66,12 @@ impl AppModel {
             }
             VideoIntent::ToggleFullscreen(video) => {
                 return self.move_viewer(video, ViewerMove::ToggleFullscreen, states);
+            }
+            VideoIntent::ToggleOwnShare => {
+                self.share.own = match self.share.own {
+                    OwnShare::Shown => OwnShare::Hidden,
+                    OwnShare::Hidden => OwnShare::Shown,
+                };
             }
             VideoIntent::ExitFullscreen(video) => {
                 return self.move_viewer(video, ViewerMove::ExitFullscreen, states);

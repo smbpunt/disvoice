@@ -19,12 +19,13 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Interval, MissedTickBehavior};
 
 use super::launcher::{LauncherDriver, LauncherWake};
+use super::own_images::OwnImages;
 use super::share_videos::{VideoPublisher, WatchedVideos};
 use super::webcam::{CameraWake, WebcamDriver};
-use crate::app::model::ShareEvent;
+use crate::app::model::{ShareEvent, WebcamEvent};
 use crate::media::{
     CameraSystem, MediaError, PausedVideos, PickError, PreparedShare, ScreenShare, SendState,
-    SourcePicker, VideoCodecs, ViewDecoder,
+    SourcePicker, VideoCodecs, VideoId, ViewDecoder,
 };
 use crate::servers::ServerId;
 use crate::voice::IncomingFrame;
@@ -56,7 +57,7 @@ pub(super) enum Wake {
     SourceEnded,
     /// What becomes of a camera.
     Camera(CameraWake),
-    /// Poll of the send state.
+    /// Poll of the send states.
     Tick,
     /// Can a decoder be created (checked at launch)?
     Decoder(bool),
@@ -88,8 +89,10 @@ pub(super) struct Screen {
     pub(super) ended: Option<watch::Receiver<bool>>,
     /// Same for the camera of the webcam.
     pub(super) camera_ended: Option<watch::Receiver<bool>>,
-    /// Last send state returned to the model.
-    sent: Option<SendState>,
+    /// Last send state of the share returned to the model.
+    pub(super) sent: Option<SendState>,
+    /// Same for the webcam.
+    pub(super) filmed: Option<SendState>,
 }
 
 impl Screen {
@@ -102,7 +105,24 @@ impl Screen {
             ended: None,
             camera_ended: None,
             sent: None,
+            filmed: None,
         }
+    }
+
+    /// What has changed since the last poll; the webcam waits for the next one
+    /// if both have.
+    fn new_send_state(&mut self) -> Option<ShareEvent> {
+        let share = self.share.send_state();
+        if share.is_some() && share != self.sent {
+            self.sent = share;
+            return share.map(ShareEvent::SendState);
+        }
+        let webcam = self.share.webcam_state();
+        if webcam.is_some() && webcam != self.filmed {
+            self.filmed = webcam;
+            return webcam.map(|state| ShareEvent::Webcam(WebcamEvent::SendState(state)));
+        }
+        None
     }
 }
 
@@ -117,6 +137,8 @@ pub(super) struct ShareDriver {
     /// Source shared, waiting for the `ack` of `start_share`.
     pub(super) announced: Option<PreparedShare>,
     pub(super) launcher: LauncherDriver,
+    /// My own share in the call view (F459).
+    pub(super) own: OwnImages,
     /// Outgoing videos whose session was lost, until the next one (F476).
     pub(super) paused: Option<PausedVideos>,
     pub(super) webcam: WebcamDriver,
@@ -146,6 +168,7 @@ impl ShareDriver {
             source_ended: None,
             announced: None,
             launcher: LauncherDriver::new(inbox.clone()),
+            own: OwnImages::default(),
             paused: None,
             webcam: WebcamDriver::new(cameras, inbox.clone()),
             generation: 0,
@@ -176,10 +199,10 @@ impl ShareDriver {
 
     /// Next wake-up; never ends without a cause.
     pub(super) async fn next_wake(&mut self) -> Wake {
-        let sharing = self
+        let sending = self
             .screen
             .as_ref()
-            .is_some_and(|screen| screen.share.is_sharing());
+            .is_some_and(|screen| screen.share.is_sharing() || screen.share.is_filming());
         let screen = self.screen.as_mut();
         let (connected, ended, camera_ended) = match screen {
             Some(screen) => (
@@ -198,7 +221,7 @@ impl ShareDriver {
             }
             () = followed_end(camera_ended) => Wake::Camera(CameraWake::CameraEnded),
             () = self.webcam.preview_ended() => Wake::Camera(CameraWake::PreviewEnded),
-            _ = self.tick.tick(), if sharing => Wake::Tick,
+            _ = self.tick.tick(), if sending => Wake::Tick,
         }
     }
 
@@ -236,15 +259,7 @@ impl ShareDriver {
                 crate::media::lose(self.screen.as_ref()?.share.session()).await;
                 None
             }
-            Wake::Tick => {
-                let screen = self.screen.as_mut()?;
-                let state = screen.share.send_state()?;
-                if screen.sent == Some(state) {
-                    return None;
-                }
-                screen.sent = Some(state);
-                Some(ShareEvent::SendState(state))
-            }
+            Wake::Tick => self.screen.as_mut()?.new_send_state(),
         }
     }
 
@@ -261,6 +276,21 @@ impl ShareDriver {
         let screen = self.screen.as_ref();
         let videos = screen.map(|screen| screen.share.videos());
         self.videos.show(videos.unwrap_or_default());
+    }
+
+    /// These watched videos are drawn nowhere.
+    pub(super) fn hide(&mut self, hidden: &[VideoId]) {
+        if let Some(screen) = &mut self.screen {
+            screen.share.hide(hidden);
+        }
+    }
+
+    /// Closes everything: session, sources and cameras.
+    pub(super) async fn close(&mut self) {
+        self.discard();
+        self.drop_announced();
+        self.webcam.release();
+        self.close_screen().await;
     }
 
     /// Closes the `screen` session and everything that depends on it.

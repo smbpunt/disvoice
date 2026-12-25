@@ -48,6 +48,7 @@ pub(crate) async fn launch_full(
     let (share, videos) = ShareDriver::new(config.share.take());
     let cameras = share.webcam.images();
     let launcher_preview = share.launcher.preview();
+    let own_share = share.own.videos();
     #[cfg(test)]
     let share_probe = share.inbox.clone();
     #[cfg(test)]
@@ -68,6 +69,7 @@ pub(crate) async fn launch_full(
         videos,
         cameras,
         launcher_preview,
+        own_share,
         visits,
         task,
         #[cfg(test)]

@@ -23,7 +23,6 @@ use disvoice_protocol::{VideoKind, VideoLimits, WantedVersions};
 
 use super::MediaError;
 use super::pacing::{ShareQuality, Terms};
-use super::share::announced_audio;
 use super::traits::{ScreenSource, ShareAudioSource};
 use crate::audio::codec::ShareAudioEncoder;
 
@@ -43,8 +42,8 @@ use audio::AudioWorker;
 pub use camera::{Cameras, OpenCamera, Retuned};
 use hub::{NewSound, Takeover};
 pub(crate) use outgoing::Outgoing;
-use prepared::PreparedSound;
 pub use prepared::{PreparedShare, SameSource, ShareInputs};
+use prepared::{PreparedSound, SameSound};
 pub(crate) use preview::Feed;
 pub(crate) use webcam::WebcamSender;
 
@@ -63,7 +62,27 @@ pub enum SendState {
 struct Sources {
     feed: Arc<Feed>,
     screen: Box<dyn ScreenSource>,
-    audio: Option<Box<dyn ShareAudioSource>>,
+    sound: SourceSound,
+}
+
+/// Sound of the current source.
+enum SourceSound {
+    /// The system does not capture it.
+    None,
+    /// It is captured as long as its source lives.
+    Captured(Box<dyn ShareAudioSource>),
+    /// Left out by the user: the source, not started, to put it back.
+    LeftOut(Box<dyn ShareAudioSource>),
+}
+
+impl SourceSound {
+    fn same(&self) -> SameSound {
+        match self {
+            Self::None => SameSound::None,
+            Self::Captured(source) => SameSound::Captured(source.again()),
+            Self::LeftOut(source) => SameSound::LeftOut(source.again()),
+        }
+    }
 }
 
 /// Outgoing share in progress: source and encoding threads. Dropped without
@@ -136,25 +155,29 @@ impl ShareSender {
         };
         self.quality = prepared.quality;
         let feed = Arc::clone(&prepared.feed);
-        let previous = self.sources.take();
-        let (sound, audio, previous) = match (sound, previous) {
-            (PreparedSound::Captured(source, queue), previous) => {
-                (NewSound::Replaced(Some(queue)), Some(source), previous)
+        let mut previous = self.sources.take();
+        let (new, sound) = match sound {
+            PreparedSound::Captured(source, queue) => {
+                let captured = SourceSound::Captured(source);
+                (NewSound::Replaced(Some(queue)), captured)
             }
-            (PreparedSound::Silent, previous) => (NewSound::Replaced(None), None, previous),
-            (PreparedSound::Unchanged(_), Some(mut previous)) => {
-                let audio = previous.audio.take();
-                (NewSound::Kept, audio, Some(previous))
+            PreparedSound::Silent => (NewSound::Replaced(None), SourceSound::None),
+            PreparedSound::LeftOut(source) => {
+                (NewSound::Replaced(None), SourceSound::LeftOut(source))
             }
-            (PreparedSound::Unchanged(_), None) => (NewSound::Kept, None, None),
+            PreparedSound::Unchanged(_) => {
+                let previous = previous.as_mut().map(|previous| &mut previous.sound);
+                let kept = previous.map(|sound| std::mem::replace(sound, SourceSound::None));
+                (NewSound::Kept, kept.unwrap_or(SourceSound::None))
+            }
         };
         let terms = Terms::share(self.quality, &self.limits);
         self.video.expect_terms(terms);
-        feed.go_live(&self.video.hub, Takeover { sound, terms });
+        feed.go_live(&self.video.hub, Takeover { sound: new, terms });
         self.sources = Some(Sources {
             feed,
             screen,
-            audio,
+            sound,
         });
         if let Some(previous) = previous {
             previous.feed.close();
@@ -167,7 +190,7 @@ impl ShareSender {
         let sources = self.sources.as_ref()?;
         Some(SameSource {
             screen: sources.screen.again(),
-            audio: announced_audio(sources.audio.is_some()),
+            sound: sources.sound.same(),
             codecs: Arc::clone(&self.video.codecs),
         })
     }

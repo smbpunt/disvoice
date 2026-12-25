@@ -9,10 +9,11 @@ pub(crate) fn label(label: LauncherLabel) -> &'static str {
         LauncherLabel::OpenButton => "Partager",
         LauncherLabel::OpenHint => "Partager un écran, une application ou votre webcam",
         LauncherLabel::MenuButton => "Gérer",
-        LauncherLabel::MenuHint => "Arrêter un partage, ou en ajouter un",
+        LauncherLabel::MenuHint => "Arrêter, changer ou ajouter un partage",
         LauncherLabel::StopScreen => "Arrêter l'écran",
         LauncherLabel::StopWindow => "Arrêter l'application",
         LauncherLabel::StopWebcam => "Arrêter la webcam",
+        LauncherLabel::Change => "Changer de source ou de qualité",
         LauncherLabel::AddWebcam => "Ajouter la webcam",
         LauncherLabel::AddShare => "Partager un écran ou une application",
         LauncherLabel::WebcamStarting => "Allumage de la webcam…",
@@ -50,9 +51,7 @@ pub(crate) fn label(label: LauncherLabel) -> &'static str {
         LauncherLabel::WebcamNotAllowed => {
             "Vous n'avez pas le droit d'allumer votre webcam dans ce canal"
         }
-        LauncherLabel::AlreadySharing => {
-            "Vous partagez déjà : arrêtez ce partage pour en choisir un autre"
-        }
+        LauncherLabel::Starting => "Votre partage démarre : un instant",
         LauncherLabel::Next => "Suivant",
         LauncherLabel::Back => "Retour",
         LauncherLabel::Share => "Partager",

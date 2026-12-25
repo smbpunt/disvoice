@@ -9,9 +9,9 @@ use super::super::intent::{Intent, LauncherIntent, LauncherTab};
 use super::super::states::ServerStates;
 use super::super::video_prefs::ShareSound;
 use super::AppModel;
-use super::launcher::{Launcher, Listing, Opened, Opening, Presence, Step};
+use super::launcher::{Capture, Chosen, Launcher, Listing, Opened, Opening, Presence, Step};
 use super::message_menu::keeps_menu;
-use super::share::{Outgoing, SentSound, request};
+use super::share::{Outgoing, OwnShare, SentSound, SharedSource, request};
 use super::webcam::{Filming, Preview};
 use crate::i18n::ShareLabel;
 use crate::media::{PickRequest, ShareQuality, SourceKey};
@@ -32,6 +32,7 @@ impl AppModel {
     ) -> Vec<Command> {
         match action {
             LauncherIntent::Open(tab) => self.open_launcher(tab, states),
+            LauncherIntent::Change => self.change_shared(states),
             LauncherIntent::ToggleMenu => {
                 self.share.menu = !self.share.menu && self.shares_something();
                 Vec::new()
@@ -59,7 +60,7 @@ impl AppModel {
                 },
                 states,
             ),
-            LauncherIntent::ToggleSound => self.toggle_share_sound(),
+            LauncherIntent::ToggleSound => self.toggle_share_sound(states),
             LauncherIntent::SetWebcamDefinition(definition) => {
                 self.set_webcam_definition(definition, states)
             }
@@ -90,7 +91,11 @@ impl AppModel {
 
     /// Opens the launcher, where something can be shared: nothing is captured
     /// yet (F453, F455).
-    fn open_launcher(&mut self, tab: LauncherTab, states: &dyn ServerStates) -> Vec<Command> {
+    pub(super) fn open_launcher(
+        &mut self,
+        tab: LauncherTab,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         self.share.menu = false;
         if self.launcher.is_some() {
             return Vec::new();
@@ -127,14 +132,21 @@ impl AppModel {
         commands
     }
 
-    /// The camera that already films for the channel is shown as soon as the
-    /// tab of the cameras opens (F453).
+    /// What is already shared is shown as soon as its tab opens, as it is: the
+    /// camera that films for the channel (F453), the screen or the window
+    /// (F458).
     fn tab_shown(&mut self, tab: LauncherTab) {
         if tab == LauncherTab::Cameras
             && let Filming::Live { choice, .. } = &self.webcam.filming
         {
             self.webcam.preview = Preview::Shared(choice.clone());
         }
+        if let (Some(launcher), Some(shared)) = (&mut self.launcher, self.share.outgoing.live())
+            && tab.source() == Some(shared.source)
+        {
+            launcher.chosen = Some(Chosen::shared(shared));
+        }
+        self.keep_shared_settings();
     }
 
     /// Releases the source of the preview, open or not yet, and goes back to
@@ -145,7 +157,9 @@ impl AppModel {
         };
         launcher.step = Step::Source;
         let opening = launcher.opening.take().is_some();
-        let chosen = launcher.chosen.take().is_some();
+        let chosen = launcher.chosen.take();
+        // The capture of the share itself goes on.
+        let chosen = chosen.is_some_and(|chosen| chosen.capture != Capture::Shared);
         let mut commands = self.end_camera_preview();
         if opening || chosen {
             commands.push(Command::Share(ShareCommand::Discard));
@@ -228,10 +242,19 @@ impl AppModel {
         Vec::new()
     }
 
-    fn toggle_share_sound(&mut self) -> Vec<Command> {
+    fn toggle_share_sound(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let sound = &mut self.interface.video.sound;
         *sound = sound.toggled();
-        vec![Command::SaveInterface(self.interface.clone())]
+        let mut commands = vec![Command::SaveInterface(self.interface.clone())];
+        // The share in progress keeps its sound until "Share": it is captured
+        // a second time, as with another quality.
+        let shown = self.launcher.as_ref();
+        let shown = shown.filter(|launcher| launcher.opening.is_none());
+        let as_it_is = shown.and_then(|launcher| launcher.chosen.as_ref());
+        if as_it_is.is_some_and(|chosen| chosen.capture == Capture::Shared) {
+            commands.extend(self.capture_again(|quality| quality, states));
+        }
+        commands
     }
 
     /// Quality chosen for the shares, brought down to what this server allows
@@ -249,38 +272,39 @@ impl AppModel {
         change: impl Fn(ShareQuality) -> ShareQuality,
         states: &dyn ServerStates,
     ) -> Vec<Command> {
-        let Some(limits) = self.launcher_limits(states) else {
+        let Some(again) = self.capture_again(&change, states) else {
             return Vec::new();
         };
-        let Some(launcher) = &mut self.launcher else {
-            return Vec::new();
-        };
-        let Some(chosen) = &launcher.chosen else {
-            return Vec::new();
-        };
+        let kept = change(self.interface.video.quality());
+        self.interface.video.set_quality(kept);
+        vec![Command::SaveInterface(self.interface.clone()), again]
+    }
+
+    /// Captures the source of the preview a second time, its quality changed by
+    /// `change`: the picker of the system is not asked again (F456). `None`:
+    /// nothing to capture, or a value above the limits, which is not offered.
+    fn capture_again(
+        &mut self,
+        change: impl Fn(ShareQuality) -> ShareQuality,
+        states: &dyn ServerStates,
+    ) -> Option<Command> {
+        let limits = self.launcher_limits(states)?;
+        let launcher = self.launcher.as_mut()?;
+        let chosen = launcher.chosen.as_ref()?;
         let current = match &launcher.opening {
             Some(opening) => opening.quality,
             None => chosen.quality,
         };
         let wanted = change(current.within(&limits));
-        // A value above the limits is not offered.
         if chosen.presence == Presence::Gone || wanted.within(&limits) != wanted {
-            return Vec::new();
+            return None;
         }
         launcher.problem = None;
         launcher.opening = Some(Opening {
             what: Opened::Same,
             quality: wanted,
         });
-        let kept = change(self.interface.video.quality());
-        (
-            self.interface.video.definition,
-            self.interface.video.smoothness,
-        ) = (kept.definition, kept.smoothness);
-        vec![
-            Command::SaveInterface(self.interface.clone()),
-            Command::Share(ShareCommand::Recapture(wanted)),
-        ]
+        Some(Command::Share(ShareCommand::Recapture(wanted)))
     }
 
     fn set_webcam_definition(
@@ -319,23 +343,39 @@ impl AppModel {
             self.launcher = None;
             return commands;
         }
-        let Some(chosen) = launcher.ready() else {
+        let server = launcher.place.0;
+        let Some(chosen) = launcher.ready().filter(|_| self.can_share_source()) else {
             return Vec::new();
         };
-        let sound = match (chosen.audio, self.interface.video.sound) {
-            (ShareAudio::Silent, _) => SentSound::NotCaptured,
-            (ShareAudio::WithAudio, ShareSound::Off) => SentSound::LeftOut,
-            (ShareAudio::WithAudio, ShareSound::On) => SentSound::Sent,
-        };
-        let audio = sound.audio();
-        let (source, server) = (chosen.source, launcher.place.0);
+        let (shared, capture) = (self.to_share(chosen), chosen.capture);
         self.launcher = None;
-        self.share.outgoing = Outgoing::Announcing { source, sound };
+        if self.share.outgoing.live().is_some() {
+            return self.share_change(server, shared, capture);
+        }
+        let (source, audio) = (shared.source, shared.sound.audio());
+        self.share.outgoing = Outgoing::Announcing(shared);
+        self.share.own = OwnShare::Shown;
         let start = ClientMessage::StartShare { source, audio };
         vec![
             Command::Share(ShareCommand::Announce(audio)),
             request(server, start, ShareRequest::Start),
         ]
+    }
+
+    /// The source chosen, with the settings of the launcher.
+    fn to_share(&self, chosen: &Chosen) -> SharedSource {
+        SharedSource {
+            key: chosen.key,
+            title: chosen.title.clone(),
+            source: chosen.source,
+            sound: match (chosen.audio, self.interface.video.sound) {
+                (ShareAudio::Silent, _) => SentSound::NotCaptured,
+                (ShareAudio::WithAudio, ShareSound::Off) => SentSound::LeftOut,
+                (ShareAudio::WithAudio, ShareSound::On) => SentSound::Sent,
+            },
+            quality: chosen.quality,
+            wanted: self.interface.video.quality(),
+        }
     }
 }
 

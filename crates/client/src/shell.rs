@@ -43,6 +43,7 @@ impl Shell {
         let videos = Videos {
             feeds: engine.videos(),
             preview: engine.launcher_preview(),
+            own: engine.own_share(),
             intents: Intents::new(engine.sender()),
         };
         let places = VideoPlaces::default();

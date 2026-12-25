@@ -4,7 +4,7 @@
 use disvoice_protocol::{VideoKind, VideoLimits, WantedVersions};
 
 use crate::media::sender::{Outgoing, ShareSender, WebcamSender};
-use crate::media::{Demand, LatestFrame, MediaError, OpenCamera};
+use crate::media::{Demand, LatestFrame, MediaError, OpenCamera, PreparedShare, SameSource};
 
 /// Share and webcam that go out.
 #[derive(Default)]
@@ -65,6 +65,19 @@ impl SentVideos {
         }
     }
 
+    pub(super) fn replace_source(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
+        let share = self.share.as_mut().ok_or(MediaError::Stopped)?;
+        share.replace(prepared)
+    }
+
+    pub(super) fn same_source(&self) -> Option<SameSource> {
+        self.share.as_ref()?.same_source()
+    }
+
+    pub(super) fn shared_frames(&self) -> Option<LatestFrame> {
+        self.share.as_ref().map(|share| share.video.shown())
+    }
+
     pub(super) fn replace_camera(&mut self, camera: OpenCamera) -> Result<(), MediaError> {
         let webcam = self.webcam.as_mut().ok_or(MediaError::Stopped)?;
         webcam.replace(camera)
@@ -96,6 +109,21 @@ impl PausedVideos {
     pub fn without_webcam(mut self) -> Option<Self> {
         self.0.webcam = None;
         (!self.0.is_empty()).then_some(self)
+    }
+
+    /// Same as [`super::ScreenShare::replace_source`], without a session.
+    pub fn replace_source(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
+        self.0.replace_source(prepared)
+    }
+
+    /// Same as [`super::ScreenShare::same_source`].
+    pub fn same_source(&self) -> Option<SameSource> {
+        self.0.same_source()
+    }
+
+    /// Same as [`super::ScreenShare::shared_frames`].
+    pub fn shared_frames(&self) -> Option<LatestFrame> {
+        self.0.shared_frames()
     }
 
     /// Same as [`super::ScreenShare::replace_camera`], without a session.

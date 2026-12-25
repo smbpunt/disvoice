@@ -9,10 +9,11 @@ pub(crate) fn label(label: LauncherLabel) -> &'static str {
         LauncherLabel::OpenButton => "Share",
         LauncherLabel::OpenHint => "Share a screen, an application or your webcam",
         LauncherLabel::MenuButton => "Manage",
-        LauncherLabel::MenuHint => "Stop sharing, or share something more",
+        LauncherLabel::MenuHint => "Stop, change or add a share",
         LauncherLabel::StopScreen => "Stop the screen",
         LauncherLabel::StopWindow => "Stop the application",
         LauncherLabel::StopWebcam => "Stop the webcam",
+        LauncherLabel::Change => "Change the source or the quality",
         LauncherLabel::AddWebcam => "Add the webcam",
         LauncherLabel::AddShare => "Share a screen or an application",
         LauncherLabel::WebcamStarting => "Turning on the webcam…",
@@ -48,9 +49,7 @@ pub(crate) fn label(label: LauncherLabel) -> &'static str {
         LauncherLabel::WebcamNotAllowed => {
             "You are not allowed to turn on your webcam in this channel"
         }
-        LauncherLabel::AlreadySharing => {
-            "You are already sharing: stop that share to choose another one"
-        }
+        LauncherLabel::Starting => "Your share is starting: one moment",
         LauncherLabel::Next => "Next",
         LauncherLabel::Back => "Back",
         LauncherLabel::Share => "Share",

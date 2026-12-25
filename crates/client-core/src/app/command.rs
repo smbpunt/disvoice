@@ -127,7 +127,10 @@ impl Purpose {
         matches!(
             self,
             Self::Share(
-                ShareRequest::Start | ShareRequest::StartWebcam(_) | ShareRequest::Views(_)
+                ShareRequest::Start
+                    | ShareRequest::Update
+                    | ShareRequest::StartWebcam(_)
+                    | ShareRequest::Views(_)
             ) | Self::SendFiles(_)
                 | Self::Gif(_)
                 | Self::Card(_)

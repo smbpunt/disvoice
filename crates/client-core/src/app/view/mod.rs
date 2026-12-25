@@ -40,6 +40,7 @@ mod mosaic;
 mod navigation;
 pub(crate) mod notification;
 mod notifications;
+mod own_share;
 mod panel_types;
 mod panels;
 mod pins;
@@ -143,8 +144,8 @@ pub use server_types::{
 };
 pub use settings_cues::{CueCategoryView, CueRowView};
 pub use share_types::{
-    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerSoundView,
-    ViewerView,
+    SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerFeed,
+    ViewerSoundView, ViewerView,
 };
 pub use shortcuts::{ShortcutRowView, ShortcutsView};
 pub use side::SideView;
@@ -184,7 +185,8 @@ impl AppModel {
         // the view itself.
         let launcher = launcher::view(self, states);
         let covered = covers(modal.as_ref(), launcher.as_ref());
-        let in_call = mosaic::in_call(self, &share.viewers, covered);
+        let own = own_share::view(self, states);
+        let in_call = mosaic::in_call(self, (&share.viewers, own.as_ref()), covered);
         let main = self.main_view(states, in_call.as_ref());
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         let title_bar = navigation::title_bar(self, &main);
@@ -279,7 +281,9 @@ impl AppView {
     /// The tiles to paint: none under what covers the main window, the
     /// pictures would go in front of it (F467).
     pub fn tiles_on_screen(&self) -> Vec<TileView> {
-        let tiles = self.mosaic().map(|mosaic| mosaic.tiles.iter());
+        let tiles = self
+            .mosaic()
+            .map(|mosaic| mosaic.tiles.iter().chain(&mosaic.mine));
         let tiles = tiles.into_iter().flatten();
         let tiles = tiles.filter(|tile| tile.stage != TileStage::Covered);
         tiles.cloned().collect()

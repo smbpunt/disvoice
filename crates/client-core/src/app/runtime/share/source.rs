@@ -6,7 +6,8 @@ use tokio::sync::oneshot;
 
 use super::{ShareDriver, release};
 use crate::app::model::{LauncherEvent, ShareEvent};
-use crate::media::{PickError, PreparedShare};
+use crate::app::runtime::share_exec::media;
+use crate::media::{LatestFrame, MediaError, PickError, PreparedShare, SameSource};
 
 impl ShareDriver {
     /// A source chosen is open, or could not be: it takes the place of the
@@ -61,6 +62,11 @@ impl ShareDriver {
     /// Drops the source of the launcher and discards the choice in progress.
     pub(in crate::app::runtime) fn discard(&mut self) {
         self.next_generation();
+        self.drop_preview();
+    }
+
+    /// Same, what is being chosen going on.
+    pub(in crate::app::runtime) fn drop_preview(&mut self) {
         self.source_ended = None;
         if let Some(prepared) = self.prepared.take() {
             release(prepared);
@@ -82,5 +88,61 @@ impl ShareDriver {
         if let (ShareAudio::Silent, Some(announced)) = (audio, &mut self.announced) {
             announced.mute();
         }
+    }
+
+    /// The source to capture again: the one of the launcher, otherwise the one
+    /// that is shared, its session there or not (F476).
+    pub(in crate::app::runtime) fn same_source(&self) -> Option<SameSource> {
+        if let Some(prepared) = &self.prepared {
+            return prepared.same_source();
+        }
+        let screen = self.screen.as_ref();
+        let shared = screen.and_then(|screen| screen.share.same_source());
+        shared.or_else(|| self.paused.as_ref()?.same_source())
+    }
+
+    /// The source that waits replaces the one that is shared (F456), its
+    /// session there or not.
+    pub(in crate::app::runtime) async fn replace_source(&mut self) -> ShareEvent {
+        let replaced = match self.announced.take() {
+            Some(prepared) => self.share_with(prepared).await,
+            None => Err(MediaError::Stopped),
+        };
+        match replaced {
+            Ok(()) => ShareEvent::Changed,
+            Err(error) => {
+                self.keep_current();
+                ShareEvent::ChangeRefused(media(&error))
+            }
+        }
+    }
+
+    /// The change is not made: the source that waited is released, the shared
+    /// one goes on. Its end, passed over meanwhile, counts again.
+    pub(in crate::app::runtime) fn keep_current(&mut self) {
+        self.drop_announced();
+        if let Some(screen) = &mut self.screen {
+            screen.ended = screen.share.source_ended();
+        }
+    }
+
+    async fn share_with(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
+        if let Some(screen) = &mut self.screen
+            && screen.share.is_sharing()
+        {
+            screen.share.replace_source(prepared).await?;
+            // The end of the previous one no longer counts.
+            screen.ended = screen.share.source_ended();
+            return Ok(());
+        }
+        let paused = self.paused.as_mut().ok_or(MediaError::Stopped)?;
+        paused.replace_source(prepared)
+    }
+
+    /// Images of my own share, as captured (F459).
+    pub(in crate::app::runtime) fn shared_frames(&self) -> Option<LatestFrame> {
+        let screen = self.screen.as_ref();
+        let sent = screen.and_then(|screen| screen.share.shared_frames());
+        sent.or_else(|| self.paused.as_ref()?.shared_frames())
     }
 }

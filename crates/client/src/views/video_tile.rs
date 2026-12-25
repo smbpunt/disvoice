@@ -169,7 +169,13 @@ fn name(tile: &Tile) -> Div {
                 .status
                 .clone()
                 .map(|text| caption(text, t).truncate()),
-        );
+        )
+        .children(viewer.watchers.clone().map(|text| {
+            caption(text.clone(), t)
+                .id("video-watchers")
+                .truncate()
+                .tooltip(Tooltip::text(text))
+        }));
     if tile.view.named {
         plate
     } else {
@@ -296,5 +302,6 @@ fn id_of(button: VideoButton) -> &'static str {
         VideoButton::Fullscreen | VideoButton::ExitFullscreen => "video-fullscreen",
         VideoButton::OpenWindow => "video-window",
         VideoButton::Stop => "video-stop",
+        VideoButton::Hide => "video-hide",
     }
 }

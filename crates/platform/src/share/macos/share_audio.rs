@@ -62,6 +62,10 @@ impl MacShareAudio {
 }
 
 impl ShareAudioSource for MacShareAudio {
+    fn again(&self) -> Box<dyn ShareAudioSource> {
+        Box::new(Self::new(Arc::clone(&self.selection)))
+    }
+
     fn start(&mut self, sink: ShareAudioSink) -> Result<(), MediaError> {
         // One stream at a time: the old one stops before the new one.
         self.stream = None;

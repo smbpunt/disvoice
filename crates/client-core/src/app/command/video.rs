@@ -12,6 +12,11 @@ use crate::servers::ServerId;
 pub(crate) enum ShareRequest {
     /// `start_share`: share announcement.
     Start,
+    /// `update_share` (F456): the source or the settings announced are about
+    /// to change.
+    Update,
+    /// Same, back to those that go on: the change could not be made.
+    UpdateBack,
     /// `stop_share` of one's own share.
     Stop,
     /// `stop_share` of someone else's share, by an admin (F124).
@@ -36,16 +41,25 @@ pub(crate) enum ShareCommand {
         quality: ShareQuality,
     },
     /// Capture the source of the preview again, at this quality, instead of
-    /// the capture in progress.
+    /// the capture in progress; without one, that of the share in progress,
+    /// which goes on.
     Recapture(ShareQuality),
     /// Drop the source of the preview, open or not yet.
     Discard,
+    /// Drop the source of the preview alone: the one being opened goes on.
+    DropPreview,
     /// "Share": keep the source of the preview for the channel, with or
-    /// without its sound, until the `ack` of `start_share`.
+    /// without its sound, until the `ack` of `start_share` or
+    /// `update_share`.
     Announce(ShareAudio),
     /// Link the capture to this server's `screen` session (after the `ack`
     /// of `start_share`).
     Begin(ServerId),
+    /// After the `ack` of `update_share`: the source kept replaces the one
+    /// that is shared (F456).
+    Replace,
+    /// The change is refused: drop the source kept for it.
+    KeepCurrent,
     /// Link the share and the webcam in progress to a new `screen` session, the
     /// previous one being lost (F476).
     Resume(ServerId),

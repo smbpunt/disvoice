@@ -4,6 +4,7 @@
 //! link lost under it (F476). What turns it off is in [`ends`], the launcher with
 //! every kind of source in [`launcher`].
 
+mod change;
 mod ends;
 mod launcher;
 mod stage;

@@ -68,6 +68,8 @@ pub enum WebcamText {
     OpenFailed(String),
     /// Another camera or setting refused: the previous one goes on (F456).
     ChangeRefused(String),
+    /// Images too heavy for the ceiling of the webcams, in kbit/s (F473).
+    TooLarge(u64),
     /// Webcam that had to stop.
     Interrupted(String),
 }

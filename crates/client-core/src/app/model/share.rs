@@ -20,7 +20,7 @@ use super::webcam_events::WebcamEvent;
 use crate::audio::HeardShares;
 use crate::i18n::Translated;
 use crate::media::views::ViewList;
-use crate::media::{SendState, ShareSupport, VideoId};
+use crate::media::{SendState, ShareQuality, ShareSupport, SourceKey, SourceTitle, VideoId};
 use crate::servers::{ServerId, VoiceStatus};
 
 /// Where the `screen` session lives: server and active voice channel.
@@ -32,17 +32,59 @@ pub(crate) enum Outgoing {
     /// Nothing.
     Idle,
     /// Source open, `start_share` sent: waiting for the `ack`.
-    Announcing {
-        source: ShareSource,
-        sound: SentSound,
-    },
+    Announcing(SharedSource),
     /// Announced and linked to the session: the image goes out (F117).
     Live {
-        source: ShareSource,
-        sound: SentSound,
+        shared: SharedSource,
+        /// What is to replace it (F456), until the engine has done it: the
+        /// share goes on as it is meanwhile.
+        change: Option<SharedSource>,
         /// Key frames too big for the server's ceiling (F125).
         too_large: bool,
     },
+}
+
+impl Outgoing {
+    /// The share whose image goes out.
+    pub(crate) fn live(&self) -> Option<&SharedSource> {
+        match self {
+            Self::Idle | Self::Announcing(_) => None,
+            Self::Live { shared, .. } => Some(shared),
+        }
+    }
+
+    /// Same, or being announced.
+    pub(crate) fn shared(&self) -> Option<&SharedSource> {
+        match self {
+            Self::Idle => None,
+            Self::Announcing(shared) | Self::Live { shared, .. } => Some(shared),
+        }
+    }
+
+    /// Is a change under way?
+    pub(crate) fn is_changing(&self) -> bool {
+        matches!(
+            self,
+            Self::Live {
+                change: Some(_),
+                ..
+            }
+        )
+    }
+}
+
+/// Source of the outgoing share and its settings, to change them without
+/// choosing it again (F458). Goes with the share: nothing of it is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SharedSource {
+    /// Its place in the list; `None`: chosen in the picker of the system.
+    pub(crate) key: Option<SourceKey>,
+    pub(crate) title: Option<SourceTitle>,
+    pub(crate) source: ShareSource,
+    pub(crate) sound: SentSound,
+    pub(crate) quality: ShareQuality,
+    /// The one asked for, that the limits of the server may have lowered.
+    pub(crate) wanted: ShareQuality,
 }
 
 /// Sound of the outgoing share.
@@ -66,6 +108,16 @@ impl SentSound {
     }
 }
 
+/// My own share in the call view (F459): each new share starts shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OwnShare {
+    /// Shown.
+    #[default]
+    Shown,
+    /// Hidden by me, until I put it back.
+    Hidden,
+}
+
 /// Response of the engine's share chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ShareEvent {
@@ -75,6 +127,10 @@ pub(crate) enum ShareEvent {
     BeginFailed(Translated),
     /// This watched video cannot be decoded.
     ViewFailed(VideoId, Translated),
+    /// The change asked for is made (F456).
+    Changed,
+    /// It could not be: the previous source goes on.
+    ChangeRefused(Translated),
     /// The shared source stopped by itself (window closed).
     SourceEnded,
     /// New send state of the outgoing share (F125).
@@ -101,6 +157,8 @@ pub(crate) struct ShareModel {
     /// Does a decoder exist? If not, watching is impossible too.
     pub(crate) can_watch: bool,
     pub(crate) outgoing: Outgoing,
+    /// Is it shown in the call, for me alone (F459)?
+    pub(crate) own: OwnShare,
     /// The menu of the share button is open (F458).
     pub(crate) menu: bool,
     /// Videos of the others one watches (F461).
@@ -121,6 +179,7 @@ impl Default for ShareModel {
             support: ShareSupport::Unavailable(crate::media::UnavailableReason::NotSupported),
             can_watch: false,
             outgoing: Outgoing::Idle,
+            own: OwnShare::default(),
             menu: false,
             watched: WatchList::default(),
             views: ViewList::default(),

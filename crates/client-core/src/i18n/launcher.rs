@@ -24,6 +24,8 @@ pub enum LauncherLabel {
     StopWindow,
     /// Row of that menu.
     StopWebcam,
+    /// Row of that menu: another source, or other settings.
+    Change,
     /// Row of that menu.
     AddWebcam,
     /// Row of that menu.
@@ -78,8 +80,8 @@ pub enum LauncherLabel {
     ShareNotAllowed,
     /// Same, for the webcam.
     WebcamNotAllowed,
-    /// Impossible tab: a share is in progress.
-    AlreadySharing,
+    /// Impossible tab: a share is being announced.
+    Starting,
     /// To the settings.
     Next,
     /// To the choice.

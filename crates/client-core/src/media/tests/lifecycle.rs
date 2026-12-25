@@ -69,6 +69,10 @@ impl ShareAudioSource for Probe {
         *self.audio.lock().unwrap() = Some(sink);
         Ok(())
     }
+
+    fn again(&self) -> Box<dyn ShareAudioSource> {
+        Box::new(self.clone())
+    }
 }
 
 async fn until(seen: impl Fn() -> bool) {
@@ -124,6 +128,43 @@ async fn the_sound_of_a_preview_goes_on_or_is_left_out() {
     until(silent).await;
     let frames = probe.frames.lock().unwrap().clone().expect("captured");
     assert_ne!(frames.push(image()), Delivery::Closed);
+}
+
+/// F454, F456, F476: the sound is taken away from the share in progress, then
+/// put back, its source being chosen once; the session lost, a change is made
+/// all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sound_of_a_share_is_left_out_then_put_back() {
+    let probe = Probe::default();
+    let heard = || {
+        let sound = probe.audio.lock().unwrap();
+        sound.as_ref().is_some_and(|sink| !sink.is_closed())
+    };
+    let quality = Default::default();
+    let mut share = open().await;
+    let limits = VideoLimits::default();
+    let started = share.start_sharing(prepared(&probe).await, limits, WantedVersions::default());
+    started.await.unwrap();
+    let images = share.shared_frames().expect("shared");
+
+    let same = share.same_source().expect("shared");
+    let mut silent = PreparedShare::start_again(same, quality).await.unwrap();
+    silent.mute();
+    assert_eq!(silent.audio(), ShareAudio::Silent);
+    assert!(heard(), "nothing changes before \"Share\"");
+    share.replace_source(silent).await.unwrap();
+    until(|| !heard()).await;
+
+    let mut paused = share.close_keeping_videos().await.expect("share kept");
+    let same = paused.same_source().expect("still shared");
+    let back = PreparedShare::start_again(same, quality).await.unwrap();
+    assert_eq!(back.audio(), ShareAudio::WithAudio);
+    paused.replace_source(back).unwrap();
+    assert!(heard());
+    let after = paused.shared_frames().expect("still shared");
+    assert!(images.same_channel(&after), "the same images to follow");
+    paused.stop().await;
+    probe.wait_closed().await;
 }
 
 /// A3: dropped without `close`, the chain stops its encoding and

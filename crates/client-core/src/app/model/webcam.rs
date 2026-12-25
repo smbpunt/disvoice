@@ -79,6 +79,9 @@ pub(crate) struct WebcamModel {
     pub(crate) here: bool,
     pub(crate) preview: Preview,
     pub(crate) filming: Filming,
+    /// Its key frames are too big for the server's ceiling: nothing of it goes
+    /// out (F473).
+    pub(crate) too_large: bool,
     /// Number of the last turning on.
     pub(super) turn: u64,
 }
@@ -194,6 +197,7 @@ impl AppModel {
             return vec![effect(WebcamCommand::EndPreview)];
         };
         self.webcam.turn += 1;
+        self.webcam.too_large = false;
         self.webcam.filming = Filming::Announcing {
             choice,
             started: false,

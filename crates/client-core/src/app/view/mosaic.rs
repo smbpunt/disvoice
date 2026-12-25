@@ -15,8 +15,11 @@ use crate::servers::ServerId;
 /// What takes the place of the avatars.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MosaicView {
-    /// One tile per video, in the order they were added; never empty.
+    /// One tile per video watched, in the order they were added; none when
+    /// there is only [`Self::mine`].
     pub tiles: Vec<TileView>,
+    /// My own share (F459), which does not count among them.
+    pub mine: Option<TileView>,
     /// What to give to [`crate::app::mosaic_layout`]: `shares` are the tiles.
     pub shape: MosaicShape,
 }
@@ -80,6 +83,8 @@ pub enum VideoButton {
     OpenWindow,
     /// Not watched any more (F461).
     Stop,
+    /// My own share is not shown any more (F459).
+    Hide,
 }
 
 /// Voice room of the watched videos, and what its call view shows of them.
@@ -89,8 +94,13 @@ pub(super) type InCall = ((ServerId, ChannelId), MosaicView);
 /// and that room; nothing if there are none (nothing watched, or watched in
 /// windows of their own). `covered`: the root paints something over the main
 /// window ([`super::covers`]). A webcam has a tile only when it is the large
-/// one; otherwise its place is that of its owner.
-pub(super) fn in_call(model: &AppModel, viewers: &[ViewerView], covered: bool) -> Option<InCall> {
+/// one; otherwise its place is that of its owner. `own`: my share, beside them
+/// (F459).
+pub(super) fn in_call(
+    model: &AppModel,
+    (viewers, own): (&[ViewerView], Option<&ViewerView>),
+    covered: bool,
+) -> Option<InCall> {
     let place = model.share.place?;
     let shown = viewers.iter().filter_map(|viewer| {
         let kind = viewer.video.kind == VideoKind::Share || viewer.large;
@@ -99,20 +109,47 @@ pub(super) fn in_call(model: &AppModel, viewers: &[ViewerView], covered: bool) -
             .map(|stage| (stage, viewer))
     });
     let shown: Vec<_> = shown.collect();
-    if shown.is_empty() {
+    if shown.is_empty() && own.is_none() {
         return None;
     }
-    let several = shown.len() > 1;
+    let several = Several {
+        watched: shown.len() > 1,
+        pictures: shown.len() + usize::from(own.is_some()) > 1,
+    };
     let shape = MosaicShape {
         shares: shown.len(),
         large: shown.iter().position(|(_, viewer)| viewer.large),
-        // My own share is not drawn in the call yet (F459, T178).
-        mine: false,
+        mine: own.is_some(),
     };
     let tiles = shown.into_iter();
     let tiles = tiles.map(|(stage, viewer)| tile(stage, viewer, several));
     let tiles = tiles.collect();
-    Some((place, MosaicView { tiles, shape }))
+    let mine = own.and_then(|own| Some(own_tile(stage(own.place, covered)?, own, several)));
+    Some((place, MosaicView { tiles, mine, shape }))
+}
+
+/// Are there several of them in the call view?
+#[derive(Clone, Copy)]
+struct Several {
+    /// Videos watched.
+    watched: bool,
+    /// Pictures, my own share included.
+    pictures: bool,
+}
+
+/// My own share: it can only be hidden (F459).
+fn own_tile(stage: TileStage, own: &ViewerView, several: Several) -> TileView {
+    TileView {
+        stage,
+        viewer: own.clone(),
+        named: several.pictures,
+        click: None,
+        buttons: vec![VideoButtonView {
+            button: VideoButton::Hide,
+            label: ViewerLabel::HideOwn.text(own.lang).to_owned(),
+            intent: Some(VideoIntent::ToggleOwnShare),
+        }],
+    }
 }
 
 /// What the tile of a video watched there shows; `None`: it has none, its
@@ -126,12 +163,12 @@ fn stage(place: ViewerPlace, covered: bool) -> Option<TileStage> {
     }
 }
 
-fn tile(stage: TileStage, viewer: &ViewerView, several: bool) -> TileView {
-    let resizes = several && viewer.place == ViewerPlace::Call;
+fn tile(stage: TileStage, viewer: &ViewerView, several: Several) -> TileView {
+    let resizes = several.watched && viewer.place == ViewerPlace::Call;
     TileView {
         stage,
         viewer: viewer.clone(),
-        named: several,
+        named: several.pictures,
         click: resizes.then_some(VideoIntent::ToggleLarge(viewer.video)),
         buttons: buttons(viewer, resizes),
     }
