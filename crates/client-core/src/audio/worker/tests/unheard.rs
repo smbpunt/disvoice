@@ -13,11 +13,6 @@ pub(super) const IN_COMPANY: UnheardSettings = UnheardSettings {
 };
 
 impl Rig {
-    fn order(&mut self, command: Command) {
-        self.commands.send(command).unwrap();
-        assert_eq!(self.worker.step(), Flow::Continue);
-    }
-
     /// Speaks for `ms`; returns the alerts given meanwhile.
     pub(super) fn alerts(&mut self, ms: usize) -> u64 {
         let before = *self.unheard.borrow();

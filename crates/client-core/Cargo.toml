@@ -12,6 +12,7 @@ default = ["audio", "share"]
 # Audio chain (capture, processing, Opus, playback). The MCP and the bot do without it: without it,
 # no cpal, no Opus, no webrtc-audio-processing (hence no meson or ninja).
 audio = [
+    "dep:audio_thread_priority",
     "dep:cpal",
     "dep:nnnoiseless",
     "dep:opus",
@@ -97,6 +98,13 @@ webrtc-audio-processing = { workspace = true, optional = true }
 # reading (tests), pure-Rust "deflate" compression, no encryption or
 # other format.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+
+# Priority of the audio threads: Windows only. On Linux it would need D-Bus, and
+# macOS has no use for it.
+[target.'cfg(windows)'.dependencies]
+# The one cpal pulls in through `realtime`, for our own processing thread.
+audio_thread_priority = { version = "0.35.1", default-features = false, optional = true }
+cpal = { workspace = true, optional = true, features = ["realtime"] }
 
 [dev-dependencies]
 disvoice-server = { path = "../server" }

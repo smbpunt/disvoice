@@ -46,6 +46,7 @@ mod streams;
 mod test_buffers;
 #[cfg(test)]
 pub(crate) mod test_signals;
+mod thread_priority;
 mod unheard;
 mod vad;
 mod worker;
@@ -78,6 +79,8 @@ pub(crate) use gate::{AdminMute, PriorityRight, PriorityVoice};
 #[cfg(test)]
 pub(crate) use input_ring::CaptureSink;
 pub use level::Level;
+#[cfg(feature = "share")]
+pub(crate) use level::LevelDisplay;
 #[cfg(feature = "share")]
 pub(crate) use mic_test::MicTestAction;
 #[cfg(feature = "share")]

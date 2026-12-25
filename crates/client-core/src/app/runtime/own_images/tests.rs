@@ -1,5 +1,6 @@
 //! Tests of my own images: the mirror for both kinds of picture (F480), the
-//! source left as it is, and several videos that do not disturb each other.
+//! source left as it is, several videos that do not disturb each other, and
+//! the pace of each.
 
 use std::any::Any;
 use std::time::Duration;
@@ -148,4 +149,83 @@ async fn one_that_goes_leaves_the_other_alone() {
     assert!(!kept(0).same_channel(&before));
     images.show([], &codecs);
     assert!(videos.borrow().is_empty());
+}
+
+/// An image that carries its number.
+fn numbered(number: u8) -> Option<Arc<VideoFrame>> {
+    let size = FrameSize::new(4, 2).unwrap();
+    let frame = VideoFrame::new(size, ColorRange::Full, Duration::ZERO, vec![number; 12]);
+    Some(Arc::new(frame.unwrap()))
+}
+
+/// The images of `video` that get shown, with their instants in ms, for a
+/// source that gives `count` of them, one every `every`, then stops moving.
+async fn shown(video: VideoId, facing: Facing, count: u8, every: Duration) -> Vec<(u128, u8)> {
+    let (source, frames) = watch::channel(None);
+    let mut images = OwnImages::default();
+    images.show([(video, frames, facing)], &system(false));
+    let mut pictures = images.videos().borrow()[0].pictures.clone();
+    let start = tokio::time::Instant::now();
+    let watch = tokio::spawn(async move {
+        let mut shown = Vec::new();
+        while pictures.changed().await.is_ok() {
+            let picture = pictures.borrow_and_update().clone().expect("some");
+            let number = drawn(&picture, false).data()[0];
+            shown.push((start.elapsed().as_millis(), number));
+        }
+        shown
+    });
+    for number in 0..count {
+        source.send_replace(numbered(number));
+        tokio::time::sleep(every).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    drop(images);
+    watch.await.unwrap()
+}
+
+/// V7: 15 images of my share per second at most, the first one at once and the
+/// one where it stops moving in the end.
+#[tokio::test(start_paused = true)]
+async fn my_share_is_shown_at_15_images_per_second_at_most() {
+    let (_, share) = mine();
+    for rate in [60, 30, 24] {
+        let count = u8::try_from(2 * rate).unwrap();
+        let every = Duration::from_secs(1) / rate;
+        let shown = shown(share, Facing::AsSent, count, every).await;
+        assert_eq!(shown[0], (0, 0), "{rate}: the first one at once");
+        assert_eq!(shown.last().unwrap().1, count - 1, "{rate}: the last one");
+        let apart = shown.windows(2).map(|pair| pair[1].0 - pair[0].0);
+        assert!(apart.clone().all(|ms| ms >= 66), "{rate}: {shown:?}");
+        // Nor much less often than that, whatever falls between two images.
+        let average = apart.sum::<u128>() / (shown.len() as u128 - 1);
+        assert!(average <= 70, "{rate}: {average} ms apart");
+    }
+}
+
+/// V7: a share slower than that is shown as it comes, image by image.
+#[tokio::test(start_paused = true)]
+async fn a_slow_share_is_not_slowed_down() {
+    let (_, share) = mine();
+    for every in [70, 100, 700] {
+        let shown = shown(share, Facing::AsSent, 10, Duration::from_millis(every)).await;
+        let expected: Vec<_> = (0..10)
+            .map(|number| (u128::from(every) * u128::from(number), number))
+            .collect();
+        assert_eq!(shown, expected);
+    }
+}
+
+/// V7: my webcam keeps its own pace.
+#[tokio::test(start_paused = true)]
+async fn my_camera_keeps_its_pace() {
+    let (webcam, _) = mine();
+    let shown = shown(webcam, Facing::Mirrored, 60, Duration::from_millis(33)).await;
+    let numbers: Vec<_> = shown.iter().map(|(_, number)| *number).collect();
+    assert_eq!(numbers, (0..60).collect::<Vec<_>>());
+    assert!(
+        shown
+            .iter()
+            .all(|(at, number)| *at == 33 * u128::from(*number))
+    );
 }

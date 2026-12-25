@@ -2,6 +2,14 @@
 
 use super::settings::VoiceThreshold;
 
+/// Does the interface show the microphone level (F20)? Hidden, it need not be
+/// measured when nothing else uses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LevelDisplay {
+    Shown,
+    Hidden,
+}
+
 /// Level of a signal in dBFS (0 = full scale), floor at -100.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
 pub struct Level(f32);
