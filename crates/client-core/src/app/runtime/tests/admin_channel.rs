@@ -30,7 +30,7 @@ async fn choose_setting(
     let row = admin_channel(&view, name).expect("canal");
     let options = &setting(row).options;
     let option = options.iter().find(|option| option.label == value);
-    alice.send(option.expect("value offered").intent.clone());
+    alice.send(option.expect("value offered").intent.clone().unwrap());
     alice
         .wait(value, |view| {
             admin_channel(view, name).is_some_and(|row| setting(row).value == value)

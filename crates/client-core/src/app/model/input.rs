@@ -25,7 +25,7 @@ impl AppModel {
         // A dropdown opens where what it offers can be chosen: not under a
         // window that has just come over it (F484).
         if let Intent::Select(SelectIntent::Open(list)) = intent {
-            return list.choices.iter().all(|choice| self.accepts(choice));
+            return list.choices.iter().flatten().all(|c| self.accepts(c));
         }
         // Drawn over everything else, a panel or a window that comes under it
         // does not take its actions away. Closing it must always go through:

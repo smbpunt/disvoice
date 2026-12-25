@@ -1,14 +1,21 @@
-//! Imported themes of the "Appearance" tab (F500 to F504): those of the menu,
-//! and what an import or a removal asks or says.
+//! Themes of the "Appearance" tab (F494, F500 to F504): their menu, the
+//! imported ones, and what an import or a removal asks or says.
 
 use disvoice_theme::ThemeName;
 
-use super::super::intent::{Intent, ThemeIntent};
+use super::super::intent::{Intent, SelectId, SettingsTab, ThemeIntent};
 use super::super::interface_prefs::ThemeChoice;
 use super::super::model::AppModel;
 use super::super::model::themes::ThemeWork;
 use super::super::themes::import::ImportRefusal;
 use super::super::themes::library::{Entry, ImportedId, ThemeFault};
+use super::select::{SelectOptionView, SelectView};
+use super::{AppView, ModalView};
+use crate::i18n::{Lang, SettingsLabel, ThemeLabel, ThemeText};
+
+/// Most characters of the name of a theme inside a sentence: a name comes from
+/// a stranger, and has up to 64.
+const MAX_SHORT_NAME: usize = 32;
 
 /// An imported theme, in the order of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +71,82 @@ pub struct ThemeWarningView {
     pub on: String,
     /// Its contrast there in tenths, rounded down: 44 for 4.49.
     pub tenths: u8,
+}
+
+impl ImportedThemeView {
+    /// What the menu and the list call it, whole.
+    pub fn label(&self, lang: Lang) -> String {
+        let unnamed = || ThemeLabel::Unnamed.text(lang).to_owned();
+        self.name.clone().unwrap_or_else(unnamed)
+    }
+
+    /// Why it cannot be applied, in a sentence (F504).
+    pub fn problem(&self, lang: Lang) -> Option<String> {
+        let fault = self.choose.as_ref().err()?;
+        Some(ThemeText::Fault(*fault).text(lang))
+    }
+}
+
+impl AppView {
+    /// Does the screen show the preview of the theme (F494)?
+    pub fn previews_theme(&self) -> bool {
+        self.modal.as_ref().is_some_and(|modal| match modal {
+            ModalView::Settings(settings) => settings.tab() == SettingsTab::Appearance,
+            _ => false,
+        })
+    }
+}
+
+impl ThemeWarningView {
+    /// Key of the color the text is read on; `None` for the black around a
+    /// video, which is in no theme.
+    pub(crate) fn ground(&self) -> Option<&str> {
+        (self.on != "video").then_some(self.on.as_str())
+    }
+}
+
+/// Name of a theme for a sentence, its end replaced by an ellipsis if it is
+/// long.
+pub(super) fn short_name(name: &str) -> String {
+    if name.chars().count() <= MAX_SHORT_NAME {
+        return name.to_owned();
+    }
+    let kept: String = name.chars().take(MAX_SHORT_NAME - 1).collect();
+    format!("{}…", kept.trim_end())
+}
+
+/// Dropdown of the themes (F494): "System", the five of Disvoice, then the
+/// imported ones, greyed with the reason when they cannot be applied (F504).
+pub(super) fn menu(model: &AppModel, imported: &[ImportedThemeView]) -> SelectView {
+    let lang = model.lang();
+    let chosen = model.interface.theme;
+    let name = |theme: ThemeChoice| SettingsLabel::Theme(theme).text(lang).to_owned();
+    let permanent = ThemeChoice::PERMANENT.into_iter().map(|theme| {
+        SelectOptionView::new(name(theme), theme == chosen, Ok(Intent::SetTheme(theme)))
+    });
+    let others = imported.iter().map(|theme| {
+        let choose = theme.choose.clone();
+        let choose = choose.map_err(|fault| ThemeText::FaultInMenu(fault).text(lang));
+        SelectOptionView::new(theme.label(lang), theme.selected, choose)
+    });
+    let options: Vec<_> = permanent.chain(others).collect();
+    let current = options.iter().find(|option| option.chosen);
+    let value = current.map_or_else(|| name(chosen), |option| option.label.clone());
+    let title = SettingsLabel::ThemeTitle.text(lang).to_owned();
+    model.select_among(SelectId::new("theme"), title, value, options)
+}
+
+/// Why the chosen theme does not apply, if it does not (F504): it cannot be
+/// read, or its file has gone.
+pub(super) fn not_applied(model: &AppModel, imported: &[ImportedThemeView]) -> Option<String> {
+    let lang = model.lang();
+    if model.themes.offers(model.interface.theme) {
+        return None;
+    }
+    let chosen = imported.iter().find(|theme| theme.selected);
+    let why = chosen.and_then(|theme| theme.problem(lang));
+    let why = why.unwrap_or_else(|| ThemeLabel::Gone.text(lang).to_owned());
+    Some(ThemeText::NotApplied(&why).text(lang))
 }
 
 pub(super) fn imported(model: &AppModel) -> Vec<ImportedThemeView> {

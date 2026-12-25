@@ -51,7 +51,7 @@ async fn toggle(alice: &mut Client, expected: &str) {
         .and_then(|admin| admin.channels.iter().find(|row| row.name == "accueil"))
         .expect("accueil");
     let other = row.formatting.options.iter().find(|option| !option.chosen);
-    alice.send(other.expect("the other value").intent.clone());
+    alice.send(other.expect("the other value").intent.clone().unwrap());
     alice
         .wait(expected, |view| formatting_value(view) == Some(expected))
         .await;

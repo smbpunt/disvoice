@@ -11,9 +11,11 @@ C'est un simple fichier texte. Aucun outil spécial n'est nécessaire.
 3. Dans Disvoice, ouvrez « Réglages », puis « Apparence », puis « Importer un thème », et choisissez votre fichier.
 4. Si le fichier est refusé, corrigez les lignes indiquées et recommencez.
 
-Le thème s'ajoute au menu et s'applique. Disvoice garde sa propre copie du thème et de son image : vous pouvez déplacer ou effacer vos fichiers.
+Le thème s'ajoute au menu « Thème » et s'applique ; l'aperçu, à côté, montre ses couleurs et son fond. Disvoice garde sa propre copie du thème et de son image : vous pouvez déplacer ou effacer vos fichiers.
 
-Après une modification, importez le fichier à nouveau : un thème de même nom est remplacé, après confirmation. S'il n'a pas changé, Disvoice ne demande rien.
+Après une modification, importez le fichier à nouveau : un thème de même nom est remplacé quand vous cliquez sur « Remplacer ». S'il n'a pas changé, Disvoice ne demande rien.
+
+Pour retirer un thème, cliquez sur « Retirer » à côté de son nom, sous « Thèmes importés ». S'il était choisi, « Système » le remplace.
 
 Quelques conseils pour l'éditeur :
 
@@ -425,7 +427,7 @@ stops = [
 | `color` | couleur | La couleur à cet endroit. |
 | `at` | 0 à 100 | La place : 0 au centre, 100 au bord. Les trois nombres doivent aller en augmentant. |
 
-Seules les taches bougent. Le quadrillage, les lignes et l'image restent fixes : un thème sans tache ne bouge pas.
+Seules les taches bougent. Le quadrillage, les lignes et l'image restent fixes : un thème sans tache ne bouge pas. « Fond fixe », dans « Apparence », arrête les taches de tous les thèmes.
 
 ## 5. L'image de fond
 
@@ -468,35 +470,53 @@ Pour corriger un avertissement :
 
 ## 7. Quand le fichier est refusé
 
-Disvoice liste tous les problèmes d'un coup, avec leur ligne. Au-delà de 50, il compte les autres. Un import refusé ne change rien.
+Disvoice affiche par exemple « Le thème n'est pas importé, rien n'a changé. 1 problème à corriger dans le fichier. », puis tous les problèmes d'un coup, chacun avec sa ligne et sa clé (« Ligne 12, colors.text »). Au-delà de 50, il compte les autres.
 
-| Problème | Que faire |
+| Message | Précisions |
 | --- | --- |
-| Fichier trop lourd (plus de 16 Kio) | Retirez des commentaires. |
-| Fichier mal formé | Vérifiez la ligne indiquée : guillemet, crochet ou accolade oublié, clé écrite deux fois, texte sur plusieurs lignes. Vérifiez aussi que le fichier est enregistré en UTF-8. Ce problème est signalé seul. |
-| Format plus récent | Le thème a été fait pour une version plus récente de Disvoice : mettez Disvoice à jour. Ce problème est signalé seul. |
-| Clé manquante | Ajoutez la clé. L'exemple montre où. |
-| Clé inconnue | Vérifiez l'orthographe et la table où elle se trouve. |
-| Mauvais type de valeur | Un nombre s'écrit sans guillemets, un texte ou une couleur avec. |
-| Couleur mal écrite | `"#RRGGBB"` ou `"#RRGGBB 72%"`, avec une seule espace. |
-| Couleur transparente interdite | `background`, les initiales et les dossiers veulent une couleur pleine. |
-| Voile trop léger | 30 % au moins. |
-| Nombre hors bornes | Restez dans les bornes des tableaux ci-dessus. |
-| Trop ou pas assez de tables | 0 à 4 taches ; exactement 3 couleurs par tache. |
-| Mot inconnu | Police, ancrage ou grain : reprenez un mot de la liste. |
-| Couleurs d'une tache dans le désordre | Les trois `at` doivent augmenter. |
-| Nom refusé | Vide, trop long, avec un caractère invisible, ou déjà pris par un thème de Disvoice. |
-| Nom d'image refusé | Un nom simple, sans chemin ni caractère interdit. |
-| Image absente ou illisible | Posez-la à côté du fichier du thème, sous le nom exact, et non un lien vers elle. |
-| Ce n'est pas une image | PNG, JPEG ou WebP, non abîmée. |
-| Image trop lourde ou trop grande | 8 Mio et 32 millions de pixels au plus. |
+| Le fichier dépasse 16 Kio. Retirez des commentaires. | Signalé seul. |
+| Le fichier est mal écrit ici : guillemet, crochet ou accolade oublié, clé écrite deux fois, texte sur plusieurs lignes, ou fichier qui n'est pas enregistré en UTF-8. | Signalé seul : les autres problèmes apparaissent une fois celui-ci corrigé. |
+| Ce thème a été fait pour une version plus récente de Disvoice. Mettez Disvoice à jour. | Signalé seul. Le numéro est celui de la ligne `format`. |
+| Cette clé manque. Ajoutez-la avec sa valeur. | L'exemple montre où. La ligne indiquée est celle de la table. |
+| Disvoice ne connaît pas cette clé. Vérifiez son orthographe et sa place dans le fichier. | Une clé écrite dans la mauvaise table est inconnue elle aussi. |
+| Il faut un texte, entre guillemets droits. | Les couleurs aussi s'écrivent entre guillemets. |
+| Il faut un nombre entier, sans guillemets ni virgule. | |
+| Il faut un groupe de clés, et non une valeur seule. | Une table : `[colors]`, ou `{ color = "#000000 0%", step = 48 }`. |
+| Il faut une liste de groupes de clés, entre crochets. | Les taches et leurs couleurs. Sans tache : `blobs = []`. |
+| Couleur mal écrite. Écrivez-la comme "#F2D54B" ou "#F2D54B 72%", avec une seule espace. | |
+| Cette couleur doit être pleine : retirez le pourcentage. | `background`, les initiales et les dossiers. |
+| Le voile posé sur l'image est trop léger : mettez au moins 30 %. | |
+| Ce nombre doit être compris entre -40 et 20. | Avec les bornes de la clé en cause. |
+| Il en faut entre 0 et 4. | Les taches. |
+| Il en faut 3. | Les couleurs d'une tache. |
+| Mot inconnu. Choisissez parmi : geist, geist_mono. | Police, ancrage ou grain, avec la liste de la clé en cause. |
+| Les nombres « at » doivent augmenter d'une couleur à la suivante. | |
+| Le nom du thème doit faire de 1 à 64 caractères. | |
+| Le nom du thème contient un caractère invisible, ou commence ou finit par une espace. | Un émoji composé contient un caractère invisible. |
+| Ce nom est celui d'un thème de Disvoice. Choisissez-en un autre. | |
+| Écrivez seulement le nom du fichier de l'image, sans dossier, sans adresse et sans caractère interdit. | |
+| Image introuvable ou illisible. Posez-la à côté du fichier du thème, sous ce nom exact ; un raccourci vers elle ne suffit pas. | |
+| Ce fichier n'est pas une image PNG, JPEG ou WebP, ou il est abîmé. | |
+| Cette image dépasse 8 Mio. | |
+| Cette image dépasse 32 millions de pixels. | |
 
-Trois autres refus ne viennent pas du contenu du fichier :
+D'autres refus ne viennent pas du contenu du fichier :
 
-- Disvoice n'arrive pas à lire le fichier choisi : vérifiez qu'il existe encore et que vous avez le droit de l'ouvrir.
-- Vous avez déjà 32 thèmes importés, le maximum : retirez-en un. Remplacer un thème reste possible.
-- Le disque refuse l'écriture (plein ou protégé) : l'ancien thème de même nom, s'il y en a un, reste en place.
+- « Le thème n'est pas importé, rien n'a changé. Disvoice n'arrive pas à lire ce fichier » : vérifiez qu'il existe encore et que vous avez le droit de l'ouvrir.
+- « Le thème n'est pas importé, rien n'a changé. Ce que vous avez choisi n'est pas un fichier. »
+- « Le thème n'est pas importé, rien n'a changé. Vous avez déjà 32 thèmes importés, le maximum. Retirez-en un, puis recommencez. » Remplacer un thème reste possible.
+- « Le thème n'est pas importé, rien n'a changé. Disvoice n'a pas réussi à le préparer ; le fichier n'est pas en cause. Réessayez. »
+- « Le thème n'est pas importé, rien n'a changé. Disvoice n'a pas pu l'enregistrer sur le disque » : il est plein ou protégé. L'ancien thème de même nom, s'il y en a un, reste en place.
 
-Plus tard, un thème importé peut devenir illisible : sa copie est abîmée, ou il a été importé par une version plus récente de Disvoice. Il reste alors dans le menu, grisé, avec la raison. S'il était choisi, « Système » s'applique en attendant, et votre choix est gardé. Importez-le à nouveau, ou retirez-le.
+## 8. Quand un thème importé ne marche plus
+
+Un thème importé peut devenir illisible plus tard. Il reste dans le menu, grisé, avec la raison. S'il était choisi, « Système » s'applique en attendant, et votre choix est gardé.
+
+| Dans le menu | Sous « Thèmes importés » |
+| --- | --- |
+| Fichier abîmé | Le fichier gardé par Disvoice est abîmé ou illisible. Importez ce thème à nouveau, ou retirez-le. |
+| Fichier trop lourd | Le fichier gardé par Disvoice est anormalement lourd. Importez ce thème à nouveau, ou retirez-le. |
+| Version plus récente | Ce thème a été importé par une version plus récente de Disvoice. Mettez Disvoice à jour, ou retirez-le. |
+| Un thème de trop | Il y a plus de 32 thèmes importés, le maximum. Retirez-en un, puis relancez Disvoice. |
 
 Un administrateur pourra aussi donner un thème à son serveur, dans une prochaine étape.

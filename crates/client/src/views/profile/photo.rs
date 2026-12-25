@@ -130,7 +130,7 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
         ProfileLabel::ChoosePhoto.text(ctx.lang),
         ButtonKind::Secondary,
         (!busy && !preparing).then(|| {
-            pick_photo(ctx.intents.clone(), |path| {
+            pick_file(ctx.intents.clone(), |path| {
                 Intent::Profile(ProfileIntent::PhotoChosen(path))
             })
         }),
@@ -148,8 +148,8 @@ fn actions(view: &PhotoView, ctx: &Ctx) -> Div {
 }
 
 /// System picker of one file, sent as `chosen`; the model prepares and
-/// judges it. Also for the picture of the server (F361).
-pub(crate) fn pick_photo(
+/// judges it. Also for the picture of the server (F361) and a theme (F503).
+pub(crate) fn pick_file(
     intents: Intents,
     chosen: fn(std::path::PathBuf) -> Intent,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {

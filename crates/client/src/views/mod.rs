@@ -66,6 +66,9 @@ mod status_menu;
 mod system_bar;
 #[cfg(test)]
 mod tests;
+mod theme_notice;
+mod theme_preview;
+mod themes;
 pub(crate) mod top_bar;
 pub(crate) mod user_panel;
 pub(crate) mod video;
@@ -83,6 +86,7 @@ use disvoice_client_core::app::Field;
 use disvoice_client_core::i18n::Lang;
 use gpui::{AnyElement, Entity, IntoElement as _};
 
+use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
@@ -114,6 +118,8 @@ pub(crate) struct Ctx<'a> {
     pub(crate) near: &'a attachments::NearPictures,
     /// Thumbnails of the launcher, owned by the root (F452).
     pub(crate) thumbnails: &'a launcher::Thumbnails,
+    /// Backdrop of the window, drawn again in the preview of the theme (F494).
+    pub(crate) backdrop: &'a Entity<Backdrop>,
 }
 
 impl Ctx<'_> {

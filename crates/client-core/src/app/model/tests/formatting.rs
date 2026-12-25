@@ -218,7 +218,7 @@ fn an_admin_switches_the_channel_formatting() {
         .expect("annonces");
     assert_eq!(row.formatting.value, "Activée");
     let other = row.formatting.options.iter().find(|option| !option.chosen);
-    let commands = harness.intent(other.expect("the other value").intent.clone());
+    let commands = harness.intent(other.expect("the other value").intent.clone().unwrap());
     let sent = commands.iter().any(|command| {
         matches!(
             command,

@@ -336,7 +336,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
             .all(|item| item.share.is_none())
     );
     let admins = share.options.iter().find(|o| o.label == "Admins seulement");
-    let commands = harness.intent(admins.expect("admins").intent.clone());
+    let commands = harness.intent(admins.expect("admins").intent.clone().unwrap());
     assert_eq!(
         request(&commands),
         Some((

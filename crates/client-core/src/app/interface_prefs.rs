@@ -39,9 +39,8 @@ pub enum Appearance {
     Dark,
 }
 
-/// Theme chosen in the settings (F161), or in `interface.json` for those the
-/// settings do not offer yet: one of the five of Disvoice (F493), or an
-/// imported one.
+/// Theme chosen in the settings (F161, F494): one of the five of Disvoice
+/// (F493), or an imported one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeChoice {
@@ -63,9 +62,16 @@ pub enum ThemeChoice {
 }
 
 impl ThemeChoice {
-    /// The choices the settings offer, in display order; the three new themes
-    /// come with their menu (F494).
-    pub(crate) const OFFERED: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    /// The choices that are always there, in the order of the menu (F494); the
+    /// imported themes come after them.
+    pub(crate) const PERMANENT: [Self; 6] = [
+        Self::System,
+        Self::Light,
+        Self::Dark,
+        Self::Neon,
+        Self::BlackAndRed,
+        Self::LightLines,
+    ];
 }
 
 /// "Play GIFs automatically" (F273), ticked by default: the GIFs of the

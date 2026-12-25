@@ -15,7 +15,7 @@ use image::{Frame, RgbaImage};
 
 use super::note;
 use crate::views::Ctx;
-use crate::views::widgets::{caption, one_line};
+use crate::views::widgets::{captioned, one_line};
 
 /// Pictures of the sources shown, in the atlas of the window: each leaves it
 /// when another replaces it, or with its source.
@@ -115,8 +115,8 @@ fn tile(view: &SourceTileView, ctx: &Ctx) -> impl IntoElement + use<> {
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
         .when(view.drawable, |tile| tile.child(thumbnail(view, ctx)))
-        .child(one_line(div().text_size(t.text.sm).child(name)))
-        .children(detail.map(|detail| one_line(caption(detail, t))))
+        .child(one_line(name).text_size(t.text.sm))
+        .children(detail.map(|detail| captioned(one_line(detail), t)))
         .on_click(ctx.intents.on_click(view.intent.clone()))
 }
 

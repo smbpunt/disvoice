@@ -26,8 +26,25 @@ pub struct SelectOptionView {
     pub label: String,
     /// It is the current value.
     pub chosen: bool,
-    /// What choosing it sends; for the current value, only the closing.
-    pub intent: Intent,
+    /// What choosing it sends; for the current value, only the closing. Or
+    /// why it cannot be chosen, in a few words: it is then greyed.
+    pub intent: Result<Intent, String>,
+}
+
+impl SelectOptionView {
+    /// The value `label`, that sends `intent` unless it is already the current
+    /// one.
+    pub(super) fn new(label: String, chosen: bool, intent: Result<Intent, String>) -> Self {
+        let intent = intent.map(|intent| match chosen {
+            true => Intent::Select(SelectIntent::Close),
+            false => intent,
+        });
+        Self {
+            label,
+            chosen,
+            intent,
+        }
+    }
 }
 
 /// State of an open list.
@@ -52,10 +69,10 @@ impl SelectView {
         })
     }
 
-    fn choices(&self) -> Vec<Intent> {
+    fn choices(&self) -> Vec<Option<Intent>> {
         self.options
             .iter()
-            .map(|option| option.intent.clone())
+            .map(|option| option.intent.clone().ok())
             .collect()
     }
 }
@@ -78,21 +95,25 @@ impl AppModel {
             .into_iter()
             .map(|value| {
                 let chosen = value == *current;
-                SelectOptionView {
-                    label: label(&value),
-                    chosen,
-                    intent: if chosen {
-                        Intent::Select(SelectIntent::Close)
-                    } else {
-                        intent(value)
-                    },
-                }
+                SelectOptionView::new(label(&value), chosen, Ok(intent(value)))
             })
             .collect();
+        self.select_among(id, title.into(), label(current), options)
+    }
+
+    /// Dropdown whose values are already made, some perhaps greyed; `value` is
+    /// the current one, offered or not.
+    pub(super) fn select_among(
+        &self,
+        id: SelectId,
+        title: String,
+        value: String,
+        options: Vec<SelectOptionView>,
+    ) -> SelectView {
         let mut view = SelectView {
             id,
-            title: title.into(),
-            value: label(current),
+            title,
+            value,
             options,
             open: None,
         };

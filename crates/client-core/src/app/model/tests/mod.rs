@@ -121,6 +121,7 @@ mod storage_direct;
 mod storage_limits;
 mod storage_settings;
 mod storage_stale;
+mod theme_menu;
 mod themes;
 mod transfers;
 mod unheard;

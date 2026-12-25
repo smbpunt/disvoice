@@ -180,12 +180,10 @@ fn texts(participant: &ParticipantView, filmed: bool, ctx: &Ctx) -> Div {
         StatusTone::Muted => t.color.muted,
     };
     let icons = participant.icons.iter().filter(|_| filmed);
-    let name = div()
-        .min_w_0()
+    let name = one_line(participant.name.clone())
         .text_size(t.text.lg)
         .font_weight(t.weight.semibold)
-        .text_color(t.color.text)
-        .child(SharedString::from(participant.name.clone()));
+        .text_color(t.color.text);
     div()
         .flex()
         .flex_none()
@@ -199,7 +197,7 @@ fn texts(participant: &ParticipantView, filmed: bool, ctx: &Ctx) -> Div {
                 .items_center()
                 .max_w_full()
                 .gap(t.space.sm)
-                .child(one_line(name))
+                .child(name)
                 .children(icons.map(|state| participants::icon(state, t))),
         )
         .child(

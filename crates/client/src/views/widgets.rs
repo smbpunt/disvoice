@@ -14,12 +14,14 @@ use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 mod avatar;
+mod one_line;
 mod ring;
 mod tile;
 
 #[cfg(feature = "measure")]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
+pub(crate) use one_line::one_line;
 pub(crate) use ring::{speaking_frame, speaking_halo, speaking_ring};
 pub(crate) use tile::{server_tile, tile_size};
 
@@ -311,10 +313,12 @@ pub(crate) fn channel_sign(kind: ChannelKindView) -> &'static str {
 
 /// Small muted caption (field labels, category titles).
 pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
-    div()
-        .text_size(t.text.caption)
-        .text_color(t.color.muted)
-        .child(text.into())
+    captioned(div(), t).child(text.into())
+}
+
+/// Style of a [`caption`], for a text already in its box.
+pub(crate) fn captioned(text: Div, t: &Theme) -> Div {
+    text.text_size(t.text.caption).text_color(t.color.muted)
 }
 
 /// Who watches a share, for the one who shares and the admins (F460): cut where
@@ -326,25 +330,21 @@ pub(crate) fn watchers(id: impl Into<ElementId>, text: String, t: &Theme) -> Sta
         .tooltip(Tooltip::text(text))
 }
 
-/// Text cut at the end of its first line, with an ellipsis. Where a row wraps
-/// or shrinks, GPUI measures a text before its width is known and keeps that
-/// one: `truncate` then cuts it anywhere.
-pub(crate) fn one_line(text: Div) -> Div {
-    text.line_clamp(1).text_ellipsis()
-}
-
 /// Text in capitals, in the font of the section titles (F495): label of a
 /// field, state of a group of settings. It wraps when room is short.
 pub(crate) fn capitals(text: &str, t: &Theme) -> Div {
-    caption(text.to_uppercase(), t)
-        .font_family(t.font.section.family)
-        .font_weight(t.font.section.weight)
+    section_font(caption(text.to_uppercase(), t), t)
 }
 
 /// Section title in capitals (categories, settings groups), on one line: what
 /// is too long ends with an ellipsis (F495).
 pub(crate) fn section_label(text: &str, t: &Theme) -> Div {
-    one_line(capitals(text, t)).min_w_0()
+    section_font(captioned(one_line(text.to_uppercase()), t), t)
+}
+
+fn section_font(text: Div, t: &Theme) -> Div {
+    text.font_family(t.font.section.family)
+        .font_weight(t.font.section.weight)
 }
 
 /// Clickable card: hand on hover and stronger border.

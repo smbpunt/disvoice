@@ -44,7 +44,11 @@ impl SelectMenu {
 
     /// Highlighted place of dropdown `id`, if it is the open one and still
     /// offers `choices`.
-    pub(crate) fn highlighted(&self, id: &SelectId, choices: &[Intent]) -> Option<Option<usize>> {
+    pub(crate) fn highlighted(
+        &self,
+        id: &SelectId,
+        choices: &[Option<Intent>],
+    ) -> Option<Option<usize>> {
         self.open
             .as_ref()
             .filter(|open| open.list.id == *id && open.list.choices == choices)
@@ -53,18 +57,26 @@ impl SelectMenu {
 }
 
 impl OpenSelect {
-    /// Moves the highlight, without going past the ends; from nothing, the
-    /// first value downwards, the last upwards.
+    /// Can the value at this place be chosen?
+    fn offers(&self, place: usize) -> bool {
+        matches!(self.list.choices.get(place), Some(Some(_)))
+    }
+
+    /// Moves the highlight to the next value that can be chosen, without going
+    /// past the ends; from nothing, the first one downwards, the last upwards.
     fn step(&mut self, action: Arrow) {
-        let Some(last) = self.list.choices.len().checked_sub(1) else {
-            return;
+        let count = self.list.choices.len();
+        let next = match (action, self.highlighted) {
+            (Arrow::Previous, from) => {
+                let mut above = (0..from.unwrap_or(count)).rev();
+                above.find(|place| self.offers(*place))
+            }
+            (Arrow::Next, from) => {
+                let mut below = from.map_or(0, |place| place + 1)..count;
+                below.find(|place| self.offers(*place))
+            }
         };
-        self.highlighted = Some(match (action, self.highlighted) {
-            (Arrow::Previous, Some(place)) => place.saturating_sub(1),
-            (Arrow::Previous, None) => last,
-            (Arrow::Next, Some(place)) => last.min(place + 1),
-            (Arrow::Next, None) => 0,
-        });
+        self.highlighted = next.or(self.highlighted);
     }
 }
 
@@ -87,9 +99,8 @@ impl AppModel {
             Intent::Select(SelectIntent::Confirm) => open.highlighted,
             _ => return intent,
         };
-        match place.and_then(|place| open.list.choices.get(place)) {
+        match place.and_then(|place| open.list.choices.get(place).cloned().flatten()) {
             Some(choice) => {
-                let choice = choice.clone();
                 self.select.open = None;
                 choice
             }
@@ -121,7 +132,7 @@ impl AppModel {
             SelectIntent::Next => self.step_select(Arrow::Next),
             SelectIntent::Highlight(place) => {
                 if let Some(open) = &mut self.select.open
-                    && place < open.list.choices.len()
+                    && open.offers(place)
                 {
                     open.highlighted = Some(place);
                 }
@@ -132,19 +143,21 @@ impl AppModel {
         Vec::new()
     }
 
-    /// The highlight starts on the current value. An empty list does not
-    /// open.
+    /// The highlight starts on the current value, unless it can no longer be
+    /// chosen. An empty list does not open.
     fn open_select(&mut self, list: SelectOpening) {
         if list.choices.is_empty() {
             return;
         }
         self.reacting.close_picker();
-        self.select.open = Some(OpenSelect {
-            highlighted: list.current,
+        let mut open = OpenSelect {
+            highlighted: None,
             list,
             number: self.revisions.next(),
             over: self.surroundings(),
-        });
+        };
+        open.highlighted = open.list.current.filter(|place| open.offers(*place));
+        self.select.open = Some(open);
     }
 
     fn step_select(&mut self, arrow: Arrow) {

@@ -29,7 +29,7 @@ pub(crate) fn page(settings: &SettingsView, ctx: &Ctx, cx: &App) -> AnyElement {
         SettingsView::Audio(audio) => audio_settings::render(audio, ctx),
         SettingsView::Shortcuts(view) => shortcuts::render(view, ctx),
         SettingsView::Notifications(view) => notifications::render(view, ctx),
-        SettingsView::Appearance(view) => appearance::render(view, ctx),
+        SettingsView::Appearance(view) => appearance::render(view, ctx, cx),
         SettingsView::Profile(view) => profile::render(view, ctx, cx),
         SettingsView::About(view) => about::render(view, ctx),
     };

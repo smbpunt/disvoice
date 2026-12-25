@@ -13,7 +13,7 @@ use gpui::{Div, ParentElement as _, SharedString, Styled as _, div};
 use super::Ctx;
 use super::attachments::cache::{Source, SourceKind};
 use super::modals::{buttons, card};
-use super::profile::pick_photo;
+use super::profile::pick_file;
 use super::widgets::{AvatarSize, ButtonKind, Face, button, caption, error_text, server_tile};
 
 /// The dialog, or « Retirer la photo ? » in its place.
@@ -83,7 +83,7 @@ fn actions(view: &ServerPhotoView, ctx: &Ctx) -> Div {
         "server-photo-choose",
         ServerPhotoLabel::Choose.text(ctx.lang),
         ButtonKind::Secondary,
-        view.choose.then(|| pick_photo(ctx.intents.clone(), chosen)),
+        view.choose.then(|| pick_file(ctx.intents.clone(), chosen)),
         t,
     ))
     .children(view.remove.as_ref().map(|remove| {

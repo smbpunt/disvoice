@@ -22,7 +22,7 @@ use crate::theme::{BackdropPaint, HorizonPaint, StrokePaint};
 const RIGHTWARDS: f32 = 90.0;
 
 /// All that is drawn over the solid background.
-pub(super) struct Drawing {
+pub(crate) struct Drawing {
     pub(super) paint: BackdropPaint,
     pub(super) fixtures: Fixtures,
     /// Shift of each blob, in its order.
@@ -31,6 +31,11 @@ pub(super) struct Drawing {
     /// Background image, with its veil.
     pub(super) picture: Option<(Arc<RenderImage>, Hsla)>,
     pub(super) scale: f32,
+    /// Size at which the window is drawn: 1, or less in the preview of a
+    /// theme. The image and the vignette follow the space they have anyway;
+    /// the strokes and the grain keep their step, they would only be a flat
+    /// tint once shrunk.
+    pub(super) zoom: f32,
 }
 
 /// Window to draw on.
@@ -40,16 +45,18 @@ struct Canvas<'a> {
     width: f32,
     height: f32,
     scale: f32,
+    zoom: f32,
     window: &'a mut Window,
 }
 
 impl Drawing {
-    pub(super) fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) {
+    pub(crate) fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) {
         let mut canvas = Canvas {
             bounds,
             width: f32::from(bounds.size.width),
             height: f32::from(bounds.size.height),
             scale: self.scale,
+            zoom: self.zoom,
             window,
         };
         if let Some((picture, veil)) = self.picture {
@@ -76,6 +83,12 @@ impl Canvas<'_> {
         Bounds::new(origin, size(px(width), px(height)))
     }
 
+    /// The same, given in the points of the whole window.
+    fn shrunk(&self, x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
+        let zoom = self.zoom;
+        self.at(x * zoom, y * zoom, width * zoom, height * zoom)
+    }
+
     /// The image over the whole window, under its veil (F502).
     fn picture(&mut self, picture: Arc<RenderImage>, veil: Hsla) {
         let texels = picture.size(0);
@@ -93,13 +106,15 @@ impl Canvas<'_> {
     }
 
     fn blob(&mut self, Blob { placement, image }: &Blob, shift: BlobShift) {
-        let rect = placement.rect(self.width, self.height);
-        let content = placement.content(self.width, self.height);
+        // In the points of the whole window, then shrunk.
+        let (width, height) = (self.width / self.zoom, self.height / self.zoom);
+        let rect = placement.rect(width, height);
+        let content = placement.content(width, height);
         let (across, down) = shift.points(self.scale);
         let (x, y) = (content.x + across, content.y + down);
-        let mask = self.at(x, y, content.width, content.height);
+        let mask = self.shrunk(x, y, content.width, content.height);
         let (x, y) = shift.place((rect.x, rect.y), self.scale);
-        let target = self.at(x, y, rect.width, rect.height);
+        let target = self.shrunk(x, y, rect.width, rect.height);
         self.clipped(mask, target, Arc::clone(image));
     }
 
@@ -160,7 +175,7 @@ impl Canvas<'_> {
             bottom,
         } = horizon;
         let thick = stroke_width(self.scale);
-        let y = ((self.height - bottom) * self.scale).round() / self.scale - thick;
+        let y = ((self.height - bottom * self.zoom) * self.scale).round() / self.scale - thick;
         let half = self.width / 2.0;
         let from = |start: Hsla, end: Hsla| {
             linear_gradient(

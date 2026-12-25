@@ -1,14 +1,17 @@
 //! "Appearance" tab (F161, F186): "Theme" and "Language",
-//! each with its choices, in the displayed language, then the download
+//! each with its choices, in the displayed language, "Fixed backdrop" (F498), then the download
 //! folder (F243), "Play GIFs automatically" (F273), "Hide profile
 //! pictures" (F301), "Hide link previews" (F396), and the window settings
 //! (F350, F355).
 
 use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, SettingsTab};
-use super::super::interface_prefs::{GifAutoplay, LinkPreviews, ProfilePhotos, ThemeChoice};
+use super::super::interface_prefs::{FixedBackdrop, GifAutoplay, LinkPreviews, ProfilePhotos};
 use super::super::model::AppModel;
+use super::select::SelectView;
 use super::themes::{ImportedThemeView, ThemeWorkView};
-use crate::i18n::{LanguageChoice, LinkPreviewLabel, PictureLabel, SettingsLabel, TransferLabel};
+use crate::i18n::{
+    LanguageChoice, LinkPreviewLabel, PictureLabel, SettingsLabel, ThemeLabel, TransferLabel,
+};
 
 /// A choice of the tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,14 +29,16 @@ pub struct AppearanceOption {
 pub struct AppearanceView {
     /// Tab title.
     pub title: String,
-    /// "Theme".
-    pub theme_title: String,
-    /// "System", "Light", "Dark".
-    pub themes: Vec<AppearanceOption>,
-    /// The imported themes, which come after them in the menu (F494).
+    /// The themes: "System", those of Disvoice, the imported ones (F494).
+    pub theme: SelectView,
+    /// Why the chosen theme does not apply, if it does not (F504).
+    pub theme_problem: Option<String>,
+    /// The imported themes, to remove them.
     pub imported: Vec<ImportedThemeView>,
     /// What an import or a removal asks or says (F500 to F504).
     pub theme_work: ThemeWorkView,
+    /// "Fixed backdrop" (F498).
+    pub fixed_backdrop: CheckboxView,
     /// « Langue ».
     pub language_title: String,
     /// "System", "Français", "English".
@@ -80,19 +85,18 @@ pub struct DownloadFolderView {
 pub(super) fn view(model: &AppModel) -> AppearanceView {
     let lang = model.lang();
     let chosen = &model.interface;
+    let imported = super::themes::imported(model);
     AppearanceView {
         title: SettingsTab::Appearance.text(lang).to_owned(),
-        theme_title: SettingsLabel::ThemeTitle.text(lang).to_owned(),
-        themes: ThemeChoice::OFFERED
-            .into_iter()
-            .map(|theme| AppearanceOption {
-                label: SettingsLabel::Theme(theme).text(lang).to_owned(),
-                selected: chosen.theme == theme,
-                intent: Intent::SetTheme(theme),
-            })
-            .collect(),
-        imported: super::themes::imported(model),
+        theme: super::themes::menu(model, &imported),
+        theme_problem: super::themes::not_applied(model, &imported),
+        imported,
         theme_work: super::themes::work(model),
+        fixed_backdrop: CheckboxView {
+            label: ThemeLabel::FixedBackdrop.text(lang).to_owned(),
+            on: chosen.fixed_backdrop == FixedBackdrop::On,
+            intent: Intent::ToggleFixedBackdrop,
+        },
         language_title: SettingsLabel::LanguageTitle.text(lang).to_owned(),
         languages: LanguageChoice::ALL
             .into_iter()

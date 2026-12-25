@@ -5,6 +5,7 @@ mod bubbles;
 mod launcher;
 mod outbound;
 mod own_share;
+mod theme_page;
 mod themes;
 mod webcams;
 
@@ -193,7 +194,7 @@ fn admin_texts_wrap_instead_of_overflowing() {
     // A long category name: bounded, and cut by the dropdown's ellipsis.
     assert!(settings.contains(".max_w(") && settings.contains("&channel.category"));
     let closed = section(include_str!("select.rs"), "fn closed", "\n}");
-    assert!(closed.contains(".truncate()"));
+    assert!(closed.contains("one_line(view.value.clone())"));
     assert!(section(lists, "fn channel_actions", "\n}").contains(".flex_wrap()"));
     let name = section(lists, "fn name_or_rename", "\n}");
     assert!(name.contains(".min_w(ctx.theme.size.admin_text_min / 2.)"));
