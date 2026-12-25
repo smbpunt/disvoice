@@ -59,27 +59,31 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **Attention** : un paquet peut arriver avant son `voice_track` et être attribué un instant à l'ancien occupant.
   - **Tests** : 100 allées et venues avec un vrai serveur, puis la voix est entendue ; aucune trame mal attribuée ; aucune offre au remplacement d'un membre.
   - **Fait** : après 60 comme après 100 visites, une seule offre de 8,5 Ko au lieu de 119 et 120 offres (3 Mo), et la voix du suivant est entendue, ce qui n'était plus le cas (mesuré, vrai serveur en local). Avec 48 autres membres, 6 offres au lieu de 48. Le plafond de 48 Kio par offre reste, vers 50 membres présents.
-- [ ] **D1 — Limiter les vérifications de mot de passe simultanées** (S).
+- [x] **D1 — Limiter les vérifications de mot de passe simultanées** (S).
   - **Où** : `crates/server/src/net/handshake.rs:341-357`, appelé ligne 185 ; `auth/password.rs:46`, `:64`.
   - **Constat** : 19 Mio par calcul Argon2, sans limite. 100 connexions ensemble : 1,6 à 1,9 Gio (mesuré). Cas réel : tout le monde revient après un redémarrage, sur un serveur avec mot de passe.
   - **À faire** : un `tokio::sync::Semaphore` de 4 places dans le contexte du serveur. La place doit suivre le calcul dans le `spawn_blocking`, sinon un client qui se déconnecte la libère alors que le calcul continue. Ne pas changer les paramètres d'Argon2.
   - **Gain** : pic de 79 Mio (mesuré).
   - **Attention** : le délai de connexion du client est de 15 s ; la file doit rester bien en dessous.
-- [ ] **D3 — Réduire le tampon de lecture WebSocket** (S).
+  - **Fait** : pic de 1 888-1 927 à 90 Mio pour 100 connexions ensemble avec mot de passe ; le dernier client entre en 420 à 525 ms au lieu de 307 à 325 (mesuré). Un client parti pendant l'attente ne coûte plus de calcul.
+- [x] **D3 — Réduire le tampon de lecture WebSocket** (S).
   - **Où** : `crates/server/src/net/transport.rs:26-30` ; `crates/client-core/src/connection.rs:230-232`.
   - **À faire** : `.read_buffer_size(8 * 1024)` des deux côtés, au lieu des 128 Kio par défaut. Les gros messages passent toujours, en plusieurs lectures.
   - **Gain** : 11,8 Mio pour 100 sessions (mesuré).
-- [ ] **S1 — Ne plus recompiler les requêtes SQLite à chaque appel** (S).
+  - **Fait** : 100 sessions sans mot de passe : 25,6 à 13,5 Mio côté serveur (mesuré). Côté client : non mesuré.
+- [x] **S1 — Ne plus recompiler les requêtes SQLite à chaque appel** (S).
   - **Où** : `crates/server/src/storage/sqlite/mod.rs:53-65` ; appels sans cache dans `chat.rs:194, 214, 234, 246`, `chat/read_state.rs:17, 33, 56`, `preview_settings.rs:25`, `mentions.rs` et l'écriture de l'index de recherche.
   - **Constat** : 500 recompilations sur 500 exécutions, même pour des requêtes en cache (mesuré, reproduit par deux vérificateurs). rusqlite efface les valeurs en rendant une requête au cache, ce qui la périme. Le cache ne garde que 16 requêtes. L'option STAT4 n'y est pour rien.
   - **À faire**, les trois ensemble : `set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)`, `set_prepared_statement_cache_capacity(128)`, et `prepare_cached` aux endroits cités.
   - **Gain** (mesuré) : lire un message de 66 à 4 µs, envoyer de 211 à environ 100 µs.
   - **Attention** : comparer les plans avant et après, surtout la liste des conversations privées.
-- [ ] **S2 — « Marquer comme lu » sans relire le message** (S, avec S1).
+  - **Fait** : lire un message de 80 à 18 µs, envoyer de 170 à 93 µs, page d'historique de 440 à 130 µs (mesuré, 500 000 messages). Aucun plan différent sur les 209 requêtes comparées.
+- [x] **S2 — « Marquer comme lu » sans relire le message** (S, avec S1).
   - **Où** : `crates/server/src/chat/store.rs:338-359` (`require_readable`) ; `chat/place.rs:116-139`.
   - **Constat** : la requête la plus fréquente du chat, une par message et par lecteur, lit tout le message pour son seul canal.
   - **À faire** : une lecture qui ne rend que `channel_id`. Garder `NotFound` pour un message d'un autre canal ou d'avant l'arrivée du membre.
   - **Gain** : de 84 à 6 µs avec S1 (mesuré).
+  - **Fait** : marquer comme lu de 84 à 10 µs, avec S1 (mesuré).
 - [ ] **T1 — Profil de publication du client** (S).
   - **Où** : `Cargo.toml` (aucun profil), `.github/workflows/release.yml:244`, `:354`, `scripts/bundle-macos.sh:47-48`.
   - **Constat** : le client est publié sans LTO et avec ses symboles. Seules les images Docker sont optimisées.
@@ -338,9 +342,13 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 
 Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne démarre pas sur un Mac qui ne l'a pas. Ni `release.yml` ni `bundle-macos.sh` ne le contrôlent. Le `.dmg` publié n'a pas été vérifié : `otool -L` sur son binaire le dira.
 
+Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble peuvent recevoir « trop de tentatives ». Cela existait déjà ; le client réessaie seul.
+
 ## 9. Décisions prises en route
 
 - **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
+- **D1** — La limite vaut aussi pour un admin qui change le mot de passe ; le premier démarrage n'y passe pas. `argon2` est optimisé en profil de test.
+- **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
