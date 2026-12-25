@@ -310,3 +310,78 @@ fn a_missed_picture_is_a_gap_in_its_stream() {
     let later = now + Duration::from_secs(1);
     assert_eq!(due(&mut fanout, later), [1]);
 }
+
+/// F474: a frame refused by the limits is a gap: the viewers wait for a key
+/// frame, asked for; that of a version too large leaves the other served.
+#[test]
+fn a_frame_refused_by_the_limits_is_a_gap() {
+    let now = Instant::now();
+    let mut fanout = fanout(now);
+    watch(&mut fanout, 3, 1);
+    due(&mut fanout, now);
+    let large = |size| FrameInfo {
+        contents: Contents::of(&fake_picture_head(Some(size))),
+        ..image(true)
+    };
+    let too_large = large((3840, 2160));
+    assert!(video_at(&mut fanout, 1, too_large, now).is_empty());
+    assert!(video(&mut fanout, 1, false).is_empty());
+    assert!(audio(&mut fanout, 1).is_empty());
+    let later = now + Duration::from_secs(1);
+    assert_eq!(due(&mut fanout, later), [1]);
+    assert_eq!(video(&mut fanout, 1, true), [3]);
+
+    fanout.set_views(user(3), &[light_view(0, 1)]);
+    let too_large = large((1280, 720));
+    assert!(picture_at(&mut fanout, stream(1, LIGHT), too_large, now).is_empty());
+    assert_eq!(video(&mut fanout, 1, false), [3], "still the full one");
+    assert_eq!(light(&mut fanout, 1, true), [3]);
+}
+
+/// F474: the sound heard while the full version waits for a key frame still
+/// counts with it, not with the light one someone else watches.
+#[test]
+fn the_sound_counts_with_the_full_version_between_two_pictures() {
+    let now = Instant::now();
+    let mut fanout = fanout(now);
+    fanout.set_limits(capped(1000), now);
+    watch(&mut fanout, 3, 1);
+    connect(&mut fanout, 4);
+    fanout.set_views(user(4), &[light_view(0, 1)]);
+    let mut show = |version, bytes| {
+        let frame = frame(bytes, true);
+        !picture_at(&mut fanout, stream(1, version), frame, now).is_empty()
+    };
+    assert!(show(FULL, 320) && show(LIGHT, 320));
+    fanout.picture_missed(stream(1, FULL));
+    for _ in 0..100 {
+        assert_eq!(audio(&mut fanout, 1).len(), 2);
+    }
+    // One second of the cap, less the first frame.
+    let rest = frame(125_000 - 320, true);
+    assert_eq!(
+        picture_at(&mut fanout, stream(1, LIGHT), rest, now),
+        [4],
+        "nothing else counted in the light version"
+    );
+    assert!(video_at(&mut fanout, 1, rest, now).is_empty());
+}
+
+/// F474: someone who still waits for their first picture hears nothing: the
+/// sound that others hear counts with the light version they receive.
+#[test]
+fn the_sound_does_not_count_with_a_version_nobody_received() {
+    let now = Instant::now();
+    let mut fanout = fanout(now);
+    fanout.set_limits(capped(1000), now);
+    watch(&mut fanout, 3, 1);
+    connect(&mut fanout, 4);
+    fanout.set_views(user(4), &[light_view(0, 1)]);
+    assert_eq!(light(&mut fanout, 1, true), [4]);
+    for _ in 0..100 {
+        assert_eq!(audio(&mut fanout, 1), [4]);
+    }
+    let rest = frame(125_000 - 320, true);
+    assert!(picture_at(&mut fanout, stream(1, LIGHT), rest, now).is_empty());
+    assert_eq!(video_at(&mut fanout, 1, frame(125_000, true), now), [3]);
+}

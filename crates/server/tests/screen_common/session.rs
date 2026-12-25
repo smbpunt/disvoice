@@ -12,7 +12,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot, VideoVersion};
+use disvoice_protocol::{OfferedTrack, TrackRole, VideoVersion};
 use str0m::change::{SdpAnswer, SdpPendingOffer};
 use str0m::media::{
     Direction, Frequency, KeyframeRequestKind, MediaData, MediaKind, MediaTime, Mid, Pt,
@@ -21,13 +21,14 @@ use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
+use tokio::time::Interval;
 
-use super::frames::{Frame, Outgoing, Received, Sound, Stats, read_sound, read_video, sound_frame};
+use super::frames::{Received, Sound, Stats, Units, read_sound, read_video, sound_frame};
 use super::marks::with_marks;
+use super::roles::{next_role, offered};
+use super::sharing::{Outgoing, Part, Sharing, Track};
 use super::weather::Weather;
-use super::{
-    H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network, Part, Sharing,
-};
+use super::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network};
 
 /// Datagrams held at most during a renegotiation (beyond that, the
 /// test has another problem).
@@ -57,6 +58,8 @@ pub(super) struct Session {
     /// the answer: source and content.
     held: Vec<(SocketAddr, Vec<u8>)>,
     connected: bool,
+    /// Pictures of the shared source so far.
+    ticks: u64,
     /// Next frame of each version sent.
     full: Outgoing,
     light: Outgoing,
@@ -94,8 +97,9 @@ impl Session {
             tracks,
             held: Vec::new(),
             connected: false,
-            full: Outgoing::default(),
-            light: Outgoing::default(),
+            ticks: 0,
+            full: Outgoing::new(VideoVersion::Full),
+            light: Outgoing::new(VideoVersion::Light),
             audio_sequence: 0,
             stats: Arc::default(),
         };
@@ -107,6 +111,7 @@ impl Session {
         mut answers: mpsc::Receiver<String>,
         mut renegotiations: mpsc::Receiver<Renegotiation>,
         network: watch::Receiver<Network>,
+        mut orders: mpsc::Receiver<Sharing>,
     ) {
         let mut buffer = vec![0u8; 2048];
         let mut weather = Weather::new(network);
@@ -115,8 +120,7 @@ impl Session {
             Part::Sharer { sharing, .. } => Some(sharing),
             Part::Viewer | Part::WideViewer | Part::Everything => None,
         };
-        let fps = sharing.map_or(1, |sharing| sharing.fps);
-        let mut video_tick = tokio::time::interval(Duration::from_secs(1) / fps);
+        let mut video_tick = source_ticks(sharing);
         let sends_audio = sharing.is_some_and(|sharing| sharing.audio);
         loop {
             let deadline = self.poll();
@@ -140,6 +144,10 @@ impl Session {
                     }
                 },
                 Some(request) = renegotiations.recv() => self.renegotiate(request),
+                Some(sharing) = orders.recv() => {
+                    self.change(sharing);
+                    video_tick = source_ticks(Some(sharing));
+                }
                 _ = video_tick.tick(), if sharing.is_some() => self.send_video(),
                 _ = audio_tick.tick(), if sends_audio => self.send_audio(),
                 () = tokio::time::sleep_until(deadline.into()) => {
@@ -223,16 +231,7 @@ impl Session {
                 self.connected = true;
                 self.stats.lock().unwrap().connected = true;
             }
-            Event::KeyframeRequest(request) => {
-                let mut stats = self.stats.lock().unwrap();
-                if self.role(request.mid) == Some(TrackRole::ShareLight) {
-                    self.light.owes_keyframe = true;
-                    stats.light_requests += 1;
-                } else {
-                    self.full.owes_keyframe = true;
-                    stats.keyframe_requests += 1;
-                }
-            }
+            Event::KeyframeRequest(request) => self.on_keyframe_request(request.mid),
             Event::MediaData(data) => match self.role(data.mid) {
                 Some(TrackRole::View { slot }) => self.on_picture(slot.get(), &data),
                 Some(TrackRole::ViewAudio { slot }) => {
@@ -249,6 +248,29 @@ impl Session {
                 _ => {}
             },
             _ => {}
+        }
+    }
+
+    fn on_keyframe_request(&mut self, mid: Mid) {
+        let light = self.role(mid) == Some(TrackRole::ShareLight);
+        let mut stats = self.stats.lock().unwrap();
+        if light {
+            self.light.owes_keyframe = true;
+            stats.light_requests += 1;
+        } else {
+            self.full.owes_keyframe = true;
+            stats.keyframe_requests += 1;
+        }
+        drop(stats);
+        let Part::Sharer { sharing, .. } = self.part else {
+            return;
+        };
+        if sharing.extra_keyframes {
+            match (light, sharing.light) {
+                (true, Some(track)) => self.send_picture(VideoVersion::Light, track),
+                (true, None) => {}
+                (false, _) => self.send_picture(VideoVersion::Full, sharing.full),
+            }
         }
     }
 
@@ -277,6 +299,7 @@ impl Session {
             keyframe,
             decodable,
             bytes: data.data.len(),
+            units: Units::of(&data.data),
             at: Instant::now(),
         });
         drop(stats);
@@ -285,34 +308,48 @@ impl Session {
         }
     }
 
+    /// Sends this from now on; each version starts again from a key frame, as
+    /// with a new encoder.
+    fn change(&mut self, new: Sharing) {
+        if let Part::Sharer { sharing, .. } = &mut self.part {
+            *sharing = new;
+            self.full.owes_keyframe = true;
+            self.light.owes_keyframe = true;
+        }
+    }
+
+    /// Sends a picture of the source, in each version that takes it.
     fn send_video(&mut self) {
-        let Part::Sharer { user, sharing } = self.part else {
+        let Part::Sharer { sharing, .. } = self.part else {
             return;
         };
         if !self.connected {
             return;
         }
-        let Sharing {
-            kbps, light, fps, ..
-        } = sharing;
-        let bytes = usize::try_from(kbps * 1000 / 8 / 30).unwrap();
-        let frame = self.full.next(user, VideoVersion::Full, bytes);
-        let (size, keyframe) = (frame.payload.len(), frame.keyframe);
-        if self.write_picture(TrackRole::ShareFull, frame, fps) {
-            let mut stats = self.stats.lock().unwrap();
-            stats.sent.push((Instant::now(), size));
-            stats.keyframes_sent += u64::from(keyframe);
-        }
-        if light {
-            let frame = self.light.next(user, VideoVersion::Light, bytes / 4);
-            self.write_picture(TrackRole::ShareLight, frame, fps);
+        let tick = self.ticks;
+        self.ticks += 1;
+        self.send_picture(VideoVersion::Full, sharing.full);
+        if let Some(light) = sharing.light_at(tick) {
+            self.send_picture(VideoVersion::Light, light);
         }
     }
 
-    fn write_picture(&mut self, role: TrackRole, frame: Frame, fps: u32) -> bool {
-        let ticks = frame.sequence * 90_000 / u64::from(fps);
-        let time = MediaTime::new(ticks, Frequency::NINETY_KHZ);
-        self.write(role, time, frame.payload)
+    fn send_picture(&mut self, version: VideoVersion, track: Track) {
+        let Part::Sharer { user, .. } = self.part else {
+            return;
+        };
+        let (outgoing, role) = match version {
+            VideoVersion::Full => (&mut self.full, TrackRole::ShareFull),
+            VideoVersion::Light => (&mut self.light, TrackRole::ShareLight),
+        };
+        let frame = outgoing.next(user, track);
+        let time = MediaTime::new(frame.time, Frequency::NINETY_KHZ);
+        let bytes = frame.payload.len();
+        if self.write(role, time, frame.payload) && version == VideoVersion::Full {
+            let mut stats = self.stats.lock().unwrap();
+            stats.sent.push((Instant::now(), bytes));
+            stats.keyframes_sent += u64::from(frame.keyframe);
+        }
     }
 
     fn send_audio(&mut self) {
@@ -340,37 +377,8 @@ impl Session {
     }
 }
 
-/// Role of a new line: the first one free among those of its kind and its
-/// direction.
-fn next_role(tracks: &[(Mid, TrackRole)], kind: MediaKind, direction: Direction) -> TrackRole {
-    let mut roles: Vec<TrackRole> = match (kind, direction) {
-        (MediaKind::Video, Direction::RecvOnly) => (0..19)
-            .map(|index| TrackRole::View { slot: slot(index) })
-            .collect(),
-        (MediaKind::Audio, Direction::RecvOnly) => (0..3)
-            .map(|index| TrackRole::ViewAudio { slot: slot(index) })
-            .collect(),
-        (MediaKind::Video, _) => vec![
-            TrackRole::ShareFull,
-            TrackRole::ShareLight,
-            TrackRole::WebcamFull,
-            TrackRole::WebcamLight,
-        ],
-        (MediaKind::Audio, _) => vec![TrackRole::ShareAudio],
-    };
-    roles.retain(|role| tracks.iter().all(|(_, taken)| taken != role));
-    roles[0]
-}
-
-fn slot(index: u64) -> VideoSlot {
-    VideoSlot::new(index).unwrap()
-}
-
-/// These lines as an offer names them.
-fn offered(tracks: &[(Mid, TrackRole)]) -> Vec<OfferedTrack> {
-    let track = |(mid, role): &(Mid, TrackRole)| OfferedTrack {
-        mid: MediaId::new(mid.to_string()).unwrap(),
-        role: *role,
-    };
-    tracks.iter().map(track).collect()
+/// Pace of the source of this sharing.
+fn source_ticks(sharing: Option<Sharing>) -> Interval {
+    let fps = sharing.map_or(1, |sharing| sharing.full.fps);
+    tokio::time::interval(Duration::from_secs(1) / fps)
 }

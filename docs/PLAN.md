@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 et 94 faites, T169 faite (étape 95) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours : T168, première livraison codée, seconde (F474) en développement. Suite : étape 96 (T170, T171).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 à 95 faites (T164 à T169) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours, étape 96 : T170, et T171 dont la première livraison est fusionnée. Suite : étape 97 (T172, T173).
 
 ### Avant la V1.12
 
@@ -241,10 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T168** — Serveur : vues, versions, contrôle des images (sensible, après T164). Deux livraisons.
-  - (a) `voice/views.rs`, `Fanout` par flux, pistes par rôle, ancienne version gardée jusqu'à l'image clé de la nouvelle, son lié au partage et non à la version, images et sons marqués du numéro de vue, `video_versions_wanted`, `update_share`, limite d'images clés par spectateur.
-  - (b) Lecteur de SPS dans `crates/protocol`, `limits.rs`, vrai SPS dans les fausses images des tests et du test de charge.
-  - Exigences : F456, F461, F465, F466, F468 (serveur), F474 (partages et version légère). Tests : ceux de F474 sur les partages, trois partages vus à la fois par un même client, passage de version sans renégociation ni trou de son, version arrêtée quand plus personne ne la reçoit, vue en pause qui ne reçoit rien puis repart d'une image clé, vue sur une vidéo absente ignorée, spectateur qui perd des images sans effet sur les autres, source qui répète une image par seconde et dont la première image clé se perd.
 - [ ] **T170** — Serveur : webcams et spectateurs (sensible).
   - `voice/webcams.rs`, `rights/video.rs`, une fonction commune qui arrête les vidéos de quelqu'un, appelée sur chaque départ ; extinction par un admin ; `share_watchers` à la bonne audience, `Scope` complété ; webcams dans le relais et dans `may_open`. Droit du canal « tout le monde » jusqu'à T172.
   - Exigences : F457, F460, F470, F474 (webcams), F476, F477. Tests avec un vrai serveur : 8 webcams puis refus de la neuvième, webcam et partage d'une même personne, chaque cause d'arrêt de F476, liste des spectateurs jamais reçue par un membre qui n'est pas le partageur, admin nommé puis rétrogradé.

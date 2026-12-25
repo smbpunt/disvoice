@@ -9,9 +9,11 @@ mod voice_common;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    UserId, VideoKind, VideoSlot, VideoVersion, VideoView, ViewAudio, ViewMark, ViewVersion,
+    LIGHT_FRAME_RATE, LIGHT_SHARE_SIZE, UserId, VideoKind, VideoSlot, VideoVersion, VideoView,
+    ViewAudio, ViewMark, ViewVersion,
 };
 use screen_common::frames::{Received, Stats, frames_from};
+use screen_common::sharing::Track;
 use screen_common::{
     KBPS, MEDIA_WAIT, Part, ScreenClient, Sharing, assert_no_screen_signaling, next_versions,
     seated, share, share_as,
@@ -20,10 +22,9 @@ use voice_common::{full_view, set_views, start};
 
 /// Both versions, with the sound.
 const COMPLETE: Sharing = Sharing {
-    kbps: KBPS,
+    light: Some(Track::new(LIGHT_SHARE_SIZE, LIGHT_FRAME_RATE, KBPS / 8)),
     audio: true,
-    light: true,
-    fps: 30,
+    ..Sharing::full(30, KBPS)
 };
 
 /// Full view of the share of `sharer` on this slot, under this mark.
@@ -148,11 +149,15 @@ async fn a_change_of_version_cuts_neither_picture_nor_sound() {
     for run in &runs {
         assert_unbroken(run);
     }
-    // Both versions of a picture have the same number: none is missing where
-    // one version gives way to the other.
+    // The light version takes one picture of the source out of two: none of
+    // those it takes is missing where one version gives way to the other.
+    let rank = |frame: &Received| match frame.version {
+        VideoVersion::Full => frame.sequence,
+        VideoVersion::Light => frame.sequence * 2,
+    };
     for pair in runs.windows(2) {
-        let last = pair[0].last().unwrap().sequence;
-        assert!(pair[1][0].sequence <= last + 1, "hole after {last}");
+        let last = rank(pair[0].last().unwrap());
+        assert!(rank(&pair[1][0]) <= last + 2, "hole after {last}");
     }
     assert!(stats.audio.len() >= 50);
     assert_sound_unbroken(&stats);

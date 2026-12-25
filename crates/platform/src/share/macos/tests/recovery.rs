@@ -18,7 +18,7 @@ fn random_bytes(len: usize, seed: u32) -> Vec<u8> {
 
 /// Malformed Annex B packets drawn from a valid keyframe.
 fn malformed(keyframe: &[u8], delta: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
-    let nals = h264::annex_b_nals(keyframe);
+    let nals = nal_units(keyframe);
     let annex_b = |nals: &[&[u8]]| {
         nals.iter()
             .flat_map(|nal| [&[0, 0, 0, 1][..], nal].concat())

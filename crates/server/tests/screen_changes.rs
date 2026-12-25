@@ -9,10 +9,11 @@ mod voice_common;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, ServerMessage, ShareAudio, ShareSource, TrackRole, VideoEvent,
-    VideoRequest, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
+    ClientMessage, ErrorCode, LIGHT_SHARE_SIZE, ServerMessage, ShareAudio, ShareSource, TrackRole,
+    VideoEvent, VideoRequest, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
 };
 use screen_common::frames::Stats;
+use screen_common::sharing::Track;
 use screen_common::{
     KBPS, MEDIA_WAIT, Network, Part, ScreenClient, Sharing, assert_no_screen_signaling, seated,
     share, share_as, watch,
@@ -116,11 +117,10 @@ async fn a_still_source_shows_even_if_its_first_keyframe_is_lost() {
     let server = start().await;
     let mut alice = seated(&server, "alice", server.lobby).await;
     let mut bob = seated(&server, "bob", server.lobby).await;
+    // Frames of 8 kB, one per second.
     let still = Sharing {
-        kbps: KBPS,
-        audio: false,
-        light: true,
-        fps: 1,
+        light: Some(Track::new(LIGHT_SHARE_SIZE, 1, 16)),
+        ..Sharing::full(1, 66)
     };
     let sharer = share_as(&mut alice, still).await;
     let full = full_view(alice.user_id);

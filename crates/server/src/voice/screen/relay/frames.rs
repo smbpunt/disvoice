@@ -8,6 +8,7 @@ use disvoice_protocol::{ShareAudio, TrackRole, UserId, VideoVersion};
 use super::flows::Tracks;
 use super::viewer::{Fate, Slot, Viewer};
 use super::{Fanout, Target};
+use crate::voice::screen::inspect::Contents;
 use crate::voice::screen::stream::Stream;
 use crate::voice::views::VideoId;
 
@@ -16,8 +17,8 @@ use crate::voice::views::VideoId;
 pub(crate) struct FrameInfo {
     /// Size, in bytes.
     pub(crate) bytes: usize,
-    /// Key frame.
-    pub(crate) keyframe: bool,
+    /// What its units say.
+    pub(crate) contents: Contents,
     /// Nothing is missing since the previous frame of the stream.
     pub(crate) contiguous: bool,
 }
@@ -47,7 +48,7 @@ impl Fanout {
 
     /// Slots to which to relay a picture of `stream` received at `now`. Those
     /// waiting for a key frame receive only it; if some are still waiting for
-    /// it, it is requested again. A picture refused by the cap, or a gap in
+    /// it, it is requested again. A picture refused by the limits, or a gap in
     /// the stream, puts all those it served back to waiting.
     pub(crate) fn picture(
         &mut self,
@@ -57,16 +58,20 @@ impl Fanout {
         targets: &mut Vec<Target>,
     ) {
         targets.clear();
-        if !frame.contiguous && !frame.keyframe {
+        let keyframe = frame.contents.is_keyframe();
+        if !frame.contiguous && !keyframe {
             self.interrupt(stream);
             return;
         }
-        let still_waiting = self.takers(stream, frame.keyframe, targets);
+        let still_waiting = self.takers(stream, keyframe, targets);
         let Some(video) = self.videos.get_mut(&stream.video) else {
             return;
         };
         let flow = video.flow_mut(stream.version);
-        if !targets.is_empty() && !flow.budget.admit(frame.bytes, now) {
+        if !targets.is_empty()
+            && let Err(refusal) = flow.gate.admit(&frame.contents, frame.bytes, now)
+        {
+            tracing::debug!("frame of {stream:?} not relayed: {refusal}");
             targets.clear();
             self.interrupt(stream);
             return;
@@ -74,7 +79,7 @@ impl Fanout {
         if still_waiting {
             flow.keyframes.ask();
         }
-        if frame.keyframe {
+        if keyframe {
             flow.keyframes.keyframe_arrived();
             self.keyframe_relayed(stream, targets);
         }
@@ -166,7 +171,7 @@ impl Fanout {
             let Some(slot) = ready_slot(&self.viewers, &self.tracks, *user, id) else {
                 continue;
             };
-            if slot.serving() == Some(VideoVersion::Full) {
+            if slot.sounds_with() == Some(VideoVersion::Full) {
                 version = VideoVersion::Full;
             }
             let track = TrackRole::ViewAudio {
@@ -177,7 +182,7 @@ impl Fanout {
             }
         }
         if !targets.is_empty() {
-            video.flow_mut(version).budget.charge(bytes, now);
+            video.flow_mut(version).gate.charge(bytes, now);
         }
     }
 }

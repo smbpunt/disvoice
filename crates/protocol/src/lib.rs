@@ -10,6 +10,7 @@
 mod auth;
 mod constants;
 mod error;
+pub mod h264;
 mod messages;
 mod types;
 

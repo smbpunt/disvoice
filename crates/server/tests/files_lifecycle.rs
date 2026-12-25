@@ -6,6 +6,7 @@ mod common;
 mod files_common;
 mod raw_common;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,6 +19,16 @@ use files_common::{Session, file, put, stored_files};
 use tokio::io::AsyncWriteExt;
 
 const CHANNELS: &str = "[[channels]]\nname = \"général\"\ntype = \"text\"\n";
+
+/// Contents stored in the data folder.
+fn stored_contents(data: &Path) -> Vec<Vec<u8>> {
+    let shards = std::fs::read_dir(data.join("files")).unwrap().flatten();
+    shards
+        .filter(|shard| shard.file_name().len() == 2)
+        .flat_map(|shard| std::fs::read_dir(shard.path()).unwrap().flatten())
+        .map(|file| std::fs::read(file.path()).unwrap())
+        .collect()
+}
 
 /// F233: the 11th pending upload of a session is refused; another session
 /// has its own 10.
@@ -182,14 +193,18 @@ async fn a_restart_erases_what_nothing_references() {
     alice.send(general, None, &[sent]).await.unwrap();
     alice.upload(address, general, "b.txt", b"en attente").await;
     server.shutdown().await;
-    let orphan = data.path().join("files").join("ab");
-    std::fs::create_dir_all(&orphan).unwrap();
-    std::fs::write(orphan.join("ab".repeat(32)), b"orphelin").unwrap();
-    assert_eq!(stored_files(data.path()), 3);
+    // The session of alice may still be ending: whether "b.txt" is there or
+    // not says nothing yet.
+    let shard = data.path().join("files").join("ab");
+    std::fs::create_dir_all(&shard).unwrap();
+    let orphan = shard.join("ab".repeat(32));
+    std::fs::write(&orphan, b"orphelin").unwrap();
+    assert!(orphan.exists());
     let server = start_server(config(CHANNELS), data.path()).await;
+    assert!(!orphan.exists());
     assert_eq!(
-        stored_files(data.path()),
-        1,
+        stored_contents(data.path()),
+        [b"garde"],
         "only the file of the message stays"
     );
     server.shutdown().await;

@@ -13,6 +13,7 @@ mod output;
 use std::time::Duration;
 
 use disvoice_client_core::media::{FrameSize, MediaError, VideoDecoder, VideoFrame};
+use disvoice_protocol::h264::Sps;
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MSH264DecoderMFT, CODECAPI_AVLowLatencyMode, ICodecAPI, IMFTransform, MF_E_NOTACCEPTING,
     MF_LOW_LATENCY, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM,
@@ -24,7 +25,7 @@ use windows::core::Interface as _;
 
 use self::output::OutputLayout;
 use super::com::{Worker, failed};
-use super::h264::{first_sps, picture_size};
+use super::h264::first_sps;
 use super::mf::{
     MAX_OUTPUTS_PER_DRAIN, Output, memory_sample, process_output, set_codec_value, video_type,
 };
@@ -80,8 +81,8 @@ struct DecoderState {
 impl DecoderState {
     fn decode(&mut self, data: &[u8]) -> Reply {
         if let Some(sps) = first_sps(data) {
-            let (width, height) =
-                picture_size(sps).ok_or_else(|| MediaError::Codec("SPS illisible".into()))?;
+            let sps = Sps::read(sps).ok_or_else(|| MediaError::Codec("unreadable SPS".into()))?;
+            let (width, height) = sps.shown;
             let size = FrameSize::new(width, height)?;
             if self
                 .session

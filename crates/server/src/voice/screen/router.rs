@@ -7,11 +7,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{UserId, VideoBitrate};
+use disvoice_protocol::{UserId, VideoLimits};
 use str0m::media::MediaData;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 
+use super::inspect::Contents;
 use super::peer::SessionId;
 use super::relay::{Fanout, FrameInfo, Target, may_open};
 use super::shard::{Delivery, Order, ShardEvent};
@@ -72,10 +73,10 @@ pub(super) struct Router {
 }
 
 impl Router {
-    /// No seat, no session; a share is capped at `cap`.
-    pub(super) fn new(cap: VideoBitrate, shards: Vec<ShardLink>) -> Self {
+    /// No seat, no session; the videos are held within these limits.
+    pub(super) fn new(limits: VideoLimits, shards: Vec<ShardLink>) -> Self {
         Self {
-            fanout: Fanout::new(cap),
+            fanout: Fanout::new(limits),
             seats: HashMap::new(),
             sessions: HashMap::new(),
             shards,
@@ -121,7 +122,7 @@ impl Router {
                 };
                 self.order(who.user, order);
             }
-            Command::Bitrate(cap) => self.fanout.set_cap(cap, now),
+            Command::Limits(limits) => self.fanout.set_limits(limits, now),
         }
     }
 
@@ -157,39 +158,44 @@ impl Router {
                 }
                 self.fanout.set_tracks(user, roles);
             }
-            ShardEvent::Frame {
-                user,
-                content,
+            ShardEvent::Picture {
+                stream,
+                contents,
                 frame,
                 place,
             } => {
                 drop(place);
-                self.relay(user, content, &frame, now);
+                self.relay_picture(stream, contents, &frame, now);
+            }
+            ShardEvent::Sound { user, frame, place } => {
+                drop(place);
+                let bytes = frame.data.len();
+                self.fanout.sound(user, bytes, now, &mut self.targets);
+                // A sound lost by an overloaded shard calls for nothing.
+                self.deliver(Content::Sound, &frame, |_, _| {});
             }
             ShardEvent::PictureMissed(stream) => self.fanout.picture_missed(stream),
             ShardEvent::PictureLost { user, slot } => self.fanout.picture_lost(user, slot),
         }
     }
 
-    /// Relays a frame of `user` to those who watch it.
-    fn relay(&mut self, user: UserId, content: Content, frame: &Arc<MediaData>, now: Instant) {
-        let bytes = frame.data.len();
-        let Content::Picture(kind, version) = content else {
-            self.fanout.sound(user, bytes, now, &mut self.targets);
-            // A sound lost by an overloaded shard calls for nothing.
-            self.deliver(content, frame, |_, _| {});
-            return;
-        };
-        let video = VideoId { user, kind };
-        let stream = Stream { video, version };
+    /// Relays a picture to those who watch its stream.
+    fn relay_picture(
+        &mut self,
+        stream: Stream,
+        contents: Contents,
+        frame: &Arc<MediaData>,
+        now: Instant,
+    ) {
         let info = FrameInfo {
-            bytes,
-            keyframe: frame.is_keyframe(),
+            bytes: frame.data.len(),
+            contents,
             contiguous: frame.contiguous,
         };
         self.fanout.picture(stream, info, now, &mut self.targets);
+        let content = Content::Picture(stream.video.kind, stream.version);
         self.deliver(content, frame, |fanout, lost| {
-            fanout.undelivered(stream, info.keyframe, lost);
+            fanout.undelivered(stream, contents.is_keyframe(), lost);
         });
     }
 

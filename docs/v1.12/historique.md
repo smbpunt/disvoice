@@ -28,6 +28,11 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 24/12/2026** : sources Windows à clés stables, vignettes (`PrintWindow` sur un fil à part, 1 s au plus par fenêtre), fenêtres réduites, « Ghost » et de Disvoice retirées ; sélecteur de macOS ouvert sur un seul genre, rouvert pendant un partage, réponse tardive ignorée avant toute capture, fenêtre fermée signalée (`on_inactive`, macOS 15.2). Deux faux sélecteurs pour T176. PR brouillon #6, CI verte jobs Windows compris (run 51670702414).
   - **Exigences** : F448 (sélecteur), F449 (aucun appel qui demande « Enregistrement de l'écran » : `no_screen_recording.rs`, une liste de noms, pas une preuve), F451, F452 (système), F456 (deux sources ouvertes, avec les faux seulement).
   - **Revue** : `code-review medium`, huit remarques, toutes traitées.
+- [x] **T168** — Serveur : vues, versions, contrôle des images (dev senior, sensible).
+  - **(a), fait le 24/12/2026** : tâches vidéo dans leur propre runtime (un routeur, 2 à 4 tâches), datagrammes refusés gardés 250 ms au plus, cache de renvoi d'une seconde, trois partages par spectateur, versions pleine, légère et en pause, marque de vue, `update_share`, `video_versions_wanted`, une image clé au plus toutes les 2 s pour les pertes d'un spectateur.
+  - **(b), fait le 25/12/2026** : lecteur de SPS unique (`protocol/src/h264.rs`), `voice/screen/inspect.rs` et `limits.rs`, vrais SPS dans les tests et le test de charge.
+  - **Exigences** : F456, F461, F465, F466, F468 côté serveur (`screen_views.rs`, `screen_changes.rs`, `voice/screen/relay/tests/`) ; F474 pour les partages et la version légère (`screen_limits.rs`, `screen_hostile.rs`), chaque règle cassée exprès pour voir un test échouer.
+  - **Revue** : `code-review medium` deux fois, quatorze remarques, onze corrigées, une en partie. Diff relu par l'orchestrateur contre F474.
 
 ### Étape 96
 

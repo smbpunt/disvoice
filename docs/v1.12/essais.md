@@ -43,6 +43,14 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T169.6** — Windows, application figée plus de 5 s : les autres vignettes continuent, pas de doublon « (Ne répond pas) ». Noter si la fenêtre figée reste dans la liste.
 - **T169.7** — Windows, deux captures ouvertes ensemble : les deux images avancent.
 
+## Relais et envoi du partage (T168, T171)
+
+- **T168.1** — Partager un écran avec son, le regarder depuis un autre poste, passer à un autre partage, revenir : image en moins d'une seconde, son compris.
+- **T168.2** — Regarder un partage depuis un Wi-Fi faible pendant qu'un autre poste le regarde en filaire : le filaire reste fluide, l'autre peut se figer jusqu'à environ 2 s puis reprend (à refaire après T184).
+- **T168.3** — Partager depuis Windows puis macOS vers un autre poste, en version pleine : l'image tient plusieurs minutes, sans « frame of … not relayed » répété dans le journal du serveur (niveau debug).
+- **T171.1** — Partager sans spectateur : envoi réseau proche de zéro (environ 85 kbit/s). Un ami clique « Regarder » : image et son aussitôt. Il arrête : l'envoi retombe en 2 à 3 s.
+- **T171.2** — Partager en Fluide sur une ligne montante de 2 à 3 Mbit/s, en parlant, avec un spectateur : voix sans coupure, image moins nette ou plus lente.
+- **T171.3** — Regarder un partage pendant qu'un autre démarre puis s'arrête dans le canal : aucune coupure.
 - **T171.4** — Changer de source puis de qualité pendant un partage (après T178), macOS et Windows : pas d'ancienne image, son continu.
 - **T171.5** — Partager une fenêtre immobile, puis faire arriver un spectateur : l'image s'affiche vite.
 - **T171.6** — Couper brièvement la liaison vidéo du partageur en gardant le vocal : le partage reprend seul.

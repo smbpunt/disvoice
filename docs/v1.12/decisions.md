@@ -219,5 +219,10 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **Défaut de test** : le témoin de `closed_mic` prenait un son d'interface pour la voix d'Alice ; il est plus strict.
 - **Limite connue, à trancher par Bastien** : après un gros à-coup, le son reçu garde jusqu'à 200 ms de retard tant que la sortie n'est pas rouverte, car le plus gros appel n'est jamais oublié. Antérieur à la V1.12.
 
+- **X6** (T168) — Limite baissée : l'ancienne taille et l'ancien rythme sont tolérés 2 secondes, le nouveau débit s'applique tout de suite. Une version que plus personne ne regarde est retirée par le serveur après 2 secondes.
+- **X7** (T168) — Une image de plus de 64 unités H.264, ou qui contient un type qu'un encodeur de notre profil n'envoie pas, est refusée. Limite connue : un client modifié peut cacher des images partielles dans une trame, dans la limite de ces 64 unités et du plafond de débit.
+- **X8** (T171) — Une coupure de la seule liaison vidéo du partageur n'arrête plus son partage : l'envoi reprend avec elle (F476 dit « comme pour un partage », alors que le partage s'arrêtait). Fait par T171 (b).
+- **Envoi lissé** : absent du serveur jusqu'à T184. D'ici là, une image clé de plus de 100 paquets dont un paquet se perd peut figer l'image jusqu'à 2 secondes.
+- **Bourrage** : un partage ouvert sans spectateur envoie environ 85 kbit/s de bourrage de str0m, sans image ni son (T171).
 - **X9** (T171) — Au clic sur « Partager » pour une nouvelle source, l'ancienne s'arrête aussitôt, même si la nouvelle tarde : les spectateurs gardent la dernière image.
 - **X10** (T171) — Première image clé de la version légère au-dessus de la cible de 115 Ko sur un texte dense (219 à 254 Ko), les suivantes en dessous (59 à 88 Ko). VideoToolbox ignore une limite plus serrée.

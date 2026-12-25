@@ -1,28 +1,26 @@
-//! State of the relayed videos: the requests and the budget of each of their
+//! State of the relayed videos: the requests and the limits of each of their
 //! versions, and the tracks that can carry them.
 
 use std::collections::HashMap;
 use std::time::Instant;
 
-use disvoice_protocol::{
-    LIGHT_SHARE_MAX_KBPS, ShareAudio, TrackRole, UserId, VideoBitrate, VideoVersion,
-};
+use disvoice_protocol::{ShareAudio, TrackRole, UserId, VideoLimits, VideoVersion};
 
-use super::super::budget::ShareBudget;
 use super::super::keyframe::KeyframeLimiter;
+use super::super::limits::{Gate, Rules};
 
 /// A version of a video.
 #[derive(Debug)]
 pub(super) struct Flow {
     pub(super) keyframes: KeyframeLimiter,
-    pub(super) budget: ShareBudget,
+    pub(super) gate: Gate,
 }
 
 impl Flow {
-    fn new(kbps: u32, now: Instant) -> Self {
+    fn new(rules: Rules, now: Instant) -> Self {
         Self {
             keyframes: KeyframeLimiter::default(),
-            budget: ShareBudget::new(kbps, now),
+            gate: Gate::new(rules, now),
         }
     }
 }
@@ -39,20 +37,23 @@ pub(super) struct Video {
 }
 
 impl Video {
-    /// A share without viewer, its full version capped at `cap`.
-    pub(super) fn share(audio: ShareAudio, cap: VideoBitrate, now: Instant) -> Self {
+    /// A share without viewer, within these limits.
+    pub(super) fn share(audio: ShareAudio, limits: &VideoLimits, now: Instant) -> Self {
+        let flow = |version| Flow::new(Rules::share(limits, version), now);
         Self {
             viewers: Vec::new(),
             audio,
-            full: Flow::new(cap.kbps(), now),
-            light: Flow::new(light_kbps(cap), now),
+            full: flow(VideoVersion::Full),
+            light: flow(VideoVersion::Light),
         }
     }
 
-    /// New cap: each version starts again with a full second in advance.
-    pub(super) fn set_cap(&mut self, cap: VideoBitrate, now: Instant) {
-        self.full.budget = ShareBudget::new(cap.kbps(), now);
-        self.light.budget = ShareBudget::new(light_kbps(cap), now);
+    /// New limits, applied live to each version.
+    pub(super) fn set_limits(&mut self, limits: &VideoLimits, now: Instant) {
+        for version in [VideoVersion::Full, VideoVersion::Light] {
+            let rules = Rules::share(limits, version);
+            self.flow_mut(version).gate.set_rules(rules, now);
+        }
     }
 
     pub(super) fn flow_mut(&mut self, version: VideoVersion) -> &mut Flow {
@@ -68,12 +69,6 @@ impl Video {
             (VideoVersion::Light, &self.light),
         ]
     }
-}
-
-/// Cap of the light version of a share, in kbit/s: its own, or that of the
-/// admin if it is lower.
-fn light_kbps(cap: VideoBitrate) -> u32 {
-    cap.kbps().min(LIGHT_SHARE_MAX_KBPS)
 }
 
 /// Usable tracks of the sessions: connected, with these roles negotiated.

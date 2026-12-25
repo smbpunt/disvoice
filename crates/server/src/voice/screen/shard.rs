@@ -15,6 +15,7 @@ use disvoice_protocol::{
 use str0m::media::{MediaData, Mid};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 
+use super::inspect::Contents;
 use super::peer::{PeerEvent, ScreenPeer, SessionId};
 use super::relay::Target;
 use super::stream::{Content, Stream};
@@ -24,7 +25,6 @@ use crate::voice::demux::{Datagram, RouteChange, RouteKey};
 use crate::voice::outbox::Outbox;
 use crate::voice::presence::Participant;
 use crate::voice::sdp::parse_screen_offer;
-use crate::voice::views::VideoId;
 
 /// Order of the router, handled in order.
 pub(super) enum Order {
@@ -67,10 +67,17 @@ pub(super) enum ShardEvent {
         session: SessionId,
         roles: Vec<TrackRole>,
     },
-    /// Frame received from this user.
-    Frame {
+    /// Picture received, already inspected: the shards share out this work.
+    Picture {
+        stream: Stream,
+        contents: Contents,
+        frame: Arc<MediaData>,
+        /// Its place in the queue, given back once it is read.
+        place: OwnedSemaphorePermit,
+    },
+    /// Sound received from the share of this user.
+    Sound {
         user: UserId,
-        content: Content,
         frame: Arc<MediaData>,
         /// Its place in the queue, given back once it is read.
         place: OwnedSemaphorePermit,
@@ -98,19 +105,21 @@ impl RouterLink {
     /// Hands a frame of `user`, or drops it if the router lags. A lost sound
     /// calls for nothing.
     fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>) {
-        match (Arc::clone(&self.places).try_acquire_owned(), content) {
-            (Ok(place), _) => self.tell(ShardEvent::Frame {
-                user,
-                content,
+        let place = Arc::clone(&self.places).try_acquire_owned();
+        let event = match (place, content) {
+            (Ok(place), Content::Picture(kind, version)) => ShardEvent::Picture {
+                stream: Stream::of(user, kind, version),
+                contents: Contents::of(&frame.data),
                 frame,
                 place,
-            }),
+            },
             (Err(_), Content::Picture(kind, version)) => {
-                let video = VideoId { user, kind };
-                self.tell(ShardEvent::PictureMissed(Stream { video, version }));
+                ShardEvent::PictureMissed(Stream::of(user, kind, version))
             }
-            (Err(_), Content::Sound) => {}
-        }
+            (Ok(place), Content::Sound) => ShardEvent::Sound { user, frame, place },
+            (Err(_), Content::Sound) => return,
+        };
+        self.tell(event);
     }
 }
 

@@ -119,8 +119,8 @@ async fn publish_bitrates(
         broadcast(context, ServerMessage::DefaultBitrateChanged { bitrate }).await?;
     }
     if let Some(max_bitrate) = share_max_bitrate {
-        context.voice.set_share_bitrate(max_bitrate);
         let limits = video_limits(max_bitrate);
+        context.voice.set_video_limits(limits);
         let changed = VideoEvent::VideoLimitsChanged { limits };
         broadcast(context, ServerMessage::Video(changed)).await?;
     }
