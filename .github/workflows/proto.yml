@@ -1,0 +1,86 @@
+# Prototype T202 (branch `proto/v1.14`, never merged): builds the YouTube
+# player test for Windows, checks that it starts and that its own page loads
+# (nothing here contacts YouTube), and keeps it to launch by hand.
+name: Prototypes
+
+on:
+  push:
+    branches: ["proto/v1.14"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: proto-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.100"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  windows:
+    name: T202 (Windows x86_64)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Executables of T165 and T188, built by their own branches.
+      actions: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: proto-t202
+
+      - name: Build
+        working-directory: proto-t202
+        run: |
+          cargo build --release --locked
+          New-Item -ItemType Directory -Force windows\programmes | Out-Null
+          Copy-Item target\release\proto-t202.exe windows\programmes\
+          dumpbin /dependents target\release\proto-t202.exe
+
+      - name: Executables of T165 and T188
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51654478643 --repo $env:GITHUB_REPOSITORY --name proto-t165-windows --dir t165
+          gh run download 51804310147 --repo $env:GITHUB_REPOSITORY --name proto-t188-windows --dir t188
+          Copy-Item (Get-ChildItem t165 -Recurse -Filter display.exe).FullName proto-t202\windows\programmes\
+          Copy-Item (Get-ChildItem t188 -Recurse -Filter disvoice-t188.exe).FullName proto-t202\windows\programmes\
+
+      # A copy: the kept folder must hold nothing of this run.
+      - name: Starts, and its page loads
+        timeout-minutes: 6
+        run: |
+          Copy-Item -Recurse proto-t202\windows ci-run
+          Set-Location ci-run
+          $p = Start-Process programmes\proto-t202.exe -ArgumentList "--guide","--ci" -PassThru -Wait
+          Get-Content resultat.txt -Encoding utf8
+          Get-ChildItem journaux | ForEach-Object { "== $($_.Name)"; Get-Content $_ -TotalCount 25 }
+          "exit code $($p.ExitCode)"
+          exit $p.ExitCode
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proto-t202-windows
+          path: proto-t202/windows
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,33 @@
+DISVOICE - ESSAI DU LECTEUR YOUTUBE (prototype T202)
+
+Durée : 15 minutes, dont 5 à la souris. À lancer une seule fois.
+Il faut Internet, des haut-parleurs ou un casque, et si possible deux écrans.
+
+1. Dézippez tout le dossier, par exemple sur le Bureau.
+2. Fermez les jeux et les autres vidéos. Mettez le son à un niveau normal.
+3. Double-cliquez sur 1-tout-mesurer.cmd.
+   Si Windows affiche « Windows a protégé votre ordinateur » :
+   « Informations complémentaires », puis « Exécuter quand même ».
+4. Tant qu'il est écrit « Ne touchez à rien », ne touchez à rien (5 minutes).
+5. Ensuite, suivez les consignes à gauche de la vidéo et cliquez sur les
+   boutons bleus. Si une étape ne marche pas : « Impossible », et on continue.
+6. Quand la fenêtre noire dit « TERMINE », renvoyez :
+      - resultat.txt
+      - le dossier journaux
+
+Facultatif : 2-client-entier.cmd (8 minutes sans rien toucher), puis renvoyez
+client-sans.txt et client-avec.txt.
+
+À SAVOIR
+- Aucun droit d'administrateur, rien d'installé, aucun compte YouTube.
+- Tout reste dans ce dossier et dans le dossier temporaire de Windows,
+  vidé à la fin.
+- Pour vérifier que la vidéo est bien visible, le programme lit la couleur de
+  9 points de sa propre fenêtre à l'écran. Pour savoir si le son de la vidéo
+  partirait dans un partage, il mesure le niveau du son pendant 6 secondes.
+  Aucune image ni aucun son n'est enregistré.
+- Seules les touches Échap et F8 sont notées, avec le nombre de touches tapées
+  dans le programme, jamais lesquelles.
+- YouTube voit votre adresse IP, comme sur son site.
+- Si WebView2 manque sur ce PC, le programme l'écrit et s'arrête : renvoyez
+  quand même resultat.txt.

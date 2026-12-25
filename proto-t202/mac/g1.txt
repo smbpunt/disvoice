@@ -1,0 +1,3 @@
+gap A/B: n=207 median=0.266 p95=4.746 max=90.213 under1s=86.5% under0.5=71.0%
+mac/g1-a.jsonl gestures 17 seen 17 missed [] false [] delay median/max (0.65, 1.08)
+mac/g1-b.jsonl gestures 0 seen 0 missed [] false [(8.559342375, 'seek', 'GESTURE seek at 5.55'), (49.163154958, 'seek', 'GESTURE seek at 300.00'), (97.341968375, 'seek', 'GESTURE seek at 576.98')] delay median/max []

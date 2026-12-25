@@ -1,0 +1,5 @@
+/target
+/mac/*.log
+/mac/*.jsonl
+/journaux
+/resultat.txt

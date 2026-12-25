@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-dv' https://www.youtube.com; frame-src https://www.youtube.com; style-src 'nonce-dv'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style nonce="dv">html,body{margin:0;height:100%;background:#102030;overflow:hidden}iframe,#p{display:block;width:100%;height:100%;border:0}</style>
+</head><body><div id="p"></div>
+<script nonce="dv">
+"use strict";
+var ORIGIN = "https://io.github.smbpunt.disvoice";
+var player = null, ready = false, raw = false, timer = 0, frames = 0;
+function send(o) {
+  o.now = Date.now();
+  var text = JSON.stringify(o);
+  if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.dv) webkit.messageHandlers.dv.postMessage(text);
+  else if (window.chrome && chrome.webview) chrome.webview.postMessage(text);
+}
+window.onerror = function (m, f, l) { send({ k: "log", m: "js error " + m + " " + f + ":" + l }); };
+document.addEventListener("securitypolicyviolation", function (e) { send({ k: "log", m: "csp " + e.violatedDirective + " " + e.blockedURI }); });
+document.addEventListener("visibilitychange", function () { send({ k: "log", m: "visibility " + document.visibilityState }); });
+(function tick() { frames++; requestAnimationFrame(tick); })();
+function num(f) { try { var x = player[f](); return x === undefined ? null : x; } catch (e) { return null; } }
+function sample() {
+  if (!ready) return;
+  send({ k: "sample", t: num("getCurrentTime"), d: num("getDuration"), s: num("getPlayerState"), r: num("getPlaybackRate"),
+    v: num("getVolume"), m: num("isMuted"), q: num("getPlaybackQuality"), f: num("getVideoLoadedFraction"),
+    vis: document.visibilityState, foc: document.hasFocus(), raf: frames });
+}
+// What the player's frame posts to our page, as is: it is our page's own
+// message. Only read to learn what it holds; not a documented interface.
+window.addEventListener("message", function (e) {
+  if (!raw || e.origin !== "https://www.youtube.com" || typeof e.data !== "string") return;
+  try { send({ k: "raw", data: JSON.parse(e.data) }); } catch (_) {}
+});
+function boot(o) {
+  raw = !!o.raw;
+  send({ k: "log", m: "boot href=" + location.href + " origin=" + self.origin + " secure=" + isSecureContext + " ua=" + navigator.userAgent });
+  if (o.offline) { send({ k: "offline" }); return; }
+  window.onYouTubeIframeAPIReady = function () {
+    send({ k: "api" });
+    player = new YT.Player("p", {
+      width: "100%", height: "100%", videoId: o.video, host: "https://www.youtube.com",
+      playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, fs: 0, start: o.start || 0, origin: ORIGIN },
+      events: {
+        onReady: function () {
+          ready = true; player.setVolume(o.volume);
+          send({ k: "ready", v: num("getVolume"), t: num("getCurrentTime"), d: num("getDuration"), s: num("getPlayerState"), rates: num("getAvailablePlaybackRates") });
+          sample(); timer = setInterval(sample, o.every || 250);
+        },
+        onStateChange: function (e) { send({ k: "state", s: e.data, t: num("getCurrentTime"), d: num("getDuration"), r: num("getPlaybackRate") }); },
+        onPlaybackRateChange: function (e) { send({ k: "rate", r: e.data }); },
+        onPlaybackQualityChange: function (e) { send({ k: "quality", q: e.data }); },
+        onError: function (e) { send({ k: "error", code: e.data, s: num("getPlayerState"), t: num("getCurrentTime"), d: num("getDuration") }); },
+        onAutoplayBlocked: function () { send({ k: "blocked" }); }
+      }
+    });
+  };
+  var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api";
+  s.onerror = function () { send({ k: "log", m: "iframe_api failed" }); };
+  document.head.appendChild(s);
+}
+send({ k: "loaded" });
+</script></body></html>
