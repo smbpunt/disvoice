@@ -38,7 +38,7 @@ enum Woken {
     /// An action, an event, an answer: anything may have changed.
     Event(Vec<Command>),
     /// A refresh of the screen (level, logs, transfers, pictures to try
-    /// again): the icon and the badge cannot change.
+    /// again): the icon, the badge and the videos in sight cannot change.
     Refresh(Vec<Command>),
 }
 
@@ -95,10 +95,13 @@ impl Engine {
                 Woken::Event(commands) => {
                     self.settle(commands).await;
                     self.follow_desktop();
+                    let awake = self.model.wants_screen_awake(&self.manager);
+                    self.awake.follow(awake);
                     self.publish_view();
                 }
-                // The icon and the badge cannot change on a refresh: they
-                // are not computed again 20 times a second.
+                // The icon, the badge and what keeps the screen on cannot
+                // change on a refresh: they are not computed again 20 times
+                // a second.
                 Woken::Refresh(commands) => {
                     self.settle(commands).await;
                     self.publish_view();
@@ -265,9 +268,10 @@ impl Engine {
             .set_status(self.model.status_now(&self.manager));
     }
 
-    /// Closes the share, the cameras, the audio chain and the connections.
+    /// Lets the screen sleep, closes the share, the cameras, the audio chain and the connections.
     async fn stop(mut self) {
         self.transfers.stop();
+        self.awake.close().await;
         self.share.discard();
         self.share.drop_announced();
         self.share.webcam.release();

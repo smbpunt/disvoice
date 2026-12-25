@@ -89,6 +89,11 @@ impl AppModel {
         commands
     }
 
+    /// Is the screen to stay on (F489)?
+    pub(crate) fn wants_screen_awake(&self, states: &dyn ServerStates) -> bool {
+        video_plan::share_in_sight(&video_plan::plan(&self.scene(states)))
+    }
+
     /// Is my own share drawn in the call view (F459)? Its images are prepared
     /// for the screen only then.
     pub(crate) fn own_share_in_sight(&self, states: &dyn ServerStates) -> bool {

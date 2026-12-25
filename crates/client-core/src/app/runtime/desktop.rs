@@ -16,7 +16,7 @@ use crate::app::command::NotifyCommand;
 use crate::app::model::autostart::AutostartOutcome;
 use crate::app::model::desktop::DesktopShown;
 use crate::desktop::{
-    AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, QuietHours, TrayIcon,
+    AppBadge, Autostart, AutostartError, LaunchOrigin, Notifier, QuietHours, ScreenAwake, TrayIcon,
 };
 
 /// The system's desktop integration given at launch.
@@ -35,6 +35,9 @@ pub struct DesktopBackend {
     /// The system's "Do not disturb" mode (F344), read by the engine
     /// outside its tasks.
     pub quiet: Arc<dyn QuietHours>,
+    /// The screen kept on (F489), asked for by the engine outside its
+    /// tasks.
+    pub awake: Arc<dyn ScreenAwake>,
 }
 
 /// What the system offers, for the model at launch.
@@ -201,12 +204,13 @@ impl Engine {
         }
     }
 
-    /// Quitting (F356): the last visit recorded (F167), every server
-    /// disconnected, the icon taken away, then the screen that tells the
+    /// Quitting (F356): the last visit recorded (F167), the screen free to
+    /// sleep again (F489), every server disconnected, the icon taken away, then the screen that tells the
     /// interface to end.
     pub(super) async fn finish_quit(&mut self) {
         let commands = self.model.visit_recorded(now());
         self.execute(commands).await;
+        self.awake.close().await;
         self.manager.disconnect_all().await;
         self.desktop.close().await;
         self.model.quit_done();

@@ -1,9 +1,8 @@
 //! The window's life on the desktop (F350 to F356): the icon near the
 //! clock, the badge, the launch at session start, the system's
-//! notifications (F341) and its "Do not disturb" mode (F344), given to
-//! the engine;
-//! the close button that hides or quits; the one path that brings the
-//! window back, whatever asks for it (the icon, "Open Disvoice", the
+//! notifications (F341), its "Do not disturb" mode (F344) and the screen
+//! kept on (F489), given to the engine; the close button that hides or
+//! quits; the one path that brings the window back, whatever asks for it (the icon, "Open Disvoice", the
 //! Dock, a second launch, an invitation link, a click on a notification);
 //! quitting once the engine has disconnected every server.
 //!
@@ -19,6 +18,7 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::desktop::{NotifierEvent, TrayEvent};
 use disvoice_platform::autostart;
+use disvoice_platform::awake;
 use disvoice_platform::badge::{self, BadgeLink};
 use disvoice_platform::notify;
 use disvoice_platform::quiet;
@@ -80,6 +80,7 @@ pub(crate) fn open(autostart_argument: bool, cx: &mut App) -> (DesktopBackend, S
         launch: autostart::launch_origin(autostart_argument),
         notifier,
         quiet: quiet::system(),
+        awake: awake::system(),
     };
     (
         backend,

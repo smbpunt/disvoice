@@ -7,6 +7,7 @@ mod admin_mute;
 mod alert_moderation;
 mod alerts;
 mod attach;
+mod awake;
 mod call;
 mod closed_mic;
 mod closed_mic_busy;

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
 
 use super::audio::AudioDriver;
+use super::awake::AwakeDriver;
 use super::bridge::VoiceBridge;
 use super::desktop::DesktopDriver;
 use super::idle::IdleDriver;
@@ -89,6 +90,7 @@ struct Started {
     voice: VoiceIo,
     desktop: DesktopDriver,
     quiet: QuietDriver,
+    awake: AwakeDriver,
 }
 
 /// Reads the files, connects nothing yet, and learns what the system
@@ -112,6 +114,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
     let backend = config.desktop.take();
     let quiet = QuietDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.quiet)));
     model.set_quiet_available(quiet.available());
+    let awake = AwakeDriver::new(backend.as_ref().map(|backend| Arc::clone(&backend.awake)));
     let (desktop, offered) = DesktopDriver::new(backend);
     model.set_desktop(offered.tray, offered.autostart, offered.launch);
     Ok(Started {
@@ -121,6 +124,7 @@ async fn start_model(config: &mut AppConfig) -> Result<Started, LaunchError> {
         voice,
         desktop,
         quiet,
+        awake,
     })
 }
 
@@ -146,6 +150,7 @@ impl Engine {
             voice,
             desktop,
             quiet,
+            awake,
         } = started;
         let input = InputDriver::new(drivers.input, manager.cuts());
         let idle = IdleDriver::new(config.idle, config.idle_period);
@@ -170,6 +175,7 @@ impl Engine {
             asks: super::asks::Asks::new(),
             desktop,
             quiet,
+            awake,
         }
     }
 }

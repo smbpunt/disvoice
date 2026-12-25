@@ -18,7 +18,9 @@ use crate::app::audio_prefs::AudioPrefs;
 use crate::app::desktop::tray_intent;
 use crate::app::intent::{DesktopIntent, Field, Intent, SettingsTab};
 use crate::app::view::{AppView, ModalView, SettingsView};
-use crate::desktop::fake::{FakeAutostart, FakeBadge, FakeNotifier, FakeQuiet, FakeTray};
+use crate::desktop::fake::{
+    FakeAutostart, FakeAwake, FakeBadge, FakeNotifier, FakeQuiet, FakeTray,
+};
 use crate::desktop::{Badge, LaunchOrigin, TrayAction, TrayVoice};
 use crate::files::transfer::HttpTransport;
 use crate::presence::FakeIdle;
@@ -30,6 +32,31 @@ pub(super) struct System {
     autostart: FakeAutostart,
     pub(super) notifier: FakeNotifier,
     quiet: FakeQuiet,
+    pub(super) awake: FakeAwake,
+}
+
+impl System {
+    /// The fakes, and what the engine is given of them.
+    pub(super) fn new(quiet: FakeQuiet) -> (Self, DesktopBackend) {
+        let system = Self {
+            tray: FakeTray::new(true),
+            badge: FakeBadge::default(),
+            autostart: FakeAutostart::new(true),
+            notifier: FakeNotifier::default(),
+            quiet,
+            awake: FakeAwake::default(),
+        };
+        let backend = DesktopBackend {
+            tray: Box::new(system.tray.clone()),
+            badge: Box::new(system.badge.clone()),
+            autostart: Arc::new(system.autostart.clone()),
+            launch: LaunchOrigin::User,
+            notifier: Box::new(system.notifier.clone()),
+            quiet: Arc::new(system.quiet.clone()),
+            awake: Arc::new(system.awake.clone()),
+        };
+        (system, backend)
+    }
 }
 
 /// A client on a system with the icon and the launch at session start,
@@ -49,21 +76,7 @@ pub(super) async fn launch_at(dir: TempDir) -> (Client, System) {
 /// The same with this "Do not disturb" mode of the system, read as soon
 /// as the engine starts.
 pub(super) async fn launch_quiet(dir: TempDir, quiet: FakeQuiet) -> (Client, System) {
-    let system = System {
-        tray: FakeTray::new(true),
-        badge: FakeBadge::default(),
-        autostart: FakeAutostart::new(true),
-        notifier: FakeNotifier::default(),
-        quiet,
-    };
-    let backend = DesktopBackend {
-        tray: Box::new(system.tray.clone()),
-        badge: Box::new(system.badge.clone()),
-        autostart: Arc::new(system.autostart.clone()),
-        launch: LaunchOrigin::User,
-        notifier: Box::new(system.notifier.clone()),
-        quiet: Arc::new(system.quiet.clone()),
-    };
+    let (system, backend) = System::new(quiet);
     let idle = Box::new(FakeIdle::unsupported());
     let client = Client::start(
         dir,

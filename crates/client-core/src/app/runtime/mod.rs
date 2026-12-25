@@ -9,6 +9,7 @@
 
 mod asks;
 mod audio;
+mod awake;
 mod bridge;
 mod desktop;
 mod execute;
@@ -58,6 +59,7 @@ use crate::logs::LogTail;
 use crate::presence::IdleSource;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
+use awake::AwakeDriver;
 use bridge::VoiceBridge;
 pub use desktop::DesktopBackend;
 use desktop::DesktopDriver;
@@ -267,6 +269,8 @@ struct Engine {
     desktop: DesktopDriver,
     /// Reading of the system's "Do not disturb" mode (F344).
     quiet: QuietDriver,
+    /// The screen kept on while a watched share is in sight (F489).
+    awake: AwakeDriver,
 }
 
 impl Engine {

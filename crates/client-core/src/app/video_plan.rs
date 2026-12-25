@@ -118,6 +118,13 @@ pub(crate) fn plan(scene: &Scene) -> Vec<Planned> {
         .collect()
 }
 
+/// Is a watched share in sight? The screen then stays on (F489). Neither the
+/// webcams nor my own share, which is not watched, keep it so.
+pub(crate) fn share_in_sight(plan: &[Planned]) -> bool {
+    let mut videos = plan.iter();
+    videos.any(|planned| planned.drawn && planned.wanted.video.kind == VideoKind::Share)
+}
+
 fn planned(candidate: &Candidate, shown: Shown) -> Planned {
     let kind = candidate.video.kind;
     let version = match (shown, kind) {

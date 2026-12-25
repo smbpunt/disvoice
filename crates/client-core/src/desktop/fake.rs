@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::watch;
 
 use super::{
-    AppBadge, Autostart, AutostartError, Badge, Notifier, QuietHours, QuietMode,
+    AppBadge, Autostart, AutostartError, Badge, Notifier, QuietHours, QuietMode, ScreenAwake,
     SystemNotification, TrayIcon, TrayLook, TrayMenu,
 };
 
@@ -213,5 +213,35 @@ impl QuietHours for FakeQuiet {
 
     fn read(&self) -> QuietMode {
         *lock(&self.mode)
+    }
+}
+
+/// What was asked of the test screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AwakeCall {
+    Hold,
+    Release,
+}
+
+/// Test screen: keeps every call, in order.
+#[derive(Clone, Default)]
+pub(crate) struct FakeAwake {
+    calls: Arc<Mutex<Vec<AwakeCall>>>,
+}
+
+impl FakeAwake {
+    /// Calls received so far.
+    pub(crate) fn calls(&self) -> Vec<AwakeCall> {
+        lock(&self.calls).clone()
+    }
+}
+
+impl ScreenAwake for FakeAwake {
+    fn hold(&self) {
+        lock(&self.calls).push(AwakeCall::Hold);
+    }
+
+    fn release(&self) {
+        lock(&self.calls).push(AwakeCall::Release);
     }
 }

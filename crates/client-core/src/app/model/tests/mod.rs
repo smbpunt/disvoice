@@ -7,6 +7,7 @@ mod alert_cues;
 mod alert_memory;
 mod alerts;
 mod attach;
+mod awake;
 mod bubbles;
 mod call;
 mod call_chat;

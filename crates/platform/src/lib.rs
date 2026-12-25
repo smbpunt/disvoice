@@ -7,7 +7,8 @@
 //! the application badge ([`badge`]), the launch at session start
 //! ([`autostart`]) and the main window hidden and brought back
 //! ([`window`], with, on macOS only, its move by the drawn title bar),
-//! and the system's "Do not disturb" mode ([`quiet`]).
+//! the system's "Do not disturb" mode ([`quiet`]) and the screen kept on
+//! ([`awake`]).
 //!
 //! One file per system (`macos`, `windows`) and an "unavailable"
 //! implementation for the others: the Linux client is not developed,
@@ -23,6 +24,7 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod autostart;
+pub mod awake;
 pub mod badge;
 #[cfg(feature = "share")]
 pub mod camera;

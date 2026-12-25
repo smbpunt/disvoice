@@ -172,6 +172,50 @@ fn what_a_fullscreen_covers_is_cut() {
     assert_eq!(heard(&scene), [true, true, true, false]);
 }
 
+/// F489: a watched share on screen keeps the screen on, in the call, in its
+/// window or in fullscreen, whatever its size; not one in a window reduced or
+/// covered, or behind a chat; never a webcam.
+#[test]
+fn only_a_share_on_screen_keeps_it_on() {
+    let awake = |scene: &Scene| share_in_sight(&plan(scene));
+    let places = [
+        ViewerPlace::Call,
+        ViewerPlace::Window,
+        ViewerPlace::Fullscreen(ViewerOrigin::Call),
+        ViewerPlace::Fullscreen(ViewerOrigin::Window),
+    ];
+    let views = [MainView::Call, MainView::Elsewhere];
+    let windows = [
+        WindowSeen::Visible,
+        WindowSeen::Reduced,
+        WindowSeen::Covered,
+    ];
+    for place in places {
+        for main_view in views {
+            for seen in windows {
+                let mut one = Candidate {
+                    place,
+                    window: seen,
+                    ..share(1)
+                };
+                let mut scene = scene(&[one, webcam(2, None)]);
+                (scene.main_window, scene.main_view) = (seen, main_view);
+                let there = place != ViewerPlace::Call || main_view == MainView::Call;
+                let expected = there && seen == WindowSeen::Visible;
+                assert_eq!(awake(&scene), expected, "{place:?} {main_view:?} {seen:?}");
+                one.video = video(1, VideoKind::Webcam);
+                scene.videos[0] = one;
+                assert!(!awake(&scene), "a webcam");
+            }
+        }
+    }
+    assert!(!awake(&scene(&[])));
+    // Small beside a large webcam, it is still watched.
+    let mut scene = scene(&[share(1), webcam(2, None)]);
+    scene.large = Some(video(2, VideoKind::Webcam));
+    assert!(awake(&scene));
+}
+
 /// F465, F466: two fullscreens on two screens both go on; the one opened over
 /// the other on the same screen pauses it.
 #[test]

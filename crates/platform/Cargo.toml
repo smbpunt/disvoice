@@ -156,6 +156,7 @@ windows-core = "=0.62.2"
 # T169). `Win32_Devices_DeviceAndDriverInstallation` gives the types of the
 # notices of cameras plugged in and out (T174). `Win32_Graphics_Dwm` and
 # `Win32_Graphics_Gdi` also serve the state of our own windows (T177).
+# `Win32_System_Power` keeps the screen on (T187).
 [target.'cfg(windows)'.dependencies.windows]
 version = "=0.62.2"
 features = [
@@ -184,6 +185,7 @@ features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Pipes",
+    "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_System_RemoteDesktop",
     "Win32_System_SystemInformation",
