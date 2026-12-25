@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T180, T184 et T186 : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent sous Windows (`0xc0000005`, branche `v1.12/t174-fix`) ; étape 102, T187 (branche `v1.12/t187`). Suite : étape 103 (T181, T182).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T180, T184, T186 et T187 (étapes 93 à 102) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent sous Windows (`0xc0000005`, branche `v1.12/t174-fix`) ; étape 103, T181 (branche `v1.12/t181`) et T182 (branche `v1.12/t182`).
 
 ### Avant la V1.12
 
@@ -241,9 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T187** — Client : pas de veille pendant un partage regardé (normale, après T177).
-  - Un trait dans `crates/platform` (demander, rendre), une version par système ; règle pure dans `client-core`, à partir de l'état des fenêtres tenu par T177. Ne touche pas aux écrans d'administration.
-  - Exigences : F489. Tests : ceux de F489. Essais à la main : macOS et Windows, délai de veille réglé au plus court.
 - [ ] **T181** — Client : menus déroulants ailleurs (simple, après T167 et T180).
   - Les boutons listés par F485, un par un, avec un titre et des valeurs courtes dans les deux langues ; `step_chip` ne sert plus qu'aux flèches de déplacement. Les tests qui lisent le texte de `admin.rs` et `admin_lists.rs` sont adaptés.
   - Exigences : F485. Tests : chaque réglage envoie la même demande qu'avant.

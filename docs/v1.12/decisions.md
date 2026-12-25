@@ -280,3 +280,5 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 
 - **X48** (T180) — Une seule demande de limites à la fois par serveur : un changement fait avant la réponse part ensuite avec le précédent ; un changement refusé n'est pas renvoyé.
 - **X49** (T180) — Valeurs proposées, en kbit/s : partage 1 000, 2 000, 3 000, 4 000, 6 000, 8 000, 10 000, 12 000, 15 000, 20 000 ; webcam 500, 800, 1 000, 1 500, 2 000, 3 000, 4 000, 5 000, 6 000.
+
+- **X50** (T187) — Un partage derrière une autre application compte comme visible, un panneau ou le lanceur par-dessus l'appel aussi : même réponse que `video_plan`. La page des réglages vaut chat ouvert : la veille redevient normale.

@@ -159,3 +159,11 @@ Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
 - **T180.2** — « Canaux » : le menu « Webcams » s'aligne avec les autres réglages ; rien sur un canal texte.
 - **T180.3** — Menu ouvert, écrire `share_max_bitrate_kbps = 7300` dans le fichier : « 7300 kbit/s » s'affiche seul ; changer le nombre de webcams : le fichier garde 7300.
 - **T180.4** — Webcam allumée, choisir « Personne » pour le canal : elle s'éteint, un partage en cours continue.
+
+Délai de veille réglé au plus court :
+
+- **T187.1** (macOS et Windows) — Regarder un partage dans l'appel, dans une fenêtre à part, en plein écran, sans toucher à rien : l'écran reste allumé. `pmset -g assertions` ou `powercfg /requests` montre une seule ligne « Disvoice: watching a screen share ».
+- **T187.2** (macOS et Windows) — Ouvrir un chat, réduire ou cacher la fenêtre, arrêter de regarder, quitter le canal, quitter Disvoice : la ligne disparaît, l'écran se met en veille.
+- **T187.3** (macOS et Windows) — Seulement des webcams, ou mon propre partage : l'écran se met en veille.
+- **T187.4** (macOS et Windows) — Verrouiller la session avec un partage affiché : noter si l'écran s'éteint.
+- **T187.5** (macOS et Windows) — Petite webcam mise en plein écran : texte d'attente jusqu'à la première image.

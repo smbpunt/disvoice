@@ -130,3 +130,9 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F469, F470, F472, F473, F475 : `app/model/tests/video_admin.rs` ; menu et fichier dans les deux sens, vrai serveur : `app/runtime/tests/video_admin.rs`. Sept mutations de l'envoi, toutes attrapées ; ni le droit par canal ni l'affichage n'ont été mutés.
   - **Au passage** : un refus d'administration ne s'affiche plus dans le menu d'un autre serveur.
   - **Revue** : `code-review medium`, six remarques, cinq corrigées ; la sixième vise T179 (plein écran d'une petite webcam, noir jusqu'à la première image), donnée à T187.
+- [x] **T187** — Client : pas de veille pendant un partage regardé (dev senior, normale).
+  - **Fait le 25/12/2026** : la règle (`share_in_sight`, `app/video_plan.rs`) lit seulement la réponse de `plan`. Trait `ScreenAwake` (`client-core/src/desktop/awake.rs`), versions dans `crates/platform/src/awake/` : `IOPMAssertionCreateWithName` sous macOS, `PowerCreateRequest` sous Windows (`SetThreadExecutionState` est lié à un fil). Moteur : `app/runtime/awake.rs`. Aucune dépendance nouvelle.
+  - **Exigences** : F489 : `only_a_share_on_screen_keeps_it_on` (règle), `app/runtime/tests/` avec un faux système (une seule demande, puis sa fin dans chaque cas), et le vrai système : `the_system_lists_the_request_until_it_is_given_back` (macOS), `the_request_is_accepted_once_then_cleared` (Windows).
+  - **Correctif de T179** : une petite webcam mise en plein écran montre le texte d'attente jusqu'à sa première image.
+  - **Limites** : la mise en veille elle-même n'a été essayée sur aucun système ; une demande refusée par le système n'est pas refaite tant que le partage reste visible.
+  - **Revue** : `code-review medium`, quatre remarques : une corrigée, deux écartées, une sur T180 (reprendre l'ancienne valeur d'une limite avant la réponse du serveur est sans effet : limite connue). PR brouillon n° 10, CI verte partout.
