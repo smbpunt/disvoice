@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T190, T193. En cours : étape 107, T191 (branche `v1.13/t191`, fusionnée en premier) et T192 (branche `v1.13/t192`). Suite : étape 108 (T194, T196).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T188 à T191, T193. En cours : T192 (branche `v1.13/t192`). Suite : étape 108 (T194, T196).
 
 ### Avant la V1.13
 
@@ -196,9 +196,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : thèmes et import**
 
-- [ ] **T191** — Client : trois thèmes, clés, polices (normale, après T190).
-  - Clés dédoublées dans les vues (alerte et suppression, « Quitter », anneaux, dossiers, bouton d'interrupteur, barre du salon courant), y compris les écrans de la V1.12 ; halo de parole ; polices embarquées avec leurs licences et leur ligne dans le README ; titres de section abrégés ; barre système des fenêtres à part sombre avec un thème sombre, si un appel simple suffit (C12). Endroits relevés : [v1.13/decisions.md](v1.13/decisions.md).
-  - Exigences : F490, F491, F495, F439. Tests : aucune vue ne lit `danger` pour une erreur, les deux anneaux diffèrent dans chaque thème, glyphes français présents dans chaque police, `f156_style` étendu aux ombres et aux polices, « Clair » et « Sombre » inchangés sauf l'anneau. Essais à la main : les trois thèmes sur tous les écrans.
 - [ ] **T192** — Client : fond (normale, après T188, T190 et T193).
   - Taches, grille, lignes, vignette, horizon et image du thème appliqué ; dérive par minuterie, `backdrop/drift.rs` ; image de l'ancien thème libérée une seule fois ; préférence « Fond fixe » gardée (l'affichage est fait par T195).
   - Exigences : F496, F497, F498 (préférence et effet), F502 (affichage). Tests : position bornée et continue, sans saut après un arrêt ; flou nul ; préférence illisible ; règle « le fond bouge-t-il ? » dans chaque cas ; aucune minuterie quand elle répond non ; « Clair » et « Sombre » sans minuterie.

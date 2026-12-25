@@ -238,3 +238,9 @@ Pour T192 :
 
 - **X8** (T188) — Image de fond préparée : 2 560 pixels de côté au plus **et** la surface d'un 2 560 × 1 440 (3 686 400 pixels) ; une image carrée est donc réduite à 1 920. Jugée sur ce qu'elle ajoute au client (44 Mo, sous les 66 Mo de T75) et non sur les 150 Mo, qu'un salon chargé atteint presque sans image.
 - **X9** (T188) — Fenêtre active recouverte par une autre toujours au premier plan : le fond continue de bouger.
+
+- **X10** (T191) — Halo de parole des trois thèmes : flou 16, étalement 4, au lieu de 44 et 8. GPUI diffuse environ deux fois plus que la maquette ; le halo teintait les voisins.
+- **X11** (T191) — « Lignes de lumière » : textes effacés (`faint`, `placeholder`) en `#8A9BAC` au lieu de `#8294A5`, faute de contraste.
+- **X12** (T191) — La police de titre sert aux pages, aux fenêtres, aux dossiers et au nom du canal de l'appel ; les noms de personnes et de serveurs restent en Geist. La police de section sert aussi aux libellés de champs et aux états.
+- **X13** (T191) — Le halo a la même couleur pour un prioritaire, seul l'anneau change. « Ne pas déranger » garde la couleur de suppression.
+- **X14** (T191) — Avec un thème clair, la barre d'une fenêtre à part suit le système.

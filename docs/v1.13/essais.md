@@ -15,3 +15,12 @@ Partie V1.13 de [ESSAIS.md](../ESSAIS.md).
 - **T188.2** (Windows) — À l'œil : `2-regarder.cmd`, en haut à droite entre les panneaux : fluide et discret à 12 images par seconde ; noter si 8 se distingue.
 - **T188.3** (macOS) — À l'œil, dans le vrai client avec « Néon » : fluide et discret. Si le mouvement gêne : dérive plus lente.
 - **T188.4** (Windows) — Dans `resultat.txt`, lignes « behind, in sight » et « minimised » : `draws=0`.
+
+Après T195, qui apporte le choix du thème :
+
+- **T191.1** (macOS et Windows) — Parcourir tous les écrans dans les trois nouveaux thèmes : tout est lisible, aucune couleur de l'ancien thème, même disposition.
+- **T191.2** — Parler, puis en prioritaire, dans l'appel : halo discret, ni coupé ni étalé sur le voisin ; anneau double d'une autre couleur en prioritaire ; pas de halo en « Clair » et « Sombre ».
+- **T191.3** — « Noir et rouge », canal « Soirée à Épinal « Ça joue » » : titres en serif, accents et guillemets entiers ; « Néon » et « Lignes de lumière » : titres de section à chasse fixe, coupés par « … ».
+- **T191.4** — « Noir et rouge » : une erreur est orange, « Supprimer » et « Bannir » sont rouges.
+- **T191.5** (macOS et Windows) — Fenêtre de partage à part, changer de thème : barre sombre avec un thème sombre, celle du système avec un thème clair.
+- **T191.6** (macOS et Windows) — Même fenêtre, passer le système de clair à sombre et inversement : la barre reste sombre avec un thème sombre.
