@@ -99,7 +99,7 @@ fn lines(lines: &[LogLine], ctx: &Ctx) -> Div {
 /// Color of a line according to its level.
 fn color(level: Option<LogLevel>, t: &Theme) -> Hsla {
     match level {
-        Some(LogLevel::Error) => t.color.danger_text,
+        Some(LogLevel::Error) => t.color.alert_text,
         Some(LogLevel::Warn) => t.color.pending_ink,
         Some(LogLevel::Info) => t.color.text,
         Some(LogLevel::Debug | LogLevel::Trace) | None => t.color.muted,

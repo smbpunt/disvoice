@@ -207,7 +207,7 @@ fn failed(id: &'static str, failure: &SearchFailureView, ctx: &Ctx) -> Div {
         .flex_col()
         .gap(t.space.xs)
         .px(t.space.md)
-        .child(caption(failure.text.clone(), t).text_color(t.color.danger_text))
+        .child(caption(failure.text.clone(), t).text_color(t.color.alert_text))
         .child(
             link(
                 id,

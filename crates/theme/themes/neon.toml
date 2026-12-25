@@ -93,7 +93,7 @@ section = "geist_mono"
 panel = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
 card = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
 floating = { color = "#000000 50%", y = 24, blur = 50, spread = -20 }
-speaking = { color = "#F2D54B 28%", y = 0, blur = 44, spread = 8 }
+speaking = { color = "#F2D54B 28%", y = 0, blur = 16, spread = 4 }
 
 [backdrop]
 grain = "none"

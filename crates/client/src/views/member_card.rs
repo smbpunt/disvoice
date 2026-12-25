@@ -78,7 +78,7 @@ fn content(card: &MemberCardView, ctx: &Ctx, cx: &App) -> Div {
         .children(card.server_muted.as_ref().map(|text| {
             div()
                 .text_size(t.text.sm)
-                .text_color(t.color.danger_text)
+                .text_color(t.color.alert_text)
                 .child(SharedString::from(text.clone()))
         }))
         .children(direct_actions(card, ctx))

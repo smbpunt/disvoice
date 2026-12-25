@@ -98,6 +98,7 @@ fn surface_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
             ("muted", c.muted, SOFT),
             ("online_text", c.online_text, BODY),
             ("danger_text", c.danger_text, BODY),
+            ("alert_text", c.alert_text, BODY),
             ("accent_text", c.accent_text, SOFT),
             ("self_muted", c.self_muted, SOFT),
         ] {
@@ -154,6 +155,8 @@ fn colored_checks(c: &Colors, background: Rgba, panel: Rgba) -> Vec<Check> {
             opaque(c.mention_chip),
         ),
         ("on_danger / danger", c.on_danger, opaque(c.danger)),
+        ("on_alert / alert", c.on_alert, opaque(c.alert)),
+        ("on_leave / leave", c.on_leave, opaque(c.leave)),
         (
             "pending_ink / pending_soft",
             c.pending_ink,
@@ -229,11 +232,11 @@ fn hover_pairs(theme: &Theme) -> Vec<Pair> {
     let background = Rgba::from(c.background);
     let panel = over(c.panel, background);
     let raised = over(c.raised, background);
-    let danger = over(c.danger, background);
+    let alert = over(c.alert, background);
     let mut out = Vec::new();
     for (name, ground, below, minimum) in [
         ("link / panel", LinkGround::Panel, panel, SOFT),
-        ("link / error banner", LinkGround::Danger, danger, BODY),
+        ("link / error banner", LinkGround::Alert, alert, BODY),
     ] {
         let (rest, hover) = link_colors(ground, theme);
         for (state, ink) in [("rest", rest), ("hover", hover)] {

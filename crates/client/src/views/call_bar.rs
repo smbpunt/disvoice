@@ -92,7 +92,7 @@ fn actions(view: &AppView, ctx: &Ctx) -> Div {
             button(
                 "call-leave",
                 VoiceLabel::Leave.text(ctx.lang),
-                ButtonKind::Primary,
+                ButtonKind::Leave,
                 Some(ctx.intents.on_click(Intent::LeaveVoice)),
                 t,
             )
@@ -107,7 +107,7 @@ fn link(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
     let color = match voice.link {
         VoiceLinkView::Connected => t.color.online_text,
         VoiceLinkView::Connecting | VoiceLinkView::Reconnecting => t.color.pending_ink,
-        VoiceLinkView::Unreachable => t.color.danger_text,
+        VoiceLinkView::Unreachable => t.color.alert_text,
     };
     let hover = t.color.accent_text;
     div()

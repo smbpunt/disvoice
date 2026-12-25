@@ -15,8 +15,12 @@
 //! - `.opacity(` whose argument contains a number, wherever it is
 //!   (`.opacity(if x { 0.5 } else { t.opacity.full })`), `.line_height(`
 //!   followed by a number;
-//! - a named weight (`FontWeight::`) or a written font
-//!   (`.font_family("…")`);
+//! - a named weight (`FontWeight::`);
+//! - a font that is not one of the theme (F495): `.font_family(` or `font(`
+//!   whose argument has no `font.`, `.family = ` followed by anything else,
+//!   `Font {`;
+//! - a shadow that is not one of the theme (F490): `.shadow(` whose argument
+//!   neither has `shadow.` nor is that of `speaking_halo(`;
 //! - a GPUI size shortcut: margin, spacing, dimension,
 //!   position, radius, border, underline, text size or shadow followed
 //!   by a magnitude (`.p_2()`, `.gap_1p5()`, `.w_8()`, `.top_1()`,
@@ -62,7 +66,7 @@ const COLORS: [&str; 13] = [
 ];
 
 /// Style types built by hand from their fields.
-const STRUCTS: [&str; 3] = ["Hsla", "Rgba", "BoxShadow"];
+const STRUCTS: [&str; 4] = ["Hsla", "Rgba", "BoxShadow", "Font"];
 
 /// Weight or length constructors.
 const CONSTRUCTORS: [&str; 3] = ["FontWeight", "Rems", "Pixels"];
@@ -155,9 +159,37 @@ fn is_style(code: &str, start: usize, word: &str) -> bool {
         || (method && call && word == "opacity" && has_number(argument))
         || (method && call && word == "line_height" && starts_numeric(argument))
         || (word == "FontWeight" && after.starts_with("::"))
-        || (method && word == "font_family" && argument.trim_start().starts_with('"'))
+        || is_font(word, method, after)
+        || (method && call && word == "shadow" && !is_theme_shadow(argument))
         || (method && call && is_size_shortcut(word))
         || (method && is_text_size(word))
+}
+
+/// A font chosen elsewhere than in the theme. `.font()`, without argument, reads
+/// that of a style.
+fn is_font(word: &str, method: bool, after: &str) -> bool {
+    let of_the_theme = |value: &str| value.contains("font.");
+    match word {
+        "font_family" => method && !of_the_theme(argument(after)),
+        "font" => !method && after.starts_with('(') && !of_the_theme(argument(after)),
+        "family" => {
+            let value = after
+                .strip_prefix('=')
+                .filter(|rest| !rest.starts_with('='));
+            let value = value.map(|rest| rest.split(';').next().unwrap_or(rest));
+            method && value.is_some_and(|value| !of_the_theme(value))
+        }
+        _ => false,
+    }
+}
+
+/// One built on the spot is already found by its `BoxShadow {`.
+fn is_theme_shadow(argument: &str) -> bool {
+    let argument = argument.trim_start();
+    ["shadow.", "BoxShadow"]
+        .iter()
+        .any(|word| argument.contains(word))
+        || argument.starts_with("speaking_halo(")
 }
 
 /// Text shown for a found value: the word and the beginning of what

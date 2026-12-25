@@ -66,6 +66,18 @@ pub(crate) struct Colors {
     pub(crate) accent_ink: Hsla,
     /// Accent text on the background (hovered link, the one speaking, author).
     pub(crate) accent_text: Hsla,
+    /// Thin bar of the voice channel one is in.
+    pub(crate) accent_edge: Hsla,
+    /// Ring around who speaks (F25).
+    pub(crate) speaking_ring: Hsla,
+    /// Ring around a priority speaker (F439).
+    pub(crate) priority_ring: Hsla,
+    /// "Leave" button of the call.
+    pub(crate) leave: Hsla,
+    /// Text on `leave`.
+    pub(crate) on_leave: Hsla,
+    /// Stroke of the "Leave" button.
+    pub(crate) leave_border: Hsla,
     /// Background of the mentions badge.
     pub(crate) mention: Hsla,
     /// Text on `mention`.
@@ -97,14 +109,22 @@ pub(crate) struct Colors {
     pub(crate) pending_soft: Hsla,
     /// Pending or warning text.
     pub(crate) pending_ink: Hsla,
-    /// Risky action, error (background).
+    /// Error, failure, lack of room (background): never what deletes (F491).
+    pub(crate) alert: Hsla,
+    /// Text on `alert`.
+    pub(crate) on_alert: Hsla,
+    /// Error text on the background.
+    pub(crate) alert_text: Hsla,
+    /// Action that deletes or bans, "do not disturb" badge: never an error.
     pub(crate) danger: Hsla,
     /// Text on `danger`.
     pub(crate) on_danger: Hsla,
-    /// Error text on the background.
+    /// Text of an action that deletes.
     pub(crate) danger_text: Hsla,
     /// Microphone or headset muted by the user themselves (R5).
     pub(crate) self_muted: Hsla,
+    /// Knob of a switch that is off; that of one that is on is `on_accent`.
+    pub(crate) knob_off: Hsla,
     /// Text selection.
     pub(crate) selection: Hsla,
     /// Background of a share image (bands around the video): black in every
@@ -114,21 +134,21 @@ pub(crate) struct Colors {
     pub(crate) on_video: Hsla,
     /// Transparent: absent edge or background.
     pub(crate) transparent: Hsla,
-    /// The five tints: coral, periwinkle, green, sand, violet.
+    /// The five tints of the initials: coral, periwinkle, green, sand, violet.
     pub(crate) tints: [TintColors; 5],
+    /// The five colors of the folders, in the same order.
+    pub(crate) folders: [Hsla; 5],
 }
 
 impl Colors {
     /// Background and ink of a tint.
     pub(crate) fn tint(&self, tint: Tint) -> TintColors {
-        let index = match tint {
-            Tint::Coral => 0,
-            Tint::Periwinkle => 1,
-            Tint::Green => 2,
-            Tint::Sand => 3,
-            Tint::Violet => 4,
-        };
-        self.tints[index]
+        self.tints[rank(tint)]
+    }
+
+    /// Color of a folder (F176).
+    pub(crate) fn folder(&self, tint: Tint) -> Hsla {
+        self.folders[rank(tint)]
     }
 
     /// Colors of a theme.
@@ -159,6 +179,12 @@ impl Colors {
             accent_soft: color(ColorKey::AccentSoft),
             accent_ink: color(ColorKey::AccentInk),
             accent_text: color(ColorKey::AccentText),
+            accent_edge: color(ColorKey::AccentEdge),
+            speaking_ring: color(ColorKey::SpeakingRing),
+            priority_ring: color(ColorKey::PriorityRing),
+            leave: color(ColorKey::Leave),
+            on_leave: color(ColorKey::OnLeave),
+            leave_border: color(ColorKey::LeaveBorder),
             mention: color(ColorKey::Mention),
             on_mention: color(ColorKey::OnMention),
             mention_chip: color(ColorKey::MentionChip),
@@ -174,10 +200,14 @@ impl Colors {
             pending: color(ColorKey::Pending),
             pending_soft: color(ColorKey::PendingSoft),
             pending_ink: color(ColorKey::PendingInk),
+            alert: color(ColorKey::Alert),
+            on_alert: color(ColorKey::OnAlert),
+            alert_text: color(ColorKey::AlertText),
             danger: color(ColorKey::Danger),
             on_danger: color(ColorKey::OnDanger),
             danger_text: color(ColorKey::DangerText),
             self_muted: color(ColorKey::SelfMuted),
+            knob_off: color(ColorKey::KnobOff),
             selection: color(ColorKey::Selection),
             video: gpui::black(),
             on_video: color(ColorKey::OnVideo),
@@ -186,7 +216,22 @@ impl Colors {
                 fill: hsla(Color::opaque(avatar.fill)),
                 ink: hsla(Color::opaque(avatar.ink)),
             }),
+            folders: theme
+                .folders
+                .named()
+                .map(|(_, folder)| hsla(Color::opaque(folder))),
         }
+    }
+}
+
+/// Place of a tint in the tables of a theme.
+fn rank(tint: Tint) -> usize {
+    match tint {
+        Tint::Coral => 0,
+        Tint::Periwinkle => 1,
+        Tint::Green => 2,
+        Tint::Sand => 3,
+        Tint::Violet => 4,
     }
 }
 

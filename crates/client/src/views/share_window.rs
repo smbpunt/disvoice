@@ -19,6 +19,7 @@ use gpui::{
 use super::bubble::WindowBubble;
 use super::controls::chip;
 use super::slider::slider;
+use super::system_bar::SystemBar;
 use super::video::{VideoSurface, Videos, show_video};
 use super::widgets::{caption, watchers};
 use crate::intents::Intents;
@@ -35,6 +36,8 @@ pub(crate) struct ShareWindow {
     /// Where it opened, until it moves: a place the user did not choose is not
     /// kept, or windows opened beside others would drift.
     opened_at: Option<WindowPlacement>,
+    /// Its title bar follows the theme.
+    _bar: Entity<SystemBar>,
     _bounds: Subscription,
 }
 
@@ -72,6 +75,7 @@ impl ShareWindow {
             surface: None,
             bubble: WindowBubble::new(cx),
             opened_at: placement_of(window, cx),
+            _bar: SystemBar::new(window, cx),
             _bounds: bounds,
         };
         this.set(viewer, window, cx);

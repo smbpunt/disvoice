@@ -223,7 +223,7 @@ fn channel_color(channel: &ChannelItem, t: &Theme) -> Hsla {
 /// participant count and link to the chat of a voice channel (F180,
 /// F343); a right click opens its « Notifications » menu (F342). The
 /// voice channel one is in is highlighted on the soft background of the
-/// accent.
+/// accent, with a thin bar at its edge.
 fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let chat = (channel.kind == ChannelKindView::Voice).then(|| {
@@ -237,6 +237,7 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
     let hover = t.color.hover;
     div()
         .id(SharedString::from(format!("channel-{}", channel.id)))
+        .relative()
         .flex()
         .items_center()
         .gap(t.space.lg)
@@ -249,7 +250,9 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
         .hover(move |style| style.bg(hover))
         .when(channel.selected, |row| row.bg(t.color.selected))
         .when(channel.in_voice, |row| {
-            row.bg(t.color.accent_soft).font_weight(t.weight.semibold)
+            row.bg(t.color.accent_soft)
+                .font_weight(t.weight.semibold)
+                .child(edge(t))
         })
         .child(channel_mark(channel, t))
         .child(
@@ -275,6 +278,19 @@ fn channel_row(channel: &ChannelItem, ctx: &Ctx) -> impl IntoElement {
             MouseButton::Right,
             ctx.intents.on_right_click(channel.level_menu.clone()),
         )
+}
+
+/// Thin bar at the left edge of the voice channel one is in, over the row: it
+/// takes no room.
+fn edge(t: &Theme) -> Div {
+    div()
+        .absolute()
+        .left_0()
+        .top(t.space.sm)
+        .bottom(t.space.sm)
+        .w(t.size.border_thick)
+        .rounded_full()
+        .bg(t.color.accent_edge)
 }
 
 /// Sign of the channel ("#" or note), discreet, in accent ink in the

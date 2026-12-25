@@ -23,7 +23,7 @@ const HEADPHONE_CORAL: ParticipantIcon = ParticipantIcon {
 };
 const MIC_RED: ParticipantIcon = ParticipantIcon {
     icon: VoiceIcon::MicOff,
-    tone: IconTone::Danger,
+    tone: IconTone::Alert,
 };
 
 fn connected() -> Harness {

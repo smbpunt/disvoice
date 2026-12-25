@@ -18,7 +18,7 @@ use gpui::{
 
 use super::Ctx;
 use super::controls::{tab, tab_bar};
-use super::widgets::{ButtonKind, button, caption, heading, panel};
+use super::widgets::{ButtonKind, button, caption, heading, panel, title_text};
 use crate::icons;
 use card::DraggedCard;
 
@@ -141,12 +141,10 @@ fn favorites(shown: &[LibraryCard], ctx: &Ctx) -> impl IntoElement {
         .flex_col()
         .gap(t.space.xl)
         .child(
-            div()
+            title_text(t.text.xl, t)
                 .flex()
                 .items_center()
                 .gap(t.space.md)
-                .text_size(t.text.xl)
-                .font_weight(t.weight.semibold)
                 .text_color(t.color.text)
                 .child(
                     svg()

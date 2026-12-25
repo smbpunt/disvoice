@@ -28,7 +28,7 @@ impl Render for Tooltip {
             .border(t.size.border)
             .border_color(t.color.border)
             .bg(t.color.raised)
-            .shadow(vec![t.shadow.card.clone()])
+            .shadow(t.shadow.card.clone())
             .font_family(t.font.ui)
             .text_color(t.color.text)
             .text_size(t.text.sm)

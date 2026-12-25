@@ -20,7 +20,7 @@ use super::attachments::{NearPictures, PictureCache};
 use super::controls::{chip, danger_chip};
 use super::gif_picker;
 use super::modals::buttons;
-use super::widgets::{ButtonKind, button, caption, error_text};
+use super::widgets::{ButtonKind, button, capitals, caption, error_text};
 use crate::intents::Intents;
 use crate::theme::Theme;
 
@@ -72,7 +72,7 @@ fn state(gifs: &AdminGifsView, ctx: &Ctx) -> Div {
         .items_center()
         .justify_between()
         .gap(t.space.md)
-        .child(caption(gifs.state.to_uppercase(), t).font_weight(t.weight.semibold))
+        .child(capitals(&gifs.state, t))
         .child(chip(
             "gif-library-toggle",
             gifs.toggle.label.clone(),

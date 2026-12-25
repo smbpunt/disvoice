@@ -186,7 +186,7 @@ fn back_to_latest(ctx: &Ctx) -> impl IntoElement {
         Some(ctx.intents.on_click(Intent::BackToLatest)),
         t,
     )
-    .shadow(vec![t.shadow.floating.clone()]);
+    .shadow(t.shadow.floating.clone());
     div()
         .absolute()
         .bottom(t.space.xl)

@@ -15,7 +15,7 @@ use gpui::{
 
 use disvoice_client_core::i18n::{CommonLabel, DialogLabel, ServersLabel, ServersText};
 
-use super::widgets::{ButtonKind, button, caption, error_text, raised};
+use super::widgets::{ButtonKind, button, capitals, caption, error_text, raised, title_text};
 use super::{Ctx, admin, groups, link_warning, member_card, profile, server_photo, settings};
 use crate::theme::Theme;
 
@@ -71,12 +71,7 @@ pub(crate) fn card(title: &str, t: &Theme) -> Div {
         .w(t.size.dialog)
         .p(t.space.x4l)
         .text_color(t.color.text)
-        .child(
-            div()
-                .text_size(t.text.xl)
-                .font_weight(t.weight.semibold)
-                .child(SharedString::from(title.to_owned())),
-        )
+        .child(title_text(t.text.xl, t).child(SharedString::from(title.to_owned())))
 }
 
 /// Field and its label, with the possible error.
@@ -85,7 +80,7 @@ pub(crate) fn labeled(label: &str, input: AnyElement, error: Option<&String>, t:
         .flex()
         .flex_col()
         .gap(t.space.xs)
-        .child(caption(label.to_uppercase(), t).font_weight(t.weight.semibold))
+        .child(capitals(label, t))
         .child(input)
         .children(error_text(error, t))
 }
@@ -286,7 +281,7 @@ fn fingerprint_line(label: &str, value: &str, t: &Theme) -> Div {
         .flex()
         .flex_col()
         .gap(t.space.xs)
-        .child(caption(label.to_uppercase(), t).font_weight(t.weight.semibold))
+        .child(capitals(label, t))
         .child(
             div()
                 .p(t.space.md)

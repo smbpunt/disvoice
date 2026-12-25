@@ -44,6 +44,41 @@ fn the_new_themes_are_readable_everywhere() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// F490, F492: the texts the halo and the shadow of a panel reach are judged on
+/// them, and nothing is asked of a shadow that is not drawn.
+#[test]
+fn the_halo_and_the_shadow_of_a_panel_count() {
+    let judged = |theme: &Theme, on: &str| {
+        let pairs = pairs::pairs(theme).into_iter();
+        pairs.filter(|pair| pair.on == on).count()
+    };
+    let lines = BuiltIn::LightLines.theme().unwrap();
+    assert!(judged(&lines, "shadows.speaking") > 0 && judged(&lines, "shadows.panel") > 0);
+    let light = BuiltIn::Light.theme().unwrap();
+    assert_eq!(judged(&light, "shadows.speaking"), 0);
+    assert_eq!(judged(&light, "shadows.panel"), 0);
+    let halo = neon_with(&[(
+        "speaking = { color = \"#F2D54B 28%\"",
+        "speaking = { color = \"#F2D54B 90%\"",
+    )]);
+    let warnings = halo.contrast_warnings(None);
+    let muted = warnings.iter().find(|w| w.text == "colors.muted");
+    assert_eq!(muted.unwrap().on, "shadows.speaking");
+    let panel = neon_with(&[(
+        "panel = { color = \"#000000 0%\", y = 0, blur = 0,",
+        "panel = { color = \"#ECEAE3 90%\", y = 0, blur = 24,",
+    )]);
+    let warnings = panel.contrast_warnings(None);
+    let text = warnings.iter().find(|w| w.text == "colors.text");
+    assert_eq!(text.unwrap().on, "shadows.panel");
+}
+
+#[test]
+fn only_light_is_not_dark() {
+    let dark = BuiltIn::ALL.map(|theme| theme.theme().unwrap().is_dark());
+    assert_eq!(dark, [false, true, true, true, true]);
+}
+
 /// F501: a theme that follows F492 gives no warning.
 #[test]
 fn a_readable_theme_has_no_warning() {

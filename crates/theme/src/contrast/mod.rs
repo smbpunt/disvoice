@@ -11,8 +11,10 @@
 
 mod pairs;
 mod scene;
+mod shadows;
 
 use crate::color::Rgb;
+use crate::key::ColorKey;
 use crate::theme::Theme;
 use pairs::{Pair, Role};
 
@@ -41,6 +43,13 @@ pub struct ContrastWarning {
 }
 
 impl Theme {
+    /// Is it a dark theme: its text is lighter than its background? For what
+    /// the system draws around it, like the title bar of a window.
+    pub fn is_dark(&self) -> bool {
+        let light = |key| scene::luminance(scene::shade(self.colors.get(key).rgb));
+        light(ColorKey::Text) > light(ColorKey::Background)
+    }
+
     /// Texts under 4.5:1, one warning for each color, at its worst place
     /// (F501). `image` is that of the background; without it, the theme is
     /// judged as shown without its image.

@@ -9,10 +9,13 @@ name: CI
 on:
   push:
     branches: [main]
-    # A push of documentation alone builds nothing: no run.
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
+    # A push of documentation alone builds nothing: no run. The tests read
+    # docs/THEMES.md, so it does; the last pattern that matches wins.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**.md"
+      - "docs/THEMES.md"
   pull_request:
   workflow_call:
 

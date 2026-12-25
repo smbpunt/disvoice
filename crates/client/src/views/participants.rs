@@ -69,7 +69,7 @@ fn ringed_avatar(participant: &ParticipantView, ctx: &Ctx) -> Div {
 pub(crate) fn icon(icon: &ParticipantIcon, t: &Theme) -> impl IntoElement {
     let color = match icon.tone {
         IconTone::SelfMuted => t.color.self_muted,
-        IconTone::Danger => t.color.danger_text,
+        IconTone::Alert => t.color.alert_text,
         IconTone::Accent => t.color.accent_text,
     };
     svg()

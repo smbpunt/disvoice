@@ -5,6 +5,7 @@ mod bubbles;
 mod launcher;
 mod outbound;
 mod own_share;
+mod themes;
 mod webcams;
 
 /// R4: the server header no longer has the "Retirer" link; the channels

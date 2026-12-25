@@ -4,6 +4,8 @@ use crate::color::{Color, Rgb};
 use crate::key::ColorKey as Key;
 use crate::theme::Theme;
 
+use super::shadows;
+
 /// What is asked of a pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Role {
@@ -40,7 +42,7 @@ const SURFACES: &[&[Key]] = &[
 ];
 
 /// Texts met on all the surfaces, in their fields and on their rows.
-const TEXTS: &[Key] = &[
+pub(super) const TEXTS: &[Key] = &[
     Key::Text,
     Key::Body,
     Key::Secondary,
@@ -115,6 +117,8 @@ const TEXTS_IN_PLACE: &[(&[Key], &[Key])] = &[
         &[Key::Secondary, Key::Muted, Key::Faint],
         &[Key::Panel, Key::AccentSoft],
     ),
+    // The same row under the pointer.
+    (&[Key::AccentInk], &[Key::Panel, Key::Hover]),
     // Bar of the image viewer.
     (&[Key::OnVideo], &[Key::Overlay]),
     (&[Key::OnVideo], &[Key::Panel, Key::Overlay]),
@@ -146,6 +150,7 @@ const RINGS: &[Key] = &[Key::SpeakingRing, Key::PriorityRing, Key::Accent];
 
 const MARKS_IN_PLACE: &[(&[Key], &[Key])] = &[
     (&[Key::AccentEdge], &[Key::Panel, Key::AccentSoft]),
+    (&[Key::AccentEdge], &[Key::Panel, Key::Hover]),
     (&[Key::KnobOff], &[Key::Panel, Key::Selected]),
     (&[Key::KnobOff], &[Key::Raised, Key::Selected]),
     (&[Key::KnobOff], &[Key::Card, Key::Selected]),
@@ -176,6 +181,7 @@ pub(super) fn pairs(theme: &Theme) -> Vec<Pair> {
     for (inks, place) in MARKS_IN_PLACE {
         add(Role::Mark, inks, place);
     }
+    pairs.extend(shadows::pairs(theme));
     pairs.extend(on_video(theme));
     pairs.extend(tints(theme));
     pairs
@@ -185,7 +191,7 @@ fn path(key: Key) -> String {
     format!("colors.{}", key.name())
 }
 
-fn pair(theme: &Theme, role: Role, ink: Key, place: &[Key]) -> Pair {
+pub(super) fn pair(theme: &Theme, role: Role, ink: Key, place: &[Key]) -> Pair {
     Pair {
         role,
         ink_key: path(ink),
@@ -206,6 +212,8 @@ fn on_video(theme: &Theme) -> Vec<Pair> {
         (Role::Text, Key::OnVideo),
         (Role::Mark, Key::SpeakingRing),
         (Role::Mark, Key::PriorityRing),
+        // Frame of the video that has the keyboard.
+        (Role::Mark, Key::Accent),
     ];
     inks.map(on_black).to_vec()
 }

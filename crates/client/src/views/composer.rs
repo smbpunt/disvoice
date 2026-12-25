@@ -112,7 +112,7 @@ fn editing_hint(ctx: &Ctx) -> Div {
 fn footer(composer: &ComposerView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let counter_color = if composer.over_limit {
-        t.color.danger_text
+        t.color.alert_text
     } else {
         t.color.muted
     };

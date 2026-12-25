@@ -33,3 +33,20 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Test sensible à la charge** : `alerts::the_deafened_cue_is_heard_in_full`, un échec, puis dix réussites sur dix seul.
   - **Test instable, plus ancien** : `a_place_set_to_all_notifies_and_its_level_survives_a_relaunch` échoue 2 fois sur 100 seul, autant sur le code de la fin de V1.12 : bob écrit peut-être avant qu'alice soit passée en arrière-plan. À corriger avec T192.
   - **Revue** : `code-review medium`, trois remarques corrigées, deux écartées. PR brouillon n° 11, CI verte sous Linux et Windows.
+
+### Étape 107
+
+- [x] **T191** — Client : trois thèmes, clés, polices (dev senior, normale).
+  - **Fait le 25/12/2026** : clés dédoublées dans toutes les vues, écrans de la V1.12 compris ; halo de parole, ombre de panneau ; couleurs de dossier à part des initiales ; polices Instrument Serif 400 (1.000, SHA-256 `498efd46…bb88`) et Geist Mono Medium (1.900, `34c08284…cf36`), prises à leur source officielle avec leur licence OFL ; barre du système sombre pour une fenêtre de partage à part (C12, appel simple ; `unsafe` dans `platform/src/window/windows.rs`).
+  - **Exigences** : F490, F491, F439, F495 : tests de `client/src/theme/` et `client/src/views/tests/` (`the_split_keys_draw_what_was_there`, `an_error_is_not_a_deletion`, `each_way_to_speak_has_its_ring`, `every_embedded_font_has_the_french_signs`…) ; `f156_style` interdit aussi les ombres et les polices écrites dans une vue ; contraste des cinq thèmes, halo compris (`contrast/pairs.rs`, `contrast/shadows.rs`). F493 : tests de T190 toujours verts. Neuf mutations, toutes attrapées.
+  - **À l'écran** : le client a tourné dans les cinq thèmes avec de fausses données, sans plantage ; l'aspect n'a pas été regardé.
+  - **Limite** : un thème importé avec un grand halo peut teinter les voisins ou être coupé au bord du défilement.
+  - **Revue** : `code-review medium`, neuf remarques, deux écartées (`Colors::new`, mégaphone en accent à cause de F493).
+
+### Étape 108
+
+- [x] **T196** — Documentation : créer un thème (dev junior, simple, revue Opus).
+  - **Fait le 25/12/2026** : [docs/THEMES.md](../THEMES.md) (prise en main, exemple à copier, chaque clé avec son usage et ses bornes, image, contraste, erreurs), une ligne dans le README. La CI se lance pour un push qui ne touche que `docs/THEMES.md` (`paths` au lieu de `paths-ignore`, qui n'accepte pas d'exception).
+  - **Exigence** : F505, tests de `crates/theme/tests/documentation.rs` (`the_documented_keys_are_those_of_the_code`, `the_example_imports_without_problem_or_warning`, `the_example_of_an_image_goes_at_the_end_of_the_file`). Six mutations, toutes attrapées. Les bornes écrites dans le document ne sont pas comparées au code.
+  - **Pour ajouter une clé** : l'écrire dans le tableau qui suit le commentaire `<!-- keys: table -->`, sinon le test échoue.
+  - **Revue** : `code-review medium` par un agent Opus ; l'exemple avec image donnait des avertissements de contraste, corrigé et testé ; neuf descriptions précisées.

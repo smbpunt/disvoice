@@ -148,7 +148,7 @@ pub(crate) fn note(user: SharedString, note: &SeatNoteView, ctx: &Ctx) -> Statef
 }
 
 fn problem_text(text: String, t: &Theme) -> Div {
-    caption(text, t).min_w_0().text_color(t.color.danger_text)
+    caption(text, t).min_w_0().text_color(t.color.alert_text)
 }
 
 /// The same beside a name of the small row: an icon, which says it in its
@@ -156,7 +156,7 @@ fn problem_text(text: String, t: &Theme) -> Div {
 pub(crate) fn small_note(user: SharedString, note: &SeatNoteView, ctx: &Ctx) -> Stateful<Div> {
     let t = ctx.theme;
     let ink = match note.problem {
-        Some(_) => t.color.danger_text,
+        Some(_) => t.color.alert_text,
         None => t.color.muted,
     };
     let hint = match (&note.problem, &note.button) {

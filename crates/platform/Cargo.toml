@@ -54,10 +54,12 @@ objc2 = "=0.6.5"
 # (left and right click on the icon) come in addition to T116's list,
 # `NSColor` for the green of the "speaking" image (T137), `NSScreen` and
 # `NSGraphics` for the screen of a window (T177), `NSWorkspace` and
-# `NSAccessibility` for "Reduce motion" (T193).
+# `NSAccessibility` for "Reduce motion" (T193), `NSAppearance` for a dark
+# title bar (T191).
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSAccessibility",
+    "NSAppearance",
     "NSApplication",
     "NSButton",
     "NSCell",

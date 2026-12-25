@@ -7,7 +7,9 @@ use std::ffi::c_void;
 use disvoice_client_core::desktop::{ScreenSpaces, WindowFacts, WindowPresence};
 use raw_window_handle::RawWindowHandle;
 use windows::Win32::Foundation::{HWND, LPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CLOAKED, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmGetWindowAttribute, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_STYLE, GetWindowLongW, IsIconic, IsWindowVisible, SW_HIDE, SW_MINIMIZE,
@@ -44,6 +46,23 @@ impl Native {
         // SAFETY: GPUI's window, alive while the client runs; called on
         // its thread.
         let _ = unsafe { ShowWindow(self.window, command) };
+    }
+
+    pub(super) fn set_dark_frame(&self, dark: bool) {
+        let dark = BOOL::from(dark);
+        // SAFETY: GPUI's window, called on its thread; the attribute is read
+        // from a `BOOL`, whose size is given. A window already gone is refused.
+        let set = unsafe {
+            DwmSetWindowAttribute(
+                self.window,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const dark).cast(),
+                size_of::<BOOL>() as u32,
+            )
+        };
+        if let Err(error) = set {
+            tracing::debug!("title bar left as it is: {error}");
+        }
     }
 
     pub(super) fn reopen(&self) {

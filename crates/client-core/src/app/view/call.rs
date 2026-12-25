@@ -217,7 +217,7 @@ mod tests {
                 StatusTone::Muted,
                 StatusTone::Muted,
                 StatusTone::Muted,
-                StatusTone::Danger,
+                StatusTone::Alert,
             ]
         );
         assert_eq!(CallStatus::Listening.tone(), StatusTone::Muted);

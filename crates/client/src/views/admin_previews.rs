@@ -8,7 +8,7 @@ use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
 
 use super::Ctx;
 use super::controls::chip;
-use super::widgets::{caption, error_text, section_label};
+use super::widgets::{capitals, caption, error_text, section_label};
 
 /// Body of the tab.
 pub(crate) fn previews_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -54,7 +54,7 @@ fn settings_part(settings: &PreviewSettingsView, ctx: &Ctx, cx: &App) -> Div {
                 .items_center()
                 .justify_between()
                 .gap(t.space.md)
-                .child(section_label(&settings.state, t))
+                .child(capitals(&settings.state, t))
                 .child(chip(
                     "link-previews-toggle",
                     settings.toggle.label.clone(),
