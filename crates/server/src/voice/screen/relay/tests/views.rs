@@ -216,10 +216,10 @@ fn each_version_has_its_own_gaps_and_cap() {
         bytes,
         ..image(true)
     };
-    // 2,000 kbit/s for the light one: 250,000 bytes, not one more.
+    // 2,500 kbit/s for the light one: 312,500 bytes, not one more.
     let small = stream(1, LIGHT);
-    assert!(picture_at(&mut fanout, small, keyframe(250_001), now).is_empty());
-    assert_eq!(picture_at(&mut fanout, small, keyframe(249_000), now), [4]);
+    assert!(picture_at(&mut fanout, small, keyframe(312_501), now).is_empty());
+    assert_eq!(picture_at(&mut fanout, small, keyframe(311_500), now), [4]);
     assert_eq!(video_at(&mut fanout, 1, keyframe(900_000), now), [3]);
     let mut sound = Vec::new();
     fanout.sound(user(1), 1_275, now, &mut sound);
@@ -240,9 +240,9 @@ fn each_version_has_its_own_gaps_and_cap() {
         bytes: 1,
         ..image(false)
     };
-    let soon = now + Duration::from_millis(5);
+    let soon = now + Duration::from_millis(4);
     assert!(picture_at(&mut fanout, small, tiny, soon).is_empty());
-    let paid_back = now + Duration::from_millis(6);
+    let paid_back = now + Duration::from_millis(5);
     let resumed = keyframe(1);
     assert_eq!(picture_at(&mut fanout, small, resumed, paid_back), [4]);
 }

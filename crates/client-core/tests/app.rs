@@ -7,7 +7,9 @@
 mod common;
 
 use common::{app, free_port, server, server_with_admins, shown_server, wait};
-use disvoice_client_core::app::{AppHandle, AppView, Field, HistoryView, Intent, ModalView};
+use disvoice_client_core::app::{
+    AppHandle, AppView, ConnectionBadge, Field, HistoryView, Intent, ModalView,
+};
 use disvoice_client_core::{
     ConnectRequest, Connection, Identity, KnownServers, SERVER_LIST_FILE, ServerAddress,
     ServerList, connect,
@@ -193,13 +195,14 @@ async fn changed_certificate_raises_the_alert_then_trust_reconnects() {
 
     app.send(Intent::TrustCertificate);
     wait(&mut views, "reconnected with the new certificate", |view| {
-        view.modal.is_none() && shown_server(view).is_some_and(|server| server.banner.is_none())
+        view.modal.is_none() && view.servers[0].badge == ConnectionBadge::Online
     })
     .await;
+    // The fingerprint is written in the background, at the latest on quitting.
+    app.shutdown().await;
     let known = KnownServers::load(dir.path()).expect("serveurs connus");
     let address = ServerAddress::new("127.0.0.1", port).expect("adresse");
     assert_eq!(known.pinned(&address).map(|pin| pin.to_string()), Some(new));
 
-    app.shutdown().await;
     impostor.shutdown().await;
 }

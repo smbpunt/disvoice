@@ -114,9 +114,10 @@ pub const MAX_SCREEN_TRACKS: usize = 5 + MAX_VIDEO_VIEWS + MAX_SHARES_PER_CHANNE
 /// (F468).
 pub const LIGHT_SHARE_SIZE: (u32, u32) = (960, 540);
 
-/// Maximum bitrate of the light version of a share, in kbit/s: a key frame
-/// of dense text weighs almost 200 KB (T165).
-pub const LIGHT_SHARE_MAX_KBPS: u32 = 2_000;
+/// Maximum bitrate of the light version of a share, in kbit/s: the first key
+/// frame of dense text weighs up to 254 KB (T171), and must fit in one second
+/// of it.
+pub const LIGHT_SHARE_MAX_KBPS: u32 = 2_500;
 
 /// Width and height of the box of the light version of a webcam, in pixels
 /// (F468).

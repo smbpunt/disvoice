@@ -213,13 +213,14 @@ fn each_version_has_its_own_target() {
     let mut light = Pacing::new(VideoVersion::Light, Smoothness::Fluid, cap(20_000));
     let expected = EncoderTarget {
         bitrate_kbps: 800,
-        max_bitrate_kbps: (2_000 - 128) * 85 / 100,
+        max_bitrate_kbps: (2_500 - 128) * 85 / 100,
         frame_rate: 15,
     };
     assert_eq!(light.target(now), expected);
-    // A dense text of 196 KB fits in one second of its ceiling (T165).
-    assert_eq!(light.judge_keyframe(125_000, now), KeyframeVerdict::Send);
-    let verdict = light.judge_keyframe(196_000, now);
+    // The first image of a dense text, 254 KB, fits in one second of its
+    // ceiling (T171).
+    assert_eq!(light.judge_keyframe(156_250, now), KeyframeVerdict::Send);
+    let verdict = light.judge_keyframe(254_000, now);
     assert_eq!(verdict, KeyframeVerdict::SendAndSlowDown);
     let mut capped = Pacing::new(VideoVersion::Light, Smoothness::Standard, cap(1_000));
     assert_eq!(capped.target(now).bitrate_kbps, (1_000 - 128) * 85 / 100);

@@ -70,7 +70,7 @@ fn view_json(slot: u64) -> Value {
 fn constants_of_version_twelve() {
     assert_eq!(PROTOCOL_VERSION, 12);
     assert_eq!((MAX_VIDEO_VIEWS, MAX_SCREEN_TRACKS), (19, 27));
-    assert_eq!((LIGHT_SHARE_SIZE, LIGHT_SHARE_MAX_KBPS), ((960, 540), 2000));
+    assert_eq!((LIGHT_SHARE_SIZE, LIGHT_SHARE_MAX_KBPS), ((960, 540), 2500));
     assert_eq!(
         (LIGHT_WEBCAM_SIZE, LIGHT_WEBCAM_MAX_KBPS),
         ((640, 360), 500)
