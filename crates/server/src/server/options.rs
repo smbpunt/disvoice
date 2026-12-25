@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{QuotaBytes, ServerPassword};
+use disvoice_protocol::{QuotaBytes, ServerPassword, SharePolicy};
 
 use crate::clock::{Clock, SystemClock};
 use crate::config::{Config, PublicAudioAddress};
@@ -60,6 +60,10 @@ pub struct ServerOptions {
     /// Period of the sweeps of `<data>/gifs/`, the first one at startup
     /// (F274); zero: only the startup sweep.
     pub gif_drop_interval: Duration,
+    /// Right to send a webcam in every voice channel. "Everyone", unless a
+    /// test sets it: the channels get their own with T172 (F469), which
+    /// removes this.
+    pub webcam_right: SharePolicy,
     /// Resolver, connector and authorities of the link previews (F403, F426).
     pub outbound: Outbound,
 }
@@ -87,6 +91,7 @@ impl ServerOptions {
             transfer_idle_timeout: DEFAULT_TRANSFER_IDLE_TIMEOUT,
             retention_interval: DEFAULT_RETENTION_INTERVAL,
             gif_drop_interval: DEFAULT_GIF_DROP_INTERVAL,
+            webcam_right: SharePolicy::Everyone,
             outbound: Outbound::system(),
         }
     }

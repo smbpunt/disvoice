@@ -1,24 +1,26 @@
 //! What each session sees of the server, and its live tracking (F74, F75):
 //! full state for `welcome` and `view_refreshed`, leaving voice in a
-//! channel that became invisible, stopping the shares that are no longer allowed
-//! (F119), role change. The decisions come from `rights`; this
+//! channel that became invisible, stopping the videos that are no longer allowed
+//! (`videos`), role change. The decisions come from `rights`; this
 //! module assembles and notifies.
 
+mod videos;
+
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, ShareInfo,
-    ShareStopReason, UserId, VoiceLeaveReason, VoiceState,
+    ChannelId, ChannelInfo, ErrorCode, OnlineUser, Role, ServerMessage, ServerSnapshot, UserId,
+    VoiceLeaveReason, VoiceState,
 };
 
 use crate::hub::{LayoutRevision, OnlineSession};
 use crate::layout::Applied;
 use crate::net::{Context, internal};
 use crate::profile::MemberCounter;
-use crate::rights::{self, Action, Viewer};
-use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore, share_policy};
+use crate::rights::{self, Viewer};
+use crate::server_info::{self, Layout, LayoutStore, ServerView, SettingsStore};
 use crate::server_photo::ServerPhotoReader;
 use crate::storage::StoreError;
-use crate::voice::requests::read_layout;
-use crate::voice::{Eviction, ShareOrder, priority_requests};
+use crate::voice::{Eviction, priority_requests};
+pub(crate) use videos::stop_unallowed_videos;
 
 /// Server state as seen by `user`, for `welcome` and `view_refreshed`.
 pub(crate) async fn snapshot_for(
@@ -52,6 +54,7 @@ pub(crate) async fn snapshot_for(
         users,
         voice_states: voice.states,
         shares: voice.shares,
+        webcams: voice.webcams,
         unread,
         conversation_unread,
         direct_peers,
@@ -64,7 +67,7 @@ pub(crate) async fn snapshot_for(
 /// Sends `view_refreshed` to `user` if online: what they are allowed
 /// to see has changed. The users are those they see (F286). Gathered and
 /// sent in the turn of the attenuation, for an older one not to follow the
-/// announcement of a newer one (F438).
+/// announcement of a newer one (F438). Who watches the shares follows (F460).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let gather = async {
         let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {
@@ -78,7 +81,9 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
         Some(message) => context.hub.send_to(user, message).await.map_err(internal),
         None => Ok(()),
     };
-    context.attenuation.in_turn(gather, send).await
+    context.attenuation.in_turn(gather, send).await?;
+    // Outside this state, which replaces what the client knew.
+    context.voice.tell_watchers(user).await.map_err(internal)
 }
 
 /// Removes from voice those whose channel disappeared or became
@@ -114,51 +119,8 @@ pub(crate) async fn change_role(
         .map_err(internal)?
         .map_err(internal)?;
     evict_unseen(context, &layout).await?;
-    stop_shares_against(context, &layout).await?;
+    stop_unallowed_videos(context).await?;
     refresh(context, user).await
-}
-
-/// Stops the shares that the right of their channel no longer allows their
-/// sharer (F119), after a change of right, of role or a share
-/// announced during that change.
-pub(crate) async fn stop_unallowed_shares(context: &Context) -> Result<(), ErrorCode> {
-    let layout = read_layout(context).await?;
-    stop_shares_against(context, &layout).await
-}
-
-async fn stop_shares_against(context: &Context, layout: &Layout) -> Result<(), ErrorCode> {
-    let sessions = context.hub.sessions().await.map_err(internal)?;
-    let shares = context.voice.snapshot().await.map_err(internal)?.shares;
-    let unallowed = unallowed_shares(&shares, layout, &sessions);
-    if unallowed.is_empty() {
-        return Ok(());
-    }
-    let order = ShareOrder::Stop(unallowed, ShareStopReason::NotAllowed);
-    context.voice.share(order).await
-}
-
-/// Sharers that the sharing right of their channel no longer authorizes. A
-/// sharer unknown to the registry is treated as a member; a vanished
-/// channel is left to the voice exit (`left_voice`).
-fn unallowed_shares(
-    shares: &[ShareInfo],
-    layout: &Layout,
-    sessions: &[OnlineSession],
-) -> Vec<UserId> {
-    shares
-        .iter()
-        .filter(|share| {
-            let Some(channel) = layout.channels.iter().find(|c| c.id == share.channel_id) else {
-                return false;
-            };
-            let role = sessions
-                .iter()
-                .find(|session| session.user.user_id == share.user_id)
-                .map_or(Role::Member, |session| session.user.role);
-            !rights::is_allowed(role, Action::Share(share_policy(channel.kind)))
-        })
-        .map(|share| share.user_id)
-        .collect()
 }
 
 /// New layout, numbered in write order: the registry
@@ -198,10 +160,10 @@ pub(crate) async fn publish_layout(
     Ok(())
 }
 
-/// Frees the seats and stops the shares that the new layout forbids.
+/// Frees the seats and stops the videos that the new layout forbids.
 async fn clear_unseen(context: &Context, after: &Layout) -> Result<(), ErrorCode> {
     evict_unseen(context, after).await?;
-    stop_shares_against(context, after).await
+    stop_unallowed_videos(context).await
 }
 
 /// Voice seats to free: their channel no longer exists (`deleted`) or
@@ -261,10 +223,10 @@ mod tests {
     use crate::rights::HistoryFloor;
     use disvoice_protocol::{
         ChannelAudience, ChannelId, ChannelInfo, ChannelKind, ChannelName, HistoryMode, Nickname,
-        Position, SharePolicy,
+        Position,
     };
 
-    fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
+    pub(super) fn channel(id: u64, audience: ChannelAudience) -> ChannelInfo {
         ChannelInfo {
             id: ChannelId::new(id).unwrap(),
             category_id: None,
@@ -280,14 +242,14 @@ mod tests {
         }
     }
 
-    fn layout(channels: Vec<ChannelInfo>) -> Layout {
+    pub(super) fn layout(channels: Vec<ChannelInfo>) -> Layout {
         Layout {
             categories: Vec::new(),
             channels,
         }
     }
 
-    fn session(id: u64, role: Role) -> OnlineSession {
+    pub(super) fn session(id: u64, role: Role) -> OnlineSession {
         let user = OnlineUser {
             user_id: UserId::new(id).unwrap(),
             nickname: Nickname::new(format!("u{id}")).unwrap(),
@@ -344,43 +306,6 @@ mod tests {
                 eviction(9, 2, VoiceLeaveReason::Restricted),
             ]
         );
-    }
-
-    /// F119: a change of right stops the shares that are no longer
-    /// allowed to their sharer.
-    #[test]
-    fn shares_no_longer_allowed_are_listed() {
-        let voice = |id, share| ChannelInfo {
-            kind: ChannelKind::Voice {
-                bitrate: disvoice_protocol::Bitrate::DEFAULT,
-                share,
-            },
-            ..channel(id, ChannelAudience::Everyone)
-        };
-        let after = layout(vec![
-            voice(1, SharePolicy::Admins),
-            voice(2, SharePolicy::Nobody),
-            voice(3, SharePolicy::Everyone),
-        ]);
-        let share = |user, channel| ShareInfo {
-            user_id: UserId::new(user).unwrap(),
-            channel_id: ChannelId::new(channel).unwrap(),
-            source: disvoice_protocol::ShareSource::Screen,
-            audio: disvoice_protocol::ShareAudio::Silent,
-        };
-        let sessions = [session(1, Role::Member), session(2, Role::Admin)];
-        let shares = [
-            share(1, 1),
-            share(2, 1),
-            share(2, 2),
-            share(1, 3),
-            share(1, 9),
-        ];
-        let stopped: Vec<u64> = unallowed_shares(&shares, &after, &sessions)
-            .into_iter()
-            .map(UserId::get)
-            .collect();
-        assert_eq!(stopped, [1, 2]);
     }
 
     #[test]

@@ -77,25 +77,19 @@ async fn frames_out_of_bounds_are_malformed() {
     }
 }
 
-/// Until their tasks, the other requests answer `invalid_state`, to an admin
-/// in voice too, and announce nothing.
+/// Until T172, `set_video_limits` answers `invalid_state`, to an admin too,
+/// and changes nothing.
 #[tokio::test]
 async fn requests_of_the_tasks_to_come_are_refused() {
     let client = Client::new();
     let server = start_with_admin(&client).await;
     let mut admin = Member::connect_as(&server, client, "chef").await;
     admin.request(join(server.lobby)).await.unwrap();
-    let user_id = admin.user_id;
-    for request in [
-        VideoRequest::StartWebcam,
-        VideoRequest::StopWebcam { user_id },
-        VideoRequest::SetVideoLimits {
-            limits: VideoLimits::default(),
-        },
-    ] {
-        let answer = admin.request(ClientMessage::Video(request.clone())).await;
-        assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
-    }
+    let request = VideoRequest::SetVideoLimits {
+        limits: VideoLimits::default(),
+    };
+    let answer = admin.request(ClientMessage::Video(request)).await;
+    assert_eq!(answer, Err(ErrorCode::InvalidState));
     let newcomer = Member::connect(&server, "arrivant").await;
     let welcomed = &newcomer.connection.welcome().server;
     assert_eq!(welcomed.video_limits, VideoLimits::default());

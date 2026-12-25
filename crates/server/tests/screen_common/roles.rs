@@ -1,7 +1,30 @@
 //! Roles of the lines of a `screen` session, as its offer names them.
 
-use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoSlot};
+use disvoice_protocol::{MediaId, OfferedTrack, TrackRole, VideoKind, VideoSlot, VideoVersion};
 use str0m::media::{Direction, MediaKind, Mid};
+
+/// Role of the track that sends this version of this video.
+pub(super) fn sending(kind: VideoKind, version: VideoVersion) -> TrackRole {
+    match (kind, version) {
+        (VideoKind::Share, VideoVersion::Full) => TrackRole::ShareFull,
+        (VideoKind::Share, VideoVersion::Light) => TrackRole::ShareLight,
+        (VideoKind::Webcam, VideoVersion::Full) => TrackRole::WebcamFull,
+        (VideoKind::Webcam, VideoVersion::Light) => TrackRole::WebcamLight,
+    }
+}
+
+/// Kind and direction of the line of this role.
+pub(super) fn line(role: TrackRole) -> (MediaKind, Direction) {
+    match role {
+        TrackRole::ShareFull
+        | TrackRole::ShareLight
+        | TrackRole::WebcamFull
+        | TrackRole::WebcamLight => (MediaKind::Video, Direction::SendOnly),
+        TrackRole::ShareAudio => (MediaKind::Audio, Direction::SendOnly),
+        TrackRole::View { .. } => (MediaKind::Video, Direction::RecvOnly),
+        TrackRole::ViewAudio { .. } => (MediaKind::Audio, Direction::RecvOnly),
+    }
+}
 
 /// Role of a new line: the first one free among those of its kind and its
 /// direction.
@@ -29,7 +52,7 @@ pub(super) fn next_role(
     roles[0]
 }
 
-fn slot(index: u64) -> VideoSlot {
+pub(super) fn slot(index: u64) -> VideoSlot {
     VideoSlot::new(index).unwrap()
 }
 

@@ -1,10 +1,10 @@
 //! Settings and layout of the server as sent to clients.
 
 use disvoice_protocol::{
-    AvatarId, Bitrate, CategoryInfo, ChannelInfo, ChannelKind, DirectPeers, FeatureState,
-    FileLimits, GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures,
-    Retention, ServerFeatures, ServerName, ServerSnapshot, ShareInfo, SharePolicy, StorageAlert,
-    StorageLimits, UnreadCount, VideoBitrate, VideoLimits, VoiceState,
+    AvatarId, Bitrate, CategoryInfo, ChannelInfo, DirectPeers, FeatureState, FileLimits,
+    GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures, Retention,
+    ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits,
+    UnreadCount, VideoBitrate, VideoLimits, VoiceState, WebcamInfo,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -109,6 +109,8 @@ pub(crate) struct ServerView {
     pub(crate) voice_states: Vec<VoiceState>,
     /// Screen shares in progress, all channels combined.
     pub(crate) shares: Vec<ShareInfo>,
+    /// Webcams on, all channels combined.
+    pub(crate) webcams: Vec<WebcamInfo>,
     /// Unread counts of the session, all channels combined.
     pub(crate) unread: Vec<UnreadCount>,
     /// Unread counts of the conversations of the session, already bounded
@@ -132,7 +134,7 @@ pub(crate) fn video_limits(share_bitrate: VideoBitrate) -> VideoLimits {
 }
 
 /// State sent in `welcome` and `view_refreshed`: only the channels that
-/// `viewer` sees, with their presences and shares (F74), and the
+/// `viewer` sees, with their presences and videos (F74), and the
 /// unread counts of only the channels whose chat they read: a guest sees the voice
 /// of a reserved channel, not its chat (F110); then those of their
 /// conversations (F324).
@@ -144,16 +146,12 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
             known.id == channel && rights::can_read_chat(viewer, rights::ChannelPolicy::of(known))
         })
     };
-    let voice_states = view
-        .voice_states
-        .into_iter()
-        .filter(|state| visible(state.channel_id))
-        .collect();
-    let shares = view
-        .shares
-        .into_iter()
-        .filter(|share| visible(share.channel_id))
-        .collect();
+    let mut voice_states = view.voice_states;
+    voice_states.retain(|state| visible(state.channel_id));
+    let mut shares = view.shares;
+    shares.retain(|share| visible(share.channel_id));
+    let mut webcams = view.webcams;
+    webcams.retain(|webcam| visible(webcam.channel_id));
     let unread = view
         .unread
         .into_iter()
@@ -170,7 +168,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         voice_states,
         unread,
         shares,
-        webcams: Vec::new(),
+        webcams,
         video_limits: video_limits(view.settings.share_max_bitrate),
         priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {
@@ -183,14 +181,6 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
         features: view.settings.features(),
         direct_peers: view.direct_peers,
-    }
-}
-
-/// Right to share of a voice channel; a text channel does not share.
-pub(crate) fn share_policy(kind: ChannelKind) -> SharePolicy {
-    match kind {
-        ChannelKind::Voice { share, .. } => share,
-        ChannelKind::Text => SharePolicy::Nobody,
     }
 }
 
@@ -259,6 +249,12 @@ mod tests {
                     audio: ShareAudio::Silent,
                 })
                 .to_vec(),
+            webcams: channels
+                .map(|channel_id| WebcamInfo {
+                    user_id: UserId::new(1).unwrap(),
+                    channel_id,
+                })
+                .to_vec(),
             unread: channels
                 .map(|channel_id| UnreadCount {
                     channel_id,
@@ -286,6 +282,8 @@ mod tests {
         assert_eq!(member.channels.len(), 1);
         assert_eq!(member.voice_states.len(), 1);
         assert_eq!(member.shares.len(), 1);
+        assert_eq!(member.webcams.len(), 1);
+        assert_eq!(member.webcams[0].channel_id, public);
         assert_eq!(
             member.unread[..],
             [UnreadCount {
@@ -307,7 +305,7 @@ mod tests {
             ..admin.video_limits
         };
         assert_eq!(others, VideoLimits::default());
-        assert_eq!(admin.webcams, []);
+        assert_eq!(admin.webcams.len(), 2);
         assert_eq!(admin.priority_attenuation_percent.percent(), 40);
     }
 
@@ -323,6 +321,7 @@ mod tests {
         assert_eq!(seen.channels.len(), 2);
         assert_eq!(seen.voice_states.len(), 2);
         assert_eq!(seen.shares.len(), 2);
+        assert_eq!(seen.webcams.len(), 2);
         assert_eq!(seen.unread.len(), 1);
     }
 }

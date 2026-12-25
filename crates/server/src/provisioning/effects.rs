@@ -1,6 +1,6 @@
 //! Announcement of an applied configuration: each session learns what
 //! changed through the usual events, filtered by the registry according to
-//! `rights` (layout, name, default bitrates, roles), the shares that
+//! `rights` (layout, name, default bitrates, roles), the videos that
 //! are no longer allowed stop and the connected banned identities are
 //! disconnected.
 
@@ -120,7 +120,7 @@ async fn publish_bitrates(
     }
     if let Some(max_bitrate) = share_max_bitrate {
         let limits = video_limits(max_bitrate);
-        context.voice.set_video_limits(limits);
+        context.voice.set_video_limits(limits).await?;
         let changed = VideoEvent::VideoLimitsChanged { limits };
         broadcast(context, ServerMessage::Video(changed)).await?;
     }
@@ -216,7 +216,7 @@ async fn publish_limits(context: &Context, limits: StorageLimits) -> Result<(), 
 }
 
 /// Also empties the voice of channels deleted or that became invisible, and
-/// stops the shares that the right of their channel no longer allows. A
+/// stops the videos that the right of their channel no longer allows. A
 /// changed retention applies right away (F258).
 async fn publish_layout(
     context: &Context,

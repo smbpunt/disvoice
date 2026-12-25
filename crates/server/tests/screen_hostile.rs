@@ -55,7 +55,7 @@ async fn a_lying_sps_is_not_relayed() {
 
     let mut carol = seated(&scene.server, "carole", scene.server.lobby).await;
     let other = share(&mut carol, KBPS, false).await;
-    scene.server.server.hold_videos(Default::default());
+    scene.server.server.hold_videos(Default::default()).await;
     let viewer = watch(&mut bob, carol.user_id).await;
     receives(&viewer, 10).await;
     viewer.stop().await;

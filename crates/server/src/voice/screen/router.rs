@@ -20,7 +20,6 @@ use super::stream::{Content, Stream};
 use super::{Command, IDLE_WAKEUP, VoiceEvent, shard_of};
 use crate::voice::DATAGRAM_BATCH;
 use crate::voice::presence::Participant;
-use crate::voice::views::VideoId;
 
 /// Queues of a shard.
 pub(super) struct ShardLink {
@@ -139,7 +138,8 @@ impl Router {
             }
             VoiceEvent::ShareStarted(user, audio) => self.fanout.start_share(user, audio, now),
             VoiceEvent::ShareUpdated(user, audio) => self.fanout.update_share(user, audio),
-            VoiceEvent::ShareStopped(user) => self.fanout.stop(VideoId::share(user)),
+            VoiceEvent::WebcamStarted(user) => self.fanout.start_webcam(user, now),
+            VoiceEvent::VideoStopped(video) => self.fanout.stop(video),
             VoiceEvent::Views(user, views) => self.fanout.set_views(user, &views),
         }
     }

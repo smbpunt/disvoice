@@ -1,17 +1,18 @@
 //! Voice: presence in channels (F12), "who speaks" (F25), WebRTC
 //! SFU relay (str0m) on a single UDP port, voice moderation (F108 to
-//! F111), screen shares (F117 to F125) and what everyone watches (F461).
+//! F111), screen shares (F117 to F125), webcams (F470) and what everyone
+//! watches (F461).
 //!
 //! These tasks share the UDP port:
 //! - the receive loop, the only one to read the port: it routes each
 //!   datagram by (user, session) (`demux`) to the task that
 //!   owns the session;
-//! - the voice task owns the state (presence, announced shares,
+//! - the voice task owns the state (presence, announced videos,
 //!   `voice` sessions). The WebSocket sessions talk to it by messages;
 //!   it answers through the session registry (`hub`) and keeps the
-//!   screen tasks informed of the seats, shares and views;
+//!   screen tasks informed of the seats, videos and views;
 //! - the screen tasks (`screen`) own the `screen` sessions and relay
-//!   the shares, in a runtime of their own: video never goes through the
+//!   the videos, in a runtime of their own: video never goes through the
 //!   voice task nor holds its threads, and thus does not delay voice.
 //!
 //! The server never decodes anything: it relays the frames.
@@ -31,7 +32,6 @@ mod relay;
 pub(crate) mod requests;
 mod screen;
 mod sdp;
-pub(crate) mod share_requests;
 mod shares;
 #[cfg(test)]
 mod tests;
@@ -39,6 +39,8 @@ mod tracks;
 mod versions;
 pub(crate) mod video_requests;
 mod views;
+mod watchers;
+mod webcams;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -58,10 +60,12 @@ use outbox::Outbox;
 
 use crate::announce::Announced;
 pub(crate) use mutes::{MuteRevision, MuteRevisions};
-pub(crate) use orders::{Eviction, Moderation, PriorityOrder, ShareOrder, VoiceSnapshot};
-use orders::{moderate, priority, seat, share};
+pub(crate) use orders::{Eviction, Moderation, PriorityOrder, VideoOrder, VoiceSnapshot};
+use orders::{moderate, priority, seat, video};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
+pub(crate) use views::VideoId;
+use webcams::Webcams;
 
 /// Capacity of the voice command queue.
 const COMMAND_CAPACITY: usize = 1024;
@@ -127,7 +131,8 @@ pub(crate) fn spawn(
         routes: routes.clone(),
     };
     let (screen, screen_datagrams, screen_tasks) = screen::spawn(screen_setup)?;
-    let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone());
+    let webcams = Webcams::new(limits.webcams_per_channel);
+    let relay = Relay::new(crypto, endpoint, muted, routes, screen.clone(), webcams);
     let (commands, receiver) = mpsc::channel(COMMAND_CAPACITY);
     let outbox = Outbox::new(Arc::clone(&socket));
     let voice_task = tokio::spawn(run(outbox, voice_inbox, receiver, relay, hub));
@@ -175,13 +180,13 @@ async fn run(
             command = commands.recv() => {
                 let Some(command) = command else { break };
                 answered = execute(&mut relay, command);
-                relay.announce_versions(Instant::now());
+                relay.announce_views(Instant::now());
                 relay.flush(&mut outbox);
             }
             () = tokio::time::sleep_until(deadline.into()) => {
                 let now = Instant::now();
                 relay.tick(&mut outbox, now);
-                relay.announce_versions(now);
+                relay.announce_views(now);
                 next_look = now + IDLE_WAKEUP;
             }
         }
@@ -217,7 +222,15 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             None
         }
         Command::Moderate { order, reply } => Some((reply, moderate(relay, order))),
-        Command::Share { order, reply } => Some((reply, share(relay, order))),
+        Command::Video { order, reply } => Some((reply, video(relay, order))),
+        Command::VideoLimits { limits, reply } => {
+            relay.set_video_limits(limits);
+            Some((reply, Ok(())))
+        }
+        Command::TellWatchers { reader } => {
+            relay.tell_all_watchers(reader);
+            None
+        }
         Command::Priority { order, reply } => Some((reply, priority(relay, order))),
         Command::SeatOf { who, reply } => {
             let _ = reply.send(relay.seat_channel(who));
@@ -240,6 +253,19 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
             Notice::Present(channel, user, message) => {
                 hub.broadcast(Scope::Present { channel, user }, message)
                     .await
+            }
+            Notice::Watchers {
+                channel,
+                sharer,
+                reader,
+                message,
+            } => {
+                let scope = Scope::Watchers {
+                    channel,
+                    sharer,
+                    reader,
+                };
+                hub.broadcast(scope, message).await
             }
             Notice::To(user, message) => hub.send_to(user, message).await,
             Notice::Everyone(message) => hub.broadcast(Scope::Everyone, message).await,

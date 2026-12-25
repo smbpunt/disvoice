@@ -9,13 +9,14 @@ use std::time::Duration;
 
 use disvoice_client_core::{Connection, OutgoingFrame, ServerState, VoiceSession};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, UserId, VideoKind, VideoRequest,
-    VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion, VoiceLeaveReason,
+    ChannelId, ClientMessage, ErrorCode, SelfVoice, ServerMessage, SharePolicy, UserId, VideoKind,
+    VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    VoiceLeaveReason,
 };
-use disvoice_server::RunningServer;
+use disvoice_server::{RunningServer, ServerOptions};
 use tempfile::TempDir;
 
-use crate::common::{Client, config, config_with_admin, start_server};
+use crate::common::{Client, config, config_with_admin, options, start_server};
 
 /// Maximum wait time for a message.
 pub const WAIT: Duration = Duration::from_secs(10);
@@ -53,6 +54,18 @@ pub fn full_view(sharer: UserId) -> VideoView {
         kind: VideoKind::Share,
         version: ViewVersion::Full,
         audio: ViewAudio::On,
+    }
+}
+
+/// Full view of the webcam of `user`, on the first slot of the webcams.
+pub fn webcam_view(user: UserId) -> VideoView {
+    VideoView {
+        slot: VideoSlot::new(3).unwrap(),
+        mark: ViewMark(2),
+        user_id: user,
+        kind: VideoKind::Webcam,
+        version: ViewVersion::Full,
+        audio: ViewAudio::Off,
     }
 }
 
@@ -96,6 +109,11 @@ pub async fn start_with_admin(admin: &Client) -> VoiceServer {
     launch(config_with_admin(admin, CHANNELS)).await
 }
 
+/// The same, whose voice channels give this right to send a webcam (F469).
+pub async fn start_with_webcam_right(admin: &Client, right: SharePolicy) -> VoiceServer {
+    launch_with(config_with_admin(admin, CHANNELS), right).await
+}
+
 impl VoiceServer {
     /// Stops the server then restarts it on the same database (new
     /// ports); the channels keep their identifiers.
@@ -120,8 +138,16 @@ impl VoiceServer {
 }
 
 async fn launch(config: disvoice_server::Config) -> VoiceServer {
+    launch_with(config, SharePolicy::Everyone).await
+}
+
+async fn launch_with(config: disvoice_server::Config, webcam_right: SharePolicy) -> VoiceServer {
     let data = tempfile::tempdir().unwrap();
-    let server = start_server(config, data.path()).await;
+    let options = ServerOptions {
+        webcam_right,
+        ..options(config, data.path())
+    };
+    let server = disvoice_server::start(options).await.unwrap();
     let probe = Client::new();
     let connection = probe
         .connect(server.local_addr(), "sonde", None)

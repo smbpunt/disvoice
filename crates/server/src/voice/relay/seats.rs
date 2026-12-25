@@ -1,8 +1,8 @@
 //! Seats in voice and voice moderation: join, leave, be
 //! moved or removed by an admin (F110, F111), mic muted (F108), chosen
 //! mic/headset state (F140). Each arrival and each departure carries its
-//! reason (F136); each departure stops the share of the leaver (F124) and
-//! ends their priority (F441).
+//! reason (F136); each departure stops the videos of the leaver (F124,
+//! F476) and ends their priority (F441).
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, SelfVoice, ServerMessage, ServerMute, ShareStopReason, SpeakingState,
@@ -211,7 +211,7 @@ impl Relay {
         self.notices.push(Notice::InVoice(user, false));
     }
 
-    /// Closes the session of `user`, ends their priority, stops their share, removes their voice from the
+    /// Closes the session of `user`, ends their priority, stops their videos, removes their voice from the
     /// other members of their channel and announces their departure; a guest then
     /// loses the channel. Their seat is already freed.
     fn depart(&mut self, user: UserId, seat: Seat, reason: VoiceLeaveReason) {
@@ -223,10 +223,10 @@ impl Relay {
             self.closing.push(peer);
         }
         // The `screen` session closes; what they were watching stops, and
-        // their share if they had one.
+        // their videos if they had any.
         self.views.left(user);
         self.tell_screen(VoiceEvent::Left(user));
-        self.stop_shares(&[user], ShareStopReason::LeftVoice);
+        self.stop_videos_of(user, ShareStopReason::LeftVoice);
         for member in self.presence.members(channel) {
             if let Some(peer) = self.peers.get_mut(&member) {
                 peer.tracks_mut().stop(user);

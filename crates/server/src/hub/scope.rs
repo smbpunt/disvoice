@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use disvoice_protocol::{ChannelId, MessageId, UserId};
 
-use crate::rights::{self, ChannelPolicy, Viewer};
+use crate::rights::{self, ChannelPolicy, Ownership, Viewer};
 use crate::server_info::Layout;
 
 /// To whom a broadcast is addressed.
@@ -34,6 +34,16 @@ pub(crate) enum Scope {
         channel: ChannelId,
         /// User seated there.
         user: UserId,
+    },
+    /// Who watches a share (F460): its sharer and the admins, those who see
+    /// the channel.
+    Watchers {
+        /// Voice channel of the share.
+        channel: ChannelId,
+        /// Whose share.
+        sharer: UserId,
+        /// Only this user, if they are among them.
+        reader: Option<UserId>,
     },
     /// The sessions that can read this message (chat).
     Message {
@@ -124,6 +134,17 @@ impl Policies {
                 channel,
                 user: present,
             } => user == present && self.sees_voice(viewer, channel),
+            Scope::Watchers {
+                channel,
+                sharer,
+                reader,
+            } => {
+                let share = Ownership::of(user, sharer);
+                reader.is_none_or(|reader| reader == user)
+                    && self.channels.get(&channel).is_some_and(|policy| {
+                        rights::can_see_watchers(viewer, share, channel, policy.audience)
+                    })
+            }
             Scope::Message { channel, id } => self
                 .channels
                 .get(&channel)
@@ -279,5 +300,30 @@ mod tests {
             ..member
         };
         assert!(policies.admits(present, guest, scope(2)));
+    }
+
+    /// F460: the sharer and the admins, or the only one of them it is for.
+    #[test]
+    fn watchers_reach_the_sharer_and_the_admins_only() {
+        let policies = Policies::from_layout(&layout(ChannelAudience::Admins));
+        let [sharer, admin] = [7, 8].map(|id| UserId::new(id).unwrap());
+        let scope = |channel, reader| Scope::Watchers {
+            channel: ChannelId::new(channel).unwrap(),
+            sharer,
+            reader,
+        };
+        let reached = |scope| {
+            [
+                (sharer, Role::Member),
+                (admin, Role::Admin),
+                (other(), Role::Member),
+            ]
+            .map(|(user, role)| policies.admits(user, viewer(role, 0), scope))
+        };
+        assert_eq!(reached(scope(1, None)), [true, true, false]);
+        assert_eq!(reached(scope(2, None)), [false, true, false]);
+        assert_eq!(reached(scope(9, None)), [false, false, false], "unknown");
+        assert_eq!(reached(scope(1, Some(admin))), [false, true, false]);
+        assert_eq!(reached(scope(1, Some(other()))), [false, false, false]);
     }
 }

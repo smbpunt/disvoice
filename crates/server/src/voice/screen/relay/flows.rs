@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use disvoice_protocol::{ShareAudio, TrackRole, UserId, VideoLimits, VideoVersion};
+use disvoice_protocol::{ShareAudio, TrackRole, UserId, VideoKind, VideoLimits, VideoVersion};
 
 use super::super::keyframe::KeyframeLimiter;
 use super::super::limits::{Gate, Rules};
@@ -30,16 +30,21 @@ impl Flow {
 pub(super) struct Video {
     /// Viewers, in the order of their arrival, paused ones included.
     pub(super) viewers: Vec<UserId>,
-    /// The share was announced with its sound (F122).
+    /// The share was announced with its sound (F122). A webcam has none.
     pub(super) audio: ShareAudio,
     full: Flow,
     light: Flow,
 }
 
 impl Video {
-    /// A share without viewer, within these limits.
-    pub(super) fn share(audio: ShareAudio, limits: &VideoLimits, now: Instant) -> Self {
-        let flow = |version| Flow::new(Rules::share(limits, version), now);
+    /// A video without viewer, within the limits of its kind.
+    pub(super) fn new(
+        kind: VideoKind,
+        audio: ShareAudio,
+        limits: &VideoLimits,
+        now: Instant,
+    ) -> Self {
+        let flow = |version| Flow::new(Rules::of(limits, kind, version), now);
         Self {
             viewers: Vec::new(),
             audio,
@@ -48,10 +53,10 @@ impl Video {
         }
     }
 
-    /// New limits, applied live to each version.
-    pub(super) fn set_limits(&mut self, limits: &VideoLimits, now: Instant) {
+    /// New limits of its kind, applied live to each version.
+    pub(super) fn set_limits(&mut self, kind: VideoKind, limits: &VideoLimits, now: Instant) {
         for version in [VideoVersion::Full, VideoVersion::Light] {
-            let rules = Rules::share(limits, version);
+            let rules = Rules::of(limits, kind, version);
             self.flow_mut(version).gate.set_rules(rules, now);
         }
     }

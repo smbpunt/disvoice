@@ -110,6 +110,9 @@ pub const MAX_VIDEO_VIEWS: usize = MAX_SHARES_PER_CHANNEL + MAX_WEBCAMS_PER_CHAN
 /// picture per view and a sound per share.
 pub const MAX_SCREEN_TRACKS: usize = 5 + MAX_VIDEO_VIEWS + MAX_SHARES_PER_CHANNEL;
 
+/// Frames per second of a webcam at most (F471).
+pub const WEBCAM_FRAME_RATE: u32 = 30;
+
 /// Width and height of the box of the light version of a share, in pixels
 /// (F468).
 pub const LIGHT_SHARE_SIZE: (u32, u32) = (960, 540);
