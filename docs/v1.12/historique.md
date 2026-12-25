@@ -105,6 +105,7 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites sous Windows** : une fenêtre à cheval sur deux écrans est jugée sur son écran principal ; une autre application posée sur le plein écran laisse Disvoice coupé.
   - **Revue** : `code-review medium`, six remarques, toutes traitées. PR brouillon n° 8, CI verte, le job Windows après relance (plantage intermittent, corrigé à part).
   - **Plantage `0xc0000005` des tests Windows, corrigé le 25/12/2026** : la bibliothèque `windows` garde l'adresse des classes WinRT déjà utilisées, et COM déchargeait `GraphicsCapture.dll` à la fin d'un codec. `platform/src/com.rs` garde COM ouvert jusqu'à la fin du processus. Preuve en CI : 43 à 98 plantages sur 100 sans le correctif (disque froid ou processeur chargé, run 51754991729), 0 sur 400 avec (run 51765113045). Test : `platform/tests/com_kept.rs`. Le vrai client n'était sans doute pas touché, son interface gardant COM ouvert. PR brouillon n° 9.
+  - **Test sensible à la charge** : `arrival_and_departure_cues_are_played_locally_in_full`, un échec pendant le passage complet de T187, deux compilations en parallèle ; vingt-cinq réussites sur vingt-cinq seul.
   - **Test fragile sous Windows** : `a_frozen_window_does_not_prevent_the_others_from_being_drawn`, un échec sur 600 passages, processeur saturé, cause non établie.
 
 ### Étape 101
