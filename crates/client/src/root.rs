@@ -15,6 +15,7 @@ use gpui::{
     Subscription, Task, Window, div,
 };
 
+use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::keys::{Cancel, FocusNext, FocusPrevious};
@@ -51,6 +52,8 @@ pub(crate) struct Root {
     near: NearPictures,
     /// Thumbnails of the launcher (F452).
     thumbnails: Thumbnails,
+    /// Backdrop of the window, for the preview of the theme (F494).
+    backdrop: Entity<Backdrop>,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -69,6 +72,7 @@ impl Root {
         engine: AppHandle,
         log_file: PathBuf,
         video_places: VideoPlaces,
+        backdrop: Entity<Backdrop>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -78,7 +82,8 @@ impl Root {
             .into_iter()
             .map(|field| cx.new(|cx| TextInput::new(field, cx)))
             .collect();
-        let subscriptions = Self::subscriptions(&inputs, window, cx);
+        let mut subscriptions = Self::subscriptions(&inputs, window, cx);
+        subscriptions.push(cx.observe(&backdrop, Self::backdrop_drawn));
         let mut views = engine.views();
         let first = views.borrow_and_update().clone();
         let stream = cx.spawn(async move |root, cx| {
@@ -105,6 +110,7 @@ impl Root {
             pictures,
             near: NearPictures::default(),
             thumbnails: Thumbnails::default(),
+            backdrop,
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -151,6 +157,14 @@ impl Root {
             }
         }));
         subscriptions
+    }
+
+    /// The backdrop draws again: so does its miniature, in the same frame. It
+    /// may have just given back an image drawn there (F494).
+    fn backdrop_drawn(&mut self, _: Entity<Backdrop>, cx: &mut Context<Self>) {
+        if self.view.previews_theme() {
+            cx.notify();
+        }
     }
 
     /// Passes to the engine what the user types.
@@ -269,6 +283,7 @@ impl Render for Root {
             pictures: &self.pictures,
             near: &self.near,
             thumbnails: &self.thumbnails,
+            backdrop: &self.backdrop,
         };
         self.keys(&view, cx)
             .relative()

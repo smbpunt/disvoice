@@ -32,13 +32,13 @@ use disvoice_client_core::app::{
     AppView, BackdropDrift, BackdropPicture, BlobShift, DisplayError, Shelf,
 };
 use gpui::{
-    Context, IntoElement, ParentElement as _, Render, RenderImage, Styled as _, Subscription, Task,
-    Window, canvas, div,
+    App, Context, IntoElement, ParentElement as _, Render, RenderImage, Styled as _, Subscription,
+    Task, Window, canvas, div,
 };
 use tokio::sync::watch;
 
 use self::images::{Fixtures, Picture, Prepared, tile};
-use self::paint::Drawing;
+pub(crate) use self::paint::Drawing;
 use crate::theme::{self, ActiveTheme, BackdropPaint};
 
 /// Themes whose images are kept, besides those of "System": one's own and that
@@ -255,6 +255,22 @@ impl Backdrop {
     /// What there is to draw now.
     fn drawing(&mut self, paint: &BackdropPaint) -> Drawing {
         self.drawn = self.shifts(paint);
+        Drawing {
+            shifts: self.drawn.clone(),
+            ..self.still(paint, 1.0)
+        }
+    }
+
+    /// The backdrop of the applied theme for its preview, at this zoom (F494),
+    /// blobs at rest. The images stay those of this view: who draws them must
+    /// observe it, and draw again each time it does, since it gives back those
+    /// it no longer shows.
+    pub(crate) fn miniature(&self, zoom: f32, cx: &App) -> Drawing {
+        self.still(&theme::current(cx).backdrop, zoom)
+    }
+
+    /// The backdrop with its blobs at rest.
+    fn still(&self, paint: &BackdropPaint, zoom: f32) -> Drawing {
         let known = self.prepared.get(paint);
         let picture = self.views.borrow().backdrop.picture.clone();
         let picture = picture.and_then(|picture| self.pictures.get(&picture)?.image().cloned());
@@ -264,10 +280,11 @@ impl Backdrop {
                 .cloned()
                 .unwrap_or_default(),
             tile: known.and_then(|known| known.tile(self.scale)),
-            shifts: self.drawn.clone(),
+            shifts: Vec::new(),
             picture: picture.zip(paint.veil),
             paint: paint.clone(),
             scale: self.scale,
+            zoom,
         }
     }
 }

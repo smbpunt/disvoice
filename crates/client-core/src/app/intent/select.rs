@@ -29,8 +29,8 @@ impl SelectId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectOpening {
     pub(crate) id: SelectId,
-    /// What each value sends.
-    pub(crate) choices: Vec<Intent>,
+    /// What each value sends; `None` for one that cannot be chosen.
+    pub(crate) choices: Vec<Option<Intent>>,
     /// Place of the current value; `None` when it is not in the list.
     pub(crate) current: Option<usize>,
 }

@@ -2,6 +2,7 @@
 
 use crate::app::{Disclosure, LogLevelFilter, SettingsTab, ThemeChoice};
 use crate::i18n::LanguageChoice;
+use crate::i18n::ThemeLabel;
 use crate::i18n::settings::{SavedFile, SettingsLabel, SettingsPageLabel, SettingsText};
 use crate::input::InputError;
 
@@ -94,7 +95,7 @@ fn theme(choice: ThemeChoice) -> &'static str {
         ThemeChoice::Neon => "Neon",
         ThemeChoice::BlackAndRed => "Black and Red",
         ThemeChoice::LightLines => "Light Lines",
-        ThemeChoice::Imported(_) => "Imported theme",
+        ThemeChoice::Imported(_) => super::themes::label(ThemeLabel::Unnamed),
     }
 }
 

@@ -11,8 +11,8 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Activation vocale ou push-to-talk, touche globale (clavier ou bouton de souris) ; raccourcis globaux pour couper ou rétablir le micro et le son.
 - Parole prioritaire : un admin qui maintient sa touche dédiée (onglet « Raccourcis », vide par défaut) fait baisser les autres voix et le son des partages chez les auditeurs de son canal vocal.
 - Alerte micro coupé : si vous parlez alors que personne ne vous reçoit (micro coupé par vous ou par un admin, touche push-to-talk non enfoncée), un son et « On ne vous entend pas » sur le bouton micro ; désactivable.
-- Interface en thème clair ou sombre (ou celui du système), en français ou en anglais, au choix dans Réglages › Apparence.
-- Thèmes personnalisés : un fichier texte à écrire soi-même, voir [Créer un thème](docs/THEMES.md).
+- Interface en français ou en anglais, et cinq thèmes au choix dans Réglages › Apparence : Clair, Sombre (ou celui du système), Néon, Noir et rouge, Lignes de lumière. Le fond des trois derniers bouge lentement ; « Fond fixe » l'arrête.
+- Thèmes personnalisés : un fichier texte à écrire soi-même, avec une image de fond si on veut, puis « Importer un thème » ; voir [Créer un thème](docs/THEMES.md).
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
@@ -55,7 +55,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.12.0-beta.1
+    image: smbpunt/disvoice-server:0.13.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -76,7 +76,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.12.0-beta.1. La 0.12 change le protocole (version 12) : un client 0.12 ne se connecte pas à un serveur 0.10, ni l'inverse (il n'y a pas de 0.11) ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.13.0-beta.1. La 0.13 garde le protocole de la 0.12 (version 12) : un client et un serveur de ces deux versions se connectent. La 0.10 ne se connecte ni à l'une ni à l'autre : depuis elle, mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -293,7 +293,7 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 
 ## Limites connues
 
-- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais, et rien de la 0.12 n'y a été vu.
+- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais, et rien de la 0.12 ni de la 0.13 n'y a été vu.
 - Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra. Le lanceur, la mosaïque, le plein écran et le mode « Connexion lente » n'ont été vus qu'avec de fausses images, ou pas du tout.
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
 - Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos) tout ce que la 0.8 ajoute (messages privés, notifications, icône, pastille, photo du serveur, « Amis en ligne ») et les aperçus de liens de la 0.9 (carte, image, croix, onglet d'admin), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.

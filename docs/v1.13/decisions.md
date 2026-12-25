@@ -253,3 +253,8 @@ Pour T192 :
 - **X19** (T194) — « Même nom » : la casse, les accents et les espaces répétés ne comptent pas. Contenu identique : aucune question, le fichier est réécrit, ce qui le répare au besoin.
 - **X20** (T194) — Les thèmes illisibles comptent dans les 32, et ne sont jamais effacés seuls.
 - **X21** (T194) — Quitter l'onglet n'arrête pas un import : sa question ou son résultat y attend.
+
+- **X22** (T195) — La liste « Thèmes importés » a un bouton « Retirer » par thème, illisibles compris. Import et retrait sont désactivés pendant un import.
+- **X23** (T195) — Si le fichier du thème choisi a disparu, le menu affiche « Thème importé » avec la raison, et « Système » s'applique.
+- **X24** (T195) — Dans l'aperçu, les taches sont immobiles ; les traits et le grain gardent leur taille réelle.
+- **X25** (T195) — Dans une phrase, le nom d'un thème est coupé à 32 caractères.

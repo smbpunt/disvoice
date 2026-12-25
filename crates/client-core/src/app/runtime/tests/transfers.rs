@@ -282,7 +282,7 @@ async fn a_refusal_of_the_server_is_said_with_its_reason() {
             .await;
         let row = admin_channel(&view, "accueil").expect("accueil");
         let option = row.files.options.iter().find(|o| o.label == expected);
-        alice.send(option.expect("value offered").intent.clone());
+        alice.send(option.expect("value offered").intent.clone().unwrap());
         alice
             .wait(expected, |view| {
                 admin_channel(view, "accueil").is_some_and(|row| row.files.value == expected)

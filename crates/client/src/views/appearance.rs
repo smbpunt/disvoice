@@ -1,11 +1,10 @@
-//! "Apparence" tab of the settings (F161, F186): "Thème" and "Langue",
-//! each as a row of exclusive choices, then the download
+//! "Apparence" tab of the settings (F161, F186): the themes
+//! ([`super::themes`]), "Langue" as a row of exclusive choices, then the download
 //! folder with a folder picker (F243), then the "Animer les GIF
 //! automatiquement" checkbox (F273), "Masquer les photos" (F301) and
 //! "Masquer les aperçus de liens" (F396), then the window settings (F350,
 //! F355), greyed with a note where the system does not offer them. The
-//! texts and choices come from the view; the chosen theme applies to all
-//! windows as soon as clicked (T47).
+//! texts and choices come from the view.
 
 use disvoice_client_core::app::{
     AppearanceOption, AppearanceView, DesktopSettingsView, DownloadFolderView, FilesIntent, Intent,
@@ -15,16 +14,16 @@ use gpui::{
     div,
 };
 
-use super::Ctx;
 use super::controls::{chip, setting, toggle};
 use super::settings::section;
 use super::widgets::section_label;
+use super::{Ctx, themes};
 use crate::intents::Intents;
 
 /// Content of the tab.
-pub(crate) fn render(view: &AppearanceView, ctx: &Ctx) -> Div {
+pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
     section(&view.title, ctx)
-        .child(choices(&view.theme_title, "theme", &view.themes, ctx))
+        .child(themes::render(view, ctx, cx))
         .child(choices(
             &view.language_title,
             "language",

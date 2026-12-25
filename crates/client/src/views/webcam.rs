@@ -17,7 +17,7 @@ use gpui::{
 };
 
 use super::controls::{chip, square_button};
-use super::widgets::{AvatarSize, Face, avatar, caption, one_line, speaking_frame};
+use super::widgets::{AvatarSize, Face, avatar, captioned, one_line, speaking_frame};
 use super::{Ctx, call};
 use crate::icons;
 use crate::theme::Theme;
@@ -116,7 +116,7 @@ pub(crate) fn wait(tile: &TileView, ctx: &Ctx) -> Option<Div> {
             .flex()
             .justify_center()
             .child(
-                one_line(caption(text, t))
+                captioned(one_line(text), t)
                     .px(t.space.sm)
                     .rounded(t.radius.sm)
                     .bg(t.color.raised),
@@ -142,13 +142,13 @@ pub(crate) fn note(user: SharedString, note: &SeatNoteView, ctx: &Ctx) -> Statef
         .gap(t.space.md)
         .max_w_full()
         .pt(t.space.xs)
-        .children(problem.map(|text| one_line(problem_text(text, t))))
+        .children(problem.map(|text| problem_text(text, t)))
         .children(button)
         .tooltip(Tooltip::text(note.hint.clone()))
 }
 
 fn problem_text(text: String, t: &Theme) -> Div {
-    caption(text, t).min_w_0().text_color(t.color.alert_text)
+    captioned(one_line(text), t).text_color(t.color.alert_text)
 }
 
 /// The same beside a name of the small row: an icon, which says it in its

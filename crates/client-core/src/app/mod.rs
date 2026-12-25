@@ -176,6 +176,7 @@ pub use text_field::{Motion, TextField};
 pub use themes::NoTheme;
 /// Imported themes (F500 to F504).
 pub use themes::import::ImportRefusal;
+pub(crate) use themes::library::MAX_IMPORTED;
 pub use themes::library::{ImportedId, ThemeFault};
 /// Chat thread: at the bottom or not, requested scroll (F214).
 pub use thread::{Reading, ScrollOrder, ScrollReport, ScrollTo};
@@ -264,7 +265,10 @@ pub use view::{
     RemoveParticipantView,
 };
 /// Imported themes (F500 to F504).
-pub use view::{ImportedThemeView, ThemeWarningView, ThemeWorkView};
+pub use view::{
+    ImportedThemeView, ThemeNoticeAccept, ThemeNoticeLine, ThemeNoticeTone, ThemeNoticeView,
+    ThemeWarningView, ThemeWorkView,
+};
 pub use view::{
     LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
     LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,

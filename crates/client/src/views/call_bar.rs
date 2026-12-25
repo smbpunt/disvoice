@@ -19,7 +19,8 @@ use gpui::{
 use super::Ctx;
 use super::controls::{chip, mute_buttons};
 use super::slider::slider;
-use super::widgets::{ButtonKind, button, caption, error_text, floating_menu, one_line, raised};
+use super::widgets::{ButtonKind, button, caption, captioned, floating_menu, one_line, raised};
+use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Call bar, centered at the bottom of the screen; nothing outside voice. Never wider
@@ -142,16 +143,14 @@ fn share(share: &ShareView, ctx: &Ctx) -> Option<Div> {
     let button = share.button.as_ref()?;
     let t = ctx.theme;
     let webcam = share.webcam.as_ref().map(|text| {
-        let label = div()
+        one_line(text.clone())
             .text_size(t.text.sm)
             .font_weight(t.weight.medium)
             .text_color(t.color.online_text)
-            .child(SharedString::from(text.clone()));
-        one_line(label)
     });
     // One under the other, never pushed out by the buttons.
     let shown = share.sending.is_some() || webcam.is_some();
-    let webcam_error = error_text(share.webcam_error.as_ref(), t).map(one_line);
+    let webcam_error = share.webcam_error.as_ref().map(|text| error_line(text, t));
     let indicators = div()
         .flex()
         .flex_col()
@@ -231,6 +230,10 @@ fn share_menu(rows: &[ShareMenuRow], ctx: &Ctx) -> impl IntoElement + use<> {
     floating_menu(body)
 }
 
+fn error_line(text: &str, t: &Theme) -> Div {
+    captioned(one_line(text.to_owned()), t).text_color(t.color.alert_text)
+}
+
 /// Permanent indicator: what is shared, "sans son" (F122), the
 /// current problem (F125). One line each, all in the column of the indicators: in a box
 /// of their own they would be measured at its smallest width, and cut there.
@@ -241,16 +244,12 @@ fn sending(sending: &SendingView, ctx: &Ctx) -> impl Iterator<Item = Div> + use<
     } else {
         t.color.pending_ink
     };
-    let label = div()
+    let label = one_line(sending.label.clone())
         .text_size(t.text.sm)
         .font_weight(t.weight.medium)
-        .text_color(color)
-        .child(SharedString::from(sending.label.clone()));
+        .text_color(color);
     let silent = sending.silent.clone();
-    let silent = silent.map(|text| caption(text, t));
-    let error = error_text(sending.error.as_ref(), t);
-    [Some(label), silent, error]
-        .into_iter()
-        .flatten()
-        .map(one_line)
+    let silent = silent.map(|text| captioned(one_line(text), t));
+    let error = sending.error.as_ref().map(|text| error_line(text, t));
+    [Some(label), silent, error].into_iter().flatten()
 }

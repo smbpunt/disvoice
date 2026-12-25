@@ -65,10 +65,30 @@ fn titles_take_the_fonts_of_the_theme() {
         assert!(section(widgets, user, "\n}").contains("title_text("));
     }
     let capitals = section(widgets, "fn capitals(", "\n}");
-    assert!(capitals.contains("t.font.section.family"));
-    assert!(capitals.contains("t.font.section.weight"));
     let label = section(widgets, "fn section_label(", "\n}");
-    assert!(label.contains("one_line(capitals(text, t))"));
-    let line = section(widgets, "fn one_line(", "\n}");
-    assert!(line.contains("line_clamp(1)") && line.contains("text_ellipsis()"));
+    assert!(label.contains("one_line(text.to_uppercase())"));
+    assert!(capitals.contains("section_font(") && label.contains("section_font("));
+    let font = section(widgets, "fn section_font(", "\n}");
+    assert!(font.contains("t.font.section.family"));
+    assert!(font.contains("t.font.section.weight"));
+}
+
+/// F495, F504: a line is cut at the width it is drawn with, in the style it
+/// was laid out with. The cut of GPUI, made while measuring, drew three
+/// letters of a title and panicked on "THÈMES".
+#[test]
+fn a_line_is_cut_once_its_width_is_known() {
+    let line = include_str!("../widgets/one_line.rs");
+    let paint = section(line, "fn paint(", "\n    }");
+    assert!(paint.contains("laid.fitted(self.text.clone(), bounds.size.width, window)"));
+    let fitted = section(line, "fn fitted(", "\n    }");
+    assert!(fitted.contains("truncate_line(") && fitted.contains("ELLIPSIS"));
+    assert!(section(line, "fn one_line(", "\n}").contains(".min_w_0()"));
+    for view in [
+        include_str!("../widgets.rs"),
+        include_str!("../select.rs"),
+        include_str!("../call_bar.rs"),
+    ] {
+        assert!(!view.contains(".text_ellipsis()"));
+    }
 }

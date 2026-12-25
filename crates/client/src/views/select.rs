@@ -28,7 +28,7 @@ use gpui::{
 };
 
 use super::Ctx;
-use super::widgets::{caption, clickable, floating_menu, raised};
+use super::widgets::{caption, clickable, floating_menu, one_line, raised};
 use crate::icons;
 use crate::theme::Theme;
 
@@ -141,12 +141,7 @@ fn closed(view: &SelectView, ctx: &Ctx) -> Stateful<Div> {
         .text_size(t.text.sm)
         .text_color(t.color.text)
         .font_weight(t.weight.medium)
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(view.value.clone())),
-        )
+        .child(one_line(view.value.clone()))
         .child(
             svg()
                 .path(icons::CHEVRON_DOWN)
@@ -211,11 +206,12 @@ fn list(view: &SelectView, open: OpenSelectView, ctx: &Ctx) -> gpui::Deferred {
     )
 }
 
-/// A value of the list, ticked when it is the current one.
+/// A value of the list, ticked when it is the current one; greyed, with the
+/// reason and without a click, when it cannot be chosen.
 fn value(place: usize, option: &SelectOptionView, highlighted: bool, ctx: &Ctx) -> Stateful<Div> {
     let t: &Theme = ctx.theme;
     let hovering = ctx.intents.clone();
-    div()
+    let row = div()
         .id(("select-value", place))
         .flex()
         .flex_none()
@@ -224,22 +220,29 @@ fn value(place: usize, option: &SelectOptionView, highlighted: bool, ctx: &Ctx) 
         .h(t.size.select_row)
         .px(t.space.lg)
         .rounded(t.radius.md)
-        .cursor_pointer()
         .text_size(t.text.md)
         .text_color(t.color.text)
-        .when(highlighted, |row| row.bg(t.color.hover))
         .child(
-            div()
+            one_line(option.label.clone())
                 .flex_1()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(option.label.clone())),
+                .when(option.intent.is_err(), |name| {
+                    name.opacity(t.opacity.disabled)
+                }),
         )
+        .children(option.intent.as_ref().err().map(|why| {
+            // Whole: the name leaves it the room.
+            caption(why.clone(), t).flex_none()
+        }))
         .children(
             option
                 .chosen
                 .then(|| div().text_color(t.color.accent_text).child("\u{2713}")),
-        )
+        );
+    if option.intent.is_err() {
+        return row;
+    }
+    row.cursor_pointer()
+        .when(highlighted, |row| row.bg(t.color.hover))
         // On every move, not on entering: an arrow key may have moved the
         // highlight away from under the pointer.
         .on_mouse_move(move |_, _, _| {

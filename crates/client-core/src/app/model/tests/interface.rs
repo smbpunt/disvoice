@@ -96,10 +96,10 @@ fn the_first_view_uses_the_launch_appearance() {
     assert_shown(&harness, BuiltIn::Light);
 }
 
-/// F493: a theme kept in the file applies from the first view, before the
-/// settings offer it; the tab gains no button, and none is marked.
+/// F493, F494: a theme kept in the file applies from the first view, and the
+/// menu ticks it alone.
 #[test]
-fn a_theme_the_settings_do_not_offer_yet_applies() {
+fn a_theme_kept_in_the_file_applies_at_launch() {
     let mut harness = Harness::new();
     let prefs = InterfacePrefs {
         theme: ThemeChoice::Neon,
@@ -111,8 +111,10 @@ fn a_theme_the_settings_do_not_offer_yet_applies() {
     assert_shown(&harness, BuiltIn::Neon);
     open_appearance(&mut harness);
     let tab = appearance_tab(&harness);
-    assert_eq!(tab.themes.len(), 3);
-    assert!(tab.themes.iter().all(|theme| !theme.selected));
+    assert_eq!(tab.theme.options.len(), 6);
+    let ticked = tab.theme.options.iter().filter(|theme| theme.chosen);
+    let ticked: Vec<_> = ticked.map(|theme| theme.label.as_str()).collect();
+    assert_eq!((tab.theme.value.as_str(), ticked), ("Néon", vec!["Néon"]));
 }
 
 /// F161, F186: the tab shows "Theme" and "Language" with their choices,
@@ -123,7 +125,7 @@ fn the_appearance_tab_shows_both_choices() {
     open_appearance(&mut harness);
     let tab = appearance_tab(&harness);
     assert_eq!(tab.title, "Apparence");
-    assert_eq!(tab.theme_title, "Thème");
+    assert_eq!(tab.theme.title, "Thème");
     assert_eq!(tab.language_title, "Langue");
     let labels = |options: &[crate::app::view::AppearanceOption]| {
         options
@@ -131,8 +133,14 @@ fn the_appearance_tab_shows_both_choices() {
             .map(|option| (option.label.clone(), option.selected))
             .collect::<Vec<_>>()
     };
+    let themes = |tab: &AppearanceView| {
+        let options = tab.theme.options.iter();
+        options
+            .map(|option| (option.label.clone(), option.chosen))
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        labels(&tab.themes),
+        themes(&tab)[..3],
         [
             ("Système".to_owned(), true),
             ("Clair".to_owned(), false),
@@ -147,8 +155,8 @@ fn the_appearance_tab_shows_both_choices() {
             ("English".to_owned(), false)
         ]
     );
-    harness.intent(tab.themes[1].intent.clone());
-    assert!(appearance_tab(&harness).themes[1].selected);
+    harness.intent(tab.theme.options[1].intent.clone().unwrap());
+    assert!(appearance_tab(&harness).theme.options[1].chosen);
 }
 
 /// F187: changing language changes the view's texts right away,
@@ -162,8 +170,8 @@ fn switching_language_changes_the_view_without_restart() {
     harness.intent(Intent::SetLanguage(LanguageChoice::En));
     let tab = appearance_tab(&harness);
     assert_eq!(tab.title, "Appearance");
-    assert_eq!(tab.theme_title, "Theme");
-    assert_eq!(tab.themes[1].label, "Light");
+    assert_eq!(tab.theme.title, "Theme");
+    assert_eq!(tab.theme.options[1].label, "Light");
     assert_eq!(tab.languages[1].label, "Français");
     assert_eq!(
         SettingsTab::Audio.text(harness.view().lang),

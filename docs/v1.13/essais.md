@@ -39,3 +39,11 @@ Après T195, qui apporte le choix du thème :
 - **T194.2** — Abîmer le fichier `themes/*.theme` du thème choisi, relancer : « Système » s'applique, le thème est grisé avec sa raison ; le réimporter le répare.
 - **T194.3** (Windows) — Remplacer puis retirer le thème appliqué : aucune erreur.
 - **T194.4** — Importer un thème avec un PNG transparent : bords propres.
+
+- **T195.1** (macOS et Windows) — Aperçu de chaque thème, et d'un thème avec une image de fond.
+- **T195.2** — Menu avec un nom très long et un thème grisé, à la souris et au clavier.
+- **T195.3** — Importer un fichier avec beaucoup de problèmes : la liste défile à la molette, le reste de la page reste accessible.
+- **T195.4** (macOS et Windows) — Sélecteur de fichier : importer, annuler.
+- **T195.5** — Remplacer puis retirer un thème, celui en cours compris.
+- **T195.6** — « Fond fixe » coché puis décoché.
+- **T195.7** — En français, titres de section entiers partout ; noms longs coupés par « … » dans l'appel, la webcam et le choix de source.

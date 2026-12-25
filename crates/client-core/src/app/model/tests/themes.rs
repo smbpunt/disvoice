@@ -99,7 +99,7 @@ fn an_imported_theme_joins_the_menu_and_applies() {
     assert!(harness.view().backdrop.picture.is_some());
     let shown = tab(&harness);
     assert!(shown.imported[0].selected);
-    assert!(shown.themes.iter().all(|theme| !theme.selected));
+    assert!(shown.theme.options[..6].iter().all(|theme| !theme.chosen));
     let expected = ThemeWorkView::Imported {
         name: Some("Nuit".to_owned()),
         warnings: Vec::new(),

@@ -140,6 +140,12 @@ pub(crate) struct Sizes {
     pub(crate) page: Pixels,
     /// Reading width of the settings.
     pub(crate) settings_page: Pixels,
+    /// Greatest height of a long list of the settings, which scrolls by itself.
+    pub(crate) settings_list: Pixels,
+    /// Preview of the theme (F494).
+    pub(crate) theme_preview: (Pixels, Pixels),
+    /// Width of the window this preview stands for.
+    pub(crate) previewed_window: Pixels,
     /// Height of the scrolling lists of a modal window.
     pub(crate) dialog_list: Pixels,
     /// Height of the body of the administration menu.
@@ -316,6 +322,9 @@ impl Sizes {
             admin_text_min: px(160.),
             page: px(720.),
             settings_page: px(760.),
+            settings_list: px(240.),
+            theme_preview: (px(300.), px(200.)),
+            previewed_window: px(1200.),
             dialog_list: px(320.),
             admin_body: px(440.),
             slider_track: px(4.),

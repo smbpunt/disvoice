@@ -158,6 +158,12 @@ pub use search::{SearchLabel, SearchText};
 mod server_photo;
 #[cfg(feature = "share")]
 pub use server_photo::{ServerPhotoLabel, ServerPhotoText};
+#[cfg(feature = "share")]
+mod themes;
+#[cfg(feature = "share")]
+pub use themes::ThemeLabel;
+#[cfg(feature = "share")]
+pub(crate) use themes::ThemeText;
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "files")]
