@@ -75,9 +75,7 @@ impl VoiceSignal {
             | ServerMessage::MessageUnpinned { .. }
             | ServerMessage::Pins { .. }
             | ServerMessage::SearchResults { .. }
-            | ServerMessage::Config { .. }
-            | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. }
+            | ServerMessage::Config(_)
             // Protocol 6 (files, GIFs, storage): not followed yet.
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
@@ -96,6 +94,8 @@ impl VoiceSignal {
             | ServerMessage::LinkPreview(_)
             // Protocol 11 (priority speaker): followed by the server state.
             | ServerMessage::Priority(_)
+            // Protocol 13 (theme of the server): nothing to do with voice.
+            | ServerMessage::Theme(_)
             | ServerMessage::ServerMuteChanged { .. }
             | ServerMessage::VoiceMoved { .. }
             | ServerMessage::ShareStarted { .. }

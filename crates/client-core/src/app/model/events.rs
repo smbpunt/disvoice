@@ -174,9 +174,7 @@ impl AppModel {
             | ServerMessage::SdpAnswer { .. }
             | ServerMessage::IceCandidate { .. }
             | ServerMessage::VoiceTrack { .. }
-            | ServerMessage::Config { .. }
-            | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. }
+            | ServerMessage::Config(_)
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
             | ServerMessage::FileLimitsChanged { .. }
@@ -213,6 +211,8 @@ impl AppModel {
             ServerMessage::Direct(_) => self.conversation_event(server, message, states),
             // Followed by the server state; banner of the previews: `alerts`.
             ServerMessage::LinkPreview(_) | ServerMessage::Priority(_) => Vec::new(),
+            // Protocol 13 (theme of the server): not followed yet (T199).
+            ServerMessage::Theme(_) => Vec::new(),
         }
     }
 

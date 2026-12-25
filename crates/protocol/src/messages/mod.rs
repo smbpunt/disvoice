@@ -1,6 +1,8 @@
 //! WebSocket messages, in each direction.
 
+pub(crate) mod auth;
 pub(crate) mod client;
+pub(crate) mod config_events;
 pub(crate) mod config_requests;
 pub(crate) mod direct_events;
 pub(crate) mod direct_requests;
@@ -13,6 +15,7 @@ pub(crate) mod profile_events;
 pub(crate) mod profile_requests;
 pub(crate) mod server;
 pub(crate) mod storage;
+pub(crate) mod theme;
 pub(crate) mod video;
 pub(crate) mod welcome;
 
@@ -45,3 +48,6 @@ mod tests_v11;
 
 #[cfg(test)]
 mod tests_v12;
+
+#[cfg(test)]
+mod tests_v13;

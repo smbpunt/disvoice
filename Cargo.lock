@@ -2052,6 +2052,7 @@ dependencies = [
  "disvoice-client-core",
  "disvoice-protocol",
  "disvoice-text",
+ "disvoice-theme",
  "ed25519-dalek",
  "encoding_rs",
  "flate2",

@@ -14,8 +14,8 @@ use crate::types::upload::{RawUploadSpec, UploadContent, UploadSpec, UploadTarge
 use crate::types::values::RequestId;
 
 /// `begin_upload`: asks to send a file; answer `upload_ready`. A profile
-/// picture is announced for the targets `avatar` and `server_photo`, and
-/// only for them.
+/// picture is announced for the targets `avatar` and `server_photo`, a
+/// background image for the target `theme_background`, and only for them.
 ///
 /// In JSON: `{"target":{…},"file":{…}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,14 +33,26 @@ struct RawBeginUpload {
 
 impl BeginUpload {
     /// Validates and builds the request: the target is `avatar` or
-    /// `server_photo` if and only if the file is a profile picture.
+    /// `server_photo` if and only if the file is a profile picture, and
+    /// `theme_background` if and only if it is a background image.
     pub fn new(target: UploadTarget, file: UploadSpec) -> Result<Self, ValidationError> {
-        let avatar_target = matches!(target, UploadTarget::Avatar | UploadTarget::ServerPhoto);
-        let avatar_file = matches!(file.content, UploadContent::Avatar { .. });
-        if avatar_target != avatar_file {
-            return Err(ValidationError::Inconsistent { field: "target" });
+        let expected = match file.content {
+            UploadContent::File | UploadContent::Image { .. } => {
+                matches!(
+                    target,
+                    UploadTarget::Channel { .. } | UploadTarget::GifLibrary
+                )
+            }
+            UploadContent::Avatar { .. } => {
+                matches!(target, UploadTarget::Avatar | UploadTarget::ServerPhoto)
+            }
+            UploadContent::Background { .. } => matches!(target, UploadTarget::ThemeBackground),
+        };
+        if expected {
+            Ok(Self { target, file })
+        } else {
+            Err(ValidationError::Inconsistent { field: "target" })
         }
-        Ok(Self { target, file })
     }
 
     /// What the upload will become.
@@ -114,6 +126,8 @@ pub struct StorageReport {
     pub avatars_bytes: u64,
     /// Size of the picture of the server on the disk, in bytes (F369).
     pub server_photo_bytes: u64,
+    /// Size of the theme of the server, in bytes (F512).
+    pub server_theme_bytes: u64,
     /// Size of the pictures of the link previews on the disk, in bytes
     /// (F389).
     pub link_previews_bytes: u64,

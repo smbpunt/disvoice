@@ -170,6 +170,8 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         member_count: view.member_count,
         profile_features: view.settings.profile_features,
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
+        // No theme to announce yet (T198).
+        theme: None,
         features: view.settings.features(),
         direct_peers: view.direct_peers,
     }

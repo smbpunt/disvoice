@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{
     DirectEvent, DisconnectReason, ErrorCode, MediaSession, ProfileEvent, RequestId, ServerMessage,
-    UploadId,
+    ThemeEvent, UploadId,
 };
 
 /// What a server message asks of the connection.
@@ -54,7 +54,8 @@ pub(super) fn route(message: &ServerMessage) -> Route {
             | DirectEvent::Conversations { request_id, .. }
             | DirectEvent::BlockedUsers { request_id, .. }
             | DirectEvent::Members { request_id, .. },
-        ) => Route::Reply(*request_id),
+        )
+        | ServerMessage::Theme(ThemeEvent::ServerTheme { request_id, .. }) => Route::Reply(*request_id),
         ServerMessage::Error {
             request_id: None, ..
         }
@@ -85,9 +86,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         | ServerMessage::Reactors { .. }
         | ServerMessage::Pins { .. }
         | ServerMessage::SearchResults { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::Config(_)
         // Protocol 6 broadcasts.
         | ServerMessage::FileLimitsChanged { .. }
         | ServerMessage::GifLibraryChanged { .. }
@@ -121,6 +120,8 @@ pub(super) fn route(message: &ServerMessage) -> Route {
         // Protocol 12: broadcasts, and what the server tells to a sender
         // or a viewer about their videos.
         | ServerMessage::Video(_)
+        // Protocol 13 broadcast.
+        | ServerMessage::Theme(ThemeEvent::ServerThemeChanged { .. })
         | ServerMessage::ServerMuteChanged { .. }
         | ServerMessage::VoiceMoved { .. }
         | ServerMessage::ShareStarted { .. }
@@ -130,7 +131,7 @@ pub(super) fn route(message: &ServerMessage) -> Route {
 
 #[cfg(test)]
 mod tests {
-    use disvoice_protocol::SessionDescription;
+    use disvoice_protocol::{SessionDescription, ThemeEvent};
 
     use super::*;
 
@@ -144,5 +145,18 @@ mod tests {
         };
         assert!(matches!(route(&answer(MediaSession::Voice)), Route::Signal));
         assert!(matches!(route(&answer(MediaSession::Screen)), Route::Event));
+    }
+
+    /// F506: the theme asked for goes back to its request, its change to
+    /// everyone.
+    #[test]
+    fn a_theme_answers_its_request_and_its_change_is_an_event() {
+        let answer = ServerMessage::Theme(ThemeEvent::ServerTheme {
+            request_id: RequestId(4),
+            theme: None,
+        });
+        assert!(matches!(route(&answer), Route::Reply(RequestId(4))));
+        let change = ServerMessage::Theme(ThemeEvent::ServerThemeChanged { theme: None });
+        assert!(matches!(route(&change), Route::Event));
     }
 }

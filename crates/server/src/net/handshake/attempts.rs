@@ -87,6 +87,8 @@ fn counts_as_failure(error: &ErrorCode) -> bool {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::Internal => false,
     }
 }

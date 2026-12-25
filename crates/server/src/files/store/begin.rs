@@ -36,6 +36,9 @@ pub(crate) enum BeginError {
     /// The picture of the server is disabled by the server (F366).
     #[error(transparent)]
     ServerPhotoDisabled(#[from] ServerPhotoDisabled),
+    /// The server takes no theme yet (T198).
+    #[error("themes are not served yet")]
+    ThemeNotServed,
     /// The conversation refuses writing (F332, F336, F339, F340).
     #[error("conversation refused: {0:?}")]
     Direct(DirectRefusal),
@@ -55,6 +58,7 @@ impl From<BeginError> for ErrorCode {
             BeginError::Denied(denied) => denied.into(),
             BeginError::PartDisabled(disabled) => disabled.into(),
             BeginError::ServerPhotoDisabled(disabled) => disabled.into(),
+            BeginError::ThemeNotServed => ErrorCode::InvalidState,
             BeginError::Direct(refusal) => refusal.into(),
             BeginError::Limit(refusal) => refusal.into(),
             BeginError::Store(error) => crate::net::internal(error),
@@ -194,5 +198,6 @@ fn destination<S: ChannelLookup + FileReader>(
             rights::require_server_photo(parts.server_photo)?;
             Ok(Destination::ServerPhoto)
         }
+        UploadTarget::ThemeBackground => Err(BeginError::ThemeNotServed),
     }
 }

@@ -12,7 +12,7 @@ mod support;
 
 use common::{Client, config_with_admin};
 use disvoice_protocol::{
-    ChangeAction, ClientMessage, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
+    ChangeAction, ClientMessage, ConfigEvent, ConfigRequest, ConfigText, DeletionPolicy, ErrorCode,
     FeatureState, LinkSite, ProfileEvent, ProfileFeatures, ServerMessage,
 };
 use files_common::Session;
@@ -42,7 +42,9 @@ async fn current(admin: &mut Session) -> (ConfigText, disvoice_protocol::ConfigR
         admin,
         ClientMessage::Config(ConfigRequest::GetConfig),
         |m| match m {
-            ServerMessage::Config { toml, revision } => Some((toml.clone(), *revision)),
+            ServerMessage::Config(ConfigEvent::Config { toml, revision }) => {
+                Some((toml.clone(), *revision))
+            }
             _ => None,
         },
     )
@@ -61,7 +63,7 @@ async fn apply_edited(admin: &mut Session, edit: impl Fn(&str) -> String) -> Vec
         deletions: DeletionPolicy::Refuse,
     });
     let changes = answer(admin, apply, |m| match m {
-        ServerMessage::ConfigApplied { changes, .. } => Some(changes.clone()),
+        ServerMessage::Config(ConfigEvent::ConfigApplied { changes, .. }) => Some(changes.clone()),
         _ => None,
     })
     .await;

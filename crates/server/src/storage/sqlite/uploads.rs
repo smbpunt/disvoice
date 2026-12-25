@@ -196,6 +196,12 @@ impl UploadWriter for SqliteStore {
                 Some(count_to_sql(side.get())?),
                 None,
             ),
+            UploadContent::Background { format, dimensions } => (
+                Some(format_to_sql(format.into())),
+                Some(count_to_sql(dimensions.width().get())?),
+                Some(count_to_sql(dimensions.height().get())?),
+                None,
+            ),
         };
         let (target, channel) = destination_to_sql(draft.destination)?;
         self.connection.execute(

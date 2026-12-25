@@ -224,6 +224,8 @@ fn own_text(code: &ErrorCode) -> Option<Translated> {
         | ErrorCode::ConversationFull
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::Internal => return None,
     };
     Some(Translated::new(move |lang| label.text(lang).to_owned()))

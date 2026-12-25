@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::avatar::AvatarId;
+use crate::types::binary::ThemeId;
 use crate::types::chat::{PinState, Reply};
 use crate::types::content::MessageContent;
 use crate::types::direct_members::{DirectPeers, ServerFeatures};
@@ -247,6 +248,10 @@ pub struct ServerSnapshot {
     /// Picture of the server (F363); `null`: none, or disabled.
     #[serde(deserialize_with = "Option::deserialize")]
     pub photo: Option<AvatarId>,
+    /// Theme of the server (F506); `null`: none. Its values are asked for by
+    /// `fetch_server_theme`.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub theme: Option<ThemeId>,
     /// Direct messages, groups and picture of the server enabled or not
     /// (F340, F366).
     pub features: ServerFeatures,

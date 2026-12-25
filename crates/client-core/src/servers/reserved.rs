@@ -7,7 +7,7 @@ use disvoice_protocol::{ClientMessage, ConfigRequest, ProfileRequest};
 /// of the moment ([`super::ServerManager::set_status`]).
 pub(super) fn is_reserved(message: &ClientMessage) -> bool {
     match message {
-        ClientMessage::Auth { .. }
+        ClientMessage::Auth(_)
         | ClientMessage::JoinVoice { .. }
         | ClientMessage::LeaveVoice
         | ClientMessage::SetSelfVoice { .. }
@@ -71,6 +71,7 @@ pub(super) fn is_reserved(message: &ClientMessage) -> bool {
         | ClientMessage::Direct(_)
         | ClientMessage::LinkPreview(_)
         | ClientMessage::Priority(_)
-        | ClientMessage::Video(_) => false,
+        | ClientMessage::Video(_)
+        | ClientMessage::Theme(_) => false,
     }
 }

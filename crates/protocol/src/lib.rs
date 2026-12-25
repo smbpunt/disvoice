@@ -17,7 +17,9 @@ mod types;
 pub use auth::{AUTH_DOMAIN, auth_payload};
 pub use constants::*;
 pub use error::{ErrorCode, ValidationError};
+pub use messages::auth::AuthRequest;
 pub use messages::client::ClientMessage;
+pub use messages::config_events::ConfigEvent;
 pub use messages::config_requests::ConfigRequest;
 pub use messages::direct_events::DirectEvent;
 pub use messages::direct_requests::DirectRequest;
@@ -30,13 +32,14 @@ pub use messages::profile_events::ProfileEvent;
 pub use messages::profile_requests::ProfileRequest;
 pub use messages::server::ServerMessage;
 pub use messages::storage::{ApplyCleanup, BeginUpload, CleanupReport, StorageReport};
+pub use messages::theme::{ThemeEvent, ThemeRequest};
 pub use messages::video::{VideoEvent, VideoRequest};
 pub use messages::welcome::Welcome;
 pub use types::avatar::{
     AvatarFormat, AvatarId, AvatarIdRule, AvatarPixels, AvatarPixelsRule, AvatarSize,
     AvatarSizeRule,
 };
-pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature};
+pub use types::binary::{AdminToken, Challenge, ConfigRevision, PublicKey, Signature, ThemeId};
 pub use types::bounded::{BoundedInt, RangeRule};
 pub use types::chat::{
     HistoryAnchor, MessageReaction, OwnReaction, PinState, ReactionChange, ReactionCount, Reactor,
@@ -109,6 +112,10 @@ pub use types::text::{
     Lines, MediaId, MediaIdRule, MessageBody, MessageBodyRule, NameRule, Nickname, NicknameKey,
     NicknameRule, PasswordRule, SdpRule, SearchQuery, SearchQueryRule, ServerName, ServerPassword,
     SessionDescription, TextRule,
+};
+pub use types::theme::{
+    BackgroundDimensions, BackgroundFormat, BackgroundPixels, BackgroundPixelsRule, BackgroundSize,
+    BackgroundSizeRule, ServerTheme, ThemeBackground, ThemeValues,
 };
 pub use types::token::FileToken;
 pub use types::tracks::{OfferSession, OfferedTrack, OfferedTracks, OfferedTracksRule, TrackRole};

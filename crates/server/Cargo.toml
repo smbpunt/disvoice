@@ -66,6 +66,9 @@ rustix.workspace = true
 # Frozen clock of the DNS refresh tests.
 tokio = { workspace = true, features = ["test-util"] }
 disvoice-client-core.workspace = true
+# Format of the themes, tied to the version of the protocol (F513); the
+# server itself will check themes with it (T198).
+disvoice-theme.workspace = true
 # GIFs built from RGBA frames in the tests (`color_quant`) (F274, T98).
 gif = "0.14.2"
 tempfile.workspace = true

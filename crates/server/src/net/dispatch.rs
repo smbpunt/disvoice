@@ -6,8 +6,8 @@
 use std::net::IpAddr;
 
 use disvoice_protocol::{
-    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
-    VideoKind,
+    AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role,
+    ThemeRequest, UserId, VideoKind,
 };
 
 use super::{Context, internal};
@@ -70,7 +70,7 @@ pub(crate) async fn dispatch(
     message: ClientMessage,
 ) -> Result<(), ErrorCode> {
     match message {
-        ClientMessage::Auth { .. } => Err(ErrorCode::AlreadyAuthenticated),
+        ClientMessage::Auth(_) => Err(ErrorCode::AlreadyAuthenticated),
         ClientMessage::RedeemAdminToken { token } => {
             redeem_admin_token(context, caller, token).await
         }
@@ -210,6 +210,12 @@ pub(crate) async fn dispatch(
             attenuation::set(context, caller, percent).await
         }
         ClientMessage::Video(request) => video::handle(context, caller, request).await,
+        // Not served yet (T198).
+        ClientMessage::Theme(
+            ThemeRequest::SetServerTheme { .. }
+            | ThemeRequest::RemoveServerTheme
+            | ThemeRequest::FetchServerTheme,
+        ) => Err(ErrorCode::InvalidState),
     }
 }
 

@@ -90,6 +90,7 @@ fn storage_report(channels: usize, largest: Vec<StoredFile>) -> StorageReport {
         gif_library_bytes: 3,
         avatars_bytes: 4,
         server_photo_bytes: u64::MAX,
+        server_theme_bytes: u64::MAX,
         link_previews_bytes: u64::MAX,
         direct_messages: DirectStorage {
             conversations: u64::MAX,
@@ -354,10 +355,8 @@ fn version_five_shapes_are_refused() {
             "categories": [], "channels": [], "users": [], "voice_states": [], "unread": [], "shares": [],
             "webcams": [], "video_limits": VideoLimits::default(), "priority_attenuation_percent": 70,
             "file_limits": {"max_file_bytes": 10485760}, "gif_library": "enabled",
-            "storage_alert": {"kind": "none"}, "member_count": 1, "photo": null, "direct_peers": [],
-            "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},
-            "features": {"direct_messages": "enabled", "groups": "enabled",
-                         "server_photo": "enabled", "link_previews": "enabled"}});
+            "storage_alert": {"kind": "none"}, "member_count": 1, "photo": null, "theme": null, "direct_peers": [],
+            "profile_features": ProfileFeatures::default(), "features": ServerFeatures::default()});
         let mut value = json!({"type": "welcome", "user_id": 1, "nickname": "alice", "role": "member",
                    "direct_policy": "everyone", "blocked": []});
         if let Some(token) = extra {

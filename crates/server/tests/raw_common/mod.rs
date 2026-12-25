@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use disvoice_client_core::Identity;
 use disvoice_protocol::{
-    Challenge, ClientFrame, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage,
-    Signature, Status,
+    AuthRequest, Challenge, ClientFrame, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId,
+    ServerMessage, Signature, Status,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -93,28 +93,28 @@ impl Raw {
         protocol_version: u32,
         signature: Signature,
     ) {
-        let message = ClientMessage::Auth {
+        let message = ClientMessage::Auth(AuthRequest {
             protocol_version,
             public_key: identity.public_key(),
             nickname: Nickname::new(nickname).expect("valid nickname"),
             password: None,
             signature,
             status: Status::Online,
-        };
+        });
         self.send(1, message).await;
     }
 
     /// `auth` of the current version, signed by `identity`, opening the
     /// session with `status` (F287).
     pub async fn auth_as(&mut self, identity: &Identity, nickname: &str, status: Status) {
-        let message = ClientMessage::Auth {
+        let message = ClientMessage::Auth(AuthRequest {
             protocol_version: PROTOCOL_VERSION,
             public_key: identity.public_key(),
             nickname: Nickname::new(nickname).expect("valid nickname"),
             password: None,
             signature: identity.sign_challenge(&self.challenge),
             status,
-        };
+        });
         self.send(1, message).await;
     }
 

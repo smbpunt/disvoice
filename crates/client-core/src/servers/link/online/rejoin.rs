@@ -152,6 +152,8 @@ impl Online<'_> {
             | ErrorCode::ConversationLimitReached
             | ErrorCode::BlockLimitReached
             | ErrorCode::ServerPhotoDisabled
+            | ErrorCode::InvalidTheme
+            | ErrorCode::BackgroundTooLarge
             | ErrorCode::TotalQuotaLocked => {
                 self.link.desired_voice = None;
                 self.leg.replace(VoiceLeg::Idle).await;

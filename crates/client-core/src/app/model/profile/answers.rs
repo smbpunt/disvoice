@@ -182,6 +182,8 @@ fn code_text(code: &ErrorCode, lang: Lang) -> Option<String> {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::Internal => return None,
     };
     Some(label.text(lang).to_owned())

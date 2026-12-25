@@ -131,7 +131,7 @@ fn touches_config(message: &ClientMessage) -> bool {
         // ban; mic mutes are not in the file
         // (ongoing moderation); the rest touches neither settings,
         // admins, bans nor layout.
-        ClientMessage::Auth { .. }
+        ClientMessage::Auth(_)
         | ClientMessage::SetServerPassword { .. }
         | ClientMessage::Kick { .. }
         | ClientMessage::Config(ConfigRequest::GetConfig)
@@ -171,7 +171,9 @@ fn touches_config(message: &ClientMessage) -> bool {
             | VideoRequest::StartWebcam
             | VideoRequest::StopWebcam { .. }
             | VideoRequest::SetVideoViews { .. },
-        ) => false,
+        )
+        // The theme of the server is not in the file (F512).
+        | ClientMessage::Theme(_) => false,
     }
 }
 

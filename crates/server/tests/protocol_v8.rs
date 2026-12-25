@@ -9,7 +9,7 @@ mod support;
 
 use common::{Client, config, start_server};
 use disvoice_protocol::{
-    ClientFrame, ClientMessage, ErrorCode, FeatureState, Nickname, PROTOCOL_VERSION,
+    AuthRequest, ClientFrame, ClientMessage, ErrorCode, FeatureState, Nickname, PROTOCOL_VERSION,
     ProfileFeatures, RequestId, ServerMessage, Status,
 };
 use files_common::Session;
@@ -23,14 +23,14 @@ fn version_seven_auth(raw: &Raw) -> String {
     let identity = Client::new().identity;
     let frame = ClientFrame {
         request_id: RequestId(1),
-        message: ClientMessage::Auth {
+        message: ClientMessage::Auth(AuthRequest {
             protocol_version: 7,
             public_key: identity.public_key(),
             nickname: Nickname::new("ancien").unwrap(),
             password: None,
             signature: identity.sign_challenge(&raw.challenge),
             status: Status::Online,
-        },
+        }),
     };
     let mut json = serde_json::to_value(&frame).unwrap();
     json.as_object_mut().unwrap().remove("status");

@@ -15,8 +15,9 @@ mod support;
 use common::{Client, config_with_admin};
 use direct_common::{direct_with, list, places};
 use disvoice_protocol::{
-    ChannelId, ClientMessage, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy, ErrorCode,
-    ProfileEvent, ProfileRequest, Retention, SearchQuery, SearchScope, ServerMessage,
+    ChannelId, ClientMessage, ConfigEvent, ConfigRequest, ConfigRevision, ConfigText,
+    DeletionPolicy, ErrorCode, ProfileEvent, ProfileRequest, Retention, SearchQuery, SearchScope,
+    ServerMessage,
 };
 use files_common::Session;
 use mirror_common::{Paths, channel_block, mirror_file, start_mirrored};
@@ -48,9 +49,9 @@ async fn get_config(admin: &mut Session) -> (ConfigText, ConfigRevision) {
     let request = ClientMessage::Config(ConfigRequest::GetConfig);
     admin.ask(request).await.0.unwrap();
     let answer = admin
-        .wait_for(|m| matches!(m, ServerMessage::Config { .. }))
+        .wait_for(|m| matches!(m, ServerMessage::Config(ConfigEvent::Config { .. })))
         .await;
-    let ServerMessage::Config { toml, revision } = answer else {
+    let ServerMessage::Config(ConfigEvent::Config { toml, revision }) = answer else {
         unreachable!()
     };
     (toml, revision)
@@ -165,7 +166,7 @@ async fn configuration_and_retention_spare_conversations() {
         deletions: DeletionPolicy::Allow,
     });
     root.ask(request).await.0.unwrap();
-    root.wait_for(|m| matches!(m, ServerMessage::ConfigApplied { .. }))
+    root.wait_for(|m| matches!(m, ServerMessage::Config(ConfigEvent::ConfigApplied { .. })))
         .await;
     let (applied, _) = get_config(&mut root).await;
     assert!(!applied.as_str().contains("salon"), "{}", applied.as_str());

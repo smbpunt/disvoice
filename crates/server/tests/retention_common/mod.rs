@@ -7,8 +7,8 @@
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ChangeAction, ClientMessage, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy,
-    DirectStorage, ErrorCode, ServerMessage,
+    ChangeAction, ClientMessage, ConfigEvent, ConfigRequest, ConfigRevision, ConfigText,
+    DeletionPolicy, DirectStorage, ErrorCode, ServerMessage,
 };
 
 use crate::files_common::Session;
@@ -30,8 +30,8 @@ async fn current(admin: &mut Session) -> (String, ConfigRevision) {
         .ask(ClientMessage::Config(ConfigRequest::GetConfig))
         .await;
     result.unwrap();
-    let ServerMessage::Config { toml, revision } = admin
-        .wait_for(|m| matches!(m, ServerMessage::Config { .. }))
+    let ServerMessage::Config(ConfigEvent::Config { toml, revision }) = admin
+        .wait_for(|m| matches!(m, ServerMessage::Config(ConfigEvent::Config { .. })))
         .await
     else {
         unreachable!()
@@ -48,8 +48,8 @@ pub async fn plan_keep(admin: &mut Session, value: &str) -> Vec<ChangeAction> {
     };
     let (result, _) = admin.ask(ClientMessage::Config(request)).await;
     result.unwrap();
-    let ServerMessage::ConfigPlan { changes, .. } = admin
-        .wait_for(|m| matches!(m, ServerMessage::ConfigPlan { .. }))
+    let ServerMessage::Config(ConfigEvent::ConfigPlan { changes, .. }) = admin
+        .wait_for(|m| matches!(m, ServerMessage::Config(ConfigEvent::ConfigPlan { .. })))
         .await
     else {
         unreachable!()
@@ -73,7 +73,7 @@ pub async fn apply_keep(
     let (result, before) = admin.ask(ClientMessage::Config(request)).await;
     result?;
     let applied = |m: &ServerMessage| match m {
-        ServerMessage::ConfigApplied { changes, .. } => {
+        ServerMessage::Config(ConfigEvent::ConfigApplied { changes, .. }) => {
             Some(changes.iter().map(|change| change.action).collect())
         }
         _ => None,

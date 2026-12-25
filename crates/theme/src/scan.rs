@@ -15,7 +15,7 @@ const MAX_DOTS: usize = 8;
 /// deep.
 pub(crate) fn check(text: &str) -> Result<(), usize> {
     let bytes = text.as_bytes();
-    if let Some(at) = control_character(bytes) {
+    if let Some(at) = control_character(text) {
         return Err(at);
     }
     let mut open = Vec::with_capacity(MAX_OPEN + 1);
@@ -52,13 +52,15 @@ fn closes(open: &mut Vec<(u8, usize)>, bracket: u8) -> bool {
 }
 
 /// Offset of the first control character that is neither a tabulation nor
-/// part of a line break.
-fn control_character(bytes: &[u8]) -> Option<usize> {
-    bytes.iter().enumerate().position(|(at, byte)| match byte {
-        b'\t' | b'\n' => false,
-        b'\r' => bytes.get(at + 1) != Some(&b'\n'),
-        _ => byte.is_ascii_control(),
-    })
+/// part of a line break. Those of Latin-1 (U+0080 to U+009F) count too: the
+/// protocol refuses them, and a theme that imports must be able to travel.
+fn control_character(text: &str) -> Option<usize> {
+    let refused = |&(at, c): &(usize, char)| match c {
+        '\t' | '\n' => false,
+        '\r' => text.as_bytes().get(at + 1) != Some(&b'\n'),
+        _ => c.is_control(),
+    };
+    text.char_indices().find(refused).map(|(at, _)| at)
 }
 
 /// End of the token that starts at `at` with `byte`: always further.
@@ -126,6 +128,8 @@ mod tests {
             ("a\0", 1),
             ("a\rb", 1),
             ("a\u{7F}", 1),
+            ("# é\u{85}", 4),
+            ("# é\u{9F}", 4),
             // The quote inside a bare word hides nothing.
             ("a\"[}\"", 3),
         ] {

@@ -56,7 +56,7 @@ fn snapshot_json() -> Value {
            "storage_alert": {"kind": "none"}, "member_count": 1,
            "profile_features": {"taglines": "enabled", "links": "enabled",
                                 "photos": "enabled"},
-           "photo": null,
+           "photo": null, "theme": null,
            "features": {"direct_messages": "enabled", "groups": "enabled",
                         "server_photo": "enabled", "link_previews": "enabled"},
            "direct_peers": []})

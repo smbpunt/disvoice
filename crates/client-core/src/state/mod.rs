@@ -220,15 +220,15 @@ impl ServerState {
             | ServerMessage::Ack { .. }
             | ServerMessage::Error { .. }
             | ServerMessage::Disconnected { .. }
-            | ServerMessage::Config { .. }
-            | ServerMessage::ConfigPlan { .. }
-            | ServerMessage::ConfigApplied { .. }
+            | ServerMessage::Config(_)
             // Protocol 6 (files, GIFs, storage): not followed yet.
             | ServerMessage::UploadReady { .. }
             | ServerMessage::Gifs { .. }
             | ServerMessage::Storage { .. }
             | ServerMessage::CleanupPlan { .. }
             | ServerMessage::CleanupApplied { .. } => {}
+            // Protocol 13 (theme of the server): not followed yet (T199).
+            ServerMessage::Theme(_) => {}
             // Protocol 12 (several videos): `video.rs`.
             ServerMessage::Video(event) => self.video_event(event),
             // Protocol 11 (priority speaker): `priority.rs`.

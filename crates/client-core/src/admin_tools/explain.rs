@@ -86,6 +86,8 @@ fn rejection(tool: ToolName, code: &ErrorCode, public_key: PublicKey) -> String 
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::TotalQuotaLocked => format!("refus inattendu du serveur ({code:?})."),
     }
 }
@@ -246,6 +248,8 @@ fn connection_refused(code: &ErrorCode) -> String {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::Internal => format!("le serveur refuse la connexion ({code:?})."),
     }
 }

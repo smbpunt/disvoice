@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use disvoice_protocol::{
     ApplyCleanup, BanDuration, ChannelId, ChannelName, CleanupAction, CleanupCount, CleanupReport,
-    CleanupTarget, ClientMessage, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy,
-    ErrorCode, FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role, ServerMessage,
-    StorageReport, UserId,
+    CleanupTarget, ClientMessage, ConfigEvent, ConfigRequest, ConfigRevision, ConfigText,
+    DeletionPolicy, ErrorCode, FileRequest, Profile, ProfileEvent, ProfileRequest, PublicKey, Role,
+    ServerMessage, StorageReport, UserId,
 };
 use tokio::time::Instant;
 
@@ -190,7 +190,7 @@ impl<'a> ManagerLink<'a> {
 impl ConfigLink for ManagerLink<'_> {
     async fn get_config(&mut self) -> Result<ServerConfig, LinkError> {
         self.answered_request(ClientMessage::Config(ConfigRequest::GetConfig), |message| {
-            if let ServerMessage::Config { toml, revision } = message {
+            if let ServerMessage::Config(ConfigEvent::Config { toml, revision }) = message {
                 Some(ServerConfig {
                     toml: toml.clone(),
                     revision: *revision,
@@ -212,7 +212,7 @@ impl ConfigLink for ManagerLink<'_> {
             base_revision,
         });
         self.answered_request(message, |message| {
-            if let ServerMessage::ConfigPlan { revision, changes } = message {
+            if let ServerMessage::Config(ConfigEvent::ConfigPlan { revision, changes }) = message {
                 Some(ConfigOutcome {
                     revision: *revision,
                     changes: changes.clone(),
@@ -236,7 +236,8 @@ impl ConfigLink for ManagerLink<'_> {
             deletions,
         });
         self.answered_request(message, |message| {
-            if let ServerMessage::ConfigApplied { revision, changes } = message {
+            if let ServerMessage::Config(ConfigEvent::ConfigApplied { revision, changes }) = message
+            {
                 Some(ConfigOutcome {
                     revision: *revision,
                     changes: changes.clone(),

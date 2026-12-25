@@ -4,9 +4,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
-    PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Signature, Status,
-    Welcome,
+    AuthRequest, AvatarId, Challenge, ClientMessage, ErrorCode, FileToken, Nickname, OnlineUser,
+    PROTOCOL_VERSION, PublicKey, RequestId, ServerMessage, ServerPassword, Status, Welcome,
 };
 use tokio::sync::mpsc;
 
@@ -36,17 +35,6 @@ pub(crate) struct Authenticated {
     pub(crate) serial: u64,
     /// Messages to send to the client.
     pub(crate) outbox: mpsc::Receiver<ServerMessage>,
-}
-
-/// Fields of the `auth` message.
-struct AuthRequest {
-    protocol_version: u32,
-    public_key: PublicKey,
-    nickname: Nickname,
-    password: Option<ServerPassword>,
-    signature: Signature,
-    /// Status of the session from its opening (F287).
-    status: Status,
 }
 
 /// Runs the authentication. On failure, the error is sent to the
@@ -143,25 +131,9 @@ async fn read_auth(ws: &mut Ws) -> Option<FirstFrame> {
         }
         Ok(Ok(Incoming::Frame(frame))) => frame,
     };
-    let ClientMessage::Auth {
-        protocol_version,
-        public_key,
-        nickname,
-        password,
-        signature,
-        status,
-    } = frame.message
-    else {
+    let ClientMessage::Auth(request) = frame.message else {
         let error = ErrorCode::AuthRequired;
         return Some(FirstFrame::Refused(Some(frame.request_id), error));
-    };
-    let request = AuthRequest {
-        protocol_version,
-        public_key,
-        nickname,
-        password,
-        signature,
-        status,
     };
     Some(FirstFrame::Auth(frame.request_id, request))
 }
