@@ -154,3 +154,8 @@ Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
 - **T179.16** — Quelqu'un allume sa webcam : son joué une fois chez les autres, pas chez lui, différent de celui du partage ; rien à l'extinction.
 - **T179.17** — Un admin éteint une webcam : la personne est prévenue et peut la rallumer.
 - **T179.18** — Admin, partage en fenêtre à part puis en plein écran : nombre et noms des spectateurs.
+
+- **T180.1** (macOS et Windows) — Administration, « Serveur », fenêtre petite puis grande, en français et en anglais : les six menus passent à la ligne sans déborder, une liste ouverte en bas reste entière.
+- **T180.2** — « Canaux » : le menu « Webcams » s'aligne avec les autres réglages ; rien sur un canal texte.
+- **T180.3** — Menu ouvert, écrire `share_max_bitrate_kbps = 7300` dans le fichier : « 7300 kbit/s » s'affiche seul ; changer le nombre de webcams : le fichier garde 7300.
+- **T180.4** — Webcam allumée, choisir « Personne » pour le canal : elle s'éteint, un partage en cours continue.

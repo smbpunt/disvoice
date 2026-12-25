@@ -277,3 +277,6 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X45** (T179) — La bulle est toujours en version légère. Masquée, elle se réaffiche depuis la place de la photo. Mon propre partage ne porte pas ma webcam.
 - **X46** (T179) — L'extinction par un admin est une ligne sous le canal, à côté des partages, visible des admins seulement.
 - **X47** (T179) — Les spectateurs sont en haut à gauche en plein écran, et dans le bandeau sous l'image dans une fenêtre à part.
+
+- **X48** (T180) — Une seule demande de limites à la fois par serveur : un changement fait avant la réponse part ensuite avec le précédent ; un changement refusé n'est pas renvoyé.
+- **X49** (T180) — Valeurs proposées, en kbit/s : partage 1 000, 2 000, 3 000, 4 000, 6 000, 8 000, 10 000, 12 000, 15 000, 20 000 ; webcam 500, 800, 1 000, 1 500, 2 000, 3 000, 4 000, 5 000, 6 000.

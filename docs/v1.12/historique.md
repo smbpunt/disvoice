@@ -122,3 +122,11 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites** : une webcam sortie de la vue par le défilement reste reçue ; un flux jamais décodable et sans erreur reste sur « En attente de l'image… » ; bulle toujours en 16:9 ; ses boutons ne s'atteignent pas au clavier dans une fenêtre à part ou en plein écran.
   - **Test sensible à la charge** : `screen_slow::a_slow_viewer_goes_light_alone_then_comes_back`, un échec pendant un passage complet, huit réussites sur huit seul.
   - **Revue** : `code-review medium`, six puis cinq remarques, toutes corrigées.
+
+### Étape 102
+
+- [x] **T180** — Client : réglages d'admin (dev senior, normale).
+  - **Fait le 25/12/2026** : menu « Webcams » par canal vocal (onglet « Canaux ») ; six menus « Partages d'écran » et « Webcams » (onglet « Serveur »). `app/model/video_admin.rs`, `app/view/video_admin.rs`, `views/admin_video.rs`. Un choix ne change qu'une limite ; une valeur du fichier absente du menu est affichée et gardée.
+  - **Exigences** : F469, F470, F472, F473, F475 : `app/model/tests/video_admin.rs` ; menu et fichier dans les deux sens, vrai serveur : `app/runtime/tests/video_admin.rs`. Sept mutations de l'envoi, toutes attrapées ; ni le droit par canal ni l'affichage n'ont été mutés.
+  - **Au passage** : un refus d'administration ne s'affiche plus dans le menu d'un autre serveur.
+  - **Revue** : `code-review medium`, six remarques, cinq corrigées ; la sixième vise T179 (plein écran d'une petite webcam, noir jusqu'à la première image), donnée à T187.
