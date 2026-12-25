@@ -125,6 +125,9 @@ struct Quiet(mpsc::Receiver<Never>);
 
 impl Drop for Quiet {
     fn drop(&mut self) {
+        if std::env::var("NO_WAIT").is_ok_and(|value| !value.is_empty()) {
+            return;
+        }
         if matches!(self.0.recv_timeout(LET_GO), Err(RecvTimeoutError::Timeout)) {
             tracing::warn!("camera: reader still at work, Media Foundation is left running");
             std::mem::forget(MediaFoundation::start());
