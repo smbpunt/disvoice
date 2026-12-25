@@ -1,0 +1,7 @@
+exit 0 0
+calm (3 s after any order or loading): n=152 median=0.352 p95=0.631 max=125.886 under1s=98.7%
+gap A/B: n=611 median=0.350 p95=7.974 max=125.886 under1s=90.8% under0.5=74.8%
+
+mac/r3-a.jsonl gestures 21 seen 21 missed [] false [] delay median/max (0.79, 1.88)
+mac/r3-b.jsonl gestures 8 seen 8 missed [] false [] delay median/max (0.69, 1.02)
+

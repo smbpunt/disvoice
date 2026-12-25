@@ -1,0 +1,94 @@
+Loadings of more than 1.5 s, then time to be within 0.75 s again
+r1-a.jsonl 109.3 loaded 4.3 s caught up in 1.5 s
+r1-a.jsonl 119.9 loaded 4.0 s caught up in 2.0 s
+r2-a.jsonl 25.8 loaded 4.0 s caught up in 1.5 s
+r2-a.jsonl 47.0 loaded 4.3 s caught up in 1.8 s
+r2-a.jsonl 87.3 loaded 4.6 s caught up in 1.5 s
+r3-a.jsonl 31.0 loaded 1.6 s caught up in 0.3 s
+r3-a.jsonl 37.7 loaded 3.9 s caught up in 1.8 s
+r3-a.jsonl 52.0 loaded 4.2 s caught up in 1.6 s
+r3-a.jsonl 132.9 loaded 4.0 s caught up in 2.1 s
+
+Four minutes untouched
+calm (3 s after any order or loading): n=936 median=0.224 p95=0.224 max=0.225 under1s=100.0%
+gap A/B: n=947 median=0.224 p95=0.224 max=0.500 under1s=100.0% under0.5=99.9%
+
+Ten videos, errors, lives
+mac/id-9bZkp7q19f0.jsonl first 2.911 err [] blocked False
+   states [(1.47, -1, 0, 253), (1.47, 3, 0, 253), (2.657, 1, 0.1, 252.241)]
+   durations [(1.411, 253), (2.687, 252.241)] last t 11.229608199463257 q hd1080 vol 1 mute False
+mac/id-LXb3EKWsInQ.jsonl first 1.994 err [] blocked False
+   states [(0.782, -1, 0, 314), (0.782, 3, 0, 314), (1.477, 1, 0.02, 314)]
+   durations [(0.723, 314)] last t 12.386073566811524 q hd720 vol 1 mute False
+mac/id-M7lc1UVf-VE.jsonl first 2.269 err [] blocked False
+   states [(0.818, -1, 0, 1344), (0.818, 3, 0, 1344), (1.861, 1, 0.11, 1343.661)]
+   durations [(0.757, 1344), (2.007, 1343.661)] last t 12.115286668984009 q hd720 vol 1 mute False
+mac/id-R6MlUcmOul8.jsonl first 1.997 err [] blocked False
+   states [(0.832, -1, 0, 735), (0.832, 3, 0, 735), (1.763, 1, 0.1, 735)]
+   durations [(0.743, 735)] last t 12.192863132591064 q hd1080 vol 1 mute False
+mac/id-Tq92D6wQ1mg.jsonl first None err [(0.594, 150, 0, -1)] blocked False
+   states []
+   durations [(0.594, 0)] last t 0 q unknown vol 1 mute False
+mac/id-aqz-KE-bpKQ.jsonl first 1.705 err [] blocked False
+   states [(0.743, -1, 0, 635), (0.743, 3, 0, 635), (1.41, 1, 0.11, 635)]
+   durations [(0.685, 635)] last t 12.485636741523926 q hd720 vol 1 mute False
+mac/id-dQw4w9WgXcQ.jsonl first 2.365 err [] blocked False
+   states [(1.17, -1, 0, 214), (1.17, 3, 0, 214), (1.986, 1, 0.11, 213.061)]
+   durations [(1.111, 214), (2.103, 213.061)] last t 12.07274890561023 q hd1080 vol 1 mute False
+mac/id-eRsGyueVLvQ.jsonl first 2.27 err [] blocked False
+   states [(1.058, -1, 0, 888), (1.058, 3, 0, 888), (1.833, 1, 0.03, 888)]
+   durations [(0.999, 888)] last t 12.067170893188477 q hd720 vol 1 mute False
+mac/id-jNQXAC9IVRw.jsonl first 2.475 err [] blocked False
+   states [(1.217, -1, 0, 19), (1.217, 3, 0, 19), (2.009, 1, 0.03, 19.0135)]
+   durations [(1.158, 19), (2.209, 19.0135)] last t 11.836628717514404 q small vol 1 mute False
+mac/id-kJQP7kiw5Fk.jsonl first 1.951 err [] blocked False
+   states [(0.76, -1, 0, 282), (0.76, 3, 0, 282), (1.543, 1, 0.11, 282)]
+   durations [(0.701, 282)] last t 12.408231003798706 q hd720 vol 1 mute False
+mac/id-simulated.jsonl first 2.871 err [] blocked False
+   states [(1.658, -1, 0, 635), (1.658, 3, 0, 635), (2.467, 1, 0.08, 635)]
+   durations [(1.603, 635)] last t 3.572711934996826 q hd720 vol 1 mute False
+mac/err-6kLq3WMV1nU.jsonl first None err [(1.447, 150, 0, -1)] blocked False
+   states []
+   durations [(1.447, 0)] last t 0 q unknown vol 1 mute False
+mac/err-BaW_jenozKc.jsonl first None err [(1.029, 150, 0, -1)] blocked False
+   states []
+   durations [(1.029, 0)] last t 0 q unknown vol 1 mute False
+mac/err-HtVdAasjOgU.jsonl first 2.724 err [] blocked False
+   states [(1.594, -1, 0, 142), (1.594, 3, 0, 142), (2.442, 1, 0.09, 142)]
+   durations [(1.487, 142)] last t 3.662677206146973 q hd1080 vol 1 mute False
+mac/err-MeJVWBSsPAY.jsonl first None err [(1.055, 150, 0, -1)] blocked False
+   states []
+   durations [(1.055, 0)] last t 0 q unknown vol 1 mute False
+mac/err-aaaaaaaaaaa.jsonl first None err [(1.55, 150, 0, -1)] blocked False
+   states []
+   durations [(1.55, 0)] last t 0 q unknown vol 1 mute False
+mac/err-anonymous.jsonl first None err [] blocked False
+   states []
+   durations [] last t None q None vol None mute None
+mac/err-noref.jsonl first None err [(0.639, 153, 0, -1)] blocked False
+   states []
+   durations [(0.639, 0)] last t 0 q unknown vol 1 mute False
+mac/err-yZIXLfi8CZQ.jsonl first None err [(1.306, 150, 0, -1)] blocked False
+   states []
+   durations [(1.306, 0)] last t 0 q unknown vol 1 mute False
+mac/live-a.jsonl first None err [(1.495, 150, 0, -1)] blocked False
+   states []
+   durations [(1.495, 0)] last t 0 q unknown vol 1 mute False
+mac/live-b.jsonl first 1.743 err [] blocked False
+   states [(1.085, -1, 0, 0), (1.085, 3, 0, 0), (1.172, -1, 0, 0), (1.339, 3, 16544101.43, 16547701.433333334), (1.578, 1, 16544101.46, 16544101.316462586), (15.047, 2, 16544114.83, 16544116.33206349), (23.047, 3, 16544114.83, 16544121.333333334), (23.293, 1, 16544114.97, 16544126.31664399), (32.039, 3, 16544003.69, 16544131.332154194), (32.826, 1, 16544001.55, 16544131.332154194), (42.126, 3, 16500946.33, 16544141.31664399), (42.643, 1, 16500971.56, 16544141.31664399)]
+   durations [(1.006, 0), (1.489, 16547701.433333334), (1.743, 16544101.316462586), (15.106, 16544116.33206349), (23.206, 16544121.333333334), (23.439, 16544126.31664399), (32.039, 16544131.332154194), (42.163, 16544141.31664399)] last t 16500978.886274632 q hd720 vol 1 mute False
+mac/live-c.jsonl first 2.323 err [] blocked False
+   states [(1.427, -1, 0, 0), (1.427, 3, 0, 0), (1.544, -1, 0, 0), (1.952, 3, 12876815.77, 12880415.773469387), (2.098, 1, 12876815.82, 12880415.773469387)]
+   durations [(1.327, 0), (2.069, 12880415.773469387)] last t 12876829.575639656 q hd720 vol 1 mute False
+
+Covered, minimised
+mac/cover--awake.jsonl visibility [(7.5, 'visibility hidden'), (16.1, 'visibility visible')] states [(1.2, -1), (1.2, 3), (2.2, 1)]
+   silences (at, seconds, video moved, state) [(8.3, 1.0, 1.0, 1), (9.3, 1.0, 1.0, 1), (10.2, 1.0, 1.0, 1), (11.3, 1.0, 1.0, 1), (12.2, 1.0, 1.0, 1), (13.3, 1.0, 1.0, 1), (14.3, 1.0, 1.0, 1), (15.2, 0.9, 0.9, 1)] n 8 last 21.9 19.8 visible
+mac/cover--poll.jsonl visibility [(6.8, 'visibility hidden'), (6.9, 'visibility visible'), (6.9, 'visibility hidden'), (15.7, 'visibility visible')] states [(1.5, -1), (1.5, 3), (2.2, 1)]
+   silences (at, seconds, video moved, state) [] n 0 last 22.0 19.9 visible
+mac/cover.jsonl visibility [(7.3, 'visibility hidden'), (7.3, 'visibility visible'), (7.4, 'visibility hidden'), (15.9, 'visibility visible')] states [(1.7, -1), (1.7, 3), (2.5, 1)]
+   silences (at, seconds, video moved, state) [(7.9, 1.0, 1.0, 1), (9.0, 1.0, 1.0, 1), (9.9, 1.0, 1.0, 1), (11.0, 1.0, 1.0, 1), (12.0, 1.0, 1.0, 1), (12.9, 1.0, 1.0, 1), (13.9, 1.0, 1.0, 1), (15.0, 1.0, 1.0, 1)] n 8 last 22.0 19.5 visible
+mac/min2.jsonl visibility [(8.7, 'visibility hidden'), (18.6, 'visibility visible'), (18.6, 'visibility hidden')] states [(0.9, -1), (0.9, 3), (1.6, 1)]
+   silences (at, seconds, video moved, state) [(8.0, 0.7, 0.3, 1), (17.9, 0.7, 0.7, 1)] n 2 last 33.9 32.4 hidden
+mac/min3.jsonl visibility [(8.7, 'visibility hidden'), (18.6, 'visibility visible'), (18.6, 'visibility hidden')] states [(2.1, -1), (2.1, 3), (3.1, 1)]
+   silences (at, seconds, video moved, state) [(7.8, 0.9, 0.3, 1), (8.8, 1.2, 1.2, 1), (10.1, 1.0, 1.0, 1), (11.0, 1.0, 1.0, 1), (12.0, 1.0, 1.0, 1), (13.0, 1.1, 1.0, 1), (14.2, 2.5, 1.0, 1), (17.0, 1.5, 1.0, 1)] n 18 last 29.0 25.9 hidden
