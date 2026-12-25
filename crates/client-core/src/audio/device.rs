@@ -19,6 +19,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 
 use super::AudioError;
+use super::call_length::CallLength;
 use super::call_window::CallWindow;
 use super::clock::Clock;
 use super::input_ring::CaptureLink;
@@ -42,12 +43,15 @@ pub struct DeviceInfo {
 pub(crate) trait InputDevices: Send + Sync {
     /// Available input devices.
     fn inputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
+    /// Does this device take [`CallLength::Short`]? `false` if it is unknown.
+    fn takes_short_calls(&self, choice: &DeviceChoice) -> bool;
     /// Opens and starts capture on a device; what it captures is dated by
     /// `clock`.
     fn open_input(
         &self,
         choice: &DeviceChoice,
         clock: Arc<dyn Clock>,
+        calls: CallLength,
     ) -> Result<CaptureLink, AudioError>;
 }
 
@@ -55,8 +59,14 @@ pub(crate) trait InputDevices: Send + Sync {
 pub(crate) trait OutputDevices: Send + Sync {
     /// Available output devices.
     fn outputs(&self) -> Result<Vec<DeviceInfo>, AudioError>;
+    /// Does this device take [`CallLength::Short`]? `false` if it is unknown.
+    fn takes_short_calls(&self, choice: &DeviceChoice) -> bool;
     /// Opens and starts playback on a device.
-    fn open_output(&self, choice: &DeviceChoice) -> Result<PlaybackLink, AudioError>;
+    fn open_output(
+        &self,
+        choice: &DeviceChoice,
+        calls: CallLength,
+    ) -> Result<PlaybackLink, AudioError>;
 }
 
 /// Input and output devices of the engine.

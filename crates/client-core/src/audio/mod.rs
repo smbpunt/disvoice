@@ -13,6 +13,7 @@
 //! assembles them on a processing thread, linked to the real-time callbacks
 //! of the devices by lock-free ring buffers.
 
+mod call_length;
 mod call_window;
 mod capture;
 mod clock;
@@ -40,6 +41,7 @@ mod reopen;
 mod resample;
 mod settings;
 mod shares;
+mod streams;
 #[cfg(all(test, feature = "share"))]
 mod test_buffers;
 #[cfg(test)]

@@ -155,10 +155,13 @@ fn devices_are_switched_while_running() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
     let second = DeviceChoice::Device("fake:b".into());
     let clock = Arc::new(rig.clock.clone());
-    let link = rig.devices.open_input(&second, clock).unwrap();
+    let link = rig
+        .devices
+        .open_input(&second, clock, CallLength::System)
+        .unwrap();
     rig.commands.send(Command::Input(link)).unwrap();
-    let Ok(FakeStream::Input { device, sink }) = rig.streams.try_recv() else {
-        panic!("micro attendu");
+    let Ok(FakeStream::Input { device, sink, .. }) = rig.streams.try_recv() else {
+        panic!("microphone expected");
     };
     assert_eq!(device, "b");
     // The old microphone is no longer listened to, the new one is.
@@ -168,10 +171,13 @@ fn devices_are_switched_while_running() {
     rig.speak(440.0, 0.3, 100);
     assert_eq!(rig.sent().len(), 5);
 
-    let link = rig.devices.open_output(&second).unwrap();
+    let link = rig
+        .devices
+        .open_output(&second, CallLength::System)
+        .unwrap();
     rig.commands.send(Command::Output(link)).unwrap();
     let Ok(FakeStream::Output { source, .. }) = rig.streams.try_recv() else {
-        panic!("haut-parleur attendu");
+        panic!("speaker expected");
     };
     rig.speaker = source;
     rig.tick(&[]);

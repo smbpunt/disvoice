@@ -21,6 +21,7 @@ mod voice;
 use std::sync::mpsc as std_mpsc;
 
 use super::*;
+use crate::audio::call_length::CallLength;
 use crate::audio::clock::ManualClock;
 use crate::audio::codec::{VoiceDecoder, VoiceEncoder};
 use crate::audio::device::{InputDevices, OutputDevices, PlaybackSource};
@@ -148,9 +149,11 @@ fn rig_muted(settings: AudioSettings, admin: AdminMute, rate: u32, channels: u16
     let clock = ManualClock::default();
     let dated_by = Arc::new(clock.clone());
     let input = devices
-        .open_input(&DeviceChoice::SystemDefault, dated_by)
+        .open_input(&DeviceChoice::SystemDefault, dated_by, CallLength::System)
         .unwrap();
-    let output = devices.open_output(&DeviceChoice::SystemDefault).unwrap();
+    let output = devices
+        .open_output(&DeviceChoice::SystemDefault, CallLength::System)
+        .unwrap();
     let streams_opened = (input, output);
     let worker = Worker::new(
         &settings,
