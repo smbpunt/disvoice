@@ -1,24 +1,6 @@
 //! Tests of the admin menu.
 
-use disvoice_protocol::CategoryName;
-
 use super::*;
-
-fn kbps(value: u32) -> Bitrate {
-    Bitrate::from_kbps(value).unwrap()
-}
-
-/// F26: 32 to 128 kbit/s, in steps of 16.
-#[test]
-fn bitrate_steps_stay_between_32_and_128() {
-    assert_eq!(step_bitrate(kbps(64), Step::Up), Some(kbps(80)));
-    assert_eq!(step_bitrate(kbps(64), Step::Down), Some(kbps(48)));
-    assert_eq!(step_bitrate(kbps(70), Step::Down), Some(kbps(64)));
-    assert_eq!(step_bitrate(kbps(70), Step::Up), Some(kbps(80)));
-    assert_eq!(step_bitrate(kbps(128), Step::Up), None);
-    assert_eq!(step_bitrate(kbps(32), Step::Down), None);
-    assert_eq!(step_bitrate(kbps(40), Step::Down), Some(kbps(32)));
-}
 
 /// F41: permanent, proposed or typed duration.
 #[test]
@@ -39,44 +21,6 @@ fn ban_durations() {
         assert!(parse_duration(bad).is_err(), "{bad}");
     }
     assert!(ban_duration(BanChoice::Custom, "5000j").is_err());
-}
-
-/// F57, F73: a channel's button offers the other setting.
-#[test]
-fn channel_settings_toggle() {
-    assert_eq!(
-        other_formatting(ChannelFormatting::Enabled),
-        ChannelFormatting::Disabled
-    );
-    assert_eq!(
-        other_formatting(ChannelFormatting::Disabled),
-        ChannelFormatting::Enabled
-    );
-    assert_eq!(other_history(HistoryMode::SinceJoin), HistoryMode::Full);
-    assert_eq!(other_history(HistoryMode::Full), HistoryMode::SinceJoin);
-    assert_eq!(
-        other_audience(ChannelAudience::Everyone),
-        ChannelAudience::Admins
-    );
-    assert_eq!(
-        other_audience(ChannelAudience::Admins),
-        ChannelAudience::Everyone
-    );
-    // F119: the three share rights, in turn.
-    let mut share = SharePolicy::default();
-    let mut seen = Vec::new();
-    for _ in 0..3 {
-        share = next_share(share);
-        seen.push(share);
-    }
-    assert_eq!(
-        seen,
-        [
-            SharePolicy::Admins,
-            SharePolicy::Nobody,
-            SharePolicy::Everyone
-        ]
-    );
 }
 
 /// F68: the menu is modified as soon as an input or a choice is in
@@ -104,18 +48,4 @@ fn moves_stop_at_the_ends() {
     assert_eq!(moved(0, 3, Step::Up), Some(Position(1)));
     assert_eq!(moved(2, 3, Step::Up), None);
     assert_eq!(moved(2, 3, Step::Down), Some(Position(1)));
-}
-
-#[test]
-fn next_category_cycles_through_none() {
-    let category = |id| CategoryInfo {
-        id: CategoryId::new(id).unwrap(),
-        name: CategoryName::new("c").unwrap(),
-        position: Position(0),
-    };
-    let categories = [category(1), category(2)];
-    let id = |value| Some(CategoryId::new(value).unwrap());
-    assert_eq!(next_category(None, &categories), id(1));
-    assert_eq!(next_category(id(1), &categories), id(2));
-    assert_eq!(next_category(id(2), &categories), None);
 }

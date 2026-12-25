@@ -3,6 +3,7 @@
 //! is opened.
 
 mod admin;
+mod admin_channel;
 mod admin_mute;
 mod alert_moderation;
 mod alerts;

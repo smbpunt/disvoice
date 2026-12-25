@@ -57,9 +57,9 @@ impl TransferLabel {
             Self::FolderChoose => "Choisir…",
             Self::FolderDefault => "Par défaut",
             Self::FolderNone => "Aucun dossier",
-            Self::Policy(FilePolicy::Everyone) => "Fichiers : tout le monde",
-            Self::Policy(FilePolicy::Admins) => "Fichiers : admins",
-            Self::Policy(FilePolicy::Nobody) => "Fichiers : personne",
+            Self::Policy(FilePolicy::Everyone) => "Tout le monde",
+            Self::Policy(FilePolicy::Admins) => "Admins seulement",
+            Self::Policy(FilePolicy::Nobody) => "Personne",
         }
     }
 
@@ -76,9 +76,9 @@ impl TransferLabel {
             Self::FolderChoose => "Choose…",
             Self::FolderDefault => "Default",
             Self::FolderNone => "No folder",
-            Self::Policy(FilePolicy::Everyone) => "Files: everyone",
-            Self::Policy(FilePolicy::Admins) => "Files: admins",
-            Self::Policy(FilePolicy::Nobody) => "Files: nobody",
+            Self::Policy(FilePolicy::Everyone) => "Everyone",
+            Self::Policy(FilePolicy::Admins) => "Admins only",
+            Self::Policy(FilePolicy::Nobody) => "Nobody",
         }
     }
 }

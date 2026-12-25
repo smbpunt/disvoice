@@ -12,6 +12,7 @@ mod bubbles;
 mod call;
 mod call_chat;
 mod call_follow;
+mod channel_menus;
 mod chat;
 mod cue_settings;
 mod desktop;

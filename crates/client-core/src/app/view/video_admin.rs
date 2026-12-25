@@ -9,6 +9,7 @@ use disvoice_protocol::{
 };
 
 use super::SelectView;
+use super::admin_channel::POLICIES;
 use crate::app::intent::{AdminIntent, Intent, SelectId, VideoLimit};
 use crate::app::model::AppModel;
 use crate::i18n::AdminLabel;
@@ -141,12 +142,8 @@ pub(super) fn channel_webcam(
         SelectId::new(format!("channel-webcam-{channel}")),
         AdminLabel::WebcamRight.text(lang),
         &policy,
-        [
-            SharePolicy::Everyone,
-            SharePolicy::Admins,
-            SharePolicy::Nobody,
-        ],
-        |policy| AdminLabel::WebcamPolicy(*policy).text(lang).to_owned(),
+        POLICIES,
+        |policy| AdminLabel::SharePolicy(*policy).text(lang).to_owned(),
         |policy| Intent::Admin(AdminIntent::SetChannelWebcam(channel, policy)),
     )
 }

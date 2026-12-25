@@ -1,27 +1,28 @@
-//! Line "priority speaker attenuation" of the "Server" tab of the admin
-//! menu (F438), as the server last told it.
+//! Dropdown "priority speaker attenuation" of the "Server" tab of the admin
+//! menu (F438), as the server last told it. The protocol only takes the
+//! steps: every value of the server is in the list.
 
-use super::super::intent::Step;
-use super::super::model::priority_settings::step_attenuation;
-use crate::i18n::{Lang, percent};
+use disvoice_protocol::{
+    MAX_PRIORITY_ATTENUATION_PERCENT, PRIORITY_ATTENUATION_STEP_PERCENT, PriorityAttenuation,
+};
+
+use super::SelectView;
+use crate::app::intent::{AdminIntent, Intent, SelectId};
+use crate::app::model::AppModel;
+use crate::i18n::{AdminAction, AdminLabel, percent};
 use crate::state::ServerState;
 
-/// Attenuation of the priority speaker and its two buttons (F438).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AttenuationView {
-    /// Value of the server, in percent.
-    pub value: String,
-    /// The attenuation can go down.
-    pub can_lower: bool,
-    /// The attenuation can go up.
-    pub can_raise: bool,
-}
-
-pub(super) fn attenuation(state: &ServerState, lang: Lang) -> AttenuationView {
+pub(super) fn attenuation(model: &AppModel, state: &ServerState) -> SelectView {
+    let lang = model.lang();
     let current = state.priority_attenuation();
-    AttenuationView {
-        value: percent(lang, current.percent() as f32),
-        can_lower: step_attenuation(current, Step::Down).is_some(),
-        can_raise: step_attenuation(current, Step::Up).is_some(),
-    }
+    let steps =
+        (0..=MAX_PRIORITY_ATTENUATION_PERCENT).step_by(PRIORITY_ATTENUATION_STEP_PERCENT as usize);
+    model.select(
+        SelectId::new("priority-attenuation"),
+        AdminLabel::Action(AdminAction::PriorityAttenuation).text(lang),
+        &current,
+        steps.filter_map(|value| PriorityAttenuation::from_percent(value).ok()),
+        |value| percent(lang, value.percent() as f32),
+        |value| Intent::Admin(AdminIntent::SetAttenuation(value)),
+    )
 }

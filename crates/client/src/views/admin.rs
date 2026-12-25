@@ -3,11 +3,9 @@
 //! The lists of the "Canaux" and "Membres" tabs are in
 //! [`super::admin_lists`] and [`super::admin_members`].
 
-use disvoice_client_core::app::{
-    AdminIntent, AdminTab, AdminView, Field, Intent, Step, StorageIntent,
-};
+use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
 use disvoice_client_core::i18n::{
-    AdminAction, AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, StorageLabel,
+    AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, StorageLabel,
 };
 use gpui::{
     App, Div, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
@@ -17,7 +15,8 @@ use gpui::{
 use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
-use super::widgets::{ButtonKind, button, caption, error_text, section_label};
+use super::select::select;
+use super::widgets::{ButtonKind, button, caption, error_text};
 use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_video};
 
 /// Card of the administration menu.
@@ -158,7 +157,7 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             t,
         )))
         .child(password(admin, ctx, cx))
-        .child(attenuation(admin, ctx))
+        .child(select(&admin.attenuation, ctx))
         .children(
             admin
                 .video_limits
@@ -198,32 +197,5 @@ fn password(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                     action(AdminIntent::SetPassword),
                     t,
                 )),
-        )
-}
-
-/// Attenuation of the priority speaker, by step (F438).
-fn attenuation(admin: &AdminView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let view = &admin.attenuation;
-    let label = AdminLabel::Action(AdminAction::PriorityAttenuation);
-    let step = |id: &str, sign, enabled, step| {
-        let action = AdminIntent::StepAttenuation(step);
-        admin_lists::step_chip(id.to_owned(), sign, enabled, action, ctx)
-    };
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(t.space.md)
-        .child(section_label(label.text(ctx.lang), t))
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(t.space.xs)
-                .child(step("attenuation-lower", "−", view.can_lower, Step::Down))
-                .child(caption(view.value.clone(), t))
-                .child(step("attenuation-raise", "+", view.can_raise, Step::Up)),
         )
 }

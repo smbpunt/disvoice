@@ -10,7 +10,7 @@ use super::super::command::{Command, Purpose};
 use super::super::field_text::{FieldText, Revisions};
 use super::super::intent::{AdminIntent, AdminTarget};
 use super::super::panels::Panel;
-use super::super::panels::admin::{AdminPanel, Pending, ban_duration, step_bitrate};
+use super::super::panels::admin::{AdminPanel, Pending, ban_duration};
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
 use super::{AppModel, priority_settings, transfers::channel_files, video_admin};
@@ -127,17 +127,18 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
         AdminIntent::CreateChannel => create_channel(form, state),
         AdminIntent::ConfirmRename => rename(form),
         AdminIntent::Move(target, step) => moves::move_target(state, target, step),
-        AdminIntent::MoveToNextCategory(channel) => moves::move_to_next_category(state, channel),
+        AdminIntent::MoveToCategory(channel, category) => {
+            moves::move_to_category(state, channel, category)
+        }
         AdminIntent::Confirm => confirm(form.panel),
-        AdminIntent::StepBitrate(channel_id, step) => {
-            let bitrate = step_bitrate(state.channel_bitrate(channel_id)?, step)?;
-            let message = ClientMessage::SetChannelBitrate {
+        AdminIntent::SetChannelBitrate(channel_id, bitrate) => Some((
+            ClientMessage::SetChannelBitrate {
                 channel_id,
                 bitrate,
-            };
-            Some((message, AdminAction::Bitrate))
-        }
-        AdminIntent::StepAttenuation(step) => priority_settings::request(state, step),
+            },
+            AdminAction::Bitrate,
+        )),
+        AdminIntent::SetAttenuation(percent) => Some(priority_settings::request(percent)),
         AdminIntent::SetChannelHistory(channel_id, history) => Some((
             ClientMessage::SetChannelHistory {
                 channel_id,
@@ -214,10 +215,10 @@ fn prepare(
         | AdminIntent::CreateChannel
         | AdminIntent::ConfirmRename
         | AdminIntent::Move(..)
-        | AdminIntent::MoveToNextCategory(_)
+        | AdminIntent::MoveToCategory(..)
         | AdminIntent::Confirm
-        | AdminIntent::StepBitrate(..)
-        | AdminIntent::StepAttenuation(_)
+        | AdminIntent::SetChannelBitrate(..)
+        | AdminIntent::SetAttenuation(_)
         | AdminIntent::SetChannelHistory(..)
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)

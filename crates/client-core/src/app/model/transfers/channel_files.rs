@@ -10,16 +10,6 @@ use crate::app::panels::Panel;
 use crate::i18n::{ConnectionText, TransferText, Translated};
 use crate::servers::{RequestError, ServerId};
 
-/// Setting offered by the channel's button: the next one, in the order
-/// everyone, admins, nobody.
-pub(crate) fn next_policy(current: FilePolicy) -> FilePolicy {
-    match current {
-        FilePolicy::Everyone => FilePolicy::Admins,
-        FilePolicy::Admins => FilePolicy::Nobody,
-        FilePolicy::Nobody => FilePolicy::Everyone,
-    }
-}
-
 /// `set_channel_files`.
 pub(crate) fn request(server: ServerId, channel_id: ChannelId, files: FilePolicy) -> Command {
     Command::Request {
@@ -41,17 +31,5 @@ impl AppModel {
             Some(Panel::Admin(panel)) => panel.error = Some(text),
             Some(_) | None => self.notice = Some(text),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_button_goes_round_the_three_settings() {
-        assert_eq!(next_policy(FilePolicy::Everyone), FilePolicy::Admins);
-        assert_eq!(next_policy(FilePolicy::Admins), FilePolicy::Nobody);
-        assert_eq!(next_policy(FilePolicy::Nobody), FilePolicy::Everyone);
     }
 }

@@ -4,7 +4,7 @@
 use disvoice_protocol::{CategoryId, ChannelId, Role, UserId};
 
 use super::{ChannelKindView, FieldView};
-use crate::app::intent::{AdminIntent, AdminTab, BanChoice};
+use crate::app::intent::{AdminTab, BanChoice};
 
 /// Possible category of a new channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,24 +41,20 @@ pub struct AdminChannelView {
     pub name: String,
     /// Text or voice.
     pub kind: ChannelKindView,
-    /// Name of its category, or "No category".
-    pub category: String,
+    /// Its category, or "No category".
+    pub category: super::SelectView,
     /// Bitrate of a voice channel (F26).
-    pub bitrate: Option<String>,
-    /// The bitrate can go down.
-    pub can_slower: bool,
-    /// The bitrate can go up.
-    pub can_faster: bool,
+    pub bitrate: Option<super::SelectView>,
     /// History: full or since arrival (F57).
-    pub history: ChannelSettingView,
+    pub history: super::SelectView,
     /// Access: everyone or reserved to admins (F73).
-    pub audience: ChannelSettingView,
+    pub audience: super::SelectView,
     /// Chat formatting: enabled or disabled (F199).
-    pub formatting: ChannelSettingView,
+    pub formatting: super::SelectView,
     /// Who may send files: everyone, admins, nobody (F236).
-    pub files: ChannelSettingView,
+    pub files: super::SelectView,
     /// Right to share the screen of a voice channel (F119).
-    pub share: Option<ChannelSettingView>,
+    pub share: Option<super::SelectView>,
     /// Right to turn on one's webcam in a voice channel (F469).
     pub webcam: Option<super::SelectView>,
     /// Files and messages kept (F258): opens their choice.
@@ -69,20 +65,6 @@ pub struct AdminChannelView {
     pub can_up: bool,
     /// Can move down in its category.
     pub can_down: bool,
-}
-
-/// Setting of a channel, changed with a click to the other value.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChannelSettingView {
-    /// Current value in full words.
-    pub label: String,
-    /// The value differs from the default one (full history, reserved
-    /// channel, restricted share, formatting disabled): to
-    /// highlight.
-    pub highlighted: bool,
-    /// Click action: switch to the other value (to the next one for the
-    /// right to share).
-    pub action: AdminIntent,
 }
 
 /// Online user in the administration menu.
@@ -169,7 +151,7 @@ pub struct AdminView {
     /// Current access in full words.
     pub access: String,
     /// Attenuation of the priority speaker (F438).
-    pub attenuation: super::AttenuationView,
+    pub attenuation: super::SelectView,
     /// Limits of the videos, on the "Server" tab (F470, F472, F473).
     pub video_limits: Option<super::VideoLimitsView>,
     /// "GIF" tab, when it is shown (F251, F252).

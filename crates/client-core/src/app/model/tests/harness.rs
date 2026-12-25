@@ -5,9 +5,9 @@ use disvoice_protocol::{Role, ServerMessage};
 use super::super::AppModel;
 use super::{TestStates, saved, slide, welcome};
 use crate::app::command::{Command, Origin};
-use crate::app::intent::{Intent, Slider};
+use crate::app::intent::{Intent, SelectIntent, Slider};
 use crate::app::time::TimeZoneChoice;
-use crate::app::view::{AppView, MainView, ServerView};
+use crate::app::view::{AppView, MainView, SelectView, ServerView};
 use crate::server_list::ServerList;
 use crate::servers::{ConnectionStatus, ServerEvent, ServerEventKind, ServerId};
 use crate::state::ServerState;
@@ -107,6 +107,14 @@ impl Harness {
         let mut commands = self.event(server, ServerEventKind::Synchronized);
         commands.extend(self.event(server, ServerEventKind::Status(ConnectionStatus::Connected)));
         commands
+    }
+
+    /// Opens a dropdown and clicks on this value.
+    pub(super) fn choose(&mut self, view: &SelectView, label: &str) -> Vec<Command> {
+        self.intent(view.opening().expect("something to choose"));
+        let place = view.options.iter().position(|option| option.label == label);
+        let place = place.unwrap_or_else(|| panic!("{label} not offered: {view:?}"));
+        self.intent(Intent::Select(SelectIntent::Choose(place)))
     }
 
     pub(super) fn view(&self) -> AppView {

@@ -200,8 +200,8 @@ fn the_analysis_is_kept_with_the_message() {
     assert!(Arc::ptr_eq(&before, &kept(&harness)));
 }
 
-/// F199: "Formatting: enabled / disabled" in the channel
-/// administration; the click asks the server for the other setting.
+/// F199: the formatting dropdown of a channel's administration; choosing
+/// the other value asks the server for it.
 #[test]
 fn an_admin_switches_the_channel_formatting() {
     let mut harness = harness();
@@ -216,9 +216,9 @@ fn an_admin_switches_the_channel_formatting() {
         .iter()
         .find(|row| row.id == channel(ANNONCES))
         .expect("annonces");
-    assert_eq!(row.formatting.label, "Mise en forme : activée");
-    assert!(!row.formatting.highlighted);
-    let commands = harness.intent(Intent::Admin(row.formatting.action.clone()));
+    assert_eq!(row.formatting.value, "Activée");
+    let other = row.formatting.options.iter().find(|option| !option.chosen);
+    let commands = harness.intent(other.expect("the other value").intent.clone());
     let sent = commands.iter().any(|command| {
         matches!(
             command,

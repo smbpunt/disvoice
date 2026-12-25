@@ -327,8 +327,7 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
         .share
         .clone()
         .expect("right to share of a voice channel");
-    assert_eq!(share.label, "Partage d'écran : tout le monde");
-    assert!(!share.highlighted);
+    assert_eq!(share.value, "Tout le monde");
     assert!(
         admin
             .channels
@@ -336,7 +335,8 @@ fn an_admin_sets_the_share_right_of_a_voice_channel() {
             .filter(|item| item.id != channel(SALON))
             .all(|item| item.share.is_none())
     );
-    let commands = harness.intent(Intent::Admin(share.action));
+    let admins = share.options.iter().find(|o| o.label == "Admins seulement");
+    let commands = harness.intent(admins.expect("admins").intent.clone());
     assert_eq!(
         request(&commands),
         Some((

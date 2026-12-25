@@ -11,7 +11,7 @@ use disvoice_protocol::{
 
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose};
-use crate::app::intent::{AdminIntent, AdminTab, Intent, SelectIntent, VideoLimit};
+use crate::app::intent::{AdminIntent, AdminTab, Intent, VideoLimit};
 use crate::app::view::{AdminView, ModalView, SelectView};
 use crate::i18n::AdminAction;
 use crate::servers::{RequestError, ServerId};
@@ -63,14 +63,6 @@ fn announced(harness: &mut Harness, limits: VideoLimits) {
     harness.message(A, ServerMessage::Video(event));
 }
 
-/// Opens a dropdown and clicks on this value.
-fn choose(harness: &mut Harness, view: &SelectView, label: &str) -> Vec<Command> {
-    harness.intent(view.opening().expect("something to choose"));
-    let place = view.options.iter().position(|option| option.label == label);
-    let place = place.unwrap_or_else(|| panic!("{label} not offered: {view:?}"));
-    harness.intent(Intent::Select(SelectIntent::Choose(place)))
-}
-
 /// Limits asked by the choice of `label` in the dropdown at `place`.
 fn change(harness: &mut Harness, place: usize, label: &str) -> VideoLimits {
     asked(&pick(harness, place, label))
@@ -78,7 +70,7 @@ fn change(harness: &mut Harness, place: usize, label: &str) -> VideoLimits {
 
 fn pick(harness: &mut Harness, place: usize, label: &str) -> Vec<Command> {
     let view = selects(harness).swap_remove(place);
-    choose(harness, &view, label)
+    harness.choose(&view, label)
 }
 
 fn asked(commands: &[Command]) -> VideoLimits {
@@ -325,7 +317,7 @@ fn an_admin_sets_the_webcam_right_of_a_voice_channel() {
     let with_right = channels.iter().filter(|item| item.webcam.is_some());
     assert_eq!(with_right.count(), 1);
 
-    let commands = choose(&mut harness, &right, "Personne");
+    let commands = harness.choose(&right, "Personne");
     assert!(
         matches!(
             commands.as_slice(),

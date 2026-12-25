@@ -7,8 +7,8 @@ use crate::i18n::formatting::FormattingLabel;
 
 pub(crate) fn label(label: FormattingLabel) -> &'static str {
     match label {
-        FormattingLabel::Setting(ChannelFormatting::Enabled) => "Formatting: on",
-        FormattingLabel::Setting(ChannelFormatting::Disabled) => "Formatting: off",
+        FormattingLabel::Setting(ChannelFormatting::Enabled) => "On",
+        FormattingLabel::Setting(ChannelFormatting::Disabled) => "Off",
         FormattingLabel::Button(FormatButton::Bold) => "Bold",
         FormattingLabel::Button(FormatButton::Italic) => "Italic",
         FormattingLabel::Button(FormatButton::Strike) => "Strikethrough",

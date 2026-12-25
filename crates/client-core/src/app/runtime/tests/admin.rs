@@ -1,17 +1,16 @@
 //! Administration and identity end to end: menu on the server name
 //! according to the role (F65), admin token → admin menu (F42, F40),
 //! create a channel (F13), change its bitrate
-//! (F26), ban for a duration (F41), history and access of a channel
-//! (F57, F73); identity export then import → same user on the
+//! (F26), ban for a duration (F41); identity export then import → same user on the
 //! server side (F03), confirmed removal of the server (F70).
 
-use disvoice_protocol::UserId;
+use disvoice_protocol::{Bitrate, UserId};
 
 use super::{Client, channel, server, shown};
-use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, SettingsTab, Step};
+use crate::app::intent::{AdminIntent, AdminTab, BanChoice, Field, Intent, SettingsTab};
 use crate::app::view::{
-    AdminChannelView, AdminView, AppView, ChannelKindView, ChannelSettingView, IdentityView,
-    MainView, ModalView, ServerMenuItem, SettingsView,
+    AdminChannelView, AdminView, AppView, ChannelKindView, IdentityView, MainView, ModalView,
+    ServerMenuItem, SettingsView,
 };
 
 pub(super) fn admin_view(view: &AppView) -> Option<&AdminView> {
@@ -146,7 +145,10 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
         .and_then(|admin| admin.channels.iter().find(|c| c.name == "raid"))
         .expect("raid")
         .id;
-    alice.send(Intent::Admin(AdminIntent::StepBitrate(raid, Step::Up)));
+    alice.send(Intent::Admin(AdminIntent::SetChannelBitrate(
+        raid,
+        Bitrate::from_kbps(80).expect("bitrate"),
+    )));
     bob.wait("canal visible chez Bob", |view| {
         channel(view, "raid").is_some()
     })
@@ -157,7 +159,7 @@ async fn create_voice_channel_and_raise_bitrate(alice: &mut Client, bob: &mut Cl
                 admin
                     .channels
                     .iter()
-                    .any(|c| c.id == raid && c.bitrate.as_deref() == Some("80 kbit/s"))
+                    .any(|c| c.id == raid && bitrate(c) == Some("80 kbit/s"))
             })
         })
         .await;
@@ -238,87 +240,8 @@ pub(super) fn admin_channel<'a>(view: &'a AppView, name: &str) -> Option<&'a Adm
         .find(|row| row.name == name)
 }
 
-fn history(row: &AdminChannelView) -> &ChannelSettingView {
-    &row.history
-}
-
-fn audience(row: &AdminChannelView) -> &ChannelSettingView {
-    &row.audience
-}
-
-/// Clicks a channel setting's button (F57, F73) and waits for the
-/// new value in the menu.
-async fn toggle_channel(
-    alice: &mut Client,
-    name: &str,
-    setting: fn(&AdminChannelView) -> &ChannelSettingView,
-    expected: &str,
-) {
-    let view = alice
-        .wait("channel in the menu", |view| {
-            admin_channel(view, name).is_some()
-        })
-        .await;
-    let row = admin_channel(&view, name).expect("canal");
-    alice.send(Intent::Admin(setting(row).action.clone()));
-    alice
-        .wait(expected, |view| {
-            admin_channel(view, name).is_some_and(|row| setting(row).label == expected)
-        })
-        .await;
-}
-
-/// The displayed chat shows a message with this text.
-fn chat_shows(view: &AppView, body: &str) -> bool {
-    shown(view)
-        .and_then(|server| server.chat())
-        .is_some_and(|chat| chat.messages.iter().any(|message| message.body == body))
-}
-
-/// F57, F73: Alice sets the history and access of "accueil" from
-/// the application; Bob, who arrived after his message, reads it, then no longer
-/// sees the channel as long as it is reserved to admins.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn channel_history_and_audience_set_from_the_app() {
-    let data = tempfile::tempdir().expect("dossier temporaire");
-    let server = server(data.path()).await;
-    let token = server.admin_token().expect("first-start token");
-    let mut alice = Client::launch().await;
-    alice.add_server(&server, "alice").await;
-    redeem(&mut alice, &token.to_hex()).await;
-    let view = alice.views.borrow().clone();
-    let accueil = channel(&view, "accueil").expect("accueil").id;
-    alice.send(Intent::SelectChannel(accueil));
-    alice.send(Intent::Edit(Field::Composer, "bienvenue".into()));
-    alice.send(Intent::SendDraft);
-    alice
-        .wait("message sent", |view| chat_shows(view, "bienvenue"))
-        .await;
-
-    alice.send(Intent::Admin(AdminIntent::Open));
-    toggle_channel(&mut alice, "accueil", history, "Historique complet").await;
-    let mut bob = Client::launch().await;
-    bob.add_server(&server, "bob").await;
-    bob.send(Intent::SelectChannel(accueil));
-    bob.wait("earlier message read by Bob", |view| {
-        chat_shows(view, "bienvenue")
-    })
-    .await;
-
-    toggle_channel(&mut alice, "accueil", audience, "Réservé aux admins").await;
-    bob.wait("channel hidden from Bob", |view| {
-        channel(view, "accueil").is_none()
-    })
-    .await;
-    toggle_channel(&mut alice, "accueil", audience, "Pour tous").await;
-    bob.wait("channel given back to Bob", |view| {
-        channel(view, "accueil").is_some()
-    })
-    .await;
-
-    alice.shutdown().await;
-    bob.shutdown().await;
-    server.shutdown().await;
+fn bitrate(row: &AdminChannelView) -> Option<&str> {
+    row.bitrate.as_ref().map(|view| view.value.as_str())
 }
 
 /// F03: exports the identity to `file`.
