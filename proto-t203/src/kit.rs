@@ -469,7 +469,7 @@ impl Sampler {
 }
 
 /// Second and first generation of cgroups: an old NAS has the first.
-fn memory_in_use() -> u64 {
+pub fn memory_in_use() -> u64 {
     let read = |path: &str, names: [&str; 2]| -> Option<u64> {
         let text = fs::read_to_string(path).ok()?;
         let of = |name: &str| {

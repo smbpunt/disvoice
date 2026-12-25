@@ -1,10 +1,12 @@
 //! One `yt-dlp` process: fixed arguments, empty environment, bounded output,
 //! bounded time, and its whole process group killed at the end.
 
+use std::fs;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,6 +15,8 @@ use anyhow::{Context, Result};
 use rustix::process::{Pid, Signal, WaitOptions, kill_process_group, waitpgid};
 
 use crate::ids::{PlaylistId, SearchText, VideoId};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
 
 const STDERR_LIMIT: usize = 64 * 1024;
 const JSON_LIMIT: usize = 8 * 1024 * 1024;
@@ -141,15 +145,19 @@ impl Tools {
     }
 
     pub fn start(&self, job: &Job) -> Result<Running> {
+        // Its own folder: killed, `yt-dlp` leaves the 4 MB script of QuickJS.
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = self.tmp.join(format!("run-{number}"));
+        fs::create_dir_all(&dir)?;
         let child = Command::new(&self.ytdlp)
             .args(self.arguments(job))
             .env_clear()
-            .env("HOME", &self.tmp)
-            .env("TMPDIR", &self.tmp)
+            .env("HOME", &dir)
+            .env("TMPDIR", &dir)
             .env("PATH", "/nonexistent")
             .env("LANG", "C.UTF-8")
             .env("PYTHONUTF8", "1")
-            .current_dir(&self.tmp)
+            .current_dir(&dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -157,7 +165,7 @@ impl Tools {
             .spawn()
             .context("yt-dlp does not start")?;
         Ok(Running {
-            group: Group(child),
+            group: Group(child, dir),
             started: Instant::now(),
         })
     }
@@ -169,7 +177,7 @@ impl Tools {
 }
 
 /// Killed with its children when dropped, whatever happened.
-pub struct Group(Child);
+pub struct Group(Child, PathBuf);
 
 impl Group {
     fn kill(&mut self) {
@@ -187,6 +195,7 @@ impl Drop for Group {
         if let Some(pid) = Pid::from_raw(self.0.id() as i32) {
             while let Ok(Some(_)) = waitpgid(pid, WaitOptions::empty()) {}
         }
+        let _ = fs::remove_dir_all(&self.1);
     }
 }
 

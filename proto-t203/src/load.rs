@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 
 use crate::ids::{SearchText, VideoId};
-use crate::sound;
 use crate::ytdlp::{Job, Tools};
+use crate::{kit, sound};
 
 fn cgroup(name: &str) -> String {
     let text = fs::read_to_string(Path::new("/sys/fs/cgroup").join(name)).unwrap_or_default();
@@ -69,7 +69,8 @@ pub fn run(tools: &Tools, list: &Path) -> Result<()> {
                     let mut frames = 0u64;
                     let first = opened.first().map(|_| start.elapsed());
                     while let Ok(demuxer) = &mut opened.demuxer {
-                        if demuxer.next()?.is_none() {
+                        // The end of a whole file is an error too: its size is not known.
+                        if !matches!(demuxer.next(), Ok(Some(_))) {
                             break;
                         }
                         frames += 1;
@@ -96,13 +97,14 @@ pub fn run(tools: &Tools, list: &Path) -> Result<()> {
             });
         }
         scope.spawn(|| {
-            let (mut most, mut tmp) = (0, 0);
-            while start.elapsed() < Duration::from_secs(8) {
+            let (mut most, mut tmp, mut memory) = (0, 0, 0);
+            while start.elapsed() < Duration::from_secs(15) {
+                memory = memory.max(kit::memory_in_use());
                 most = most.max(processes().len());
                 tmp = tmp.max(fs::read_dir(&tools.tmp).map_or(0, |d| d.count()));
                 thread::sleep(Duration::from_millis(100));
             }
-            println!("most processes at once {most}, files in the work folder {tmp}");
+            println!("most processes at once {most}, files in the work folder {tmp}, memory without file cache {} MB", memory >> 20);
         });
     });
     println!(

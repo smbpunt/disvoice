@@ -173,22 +173,26 @@ pub fn text(events: &[Event], total: usize) -> String {
             std::env::consts::ARCH
         );
     }
+    let (trials, requests): (Vec<_>, Vec<_>) = requests.into_iter().partition(|r| is_trial(r.kind));
     let good = requests.iter().filter(|r| r.ok).count();
     let _ = writeln!(
         out,
         "\nRéussites : {}, attendu 95 %",
         rate(good, requests.len())
     );
-    let online = requests
-        .iter()
-        .filter(|r| r.reason != Some(Reason::Network))
-        .count();
+    let network = |r: &&Request| r.reason != Some(Reason::Network);
+    let online = requests.iter().filter(network).count();
     let _ = writeln!(
         out,
         "Sans compter les coupures de réseau : {}",
         rate(good, online)
     );
-    kinds(&mut out, &requests);
+    let wanted = [
+        (Kind::Search, " (attendu 4 s)"),
+        (Kind::Describe, ""),
+        (Kind::Sound, " (attendu 8 s)"),
+    ];
+    kinds(&mut out, &requests, &wanted);
     for (number, name) in [
         (2, "deuxième essai"),
         (3, "troisième essai"),
@@ -198,8 +202,14 @@ pub fn text(events: &[Event], total: usize) -> String {
         let _ = writeln!(out, "Réussies seulement au {name} : {count}");
     }
     failures(&mut out, &requests);
-    let _ = writeln!(out, "\nRéussites par tranche de 72 demandes (6 heures) :");
-    for (n, part) in requests.chunks(72).enumerate() {
+    let _ = writeln!(
+        out,
+        "\nÀ part, un seul essai, pour choisir le moteur JavaScript :"
+    );
+    let engines = [(Kind::SoundWithDeno, ""), (Kind::SoundWithQuickJs, "")];
+    kinds(&mut out, &trials, &engines);
+    let _ = writeln!(out, "\nRéussites par tranche de 6 heures :");
+    for (n, part) in requests.chunks(60).enumerate() {
         let _ = writeln!(
             out,
             "  {} : {}",
@@ -209,6 +219,7 @@ pub fn text(events: &[Event], total: usize) -> String {
     }
     let mut memory: Vec<u64> = requests
         .iter()
+        .chain(&trials)
         .filter(|r| !r.skipped)
         .map(|r| r.memory)
         .collect();
@@ -238,24 +249,25 @@ pub fn text(events: &[Event], total: usize) -> String {
     out
 }
 
-fn kinds(out: &mut String, requests: &[Request]) {
-    for (kind, target) in [
-        (Kind::Search, "4 s"),
-        (Kind::Describe, "—"),
-        (Kind::Sound, "8 s"),
-    ] {
-        let all: Vec<_> = requests.iter().filter(|r| r.kind == kind).collect();
+fn kinds(out: &mut String, requests: &[Request], kinds: &[(Kind, &str)]) {
+    for (kind, target) in kinds {
+        let all: Vec<_> = requests.iter().filter(|r| r.kind == *kind).collect();
         let mut times: Vec<u64> = all.iter().filter(|r| r.ok).map(|r| r.ms).collect();
         times.sort_unstable();
         let _ = writeln!(
             out,
-            "  {} : {}, médiane {}, p95 {} (attendu {target})",
-            kind_name(kind),
+            "  {} : {}, médiane {}, p95 {}{target}",
+            kind_name(*kind),
             rate(times.len(), all.len()),
             seconds(percentile(&times, 0.5)),
             seconds(percentile(&times, 0.95)),
         );
     }
+}
+
+/// Requests made only to time an engine: apart from the rate of successes.
+fn is_trial(kind: Kind) -> bool {
+    matches!(kind, Kind::SoundWithDeno | Kind::SoundWithQuickJs)
 }
 
 fn failures(out: &mut String, requests: &[Request]) {
