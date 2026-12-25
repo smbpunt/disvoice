@@ -73,3 +73,12 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T175** : `ServerState::lowered_view(slot, mark)` donne la version servie, pour la marque « Connexion lente ».
   - **Exigences** : F487 : `fit/tests.rs`, `relay/tests/adapt.rs`, `tests/screen_slow.rs` (vrai serveur : les autres ne perdent ni image ni son, les voix ne bougent pas), `state/tests/lowered_views.rs`. Quinze pannes volontaires, chacune vue par un test.
   - **Revue** : `code-review medium`, sept remarques, toutes corrigées. Diff relu par l'orchestrateur.
+
+### Étape 99
+
+- [x] **T175** — Client : mosaïque (dev senior, sensible).
+  - **Fait le 25/12/2026**, en deux livraisons. `app/video_plan.rs` : seule règle du client pour la version et le son de chaque vidéo, plein écran et fenêtres réduites déjà compris. `app/model/watched.rs` : liste des vidéos regardées. `app/model/mosaic.rs` : disposition en fonction pure ; `views/mosaic.rs` la dessine, `views/viewer.rs` est la seule couche qui peint les vidéos. « Tout regarder », un en grand, son et volume par partage, « Connexion lente ».
+  - **Pour T176** : `VideoPlaces::marker(video)` pour l'aperçu du lanceur ; la feature `measure` du client ne compile plus depuis T186 (`cameras` manque dans `runtime/measure.rs`), à réparer. **Pour T177** : remplir `VideoFollow.main_window` et `Candidate.window` avec `WindowSeen`. **Pour T178** : `MosaicShape.mine`. **Pour T179** : une webcam en grand sans aucun partage doit garder un clic de retour ; dire quoi afficher quand une webcam ne se décode pas.
+  - **Exigences** : F461 à F463, F467, F468, F487 (affichage), règle de F465 et F466 : `video_plan/tests.rs`, `model/mosaic/tests.rs`, `model/tests/{mosaic,videos,videos_shown}.rs`, `runtime/tests/share_plan.rs` (vrai serveur). Vingt-deux pannes volontaires, toutes vues par un test à la fin.
+  - **À l'écran** : 1, 2 et 3 partages vus avec des images de synthèse ; aucun vrai partage essayé.
+  - **Revue** : `code-review medium` deux fois, treize remarques, neuf corrigées. Diff relu par l'orchestrateur.

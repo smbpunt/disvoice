@@ -243,3 +243,9 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X19** (T184) — Sur une connexion déjà jugée lente, une vidéo qu'on ouvre commence en version légère.
 - **X20** (T184) — Quand l'image d'un partage est coupée mais pas son son, le partageur envoie quand même la version légère : le son ne part qu'avec une version.
 - **Limites connues** (T184) : une machine à court de processeur peut être prise pour une connexion lente ; un spectateur baissé reste sur la version pleine si le partageur n'envoie jamais la légère ; `screen_changes::a_slot_that_changes_line_restarts_from_a_keyframe` a échoué une fois sur une machine très chargée.
+
+- **X21** (T175) — « Tout regarder » s'affiche à partir de deux partages, et donne le son au plus ancien, même s'il n'en a pas ; à aucun si j'en regardais déjà un.
+- **X22** (T175) — La page des réglages compte comme « vue d'appel non affichée » ; les autres panneaux et petites fenêtres, non.
+- **X23** (T175) — Un clic sur une autre petite vignette l'échange avec la grande ; un clic sur la grande revient à la grille. Un partage en grand resté seul n'est plus « en grand » : le suivant arrive en grille.
+- **X24** (T175) — Le nom d'un partage reste affiché quand il y en a plusieurs ; ses boutons apparaissent au survol ou au clavier. Sous 120 pixels de haut, le volume disparaît, le bouton de son reste.
+- **X25** (T175) — Une vidéo cachée est encore décodée, car les images suivantes en dépendent, mais plus copiée pour l'écran.

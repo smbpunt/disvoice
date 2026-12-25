@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T173, T184 et T186 (étapes 93 à 98) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 99 : T174 (macOS fait sur la branche `v1.12/t174`, Windows en cours par une PR brouillon) et T175. Suite : étape 100 (T176, T177).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T173, T175, T184 et T186 : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 99 : T174 (macOS fait sur la branche `v1.12/t174`, Windows en cours par la PR brouillon n° 7). Suite : étape 100 (T176, T177).
 
 ### Avant la V1.12
 
@@ -245,10 +245,6 @@ T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.m
   - (a) macOS : `platform/src/camera/`, `NSCameraUsageDescription`, effets de gestes coupés, autorisation, ouverture des réglages. (b) Windows : Media Foundation par le chargeur existant, conversion et réduction par le système, accès refusé, caméra occupée.
   - Les deux : choix du format, identifiant stable, caméra débranchée ou déjà prise signalée, relâchée quand on la lâche, jamais ouverte sur le fil principal. `ci.yml` : tests `camera::` ajoutés au job Linux, contrôle des imports gardé.
   - Exigences : F449 (caméra), F453 (liste), F471, F486 (relâche), F488. Tests : choix du format en fonction pure (4:3, 1080p et 360p seulement, rien au-dessus), clé des effets de gestes présente dans le paquet. Essais à la main, depuis le `.app` : voyant éteint, caméra prise par une autre application, accès refusé puis rendu, geste sans effet.
-- [ ] **T175** — Client : mosaïque (sensible, après T167, T173 et T184). Deux livraisons.
-  - (a) Chaque action nomme sa vidéo, une place par vidéo, `app/video_plan.rs` écrit en entier (ses entrées de fenêtre et de plein écran arrivent avec T177), taille affichée remontée. Fenêtre à part et plein écran d'aujourd'hui marchent toujours pour une vidéo.
-  - (b) Couche vidéo à plusieurs rectangles, `model/mosaic.rs`, `views/mosaic.rs`, « Regarder », « Tout regarder », grille, un en grand, son et volume par partage, petite rangée du haut, place de mon propre partage prévue dans la disposition, images retirées sous un panneau, marque « Connexion lente ».
-  - Exigences : F461 à F463, F467, F468 (choix de la version), F487 (affichage). Tests : disposition en fonction pure (1, 2, 3 partages, avec et sans le mien, fenêtre étroite), son par défaut et avec « Tout regarder », partage qui s'arrête, chat ouvert puis fermé, petite fenêtre par-dessus l'appel sans effet, fenêtre redimensionnée autour du seuil.
 - [ ] **T176** — Client : lanceur (sensible, après T167, T169, T174, T175 et T186).
   - `model/launcher.rs`, `views/launcher/` : onglets, aperçu (en miroir pour la caméra), vignettes ou bouton « Choisir » selon le système, étape des réglages, limites et droits, accès à la caméra ; préférences nouvelles (qualité du partage, définition de la caméra) ; menu du bouton pour arrêter ou ajouter. `share_picker.rs` supprimé.
   - Exigences : F448 à F455, F458 (sauf « Changer »), F469 (onglet grisé), F480 (aperçu), F486 (lanceur). Tests : les relevés de F486, aucune source présélectionnée, onglet « Caméras » ouvert sans allumer de caméra, caméra relâchée au changement d'onglet, source disparue, source gardée pendant un rafraîchissement, choix gardé au-dessus de la limite, webcam arrêtée depuis le menu.
