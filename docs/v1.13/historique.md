@@ -73,3 +73,9 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Essai réel sur ce Mac**, par un scénario temporaire retiré depuis, sans capture : 9 imports, dont un à 60 problèmes et un nom de 64 « W », menu, 6 changements de thème, 15 allers-retours avec une image, dans les deux langues, sans plantage. L'aspect n'a été vu par personne.
   - **Limites** : la molette ne fait rien sur une liste de plus de trois lignes qui tient sans défiler ; deux thèmes abîmés sans nom ont le même libellé. Rien sous Windows.
   - **Revue** : `code-review medium`, aucune remarque bloquante.
+
+- [x] **Correctif avant la bêta 1** — Serveur : spectateur figé (dev senior).
+  - **Défaut, présent dans la `0.12.0-beta.1`** : après une mauvaise passe du réseau, quand le serveur avait coupé toutes les vidéos d'un spectateur (F487), il pouvait ne jamais les lui rendre : plus rien ne partait, donc le spectateur ne signalait plus rien et str0m gardait sa connexion pour saturée. L'estimation repart maintenant de sa dernière valeur (`voice/screen/downlink.rs`).
+  - **Mesures** : 8 secondes de réseau très mauvais dans la vraie chaîne : 1 figé sur 20 avant, 120 sur 120 reviennent après, en 12,9 s au plus. Son seul, simulé : 8 figés sur 48 avant, 0 après. Une connexion vraiment lente n'est pas poussée au-dessus de son débit.
+  - **Trouvé grâce à deux tests instables**, corrigés : `the_image_recovers_after_five_percent_loss` (Windows ; machine lente prise pour une connexion lente, cause reproduite ici par une priorité basse, supposée pour la CI) et `a_webcam_releases_its_camera_however_it_ends` (Linux ; course du test, caméra bien libérée). 202 passages sur 202 pour chacun.
+  - **Tests** : `a_link_left_congested_with_nothing_to_send_is_found_again`, `a_link_left_lossy_with_only_a_sound_to_send_is_found_again`, `a_link_that_says_nothing_any_more_is_estimated_again`.

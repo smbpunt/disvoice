@@ -47,3 +47,5 @@ Après T195, qui apporte le choix du thème :
 - **T195.5** — Remplacer puis retirer un thème, celui en cours compris.
 - **T195.6** — « Fond fixe » coché puis décoché.
 - **T195.7** — En français, titres de section entiers partout ; noms longs coupés par « … » dans l'appel, la webcam et le choix de source.
+
+- **Correctif F487** — Regarder un partage, dégrader fortement le réseau une dizaine de secondes, puis le rétablir : l'image revient en une quinzaine de secondes.

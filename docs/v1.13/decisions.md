@@ -258,3 +258,5 @@ Pour T192 :
 - **X23** (T195) — Si le fichier du thème choisi a disparu, le menu affiche « Thème importé » avec la raison, et « Système » s'applique.
 - **X24** (T195) — Dans l'aperçu, les taches sont immobiles ; les traits et le grain gardent leur taille réelle.
 - **X25** (T195) — Dans une phrase, le nom d'un thème est coupé à 32 caractères.
+
+- **X26** (correctif avant la bêta 1) — Connexion lente : l'estimation repart de sa dernière valeur après 2 sondes sans réponse si rien ne part, 8 sinon.
