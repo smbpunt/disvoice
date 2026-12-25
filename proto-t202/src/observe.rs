@@ -79,6 +79,9 @@ pub fn run(args: Args) -> Result<()> {
         volume: args.num("volume", 1.) as u32,
         raw: args.has("raw"),
         offline: args.has("offline"),
+        polled: args.has("poll"),
+        awake: args.has("awake"),
+        no_referrer: args.has("no-referrer"),
         anonymous: args.has("anonymous"),
         simulated: args.has("simulated"),
         owned: args.has("owned"),
@@ -89,12 +92,14 @@ pub fn run(args: Args) -> Result<()> {
     let (w, h) = (args.num("width", 900.) as f32, args.num("height", 600.) as f32);
     let autoplay = !args.has("no-play");
     let animate = args.has("animate");
+    let poll = args.has("poll");
+    let (x, y) = (args.num("x", 40.) as f32, args.num("y", 40.) as f32);
     Application::new().run(move |cx: &mut App| {
         let shared = Rc::new(Shared::default());
         shared.animate.set(animate);
         let s = shared.clone();
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds { origin: point(px(40.), px(40.)), size: size(px(w), px(h)) })),
+            window_bounds: Some(WindowBounds::Windowed(Bounds { origin: point(px(x), px(y)), size: size(px(w), px(h)) })),
             focus: false,
             ..Default::default()
         };
@@ -115,10 +120,12 @@ pub fn run(args: Args) -> Result<()> {
         let log = move |m: String| { let _ = note.try_send(serde_json::json!({"k": "host", "m": m}).to_string()); };
         cx.spawn(async move |cx| {
             let mut next = orders.into_iter().peekable();
+            let mut polled = Instant::now();
             let (mut last, mut paints, mut left) = (Instant::now(), 0, None::<(Instant, Vec<(String, i32)>)>);
             loop {
                 cx.background_executor().timer(Duration::from_millis(20)).await;
                 let t = opened.elapsed().as_secs_f64();
+                if poll && polled.elapsed() > Duration::from_millis(250) { polled = Instant::now(); if let Some(p) = &*shared.player.borrow() { p.eval("sample()"); } }
                 while let Ok(text) = rx.try_recv() {
                     if autoplay && text.starts_with("{\"k\":\"ready\"") && let Some(p) = &*shared.player.borrow() { p.eval("player.playVideo()"); }
                     let _ = writeln!(file, "{{\"rt\":{t:.3},\"wall\":{:.0},{}", unix_ms(), &text[1..]);
@@ -139,6 +146,7 @@ pub fn run(args: Args) -> Result<()> {
                         "!size" => { let _ = cx.update_window(handle, |_, w, _| w.resize(size(px(words[1].parse().unwrap_or(900.)), px(words[2].parse().unwrap_or(600.))))); },
                         "!animate" => { shared.animate.set(words[1] == "1"); let _ = cx.update_window(handle, |_, w, _| w.refresh()); },
                         "!minimize" => { let _ = cx.update_window(handle, |_, w, _| w.minimize_window()); },
+                        "!restore" => if let Some(p) = &*shared.player.borrow() { p.front(); let _ = p.restore(); },
                         "!activate" => { let _ = cx.update(|cx| cx.activate(true)); },
                         _ => if let Some(p) = &*shared.player.borrow() { p.eval(&order) },
                     }

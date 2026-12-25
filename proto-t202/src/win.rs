@@ -162,8 +162,16 @@ impl Player {
     }
     pub fn set_visible(&self, on: bool) { self.inner.visible.set(on); self.inner.show(); }
     pub fn front(&self) {}
+    pub fn restore(&self) { unsafe { let _ = ShowWindow(self.inner.client, SW_RESTORE); } }
     pub fn focus_player(&self) { if let Some(c) = &*self.inner.controller.borrow() { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } } }
     pub fn focus_client(&self) { unsafe { let _ = SetFocus(Some(self.inner.client)); } }
+
+    /// Real place of the client's area on the screen.
+    pub fn client_area(&self) -> (i32, i32) {
+        let mut r = RECT::default();
+        unsafe { let _ = GetClientRect(self.inner.client, &mut r); }
+        (r.right, r.bottom)
+    }
 
     /// Colours of our own page read on the screen, just inside its corners
     /// and its middle, then of the red border around it.
@@ -348,11 +356,13 @@ pub fn screens() -> Vec<(RECT, u32)> {
     out
 }
 
+/// The client's window, to move it outside of any borrow of gpui: a resize
+/// asked while gpui holds its window is not seen by it.
+pub fn window_of(p: &Player) -> isize { p.inner.client.0 as isize }
+
 /// Moves the client's window, physical pixels.
-pub fn move_window(window: &gpui::Window, x: i32, y: i32, w: i32, h: i32) {
-    if let Ok(Ok(RawWindowHandle::Win32(r))) = HasWindowHandle::window_handle(window).map(|h| Ok::<_, ()>(h.as_raw())) {
-        unsafe { let _ = SetWindowPos(HWND(r.hwnd.get() as *mut _), None, x, y, w, h, SWP_NOACTIVATE | SWP_NOZORDER); }
-    }
+pub fn move_window(hwnd: isize, x: i32, y: i32, w: i32, h: i32) {
+    unsafe { let _ = SetWindowPos(HWND(hwnd as *mut _), Some(HWND_TOP), x, y, w, h, SWP_NOACTIVATE); }
 }
 
 /// F8 wherever the keyboard is, as the push-to-talk key: raw input given to

@@ -138,7 +138,7 @@ pub fn stage(args: Args) -> Result<()> {
     let name = args.get("stage").unwrap_or_default();
     let owned = args.has("owned");
     let volume = if cfg!(windows) { 20 } else { 1 };
-    let open = move |v: &str| Open { video: v.into(), volume, owned, ..Default::default() };
+    let open = move |v: &str| Open { video: v.into(), volume, owned, polled: true, ..Default::default() };
     let _ = std::fs::create_dir_all("journaux");
     let log = format!("{name}{}{}", if owned { "-suit" } else { "" }, if std::env::var("GPUI_DISABLE_DIRECT_COMPOSITION").is_ok() { "-sanscomp" } else { "" });
     Application::new().run(move |cx: &mut App| {
@@ -174,7 +174,6 @@ pub fn stage(args: Args) -> Result<()> {
 
 async fn pixels(g: &mut Guide) -> i32 {
     g.client.shared.animate.set(true);
-    g.show("Automatique", &["Ne touchez à rien : la fenêtre change de taille toute seule."], &[]);
     let t = Instant::now();
     while !g.client.others.borrow().iter().any(|m| m == "offline") {
         g.wait(0.1).await;
@@ -189,7 +188,8 @@ async fn pixels(g: &mut Guide) -> i32 {
             for (k, share) in [0.55, 0.8, 0.4, 0.65].iter().enumerate() {
                 let (w, h) = (((r.right - r.left) as f64 * share) as i32, ((r.bottom - r.top) as f64 * share) as i32);
                 let x = r.left + 30 + 25 * k as i32;
-                let _ = g.cx.update_window(g.client.window, |_, win, _| sys::move_window(win, x, r.top + 30, w, h));
+                let hwnd = g.client.shared.player.borrow().as_ref().map(sys::window_of);
+                if let Some(hwnd) = hwnd { sys::move_window(hwnd, x, r.top + 30, w, h); }
                 g.wait(1.2).await;
                 let p0 = g.client.shared.paints.get();
                 g.wait(2.).await;
@@ -197,7 +197,7 @@ async fn pixels(g: &mut Guide) -> i32 {
                 if let Some(p) = &*g.client.shared.player.borrow() {
                     let (inside, around) = p.pixels();
                     good &= inside == 5 && around == 4;
-                    say(&format!("  écran {} à {} %, fenêtre {w} x {h} : couleurs du lecteur {inside}/5, bord {around}/4, dessin {fps:.0} images/s ; {}", n + 1, dpi * 100 / 96, p.facts()));
+                    say(&format!("  écran {} à {} %, fenêtre {w} x {h} : couleurs du lecteur {inside}/5, bord {around}/4, dessin {fps:.0} images/s ; intérieur {:?} {}", n + 1, dpi * 100 / 96, p.client_area(), p.facts()));
                 }
             }
         }

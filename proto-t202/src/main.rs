@@ -33,13 +33,19 @@ pub struct Open {
     pub simulated: bool,
     /// Control: no address for the page, so no `Referer`.
     pub anonymous: bool,
+    /// Control: the right address, but no `Referer` sent.
+    pub no_referrer: bool,
+    /// macOS: `inactiveSchedulingPolicy = none`.
+    pub awake: bool,
+    /// The client asks for each sample: timers of a covered page sleep.
+    pub polled: bool,
     /// Windows: owned window that follows the client rather than a child.
     pub owned: bool,
 }
 
 impl Open {
     pub fn boot(&self) -> String {
-        serde_json::json!({"video": self.video, "start": self.start, "volume": self.volume, "raw": self.raw, "offline": self.offline}).to_string()
+        serde_json::json!({"video": self.video, "start": self.start, "volume": self.volume, "raw": self.raw, "offline": self.offline, "polled": self.polled}).to_string()
     }
 }
 

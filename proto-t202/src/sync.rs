@@ -24,6 +24,7 @@ pub struct Client {
     from_server: async_channel::Receiver<String>,
     out: RefCell<std::io::BufWriter<std::fs::File>>,
     t0: Instant,
+    asked: std::cell::Cell<f64>,
     /// Page time in ms, position, state.
     pub seen: RefCell<Vec<(f64, f64, i32)>>,
     /// Page times of what disturbs a comparison.
@@ -62,7 +63,7 @@ impl Client {
         std::thread::spawn(move || for l in read.lines().map_while(Result::ok) { if stx.send_blocking(l).is_err() { break } });
         let client = Rc::new(Self {
             shared, engine: RefCell::new(Engine::new(set.control, set.knobs)), window: window.into(), name: set.name, rx, tx,
-            server: RefCell::new(server), from_server, out: RefCell::new(std::io::BufWriter::new(std::fs::File::create(set.file)?)), t0: Instant::now(),
+            server: RefCell::new(server), from_server, out: RefCell::new(std::io::BufWriter::new(std::fs::File::create(set.file)?)), t0: Instant::now(), asked: std::cell::Cell::new(0.),
             seen: RefCell::default(), marks: RefCell::default(), gestures: RefCell::default(), last: RefCell::default(), errors: RefCell::default(), others: RefCell::default(),
         });
         Ok(client)
@@ -84,6 +85,7 @@ impl Client {
     }
     /// Everything received since the last call.
     pub fn turn(&self) {
+        if self.now() - self.asked.get() >= 0.25 { self.asked.set(self.now()); if let Some(p) = &*self.shared.player.borrow() { p.eval("sample()"); } }
         while let Ok(l) = self.from_server.try_recv() {
             let v: Value = serde_json::from_str(&l).unwrap_or_default();
             if let Ok(c) = serde_json::from_value::<Clock>(v["clock"].clone()) {
@@ -172,7 +174,7 @@ pub fn run(args: Args) -> Result<()> {
     }
     let set = Setup {
         name: args.get("name").unwrap_or("A".into()), port, control: args.has("control"),
-        open: Open { video: args.get("video").unwrap_or_default(), volume: args.num("volume", 1.) as u32, owned: args.has("owned"), ..Default::default() },
+        open: Open { video: args.get("video").unwrap_or_default(), volume: args.num("volume", 1.) as u32, owned: args.has("owned"), polled: true, ..Default::default() },
         bounds: Bounds { origin: point(px(args.num("x", 20.) as f32), px(args.num("y", 40.) as f32)), size: size(px(args.num("width", 720.) as f32), px(args.num("height", 480.) as f32)) },
         file: args.get("out").unwrap_or("client.jsonl".into()),
         knobs: Knobs { gap: args.num("gap", 0.5), rest: args.num("rest", 5.), lead: !args.has("no-lead"), settle: args.num("settle", 0.45) },

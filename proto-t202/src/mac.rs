@@ -93,13 +93,16 @@ impl Player {
             conf.setWebsiteDataStore(&store);
             conf.setMediaTypesRequiringUserActionForPlayback(WKAudiovisualMediaTypes::None);
             conf.setAllowsAirPlayForMediaPlayback(false);
+            if o.awake { conf.preferences().setInactiveSchedulingPolicy(WKInactiveSchedulingPolicy::None); }
             let delegate = Delegate::new(mtm, tx);
             conf.userContentController().addScriptMessageHandler_name(ProtocolObject::from_ref(&*delegate), &NSString::from_str("dv"));
             let web = WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), NSRect::new(NSPoint::new(0., 0.), NSSize::new(320., 200.)), &conf);
             web.setNavigationDelegate(Some(ProtocolObject::from_ref(&*delegate)));
             web.setUIDelegate(Some(ProtocolObject::from_ref(&*delegate)));
             parent.addSubview(&web);
-            let page = NSString::from_str(&PAGE.replace("send({ k: \"loaded\" });", &format!("send({{ k: \"loaded\" }}); boot({});", o.boot())));
+            let mut page = PAGE.replace("send({ k: \"loaded\" });", &format!("send({{ k: \"loaded\" }}); boot({});", o.boot()));
+            if o.no_referrer { page = page.replace("content=\"strict-origin-when-cross-origin\"", "content=\"no-referrer\"").replace("document.head.appendChild(s);", "document.head.appendChild(s); new MutationObserver(function (l) { l.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.tagName === \"IFRAME\") { n.referrerPolicy = \"no-referrer\"; n.src = n.src; } }); }); }).observe(document.body, { childList: true, subtree: true });"); }
+            let page = NSString::from_str(&page);
             let url = NSURL::URLWithString(&NSString::from_str(&format!("{ORIGIN}/"))).context("url")?;
             if o.anonymous {
                 web.loadHTMLString_baseURL(&page, None);
@@ -130,6 +133,8 @@ impl Player {
 
     /// Over the other windows, without taking the keyboard.
     pub fn front(&self) { if let Some(w) = self.parent.window() { w.orderFrontRegardless(); } }
+
+    pub fn restore(&self) { if let Some(w) = self.parent.window() { w.deminiaturize(None); w.orderFrontRegardless(); } }
 
     pub fn facts(&self) -> String {
         let Some(w) = self.parent.window() else { return "no window".into() };

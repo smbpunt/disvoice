@@ -34,7 +34,7 @@ window.addEventListener("message", function (e) {
 function boot(o) {
   raw = !!o.raw;
   send({ k: "log", m: "boot href=" + location.href + " origin=" + self.origin + " secure=" + isSecureContext + " ua=" + navigator.userAgent });
-  if (o.offline) { send({ k: "offline" }); return; }
+  if (o.offline) { document.body.style.background = "rgb(0,200,80)"; send({ k: "offline" }); return; }
   window.onYouTubeIframeAPIReady = function () {
     send({ k: "api" });
     player = new YT.Player("p", {
@@ -44,7 +44,7 @@ function boot(o) {
         onReady: function () {
           ready = true; player.setVolume(o.volume);
           send({ k: "ready", v: num("getVolume"), t: num("getCurrentTime"), d: num("getDuration"), s: num("getPlayerState"), rates: num("getAvailablePlaybackRates") });
-          sample(); timer = setInterval(sample, o.every || 250);
+          sample(); if (!o.polled) timer = setInterval(sample, 250);
         },
         onStateChange: function (e) { send({ k: "state", s: e.data, t: num("getCurrentTime"), d: num("getDuration"), r: num("getPlaybackRate") }); },
         onPlaybackRateChange: function (e) { send({ k: "rate", r: e.data }); },
