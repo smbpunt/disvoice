@@ -14,10 +14,10 @@
 //! sharer's encoder: the absolute figure is an upper bound of the viewer's alone.
 
 use std::process::Command;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::fake::NoShareAudio;
+use super::watching::last;
 use super::{Peer, WAIT, server};
 use crate::media::{Definition, FrameSize, ShareQuality, VideoFrame};
 
@@ -80,7 +80,7 @@ async fn the_viewer_memory_stays_stable_at_1440p() {
         .await;
     let _audio = bob.watch(&mut alice).await;
 
-    let mut frames = bob.share.frames().expect("watched share");
+    let mut frames = bob.pictures();
     let total = duration();
     let started = Instant::now();
     let mut shown = None;
@@ -92,8 +92,7 @@ async fn the_viewer_memory_stays_stable_at_1440p() {
         changed
             .expect("no more images")
             .expect("decoding thread stopped");
-        let frame: Option<Arc<VideoFrame>> = frames.borrow_and_update().clone();
-        if let Some(frame) = frame {
+        if let Some(frame) = last(&mut frames) {
             assert_eq!(frame.size(), FrameSize::QUAD_HD, "image of another size");
             display(&frame, &mut shown);
             converted += 1;

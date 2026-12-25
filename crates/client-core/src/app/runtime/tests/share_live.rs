@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use disvoice_protocol::{ClientMessage, ShareSource};
 
-use super::Client;
-use super::share::{participant, share, sharing_client, watch};
+use super::share::{frame_tagged, participant, share, share_offered, sharing_client, watch};
 use super::share_faults::until;
 use super::voice::join_salon;
+use super::{Client, WAIT};
 use crate::app::intent::{Intent, ShareIntent};
 use crate::app::runtime::ShareBackend;
 use crate::app::view::PickerStageView;
 use crate::media::fake::read_pattern;
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::fake_pickers::FakeWindowsPicker;
-use crate::media::{SourceKey, SourceOption, SourceTitle};
+use crate::media::{SourceKey, SourceOption, SourceTitle, VideoId};
 
 /// Images after the loss of the session that only a resumed share gives: 4 s
 /// at 30 per second, far more than what was still on its way.
@@ -23,8 +23,8 @@ const RESUMED: u32 = 120;
 
 /// Number of the last image shown to `client`.
 fn shown(client: &Client) -> Option<u32> {
-    let frame = client.app.video().borrow().clone();
-    frame.map(|frame| read_pattern(&frame).1)
+    let picture = client.app.video().borrow().clone();
+    picture.map(|picture| read_pattern(picture.frame()).1)
 }
 
 /// F476: Alice's video link is lost, not her voice: her share is not stopped,
@@ -81,6 +81,73 @@ fn stops_or_starts(sent: &[ClientMessage]) -> bool {
             ClientMessage::StartShare { .. } | ClientMessage::StopShare { .. }
         )
     })
+}
+
+/// F461: a decoder that takes long to open holds nothing up: the engine goes
+/// on answering, and once open it only serves the video that is still
+/// watched. The list of videos follows what is watched, one by one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_decoder_holds_nothing_up_and_only_serves_what_is_still_watched() {
+    let data = tempfile::tempdir().expect("temporary folder");
+    let server = super::server(data.path()).await;
+    let (mut alice, _) = sharing_client(1).await;
+    let (mut carole, _) = sharing_client(3).await;
+    let (mut bob, bob_system) = sharing_client(2).await;
+    for (client, name) in [
+        (&mut alice, "alice"),
+        (&mut carole, "carole"),
+        (&mut bob, "bob"),
+    ] {
+        client.add_server(&server, name).await;
+        join_salon(client).await;
+    }
+    let alice_id = participant(&mut bob, "alice").await;
+    let carole_id = participant(&mut bob, "carole").await;
+    share(&mut alice).await;
+    share(&mut carole).await;
+    share_offered(&mut bob, alice_id).await;
+    share_offered(&mut bob, carole_id).await;
+    let videos = bob.app.videos();
+    let watched = || -> Vec<_> { videos.borrow().iter().map(|shown| shown.video).collect() };
+    assert!(watched().is_empty());
+
+    bob_system.hold_decoders(true);
+    for sharer in [alice_id, carole_id] {
+        bob.send(Intent::Share(ShareIntent::Watch(sharer)));
+        // Accepted by the server, without waiting for the decoder.
+        bob.wait("share watched", |view| {
+            let viewer = view.share.viewer.as_ref();
+            viewer.is_some_and(|viewer| viewer.sharer == sharer && !viewer.waiting)
+        })
+        .await;
+        assert_eq!(watched(), [VideoId::share(sharer)]);
+    }
+    assert!(bob.app.video().borrow().is_none());
+    bob_system.hold_decoders(false);
+    let mut pictures = videos.borrow()[0].pictures.clone();
+    let first = tokio::time::timeout(WAIT, pictures.wait_for(Option::is_some)).await;
+    let first = first
+        .expect("image of carole")
+        .expect("still watched")
+        .clone();
+    let first = first.expect("an image");
+    assert_eq!(read_pattern(first.frame()).0, 3);
+    frame_tagged(&bob, 3).await;
+
+    bob.send(Intent::Share(ShareIntent::StopWatching));
+    until("nothing watched any more", || {
+        watched().is_empty() && bob.app.video().borrow().is_none()
+    })
+    .await;
+    assert!(
+        pictures.wait_for(Option::is_none).await.is_err(),
+        "decoder freed"
+    );
+
+    for client in [alice, bob, carole] {
+        client.shutdown().await;
+    }
+    server.shutdown().await;
 }
 
 /// The picker opens on its sources.

@@ -24,6 +24,7 @@ mod quiet;
 mod run;
 mod share;
 mod share_exec;
+mod share_videos;
 mod start;
 #[cfg(test)]
 mod tests;
@@ -64,8 +65,9 @@ use logs::Exports;
 use prepare::Preparations;
 use quiet::QuietDriver;
 use run::ticker;
+pub use share::ShareBackend;
 use share::ShareDriver;
-pub use share::{ShareBackend, VideoFeed};
+pub use share_videos::{VideoFeed, WatchedVideo, WatchedVideos};
 pub use start::LaunchError;
 pub(crate) use start::launch_full;
 use transfers::Transfers;
@@ -105,7 +107,7 @@ pub struct AppConfig {
 pub struct AppHandle {
     intents: mpsc::UnboundedSender<Intent>,
     views: watch::Receiver<Arc<AppView>>,
-    video: VideoFeed,
+    videos: share_videos::VideoFeeds,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -139,10 +141,16 @@ impl AppHandle {
         self.views.clone()
     }
 
-    /// Image of the watched share (F120), apart from the screens: only the
-    /// video view redraws at each image.
+    /// Image of the first watched share (F120), apart from the screens: only
+    /// the video view redraws at each image.
     pub fn video(&self) -> VideoFeed {
-        self.video.clone()
+        self.videos.first.clone()
+    }
+
+    /// All the watched videos (F461), shares and webcams, each with its own
+    /// images.
+    pub fn videos(&self) -> WatchedVideos {
+        self.videos.all.clone()
     }
 
     /// Saving of the last visit, to request when the client

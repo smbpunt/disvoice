@@ -13,6 +13,7 @@ use super::AppModel;
 use super::share::{Watching, request};
 use super::share_viewer::ViewerPlace;
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
+use crate::media::VideoId;
 use crate::media::views::ListNumber;
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
@@ -59,12 +60,19 @@ impl AppModel {
         self.request_view(server, sharer)
     }
 
-    /// Nothing is shown any more until the server accepts the list.
+    /// The session follows what one wants to watch at once: what the server
+    /// still sends of the previous share is not shown.
     fn request_view(&mut self, server: ServerId, sharer: UserId) -> Vec<Command> {
         self.share.watching = Watching::Requested { sharer };
-        let mut commands = vec![Command::Share(ShareCommand::AwaitView(server))];
+        let mut commands = vec![self.receive_wanted(server)];
         commands.extend(self.send_views(server));
         commands
+    }
+
+    /// The `screen` session receives what one wants to watch, and nothing else.
+    fn receive_wanted(&self, server: ServerId) -> Command {
+        let views = self.share.views.wanted().clone();
+        Command::Share(ShareCommand::Receive { server, views })
     }
 
     /// Sends the list of views, if it is due and none is in flight.
@@ -94,21 +102,18 @@ impl AppModel {
         self.share.views.watch(None);
     }
 
-    /// List accepted: a newer one leaves; the share asked for is shown, once
-    /// it is the one the server sends.
+    /// List accepted: a newer one leaves; the share asked for is no longer
+    /// awaited, once it is the one the server sends.
     pub(super) fn views_accepted(&mut self, server: ServerId, number: ListNumber) -> Vec<Command> {
         if !self.share.views.accepted(number) {
             return Vec::new();
         }
-        let mut commands = Vec::new();
         if let Watching::Requested { sharer } = self.share.watching
             && self.share.views.is_served()
         {
             self.share.watching = Watching::Viewing { sharer };
-            commands.push(Command::Share(ShareCommand::View { server, sharer }));
         }
-        commands.extend(self.send_views(server));
-        commands
+        self.send_views(server).into_iter().collect()
     }
 
     /// List refused: a newer one leaves instead; otherwise the share the
@@ -146,7 +151,7 @@ impl AppModel {
         };
         self.share.views.resume();
         self.share.watching = Watching::Viewing { sharer };
-        vec![Command::Share(ShareCommand::View { server, sharer })]
+        vec![self.receive_wanted(server)]
     }
 
     /// A video of `user` started or stopped: the list leaves again if it is
@@ -194,8 +199,8 @@ impl AppModel {
         }
     }
 
-    pub(super) fn view_failed(&mut self, error: &Translated) -> Vec<Command> {
-        if !matches!(self.share.watching, Watching::Viewing { .. }) {
+    pub(super) fn view_failed(&mut self, video: VideoId, error: &Translated) -> Vec<Command> {
+        if self.share.watching.sharer().map(VideoId::share) != Some(video) {
             return Vec::new();
         }
         self.notice = Some(Translated::new(|lang| {

@@ -134,7 +134,7 @@ impl AppModel {
                 let notice = ShareLabel::SourceClosed.translated();
                 self.sending_stopped(states, notice)
             }
-            ShareEvent::ViewFailed(error) => self.view_failed(&error),
+            ShareEvent::ViewFailed(video, error) => self.view_failed(video, &error),
             ShareEvent::SendState(state) => {
                 if let Outgoing::Live { too_large, .. } = &mut self.share.outgoing {
                     *too_large = state == SendState::TooLargeForCap;

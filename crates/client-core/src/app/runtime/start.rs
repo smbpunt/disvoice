@@ -45,7 +45,7 @@ pub(crate) async fn launch_full(
     tokio::spawn(inbound::forward(sent, started.manager.cuts(), forwarded));
     let (answers, answered) = mpsc::unbounded_channel();
     let (visits, visit_requests) = mpsc::unbounded_channel();
-    let (share, video) = ShareDriver::new(config.share.take());
+    let (share, videos) = ShareDriver::new(config.share.take());
     #[cfg(test)]
     let share_probe = share.inbox.clone();
     #[cfg(test)]
@@ -63,7 +63,7 @@ pub(crate) async fn launch_full(
     Ok(AppHandle {
         intents,
         views,
-        video,
+        videos,
         visits,
         task,
         #[cfg(test)]

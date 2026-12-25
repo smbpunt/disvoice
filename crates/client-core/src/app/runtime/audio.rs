@@ -254,6 +254,7 @@ impl AudioDriver {
             admin_mute,
             priority_right,
             duck,
+            shares,
             unheard,
             channel,
         } = plan;
@@ -274,14 +275,12 @@ impl AudioDriver {
                 bridge.attach(link);
                 self.refused = None;
                 let watched = (unheard, channel);
-                self.running = Some(Running::new(
-                    engine,
-                    bitrate,
-                    admin_mute,
-                    priority_right,
-                    duck,
-                    watched,
-                ));
+                let mut running =
+                    Running::new(engine, bitrate, admin_mute, priority_right, duck, watched);
+                if let Err(error) = running.hear(shares) {
+                    tracing::debug!("sounds of the shares: {error}");
+                }
+                self.running = Some(running);
                 None
             }
             Err(error) if wanted != SYSTEM_DEFAULT => {

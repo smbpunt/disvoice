@@ -7,7 +7,8 @@ use tokio::sync::mpsc;
 
 use super::super::fake::{BEEP_HZ, NoShareAudio, StereoBeep};
 use super::proxy::LossyProxy;
-use super::{FULL_HD, Peer, Seen, WAIT, first_frame_of, frames_until, frames_while, server, small};
+use super::watching::Seen;
+use super::{FULL_HD, Peer, WAIT, first_frame_of, frames_until, frames_while, server, small};
 use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioDecoder};
 use crate::audio::test_signals::rising_zero_crossings;
 use crate::voice::IncomingFrame;
@@ -132,11 +133,7 @@ async fn a_viewer_switches_from_one_share_to_another() {
 
     // The receiving tracks exist: no new offer. Nothing from Alice must
     // be shown any more once the switch is requested.
-    bob.ask_view(Some(carol.id())).await;
-    carol.follow_wanted().await;
-    let (sender, mut carol_audio) = mpsc::channel(1_000);
-    let decoder = Box::new(super::OpenH264Decoder::new().unwrap());
-    let offer = bob.share.watch(carol.id(), decoder, sender).await.unwrap();
+    let (offer, mut carol_audio) = bob.start_watch(&mut carol).await;
     assert!(offer.is_none(), "needless renegotiation: {offer:?}");
     first_frame_of(&bob, 2).await;
     let frames = frames_until(&bob, 5).await;
@@ -157,7 +154,7 @@ async fn a_viewer_switches_from_one_share_to_another() {
         .expect(|message| matches!(message, ServerMessage::ShareStopped { .. }))
         .await;
     bob.share.handle_server_message(&stopped).await.unwrap();
-    assert_eq!(bob.share.watched(), None);
+    assert!(bob.share.videos().is_empty());
 }
 
 /// Waits for `count` share sound packets from `sharer`; returns them in

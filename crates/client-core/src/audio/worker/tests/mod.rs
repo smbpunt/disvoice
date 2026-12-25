@@ -6,6 +6,8 @@ mod closed;
 mod cues;
 mod duck;
 mod heard;
+#[cfg(feature = "share")]
+mod load;
 #[cfg(feature = "deepfilter")]
 mod noise;
 mod priority;

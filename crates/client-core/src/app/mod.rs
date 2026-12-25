@@ -146,7 +146,7 @@ pub use monogram::{Monogram, Tint};
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
 pub use runtime::{
     AppConfig, AppHandle, Closing, DesktopBackend, IDLE_PERIOD, LaunchError, ShareBackend,
-    VideoFeed, launch, launch_with_input,
+    VideoFeed, WatchedVideo, WatchedVideos, launch, launch_with_input,
 };
 pub use text_field::{Motion, TextField};
 /// Chat thread: at the bottom or not, requested scroll (F214).

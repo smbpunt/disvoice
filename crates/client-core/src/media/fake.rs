@@ -199,14 +199,38 @@ impl ScreenSource for TestPattern {
     }
 }
 
-/// Test sound: 440 Hz on the left, 1 kHz lower on the right, in real time.
-#[derive(Default)]
+/// Frequency and amplitude of a tone.
+type Tone = (f32, f32);
+
+/// Test sound, in real time: by default 440 Hz on the left, 1 kHz lower on
+/// the right.
 pub(crate) struct StereoBeep {
+    tones: [Tone; 2],
     feeder: Option<Feeder>,
+}
+
+impl Default for StereoBeep {
+    fn default() -> Self {
+        Self {
+            tones: [(BEEP_HZ.0, 0.5), (BEEP_HZ.1, 0.2)],
+            feeder: None,
+        }
+    }
+}
+
+impl StereoBeep {
+    /// The same tone in both ears, low enough for three of them.
+    pub(crate) fn tone(frequency: f32) -> Self {
+        Self {
+            tones: [(frequency, 0.2); 2],
+            feeder: None,
+        }
+    }
 }
 
 impl ShareAudioSource for StereoBeep {
     fn start(&mut self, mut sink: ShareAudioSink) -> Result<(), MediaError> {
+        let tones = self.tones;
         self.feeder = Some(Feeder::spawn(move |stop| {
             let start = Instant::now();
             let mut written = 0u64;
@@ -214,8 +238,7 @@ impl ShareAudioSource for StereoBeep {
             while !stop.load(Ordering::Relaxed) && !sink.is_closed() {
                 for (offset, pair) in block.as_chunks_mut::<2>().0.iter_mut().enumerate() {
                     let t = (written + offset as u64) as f32 / 48_000.0;
-                    pair[0] = 0.5 * (std::f32::consts::TAU * BEEP_HZ.0 * t).sin();
-                    pair[1] = 0.2 * (std::f32::consts::TAU * BEEP_HZ.1 * t).sin();
+                    *pair = tones.map(|(hz, loud)| loud * (std::f32::consts::TAU * hz * t).sin());
                 }
                 written += sink.write(&block) as u64;
                 let next = start + Duration::from_micros(written * 1_000_000 / 48_000);

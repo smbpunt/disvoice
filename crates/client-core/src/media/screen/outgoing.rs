@@ -174,7 +174,7 @@ async fn offer_share(
 ) -> Result<Option<ClientMessage>, MediaError> {
     session.set_sender(Some(signals)).await?;
     session.desire(desired_kbps).await?;
-    offer(session, TrackGroup::Sent(VideoKind::Share)).await
+    offer(session, vec![TrackGroup::Sent(VideoKind::Share)]).await
 }
 
 /// The session no longer sends anything nor looks for bandwidth.

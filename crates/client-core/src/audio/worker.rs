@@ -18,8 +18,8 @@
 //! is known and before the blocks are processed: what was captured before
 //! that instant is thrown away by the transmit chain.
 //!
-//! The watched share's sound (F123) is added after the voice, in stereo. It
-//! never goes through echo cancellation or noise reduction:
+//! The sounds of the watched shares (F123, F463) are added after the voice, in
+//! stereo. They never go through echo cancellation or noise reduction:
 //! the played frame, downmixed to mono, serves only as a reference for
 //! echo cancellation, so that a viewer's microphone on speakers
 //! does not send this sound back into voice.
@@ -45,6 +45,7 @@ use super::settings::{
     Activation, AudioSettings, CueVolume, MicGain, MuteState, NoiseReduction, Toggle, UserVolume,
     VoiceThreshold,
 };
+use super::shares::HeardShares;
 use super::unheard::UnheardSettings;
 use super::{AudioError, BLOCK_SAMPLES, FRAME_SAMPLES, IncomingFrame, NoiseStatus, OutgoingFrame};
 use crate::input::MicKeys;
@@ -83,8 +84,8 @@ pub(crate) enum Command {
     UserVolume(UserId, UserVolume),
     /// Whom a priority speaker lowers (F433).
     Duck(Duck),
-    /// Volume of the watched share (F123).
-    ShareVolume(UserVolume),
+    /// Shares heard, each at its own volume (F463).
+    Shares(HeardShares),
     /// All the volumes, replaced at once.
     Volumes(BTreeMap<UserId, UserVolume>),
     Bitrate(Bitrate),
@@ -114,7 +115,7 @@ pub(crate) enum Flow {
 pub(crate) struct WorkerLinks {
     pub(crate) commands: mpsc::UnboundedReceiver<Command>,
     pub(crate) incoming: mpsc::Receiver<IncomingFrame>,
-    /// Watched share's sound, the sharer in `user_id`.
+    /// Sounds of the watched shares, the sharer in `user_id`.
     pub(crate) share: mpsc::Receiver<IncomingFrame>,
     pub(crate) outgoing: mpsc::Sender<OutgoingFrame>,
     pub(crate) level: watch::Sender<Level>,
@@ -160,9 +161,7 @@ impl Worker {
         links: WorkerLinks,
     ) -> Result<Self, AudioError> {
         let cues = CuePlayer::new(settings.cue_volume);
-        let mut playback =
-            PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues);
-        playback.set_share_volume(settings.share_volume);
+        let playback = PlaybackPipeline::new(settings.user_volumes.clone(), settings.mute, cues);
         Ok(Self {
             capture: CapturePipeline::new(settings, admin, bitrate)?,
             playback,
@@ -272,7 +271,7 @@ impl Worker {
             }
             Command::UserVolume(user, volume) => self.playback.set_volume(user, volume),
             Command::Duck(duck) => self.playback.set_duck(duck),
-            Command::ShareVolume(volume) => self.playback.set_share_volume(volume),
+            Command::Shares(heard) => self.playback.hear_shares(&heard, self.clock.now()),
             Command::Volumes(volumes) => self.playback.set_volumes(volumes),
             Command::Bitrate(bitrate) => {
                 if let Err(error) = self.capture.set_bitrate(bitrate) {

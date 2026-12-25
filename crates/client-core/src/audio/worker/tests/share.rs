@@ -1,6 +1,14 @@
-//! Watched share's sound (F122, F123): stereo, volume, headset muted, echo.
+//! Sounds of the watched shares (F122, F123, F463): stereo, volume, headset
+//! muted, echo.
 
 use super::*;
+
+/// The share of user 7 is heard, at this volume.
+fn hear(rig: &Rig, percent: u16) {
+    let volume = UserVolume::from_percent(percent).unwrap();
+    let heard = HeardShares::new([(user(7), volume)]);
+    rig.commands.send(Command::Shares(heard)).unwrap();
+}
 
 /// The share of `sharer` plays two seconds of stereo from frame
 /// `first`: 440 Hz on the left, nothing on the right, while the microphone picks up
@@ -36,6 +44,7 @@ fn share_over_speaker(rig: &mut Rig, sharer: UserId, first: u64, echo: f32) -> u
 #[test]
 fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
+    hear(&rig, 100);
     share_over_speaker(&mut rig, user(7), 0, 0.0);
     let (left, right) = (&rig.played[24_000..], &rig.played_right[24_000..]);
     assert!(rms(left) > 0.25, "gauche {}", rms(left));
@@ -49,9 +58,7 @@ fn the_share_is_played_in_stereo_at_its_own_volume_and_cut_when_deafened() {
             UserVolume::from_percent(0).unwrap(),
         ))
         .unwrap();
-    rig.commands
-        .send(Command::ShareVolume(UserVolume::from_percent(50).unwrap()))
-        .unwrap();
+    hear(&rig, 50);
     let full = rms(left);
     rig.played.clear();
     rig.played_right.clear();
@@ -82,12 +89,14 @@ fn the_share_heard_by_the_microphone_is_cancelled_like_a_voice() {
         ..plain_settings()
     };
     let mut with = rig(settings.clone(), SAMPLE_RATE, 2);
+    hear(&with, 100);
     let cancelled = share_over_speaker(&mut with, user(7), 0, 0.5);
     let settings = AudioSettings {
         echo_cancellation: Toggle::Off,
         ..settings
     };
     let mut without = rig(settings, SAMPLE_RATE, 2);
+    hear(&without, 100);
     let echoed = share_over_speaker(&mut without, user(7), 0, 0.5);
     assert!(echoed >= 80, "without cancellation: {echoed} frames");
     assert!(

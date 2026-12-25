@@ -8,10 +8,12 @@ use std::time::Duration;
 use disvoice_protocol::{ShareSource, UserId, VideoBitrate, WantedVersions};
 use tokio::sync::mpsc;
 
-use super::super::fake::{OpenH264Decoder, pattern};
+use super::super::fake::pattern;
 use super::super::traits::{CaptureRequest, Delivery, FrameSink, ShareAudioSink};
-use super::{FrameSize, MediaError, PreparedShare, ScreenShare, ShareInputs, TestCodecs, WAIT};
-use crate::media::{ScreenSource, ShareAudioSource};
+use super::watching::decoder;
+use super::{FrameSize, PreparedShare, ScreenShare, ShareInputs, TestCodecs, WAIT};
+use crate::media::views::ViewList;
+use crate::media::{MediaError, ScreenSource, ShareAudioSource};
 
 /// Screen source that keeps its entry, to see when the chain closes it.
 #[derive(Clone, Default)]
@@ -97,12 +99,12 @@ async fn a_chain_dropped_without_close_stops_everything() {
         .await
         .unwrap();
     let (audio, _received) = mpsc::channel(16);
-    let decoder = Box::new(OpenH264Decoder::new().unwrap());
-    share
-        .watch(UserId::new(2).unwrap(), decoder, audio)
-        .await
-        .unwrap();
-    let mut frames = share.frames().unwrap();
+    let mut views = ViewList::default();
+    views.watch(Some(UserId::new(2).unwrap()));
+    let added = share.receive(views.wanted()).await.unwrap();
+    let decoding = share.decode(&added[0], decoder(&Arc::default()).await, audio);
+    decoding.await.unwrap();
+    let mut frames = share.videos().remove(0).1;
     let mut session = share.connection_state();
     assert!(!probe.closed());
 

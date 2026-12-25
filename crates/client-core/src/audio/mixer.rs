@@ -1,7 +1,7 @@
 //! Speaker mixing: each voice is weighted by its volume (F24),
 //! then the sum goes through a soft limiter that avoids saturation. The sound
 //! of a share (stereo, F123) is added to the voice copied onto both
-//! channels, weighted by the share volume.
+//! channels, at the gain of its lane.
 
 use super::FRAME_SAMPLES;
 use super::codec::STEREO_FRAME_SAMPLES;
@@ -25,16 +25,21 @@ pub(crate) fn spread(mono: &[f32; FRAME_SAMPLES], stereo: &mut [f32; STEREO_FRAM
     }
 }
 
-/// Adds the share sound (interleaved stereo) to the mix, weighted by its
-/// volume.
+/// Adds the sound of a share (interleaved stereo) to the mix. Its gain goes
+/// straight from `from`, the one of the frame before, to `to`: no step, hence
+/// no click, when its volume changes or when it is cut.
 pub(crate) fn add_share(
     mix: &mut [f32; STEREO_FRAME_SAMPLES],
     share: &[f32; STEREO_FRAME_SAMPLES],
-    volume: UserVolume,
+    from: f32,
+    to: f32,
 ) {
-    let factor = volume.factor();
-    for (out, sample) in mix.iter_mut().zip(share) {
-        *out += sample * factor;
+    let step = (to - from) / FRAME_SAMPLES as f32;
+    let pairs = mix.as_chunks_mut::<2>().0.iter_mut();
+    for (index, (out, pair)) in pairs.zip(share.as_chunks::<2>().0).enumerate() {
+        let gain = from + step * (index + 1) as f32;
+        out[0] += pair[0] * gain;
+        out[1] += pair[1] * gain;
     }
 }
 
@@ -101,10 +106,24 @@ mod tests {
         }
         let mut mix = [0.0; STEREO_FRAME_SAMPLES];
         spread(&voice, &mut mix);
-        add_share(&mut mix, &share, volume(50));
+        add_share(&mut mix, &share, 0.5, 0.5);
         assert!((mix[0] - 0.3).abs() < 1e-6 && (mix[1] - 0.0).abs() < 1e-6);
         spread(&voice, &mut mix);
-        add_share(&mut mix, &share, volume(0));
+        add_share(&mut mix, &share, 0.0, 0.0);
         assert!(mix.iter().all(|sample| (sample - 0.1).abs() < 1e-6));
+    }
+
+    /// A cut goes down to nothing within the frame, both ears together.
+    #[test]
+    fn a_change_of_volume_makes_no_step() {
+        let share = [1.0; STEREO_FRAME_SAMPLES];
+        let mut mix = [0.0; STEREO_FRAME_SAMPLES];
+        add_share(&mut mix, &share, 1.0, 0.0);
+        let (pairs, _) = mix.as_chunks::<2>();
+        assert!(pairs.iter().all(|pair| pair[0] == pair[1]));
+        assert!(pairs[0][0] > 0.99 && pairs[FRAME_SAMPLES - 1][0].abs() < 1e-6);
+        for two in pairs.windows(2) {
+            assert!((two[1][0] - two[0][0]).abs() < 1.1 / FRAME_SAMPLES as f32);
+        }
     }
 }

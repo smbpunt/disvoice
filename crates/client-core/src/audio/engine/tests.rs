@@ -143,9 +143,6 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
     engine
         .set_cue_volume(CueVolume::from_percent(30).unwrap())
         .unwrap();
-    engine
-        .set_share_volume(UserVolume::from_percent(70).unwrap())
-        .unwrap();
     let expected = AudioSettings {
         input: second.clone(),
         output: second,
@@ -157,7 +154,7 @@ async fn settings_apply_while_running_and_are_kept_for_persistence() {
         mute: MuteState::Deafened,
         cue_volume: CueVolume::from_percent(30).unwrap(),
         user_volumes: [(user, UserVolume::from_percent(150).unwrap())].into(),
-        share_volume: UserVolume::from_percent(70).unwrap(),
+        share_volume: UserVolume::NORMAL,
     };
     assert_eq!(engine.settings(), &expected);
     engine.stop().await;

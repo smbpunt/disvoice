@@ -13,7 +13,7 @@ use super::alerts::cue_allowed;
 use super::priority::{duck, priority_right};
 use super::{AppModel, Pane};
 use crate::audio::{
-    AdminMute, AudioSettings, CueKind, Duck, MuteState, PriorityRight, UnheardSettings,
+    AdminMute, AudioSettings, CueKind, Duck, HeardShares, MuteState, PriorityRight, UnheardSettings,
 };
 use crate::i18n::{ConnectionText, ErrorText, Translated, VoiceText};
 use crate::servers::{ConnectionStatus, RequestError, ServerId, VoiceStatus};
@@ -35,6 +35,8 @@ pub(crate) struct AudioPlan {
     pub(crate) priority_right: PriorityRight,
     /// Whom a priority speaker of the active voice lowers (F433).
     pub(crate) duck: Duck,
+    /// Watched shares that are heard, each at its volume (F463).
+    pub(crate) shares: HeardShares,
     /// When to watch for a voice that nobody hears (F442, F446).
     pub(crate) unheard: UnheardSettings,
     /// Active voice channel: changing it is a new cut, microphone still
@@ -238,6 +240,7 @@ impl AppModel {
             admin_mute: admin_mute(states),
             priority_right: priority_right(states),
             duck: duck(states),
+            shares: self.share.heard(self.prefs.audio.share_volume),
             unheard: self.unheard_settings(states),
             channel: voice,
         })

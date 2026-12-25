@@ -47,3 +47,16 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Fait le 25/12/2026** : `voice/webcams.rs`, `voice/watchers.rs`, `rights/video.rs`, une seule fonction d'arrêt à chaque départ (`stop_videos_of`), `share_requests.rs` fondu dans `video_requests.rs`. Droit de webcam « tout le monde » partout jusqu'à T172 (`ServerOptions::webcam_right`, à retirer).
   - **Exigences** : F457, F470, F477 (`webcam_signaling.rs`, `webcam_relay.rs`), F460 (`share_watchers.rs`), F474 pour les webcams (`webcam_limits.rs`), F476 côté serveur (`webcam_departures.rs`). Dix-huit pannes volontaires, chacune vue par un test.
   - **Revue** : `code-review medium`, cinq remarques, toutes corrigées. Une vidéo permise pouvait être arrêtée quand un droit s'élargissait au même moment : corrigé, sans test dédié (course non reproductible). Diff relu par l'orchestrateur contre F474, F476 et F460.
+
+### Étape 97
+
+- [x] **T173** — Client : réception de plusieurs vidéos (dev senior, sensible).
+  - **Fait le 25/12/2026** : jusqu'à 19 vues (`ViewList::show(&[WantedVideo])`, à appeler par T175), numéro de vue contrôlé sur chaque image et chaque son, un fil de décodage par vidéo ouvert hors de la boucle, quatre tampons d'affichage réutilisés sous macOS (`media/display.rs`, `share/macos/surface.rs`), trois voies de son fixes (`audio/shares.rs`), `AppHandle::videos()`. L'interface ne montre encore qu'un partage.
+  - **Exigences** : F461, F463 (son), F465, F466, F468 (réception) : `media/tests/{several,watching,webcams}.rs`, `voice/screen_transport/reception/tests.rs`, `audio/shares/tests.rs`, `audio/worker/tests/load.rs`. Trois partages et quatre webcams ensemble sur un vrai serveur, dix passages sur dix.
+  - **Revue** : `code-review medium`, huit remarques, six corrigées. Diff relu par l'orchestrateur.
+  - **Un renvoi** : allocateur compteur en `unsafe` retiré (hors des endroits permis par `CLAUDE.md`), remplacé par un contrôle des tampons des callbacks.
+- [x] **T172** — Serveur : limites et configuration (dev senior, sensible).
+  - **Fait le 25/12/2026** : migration `0024`, `webcam` par canal et `set_channel_webcam`, `set_video_limits` et `video_limits_changed`, six clés à la racine du fichier, relais et annonce dans le même tour (`announcements.rs`, `video_limits.rs`, `welcome` compris). Premier démarrage : `empty_like` supprimé, le plan part de l'état réel de la base neuve.
+  - **Exigences** : F469, F470, F472 à F475 : `video_settings.rs`, `video_settings_file.rs`, `first_start.rs`, `config/engine_tests/video.rs`, `provisioning/tests/seeding.rs`, `webcam_limits.rs`, `screen_limits.rs`, et côté bot et MCP `admin_tools_videos.rs`. Huit pannes volontaires, chacune vue par un test.
+  - **Revue** : `code-review medium`, quatre remarques, trois corrigées. Diff relu par l'orchestrateur.
+  - **Au passage** : `shutdown` rendait la main avant la fermeture de la base ; corrigé avec son test, c'était la cause d'un test instable de la V1.10. Les requêtes sur les canaux lisent le rôle au registre : une rétrogradation toute récente compte déjà.

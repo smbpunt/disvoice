@@ -4,18 +4,21 @@
 use super::*;
 
 /// Maximum wait, wide for a loaded machine.
-const WAIT: Duration = Duration::from_secs(30);
+pub(super) const WAIT: Duration = Duration::from_secs(30);
 
 /// Server and its socket, moved forward by hand.
-struct Server {
-    rtc: Rtc,
+pub(super) struct Server {
+    pub(super) rtc: Rtc,
     socket: UdpSocket,
 }
 
 impl Server {
     async fn new() -> Self {
+        Self::on(server()).await
+    }
+
+    pub(super) async fn on(mut rtc: Rtc) -> Self {
         let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let mut rtc = server();
         let local = socket.local_addr().unwrap();
         rtc.add_local_candidate(Candidate::host(local, "udp").unwrap());
         Self { rtc, socket }
@@ -23,7 +26,7 @@ impl Server {
 
     /// Handles what was received and sends what is due; returns the number
     /// of datagrams received.
-    fn turn(&mut self) -> usize {
+    pub(super) fn turn(&mut self) -> usize {
         let mut buffer = [0u8; DATAGRAM_BUFFER];
         let local = self.socket.local_addr().unwrap();
         let mut received = 0;
@@ -61,19 +64,28 @@ async fn sharing(server: &mut Server) -> (Transport, Arc<SenderSignals>) {
     let full = WantedVersions::new(vec![VideoVersion::Full]).unwrap();
     let signals = Arc::new(SenderSignals::new(VideoKind::Share, &full, Arc::default()));
     client.plug_sender(Some(Arc::clone(&signals)));
+    establish(&mut client, server).await;
+    (client, signals)
+}
+
+pub(super) async fn establish(client: &mut Transport, server: &mut Server) {
     let established = async {
         while !*client.connected.borrow() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-            client.drain();
-            client.handle(Input::Timeout(Instant::now()));
-            client.poll();
-            server.turn();
+            exchange(client, server).await;
         }
     };
     tokio::time::timeout(WAIT, established)
         .await
         .expect("session established");
-    (client, signals)
+}
+
+/// A little time passes on both sides.
+pub(super) async fn exchange(client: &mut Transport, server: &mut Server) {
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    client.read_waiting(&mut [0; DATAGRAM_BUFFER]);
+    client.handle(Input::Timeout(Instant::now()));
+    client.poll();
+    server.turn();
 }
 
 /// Picture of the full version, of this size.

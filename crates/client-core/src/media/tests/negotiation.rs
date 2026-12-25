@@ -37,7 +37,7 @@ async fn a_refused_offer_does_not_block_the_next_watch() {
         .expect(|message| matches!(message, ServerMessage::ShareStopped { .. }))
         .await;
     bob.share.handle_server_message(&stopped).await.unwrap();
-    bob.ask_view(None).await;
+    bob.watch_nothing().await;
 
     let id = bob.connection.send(offer).await.unwrap();
     bob.share.offer_sent(id);

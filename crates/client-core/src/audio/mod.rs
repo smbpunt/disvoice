@@ -38,6 +38,9 @@ mod playback;
 mod reopen;
 mod resample;
 mod settings;
+mod shares;
+#[cfg(all(test, feature = "share"))]
+mod test_buffers;
 #[cfg(test)]
 pub(crate) mod test_signals;
 mod unheard;
@@ -80,6 +83,8 @@ pub use settings::{
     Activation, AudioSettings, CueVolume, DeviceChoice, MicGain, MuteState, NoiseReduction, Toggle,
     UserVolume, VoiceThreshold,
 };
+#[cfg(feature = "share")]
+pub(crate) use shares::HeardShares;
 #[cfg(feature = "share")]
 pub(crate) use unheard::{Company, UnheardSettings};
 

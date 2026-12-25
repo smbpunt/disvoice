@@ -79,6 +79,17 @@ pub(crate) fn rms(samples: &[f32]) -> f32 {
     (samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32).sqrt()
 }
 
+/// Amplitude of the sine of `frequency` Hz within `samples`, at 48 kHz.
+pub(crate) fn amplitude_at(samples: &[f32], frequency: f32) -> f32 {
+    let step = TAU * frequency / SAMPLE_RATE as f32;
+    let parts = samples.iter().enumerate().map(|(index, sample)| {
+        let (sin, cos) = (step * index as f32).sin_cos();
+        (sample * sin, sample * cos)
+    });
+    let (sin, cos) = parts.fold((0.0, 0.0), |sum, part| (sum.0 + part.0, sum.1 + part.1));
+    2.0 * f32::hypot(sin, cos) / samples.len().max(1) as f32
+}
+
 /// Number of rising zero crossings, to estimate a frequency.
 pub(crate) fn rising_zero_crossings(samples: &[f32]) -> usize {
     samples

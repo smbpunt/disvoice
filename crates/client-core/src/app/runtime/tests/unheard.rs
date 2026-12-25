@@ -13,7 +13,7 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::sine;
 use crate::audio::{
-    AdminMute, AudioSettings, CaptureSink, Company, Devices, Duck, MicKeys, MuteState,
+    AdminMute, AudioSettings, CaptureSink, Company, Devices, Duck, HeardShares, MicKeys, MuteState,
     NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{ServerId, VoiceIo, VoiceSender};
@@ -53,6 +53,7 @@ fn muted_in_company() -> AudioPlan {
         },
         priority_right: PriorityRight::Denied,
         duck: Duck::Off,
+        shares: HeardShares::default(),
         channel: channel(1),
     }
 }

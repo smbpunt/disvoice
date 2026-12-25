@@ -4,6 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use disvoice_protocol::ShareSource;
 
@@ -43,6 +44,8 @@ pub(crate) struct FakeShareSystem {
     requests: Arc<Mutex<Vec<CaptureRequest>>>,
     /// The next decoders are not created.
     broken_decoder: AtomicBool,
+    /// The decoders take time to open, until this ends.
+    slow_decoder: AtomicBool,
     /// Inflated key frames, too heavy for any ceiling (F125).
     bloated: bool,
 }
@@ -58,6 +61,7 @@ impl FakeShareSystem {
             picked: Mutex::default(),
             requests: Arc::default(),
             broken_decoder: AtomicBool::new(false),
+            slow_decoder: AtomicBool::new(false),
             bloated: false,
         }
     }
@@ -71,6 +75,11 @@ impl FakeShareSystem {
     /// Decoders created from now on fail.
     pub(crate) fn break_decoder(&self) {
         self.broken_decoder.store(true, Ordering::Relaxed);
+    }
+
+    /// While `slow`, no decoder finishes opening.
+    pub(crate) fn hold_decoders(&self, slow: bool) {
+        self.slow_decoder.store(slow, Ordering::Relaxed);
     }
 
     /// Share impossible, for this reason.
@@ -165,6 +174,9 @@ impl VideoCodecs for FakeShareSystem {
     }
 
     fn decoder(&self) -> Result<Box<dyn VideoDecoder>, MediaError> {
+        while self.slow_decoder.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         if self.broken_decoder.load(Ordering::Relaxed) {
             return Err(MediaError::Codec("décodeur de test en panne".into()));
         }

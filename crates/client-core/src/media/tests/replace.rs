@@ -5,18 +5,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ClientMessage, ServerMessage, ShareAudio, ShareSource, VideoEvent, VideoRequest, VideoView,
-    VideoViews, ViewVersion,
+    ClientMessage, ServerMessage, ShareAudio, ShareSource, VideoEvent, VideoRequest, ViewAudio,
+    ViewVersion,
 };
 use tokio::sync::mpsc;
 
-use super::super::fake::{NoShareAudio, OpenH264Decoder, StereoBeep, TestPattern, pattern};
+use super::super::fake::{NoShareAudio, StereoBeep, TestPattern, pattern, read_pattern};
 use super::proxy::LossyProxy;
 use super::{
-    FrameSize, MediaError, Peer, PreparedShare, ShareInputs, TestCodecs, WAIT, first_frame_of,
-    frames_until, frames_while, server, small,
+    FrameSize, Peer, PreparedShare, ShareInputs, TestCodecs, WAIT, first_frame_of, frames_until,
+    frames_while, server, small,
 };
-use crate::media::{CaptureRequest, FrameSink, ScreenSource, ShareAudioSource, ShareQuality};
+use crate::media::views::WantedVideo;
+use crate::media::{
+    CaptureRequest, FrameSink, MediaError, ScreenSource, ShareAudioSource, ShareQuality, VideoId,
+};
 use crate::voice::IncomingFrame;
 
 /// Observation of an absence.
@@ -75,29 +78,21 @@ async fn prepare(
 impl Peer {
     /// Watches a share that someone else already watches.
     async fn join_viewers(&mut self, sharer: &Peer) -> mpsc::Receiver<IncomingFrame> {
-        self.ask_view(Some(sharer.id())).await;
         let (audio, received) = mpsc::channel(1_000);
-        let decoder = Box::new(OpenH264Decoder::new().unwrap());
-        let offer = self.share.watch(sharer.id(), decoder, audio).await;
-        self.negotiate(offer.unwrap()).await;
+        let offer = self.ask_view(Some(sharer.id()), &audio).await;
+        self.negotiate(offer).await;
         received
     }
 
-    /// Receives the light version of what this participant watches.
-    async fn take_light_version(&mut self) {
-        self.views.send_again();
-        let (number, message) = self.views.next().unwrap();
-        let ClientMessage::Video(VideoRequest::SetVideoViews { views }) = message else {
-            unreachable!("a list of views");
-        };
-        let light = views.as_slice().iter().map(|view| VideoView {
+    /// Receives the light version of this share, its picture kept meanwhile.
+    async fn take_light_version(&mut self, sharer: &Peer) {
+        let (audio, _) = mpsc::channel(1);
+        let light = WantedVideo {
+            video: VideoId::share(sharer.id()),
             version: ViewVersion::Light,
-            ..*view
-        });
-        let views = VideoViews::new(light.collect()).unwrap();
-        let request = VideoRequest::SetVideoViews { views };
-        self.request(ClientMessage::Video(request)).await;
-        assert!(self.views.accepted(number));
+            audio: ViewAudio::On,
+        };
+        self.show(&[light], &audio).await;
     }
 }
 
@@ -142,7 +137,7 @@ async fn both_versions_follow_a_new_source_without_the_viewers_doing_anything() 
     let _carol_hears = carol.join_viewers(&alice).await;
     assert_eq!(first_frame_of(&bob, 1).await.size, size);
     first_frame_of(&carol, 1).await;
-    carol.take_light_version().await;
+    carol.take_light_version(&alice).await;
     alice.follow_wanted().await;
     let light = FrameSize::new(960, 540).unwrap();
     frames_while(&carol, |seen| seen.iter().all(|frame| frame.size != light)).await;
@@ -164,7 +159,7 @@ async fn both_versions_follow_a_new_source_without_the_viewers_doing_anything() 
     assert_eq!(frames_until(&bob, 1).await[0].size, size);
     assert_eq!(frames_until(&carol, 1).await[0].size, light);
     let shown = alice.share.shared_frames().unwrap().borrow().clone();
-    assert_eq!(super::read_pattern(&shown.unwrap()).0, 2, "my own share");
+    assert_eq!(read_pattern(&shown.unwrap()).0, 2, "my own share");
     bob.expect(|message| {
         matches!(
             message,
@@ -205,7 +200,7 @@ async fn a_still_window_whose_first_image_is_lost_arrives_all_the_same() {
         }
     });
     lost.await.expect("first image sent, and lost");
-    assert!(bob.share.frames().unwrap().borrow().is_none());
+    assert!(bob.pictures().borrow().is_none());
     proxy.cut_media(false);
     let first = first_frame_of(&bob, 4).await;
     assert!(first.psnr > 30.0 && first.index == 1, "{first:?}");

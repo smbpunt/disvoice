@@ -6,7 +6,7 @@
 //! responses are in `share_events`; the watched share, in `share_watch`; where the share is
 //! watched (call view, window, fullscreen), in `share_viewer`.
 
-use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId};
+use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId, ViewAudio};
 
 use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::intent::ShareIntent;
@@ -14,11 +14,12 @@ use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
 use super::AppModel;
 use super::share_viewer::ViewerPlace;
+use crate::audio::{HeardShares, UserVolume};
 use crate::i18n::{ShareLabel, ShareText, Translated};
 use crate::media::views::ViewList;
 use crate::media::{
     Definition, PickError, PickRequest, SendState, ShareQuality, ShareSupport, Smoothness,
-    SourceOption,
+    SourceOption, VideoId,
 };
 use crate::servers::{ServerId, VoiceStatus};
 
@@ -66,9 +67,10 @@ pub(crate) enum PickerStage {
 pub(crate) enum Watching {
     /// Nothing.
     None,
-    /// Asked for (`set_video_views`), not yet accepted.
+    /// Asked for (`set_video_views`), not yet accepted: already awaited, its
+    /// image shows as soon as it arrives.
     Requested { sharer: UserId },
-    /// Accepted: the image is decoded and shown.
+    /// Accepted.
     Viewing { sharer: UserId },
 }
 
@@ -91,8 +93,8 @@ pub(crate) enum ShareEvent {
     Opened(Result<(ShareSource, ShareAudio), PickError>),
     /// The announced share could not be linked to the session.
     BeginFailed(Translated),
-    /// The accepted share cannot be decoded or shown.
-    ViewFailed(Translated),
+    /// This watched video cannot be decoded.
+    ViewFailed(VideoId, Translated),
     /// The shared source stopped by itself (window closed).
     SourceEnded,
     /// New send state of the outgoing share (F125).
@@ -165,6 +167,14 @@ impl ShareModel {
                 PickerStage::Loading | PickerStage::List(_) | PickerStage::SystemReady
             )
         )
+    }
+
+    /// Watched shares whose sound is received, at this volume: the audio
+    /// chain gives a lane to these only (F463).
+    pub(crate) fn heard(&self, volume: UserVolume) -> HeardShares {
+        let views = self.views.wanted().as_slice().iter();
+        let heard = views.filter(|view| view.audio == ViewAudio::On);
+        HeardShares::new(heard.map(|view| (view.user_id, volume)))
     }
 }
 

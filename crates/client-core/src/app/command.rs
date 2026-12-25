@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use disvoice_protocol::{
     ChannelId, ClientMessage, HistoryAnchor, MessageBody, MessageId, PinState, ServerPassword,
-    UserId,
+    VideoViews,
 };
 
 use super::audio_prefs::AudioPrefs;
@@ -206,12 +206,12 @@ pub(crate) enum ShareCommand {
     Resume(ServerId),
     /// Stop the capture and encoding of the outgoing share.
     StopSending,
-    /// Show nothing more, on an open `screen` session: a `set_video_views`
-    /// that changes the watched share follows.
-    AwaitView(ServerId),
-    /// Decode and show this share (after the `ack` of `set_video_views`).
-    View { server: ServerId, sharer: UserId },
-    /// Stop decoding and showing any share.
+    /// Receive these views and no other, on an open `screen` session, with the
+    /// slots and marks of the `set_video_views` that asks for them: a video
+    /// that stays is not interrupted. Before its `ack`, whose refusal is
+    /// followed by the previous list.
+    Receive { server: ServerId, views: VideoViews },
+    /// Receive nothing any more.
     Unwatch,
     /// Close the `screen` session: voice left or lost.
     Close,

@@ -28,7 +28,13 @@ use unavailable as imp;
 
 mod system;
 
-use disvoice_client_core::media::{MediaError, PickError, VideoDecoder, VideoEncoder};
+#[cfg(target_os = "macos")]
+use std::any::Any;
+use std::sync::Arc;
+
+use disvoice_client_core::media::{
+    DisplayBuffer, FrameSize, MediaError, PickError, VideoDecoder, VideoEncoder,
+};
 /// Availability of sharing (F129) and chosen source, under the
 /// `client-core` contract.
 pub use disvoice_client_core::media::{PickedShare, ShareSupport, UnavailableReason};
@@ -118,13 +124,26 @@ pub fn video_decoder() -> Result<Box<dyn VideoDecoder>, ShareError> {
 #[cfg(target_os = "macos")]
 pub use core_video::pixel_buffer::CVPixelBuffer;
 
-/// Copies a decoded image into a buffer that `gpui::surface` draws without
-/// conversion (macOS): full-range NV12, backed by an IOSurface.
+/// Buffer that `gpui::surface` draws without conversion (macOS): full-range
+/// NV12, backed by an IOSurface.
 #[cfg(target_os = "macos")]
-pub fn video_surface(
-    frame: &disvoice_client_core::media::VideoFrame,
-) -> Result<CVPixelBuffer, MediaError> {
-    macos::pixel_buffer(frame)
+fn display_buffer(size: FrameSize) -> Result<Option<Arc<dyn DisplayBuffer>>, MediaError> {
+    Ok(Some(Arc::new(macos::SurfaceBuffer::new(size)?)))
+}
+
+/// No such buffer: the client converts the pictures.
+#[cfg(not(target_os = "macos"))]
+fn display_buffer(_size: FrameSize) -> Result<Option<Arc<dyn DisplayBuffer>>, MediaError> {
+    Ok(None)
+}
+
+/// What `gpui::surface` draws of a buffer made by [`SystemShare`]; `None` for
+/// that of another.
+#[cfg(target_os = "macos")]
+pub fn video_surface(buffer: &dyn DisplayBuffer) -> Option<CVPixelBuffer> {
+    let buffer: &dyn Any = buffer;
+    let buffer = buffer.downcast_ref::<macos::SurfaceBuffer>()?;
+    Some(buffer.pixels())
 }
 
 #[cfg(test)]

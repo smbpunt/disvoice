@@ -16,9 +16,11 @@
 //! when it opens (F456), and says when it goes away (`FrameSink::end`).
 //! Nothing listed or chosen is kept here (F451).
 
+use std::sync::Arc;
+
 use disvoice_client_core::media::{
-    MediaError, PickDone, PickRequest, ShareSupport, SourceKey, SourceOption, SourcePicker,
-    SourcePicture, VideoCodecs, VideoDecoder, VideoEncoder,
+    DisplayBuffer, FrameSize, MediaError, PickDone, PickRequest, ShareSupport, SourceKey,
+    SourceOption, SourcePicker, SourcePicture, VideoCodecs, VideoDecoder, VideoEncoder,
 };
 
 use super::PickedShare;
@@ -30,12 +32,22 @@ pub struct SystemShare {
     /// Windows being drawn, among them those that no longer answer.
     #[cfg(windows)]
     drawings: super::imp::Patient,
+    /// Pictures are left in memory.
+    plain_pictures: bool,
 }
 
 impl SystemShare {
     /// System sharing, nothing being drawn.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// With `plain`, leaves the decoded pictures in memory, even where the
+    /// system has buffers to draw them directly.
+    #[must_use]
+    pub fn with_plain_pictures(mut self, plain: bool) -> Self {
+        self.plain_pictures = plain;
+        self
     }
 }
 
@@ -92,6 +104,16 @@ impl VideoCodecs for SystemShare {
     fn decoder(&self) -> Result<Box<dyn VideoDecoder>, MediaError> {
         super::video_decoder().map_err(Into::into)
     }
+
+    fn display_buffer(
+        &self,
+        size: FrameSize,
+    ) -> Result<Option<Arc<dyn DisplayBuffer>>, MediaError> {
+        if self.plain_pictures {
+            return Ok(None);
+        }
+        super::display_buffer(size)
+    }
 }
 
 #[cfg(test)]
@@ -127,6 +149,24 @@ mod tests {
             let error = received.recv_timeout(Duration::from_secs(5)).unwrap();
             assert!(matches!(error, Some(PickError::Unavailable(_))));
         }
+    }
+
+    /// Only macOS has buffers that the client draws directly, unless it asks
+    /// for plain pictures.
+    #[test]
+    fn display_buffers_are_those_of_the_system() {
+        let size = FrameSize::new(64, 36).unwrap();
+        let buffer = SystemShare::new().display_buffer(size).unwrap();
+        assert_eq!(buffer.is_some(), cfg!(target_os = "macos"));
+        #[cfg(target_os = "macos")]
+        {
+            let buffer = buffer.unwrap();
+            assert_eq!(buffer.size(), size);
+            let drawn = super::super::video_surface(buffer.as_ref()).unwrap();
+            assert_eq!(drawn.get_width(), 64);
+        }
+        let plain = SystemShare::new().with_plain_pictures(true);
+        assert!(plain.display_buffer(size).unwrap().is_none());
     }
 
     #[test]

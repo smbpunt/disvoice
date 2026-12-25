@@ -76,6 +76,14 @@ impl Scene {
         self.rig.commands.send(command).unwrap();
     }
 
+    /// The shares among the sources are heard, at this volume.
+    pub(super) fn hear_shares(&self, volume: UserVolume) {
+        let sources = self.sources.iter();
+        let shares = sources.filter(|source| matches!(source.lane, Lane::Share));
+        let heard = HeardShares::new(shares.map(|source| (source.user, volume)));
+        self.send(Command::Shares(heard));
+    }
+
     pub(super) fn duck(&self, duck: Duck) {
         if self.lowering {
             self.send(Command::Duck(duck));
@@ -108,6 +116,7 @@ impl Scene {
     }
 }
 
+/// What is played with these settings, the shares at 100 %.
 pub(super) fn played(
     settings: AudioSettings,
     sources: &[Source],
@@ -121,6 +130,7 @@ pub(super) fn played(
         lowering,
         mic: 0.0,
     };
+    scene.hear_shares(UserVolume::NORMAL);
     script(&mut scene);
     scene.rig.played
 }

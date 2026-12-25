@@ -59,12 +59,8 @@ impl Transport {
             Ok(()) => {
                 let queued = self.negotiation.answered();
                 self.publish_sender_state();
-                if self
-                    .gate
-                    .as_mut()
-                    .is_some_and(|gate| gate.answered(Instant::now()))
-                {
-                    self.request_keyframe();
+                for slot in self.receptions.answered(Instant::now()) {
+                    self.request_keyframe(slot);
                 }
                 self.want(&queued)
             }
