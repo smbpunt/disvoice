@@ -11,6 +11,17 @@ pub(super) const MJPG: u32 = u32::from_le_bytes(*b"MJPG");
 /// `MFVideoFormat_RGB24`, `ARGB32` and `RGB32`.
 const RGB: [u32; 3] = [20, 21, 22];
 
+/// Is `subtype` RGB, without a coding of its own?
+pub(super) fn is_rgb(subtype: u32) -> bool {
+    RGB.contains(&subtype)
+}
+
+/// `MF_MT_YUV_MATRIX` and `MF_MT_VIDEO_NOMINAL_RANGE` of the chain.
+pub(super) const CHAIN: Tags = Tags {
+    matrix: 1,
+    range: 2,
+};
+
 /// Cost of reading a subtype, to choose between formats that are otherwise the
 /// same: as is, converted, decoded from an image, or from a video.
 pub(super) fn cost(subtype: u32) -> u8 {
@@ -23,7 +34,7 @@ pub(super) fn cost(subtype: u32) -> u8 {
     ];
     match subtype {
         NV12 => 0,
-        other if CONVERTED.contains(&other) || RGB.contains(&other) => 1,
+        other if CONVERTED.contains(&other) || is_rgb(other) => 1,
         MJPG => 2,
         _ => 3,
     }
@@ -47,19 +58,20 @@ pub(super) struct Coding {
 /// Coding of the NV12 images read as `output` from a camera that films in
 /// `native`, of subtype `subtype`.
 pub(super) fn coding(output: Tags, native: Tags, subtype: u32) -> Coding {
-    let is_rgb = RGB.contains(&subtype);
-    // Its tags, if any, are not those of the conversion.
-    let native = if is_rgb { Tags::default() } else { native };
+    // The tags of RGB, if any, are not those of the conversion.
+    let native = if is_rgb(subtype) {
+        Tags::default()
+    } else {
+        native
+    };
     let first = |values: [u32; 2]| values.into_iter().find(|value| *value != 0);
     let is_jpeg = subtype == MJPG;
     Coding {
         // `BT601` and `FCC47`, nearly the same. Not said: BT.709, as
-        // documented, except for JPEG, which has only one, and for RGB, that
-        // the system converts to BT.601 without saying so (measured by the
-        // tests of this folder).
+        // documented, except for JPEG, which has only one.
         is_bt601: match first([output.matrix, native.matrix]) {
             Some(matrix) => matches!(matrix, 2 | 7),
-            None => is_jpeg || is_rgb,
+            None => is_jpeg,
         },
         range: match first([output.range, native.range]) {
             Some(1) => ColorRange::Full,
@@ -103,9 +115,7 @@ mod tests {
         let nothing = tags(0, 0);
         assert_eq!(read(nothing, nothing, NV12), (false, ColorRange::Limited));
         assert_eq!(read(nothing, nothing, MJPG), (true, ColorRange::Full));
-        // RGB has no matrix of its own; that of the conversion is BT.601.
-        let hd = tags(BT709, FULL);
-        assert_eq!(read(nothing, hd, 22), (true, ColorRange::Limited));
-        assert_eq!(read(hd, nothing, 22), (false, ColorRange::Full));
+        // RGB has no matrix of its own.
+        assert_eq!(read(nothing, old, 22), (false, ColorRange::Limited));
     }
 }
