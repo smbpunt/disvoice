@@ -147,3 +147,10 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F485 : `app/model/tests/{channel_menus,priority_settings}.rs`, la demande exacte de chaque réglage.
   - **Tests retirés** : ceux des fonctions de défilement supprimées ; leurs vérifications utiles sont reprises dans `channel_menus.rs`.
   - **Revue** : agent Opus, `code-review medium`, quatre retouches mineures faites par le dev ; un renvoi.
+- [x] **T182** — Outils, charge et documentation (dev senior, normale).
+  - **Fait le 25/12/2026** : `disvoice-cli loadtest` joue des webcams et plusieurs vues à la fois (`--webcams`, `--shares`, `--watchers`, `--light`, `--change-every`, `--slow-watchers`…) et mesure le processeur du serveur ; banc de décodage `platform/tests/decode_load.rs`, lancé à la main ; `docs/MCP.md` et README (consommation, accès à la caméra, test de charge). `admin_tools/spec.rs` était déjà complet (T172).
+  - **Mesures** : X53 et X54. Consommation de la spec corrigée.
+  - **Exigences** : F475 (outils) : `configuration_tools_describe_the_videos`, `the_tools_read_plan_and_apply_the_keys_of_the_videos` ; outil : `webcams_and_shares_are_all_watched_by_everyone`, `a_slow_connection_disturbs_nobody`, `more_webcams_than_the_server_takes_are_refused_at_once`.
+  - **Non mesuré, donné à T183** : première image d'une source immobile sous 1 s, mémoire du client sur 10 minutes de mosaïque.
+  - **Limite trouvée** : avec 71 personnes (partage) ou 99 (voix seule) dans un même canal, la mise en place du test échoue, toutes n'entendent pas tous les locuteurs après 30 s ; 50 par canal, la cible, passe. Cause non cherchée.
+  - **Revue** : `code-review medium`, dix remarques, huit corrigées, deux écartées ; mesures faites après.

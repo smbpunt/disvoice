@@ -123,12 +123,12 @@ La règle : **on coupe ce que le plein écran cache, on garde ce qui reste visib
 
 ## Consommation
 
-Estimations à mesurer pendant le développement. **Elles ne bloquent rien.** Hypothèse : 1,5 Mbit/s par webcam en 720p, tout le monde filme et regarde tout le monde.
+Calculée à partir du débit mesuré par T182 (1,62 Mbit/s par webcam en 720p, réseau compris). **Elle ne bloque rien.** Hypothèse : tout le monde filme et regarde tout le monde.
 
 | Webcams | Reçu par chaque personne | Envoyé par le serveur |
 | --- | --- | --- |
-| 8 | environ 10 Mbit/s | environ 85 Mbit/s |
-| 16 | environ 23 Mbit/s | environ 360 Mbit/s |
+| 8 | environ 11 Mbit/s | environ 91 Mbit/s |
+| 16 | environ 24 Mbit/s | environ 390 Mbit/s |
 
 En 1080p, compter environ le double.
 

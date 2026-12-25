@@ -285,3 +285,15 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 
 - **X51** (T181) — Les menus ne mettent plus en couleur un réglage différent de celui par défaut, comme le faisaient les anciens boutons : un canal « Admins seulement » se lit dans son menu.
 - **X52** (T181) — Le bouton de rétention reste : il ouvre une rangée où tous les choix sont visibles. Les bascules « GIF » et « Aperçus de liens » aussi, ce sont des interrupteurs.
+
+- **X53** (T182) — Charge du serveur, conteneur Linux (6 cœurs virtuels d'un M3 Pro), 50 clients, 60 s, webcams à 1,5 Mbit/s et partages à 6, vidéos synthétiques, boucle locale ; le pourcentage est celui d'un cœur. Aucune voix ni image perdue chez les bonnes connexions.
+
+  | Cas | Processeur | Mémoire max | Voix p95 | 1re image p95 | Envoyé en tout | Max par personne |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 8 webcams + 1 spectateur | 54 % | 70 Mio | 1,25 ms | 83 ms | 104 Mbit/s | 13,0 |
+  | 16 webcams + 1 spectateur | 77 % | 144 Mio | 1,28 ms | 112 ms | 414 Mbit/s | 25,9 |
+  | 16 webcams + 3 partages | 109 % | 219 Mio | 0,99 ms | 157 ms | 732 Mbit/s | 45,7 |
+  | 1 partage, 48 spectateurs | 71 % | 145 Mio | 2,62 ms | 137 ms | 318 Mbit/s | 6,7 |
+
+  Version légère vers pleine : 538 ms au p95, 607 au plus. Un spectateur lent parmi quinze : une image clé de plus chez les autres en 60 s. Sous macOS, le processus affiche plus de 1 Gio, mais la mémoire utilisée reste à 210 Mio.
+- **X54** (T182) — Trois partages 1440p à 60 images par seconde décodés ensemble (macOS, image facile à compresser, sans dessin à l'écran) : 6,5 ms au p95 par image, aucune en retard, 49 % d'un cœur pour le client et 30 % pour le service de décodage.
