@@ -6,6 +6,11 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 ### Étape 105
 
+- [x] **T188** — Prototype : fond animé (dev senior).
+  - **Fait le 25/12/2026** : branche `proto/v1.13` (`7231b222`), jamais fusionnée ; chiffres bruts dans `proto-t188/mesures-mac/`. Mesures et recettes : décisions, « Prototype T188 ».
+  - **Conclusion** : 12 images par seconde, fond non figé pendant une vidéo, tout le fond dans un seul `paint_layer`.
+  - **Non mesuré** : tout Windows, le mouvement à l'œil, une vraie vidéo décodée, un Mac entièrement libre (d'autres compilations tournaient).
+
 - [x] **T189** — `crates/theme` (dev senior, sensible).
   - **Fait le 25/12/2026** : crate pur, dépendances `toml_edit` et `thiserror`. `Theme::parse` ; `Reading` en deux temps pour joindre le problème de l'image à ceux du fichier (T194) ; `contrast_warnings`, `BuiltIn`, `check_image_weight`, `check_image_pixels`, `prepared_size`, `format_outline` (T196, T197).
   - **Trouvé** : `toml_edit` accepte 80 niveaux de tables aux clés de 80 parties ; un fichier de 12 Kio fait déborder la pile et tue le processus. `scan.rs` refuse avant l'analyse plus de 8 crochets imbriqués, plus de 8 points dans une clé, les textes sur plusieurs lignes et les caractères de contrôle.
@@ -26,4 +31,5 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F497 (système) : `fewer_animations_are_read_at_launch_and_on_each_return` ; vrais systèmes : `the_setting_of_this_mac_is_read`, `the_setting_of_this_windows_is_read`.
   - **Limite** : au retour au premier plan, l'ancienne valeur sert le temps de la lecture ; le fond peut bouger un court instant après un changement du réglage.
   - **Test sensible à la charge** : `alerts::the_deafened_cue_is_heard_in_full`, un échec, puis dix réussites sur dix seul.
+  - **Test instable, plus ancien** : `a_place_set_to_all_notifies_and_its_level_survives_a_relaunch` échoue 2 fois sur 100 seul, autant sur le code de la fin de V1.12 : bob écrit peut-être avant qu'alice soit passée en arrière-plan. À corriger avec T192.
   - **Revue** : `code-review medium`, trois remarques corrigées, deux écartées. PR brouillon n° 11, CI verte sous Linux et Windows.
