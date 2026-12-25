@@ -16,7 +16,7 @@ use super::inspect::Contents;
 use super::peer::SessionId;
 use super::relay::{Fanout, FrameInfo, Target, may_open};
 use super::shard::{Delivery, Order, ShardEvent};
-use super::stream::{Content, Stream};
+use super::stream::{Content, Incoming, Stream};
 use super::{Command, IDLE_WAKEUP, VoiceEvent, shard_of};
 use crate::voice::DATAGRAM_BATCH;
 use crate::voice::presence::Participant;
@@ -46,10 +46,10 @@ pub(super) async fn run(
             }
             event = events.recv() => {
                 let Some(event) = event else { break };
-                router.on_event(event, Instant::now());
+                router.on_event(event);
                 for _ in 0..DATAGRAM_BATCH {
                     let Ok(event) = events.try_recv() else { break };
-                    router.on_event(event, Instant::now());
+                    router.on_event(event);
                 }
             }
             () = tokio::time::sleep_until(deadline.into()) => {}
@@ -144,7 +144,7 @@ impl Router {
         }
     }
 
-    fn on_event(&mut self, event: ShardEvent, now: Instant) {
+    fn on_event(&mut self, event: ShardEvent) {
         match event {
             ShardEvent::Tracks {
                 user,
@@ -161,16 +161,15 @@ impl Router {
             ShardEvent::Picture {
                 stream,
                 contents,
-                frame,
-                place,
+                incoming: Incoming { frame, at, place },
             } => {
                 drop(place);
-                self.relay_picture(stream, contents, &frame, now);
+                self.relay_picture(stream, contents, &frame, at);
             }
-            ShardEvent::Sound { user, frame, place } => {
+            ShardEvent::Sound(user, Incoming { frame, at, place }) => {
                 drop(place);
                 let bytes = frame.data.len();
-                self.fanout.sound(user, bytes, now, &mut self.targets);
+                self.fanout.sound(user, bytes, at, &mut self.targets);
                 // A sound lost by an overloaded shard calls for nothing.
                 self.deliver(Content::Sound, &frame, |_, _| {});
             }
@@ -179,20 +178,20 @@ impl Router {
         }
     }
 
-    /// Relays a picture to those who watch its stream.
+    /// Relays a picture received at `at` to those who watch its stream.
     fn relay_picture(
         &mut self,
         stream: Stream,
         contents: Contents,
         frame: &Arc<MediaData>,
-        now: Instant,
+        at: Instant,
     ) {
         let info = FrameInfo {
             bytes: frame.data.len(),
             contents,
             contiguous: frame.contiguous,
         };
-        self.fanout.picture(stream, info, now, &mut self.targets);
+        self.fanout.picture(stream, info, at, &mut self.targets);
         let content = Content::Picture(stream.video.kind, stream.version);
         self.deliver(content, frame, |fanout, lost| {
             fanout.undelivered(stream, contents.is_keyframe(), lost);
@@ -246,3 +245,6 @@ impl Router {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

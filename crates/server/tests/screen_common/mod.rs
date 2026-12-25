@@ -6,12 +6,14 @@
 #![allow(dead_code)]
 
 pub mod frames;
+pub mod gaps;
 mod marks;
 mod roles;
 pub mod scene;
 mod session;
 pub mod sharing;
 mod weather;
+pub mod witness;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

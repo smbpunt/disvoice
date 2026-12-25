@@ -1,10 +1,25 @@
-//! Losses of the pictures on their way to a test client.
+//! Network of a test client: its socket, and the pictures it loses on purpose.
 
+use std::net::IpAddr;
 use std::time::Instant;
 
+use socket2::SockRef;
+use tokio::net::UdpSocket;
 use tokio::sync::watch;
 
 use super::{H264_PAYLOAD_TYPE, H264_RTX_PAYLOAD_TYPE, Network};
+
+/// Room asked of the system for the datagrams not read yet: a loaded machine
+/// leaves the client without a turn for a while, and what overflows is lost.
+const SOCKET_BUFFER: usize = 4 * 1024 * 1024;
+
+/// Socket of a client on this interface.
+pub(super) async fn open_socket(local_ip: IpAddr) -> UdpSocket {
+    let socket = UdpSocket::bind((local_ip, 0)).await.unwrap();
+    // The system grants less if its limit is lower.
+    let _ = SockRef::from(&socket).set_recv_buffer_size(SOCKET_BUFFER);
+    socket
+}
 
 /// State of the network of a client.
 pub(super) struct Weather {

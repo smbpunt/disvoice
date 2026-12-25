@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use common::Client;
 use disvoice_client_core::Connection;
 use disvoice_protocol::{ConfigText, DeletionPolicy};
-use screen_common::frames::assert_resumes_on_keyframes;
+use screen_common::frames::Stats;
+use screen_common::gaps::assert_resumes_on_keyframes;
 use screen_common::{MEDIA_WAIT, ScreenClient, seated, share, watch};
 use voice_common::{Member, start_with_admin, start_with_settings};
 
@@ -53,6 +54,9 @@ async fn bitrate_above_the_cap_is_ignored() {
     assert!(sent > 3.0 * cap, "sent {sent} bytes");
     assert!(received > 0.0, "the relay keeps going under the cap");
 
+    // A loaded machine may take longer to exceed the cap twice.
+    let twice = |stats: &Stats| assert_resumes_on_keyframes(&stats.frames) >= 2;
+    viewer.wait_until(MEDIA_WAIT, twice).await;
     let frames = viewer.snapshot().frames;
     assert!(frames[0].keyframe, "{:?}", frames[0]);
     let gaps = assert_resumes_on_keyframes(&frames);

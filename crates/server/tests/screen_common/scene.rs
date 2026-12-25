@@ -8,6 +8,7 @@ use disvoice_protocol::{
 };
 
 use super::frames::{AUDIO_BYTES, Received, Stats};
+use super::gaps::assert_resumes_on_keyframes;
 use super::sharing::{Part, Sharing};
 use super::{MEDIA_WAIT, ScreenClient, seated, share_as};
 use crate::voice_common::{Member, VoiceServer, full_view, set_views, start, webcam_view};
@@ -89,6 +90,20 @@ pub async fn receives_nothing(viewer: &ScreenClient) {
     assert_eq!(viewer.snapshot().frames.len(), before);
 }
 
+/// This viewer goes on receiving for this long, then for as long as a loaded
+/// machine needs to show `enough`; whether it did is for the caller to check.
+pub async fn goes_on(viewer: &ScreenClient, least: Duration, enough: impl Fn(&Stats) -> bool) {
+    tokio::time::sleep(least).await;
+    viewer.wait_until(3 * MEDIA_WAIT, enough).await;
+}
+
+/// Two seconds of this pace were relayed, and at least one frame was refused:
+/// `received` was held, not just slow.
+pub fn was_held(frames: &[Received], received: &[Relayed], per_second: usize) -> bool {
+    let total: usize = received.iter().map(|relayed| relayed.count).sum();
+    total >= 2 * per_second && assert_resumes_on_keyframes(frames) >= 1
+}
+
 /// No frame received announces more than this size, nor an unreadable one.
 pub fn assert_fit(frames: &[Received], (width, height): (u32, u32)) {
     for frame in frames {
@@ -98,29 +113,56 @@ pub fn assert_fit(frames: &[Received], (width, height): (u32, u32)) {
     }
 }
 
-/// Bytes received at each instant, sound included.
-pub fn bytes(stats: &Stats) -> Vec<(Instant, usize)> {
-    let frames = stats.frames.iter().map(|frame| (frame.at, frame.bytes));
-    let sounds = stats.audio.iter().map(|sound| (sound.at, AUDIO_BYTES));
+/// Something that the server relayed. It judged it at some point between the
+/// two instants: whatever is late on the way, the client or the server, only
+/// moves them apart.
+#[derive(Debug, Clone, Copy)]
+pub struct Relayed {
+    /// Before the sharer sent it.
+    pub sent: Instant,
+    /// When it left the server.
+    pub left: Instant,
+    /// Bytes, or pictures.
+    pub count: usize,
+}
+
+/// Bytes received, sound included.
+pub fn bytes(stats: &Stats) -> Vec<Relayed> {
+    let frames = stats.frames.iter().map(|frame| Relayed {
+        sent: frame.sent,
+        left: frame.left,
+        count: frame.bytes,
+    });
+    let sounds = stats.audio.iter().map(|sound| Relayed {
+        sent: sound.sent,
+        left: sound.left,
+        count: AUDIO_BYTES,
+    });
     let mut received: Vec<_> = frames.chain(sounds).collect();
-    received.sort_unstable();
+    received.sort_unstable_by_key(|relayed| relayed.sent);
     received
 }
 
-/// Pictures received at each instant, those hidden in a frame included.
-pub fn pictures(frames: &[Received]) -> Vec<(Instant, usize)> {
-    let count = |frame: &Received| (frame.at, usize::try_from(frame.units.pictures).unwrap());
+/// Pictures received, those hidden in a frame included.
+pub fn pictures(frames: &[Received]) -> Vec<Relayed> {
+    let count = |frame: &Received| Relayed {
+        sent: frame.sent,
+        left: frame.left,
+        count: usize::try_from(frame.units.pictures).unwrap(),
+    };
     frames.iter().map(count).collect()
 }
 
 /// Between any two instants, n seconds apart, no more than n + 1 seconds of
-/// this pace was received; one tenth of a second more is left to the way.
-pub fn assert_held(received: &[(Instant, usize)], per_second: usize) {
-    for (index, (from, _)) in received.iter().enumerate() {
-        let mut total = 0;
-        for (at, count) in &received[index..] {
-            total += count;
-            let seconds = (*at - *from).as_secs_f64() + 1.1;
+/// this pace was accepted; one tenth of a second more is left to the sound,
+/// which counts but is never refused. In the order they were sent.
+pub fn assert_held(received: &[Relayed], per_second: usize) {
+    for (index, first) in received.iter().enumerate() {
+        let (mut total, mut last) = (0, first.left);
+        for relayed in &received[index..] {
+            total += relayed.count;
+            last = last.max(relayed.left);
+            let seconds = (last - first.sent).as_secs_f64() + 1.1;
             let most = per_second as f64 * seconds;
             assert!(total as f64 <= most, "{total} in {seconds} s");
         }

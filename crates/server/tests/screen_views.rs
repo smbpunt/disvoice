@@ -13,6 +13,7 @@ use disvoice_protocol::{
     ViewAudio, ViewMark, ViewVersion,
 };
 use screen_common::frames::{Received, Stats, frames_from};
+use screen_common::gaps::{assert_sound_unbroken, assert_unbroken_from_keyframe};
 use screen_common::sharing::Track;
 use screen_common::{
     KBPS, MEDIA_WAIT, Part, ScreenClient, Sharing, assert_no_screen_signaling, next_versions,
@@ -33,21 +34,6 @@ fn view(index: u64, mark: u8, sharer: UserId) -> VideoView {
         slot: VideoSlot::new(index).unwrap(),
         mark: ViewMark(mark),
         ..full_view(sharer)
-    }
-}
-
-/// Numbers follow one another from a key frame on.
-fn assert_unbroken(frames: &[Received]) {
-    assert!(frames[0].keyframe, "{:?}", frames[0]);
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
-}
-
-/// The sound frames received follow one another.
-fn assert_sound_unbroken(stats: &Stats) {
-    for pair in stats.audio.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
     }
 }
 
@@ -89,7 +75,7 @@ async fn three_shares_are_watched_at_once() {
     for (index, view) in (0..).zip(&views) {
         let sharer = view.user_id.get();
         let frames = stats.on_slot(index);
-        assert_unbroken(&frames);
+        assert_unbroken_from_keyframe(&frames);
         for frame in &frames {
             assert_eq!((frame.sharer, frame.mark), (sharer, Some(view.mark)));
         }
@@ -147,7 +133,7 @@ async fn a_change_of_version_cuts_neither_picture_nor_sound() {
     }
     assert_eq!(runs.len(), 3, "one version after the other");
     for run in &runs {
-        assert_unbroken(run);
+        assert_unbroken_from_keyframe(run);
     }
     // The light version takes one picture of the source out of two: none of
     // those it takes is missing where one version gives way to the other.
@@ -160,7 +146,7 @@ async fn a_change_of_version_cuts_neither_picture_nor_sound() {
         assert!(rank(&pair[1][0]) <= last + 2, "hole after {last}");
     }
     assert!(stats.audio.len() >= 50);
-    assert_sound_unbroken(&stats);
+    assert_sound_unbroken(&stats.audio);
     sharer.stop().await;
 }
 
@@ -229,7 +215,7 @@ async fn a_paused_view_receives_nothing_then_resumes_on_a_keyframe() {
     };
     assert!(viewer.wait_until(MEDIA_WAIT, resumed).await);
     let stats = viewer.stop().await;
-    assert_unbroken(&stats.frames[before.frames.len()..]);
+    assert_unbroken_from_keyframe(&stats.frames[before.frames.len()..]);
     let first = stats.frames[before.frames.len()];
     assert!(stats.audio[before.audio.len()].at >= first.at);
     sharer.stop().await;
@@ -263,7 +249,7 @@ async fn a_view_on_an_absent_video_is_ignored() {
     let stats = viewer.stop().await;
     assert_eq!(stats.frames.len(), stats.on_slot(2).len());
     assert_eq!(frames_from(&stats, elsewhere.user_id), 0);
-    assert_unbroken(&stats.frames);
+    assert_unbroken_from_keyframe(&stats.frames);
     sharer.stop().await;
     other.stop().await;
 }

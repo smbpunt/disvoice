@@ -17,6 +17,7 @@ use disvoice_protocol::{
     SessionDescription, ShareAudio, ShareSource, TrackRole,
 };
 use screen_common::frames::{Stats, frames_from};
+use screen_common::gaps::assert_unbroken_from_keyframe;
 use screen_common::{
     KBPS, MEDIA_WAIT, Part, ScreenClient, assert_no_screen_signaling, screen_offer, seated, share,
     watch,
@@ -94,11 +95,7 @@ async fn a_keyframe_is_requested_when_a_spectator_arrives() {
             .await
     );
     let frames = viewer.snapshot().frames;
-    assert!(frames[0].keyframe, "{:?}", frames[0]);
-    // Contiguous numbers starting from the key frame: nothing lost.
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1);
-    }
+    assert_unbroken_from_keyframe(&frames);
     viewer.stop().await;
     sharer.stop().await;
 }

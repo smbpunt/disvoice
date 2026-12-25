@@ -13,12 +13,12 @@ use disvoice_protocol::{
     UserId, VideoSlot,
 };
 use str0m::media::{MediaData, Mid};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::inspect::Contents;
 use super::peer::{PeerEvent, ScreenPeer, SessionId};
 use super::relay::Target;
-use super::stream::{Content, Stream};
+use super::stream::{Content, Incoming, Stream};
 use super::{AnswerReply, IDLE_WAKEUP, Setup, relay::may_open};
 use crate::voice::DATAGRAM_BATCH;
 use crate::voice::demux::{Datagram, RouteChange, RouteKey};
@@ -71,17 +71,10 @@ pub(super) enum ShardEvent {
     Picture {
         stream: Stream,
         contents: Contents,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
+        incoming: Incoming,
     },
     /// Sound received from the share of this user.
-    Sound {
-        user: UserId,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
-    },
+    Sound(UserId, Incoming),
     /// A picture of this stream was dropped: the router lags.
     PictureMissed(Stream),
     /// This viewer lost a picture on this slot.
@@ -102,21 +95,20 @@ impl RouterLink {
         let _ = self.events.send(event);
     }
 
-    /// Hands a frame of `user`, or drops it if the router lags. A lost sound
-    /// calls for nothing.
-    fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>) {
+    /// Hands a frame of `user` received at `at`, or drops it if the router
+    /// lags. A lost sound calls for nothing.
+    fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>, at: Instant) {
         let place = Arc::clone(&self.places).try_acquire_owned();
         let event = match (place, content) {
             (Ok(place), Content::Picture(kind, version)) => ShardEvent::Picture {
                 stream: Stream::of(user, kind, version),
                 contents: Contents::of(&frame.data),
-                frame,
-                place,
+                incoming: Incoming { frame, at, place },
             },
             (Err(_), Content::Picture(kind, version)) => {
                 ShardEvent::PictureMissed(Stream::of(user, kind, version))
             }
-            (Ok(place), Content::Sound) => ShardEvent::Sound { user, frame, place },
+            (Ok(place), Content::Sound) => ShardEvent::Sound(user, Incoming { frame, at, place }),
             (Err(_), Content::Sound) => return,
         };
         self.tell(event);
@@ -198,7 +190,7 @@ impl Shard {
                 let _ = reply.send(answer);
                 if accepted {
                     self.tell_tracks(who.user, &before.unwrap_or_default());
-                    self.poll(who.user);
+                    self.poll(who.user, Instant::now());
                 }
             }
             Order::Candidate {
@@ -207,7 +199,7 @@ impl Shard {
                 reply,
             } => {
                 let _ = reply.send(self.candidate(who, &candidate));
-                self.poll(who.user);
+                self.poll(who.user, Instant::now());
             }
             Order::Close(user) => self.close(user),
             Order::RequestKeyframe(stream) => {
@@ -215,7 +207,7 @@ impl Shard {
                 if let Some(peer) = self.peers.get_mut(&sender) {
                     peer.request_keyframe(stream.role());
                 }
-                self.poll(sender);
+                self.poll(sender, Instant::now());
             }
         }
     }
@@ -281,7 +273,7 @@ impl Shard {
                 continue;
             };
             peer.write(delivery.content, *target, &delivery.frame);
-            self.poll(target.viewer);
+            self.poll(target.viewer, Instant::now());
         }
     }
 
@@ -297,7 +289,7 @@ impl Shard {
             let key = screen_key(datagram.user);
             self.route(RouteChange::Learn(datagram.source, key));
         }
-        self.poll(datagram.user);
+        self.poll(datagram.user, datagram.at);
     }
 
     /// Advances the time of the sessions whose deadline has arrived.
@@ -312,7 +304,7 @@ impl Shard {
             if let Some(peer) = self.peers.get_mut(&user) {
                 peer.link().timeout(now);
             }
-            self.poll(user);
+            self.poll(user, now);
         }
     }
 
@@ -368,8 +360,9 @@ impl Shard {
 
     /// Sends what the session of `user` has to send, and hands its events to
     /// the router. A session that ended (closed by its client, ICE lost) is
-    /// closed at once: nothing more is to be relayed to it.
-    fn poll(&mut self, user: UserId) {
+    /// closed at once: nothing more is to be relayed to it. The frames it gives
+    /// were received at `at`.
+    fn poll(&mut self, user: UserId, at: Instant) {
         let Some(peer) = self.peers.get_mut(&user) else {
             return;
         };
@@ -378,7 +371,7 @@ impl Shard {
         for event in events.drain(..) {
             match event {
                 PeerEvent::Connected => self.tell_tracks(user, &[]),
-                PeerEvent::Media(content, frame) => self.router.hand(user, content, frame),
+                PeerEvent::Media(content, frame) => self.router.hand(user, content, frame, at),
                 PeerEvent::PictureLost(slot) => {
                     self.router.tell(ShardEvent::PictureLost { user, slot });
                 }
