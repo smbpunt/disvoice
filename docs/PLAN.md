@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T176, T184 et T186 : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours, étape 100 : T177 (fenêtres et plein écran, PR brouillon n° 8). Suite : étape 101 (T178, T179).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T177, T184 et T186 (étapes 93 à 100) : [v1.12/historique.md](v1.12/historique.md). Protocole 12, migration 0024. En cours : correctif du plantage intermittent des caméras sous Windows (`0xc0000005` à la fermeture, branche `v1.12/t174-fix`) ; étape 101, T178 lancée, T179 à suivre.
 
 ### Avant la V1.12
 
@@ -241,9 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T177** — Client : fenêtres et plein écran (normale, après T175).
-  - Une fenêtre par vidéo, plein écrans multiples ouverts sur l'écran de la vidéo, fait « cachée par un plein écran » (`platform/window` sous macOS, ordre d'activation sous Windows), état réel de chaque fenêtre suivi même quand le système le change, places gardées par genre et décalées.
-  - Exigences : F464 à F466, F467 (fenêtre réduite). Tests : le tableau du § 3 de la spec en entier, deux écrans, retour à Disvoice sans quitter le plein écran, fenêtre recouverte par une autre application sans plein écran puis avec un plein écran ouvert dans un autre espace, espaces macOS communs aux écrans, sortie par le bouton du système, voix jamais coupées. Essais à la main : deux écrans, macOS et Windows.
 - [ ] **T178** — Client : pendant le partage (normale, après T176).
   - « Changer de source ou de qualité » (lanceur ouvert aux réglages, source en cours gardée), aperçu de son partage dans l'appel, nombre et liste des spectateurs.
   - Exigences : F456, F458 (« Changer »), F459, F460. Tests : lignes du menu dans chaque état, qualité changée sans rouvrir le sélecteur, écran et webcam ensemble, échec d'un changement, liste cachée à un membre, aperçu masqué puis remis.

@@ -124,7 +124,7 @@ pub struct ViewerView {
     /// open, whatever the main window shows: "alice's share
     /// open in a window".
     pub reminder: Option<String>,
-    /// Kept place of the separate window (that of its last closing),
+    /// Kept place of the separate window (the last one closed of this kind),
     /// to pass to [`crate::app::viewer_window_placement`] with the connected
     /// screens. Does not change while it moves.
     pub window: Option<WindowPlacement>,

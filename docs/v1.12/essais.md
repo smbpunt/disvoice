@@ -115,3 +115,15 @@ Tous après T176, sauf T174.2 et T174.4. macOS : depuis le `.app`.
 - **T176.6** (Windows) — Caméra prise ailleurs, puis accès coupé : deux messages différents, bouton des réglages pour le second seulement.
 - **T176.7** (macOS et Windows) — Écran et webcam partagés : « Gérer » arrête chacun sans toucher l'autre.
 - **T176.8** (macOS et Windows) — Changer définition et rythme : l'aperçu suit, le choix est retrouvé au lancement suivant.
+
+- **T177.1** (macOS et Windows, deux écrans) — Le plein écran s'ouvre sur l'écran de sa vidéo ; Disvoice, visible à côté, ne coupe rien.
+- **T177.2** (macOS et Windows, deux écrans) — Deux plein écran, un par écran : image et son des deux.
+- **T177.3** (macOS et Windows) — Plein écran sur l'écran de Disvoice : les autres vidéos se coupent, les voix restent ; à la fermeture, le son d'avant revient.
+- **T177.4** (macOS et Windows) — Revenir à Disvoice sans quitter le plein écran (Dock, Alt+Tab) : tout reprend.
+- **T177.5** (macOS) — Sortir par le bouton vert : la vidéo retourne à sa place, l'animation est propre.
+- **T177.6** (macOS, deux écrans) — « Les écrans disposent de Spaces distincts » désactivé : le plein écran coupe ce qu'il cache sur les deux écrans.
+- **T177.7** (macOS et Windows) — Fenêtre réduite, Cmd+H, zone de notification : partages en version légère, avec le son.
+- **T177.8** (Windows) — Win+Maj+Flèche et bureaux virtuels : rien ne reste coupé à tort.
+- **T177.9** (macOS et Windows) — Verrouillage et veille pendant un plein écran : rien de caché ne se remet à parler.
+- **T177.10** (macOS et Windows) — Plusieurs fenêtres à part : décalées ; place retrouvée par genre après redémarrage.
+- **T177.11** (macOS et Windows) — Une autre application par-dessus Disvoice ne coupe rien.

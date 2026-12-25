@@ -77,7 +77,7 @@ pub const NAMES: [&str; 22] = [
     "TextInput Multiline",
     // `serde` refusal of a saved window rectangle: the tolerant
     // reading of `audio.json` swallows it, it is never displayed.
-    "rectangle vide",
+    "empty rectangle",
 ];
 
 /// Position of a literal, for the display rule.

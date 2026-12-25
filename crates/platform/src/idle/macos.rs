@@ -36,6 +36,11 @@ impl IdleSource for MacIdle {
     }
 }
 
+/// Locked screen, or sleeping main display.
+pub(super) fn screen_off() -> bool {
+    screen_locked() == Some(true) || CGDisplayIsAsleep(CGMainDisplayID())
+}
+
 /// Whether the screen is locked; `None` without a session dictionary. An
 /// absent key, or one that is not a boolean, means unlocked.
 fn screen_locked() -> Option<bool> {

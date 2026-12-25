@@ -176,7 +176,7 @@ impl Engine {
                 Woken::Refresh(Vec::new())
             }
             () = tokio::time::sleep(resized.unwrap_or_default()), if resized.is_some() => {
-                Woken::Refresh(self.model.settle_videos(&self.manager))
+                Woken::Event(self.model.settle_videos(&self.manager))
             }
             _ = inbox.level.tick(), if self.model.wants_level() => Woken::Refresh(self.level_tick()),
             _ = inbox.logs.tick(), if self.model.wants_logs() => Woken::Refresh(self.logs_tick().await),

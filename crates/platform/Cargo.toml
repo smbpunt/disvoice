@@ -52,7 +52,8 @@ objc2 = "=0.6.5"
 # (T123, measured by T116). Without the default features, which pull in
 # all of AppKit; `NSCell` (check marks, image position) and `NSEvent`
 # (left and right click on the icon) come in addition to T116's list,
-# `NSColor` for the green of the "speaking" image (T137).
+# `NSColor` for the green of the "speaking" image (T137), `NSScreen` and
+# `NSGraphics` for the screen of a window (T177).
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSApplication",
@@ -62,10 +63,12 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSControl",
     "NSDockTile",
     "NSEvent",
+    "NSGraphics",
     "NSImage",
     "NSMenu",
     "NSMenuItem",
     "NSResponder",
+    "NSScreen",
     "NSStatusBar",
     "NSStatusBarButton",
     "NSStatusItem",
@@ -151,7 +154,8 @@ windows-core = "=0.62.2"
 # `UI_Notifications` serve the toasts (T130). `Win32_Storage_Xps` holds
 # `PrintWindow`, and `Win32_UI_HiDpi` the scale of a window (thumbnails,
 # T169). `Win32_Devices_DeviceAndDriverInstallation` gives the types of the
-# notices of cameras plugged in and out (T174).
+# notices of cameras plugged in and out (T174). `Win32_Graphics_Dwm` and
+# `Win32_Graphics_Gdi` also serve the state of our own windows (T177).
 [target.'cfg(windows)'.dependencies.windows]
 version = "=0.62.2"
 features = [

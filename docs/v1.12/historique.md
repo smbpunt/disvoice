@@ -98,3 +98,9 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F448 à F455, F458 (sauf « Changer »), F467, F469, F480 (aperçu) : `app/model/tests/launcher*.rs`. F486, phrase par phrase : `app/runtime/tests/webcam/{mod,ends,launcher}.rs`, vrai serveur, relevé de toutes les images encodées et de tous les messages, avec témoin.
   - **À l'écran** : onglets, aperçu, réglages, menu et taille minimale vus avec de fausses données ; ni vraie caméra, ni vrai sélecteur, ni Windows.
   - **Revue** : `code-review medium`, huit remarques, toutes corrigées. Diff relu par l'orchestrateur contre F486.
+- [x] **T177** — Client : fenêtres et plein écran (dev senior, normale).
+  - **Fait le 25/12/2026** : la règle « cachée par un plein écran » est une fonction pure (`client-core/src/desktop/window.rs`) ; l'état de chaque fenêtre est lu par `platform/src/window/`, suivi par `app/window_follow.rs`, ouvert et relu par `client/src/views/open_windows.rs`. `video_plan.rs` ne change pas de règle : `WindowSeen` a seulement déménagé.
+  - **Exigences** : F464 à F467, tableau du § 3 en entier : `app/model/tests/windows.rs`, `desktop/window.rs`, `app/viewer_window/tests.rs`. Aucune lecture ne demande « Enregistrement de l'écran » (`nothing_here_asks_for_the_screen_recording_permission`). Quinze mutations, toutes attrapées ; la garde « écran verrouillé » n'a pas de test.
+  - **À l'écran** : macOS à un seul écran, fausses vidéos : couvert, retour, réduit, masqué, sortie par le bouton du système. Rien vu sous Windows, ni avec deux écrans.
+  - **Limites sous Windows** : une fenêtre à cheval sur deux écrans est jugée sur son écran principal ; une autre application posée sur le plein écran laisse Disvoice coupé.
+  - **Revue** : `code-review medium`, six remarques, toutes traitées. PR brouillon n° 8, CI verte, le job Windows après relance (plantage intermittent des caméras de T174, corrigé à part).

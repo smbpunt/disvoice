@@ -1,7 +1,8 @@
-//! Watched share window (F154): where to open it. Size and position
-//! kept, if the kept screen is still plugged in and the window is still seen
-//! there; otherwise at the center of the main screen. Pure logic: the list
-//! of screens comes from the interface.
+//! Separate window of a watched video (F154, F464): where to open it. Size
+//! and position kept, one of each kind of video, if the kept screen is still
+//! plugged in and the window is still seen there; otherwise at the center of
+//! the main screen; beside those already open, never right over one. Pure
+//! logic: the list of screens comes from the interface.
 //!
 //! Frame of reference: the one GPUI gives, the same for the screen and for the window
 //! opened on it. On Windows, global coordinates; on macOS, each
@@ -9,7 +10,10 @@
 //! screen. The rule compares a window only with its own screen: it holds
 //! in both frames. The tests take the global frame.
 
+use disvoice_protocol::VideoKind;
 use serde::{Deserialize, Serialize};
+
+use super::audio_prefs::lenient;
 
 /// Size of the window at its first opening, in points.
 const FIRST_SIZE: (u32, u32) = (960, 540);
@@ -17,6 +21,10 @@ const FIRST_SIZE: (u32, u32) = (960, 540);
 /// Part of the window that must stay on its screen, in points, in
 /// each direction, so that it can still be grabbed.
 const MIN_VISIBLE: i64 = 64;
+
+/// Shift of a window from one already open at the same place, in points: its
+/// title bar stays in sight.
+const SHIFT: u32 = 32;
 
 /// Rectangle in points of the screen (origin at top left), of
 /// non-zero size.
@@ -41,7 +49,7 @@ impl TryFrom<RawRect> for ScreenRect {
     type Error = &'static str;
 
     fn try_from(raw: RawRect) -> Result<Self, Self::Error> {
-        Self::new(raw.x, raw.y, raw.width, raw.height).ok_or("rectangle vide")
+        Self::new(raw.x, raw.y, raw.width, raw.height).ok_or("empty rectangle")
     }
 }
 
@@ -56,22 +64,22 @@ impl ScreenRect {
         })
     }
 
-    /// Bord gauche.
+    /// Left edge.
     pub fn x(self) -> i32 {
         self.x
     }
 
-    /// Bord haut.
+    /// Top edge.
     pub fn y(self) -> i32 {
         self.y
     }
 
-    /// Largeur.
+    /// Width.
     pub fn width(self) -> u32 {
         self.width
     }
 
-    /// Hauteur.
+    /// Height.
     pub fn height(self) -> u32 {
         self.height
     }
@@ -87,6 +95,26 @@ impl ScreenRect {
             span(self.x, self.width, other.x, other.width),
             span(self.y, self.height, other.y, other.height),
         )
+    }
+
+    /// Same size, `by` points further right and down.
+    fn shifted(self, by: u32) -> Self {
+        let by = i32::try_from(by).unwrap_or(0);
+        Self {
+            x: self.x.saturating_add(by),
+            y: self.y.saturating_add(by),
+            ..self
+        }
+    }
+
+    /// Would a window here hide the title bar of one at `other`?
+    fn over(self, other: Self) -> bool {
+        self.x.abs_diff(other.x) < SHIFT && self.y.abs_diff(other.y) < SHIFT
+    }
+
+    /// Entirely in `area`?
+    fn within(self, area: Self) -> bool {
+        self.overlap(area) == (i64::from(self.width), i64::from(self.height))
     }
 
     /// Same place, size reduced to that of `area` if needed.
@@ -135,25 +163,98 @@ pub struct WindowPlacement {
     pub bounds: ScreenRect,
 }
 
-/// Where to open the share window (F154): at the kept place if its
+/// Last place of the separate window of each kind of video (F464): a webcam
+/// is not watched at the size of a share.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct KeptWindows {
+    #[serde(deserialize_with = "lenient")]
+    share: Option<WindowPlacement>,
+    #[serde(deserialize_with = "lenient")]
+    webcam: Option<WindowPlacement>,
+}
+
+impl KeptWindows {
+    /// The place kept for this kind of video.
+    pub(crate) fn of(&self, kind: VideoKind) -> Option<&WindowPlacement> {
+        match kind {
+            VideoKind::Share => self.share.as_ref(),
+            VideoKind::Webcam => self.webcam.as_ref(),
+        }
+    }
+
+    /// A window of this kind closed there.
+    pub(crate) fn keep(&mut self, kind: VideoKind, placement: WindowPlacement) {
+        match kind {
+            VideoKind::Share => self.share = Some(placement),
+            VideoKind::Webcam => self.webcam = Some(placement),
+        }
+    }
+}
+
+/// Where to open the separate window of a video (F154): at the kept place if its
 /// screen is still there and it is seen there enough to be grabbed;
 /// otherwise at the center of the main screen, with the kept size (or that
 /// of a first opening). The size never exceeds that of the
-/// screen.
+/// screen. Shifted from `open`, the places of the windows already open.
 pub fn viewer_window_placement(
     saved: Option<&WindowPlacement>,
     primary: &Screen,
     screens: &[Screen],
+    open: &[WindowPlacement],
 ) -> WindowPlacement {
+    let (placement, screen) = alone(saved, primary, screens);
+    beside(placement, screen, open)
+}
+
+/// `placement`, shifted until it is over none of `open`; from the corner of
+/// the screen again once it would leave it.
+fn beside(
+    placement: WindowPlacement,
+    screen: ScreenRect,
+    open: &[WindowPlacement],
+) -> WindowPlacement {
+    let mut place = placement.bounds;
+    let mut corners = 0;
+    // A window is in the way of two places at most, whatever the start.
+    for _ in 0..=2 * open.len() {
+        let mut others = open.iter().filter(|other| other.screen == placement.screen);
+        if !others.any(|other| place.over(other.bounds)) {
+            break;
+        }
+        place = place.shifted(SHIFT);
+        if !place.within(screen) {
+            corners += 1;
+            let corner = ScreenRect {
+                x: screen.x,
+                y: screen.y,
+                ..place
+            };
+            place = corner.shifted(SHIFT * corners);
+        }
+    }
+    WindowPlacement {
+        bounds: place,
+        ..placement
+    }
+}
+
+/// The place of a window without any other, and its screen.
+fn alone(
+    saved: Option<&WindowPlacement>,
+    primary: &Screen,
+    screens: &[Screen],
+) -> (WindowPlacement, ScreenRect) {
     if let Some(saved) = saved
         && let Some(screen) = screens
             .iter()
             .find(|screen| screen.id == saved.screen && visible_on(saved.bounds, screen.bounds))
     {
-        return WindowPlacement {
+        let placement = WindowPlacement {
             screen: saved.screen.clone(),
             bounds: saved.bounds.fitted_to(screen.bounds),
         };
+        return (placement, screen.bounds);
     }
     let size = saved.map_or_else(
         || ScreenRect {
@@ -164,10 +265,11 @@ pub fn viewer_window_placement(
         },
         |saved| saved.bounds,
     );
-    WindowPlacement {
+    let placement = WindowPlacement {
         screen: primary.id.clone(),
         bounds: size.centered_in(primary.bounds),
-    }
+    };
+    (placement, primary.bounds)
 }
 
 /// Does the window show enough on this screen?
@@ -178,90 +280,4 @@ fn visible_on(window: ScreenRect, screen: ScreenRect) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn rect(x: i32, y: i32, width: u32, height: u32) -> ScreenRect {
-        ScreenRect::new(x, y, width, height).unwrap()
-    }
-
-    fn screen(id: &str, bounds: ScreenRect) -> Screen {
-        Screen {
-            id: id.to_owned(),
-            bounds,
-        }
-    }
-
-    fn placed(id: &str, bounds: ScreenRect) -> WindowPlacement {
-        WindowPlacement {
-            screen: id.to_owned(),
-            bounds,
-        }
-    }
-
-    /// Main 1920 × 1080 screen and a second screen to its right.
-    fn two_screens() -> (Screen, Vec<Screen>) {
-        let main = screen("principal", rect(0, 0, 1920, 1080));
-        let second = screen("second", rect(1920, 0, 2560, 1440));
-        (main.clone(), vec![main, second])
-    }
-
-    /// First opening: at the center of the main screen.
-    #[test]
-    fn first_opening_is_centered_on_the_primary_screen() {
-        let (main, screens) = two_screens();
-        let placement = viewer_window_placement(None, &main, &screens);
-        assert_eq!(placement, placed("principal", rect(480, 270, 960, 540)));
-    }
-
-    /// F154: the kept place on the second screen is taken as is.
-    #[test]
-    fn a_saved_place_on_a_present_screen_is_kept() {
-        let (main, screens) = two_screens();
-        let saved = placed("second", rect(2100, 200, 1280, 720));
-        assert_eq!(
-            viewer_window_placement(Some(&saved), &main, &screens),
-            saved
-        );
-    }
-
-    /// F154: the kept screen is unplugged, the window returns to the center of
-    /// the main screen, with its size.
-    #[test]
-    fn a_missing_screen_brings_the_window_to_the_primary_center() {
-        let main = screen("principal", rect(0, 0, 1920, 1080));
-        let saved = placed("second", rect(2100, 200, 1280, 720));
-        let placement = viewer_window_placement(Some(&saved), &main, std::slice::from_ref(&main));
-        assert_eq!(placement, placed("principal", rect(320, 180, 1280, 720)));
-    }
-
-    /// Screen present but window outside its surface (resolution changed):
-    /// center of the main screen; size reduced to that of the screen.
-    #[test]
-    fn a_window_out_of_its_screen_is_centered() {
-        let (main, screens) = two_screens();
-        let saved = placed("second", rect(4460, 1400, 3000, 2000));
-        let placement = viewer_window_placement(Some(&saved), &main, &screens);
-        assert_eq!(placement, placed("principal", rect(0, 0, 1920, 1080)));
-        // Sufficiently visible: kept.
-        let edge = placed("principal", rect(1920 - 64, 1080 - 64, 800, 600));
-        assert_eq!(viewer_window_placement(Some(&edge), &main, &screens), edge);
-    }
-
-    /// Place visible but larger than its screen (resolution lowered):
-    /// same place, size brought down to that of the screen.
-    #[test]
-    fn a_saved_size_never_exceeds_its_screen() {
-        let (main, screens) = two_screens();
-        let saved = placed("principal", rect(100, 50, 2500, 1600));
-        let placement = viewer_window_placement(Some(&saved), &main, &screens);
-        assert_eq!(placement, placed("principal", rect(100, 50, 1920, 1080)));
-    }
-
-    #[test]
-    fn an_empty_rectangle_is_refused() {
-        assert_eq!(ScreenRect::new(0, 0, 0, 10), None);
-        let text = r#"{"screen":"a","bounds":{"x":0,"y":0,"width":0,"height":5}}"#;
-        assert!(serde_json::from_str::<WindowPlacement>(text).is_err());
-    }
-}
+mod tests;

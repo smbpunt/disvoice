@@ -259,3 +259,9 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **X30** (T176) — Un clic hors du lanceur le ferme ; cacher la fenêtre dans la zone de notification aussi.
 - **X31** (T176) — Le bouton de la barre d'appel s'appelle « Gérer » dès que quelque chose est partagé.
 - **X32** (T176) — Un partage en 720p vise 2 500 kbit/s à 30 images par seconde et 4 000 à 60.
+
+- **X33** (T177) — L'état des fenêtres est lu toutes les 100 ms, seulement quand une vidéo est regardée, et suivi après 300 ms de stabilité : avec l'animation de macOS, la coupure arrive environ une seconde après le clic.
+- **X34** (T177) — Fermer un plein écran rend les vidéos aussitôt, sauf si un autre est ouvert (0,4 s environ).
+- **X35** (T177) — Masquer Disvoice (Cmd+H) vaut fenêtre réduite : partages en version légère, son gardé.
+- **X36** (T177) — Une fenêtre à part agrandie par le bouton vert reste une fenêtre à part, mais elle couvre ce qui est derrière comme un plein écran.
+- **X37** (T177) — Sous Windows, l'ordre d'empilement donné par le système remplace un ordre d'activation tenu par Disvoice.

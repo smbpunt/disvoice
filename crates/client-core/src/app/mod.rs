@@ -48,6 +48,7 @@ mod view;
 mod viewer_frame;
 mod viewer_window;
 mod voice_volume;
+mod window_follow;
 
 /// The desktop system, for the rules that differ (F268, F269).
 pub use crate::desktop::DesktopSystem;
@@ -268,3 +269,5 @@ pub use view::{UnheardSettingsView, UnheardView};
 /// Where the image viewer puts its bar and image (F268).
 pub use viewer_frame::{PictureFrame, ViewerInsets, viewer_insets};
 pub use viewer_window::{Screen, ScreenRect, WindowPlacement, viewer_window_placement};
+/// The windows of the videos, followed as the system shows them (F465, F467).
+pub use window_follow::{WindowOf, WindowReports};

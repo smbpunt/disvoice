@@ -12,6 +12,8 @@
 //!   system's implementation lives in `disvoice-platform`, a test one
 //!   here; the rules that decide what they show are pure functions of
 //!   the application model.
+//! - What can be seen of the windows of Disvoice, from what the system says
+//!   of them ([`look`], F465, F467).
 
 mod autostart;
 mod badge;
@@ -20,6 +22,7 @@ pub(crate) mod fake;
 mod notifier;
 mod quiet;
 mod tray;
+mod window;
 
 pub use autostart::{Autostart, AutostartError, LaunchOrigin};
 pub use badge::{AppBadge, Badge};
@@ -28,6 +31,7 @@ pub use quiet::{QuietHours, QuietMode};
 pub use tray::{
     TrayAction, TrayEntry, TrayEvent, TrayEvents, TrayIcon, TrayLook, TrayMenu, TrayVoice,
 };
+pub use window::{ScreenSpaces, WindowFacts, WindowLook, WindowPresence, WindowSeen, look};
 
 /// Desktop system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -12,9 +12,9 @@
 //! the surface, this layer and the shell; the root and the backdrop, cached,
 //! are reused as they are.
 //!
-//! [`ShareViewer`] also opens and closes, following the model, the separate
-//! window ([`super::share_window`]) and the full-screen window
-//! ([`super::viewer_window`]) of each video. A single decoding chain per
+//! [`ShareViewer`] also has the windows of each video opened and closed,
+//! following the model, and what the system shows of them read
+//! ([`super::open_windows`]). A single decoding chain per
 //! video (that of the engine) and a single image of it displayed at a time:
 //! each change first removes the image from where it no longer is, then shows
 //! it where it goes.
@@ -23,26 +23,30 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use disvoice_client_core::app::{
-    AppView, Intent, LauncherView, TileStage, TileView, VideoId, VideoIntent, ViewerPlace,
-    ViewerView,
+    AppView, Intent, LauncherView, TileStage, TileView, VideoId, VideoIntent, ViewerView,
 };
 use disvoice_client_core::i18n::Lang;
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Task, Window, WindowHandle, div,
+    ParentElement as _, Render, Styled as _, Task, Window, div,
 };
 use tokio::sync::watch;
 
 use super::VideoPlaces;
-use super::share_window::{self, ShareWindow};
+use super::open_windows::{self, OpenWindows};
 use super::video::{VideoSurface, Videos, show_video};
 use super::video_places::{InPlace, in_place};
 use super::video_tile::{self, Tile};
-use super::viewer_window::{self, FullscreenViewer};
 use crate::keys::{Cancel, FocusNext, FocusPrevious};
 use crate::theme;
+
+/// Time between two readings of the windows: with the time a change must last,
+/// one is followed in less than half a second. GPUI does not say when a window
+/// is hidden, and nothing tells it of a change in the stack on Windows.
+const READ_EVERY: Duration = Duration::from_millis(100);
 
 /// Watched videos: the images in the call view, the windows of each.
 pub(crate) struct ShareViewer {
@@ -58,8 +62,9 @@ pub(crate) struct ShareViewer {
     /// Tile whose volume was last pressed.
     dragged: Rc<Cell<Option<VideoId>>>,
     places: VideoPlaces,
-    windows: HashMap<VideoId, WindowHandle<ShareWindow>>,
-    fullscreens: HashMap<VideoId, WindowHandle<FullscreenViewer>>,
+    windows: OpenWindows,
+    /// Reading of the windows, as long as a video is watched.
+    reading: Option<Task<()>>,
     /// Image of the launcher, painted at its place there (F480).
     preview: Option<(VideoId, Entity<VideoSurface>)>,
     _views: Task<()>,
@@ -99,8 +104,8 @@ impl ShareViewer {
             surfaces: HashMap::new(),
             dragged: Rc::default(),
             places,
-            windows: HashMap::new(),
-            fullscreens: HashMap::new(),
+            windows: OpenWindows::new(window),
+            reading: None,
             preview: None,
             _views: task,
         }
@@ -119,19 +124,26 @@ impl ShareViewer {
         if viewers == self.viewers && tiles == self.tiles {
             return;
         }
-        self.close_gone(&viewers, cx);
+        for closed in self.windows.close_gone(&viewers, cx) {
+            self.act(closed);
+        }
         self.remove_gone(&tiles, window, cx);
         for viewer in viewers.iter().filter(|viewer| viewer.place.window_open()) {
-            self.follow_window(viewer, cx);
+            let refused = self.windows.follow_separate(viewer, &self.videos, cx);
+            refused.into_iter().for_each(|action| self.act(action));
         }
         for tile in &tiles {
             self.follow_tile(tile, window, cx);
         }
+        let main = open_windows::screen(window, cx);
         for viewer in viewers.iter().filter(|viewer| viewer.place.fullscreen()) {
-            self.follow_fullscreen(viewer, cx);
+            let windows = &mut self.windows;
+            let refused = windows.follow_fullscreen(viewer, &self.videos, main, cx);
+            refused.into_iter().for_each(|action| self.act(action));
         }
         self.viewers = viewers;
         self.tiles = tiles;
+        self.follow_system(window, cx);
         cx.notify();
     }
 
@@ -200,66 +212,26 @@ impl ShareViewer {
         }))
     }
 
-    /// Closes the windows whose video left them, or is no longer watched.
-    fn close_gone(&mut self, viewers: &[ViewerView], cx: &mut Context<Self>) {
-        let placed = |video: &VideoId, open: fn(ViewerPlace) -> bool| {
-            let mut viewers = viewers.iter();
-            viewers.any(|viewer| viewer.video == *video && open(viewer.place))
-        };
-        let gone = |video: &VideoId, _: &mut _| !placed(video, ViewerPlace::fullscreen);
-        for (_, handle) in self.fullscreens.extract_if(gone) {
-            viewer_window::close(handle, cx);
-        }
-        let gone = |video: &VideoId, _: &mut _| !placed(video, ViewerPlace::window_open);
-        for (_, handle) in self.windows.extract_if(gone) {
-            share_window::close(handle, cx);
+    /// Reads the windows as long as a video is watched, and tells the model
+    /// what changed (F465).
+    fn follow_system(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.viewers.is_empty() {
+            self.reading = None;
+            for change in self.windows.forget() {
+                self.act(change);
+            }
+        } else if self.reading.is_none() {
+            self.reading = Some(cx.spawn_in(window, async move |this, cx| {
+                while this.update(cx, |this, _| this.read_system()).is_ok() {
+                    cx.background_executor().timer(READ_EVERY).await;
+                }
+            }));
         }
     }
 
-    /// Opens or updates the separate window of a video (F154).
-    fn follow_window(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
-        let open = match self.windows.remove(&viewer.video) {
-            Some(handle) => {
-                let updated = handle.update(cx, |share, window, cx| {
-                    share.set(viewer.clone(), window, cx);
-                });
-                updated.is_ok().then_some(handle)
-            }
-            None => share_window::open(viewer, self.videos.clone(), cx),
-        };
-        match open {
-            Some(handle) => {
-                self.windows.insert(viewer.video, handle);
-            }
-            // Window refused, or gone without going through the model: it
-            // brings the video back into the call view, as for a close by the
-            // system.
-            None => self.act(VideoIntent::BringBack(viewer.video)),
-        }
-    }
-
-    /// Opens or updates the full-screen window of a video: it opens on the
-    /// screen of its separate window if there is one, otherwise on the main
-    /// screen.
-    fn follow_fullscreen(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
-        if let Some(handle) = self.fullscreens.get(&viewer.video) {
-            viewer_window::follow(*handle, viewer, cx);
-            return;
-        }
-        let display = self.windows.get(&viewer.video).and_then(|handle| {
-            handle
-                .update(cx, |_, window, cx| {
-                    window.display(cx).map(|display| display.id())
-                })
-                .ok()
-                .flatten()
-        });
-        match viewer_window::open(viewer, &self.videos, display, cx) {
-            Some(handle) => {
-                self.fullscreens.insert(viewer.video, handle);
-            }
-            // Window refused: the model goes back to where it came from.
-            None => self.act(VideoIntent::ExitFullscreen(viewer.video)),
+    fn read_system(&mut self) {
+        for change in self.windows.changes() {
+            self.act(change);
         }
     }
 

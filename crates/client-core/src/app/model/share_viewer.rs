@@ -6,6 +6,7 @@ use super::super::command::Command;
 use super::super::intent::{Intent, Slider, VideoIntent};
 use super::super::states::ServerStates;
 use super::super::viewer_window::WindowPlacement;
+use super::super::window_follow::WindowOf;
 use super::AppModel;
 use super::watched::WatchState;
 use crate::media::VideoId;
@@ -115,6 +116,15 @@ impl AppModel {
         let before = watched.place;
         let after = before.after(action, watched.state);
         self.share.watched.move_to(video, after);
+        if before.fullscreen() && !after.fullscreen() {
+            let under = match after {
+                ViewerPlace::Window => WindowOf::Separate(video),
+                ViewerPlace::Call | ViewerPlace::Fullscreen(_) => WindowOf::Main,
+            };
+            let now = self.storage.clock.now();
+            let left = WindowOf::Fullscreen(video);
+            self.share.follow.windows.uncover(under, left, now);
+        }
         let back = before != ViewerPlace::Call && after == ViewerPlace::Call;
         if back && self.accepts(&Intent::OpenCall) {
             self.open_call(states)
@@ -139,17 +149,17 @@ impl AppModel {
         Vec::new()
     }
 
-    /// Separate window closed ("Bring back", by the system, end of
-    /// watching): its last place is kept, for the next opening
-    /// and the next launch, in a single write.
+    /// Separate windows closed ("Bring back", by the system, end of
+    /// watching): the last place of each kind of video is kept, for the next
+    /// opening and the next launch, in a single write.
     pub(super) fn keep_window_place(&mut self) -> Vec<Command> {
-        let Some(placement) = self.share.watched.closed_window() else {
-            return Vec::new();
-        };
-        if self.prefs.viewer_window.as_ref() == Some(&placement) {
+        let before = self.prefs.viewer_windows.clone();
+        for (kind, placement) in self.share.watched.closed_windows() {
+            self.prefs.viewer_windows.keep(kind, placement);
+        }
+        if self.prefs.viewer_windows == before {
             return Vec::new();
         }
-        self.prefs.viewer_window = Some(placement);
         vec![Command::SaveAudio(Box::new(self.prefs.clone()))]
     }
 }
