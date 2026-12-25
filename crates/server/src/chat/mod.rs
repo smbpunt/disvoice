@@ -40,7 +40,8 @@ pub(crate) use rules::is_unread;
 pub(crate) use rules::page as split_page;
 pub(crate) use search::SearchReader;
 pub(crate) use store::{
-    MentionDirectory, MentionProfile, MessageDraft, MessageReader, MessageWriter, ReadStateStore,
+    MentionDirectory, MentionProfile, MessageDraft, MessageLocator, MessageReader, MessageWriter,
+    ReadStateStore,
 };
 
 use crate::hub::{ChatEvent, OnlineSession};
