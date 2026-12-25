@@ -6,6 +6,11 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
 
 ### Étape 105
 
+- [x] **T188** — Prototype : fond animé (dev senior).
+  - **Fait le 25/12/2026** : branche `proto/v1.13` (`7231b222`), jamais fusionnée ; chiffres bruts dans `proto-t188/mesures-mac/`. Mesures et recettes : décisions, « Prototype T188 ».
+  - **Conclusion** : 12 images par seconde, fond non figé pendant une vidéo, tout le fond dans un seul `paint_layer`.
+  - **Non mesuré** : tout Windows, le mouvement à l'œil, une vraie vidéo décodée, un Mac entièrement libre (d'autres compilations tournaient).
+
 - [x] **T189** — `crates/theme` (dev senior, sensible).
   - **Fait le 25/12/2026** : crate pur, dépendances `toml_edit` et `thiserror`. `Theme::parse` ; `Reading` en deux temps pour joindre le problème de l'image à ceux du fichier (T194) ; `contrast_warnings`, `BuiltIn`, `check_image_weight`, `check_image_pixels`, `prepared_size`, `format_outline` (T196, T197).
   - **Trouvé** : `toml_edit` accepte 80 niveaux de tables aux clés de 80 parties ; un fichier de 12 Kio fait déborder la pile et tue le processus. `scan.rs` refuse avant l'analyse plus de 8 crochets imbriqués, plus de 8 points dans une clé, les textes sur plusieurs lignes et les caractères de contrôle.

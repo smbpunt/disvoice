@@ -214,3 +214,27 @@ Faits en découpant, là où la spec ne disait rien. Présentés à Bastien le 2
 - **X6** (T189) — Un nom de thème avec un émoji composé (« ❤️ ») est refusé : il contient un caractère invisible, ce que F499 interdit à la lettre.
 
 - **X7** (T190) — Un thème intégré illisible est écarté au lancement, avec ses problèmes au journal ; celui du système le remplace. Si aucun ne se lit, le client ne démarre pas et le dit comme ses autres échecs de lancement.
+
+### Prototype T188 : fond animé
+
+Mac M3 Pro, écran à 120 Hz, fenêtre presque en plein écran, version optimisée, salon de 200 messages et 50 membres, d'autres compilations en cours.
+
+| Mesure | Attendu | Mesuré |
+| --- | --- | --- |
+| Processeur, 12 images par seconde contre fixe | moins de 3 % d'un cœur | +1,3 point en moyenne sur 14 séries, de −0,3 à +3,7 |
+| Carte graphique | moins de 5 % | +2,3 points, 2,6 au pire |
+| Second plan, réduite, masquée | aucune image | aucune ; reprise sans saut |
+| Active mais recouverte par une fenêtre toujours au-dessus | aucune image | environ 12 par seconde, **non tenu**, accepté |
+| Vidéo 1080p à 60 images par seconde | aucune image perdue de plus | aucune |
+| 50 changements de thème avec image | mémoire stable | stable |
+| Mémoire du client avec image | moins de 150 Mo | **non tenu** : 143 Mo sans image, 168 en 1 920 × 1 080, 188 en 2 560 × 1 440, 245 en 2 560 × 2 560 |
+
+Pour T192 :
+
+- Entité `Backdrop` à part, en cache, sœur de `Root` ; la minuterie ne notifie qu'elle : `Root` n'est pas redessinée. Une tâche `background_executor().timer(1/12 s)`, supprimée quand le fond ne bouge pas.
+- **Un seul `window.paint_layer`** autour des taches, motifs et image : un rectangle par ligne sans calque coûte 7 points de processeur. `request_animation_frame` : 120 images par seconde, carte à 30 %.
+- Tache : une image calculée une fois, dont on déplace le rectangle ; masque rentré d'un demi-texel. Position : fonction pure du temps de mouvement cumulé (essayé : ellipse de 40 × 24 points en 24 s).
+- Arrêt : `is_window_active()` avec `observe_window_activation`. Changement d'image : `drop_image` une fois, et `cx.notify()` dans le même tour.
+
+- **X8** (T188) — Image de fond préparée : 2 560 pixels de côté au plus **et** la surface d'un 2 560 × 1 440 (3 686 400 pixels) ; une image carrée est donc réduite à 1 920. Jugée sur ce qu'elle ajoute au client (44 Mo, sous les 66 Mo de T75) et non sur les 150 Mo, qu'un salon chargé atteint presque sans image.
+- **X9** (T188) — Fenêtre active recouverte par une autre toujours au premier plan : le fond continue de bouger.
