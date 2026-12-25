@@ -46,6 +46,7 @@ mod streams;
 mod test_buffers;
 #[cfg(test)]
 pub(crate) mod test_signals;
+mod thread_priority;
 mod unheard;
 mod vad;
 mod worker;

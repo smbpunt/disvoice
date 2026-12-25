@@ -337,10 +337,12 @@ jobs:
 
       # Git's `cp` at the end of PATH for webrtc-audio-processing-sys (see
       # `release.yml`).
+      # `thread_priority`: the only place where the priority of the audio
+      # thread is really asked of Windows.
       - name: Tests of the sharing chain and of the "Advanced" reduction
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo test -p disvoice-client-core --features deepfilter --locked -- media:: denoise
+          cargo test -p disvoice-client-core --features deepfilter --locked -- media:: denoise thread_priority
 
   # The full client on Windows on every push (until now built only by the
   # `windows` job of `release.yml`), and its resources: the icon (F163,

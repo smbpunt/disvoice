@@ -20,7 +20,7 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use super::{Denoiser, push_out};
-use crate::audio::{AudioError, BLOCK_SAMPLES};
+use crate::audio::{AudioError, BLOCK_SAMPLES, thread_priority};
 
 /// Construction of a reducer, called on its thread.
 pub(crate) type Build = Arc<dyn Fn() -> Result<Box<dyn Denoiser>, AudioError> + Send + Sync>;
@@ -266,6 +266,16 @@ fn host(
     if done.send(Ok(denoiser.delay())).is_err() {
         return;
     }
+    // The processing thread waits for each block: slower to get the processor,
+    // this one would hold it back.
+    thread_priority::raised(|| serve(denoiser.as_mut(), incoming, outgoing));
+}
+
+fn serve(
+    denoiser: &mut dyn Denoiser,
+    incoming: &mpsc::Receiver<Job>,
+    outgoing: &mpsc::SyncSender<Block>,
+) {
     while let Ok(job) = incoming.recv() {
         match job {
             Job::Denoise(mut block) => {
@@ -274,7 +284,7 @@ fn host(
                     return;
                 }
             }
-            Job::Forget => push_out(denoiser.as_mut()),
+            Job::Forget => push_out(denoiser),
         }
     }
 }

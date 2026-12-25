@@ -26,6 +26,7 @@ use super::settings::{
 };
 use super::shares::HeardShares;
 use super::streams::{self, Route};
+use super::thread_priority;
 use super::unheard::UnheardSettings;
 use super::worker::{Command, Worker, WorkerLinks};
 use super::{AudioError, IncomingFrame, NoiseStatus, OutgoingFrame};
@@ -332,7 +333,7 @@ fn spawn_worker(worker: Worker) -> Result<oneshot::Receiver<()>, AudioError> {
         .name("disvoice-audio".into())
         .spawn(move || {
             let _finished = finished_tx;
-            worker.run();
+            thread_priority::raised(|| worker.run());
         })
         .map_err(AudioError::device)?;
     Ok(finished)
