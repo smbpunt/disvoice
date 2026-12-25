@@ -19,6 +19,8 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 
+use crate::ytdlp::{Client, Engine};
+
 #[global_allocator]
 static MEMORY: fuzz::Counting = fuzz::Counting;
 
@@ -27,13 +29,13 @@ fn tools() -> ytdlp::Tools {
     let cache = path("CACHE", "/tmp/cache");
     ytdlp::Tools {
         ytdlp: path("YTDLP", "/data/yt-dlp/current/yt-dlp"),
-        qjs: path("QJS", "/usr/local/bin/qjs"),
+        engines: path("ENGINES", "/usr/bin"),
         cache: (cache.as_os_str() != "none").then_some(cache),
         tmp: path("WORK", "/tmp"),
-        client: if env::var("CLIENT").is_ok_and(|c| c == "default") {
-            ytdlp::Client::Default
-        } else {
-            ytdlp::Client::Plain
+        client: match env::var("CLIENT").as_deref() {
+            Ok("quickjs") => Client::Script(Engine::QuickJs),
+            Ok("deno") => Client::Script(Engine::Deno),
+            _ => Client::Plain,
         },
     }
 }

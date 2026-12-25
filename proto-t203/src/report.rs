@@ -27,7 +27,8 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Search => "recherche",
         Kind::Describe => "informations",
         Kind::Sound => "début du son",
-        Kind::SoundWithScript => "début du son, avec QuickJS",
+        Kind::SoundWithDeno => "début du son avec Deno",
+        Kind::SoundWithQuickJs => "début du son avec QuickJS",
     }
 }
 
@@ -40,6 +41,7 @@ fn reason_name(reason: Reason) -> &'static str {
         Reason::TooLong => "trop longue",
         Reason::Blocked => "YouTube refuse l'adresse (« not a bot »)",
         Reason::RateLimited => "YouTube : trop de demandes",
+        Reason::LinkRefused => "YouTube refuse le lien du son (403)",
         Reason::Network => "réseau",
         Reason::Timeout => "pas de réponse en 120 secondes",
         Reason::Unknown => "autre",
@@ -66,7 +68,7 @@ pub fn journal_line(event: &Event, number: usize, total: usize) -> String {
             ok,
             ms,
             reason,
-            rescued,
+            tries,
             skipped,
             memory_mb,
             subject,
@@ -76,10 +78,11 @@ pub fn journal_line(event: &Event, number: usize, total: usize) -> String {
                 (true, _, _) => format!(
                     "réussie en {}, {memory_mb} Mo{}",
                     seconds(*ms),
-                    if *rescued {
-                        ", au second essai avec QuickJS"
-                    } else {
-                        ""
+                    match tries {
+                        2 => ", au deuxième essai",
+                        3 => ", au troisième essai",
+                        4 => ", au quatrième essai, avec Deno",
+                        _ => "",
                     }
                 ),
                 (_, true, _) => "non envoyée, pause après un refus de YouTube".into(),
@@ -118,7 +121,7 @@ struct Request {
     ok: bool,
     ms: u64,
     reason: Option<Reason>,
-    rescued: bool,
+    tries: u8,
     skipped: bool,
     memory: u64,
 }
@@ -133,7 +136,7 @@ pub fn text(events: &[Event], total: usize) -> String {
                 ok,
                 ms,
                 reason,
-                rescued,
+                tries,
                 skipped,
                 memory_mb,
                 ..
@@ -143,7 +146,7 @@ pub fn text(events: &[Event], total: usize) -> String {
                 ok: *ok,
                 ms: *ms,
                 reason: *reason,
-                rescued: *rescued,
+                tries: *tries,
                 skipped: *skipped,
                 memory: *memory_mb,
             }),
@@ -186,11 +189,14 @@ pub fn text(events: &[Event], total: usize) -> String {
         rate(good, online)
     );
     kinds(&mut out, &requests);
-    let rescued = requests.iter().filter(|r| r.rescued).count();
-    let _ = writeln!(
-        out,
-        "Réussies seulement au second essai, avec QuickJS : {rescued}"
-    );
+    for (number, name) in [
+        (2, "deuxième essai"),
+        (3, "troisième essai"),
+        (4, "quatrième essai, avec Deno"),
+    ] {
+        let count = requests.iter().filter(|r| r.tries == number).count();
+        let _ = writeln!(out, "Réussies seulement au {name} : {count}");
+    }
     failures(&mut out, &requests);
     let _ = writeln!(out, "\nRéussites par tranche de 72 demandes (6 heures) :");
     for (n, part) in requests.chunks(72).enumerate() {

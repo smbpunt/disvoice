@@ -23,7 +23,9 @@ ADD --chmod=755 --checksum=sha256:c2169b136a273bd2663285eced4f6a192ed2d1786bc29e
 FROM qjs-${TARGETARCH} AS qjs
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-COPY --from=qjs /qjs /usr/local/bin/qjs
+# Alpine builds Deno for musl.
+RUN apk add --no-cache deno
+COPY --from=qjs /qjs /usr/bin/qjs
 COPY --from=build /proto-t203 /proto-t203
 COPY --from=build --chown=10001:10001 /data /data
 USER 10001:10001

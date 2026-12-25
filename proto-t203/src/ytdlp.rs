@@ -20,7 +20,8 @@ const JSON_LIMIT: usize = 8 * 1024 * 1024;
 #[derive(Clone, Debug)]
 pub struct Tools {
     pub ytdlp: PathBuf,
-    pub qjs: PathBuf,
+    /// Folder of `qjs` and `deno`.
+    pub engines: PathBuf,
     /// Player code already prepared by `yt-dlp`; `None`: nothing kept.
     pub cache: Option<PathBuf>,
     pub tmp: PathBuf,
@@ -33,8 +34,16 @@ pub enum Client {
     /// `visionos` alone, its choice without a JavaScript engine: no player
     /// code to run, so neither the seconds nor the memory of QuickJS.
     Plain,
-    /// Its own default, which runs the player code of YouTube in QuickJS.
-    Default,
+    /// Its own default, which runs the player code of YouTube.
+    Script(Engine),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Engine {
+    /// Slow, and its scripts can start programs.
+    QuickJs,
+    /// Fast, and closed: no file, no network, no program.
+    Deno,
 }
 
 pub enum Job<'a> {
@@ -48,6 +57,13 @@ pub enum Job<'a> {
 }
 
 impl Tools {
+    fn engine(&self, engine: Engine) -> PathBuf {
+        self.engines.join(match engine {
+            Engine::QuickJs => "qjs",
+            Engine::Deno => "deno",
+        })
+    }
+
     fn arguments(&self, job: &Job) -> Vec<String> {
         let mut args: Vec<String> = [
             "--ignore-config",
@@ -57,6 +73,9 @@ impl Tools {
             "--no-cookies",
             "--no-cookies-from-browser",
             "--no-update",
+            // The link of the sound is signed for the address that asked for it:
+            // asked by IPv6 and fetched by IPv4, or the reverse, it answers 403.
+            "--force-ipv4",
             "--no-playlist",
             "--no-progress",
             "--color=never",
@@ -74,8 +93,13 @@ impl Tools {
                 "--extractor-args=youtube:player_client=visionos;skip=hls,dash,translated_subs"
                     .into(),
             ),
-            Client::Default => {
-                args.push(format!("--js-runtimes=quickjs:{}", self.qjs.display()));
+            Client::Script(engine) => {
+                let name = match engine {
+                    Engine::QuickJs => "quickjs",
+                    Engine::Deno => "deno",
+                };
+                let program = self.engine(engine);
+                args.push(format!("--js-runtimes={name}:{}", program.display()));
                 args.push("--extractor-args=youtube:skip=hls,dash,translated_subs".into());
             }
         }

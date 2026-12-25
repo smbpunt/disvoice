@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{SearchText, VideoId};
 use crate::reason::{Reason, classify, error_line};
-use crate::ytdlp::{Client, Job, Tools};
+use crate::ytdlp::{Client, Engine, Job, Tools};
 use crate::{opus_toc, report, sound, update};
 
 const VIDEOS: &str = include_str!("../lists/kit-videos.txt");
@@ -32,28 +32,26 @@ pub enum Kind {
     Search,
     Describe,
     Sound,
-    /// Sound with the player code of YouTube run by QuickJS on this NAS.
-    SoundWithScript,
+    /// Sound with the player code of YouTube run on this NAS, by each engine.
+    SoundWithDeno,
+    SoundWithQuickJs,
 }
 
-/// One round: twelve requests, one of them with QuickJS.
-const ROUND: [Kind; 12] = {
-    use Kind::*;
-    [
-        Search,
-        Describe,
-        Sound,
-        Search,
-        Describe,
-        Sound,
-        Search,
-        Describe,
-        Sound,
-        Search,
-        Describe,
-        SoundWithScript,
-    ]
-};
+/// One round: twelve requests, two of them with an engine.
+const ROUND: [Kind; 12] = [
+    Kind::Search,
+    Kind::Describe,
+    Kind::Sound,
+    Kind::Search,
+    Kind::Describe,
+    Kind::SoundWithDeno,
+    Kind::Search,
+    Kind::Describe,
+    Kind::Sound,
+    Kind::Search,
+    Kind::Describe,
+    Kind::SoundWithQuickJs,
+];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
@@ -75,8 +73,8 @@ pub enum Event {
         ok: bool,
         ms: u64,
         reason: Option<Reason>,
-        /// Obtained at the second try, with QuickJS.
-        rescued: bool,
+        /// The try that succeeded: up to 3 without script, 4 with Deno.
+        tries: u8,
         /// Not sent, the address having just been refused.
         skipped: bool,
         memory_mb: u64,
@@ -139,9 +137,7 @@ pub fn run() -> Result<()> {
         total: number("NOMBRE_DEMANDES", 576) as usize,
         tools: Tools {
             ytdlp: PathBuf::new(),
-            qjs: env::var("QJS")
-                .unwrap_or("/usr/local/bin/qjs".into())
-                .into(),
+            engines: "/usr/bin".into(),
             cache: Some(dir.join("cache")),
             tmp: env::temp_dir(),
             client: Client::Plain,
@@ -218,7 +214,7 @@ impl Kit {
         });
         // Information and sound of a round are on different videos.
         let place = done / 3
-            + if kind == Kind::Sound {
+            + if kind == Kind::Describe {
                 list.len() / 2
             } else {
                 0
@@ -232,7 +228,7 @@ impl Kit {
                 ok: false,
                 ms: 0,
                 reason: Some(Reason::Blocked),
-                rescued: false,
+                tries: 0,
                 skipped: true,
                 memory_mb: 0,
                 subject: subject.into(),
@@ -240,7 +236,7 @@ impl Kit {
             });
         }
         let sampler = Sampler::start();
-        let (outcome, rescued) = self.with_rescue(kind, subject);
+        let (outcome, tries) = self.with_tries(kind, subject);
         let memory_mb = sampler.stop();
         let (ok, ms, reason, error) = match outcome {
             Ok(took) => (true, took.as_millis() as u64, None, None),
@@ -255,7 +251,7 @@ impl Kit {
             ok,
             ms,
             reason,
-            rescued,
+            tries,
             skipped: false,
             memory_mb,
             subject: subject.into(),
@@ -309,27 +305,38 @@ impl Kit {
         Ok(true)
     }
 
-    /// Without script first; with it when the refusal is not about the video.
-    fn with_rescue(&self, kind: Kind, subject: &str) -> (Outcome, bool) {
+    /// Without script, up to three times while the link of the sound is
+    /// refused (one time in four on 2026-12-25, at random), then with script.
+    fn with_tries(&self, kind: Kind, subject: &str) -> (Outcome, u8) {
         let started = Instant::now();
         let first = self.request(kind, subject, &self.tools);
-        let again = matches!(kind, Kind::Describe | Kind::Sound)
-            && first.as_ref().is_err_and(|(r, _)| {
-                !r.is_final() && !r.stops_everything() && *r != Reason::Network
-            });
-        if !again {
-            return (first, false);
+        let mut last = first.as_ref().err().map(|(reason, _)| *reason);
+        let clients = [
+            (2, Client::Plain),
+            (3, Client::Plain),
+            (4, Client::Script(Engine::Deno)),
+        ];
+        for (number, client) in clients {
+            let useful = match last {
+                Some(Reason::LinkRefused) => true,
+                Some(Reason::NotPlayable | Reason::Unknown) => client != Client::Plain,
+                _ => false,
+            };
+            if !useful || !matches!(kind, Kind::Describe | Kind::Sound) {
+                continue;
+            }
+            thread::sleep(Duration::from_secs(1));
+            let before = started.elapsed();
+            let tools = Tools {
+                client,
+                ..self.tools.clone()
+            };
+            match self.request(kind, subject, &tools) {
+                Ok(took) => return (Ok(before + took), number),
+                Err((reason, _)) => last = Some(reason),
+            }
         }
-        thread::sleep(Duration::from_secs(1));
-        let tools = Tools {
-            client: Client::Default,
-            ..self.tools.clone()
-        };
-        let before = started.elapsed();
-        match self.request(kind, subject, &tools) {
-            Ok(took) => (Ok(before + took), true),
-            Err(_) => (first, false),
-        }
+        (first, 1)
     }
 
     fn request(&self, kind: Kind, subject: &str, tools: &Tools) -> Outcome {
@@ -337,14 +344,17 @@ impl Kit {
         if kind == Kind::Sound {
             return self.sound(subject, tools);
         }
-        if kind == Kind::SoundWithScript {
-            return self.sound(
-                subject,
-                &Tools {
-                    client: Client::Default,
-                    ..tools.clone()
-                },
-            );
+        let engine = match kind {
+            Kind::SoundWithDeno => Some(Engine::Deno),
+            Kind::SoundWithQuickJs => Some(Engine::QuickJs),
+            Kind::Search | Kind::Describe | Kind::Sound => None,
+        };
+        if let Some(engine) = engine {
+            let tools = Tools {
+                client: Client::Script(engine),
+                ..tools.clone()
+            };
+            return self.sound(subject, &tools);
         }
         let answer = match kind {
             Kind::Search => {

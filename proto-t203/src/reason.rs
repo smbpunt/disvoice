@@ -13,6 +13,8 @@ pub enum Reason {
     /// `youtube_unavailable`, by what caused it.
     Blocked,
     RateLimited,
+    /// The link of the sound is refused (HTTP 403): another client may do.
+    LinkRefused,
     Network,
     Timeout,
     Unknown,
@@ -26,18 +28,13 @@ impl Reason {
             Self::Live => "live",
             Self::AdultsOnly => "adults_only",
             Self::TooLong => "too_long",
-            Self::Blocked | Self::RateLimited | Self::Network | Self::Timeout | Self::Unknown => {
-                "youtube_unavailable"
-            }
+            Self::Blocked
+            | Self::RateLimited
+            | Self::LinkRefused
+            | Self::Network
+            | Self::Timeout
+            | Self::Unknown => "youtube_unavailable",
         }
-    }
-
-    /// The answer is about the video itself: another try would say the same.
-    pub fn is_final(self) -> bool {
-        matches!(
-            self,
-            Self::NotFound | Self::Live | Self::AdultsOnly | Self::TooLong
-        )
     }
 
     /// The address is refused: every further request makes it worse.
@@ -86,6 +83,7 @@ const RULES: &[(&str, Reason)] = &[
     ("requested format is not available", Reason::NotPlayable),
     ("video unavailable", Reason::NotFound),
     ("video is not available", Reason::NotFound),
+    ("http error 403", Reason::LinkRefused),
     ("unable to download", Reason::Network),
     ("timed out", Reason::Network),
     ("failed to resolve", Reason::Network),
