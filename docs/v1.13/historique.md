@@ -21,3 +21,9 @@ Partie V1.13 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour la suite** : essai d'un nouveau thème avec `"theme": "neon"` dans `interface.json` ; T191 : clés dédoublées par `ColorKey` dans `Colors::new`, dossiers à sortir de `tints` ; T192 : `BackdropPaint` à compléter, images de chaque thème vu gardées en mémoire, à libérer ; T194 : `Themes` reçoit les thèmes importés ; T195 : `OFFERED` devient le menu ; T196 : un grain `dark` ne se voit pas si une composante du fond vaut 0.
   - **Limite** : le client n'a pas été lancé.
   - **Revue** : `code-review medium`, quatre remarques, une écartée (`Colors::new`, table plate de 56 lignes).
+- [x] **T193** — Système : moins d'animations (dev senior, normale).
+  - **Fait le 25/12/2026** : `platform/src/motion/` (macOS : `accessibilityDisplayShouldReduceMotion` ; Windows : `SPI_GETCLIENTAREAANIMATION` ; ailleurs ou en cas d'échec : animations normales), trait `MotionSetting`, état `MotionPreference` lu au lancement et à chaque retour au premier plan (`app/runtime/motion.rs`), exposé dans `AppView.desktop.motion` pour T192. Cas ajouté à la liste d'`unsafe` de `CLAUDE.md`.
+  - **Exigences** : F497 (système) : `fewer_animations_are_read_at_launch_and_on_each_return` ; vrais systèmes : `the_setting_of_this_mac_is_read`, `the_setting_of_this_windows_is_read`.
+  - **Limite** : au retour au premier plan, l'ancienne valeur sert le temps de la lecture ; le fond peut bouger un court instant après un changement du réglage.
+  - **Test sensible à la charge** : `alerts::the_deafened_cue_is_heard_in_full`, un échec, puis dix réussites sur dix seul.
+  - **Revue** : `code-review medium`, trois remarques corrigées, deux écartées. PR brouillon n° 11, CI verte sous Linux et Windows.

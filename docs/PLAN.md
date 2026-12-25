@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris). Faites en V1.13 : T189, T190. En cours : T188 (prototype du fond animé, branche `proto/v1.13`), T193 (branche `v1.13/t193`). Suite : étape 107, T191 et T192.
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; le `.dmg` manque encore à la publication faute de runner macOS (run 51796449937, « Re-run failed jobs »). Faites en V1.13 : T189, T190, T193. En cours : T188 (prototype du fond animé, branche `proto/v1.13`), T191 (branche `v1.13/t191`). Suite : T192, puis étape 108.
 
 ### Avant la V1.13
 
@@ -197,9 +197,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : thèmes et import**
 
 - [ ] **T188** — Prototype : fond animé. Tableau ci-dessus.
-- [ ] **T193** — Système : moins d'animations (normale).
-  - `platform/motion` pour macOS, Windows et ailleurs, trait à une méthode côté `client-core`, relu au retour au premier plan. L'appel système Windows est en `unsafe` : la liste de `CLAUDE.md` gagne ce cas dans le même changement.
-  - Exigences : F497 (système). Tests : faux système. Essais à la main : réglage changé sur les deux systèmes.
 - [ ] **T191** — Client : trois thèmes, clés, polices (normale, après T190).
   - Clés dédoublées dans les vues (alerte et suppression, « Quitter », anneaux, dossiers, bouton d'interrupteur, barre du salon courant), y compris les écrans de la V1.12 ; halo de parole ; polices embarquées avec leurs licences et leur ligne dans le README ; titres de section abrégés ; barre système des fenêtres à part sombre avec un thème sombre, si un appel simple suffit (C12). Endroits relevés : [v1.13/decisions.md](v1.13/decisions.md).
   - Exigences : F490, F491, F495, F439. Tests : aucune vue ne lit `danger` pour une erreur, les deux anneaux diffèrent dans chaque thème, glyphes français présents dans chaque police, `f156_style` étendu aux ombres et aux polices, « Clair » et « Sombre » inchangés sauf l'anneau. Essais à la main : les trois thèmes sur tous les écrans.
