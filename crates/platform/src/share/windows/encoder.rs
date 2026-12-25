@@ -173,7 +173,7 @@ impl EncoderState {
         let keys_before = self.pending.keys();
         let result = match self.session.as_mut() {
             Some(session) => session.encode(frame, key, &mut self.params, &mut self.pending),
-            None => Err(MediaError::Codec("encodeur absent".into())),
+            None => Err(MediaError::Codec("encoder missing".into())),
         };
         if let Err(error) = result {
             return self.recover(frame, error);

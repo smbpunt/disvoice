@@ -19,7 +19,7 @@ pub(super) fn plane_len(pitch: usize, width: usize, rows: usize) -> Option<usize
 }
 
 fn too_short() -> MediaError {
-    MediaError::InvalidFrame("plans NV12 trop courts")
+    MediaError::InvalidFrame("NV12 planes too short")
 }
 
 /// Copies the first `rows` rows of a plane into `out`.

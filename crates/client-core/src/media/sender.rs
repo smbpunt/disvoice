@@ -1,124 +1,48 @@
-//! Outgoing share (F117, F121, F122): capture started before the announcement, then
-//! two dedicated threads, never a Tokio task, since encoding blocks.
+//! Outgoing share (F117, F121, F122): a source captured in preview
+//! ([`PreparedShare`]), then, from "Share" on, a hub every image goes through
+//! ([`hub`]) and three dedicated threads, never a Tokio task, since encoding
+//! blocks.
 //!
-//! - Video thread ([`video`]): captured image → encoder → `screen` session.
+//! - One picture thread per version ([`video`]): last image → encoder →
+//!   `screen` session.
 //! - Sound thread ([`audio`]): 48 kHz stereo from the source → 128 kbit/s
 //!   stereo Opus → session.
 //!
-//! Neither encodes anything while nobody receives the share (F468).
+//! None encodes anything while nobody receives what it makes (F468). The source
+//! and the quality change under them (F456), and so does the session, when it is
+//! lost and opened again (F476).
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
-use disvoice_protocol::{ShareAudio, ShareSource, VideoBitrate, WantedVersions};
+use disvoice_protocol::{VideoBitrate, VideoVersion, WantedVersions};
 use tokio::sync::watch;
 
-use super::MediaError;
-use super::pacing::{Pacing, ShareQuality, Smoothness, desired_kbps};
+use super::pacing::split::desired_kbps;
+use super::pacing::{Pacing, Smoothness};
 use super::share::announced_audio;
-use super::traits::{
-    AudioQueue, CaptureRequest, FrameQueue, ScreenSource, ShareAudioSource, VideoEncoder,
-    audio_queue, frame_queue,
-};
+use super::traits::{ScreenSource, ShareAudioSource};
+use super::{LatestFrame, MediaError, VideoCodecs};
 use crate::audio::codec::ShareAudioEncoder;
-use crate::voice::screen_transport::MediaOutlet;
+use crate::voice::screen_transport::{Bell, MediaOutlet};
 
 mod audio;
+mod cadence;
+mod clock;
+mod hub;
+mod light;
+mod prepared;
+mod preview;
 mod video;
 
 use audio::AudioWorker;
-use video::{VideoLinks, VideoWorker};
-
-/// What is needed to share, provided by the system implementation
-/// (`crates/platform`) or by the test fakes.
-pub struct ShareInputs {
-    /// Screen or window chosen.
-    pub screen: Box<dyn ScreenSource>,
-    /// Share sound; `None` if the system cannot capture it
-    /// (F122).
-    pub audio: Option<Box<dyn ShareAudioSource>>,
-    /// H.264 encoder.
-    pub encoder: Box<dyn VideoEncoder>,
-    /// Quality chosen (F121).
-    pub quality: ShareQuality,
-}
-
-/// Capture started, not yet linked to the session: enough to announce the
-/// share (`start_share`) with the sound actually captured.
-pub struct PreparedShare {
-    kind: ShareSource,
-    quality: ShareQuality,
-    screen: Box<dyn ScreenSource>,
-    audio: Option<(Box<dyn ShareAudioSource>, AudioQueue)>,
-    frames: FrameQueue,
-    encoder: Box<dyn VideoEncoder>,
-}
-
-impl PreparedShare {
-    /// Starts the image and sound capture, outside Tokio tasks (the
-    /// system may take its time). If the sound does not start, the
-    /// share goes out without sound.
-    pub async fn start(inputs: ShareInputs) -> Result<Self, MediaError> {
-        tokio::task::spawn_blocking(move || Self::start_blocking(inputs))
-            .await
-            .map_err(|_| MediaError::Stopped)?
-    }
-
-    fn start_blocking(inputs: ShareInputs) -> Result<Self, MediaError> {
-        let ShareInputs {
-            mut screen,
-            audio,
-            encoder,
-            quality,
-        } = inputs;
-        let (sink, frames) = frame_queue();
-        let request = CaptureRequest {
-            max_size: quality.definition.max_size(),
-            frame_rate: quality.smoothness.frame_rate(),
-        };
-        screen.start(request, sink)?;
-        let audio = audio.and_then(|mut source| {
-            let (sink, queue) = audio_queue();
-            match source.start(sink) {
-                Ok(()) => Some((source, queue)),
-                Err(error) => {
-                    tracing::warn!("share without sound: {error}");
-                    None
-                }
-            }
-        });
-        Ok(Self {
-            kind: screen.kind(),
-            quality,
-            screen,
-            audio,
-            frames,
-            encoder,
-        })
-    }
-
-    /// Screen or window, to announce through `start_share`.
-    pub fn source(&self) -> ShareSource {
-        self.kind
-    }
-
-    /// With or without sound, to announce through `start_share` (F122).
-    pub fn audio(&self) -> ShareAudio {
-        announced_audio(self.audio.is_some())
-    }
-}
-
-impl std::fmt::Debug for PreparedShare {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("PreparedShare")
-            .field("kind", &self.kind)
-            .field("quality", &self.quality)
-            .field("audio", &self.audio())
-            .finish_non_exhaustive()
-    }
-}
+use hub::{Hub, NewSound, Takeover};
+use prepared::PreparedSound;
+pub use prepared::{PreparedShare, SameSource, ShareInputs};
+pub(crate) use preview::Feed;
+use video::VideoWorker;
 
 /// State of an outgoing share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,89 +55,198 @@ pub enum SendState {
     TooLargeForCap,
 }
 
-/// Sources of a share: the image, and the sound if it started.
-type Sources = (Box<dyn ScreenSource>, Option<Box<dyn ShareAudioSource>>);
+/// Capture of the current source. Dropping it stops the capture.
+struct Sources {
+    feed: Arc<Feed>,
+    screen: Box<dyn ScreenSource>,
+    audio: Option<Box<dyn ShareAudioSource>>,
+}
 
-/// Outgoing share in progress: sources and encoding threads. Dropped without
+/// An encoded version, as seen from the outside.
+struct Version {
+    version: VideoVersion,
+    /// Its key frames are too big for the ceiling, even at the lowest.
+    blocked: Arc<AtomicBool>,
+}
+
+/// Outgoing share in progress: source and encoding threads. Dropped without
 /// [`Self::stop`] (or half built), it stops its threads anyway,
 /// without waiting for them.
 pub(crate) struct ShareSender {
-    stop: Arc<AtomicBool>,
-    outlet: MediaOutlet,
+    hub: Arc<Hub>,
+    codecs: Arc<dyn VideoCodecs>,
     smoothness: Smoothness,
     cap: VideoBitrate,
-    /// Ceiling, as read by the video thread, in kbit/s.
-    cap_kbps: Arc<AtomicU32>,
     /// Versions someone receives, last list of the server.
     wanted: WantedVersions,
-    blocked: Arc<AtomicBool>,
-    video: Option<JoinHandle<()>>,
-    audio: Option<JoinHandle<()>>,
-    /// Kept alive: dropping them stops the capture.
+    /// Session the share goes to; `None` while it is lost.
+    outlet: Option<MediaOutlet>,
+    versions: [Version; 2],
+    threads: Vec<JoinHandle<()>>,
+    /// `None` once stopped.
     sources: Option<Sources>,
-    /// End of the source signalled by itself ([`super::FrameSink::end`]).
-    ended: watch::Receiver<bool>,
 }
 
 impl ShareSender {
-    /// Launches the encoding threads towards `outlet`, under the ceiling `cap`,
-    /// for the versions `wanted`. If a thread does not start, those already
-    /// launched stop.
+    /// "Share": the source leaves its preview for the encoding threads, under
+    /// the ceiling `cap`, for the versions `wanted`. Nothing goes out before
+    /// [`Self::plug`]. If a thread does not start, those already launched stop.
     pub(crate) fn start(
         prepared: PreparedShare,
-        outlet: MediaOutlet,
         cap: VideoBitrate,
         wanted: WantedVersions,
     ) -> Result<Self, MediaError> {
-        let (audio_source, audio_queue) = match prepared.audio {
-            Some((source, queue)) => (Some(source), Some(queue)),
-            None => (None, None),
-        };
+        Self::start_aged(prepared, cap, wanted, Duration::ZERO)
+    }
+
+    /// [`Self::start`], as if the share had been going on for `age`.
+    fn start_aged(
+        prepared: PreparedShare,
+        cap: VideoBitrate,
+        wanted: WantedVersions,
+        age: Duration,
+    ) -> Result<Self, MediaError> {
+        if let Some((_, PreparedSound::Unchanged(_))) = prepared.capture {
+            // Its sound was that of a share that is over.
+            return Err(MediaError::Stopped);
+        }
+        let versions = [VideoVersion::Full, VideoVersion::Light].map(|version| Version {
+            version,
+            blocked: Arc::default(),
+        });
         let mut sender = Self {
-            ended: prepared.frames.ended.clone(),
-            stop: Arc::new(AtomicBool::new(false)),
+            hub: Arc::new(Hub::new(cap, age)),
+            codecs: Arc::clone(&prepared.codecs),
             smoothness: prepared.quality.smoothness,
             cap,
-            cap_kbps: Arc::new(AtomicU32::new(cap.kbps())),
             wanted,
-            blocked: Arc::new(AtomicBool::new(false)),
-            video: None,
-            audio: None,
-            sources: Some((prepared.screen, audio_source)),
-            outlet,
+            outlet: None,
+            versions,
+            threads: Vec::new(),
+            sources: None,
         };
-        sender.outlet.signals().want(&sender.wanted);
-        if let Some(queue) = audio_queue {
-            let worker = AudioWorker {
-                queue,
-                encoder: ShareAudioEncoder::new()?,
-                outlet: sender.outlet.clone(),
-                stop: Arc::clone(&sender.stop),
-            };
-            sender.audio = Some(spawn("disvoice-share-audio", move || worker.run())?);
-        }
-        let links = VideoLinks {
-            outlet: sender.outlet.clone(),
-            cap_kbps: Arc::clone(&sender.cap_kbps),
-            stop: Arc::clone(&sender.stop),
-            blocked: Arc::clone(&sender.blocked),
-        };
-        let worker = VideoWorker::new(prepared.frames, prepared.encoder, links, sender.pacing());
-        sender.video = Some(spawn("disvoice-share-video", move || worker.run())?);
+        sender.spawn_threads()?;
+        sender.adopt(prepared);
         Ok(sender)
+    }
+
+    fn spawn_threads(&mut self) -> Result<(), MediaError> {
+        for Version { version, blocked } in &self.versions {
+            let worker = VideoWorker::new(
+                *version,
+                Arc::clone(&self.hub),
+                Arc::clone(&self.codecs),
+                Arc::clone(blocked),
+                Pacing::new(*version, self.smoothness, self.cap),
+            )?;
+            let name = match version {
+                VideoVersion::Full => "disvoice-share-video",
+                VideoVersion::Light => "disvoice-share-light",
+            };
+            self.threads.push(spawn(name, move || worker.run())?);
+        }
+        let worker = AudioWorker::new(Arc::clone(&self.hub), ShareAudioEncoder::new()?);
+        self.threads
+            .push(spawn("disvoice-share-audio", move || worker.run())?);
+        Ok(())
+    }
+
+    /// Shares another source, or the same one in another quality, instead of
+    /// the current one (F456), whose images and sound stop at once and whose
+    /// capture is then released. Same encoders, same tracks: nothing to do for
+    /// the viewers. A source that stopped before the click changes nothing.
+    pub(crate) fn replace(&mut self, prepared: PreparedShare) -> Result<(), MediaError> {
+        if *prepared.ended().borrow() {
+            return Err(MediaError::Stopped);
+        }
+        self.smoothness = prepared.quality.smoothness;
+        self.adopt(prepared);
+        Ok(())
+    }
+
+    /// Takes over a prepared source.
+    fn adopt(&mut self, mut prepared: PreparedShare) {
+        let Some((screen, sound)) = prepared.capture.take() else {
+            return;
+        };
+        let feed = Arc::clone(&prepared.feed);
+        let previous = self.sources.take();
+        let (sound, audio, previous) = match (sound, previous) {
+            (PreparedSound::Captured(source, queue), previous) => {
+                (NewSound::Replaced(Some(queue)), Some(source), previous)
+            }
+            (PreparedSound::Silent, previous) => (NewSound::Replaced(None), None, previous),
+            (PreparedSound::Unchanged(_), Some(mut previous)) => {
+                let audio = previous.audio.take();
+                (NewSound::Kept, audio, Some(previous))
+            }
+            (PreparedSound::Unchanged(_), None) => (NewSound::Kept, None, None),
+        };
+        feed.go_live(
+            &self.hub,
+            Takeover {
+                sound,
+                smoothness: self.smoothness,
+            },
+        );
+        self.sources = Some(Sources {
+            feed,
+            screen,
+            audio,
+        });
+        if let Some(previous) = previous {
+            previous.feed.close();
+            release(previous);
+        }
+    }
+
+    /// The source in progress, to prepare it again in another quality.
+    pub(crate) fn same_source(&self) -> Option<SameSource> {
+        let sources = self.sources.as_ref()?;
+        Some(SameSource {
+            screen: sources.screen.again(),
+            audio: announced_audio(sources.audio.is_some()),
+            codecs: Arc::clone(&self.codecs),
+        })
+    }
+
+    /// Session the share goes to from now on: it starts again from a key
+    /// frame there.
+    pub(crate) fn plug(&mut self, outlet: MediaOutlet) {
+        outlet.signals().want(&self.wanted);
+        self.hub.plug(Some(outlet.clone()));
+        self.outlet = Some(outlet);
+    }
+
+    /// The session is lost: the capture goes on, nothing is encoded (F476).
+    pub(crate) fn unplug(&mut self) {
+        self.hub.plug(None);
+        self.outlet = None;
+    }
+
+    /// Rung by the session, to wake the encoding threads.
+    pub(crate) fn bell(&self) -> &Arc<Bell> {
+        self.hub.bell()
     }
 
     /// New server ceiling (`video_limits_changed`).
     pub(crate) fn set_cap(&mut self, cap: VideoBitrate) {
         self.cap = cap;
-        self.cap_kbps.store(cap.kbps(), Ordering::Relaxed);
+        self.hub.set_cap(cap);
     }
 
     /// Versions someone receives from now on (`video_versions_wanted`): what
     /// is no longer in the list stops being encoded and sent.
     pub(crate) fn want(&mut self, wanted: WantedVersions) {
-        self.outlet.signals().want(&wanted);
+        if let Some(outlet) = &self.outlet {
+            outlet.signals().want(&wanted);
+        }
         self.wanted = wanted;
+    }
+
+    /// Versions someone receives, as last told.
+    pub(crate) fn wanted(&self) -> &WantedVersions {
+        &self.wanted
     }
 
     /// Bitrate the link must carry for all that is wanted, in kbit/s.
@@ -221,20 +254,23 @@ impl ShareSender {
         desired_kbps(self.smoothness, self.cap, &self.wanted)
     }
 
-    fn pacing(&self) -> Pacing {
-        Pacing::new(self.smoothness, self.cap)
+    /// Last image shared, as captured here, at the size sent (F459).
+    pub(crate) fn shown(&self) -> LatestFrame {
+        self.hub.shown()
     }
 
     /// End of the source: becomes `true` when it stops by itself.
     pub(crate) fn ended(&self) -> watch::Receiver<bool> {
-        self.ended.clone()
+        self.hub.ended()
     }
 
     /// State of the share. Nothing is too large while nobody receives it: no
     /// key frame is made to be judged again.
     pub(crate) fn state(&self) -> SendState {
-        let version = self.outlet.signals().version(video::VERSION);
-        if version.is_wanted() && self.blocked.load(Ordering::Relaxed) {
+        let blocked = self.versions.iter().any(|Version { version, blocked }| {
+            self.wanted.as_slice().contains(version) && blocked.load(Ordering::Relaxed)
+        });
+        if blocked {
             SendState::TooLargeForCap
         } else {
             SendState::Sending
@@ -244,13 +280,13 @@ impl ShareSender {
     /// Stops the capture and the threads, and waits for them without blocking the
     /// calling task.
     pub(crate) async fn stop(mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.hub.close();
         let sources = self.sources.take();
-        let threads = [self.video.take(), self.audio.take()];
+        let threads = std::mem::take(&mut self.threads);
         let joined = tokio::task::spawn_blocking(move || {
             // Dropping the sources stops the system capture.
             drop(sources);
-            for thread in threads.into_iter().flatten() {
+            for thread in threads {
                 let _ = thread.join();
             }
         })
@@ -263,19 +299,23 @@ impl ShareSender {
 
 impl Drop for ShareSender {
     fn drop(&mut self) {
-        // The threads see it after `video::FRAME_WAIT` or
-        // `audio::AUDIO_POLL` at the latest, without being waited for.
-        self.stop.store(true, Ordering::Relaxed);
-        // Dropping a source stops the system capture, which can
-        // take time: off the caller, often a Tokio task.
+        // The threads see it at once, or after an image being encoded.
+        self.hub.close();
         if let Some(sources) = self.sources.take() {
-            let released = std::thread::Builder::new()
-                .name("disvoice-share-release".into())
-                .spawn(move || drop(sources));
-            if let Err(error) = released {
-                tracing::warn!("share sources dropped in place: {error}");
-            }
+            sources.feed.close();
+            release(sources);
         }
+    }
+}
+
+/// Stops the capture of a source that is no longer wanted, which can take
+/// time: off the caller, often a Tokio task.
+fn release(sources: impl Send + 'static) {
+    let released = std::thread::Builder::new()
+        .name("disvoice-share-release".into())
+        .spawn(move || drop(sources));
+    if let Err(error) = released {
+        tracing::warn!("share sources dropped in place: {error}");
     }
 }
 
@@ -285,3 +325,6 @@ fn spawn(name: &str, body: impl FnOnce() + Send + 'static) -> Result<JoinHandle<
         .spawn(body)
         .map_err(|error| MediaError::Unavailable(error.to_string()))
 }
+
+#[cfg(test)]
+mod tests;

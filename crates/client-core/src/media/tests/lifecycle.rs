@@ -8,9 +8,9 @@ use std::time::Duration;
 use disvoice_protocol::{ShareSource, UserId, VideoBitrate, WantedVersions};
 use tokio::sync::mpsc;
 
-use super::super::fake::{OpenH264Decoder, OpenH264Encoder, pattern};
+use super::super::fake::{OpenH264Decoder, pattern};
 use super::super::traits::{CaptureRequest, Delivery, FrameSink, ShareAudioSink};
-use super::{FrameSize, MediaError, PreparedShare, ScreenShare, ShareInputs, WAIT};
+use super::{FrameSize, MediaError, PreparedShare, ScreenShare, ShareInputs, TestCodecs, WAIT};
 use crate::media::{ScreenSource, ShareAudioSource};
 
 /// Screen source that keeps its entry, to see when the chain closes it.
@@ -52,6 +52,10 @@ impl ScreenSource for Probe {
         *self.frames.lock().unwrap() = Some(sink);
         Ok(())
     }
+
+    fn again(&self) -> Box<dyn ScreenSource> {
+        Box::new(self.clone())
+    }
 }
 
 impl ShareAudioSource for Probe {
@@ -72,7 +76,7 @@ async fn prepared(probe: &Probe) -> PreparedShare {
     let inputs = ShareInputs {
         screen: Box::new(probe.clone()),
         audio: Some(Box::new(probe.clone())),
-        encoder: Box::new(OpenH264Encoder::default()),
+        codecs: Arc::new(TestCodecs::default()),
         quality: Default::default(),
     };
     PreparedShare::start(inputs).await.unwrap()
@@ -151,7 +155,7 @@ async fn a_source_that_ends_by_itself_is_reported() {
         )
         .await
         .unwrap();
-    let mut ended = share.source_ended().expect("partage en cours");
+    let mut ended = share.source_ended().expect("share in progress");
     assert!(!*ended.borrow());
     let sink = probe
         .frames

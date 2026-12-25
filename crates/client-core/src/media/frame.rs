@@ -7,6 +7,7 @@
 //! with no padding at the end of a row. An implementation whose rows have a
 //! larger stride (system buffer) goes through [`VideoFrame::from_planes`].
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::MediaError;
@@ -47,17 +48,17 @@ impl FrameSize {
         }
     }
 
-    /// Largeur, en pixels.
+    /// Width, in pixels.
     pub fn width(self) -> u32 {
         self.width
     }
 
-    /// Hauteur, en pixels.
+    /// Height, in pixels.
     pub fn height(self) -> u32 {
         self.height
     }
 
-    /// Nombre de pixels.
+    /// Number of pixels.
     pub fn pixels(self) -> usize {
         self.width as usize * self.height as usize
     }
@@ -103,13 +104,14 @@ pub enum ColorRange {
     Full,
 }
 
-/// NV12 image in memory, with its capture instant.
+/// NV12 image in memory, with its capture instant. Cloning it copies no
+/// pixel: the preview, the encoders and the repeats share the same planes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct VideoFrame {
     size: FrameSize,
     range: ColorRange,
     timestamp: Duration,
-    data: Vec<u8>,
+    data: Arc<Vec<u8>>,
 }
 
 impl VideoFrame {
@@ -129,7 +131,7 @@ impl VideoFrame {
             size,
             range,
             timestamp,
-            data,
+            data: Arc::new(data),
         })
     }
 
@@ -152,7 +154,7 @@ impl VideoFrame {
                     .is_some_and(|len| plane.len() >= len)
         };
         if !fits(luma, luma_stride, height) || !fits(chroma, chroma_stride, height / 2) {
-            return Err(MediaError::InvalidFrame("plans NV12 trop courts"));
+            return Err(MediaError::InvalidFrame("NV12 planes too short"));
         }
         let mut data = Vec::with_capacity(size.nv12_len());
         for row in luma.chunks(luma_stride).take(height) {
@@ -179,7 +181,7 @@ impl VideoFrame {
         self.timestamp
     }
 
-    /// Plan de luminance (Y), `largeur × hauteur` octets.
+    /// Luma plane (Y), `width × height` bytes.
     pub fn luma(&self) -> &[u8] {
         &self.data[..self.size.pixels()]
     }

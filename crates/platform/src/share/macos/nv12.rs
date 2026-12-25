@@ -74,7 +74,7 @@ pub(crate) fn pack(
     let mut data = Vec::with_capacity(size.nv12_len());
     pack_plane(luma, width, height, &mut data)
         .and_then(|()| pack_plane(chroma, width, height / 2, &mut data))
-        .ok_or(MediaError::InvalidFrame("plans NV12 trop courts"))?;
+        .ok_or(MediaError::InvalidFrame("NV12 planes too short"))?;
     VideoFrame::new(size, range, timestamp, data)
 }
 

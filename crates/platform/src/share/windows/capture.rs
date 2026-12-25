@@ -93,6 +93,10 @@ impl ScreenSource for WindowsScreen {
         });
         Ok(())
     }
+
+    fn again(&self) -> Box<dyn ScreenSource> {
+        Box::new(Self::new(self.target.clone(), self.kind))
+    }
 }
 
 /// Capture thread body: COM, session, waiting for the stop, closing.

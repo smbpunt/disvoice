@@ -1,0 +1,102 @@
+//! Where a captured source pushes its images ([`FrameSink`]). Before
+//! "Share", they only go to the preview: nothing here knows an encoder nor
+//! the session (F486). At the click, the source is plugged into the hub of the
+//! outgoing video, which decides from then on.
+//!
+//! [`FrameSink`]: crate::media::FrameSink
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use tokio::sync::watch;
+
+use super::hub::{Hub, SourceNumber, Takeover};
+use crate::media::traits::Delivery;
+use crate::media::{LatestFrame, VideoFrame};
+
+/// Where the images of a source go.
+#[derive(Debug)]
+enum Stage {
+    /// To the preview alone.
+    Preview,
+    /// To the outgoing video.
+    Live(Arc<Hub>, SourceNumber),
+    /// Nowhere: the source may stop.
+    Closed,
+}
+
+/// Images of one source.
+#[derive(Debug)]
+pub(crate) struct Feed {
+    stage: Mutex<Stage>,
+    /// Last image before "Share".
+    preview: watch::Sender<Option<Arc<VideoFrame>>>,
+    ended: watch::Sender<bool>,
+}
+
+impl Feed {
+    /// Source in preview.
+    pub(crate) fn new() -> Self {
+        Self {
+            stage: Mutex::new(Stage::Preview),
+            preview: watch::channel(None).0,
+            ended: watch::channel(false).0,
+        }
+    }
+
+    /// Image captured. The lock is only held to hand it over: no copy, no
+    /// encoding.
+    pub(crate) fn push(&self, frame: VideoFrame) -> Delivery {
+        match &*self.stage() {
+            Stage::Preview => {
+                self.preview.send_replace(Some(Arc::new(frame)));
+                Delivery::Queued
+            }
+            Stage::Live(hub, source) => hub.push(*source, frame),
+            Stage::Closed => Delivery::Closed,
+        }
+    }
+
+    /// The source stopped by itself.
+    pub(crate) fn end(&self) {
+        let stage = self.stage();
+        self.ended.send_replace(true);
+        if let Stage::Live(hub, source) = &*stage {
+            hub.end(*source);
+        }
+    }
+
+    /// "Share": the source becomes the one of `hub`, whose previous source
+    /// gives nothing any more. No image waits here but the last of the
+    /// preview, the one under the user's eyes: it goes first, as a still
+    /// window gives no other (F486).
+    pub(crate) fn go_live(&self, hub: &Arc<Hub>, takeover: Takeover) {
+        let mut stage = self.stage();
+        // The preview closes with the click.
+        let first = self.preview.send_replace(None);
+        let first = first.map(Arc::unwrap_or_clone);
+        let source = hub.take_over(first, takeover);
+        if *self.ended.borrow() {
+            hub.end(source);
+        }
+        *stage = Stage::Live(Arc::clone(hub), source);
+    }
+
+    /// Nothing is wanted from the source any more.
+    pub(crate) fn close(&self) {
+        *self.stage() = Stage::Closed;
+    }
+
+    /// Last captured image, at the size that will be sent, until "Share".
+    pub(crate) fn preview(&self) -> LatestFrame {
+        self.preview.subscribe()
+    }
+
+    /// Becomes `true` when the source stops by itself.
+    pub(crate) fn ended(&self) -> watch::Receiver<bool> {
+        self.ended.subscribe()
+    }
+
+    fn stage(&self) -> MutexGuard<'_, Stage> {
+        self.stage.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

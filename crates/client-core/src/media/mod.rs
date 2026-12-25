@@ -3,7 +3,8 @@
 //! of [`traits`](ScreenSource), implemented by `crates/platform` and by
 //! test fakes.
 //!
-//! Outgoing share: source → NV12 images → H.264 encoding thread (bitrate and
+//! Outgoing share: source → NV12 images → preview, then, from "Share" on, a hub
+//! ([`sender`]) → one H.264 encoding thread per version someone receives (bitrate and
 //! pacing according to the ceiling and the bandwidth estimate) → `screen` session; share sound → stereo
 //! Opus 128 kbit/s → same session. Watched share: `screen` session →
 //! images to decode (starting from a key frame) → decoding thread → latest
@@ -40,14 +41,14 @@ pub use backend::{
 };
 pub use frame::{ColorRange, EncodedFrame, FrameKind, FrameSize, MAX_DIMENSION, VideoFrame};
 pub use pacing::{Definition, EncoderTarget, ShareQuality, Smoothness};
-pub use screen::ScreenShare;
 #[cfg(test)]
 pub(crate) use screen::lose;
-pub use sender::{PreparedShare, SendState, ShareInputs};
+pub use screen::{PausedShare, ScreenShare};
+pub use sender::{PreparedShare, SameSource, SendState, ShareInputs};
 pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
-    CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource,
-    VideoDecoder, VideoEncoder,
+    CameraSource, CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink,
+    ShareAudioSource, VideoDecoder, VideoEncoder,
 };
 pub use viewer::LatestFrame;
 

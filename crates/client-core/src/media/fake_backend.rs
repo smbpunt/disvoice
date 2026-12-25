@@ -87,7 +87,7 @@ impl FakeShareSystem {
         self
     }
 
-    /// Prochain choix.
+    /// Next choice.
     pub(crate) fn will_pick(&self, pick: FakePick) {
         *self.pick.lock().unwrap() = pick;
     }
@@ -218,5 +218,13 @@ impl ScreenSource for Endable {
         *self.last_sink.lock().unwrap() = Some(sink.clone());
         self.requests.lock().unwrap().push(request);
         self.pattern.start(request, sink)
+    }
+
+    fn again(&self) -> Box<dyn ScreenSource> {
+        Box::new(Self {
+            pattern: self.pattern.clone(),
+            last_sink: Arc::clone(&self.last_sink),
+            requests: Arc::clone(&self.requests),
+        })
     }
 }

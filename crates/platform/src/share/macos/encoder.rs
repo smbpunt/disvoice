@@ -1,6 +1,8 @@
 //! VideoToolbox H.264 encoder: Constrained Baseline profile (`42e01f` on the
-//! SDP side), no B-frames, real time, normal bitrate regulation (T20: low
-//! latency regulation drops frames beyond the target bitrate).
+//! SDP side), no B-frames, normal bitrate regulation (T20: low
+//! latency regulation drops frames beyond the target bitrate). Not declared
+//! `RealTime`, which slows it down: a 1440p share at 60 frames per second only
+//! reached 48 (T165).
 //! Keyframe only on request. AVCC output converted to Annex B, SPS
 //! and PPS before each IDR.
 //!
@@ -239,7 +241,7 @@ fn open(size: FrameSize, range: ColorRange) -> Result<Session, Failure> {
     Ok(session)
 }
 
-/// Fixed settings: real time, no reordering, Constrained Baseline.
+/// Fixed settings: not real time (T165), no reordering, Constrained Baseline.
 fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
     let target: &CFType = session;
     // SAFETY: the whole block works on a live compression session:
@@ -250,7 +252,7 @@ fn configure(session: &VTCompressionSession) -> Result<(), Failure> {
         cf::set_property(
             target,
             kVTCompressionPropertyKey_RealTime,
-            cf::cf_bool(true),
+            cf::cf_bool(false),
         )?;
         cf::set_property(
             target,

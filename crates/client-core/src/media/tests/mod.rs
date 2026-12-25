@@ -3,14 +3,15 @@
 
 mod audio;
 mod chain;
+mod codecs;
 mod lifecycle;
 mod memory;
 mod negotiation;
 mod proxy;
+mod replace;
 mod wanted;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
@@ -21,14 +22,15 @@ use disvoice_server::{Config, RunningServer, ServerOptions, start};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
 
-use super::fake::{OpenH264Decoder, OpenH264Encoder, TestPattern, psnr, read_pattern};
+use super::fake::{OpenH264Decoder, TestPattern, psnr, read_pattern};
 use super::views::ViewList;
 use super::{
-    EncodedFrame, EncoderTarget, FrameKind, FrameSize, MediaError, PreparedShare, ScreenShare,
-    ShareAudioSource, ShareInputs, ShareQuality, VideoEncoder, VideoFrame,
+    FrameSize, MediaError, PreparedShare, ScreenShare, ShareAudioSource, ShareInputs, ShareQuality,
+    VideoFrame,
 };
 use crate::voice::IncomingFrame;
 use crate::{ConnectRequest, Connection, Identity, KnownServers, ServerAddress, connect};
+use codecs::TestCodecs;
 use proxy::LossyProxy;
 
 /// Maximum delay of condition waits: wide, so that a slow or loaded
@@ -142,8 +144,8 @@ impl Peer {
         tag: u8,
         audio: Box<dyn ShareAudioSource>,
     ) -> ShareAudio {
-        let encoder = Box::new(OpenH264Encoder::default());
-        let (announced, offer) = self.start_share(size, tag, audio, encoder).await;
+        let codecs = Arc::default();
+        let (announced, offer) = self.start_share(size, tag, audio, codecs).await;
         self.negotiate(offer).await;
         announced
     }
@@ -155,15 +157,21 @@ impl Peer {
         size: FrameSize,
         tag: u8,
         audio: Box<dyn ShareAudioSource>,
-        encoder: Box<dyn VideoEncoder>,
+        codecs: Arc<TestCodecs>,
     ) -> (ShareAudio, Option<ClientMessage>) {
         let inputs = ShareInputs {
             screen: Box::new(TestPattern::new(size, tag)),
             audio: Some(audio),
-            encoder,
+            codecs,
             quality: self.quality,
         };
-        let prepared = PreparedShare::start(inputs).await.unwrap();
+        self.share(PreparedShare::start(inputs).await.unwrap())
+            .await
+    }
+
+    /// Announces this source and starts its share; returns the announced
+    /// sound and the offer, not yet sent.
+    async fn share(&mut self, prepared: PreparedShare) -> (ShareAudio, Option<ClientMessage>) {
         self.wanted = WantedVersions::default();
         let announced = prepared.audio();
         self.request(ClientMessage::StartShare {
@@ -318,7 +326,7 @@ async fn frames_while(viewer: &Peer, mut more: impl FnMut(&[Seen]) -> bool) -> V
     while more(&seen_frames) {
         assert!(
             Instant::now() < deadline,
-            "attente trop longue : {} images vues",
+            "waited too long: {} images seen",
             seen_frames.len()
         );
         if let Ok(changed) =
@@ -357,36 +365,4 @@ async fn first_frame_of(viewer: &Peer, tag: u8) -> Seen {
     })
     .await
     .expect("share image expected")
-}
-
-/// Test encoder that counts the images it is made to encode.
-struct CountingEncoder {
-    inner: OpenH264Encoder,
-    encoded: Arc<AtomicUsize>,
-}
-
-impl CountingEncoder {
-    fn new() -> (Self, Arc<AtomicUsize>) {
-        let encoded = Arc::new(AtomicUsize::new(0));
-        let encoder = Self {
-            inner: OpenH264Encoder::default(),
-            encoded: Arc::clone(&encoded),
-        };
-        (encoder, encoded)
-    }
-}
-
-impl VideoEncoder for CountingEncoder {
-    fn encode(
-        &mut self,
-        frame: &VideoFrame,
-        wanted: FrameKind,
-    ) -> Result<Option<EncodedFrame>, MediaError> {
-        self.encoded.fetch_add(1, Ordering::Relaxed);
-        self.inner.encode(frame, wanted)
-    }
-
-    fn set_target(&mut self, target: EncoderTarget) -> Result<(), MediaError> {
-        self.inner.set_target(target)
-    }
 }

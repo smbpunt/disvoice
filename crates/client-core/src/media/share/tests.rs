@@ -29,9 +29,13 @@ fn the_sharer_starts_and_restarts_on_keyframes() {
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: false });
     share.keyframe_requested();
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    // The viewers go on in the meantime.
+    assert!(share.admits(false));
     share.sent(true);
-    share.keyframe_lost();
+    share.lost();
     assert_eq!(share.plan(), FramePlan::Encode { keyframe: true });
+    // What a late encoder still gives refers to the lost image.
+    assert!(!share.admits(false) && share.admits(true));
     share.sent(true);
     // Session lost then reopened, or watched again: the stream starts again
     // from zero.

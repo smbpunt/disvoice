@@ -14,8 +14,9 @@
 //!
 //! Dropped without [`ScreenSession::close`], the session stops anyway:
 //! the task is interrupted, which closes the socket and drops the `Rtc` (with no
-//! DTLS end); the encoding and decoding threads see the session closed
-//! and stop.
+//! DTLS end); the decoding thread sees the session closed and stops. The
+//! encoding threads belong to the share, which outlives the session: it
+//! unplugs them, or stops them.
 //!
 //! The decisions (key frame requested, frame to decode) come from
 //! [`crate::media::share`]; the task only applies them. The
@@ -35,12 +36,16 @@ use tokio::task::JoinHandle;
 
 use super::{IncomingFrame, VoiceError};
 
+mod bell;
 mod outgoing;
 mod tracks;
 mod transport;
 mod uplink;
 
+pub(crate) use bell::Bell;
 use outgoing::Media;
+#[cfg(test)]
+pub(crate) use outgoing::fake;
 pub(crate) use outgoing::{MediaOutlet, SenderSignals};
 pub(crate) use tracks::TrackGroup;
 use transport::Transport;

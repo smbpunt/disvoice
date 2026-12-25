@@ -91,7 +91,7 @@ fn announce(harness: &mut Harness, audio: ShareAudio) -> Vec<Command> {
 }
 
 /// Share announced and accepted.
-fn go_live(harness: &mut Harness, audio: ShareAudio) {
+pub(super) fn go_live(harness: &mut Harness, audio: ShareAudio) {
     announce(harness, audio);
     let commands = harness.model.request_answered(
         A,

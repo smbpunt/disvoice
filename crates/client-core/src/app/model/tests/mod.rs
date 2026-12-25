@@ -95,6 +95,7 @@ mod share;
 mod share_back;
 mod share_call;
 mod share_cover;
+mod share_link;
 mod share_picker;
 mod share_views;
 mod share_watch;

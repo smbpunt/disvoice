@@ -40,6 +40,9 @@ pub(crate) enum FramePlan {
 pub(crate) struct OutgoingShare {
     open: bool,
     keyframe_wanted: bool,
+    /// The viewers miss what the next images refer to: only a key frame may
+    /// go out.
+    broken: bool,
 }
 
 impl Default for OutgoingShare {
@@ -47,6 +50,7 @@ impl Default for OutgoingShare {
         Self {
             open: false,
             keyframe_wanted: true,
+            broken: true,
         }
     }
 }
@@ -56,9 +60,16 @@ impl OutgoingShare {
     /// (re)opening, the stream starts again from a key frame.
     pub(crate) fn set_open(&mut self, open: bool) {
         if open && !self.open {
-            self.keyframe_wanted = true;
+            self.restart();
         }
         self.open = open;
+    }
+
+    /// Another source or another session: the stream starts again from a key
+    /// frame.
+    pub(crate) fn restart(&mut self) {
+        self.keyframe_wanted = true;
+        self.broken = true;
     }
 
     /// The server asks for a key frame (PLI or FIR).
@@ -77,17 +88,24 @@ impl OutgoingShare {
         }
     }
 
+    /// Can this encoded image go out? An ordinary one waits for a key frame
+    /// after a loss: it would show garbage. A late encoder still gives some.
+    pub(crate) fn admits(&self, keyframe: bool) -> bool {
+        keyframe || !self.broken
+    }
+
     /// An image went out; a key frame satisfies the request.
     pub(crate) fn sent(&mut self, keyframe: bool) {
         if keyframe {
             self.keyframe_wanted = false;
+            self.broken = false;
         }
     }
 
-    /// A key frame did not go out (too big, queue full): another
-    /// is needed.
-    pub(crate) fn keyframe_lost(&mut self) {
-        self.keyframe_wanted = true;
+    /// An image did not go out (too big, queue full): what follows does not
+    /// decode without a key frame.
+    pub(crate) fn lost(&mut self) {
+        self.restart();
     }
 }
 

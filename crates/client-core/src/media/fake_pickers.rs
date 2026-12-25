@@ -99,6 +99,10 @@ impl ScreenSource for FollowedSource {
         self.captures.0.lock().unwrap()[self.index].sink = Some(sink.clone());
         self.pattern.start(request, sink)
     }
+
+    fn again(&self) -> Box<dyn ScreenSource> {
+        self.captures.open(self.pattern.tag(), self.kind).video
+    }
 }
 
 impl Drop for FollowedSource {
@@ -239,7 +243,8 @@ mod tests {
     use std::sync::mpsc::{Receiver, channel};
 
     use super::super::backend::SourceTitle;
-    use super::super::traits::{FrameQueue, frame_queue};
+    use super::super::sender::Feed;
+    use super::super::traits::frame_feed;
     use super::*;
 
     fn window(key: u64) -> SourceOption {
@@ -260,14 +265,14 @@ mod tests {
         received
     }
 
-    fn start(share: &mut PickedShare) -> FrameQueue {
-        let (sink, queue) = frame_queue();
+    fn start(share: &mut PickedShare) -> Arc<Feed> {
+        let (sink, feed) = frame_feed();
         let request = CaptureRequest {
             max_size: FrameSize::FULL_HD,
             frame_rate: 30,
         };
         share.video.start(request, sink).unwrap();
-        queue
+        feed
     }
 
     /// F456: the second source opens and runs beside the first; dropping
@@ -281,12 +286,12 @@ mod tests {
         };
         let mut first = open(1).unwrap();
         assert!(picker.captures.started().is_empty(), "opened, not captured");
-        let first_queue = start(&mut first);
+        let first_feed = start(&mut first);
         let mut second = open(2).unwrap();
-        let second_queue = start(&mut second);
+        let second_feed = start(&mut second);
         assert_eq!(picker.captures.running(), [1, 2]);
         picker.captures.end(2);
-        assert!(*second_queue.ended.borrow() && !*first_queue.ended.borrow());
+        assert!(*second_feed.ended().borrow() && !*first_feed.ended().borrow());
         drop(second);
         assert_eq!(picker.captures.running(), [1]);
         assert_eq!(picker.captures.dropped(), [2]);
@@ -329,7 +334,7 @@ mod tests {
         picker.choose(1, ShareSource::Screen);
         let mut shared = screens.recv().unwrap().unwrap();
         assert_eq!(shared.video.kind(), ShareSource::Screen);
-        let _queue = start(&mut shared);
+        let _feed = start(&mut shared);
 
         let windows = PickRequest::System(Some(ShareSource::Window));
         let cancelled = pick(&picker, windows);

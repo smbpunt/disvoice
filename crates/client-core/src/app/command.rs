@@ -201,6 +201,9 @@ pub(crate) enum ShareCommand {
     /// Link the capture to this server's `screen` session (after the `ack`
     /// of `start_share`).
     Begin(ServerId),
+    /// Link the share in progress to a new `screen` session, the previous one
+    /// being lost (F476).
+    Resume(ServerId),
     /// Stop the capture and encoding of the outgoing share.
     StopSending,
     /// Show nothing more, on an open `screen` session: a `set_video_views`

@@ -45,6 +45,7 @@ mod self_voice;
 mod server_photo;
 mod share;
 mod share_faults;
+mod share_live;
 mod shortcuts;
 mod storage;
 mod storage_settings;

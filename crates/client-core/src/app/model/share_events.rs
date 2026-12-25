@@ -8,7 +8,7 @@ use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::{Outgoing, PickerStage, ShareEvent, request};
+use super::share::{MAX_RETRIES, Outgoing, PickerStage, ShareEvent, request};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
 use crate::media::{PickError, SendState};
 use crate::servers::{RequestError, ServerId};
@@ -223,15 +223,34 @@ impl AppModel {
         commands
     }
 
-    /// `screen` session lost: the outgoing share stops (its threads left
-    /// with the session), the watched share is requested again.
+    /// `screen` session lost, voice still there: the outgoing share resumes
+    /// (F476) and the watched one is requested again on a new session, at most
+    /// [`MAX_RETRIES`] times in a row. Then both stop.
     fn session_lost(&mut self, states: &dyn ServerStates) -> Vec<Command> {
-        let mut commands = Vec::new();
-        if matches!(self.share.outgoing, Outgoing::Live { .. }) {
-            let notice = ShareLabel::SendingLinkLost.translated();
-            commands = self.sending_stopped(states, notice);
+        let sending = matches!(self.share.outgoing, Outgoing::Live { .. });
+        let watching = self.share.watching.sharer();
+        let Some((server, _)) = self.share.place.filter(|_| sending || watching.is_some()) else {
+            return Vec::new();
+        };
+        if self.share.retries < MAX_RETRIES {
+            self.share.retries += 1;
+            let resume = Command::Share(ShareCommand::Resume(server));
+            let mut commands: Vec<_> = sending.then_some(resume).into_iter().collect();
+            if let Some(sharer) = watching {
+                commands.extend(self.watch_again(server, sharer));
+            }
+            return commands;
         }
-        commands.extend(self.watching_link_lost());
+        let mut commands = Vec::new();
+        if watching.is_some() {
+            self.notice = Some(ShareLabel::WatchingLinkLost.translated());
+            commands = self.stop_watching();
+        }
+        if sending {
+            // The one the others were counting on: said rather than the other.
+            let notice = ShareLabel::SendingLinkLost.translated();
+            commands.extend(self.sending_stopped(states, notice));
+        }
         commands
     }
 

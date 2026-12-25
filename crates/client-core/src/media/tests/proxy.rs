@@ -5,7 +5,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use disvoice_protocol::H264_RTX_PAYLOAD_TYPE;
 use tokio::net::UdpSocket;
@@ -26,6 +26,8 @@ pub(super) struct LossyProxy {
 struct Counters {
     /// Packets to lose towards the client, per thousand.
     loss: AtomicU32,
+    /// Lose every picture and sound packet towards the client.
+    media_cut: AtomicBool,
     /// Packets lost.
     dropped: AtomicU32,
     /// Picture and sound packets sent by the client.
@@ -53,6 +55,12 @@ impl LossyProxy {
     /// Share of the packets lost towards the client, in percent.
     pub(super) fn set_loss_percent(&self, percent: u32) {
         self.counters.loss.store(percent * 10, Ordering::Relaxed);
+    }
+
+    /// Loses every picture and sound packet towards the client, the session
+    /// itself staying established, or none any more.
+    pub(super) fn cut_media(&self, cut: bool) {
+        self.counters.media_cut.store(cut, Ordering::Relaxed);
     }
 
     /// Packets lost so far.
@@ -98,6 +106,11 @@ fn is_media(packet: &[u8]) -> bool {
     !(64..96).contains(&kind) && kind != H264_RTX_PAYLOAD_TYPE
 }
 
+/// Everything a media track carries, retransmissions included.
+fn is_rtp(packet: &[u8]) -> bool {
+    matches!(packet, &[128..=191, kind, ..] if !(64..96).contains(&(kind & 0x7f)))
+}
+
 async fn relay(
     front: UdpSocket,
     back: UdpSocket,
@@ -124,7 +137,8 @@ async fn relay(
                 state ^= state << 13;
                 state ^= state >> 17;
                 state ^= state << 5;
-                let lost = state % 1000 < counters.loss.load(Ordering::Relaxed);
+                let cut = counters.media_cut.load(Ordering::Relaxed) && is_rtp(&down[..length]);
+                let lost = cut || state % 1000 < counters.loss.load(Ordering::Relaxed);
                 if lost {
                     counters.dropped.fetch_add(1, Ordering::Relaxed);
                 }

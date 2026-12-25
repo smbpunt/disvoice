@@ -1,12 +1,12 @@
 //! Nothing is encoded nor sent while nobody watches (F468), picture and
 //! sound, against a real server that tells which versions it wants.
 
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::fake::StereoBeep;
 use super::proxy::LossyProxy;
-use super::{CountingEncoder, Peer, WAIT, first_frame_of, frames_until, server, small};
+use super::{Peer, TestCodecs, WAIT, first_frame_of, frames_until, server, small};
 
 /// Fixed observation window of an absence: a slow machine cannot make it
 /// fail wrongly.
@@ -19,13 +19,13 @@ async fn nothing_is_encoded_nor_sent_while_nobody_watches() {
     let mut alice = Peer::join(&server, "alice").await;
     let mut bob = Peer::join(&server, "bob").await;
     alice.proxy = Some(LossyProxy::start().await);
-    let (encoder, encoded) = CountingEncoder::new();
+    let codecs = Arc::new(TestCodecs::default());
     let (_, offer) = alice
         .start_share(
             small(),
             1,
             Box::new(StereoBeep::default()),
-            Box::new(encoder),
+            Arc::clone(&codecs),
         )
         .await;
     alice.negotiate(offer).await;
@@ -37,7 +37,7 @@ async fn nothing_is_encoded_nor_sent_while_nobody_watches() {
         .unwrap();
     let sent = |alice: &Peer| {
         let packets = alice.proxy.as_ref().unwrap().media_sent();
-        (encoded.load(Ordering::Relaxed), packets)
+        (codecs.encoded(), packets)
     };
     tokio::time::sleep(QUIET).await;
     assert_eq!(sent(&alice), (0, 0), "nobody watches yet");

@@ -18,8 +18,8 @@ use tokio::time::{Interval, MissedTickBehavior};
 
 use crate::app::model::ShareEvent;
 use crate::media::{
-    LatestFrame, PickError, PreparedShare, ScreenShare, SendState, SourceOption, SourcePicker,
-    VideoCodecs, VideoFrame,
+    LatestFrame, PausedShare, PickError, PreparedShare, ScreenShare, SendState, SourceOption,
+    SourcePicker, VideoCodecs, VideoFrame,
 };
 use crate::servers::ServerId;
 
@@ -101,6 +101,8 @@ pub(super) struct ShareDriver {
     pub(super) screen: Option<Screen>,
     /// Source opened, not yet linked to the session.
     pub(super) prepared: Option<PreparedShare>,
+    /// Outgoing share whose session was lost, until the next one (F476).
+    pub(super) paused: Option<PausedShare>,
     /// Number of the source choice in progress.
     pub(super) generation: u64,
     /// Held as long as that choice is wanted: dropped, its capture never
@@ -124,6 +126,7 @@ impl ShareDriver {
             backend,
             screen: None,
             prepared: None,
+            paused: None,
             generation: 0,
             picking: None,
             inbox,
@@ -186,7 +189,7 @@ impl ShareDriver {
             // (`Ended`) will say the failure.
             Wake::Connection(Link::Down) if !self.screen.as_ref()?.up => None,
             Wake::Connection(Link::Down | Link::Ended) => {
-                self.close_screen().await;
+                self.lose_screen().await;
                 Some(ShareEvent::SessionLost)
             }
             Wake::SourceEnded => {
@@ -272,9 +275,25 @@ impl ShareDriver {
 
     /// Closes the `screen` session and everything that depends on it.
     pub(super) async fn close_screen(&mut self) {
+        self.lose_screen().await;
+        self.stop_paused().await;
+    }
+
+    /// Closes a `screen` session that can no longer be used; the outgoing
+    /// share waits for the next one, its source still captured (F476).
+    pub(super) async fn lose_screen(&mut self) {
         self.hide();
-        if let Some(screen) = self.screen.take() {
-            screen.share.close().await;
+        if let Some(screen) = self.screen.take()
+            && let Some(paused) = screen.share.close_keeping_share().await
+        {
+            self.paused = Some(paused);
+        }
+    }
+
+    /// Stops the share that was waiting for a session, if any.
+    pub(super) async fn stop_paused(&mut self) {
+        if let Some(paused) = self.paused.take() {
+            paused.stop().await;
         }
     }
 }

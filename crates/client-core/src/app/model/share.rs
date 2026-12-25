@@ -105,7 +105,8 @@ pub(crate) enum ShareEvent {
     WatchSupport(bool),
 }
 
-/// Reopenings of the session in a row for a watched share.
+/// Reopenings of the session in a row, for the outgoing share and for the
+/// watched one.
 pub(crate) const MAX_RETRIES: u32 = 3;
 
 /// Screen share state.

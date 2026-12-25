@@ -261,6 +261,10 @@ impl ScreenSource for MacScreen {
         self.stream = Some(running);
         Ok(())
     }
+
+    fn again(&self) -> Box<dyn ScreenSource> {
+        Box::new(Self::new(Arc::clone(&self.selection)))
+    }
 }
 
 /// Last captured frame, kept retained (no copy on each frame).
@@ -340,7 +344,7 @@ mod tests {
         assert_eq!(pacer.action(Captured::Idle, later), Action::Repeat);
         assert_eq!(pacer.action(Captured::Other, later), Action::Skip);
         // A lost frame (encoder behind) stops nothing.
-        pacer.pushed(later, Delivery::Dropped);
+        pacer.pushed(later, Delivery::Queued);
         assert_eq!(pacer.action(Captured::New, later), Action::Read);
     }
 

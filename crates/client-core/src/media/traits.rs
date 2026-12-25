@@ -12,20 +12,15 @@
 //! a Tokio task, and may therefore block for the duration of one image.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use disvoice_protocol::ShareSource;
 use rtrb::{Producer, RingBuffer};
-use tokio::sync::watch;
 
 use super::MediaError;
 use super::frame::{EncodedFrame, FrameKind, FrameSize, VideoFrame};
 use super::pacing::EncoderTarget;
-
-/// Captured images awaiting encoding: beyond that, the most recent is
-/// lost (the encoder is late, no point keeping more).
-const FRAME_QUEUE: usize = 2;
+use super::sender::Feed;
 
 /// Share sound buffered between the system callback and the Opus
 /// encoder: 200 ms of stereo at 48 kHz.
@@ -34,37 +29,27 @@ const AUDIO_RING_SAMPLES: usize = 2 * 48_000 / 5;
 /// What became of an image pushed into a [`FrameSink`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Delivery {
-    /// The image awaits the encoder.
+    /// The image is the last one now: shown, and encoded if someone receives
+    /// it.
     Queued,
-    /// The encoder is late: the image is lost.
-    Dropped,
-    /// The share is over: the source may stop.
+    /// The share is over, or goes on with another source: this one may stop.
     Closed,
 }
 
-/// Where a [`ScreenSource`] pushes its images. Never blocks: the queue
-/// is bounded and does not wait for room (a full queue loses the image).
-/// Callable from a capture system callback, which is not a real-time
-/// audio callback: the standard library queue may take a brief lock there,
+/// Where a [`ScreenSource`] or a [`CameraSource`] pushes its images. Never
+/// waits for the encoders: only the last image is kept, and an encoder that is
+/// late never sees the ones in between. Callable from a capture system
+/// callback, which is not a real-time audio callback: it takes a brief lock,
 /// and the image arrives already allocated.
 #[derive(Debug, Clone)]
 pub struct FrameSink {
-    frames: SyncSender<VideoFrame>,
-    dropped: Arc<AtomicU64>,
-    ended: Arc<watch::Sender<bool>>,
+    feed: Arc<Feed>,
 }
 
 impl FrameSink {
     /// Pushes a captured image.
     pub fn push(&self, frame: VideoFrame) -> Delivery {
-        match self.frames.try_send(frame) {
-            Ok(()) => Delivery::Queued,
-            Err(TrySendError::Full(_)) => {
-                self.dropped.fetch_add(1, Ordering::Relaxed);
-                Delivery::Dropped
-            }
-            Err(TrySendError::Disconnected(_)) => Delivery::Closed,
-        }
+        self.feed.push(frame)
     }
 
     /// The source stopped by itself (window closed, screen
@@ -72,34 +57,17 @@ impl FrameSink {
     /// share and announces it (F124). Callable from any thread,
     /// without waiting; no effect after the share ends.
     pub fn end(&self) {
-        self.ended.send_replace(true);
+        self.feed.end();
     }
 }
 
-/// "Encoder" end of a [`FrameSink`].
-pub(crate) struct FrameQueue {
-    pub(crate) frames: Receiver<VideoFrame>,
-    pub(crate) dropped: Arc<AtomicU64>,
-    /// Becomes `true` when the source signals its end ([`FrameSink::end`]).
-    pub(crate) ended: watch::Receiver<bool>,
-}
-
-/// Queue between a source and the encoding thread.
-pub(crate) fn frame_queue() -> (FrameSink, FrameQueue) {
-    let (frames, receiver) = sync_channel(FRAME_QUEUE);
-    let dropped = Arc::new(AtomicU64::new(0));
-    let (ended_tx, ended) = watch::channel(false);
+/// Entry of a source, and where its images arrive: the preview first.
+pub(crate) fn frame_feed() -> (FrameSink, Arc<Feed>) {
+    let feed = Arc::new(Feed::new());
     let sink = FrameSink {
-        frames,
-        dropped: Arc::clone(&dropped),
-        ended: Arc::new(ended_tx),
+        feed: Arc::clone(&feed),
     };
-    let queue = FrameQueue {
-        frames: receiver,
-        dropped,
-        ended,
-    };
-    (sink, queue)
+    (sink, feed)
 }
 
 /// Where a [`ShareAudioSource`] writes the share sound: interleaved stereo
@@ -140,7 +108,23 @@ impl std::fmt::Debug for ShareAudioSink {
 /// "Encoder" end of a [`ShareAudioSink`].
 pub(crate) struct AudioQueue {
     pub(crate) samples: rtrb::Consumer<f32>,
-    pub(crate) closed: Arc<AtomicBool>,
+    closed: Arc<AtomicBool>,
+}
+
+impl AudioQueue {
+    /// Throws away what is waiting.
+    pub(crate) fn clear(&mut self) {
+        if let Ok(chunk) = self.samples.read_chunk(self.samples.slots()) {
+            chunk.commit_all();
+        }
+    }
+}
+
+impl Drop for AudioQueue {
+    fn drop(&mut self) {
+        // Read by the source, which stops ([`ShareAudioSink::is_closed`]).
+        self.closed.store(true, Ordering::Relaxed);
+    }
 }
 
 /// Buffer between a sound source and the Opus encoding thread.
@@ -182,6 +166,22 @@ pub trait ScreenSource: Send {
     /// of the images may change along the way (window resized). A
     /// source that stops by itself (window closed, screen unplugged)
     /// says so through [`FrameSink::end`].
+    fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError>;
+
+    /// The same screen or window, for a second capture beside this one: the
+    /// quality changes without choosing the source again, and this capture goes on until the
+    /// other one replaces it (F456). Captures nothing before its
+    /// own [`Self::start`].
+    fn again(&self) -> Box<dyn ScreenSource>;
+}
+
+/// Camera, chosen beforehand (F471). Opened by [`Self::start`] only, and
+/// released as soon as it is dropped: its light goes out (F486). Never two
+/// for one camera, which does not always open twice.
+pub trait CameraSource: Send {
+    /// Opens the camera, which pushes its images into `sink` like a
+    /// [`ScreenSource`]. A camera that goes away (unplugged, taken by
+    /// another application) says so through [`FrameSink::end`].
     fn start(&mut self, request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError>;
 }
 
@@ -229,21 +229,28 @@ mod tests {
     use super::*;
     use crate::media::frame::ColorRange;
 
+    /// F486: before "Share", only the preview has the images, the last one;
+    /// the source never waits, however many it pushes.
     #[test]
-    fn a_late_encoder_loses_frames_instead_of_blocking_the_source() {
-        let (sink, queue) = frame_queue();
+    fn a_source_fills_its_preview_without_ever_waiting() {
+        let (sink, feed) = frame_feed();
         let size = FrameSize::new(2, 2).unwrap();
-        let frame = VideoFrame::new(size, ColorRange::Full, Duration::ZERO, vec![0; 6]).unwrap();
-        assert_eq!(sink.push(frame.clone()), Delivery::Queued);
-        assert_eq!(sink.push(frame.clone()), Delivery::Queued);
-        assert_eq!(sink.push(frame.clone()), Delivery::Dropped);
-        assert_eq!(queue.dropped.load(Ordering::Relaxed), 1);
-        assert!(queue.frames.try_recv().is_ok());
-        assert!(!*queue.ended.borrow());
+        let frame = |ms| {
+            let at = Duration::from_millis(ms);
+            VideoFrame::new(size, ColorRange::Full, at, vec![0; 6]).unwrap()
+        };
+        let preview = feed.preview();
+        assert!(preview.borrow().is_none());
+        for ms in 0..100 {
+            assert_eq!(sink.push(frame(ms)), Delivery::Queued);
+        }
+        assert_eq!(preview.borrow().as_deref(), Some(&frame(99)));
+        let ended = feed.ended();
+        assert!(!*ended.borrow());
         sink.clone().end();
-        assert!(*queue.ended.borrow());
-        drop(queue);
-        assert_eq!(sink.push(frame), Delivery::Closed);
+        assert!(*ended.borrow());
+        feed.close();
+        assert_eq!(sink.push(frame(100)), Delivery::Closed);
         // No effect once the share is over.
         sink.end();
     }
@@ -258,8 +265,10 @@ mod tests {
         assert_eq!(written * 2 + 2, AUDIO_RING_SAMPLES);
         assert_eq!(sink.write(&[0.5, 0.5]), 0);
         assert_eq!(queue.samples.pop(), Ok(0.1));
+        queue.clear();
+        assert_eq!(queue.samples.slots(), 0);
         assert!(!sink.is_closed());
-        queue.closed.store(true, Ordering::Relaxed);
+        drop(queue);
         assert!(sink.is_closed());
     }
 }

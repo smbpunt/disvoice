@@ -1,15 +1,22 @@
 //! Tests of the bitrate and pace rules.
 
+use disvoice_protocol::WantedVersions;
+
+use super::split::{MAX_ESTIMATE_KBPS, desired_kbps, room};
 use super::*;
 
 fn cap(kbps: u32) -> VideoBitrate {
     VideoBitrate::from_kbps(kbps).unwrap()
 }
 
+fn full(smoothness: Smoothness, cap: VideoBitrate) -> Pacing {
+    Pacing::new(VideoVersion::Full, smoothness, cap)
+}
+
 fn target(smoothness: Smoothness, cap_kbps: u32, estimate: Option<u32>) -> EncoderTarget {
-    let mut pacing = Pacing::new(smoothness, cap(cap_kbps));
+    let mut pacing = full(smoothness, cap(cap_kbps));
     if let Some(estimate) = estimate {
-        pacing.set_estimate(estimate);
+        pacing.set_room(Some(room(VideoVersion::Full, estimate, false)));
     }
     pacing.target(Instant::now())
 }
@@ -70,7 +77,7 @@ fn the_bitrate_floor_stays_under_the_lowest_cap() {
     // Minimum server ceiling, too-big key frames: the bitrate
     // reduced to 30% would fall below the floor, which stays under the
     // ceiling.
-    let mut pacing = Pacing::new(Smoothness::Standard, cap(1_000));
+    let mut pacing = full(Smoothness::Standard, cap(1_000));
     let start = Instant::now();
     for _ in 0..10 {
         pacing.judge_keyframe(100_000, start);
@@ -95,18 +102,18 @@ fn an_estimate_from_the_network_is_bounded() {
 
 #[test]
 fn the_server_cap_bounds_everything_and_follows_its_changes() {
-    let mut pacing = Pacing::new(Smoothness::Standard, cap(1_000));
+    let mut pacing = full(Smoothness::Standard, cap(1_000));
     let low = pacing.target(Instant::now());
     assert_eq!(low.bitrate_kbps, (1_000 - 128) * 85 / 100);
     assert!(low.frame_rate < 30);
-    pacing.set_cap(cap(20_000));
+    pacing.follow(Smoothness::Standard, cap(20_000));
     assert_eq!(pacing.target(Instant::now()).bitrate_kbps, 4_000);
 }
 
 #[test]
 fn keyframes_stay_under_half_a_second_of_cap() {
     let start = Instant::now();
-    let mut pacing = Pacing::new(Smoothness::Standard, cap(8_000));
+    let mut pacing = full(Smoothness::Standard, cap(8_000));
     // 8,000 kbit/s: one second is 1 MB, the limit is 500 KB.
     assert_eq!(pacing.keyframe_budget(), 500_000);
     assert_eq!(pacing.judge_keyframe(400_000, start), KeyframeVerdict::Send);
@@ -142,7 +149,7 @@ fn keyframes_stay_under_half_a_second_of_cap() {
     assert_eq!(pacing.target(later).bitrate_kbps, 4_000);
     // At the minimum ceiling, the limit is 62.5 KB.
     assert_eq!(
-        Pacing::new(Smoothness::Fluid, cap(1_000)).keyframe_budget(),
+        full(Smoothness::Fluid, cap(1_000)).keyframe_budget(),
         62_500
     );
 }
@@ -195,4 +202,31 @@ fn the_desired_bitrate_is_that_of_the_wanted_versions() {
         let both = desired(smoothness, cap_kbps, &[light, full]);
         assert_eq!(both, alone + 1_000);
     }
+}
+
+/// F468: the light version keeps its own size of stream, whatever the quality
+/// chosen, under its own ceiling or the server's if it is lower. F456: the full
+/// one follows a new quality at once.
+#[test]
+fn each_version_has_its_own_target() {
+    let now = Instant::now();
+    let mut light = Pacing::new(VideoVersion::Light, Smoothness::Fluid, cap(20_000));
+    let expected = EncoderTarget {
+        bitrate_kbps: 800,
+        max_bitrate_kbps: (2_000 - 128) * 85 / 100,
+        frame_rate: 15,
+    };
+    assert_eq!(light.target(now), expected);
+    // A dense text of 196 KB fits in one second of its ceiling (T165).
+    assert_eq!(light.judge_keyframe(125_000, now), KeyframeVerdict::Send);
+    let verdict = light.judge_keyframe(196_000, now);
+    assert_eq!(verdict, KeyframeVerdict::SendAndSlowDown);
+    let mut capped = Pacing::new(VideoVersion::Light, Smoothness::Standard, cap(1_000));
+    assert_eq!(capped.target(now).bitrate_kbps, (1_000 - 128) * 85 / 100);
+    assert_eq!(capped.keyframe_budget(), 62_500);
+
+    let mut changed = full(Smoothness::Standard, cap(8_000));
+    assert_eq!(changed.target(now).frame_rate, 30);
+    changed.follow(Smoothness::Fluid, cap(8_000));
+    assert_eq!(changed.target(now), target(Smoothness::Fluid, 8_000, None));
 }

@@ -10,7 +10,7 @@ use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
-use super::share::{MAX_RETRIES, Watching, request};
+use super::share::{Watching, request};
 use super::share_viewer::ViewerPlace;
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
 use crate::media::views::ListNumber;
@@ -204,19 +204,9 @@ impl AppModel {
         self.stop_watching()
     }
 
-    /// `screen` session lost: the watched share is requested again, at most
-    /// [`MAX_RETRIES`] times in a row.
-    pub(super) fn watching_link_lost(&mut self) -> Vec<Command> {
-        let (Some(sharer), Some((server, _))) = (self.share.watching.sharer(), self.share.place)
-        else {
-            return Vec::new();
-        };
-        if self.share.retries < MAX_RETRIES {
-            self.share.retries += 1;
-            self.share.views.send_again();
-            return self.request_view(server, sharer);
-        }
-        self.notice = Some(ShareLabel::WatchingLinkLost.translated());
-        self.stop_watching()
+    /// The watched share is requested again, on a new `screen` session.
+    pub(super) fn watch_again(&mut self, server: ServerId, sharer: UserId) -> Vec<Command> {
+        self.share.views.send_again();
+        self.request_view(server, sharer)
     }
 }

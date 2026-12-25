@@ -135,7 +135,7 @@ fn picture(from: &Arc<SenderSignals>, version: VideoVersion) -> Media {
 async fn a_lost_frame_asks_for_a_key_frame_of_its_version_only() {
     let mut client = client().await;
     let full = WantedVersions::new(vec![VideoVersion::Full]).unwrap();
-    let signals = || Arc::new(SenderSignals::new(VideoKind::Share, &full));
+    let signals = || Arc::new(SenderSignals::new(VideoKind::Share, &full, Arc::default()));
     let (old, current) = (signals(), signals());
     let asked = |signals: &SenderSignals| {
         [VideoVersion::Full, VideoVersion::Light].map(|kind| signals.version(kind).take_keyframe())
@@ -163,7 +163,7 @@ async fn a_key_frame_request_reaches_the_version_of_its_track() {
     let offer = client.want(&[SHARING]).unwrap().unwrap();
     client.accept_answer(&answer(&mut server, &offer)).unwrap();
     let none = WantedVersions::default();
-    let signals = Arc::new(SenderSignals::new(VideoKind::Share, &none));
+    let signals = Arc::new(SenderSignals::new(VideoKind::Share, &none, Arc::default()));
     client.plug_sender(Some(Arc::clone(&signals)));
     let mid = |role| client.negotiation.lines().mid(role).unwrap();
     for (role, asked) in [

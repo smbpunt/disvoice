@@ -35,7 +35,7 @@ async fn image_comes_back(client: &Client, tag: u8) {
 /// comes back, without a message.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
-    let data = tempfile::tempdir().expect("dossier temporaire");
+    let data = tempfile::tempdir().expect("temporary folder");
     let server = super::server(data.path()).await;
     let (mut alice, _alice_system) = sharing_client(1).await;
     let (mut bob, _) = sharing_client(2).await;
@@ -50,7 +50,7 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
     bob.app.lose_screen_session();
     image_comes_back(&bob, 1).await;
     let view = bob.views.borrow().clone();
-    assert!(view.notice.is_none(), "reprise silencieuse : {view:?}");
+    assert!(view.notice.is_none(), "silent resume: {view:?}");
     let viewer = view.share.viewer.as_ref().expect("share still watched");
     assert_eq!(viewer.sharer, alice_id);
 
@@ -63,7 +63,7 @@ async fn a_lost_screen_session_is_reopened_and_the_image_comes_back() {
 /// server stops sending (empty `set_video_views`), nothing stays displayed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_decoder_failure_is_explained() {
-    let data = tempfile::tempdir().expect("dossier temporaire");
+    let data = tempfile::tempdir().expect("temporary folder");
     let server = super::server(data.path()).await;
     let (mut alice, _alice_system) = sharing_client(1).await;
     let (mut bob, bob_system) = sharing_client(2).await;
@@ -97,7 +97,7 @@ async fn a_decoder_failure_is_explained() {
 /// watches (nothing is encoded before, F468).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
-    let data = tempfile::tempdir().expect("dossier temporaire");
+    let data = tempfile::tempdir().expect("temporary folder");
     let server = super::server(data.path()).await;
     let (mut alice, _alice_system) =
         client_on(FakeShareSystem::new(1).with_bloated_keyframes()).await;
@@ -137,7 +137,7 @@ async fn a_share_too_large_for_the_cap_is_reported_to_the_sharer() {
 /// by the server, and the refusal is said in plain words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_fourth_share_in_a_channel_is_refused_by_the_server() {
-    let data = tempfile::tempdir().expect("dossier temporaire");
+    let data = tempfile::tempdir().expect("temporary folder");
     let server = super::server(data.path()).await;
     let mut clients = Vec::new();
     for (tag, name) in [(1, "alice"), (2, "bob"), (3, "carole"), (4, "dave")] {
@@ -230,7 +230,7 @@ async fn a_late_answer_of_the_system_picker_starts_no_capture() {
 }
 
 /// Waits for something the fake system sees, not the view.
-async fn until(what: &str, seen: impl Fn() -> bool) {
+pub(super) async fn until(what: &str, seen: impl Fn() -> bool) {
     let polled = tokio::time::timeout(WAIT, async {
         while !seen() {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;

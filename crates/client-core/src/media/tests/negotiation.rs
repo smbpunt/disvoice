@@ -2,13 +2,13 @@
 //! offer, tracks added during an offer, key frame of a track
 //! added to an already established session, and peer that watches and shares.
 
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
 
-use super::super::fake::{NoShareAudio, OpenH264Encoder, StereoBeep};
-use super::{CountingEncoder, Peer, WAIT, first_frame_of, frames_until, server, small};
+use super::super::fake::{NoShareAudio, StereoBeep};
+use super::{Peer, TestCodecs, WAIT, first_frame_of, frames_until, server, small};
 
 /// Minimum quality of a received image, in dB.
 const MIN_PSNR: f64 = 30.0;
@@ -86,28 +86,24 @@ async fn a_peer_watches_then_shares_and_a_sharer_starts_watching() {
     let _audio = bob.watch(&mut alice).await;
     first_frame_of(&bob, 1).await;
 
-    let (encoder, encoded) = CountingEncoder::new();
+    let codecs = Arc::new(TestCodecs::default());
     let (_, offer) = bob
-        .start_share(small(), 2, Box::new(NoShareAudio), Box::new(encoder))
+        .start_share(small(), 2, Box::new(NoShareAudio), Arc::clone(&codecs))
         .await;
     // Session established, but track not yet negotiated: nothing is encoded
     // (the key frame would be lost and counted as gone). Fixed
     // observation window of an absence: a slow machine cannot make it
     // fail wrongly.
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(
-        encoded.load(Ordering::Relaxed),
-        0,
-        "image encoded too early"
-    );
+    assert_eq!(codecs.encoded(), 0, "image encoded too early");
     bob.negotiate(offer).await;
 
     // Alice, who shares, starts watching bob.
     let _audio = alice.watch(&mut bob).await;
     let first = first_frame_of(&alice, 2).await;
     assert!(first.psnr > MIN_PSNR, "{first:?}");
-    assert!(encoded.load(Ordering::Relaxed) > 0);
-    // Bob voit toujours Alice.
+    assert!(codecs.encoded() > 0);
+    // Bob still sees Alice.
     let frames = frames_until(&bob, 3).await;
     assert!(frames.iter().all(|frame| frame.tag == 1));
 }
@@ -124,12 +120,7 @@ async fn tracks_wanted_while_an_offer_waits_leave_with_the_next_offer() {
         .share_pattern(small(), 1, Box::new(StereoBeep::default()))
         .await;
     let (_, sharing) = bob
-        .start_share(
-            small(),
-            2,
-            Box::new(NoShareAudio),
-            Box::new(OpenH264Encoder::default()),
-        )
+        .start_share(small(), 2, Box::new(NoShareAudio), Arc::default())
         .await;
     let (watching, _audio) = bob.start_watch(&mut carol).await;
     assert!(watching.is_none(), "two offers at once");
