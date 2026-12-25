@@ -93,6 +93,24 @@ fn the_sound_follows_its_source() {
     assert!(!hub.hears(first) && hub.hears(second));
 }
 
+/// A sound its thread never took does not wait in a video that is over, which
+/// the entry of its source may keep alive: closed, it lets the source stop.
+/// Same for one that comes afterwards.
+#[test]
+fn a_sound_not_taken_is_closed_with_the_video() {
+    let hub = hub();
+    let (waiting, queue) = audio_queue();
+    hub.take_over(None, takeover(NewSound::Replaced(Some(queue))));
+    assert!(!waiting.is_closed());
+    hub.close();
+    assert!(waiting.is_closed(), "given before the end");
+
+    let (late, queue) = audio_queue();
+    hub.take_over(None, takeover(NewSound::Replaced(Some(queue))));
+    assert!(late.is_closed(), "given after the end");
+    assert!(hub.take_sound().is_none());
+}
+
 /// A session replaced (F476) or a full queue loses the image, and says so.
 #[test]
 fn an_image_that_finds_no_session_is_lost() {

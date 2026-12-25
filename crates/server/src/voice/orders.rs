@@ -1,14 +1,15 @@
-//! Voice moderation, share and priority orders passed to the voice task,
+//! Voice moderation, video and priority orders passed to the voice task,
 //! and their execution by the relay.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, PriorityState, SelfVoice, ServerMute, ShareAudio, ShareInfo, ShareSource,
-    ShareStopReason, UserId, VideoViews, VoiceLeaveReason, VoiceState,
+    ShareStopReason, UserId, VideoViews, VoiceLeaveReason, VoiceState, WebcamInfo,
 };
 
 use super::mutes::MuteRevision;
 use super::presence::Participant;
 use super::relay::Relay;
+use super::views::VideoId;
 
 /// Gesture of an admin on the voice of a user, already authorized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,11 +56,11 @@ pub(crate) struct Eviction {
     pub(crate) reason: VoiceLeaveReason,
 }
 
-/// Request on announced shares, rights already verified.
+/// Request on the videos, rights already verified.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ShareOrder {
+pub(crate) enum VideoOrder {
     /// Announces a share in this channel.
-    Start {
+    StartShare {
         /// Sharer.
         who: Participant,
         /// Its voice channel, where the right was verified.
@@ -69,8 +70,15 @@ pub(crate) enum ShareOrder {
         /// With or without sound.
         audio: ShareAudio,
     },
+    /// Announces a webcam in this channel (F470).
+    StartWebcam {
+        /// Whose.
+        who: Participant,
+        /// Its voice channel, where the right was verified.
+        channel: ChannelId,
+    },
     /// The share of this session changes source or sound (F456).
-    Update {
+    UpdateShare {
         /// Sharer.
         who: Participant,
         /// Screen or window.
@@ -78,10 +86,10 @@ pub(crate) enum ShareOrder {
         /// With or without sound.
         audio: ShareAudio,
     },
-    /// Stops these shares, for this reason.
-    Stop(Vec<UserId>, ShareStopReason),
-    /// Stops one specific share; `not_found` if it does not exist.
-    StopOne(UserId, ShareStopReason),
+    /// Stops these videos, for this reason.
+    Stop(Vec<VideoId>, ShareStopReason),
+    /// Stops one specific video; `not_found` if it is not on.
+    StopOne(VideoId, ShareStopReason),
     /// Watches this list of videos, already checked, in place of the
     /// previous one (F461).
     SetViews(Participant, VideoViews),
@@ -96,13 +104,30 @@ pub(crate) enum PriorityOrder {
     Revoke(UserId),
 }
 
-/// What voice shows at once: presences and ongoing shares.
+/// What voice shows at once: presences and videos.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct VoiceSnapshot {
     /// Presences, by increasing user.
     pub(crate) states: Vec<VoiceState>,
     /// Shares, in the order of their announcement.
     pub(crate) shares: Vec<ShareInfo>,
+    /// Webcams, in the order in which they were turned on.
+    pub(crate) webcams: Vec<WebcamInfo>,
+}
+
+impl VoiceSnapshot {
+    /// Every video on, and its channel.
+    pub(crate) fn videos(&self) -> impl Iterator<Item = (VideoId, ChannelId)> + '_ {
+        let shares = self
+            .shares
+            .iter()
+            .map(|share| (VideoId::share(share.user_id), share.channel_id));
+        let webcams = self
+            .webcams
+            .iter()
+            .map(|webcam| (VideoId::webcam(webcam.user_id), webcam.channel_id));
+        shares.chain(webcams)
+    }
 }
 
 pub(super) fn seat(relay: &mut Relay, change: SeatChange) -> Result<(), ErrorCode> {
@@ -131,21 +156,22 @@ pub(super) fn moderate(relay: &mut Relay, order: Moderation) -> Result<(), Error
     }
 }
 
-pub(super) fn share(relay: &mut Relay, order: ShareOrder) -> Result<(), ErrorCode> {
+pub(super) fn video(relay: &mut Relay, order: VideoOrder) -> Result<(), ErrorCode> {
     match order {
-        ShareOrder::Start {
+        VideoOrder::StartShare {
             who,
             channel,
             source,
             audio,
         } => relay.start_share(who, channel, source, audio),
-        ShareOrder::Update { who, source, audio } => relay.update_share(who, source, audio),
-        ShareOrder::Stop(sharers, reason) => {
-            relay.stop_shares(&sharers, reason);
+        VideoOrder::StartWebcam { who, channel } => relay.start_webcam(who, channel),
+        VideoOrder::UpdateShare { who, source, audio } => relay.update_share(who, source, audio),
+        VideoOrder::Stop(videos, reason) => {
+            relay.stop_videos(&videos, reason);
             Ok(())
         }
-        ShareOrder::StopOne(sharer, reason) => relay.stop_share(sharer, reason),
-        ShareOrder::SetViews(who, views) => relay.set_views(who, &views),
+        VideoOrder::StopOne(video, reason) => relay.stop_video(video, reason),
+        VideoOrder::SetViews(who, views) => relay.set_views(who, &views),
     }
 }
 

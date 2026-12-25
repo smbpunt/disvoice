@@ -22,8 +22,8 @@ const EVERYONE: [Action; 6] = [
     Action::Chat(PUBLIC),
     Action::EditMessage(Ownership::Own),
     Action::DeleteMessage(Ownership::Own),
-    Action::Share(SharePolicy::Everyone),
-    Action::StopShare(Ownership::Own),
+    Action::SendVideo(SharePolicy::Everyone),
+    Action::StopVideo(Ownership::Own),
 ];
 const ADMIN_ONLY: [Action; 17] = [
     Action::UseVoice(RESERVED),
@@ -35,9 +35,9 @@ const ADMIN_ONLY: [Action; 17] = [
     Action::ManageConfig,
     Action::DeleteMessage(Ownership::Others),
     Action::ModerateVoice(Ownership::Others),
-    Action::Share(SharePolicy::Admins),
+    Action::SendVideo(SharePolicy::Admins),
     Action::SpeakWithPriority,
-    Action::StopShare(Ownership::Others),
+    Action::StopVideo(Ownership::Others),
     Action::MentionEveryone,
     Action::ClearReaction,
     Action::Pin,
@@ -48,7 +48,7 @@ const NOBODY: [Action; 4] = [
     Action::EditMessage(Ownership::Others),
     Action::GuestChat,
     Action::ModerateVoice(Ownership::Own),
-    Action::Share(SharePolicy::Nobody),
+    Action::SendVideo(SharePolicy::Nobody),
 ];
 
 fn id(value: u64) -> MessageId {
@@ -80,8 +80,8 @@ fn roles_table() {
 fn voice_and_share_refusals_are_forbidden() {
     for action in [
         Action::ModerateVoice(Ownership::Others),
-        Action::Share(SharePolicy::Admins),
-        Action::StopShare(Ownership::Others),
+        Action::SendVideo(SharePolicy::Admins),
+        Action::StopVideo(Ownership::Others),
         Action::GuestChat,
     ] {
         let denied = authorize(Role::Member, action).unwrap_err();

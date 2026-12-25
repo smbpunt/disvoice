@@ -120,9 +120,9 @@ pub(crate) fn is_allowed(action: Action) -> bool {
         | Action::ManageConfig
         | Action::GuestChat
         | Action::ModerateVoice(_)
-        | Action::Share(_)
+        | Action::SendVideo(_)
         | Action::SpeakWithPriority
-        | Action::StopShare(_)
+        | Action::StopVideo(_)
         | Action::ManageStorage
         | Action::ManageGifs
         | Action::EditProfile(_)

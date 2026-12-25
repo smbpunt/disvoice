@@ -12,7 +12,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use disvoice_protocol::ErrorCode;
+use disvoice_protocol::{ErrorCode, SharePolicy};
 use tokio::sync::{mpsc, oneshot};
 use tokio_rustls::TlsAcceptor;
 
@@ -38,6 +38,9 @@ pub(crate) struct Context {
     pub(crate) hub: HubHandle,
     /// Voice task (presence and WebRTC relay).
     pub(crate) voice: VoiceHandle,
+    /// Right to send a webcam in every voice channel, until each has its own
+    /// (T172).
+    pub(crate) webcam_right: SharePolicy,
     /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.

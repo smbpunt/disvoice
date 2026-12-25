@@ -1,9 +1,10 @@
 //! Tests of the screen relay logic: one view per viewer, as in V1.2. Several
 //! views and versions: `tests/views.rs`; requests of key frames:
-//! `tests/keyframes.rs`.
+//! `tests/keyframes.rs`; webcams: `tests/webcams.rs`.
 
 mod keyframes;
 mod views;
+mod webcams;
 
 use std::time::Duration;
 

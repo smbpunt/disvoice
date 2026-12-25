@@ -25,6 +25,19 @@ impl VideoId {
         }
     }
 
+    /// The webcam of `user`.
+    pub(crate) fn webcam(user: UserId) -> Self {
+        Self {
+            user,
+            kind: VideoKind::Webcam,
+        }
+    }
+
+    /// All that `user` can send.
+    pub(crate) fn all_of(user: UserId) -> [Self; 2] {
+        [Self::share(user), Self::webcam(user)]
+    }
+
     /// The video that this view shows.
     pub(crate) fn of(view: &VideoView) -> Self {
         Self {
@@ -97,6 +110,21 @@ impl Views {
             views.retain(|view| VideoId::of(view) != video);
             !views.is_empty()
         });
+    }
+
+    /// Who watches the share of `sharer`, paused views included (F460), by
+    /// ascending identifier.
+    pub(crate) fn watchers(&self, sharer: UserId) -> Vec<UserId> {
+        let share = VideoId::share(sharer);
+        let watches = |views: &[VideoView]| views.iter().any(|view| VideoId::of(view) == share);
+        let mut watchers: Vec<UserId> = self
+            .lists
+            .iter()
+            .filter(|(_, views)| watches(views))
+            .map(|(viewer, _)| *viewer)
+            .collect();
+        watchers.sort_unstable();
+        watchers
     }
 
     /// Does someone ask for this version of this video?
@@ -256,5 +284,26 @@ mod tests {
         views.stopped(video);
         assert_eq!(asked(&views), [false, false]);
         assert!(views.lists.is_empty());
+    }
+
+    /// F460: a paused view still watches; a webcam is not a share.
+    #[test]
+    fn the_watchers_of_a_share_include_the_paused_ones() {
+        let paused = VideoView {
+            version: ViewVersion::Paused,
+            audio: ViewAudio::Off,
+            ..full()
+        };
+        let mut views = Views::default();
+        views.set(user(4), vec![full(), webcam()]);
+        views.set(user(3), vec![webcam()]);
+        views.set(user(2), vec![paused]);
+        assert_eq!(views.watchers(user(1)), [user(2), user(4)]);
+        assert!(views.watchers(user(4)).is_empty());
+        views.left(user(2));
+        assert_eq!(views.watchers(user(1)), [user(4)]);
+        views.stopped(VideoId::share(user(1)));
+        assert!(views.watchers(user(1)).is_empty());
+        assert!(views.asks_for(VideoId::webcam(user(1)), VideoVersion::Full));
     }
 }

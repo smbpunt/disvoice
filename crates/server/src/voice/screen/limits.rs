@@ -18,10 +18,11 @@ use std::time::{Duration, Instant};
 
 use disvoice_protocol::h264::MACROBLOCK;
 use disvoice_protocol::{
-    LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, VideoLimits, VideoVersion,
+    LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, LIGHT_WEBCAM_MAX_KBPS,
+    LIGHT_WEBCAM_SIZE, VideoKind, VideoLimits, VideoVersion, WEBCAM_FRAME_RATE,
 };
 
-use super::budget::ShareBudget;
+use super::budget::VideoBudget;
 use super::inspect::{Contents, FrameKind, PictureSize, largest};
 use crate::throttle::{Throttle, ThrottlePolicy};
 
@@ -60,9 +61,17 @@ pub(crate) struct Rules {
 }
 
 impl Rules {
-    /// Those of a version of a share. The light one is fixed; its bitrate
-    /// gives way to that of the admin if it is lower.
-    pub(crate) fn share(limits: &VideoLimits, version: VideoVersion) -> Self {
+    /// Those of a version of a video of this kind.
+    pub(crate) fn of(limits: &VideoLimits, kind: VideoKind, version: VideoVersion) -> Self {
+        match kind {
+            VideoKind::Share => Self::share(limits, version),
+            VideoKind::Webcam => Self::webcam(limits, version),
+        }
+    }
+
+    /// Those of a share. The light version is fixed; its bitrate gives way to
+    /// that of the admin if it is lower.
+    fn share(limits: &VideoLimits, version: VideoVersion) -> Self {
         let kbps = limits.share_bitrate.kbps();
         match version {
             VideoVersion::Full => Self {
@@ -74,6 +83,24 @@ impl Rules {
                 definition: LIGHT_SHARE_SIZE,
                 frame_rate: LIGHT_FRAME_RATE,
                 kbps: kbps.min(LIGHT_SHARE_MAX_KBPS),
+            },
+        }
+    }
+
+    /// Those of a webcam (F472, F473), whose pace is fixed, like the light
+    /// version: that of the admin never goes below its bitrate.
+    fn webcam(limits: &VideoLimits, version: VideoVersion) -> Self {
+        match version {
+            VideoVersion::Full => Self {
+                definition: limits.webcam_definition.get().size(),
+                frame_rate: WEBCAM_FRAME_RATE,
+                // At most 6,000 by construction.
+                kbps: limits.webcam_bitrate.get() as u32,
+            },
+            VideoVersion::Light => Self {
+                definition: LIGHT_WEBCAM_SIZE,
+                frame_rate: LIGHT_FRAME_RATE,
+                kbps: LIGHT_WEBCAM_MAX_KBPS,
             },
         }
     }
@@ -106,7 +133,7 @@ pub(crate) struct Gate {
     /// Pictures, at the pace of `paced`.
     pictures: Throttle,
     paced: u32,
-    bytes: ShareBudget,
+    bytes: VideoBudget,
     /// Largest size the pictures have had since the last key frame relayed:
     /// those that follow may have it too.
     current: Option<PictureSize>,
@@ -122,7 +149,7 @@ impl Gate {
             former: Vec::new(),
             pictures: pace(rules.frame_rate, now),
             paced: rules.frame_rate,
-            bytes: ShareBudget::new(rules.kbps, now),
+            bytes: VideoBudget::new(rules.kbps, now),
             current: None,
             known: None,
         }
@@ -138,7 +165,7 @@ impl Gate {
         self.former.retain(|(_, end)| *end > now);
         self.former.push((former, now + GRACE));
         if rules.kbps != former.kbps {
-            self.bytes = ShareBudget::new(rules.kbps, now);
+            self.bytes = VideoBudget::new(rules.kbps, now);
         }
     }
 

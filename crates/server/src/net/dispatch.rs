@@ -7,6 +7,7 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
+    VideoKind,
 };
 
 use super::{Context, internal};
@@ -17,7 +18,7 @@ use crate::rights::{HistoryFloor, SessionKey, Viewer};
 use crate::voice::Participant;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
-use crate::voice::share_requests as share;
+use crate::voice::video_requests as video;
 use crate::{administration, attenuation, chat, files, moderation, provisioning};
 
 /// What the session knows about its user.
@@ -115,9 +116,11 @@ pub(crate) async fn dispatch(
             voice::remove_user(context, caller, user_id).await
         }
         ClientMessage::StartShare { source, audio } => {
-            share::start(context, caller, source, audio).await
+            video::start_share(context, caller, source, audio).await
         }
-        ClientMessage::StopShare { user_id } => share::stop(context, caller, user_id).await,
+        ClientMessage::StopShare { user_id } => {
+            video::stop(context, caller, user_id, VideoKind::Share).await
+        }
         ClientMessage::SendMessage {
             channel_id,
             content,
@@ -206,9 +209,7 @@ pub(crate) async fn dispatch(
         ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { percent }) => {
             attenuation::set(context, caller, percent).await
         }
-        ClientMessage::Video(request) => {
-            crate::voice::video_requests::handle(context, caller, request).await
-        }
+        ClientMessage::Video(request) => video::handle(context, caller, request).await,
     }
 }
 

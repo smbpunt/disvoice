@@ -10,8 +10,8 @@ mod voice_common;
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_SIZE, VideoDefinition, VideoView, ViewAudio, ViewMark,
-    ViewVersion,
+    FrameRate, LIGHT_FRAME_RATE, LIGHT_SHARE_MAX_KBPS, LIGHT_SHARE_SIZE, VideoDefinition,
+    VideoView, ViewAudio, ViewMark, ViewVersion,
 };
 use screen_common::KBPS;
 use screen_common::frames::{Received, assert_resumes_on_keyframes};
@@ -191,10 +191,11 @@ async fn hold_bitrate(cap: u32, light: u32) {
 }
 
 /// F474, bitrate: twice the cap is held at the cap, in each version. That of
-/// the light one is the smaller of 2,000 kbit/s and the cap of the admin.
+/// the light one is the smaller of its own and the cap of the admin.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_bitrate_of_each_version_is_held() {
-    tokio::join!(hold_bitrate(3000, 2000), hold_bitrate(1000, 1000));
+    let light = LIGHT_SHARE_MAX_KBPS;
+    tokio::join!(hold_bitrate(light + 1000, light), hold_bitrate(1000, 1000));
 }
 
 /// F474, limit lowered: a client who changes nothing goes on for 2 seconds at
@@ -210,7 +211,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     // The pace first: the size stays allowed.
     let slower = limits(VideoDefinition::P1080, FrameRate::Fps30, 8000);
     let lowered = Instant::now();
-    scene.server.server.hold_videos(slower);
+    scene.server.server.hold_videos(slower).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
     let mut frames = viewer.snapshot().frames;
     let during = |frame: &&Received| frame.at > lowered && frame.at < lowered + GRACE;
@@ -225,7 +226,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     receives(&viewer, 20).await;
     let smaller = limits(VideoDefinition::P720, FrameRate::Fps30, 8000);
     let lowered = Instant::now();
-    scene.server.server.hold_videos(smaller);
+    scene.server.server.hold_videos(smaller).await;
     tokio::time::sleep(GRACE + Duration::from_secs(2)).await;
     let last = viewer.snapshot().frames.last().unwrap().at;
     assert!(last > lowered + Duration::from_millis(1500), "delay left");
@@ -246,7 +247,7 @@ async fn a_client_who_follows_a_lowered_limit_loses_nothing() {
     let (_bob, viewer) = scene.viewer("bob", view).await;
     receives(&viewer, 20).await;
     let lower = limits(VideoDefinition::P720, FrameRate::Fps30, 8000);
-    scene.server.server.hold_videos(lower);
+    scene.server.server.hold_videos(lower).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     scene.sharer.send(full(P720, 30)).await;
     tokio::time::sleep(Duration::from_secs(3)).await;

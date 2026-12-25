@@ -226,3 +226,6 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 - **Bourrage** : un partage ouvert sans spectateur envoie environ 85 kbit/s de bourrage de str0m, sans image ni son (T171).
 - **X9** (T171) — Au clic sur « Partager » pour une nouvelle source, l'ancienne s'arrête aussitôt, même si la nouvelle tarde : les spectateurs gardent la dernière image.
 - **X10** (T171) — Première image clé de la version légère au-dessus de la cible de 115 Ko sur un texte dense (219 à 254 Ko), les suivantes en dessous (59 à 88 Ko). VideoToolbox ignore une limite plus serrée.
+
+- **X11** (T170) — Un canal devenu invisible ou supprimé n'envoie pas `webcam_stopped` à celui qui ne le voit plus : le client oublie la webcam avec le canal, comme un partage.
+- **X12** (T170) — La liste des spectateurs part entière à chaque changement, et rien ne part quand un partage démarre sans personne ou s'arrête.

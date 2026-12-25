@@ -78,11 +78,13 @@ impl RunningServer {
         self.gif_drop.decodings()
     }
 
-    /// Holds the videos within these limits from now on (F474), as the
-    /// settings of an admin do. Neither written in the database nor
-    /// announced: the next setting replaces them.
-    pub fn hold_videos(&self, limits: VideoLimits) {
-        self.videos.set_video_limits(limits);
+    /// Holds the videos within these limits from now on (F470, F474), as the
+    /// settings of an admin do. On return, the number of webcams applies; the
+    /// rest is on its way to the task that relays the pictures. Neither
+    /// written in the database nor announced: the next setting replaces them.
+    pub async fn hold_videos(&self, limits: VideoLimits) {
+        // Refused only by a server that is stopping.
+        let _ = self.videos.set_video_limits(limits).await;
     }
 
     /// Admin token still valid at startup, as displayed in the logs (F42).
@@ -294,6 +296,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let context = Arc::new(Context {
         hub,
         voice,
+        webcam_right: options.webcam_right,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         attenuation: crate::attenuation::Announcements::default(),

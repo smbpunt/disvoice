@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 /// Smallest gap between two instants given.
-const STEP: Duration = Duration::from_millis(1);
+pub(super) const STEP: Duration = Duration::from_millis(1);
 
 /// Lag of a source's clock on ours beyond which its next image starts again
 /// from ours: a source that stopped its clock, or that went back.

@@ -52,10 +52,19 @@ async fn nothing_is_encoded_nor_sent_while_nobody_watches() {
 
         bob.watch_nothing().await;
         alice.follow_wanted().await;
-        // What was being encoded or was in the queue.
-        tokio::time::sleep(QUIET).await;
-        let left = sent(&alice);
-        tokio::time::sleep(QUIET).await;
-        assert_eq!(sent(&alice), left, "still sent after the last viewer");
+        // What was being encoded or was in the queue leaves, then nothing: a
+        // share still sent gives 50 sound packets a second.
+        let silence = async {
+            loop {
+                let left = sent(&alice);
+                tokio::time::sleep(QUIET).await;
+                if sent(&alice) == left {
+                    break;
+                }
+            }
+        };
+        tokio::time::timeout(WAIT, silence)
+            .await
+            .expect("still sent after the last viewer");
     }
 }

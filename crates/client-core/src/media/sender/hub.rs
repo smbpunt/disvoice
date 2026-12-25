@@ -153,7 +153,9 @@ impl Hub {
                     queue.clear();
                 }
                 state.sound.0 += 1;
-                state.new_sound = Some(queue);
+                if !state.closed {
+                    state.new_sound = Some(queue);
+                }
             }
             self.ended.send_replace(false);
             state.source
@@ -206,7 +208,8 @@ impl Hub {
             state.closed = true;
             state.link = None;
             state.image = None;
-            // Its thread may stop without having taken it.
+            // Its thread may stop without taking it: closed here, or its
+            // source would never know.
             state.new_sound = None;
         });
     }
