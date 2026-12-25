@@ -15,8 +15,9 @@ Serveur vocal auto-hébergé, écrit en Rust : chacun héberge son serveur, comm
 - Deux onglets : « Accueil », qui résume les non-lus, les mentions et les vocaux en cours de tous vos serveurs, et « Vos serveurs », où on les range en favoris et en dossiers.
 - Dans un serveur, une vue d'appel : les participants en grand, qui parle, qui est coupé ; un partage regardé prend leur place. Une barre d'appel reste en bas de chaque écran tant qu'on est en vocal.
 - Un son et un bandeau quand un admin agit sur vous (micro coupé, déplacé, expulsé…), un son quand cela arrive à quelqu'un de votre canal vocal ; micro et casque coupés visibles à côté de chaque participant.
-- Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264), regardé dans le client ou dans une fenêtre à part.
-- Webcam dans les canaux vocaux (8 par canal par défaut, 16 au plus), dans l'appel, en grand, dans une fenêtre à part ou en plein écran.
+- Partage d'écran ou de fenêtre avec le son, relayé et plafonné par le serveur (H.264). Un seul lanceur, avec un aperçu, pour l'écran, une application ou la webcam ; rien ne part avant « Partager ».
+- Jusqu'à trois partages regardés à la fois, en grille ou un en grand, chacun avec son volume, sa fenêtre à part et son plein écran ; le partageur et les admins voient qui regarde.
+- Webcam dans les canaux vocaux (8 par canal par défaut, 16 au plus), à la place de la photo, en grand, dans une fenêtre à part ou en plein écran.
 - Réduction de bruit à trois niveaux, dont « Avancée » (DeepFilterNet), et « Tester mon micro ».
 - Pas de compte central : une identité locale par utilisateur (clés Ed25519), des membres et des admins par serveur.
 - Signalisation en WebSocket TLS, certificat auto-signé épinglé à la première connexion, comme SSH ; lien d'invitation `disvoice://` qui porte l'empreinte.
@@ -53,7 +54,7 @@ Dans un dossier `disvoice/`, créez `compose.yaml` :
 ```yaml
 services:
   disvoice:
-    image: smbpunt/disvoice-server:0.10.0-beta.1
+    image: smbpunt/disvoice-server:0.12.0-beta.1
     restart: unless-stopped
     # Votre utilisateur et votre groupe (commande `id`) : ils possèdent data/
     user: "1000:1000"
@@ -74,7 +75,7 @@ docker compose up -d
 docker compose logs
 ```
 
-L'image et les téléchargements sont en 0.10.0-beta.1. La 0.10 change le protocole (version 11) : un client 0.10 ne se connecte pas à un serveur 0.9, ni l'inverse ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
+L'image et les téléchargements sont en 0.12.0-beta.1. La 0.12 change le protocole (version 12) : un client 0.12 ne se connecte pas à un serveur 0.10, ni l'inverse (il n'y a pas de 0.11) ; mettez à jour le serveur et les clients ensemble. Au démarrage, le serveur met sa base à jour. Les aperçus de liens sont activés par défaut : le serveur doit pouvoir résoudre des noms et sortir sur les ports 80 et 443 ; la section `[link_previews]` du fichier les désactive ou limite les domaines. Les fichiers envoyés sont gardés dans `data/files/` : ils comptent dans la place du volume, et la sauvegarde automatique de la base (`data/backups/`) ne les copie pas.
 
 Les logs donnent :
 
@@ -291,12 +292,14 @@ Les tests d'intégration démarrent de vrais serveurs sur des ports libres. Docu
 
 ## Limites connues
 
-- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI, jamais lancé sur un vrai poste.
-- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra.
+- Développé et testé sous macOS seulement. Le client Windows est compilé et testé sans matériel par la CI ; il n'a été lancé qu'à la main, pour quelques essais, et rien de la 0.12 n'y a été vu.
+- Partage d'écran jamais essayé de bout en bout sur de vrais écrans : la chaîne est testée avec des sources et des codecs simulés, le relais avec des partages synthétiques (jusqu'à 16 webcams et 3 partages, 0 perte de voix sur la même machine). Les webcams n'ont été essayées sur aucune vraie caméra. Le lanceur, la mosaïque, le plein écran et le mode « Connexion lente » n'ont été vus qu'avec de fausses images, ou pas du tout.
 - Qualité du son, annulation d'écho et latence réelle non mesurées. Le délai logiciel de bout en bout est de 66 à 68 ms, hors cartes son ; « Avancée » y ajoute 30 ms.
 - Rendu de l'interface peu contrôlé. Les écrans de la 0.5 (mise en forme, saisie sur plusieurs lignes, barre d'outils, emojis et réactions, réponses, épinglés, recherche, saut à un message) et de la 0.6 (fichiers joints, miniatures, visionneuse, onglet GIF, stockage, alerte, et les retours de la 0.6.0-beta.3 : bouton « + », flèche des cartes, GIF animés, curseur qui clignote), comme tout le profil de la 0.7 (page de profil, fiche, statuts, photos) tout ce que la 0.8 ajoute (messages privés, notifications, icône, pastille, photo du serveur, « Amis en ligne ») et les aperçus de liens de la 0.9 (carte, image, croix, onglet d'admin), n'ont jamais été vus par un humain : seul leur comportement est testé, sans fenêtre. La mémoire des images a été mesurée sur un banc (fil de 200 images, visionneuse, GIF au survol), pas celle de l'onglet GIF ni celle des GIF animés par défaut de la 0.6.0-beta.3 ; le dessin et la mémoire du fil avec les photos de profil ne sont mesurés que hors fenêtre.
 - L'absence automatique n'a jamais attendu 15 vraies minutes, ni vu un vrai écran verrouillé : seule sa règle est testée. Sous Windows, l'écran mis en veille sans verrouillage ne fait pas passer « Absent » tout de suite. Le sélecteur d'emojis garde environ 45 Mo de mémoire après l'ouverture de sa plus grosse catégorie (mesuré sur un prototype) ; la mémoire du client 0.5 n'est pas mesurée. Sous macOS, les couleurs d'un partage regardé peuvent être légèrement décalées (conversion BT.601 au lieu de BT.709).
 - Le mode « Fluide » (60 images par seconde) n'est pas prouvé : la capture et le débit au-delà de 6 Mbit/s restent à mesurer.
+- La cible est de 50 personnes par canal vocal. Au-delà, avec 71 personnes et un partage ou 99 en voix seule, tout le monde n'entendait pas tout le monde dans nos tests.
+- Après un gros à-coup de la machine, le son reçu peut garder jusqu'à 200 ms de retard jusqu'à la réouverture de la sortie audio.
 - Un client qui se connecte ne voit qu'un utilisateur est coupé par un admin que lorsque celui-ci rejoint un canal vocal.
 - Aucune notification du système n'a encore été affichée par le client, sous macOS comme sous Windows ; leur délai d'affichage n'est pas mesuré. Le client n'étant pas signé, macOS peut ne pas les autoriser.
 - Les aperçus de liens n'ont jamais chargé un vrai site depuis le serveur livré : seulement des faux sites dans les tests (le prototype a lu 23 vraies adresses).

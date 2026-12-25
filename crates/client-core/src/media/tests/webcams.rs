@@ -21,15 +21,15 @@ use crate::voice::screen_transport::{MediaOutlet, SenderSignals, TrackGroup};
 const PACE: Duration = Duration::from_millis(66);
 
 /// Someone whose webcam films the pattern labelled `tag`.
-struct Webcam {
-    peer: Peer,
+pub(super) struct Webcam {
+    pub(super) peer: Peer,
     signals: Arc<SenderSignals>,
     stop: Arc<AtomicBool>,
     film: Option<JoinHandle<()>>,
 }
 
 impl Webcam {
-    async fn start(server: &RunningServer, name: &str, tag: u8) -> Self {
+    pub(super) async fn start(server: &RunningServer, name: &str, tag: u8) -> Self {
         let mut peer = Peer::join(server, name).await;
         let started = ClientMessage::Video(VideoRequest::StartWebcam);
         peer.request(started).await;
@@ -57,7 +57,7 @@ impl Webcam {
     }
 
     /// The server tells which versions to send.
-    async fn follow_wanted(&mut self) {
+    pub(super) async fn follow_wanted(&mut self) {
         self.peer.follow_wanted().await;
         self.signals.want(&self.peer.wanted);
     }

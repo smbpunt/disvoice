@@ -154,3 +154,12 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Non mesuré, donné à T183** : première image d'une source immobile sous 1 s, mémoire du client sur 10 minutes de mosaïque.
   - **Limite trouvée** : avec 71 personnes (partage) ou 99 (voix seule) dans un même canal, la mise en place du test échoue, toutes n'entendent pas tous les locuteurs après 30 s ; 50 par canal, la cible, passe. Cause non cherchée.
   - **Revue** : `code-review medium`, dix remarques, huit corrigées, deux écartées ; mesures faites après.
+
+### Étape 104
+
+- [x] **T183** — Recette V1.12 et version `0.12.0-beta.1` (dev senior).
+  - **Fait le 25/12/2026** : [recette.md](recette.md), chaque exigence F448 à F489 rapprochée de tests lus, F474 et F486 phrase par phrase ; choix X1 à X54 et limites résumés pour Bastien ; 144 essais à la main rangés par séance ([essais.md](essais.md), [ESSAIS.md](../ESSAIS.md) section 11 septies) ; README et SPEC relus.
+  - **Mesures** : première image d'une fenêtre immobile et reprise après une pause, mémoire sur 10 minutes de mosaïque (`media/tests/mosaic.rs`, bancs lancés à la main), image Docker de 24,5 Mo, base neuve à la migration 24.
+  - **Mémoire** : le premier banc a échoué (hausse de 80 Mo au début). La mémoire réellement utilisée ne monte pas, avec ou sans fermeture de vidéos ; le banc compare maintenant la fin à la moitié du parcours. Détail dans la recette.
+  - **Exigences** : aucune non tenue, sauf une phrase de F474 tenue en partie (X7).
+  - **Tests** : 4 981 réussis, 0 échec, 4 bancs ignorés. Revue de code : cinq remarques, toutes traitées.

@@ -36,7 +36,7 @@ Tout est en Rust, serveur et client.
 | --- | --- |
 | Serveur | Rust + Tokio |
 | Codec audio | Opus, 48 kHz, trames de 20 ms |
-| Transport audio | WebRTC côté serveur avec str0m, en mode relais (SFU) |
+| Transport audio et vidéo | WebRTC côté serveur avec str0m, en mode relais (SFU) : le serveur ne décode ni son ni image |
 | Signalisation et chat | WebSocket sur TLS (un seul canal : connexion, état des canaux, messages) |
 | Stockage | SQLite, fichier dans un volume Docker |
 | Client V1 | Client lourd Rust + GPUI (repli : Iced ou Slint si GPUI bloque) |
@@ -80,7 +80,7 @@ Les exigences numérotées (F) de chaque version livrée sont dans `docs/v1.x/ex
 | Mémoire client | < 150 Mo |
 | Démarrage du client | < 2 s |
 | OS client | Windows et macOS ; Linux si le coût reste faible |
-| Ports ouverts | 1 TCP (WebSocket) + 1 UDP (audio) |
+| Ports ouverts | 1 TCP (WebSocket) + 1 UDP (audio et vidéo) |
 
 Sécurité :
 

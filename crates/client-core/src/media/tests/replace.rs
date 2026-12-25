@@ -26,7 +26,18 @@ use crate::voice::IncomingFrame;
 const QUIET: Duration = Duration::from_millis(500);
 
 /// Window where nothing moves: a single image.
-struct Still(u8, Option<FrameSink>);
+pub(super) struct Still {
+    size: FrameSize,
+    tag: u8,
+    sink: Option<FrameSink>,
+}
+
+impl Still {
+    pub(super) fn new(size: FrameSize, tag: u8) -> Self {
+        let sink = None;
+        Self { size, tag, sink }
+    }
+}
 
 impl ScreenSource for Still {
     fn kind(&self) -> ShareSource {
@@ -34,13 +45,13 @@ impl ScreenSource for Still {
     }
 
     fn start(&mut self, _request: CaptureRequest, sink: FrameSink) -> Result<(), MediaError> {
-        sink.push(pattern(small(), self.0, 1));
-        self.1 = Some(sink);
+        sink.push(pattern(self.size, self.tag, 1));
+        self.sink = Some(sink);
         Ok(())
     }
 
     fn again(&self) -> Box<dyn ScreenSource> {
-        Box::new(Self(self.0, None))
+        Box::new(Self::new(self.size, self.tag))
     }
 }
 
@@ -61,7 +72,7 @@ impl ScreenSource for Window {
     }
 }
 
-async fn prepare(
+pub(super) async fn prepare(
     screen: Box<dyn ScreenSource>,
     audio: Box<dyn ShareAudioSource>,
     codecs: &Arc<TestCodecs>,
@@ -184,7 +195,7 @@ async fn a_still_window_whose_first_image_is_lost_arrives_all_the_same() {
     let mut bob = Peer::join(&server, "bob").await;
     bob.proxy = Some(LossyProxy::start().await);
     let codecs = Arc::new(TestCodecs::default());
-    let window = Box::new(Still(4, None));
+    let window = Box::new(Still::new(small(), 4));
     let prepared = prepare(window, Box::new(NoShareAudio), &codecs).await;
     let (_, offer) = alice.share(prepared).await;
     alice.negotiate(offer).await;

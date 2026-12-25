@@ -34,7 +34,7 @@ const SAMPLE_EVERY: Duration = Duration::from_secs(10);
 const MAX_GROWTH_KIB: u64 = 32 * 1024;
 
 /// Resident memory of the process, in KiB (`ps`, macOS and Linux).
-fn resident_kib() -> u64 {
+pub(super) fn resident_kib() -> u64 {
     let pid = std::process::id().to_string();
     let output = Command::new("ps")
         .args(["-o", "rss=", "-p", &pid])
@@ -57,7 +57,7 @@ fn duration() -> Duration {
 
 /// Converts the image as the client's frame-by-frame display does: a fresh
 /// buffer per image, which lives until the next image replaces it.
-fn display(frame: &VideoFrame, shown: &mut Option<Vec<u8>>) {
+pub(super) fn display(frame: &VideoFrame, shown: &mut Option<Vec<u8>>) {
     let mut bgra = Vec::new();
     frame.write_bgra(&mut bgra);
     assert_eq!(bgra.len(), frame.size().pixels() * 4);

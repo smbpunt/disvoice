@@ -7,6 +7,7 @@ mod codecs;
 mod filming;
 mod lifecycle;
 mod memory;
+mod mosaic;
 mod negotiation;
 mod proxy;
 mod replace;

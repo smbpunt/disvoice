@@ -13,6 +13,7 @@ Ce qui ne se vérifie pas automatiquement, puis une recette par version. Les ess
 - [V1.8](v1.8/recette.md)
 - [V1.9](v1.9/recette.md)
 - [V1.10](v1.10/recette.md)
+- [V1.12](v1.12/recette.md)
 
 ## Ce qui ne pourra pas être vérifié automatiquement
 
@@ -99,3 +100,14 @@ V1.10, à tester à la main (essais de [v1.10/essais.md](v1.10/essais.md) entre 
 - L'alerte micro coupé à la voix réelle, son, clignotement et texte (T158.1 à T158.5, T163.2).
 - L'anneau, le mégaphone et la ligne de l'onglet « Serveur » (T161.1 à T161.5).
 - La fin de la parole prioritaire quand le réseau tombe, et le réglage par le MCP avec un vrai LLM (T163.3, T163.5).
+
+V1.12, à tester à la main (essais de [v1.12/essais.md](v1.12/essais.md) entre parenthèses ; recette T183 dans [v1.12/recette.md](v1.12/recette.md)) :
+
+- Une vraie caméra, sous macOS et sous Windows : question du système, voyant allumé puis éteint, caméra prise ou débranchée, couleurs (T174.1 à T174.20, T176.3, T176.6, T186.1, T186.2).
+- Le vrai sélecteur de macOS depuis le lanceur, les vignettes de Windows, l'absence de demande « Enregistrement de l'écran » (T169.1 à T169.7, T176.1, T176.2, T176.5).
+- La mosaïque, les fenêtres à part, le plein écran sur un et deux écrans, avec de vrais partages (T175.1 à T175.11, T177.1 à T177.11, T182.1).
+- Les webcams dans l'appel : miroir, bulle, masquage, son « Webcam allumée » à l'oreille (T179.1 à T179.18).
+- La baisse de qualité sur un vrai Wi-Fi faible, sans effet pour les autres (T168.2, T184.1 à T184.4).
+- L'écran qui reste allumé pendant un partage, puis se met en veille (T187.1 à T187.5).
+- La mémoire du vrai client sur 10 minutes de mosaïque, et la première image sur un vrai réseau (T183.1, T183.2).
+- Tout le code Windows de la version, compilé et testé sans matériel par la CI seulement.

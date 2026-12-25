@@ -1,14 +1,14 @@
 # Disvoice — Essais à la main
 
-Liste unique de ce qui reste à essayer sur la version actuelle (`0.10.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
+Liste unique de ce qui reste à essayer sur la version actuelle (`0.12.0-beta.1` ; passe de fixes du 20/12/2026 : 17 essais T135 à T138), triée le 10/12/2026 (section V1.6 rangée le 14/12/2026, complétée le 17/12/2026 et le 18/12/2026 ; section V1.7 ajoutée le 19/12/2026, essais profil faits sous Windows le 19/12/2026 ; section V1.8 ajoutée le 20/12/2026 ; sections V1.9 et V1.10 ajoutées le 22/12/2026 ; section V1.12 ajoutée le 25/12/2026) à partir des pages par version, dans l'ordre d'une séance. Une ligne par essai (parfois plusieurs essais d'origine fusionnés) : dans « Fait », écrire « fait le JJ/MM » ou ce qu'on voit ; « à confirmer » signale un essai qui ne colle peut-être plus au produit.
 
-Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont).
+Sources (commandes, détail, anciennes cases) : [V1.2](v1.2/essais.md) (avec la V1 et la V1.1), [V1.3](v1.3/essais.md), [V1.4](v1.4/essais.md), [V1.5](v1.5/essais.md), [V1.6](v1.6/essais.md), [V1.7](v1.7/essais.md) (en cours), [V1.8](v1.8/essais.md) (rangée le 20/12/2026 par T134 : soixante-sept essais, aucun fait, dont T116.6, T116.7 et T118.5 à T118.9 avec les exemples des prototypes ; ses choix à valider y sont), [V1.9](v1.9/essais.md) (rangée le 22/12/2026 par T152 : trente-sept essais, aucun fait ; ses choix à valider y sont), [V1.10](v1.10/essais.md) (rangée le 22/12/2026 par T163 : vingt-huit essais, aucun fait ; ses choix à valider y sont), [V1.12](v1.12/essais.md) (rangée le 25/12/2026 par T183 : cent quarante-quatre essais, aucun fait).
 
 ## Préparation
 
-**Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
+**Machines** : le Mac (macOS 14 ou plus) avec un écran externe ; un PC sous Windows 11, réglable à 100 %, 125 % et 150 % ; si possible un PC sous Windows 10 (1903 ou plus) et un Mac sous macOS 13. Une webcam USB en plus de celle du Mac. Un jeu en plein écran sur chaque système, dont un lancé en administrateur sous Windows. Micro, casque, haut-parleurs, une souris à boutons latéraux, claviers QWERTY et AZERTY (ou les deux dispositions du système). Un navigateur pour les maquettes de `docs/design/v1.4/`.
 
-**Binaires** (commit de `main`, version `0.10.0-beta.1` ; client et serveur dans la même version, protocole 11 : un client ou un serveur `0.9` ne se connecte pas) :
+**Binaires** (commit de `main`, version `0.12.0-beta.1` ; client et serveur dans la même version, protocole 12 : un client ou un serveur `0.10` ne se connecte pas) :
 
 - macOS : `scripts/bundle-macos.sh` donne `dist/Disvoice.app` et le `.dmg`, signés ad hoc.
 - Windows : workflow « Release » lancé à la main sur GitHub, artefacts `client-windows` (`disvoice.exe`) et `deepfilter_bench-windows`.
@@ -88,7 +88,7 @@ Client jamais lancé (ou dossier vidé), depuis le `.app` ou le `.dmg`, système
 | T38.5 | Bob coupé avant d'arriver : alice le voit coupé dès l'arrivée ; bascule au raccourci = au clic. | |
 | T36.6, T38.3, T48.7, T28.5 | Bob, nommé admin, coupe le micro d'alice : bouton inactif (« Micro coupé par un admin »), avis, plus de voix même en push-to-talk, « ⌘⇧M » sans effet, « ⌘⇧D » marche ; rétabli, la voix repart. | |
 | T51.6, T28.6 | Déplacé par un admin (dont vers un canal réservé) : vue d'appel et audio suivent ; sorti du vocal : on reste connecté. | |
-| T28.7, T28.8, T51.8 | Membre : aucune modération dans une fiche ; admin : « Partage d'écran » fait le tour des trois réglages ; menu et fiche depuis la vue d'appel. | |
+| T28.7, T28.8, T51.8 | Membre : aucune modération dans une fiche ; admin : menu « Partage d'écran » à trois valeurs dans l'administration ; menu et fiche depuis la vue d'appel. | |
 | T51.9, T51.7 | Catégories, hors catégorie, catégorie vide : rien ne manque ; colonne des membres (« En ligne », « En vocal », clic pour la fiche). | |
 | T51.10, T48.8 | Fenêtre étroite : centre utilisable ; avec un partage en erreur, « Quitter » visible. | |
 | T37 point 1 | Trois clients : chaque son se distingue (arrivée, départ, déplacé, coupé ou rétabli par un admin, expulsé, banni, partage, rôle, mes bascules) ; noter les paires qui se confondent. | |
@@ -111,12 +111,12 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 
 ## 7. Partage d'écran (Mac qui partage, PC qui regarde, puis l'inverse)
 
+Le choix de la source, le partage sous Windows et le plein écran se font en section 11 septies.
+
 | Réf. | Essai | Fait |
 | --- | --- | --- |
-| T29.1, T31.1 | Définition et rythme, puis sélecteur du système (écran, puis fenêtre) ; annuler à chaque étape : rien ne part. Noter la demande d'« Enregistrement de l'écran ». | |
 | T29.2, T29.3 | 1080p à 30 images/s, curseur visible, 4K réduit sans bandes ; écran immobile, nouveau spectateur : image en moins d'une seconde. | |
 | T29.4, T29.5 | Son d'un écran sans les voix Disvoice ; son d'une fenêtre seul, même si une autre application joue. | |
-| T29.6, T31.7 | Fenêtre partagée redimensionnée puis fermée : rien ne plante, le partage s'arrête avec un avis. | |
 | T29.7 | Couleurs justes chez un spectateur Windows. | |
 | T31.2, T52.1 | « Arrêter » visible chez le partageur, « Regarder » dans la liste des salons ; image au centre de la vue d'appel, petits avatars, colonne des membres. | |
 | T31.3, T52.2 | Image nette ; plein écran et Échap ; redimensionner, faire défiler les avatars : l'image suit. | |
@@ -124,7 +124,6 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T41.1, T52.7, T41.2 | « Ouvrir dans une fenêtre » (vidéo, volume, plein écran, « Ramener », « Arrêter de regarder ») sur le second écran ; plein écran puis Échap ou fermeture système : retour dans la fenêtre ; « Ramener » depuis l'accueil et un chat. | |
 | T52.8, T41.4 | Fenêtre fermée par sa croix (Alt+F4 sous Windows), même avec une popup : retour dans la vue d'appel. | |
 | T41.5, T41.5b | Taille et place gardées après trois « Ramener » et une relance, sans grandir d'une barre de titre ; quitter fenêtre ouverte ; glisser + raccourci sans latence. | |
-| T41.6, T31.4 | Deux partages : un seul affiché, la fenêtre suit (titre, rappel) ; noter une image de l'ancien après la bascule. | |
 | T41.7 | Arrêt du partage, sortie du vocal, coupure réseau, « Arrêter de regarder » ferment la fenêtre (aussi en plein écran). | |
 | T47.2, T45.4 | Thème puis langue changés, partage ouvert en fenêtre puis en plein écran : tout suit tout de suite. | |
 | T31.5, T31.6 | Volume du partage gardé après relance ; source sans son : « sans son » des deux côtés. | |
@@ -149,10 +148,7 @@ Bob mentionne alice (`@alice`, `@tous`) dans quatre salons du principal et écri
 | T36.9 | Même essai dans un jeu lancé en administrateur : noter ce qui marche. | |
 | T36.17, T36.18, T36.19 | « Ctrl+Maj+1 » QWERTY et AZERTY (« Ctrl+1 ») ; bouton de souris avec Ctrl ; hors du vocal, rien. | |
 | R1 (V1.2) | Push-to-talk dans un jeu sous anti-triche (Vanguard, EAC, BattlEye), si installé. | |
-| T30.1 | « Partager » : écrans (principal en premier) puis fenêtres, sans Disvoice ni fenêtre cachée, réduite marquée. | |
-| T30.2, T30.3 | Écran : curseur, 1080p à 30 images/s, pas de bordure jaune, 4K réduit ; fenêtre redimensionnée, réduite, fermée : arrêt propre. | |
-| T30.4 | `disvoice.log`, « encodeur H.264 ouvert » : `hardware=true` ou `false`, processeur, carte graphique. | |
-| T30.6, T30.7 | Son d'une fenêtre seul, d'un écran sans voix Disvoice ; application du Store : le son passe-t-il ? | |
+| T30.7 | Partage du son d'une application du Store : passe-t-il ? | |
 | T30.8, T30.9 | Windows 10 : partage sans son, dit à l'écran ; débit montant limité : cadence en baisse sans image figée. | |
 | T30.10, T52.10 | Couleurs justes entre macOS et Windows dans les deux sens ; pas de clignotement quand l'image revient. | |
 | T52.4 | Menu du serveur et infobulles par-dessus l'image, sur Windows et macOS. | |
@@ -268,7 +264,7 @@ Séance macOS du 18/12/2026 en cours : trois écarts B1 à B3, corrigés dans `0
 | T96.1 à T96.3 | Retour B1 : dire si le serveur du 18/12 tournait sous Docker ; image, autre image, gros fichier sur le même montage ; 50 images d'affilée sous Docker ; puis T81.4, T81.5 et T83.3 (flèches). | |
 | T97.1 à T97.6 | Retour B3, macOS et Windows : `IMG_8529.jpeg` entière et centrée, boutons visibles ; paysage, petite image ; fenêtre redimensionnée ; clic sur l'image et à côté, Échap, flèches ; GIF animé. | |
 | T98.1 à T98.5 | Retour B2, banque vide : GIF déposés qui montrent leur première image (petit, large, transparent, grand) ; grand GIF envoyé ; faux GIF et GIF trop grand en carré gris avec une ligne de journal ; place de la banque. | |
-| T87.1 à T87.8 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6), « Plein écran » du partage (RS7 : cause non trouvée, relever le journal si rien ne se passe) ; macOS : plein écran toujours bon. | |
+| T87.1 à T87.5 | Windows : boutons du partage réduits à leur icône (RS5), boutons de la fenêtre au coin en 46 × 32 px (RS6). | |
 
 ## 11 ter. Profil V1.7 (alice et bob)
 
@@ -335,6 +331,37 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Ordre de la séance, prép
 | T161.1 à T161.5 | Anneau doublé et mégaphone (liste, vue d'appel, petits avatars, thèmes) ; simple « parle » vu d'ailleurs ; ligne « Atténuation de la parole prioritaire » de l'onglet « Serveur », second admin et fichier. | |
 | T163.1 à T163.5 | Ce que la recette ne prouve pas : délais réels de la touche et de la baisse, alerte à la voix réelle (phrase, toux, rire), réseau coupé pendant une parole prioritaire, touche sur un serveur où l'on est simple membre, atténuation réglée par le MCP avec un vrai LLM. | |
 
+## 11 septies. Partage, mosaïque et webcam V1.12
+
+Rien de la V1.12 n'a été essayé sur un vrai écran partagé, une vraie caméra ou un vrai Windows. Chaque essai, son texte entier et la préparation : [V1.12](v1.12/essais.md). Cette section reprend T29.1, T29.6, T30.1 à T30.6 et T87.6 à T87.8. S'il faut choisir : T169.1, T174.1, T174.12, T176.4, T175.4, T177.3, T184.1.
+
+| Réf. | Essai | Fait |
+| --- | --- | --- |
+| **macOS, seul** | Un second client sur le même Mac sert à regarder. | |
+| T174.2, T169.1, T29.1, T176.1, T176.2, T176.8, T182.3 | Lanceur : le sélecteur du système s'ouvre depuis Disvoice, l'aperçu suit, annuler ne change rien, jamais de demande « Enregistrement de l'écran ». | |
+| T174.4, T174.5, T174.3, T176.3, T174.1, T186.1, T186.2, T174.6 à T174.8, T174.10 | Caméra : question posée au premier clic seulement, voyant allumé au choix et éteint à chaque fin, refus, caméra prise ou débranchée, gestes sans effet. | |
+| T169.2, T29.6, T169.3, T176.7, T178.4, T171.1, T171.5, T173.1, T173.2 | Partage : fenêtre redimensionnée, réduite, fermée ; écran et webcam ensemble ; rien d'envoyé sans spectateur ; image fluide. | |
+| T175.1, T87.8, T175.5 à T175.7, T175.9, T177.1, T177.3, T183.3, T177.4 à T177.7, T177.9 à T177.11 | Appel, fenêtres à part et plein écran : ce qui est caché se coupe et revient, le reste continue. | |
+| T187.1 à T187.5 | L'écran reste allumé pendant un partage regardé, et se met en veille sinon. | |
+| T167.1 à T167.4, T180.1 à T180.3, T181.1 à T181.3, T172.2, T172.3 | Menus déroulants et réglages d'admin, fichier de configuration compris. | |
+| **Windows, seul** | Refaire aussi les essais du Mac marqués « macOS et Windows ». | |
+| T30.1, T176.5, T169.4 à T169.7 | Lanceur : liste des fenêtres et vignettes justes, rafraîchies, sans bordure jaune. | |
+| T30.2 à T30.6 | Partage d'un écran puis d'une fenêtre : image, son, encodeur, charge du processeur. | |
+| T174.12 à T174.14, T176.6, T174.15 à T174.17, T174.19, T174.20 | Caméra : voyant, accès coupé, caméra prise ou débranchée, couleurs et fluidité. | |
+| T87.6, T87.7, T177.8 | Plein écran, second écran, bureaux virtuels. | |
+| **À deux** | Un Mac et un PC. | |
+| T166.1, T168.1, T183.2, T168.3, T173.4, T175.2, T175.8, T178.1 à T178.3, T178.6, T171.4, T171.6 | Partager, regarder, changer de source ou de qualité sans rien couper chez l'autre ; image d'une fenêtre immobile en moins d'une seconde. | |
+| T179.1 à T179.5, T176.4, T174.9, T174.11, T179.7 à T179.16, T178.7, T186.3 | Webcam dans l'appel : miroir pour moi seul, masquer, en grand, bulle sur le partage, son à l'allumage. | |
+| T179.17, T172.1, T180.4 | Webcam éteinte par un admin ou par le droit du canal. | |
+| T171.2, T164.3, T184.3 | Ligne montante lente : la voix reste nette. | |
+| T183.4 | Client `0.10` et serveur `0.12` : refus clair. | |
+| **À trois ou plus** | Dont un poste en Wi-Fi faible. | |
+| T175.4, T175.11, T171.3, T173.3, T175.3, T177.2, T179.6, T182.1, T183.1 | Mosaïque de deux puis trois partages, « Tout regarder », deux plein écrans, mémoire sur 10 minutes. | |
+| T178.5, T179.18 | Qui regarde : le partageur et les admins seulement. | |
+| T168.2, T175.10, T184.1, T164.2, T184.2, T184.4 | Un spectateur lent : « Connexion lente », puis retour ; les autres ne voient rien. | |
+| **Mesures facultatives** | | |
+| T182.2, T165.4, T165.5, T164.1 | Décodage et encodage sous Windows, charge d'un vrai serveur. | |
+
 ## 12. Mesures chiffrées
 
 À relever pendant les sections précédentes, sur le Mac puis sous Windows. Méthodes : [V1.2, « Mesures du produit »](v1.2/essais.md#4-mesures-du-produit), [V1.4, « Mesures du client »](v1.4/essais.md#mesures-du-client-t53), [V1.5, T70.2](v1.5/essais.md#mesure-de-la-mémoire-du-client-t702).
@@ -349,7 +376,6 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Ordre de la séance, prép
 | T135.1 à T135.5 | Passe de fixes : groupe invisible des invités jusqu'au premier message, groupe vide quitté ; « Refuser les messages privés » ferme la saisie de l'autre à chaud, admin épargné, groupes gardés. | faits le 21/12 (Windows) |
 | T136.1 à T136.4 | Passe de fixes : « Ajouter » et « Quitter le groupe » dans l'en-tête, crayon de renommage, « Retirer du groupe » au clic droit avec confirmation. | faits le 21/12 (Windows) |
 | M1, M2 | Partage 1080p à 30 images/s, 10 min : mémoire < 300 Mo ; sur le Mac, Disvoice, `VTEncoderXPCService` et `replayd` < 15 % d'un cœur. | |
-| T30.5 | Windows : processeur de `disvoice.exe` en partage 1080p < 10 % ; un jeu perd au plus 10 % d'images/s. | |
 | M3 | Partage « Fluide » regardé en fenêtre puis en plein écran : 60 images/s à l'œil, < 15 % d'un cœur. | |
 | M4, M5 | Chronomètre partagé, photo des deux écrans, trois fois : < 150 ms ; clic sur « Regarder » → image, cinq fois : < 1 s. | |
 | T31.10, T41.9 | Partage 1440p regardé 10 min, vue d'appel puis fenêtre : mémoire < 300 Mo, pas de hausse avec la fenêtre. | |
@@ -373,6 +399,7 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 - V1.8 : 59 choix de cadrage (M1 à M20, B1 à B8, N1 à N8, A1 à A5, S1 à S4, P1 à P5, G1 à G5, H1 à H4), [« Choix à valider (V1.8) »](v1.8/essais.md#choix-à-valider-v18), détail dans [v1.8/decisions.md](v1.8/decisions.md) ; s'y ajoutent les choix pris en route, notés « à valider par Bastien » dans [v1.8/decisions.md](v1.8/decisions.md) : replis Windows `HIDING` (T123) et `DELIVERY` (T130), menu des niveaux sans « hériter » et conversation sur « Rien » avec son serveur (T130), textes hors spec de T127, T129, T130, T132 et T133.
 - V1.9 : 34 choix de cadrage (A1 à A11, R1 à R4, S1 à S12, L1 à L7), [« Choix à valider (V1.9) »](v1.9/essais.md#choix-à-valider-v19), détail dans [v1.9/decisions.md](v1.9/decisions.md) ; s'y ajoutent P1, P2, P4, P6 (après le prototype T140), X1 à X20 (pris en route), dont la mémoire résidente au plafond de décodage, au-dessus de la cible pour un JPEG progressif CMYK ([v1.9/recette.md](v1.9/recette.md#mesures)).
 - V1.10 : 34 choix de cadrage (P1 à P16, M1 à M14, E1 à E4), [« Choix à valider (V1.10) »](v1.10/essais.md#choix-à-valider-v110), détail dans [v1.10/decisions.md](v1.10/decisions.md) ; s'y ajoutent X1 à X25 (pris en route), dont X12 (alerte visible dans la barre d'appel seulement) et X20 (mégaphone et sa licence).
+- V1.12 : 30 choix de cadrage (C1 à C33 sans C3, C19 ni C30 ; C5 et C17 validés le 24/12/2026) et X1 à X54 (pris en route, X53 et X54 étant des mesures), résumés des plus visibles aux plus techniques dans la [recette](v1.12/recette.md#choix-pris-en-route-à-valider), détail dans [v1.12/decisions.md](v1.12/decisions.md). À regarder en premier : X13 et le retard de 200 ms après un à-coup, qui attendent une réponse.
 
 ## Annexe — essais retirés
 
@@ -385,3 +412,5 @@ Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaqu
 | Boutons et icônes micro/casque de la V1.3 refaits en V1.4 : T48.7, T51.2, T51.11, R5 (V1.4) | T38.1, T38.2, T38.4, T38.6 |
 | Curseurs à cases remplacés par une barre continue (R6 de la V1.4) | T41.10 |
 | Rappel « ouvert dans une fenêtre » au-dessus du chat, remplacé par la vue d'appel (T52.6, T52.7) | T41.3, T41.6b |
+| Remplacés par la V1.12 : on regarde maintenant plusieurs partages à la fois (T175.4), et la source se choisit dans le lanceur | T41.6, T31.4, T31.1, T31.7 |
+| Prototype de la V1.12 (`proto/v1.12-t165`), repris dans le client : voir [V1.12](v1.12/essais.md#essais-du-prototype-remplacés) | T165.1 à T165.3, T165.6 à T165.12 |
