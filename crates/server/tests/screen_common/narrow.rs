@@ -46,7 +46,6 @@ impl Narrow {
                 let bits = (datagram.len() + HEADERS) as u64 * 8;
                 (DELAY, Duration::from_micros(bits * 1_000 / u64::from(kbps)))
             }
-            Network::DropsOnce { delay, .. } => (delay, Duration::ZERO),
             Network::Sound | Network::Lossy(_) | Network::LosesStart(_) => {
                 (Duration::ZERO, Duration::ZERO)
             }

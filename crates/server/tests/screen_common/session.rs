@@ -21,19 +21,22 @@ use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::time::Interval;
 
 use super::frames::{Received, Sound, Stats, Units, read_sound, read_video, sound_frame};
+use super::gaps::Packets;
 use super::marks::{with_marks, without_reports};
 use super::narrow::Narrow;
 use super::roles::{line, next_role, offered};
-use super::sharing::{Outgoing, Part, Sharing, Track};
-use super::weather::Weather;
+use super::sharing::{Outgoing, Part, Sharing, Track, source_ticks, ticks};
+use super::weather::{Weather, open_socket};
 use super::{H264_PAYLOAD_TYPE, H264_PROFILE_LEVEL_ID, H264_RTX_PAYLOAD_TYPE, Network, Reports};
 
 /// Datagrams held at most during a renegotiation (beyond that, the
 /// test has another problem).
 const MAX_HELD: usize = 4096;
+
+/// Deadlines already passed handled in a row.
+const MAX_PAST_DEADLINES: u32 = 64;
 
 /// Offer of the client and the role of each of its active lines.
 pub(super) type RoledOffer = (String, Vec<OfferedTrack>);
@@ -69,7 +72,7 @@ pub(super) struct Session {
 
 impl Session {
     pub(super) async fn new(local_ip: IpAddr, part: Part, reports: Reports) -> (Self, RoledOffer) {
-        let socket = UdpSocket::bind((local_ip, 0)).await.unwrap();
+        let socket = open_socket(local_ip).await;
         let local = socket.local_addr().unwrap();
         let mut config = Rtc::builder().clear_codecs();
         config.codec_config().add_h264(
@@ -121,12 +124,12 @@ impl Session {
         let mut buffer = vec![0u8; 2048];
         let mut weather = Weather::new(network);
         let mut link = Narrow::default();
-        let mut audio_tick = tokio::time::interval(Duration::from_millis(20));
         let sharing = match self.part {
             Part::Sharer { sharing, .. } => Some(sharing),
             Part::Viewer | Part::WebcamViewer | Part::WideViewer | Part::Everything => None,
         };
         let mut video_tick = source_ticks(sharing);
+        let mut audio_tick = ticks(sharing, Duration::from_millis(20));
         let sends_audio = sharing.is_some_and(|sharing| sharing.audio);
         loop {
             while let Some((source, datagram)) = link.pop(Instant::now()) {
@@ -216,10 +219,20 @@ impl Session {
             .send((offer.to_sdp_string(), offered(&self.tracks)));
     }
 
+    /// Drains str0m until its next deadline. Those already passed (several per
+    /// picture) are handled here, as in the server, not at a turn of the task.
     fn poll(&mut self) -> Instant {
+        let mut catch_up = MAX_PAST_DEADLINES;
         while self.rtc.is_alive() {
             match self.rtc.poll_output() {
-                Ok(Output::Timeout(deadline)) => return deadline,
+                Ok(Output::Timeout(deadline)) => {
+                    let now = Instant::now();
+                    if deadline > now || catch_up == 0 {
+                        return deadline;
+                    }
+                    catch_up -= 1;
+                    let _ = self.rtc.handle_input(Input::Timeout(now));
+                }
                 Ok(Output::Transmit(transmit)) => {
                     let _ = self
                         .socket
@@ -247,12 +260,15 @@ impl Session {
             Event::MediaData(data) => match self.role(data.mid) {
                 Some(TrackRole::View { slot }) => self.on_picture(slot.get(), &data),
                 Some(TrackRole::ViewAudio { slot }) => {
-                    if let Some((sharer, sequence)) = read_sound(&data.data) {
+                    if let Some((sharer, sequence, sent)) = read_sound(&data.data) {
                         self.stats.lock().unwrap().audio.push(Sound {
                             sharer,
                             sequence,
+                            sent,
+                            packets: Packets::of(&data.seq_range),
                             slot: slot.get(),
                             mark: data.ext_vals.user_values.get().copied(),
+                            left: data.ext_vals.abs_send_time.expect("departure"),
                             at: Instant::now(),
                         });
                     }
@@ -284,7 +300,7 @@ impl Session {
             return;
         };
         let sent = sharing.tracks().into_iter().find(|(sent, _)| *sent == role);
-        if let (true, Some((_, track))) = (sharing.extra_keyframes, sent) {
+        if let (true, Some((_, track))) = (sharing.honest, sent) {
             self.send_picture(role, track);
         }
     }
@@ -309,6 +325,9 @@ impl Session {
             sharer: header.sharer,
             kind: header.kind,
             sequence: header.sequence,
+            origin: header.origin,
+            sent: header.sent,
+            packets: Packets::of(&data.seq_range),
             version: header.version,
             slot,
             line: data.mid,
@@ -317,6 +336,7 @@ impl Session {
             decodable,
             bytes: data.data.len(),
             units: Units::of(&data.data),
+            left: data.ext_vals.abs_send_time.expect("departure"),
             at: Instant::now(),
         });
         drop(stats);
@@ -392,10 +412,4 @@ impl Session {
         };
         writer.write(pt, Instant::now(), time, payload).is_ok()
     }
-}
-
-/// Pace of the source of this sharing.
-fn source_ticks(sharing: Option<Sharing>) -> Interval {
-    let fps = sharing.map_or(1, |sharing| sharing.full.fps);
-    tokio::time::interval(Duration::from_secs(1) / fps)
 }

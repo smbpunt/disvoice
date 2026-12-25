@@ -1,17 +1,20 @@
-//! Kind of a channel: bitrate of a voice channel (F26) and right to share
-//! its screen (F119), refused for a text channel.
+//! Kind of a channel: bitrate of a voice channel (F26), rights to share a
+//! screen (F119) and to send a webcam (F469) there, refused for a text
+//! channel.
 
 use disvoice_protocol::{Bitrate, ChannelKind, ChannelType, SharePolicy};
 
 use super::LayoutError;
 
 /// Kind of a new channel (F11): a voice channel takes the default
-/// bitrate, and everyone can share their screen there (F119).
+/// bitrate, and everyone can share their screen (F119) and send their webcam
+/// (F469) there.
 pub(super) fn new_channel_kind(channel_type: ChannelType, default_bitrate: Bitrate) -> ChannelKind {
     match channel_type {
         ChannelType::Voice => ChannelKind::Voice {
             bitrate: default_bitrate,
             share: SharePolicy::default(),
+            webcam: SharePolicy::default(),
         },
         ChannelType::Text => ChannelKind::Text,
     }
@@ -23,7 +26,11 @@ pub(super) fn with_bitrate(
     bitrate: Bitrate,
 ) -> Result<ChannelKind, LayoutError> {
     match kind {
-        ChannelKind::Voice { share, .. } => Ok(ChannelKind::Voice { bitrate, share }),
+        ChannelKind::Voice { share, webcam, .. } => Ok(ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+        }),
         ChannelKind::Text => Err(LayoutError::NotVoice),
     }
 }
@@ -35,7 +42,29 @@ pub(super) fn with_share(
     share: SharePolicy,
 ) -> Result<ChannelKind, LayoutError> {
     match kind {
-        ChannelKind::Voice { bitrate, .. } => Ok(ChannelKind::Voice { bitrate, share }),
+        ChannelKind::Voice {
+            bitrate, webcam, ..
+        } => Ok(ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+        }),
+        ChannelKind::Text => Err(LayoutError::NotVoice),
+    }
+}
+
+/// Changes the right to send a webcam in a voice channel (F469); refused for
+/// a text channel.
+pub(super) fn with_webcam(
+    kind: ChannelKind,
+    webcam: SharePolicy,
+) -> Result<ChannelKind, LayoutError> {
+    match kind {
+        ChannelKind::Voice { bitrate, share, .. } => Ok(ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+        }),
         ChannelKind::Text => Err(LayoutError::NotVoice),
     }
 }

@@ -6,7 +6,7 @@ mod plan;
 mod request;
 mod store;
 
-use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy, Retention};
+use disvoice_protocol::{ChannelId, ClientMessage, ErrorCode, FilePolicy, Retention, SharePolicy};
 
 use plan::{LayoutEdit, LayoutError};
 pub(crate) use store::{Applied, CategoryWriter, ChannelDraft, ChannelWriter};
@@ -15,6 +15,7 @@ use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 use crate::rights::{Action, authorize};
 use crate::server_info::SettingsStore;
+use crate::voice::requests::current_role;
 use store::{EditError, apply};
 
 /// Handles a layout message received by `dispatch`.
@@ -43,6 +44,18 @@ pub(crate) async fn set_files(
         LayoutEdit::SetChannelFiles { channel_id, files },
     )
     .await
+}
+
+/// `set_channel_webcam` (F469): admin only; the webcams that the new right
+/// no longer allows stop.
+pub(crate) async fn set_webcam(
+    context: &Context,
+    caller: Caller,
+    channel_id: ChannelId,
+    webcam: SharePolicy,
+) -> Result<(), ErrorCode> {
+    let edit = LayoutEdit::SetChannelWebcam { channel_id, webcam };
+    self::edit(context, caller, edit).await
 }
 
 /// `set_channel_retention` (F258): admin only; the new retention is applied
@@ -79,7 +92,9 @@ impl From<LayoutError> for ErrorCode {
 /// members, leave it first (`voice_left`); the members who gain a
 /// channel opened to everyone receive `view_refreshed` (F75).
 async fn edit(context: &Context, caller: Caller, edit: LayoutEdit) -> Result<(), ErrorCode> {
-    authorize(caller.role, Action::ManageChannels)?;
+    // Role from the registry: a very recent demotion already counts.
+    let role = current_role(context, caller).await?;
+    authorize(role, Action::ManageChannels)?;
     let revisions = context.layout_revisions.clone();
     // Numbered on the database thread: the order of the numbers is that
     // of the writes, and the registry ignores a stale layout.

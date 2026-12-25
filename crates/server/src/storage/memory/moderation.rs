@@ -1,7 +1,7 @@
 //! Admin keys, bans and settings in memory.
 
 use disvoice_protocol::{
-    Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoBitrate,
+    Bitrate, PublicKey, ServerMute, ServerName, Timestamp, UserId, VideoLimits,
 };
 
 use super::MemoryStore;
@@ -125,8 +125,8 @@ impl LimitsWriter for MemoryStore {
         Ok(())
     }
 
-    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError> {
-        self.settings_mut()?.share_max_bitrate = bitrate;
+    fn set_video_limits(&mut self, limits: VideoLimits) -> Result<(), StoreError> {
+        self.settings_mut()?.video = limits;
         Ok(())
     }
 

@@ -45,7 +45,7 @@ pub(super) fn execute_feature<S: ConfigWriter>(
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
-        | Change::SetShareMaxBitrate { .. }
+        | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetNetwork(_)

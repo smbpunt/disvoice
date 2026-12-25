@@ -55,26 +55,27 @@ impl CategoryWriter for SqliteStore {
 
 impl ChannelWriter for SqliteStore {
     fn insert_channel(&mut self, draft: &ChannelDraft) -> Result<ChannelId, StoreError> {
-        let (kind, bitrate, share) = kind_to_sql(draft.kind);
+        let columns = kind_to_sql(draft.kind);
         let category = draft.category_id.map(id_to_sql).transpose()?;
         self.connection.execute(
             "INSERT INTO channels (category_id, name, kind, bitrate_kbps, position, history,
                                    audience, share, formatting, files, keep_files,
-                                   keep_messages)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                   keep_messages, webcam)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 category,
                 draft.name.as_str(),
-                kind,
-                bitrate,
+                columns.kind,
+                columns.bitrate,
                 position_to_sql(draft.position),
                 history_to_sql(draft.history),
                 audience_to_sql(draft.audience),
-                share,
+                columns.share,
                 formatting_to_sql(draft.formatting),
                 files_to_sql(draft.files),
                 retention_to_sql(draft.keep_files),
-                retention_to_sql(draft.keep_messages)
+                retention_to_sql(draft.keep_messages),
+                columns.webcam
             ],
         )?;
         id_from_sql(self.connection.last_insert_rowid())
@@ -83,27 +84,29 @@ impl ChannelWriter for SqliteStore {
     fn save_channels(&mut self, channels: &[ChannelInfo]) -> Result<(), StoreError> {
         let transaction = self.connection.savepoint()?;
         for channel in channels {
-            let (kind, bitrate, share) = kind_to_sql(channel.kind);
+            let columns = kind_to_sql(channel.kind);
             let category = channel.category_id.map(id_to_sql).transpose()?;
             transaction.execute(
                 "UPDATE channels SET category_id = ?2, name = ?3, kind = ?4,
                  bitrate_kbps = ?5, position = ?6, history = ?7, audience = ?8, share = ?9,
-                 formatting = ?10, files = ?11, keep_files = ?12, keep_messages = ?13
+                 formatting = ?10, files = ?11, keep_files = ?12, keep_messages = ?13,
+                 webcam = ?14
                  WHERE id = ?1",
                 params![
                     id_to_sql(channel.id)?,
                     category,
                     channel.name.as_str(),
-                    kind,
-                    bitrate,
+                    columns.kind,
+                    columns.bitrate,
                     position_to_sql(channel.position),
                     history_to_sql(channel.history),
                     audience_to_sql(channel.audience),
-                    share,
+                    columns.share,
                     formatting_to_sql(channel.formatting),
                     files_to_sql(channel.files),
                     retention_to_sql(channel.keep_files),
-                    retention_to_sql(channel.keep_messages)
+                    retention_to_sql(channel.keep_messages),
+                    columns.webcam
                 ],
             )?;
         }
@@ -138,6 +141,7 @@ mod tests {
             kind: ChannelKind::Voice {
                 bitrate: Bitrate::DEFAULT,
                 share: disvoice_protocol::SharePolicy::Everyone,
+                webcam: disvoice_protocol::SharePolicy::Nobody,
             },
             position: Position(0),
             history: HistoryMode::default(),
@@ -149,11 +153,13 @@ mod tests {
         };
         let channel = store.insert_channel(&draft).unwrap();
         let mut info = store.layout().unwrap().channels[0].clone();
+        assert_eq!(info.kind, draft.kind);
         assert_eq!(info.id, channel);
         assert_eq!(info.keep_files, disvoice_protocol::Retention::Days7);
         info.kind = ChannelKind::Voice {
             bitrate: Bitrate::from_kbps(128).unwrap(),
             share: disvoice_protocol::SharePolicy::Admins,
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         };
         info.category_id = None;
         info.history = HistoryMode::Full;

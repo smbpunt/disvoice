@@ -135,7 +135,8 @@ async fn application_is_seen_by_another_client() {
         channels[1].kind,
         disvoice_protocol::ChannelKind::Voice {
             share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate
+            bitrate,
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         }
     );
     let me = member.welcome().user_id;

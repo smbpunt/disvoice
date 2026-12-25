@@ -193,3 +193,30 @@ async fn invalid_file_on_an_existing_base_is_kept() {
     server.shutdown().await;
     assert_eq!(paths.read(), invalid);
 }
+
+/// `shutdown` returns once the database is closed, members still connected
+/// or not: its folder can be copied at once, without the temporary files of
+/// SQLite.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn shutdown_returns_once_the_database_is_closed() {
+    let (paths, admin) = (Paths::new(), Client::new());
+    paths.write(&mirror_file(&admin, ""));
+    for round in 0..5 {
+        let server = start_mirrored(&paths).await;
+        let mut connected = Vec::new();
+        for index in 0..4 {
+            let client = Client::new();
+            let nickname = format!("membre{round}{index}");
+            let connection = client.connect(server.local_addr(), &nickname, None).await;
+            connected.push((client, connection.unwrap()));
+        }
+        server.shutdown().await;
+        let files = std::fs::read_dir(&paths.data).unwrap();
+        let names: Vec<_> = files.map(|file| file.unwrap().file_name()).collect();
+        let open = names.iter().any(|name| {
+            let name = name.to_string_lossy();
+            name.ends_with("-wal") || name.ends_with("-shm")
+        });
+        assert!(!open, "{names:?}");
+    }
+}

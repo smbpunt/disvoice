@@ -4,7 +4,7 @@ use disvoice_protocol::{
     AvatarId, Bitrate, CategoryInfo, ChannelInfo, DirectPeers, FeatureState, FileLimits,
     GifLibraryState, MemberCount, OnlineUser, PriorityAttenuation, ProfileFeatures, Retention,
     ServerFeatures, ServerName, ServerSnapshot, ShareInfo, StorageAlert, StorageLimits,
-    UnreadCount, VideoBitrate, VideoLimits, VoiceState, WebcamInfo,
+    UnreadCount, VideoLimits, VoiceState, WebcamInfo,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -23,8 +23,8 @@ pub(crate) struct ServerSettings {
     pub(crate) max_users: MaxUsers,
     /// Bitrate of new voice channels.
     pub(crate) default_bitrate: Bitrate,
-    /// Bitrate ceiling of a screen share (F125).
-    pub(crate) share_max_bitrate: VideoBitrate,
+    /// Limits of the videos (F125, F470, F472, F473).
+    pub(crate) video: VideoLimits,
     /// How much a priority speaker lowers the others, for the whole server
     /// (F437).
     pub(crate) priority_attenuation: PriorityAttenuation,
@@ -124,15 +124,6 @@ pub(crate) struct ServerView {
     pub(crate) member_count: MemberCount,
 }
 
-/// Limits of the videos with this bitrate of a share, the only one that is
-/// set for now: the others keep their default.
-pub(crate) fn video_limits(share_bitrate: VideoBitrate) -> VideoLimits {
-    VideoLimits {
-        share_bitrate,
-        ..VideoLimits::default()
-    }
-}
-
 /// State sent in `welcome` and `view_refreshed`: only the channels that
 /// `viewer` sees, with their presences and videos (F74), and the
 /// unread counts of only the channels whose chat they read: a guest sees the voice
@@ -169,7 +160,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         unread,
         shares,
         webcams,
-        video_limits: video_limits(view.settings.share_max_bitrate),
+        video_limits: view.settings.video,
         priority_attenuation_percent: view.settings.priority_attenuation,
         file_limits: FileLimits {
             max_file_bytes: view.settings.limits.max_file_bytes,
@@ -190,7 +181,7 @@ mod tests {
     use crate::rights::HistoryFloor;
     use disvoice_protocol::{
         ChannelAudience, ChannelId, ChannelKind, ChannelName, HistoryMode, Position, Role,
-        ServerMute, ShareAudio, ShareSource, UserId,
+        ServerMute, ShareAudio, ShareSource, UserId, VideoBitrate,
     };
 
     fn view() -> ServerView {
@@ -214,7 +205,10 @@ mod tests {
                 password: None,
                 max_users: MaxUsers::DEFAULT,
                 default_bitrate: Bitrate::DEFAULT,
-                share_max_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
+                video: VideoLimits {
+                    share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
+                    ..VideoLimits::default()
+                },
                 priority_attenuation: PriorityAttenuation::from_percent(40).unwrap(),
                 limits: crate::files::default_limits(),
                 gif_library: GifLibraryState::Enabled,

@@ -90,7 +90,7 @@ impl Shard {
                 let _ = reply.send(answer);
                 if accepted {
                     self.tell_tracks(who.user, &before.unwrap_or_default());
-                    self.poll(who.user);
+                    self.poll(who.user, Instant::now());
                 }
             }
             Order::Candidate {
@@ -99,7 +99,7 @@ impl Shard {
                 reply,
             } => {
                 let _ = reply.send(self.candidate(who, &candidate));
-                self.poll(who.user);
+                self.poll(who.user, Instant::now());
             }
             Order::Close(user) => self.close(user),
             Order::RequestKeyframe(stream) => {
@@ -107,13 +107,13 @@ impl Shard {
                 if let Some(peer) = self.peers.get_mut(&sender) {
                     peer.request_keyframe(stream.role());
                 }
-                self.poll(sender);
+                self.poll(sender, Instant::now());
             }
             Order::Desire(user, kbps) => {
                 if let Some(peer) = self.peers.get_mut(&user) {
                     peer.desire(kbps, Instant::now());
                 }
-                self.poll(user);
+                self.poll(user, Instant::now());
             }
         }
     }
@@ -179,7 +179,7 @@ impl Shard {
                 continue;
             };
             peer.write(delivery.content, *target, &delivery.frame);
-            self.poll(target.viewer);
+            self.poll(target.viewer, Instant::now());
         }
     }
 
@@ -195,7 +195,7 @@ impl Shard {
             let key = screen_key(datagram.user);
             self.route(RouteChange::Learn(datagram.source, key));
         }
-        self.poll(datagram.user);
+        self.poll(datagram.user, datagram.at);
     }
 
     /// Advances the time of the sessions whose deadline has arrived.
@@ -210,7 +210,7 @@ impl Shard {
             if let Some(peer) = self.peers.get_mut(&user) {
                 peer.advance(now, &mut self.outbox, &mut self.scratch);
             }
-            self.poll(user);
+            self.poll(user, now);
         }
     }
 
@@ -266,8 +266,9 @@ impl Shard {
 
     /// Sends what the session of `user` has to send, and hands its events to
     /// the router. A session that ended (closed by its client, ICE lost) is
-    /// closed at once: nothing more is to be relayed to it.
-    fn poll(&mut self, user: UserId) {
+    /// closed at once: nothing more is to be relayed to it. The frames it gives
+    /// were received at `at`.
+    fn poll(&mut self, user: UserId, at: Instant) {
         let Some(peer) = self.peers.get_mut(&user) else {
             return;
         };
@@ -276,12 +277,12 @@ impl Shard {
         for event in events.drain(..) {
             match event {
                 PeerEvent::Connected => self.tell_tracks(user, &[]),
-                PeerEvent::Media(content, frame) => self.router.hand(user, content, frame),
+                PeerEvent::Media(content, frame) => self.router.hand(user, content, frame, at),
                 PeerEvent::PictureLost(slot) => {
                     self.router.tell(ShardEvent::PictureLost { user, slot });
                 }
                 PeerEvent::Estimate(kbps) => {
-                    self.router.tell(ShardEvent::Estimate { user, kbps });
+                    self.router.tell(ShardEvent::Estimate { user, kbps, at });
                 }
             }
         }

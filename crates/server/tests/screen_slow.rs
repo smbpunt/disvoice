@@ -14,6 +14,7 @@ use disvoice_protocol::{
     VideoKind, VideoSlot, VideoVersion, VideoView, ViewMark, ViewVersion,
 };
 use screen_common::frames::{Received, Sound, Stats, frames_from};
+use screen_common::gaps::{assert_sound_unbroken, assert_unbroken_from_keyframe};
 use screen_common::sharing::Track;
 use screen_common::{
     Network, Part, Reports, ScreenClient, Sharing, next_versions, seated, share_as,
@@ -110,18 +111,13 @@ async fn settles(viewer: &ScreenClient) {
     }
 }
 
-/// Everything received is the full version, without a hole from the first key
+/// Everything relayed is the full version, without a hole from the first key
 /// frame on, sound included.
 fn assert_spared(stats: &Stats) {
-    let frames: &[Received] = &stats.frames;
-    assert!(frames[0].keyframe, "{:?}", frames[0]);
-    assert!(frames.iter().all(|f| f.version == VideoVersion::Full));
-    for pair in frames.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
-    for pair in stats.audio.windows(2) {
-        assert_eq!(pair[1].sequence, pair[0].sequence + 1, "{pair:?}");
-    }
+    let full = |frame: &Received| frame.version == VideoVersion::Full;
+    assert!(stats.frames.iter().all(full));
+    assert_unbroken_from_keyframe(&stats.frames);
+    assert_sound_unbroken(&stats.audio);
 }
 
 /// Every picture and every sound of slot 0 is from the one its mark stands for.

@@ -38,7 +38,7 @@ mod public_address;
 mod rebase;
 mod render;
 mod revision;
-mod vocabulary;
+pub(crate) mod vocabulary;
 
 pub(crate) use datetime::from_timestamp;
 pub(crate) use diff::{Change, Parent, diff};
@@ -183,6 +183,19 @@ mod tests {
         assert_eq!(settings.max_users.get(), 50);
         assert_eq!(settings.default_bitrate, Bitrate::DEFAULT);
         assert_eq!(settings.priority_attenuation.percent(), 70);
+        assert_eq!(settings.video, disvoice_protocol::VideoLimits::default());
+        for key in [
+            vocabulary::SHARE_MAX_DEFINITION,
+            vocabulary::SHARE_MAX_FRAME_RATE,
+            vocabulary::SHARE_MAX_BITRATE,
+            vocabulary::WEBCAMS_PER_CHANNEL,
+            vocabulary::WEBCAM_MAX_DEFINITION,
+            vocabulary::WEBCAM_MAX_BITRATE,
+        ] {
+            let start = format!("{key} = ");
+            let written = DEFAULT_CONFIG.lines().any(|line| line.starts_with(&start));
+            assert!(written, "{key} is missing");
+        }
         assert!(document.admins().is_empty());
         assert_eq!(document.network().websocket_port, 7443);
         assert_eq!(document.network().audio_port, 7444);
@@ -193,7 +206,8 @@ mod tests {
             games.settings.kind,
             ChannelKind::Voice {
                 share: disvoice_protocol::SharePolicy::Everyone,
-                bitrate: Bitrate::from_kbps(96).unwrap()
+                bitrate: Bitrate::from_kbps(96).unwrap(),
+                webcam: disvoice_protocol::SharePolicy::Everyone,
             }
         );
     }

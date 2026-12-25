@@ -20,7 +20,13 @@ use search_common::{SERVER, bodies, first_page};
 const DATABASE_FILE: &str = "disvoice.sqlite";
 
 /// Takes a database back to version 7.
-const DOWNGRADE: &str = "ALTER TABLE settings DROP COLUMN priority_attenuation_percent;
+const DOWNGRADE: &str = "ALTER TABLE channels DROP COLUMN webcam;
+     ALTER TABLE settings DROP COLUMN webcam_max_bitrate_kbps;
+     ALTER TABLE settings DROP COLUMN webcam_max_definition;
+     ALTER TABLE settings DROP COLUMN webcams_per_channel;
+     ALTER TABLE settings DROP COLUMN share_max_frame_rate;
+     ALTER TABLE settings DROP COLUMN share_max_definition;
+     ALTER TABLE settings DROP COLUMN priority_attenuation_percent;
      DROP TABLE link_preview_domains;
      ALTER TABLE settings DROP COLUMN link_previews;
      DROP TABLE link_previews;

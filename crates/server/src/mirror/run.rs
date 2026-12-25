@@ -13,7 +13,7 @@ use super::boot::Booted;
 use super::sync::{BaseDecision, FileChange, FileDecision, Mirror};
 use super::watch::{Event, Watcher};
 use super::write::{blocking, write_atomic};
-use super::{MirrorPaths, apply_file, rewrite_from_base};
+use super::{MirrorPaths, Work, apply_file, rewrite_from_base};
 use crate::net::Context;
 
 /// Mirror loop in progress.
@@ -165,7 +165,8 @@ impl Runner {
         let now = self.context.clock.now();
         let revisions = self.context.layout_revisions.clone();
         let database = self.context.database.clone();
-        match apply_file(&database, &self.paths, change, None, now, &revisions).await {
+        let work = Work::Change(change.changes);
+        match apply_file(&database, &self.paths, change.file, work, now, &revisions).await {
             Ok(applied) => {
                 if has_changes {
                     tracing::info!(

@@ -55,3 +55,8 @@ Partie V1.12 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F461, F463 (son), F465, F466, F468 (réception) : `media/tests/{several,watching,webcams}.rs`, `voice/screen_transport/reception/tests.rs`, `audio/shares/tests.rs`, `audio/worker/tests/load.rs`. Trois partages et quatre webcams ensemble sur un vrai serveur, dix passages sur dix.
   - **Revue** : `code-review medium`, huit remarques, six corrigées. Diff relu par l'orchestrateur.
   - **Un renvoi** : allocateur compteur en `unsafe` retiré (hors des endroits permis par `CLAUDE.md`), remplacé par un contrôle des tampons des callbacks.
+- [x] **T172** — Serveur : limites et configuration (dev senior, sensible).
+  - **Fait le 25/12/2026** : migration `0024`, `webcam` par canal et `set_channel_webcam`, `set_video_limits` et `video_limits_changed`, six clés à la racine du fichier, relais et annonce dans le même tour (`announcements.rs`, `video_limits.rs`, `welcome` compris). Premier démarrage : `empty_like` supprimé, le plan part de l'état réel de la base neuve.
+  - **Exigences** : F469, F470, F472 à F475 : `video_settings.rs`, `video_settings_file.rs`, `first_start.rs`, `config/engine_tests/video.rs`, `provisioning/tests/seeding.rs`, `webcam_limits.rs`, `screen_limits.rs`, et côté bot et MCP `admin_tools_videos.rs`. Huit pannes volontaires, chacune vue par un test.
+  - **Revue** : `code-review medium`, quatre remarques, trois corrigées. Diff relu par l'orchestrateur.
+  - **Au passage** : `shutdown` rendait la main avant la fermeture de la base ; corrigé avec son test, c'était la cause d'un test instable de la V1.10. Les requêtes sur les canaux lisent le rôle au registre : une rétrogradation toute récente compte déjà.

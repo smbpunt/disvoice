@@ -18,7 +18,7 @@ use std::collections::{BTreeSet, HashMap};
 use disvoice_protocol::{
     AdminToken, BanExpiry, Bitrate, CategoryId, CategoryInfo, ChannelAudience, ChannelId,
     ChannelInfo, HistoryMode, Id, Nickname, NicknameKey, Position, PublicKey, Role, Timestamp,
-    UserId, VideoBitrate,
+    UserId, VideoLimits,
 };
 
 use super::StoreError;
@@ -217,7 +217,7 @@ impl BootstrapStore for MemoryStore {
             password: settings.password.clone(),
             max_users: MaxUsers::DEFAULT,
             default_bitrate: Bitrate::DEFAULT,
-            share_max_bitrate: VideoBitrate::DEFAULT,
+            video: VideoLimits::default(),
             priority_attenuation: disvoice_protocol::PriorityAttenuation::DEFAULT,
             limits: crate::files::default_limits(),
             gif_library: disvoice_protocol::GifLibraryState::Enabled,

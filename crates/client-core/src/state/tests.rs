@@ -186,6 +186,7 @@ fn voice_channel(value: u64, kbps: u32) -> ChannelInfo {
         kind: ChannelKind::Voice {
             share: disvoice_protocol::SharePolicy::Everyone,
             bitrate: Bitrate::from_kbps(kbps).unwrap(),
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         },
         ..channel(value)
     }

@@ -122,8 +122,10 @@ fn touches_config(message: &ClientMessage) -> bool {
         | ClientMessage::LinkPreview(LinkPreviewRequest::SetLinkPreviewSettings(_))
         // `priority_attenuation_percent` of the file (F438).
         | ClientMessage::Priority(PriorityRequest::SetPriorityAttenuation { .. })
-        // Limits of the videos, kept in the file (F475).
-        | ClientMessage::Video(VideoRequest::SetVideoLimits { .. }) => true,
+        // `webcam` of a channel and limits of the videos, in the file (F475).
+        | ClientMessage::Video(
+            VideoRequest::SetChannelWebcam { .. } | VideoRequest::SetVideoLimits { .. },
+        ) => true,
         ClientMessage::Files(request) => file_request_touches_config(request),
         // The password is not in the file (F78); kicking does not
         // ban; mic mutes are not in the file

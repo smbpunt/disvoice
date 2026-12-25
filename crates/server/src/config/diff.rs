@@ -8,7 +8,7 @@
 use disvoice_protocol::{
     Bitrate, CategoryId, CategoryName, ChannelId, ChannelName, FeatureState, GifLibraryState,
     Position, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName,
-    StorageLimits, VideoBitrate,
+    StorageLimits, VideoLimits,
 };
 
 use super::document::{BanEntry, ChannelEntry, ChannelSettings, ConfigDocument, ServerSettings};
@@ -38,11 +38,8 @@ pub(crate) enum Change {
     SetMaxUsers { from: MaxUsers, to: MaxUsers },
     /// New default bitrate.
     SetDefaultBitrate { from: Bitrate, to: Bitrate },
-    /// New bitrate ceiling of a screen share (F125).
-    SetShareMaxBitrate {
-        from: VideoBitrate,
-        to: VideoBitrate,
-    },
+    /// New limits of the videos (F125, F470, F472, F473).
+    SetVideoLimits { from: VideoLimits, to: VideoLimits },
     /// New attenuation of the priority speaker (F437).
     SetPriorityAttenuation {
         from: PriorityAttenuation,
@@ -138,7 +135,7 @@ pub(crate) enum Change {
         parent: Parent,
         position: Position,
     },
-    /// Type, bitrate, sharing right, history, access, formatting, files or
+    /// Type, bitrate, rights to share and to send a webcam, history, access, formatting, files or
     /// retention of a modified channel. A shortened retention that removes
     /// something right away is a deletion for the plan (F258).
     UpdateChannel {
@@ -159,7 +156,7 @@ impl Change {
             Change::RenameServer { .. }
             | Change::SetMaxUsers { .. }
             | Change::SetDefaultBitrate { .. }
-            | Change::SetShareMaxBitrate { .. }
+            | Change::SetVideoLimits { .. }
             | Change::SetPriorityAttenuation { .. }
             | Change::SetStorageLimits { .. }
             | Change::SetGifLibrary { .. }
@@ -230,8 +227,8 @@ fn settings(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     changes
 }
 
-/// Settings of the voice and of the shares: bitrates, attenuation of the
-/// priority speaker.
+/// Settings of the voice and of the videos: default bitrate, limits,
+/// attenuation of the priority speaker.
 fn voice(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
     let mut changes = Vec::new();
     if before.default_bitrate != after.default_bitrate {
@@ -240,10 +237,10 @@ fn voice(before: &ServerSettings, after: &ServerSettings) -> Vec<Change> {
             to: after.default_bitrate,
         });
     }
-    if before.share_max_bitrate != after.share_max_bitrate {
-        changes.push(Change::SetShareMaxBitrate {
-            from: before.share_max_bitrate,
-            to: after.share_max_bitrate,
+    if before.video != after.video {
+        changes.push(Change::SetVideoLimits {
+            from: before.video,
+            to: after.video,
         });
     }
     if before.priority_attenuation != after.priority_attenuation {

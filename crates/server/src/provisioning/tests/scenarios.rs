@@ -171,6 +171,7 @@ fn applies_everything<S: Store>(mut store: S) {
     let voice_96 = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::from_kbps(96).unwrap(),
+        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     assert_eq!(created.settings.kind, voice_96);
     let salon = &state.categories()[1].channels;

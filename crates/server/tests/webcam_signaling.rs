@@ -14,7 +14,7 @@ use video_common::{
     received, seated, server_and_admin, share_stopped, start_share, start_webcam, state_seen,
     stop_webcam, webcam_stopped,
 };
-use voice_common::{Member, join, start};
+use voice_common::{Member, join, set_limits, start};
 
 /// F470, F474, number: 8 webcams per channel and the ninth refused, which the
 /// shares do not count in; another channel has its own 8. A place given back
@@ -62,7 +62,7 @@ async fn the_ninth_webcam_is_refused() {
 /// refused, until the channel is below it.
 #[tokio::test]
 async fn a_lowered_number_turns_off_nothing() {
-    let server = start().await;
+    let (server, mut admin) = server_and_admin(SharePolicy::Everyone).await;
     let mut members = Vec::new();
     for name in ["un", "deux", "trois"] {
         members.push(seated(&server, name, server.lobby).await);
@@ -75,8 +75,10 @@ async fn a_lowered_number_turns_off_nothing() {
         webcams_per_channel: WebcamsPerChannel::new(1).unwrap(),
         ..VideoLimits::default()
     };
-    server.server.hold_videos(lowered).await;
-    assert!(received(&mut members[0]).await.is_empty(), "nothing stops");
+    admin.request(set_limits(lowered)).await.unwrap();
+    let told = ServerMessage::Video(VideoEvent::VideoLimitsChanged { limits: lowered });
+    let heard = received(&mut members[0]).await;
+    assert_eq!(heard, [told], "nothing stops");
     assert_eq!(state_seen(&server).await.webcams.len(), 2);
     // Beyond the number, then at it.
     for index in 0..2 {

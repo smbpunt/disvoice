@@ -7,6 +7,7 @@
 
 mod administration;
 mod announce;
+mod announcements;
 mod attenuation;
 mod auth;
 mod bootstrap;
@@ -33,6 +34,7 @@ mod server_info;
 mod server_photo;
 mod storage;
 mod throttle;
+mod video_limits;
 mod view;
 mod voice;
 

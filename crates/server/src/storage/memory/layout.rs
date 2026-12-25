@@ -81,8 +81,8 @@ impl ChannelWriter for MemoryStore {
             audience: draft.audience,
             formatting: draft.formatting,
             files: draft.files,
-            keep_files: disvoice_protocol::Retention::default(),
-            keep_messages: disvoice_protocol::Retention::default(),
+            keep_files: draft.keep_files,
+            keep_messages: draft.keep_messages,
         });
         self.sort_layout();
         Ok(id)

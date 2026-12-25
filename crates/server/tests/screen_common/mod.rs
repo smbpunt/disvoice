@@ -6,6 +6,7 @@
 #![allow(dead_code)]
 
 pub mod frames;
+pub mod gaps;
 mod marks;
 mod narrow;
 mod roles;
@@ -13,6 +14,7 @@ pub mod scene;
 mod session;
 pub mod sharing;
 mod weather;
+pub mod witness;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -158,9 +160,6 @@ pub enum Network {
     /// the delay of a home connection: beyond, it loses what does not fit,
     /// whatever it is. What it loses can be sent again.
     Narrow(u32),
-    /// Everything arrives after this delay, but this packet of pictures the
-    /// first time.
-    DropsOnce { packet: u32, delay: Duration },
 }
 
 /// What a client tells the server of its link.

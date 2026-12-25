@@ -59,3 +59,7 @@ Programmes de la branche `proto/v1.12-t165`. **Mac** : `git worktree add ../disv
 - **T173.2** (macOS) — Le même avec `DISVOICE_VIDEO_IMAGE=1` : même image.
 - **T173.3** — Passer dix fois de suite d'un partage à un autre : jamais l'image ni le son du précédent sous le nouveau nom, aucun clic sonore.
 - **T173.4** (Windows) — Regarder un partage, changer, arrêter : comme avant.
+
+- **T172.1** — Webcam allumée, mettre `webcam = "nobody"` sur le canal dans le fichier : elle s'éteint aussitôt, un partage en cours continue.
+- **T172.2** — `webcams_per_channel = 17` : le journal donne la ligne et « de 1 à 16 », rien ne change.
+- **T172.3** — Premier démarrage sur un dossier vide avec un fichier déjà rempli : tous les réglages sont ceux du fichier, y compris après un redémarrage.

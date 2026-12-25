@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
-use disvoice_protocol::{AdminToken, VideoLimits};
+use disvoice_protocol::AdminToken;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -29,7 +29,7 @@ use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
-use crate::server_info::{LayoutStore, SettingsStore, video_limits};
+use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
 use crate::voice::{VoiceHandle, VoiceTask};
 pub use error::StartError;
@@ -50,7 +50,7 @@ pub struct RunningServer {
     shutdown: oneshot::Sender<()>,
     task: JoinHandle<()>,
     voice: VoiceTask,
-    videos: VoiceHandle,
+    database: Database,
     mirror: Option<MirrorTask>,
     gif_drop: RunningDeposit,
     previews: JoinHandle<()>,
@@ -78,23 +78,15 @@ impl RunningServer {
         self.gif_drop.decodings()
     }
 
-    /// Holds the videos within these limits from now on (F470, F474), as the
-    /// settings of an admin do. On return, the number of webcams applies; the
-    /// rest is on its way to the task that relays the pictures. Neither
-    /// written in the database nor announced: the next setting replaces them.
-    pub async fn hold_videos(&self, limits: VideoLimits) {
-        // Refused only by a server that is stopping.
-        let _ = self.videos.set_video_limits(limits).await;
-    }
-
     /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token
     }
 
     /// Stops listening, disconnects the sessions (`server_shutdown`), stops
-    /// the mirror and closes the audio port: on return, both ports are
-    /// released and a new server can take them again.
+    /// the mirror and closes the audio port and the database: on return, both
+    /// ports are released, a new server can take them again, and the database
+    /// file no longer moves. The sessions still ending are not waited for.
     pub async fn shutdown(self) {
         // The listening loop may have stopped by itself.
         let _ = self.shutdown.send(());
@@ -109,6 +101,9 @@ impl RunningServer {
             mirror.stop().await;
         }
         self.voice.stop().await;
+        // Last: the sessions still ending hold copies of `Database`, which
+        // would keep it open.
+        self.database.close().await;
     }
 }
 
@@ -243,10 +238,9 @@ async fn spawn_voice(
     let layout = database.call(|store| store.layout()).await??;
     let muted = database.call(|store| store.muted_users()).await??;
     let settings = database.call(|store| store.server_settings()).await??;
-    let limits = video_limits(settings.share_max_bitrate);
     let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, limits)?;
+    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, settings.video)?;
     Ok((hub, voice, task))
 }
 
@@ -287,7 +281,6 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
     let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
-    let videos = voice.clone();
     let (previews, demands) = Previews::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
@@ -296,10 +289,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let context = Arc::new(Context {
         hub,
         voice,
-        webcam_right: options.webcam_right,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
-        attenuation: crate::attenuation::Announcements::default(),
+        announcements: crate::announcements::Announcements::default(),
         tls: prepared.tls.acceptor()?,
         gifs: crate::gifs::Library::new(prepared.database.clone()),
         database: prepared.database,
@@ -315,6 +307,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     });
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
+    let database = context.database.clone();
     let gif_drop = spawn_gif_drop(&context, &options.data_dir, options.gif_drop_interval);
     let (shutdown, task) = spawn_listener(tcp, context, attempt_queue, retention);
     Ok(RunningServer {
@@ -324,7 +317,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         shutdown,
         task,
         voice: voice_task,
-        videos,
+        database,
         mirror,
         gif_drop,
         previews,

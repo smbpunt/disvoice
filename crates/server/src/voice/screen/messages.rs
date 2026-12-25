@@ -2,18 +2,19 @@
 
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::time::Instant;
 
 use disvoice_protocol::{
     ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, TrackRole, UserId, VideoSlot,
 };
 use str0m::media::MediaData;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::AnswerReply;
 use super::inspect::Contents;
 use super::peer::SessionId;
 use super::relay::Target;
-use super::stream::{Content, Stream};
+use super::stream::{Content, Incoming, Stream};
 use crate::voice::demux::Datagram;
 use crate::voice::presence::Participant;
 
@@ -64,23 +65,20 @@ pub(super) enum ShardEvent {
     Picture {
         stream: Stream,
         contents: Contents,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
+        incoming: Incoming,
     },
     /// Sound received from the share of this user.
-    Sound {
-        user: UserId,
-        frame: Arc<MediaData>,
-        /// Its place in the queue, given back once it is read.
-        place: OwnedSemaphorePermit,
-    },
+    Sound(UserId, Incoming),
     /// A picture of this stream was dropped: the router lags.
     PictureMissed(Stream),
     /// This viewer lost a picture on this slot.
     PictureLost { user: UserId, slot: VideoSlot },
-    /// New estimate of the link of this viewer, in kbit/s (F487).
-    Estimate { user: UserId, kbps: u32 },
+    /// New estimate of the link of this viewer, in kbit/s, made at `at` (F487).
+    Estimate {
+        user: UserId,
+        kbps: u32,
+        at: Instant,
+    },
 }
 
 /// Way to the router: lossless, except for the frames, whose number is
@@ -97,21 +95,20 @@ impl RouterLink {
         let _ = self.events.send(event);
     }
 
-    /// Hands a frame of `user`, or drops it if the router lags. A lost sound
-    /// calls for nothing.
-    pub(super) fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>) {
+    /// Hands a frame of `user` received at `at`, or drops it if the router
+    /// lags. A lost sound calls for nothing.
+    pub(super) fn hand(&self, user: UserId, content: Content, frame: Arc<MediaData>, at: Instant) {
         let place = Arc::clone(&self.places).try_acquire_owned();
         let event = match (place, content) {
             (Ok(place), Content::Picture(kind, version)) => ShardEvent::Picture {
                 stream: Stream::of(user, kind, version),
                 contents: Contents::of(&frame.data),
-                frame,
-                place,
+                incoming: Incoming { frame, at, place },
             },
             (Err(_), Content::Picture(kind, version)) => {
                 ShardEvent::PictureMissed(Stream::of(user, kind, version))
             }
-            (Ok(place), Content::Sound) => ShardEvent::Sound { user, frame, place },
+            (Ok(place), Content::Sound) => ShardEvent::Sound(user, Incoming { frame, at, place }),
             (Err(_), Content::Sound) => return,
         };
         self.tell(event);

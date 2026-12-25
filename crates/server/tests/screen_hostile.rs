@@ -8,6 +8,7 @@ mod voice_common;
 use std::time::Duration;
 
 use disvoice_protocol::{FrameRate, VideoDefinition, ViewAudio, ViewVersion};
+use screen_common::gaps::assert_unbroken_from_keyframe;
 use screen_common::scene::{Scene, assert_fit, limits, receives, receives_nothing};
 use screen_common::sharing::{Shape, Sharing, Track};
 use screen_common::{KBPS, seated, share, watch};
@@ -36,7 +37,7 @@ async fn scene(shape: Shape) -> Scene {
 /// one, and the server serves everyone as before.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lying_sps_is_not_relayed() {
-    let scene = scene(Shape::Honest).await;
+    let mut scene = scene(Shape::Honest).await;
     let view = scene.view(ViewVersion::Full, ViewAudio::Off);
     let (mut bob, viewer) = scene.viewer("bob", view).await;
     receives(&viewer, 10).await;
@@ -51,11 +52,11 @@ async fn a_lying_sps_is_not_relayed() {
     }
     let frames = viewer.stop().await.frames;
     assert_fit(&frames, P720);
+    scene.hold(Default::default()).await;
     scene.sharer.stop().await;
 
     let mut carol = seated(&scene.server, "carole", scene.server.lobby).await;
     let other = share(&mut carol, KBPS, false).await;
-    scene.server.server.hold_videos(Default::default()).await;
     let viewer = watch(&mut bob, carol.user_id).await;
     receives(&viewer, 10).await;
     viewer.stop().await;
@@ -91,7 +92,7 @@ async fn a_repeated_sps_within_the_limit_passes() {
     receives(&viewer, 20).await;
     let frames = viewer.stop().await.frames;
     assert_eq!(frames[0].units.size, Some(P720));
-    assert!(frames.iter().all(|frame| frame.decodable));
+    assert_unbroken_from_keyframe(&frames);
     scene.sharer.stop().await;
 }
 

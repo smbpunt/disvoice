@@ -220,12 +220,15 @@ pub(crate) async fn forget_uploads(context: &Context, removed: &[UploadId]) {
 /// Removes the uploads selected by `which`, cuts their receptions and erases
 /// what they leave unreferenced.
 async fn drop_uploads(context: &Context, which: UploadFilter) -> Result<(), ErrorCode> {
-    let removed = context
+    let call = context
         .database
-        .call(move |store| store.remove_uploads(which))
-        .await
-        .map_err(internal)?
-        .map_err(internal)?;
+        .call(move |store| store.remove_uploads(which));
+    let removed = match call.await {
+        // The database is closed, the server stops: the next start erases
+        // all the uploads (`start`).
+        Err(StoreError::Unavailable) => return Ok(()),
+        result => result.map_err(internal)?.map_err(internal)?,
+    };
     forget_uploads(context, &removed).await;
     Ok(())
 }

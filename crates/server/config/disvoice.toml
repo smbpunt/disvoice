@@ -57,10 +57,28 @@ max_users = 50
 # bon compromis qualité / bande passante.
 default_bitrate_kbps = 64
 
+# Définition maximale d'un partage d'écran : "720p", "1080p" ou "1440p".
+share_max_definition = "1440p"
+
+# Images par seconde d'un partage d'écran, au plus : 30 ou 60.
+share_max_frame_rate = 60
+
 # Débit maximal d'un partage d'écran, en kbit/s, de 1000 à 20000 : au-delà, le
 # serveur ignore le surplus. 8000 permet du 1080p fluide ; à baisser si la
 # connexion montante du serveur est faible (chaque spectateur reçoit ce débit).
 share_max_bitrate_kbps = 8000
+
+# Nombre maximum de webcams allumées en même temps dans un canal vocal, de 1 à
+# 16. Le baisser n'éteint aucune webcam : les suivantes sont refusées.
+webcams_per_channel = 8
+
+# Définition maximale d'une webcam : "480p", "720p" ou "1080p".
+webcam_max_definition = "1080p"
+
+# Débit maximal d'une webcam, en kbit/s, de 500 à 6000 : au-delà, le serveur
+# ignore le surplus. À baisser si la connexion montante du serveur est faible
+# (chaque participant reçoit ce débit pour chaque webcam qu'il affiche).
+webcam_max_bitrate_kbps = 3000
 
 # Atténuation de la parole prioritaire, en pour cent : de 0 à 100, par pas de
 # 10. Quand un admin prend la parole prioritaire, les autres voix et le son des
@@ -182,6 +200,9 @@ blocked_domains = []
 #   bitrate_kbps débit audio en kbit/s, de 32 à 128, canal "voice" seulement
 #                (absent : default_bitrate_kbps)
 #   share        qui peut partager son écran, canal "voice" seulement :
+#                "everyone" (tout le monde), "admins" ou "nobody"
+#                (absent : "everyone")
+#   webcam       qui peut allumer sa webcam, canal "voice" seulement :
 #                "everyone" (tout le monde), "admins" ou "nobody"
 #                (absent : "everyone")
 #   history      "since_join" : chacun ne lit que les messages postés depuis

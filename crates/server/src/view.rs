@@ -66,8 +66,8 @@ pub(crate) async fn snapshot_for(
 
 /// Sends `view_refreshed` to `user` if online: what they are allowed
 /// to see has changed. The users are those they see (F286). Gathered and
-/// sent in the turn of the attenuation, for an older one not to follow the
-/// announcement of a newer one (F438). Who watches the shares follows (F460).
+/// sent in the turn of the announcements, for an older setting not to follow
+/// the announcement of a newer one (F438, F474). Who watches the shares follows (F460).
 pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), ErrorCode> {
     let gather = async {
         let Some(session) = context.hub.session_of(user).await.map_err(internal)? else {
@@ -81,7 +81,7 @@ pub(crate) async fn refresh(context: &Context, user: UserId) -> Result<(), Error
         Some(message) => context.hub.send_to(user, message).await.map_err(internal),
         None => Ok(()),
     };
-    context.attenuation.in_turn(gather, send).await?;
+    context.announcements.in_turn(gather, send).await?;
     // Outside this state, which replaces what the client knew.
     context.voice.tell_watchers(user).await.map_err(internal)
 }

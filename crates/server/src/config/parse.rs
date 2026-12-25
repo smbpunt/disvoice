@@ -4,9 +4,9 @@
 use std::ops::Range;
 
 use disvoice_protocol::{
-    Bitrate, ChannelAudience, ChannelFormatting, ChannelKind, ChannelType, FeatureState,
-    FilePolicy, GifLibraryState, HistoryMode, PriorityAttenuation, ProfileFeatures, PublicKey,
-    Retention, ServerName, SharePolicy, StorageLimits, VideoBitrate,
+    Bitrate, ChannelAudience, ChannelFormatting, FeatureState, FilePolicy, GifLibraryState,
+    HistoryMode, PriorityAttenuation, ProfileFeatures, PublicKey, Retention, ServerName,
+    StorageLimits,
 };
 use toml_edit::{Document, Table};
 
@@ -20,9 +20,11 @@ use crate::server_info::DirectFeatures;
 use fields::{Fields, convert};
 
 mod fields;
+mod kind;
 mod legacy;
 mod locate;
 mod previews;
+mod video;
 
 pub(crate) use fields::{MIB, quota_from_mb};
 pub(crate) use legacy::{LegacyFile, legacy};
@@ -184,9 +186,7 @@ fn document_parts(root: &Fields) -> Result<DocumentParts, ParseError> {
             convert::<u32>(item).and_then(|n| MaxUsers::new(n).map_err(|e| e.to_string()))
         })?,
         default_bitrate: root.required(word::DEFAULT_BITRATE, convert::<Bitrate>)?,
-        share_max_bitrate: root
-            .optional(word::SHARE_MAX_BITRATE, convert::<VideoBitrate>)?
-            .unwrap_or_default(),
+        video: video::video_limits(root)?,
         priority_attenuation: root
             .optional(word::PRIORITY_ATTENUATION, convert::<PriorityAttenuation>)?
             .unwrap_or_default(),
@@ -318,25 +318,9 @@ fn ban(fields: &Fields) -> Result<BanEntry, ParseError> {
     })
 }
 
-/// Channel block; a voice channel without bitrate takes the default bitrate, and
-/// without sharing right, "everyone" (F119).
+/// Channel block.
 fn channel(fields: &Fields, default_bitrate: Bitrate) -> Result<ChannelEntry, ParseError> {
-    let channel_type = fields.required(word::TYPE, convert::<ChannelType>)?;
-    let bitrate = fields.optional(word::BITRATE, convert::<Bitrate>)?;
-    let share = fields.optional(word::SHARE, convert::<SharePolicy>)?;
-    let kind = match (channel_type, bitrate, share) {
-        (ChannelType::Text, Some(_), _) => {
-            return Err(fields.invalid(word::BITRATE, "un canal texte n'a pas de débit"));
-        }
-        (ChannelType::Text, None, Some(_)) => {
-            return Err(fields.invalid(word::SHARE, "un canal texte ne partage pas d'écran"));
-        }
-        (ChannelType::Text, None, None) => ChannelKind::Text,
-        (ChannelType::Voice, bitrate, share) => ChannelKind::Voice {
-            bitrate: bitrate.unwrap_or(default_bitrate),
-            share: share.unwrap_or_default(),
-        },
-    };
+    let kind = kind::channel_kind(fields, default_bitrate)?;
     let history = fields.optional(word::HISTORY, convert::<HistoryMode>)?;
     let audience = fields.optional(word::AUDIENCE, convert::<ChannelAudience>)?;
     let formatting = fields.optional(word::FORMATTING, convert::<ChannelFormatting>)?;

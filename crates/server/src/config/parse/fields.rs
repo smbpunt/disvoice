@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use disvoice_protocol::{
     AlertPercent, Bitrate, BoundedText, ChannelAudience, ChannelFormatting, ChannelType,
     FilePolicy, GifLibraryState, HistoryMode, Id, MaxFileSize, PriorityAttenuation, PublicKey,
-    QuotaBytes, Retention, SharePolicy, TextRule, VideoBitrate,
+    QuotaBytes, Retention, SharePolicy, TextRule,
 };
 use toml_edit::{Item, Table};
 
@@ -187,12 +187,6 @@ impl FromItem for Bitrate {
     }
 }
 
-impl FromItem for VideoBitrate {
-    fn from_item(item: &Item) -> Result<Self, String> {
-        VideoBitrate::from_kbps(u32::from_item(item)?).map_err(|error| error.to_string())
-    }
-}
-
 impl FromItem for PriorityAttenuation {
     fn from_item(item: &Item) -> Result<Self, String> {
         PriorityAttenuation::from_percent(u32::from_item(item)?)
@@ -253,7 +247,11 @@ impl FromItem for PublicAudioAddress {
 }
 
 /// Word of the file vocabulary, or the list of allowed words.
-fn word_of<T>(item: &Item, from: fn(&str) -> Option<T>, expected: &str) -> Result<T, String> {
+pub(super) fn word_of<T>(
+    item: &Item,
+    from: fn(&str) -> Option<T>,
+    expected: &str,
+) -> Result<T, String> {
     from(text(item)?).ok_or_else(|| format!("{expected} attendu"))
 }
 

@@ -2,7 +2,7 @@
 
 use disvoice_protocol::{
     BanExpiry, Bitrate, GifLibraryState, PriorityAttenuation, PublicKey, QuotaBytes, ServerMute,
-    ServerName, StorageLimits, Timestamp, UserId, VideoBitrate,
+    ServerName, StorageLimits, Timestamp, UserId, VideoLimits,
 };
 use rusqlite::params;
 
@@ -166,12 +166,8 @@ impl LimitsWriter for SqliteStore {
         Ok(())
     }
 
-    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError> {
-        self.connection.execute(
-            "UPDATE settings SET share_max_bitrate_kbps = ?1 WHERE id = 1",
-            [bitrate.kbps()],
-        )?;
-        Ok(())
+    fn set_video_limits(&mut self, limits: VideoLimits) -> Result<(), StoreError> {
+        super::video_limits::write(&self.connection, limits)
     }
 
     fn set_priority_attenuation(

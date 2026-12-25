@@ -37,20 +37,17 @@ fn present(text: &str) -> OnDisk {
 fn empty_base_without_file_starts_from_the_default_file() {
     let decision = decide(Base::Empty, OnDisk::Absent, None).unwrap();
     let Startup::Seed {
-        change,
+        file,
         write_default,
     } = decision
     else {
         panic!("seeding expected: {decision:?}");
     };
     assert!(write_default);
-    assert_eq!(change.file.text, DEFAULT_CONFIG);
-    let created = change
-        .changes
-        .iter()
-        .filter(|change| matches!(change, Change::CreateChannel { .. }))
-        .count();
-    assert_eq!(created, 4);
+    assert_eq!(file.text, DEFAULT_CONFIG);
+    let document = &file.document;
+    let channels = crate::config::all_channels(document.channels(), document.categories());
+    assert_eq!(channels.count(), 4);
 }
 
 /// Empty database: the database is created from the file; a synchronized version that
@@ -60,27 +57,15 @@ fn empty_base_is_created_from_the_file() {
     let text = v2(1, "[[channels]]\nname = \"accueil\"\ntype = \"text\"\n");
     let decision = decide(Base::Empty, present(&text), Some(synced(&v2(5, "")))).unwrap();
     let Startup::Seed {
-        change,
+        file,
         write_default,
     } = decision
     else {
         panic!("seeding expected: {decision:?}");
     };
     assert!(!write_default);
-    assert_eq!(change.file.text, text);
-    assert!(change.changes.contains(&Change::AddAdmin(
-        disvoice_protocol::PublicKey::from_hex(KEY).unwrap()
-    )));
-}
-
-#[test]
-fn empty_base_refuses_ids_it_does_not_know() {
-    let error = decide(Base::Empty, present(&v2(1, ACCUEIL)), None).unwrap_err();
-    let StartupError::InvalidOnEmptyBase(error) = error else {
-        panic!("refusal expected: {error:?}");
-    };
-    assert!(error.message.contains("identifiant de canal 1"), "{error}");
-    assert!(error.line.is_some());
+    assert_eq!(file.text, text);
+    assert_eq!(file.document, synced(&text).document);
 }
 
 /// Fourth case: V1 file on an empty database, startup refused.
@@ -94,7 +79,7 @@ fn empty_base_refuses_a_legacy_file() {
 #[test]
 fn empty_base_refuses_an_invalid_file() {
     let error = decide(Base::Empty, present("config_version = 2\nname = "), None).unwrap_err();
-    assert!(matches!(error, StartupError::InvalidOnEmptyBase(_)));
+    assert!(matches!(error, StartupError::InvalidFile(_)));
 }
 
 /// File absent on an existing database: written from the database, with the

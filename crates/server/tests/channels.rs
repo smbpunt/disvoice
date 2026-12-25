@@ -110,6 +110,7 @@ async fn admin_manages_layout_and_everyone_sees_it() {
     let default_voice = ChannelKind::Voice {
         share: disvoice_protocol::SharePolicy::Everyone,
         bitrate: Bitrate::DEFAULT,
+        webcam: disvoice_protocol::SharePolicy::Everyone,
     };
     assert_eq!(channels[1].kind, default_voice);
     assert_eq!(channels[0].kind, ChannelKind::Text);
@@ -200,7 +201,8 @@ async fn bitrate_is_set_on_voice_channels_only() {
         channels[0].kind,
         ChannelKind::Voice {
             share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate
+            bitrate,
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         }
     );
     assert_eq!(
@@ -224,7 +226,8 @@ async fn bitrate_is_set_on_voice_channels_only() {
         again.welcome().server.channels[0].kind,
         ChannelKind::Voice {
             share: disvoice_protocol::SharePolicy::Everyone,
-            bitrate
+            bitrate,
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         }
     );
     restarted.shutdown().await;

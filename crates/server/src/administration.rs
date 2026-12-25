@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{
     Bitrate, ErrorCode, GifLibraryState, PriorityAttenuation, ServerMessage, ServerName,
-    ServerPassword, StorageLimits, VideoBitrate,
+    ServerPassword, StorageLimits, VideoLimits,
 };
 
 use crate::auth::password::{self, PasswordDigest};
@@ -31,8 +31,8 @@ pub(crate) trait LimitsWriter {
     fn set_max_users(&mut self, max_users: MaxUsers) -> Result<(), StoreError>;
     /// Stores the bitrate of new voice channels.
     fn set_default_bitrate(&mut self, bitrate: Bitrate) -> Result<(), StoreError>;
-    /// Stores the bitrate ceiling of a screen share (F125).
-    fn set_share_max_bitrate(&mut self, bitrate: VideoBitrate) -> Result<(), StoreError>;
+    /// Stores the limits of the videos (F125, F470, F472, F473).
+    fn set_video_limits(&mut self, limits: VideoLimits) -> Result<(), StoreError>;
     /// Stores the attenuation of the priority speaker (F437).
     fn set_priority_attenuation(
         &mut self,
@@ -105,7 +105,10 @@ mod tests {
     use crate::server_info::SettingsStore;
     use crate::storage::SqliteStore;
     use crate::storage::memory::MemoryStore;
-    use disvoice_protocol::{AdminToken, Timestamp};
+    use disvoice_protocol::{
+        AdminToken, FrameRate, ShareDefinition, Timestamp, VideoBitrate, VideoDefinition,
+        WebcamBitrate, WebcamDefinition, WebcamsPerChannel,
+    };
 
     fn scenario<S: SettingsWriter + LimitsWriter + SettingsStore + BootstrapStore>(mut store: S) {
         let initial = InitialSettings {
@@ -129,16 +132,23 @@ mod tests {
         let (max_users, bitrate) = (MaxUsers::new(3).unwrap(), Bitrate::from_kbps(96).unwrap());
         store.set_max_users(max_users).unwrap();
         store.set_default_bitrate(bitrate).unwrap();
-        let video = VideoBitrate::from_kbps(6000).unwrap();
         assert_eq!(
-            store.server_settings().unwrap().share_max_bitrate,
-            VideoBitrate::DEFAULT
+            store.server_settings().unwrap().video,
+            VideoLimits::default()
         );
-        store.set_share_max_bitrate(video).unwrap();
+        let video = VideoLimits {
+            share_definition: ShareDefinition::new(VideoDefinition::P720).unwrap(),
+            share_frame_rate: FrameRate::Fps30,
+            share_bitrate: VideoBitrate::from_kbps(6000).unwrap(),
+            webcam_definition: WebcamDefinition::new(VideoDefinition::P480).unwrap(),
+            webcam_bitrate: WebcamBitrate::new(500).unwrap(),
+            webcams_per_channel: WebcamsPerChannel::new(16).unwrap(),
+        };
+        store.set_video_limits(video).unwrap();
         let settings = store.server_settings().unwrap();
         assert_eq!(settings.max_users, max_users);
         assert_eq!(settings.default_bitrate, bitrate);
-        assert_eq!(settings.share_max_bitrate, video);
+        assert_eq!(settings.video, video);
         assert_eq!(settings.priority_attenuation, PriorityAttenuation::DEFAULT);
         let attenuation = PriorityAttenuation::from_percent(100).unwrap();
         store.set_priority_attenuation(attenuation).unwrap();

@@ -2,16 +2,10 @@
 //! file on disk and the last synchronized version, what to do
 //! before listening (F50, F52).
 
-use disvoice_protocol::{FeatureState, PriorityAttenuation};
-
-use crate::config::{
-    ConfigDocument, DEFAULT_CONFIG, DocumentParts, LegacyFile, NetworkConfig, Problem,
-    ServerSettings, legacy, parse,
-};
-use crate::link_preview::domains::DomainLists;
+use crate::config::{DEFAULT_CONFIG, LegacyFile, NetworkConfig, Problem, legacy, parse};
 use crate::provisioning::InvalidConfig;
 
-use super::sync::{FileChange, FileDecision, Mirror, Synced, change_from};
+use super::sync::{FileChange, FileDecision, Mirror, Synced};
 
 /// Has the database already been initialized?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,8 +31,8 @@ pub(crate) enum Startup {
     /// Empty database: created from the file (the default file, written
     /// first, if it was missing), then identifiers written into the file.
     Seed {
-        /// Content of the file, to apply to the new database.
-        change: FileChange,
+        /// The file, to apply to the new database.
+        file: Synced,
         /// The file was missing: write the default file first.
         write_default: bool,
     },
@@ -80,9 +74,9 @@ pub(crate) enum StartupError {
          start from the default file, fully commented)"
     )]
     LegacyOnEmptyBase,
-    /// Invalid file and empty database.
+    /// Invalid file, on an empty database or refused by an existing one.
     #[error("invalid configuration file: {0}")]
-    InvalidOnEmptyBase(InvalidConfig),
+    InvalidFile(InvalidConfig),
     /// Invalid file, and no synchronized version to start from.
     #[error(
         "invalid configuration file, and no synchronized version in the data folder to \
@@ -124,53 +118,22 @@ pub(crate) fn decide(
     }
 }
 
-/// Empty database: the last synchronized version is the empty database, and the whole
-/// file is to be applied.
+/// Empty database: the whole file is to be applied. What it changes is
+/// computed from the database once it is created (`provisioning::seed`).
 fn seed(file: OnDisk) -> Result<Startup, StartupError> {
     let (text, write_default) = match file {
         OnDisk::Absent => (DEFAULT_CONFIG.to_owned(), true),
         OnDisk::Present(text) => (text, false),
     };
-    let target = match classify(text) {
-        Content::Current(target) => target,
-        Content::Legacy(_) => return Err(StartupError::LegacyOnEmptyBase),
-        Content::Invalid(error) if write_default => return Err(StartupError::DefaultFile(error)),
-        Content::Invalid(error) => return Err(StartupError::InvalidOnEmptyBase(error)),
-    };
-    let change = empty_like(&target.document)
-        .and_then(|empty| change_from(&empty, &target.text))
-        .map_err(StartupError::InvalidOnEmptyBase)?;
-    Ok(Startup::Seed {
-        change,
-        write_default,
-    })
-}
-
-/// State of a new database that would carry the settings and network of the
-/// file: no admin, no ban, no channel. An identifier of the file
-/// is therefore unknown in it. The link previews and the attenuation of the
-/// priority speaker are as a new database holds them (enabled and without
-/// lists, 70 %): those of the file are applied from the first start (F398,
-/// F399, F438).
-fn empty_like(document: &ConfigDocument) -> Result<ConfigDocument, InvalidConfig> {
-    let settings = ServerSettings {
-        link_previews: FeatureState::Enabled,
-        priority_attenuation: PriorityAttenuation::DEFAULT,
-        ..document.settings().clone()
-    };
-    let parts = DocumentParts {
-        settings,
-        network: document.network().clone(),
-        preview_domains: DomainLists::default(),
-        admins: Vec::new(),
-        bans: Vec::new(),
-        channels: Vec::new(),
-        categories: Vec::new(),
-    };
-    ConfigDocument::new(parts).map_err(|error| InvalidConfig {
-        line: None,
-        message: error.to_string(),
-    })
+    match classify(text) {
+        Content::Current(file) => Ok(Startup::Seed {
+            file,
+            write_default,
+        }),
+        Content::Legacy(_) => Err(StartupError::LegacyOnEmptyBase),
+        Content::Invalid(error) if write_default => Err(StartupError::DefaultFile(error)),
+        Content::Invalid(error) => Err(StartupError::InvalidFile(error)),
+    }
 }
 
 /// Existing database.

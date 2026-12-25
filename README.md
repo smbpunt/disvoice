@@ -105,7 +105,8 @@ docker compose up -d --build
 - Un fichier invalide est ignoré, jamais écrasé : la ligne et la raison sont dans les logs.
 - Retirer un canal du fichier le supprime avec son historique. La base est sauvegardée avant dans `data/backups/`.
 - Chaque canal et chaque catégorie porte un `id` écrit par le serveur : ne pas le changer.
-- `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal.
+- `share = "everyone" | "admins" | "nobody"` règle qui peut partager son écran dans un canal vocal ; `webcam`, avec les mêmes valeurs, qui peut y allumer sa webcam.
+- À la racine, `share_max_definition` (`"720p"`, `"1080p"` ou `"1440p"`, le défaut), `share_max_frame_rate` (30 ou 60, le défaut) et `share_max_bitrate_kbps` (8 000 par défaut) limitent les partages d'écran ; `webcams_per_channel` (8 par défaut, 16 au plus), `webcam_max_definition` (`"480p"`, `"720p"` ou `"1080p"`, le défaut) et `webcam_max_bitrate_kbps` (3 000 par défaut, de 500 à 6 000) limitent les webcams.
 - `formatting = "enabled" | "disabled"` active ou non la mise en forme des messages d'un canal (activée par défaut).
 - `files = "everyone" | "admins" | "nobody"` règle qui peut envoyer des fichiers dans un canal ; `keep_files` et `keep_messages` (`"forever"`, 7, 30, 90 ou 365 jours) règlent sa rétention. Raccourcir une rétention dans le fichier est une suppression : elle n'est appliquée que si le plan l'autorise.
 - La section `[storage]` porte la taille maximale d'un fichier (`max_file_mb`, 10 par défaut), les quotas (`total_quota_mb`, `member_quota_mb`, aucun par défaut), le seuil de l'alerte (`alert_percent`, 80 par défaut) et `gif_library = "enabled" | "disabled"` pour la banque de GIF. Un canal dont `keep_files` et `keep_messages` valent `"forever"` n'est jamais nettoyé automatiquement.

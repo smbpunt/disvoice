@@ -54,7 +54,7 @@ fn action_of(change: &Change, current: &ConfigDocument) -> ChangeAction {
         Change::RenameServer { .. }
         | Change::SetMaxUsers { .. }
         | Change::SetDefaultBitrate { .. }
-        | Change::SetShareMaxBitrate { .. }
+        | Change::SetVideoLimits { .. }
         | Change::SetPriorityAttenuation { .. }
         | Change::SetStorageLimits { .. }
         | Change::SetGifLibrary { .. }

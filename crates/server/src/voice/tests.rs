@@ -55,6 +55,7 @@ fn layout() -> Layout {
         kind: ChannelKind::Voice {
             bitrate: disvoice_protocol::Bitrate::DEFAULT,
             share: disvoice_protocol::SharePolicy::Everyone,
+            webcam: disvoice_protocol::SharePolicy::Everyone,
         },
         position: Position(0),
         history: HistoryMode::SinceJoin,

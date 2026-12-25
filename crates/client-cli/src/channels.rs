@@ -282,8 +282,13 @@ fn print_server(state: &ServerState) {
             .and_then(|id| state.categories().iter().find(|c| c.id == id))
             .map_or_else(|| "—".to_owned(), |c| format!("{} #{}", c.name, c.id));
         let kind = match channel.kind {
-            ChannelKind::Voice { bitrate, share } => {
-                format!("vocal {} kbit/s, partage : {share:?}", bitrate.kbps())
+            ChannelKind::Voice {
+                bitrate,
+                share,
+                webcam,
+            } => {
+                let kbps = bitrate.kbps();
+                format!("vocal {kbps} kbit/s, partage : {share:?}, webcam : {webcam:?}")
             }
             ChannelKind::Text => "texte".to_owned(),
         };

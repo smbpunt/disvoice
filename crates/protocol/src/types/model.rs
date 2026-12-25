@@ -53,16 +53,19 @@ pub enum ChannelType {
 /// Kind of an existing channel, with its own settings.
 ///
 /// In JSON: `{"type":"text"}` or
-/// `{"type":"voice","bitrate":64,"share":"everyone"}`.
+/// `{"type":"voice","bitrate":64,"share":"everyone","webcam":"everyone"}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChannelKind {
-    /// Voice channel, its audio bitrate (F26) and its right to share (F119).
+    /// Voice channel, its audio bitrate (F26) and its rights to share (F119)
+    /// and to send a webcam (F469).
     Voice {
         /// Audio bitrate of the channel.
         bitrate: Bitrate,
         /// Who can share their screen there.
         share: SharePolicy,
+        /// Who can send their webcam there.
+        webcam: SharePolicy,
     },
     /// Text-only channel.
     Text,
