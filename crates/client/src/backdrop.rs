@@ -16,6 +16,9 @@
 //!   ([`Shelf`]): a second `drop_image` of the same image can free a texture
 //!   still in use (Metal). The view redraws in the same turn.
 //! - The background image is large: only that of the applied theme is kept.
+//! - A theme previewed without being applied (F506) has its own place, for as
+//!   long as it is on screen; it takes none if the images of the backdrop are
+//!   already its own, so that no image is ever in two places.
 //! - The grain tile depends on the scale factor: it is recomputed
 //!   when it changes (window moved to another screen), and kept for
 //!   each factor already seen. A size change recomputes nothing.
@@ -24,6 +27,7 @@
 
 mod images;
 mod paint;
+mod previewed;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -54,6 +58,9 @@ pub(crate) struct Backdrop {
     views: watch::Receiver<Arc<AppView>>,
     prepared: Shelf<BackdropPaint, Prepared>,
     pictures: Shelf<BackdropPicture, Picture>,
+    /// Images of the theme previewed, those above not being its own.
+    previewed: Shelf<BackdropPaint, Prepared>,
+    previewed_pictures: Shelf<BackdropPicture, Picture>,
     drift: BackdropDrift<Task<()>>,
     /// Shifts of the blobs last drawn.
     drawn: Vec<BlobShift>,
@@ -85,6 +92,8 @@ impl Backdrop {
             views,
             prepared: Shelf::new(KEPT_THEMES),
             pictures: Shelf::new(KEPT_PICTURES),
+            previewed: Shelf::new(1),
+            previewed_pictures: Shelf::new(1),
             drift: BackdropDrift::default(),
             drawn: Vec::new(),
             scale: window.scale_factor(),
@@ -118,15 +127,20 @@ impl Backdrop {
         })
     }
 
-    /// Follows what the engine says and the window: image to show, movement or
-    /// not. Nothing is redrawn unless the image changes.
+    /// Follows what the engine says and the window: images to show, movement or
+    /// not. Nothing is redrawn unless an image changes.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (scene, picture) = {
+        let (scene, picture, previewed) = {
             let view = self.views.borrow();
             let scene = view.backdrop_scene(window.is_window_active());
-            (scene, view.backdrop.picture.clone())
+            (
+                scene,
+                view.backdrop.picture.clone(),
+                view.previewed().cloned(),
+            )
         };
         self.show_picture(picture, window, cx);
+        self.show_previewed(previewed, window, cx);
         let now = cx.background_executor().now();
         self.drift.follow(scene, now, |step| Self::timer(step, cx));
     }
@@ -172,6 +186,7 @@ impl Backdrop {
         let known: Vec<_> = self
             .prepared
             .iter_mut()
+            .chain(self.previewed.iter_mut())
             .map(|(paint, _)| paint.clone())
             .collect();
         for paint in known {
@@ -201,7 +216,7 @@ impl Backdrop {
             {
                 let paint = paint.clone();
                 move |this, fixtures| {
-                    if let Some(prepared) = this.prepared.get_mut(&paint) {
+                    if let Some(prepared) = this.images_mut(&paint) {
                         prepared.set_fixtures(fixtures);
                     }
                 }
@@ -215,7 +230,7 @@ impl Backdrop {
     /// it has no grain, or the tile is already known or on its way.
     fn compute_tile(&mut self, paint: BackdropPaint, cx: &mut Context<Self>) {
         let scale = self.scale;
-        let prepared = self.prepared.get_mut(&paint);
+        let prepared = self.images_mut(&paint);
         if !prepared.is_some_and(|prepared| prepared.wants_tile(paint.grain, scale)) {
             return;
         }
@@ -223,7 +238,7 @@ impl Backdrop {
         compute(
             move || tile(&of, scale),
             move |this, image| {
-                if let Some(prepared) = this.prepared.get_mut(&paint) {
+                if let Some(prepared) = this.images_mut(&paint) {
                     prepared.set_tile(scale, image);
                 }
             },
@@ -257,7 +272,7 @@ impl Backdrop {
         self.drawn = self.shifts(paint);
         Drawing {
             shifts: self.drawn.clone(),
-            ..self.still(paint, 1.0)
+            ..self.applied(paint, 1.0)
         }
     }
 
@@ -266,14 +281,30 @@ impl Backdrop {
     /// observe it, and draw again each time it does, since it gives back those
     /// it no longer shows.
     pub(crate) fn miniature(&self, zoom: f32, cx: &App) -> Drawing {
-        self.still(&theme::current(cx).backdrop, zoom)
+        self.applied(&theme::current(cx).backdrop, zoom)
     }
 
-    /// The backdrop with its blobs at rest.
-    fn still(&self, paint: &BackdropPaint, zoom: f32) -> Drawing {
-        let known = self.prepared.get(paint);
+    /// The backdrop of the applied theme with its blobs at rest.
+    fn applied(&self, paint: &BackdropPaint, zoom: f32) -> Drawing {
         let picture = self.views.borrow().backdrop.picture.clone();
-        let picture = picture.and_then(|picture| self.pictures.get(&picture)?.image().cloned());
+        self.still(paint, picture.as_ref(), zoom)
+    }
+
+    /// A backdrop with its blobs at rest: that of the applied theme, or of the
+    /// one previewed (F506), under the conditions of [`Self::miniature`].
+    pub(crate) fn still(
+        &self,
+        paint: &BackdropPaint,
+        picture: Option<&BackdropPicture>,
+        zoom: f32,
+    ) -> Drawing {
+        let known = self.prepared.get(paint);
+        let known = known.or_else(|| self.previewed.get(paint));
+        let picture = picture.and_then(|picture| {
+            let kept = self.pictures.get(picture);
+            let kept = kept.or_else(|| self.previewed_pictures.get(picture));
+            kept?.image().cloned()
+        });
         Drawing {
             fixtures: known
                 .and_then(Prepared::fixtures)
@@ -310,7 +341,9 @@ fn decode(picture: BackdropPicture, window: &Window, cx: &mut Context<Backdrop>)
             .spawn(async move { source.decode() });
         let decoded = decoded.await;
         let shown = this.update(cx, |this, cx| {
-            if let Some(slot) = this.pictures.get_mut(&picture) {
+            let applied = this.pictures.get_mut(&picture);
+            let slot = applied.or_else(|| this.previewed_pictures.get_mut(&picture));
+            if let Some(slot) = slot {
                 finish(slot, decoded);
                 cx.notify();
             }

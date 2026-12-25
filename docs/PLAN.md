@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 : la première livraison est complète, version `0.13.0-beta.1`, tag à poser une fois la CI verte. Seconde livraison : T197 (protocole 13) acceptée sur la branche `v1.13/t197`, à fusionner après le tag ; T198 en cours sur `v1.13/t198`. Suite : T199 (étape 112).
+**V1.13 en cours** (session `/goal` du 24/12/2026, T164 à T227). La V1.12 est finie, tag `v0.12.0-beta.1` posé le 25/12/2026, CI verte sur `0efda357` (run 51793923273, macOS compris) ; publication complète, `.dmg` et zip Windows compris (run 51796449937). Faites en V1.13 : T188 à T196 (première livraison), tag `v0.13.0-beta.1` posé le 25/12/2026 sur `5b69ee5d`, CI verte partout (run 51842904194), publication complète, `.dmg` et zip Windows compris (run 51845126527). Seconde livraison : T197 à T200 faites. La CI de `622e9d50` (run 51848042971) était rouge sous Linux par une course dans un test, `an_invisible_reading_goes_out_at_a_visible_connection` (accusé publié juste après `welcome`), corrigée avec T200. Suite : T201, recette et version `0.13.0-beta.2` (étape 114). En avance : **T202**, prototype du lecteur : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md) ; **Windows attend Bastien** (essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt), T210 et T213 ne commencent pas avant. T203, prototype `yt-dlp`, en cours sur la branche `proto/v1.14-ytdlp`.
 
 ### Avant la V1.13
 
@@ -199,18 +199,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Seconde livraison : thème de serveur**
 
-- [ ] **T197** — Protocole 13 (sensible).
-  - Types, messages, version 13, `PROTOCOL.md`, `match` complétés. Les requêtes répondent `invalid_state` jusqu'à T198. Test, dans `crates/server`, qui lie la liste des clés du format à la version du protocole.
-  - Exigences : types et messages de F506, F507, F512, F513. Tests : bornes et forme JSON de chaque message.
-- [ ] **T198** — Serveur : thème du serveur (sensible, après T197).
-  - Migration `0025`, `server_theme/`, droits, contrôle des valeurs et de l'en-tête de l'image, route, quota, ligne du stockage (client, MCP et bot).
-  - Exigences : F506, F507, F512, F513 (serveur). Tests avec un vrai serveur : import, remplacement, retrait, membre refusé à chaque étape, admin rétrogradé entre l'envoi et l'import, valeurs et images hostiles, ancien thème gardé après un refus, rien avant le mot de passe, jeton d'un banni, valeurs et image qui ne vont pas ensemble, thème d'un ancien format toujours servi, deux changements rapprochés annoncés dans l'ordre, redémarrage, quota atteint. Mesure : voix pendant que 50 clients téléchargent l'image.
-- [ ] **T199** — Client : thème de serveur (sensible, après T197 et T198).
-  - Demande, téléchargement, copie sur disque, revérification, règle du thème affiché, « Ignorer les thèmes des serveurs », attente au hasard avant l'image.
-  - Exigences : F507 (client), F508 à F511. Tests : règle pure écran par écran ; bout en bout avec le vrai serveur ; copie qui évite toute demande ; thème invalide envoyé par un faux serveur ; « Ignorer » ne télécharge rien ; ceux de F511.
-- [ ] **T200** — Client : import par l'admin (normale, après T194, T198 et T199).
-  - `views/admin_theme.rs` : import avec la même liste de problèmes, avertissements, remplacement, retrait.
-  - Exigences : F506. Tests : membre sans l'écran, erreurs montrées avant tout envoi, refus du serveur affiché.
 - [ ] **T201** — Recette V1.13 et version `0.13.0-beta.2` (dev senior).
   - Chaque exigence F490 à F513 rattachée à son test ou à son essai, essais rangés dans [ESSAIS.md](ESSAIS.md), choix pris en route rassemblés pour Bastien, `docs/MCP.md`, README et `SPEC.md` relus.
 
@@ -363,7 +351,7 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 **Première livraison : les vidéos**
 
-- [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus.
+- [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus.
 - [ ] **T204** — Protocole 14 (sensible, après T202 et T203).
   - Types, messages des deux connexions, `MessageContent` à deux cas, version 14, `PROTOCOL.md`, `match` complétés partout, client et bot compris, sans rien dessiner de neuf. Les demandes répondent `invalid_state` jusqu'à leur tâche.

@@ -353,6 +353,7 @@ fn welcome(case: MeasureCase) -> Option<Welcome> {
             member_count: MemberCount::new(1).ok()?,
             profile_features: ProfileFeatures::default(),
             photo: None,
+            theme: None,
             features: disvoice_protocol::ServerFeatures::default(),
             direct_peers: disvoice_protocol::DirectPeers::default(),
             shares: Vec::new(),

@@ -208,7 +208,8 @@ impl AppModel {
             | TransferEvent::Fetched { .. }
             | TransferEvent::FetchFailed { .. }
             | TransferEvent::GifFetched { .. }
-            | TransferEvent::GifFetchFailed { .. } => Err(event),
+            | TransferEvent::GifFetchFailed { .. }
+            | TransferEvent::ThemeImage { .. } => Err(event),
         }
     }
 

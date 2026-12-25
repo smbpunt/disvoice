@@ -115,6 +115,8 @@ pub use intent::ProfileIntent;
 pub use intent::ReplyIntent;
 /// Picture of the server (F361, F362).
 pub use intent::ServerPhotoIntent;
+/// Theme of the server, for an admin (F506).
+pub use intent::ServerThemeIntent;
 /// Imported themes (F503, F504).
 pub use intent::ThemeIntent;
 /// Actions on the videos one watches (F461 to F468).
@@ -222,6 +224,8 @@ pub use view::{
 };
 /// "Link previews" tab of the admin menu (F398 to F400).
 pub use view::{AdminPreviewsView, DomainListView, DomainRowView, PreviewSettingsView};
+/// The theme of a server, for its admins (F506).
+pub use view::{AdminThemeView, ThemePreviewView};
 /// Pictures of the thread and the image viewer (F240 to F242).
 pub use view::{
     AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, ViewerFileView,

@@ -1,6 +1,7 @@
 //! Limits of an upload and shares of the storage, in pure logic. The limits
 //! are checked in the transaction that reserves the upload (F233, F234,
-//! F259, F299): size of the file (256 KiB for a profile picture), number of
+//! F259, F299): size of the file (256 KiB for a profile picture, 1 MiB for the
+//! background image of the theme of the server), number of
 //! uploads pending for the session, then the total quota and the quota of
 //! the member. The alert (F260) is the
 //! share of the total quota or of the disk in use, from the threshold set
@@ -9,8 +10,8 @@
 
 use disvoice_protocol::{
     AlertPercent, AvatarSize, ErrorCode, FileLimits, FileSize, MAX_AVATAR_BYTES,
-    MAX_PENDING_UPLOADS, MaxFileSize, NearLimit, Percent, QuotaBytes, QuotaScope, QuotaSource,
-    StorageAlert, StorageLimits,
+    MAX_PENDING_UPLOADS, MAX_THEME_BACKGROUND_BYTES, MaxFileSize, NearLimit, Percent, QuotaBytes,
+    QuotaScope, QuotaSource, StorageAlert, StorageLimits,
 };
 
 /// Limits of a server never set: 10 MiB per file, no quota, alert at 80 %
@@ -104,6 +105,8 @@ pub(crate) enum LimitRefusal {
     TooLarge(MaxFileSize),
     /// The profile picture is above 256 KiB (F298).
     AvatarTooLarge,
+    /// The background image is above 1 MiB (F507).
+    BackgroundTooLarge,
     /// The session already has `MAX_PENDING_UPLOADS` uploads pending.
     TooManyUploads,
     /// The total quota or the quota of the member would be exceeded.
@@ -119,6 +122,7 @@ impl From<LimitRefusal> for ErrorCode {
                 // Never: the bound is the largest value of its own type.
                 Err(_) => ErrorCode::Internal,
             },
+            LimitRefusal::BackgroundTooLarge => ErrorCode::BackgroundTooLarge,
             LimitRefusal::TooManyUploads => ErrorCode::TooManyUploads,
             LimitRefusal::Quota(scope) => ErrorCode::StorageQuotaReached { scope },
         }
@@ -144,6 +148,8 @@ pub(crate) enum SizeBound {
     File,
     /// 256 KiB, for a profile picture (F298).
     Avatar,
+    /// 1 MiB, for the background image of the theme of the server (F507).
+    Background,
 }
 
 /// Upload asked: its file and thumbnail sizes, the maximum size it is held
@@ -173,7 +179,10 @@ pub(crate) fn check(asked: Asked, limits: StorageLimits, usage: Usage) -> Result
             return Err(LimitRefusal::TooLarge(limits.max_file_bytes));
         }
         SizeBound::Avatar if size > MAX_AVATAR_BYTES => return Err(LimitRefusal::AvatarTooLarge),
-        SizeBound::File | SizeBound::Avatar => {}
+        SizeBound::Background if size > MAX_THEME_BACKGROUND_BYTES => {
+            return Err(LimitRefusal::BackgroundTooLarge);
+        }
+        SizeBound::File | SizeBound::Avatar | SizeBound::Background => {}
     }
     if asked.pending >= MAX_PENDING_UPLOADS {
         return Err(LimitRefusal::TooManyUploads);

@@ -32,6 +32,7 @@ mod rights;
 mod server;
 mod server_info;
 mod server_photo;
+mod server_theme;
 mod storage;
 mod throttle;
 mod video_limits;

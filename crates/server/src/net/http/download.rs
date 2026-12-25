@@ -4,7 +4,9 @@
 //! while the library is enabled, served the same way; `GET /avatars/<id>`
 //! (F303, F365): a profile picture while pictures are enabled, or the
 //! picture of the server while it is enabled; `GET /previews/<id>` (F428):
-//! a picture of a link preview, to the readers of its message. A watcher
+//! a picture of a link preview, to the readers of its message;
+//! `GET /themes/<id>` (F506): the background image of the current theme of
+//! the server, to any session. A watcher
 //! cuts the connection when the session closes or when no chunk went out
 //! for the idle delay: hyper stops asking for chunks when the client does
 //! not read, so the body alone cannot notice either.
@@ -12,7 +14,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{AvatarId, ErrorCode, FileId, GifId, PreviewPictureId};
+use disvoice_protocol::{AvatarId, ErrorCode, FileId, GifId, PreviewPictureId, ThemeId};
 use futures_util::{Stream, stream};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::Response;
@@ -28,6 +30,7 @@ use crate::gifs::{library_state, pick, require_enabled};
 use crate::link_preview::readable_preview;
 use crate::net::Context;
 use crate::profile::readable_avatar;
+use crate::server_theme::readable_background;
 
 /// Size of a chunk read from the disk (T76).
 const CHUNK_BYTES: usize = 64 * 1024;
@@ -117,6 +120,27 @@ pub(crate) async fn preview(
     let found = context
         .database
         .call(move |store| readable_preview(store, reader, &id, now))
+        .await
+        .map_err(std::io::Error::other)?
+        .map_err(std::io::Error::other)?;
+    let Some(hash) = found else {
+        return Ok(response::refused(Refusal::NotFound));
+    };
+    serve(context, grant, hash, cut).await
+}
+
+/// Serves the background image of theme `id` to any connected session (F506,
+/// F512); `404` for a theme unknown, replaced, removed or without image. A
+/// download already started goes to its end: its file is open.
+pub(crate) async fn theme(
+    context: &Context,
+    grant: Grant,
+    id: ThemeId,
+    cut: Arc<Notify>,
+) -> Result<Response<Body>, std::io::Error> {
+    let found = context
+        .database
+        .call(move |store| readable_background(store, id))
         .await
         .map_err(std::io::Error::other)?
         .map_err(std::io::Error::other)?;

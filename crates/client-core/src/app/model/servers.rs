@@ -324,6 +324,7 @@ impl AppModel {
                 uploads: Vec::new(),
             })
             .collect();
+        commands.extend(self.admin_themes.forget(id));
         commands.extend([
             Command::Remove(id),
             Command::SaveServers(self.saved.clone()),
@@ -335,6 +336,7 @@ impl AppModel {
         // Its notification levels are forgotten with it (F342).
         commands.extend(self.forget_levels(&slot.saved.address.to_string()));
         commands.extend(self.forget_server_photo(&slot));
+        commands.push(self.forget_server_theme(&slot));
         commands
     }
 

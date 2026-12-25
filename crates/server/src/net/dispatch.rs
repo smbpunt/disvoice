@@ -19,7 +19,7 @@ use crate::voice::Participant;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::video_requests as video;
-use crate::{administration, attenuation, chat, files, moderation, provisioning};
+use crate::{administration, attenuation, chat, files, moderation, provisioning, server_theme};
 
 /// What the session knows about its user.
 #[derive(Debug, Clone, Copy)]
@@ -70,7 +70,7 @@ pub(crate) async fn dispatch(
     message: ClientMessage,
 ) -> Result<(), ErrorCode> {
     match message {
-        ClientMessage::Auth { .. } => Err(ErrorCode::AlreadyAuthenticated),
+        ClientMessage::Auth(_) => Err(ErrorCode::AlreadyAuthenticated),
         ClientMessage::RedeemAdminToken { token } => {
             redeem_admin_token(context, caller, token).await
         }
@@ -210,6 +210,9 @@ pub(crate) async fn dispatch(
             attenuation::set(context, caller, percent).await
         }
         ClientMessage::Video(request) => video::handle(context, caller, request).await,
+        ClientMessage::Theme(request) => {
+            server_theme::handle(context, caller, request_id, request).await
+        }
     }
 }
 

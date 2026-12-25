@@ -83,8 +83,7 @@ impl AppModel {
             M::VoiceMoved { .. } | M::ShareStarted { .. } | M::ShareStopped { .. } => Vec::new(),
             M::Video(_) | M::History { .. } | M::Reactors { .. } => Vec::new(),
             M::ReactionChanged { .. } | M::ReactionCleared { .. } => Vec::new(),
-            M::SearchResults { .. } | M::Config { .. } => Vec::new(),
-            M::ConfigPlan { .. } | M::ConfigApplied { .. } => Vec::new(),
+            M::SearchResults { .. } | M::Config(_) => Vec::new(),
             // Protocol 6 (files, GIFs, storage): not followed yet.
             M::UploadReady { .. } | M::Gifs { .. } | M::FileLimitsChanged { .. } => Vec::new(),
             M::GifLibraryChanged { .. } | M::Storage { .. } | M::CleanupPlan { .. } => Vec::new(),
@@ -98,6 +97,8 @@ impl AppModel {
             M::LinkPreview(_) => Vec::new(),
             // Protocol 11 (priority speaker): nothing to do with messages.
             M::Priority(_) => Vec::new(),
+            // Protocol 13 (theme of the server): nothing to do with messages.
+            M::Theme(_) => Vec::new(),
             // A new message is never pinned: it is afterwards,
             // through `message_pinned`.
             M::MessageCreated { .. } => Vec::new(),

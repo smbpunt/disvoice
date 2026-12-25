@@ -100,9 +100,9 @@ fn keep(message: &mut ServerMessage, layout: &[ChannelInfo]) -> bool {
         | ServerMessage::CleanupPlan(_)
         | ServerMessage::CleanupApplied(_)
         | ServerMessage::StorageAlert { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::Config(_)
+        // The theme of the server, seen by everyone (F506).
+        | ServerMessage::Theme(_)
         | ServerMessage::Profile(_) => true,
         ServerMessage::Priority(event) => kept_priority(event),
     }

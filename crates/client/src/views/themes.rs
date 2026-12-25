@@ -1,6 +1,6 @@
 //! Themes in the "Appearance" tab (F494, F498, F500 to F504): the menu and the
 //! preview side by side, the import and what it says, the imported themes to
-//! remove, "Fixed backdrop". What is offered and said comes from the model.
+//! remove, "Fixed backdrop", "Ignore server themes" (F510). What is offered and said comes from the model.
 
 use disvoice_client_core::app::{
     AppearanceView, ImportedThemeView, Intent, ThemeIntent, ThemeWorkView,
@@ -20,7 +20,7 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let importing = view.theme_work == ThemeWorkView::Importing;
     let notice = view.theme_work.notice(ctx.lang);
-    let fixed = &view.fixed_backdrop;
+    let (fixed, ignore) = (&view.fixed_backdrop, &view.ignore_server_themes);
     div()
         .flex()
         .flex_col()
@@ -42,6 +42,13 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
             &fixed.label,
             fixed.on,
             fixed.intent.clone(),
+            ctx,
+        ))
+        .child(toggle(
+            "ignore-server-themes",
+            &ignore.label,
+            ignore.on,
+            ignore.intent.clone(),
             ctx,
         ))
 }

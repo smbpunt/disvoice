@@ -118,6 +118,7 @@ fn tools_describe_the_direct_messages_without_reading_them() {
     let storage = ToolName::ReadStorage.spec().description;
     assert!(storage.contains("messages privés"), "{storage}");
     assert!(storage.contains("photo du serveur"), "{storage}");
+    assert!(storage.contains("thème du serveur"), "{storage}");
     for tool in [ToolName::PlanCleanup, ToolName::ApplyCleanup] {
         let days = &tool.spec().input_schema["properties"]["days"]["description"];
         assert!(

@@ -1,7 +1,10 @@
 //! Lossy UDP relay between a `screen` session and the server: the client
 //! believes it reaches the server at the relay's port (candidate rewritten in the
 //! SDP answer), and the relay drops the wanted share of the packets
-//! going down to it.
+//! going down to it. Through it, the client does not tell the server when each
+//! packet arrives: the server would take a viewer that a loaded machine makes
+//! late for one with a slow link, and cut its pictures (F487). What it does of
+//! a slow link is tested on its side.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -85,8 +88,17 @@ impl LossyProxy {
         self.server.send_replace(Some(server));
         let from = format!("{} {}", fields[4], fields[5]);
         let to = format!("{} {}", self.front.ip(), self.front.port());
-        sdp.replace(&from, &to)
+        without_reports(&sdp.replace(&from, &to))
     }
+}
+
+/// SDP without the reports of arrival of the packets (transport-wide
+/// congestion control).
+fn without_reports(sdp: &str) -> String {
+    let about = |line: &&str| line.contains("transport-wide-cc") || line.contains("transport-cc");
+    assert!(sdp.lines().any(|line| about(&line)), "no reports to remove");
+    let kept = sdp.lines().filter(|line| !about(line));
+    kept.flat_map(|line| [line, "\r\n"]).collect()
 }
 
 impl Drop for LossyProxy {

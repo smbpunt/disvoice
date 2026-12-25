@@ -179,6 +179,22 @@ fn the_days_of_the_purge_are_bounded() {
     }
 }
 
+/// F512: only the background image of a theme weighs in the files: without
+/// one, with a theme or not, its line says so.
+#[test]
+fn a_theme_without_image_says_so() {
+    let (mut harness, number) = super::storage::storage_tab();
+    let mut report = super::storage::figures(super::storage::GIB);
+    if let ServerMessage::Storage(figures) = &mut report {
+        figures.server_theme_bytes = 0;
+    }
+    reply(&mut harness, StorageAsk::Figures(number), report);
+    assert_eq!(
+        line(&harness, "Thème du serveur").as_deref(),
+        Some("aucune image")
+    );
+}
+
 /// F369: a server without picture says « aucune » on its line.
 #[test]
 fn a_server_without_picture_says_none() {

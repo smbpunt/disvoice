@@ -37,8 +37,14 @@ const MAX_FILE_BYTES: u64 = MAX_ADDRESS_BYTES + MAX_AVATAR_ID_CHARS as u64 + 2 +
 
 /// File of the picture of the server at `address`.
 pub(crate) fn path(dir: &Path, address: &ServerAddress) -> PathBuf {
-    let name = hex::encode(Sha256::digest(address.to_string().as_bytes()));
+    let name = file_name(address);
     dir.join(FOLDER).join(name).with_extension(EXTENSION)
+}
+
+/// Name, without extension, of the file kept for the server at `address`:
+/// the SHA-256 of the address.
+pub(crate) fn file_name(address: &ServerAddress) -> String {
+    hex::encode(Sha256::digest(address.to_string().as_bytes()))
 }
 
 /// The pictures of the servers of `listed`; every other file of the

@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{AvatarId, FileId, GifId, UploadId};
+use disvoice_protocol::{AvatarId, FileId, GifId, ThemeId, UploadId};
 
 pub(crate) mod channel_files;
 pub(crate) mod downloads;
@@ -24,6 +24,7 @@ mod viewing;
 use super::AppModel;
 use crate::app::command::{Command, Purpose};
 use crate::app::states::ServerStates;
+use crate::app::themes::server::session::Fetched;
 use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Place;
 use crate::files::transfer::Saved;
@@ -101,6 +102,12 @@ pub(crate) enum TransferEvent {
         avatar: AvatarId,
         why: TransferWhy,
     },
+    /// The fetch of the background image of a server's theme is over (F509).
+    ThemeImage {
+        server: ServerId,
+        theme: ThemeId,
+        outcome: Fetched,
+    },
 }
 
 /// A transfer whose bytes are counted.
@@ -118,6 +125,8 @@ pub(crate) enum TransferKey {
     /// A profile picture fetched into memory, by the text of its
     /// identifier (F300).
     Photo(ServerId, String),
+    /// The background image of a server's theme (F509).
+    Theme(ServerId, ThemeId),
 }
 
 /// State of the files of the messages.
@@ -176,6 +185,7 @@ impl TransferEvent {
             | Self::PhotoFetchFailed { server, avatar, .. } => {
                 Some(TransferKey::Photo(*server, avatar.as_str().to_owned()))
             }
+            Self::ThemeImage { server, theme, .. } => Some(TransferKey::Theme(*server, *theme)),
         }
     }
 }
@@ -193,7 +203,7 @@ impl AppModel {
             TransferEvent::PhotoFetched { .. } | TransferEvent::PhotoFetchFailed { .. }
         );
         let mut commands = self
-            .owned_transfer(event)
+            .owned_transfer(event, states)
             .unwrap_or_else(|event| self.file_transfer(event, states));
         if arrived {
             commands.extend(self.settle_photos(states));
@@ -248,7 +258,8 @@ impl AppModel {
             TransferEvent::GifFetched { .. }
             | TransferEvent::GifFetchFailed { .. }
             | TransferEvent::PhotoFetched { .. }
-            | TransferEvent::PhotoFetchFailed { .. } => Vec::new(),
+            | TransferEvent::PhotoFetchFailed { .. }
+            | TransferEvent::ThemeImage { .. } => Vec::new(),
         }
     }
 
@@ -282,6 +293,7 @@ impl AppModel {
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
             | Purpose::VideoLimits
+            | Purpose::ServerTheme(_)
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)
@@ -304,7 +316,10 @@ impl AppModel {
                     self.files.downloads.progressed(server, file, *bytes);
                 }
                 // A picture shows no progress.
-                TransferKey::Fetch(..) | TransferKey::Gif(..) | TransferKey::Photo(..) => {}
+                TransferKey::Fetch(..)
+                | TransferKey::Gif(..)
+                | TransferKey::Photo(..)
+                | TransferKey::Theme(..) => {}
             }
         }
     }

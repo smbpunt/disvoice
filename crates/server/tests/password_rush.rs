@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use common::{Client, PASSWORD, config, start_protected_server};
 use disvoice_protocol::{
-    ClientMessage, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage, ServerPassword, Status,
-    Timestamp,
+    AuthRequest, ClientMessage, Nickname, PROTOCOL_VERSION, RequestId, ServerMessage,
+    ServerPassword, Status, Timestamp,
 };
 use disvoice_server::{Clock, Config};
 use raw_common::{Raw, Received};
@@ -67,14 +67,14 @@ async fn a_request_sent_before_welcome_is_answered() {
     let server = start_protected_server(config(""), data.path(), clock).await;
     let client = Client::new();
     let mut raw = Raw::open(server.local_addr()).await;
-    let auth = ClientMessage::Auth {
+    let auth = ClientMessage::Auth(AuthRequest {
         protocol_version: PROTOCOL_VERSION,
         public_key: client.identity.public_key(),
         nickname: Nickname::new("pressée").unwrap(),
         password: Some(ServerPassword::new(PASSWORD).unwrap()),
         signature: client.identity.sign_challenge(&raw.challenge),
         status: Status::Online,
-    };
+    });
     raw.send(1, auth).await;
     raw.send(2, ClientMessage::LeaveVoice).await;
     let mut welcomed = false;

@@ -1,6 +1,7 @@
 //! What the views must no longer do, checked on their text: these tests
 //! draw nothing (those that do are in `root/tests.rs`).
 
+mod admin_theme;
 mod bubbles;
 mod launcher;
 mod outbound;

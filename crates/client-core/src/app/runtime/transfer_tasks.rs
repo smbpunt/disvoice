@@ -8,10 +8,13 @@ use futures_util::StreamExt as _;
 use futures_util::future::BoxFuture;
 use tokio::sync::{mpsc, watch};
 
+use crate::app::backdrop::BackdropPicture;
 use crate::app::model::transfers::TransferEvent;
 use crate::app::model::transfers::downloads::{DownloadOrder, SaveMode};
 use crate::app::model::transfers::pictures::{FetchOrder, FetchPart};
 use crate::app::model::transfers::sending::{UploadOrder, request_why};
+use crate::app::themes::server::image;
+use crate::app::themes::server::session::{Fetched, ImageOrder};
 use crate::files::display::{PictureUse, decode_still};
 use crate::files::picture_id::PictureId;
 use crate::files::transfer::{
@@ -161,6 +164,37 @@ async fn shown(bytes: Arc<[u8]>, usage: PictureUse) -> Result<Arc<[u8]>, Transfe
         Err(error) => {
             tracing::info!("preview picture not shown: {error}");
             Err(TransferWhy::Unreadable)
+        }
+    }
+}
+
+/// The background image of a server's theme, into memory; ends with the
+/// session. Only the announced one gets through: it is checked, then decoded
+/// once, off the engine (F507).
+pub(super) async fn fetch_theme_image(
+    transport: &dyn FileTransport,
+    order: ImageOrder,
+    access: Option<FileAccess>,
+) -> Fetched {
+    let ImageOrder {
+        theme, announced, ..
+    } = order;
+    let wanted = (Remote::Theme(theme), FetchPart::Whole, announced.size.get());
+    let Ok(bytes) = fetch_remote(transport, wanted, access).await else {
+        return Fetched::Failed;
+    };
+    let picture = BackdropPicture::new(bytes);
+    let received = picture.clone();
+    let checked = tokio::task::spawn_blocking(move || image::check(&received, &announced)).await;
+    match checked {
+        Ok(Ok(())) => Fetched::Whole(picture),
+        Ok(Err(fault)) => {
+            tracing::warn!("image of a server's theme ignored: {fault}");
+            Fetched::Refused
+        }
+        Err(error) => {
+            tracing::warn!("image of a server's theme not checked: {error}");
+            Fetched::Failed
         }
     }
 }

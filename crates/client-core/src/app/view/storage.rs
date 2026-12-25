@@ -119,8 +119,8 @@ fn figures(
 }
 
 /// Database, files, GIF library, profile pictures and the picture of the
-/// server (already counted in the files), direct messages, disk and
-/// quotas (F255, F259, F365, F369).
+/// server, image of its theme (already counted in the files), direct
+/// messages, disk and quotas (F255, F259, F365, F369, F512).
 fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
     let line = |(label, value): (StorageLabel, String)| StorageLineView {
         label: label.text(lang).to_owned(),
@@ -134,7 +134,7 @@ fn lines(report: &StorageReport, lang: Lang) -> Vec<StorageLineView> {
 }
 
 /// What the server holds on its disk.
-fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 8] {
+fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 9] {
     [
         (
             StorageLabel::Database,
@@ -150,6 +150,7 @@ fn sizes(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 8] {
             included(report.avatars_bytes, StorageLabel::PhotosIncluded, lang),
         ),
         (StorageLabel::ServerPhoto, server_photo(report, lang)),
+        (StorageLabel::ServerTheme, server_theme(report, lang)),
         (
             StorageLabel::LinkPreviews,
             included(
@@ -200,7 +201,6 @@ fn limits(report: &StorageReport, lang: Lang) -> [(StorageLabel, String); 3] {
     ]
 }
 
-/// Weight of a part already counted in the files, said so.
 /// The picture of the server: « aucune » without one, otherwise its size
 /// already counted in the files (F369).
 fn server_photo(report: &StorageReport, lang: Lang) -> String {
@@ -210,6 +210,17 @@ fn server_photo(report: &StorageReport, lang: Lang) -> String {
     }
 }
 
+/// The background image of the theme of the server: « aucune image » for a
+/// theme without image as without theme, since only the image weighs in the
+/// files (F512).
+fn server_theme(report: &StorageReport, lang: Lang) -> String {
+    match report.server_theme_bytes {
+        0 => StorageLabel::NoThemeImage.text(lang).to_owned(),
+        bytes => included(bytes, StorageLabel::ServerThemeIncluded, lang),
+    }
+}
+
+/// Weight of a part already counted in the files, said so.
 fn included(bytes: u64, note: StorageLabel, lang: Lang) -> String {
     format!("{} ({})", file_size(bytes, lang), note.text(lang))
 }

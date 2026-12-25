@@ -24,6 +24,8 @@ pub enum ThemeLabel {
     Gone,
     /// Box that holds the backdrop still (F498).
     FixedBackdrop,
+    /// Box that keeps the theme of the member on every server (F510).
+    IgnoreServerThemes,
     /// Title of the preview (F494).
     Preview,
     /// Sample of a title, in the preview.

@@ -2,14 +2,16 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::messages::auth::AuthRequest;
 use crate::messages::config_requests::ConfigRequest;
 use crate::messages::direct_requests::DirectRequest;
 use crate::messages::file_requests::FileRequest;
 use crate::messages::link_preview::LinkPreviewRequest;
 use crate::messages::priority::PriorityRequest;
 use crate::messages::profile_requests::ProfileRequest;
+use crate::messages::theme::ThemeRequest;
 use crate::messages::video::VideoRequest;
-use crate::types::binary::{AdminToken, PublicKey, Signature};
+use crate::types::binary::{AdminToken, PublicKey};
 use crate::types::chat::{HistoryAnchor, SearchScope};
 use crate::types::content::OutgoingContent;
 use crate::types::emoji::Emoji;
@@ -17,10 +19,9 @@ use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{
     ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Role, SpeakingState,
 };
-use crate::types::profile::Status;
 use crate::types::share::{ShareAudio, SharePolicy, ShareSource};
 use crate::types::text::{
-    CategoryName, ChannelName, IceCandidateLine, MessageBody, Nickname, SearchQuery, ServerName,
+    CategoryName, ChannelName, IceCandidateLine, MessageBody, SearchQuery, ServerName,
     ServerPassword, SessionDescription,
 };
 use crate::types::tracks::OfferSession;
@@ -35,22 +36,7 @@ pub enum ClientMessage {
     // --- Connection ---
     /// Answer to the `hello` challenge: first and only message accepted
     /// before authentication.
-    Auth {
-        /// Protocol version of the client.
-        protocol_version: u32,
-        /// Public key of the identity (F02).
-        public_key: PublicKey,
-        /// Requested nickname (unique on the server, F04): only used at
-        /// the first connection of the identity (F279).
-        nickname: Nickname,
-        /// Server password; `null` or absent for a public server.
-        #[serde(default)]
-        password: Option<ServerPassword>,
-        /// Ed25519 signature of `auth_payload(challenge)`.
-        signature: Signature,
-        /// Status of the session from its opening (F287).
-        status: Status,
-    },
+    Auth(AuthRequest),
     /// Entry of the first-start admin token (F42).
     RedeemAdminToken {
         /// Token displayed in the server logs.
@@ -397,4 +383,7 @@ pub enum ClientMessage {
     /// Requests of protocol 12 (F456 to F487); in JSON, tagged by `type`.
     #[serde(untagged)]
     Video(VideoRequest),
+    /// Requests of protocol 13 (F506, F507); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Theme(ThemeRequest),
 }

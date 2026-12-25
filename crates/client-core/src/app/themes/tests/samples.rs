@@ -3,6 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use disvoice_protocol::{
+    BackgroundDimensions, BackgroundFormat, BackgroundSize, ServerTheme, ThemeBackground, ThemeId,
+    ThemeValues,
+};
 use disvoice_theme::BuiltIn;
 use image::{DynamicImage, Rgb, RgbImage};
 
@@ -54,4 +58,55 @@ pub(crate) fn lying_jpeg(width: u16, height: u16) -> Vec<u8> {
     bytes[sides..sides + 2].copy_from_slice(&height.to_be_bytes());
     bytes[sides + 2..sides + 4].copy_from_slice(&width.to_be_bytes());
     bytes
+}
+
+/// Sides of the images of the servers' themes.
+pub(crate) const SIDES: (u32, u32) = (64, 36);
+
+/// What a server says of an image of this weight.
+pub(crate) fn announced(bytes: &[u8], format: BackgroundFormat) -> ThemeBackground {
+    ThemeBackground {
+        size: BackgroundSize::new(bytes.len() as u64).unwrap(),
+        format,
+        dimensions: BackgroundDimensions::new(SIDES.0.into(), SIDES.1.into()).unwrap(),
+    }
+}
+
+/// Identifier of the theme `seed`.
+pub(crate) fn theme_id(seed: u8) -> ThemeId {
+    ThemeId::from_bytes([seed; 16])
+}
+
+/// The theme `seed` of a server, with this PNG of [`SIDES`] if any.
+pub(crate) fn given(seed: u8, image: Option<&[u8]>) -> ServerTheme {
+    let values = theme(&format!("Serveur {seed}"), image.map(|_| "fond.png"));
+    ServerTheme {
+        id: theme_id(seed),
+        values: ThemeValues::new(values).unwrap(),
+        background: image.map(|bytes| announced(bytes, BackgroundFormat::Png)),
+    }
+}
+
+/// The same, all of whose colors are black: not a text of it can be read.
+pub(crate) fn invisible(seed: u8, image: Option<&[u8]>) -> ServerTheme {
+    let given = given(seed, image);
+    let mut black = String::new();
+    let mut rest = given.values.as_str();
+    while let Some(at) = rest.find('#') {
+        let (before, color) = rest.split_at(at);
+        black.push_str(before);
+        let digits = color.chars().skip(1).take_while(char::is_ascii_hexdigit);
+        let digits = digits.count();
+        black.push_str(if digits == 6 {
+            "#000000"
+        } else {
+            &color[..=digits]
+        });
+        rest = &color[digits + 1..];
+    }
+    black.push_str(rest);
+    ServerTheme {
+        values: ThemeValues::new(black).unwrap(),
+        ..given
+    }
 }

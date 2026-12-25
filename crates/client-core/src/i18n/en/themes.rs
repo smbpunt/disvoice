@@ -17,6 +17,7 @@ pub(crate) fn label(label: ThemeLabel) -> &'static str {
         ThemeLabel::Unnamed => "Imported theme",
         ThemeLabel::Gone => "This theme is no longer in the Disvoice folder.",
         ThemeLabel::FixedBackdrop => "Fixed background",
+        ThemeLabel::IgnoreServerThemes => "Ignore server themes",
         ThemeLabel::Preview => "Preview",
         ThemeLabel::SampleTitle => "Good evening",
         ThemeLabel::SampleSection => "Channels",

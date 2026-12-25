@@ -3,8 +3,8 @@
 //! done by the server.
 
 use disvoice_protocol::{
-    ClientMessage, ConfigChange, ConfigRequest, ConfigRevision, ConfigText, DeletionPolicy,
-    ServerMessage,
+    ClientMessage, ConfigChange, ConfigEvent, ConfigRequest, ConfigRevision, ConfigText,
+    DeletionPolicy, ServerMessage,
 };
 
 use crate::connection::{Connection, ConnectionError};
@@ -34,7 +34,9 @@ impl Connection {
         self.request(ClientMessage::Config(ConfigRequest::GetConfig))
             .await?;
         self.take_message(|message| match message {
-            ServerMessage::Config { toml, revision } => Ok(ServerConfig { toml, revision }),
+            ServerMessage::Config(ConfigEvent::Config { toml, revision }) => {
+                Ok(ServerConfig { toml, revision })
+            }
             unrelated => Err(Box::new(unrelated)),
         })
         .await
@@ -53,7 +55,7 @@ impl Connection {
         }))
         .await?;
         self.take_message(|message| match message {
-            ServerMessage::ConfigPlan { revision, changes } => {
+            ServerMessage::Config(ConfigEvent::ConfigPlan { revision, changes }) => {
                 Ok(ConfigOutcome { revision, changes })
             }
             unrelated => Err(Box::new(unrelated)),
@@ -77,7 +79,7 @@ impl Connection {
         }))
         .await?;
         self.take_message(|message| match message {
-            ServerMessage::ConfigApplied { revision, changes } => {
+            ServerMessage::Config(ConfigEvent::ConfigApplied { revision, changes }) => {
                 Ok(ConfigOutcome { revision, changes })
             }
             unrelated => Err(Box::new(unrelated)),

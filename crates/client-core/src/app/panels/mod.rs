@@ -106,7 +106,7 @@ impl Panel {
                 Intent::Edit(field, _) | Intent::Submit(field) => admin::owns(*field),
                 Intent::Gifs(action) => action.in_admin_menu(),
                 Intent::LinkPreview(action) => action.in_admin_menu(),
-                Intent::Storage(_) => true,
+                Intent::Storage(_) | Intent::ServerTheme(_) => true,
                 other => matches!(other, Intent::Admin(action) if *action != AdminIntent::Open),
             },
         }

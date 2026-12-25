@@ -164,4 +164,6 @@ pub struct AdminView {
     pub retention: Option<super::RetentionEditView>,
     /// "Link previews" tab, when displayed (F398 to F400).
     pub link_previews: Option<super::AdminPreviewsView>,
+    /// "Theme" tab, when displayed (F506).
+    pub theme: Option<super::AdminThemeView>,
 }

@@ -258,3 +258,19 @@ Pour T192 :
 - **X23** (T195) — Si le fichier du thème choisi a disparu, le menu affiche « Thème importé » avec la raison, et « Système » s'applique.
 - **X24** (T195) — Dans l'aperçu, les taches sont immobiles ; les traits et le grain gardent leur taille réelle.
 - **X25** (T195) — Dans une phrase, le nom d'un thème est coupé à 32 caractères.
+
+- **X26** (correctif avant la bêta 1) — Connexion lente : l'estimation repart de sa dernière valeur après 2 sondes sans réponse si rien ne part, 8 sinon.
+
+- **X27** (T197) — La surface de l'image de fond (3 686 400 pixels, X8) est bornée par le protocole, et `crates/theme` refuse aussi les caractères U+0080 à U+009F : un thème qui s'importe peut toujours partir vers un serveur.
+- **X28** (T197) — `server_theme_bytes` et le quota comptent l'image seule ; les valeurs sont dans le poids de la base.
+
+- **X29** (T198) — Sur un serveur presque plein, il faut retirer le thème avant d'en importer un autre : l'image en place compte jusqu'à son remplacement. Une sauvegarde restaurée sans l'image sert le thème sans elle.
+
+- **X30** (T194, T197) — Si la lecture de l'image du thème choisi échoue une fois, recliquer ce thème ne la relance pas : il faut en choisir un autre puis y revenir.
+- **X31** (T199) — Réglages ouverts par-dessus un serveur : thème du membre partout, fenêtres à part comprises, car un seul thème s'applique à la fois.
+- **X32** (T199) — Les couleurs sont demandées à tous les serveurs connectés, l'image seulement à celui affiché. « Ignorer » garde les copies : décocher remet les thèmes tout de suite.
+- **X33** (T199) — Une image refusée n'est pas redemandée pour le même thème ; après une panne, elle l'est au retour sur le serveur.
+
+- **X34** (T200) — « Donner au serveur ? » est toujours demandé, avec l'aperçu. Menu fermé, l'envoi continue et son résultat attend dans l'onglet, sans bandeau.
+- **X35** (T200) — Un thème refusé pour quota reste prêt pendant qu'on retire celui en place. La question de retrait se ferme si un autre admin change le thème entre-temps.
+- **X36** (T200) — Le menu d'administration passe de 640 à 730 px pour loger sept onglets.

@@ -1,11 +1,13 @@
 //! "Appearance" tab (F161, F186): "Theme" and "Language",
-//! each with its choices, in the displayed language, "Fixed backdrop" (F498), then the download
+//! each with its choices, in the displayed language, "Fixed backdrop" (F498), "Ignore server themes" (F510), then the download
 //! folder (F243), "Play GIFs automatically" (F273), "Hide profile
 //! pictures" (F301), "Hide link previews" (F396), and the window settings
 //! (F350, F355).
 
 use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, SettingsTab};
-use super::super::interface_prefs::{FixedBackdrop, GifAutoplay, LinkPreviews, ProfilePhotos};
+use super::super::interface_prefs::{
+    FixedBackdrop, GifAutoplay, LinkPreviews, ProfilePhotos, ServerThemes,
+};
 use super::super::model::AppModel;
 use super::select::SelectView;
 use super::themes::{ImportedThemeView, ThemeWorkView};
@@ -39,6 +41,8 @@ pub struct AppearanceView {
     pub theme_work: ThemeWorkView,
     /// "Fixed backdrop" (F498).
     pub fixed_backdrop: CheckboxView,
+    /// "Ignore server themes" (F510), under it.
+    pub ignore_server_themes: CheckboxView,
     /// « Langue ».
     pub language_title: String,
     /// "System", "Français", "English".
@@ -96,6 +100,11 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             label: ThemeLabel::FixedBackdrop.text(lang).to_owned(),
             on: chosen.fixed_backdrop == FixedBackdrop::On,
             intent: Intent::ToggleFixedBackdrop,
+        },
+        ignore_server_themes: CheckboxView {
+            label: ThemeLabel::IgnoreServerThemes.text(lang).to_owned(),
+            on: chosen.server_themes == ServerThemes::Ignored,
+            intent: Intent::ToggleServerThemes,
         },
         language_title: SettingsLabel::LanguageTitle.text(lang).to_owned(),
         languages: LanguageChoice::ALL

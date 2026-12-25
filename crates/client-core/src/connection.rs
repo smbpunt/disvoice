@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    AdminToken, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken, MAX_FRAME_BYTES,
-    Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword, ServerSnapshot,
-    Status, UserId,
+    AdminToken, AuthRequest, BlockedIds, ClientMessage, DirectPolicy, ErrorCode, FileToken,
+    MAX_FRAME_BYTES, Nickname, PROTOCOL_VERSION, RequestId, Role, ServerMessage, ServerPassword,
+    ServerSnapshot, Status, UserId,
 };
 use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
@@ -267,14 +267,14 @@ async fn authenticate(
         other => return Err(unexpected(&other).into()),
     };
     channel
-        .send(ClientMessage::Auth {
+        .send(ClientMessage::Auth(AuthRequest {
             protocol_version: PROTOCOL_VERSION,
             public_key: identity.public_key(),
             nickname: request.nickname.clone(),
             password: request.password.clone(),
             signature: identity.sign_challenge(&challenge),
             status,
-        })
+        }))
         .await?;
     match channel.receive().await? {
         ServerMessage::Welcome(welcome) => Ok(Welcome {

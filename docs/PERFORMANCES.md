@@ -84,18 +84,21 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **À faire** : une lecture qui ne rend que `channel_id`. Garder `NotFound` pour un message d'un autre canal ou d'avant l'arrivée du membre.
   - **Gain** : de 84 à 6 µs avec S1 (mesuré).
   - **Fait** : marquer comme lu de 84 à 10 µs, avec S1 (mesuré).
-- [ ] **T1 — Profil de publication du client** (S).
+- [x] **T1 — Profil de publication du client** (S).
   - **Où** : `Cargo.toml` (aucun profil), `.github/workflows/release.yml:244`, `:354`, `scripts/bundle-macos.sh:47-48`.
   - **Constat** : le client est publié sans LTO et avec ses symboles. Seules les images Docker sont optimisées.
   - **À faire** : un profil `dist` qui hérite de `release`, avec `lto = "fat"`, `codegen-units = 1` et sans symboles dans le binaire livré ; `--profile dist` dans la publication et le script. Les chemins passent à `target/dist/`. Garder le binaire avec symboles en artefact de CI, pour lire les rapports de plantage.
   - **Gain** (mesuré, arm64) : binaire de 68,6 à 44,8 Mo, `.dmg` de 31,0 à 26,5 Mo. Windows : environ 16 % (estimé).
   - **Attention** : l'édition de liens prend 5,1 Gio. Si la CI manque de mémoire ou approche ses 60 minutes, passer à `lto = "thin"` (48,2 Mo).
-- [ ] **T5 — `tract` compilé pour la taille** (S, dans le profil de T1).
+  - **Fait** : sur Mac arm64, binaire de 68,6 à 44,5 Mo et `.dmg` de 31,0 à 26,5 Mo (mesuré). Les symboles restent dans les artefacts de la CI, 90 jours.
+- [x] **T5 — `tract` compilé pour la taille** (S, dans le profil de T1).
   - **À faire** : `opt-level = "s"` sur `tract-core`, `-data`, `-onnx`, `-hir`, `-nnef`, `-pulse`, `-onnx-opl` et `-pulse-opl`. Pas `tract-linalg`, qui contient les calculs.
   - **Gain** (mesuré, après T1) : 44,8 à 41,2 Mo installés. Un bloc audio de 10 ms coûte 3 à 5 % de plus, soit 0,16 ms.
-- [ ] **T2 — `.dmg` au format ULMO** (S).
+  - **Fait** : binaire de 44,5 à 41,2 Mo, `.dmg` à 24,7 Mo (mesuré, après T1). 5 à 6 % d'instructions de plus par bloc audio, sortie identique au bit près.
+- [x] **T2 — `.dmg` au format ULMO** (S).
   - **Où** : `scripts/bundle-macos.sh:100`, remplacer `-format UDZO` par `-format ULMO`.
   - **Gain** (mesuré deux fois) : 31 à 23 Mo seul, 19,3 Mo avec T1 et T5. Demande macOS 10.15, le client exige déjà 11.0.
+  - **Fait** : `.dmg` arm64 de 24,7 à 19,2 Mo après T1 et T5 ; l'universel publié en 0.13.0-beta.1 passerait de 64,1 à 44,2 Mo avec ce seul format (mesuré).
 
 ### Lot B — audio et vidéo
 
@@ -345,7 +348,7 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 
 ## 8. Relevé hors sujet
 
-Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne démarre pas sur un Mac qui ne l'a pas. Ni `release.yml` ni `bundle-macos.sh` ne le contrôlent. Le `.dmg` publié n'a pas été vérifié : `otool -L` sur son binaire le dira.
+Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne démarre pas sur un Mac qui ne l'a pas. Ni `release.yml` ni `bundle-macos.sh` ne le contrôlent. Vérifié le 25/12/2026 : le `.dmg` publié 0.13.0-beta.1 n'est pas touché, un `.dmg` fait sur le Mac de Bastien l'est.
 
 Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble peuvent recevoir « trop de tentatives ». Cela existait déjà ; le client réessaie seul.
 

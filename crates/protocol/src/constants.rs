@@ -2,7 +2,7 @@
 
 /// Protocol version. The client announces it in `auth`; the server rejects
 /// a version different from its own.
-pub const PROTOCOL_VERSION: u32 = 12;
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// Default TCP port of the TLS WebSocket (signalling and chat).
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7443;
@@ -333,3 +333,21 @@ pub const PRIORITY_ATTENUATION_STEP_PERCENT: u32 = 10;
 
 /// Default attenuation of a priority speaker, in percent (F437).
 pub const DEFAULT_PRIORITY_ATTENUATION_PERCENT: u32 = 70;
+
+/// Size of the identifier of a server theme, in bytes.
+pub const THEME_ID_BYTES: usize = 16;
+
+/// Maximum size of the values of a theme, in bytes (16 KiB, F499): they fit
+/// in a WebSocket frame, JSON escaping included.
+pub const MAX_THEME_BYTES: usize = 16 * 1024;
+
+/// Maximum size of the background image of a server theme, in bytes (1 MiB,
+/// F502).
+pub const MAX_THEME_BACKGROUND_BYTES: u64 = 1024 * 1024;
+
+/// Maximum width or height of the background image of a server theme, in
+/// pixels (F502).
+pub const MAX_THEME_BACKGROUND_PIXELS: u64 = 2_560;
+/// Maximum surface of the background image of a theme, in pixels: that of a
+/// 2,560 x 1,440 image (V1.13, X8).
+pub const MAX_THEME_BACKGROUND_AREA: u64 = 3_686_400;

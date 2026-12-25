@@ -25,6 +25,7 @@ pub(crate) mod share;
 pub(crate) mod spans;
 pub(crate) mod storage;
 pub(crate) mod text;
+pub(crate) mod theme;
 pub(crate) mod token;
 pub(crate) mod tracks;
 pub(crate) mod upload;
@@ -47,3 +48,6 @@ mod tests_v10;
 
 #[cfg(test)]
 mod tests_v12;
+
+#[cfg(test)]
+mod tests_v13;

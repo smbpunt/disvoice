@@ -286,3 +286,23 @@ fn priority_events_are_ignored() {
         assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
     }
 }
+
+/// F512: the theme of the server means nothing for the conversation.
+#[test]
+fn theme_events_are_ignored() {
+    use disvoice_protocol::{RequestId, ThemeEvent, ThemeId};
+    let events = [
+        ThemeEvent::ServerThemeChanged {
+            theme: Some(ThemeId::from_bytes([7; 16])),
+        },
+        ThemeEvent::ServerThemeChanged { theme: None },
+        ThemeEvent::ServerTheme {
+            request_id: RequestId(3),
+            theme: None,
+        },
+    ];
+    for event in events {
+        let event = ServerMessage::Theme(event);
+        assert_eq!(heard_event(event.clone()), Heard::Ignored, "{event:?}");
+    }
+}

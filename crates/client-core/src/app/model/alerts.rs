@@ -203,9 +203,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::SdpAnswer { .. }
         | ServerMessage::IceCandidate { .. }
         | ServerMessage::VoiceTrack { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::Config(_)
         // Protocol 6 (files, GIFs, storage): not followed yet.
         | ServerMessage::UploadReady { .. }
         | ServerMessage::Gifs { .. }
@@ -219,7 +217,9 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         // Protocol 9 (direct messages): not followed yet.
         | ServerMessage::Direct(_)
         // Protocol 11: no sound announces a priority speaker (F439).
-        | ServerMessage::Priority(_) => Alert::default(),
+        | ServerMessage::Priority(_)
+        // Protocol 13: the new colors are enough.
+        | ServerMessage::Theme(_) => Alert::default(),
     }
 }
 

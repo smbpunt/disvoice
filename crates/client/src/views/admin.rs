@@ -5,7 +5,7 @@
 
 use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
 use disvoice_client_core::i18n::{
-    AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, StorageLabel,
+    AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, ServerThemeLabel, StorageLabel,
 };
 use gpui::{
     App, Div, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
@@ -17,7 +17,9 @@ use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
 use super::select::select;
 use super::widgets::{ButtonKind, button, capitals, error_text};
-use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_video};
+use super::{
+    admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_theme, admin_video,
+};
 
 /// Card of the administration menu.
 pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -32,6 +34,10 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             None => div(),
         },
         AdminTab::LinkPreviews => admin_previews::previews_tab(admin, ctx, cx),
+        AdminTab::Theme => match &admin.theme {
+            Some(theme) => admin_theme::theme_tab(theme, ctx, cx),
+            None => div(),
+        },
     };
     card(&AdminText::Title(admin.title.clone()).text(ctx.lang), t)
         .w(t.size.dialog_wide)
@@ -62,10 +68,10 @@ pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
 
 fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let item = |id: &'static str, label: AdminLabel, shown: AdminTab| {
+    let item = |id: &'static str, label: &'static str, shown: AdminTab| {
         tab(
             id,
-            label.text(ctx.lang),
+            label,
             current == shown,
             ctx.intents
                 .on_click(Intent::Admin(AdminIntent::ShowTab(shown))),
@@ -76,22 +82,23 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
         tab_bar(t)
             .child(item(
                 "tab-channels",
-                AdminLabel::ChannelsTab,
+                AdminLabel::ChannelsTab.text(ctx.lang),
                 AdminTab::Channels,
             ))
             .child(item(
                 "tab-members",
-                AdminLabel::MembersTab,
+                AdminLabel::MembersTab.text(ctx.lang),
                 AdminTab::Members,
             ))
-            .child(item("tab-server", AdminLabel::ServerTab, AdminTab::Server))
-            .child(tab(
+            .child(item(
+                "tab-server",
+                AdminLabel::ServerTab.text(ctx.lang),
+                AdminTab::Server,
+            ))
+            .child(item(
                 "tab-gifs",
                 GifLabel::Tab.text(ctx.lang),
-                current == AdminTab::Gifs,
-                ctx.intents
-                    .on_click(Intent::Admin(AdminIntent::ShowTab(AdminTab::Gifs))),
-                t,
+                AdminTab::Gifs,
             ))
             .child(tab(
                 "tab-storage",
@@ -100,13 +107,15 @@ fn tabs(current: AdminTab, ctx: &Ctx) -> Div {
                 ctx.intents.on_click(Intent::Storage(StorageIntent::Open)),
                 t,
             ))
-            .child(tab(
+            .child(item(
                 "tab-link-previews",
                 LinkPreviewLabel::Tab.text(ctx.lang),
-                current == AdminTab::LinkPreviews,
-                ctx.intents
-                    .on_click(Intent::Admin(AdminIntent::ShowTab(AdminTab::LinkPreviews))),
-                t,
+                AdminTab::LinkPreviews,
+            ))
+            .child(item(
+                "tab-theme",
+                ServerThemeLabel::Tab.text(ctx.lang),
+                AdminTab::Theme,
             )),
     )
 }

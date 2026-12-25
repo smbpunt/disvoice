@@ -171,14 +171,13 @@ pub fn mentions(message: &ServerMessage, channel: ChannelId) -> bool {
         }
         ServerMessage::Video(event) => video_mentions(event, channel),
         // About the whole server.
-        ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. }) => false,
+        ServerMessage::Priority(PriorityEvent::PriorityAttenuationChanged { .. })
+        | ServerMessage::Theme(_) => false,
         // To the admins, about the whole server.
         ServerMessage::LinkPreview(LinkPreviewEvent::LinkPreviewSettings(_)) => false,
         // Responses to the admins alone who request them: a member receives
         // `forbidden` (see `config_requests.rs`).
-        ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        ServerMessage::Config(_)
         // Protocol 6 (files, GIFs, storage): not followed yet.
         | ServerMessage::UploadReady { .. }
         | ServerMessage::Gifs { .. }

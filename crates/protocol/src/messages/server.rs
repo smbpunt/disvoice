@@ -3,15 +3,16 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
+use crate::messages::config_events::ConfigEvent;
 use crate::messages::direct_events::DirectEvent;
 use crate::messages::link_preview::LinkPreviewEvent;
 use crate::messages::priority::PriorityEvent;
 use crate::messages::storage::{CleanupReport, StorageReport};
+use crate::messages::theme::ThemeEvent;
 use crate::messages::video::VideoEvent;
 use crate::messages::{gifs::GifPage, profile_events::ProfileEvent, welcome::Welcome};
-use crate::types::binary::{Challenge, ConfigRevision};
+use crate::types::binary::Challenge;
 use crate::types::chat::{MessageReaction, ReactionChange, ReactionCount, Reactor};
-use crate::types::config::{ConfigChange, ConfigText};
 use crate::types::emoji::Emoji;
 use crate::types::files::FileLimits;
 use crate::types::gifs::GifLibraryState;
@@ -358,29 +359,10 @@ pub enum ServerMessage {
         alert: StorageAlert,
     },
 
-    // --- Configuration (to the requester only) ---
-    /// Current configuration, in answer to `get_config` (F87).
-    Config {
-        /// Same TOML as the server's file.
-        toml: ConfigText,
-        /// Revision of the described state.
-        revision: ConfigRevision,
-    },
-    /// Plan of a TOML, in answer to `plan_config`; nothing is modified (F88).
-    ConfigPlan {
-        /// Current revision, which the plan applies to.
-        revision: ConfigRevision,
-        /// Changes, in order of application.
-        changes: Vec<ConfigChange>,
-    },
-    /// Configuration applied, in answer to `apply_config` (F89).
-    ConfigApplied {
-        /// New revision.
-        revision: ConfigRevision,
-        /// Applied changes.
-        changes: Vec<ConfigChange>,
-    },
-
+    /// Answers to the configuration requests (F87 to F89), to the requester
+    /// only; in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Config(ConfigEvent),
     /// Messages of protocol 8 (F277 to F314); in JSON, tagged by `type`.
     #[serde(untagged)]
     Profile(ProfileEvent),
@@ -396,4 +378,7 @@ pub enum ServerMessage {
     /// Messages of protocol 12 (F456 to F487); in JSON, tagged by `type`.
     #[serde(untagged)]
     Video(VideoEvent),
+    /// Messages of protocol 13 (F506, F507); in JSON, tagged by `type`.
+    #[serde(untagged)]
+    Theme(ThemeEvent),
 }

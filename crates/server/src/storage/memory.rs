@@ -11,6 +11,7 @@ mod profile;
 mod provisioning;
 mod reactions;
 mod server_photo;
+mod server_theme;
 mod storage;
 
 use std::collections::{BTreeSet, HashMap};
@@ -61,6 +62,8 @@ pub(crate) struct MemoryStore {
     avatars_drawn: u64,
     /// Picture of the server, if it has one.
     server_photo: Option<crate::server_photo::StoredPhoto>,
+    /// Theme of the server, if it has one.
+    server_theme: server_theme::MemoryTheme,
     /// Domains allowed and blocked for the link previews (F398).
     preview_domains: crate::link_preview::domains::DomainLists,
     /// Link preview of each message that has one.

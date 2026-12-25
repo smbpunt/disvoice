@@ -48,6 +48,7 @@ fn state() -> ServerState {
             member_count: disvoice_protocol::MemberCount::new(1).unwrap(),
             profile_features: disvoice_protocol::ProfileFeatures::default(),
             photo: None,
+            theme: None,
             features: disvoice_protocol::ServerFeatures::default(),
             direct_peers: disvoice_protocol::DirectPeers::default(),
             shares: Vec::new(),

@@ -91,6 +91,8 @@ fn rejected(code: &ErrorCode) -> String {
         | ErrorCode::ConversationLimitReached
         | ErrorCode::BlockLimitReached
         | ErrorCode::ServerPhotoDisabled
+        | ErrorCode::InvalidTheme
+        | ErrorCode::BackgroundTooLarge
         | ErrorCode::TotalQuotaLocked => "refus inattendu du serveur",
     };
     format!("{text}. Rien n'a été fait.")

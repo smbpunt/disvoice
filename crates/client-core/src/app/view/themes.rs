@@ -1,7 +1,7 @@
 //! Themes of the "Appearance" tab (F494, F500 to F504): their menu, the
 //! imported ones, and what an import or a removal asks or says.
 
-use disvoice_theme::ThemeName;
+use disvoice_theme::{ContrastWarning, ThemeName};
 
 use super::super::intent::{Intent, SelectId, SettingsTab, ThemeIntent};
 use super::super::interface_prefs::ThemeChoice;
@@ -88,16 +88,26 @@ impl ImportedThemeView {
 }
 
 impl AppView {
-    /// Does the screen show the preview of the theme (F494)?
+    /// Does the screen show the preview of a theme (F494, F506)?
     pub fn previews_theme(&self) -> bool {
         self.modal.as_ref().is_some_and(|modal| match modal {
             ModalView::Settings(settings) => settings.tab() == SettingsTab::Appearance,
+            ModalView::Admin(_) => self.previewed().is_some(),
             _ => false,
         })
     }
 }
 
 impl ThemeWarningView {
+    pub(super) fn of(warning: &ContrastWarning) -> Self {
+        Self {
+            text: warning.text.clone(),
+            on: warning.on.clone(),
+            // From 1 to 21: a byte holds its tenths.
+            tenths: (warning.ratio * 10.0) as u8,
+        }
+    }
+
     /// Key of the color the text is read on; `None` for the black around a
     /// video, which is in no theme.
     pub(crate) fn ground(&self) -> Option<&str> {
@@ -181,15 +191,7 @@ pub(super) fn work(model: &AppModel) -> ThemeWorkView {
         ThemeWork::NotRemoved(why) => ThemeWorkView::NotRemoved(why.clone()),
         ThemeWork::Imported(id, warnings) => ThemeWorkView::Imported {
             name: name(model, *id),
-            warnings: warnings
-                .iter()
-                .map(|warning| ThemeWarningView {
-                    text: warning.text.clone(),
-                    on: warning.on.clone(),
-                    // From 1 to 21: a byte holds its tenths.
-                    tenths: (warning.ratio * 10.0) as u8,
-                })
-                .collect(),
+            warnings: warnings.iter().map(ThemeWarningView::of).collect(),
         },
     }
 }

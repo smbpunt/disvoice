@@ -15,6 +15,8 @@ path = "src/main.rs"
 disvoice-protocol.workspace = true
 # Code ranges of a message, where mentions are not active (F198).
 disvoice-text.workspace = true
+# Check of the theme of the server, the same as in the client (F507).
+disvoice-theme.workspace = true
 anyhow.workspace = true
 argon2.workspace = true
 clap.workspace = true

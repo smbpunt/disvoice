@@ -20,6 +20,7 @@ mod provisioning;
 mod reactions;
 mod search;
 mod server_photo;
+mod server_theme;
 mod settings;
 mod storage;
 mod uploads;

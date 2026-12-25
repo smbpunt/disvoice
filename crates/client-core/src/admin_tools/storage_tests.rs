@@ -23,6 +23,7 @@ pub(super) fn report() -> StorageReport {
         gif_library_bytes: 20 * MIB,
         avatars_bytes: 0,
         server_photo_bytes: 0,
+        server_theme_bytes: 0,
         link_previews_bytes: 0,
         direct_messages: disvoice_protocol::DirectStorage {
             conversations: 0,
@@ -101,6 +102,20 @@ async fn storage_is_told_in_clear_words() {
         "{text}"
     );
     assert_eq!(link.sent, [Sent::FetchStorage]);
+}
+
+/// F90, F262, F512: the weight of the theme of the server is read with the
+/// storage; a theme without image weighs nothing there.
+#[tokio::test]
+async fn the_weight_of_the_theme_of_the_server_is_told() {
+    let mut link = FakeLink::new();
+    let line = "- thème du serveur (hors quota des membres) :";
+    for (bytes, value) in [(0, "aucune image"), (700 * 1024, "700 Kio")] {
+        link.storage.server_theme_bytes = bytes;
+        let reply = run(&mut link, "read_storage", json!({})).await;
+        let text = reply.text();
+        assert!(text.contains(&format!("{line} {value}\n")), "{text}");
+    }
 }
 
 /// F256: the plan says what would leave and touches nothing; the target

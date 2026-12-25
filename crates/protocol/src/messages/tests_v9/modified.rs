@@ -17,7 +17,7 @@ fn welcome_json() -> Value {
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 3,
         "profile_features": {"photos": "enabled", "links": "enabled", "taglines": "enabled"},
-        "photo": "p1",
+        "photo": "p1", "theme": null,
         "features": {"direct_messages": "enabled", "groups": "disabled",
                      "server_photo": "enabled", "link_previews": "disabled"},
         "direct_peers": [{"user_id": 3, "messages": 12}, {"user_id": 2, "messages": 1}]});
@@ -170,7 +170,7 @@ fn direct_messages_cleanup_target() {
 fn storage_carries_the_direct_messages_and_the_server_photo() {
     let frame = json!({"type": "storage", "request_id": 3, "database_bytes": 1,
         "files_bytes": 2, "gif_library_bytes": 3, "avatars_bytes": 4,
-        "server_photo_bytes": 5, "link_previews_bytes": 12,
+        "server_photo_bytes": 5, "server_theme_bytes": 6, "link_previews_bytes": 12,
         "direct_messages": {"conversations": 6, "messages": 7, "files": 8, "bytes": 9},
         "disk_free_bytes": 10, "disk_total_bytes": 11, "max_file_bytes": 10_485_760,
         "total_quota_bytes": null, "member_quota_bytes": null, "alert_percent": 80,

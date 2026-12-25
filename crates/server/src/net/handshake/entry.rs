@@ -2,11 +2,12 @@
 //! the registry, `welcome`.
 
 use disvoice_protocol::{
-    AvatarId, ErrorCode, FileToken, Nickname, OnlineUser, PublicKey, ServerMessage, Status, Welcome,
+    AuthRequest, AvatarId, ErrorCode, FileToken, Nickname, OnlineUser, PublicKey, ServerMessage,
+    Status, Welcome,
 };
 use tokio::sync::mpsc;
 
-use super::{AuthRequest, Authenticated};
+use super::Authenticated;
 use crate::auth::login::{LoggedIn, LoginError, LoginRequest, login};
 use crate::config::MaxUsers;
 use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, ProfileRevision, Ticket};

@@ -159,6 +159,12 @@ mod server_photo;
 #[cfg(feature = "share")]
 pub use server_photo::{ServerPhotoLabel, ServerPhotoText};
 #[cfg(feature = "share")]
+mod server_theme;
+#[cfg(feature = "share")]
+pub use server_theme::ServerThemeLabel;
+#[cfg(feature = "share")]
+pub(crate) use server_theme::ServerThemeText;
+#[cfg(feature = "share")]
 mod themes;
 #[cfg(feature = "share")]
 pub use themes::ThemeLabel;

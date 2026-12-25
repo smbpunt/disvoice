@@ -1,6 +1,7 @@
-//! What an import or a removal of a theme says in the "Appearance" tab, ready
-//! to draw (F500, F501, F503, F504): a sentence, the lines that go with it,
-//! and what can be answered.
+//! What an import or a removal of a theme says, ready to draw (F500, F501,
+//! F503, F504): a sentence, the lines that go with it, and what can be
+//! answered. In the "Appearance" tab, and in the admin menu for the theme of a
+//! server (F506).
 
 use disvoice_theme::Rejected;
 
@@ -32,9 +33,11 @@ pub struct ThemeNoticeView {
     pub more: Option<String>,
     /// "Yes" to the question asked.
     pub accept: Option<ThemeNoticeAccept>,
-    /// Label of the button that sends [`ThemeIntent::Dismiss`]; `None` while
-    /// there is nothing to answer or close.
+    /// Label of the button that sends `give_up`; `None` while there is nothing
+    /// to answer or close.
     pub dismiss: Option<String>,
+    /// Gives up the question, or closes the report.
+    pub give_up: Intent,
 }
 
 /// A problem, or a text that is hard to read.
@@ -58,7 +61,7 @@ pub struct ThemeNoticeAccept {
 }
 
 impl ThemeNoticeView {
-    fn new(tone: ThemeNoticeTone, text: String) -> Self {
+    pub(super) fn new(tone: ThemeNoticeTone, text: String) -> Self {
         Self {
             tone,
             text,
@@ -66,11 +69,12 @@ impl ThemeNoticeView {
             more: None,
             accept: None,
             dismiss: None,
+            give_up: Intent::Theme(ThemeIntent::Dismiss),
         }
     }
 
     /// A report, that one closes.
-    fn report(tone: ThemeNoticeTone, text: String, lang: Lang) -> Self {
+    pub(super) fn report(tone: ThemeNoticeTone, text: String, lang: Lang) -> Self {
         Self {
             dismiss: Some(CommonLabel::Close.text(lang).to_owned()),
             ..Self::new(tone, text)
@@ -78,7 +82,7 @@ impl ThemeNoticeView {
     }
 
     /// A question, that one accepts or gives up.
-    fn question(text: String, accept: ThemeNoticeAccept, lang: Lang) -> Self {
+    pub(super) fn question(text: String, accept: ThemeNoticeAccept, lang: Lang) -> Self {
         Self {
             accept: Some(accept),
             dismiss: Some(CommonLabel::Cancel.text(lang).to_owned()),
@@ -117,20 +121,24 @@ impl ThemeWorkView {
                 },
                 lang,
             ),
-            Self::Refused(refusal) => {
-                let notice = failed(ThemeText::Refused(refusal));
-                match refusal {
-                    ImportRefusal::Invalid(rejected) => with_problems(notice, rejected, lang),
-                    ImportRefusal::Unreadable(_)
-                    | ImportRefusal::NotAFile
-                    | ImportRefusal::Full
-                    | ImportRefusal::NotPrepared
-                    | ImportRefusal::NotKept(_) => notice,
-                }
-            }
+            Self::Refused(refusal) => refused(refusal, lang),
             Self::NotRemoved(why) => failed(ThemeText::NotRemoved(why)),
             Self::Imported { name, warnings } => imported(name.as_deref(), warnings, lang),
         })
+    }
+}
+
+/// Why nothing is imported, every problem of the file with it (F500).
+pub(super) fn refused(refusal: &ImportRefusal, lang: Lang) -> ThemeNoticeView {
+    let text = ThemeText::Refused(refusal).text(lang);
+    let notice = ThemeNoticeView::report(ThemeNoticeTone::Failure, text, lang);
+    match refusal {
+        ImportRefusal::Invalid(rejected) => with_problems(notice, rejected, lang),
+        ImportRefusal::Unreadable(_)
+        | ImportRefusal::NotAFile
+        | ImportRefusal::Full
+        | ImportRefusal::NotPrepared
+        | ImportRefusal::NotKept(_) => notice,
     }
 }
 
@@ -153,12 +161,17 @@ fn imported(name: Option<&str>, warnings: &[ThemeWarningView], lang: Lang) -> Th
         text.push(' ');
         text.push_str(&ThemeText::HardToRead(warnings.len()).text(lang));
     }
+    ThemeNoticeView {
+        lines: warning_lines(warnings, lang),
+        ..ThemeNoticeView::report(ThemeNoticeTone::Plain, text, lang)
+    }
+}
+
+/// The texts that are hard to read (F501).
+pub(super) fn warning_lines(warnings: &[ThemeWarningView], lang: Lang) -> Vec<ThemeNoticeLine> {
     let lines = warnings.iter().map(|warning| ThemeNoticeLine {
         place: warning.text.clone(),
         text: ThemeText::Warning(warning).text(lang),
     });
-    ThemeNoticeView {
-        lines: lines.collect(),
-        ..ThemeNoticeView::report(ThemeNoticeTone::Plain, text, lang)
-    }
+    lines.collect()
 }

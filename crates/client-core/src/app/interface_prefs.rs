@@ -1,6 +1,6 @@
 //! Persisted interface settings (F161, F186, F243, F267, F273, F288):
 //! chosen theme and language, download folder, "Play GIFs automatically", "Hide profile pictures"
-//! (F301), "Hide link previews" (F396), "Fixed backdrop" (F498), "Go away automatically" and
+//! (F301), "Hide link previews" (F396), "Fixed backdrop" (F498), "Ignore server themes" (F510), "Go away automatically" and
 //! its delay, "The close button minimizes to the notification area" and
 //! "Start minimized" (F350, F355), settings of the launcher (F454), storage
 //! alert banners closed by server, and date of the
@@ -163,6 +163,28 @@ impl FixedBackdrop {
     }
 }
 
+/// "Ignore server themes" (F510), unticked by default. Ticked, no server
+/// changes the theme, and none is asked for its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ServerThemes {
+    /// The theme of a server applies while it is on screen. Default.
+    #[default]
+    Followed,
+    /// The theme of the member applies everywhere.
+    Ignored,
+}
+
+impl ServerThemes {
+    /// The other choice: a click on the box.
+    pub(crate) fn toggled(self) -> Self {
+        match self {
+            Self::Followed => Self::Ignored,
+            Self::Ignored => Self::Followed,
+        }
+    }
+}
+
 /// "The close button minimizes to the notification area" (F350), checked
 /// by default: closing the window hides it, the client stays connected.
 /// Unchecked, closing the window quits.
@@ -229,6 +251,9 @@ pub(crate) struct InterfacePrefs {
     /// "Fixed backdrop" (F498); unreadable or absent: unticked.
     #[serde(deserialize_with = "lenient")]
     pub(crate) fixed_backdrop: FixedBackdrop,
+    /// "Ignore server themes" (F510); unreadable or absent: unticked.
+    #[serde(deserialize_with = "lenient")]
+    pub(crate) server_themes: ServerThemes,
     /// Chosen language; unreadable: "System".
     #[serde(deserialize_with = "lenient")]
     pub(crate) language: LanguageChoice,

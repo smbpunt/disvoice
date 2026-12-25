@@ -121,9 +121,7 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::MessagePinned { .. }
         | ServerMessage::MessageUnpinned { .. }
         | ServerMessage::Pins { .. }
-        | ServerMessage::Config { .. }
-        | ServerMessage::ConfigPlan { .. }
-        | ServerMessage::ConfigApplied { .. }
+        | ServerMessage::Config(_)
         // Protocol 6 (files, GIFs, storage): not followed yet.
         | ServerMessage::UploadReady { .. }
         | ServerMessage::Gifs { .. }
@@ -137,7 +135,8 @@ fn seen(message: ServerMessage) -> Seen {
         | ServerMessage::Profile(_)
         | ServerMessage::Direct(_)
         | ServerMessage::LinkPreview(_)
-        | ServerMessage::Priority(_) => Seen::Other,
+        | ServerMessage::Priority(_)
+        | ServerMessage::Theme(_) => Seen::Other,
     }
 }
 

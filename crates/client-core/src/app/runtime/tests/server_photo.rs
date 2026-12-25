@@ -78,7 +78,7 @@ async fn remove_photo(alice: &mut Client) {
 }
 
 /// A copy of the client folder `from`, files of the first two levels.
-fn copied(from: &Path) -> tempfile::TempDir {
+pub(super) fn copied(from: &Path) -> tempfile::TempDir {
     let to = tempfile::tempdir().expect("temporary folder");
     for entry in std::fs::read_dir(from).expect("client folder").flatten() {
         let target = to.path().join(entry.file_name());

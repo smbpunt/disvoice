@@ -43,7 +43,7 @@ fn refreshed(change: impl FnOnce(&mut Value)) -> Value {
         "file_limits": {"max_file_bytes": 10_485_760}, "gif_library": "enabled",
         "storage_alert": {"kind": "none"}, "member_count": 1,
         "profile_features": {"taglines": "enabled", "links": "enabled", "photos": "enabled"},
-        "photo": null,
+        "photo": null, "theme": null,
         "features": {"direct_messages": "enabled", "groups": "enabled",
                      "server_photo": "enabled", "link_previews": "enabled"},
         "direct_peers": []});
