@@ -51,13 +51,14 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot A — serveur et publication
 
-- [ ] **R1 — Réutiliser les pistes de voix** (M). C'est un défaut, pas seulement un coût.
+- [x] **R1 — Réutiliser les pistes de voix** (M). C'est un défaut, pas seulement un coût.
   - **Où** : `crates/server/src/voice/tracks.rs:45` (`open`), `:62` (`stop`), `:91` (`stop_track`) ; `voice/sdp.rs:180` ; `voice/relay/seats.rs:187-191`, `:234` ; `voice/peer.rs:143` ; limite `crates/protocol/src/constants.rs:59`.
   - **Constat** : chaque arrivée ajoute une ligne au SDP de chaque autre membre, et str0m ne recycle pas une ligne arrêtée. À 48 Kio, l'offre n'est plus envoyée (« SDP offer not sent »). Mesuré avec le vrai serveur : A reste, B entre et sort ; après 60 visites, A n'entend plus rien des 10 suivantes. La limite compte aussi les membres présents : à environ 950 caractères par membre, un canal de 50 est déjà presque au plafond.
   - **À faire** : au départ d'un membre, garder la piste négociée dans un état libre au lieu de l'arrêter. À l'arrivée suivante, prendre une piste libre et n'envoyer que `voice_track`, sans offre. Ouvrir les pistes manquantes par groupes de 8.
   - **Protocole** : rien à changer. `docs/PROTOCOL.md:668` prévoit la réutilisation d'un `mid`, et le client suit le dernier `voice_track` (`client-core/src/voice/transport.rs:140`, `:223`). L'étiquette `user-<id>` du SDP garde l'ancien nom : personne ne doit s'y fier.
   - **Attention** : un paquet peut arriver avant son `voice_track` et être attribué un instant à l'ancien occupant.
   - **Tests** : 100 allées et venues avec un vrai serveur, puis la voix est entendue ; aucune trame mal attribuée ; aucune offre au remplacement d'un membre.
+  - **Fait** : après 60 comme après 100 visites, une seule offre de 8,5 Ko au lieu de 119 et 120 offres (3 Mo), et la voix du suivant est entendue, ce qui n'était plus le cas (mesuré, vrai serveur en local). Avec 48 autres membres, 6 offres au lieu de 48. Le plafond de 48 Kio par offre reste, vers 50 membres présents.
 - [ ] **D1 — Limiter les vérifications de mot de passe simultanées** (S).
   - **Où** : `crates/server/src/net/handshake.rs:341-357`, appelé ligne 185 ; `auth/password.rs:46`, `:64`.
   - **Constat** : 19 Mio par calcul Argon2, sans limite. 100 connexions ensemble : 1,6 à 1,9 Gio (mesuré). Cas réel : tout le monde revient après un redémarrage, sur un serveur avec mot de passe.
@@ -94,26 +95,30 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot B — audio et vidéo
 
-- [ ] **V1 — Gamme de couleurs du décodeur Mac** (S).
+- [x] **V1 — Gamme de couleurs du décodeur Mac** (S).
   - **Où** : `crates/platform/src/share/macos/decoder.rs:219` ; coût payé dans `surface.rs:112-114` et `nv12.rs:126`.
   - **Constat** : le décodeur choisit la gamme limitée pour une vidéo venue de Windows, puis chaque image est convertie octet par octet.
   - **À faire** : ne demander que `FORMAT_FULL_RANGE` et corriger le commentaire. Garder la conversion, encore utile aux caméras.
   - **Gain** (mesuré) : 10,3 à 3,8 % d'un cœur en 1080p60, 16,5 à 5,2 % en 1440p60.
   - **Attention** : écart de couleur de 2 à 4 sur 255 au plus.
-- [ ] **V2 — Réduction d'image par deux** (S).
+  - **Fait** : fait autrement, voir la section 9. En réception 1080p60, 12,8 à 6,1 millions d'instructions par image ; en 1440p60, 22,2 à 10,3 (mesuré). Aucun écart de couleur. Part d'un cœur non mesurée, machine trop chargée.
+- [x] **V2 — Réduction d'image par deux** (S).
   - **Où** : `crates/client-core/src/media/sender/reduce.rs:75`, `:110`.
   - **À faire** : quand la taille est exactement divisée par deux, moyenne de quatre pixels `(a + b + c + d + 2) >> 2`, deux lignes à la fois ; sinon le code actuel. Arrondir la taille de capture à un multiple de 4 (`output_size`, `platform/src/share/macos/capture.rs:116` et l'équivalent Windows) pour en faire profiter les écrans de MacBook.
   - **Gain** (mesuré, encodage compris) : 4,0 à 0,9 % d'un cœur en 1080p, 1,9 à 0,7 % pour une webcam 720p.
   - **Test** : résultat identique octet pour octet entre les deux chemins.
-- [ ] **V4 — Couleurs des caméras BT.601** (S, avec V2).
+  - **Fait** : réduction seule, à 15 images par seconde : 1,55 à 0,08 % d'un cœur en 1080p, 0,68 à 0,04 % en 720p (mesuré).
+- [x] **V4 — Couleurs des caméras BT.601** (S, avec V2).
   - **Où** : `crates/platform/src/camera/matrix.rs:33-50`.
   - **À faire** : calculer une ligne de décalages, puis l'ajouter aux deux lignes de luminosité, dans un tampon neuf.
   - **Gain** (mesuré) : 5,6 à 1,2 % d'un cœur en 720p30, pour ces caméras seulement. Résultat identique exigé.
-- [ ] **V3 — Conversion des couleurs sous Windows** (S).
+  - **Fait** : 2,6 à 0,47 % d'un cœur en 720p30 (mesuré), résultat identique.
+- [x] **V3 — Conversion des couleurs sous Windows** (S).
   - **Où** : `crates/client-core/src/media/bgra.rs:45-79`, appelé par `crates/client/src/views/video.rs:249-251`.
   - **À faire** : calcul sur 16 bits, ligne par ligne, couleur calculée une fois pour deux lignes. **Pas** de réglage `x86-64-v2` : il exclut de vieux PC, c'est à Bastien de le décider.
   - **Gain** (estimé d'après un comptage d'instructions) : 21 à 12 % d'un cœur en 1080p60.
   - **Attention** : écart de 3 sur 255 au plus, donc une tolérance bornée dans les tests de `bgra.rs`.
+  - **Fait** : non mesuré sous Windows. Instructions comptées dans le code compilé pour Windows : 18,75 à environ 5,5 par pixel. Écart de 3 sur 255 au plus.
 - [ ] **A1 — Avance du haut-parleur sous Windows** (S).
   - **Où** : `crates/client-core/src/audio/device.rs:100-101` (`fetch_max`), `:134-136` ; `audio/worker/paths.rs:124-126`.
   - **Constat** : l'avance garde pour toujours le plus gros appel vu. Sous Windows, le premier appel demande tout le tampon (environ 1 056 échantillons, estimé), les suivants 480. Lié à la limite « jusqu'à 200 ms de retard » de `docs/v1.12/decisions.md:220`.
@@ -129,20 +134,23 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot C — client
 
-- [ ] **M1 — Compression des PNG envoyés** (S).
+- [x] **M1 — Compression des PNG envoyés** (S).
   - **Où** : `crates/client-core/src/files/encode.rs:71` ; `files/thumbnail.rs:105`.
   - **Constat** : `PngEncoder::new` compresse au plus faible. Le PNG dépasse souvent l'original, et la capture part alors en JPEG, avec perte.
   - **À faire** : `CompressionType::Default` aux deux endroits. Le filtre adaptatif est déjà celui par défaut.
   - **Gain** (mesuré sur trois images fabriquées) : 46, 19 et 14 % de moins. 9 à 32 ms de plus par envoi, hors du fil de l'interface.
-- [ ] **M3 — Recherche des images du fil** (S).
+  - **Fait** : 14 à 57 % de moins sur cinq images, 9 à 78 ms de plus par envoi hors du fil de l'interface (mesuré).
+- [x] **M3 — Recherche des images du fil** (S).
   - **Où** : `crates/client-core/src/app/model/transfers/pictures.rs:61-70`, `:350`, `:372` ; `transfers/thread_gifs.rs:100`.
   - **À faire** : une table fichier vers message, construite une fois par passage, au lieu de parcourir tous les messages pour chaque image. Ne rien faire s'il n'y a aucune image.
   - **Gain** (mesuré sur prototype) : 0,57 à 0,015 ms par réveil avec 1 000 messages et 200 images.
-- [ ] **I3 — Ne rien dessiner derrière la page des réglages** (S).
+  - **Fait** : 0,58 à 0,017 ms par passage avec 1 000 messages et 200 images (mesuré).
+- [x] **I3 — Ne rien dessiner derrière la page des réglages** (S).
   - **Où** : `crates/client/src/root.rs:336-342` ; page opaque dans `views/settings.rs:44-55`.
   - **À faire** : ne pas construire `panels` quand la page des réglages est ouverte. Les autres fenêtres ont un voile transparent et gardent le dessin dessous.
   - **Gain** (mesuré) : 2,5 à 0,2 ms par dessin, 20 fois par seconde sur l'onglet Audio.
   - **Attention** : garder la liste des GIF proches, sinon ils sont jetés puis retéléchargés. Vérifier le focus (`root.rs:152`), la position du fil et l'opacité avec un thème importé.
+  - **Fait** : dessin de la page Audio de 1,75 à 0,20 ms avec 2 membres, de 3,7 à 0,20 ms avec 100 (mesuré, sans écran). Non vérifié à l'écran.
 - [ ] **D4 — Voir une coupure réseau plus tôt** (S).
   - **Où** : `crates/client-core/src/servers/link/mod.rs:42-50` ; `link/online.rs:156`, `:164-174`.
   - **Constat** : ping toutes les 10 s, coupure jugée après 30 s de silence mais regardée seulement au ping, donc 30 à 40 s.
@@ -330,4 +338,8 @@ Un client compilé sur un Mac où Homebrew a installé `abseil` s'y lie, et ne d
 
 ## 9. Décisions prises en route
 
-À remplir par l'orchestrateur.
+- **R1** — Le serveur envoie un ping WebSocket après chaque `voice_track` et ne relaie la voix annoncée qu'au retour du pong : la voix d'un arrivant n'est jamais donnée à l'ancien occupant de la piste. Côté client, 200 ms de trames sont jetées après un changement d'occupant ; un arrivant qui parle déjà peut donc perdre ce début. Si un groupe de 8 pistes ne tient pas dans une offre, elle part avec les seules pistes manquantes.
+- **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
+- **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
+- **I3** — GPUI oublie le défilement d'une colonne qu'il ne dessine pas : le client le garde maintenant lui-même. Les images du bas du fil arrivées pendant que les réglages sont ouverts ne sont demandées qu'au retour.
+- **Tests du client** — GPUI en mode test (`test-support`) est ajouté en dépendance de test, sur macOS seulement, pour vérifier I3 et I1 avec un vrai dessin. 91 paquets de plus dans `Cargo.lock`, aucun dans les binaires.
