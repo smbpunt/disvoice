@@ -1,0 +1,80 @@
+# TEMPORARY (T174): the test program of disvoice-platform over and over, with
+# the stacks of its crashes. Not to be merged.
+name: TEMPORARY crash loop
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.100"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  loop:
+    name: loop ${{ matrix.shard }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+      - name: System dependencies
+        run: python -m pip install --disable-pip-version-check meson ninja
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        with:
+          arch: x64
+      - name: Loop
+        run: |
+          $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
+          $exe = cargo test -p disvoice-platform --features share --lib --locked --no-run --message-format=json |
+            ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.executable } |
+            ForEach-Object { $_.executable } | Select-Object -Last 1
+          if (-not $exe) { Write-Error 'no test program'; exit 1 }
+          $dumps = Join-Path $env:RUNNER_TEMP 'dumps'
+          New-Item -ItemType Directory -Force $dumps | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty $key DumpFolder $dumps
+          Set-ItemProperty $key DumpType 2 -Type DWord
+          Set-ItemProperty $key DumpCount 5 -Type DWord
+          Set-Location crates/platform
+          $crashed = 0; $failed = 0
+          foreach ($round in 1..100) {
+            $log = Join-Path $env:RUNNER_TEMP "round.log"
+            & $exe --nocapture *> $log
+            $code = $LASTEXITCODE
+            if ($code -ne 0) {
+              if ($code -eq 101) { $failed++ } else { $crashed++ }
+              "ROUND $round exit $('0x{0:X8}' -f $code)"
+              Get-Content $log | Select-String 'FAILED|panicked' | Select-Object -Last 5
+              Get-Content $log -Tail 6
+            }
+          }
+          "RESULT: 100 rounds, $crashed crashed, $failed failed otherwise"
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          "cdb: $(Test-Path $cdb)"
+          Get-ChildItem $dumps | Select-Object Name, Length | Format-Table
+          if (Test-Path $cdb) {
+            Get-ChildItem $dumps -Filter *.dmp | Select-Object -First 3 | ForEach-Object {
+              "===== $($_.Name)"
+              & $cdb -z $_.FullName -y "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols;$(Split-Path $exe)" -c '.ecxr; kn 40; .echo ALL; ~*kn 25; .echo MODULES; lm; q' 2>&1
+            }
+          }
+          if ($crashed -or $failed) { exit 1 } else { exit 0 }
