@@ -5,6 +5,7 @@
 use super::unheard::IN_COMPANY;
 use super::*;
 use crate::audio::denoise::NoiseStage;
+#[cfg(feature = "deepfilter")]
 use crate::audio::denoise::fakes::Scale;
 
 /// Beyond the silence that has to be played before the rest.
@@ -226,11 +227,12 @@ fn a_noise_level_chosen_during_the_rest_is_prepared() {
 /// or without the rest, hence a fixed bound.
 #[test]
 fn no_burst_of_noise_follows_the_rest() {
-    for level in [
+    let levels = [
         NoiseReduction::Standard,
         #[cfg(feature = "deepfilter")]
         NoiseReduction::Advanced,
-    ] {
+    ];
+    for level in levels {
         let rested = noise_after_the_headset(level, LevelDisplay::Hidden);
         let worked = noise_after_the_headset(level, LevelDisplay::Shown);
         println!("{level:?}: {rested} dBFS after a rest, {worked} without");
