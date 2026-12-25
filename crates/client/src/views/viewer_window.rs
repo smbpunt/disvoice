@@ -5,16 +5,16 @@
 //! full screen (green button of macOS).
 
 use disvoice_client_core::app::{Intent, VideoId, VideoIntent, ViewerView};
-use disvoice_client_core::i18n::{Lang, ViewerLabel};
+use disvoice_client_core::i18n::ViewerLabel;
 use gpui::{
     App, AppContext as _, Bounds, Context, DisplayId, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, WindowBounds,
     WindowHandle, WindowOptions, div, px, size,
 };
 
-use super::video::{VideoSurface, Videos};
-use super::widgets::caption;
-use crate::intents::Intents;
+use super::bubble::WindowBubble;
+use super::video::{VideoSurface, Videos, show_video};
+use super::widgets::{caption, watchers};
 use crate::keys::Cancel;
 use crate::theme;
 
@@ -23,26 +23,36 @@ const FALLBACK_SIZE: (f32, f32) = (1280., 720.);
 
 /// Content of the full-screen window.
 pub(crate) struct FullscreenViewer {
-    video: VideoId,
+    /// Its video, as the model last gave it: displayed language (F186), who
+    /// watches (F460).
+    viewer: ViewerView,
+    videos: Videos,
     surface: Entity<VideoSurface>,
-    intents: Intents,
+    /// Webcam of the same person over it (F482).
+    bubble: WindowBubble,
     focus: FocusHandle,
-    /// Displayed language, followed as soon as it changes (F186).
-    lang: Lang,
     /// Logs each placement of the window, full screen or not (F265).
     _placed: Subscription,
 }
 
 impl FullscreenViewer {
-    /// New state of its video: displayed language of the texts and title.
+    /// New state of its video: texts, title, webcam over it.
     fn set(&mut self, viewer: &ViewerView, window: &mut Window, cx: &mut Context<Self>) {
         self.surface
             .update(cx, |surface, cx| surface.follow(viewer, cx));
-        if viewer.lang != self.lang {
-            self.lang = viewer.lang;
-            window.set_window_title(&viewer.title);
+        self.follow_bubble(viewer, window, cx);
+        if *viewer != self.viewer {
+            if viewer.title != self.viewer.title {
+                window.set_window_title(&viewer.title);
+            }
+            self.viewer = viewer.clone();
             cx.notify();
         }
+    }
+
+    fn follow_bubble(&mut self, viewer: &ViewerView, window: &mut Window, cx: &mut Context<Self>) {
+        let webcam = viewer.bubble.as_deref().map(|bubble| &bubble.tile.viewer);
+        show_video(&mut self.bubble.surface, webcam, &self.videos, window, cx);
     }
 }
 
@@ -69,14 +79,16 @@ impl FullscreenViewer {
                 "full-screen window placed"
             );
         });
-        Self {
-            video,
+        let mut this = Self {
+            viewer: viewer.clone(),
+            videos: videos.clone(),
             surface,
-            intents: videos.intents.clone(),
+            bubble: WindowBubble::new(cx),
             focus,
-            lang: viewer.lang,
             _placed: placed,
-        }
+        };
+        this.follow_bubble(viewer, window, cx);
+        this
     }
 }
 
@@ -187,6 +199,7 @@ pub(crate) fn close(handle: WindowHandle<FullscreenViewer>, cx: &mut App) {
         viewer
             .surface
             .update(cx, |surface, _| surface.release(window));
+        show_video(&mut viewer.bubble.surface, None, &viewer.videos, window, cx);
         window.remove_window();
     });
     if closed.is_err() {
@@ -195,14 +208,22 @@ pub(crate) fn close(handle: WindowHandle<FullscreenViewer>, cx: &mut App) {
 }
 
 impl Render for FullscreenViewer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(cx);
+        let intents = &self.videos.intents;
+        let bubble = self
+            .bubble
+            .render(&self.viewer, &self.surface, intents, window, cx);
+        let who = self.viewer.watchers.clone();
+        let who =
+            who.map(|text| watchers("fullscreen-watchers", text, &t).text_color(t.color.on_video));
         div()
             .id("fullscreen-viewer")
             .track_focus(&self.focus)
             .on_action(cx.listener(|viewer, _: &Cancel, _, _| {
                 tracing::info!("full-screen window left by Escape");
-                viewer.intents.send(exit(viewer.video));
+                let video = viewer.viewer.video;
+                viewer.videos.intents.send(exit(video));
             }))
             .relative()
             .size_full()
@@ -211,11 +232,19 @@ impl Render for FullscreenViewer {
             .font_family(t.font.ui)
             .text_size(t.text.md)
             .child(self.surface.clone())
+            .children(bubble)
+            // The header, over the image: how to leave, and who watches (F460).
             .child(
-                div().absolute().top(t.space.md).left(t.space.xl).child(
-                    caption(ViewerLabel::EscapeFullscreen.text(self.lang), &t)
-                        .text_color(t.color.on_video),
-                ),
+                div()
+                    .absolute()
+                    .top(t.space.md)
+                    .left(t.space.xl)
+                    .right(t.space.xl)
+                    .child(
+                        caption(ViewerLabel::EscapeFullscreen.text(self.viewer.lang), &t)
+                            .text_color(t.color.on_video),
+                    )
+                    .children(who),
             )
     }
 }

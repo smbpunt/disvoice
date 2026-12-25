@@ -20,6 +20,7 @@ fn share(id: u64) -> Candidate {
     Candidate {
         video: video(id, VideoKind::Share),
         place: ViewerPlace::Call,
+        frame: Frame::Own,
         window: WindowSeen::Visible,
         size: None,
         sound: ViewAudio::On,
@@ -199,6 +200,13 @@ fn a_webcam_follows_its_size() {
         ..cam
     });
     assert_eq!(versions(&scene(&windows)), [LIGHT, FULL, FULL]);
+    // Over a share (F482), it is small wherever the share is.
+    let bubbles = cams.map(|cam| Candidate {
+        place: ViewerPlace::Fullscreen(ViewerOrigin::Call),
+        frame: Frame::Bubble,
+        ..cam
+    });
+    assert_eq!(versions(&scene(&bubbles)), [LIGHT, LIGHT, LIGHT]);
     let tiny = Candidate {
         size: small,
         ..share(4)

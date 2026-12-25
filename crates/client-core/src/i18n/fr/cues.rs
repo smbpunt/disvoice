@@ -17,7 +17,7 @@ fn category_label(category: CueCategory) -> &'static str {
         CueCategory::MicAndHeadset => "Micro et casque",
         CueCategory::Messages => "Messages et mentions",
         CueCategory::AdminActions => "Actions d'admin",
-        CueCategory::ScreenShare => "Partage d'écran",
+        CueCategory::ScreenShare => "Partage et webcam",
     }
 }
 
@@ -45,5 +45,6 @@ fn cue_label(kind: CueKind) -> &'static str {
         CueKind::ProfileModerated => "Profil modifié par un admin",
         CueKind::ShareStarted => "Partage démarré",
         CueKind::ShareStoppedByAdmin => "Partage arrêté par un admin",
+        CueKind::WebcamStarted => "Webcam allumée",
     }
 }

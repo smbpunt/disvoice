@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use crate::theme::Theme;
+use crate::tooltip::Tooltip;
 
 mod avatar;
 mod ring;
@@ -303,6 +304,15 @@ pub(crate) fn caption(text: impl Into<SharedString>, t: &Theme) -> Div {
         .text_size(t.text.caption)
         .text_color(t.color.muted)
         .child(text.into())
+}
+
+/// Who watches a share, for the one who shares and the admins (F460): cut where
+/// there is no room, whole in its tooltip.
+pub(crate) fn watchers(id: impl Into<ElementId>, text: String, t: &Theme) -> Stateful<Div> {
+    caption(text.clone(), t)
+        .id(id)
+        .truncate()
+        .tooltip(Tooltip::text(text))
 }
 
 /// Text cut at the end of its first line, with an ellipsis. Where a row wraps

@@ -63,7 +63,7 @@ fn a_video_is_watched_once() {
 /// video, and with its move to a window, not with its fullscreen.
 #[test]
 fn the_large_one_is_in_the_call_view() {
-    let mut list = list(&[share(1), webcam(2)]);
+    let mut list = list(&[share(1), webcam(2), share(4)]);
     list.toggle_large(share(3));
     assert_eq!(list.large(), None, "not watched");
     list.toggle_large(share(1));
@@ -83,8 +83,9 @@ fn the_large_one_is_in_the_call_view() {
     assert_eq!(list.large(), None);
 }
 
-/// F462: with no other share left in the call view, the large one is a video
-/// like the others: the next one added is the same size.
+/// F462: with no other share left in the call view, the large one is a share
+/// like the others: the next one added is the same size. A webcam alone stays
+/// large, its place being elsewhere (F479).
 #[test]
 fn the_large_one_left_alone_is_no_longer_large() {
     let three = || {
@@ -112,7 +113,47 @@ fn the_large_one_left_alone_is_no_longer_large() {
     webcam_large.retain(|watched| watched.video != share(1));
     assert_eq!(webcam_large.large(), Some(webcam(3)));
     webcam_large.retain(|watched| watched.video != share(2));
-    assert_eq!(webcam_large.large(), None);
+    assert_eq!(webcam_large.large(), Some(webcam(3)));
+    let mut back = three();
+    back.toggle_large(webcam(3));
+    back.retain(|watched| watched.video != share(2));
+    back.toggle_large(share(1));
+    assert_eq!(
+        back.large(),
+        None,
+        "the only share left has the whole place"
+    );
+}
+
+/// F482: a webcam is over the share of the same person, wherever it is
+/// watched, unless the webcam is itself large or apart.
+#[test]
+fn a_small_webcam_is_over_the_share_of_its_owner() {
+    let mut list = list(&[webcam(1), webcam(2), share(1)]);
+    let carrier = |list: &WatchList, id| {
+        let carrier = list.carrier(webcam(id));
+        carrier.map(|watched| (watched.video, watched.place))
+    };
+    assert_eq!(carrier(&list, 1), Some((share(1), ViewerPlace::Call)));
+    assert_eq!(carrier(&list, 2), None, "no share");
+    assert_eq!(list.carrier(share(1)), None);
+    let full = ViewerPlace::Fullscreen(ViewerOrigin::Window);
+    for place in [ViewerPlace::Window, full] {
+        list.move_to(share(1), place);
+        assert_eq!(carrier(&list, 1), Some((share(1), place)));
+    }
+    list.toggle_large(webcam(1));
+    assert_eq!(carrier(&list, 1), None, "large");
+    list.toggle_large(webcam(1));
+    let full = ViewerPlace::Fullscreen(ViewerOrigin::Call);
+    for place in [ViewerPlace::Window, full] {
+        list.move_to(webcam(1), place);
+        assert_eq!(carrier(&list, 1), None, "{place:?}");
+    }
+    list.move_to(webcam(1), ViewerPlace::Call);
+    assert!(carrier(&list, 1).is_some());
+    list.retain(|watched| watched.video != share(1));
+    assert_eq!(carrier(&list, 1), None);
 }
 
 /// F468: a video moved to another place is measured again there.

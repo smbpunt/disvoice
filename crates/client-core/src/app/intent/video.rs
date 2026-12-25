@@ -1,6 +1,9 @@
 //! Actions on the videos of the others, shares and webcams (F461 to F468):
 //! each names its video.
 
+use disvoice_protocol::UserId;
+
+use crate::app::model::bubble::BubblePlace;
 use crate::app::video_plan::DrawnSize;
 use crate::app::window_follow::WindowOf;
 use crate::desktop::WindowLook;
@@ -27,8 +30,12 @@ pub enum VideoIntent {
     /// Turns the sound of this share on or off, for me (F463).
     ToggleSound(VideoId),
     /// Shows this video of the call view large, the others small, or goes back
-    /// to the grid if it already is (F462).
+    /// to the grid, a webcam to its owner's place, if it already is (F462,
+    /// F479).
     ToggleLarge(VideoId),
+    /// Webcam over the share of this person dragged to another place of the
+    /// picture, for me alone (F482).
+    MoveBubble(UserId, BubblePlace),
     /// "Open in a window": this video goes into its separate window (F154).
     OpenWindow(VideoId),
     /// "Bring back", or separate window closed by the system: the video

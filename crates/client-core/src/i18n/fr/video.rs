@@ -18,6 +18,7 @@ pub(crate) fn label(label: WebcamLabel) -> &'static str {
         WebcamLabel::CameraMissing => "elle n'est plus branchée",
         WebcamLabel::Hide => "Masquer la webcam",
         WebcamLabel::Show => "Afficher la webcam",
+        WebcamLabel::TurnOff => "Éteindre",
         WebcamLabel::HideAll => "Masquer les webcams",
         WebcamLabel::ShowAll => "Afficher les webcams",
         WebcamLabel::NotShown => "Webcam impossible à afficher",
@@ -38,6 +39,8 @@ pub(crate) fn text(text: &WebcamText) -> String {
             "Image trop lourde pour le débit permis aux webcams ({cap} kbit/s) : \
              rien ne part. Choisissez une définition plus basse."
         ),
+        WebcamText::On(name) => format!("Webcam de {name} allumée"),
+        WebcamText::OpenInWindow(name) => format!("Webcam de {name} ouverte dans une fenêtre"),
         WebcamText::NotShown(reason) => format!("Webcam impossible à afficher : {reason}"),
         WebcamText::Interrupted(reason) => format!("Webcam éteinte : {reason}"),
     }

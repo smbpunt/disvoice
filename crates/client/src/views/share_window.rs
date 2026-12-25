@@ -11,15 +11,16 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::ViewerLabel;
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _,
+    App, AppContext as _, Bounds, Context, Div, Entity, IntoElement, ParentElement as _,
     PlatformDisplay, Render, Styled as _, Subscription, Window, WindowBounds, WindowHandle,
     WindowOptions, div, point, px, size,
 };
 
+use super::bubble::WindowBubble;
 use super::controls::chip;
 use super::slider::slider;
 use super::video::{VideoSurface, Videos, show_video};
-use super::widgets::caption;
+use super::widgets::{caption, watchers};
 use crate::intents::Intents;
 use crate::theme::{self, Theme};
 
@@ -29,6 +30,8 @@ pub(crate) struct ShareWindow {
     viewer: ViewerView,
     /// Image, absent during full screen: a single surface at a time.
     surface: Option<Entity<VideoSurface>>,
+    /// Webcam of the same person over it (F482).
+    bubble: WindowBubble,
     /// Where it opened, until it moves: a place the user did not choose is not
     /// kept, or windows opened beside others would drift.
     opened_at: Option<WindowPlacement>,
@@ -67,6 +70,7 @@ impl ShareWindow {
             videos,
             viewer: viewer.clone(),
             surface: None,
+            bubble: WindowBubble::new(cx),
             opened_at: placement_of(window, cx),
             _bounds: bounds,
         };
@@ -79,6 +83,9 @@ impl ShareWindow {
     pub(crate) fn set(&mut self, viewer: ViewerView, window: &mut Window, cx: &mut Context<Self>) {
         let shown = (viewer.place == ViewerPlace::Window).then_some(&viewer);
         show_video(&mut self.surface, shown, &self.videos, window, cx);
+        let webcam = shown.and_then(|viewer| viewer.bubble.as_deref());
+        let webcam = webcam.map(|bubble| &bubble.tile.viewer);
+        show_video(&mut self.bubble.surface, webcam, &self.videos, window, cx);
         if viewer.window_title != self.viewer.window_title {
             window.set_window_title(&viewer.window_title);
         }
@@ -151,6 +158,7 @@ pub(crate) fn placement(
 pub(crate) fn close(handle: WindowHandle<ShareWindow>, cx: &mut App) {
     let closed = handle.update(cx, |share, window, cx| {
         show_video(&mut share.surface, None, &share.videos, window, cx);
+        show_video(&mut share.bubble.surface, None, &share.videos, window, cx);
         window.remove_window();
     });
     if closed.is_err() {
@@ -218,10 +226,17 @@ fn bounds_of(rect: ScreenRect) -> Bounds<gpui::Pixels> {
 }
 
 impl Render for ShareWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::current(cx);
         let body = match &self.surface {
-            Some(surface) => div().flex_1().min_h_0().child(surface.clone()),
+            Some(surface) => {
+                let intents = &self.videos.intents;
+                let bubble = self
+                    .bubble
+                    .render(&self.viewer, surface, intents, window, cx);
+                let picture = div().relative().flex_1().min_h_0().child(surface.clone());
+                picture.children(bubble)
+            }
             None => div()
                 .flex()
                 .flex_1()
@@ -245,11 +260,8 @@ impl Render for ShareWindow {
     }
 }
 
-/// State, volume and controls of the video, under the image.
+/// State, who watches it (F460), volume and controls of the video, under the image.
 fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoElement {
-    let action =
-        |action: fn(VideoId) -> VideoIntent| intents.on_click(Intent::Video(action(viewer.video)));
-    let lang = viewer.lang;
     div()
         .flex()
         .flex_col()
@@ -261,38 +273,50 @@ fn controls(viewer: &ViewerView, intents: &Intents, t: &Theme) -> impl IntoEleme
         .children(viewer.status.clone().map(|text| caption(text, t)))
         .children(
             viewer
+                .watchers
+                .clone()
+                .map(|text| watchers("window-watchers", text, t)),
+        )
+        .children(
+            viewer
                 .sound
                 .as_ref()
                 .map(|sound| slider(&sound.volume, "window-share-volume", intents, t)),
         )
-        .child(
-            div()
-                .flex()
-                .gap(t.space.xs)
-                .children(viewer.sound.as_ref().map(|sound| {
-                    let toggle = Some(action(VideoIntent::ToggleSound));
-                    chip("window-sound", sound.button.clone(), false, toggle, t)
-                }))
-                .child(chip(
-                    "window-fullscreen",
-                    viewer.fullscreen_button.clone(),
-                    false,
-                    Some(action(VideoIntent::ToggleFullscreen)),
-                    t,
-                ))
-                .child(chip(
-                    "window-bring-back",
-                    ViewerLabel::BringBack.text(lang),
-                    false,
-                    Some(action(VideoIntent::BringBack)),
-                    t,
-                ))
-                .child(chip(
-                    "window-stop",
-                    ViewerLabel::StopWatchingWindow.text(lang),
-                    false,
-                    Some(action(VideoIntent::StopWatching)),
-                    t,
-                )),
-        )
+        .child(buttons(viewer, intents, t))
+}
+
+/// Its sound, "Fullscreen", "Bring back" and what stops watching it.
+fn buttons(viewer: &ViewerView, intents: &Intents, t: &Theme) -> Div {
+    let action =
+        |action: fn(VideoId) -> VideoIntent| intents.on_click(Intent::Video(action(viewer.video)));
+    let lang = viewer.lang;
+    div()
+        .flex()
+        .gap(t.space.xs)
+        .children(viewer.sound.as_ref().map(|sound| {
+            let toggle = Some(action(VideoIntent::ToggleSound));
+            chip("window-sound", sound.button.clone(), false, toggle, t)
+        }))
+        .child(chip(
+            "window-fullscreen",
+            viewer.fullscreen_button.clone(),
+            false,
+            Some(action(VideoIntent::ToggleFullscreen)),
+            t,
+        ))
+        .child(chip(
+            "window-bring-back",
+            ViewerLabel::BringBack.text(lang),
+            false,
+            Some(action(VideoIntent::BringBack)),
+            t,
+        ))
+        .child(chip(
+            "window-stop",
+            viewer.window_stop_label(),
+            false,
+            Some(action(VideoIntent::StopWatching)),
+            t,
+        ))
 }

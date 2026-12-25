@@ -17,10 +17,11 @@ fn my_share_is_drawn_from_its_own_images() {
 }
 
 /// F459, F460: hidden or put back from the channel list; who watches is what
-/// the model says, on the row as on the tile, whole in a tooltip.
+/// the model says, on the row, the tile, the window of the share and its
+/// fullscreen, whole in a tooltip.
 #[test]
 fn the_row_and_the_tile_say_who_watches() {
-    let list = include_str!("../channels.rs");
+    let list = include_str!("../channel_videos.rs");
     let chip = section(list, "fn own_chip(", "\n}");
     assert!(chip.contains("VideoIntent::ToggleOwnShare"));
     assert!(section(list, "fn share_line(", "\n}").contains("own_chip(own, ctx)"));
@@ -29,9 +30,15 @@ fn the_row_and_the_tile_say_who_watches() {
     let row = section(list, "fn watchers_row(", "\n}");
     let name = section(include_str!("../video_tile.rs"), "fn name(", "\n}");
     assert!(row.contains("watchers.clone()?") && name.contains("watchers.clone()"));
-    for drawn in [row, name] {
-        assert!(drawn.contains(".tooltip(Tooltip::text(text))"));
+    let window = include_str!("../share_window.rs");
+    let window = section(window, "fn controls(", "\n}");
+    let full = include_str!("../viewer_window.rs");
+    let full = section(full, "impl Render for FullscreenViewer", "\n}");
+    for drawn in [row, name, window, full] {
+        assert!(drawn.contains("watchers") && drawn.contains("text, "));
     }
+    let widget = section(include_str!("../widgets.rs"), "fn watchers(", "\n}");
+    assert!(widget.contains(".truncate()") && widget.contains(".tooltip(Tooltip::text(text))"));
 }
 
 /// F473: what keeps the webcam from going out is said beside its indicator.

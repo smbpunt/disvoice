@@ -22,7 +22,7 @@ use gpui::{
 use super::controls::chip;
 use super::fit::fit;
 use super::slider::slider;
-use super::widgets::{caption, clickable, keep_focus, raised};
+use super::widgets::{caption, clickable, keep_focus, raised, watchers};
 use crate::icons;
 use crate::intents::Intents;
 use crate::theme::Theme;
@@ -42,6 +42,8 @@ pub(crate) struct Tile {
     pub(crate) dragged: Rc<Cell<Option<VideoId>>>,
     /// Something is dragged in the window.
     pub(crate) dragging: bool,
+    /// It follows the pointer: a bubble (F482).
+    pub(crate) moves: bool,
     pub(crate) intents: Intents,
     pub(crate) theme: Rc<Theme>,
 }
@@ -61,7 +63,7 @@ pub(crate) fn render(tile: &Tile, picture: Option<AnyElement>, room: Size<Pixels
         .on_mouse_down(MouseButton::Left, keep_focus)
         .children(picture)
         .child(if tile.view.viewer.seated() {
-            over_seat(tile)
+            over_seat(tile, room)
         } else {
             over(tile, room)
         })
@@ -75,9 +77,17 @@ pub(crate) fn render(tile: &Tile, picture: Option<AnyElement>, room: Size<Pixels
                     .border_color(t.color.accent),
             )
         });
+    let base = if tile.moves {
+        super::bubble::draggable(base, video)
+    } else {
+        base
+    };
     match tile.view.click {
+        // What is under it does not take the click too: the profile of a
+        // participant, whose rectangle this is (F479).
         Some(click) => base
-            .cursor_pointer()
+            .block_mouse_except_scroll()
+            .when(!tile.moves, |tile| tile.cursor_pointer())
             .on_click(tile.intents.on_click(Intent::Video(click)))
             .into_any_element(),
         None => base.into_any_element(),
@@ -95,7 +105,7 @@ fn over(tile: &Tile, room: Size<Pixels>) -> Div {
     if room.width >= t.viewer.line_from {
         place.child(fit(
             line("video-line-labels", tile, labels(tile)),
-            line("video-line-icons", tile, icons(tile)),
+            line("video-line-icons", tile, icons(tile, 0)),
             t.viewer.title_min,
         ))
     } else {
@@ -115,17 +125,26 @@ fn over(tile: &Tile, room: Size<Pixels>) -> Div {
                         let volume = volume_of(sound, tile);
                         volume.w(t.size.call_volume).max_w_full()
                     }))
-                    .child(icons(tile).flex_wrap()),
+                    .child(icons(tile, 0).flex_wrap()),
             )
     }
 }
 
-/// A webcam at the place of a photo has its name beside it, and is small: only
-/// its buttons, in a corner (F478).
-fn over_seat(tile: &Tile) -> Div {
+/// A webcam at the place of a photo, or over a share, has its name elsewhere
+/// and is small: only its buttons, in a corner (F478, F482), the last ones when
+/// there is no room for all. "Hide" is the last, and the first, "Enlarge", is
+/// what a click on the webcam does too.
+fn over_seat(tile: &Tile, room: Size<Pixels>) -> Div {
     let t = &*tile.theme;
     let place = div().absolute().top_0().right_0().p(t.space.xs);
-    place.child(at_hand(tile).child(icons(tile)))
+    let button = t.size.icon_sm + (t.space.sm + t.size.border) * 2. + t.space.xs;
+    let fitting = (room.width - t.space.xs * 3.) / button;
+    let missing = tile
+        .view
+        .buttons
+        .len()
+        .saturating_sub((fitting as usize).max(1));
+    place.child(at_hand(tile).child(icons(tile, missing)))
 }
 
 /// One version of the line; `id` tells the two apart. The name has no width
@@ -163,6 +182,8 @@ fn line(id: &'static str, tile: &Tile, buttons: Div) -> Stateful<Div> {
 fn name(tile: &Tile) -> Div {
     let t = &*tile.theme;
     let viewer = &tile.view.viewer;
+    let who = viewer.watchers.clone();
+    let who = who.map(|text| watchers("video-watchers", text, t));
     let plate = raised(t)
         .min_w_0()
         .overflow_hidden()
@@ -182,12 +203,7 @@ fn name(tile: &Tile) -> Div {
                 .clone()
                 .map(|text| caption(text, t).truncate()),
         )
-        .children(viewer.watchers.clone().map(|text| {
-            caption(text.clone(), t)
-                .id("video-watchers")
-                .truncate()
-                .tooltip(Tooltip::text(text))
-        }));
+        .children(who);
     if tile.view.named {
         plate
     } else {
@@ -259,11 +275,11 @@ fn labels(tile: &Tile) -> Div {
         .children(buttons)
 }
 
-/// The buttons reduced to their icon, the size of a chip; their label in the
-/// tooltip.
-fn icons(tile: &Tile) -> Div {
+/// The buttons after the first `skipped`, reduced to their icon, the size of a
+/// chip; their label in the tooltip.
+fn icons(tile: &Tile, skipped: usize) -> Div {
     let t = &*tile.theme;
-    let buttons = tile.view.buttons.iter().map(|button| {
+    let buttons = tile.view.buttons.iter().skip(skipped).map(|button| {
         let base = div()
             .id(id_of(button.button))
             .flex()

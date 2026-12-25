@@ -79,8 +79,8 @@ pub(crate) struct VideoSurface {
     /// Received in less than what is displayed, the connection being too slow
     /// (F487).
     slow: bool,
-    /// At the place of a photo, which stays in sight under it until the first
-    /// frame (F478).
+    /// At the place of a photo, or over a share: what is under it stays in
+    /// sight until the first frame (F478, F482).
     seated: bool,
     _feed: Task<()>,
 }
@@ -193,6 +193,21 @@ impl VideoSurface {
         cx.notify();
     }
 
+    /// Size of the image displayed, in pixels.
+    pub(crate) fn picture_size(&self) -> Option<(u32, u32)> {
+        match self.picture.as_ref()? {
+            #[cfg(target_os = "macos")]
+            Shown::Surface(buffer) => {
+                let size = buffer.size();
+                Some((size.width(), size.height()))
+            }
+            Shown::Image(image) => {
+                let size = image.size(0);
+                Some((size.width.into(), size.height.into()))
+            }
+        }
+    }
+
     /// Removes the image from the atlas before the entity disappears.
     pub(crate) fn release(&mut self, window: &mut Window) {
         self.replace(None, window);
@@ -279,7 +294,7 @@ impl Render for VideoSurface {
                 .object_fit(ObjectFit::Contain)
                 .size_full()
                 .into_any_element(),
-            // What is under it says so (`super::webcam`).
+            // What is under it says so (`super::webcam`, `super::bubble`).
             None if self.seated => div().into_any_element(),
             None => caption(ViewerLabel::WaitingForImage.text(self.lang), &t)
                 .text_color(t.color.on_video)

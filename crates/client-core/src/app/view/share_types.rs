@@ -2,13 +2,16 @@
 //! permanent indicator of the outgoing share, shares in
 //! progress of a voice channel and watched share.
 
+use disvoice_protocol::VideoKind;
+
 use super::super::intent::{Intent, VideoIntent};
 use super::super::model::OwnShare;
 use super::super::model::share_viewer::ViewerPlace;
 use super::super::video_plan::DrawnSize;
 use super::super::viewer_window::WindowPlacement;
+use super::BubbleView;
 use super::panel_types::SliderView;
-use crate::i18n::Lang;
+use crate::i18n::{Lang, ViewerLabel, WebcamLabel};
 use crate::media::VideoId;
 use crate::servers::ServerId;
 
@@ -137,6 +140,8 @@ pub struct ViewerView {
     /// Where it is watched: call view, separate window or fullscreen
     /// (F154, F185).
     pub place: ViewerPlace,
+    /// Webcam of the same person over it (F482).
+    pub bubble: Option<Box<BubbleView>>,
     /// Fullscreen button: "Fullscreen", or "Exit
     /// fullscreen" when it is open.
     pub fullscreen_button: String,
@@ -144,7 +149,7 @@ pub struct ViewerView {
     pub window_title: String,
     /// Reminder of the main window as long as the separate window is
     /// open, whatever the main window shows: "alice's share
-    /// open in a window".
+    /// open in a window", or their webcam.
     pub reminder: Option<String>,
     /// Kept place of the separate window (the last one closed of this kind),
     /// to pass to [`crate::app::viewer_window_placement`] with the connected
@@ -153,6 +158,17 @@ pub struct ViewerView {
     /// Displayed language, for the texts that the share windows
     /// ask the catalogues for themselves (F187).
     pub lang: Lang,
+}
+
+impl ViewerView {
+    /// Label of what stops watching it from its own window: a webcam, shown
+    /// without being asked for, is hidden (F478).
+    pub fn window_stop_label(&self) -> &'static str {
+        match self.video.kind {
+            VideoKind::Share => ViewerLabel::StopWatchingWindow.text(self.lang),
+            VideoKind::Webcam => WebcamLabel::Hide.text(self.lang),
+        }
+    }
 }
 
 /// Sound of a watched share (F123, F463).

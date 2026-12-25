@@ -4,7 +4,7 @@
 
 use disvoice_protocol::{ChannelId, VideoKind};
 
-use super::ViewerView;
+use super::{ViewerFeed, ViewerView};
 use crate::app::intent::VideoIntent;
 use crate::app::model::AppModel;
 use crate::app::model::mosaic::MosaicShape;
@@ -34,8 +34,9 @@ pub struct TileView {
     /// Its name stays in sight: there are several. Otherwise it comes with
     /// the buttons, nothing over the picture.
     pub named: bool,
-    /// What a click on the picture does: large, or back to the grid (F462);
-    /// nothing for a tile alone or in fullscreen.
+    /// What a click on the picture does: large, or back to the grid (F462), a
+    /// webcam to its place (F479); nothing for a share alone, for mine or in
+    /// fullscreen.
     pub click: Option<VideoIntent>,
     /// Its buttons, in order.
     pub buttons: Vec<VideoButtonView>,
@@ -159,18 +160,52 @@ fn hide_button(label: &str, intent: VideoIntent) -> VideoButtonView {
     }
 }
 
-/// A webcam at the place of its owner's photo, whose name is beside it: it can
-/// be hidden there (F478). `None`: it is shown elsewhere.
+/// A webcam at the place of its owner's photo, whose name is beside it (F478).
+/// `None`: it is shown elsewhere.
 pub(super) fn seat_tile(viewer: &ViewerView, covered: bool) -> Option<TileView> {
     let stage = stage(viewer.place, covered).filter(|_| viewer.seated())?;
-    let hide = VideoIntent::StopWatching(viewer.video);
-    Some(TileView {
+    let reach = match viewer.feed {
+        ViewerFeed::Received => Reach::Everywhere,
+        ViewerFeed::Own => Reach::HereOnly,
+    };
+    Some(small_webcam(stage, viewer, reach))
+}
+
+/// Where a small webcam can be taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reach {
+    /// Large, fullscreen or in a window of its own (F479).
+    Everywhere,
+    /// It can only be hidden there.
+    HereOnly,
+}
+
+/// A small webcam, whose owner is named beside it.
+pub(super) fn small_webcam(stage: TileStage, viewer: &ViewerView, reach: Reach) -> TileView {
+    let resizes = reach == Reach::Everywhere && viewer.place == ViewerPlace::Call;
+    TileView {
         stage,
         viewer: viewer.clone(),
         named: false,
-        click: None,
-        buttons: vec![hide_button(WebcamLabel::Hide.text(viewer.lang), hide)],
-    })
+        click: resizes.then_some(VideoIntent::ToggleLarge(viewer.video)),
+        buttons: match reach {
+            Reach::Everywhere => buttons(viewer, resizes),
+            Reach::HereOnly => vec![stop_button(viewer)],
+        },
+    }
+}
+
+/// "Stop watching"; a webcam, shown without being asked for, is hidden (F478).
+fn stop_button(viewer: &ViewerView) -> VideoButtonView {
+    let stop = VideoIntent::StopWatching(viewer.video);
+    match viewer.video.kind {
+        VideoKind::Share => VideoButtonView {
+            button: VideoButton::Stop,
+            label: ViewerLabel::StopWatching.text(viewer.lang).to_owned(),
+            intent: Some(stop),
+        },
+        VideoKind::Webcam => hide_button(WebcamLabel::Hide.text(viewer.lang), stop),
+    }
 }
 
 /// What the tile of a video watched there shows; `None`: it has none, its
@@ -185,7 +220,9 @@ fn stage(place: ViewerPlace, covered: bool) -> Option<TileStage> {
 }
 
 fn tile(stage: TileStage, viewer: &ViewerView, several: Several) -> TileView {
-    let resizes = several.watched && viewer.place == ViewerPlace::Call;
+    // A webcam alone goes back to its owner's place (F479).
+    let resizes = several.watched || viewer.video.kind == VideoKind::Webcam;
+    let resizes = resizes && viewer.place == ViewerPlace::Call;
     TileView {
         stage,
         viewer: viewer.clone(),
@@ -197,7 +234,7 @@ fn tile(stage: TileStage, viewer: &ViewerView, several: Several) -> TileView {
 
 /// Buttons of a tile: its sound, its size among the others (`resizes`),
 /// "Fullscreen", "Open in a window", inactive in fullscreen (F154), and "Stop
-/// watching".
+/// watching" or "Hide".
 fn buttons(viewer: &ViewerView, resizes: bool) -> Vec<VideoButtonView> {
     let (video, lang) = (viewer.video, viewer.lang);
     let button = |button, label: &str, intent| VideoButtonView {
@@ -239,11 +276,7 @@ fn buttons(viewer: &ViewerView, resizes: bool) -> Vec<VideoButtonView> {
             ViewerLabel::OpenInWindow.text(lang),
             window,
         ),
-        button(
-            VideoButton::Stop,
-            ViewerLabel::StopWatching.text(lang),
-            Some(VideoIntent::StopWatching(video)),
-        ),
+        stop_button(viewer),
     ];
     sound.into_iter().chain(size).chain(always).collect()
 }

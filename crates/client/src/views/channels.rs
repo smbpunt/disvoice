@@ -3,28 +3,26 @@
 //! link F104), channels by category (F10, F11), participants of
 //! voice channels and their count, who is speaking (F12, F25), their
 //! microphone/headset state and the mute by an admin as icons (F109, F140), unread
-//! per channel (F35) and mentions apart (F115), screen shares in progress
-//! (F120, F124), my direct messages under them (F323), the « Notifications »
+//! per channel (F35) and mentions apart (F115), the videos of a voice channel
+//! ([`super::channel_videos`]), my direct messages under them (F323), the « Notifications »
 //! menu of the server or of a place right clicked and the crossed bell of
 //! a place set to « Rien » (F342, F343), and at the bottom the user panel.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, OwnShare, ServerMenuItem,
-    ServerView, ShareIntent, ShareItemView, VideoIntent,
+    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
 };
-use disvoice_client_core::i18n::{ChatText, ServersLabel, ShareLabel, ViewerLabel};
+use disvoice_client_core::i18n::{ChatText, ServersLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     ClipboardItem, Div, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 
-use super::controls::{chip, danger_chip};
 use super::widgets::{
     Face, caption, floating_menu, link, mention_pill, panel, raised, section_label, server_tile,
     tile_size, unread_pill,
 };
-use super::{Ctx, notifications, participants, top_bar, user_panel};
+use super::{Ctx, channel_videos, notifications, participants, top_bar, user_panel};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -207,107 +205,7 @@ fn channel_view(channel: &ChannelItem, ctx: &Ctx) -> Div {
                 .iter()
                 .map(|participant| participants::row(participant, ctx)),
         )
-        .children(channel.shares.iter().map(|share| share_row(share, ctx)))
-        .children(watch_all(channel, ctx))
-}
-
-/// "Tout regarder" (F461), under the shares of a channel that has several.
-fn watch_all(channel: &ChannelItem, ctx: &Ctx) -> Option<Div> {
-    let t = ctx.theme;
-    let intent = channel.watch_all.clone()?;
-    let button = chip(
-        SharedString::from(format!("watch-all-{}", channel.id)),
-        ViewerLabel::WatchAll.text(ctx.lang),
-        false,
-        Some(ctx.intents.on_click_here(intent)),
-        t,
-    );
-    let row = div().flex().justify_end().pl(t.size.indent);
-    Some(row.py(t.space.hair).child(button))
-}
-
-/// Share in progress in this channel (F120): "Regarder", "Arrêter" for
-/// an admin (F124), "sans son" (F122).
-fn share_row(share: &ShareItemView, ctx: &Ctx) -> Div {
-    let row = share_line(share, ctx);
-    div()
-        .flex()
-        .flex_col()
-        .child(row)
-        .children(watchers_row(share, ctx))
-}
-
-fn share_line(share: &ShareItemView, ctx: &Ctx) -> Div {
-    let t = ctx.theme;
-    let id = |what: &str| SharedString::from(format!("share-{what}-{}", share.video.user));
-    let action = |intent| ctx.intents.on_click_here(intent);
-    let watch = share.watch_button().map(|intent| {
-        let label = if share.watching {
-            ViewerLabel::StopWatching
-        } else {
-            ViewerLabel::Watch
-        };
-        let on_click = Some(action(Intent::Video(intent)));
-        let label = label.text(ctx.lang);
-        chip(id("watch"), label, share.watching, on_click, t)
-    });
-    div()
-        .flex()
-        .items_center()
-        .gap(t.space.xs)
-        .pl(t.size.indent)
-        .py(t.space.hair)
-        .text_size(t.text.caption)
-        .text_color(t.color.online_text)
-        .child(
-            div()
-                .flex_1()
-                .truncate()
-                .child(SharedString::from(share.label.clone())),
-        )
-        .when(share.silent, |row| {
-            row.child(caption(ViewerLabel::SilentInList.text(ctx.lang), t))
-        })
-        .children(watch)
-        .children(share.own.map(|own| own_chip(own, ctx)))
-        .when(share.can_stop, |row| {
-            row.child(danger_chip(
-                id("stop"),
-                ShareLabel::Stop.text(ctx.lang),
-                action(Intent::Share(ShareIntent::StopOther(share.video.user))),
-                t,
-            ))
-        })
-}
-
-/// Hides my own share in the call, or shows it again: for me alone (F459).
-fn own_chip(own: OwnShare, ctx: &Ctx) -> impl IntoElement + use<> {
-    let label = match own {
-        OwnShare::Shown => ViewerLabel::HideOwn,
-        OwnShare::Hidden => ViewerLabel::ShowOwn,
-    };
-    let toggle = Intent::Video(VideoIntent::ToggleOwnShare);
-    let on_click = Some(ctx.intents.on_click_here(toggle));
-    chip(
-        "share-own",
-        label.text(ctx.lang),
-        false,
-        on_click,
-        ctx.theme,
-    )
-}
-
-/// Who watches it, for the one who shares and the admins (F460).
-fn watchers_row(share: &ShareItemView, ctx: &Ctx) -> Option<impl IntoElement + use<>> {
-    let t = ctx.theme;
-    let text = share.watchers.clone()?;
-    let id = SharedString::from(format!("share-watchers-{}", share.video.user));
-    let row = caption(text.clone(), t)
-        .id(id)
-        .pl(t.size.indent)
-        .truncate()
-        .tooltip(Tooltip::text(text));
-    Some(row)
+        .children(channel_videos::rows(channel, ctx))
 }
 
 /// Name color: accent ink in the voice channel one is in, full if

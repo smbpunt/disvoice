@@ -1,10 +1,10 @@
-//! Webcam actions (F456, F471, F476).
+//! Webcam actions (F456, F471, F476, F477).
 
-use disvoice_protocol::WebcamDefinition;
+use disvoice_protocol::{UserId, WebcamDefinition};
 
 use crate::media::CameraKey;
 
-/// User action on their webcam.
+/// User action on their webcam, or of an admin on another's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum WebcamIntent {
     /// Camera clicked in the launcher: seen there, and nowhere else (F486).
@@ -18,4 +18,7 @@ pub enum WebcamIntent {
     },
     /// Turns one's webcam off (F476).
     Stop,
+    /// Turns someone else's webcam off, for an admin (F477): they can turn it
+    /// on again.
+    StopOther(UserId),
 }

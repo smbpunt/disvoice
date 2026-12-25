@@ -178,6 +178,7 @@ pub(super) fn from_viewer_windows(intent: &Intent) -> bool {
                     | VideoIntent::BringBack(_)
                     | VideoIntent::ToggleSound(_)
                     | VideoIntent::StopWatching(_)
+                    | VideoIntent::MoveBubble(..)
             )
             | Intent::Slide(Slider::ShareVolume(_), _)
     )

@@ -21,7 +21,7 @@ use crate::i18n::ShareLabel;
 use crate::media::VideoId;
 use crate::servers::RequestError;
 
-const DAVE: u64 = 4;
+pub(super) const DAVE: u64 = 4;
 pub(super) const FULL: ViewVersion = ViewVersion::Full;
 pub(super) const LIGHT: ViewVersion = ViewVersion::Light;
 pub(super) const PAUSED: ViewVersion = ViewVersion::Paused;

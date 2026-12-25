@@ -130,11 +130,22 @@ impl WatchList {
         }
     }
 
+    /// Share over which this webcam is drawn, in a bubble (F482): that of the
+    /// same person, wherever it is watched, unless the webcam is shown large or
+    /// apart.
+    pub(crate) fn carrier(&self, webcam: VideoId) -> Option<&Watched> {
+        let own_place = self.get(webcam)?.place;
+        let small = own_place == ViewerPlace::Call && self.large != Some(webcam);
+        let small = small && webcam.kind == VideoKind::Webcam;
+        self.get(VideoId::share(webcam.user)).filter(|_| small)
+    }
+
     /// Large, or back to the grid (F462): only for a video of the call view.
     pub(crate) fn toggle_large(&mut self, video: VideoId) {
         let here = self.get(video);
         if here.is_some_and(|watched| watched.place == ViewerPlace::Call) {
             self.large = (self.large != Some(video)).then_some(video);
+            self.forget_large_alone();
         }
     }
 
@@ -156,15 +167,17 @@ impl WatchList {
         }
     }
 
-    /// Large is said among several: once no other share is left in the call
-    /// view, the next one added is the same size as those there (F462).
+    /// A share is large among several: once no other is left in the call view,
+    /// the next one added is the same size as those there (F462). A webcam is
+    /// large by itself: otherwise it goes back to its owner's place (F479).
     fn forget_large_alone(&mut self) {
         let mut videos = self.videos.iter();
         let others = videos.any(|watched| {
             let share = watched.video.kind == VideoKind::Share;
             share && !watched.place.window_open() && self.large != Some(watched.video)
         });
-        self.large.take_if(|_| !others);
+        self.large
+            .take_if(|large| large.kind == VideoKind::Share && !others);
     }
 
     /// The versions follow the sizes reported so far.

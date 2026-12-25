@@ -149,6 +149,8 @@ pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
 /// My own share in the call view, shown or hidden (F459).
 pub use model::OwnShare;
+/// Place of a webcam over a share (F482).
+pub use model::bubble::{BubblePlace, BubbleRoom, BubbleSizes};
 /// Places of the webcams and photos in the call view (F478).
 pub use model::gallery::{GallerySizes, gallery_cell};
 /// Where the videos go in the call view (F459, F462).
@@ -214,6 +216,9 @@ pub use view::{
     AttachmentsView, ImageViewerView, PictureMotion, PictureView, ThumbnailView, ViewerFileView,
     WholeView,
 };
+/// Webcam over the share of the same person (F482), and in the channel list
+/// (F477).
+pub use view::{BubbleView, WebcamItemView};
 /// Home (F167 to F171).
 pub use view::{
     BusyHomeView, CalmHomeView, CardVoiceView, FigureView, HomeFigure, HomePage, LiveRoomView,

@@ -10,8 +10,8 @@ use disvoice_protocol::{ViewAudio, ViewVersion};
 use super::share::A;
 use super::share_watch::{CAROLE, accept_lists, share};
 use super::storage::advance;
-use super::videos::{Asked, FULL, LIGHT, OFF, ON, PAUSED, done, everything, wanted, webcam};
-use super::{BOB, DISCUSSION, Harness, channel, open_card};
+use super::videos::{Asked, DAVE, FULL, LIGHT, OFF, ON, PAUSED, done, everything, wanted, webcam};
+use super::{BOB, DISCUSSION, Harness, channel, open_card, webcams};
 use crate::app::intent::{Field, Intent, VideoIntent};
 use crate::app::model::AudioPlan;
 use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
@@ -59,14 +59,15 @@ struct Desktop {
 }
 
 impl Desktop {
-    /// Bob then Carole's shares watched, both heard, and Bob's webcam.
+    /// Bob then Carole's shares watched, both heard, and Dave's webcam.
     fn new() -> Self {
         let mut harness = everything();
+        harness.message(A, webcams::on(DAVE));
         for action in [
             VideoIntent::Watch(share(BOB)),
             VideoIntent::Watch(share(CAROLE)),
             VideoIntent::ToggleSound(share(CAROLE)),
-            VideoIntent::Watch(webcam(BOB)),
+            VideoIntent::Watch(webcam(DAVE)),
         ] {
             done(&mut harness, action);
         }
@@ -131,7 +132,7 @@ fn bob() -> VideoId {
     share(BOB)
 }
 
-/// Bob, Carole, Bob's webcam: this version and sound for each.
+/// Bob, Carole, Dave's webcam: this version and sound for each.
 fn asked(
     bob: (ViewVersion, ViewAudio),
     carole: (ViewVersion, ViewAudio),
@@ -140,7 +141,7 @@ fn asked(
     vec![
         (share(BOB), bob.0, bob.1),
         (share(CAROLE), carole.0, carole.1),
-        (webcam(BOB), cam, OFF),
+        (webcam(DAVE), cam, OFF),
     ]
 }
 
@@ -199,10 +200,10 @@ fn a_fullscreen_over_disvoice_cuts_the_others_until_it_closes() {
         assert_eq!(desktop.shows(&windows), before, "{origin:?}");
     }
     let mut desktop = Desktop::new();
-    desktop.act(VideoIntent::ToggleFullscreen(webcam(BOB)));
+    desktop.act(VideoIntent::ToggleFullscreen(webcam(DAVE)));
     let shown = desktop.shows(&[
         (Main, normal(OutOfSight)),
-        (Fullscreen(webcam(BOB)), full(InSight)),
+        (Fullscreen(webcam(DAVE)), full(InSight)),
     ]);
     assert_eq!(shown, asked((PAUSED, OFF), (PAUSED, OFF), FULL));
 }
@@ -372,8 +373,8 @@ fn a_reduced_window_keeps_its_shares_in_light() {
     let own_reduced = asked((LIGHT, ON), (FULL, ON), LIGHT);
     assert_eq!(shows(InSight, Reduced), own_reduced);
     assert_eq!(shows(InSight, InSight), live);
-    desktop.act(VideoIntent::OpenWindow(webcam(BOB)));
-    let own = (Window(webcam(BOB)), normal(Reduced));
+    desktop.act(VideoIntent::OpenWindow(webcam(DAVE)));
+    let own = (Window(webcam(DAVE)), normal(Reduced));
     let shown = desktop.shows(&[(Main, normal(InSight)), (window, normal(InSight)), own]);
     assert_eq!(shown, asked((FULL, ON), (FULL, ON), PAUSED));
 }

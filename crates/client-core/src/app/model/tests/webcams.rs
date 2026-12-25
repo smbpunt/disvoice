@@ -135,9 +135,7 @@ fn a_hidden_webcam_is_not_received() {
     harness.message(A, on(CAROLE));
     accept_lists(&mut harness);
     let tile = picture(&harness, BOB);
-    let [hide] = &tile.buttons[..] else {
-        panic!("one button: {:?}", tile.buttons);
-    };
+    let hide = tile.buttons.last().expect("buttons");
     assert_eq!(
         (hide.button, &*hide.label),
         (VideoButton::Hide, "Masquer la webcam")
@@ -225,7 +223,7 @@ fn a_rectangle_keeps_the_name_the_state_and_the_ring() {
     assert_eq!((&*bob.name, bob.status), ("bob", CallStatus::Speaking));
     assert_eq!(bob.speaking, SpeakingView::Speaking);
     let tile = picture(&with, BOB);
-    assert!(tile.viewer.seated() && !tile.named && tile.click.is_none());
+    assert!(tile.viewer.seated() && !tile.named);
     assert_eq!(tile.stage, TileStage::Video);
     assert_eq!(with.view().tiles_on_screen(), [tile]);
     assert!(with.view().mosaic().is_none(), "the large avatars stay");

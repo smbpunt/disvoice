@@ -1,6 +1,7 @@
 //! What the views must no longer do, checked on their text: the
 //! client has no rendering in tests.
 
+mod bubbles;
 mod launcher;
 mod outbound;
 mod own_share;

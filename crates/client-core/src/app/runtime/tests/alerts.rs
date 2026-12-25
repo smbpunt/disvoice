@@ -65,11 +65,16 @@ pub(super) async fn heard_once(sound: &mut Sound, kind: CueKind) {
     assert_eq!(which_cue(&heard), Some(kind));
     let tail = heard.get(CUE_SAMPLES..).unwrap_or_default();
     assert!(tail.iter().all(|sample| *sample == 0.0), "{kind:?} suivi");
+    silent(sound).await;
+}
+
+/// Nothing in voice for a while.
+pub(super) async fn silent(sound: &mut Sound) {
     let deadline = tokio::time::Instant::now() + QUIET;
     while tokio::time::Instant::now() < deadline {
         let mut block = [0.0; 240];
         sound.speaker.fill(&mut block, |sample| sample);
-        assert!(block.iter().all(|sample| *sample == 0.0), "{kind:?} suivi");
+        assert!(block.iter().all(|sample| *sample == 0.0), "a sound");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }

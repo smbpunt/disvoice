@@ -1,6 +1,8 @@
 //! Webcams at the place of their owners' photo in the call view (F478, F481):
 //! large, or in the small row above the watched shares. One that is hidden, or
-//! that cannot be shown, gives the photo back, with what to do about it.
+//! that cannot be shown, gives the photo back, with what to do about it; so
+//! does one that is shown elsewhere, over the share of its owner for example
+//! ([`super::bubble`]).
 
 use disvoice_protocol::{ChannelId, UserId, VideoKind};
 
@@ -140,7 +142,11 @@ fn face(model: &AppModel, (user, me): (UserId, UserId), videos: Seated<'_>) -> O
         videos.viewers.iter().find(|viewer| viewer.video == video)
     };
     if let Some(viewer) = shown {
-        // Large, or in a window of its own: it is not here.
+        // Over the share of the same person, large, or in a window of its own:
+        // it is not here.
+        if model.share.watched.carrier(video).is_some() {
+            return None;
+        }
         let tile = seat_tile(viewer, videos.covered)?;
         return Some(SeatFace::Picture(Box::new(tile)));
     }
@@ -175,8 +181,8 @@ fn button(
 }
 
 impl ViewerView {
-    /// Is it at the place of its owner's photo in the call view, the photo
-    /// staying under it until its picture comes?
+    /// Is it small, at the place of its owner's photo in the call view or over
+    /// their share, with something under it until its picture comes?
     pub fn seated(&self) -> bool {
         self.video.kind == VideoKind::Webcam && !self.large && !self.place.window_open()
     }

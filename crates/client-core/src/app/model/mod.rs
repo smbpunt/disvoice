@@ -14,6 +14,8 @@ pub(crate) mod attach;
 pub(crate) mod autostart;
 mod blocking;
 pub(crate) mod bodies;
+pub(crate) mod bubble;
+mod bubble_places;
 mod chat;
 pub(crate) mod desktop;
 pub(crate) mod direct;
@@ -94,7 +96,7 @@ use super::composer::Composer;
 use super::field_text::Revisions;
 use super::focus::FocusMove;
 use super::form::AddServerForm;
-use super::intent::{Intent, NotifyIntent};
+use super::intent::{Intent, NotifyIntent, VideoIntent};
 use super::interface_prefs::{Appearance, InterfacePrefs};
 use super::modal::Modals;
 use super::panels::Panel;
@@ -360,13 +362,14 @@ impl AppModel {
     /// "Notifications" menu (F342; a level chosen in it closes it
     /// itself, once it has read its server), the menu of a participant
     /// (F380) and the library's;
-    /// the share window that moves, what the system says and the reports
+    /// the share window or the bubble that moves, what the system says and the reports
     /// of what the screen drew are not one.
     fn close_menus_for(&mut self, intent: &Intent) {
         let keeps = matches!(
             intent,
             Intent::ToggleServerMenu
                 | Intent::PlaceViewerWindow(..)
+                | Intent::Video(VideoIntent::MoveBubble(..))
                 | Intent::SystemAppearance(_)
                 | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::SetLevel(..))
         );

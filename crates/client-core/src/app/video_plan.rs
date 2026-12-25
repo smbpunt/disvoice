@@ -54,13 +54,24 @@ impl DrawnSize {
     }
 }
 
+/// What a video is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Frame {
+    /// Its own place, tile or window.
+    Own,
+    /// A bubble over the share of the same person (F482): always small.
+    Bubble,
+}
+
 /// A watched video, and what its version and its sound depend on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Candidate {
     pub(crate) video: VideoId,
+    /// Where it is watched; a bubble, where the share that carries it is.
     pub(crate) place: ViewerPlace,
-    /// Its own window: the fullscreen one if it is open. Without effect in the
-    /// call view.
+    pub(crate) frame: Frame,
+    /// Window of that place: the fullscreen one if it is open. Without effect
+    /// in the call view.
     pub(crate) window: WindowSeen,
     /// `None` before it is drawn.
     pub(crate) size: Option<DrawnSize>,
@@ -145,8 +156,11 @@ fn shown(scene: &Scene, candidate: &Candidate) -> Shown {
 
 /// Worth the full version, on screen (F468): a share alone in the call view,
 /// shown large or in a window of its own; a webcam according to its width,
-/// guessed from its place until it is drawn.
+/// guessed from its place until it is drawn, and never in a bubble.
 fn is_large(scene: &Scene, candidate: &Candidate) -> bool {
+    if candidate.frame == Frame::Bubble {
+        return false;
+    }
     let in_front = match (candidate.place, scene.large) {
         (ViewerPlace::Window | ViewerPlace::Fullscreen(_), _) => true,
         (ViewerPlace::Call, Some(large)) => large == candidate.video,

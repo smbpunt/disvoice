@@ -5,7 +5,7 @@
 //! ([`WebcamCommand`]); its answers and those of the server are in
 //! `webcam_events`.
 
-use disvoice_protocol::{ClientMessage, VideoRequest};
+use disvoice_protocol::{ClientMessage, Role, UserId, VideoRequest};
 
 use super::super::command::{Command, ShareCommand, ShareRequest, WebcamChoice, WebcamCommand};
 use super::super::intent::{LauncherTab, WebcamIntent};
@@ -127,6 +127,7 @@ impl AppModel {
                 self.choose_camera(WebcamChoice { camera, definition }, states)
             }
             WebcamIntent::Stop => self.stop_webcam(states),
+            WebcamIntent::StopOther(user) => self.stop_other_webcam(user, states),
         }
     }
 
@@ -226,7 +227,28 @@ impl AppModel {
         commands
     }
 
-    /// Same, the server already knowing it.
+    /// Someone else's webcam turned off by an admin (F477), from the list of the
+    /// displayed server, which remains the only judge of the right.
+    fn stop_other_webcam(&mut self, user_id: UserId, states: &dyn ServerStates) -> Vec<Command> {
+        let server = self.selected();
+        let Some((server, state)) = server.and_then(|id| Some((id, states.state(id)?))) else {
+            return Vec::new();
+        };
+        if user_id == state.user_id() {
+            return self.stop_webcam(states);
+        }
+        let on = state
+            .webcams()
+            .iter()
+            .any(|webcam| webcam.user_id == user_id);
+        if state.role() != Role::Admin || !on {
+            return Vec::new();
+        }
+        let stop = ClientMessage::Video(VideoRequest::StopWebcam { user_id });
+        vec![request(server, stop, ShareRequest::StopWebcam)]
+    }
+
+    /// Same as [`Self::stop_webcam`], the server already knowing it.
     pub(super) fn release_webcam(&mut self) -> Vec<Command> {
         if self.webcam.filming == Filming::Off {
             return Vec::new();
@@ -238,7 +260,7 @@ impl AppModel {
         vec![effect(WebcamCommand::Stop)]
     }
 
-    /// Same as [`Self::stop_webcam`], with what is said to the user.
+    /// Same, with what is said to the user.
     pub(super) fn webcam_cut(
         &mut self,
         states: &dyn ServerStates,

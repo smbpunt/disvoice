@@ -13,7 +13,7 @@ use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::intent::{Intent, VideoIntent};
 use super::super::panels::Panel;
 use super::super::states::ServerStates;
-use super::super::video_plan::{self, Candidate, DrawnSize, MainView, Scene};
+use super::super::video_plan::{self, Candidate, DrawnSize, Frame, MainView, Scene};
 use super::super::window_follow::{FollowedWindows, WindowOf};
 use super::AppModel;
 use super::share::{OwnShare, request};
@@ -57,6 +57,7 @@ impl AppModel {
     /// once, without waiting for the server, then the list leaves if it is due.
     pub(super) fn follow_videos(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.follow_webcams(states);
+        self.forget_ended_bubbles(states);
         let Some(place) = self.share.place else {
             return Vec::new();
         };
@@ -120,16 +121,21 @@ impl AppModel {
         // the call view (F467).
         let settings = matches!(self.panel, Some(Panel::Settings(_)));
         let windows = &self.share.follow.windows;
-        let videos = self.share.watched.iter().map(|watched| Candidate {
-            video: watched.video,
-            place: watched.place,
-            window: windows.seen(match watched.place {
-                ViewerPlace::Call => WindowOf::Main,
-                ViewerPlace::Window => WindowOf::Separate(watched.video),
-                ViewerPlace::Fullscreen(_) => WindowOf::Fullscreen(watched.video),
-            }),
-            size: watched.settled,
-            sound: watched.sound,
+        let videos = self.share.watched.iter().map(|watched| {
+            let carrier = self.share.watched.carrier(watched.video);
+            let shown = carrier.unwrap_or(watched);
+            Candidate {
+                video: watched.video,
+                place: shown.place,
+                frame: carrier.map_or(Frame::Own, |_| Frame::Bubble),
+                window: windows.seen(match shown.place {
+                    ViewerPlace::Call => WindowOf::Main,
+                    ViewerPlace::Window => WindowOf::Separate(shown.video),
+                    ViewerPlace::Fullscreen(_) => WindowOf::Fullscreen(shown.video),
+                }),
+                size: watched.settled,
+                sound: watched.sound,
+            }
         });
         Scene {
             main_window: windows.seen(WindowOf::Main),

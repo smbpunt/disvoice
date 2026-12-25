@@ -17,7 +17,7 @@ fn category_label(category: CueCategory) -> &'static str {
         CueCategory::MicAndHeadset => "Mic and headphones",
         CueCategory::Messages => "Messages and mentions",
         CueCategory::AdminActions => "Admin actions",
-        CueCategory::ScreenShare => "Screen share",
+        CueCategory::ScreenShare => "Share and webcam",
     }
 }
 
@@ -45,5 +45,6 @@ fn cue_label(kind: CueKind) -> &'static str {
         CueKind::ProfileModerated => "Profile changed by an admin",
         CueKind::ShareStarted => "Share started",
         CueKind::ShareStoppedByAdmin => "Share stopped by an admin",
+        CueKind::WebcamStarted => "Webcam turned on",
     }
 }

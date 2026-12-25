@@ -9,14 +9,15 @@
 mod link_preview;
 mod message;
 mod profile;
+mod video;
 
 use std::collections::HashMap;
 
 pub(crate) use message::{Addressing, MessagePlace, message_cue};
 
 use disvoice_protocol::{
-    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, ShareInfo, ShareStopReason, Status,
-    UserId, VoiceJoinReason, VoiceLeaveReason,
+    ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, Status, UserId, VoiceJoinReason,
+    VoiceLeaveReason,
 };
 
 use super::super::time::TimeZoneChoice;
@@ -163,13 +164,14 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         } => left(*user_id, *channel_id, *reason, known),
         ServerMessage::VoiceMoved { channel_id } => moved(*channel_id, known),
         ServerMessage::ServerMuteChanged { user_id, state } => mute(*user_id, *state, known),
-        ServerMessage::ShareStarted { share } => share_started(share, known),
+        ServerMessage::ShareStarted { share } => video::share_started(share, known),
         ServerMessage::ShareStopped {
             user_id,
             channel_id,
             reason,
-        } => share_stopped(*user_id, *channel_id, *reason, known),
+        } => video::share_stopped(*user_id, *channel_id, *reason, known),
         ServerMessage::RoleChanged { user_id, role } => role_changed(*user_id, *role, known),
+        ServerMessage::Video(event) => video::alert(event, known),
         ServerMessage::Profile(event) => profile::alert(event, known),
         ServerMessage::LinkPreview(event) => link_preview::alert(event),
         ServerMessage::Hello { .. }
@@ -182,7 +184,6 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::ServerRenamed { .. }
         | ServerMessage::ServerAccessChanged { .. }
         | ServerMessage::DefaultBitrateChanged { .. }
-        | ServerMessage::Video(_)
         | ServerMessage::ViewRefreshed { .. }
         | ServerMessage::LayoutChanged { .. }
         | ServerMessage::MessageCreated { .. }
@@ -345,38 +346,6 @@ fn mute(user: UserId, state: ServerMute, known: &Known) -> Alert {
             ServerMute::Unmuted => AlertText::Unmuted(server),
         },
     )
-}
-
-/// Share started in my channel (F136).
-fn share_started(share: &ShareInfo, known: &Known) -> Alert {
-    Alert {
-        cue: known
-            .witnessed(share.user_id, Some(share.channel_id))
-            .then_some(CueKind::ShareStarted),
-        banner: None,
-    }
-}
-
-/// Share stopped: only the stop by an admin rings (F135, F136).
-fn share_stopped(
-    user: UserId,
-    channel: ChannelId,
-    reason: ShareStopReason,
-    known: &Known,
-) -> Alert {
-    match reason {
-        ShareStopReason::StoppedByAdmin if user == known.me() => Alert::target(
-            CueKind::ShareStoppedByAdmin,
-            AlertText::ShareStopped(known.server()),
-        ),
-        ShareStopReason::StoppedByAdmin if known.witnessed(user, Some(channel)) => {
-            Alert::cue(CueKind::ShareStoppedByAdmin)
-        }
-        ShareStopReason::StoppedByAdmin
-        | ShareStopReason::Stopped
-        | ShareStopReason::LeftVoice
-        | ShareStopReason::NotAllowed => Alert::default(),
-    }
 }
 
 /// My role changes (F134): nothing for the others, nothing when it does not

@@ -65,6 +65,7 @@ fn own(server: ServerId, video: VideoId, title: String, lang: Lang) -> ViewerVie
         slow: false,
         drawn: None,
         place: ViewerPlace::Call,
+        bubble: None,
         fullscreen_button: String::new(),
         window_title: String::new(),
         reminder: None,

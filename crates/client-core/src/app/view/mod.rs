@@ -7,6 +7,7 @@ mod admin;
 mod admin_types;
 mod appearance;
 mod attachments;
+mod bubble;
 mod call;
 mod call_types;
 mod channels;
@@ -71,6 +72,7 @@ mod unheard;
 mod voice;
 mod voice_types;
 mod webcam;
+mod webcam_items;
 mod webcam_seats;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
@@ -81,6 +83,8 @@ pub use admin_types::{
 };
 pub use appearance::{AppearanceOption, AppearanceView, CheckboxView, DownloadFolderView};
 pub use attachments::{AttachmentsView, Motion as PictureMotion, PictureView, ThumbnailView};
+/// Webcam over the share of the same person (F482).
+pub use bubble::BubbleView;
 pub use call_types::{CallView, MemberMenuView, MemberView, MembersView};
 pub use desktop::{DesktopSettingsView, DesktopView, SettingToggleView};
 pub use direct::{DirectRowView, DirectSectionView, EntryClosedView};
@@ -168,6 +172,7 @@ pub use types::{
 pub use unheard::{UnheardSettingsView, UnheardView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
+pub use webcam_items::WebcamItemView;
 /// Webcams at the place of the photos (F478, F481).
 pub use webcam_seats::{SeatFace, SeatNoteView, SeatView, WebcamsButtonView, WebcamsView};
 

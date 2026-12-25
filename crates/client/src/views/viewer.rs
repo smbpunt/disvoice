@@ -36,6 +36,7 @@ use gpui::{
 use tokio::sync::watch;
 
 use super::VideoPlaces;
+use super::bubble::{self, Bubble};
 use super::open_windows::{self, OpenWindows};
 use super::video::{VideoSurface, Videos, show_video};
 use super::video_places::{InPlace, in_place};
@@ -57,7 +58,8 @@ pub(crate) struct ShareViewer {
     tiles: Vec<TileView>,
     /// Keyboard of each tile.
     focuses: HashMap<VideoId, FocusHandle>,
-    /// Images in the call view, one per tile that shows its video.
+    /// Images in the call view, one per tile that shows its video, webcams
+    /// over the shares included.
     surfaces: HashMap<VideoId, Entity<VideoSurface>>,
     /// Tile whose volume was last pressed.
     dragged: Rc<Cell<Option<VideoId>>>,
@@ -140,7 +142,7 @@ impl ShareViewer {
             let refused = self.windows.follow_separate(viewer, &self.videos, cx);
             refused.into_iter().for_each(|action| self.act(action));
         }
-        for tile in &tiles {
+        for tile in tiles.iter().flat_map(with_bubble) {
             self.follow_tile(tile, window, cx);
         }
         let main = open_windows::screen(window, cx);
@@ -178,6 +180,7 @@ impl ShareViewer {
     /// Removes the images, and the keyboard, of the tiles that no longer show
     /// them.
     fn remove_gone(&mut self, tiles: &[TileView], window: &mut Window, cx: &mut Context<Self>) {
+        let tiles: Vec<_> = tiles.iter().flat_map(with_bubble).collect();
         let tile = |video: &VideoId| tiles.iter().find(|tile| tile.viewer.video == *video);
         let shown = |video: &VideoId| tile(video).is_some_and(|t| t.stage == TileStage::Video);
         for (_, surface) in self.surfaces.extract_if(|video, _| !shown(video)) {
@@ -203,20 +206,51 @@ impl ShareViewer {
     /// The tile of a video, painted at its place.
     fn tile(&self, view: &TileView, window: &Window, cx: &App) -> Option<InPlace> {
         let video = view.viewer.video;
-        let focus = self.focuses.get(&video)?.clone();
+        let tile = self.controls(view, window, cx)?;
         let picture = self.surfaces.get(&video).cloned();
-        let tile = Tile {
+        let bubble = self.bubble(view, window, cx);
+        Some(in_place(video, &self.places, move |room| {
+            let picture = picture.map(|picture| {
+                let picture = picture.into_any_element();
+                bubble::over(picture, bubble, room)
+            });
+            video_tile::render(&tile, picture, room)
+        }))
+    }
+
+    fn controls(&self, view: &TileView, window: &Window, cx: &App) -> Option<Tile> {
+        let focus = self.focuses.get(&view.viewer.video)?.clone();
+        // The bubble is within the tile of its share, but has its own frame.
+        let bubble = view.viewer.bubble.as_deref();
+        let bubble = bubble.and_then(|bubble| self.focuses.get(&bubble.tile.viewer.video));
+        let in_bubble = bubble.is_some_and(|bubble| bubble.contains_focused(window, cx));
+        Some(Tile {
             view: view.clone(),
-            focused: focus.contains_focused(window, cx),
+            focused: focus.contains_focused(window, cx) && !in_bubble,
             focus,
             dragged: Rc::clone(&self.dragged),
             dragging: cx.has_active_drag(),
+            moves: false,
             intents: self.videos.intents.clone(),
             theme: theme::current(cx),
-        };
-        Some(in_place(video, &self.places, move |room| {
-            video_tile::render(&tile, picture.map(IntoElement::into_any_element), room)
-        }))
+        })
+    }
+
+    /// The webcam over the share of a tile (F482).
+    fn bubble(&self, share: &TileView, window: &Window, cx: &App) -> Option<Bubble> {
+        let view = share.viewer.bubble.as_deref()?;
+        let picture = self.surfaces.get(&share.viewer.video)?;
+        let surface = self.surfaces.get(&view.tile.viewer.video)?.clone();
+        let tile = self.controls(&view.tile, window, cx)?;
+        Some(Bubble {
+            place: view.place,
+            picture: picture.read(cx).picture_size(),
+            tile: Tile {
+                moves: true,
+                ..tile
+            },
+            surface,
+        })
     }
 
     /// Reads the windows as long as what they show matters, and tells the model
@@ -245,6 +279,14 @@ impl ShareViewer {
     fn act(&self, action: VideoIntent) {
         self.videos.intents.send(Intent::Video(action));
     }
+}
+
+/// A tile, and the one of the webcam over it when its picture is there: in
+/// fullscreen, both are in the other window.
+fn with_bubble(tile: &TileView) -> impl Iterator<Item = &TileView> {
+    let bubble = tile.viewer.bubble.as_deref();
+    let bubble = bubble.filter(|_| tile.stage == TileStage::Video);
+    std::iter::once(tile).chain(bubble.map(|bubble| &bubble.tile))
 }
 
 impl Render for ShareViewer {

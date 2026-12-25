@@ -24,7 +24,8 @@ pub(crate) enum ShareRequest {
     /// `start_webcam` (F470), by the number of this turning on: the answer to a
     /// previous one no longer counts.
     StartWebcam(u64),
-    /// `stop_webcam` of one's own webcam.
+    /// `stop_webcam` of one's own webcam, or of someone else's by an admin
+    /// (F477).
     StopWebcam,
     /// What one watches (`set_video_views`), by the number of the list.
     Views(ListNumber),

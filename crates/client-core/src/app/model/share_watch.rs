@@ -65,6 +65,7 @@ impl AppModel {
             VideoIntent::ShowWebcams => self.show_webcams(Sight::Shown, states),
             VideoIntent::ToggleSound(video) => watched.toggle_sound(video),
             VideoIntent::ToggleLarge(video) => watched.toggle_large(video),
+            VideoIntent::MoveBubble(user, place) => self.move_bubble(user, place),
             VideoIntent::Drawn(video, size) => self.video_drawn(video, size),
             VideoIntent::Window(window, look) => self.window_looked(window, look),
             VideoIntent::OpenWindow(video) => {

@@ -18,7 +18,7 @@ pub enum CueCategory {
     Messages,
     /// Admin actions.
     AdminActions,
-    /// Screen share.
+    /// Screen share and webcam (F483).
     ScreenShare,
 }
 
@@ -60,7 +60,9 @@ impl CueKind {
             | Self::Promoted
             | Self::Demoted
             | Self::ProfileModerated => CueCategory::AdminActions,
-            Self::ShareStarted | Self::ShareStoppedByAdmin => CueCategory::ScreenShare,
+            Self::ShareStarted | Self::ShareStoppedByAdmin | Self::WebcamStarted => {
+                CueCategory::ScreenShare
+            }
         }
     }
 }
@@ -70,9 +72,9 @@ mod tests {
     use super::*;
 
     /// F357: each sound belongs to one category and only one (exhaustive
-    /// `match`); the categories list the 22 sounds in the order of the
+    /// `match`); the categories list the 23 sounds in the order of the
     /// spec, with the S4 choices (moves in "Arrivals and departures", stop
-    /// by an admin in "Screen share", moderated profile in "Admin actions").
+    /// by an admin in "Share and webcam", moderated profile in "Admin actions").
     #[test]
     fn every_cue_belongs_to_exactly_one_category() {
         let listed: Vec<Vec<CueKind>> = CueCategory::ALL
@@ -96,7 +98,7 @@ mod tests {
                     Demoted,
                     ProfileModerated
                 ],
-                vec![ShareStarted, ShareStoppedByAdmin],
+                vec![ShareStarted, ShareStoppedByAdmin, WebcamStarted],
             ]
         );
         assert_eq!(listed.concat().len(), CueKind::ALL.len());

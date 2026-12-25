@@ -34,6 +34,8 @@ pub enum WebcamLabel {
     Hide,
     /// Shows it again.
     Show,
+    /// Turns off the webcam of someone else, for an admin (F477).
+    TurnOff,
     /// Hides those of all the others (F478).
     HideAll,
     /// Shows them again.
@@ -84,6 +86,10 @@ pub enum WebcamText {
     ChangeRefused(String),
     /// Images too heavy for the ceiling of the webcams, in kbit/s (F473).
     TooLarge(u64),
+    /// Webcam of someone, by their nickname, on in the channel (F477).
+    On(String),
+    /// Webcam of someone, watched in a window of its own (F479).
+    OpenInWindow(String),
     /// Webcam of someone that cannot be shown.
     NotShown(String),
     /// Webcam that had to stop.

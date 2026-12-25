@@ -11,13 +11,13 @@ use super::super::model::watched::{WatchState, Watched};
 use super::super::model::webcam::Filming;
 use super::super::model::{AppModel, Outgoing, SentSound};
 use super::super::states::ServerStates;
-use super::own_share;
 use super::panels::slider;
 use super::share_types::{
     SendingView, ShareButtonView, ShareItemView, ShareMenuRow, ShareView, ViewerFeed,
     ViewerSoundView, ViewerView,
 };
 use super::voice::nickname;
+use super::{bubble, own_share};
 use crate::i18n::{LauncherLabel, ShareLabel, ShareText, ViewerLabel, WebcamText};
 use crate::media::{ShareSupport, VideoId};
 use crate::servers::ServerId;
@@ -157,9 +157,11 @@ fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
 
 fn viewers(model: &AppModel, states: &dyn ServerStates) -> Vec<ViewerView> {
     let videos = model.share.watched.iter();
-    videos
+    let mut viewers: Vec<_> = videos
         .filter_map(|watched| viewer(model, states, watched))
-        .collect()
+        .collect();
+    bubble::attach(model, &mut viewers);
+    viewers
 }
 
 fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Option<ViewerView> {
@@ -199,11 +201,13 @@ fn viewer(model: &AppModel, states: &dyn ServerStates, watched: &Watched) -> Opt
         slow: model.served_less(video, states),
         drawn: watched.drawn,
         place,
+        bubble: None,
         fullscreen_button: fullscreen_label(place).text(lang).to_owned(),
         window_title,
-        reminder: place
-            .window_open()
-            .then(|| ShareText::OpenInWindow(name).text(lang)),
+        reminder: place.window_open().then(|| match video.kind {
+            VideoKind::Share => ShareText::OpenInWindow(name).text(lang),
+            VideoKind::Webcam => WebcamText::OpenInWindow(name).text(lang),
+        }),
         window: model.prefs.viewer_windows.of(video.kind).cloned(),
         lang,
     })
