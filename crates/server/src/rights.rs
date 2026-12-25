@@ -2,8 +2,9 @@
 //! action (role table of the spec), including on messages depending on
 //! whether they are the caller's or another's, who sees a channel reserved to
 //! admins (F73, F74), which message a user can read according to the channel
-//! history (F54, F55), who moderates voice and who shares their screen (F108
-//! to F111, F119, F124), who can mention everyone (F114), what an invited
+//! history (F54, F55), who moderates voice (F108 to F111), who sends a video,
+//! stops it and learns who watches it (F119, F124, F460, F477, `video`), who
+//! can mention everyone (F114), what an invited
 //! member sees (F110), what a reader sees of a quoted message (F213), what a
 //! requester can search (F223, `search`), files (F232, F236, `files`), the
 //! storage and its quotas (F255 to F260, `storage`), the GIF library (F249,
@@ -22,6 +23,7 @@ mod profile;
 mod search;
 mod server_photo;
 mod storage;
+mod video;
 mod voice;
 
 use disvoice_protocol::{
@@ -45,6 +47,7 @@ pub(crate) use server_photo::{
     ServerPhotoDisabled, authorize_server_photo, require_server_photo, shown_server_photo,
 };
 pub(crate) use storage::{bound_by_member_quota, sees_storage, storage_alert_for};
+pub(crate) use video::{authorize_video, can_see_watchers, video_policy};
 pub(crate) use voice::{authorize_priority, authorize_voice_moderation, can_see_voice, guest_seat};
 
 /// Who owns the targeted message, from the caller's point of view.
@@ -157,12 +160,12 @@ pub(crate) enum Action {
     /// F110, F111). Nobody moderates themselves: a muted target does not
     /// lift their mute.
     ModerateVoice(Ownership),
-    /// Share one's screen in a channel set up that way (F119).
-    Share(SharePolicy),
+    /// Send a share or a webcam in a channel set up that way (F119, F469).
+    SendVideo(SharePolicy),
     /// Lower the others while speaking in one's voice channel (F429).
     SpeakWithPriority,
-    /// Stop that share (F124).
-    StopShare(Ownership),
+    /// Stop that share or that webcam (F124, F477).
+    StopVideo(Ownership),
     /// Mention all readers of a channel with `@tous` (F114).
     MentionEveryone,
     /// Remove an emoji from a message, for everyone who added it (F210).
@@ -211,9 +214,9 @@ impl From<Denied> for ErrorCode {
             | Action::DeleteMessage(_)
             | Action::GuestChat
             | Action::ModerateVoice(_)
-            | Action::Share(_)
+            | Action::SendVideo(_)
             | Action::SpeakWithPriority
-            | Action::StopShare(_)
+            | Action::StopVideo(_)
             | Action::MentionEveryone
             | Action::ClearReaction
             | Action::Pin
@@ -317,7 +320,7 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         // Nobody edits another's message, not even an admin.
         Action::EditMessage(Ownership::Others) => false,
         Action::GuestChat | Action::ModerateVoice(Ownership::Own) => false,
-        Action::Share(policy) => match policy {
+        Action::SendVideo(policy) => match policy {
             SharePolicy::Everyone => true,
             SharePolicy::Admins => role == Role::Admin,
             SharePolicy::Nobody => false,
@@ -327,7 +330,7 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
             FilePolicy::Admins => role == Role::Admin,
             FilePolicy::Nobody => false,
         },
-        Action::StopShare(Ownership::Own) => true,
+        Action::StopVideo(Ownership::Own) => true,
         Action::ManageChannels
         | Action::Moderate
         | Action::ManageRoles
@@ -336,7 +339,7 @@ pub(crate) fn is_allowed(role: Role, action: Action) -> bool {
         | Action::DeleteMessage(Ownership::Others)
         | Action::ModerateVoice(Ownership::Others)
         | Action::SpeakWithPriority
-        | Action::StopShare(Ownership::Others)
+        | Action::StopVideo(Ownership::Others)
         | Action::MentionEveryone
         | Action::ClearReaction
         | Action::Pin

@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 à 95 faites (T164 à T169) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours, étape 96 : T170, et T171 dont la première livraison est fusionnée. Suite : étape 97 (T172, T173).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 à 96 faites (T164 à T171) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours, étape 97 : T172 et T173. Suite : étape 98 (T184, T186).
 
 ### Avant la V1.12
 
@@ -241,9 +241,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.md).
 
-- [ ] **T170** — Serveur : webcams et spectateurs (sensible).
-  - `voice/webcams.rs`, `rights/video.rs`, une fonction commune qui arrête les vidéos de quelqu'un, appelée sur chaque départ ; extinction par un admin ; `share_watchers` à la bonne audience, `Scope` complété ; webcams dans le relais et dans `may_open`. Droit du canal « tout le monde » jusqu'à T172.
-  - Exigences : F457, F460, F470, F474 (webcams), F476, F477. Tests avec un vrai serveur : 8 webcams puis refus de la neuvième, webcam et partage d'une même personne, chaque cause d'arrêt de F476, liste des spectateurs jamais reçue par un membre qui n'est pas le partageur, admin nommé puis rétrogradé.
 - [ ] **T172** — Serveur : limites et configuration (sensible).
   - Migration `0024`, `webcam` dans `ChannelKind` et `set_channel_webcam`, chemin complet du fichier (lecture, écriture, comparaison, plan, application à chaud, miroir), `set_video_limits`, `video_limits_changed`, webcams éteintes quand le droit part, `crates/server/config/disvoice.toml` commenté. L'annonce d'une limite et sa prise en compte par le relais passent dans le même tour, comme l'atténuation (`Announcements::in_turn`). Au premier démarrage, tous les réglages du fichier sont repris, anciens et nouveaux : `mirror/startup.rs::empty_like` est corrigé pour de bon, et un réglage ajouté plus tard ne doit pas pouvoir y être oublié.
   - Exigences : F469, F470, F472 à F475. Tests : chaque clé dans les deux sens, valeur hors bornes refusée avec sa ligne, membre refusé, limite baissée pendant une webcam et pendant un partage, deux changements rapprochés annoncés dans l'ordre, premier démarrage avec un fichier où chaque réglage, ancien ou nouveau, a une autre valeur que son défaut.

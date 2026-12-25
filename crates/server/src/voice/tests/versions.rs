@@ -21,19 +21,22 @@ pub(super) fn full_view(sharer: u64) -> VideoView {
     }
 }
 
-async fn watch(voice: &VoiceHandle, viewer: u64, views: Vec<VideoView>) {
+pub(super) async fn watch(voice: &VoiceHandle, viewer: u64, views: Vec<VideoView>) {
     let views = VideoViews::new(views).unwrap();
     voice
-        .share(ShareOrder::SetViews(who(viewer), views))
+        .video(VideoOrder::SetViews(who(viewer), views))
         .await
         .unwrap();
 }
 
-/// Next videos message; the others are skipped.
+/// Next videos message; the others are skipped, and so is who watches
+/// (`videos`).
 async fn next_video(inbox: &mut mpsc::Receiver<ServerMessage>) -> VideoEvent {
     loop {
-        if let ServerMessage::Video(event) = next_voice(inbox).await {
-            return event;
+        match next_voice(inbox).await {
+            ServerMessage::Video(VideoEvent::ShareWatchers { .. }) => {}
+            ServerMessage::Video(event) => return event,
+            _ => {}
         }
     }
 }
@@ -49,19 +52,19 @@ async fn next_versions(inbox: &mut mpsc::Receiver<ServerMessage>) -> Vec<VideoVe
 }
 
 /// Users 1 to 3 in channel 5, user 1 sharing their screen without sound.
-async fn sharing() -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
+pub(super) async fn sharing() -> (VoiceHandle, VoiceTask, Vec<mpsc::Receiver<ServerMessage>>) {
     let (voice, task, inboxes) = setup(&[1, 2, 3]).await;
     for id in 1..=3 {
         let seated = voice.join(who(id), channel(5), SelfVoice::Open).await;
         seated.unwrap();
     }
-    let start = ShareOrder::Start {
+    let start = VideoOrder::StartShare {
         who: who(1),
         channel: channel(5),
         source: ShareSource::Screen,
         audio: ShareAudio::Silent,
     };
-    voice.share(start).await.unwrap();
+    voice.video(start).await.unwrap();
     (voice, task, inboxes)
 }
 
@@ -108,12 +111,12 @@ async fn a_share_is_updated_without_touching_its_viewers() {
     let (voice, _task, mut inboxes) = sharing().await;
     watch(&voice, 2, vec![full_view(1)]).await;
     next_versions(&mut inboxes[0]).await;
-    let update = |id| ShareOrder::Update {
+    let update = |id| VideoOrder::UpdateShare {
         who: who(id),
         source: ShareSource::Window,
         audio: ShareAudio::WithAudio,
     };
-    voice.share(update(1)).await.unwrap();
+    voice.video(update(1)).await.unwrap();
     let share = ShareInfo {
         user_id: user(1),
         channel_id: channel(5),
@@ -126,12 +129,12 @@ async fn a_share_is_updated_without_touching_its_viewers() {
     }
     assert_eq!(voice.snapshot().await.unwrap().shares, [share]);
     // The same again announces nothing.
-    voice.share(update(1)).await.unwrap();
-    let stop = ShareOrder::StopOne(user(1), ShareStopReason::Stopped);
-    voice.share(stop).await.unwrap();
+    voice.video(update(1)).await.unwrap();
+    let stop = VideoOrder::StopOne(VideoId::share(user(1)), ShareStopReason::Stopped);
+    voice.video(stop).await.unwrap();
     let after = next_voice(&mut inboxes[0]).await;
     assert!(matches!(after, ServerMessage::ShareStopped { .. }));
-    let refused = |id| voice.share(update(id));
+    let refused = |id| voice.video(update(id));
     assert_eq!(refused(1).await, Err(ErrorCode::NotFound));
     assert_eq!(refused(9).await, Err(ErrorCode::InvalidState));
 }

@@ -1,18 +1,18 @@
-//! A share under limits, watched, and what its viewers may receive (F474).
+//! A video under limits, watched, and what its viewers may receive (F474).
 
 use std::time::{Duration, Instant};
 
 use disvoice_protocol::{
-    FrameRate, ShareDefinition, VideoBitrate, VideoDefinition, VideoLimits, VideoView, ViewAudio,
-    ViewVersion,
+    FrameRate, ShareDefinition, VideoBitrate, VideoDefinition, VideoKind, VideoLimits, VideoView,
+    ViewAudio, ViewVersion,
 };
 
 use super::frames::{AUDIO_BYTES, Received, Stats};
 use super::sharing::{Part, Sharing};
 use super::{MEDIA_WAIT, ScreenClient, seated, share_as};
-use crate::voice_common::{Member, VoiceServer, full_view, set_views, start};
+use crate::voice_common::{Member, VoiceServer, full_view, set_views, start, webcam_view};
 
-/// Share of alice on a server of its own.
+/// Share or webcam of alice on a server of its own.
 pub struct Scene {
     pub server: VoiceServer,
     pub alice: Member,
@@ -30,10 +30,10 @@ pub fn limits(definition: VideoDefinition, frame_rate: FrameRate, kbps: u32) -> 
 }
 
 impl Scene {
-    /// Starts a server held within `limits`, where alice shares this.
+    /// Starts a server held within `limits`, where alice sends this.
     pub async fn new(limits: VideoLimits, sharing: Sharing) -> Self {
         let server = start().await;
-        server.server.hold_videos(limits);
+        server.server.hold_videos(limits).await;
         let mut alice = seated(&server, "alice", server.lobby).await;
         let sharer = share_as(&mut alice, sharing).await;
         Self {
@@ -52,11 +52,23 @@ impl Scene {
         }
     }
 
-    /// A new member who watches the share.
+    /// View of the webcam, in this version.
+    pub fn webcam(&self, version: ViewVersion) -> VideoView {
+        VideoView {
+            version,
+            ..webcam_view(self.alice.user_id)
+        }
+    }
+
+    /// A new member who watches this.
     pub async fn viewer(&self, nickname: &str, view: VideoView) -> (Member, ScreenClient) {
         let mut member = seated(&self.server, nickname, self.server.lobby).await;
         member.request(set_views(&[view])).await.unwrap();
-        let client = ScreenClient::open(&mut member, Part::Viewer).await;
+        let part = match view.kind {
+            VideoKind::Share => Part::Viewer,
+            VideoKind::Webcam => Part::WebcamViewer,
+        };
+        let client = ScreenClient::open(&mut member, part).await;
         (member, client)
     }
 }

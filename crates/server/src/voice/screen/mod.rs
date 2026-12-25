@@ -1,4 +1,5 @@
-//! Screen share relay (F117, F120, F124, F125, F461, F468), in its own Tokio
+//! Relay of the shares and webcams (F117, F120, F124, F125, F461, F468, F470
+//! to F474), in its own Tokio
 //! runtime: video never goes through the voice task nor holds a thread that
 //! the voice waits for.
 //!
@@ -8,7 +9,7 @@
 //!   the users, and receive their datagrams from the receive loop: they
 //!   carry the cost of the encryption, which grows with the viewers.
 //!
-//! The voice task, which holds the seats, the announced shares and the
+//! The voice task, which holds the seats, the announced videos and the
 //! views, signals each change (`VoiceEvent`); the WebSocket sessions pass the
 //! SDP offer and the candidates of their `screen` session. Both arrive at the
 //! router in the same queue, in order: an accepted `set_video_views` always
@@ -43,6 +44,7 @@ use super::DATAGRAM_QUEUE;
 use super::demux::{Datagram, RouteChange};
 use super::link::Endpoint;
 use super::presence::Participant;
+use super::views::VideoId;
 use router::{Router, ShardLink};
 use shard::{Inboxes, RouterLink, Shard};
 
@@ -67,10 +69,12 @@ pub(crate) enum VoiceEvent {
     Left(UserId),
     /// This user shares, with or without sound.
     ShareStarted(UserId, ShareAudio),
-    /// Their share stopped.
-    ShareStopped(UserId),
     /// Their share now has this sound (F456).
     ShareUpdated(UserId, ShareAudio),
+    /// This user turned their webcam on (F470).
+    WebcamStarted(UserId),
+    /// This video stopped.
+    VideoStopped(VideoId),
     /// This viewer watches these videos, all on in their channel, and
     /// nothing else.
     Views(UserId, Vec<VideoView>),
@@ -107,7 +111,7 @@ pub(crate) struct ScreenHandle {
 }
 
 impl ScreenHandle {
-    /// Signals a change of seats or shares, without waiting.
+    /// Signals a change of seats or videos, without waiting.
     pub(crate) fn notify(&self, event: VoiceEvent) {
         // Task stopped: the server is stopping.
         let _ = self.commands.send(Command::Voice(event));

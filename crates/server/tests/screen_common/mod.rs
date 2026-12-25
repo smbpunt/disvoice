@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use disvoice_protocol::{
     ChannelId, ClientMessage, MediaSession, OfferSession, OfferedTrack, OfferedTracks,
     ServerMessage, SessionDescription, ShareAudio, ShareSource, TrackRole, UserId, VideoEvent,
-    VideoVersion,
+    VideoKind, VideoRequest, VideoVersion,
 };
 use str0m::media::{Direction, MediaKind};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -60,18 +60,24 @@ pub async fn share(member: &mut Member, kbps: u32, audio: bool) -> ScreenClient 
     share_as(member, sharing).await
 }
 
-/// Announces this share and opens its `screen` session, established on
+/// Announces this share or webcam and opens its `screen` session, established on
 /// return.
 pub async fn share_as(member: &mut Member, sharing: Sharing) -> ScreenClient {
-    let start = ClientMessage::StartShare {
-        source: ShareSource::Screen,
-        audio: if sharing.audio {
-            ShareAudio::WithAudio
-        } else {
-            ShareAudio::Silent
-        },
-    };
-    member.request(start).await.unwrap();
+    if sharing.kind == VideoKind::Share {
+        let start = ClientMessage::StartShare {
+            source: ShareSource::Screen,
+            audio: if sharing.audio {
+                ShareAudio::WithAudio
+            } else {
+                ShareAudio::Silent
+            },
+        };
+        member.request(start).await.unwrap();
+    }
+    if sharing.kind == VideoKind::Webcam || sharing.along.is_some() {
+        let start = ClientMessage::Video(VideoRequest::StartWebcam);
+        member.request(start).await.unwrap();
+    }
     let user = member.user_id.get();
     let client = ScreenClient::open(member, Part::Sharer { user, sharing }).await;
     assert!(

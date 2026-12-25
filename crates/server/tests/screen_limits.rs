@@ -211,7 +211,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     // The pace first: the size stays allowed.
     let slower = limits(VideoDefinition::P1080, FrameRate::Fps30, 8000);
     let lowered = Instant::now();
-    scene.server.server.hold_videos(slower);
+    scene.server.server.hold_videos(slower).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
     let mut frames = viewer.snapshot().frames;
     let during = |frame: &&Received| frame.at > lowered && frame.at < lowered + GRACE;
@@ -226,7 +226,7 @@ async fn a_lowered_limit_holds_after_two_seconds() {
     receives(&viewer, 20).await;
     let smaller = limits(VideoDefinition::P720, FrameRate::Fps30, 8000);
     let lowered = Instant::now();
-    scene.server.server.hold_videos(smaller);
+    scene.server.server.hold_videos(smaller).await;
     tokio::time::sleep(GRACE + Duration::from_secs(2)).await;
     let last = viewer.snapshot().frames.last().unwrap().at;
     assert!(last > lowered + Duration::from_millis(1500), "delay left");
@@ -247,7 +247,7 @@ async fn a_client_who_follows_a_lowered_limit_loses_nothing() {
     let (_bob, viewer) = scene.viewer("bob", view).await;
     receives(&viewer, 20).await;
     let lower = limits(VideoDefinition::P720, FrameRate::Fps30, 8000);
-    scene.server.server.hold_videos(lower);
+    scene.server.server.hold_videos(lower).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     scene.sharer.send(full(P720, 30)).await;
     tokio::time::sleep(Duration::from_secs(3)).await;

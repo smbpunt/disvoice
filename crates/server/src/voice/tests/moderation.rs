@@ -6,8 +6,8 @@ use disvoice_protocol::{ShareAudio, ShareInfo, ShareSource, ShareStopReason, Vid
 use super::*;
 use crate::voice::MuteRevisions;
 
-fn start(who: Participant, channel_id: u64) -> ShareOrder {
-    ShareOrder::Start {
+pub(super) fn start(who: Participant, channel_id: u64) -> VideoOrder {
+    VideoOrder::StartShare {
         who,
         channel: channel(channel_id),
         source: ShareSource::Window,
@@ -124,7 +124,7 @@ async fn moved_and_removed_users_leave_with_their_share() {
         .join(who(1), channel(5), SelfVoice::Open)
         .await
         .unwrap();
-    voice.share(start(who(1), 5)).await.unwrap();
+    voice.video(start(who(1), 5)).await.unwrap();
     let order = |channel_id| Moderation::Move {
         user: user(1),
         channel: channel(channel_id),
@@ -184,35 +184,38 @@ async fn shares_follow_their_limits() {
         .await
         .unwrap();
     for id in 1..=3 {
-        voice.share(start(who(id), 5)).await.unwrap();
+        voice.video(start(who(id), 5)).await.unwrap();
     }
     assert_eq!(
-        voice.share(start(who(4), 5)).await,
+        voice.video(start(who(4), 5)).await,
         Err(ErrorCode::ShareLimitReached)
     );
     assert_eq!(
-        voice.share(start(who(1), 5)).await,
+        voice.video(start(who(1), 5)).await,
         Err(ErrorCode::InvalidState)
     );
     assert_eq!(
-        voice.share(start(who(5), 5)).await,
+        voice.video(start(who(5), 5)).await,
         Err(ErrorCode::InvalidState),
         "not in this channel"
     );
     let watch = |spectator, sharer| {
         let views = VideoViews::new(vec![super::versions::full_view(sharer)]).unwrap();
-        ShareOrder::SetViews(who(spectator), views)
+        VideoOrder::SetViews(who(spectator), views)
     };
-    assert_eq!(voice.share(watch(4, 1)).await, Ok(()));
-    assert_eq!(voice.share(watch(5, 1)).await, Ok(()), "ignored");
-    assert_eq!(voice.share(watch(9, 1)).await, Err(ErrorCode::InvalidState));
+    assert_eq!(voice.video(watch(4, 1)).await, Ok(()));
+    assert_eq!(voice.video(watch(5, 1)).await, Ok(()), "ignored");
+    assert_eq!(voice.video(watch(9, 1)).await, Err(ErrorCode::InvalidState));
     let snapshot = voice.snapshot().await.unwrap();
     assert_eq!(snapshot.shares, [share(1, 5), share(2, 5), share(3, 5)]);
-    let stop = ShareOrder::StopOne(user(4), ShareStopReason::Stopped);
-    assert_eq!(voice.share(stop).await, Err(ErrorCode::NotFound));
-    let stop = ShareOrder::Stop(vec![user(1), user(9)], ShareStopReason::NotAllowed);
-    voice.share(stop).await.unwrap();
-    voice.share(start(who(4), 5)).await.unwrap();
+    let stop = VideoOrder::StopOne(VideoId::share(user(4)), ShareStopReason::Stopped);
+    assert_eq!(voice.video(stop).await, Err(ErrorCode::NotFound));
+    let stop = VideoOrder::Stop(
+        [1, 9].map(|id| VideoId::share(user(id))).to_vec(),
+        ShareStopReason::NotAllowed,
+    );
+    voice.video(stop).await.unwrap();
+    voice.video(start(who(4), 5)).await.unwrap();
 }
 
 /// F110: the invitation is set by the successful move, before the

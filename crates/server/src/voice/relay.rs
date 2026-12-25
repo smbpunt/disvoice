@@ -2,11 +2,11 @@
 //! All methods are synchronous; the messages to send on the
 //! WebSocket are accumulated in `notices`, which the task loop
 //! then passes to the session registry. Seats and moderation in
-//! `seats`, announced shares in `sharing`, priority speakers in `priority`.
+//! `seats`, announced videos in `videos`, priority speakers in `priority`.
 
 mod priority;
 mod seats;
-mod sharing;
+mod videos;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::IpAddr;
@@ -32,6 +32,8 @@ use super::screen::{ScreenHandle, VoiceEvent};
 use super::shares::Shares;
 use super::versions::ToldVersions;
 use super::views::Views;
+use super::watchers::ToldWatchers;
+use super::webcams::Webcams;
 
 /// Signaling message to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +45,14 @@ pub(crate) enum Notice {
     Departure(ChannelId, UserId, ServerMessage),
     /// To this user, present in this voice channel (F440).
     Present(ChannelId, UserId, ServerMessage),
+    /// Who watches a share (F460): to its sharer and to the admins who see the
+    /// channel, or to `reader` alone if they are among them.
+    Watchers {
+        channel: ChannelId,
+        sharer: UserId,
+        reader: Option<UserId>,
+        message: ServerMessage,
+    },
     /// To a single user.
     To(UserId, ServerMessage),
     /// To all connected users.
@@ -68,16 +78,20 @@ pub(crate) struct Relay {
     mutes: Mutes,
     /// Announced shares (F118).
     shares: Shares,
+    /// Webcams on (F470).
+    webcams: Webcams,
     /// Videos watched by each viewer (F461).
     views: Views,
     /// Versions the senders were told to send (F468).
     told: ToldVersions,
+    /// Viewers the sharers and the admins were told of (F460).
+    told_watchers: ToldWatchers,
     /// Ongoing priority speakers (F441).
     priority: PrioritySpeakers,
     peers: HashMap<UserId, Peer>,
     /// Routing table of the receive loop.
     routes: mpsc::UnboundedSender<RouteChange>,
-    /// Screen task, kept informed of the seats and shares.
+    /// Screen task, kept informed of the seats and videos.
     screen: ScreenHandle,
     /// Frames received and not yet relayed, with their speaker.
     queue: VecDeque<(UserId, MediaData)>,
@@ -90,13 +104,15 @@ pub(crate) struct Relay {
 }
 
 impl Relay {
-    /// Empty relay; `muted`: mutes kept in the database (F109).
+    /// Empty relay; `muted`: mutes kept in the database (F109);
+    /// `webcams`: none, with their limit.
     pub(crate) fn new(
         crypto: Arc<CryptoProvider>,
         endpoint: Endpoint,
         muted: HashSet<UserId>,
         routes: mpsc::UnboundedSender<RouteChange>,
         screen: ScreenHandle,
+        webcams: Webcams,
     ) -> Self {
         Self {
             crypto,
@@ -104,8 +120,10 @@ impl Relay {
             presence: Presence::default(),
             mutes: Mutes::new(muted),
             shares: Shares::default(),
+            webcams,
             views: Views::default(),
             told: ToldVersions::default(),
+            told_watchers: ToldWatchers::default(),
             priority: PrioritySpeakers::default(),
             peers: HashMap::new(),
             routes,
@@ -177,7 +195,7 @@ impl Relay {
         let _ = self.routes.send(change);
     }
 
-    /// Keeps the screen task up to date on the seats and shares.
+    /// Keeps the screen task up to date on the seats and videos.
     pub(super) fn tell_screen(&self, event: VoiceEvent) {
         self.screen.notify(event);
     }

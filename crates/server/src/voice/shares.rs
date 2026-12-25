@@ -3,20 +3,8 @@
 //! channel, only one per user. Who watches them: `views`.
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, MAX_SHARES_PER_CHANNEL, ShareAudio, ShareInfo, ShareSource,
-    ShareStopReason, UserId,
+    ChannelId, ErrorCode, MAX_SHARES_PER_CHANNEL, ShareAudio, ShareInfo, ShareSource, UserId,
 };
-
-use crate::rights::Ownership;
-
-/// Reason for the stop of a share requested by `stop_share`: by the
-/// sharer, or by an admin (F124).
-pub(crate) fn stop_reason(ownership: Ownership) -> ShareStopReason {
-    match ownership {
-        Ownership::Own => ShareStopReason::Stopped,
-        Ownership::Others => ShareStopReason::StoppedByAdmin,
-    }
-}
 
 /// Refused share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -181,7 +169,7 @@ mod tests {
         assert_eq!(shares.update(user(4), source, audio), None);
     }
 
-    /// F124: a share stops once, for a reason that says who stopped it.
+    /// F124: a share stops once.
     #[test]
     fn a_share_stops_once() {
         let mut shares = Shares::default();
@@ -190,10 +178,5 @@ mod tests {
         assert_eq!(shares.stop(user(1)), Some(share));
         assert_eq!(shares.stop(user(1)), None);
         assert_eq!(shares.all().len(), 1);
-        assert_eq!(stop_reason(Ownership::Own), ShareStopReason::Stopped);
-        assert_eq!(
-            stop_reason(Ownership::Others),
-            ShareStopReason::StoppedByAdmin
-        );
     }
 }

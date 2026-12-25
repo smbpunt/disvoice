@@ -1,7 +1,9 @@
 //! Each sentence of F474 that is a rule of the server.
 
 use disvoice_protocol::h264::{baseline_sps, fake_picture_head};
-use disvoice_protocol::{FrameRate, ShareDefinition, VideoBitrate, VideoDefinition};
+use disvoice_protocol::{
+    FrameRate, ShareDefinition, VideoBitrate, VideoDefinition, WebcamBitrate, WebcamDefinition,
+};
 
 use super::*;
 
@@ -21,11 +23,15 @@ fn limits(definition: VideoDefinition, frame_rate: FrameRate, kbps: u32) -> Vide
 /// 720p, 30 pictures per second, 8,000 kbit/s.
 fn modest() -> Rules {
     let limits = limits(VideoDefinition::P720, FrameRate::Fps30, 8_000);
-    Rules::share(&limits, VideoVersion::Full)
+    Rules::of(&limits, VideoKind::Share, VideoVersion::Full)
 }
 
 fn wide() -> Rules {
-    Rules::share(&VideoLimits::default(), VideoVersion::Full)
+    Rules::of(
+        &VideoLimits::default(),
+        VideoKind::Share,
+        VideoVersion::Full,
+    )
 }
 
 fn key(width: u32, height: u32) -> Contents {
@@ -197,7 +203,7 @@ fn a_refused_frame_counts_for_nothing() {
 fn the_light_version_has_fixed_limits() {
     let at = |kbps| {
         let limits = limits(VideoDefinition::P1440, FrameRate::Fps60, kbps);
-        Rules::share(&limits, VideoVersion::Light)
+        Rules::of(&limits, VideoKind::Share, VideoVersion::Light)
     };
     assert_eq!(at(8_000).kbps, LIGHT_SHARE_MAX_KBPS);
     assert_eq!(at(1_000).kbps, 1_000);
@@ -211,6 +217,30 @@ fn the_light_version_has_fixed_limits() {
     assert_eq!(accepted.count(), 16);
 }
 
+/// F472 to F474: a webcam has its own limits, whatever those of the shares;
+/// its pace is fixed, and so is all of its light version.
+#[test]
+fn a_webcam_has_its_own_limits() {
+    let limits = VideoLimits {
+        webcam_definition: WebcamDefinition::new(VideoDefinition::P720).unwrap(),
+        webcam_bitrate: WebcamBitrate::new(1_500).unwrap(),
+        ..VideoLimits::default()
+    };
+    let full = Rules::of(&limits, VideoKind::Webcam, VideoVersion::Full);
+    let light = Rules::of(&limits, VideoKind::Webcam, VideoVersion::Light);
+    for (rules, definition, frame_rate, kbps) in
+        [(full, (1280, 720), 30, 1_500), (light, (640, 360), 15, 500)]
+    {
+        let expected = Rules {
+            definition,
+            frame_rate,
+            kbps,
+        };
+        assert_eq!(rules, expected);
+    }
+    assert_eq!(wide().definition, (2560, 1440), "the shares keep theirs");
+}
+
 /// F474, limit lowered: 2 seconds at most for the size and the pace, even if
 /// it is lowered again meanwhile; the bitrate applies at once.
 #[test]
@@ -219,7 +249,10 @@ fn a_lowered_limit_leaves_two_seconds_for_size_and_pace() {
     let mut gate = Gate::new(wide(), start);
     assert_eq!(gate.admit(&key(2560, 1440), SMALL, start), Ok(()));
     let limits = limits(VideoDefinition::P1080, FrameRate::Fps30, 1_000);
-    gate.set_rules(Rules::share(&limits, VideoVersion::Full), start);
+    gate.set_rules(
+        Rules::of(&limits, VideoKind::Share, VideoVersion::Full),
+        start,
+    );
     let soon = start + 1_000 * MS;
     assert_eq!(gate.admit(&delta(), 125_001, soon), Err(Refusal::TooHeavy));
     let burst = (0..200).filter(|_| gate.admit(&delta(), SMALL, soon).is_ok());

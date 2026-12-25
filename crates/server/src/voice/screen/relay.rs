@@ -1,4 +1,4 @@
-//! Senders to viewers (F120, F125, F461, F468): pure logic, without
+//! Senders to viewers (F120, F125, F461, F468, F470): pure logic, without
 //! network. Which slot receives which frame, when to request a key frame,
 //! and what the limits let through (`limits`). Everything is per stream, that is
 //! per version of a video.
@@ -61,18 +61,27 @@ impl Fanout {
         }
     }
 
-    /// New limits, applied live to all shares.
+    /// New limits, applied live to all videos.
     pub(crate) fn set_limits(&mut self, limits: VideoLimits, now: Instant) {
         self.limits = limits;
-        for video in self.videos.values_mut() {
-            video.set_limits(&limits, now);
+        for (id, video) in &mut self.videos {
+            video.set_limits(id.kind, &limits, now);
         }
     }
 
     /// `sharer` starts sharing, with or without sound.
     pub(crate) fn start_share(&mut self, sharer: UserId, audio: ShareAudio, now: Instant) {
-        let video = Video::share(audio, &self.limits, now);
-        self.videos.insert(VideoId::share(sharer), video);
+        self.start(VideoId::share(sharer), audio, now);
+    }
+
+    /// `user` turns their webcam on (F470), which never has any sound.
+    pub(crate) fn start_webcam(&mut self, user: UserId, now: Instant) {
+        self.start(VideoId::webcam(user), ShareAudio::Silent, now);
+    }
+
+    fn start(&mut self, id: VideoId, audio: ShareAudio, now: Instant) {
+        let video = Video::new(id.kind, audio, &self.limits, now);
+        self.videos.insert(id, video);
     }
 
     /// The share of `sharer` now has this sound (F456); its picture goes on,
@@ -121,15 +130,19 @@ impl Fanout {
     /// `user` leaves voice: their videos stop, they no longer watch and
     /// their session closes.
     pub(crate) fn left(&mut self, user: UserId) {
-        self.stop(VideoId::share(user));
+        for video in VideoId::all_of(user) {
+            self.stop(video);
+        }
         self.set_views(user, &[]);
         self.viewers.remove(&user);
         self.tracks.replace(user, Vec::new());
     }
 
-    /// Does `user` share or watch something, even paused?
+    /// Does `user` send or watch something, even paused?
     pub(crate) fn has_use(&self, user: UserId) -> bool {
-        self.videos.contains_key(&VideoId::share(user))
+        VideoId::all_of(user)
+            .iter()
+            .any(|video| self.videos.contains_key(video))
             || self
                 .viewers
                 .get(&user)
@@ -276,7 +289,7 @@ impl Fanout {
 
 /// Can WebSocket session `serial` open (or renegotiate) the
 /// `screen` session? Only if it is the one that occupies the seat in
-/// voice (`seat`), and if the user shares or watches (`in_use`).
+/// voice (`seat`), and if the user sends or watches a video (`in_use`).
 pub(crate) fn may_open(seat: Option<u64>, serial: u64, in_use: bool) -> Result<(), ErrorCode> {
     if seat == Some(serial) && in_use {
         Ok(())

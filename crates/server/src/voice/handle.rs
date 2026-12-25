@@ -9,7 +9,7 @@ use disvoice_protocol::{
 };
 use tokio::sync::{mpsc, oneshot};
 
-use super::orders::{Eviction, Moderation, PriorityOrder, SeatChange, ShareOrder, VoiceSnapshot};
+use super::orders::{Eviction, Moderation, PriorityOrder, SeatChange, VideoOrder, VoiceSnapshot};
 use super::presence::Participant;
 use super::screen::ScreenHandle;
 
@@ -50,9 +50,16 @@ pub(super) enum Command {
         order: Moderation,
         reply: Reply,
     },
-    Share {
-        order: ShareOrder,
+    Video {
+        order: VideoOrder,
         reply: Reply,
+    },
+    VideoLimits {
+        limits: VideoLimits,
+        reply: Reply,
+    },
+    TellWatchers {
+        reader: UserId,
     },
     Priority {
         order: PriorityOrder,
@@ -159,10 +166,18 @@ impl VoiceHandle {
         self.screen.candidate(who, candidate).await
     }
 
-    /// New limits of the videos (F125, F472, F474), applied live by the
-    /// relay. The settings of an admin all go through here.
-    pub(crate) fn set_video_limits(&self, limits: VideoLimits) {
-        self.screen.set_limits(limits);
+    /// New limits of the videos (F125, F470, F472 to F474), applied live by
+    /// the relay. The settings of an admin all go through here.
+    pub(crate) async fn set_video_limits(&self, limits: VideoLimits) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::VideoLimits { limits, reply })
+            .await
+    }
+
+    /// Tells `reader`, whose session was just handed its whole state, who
+    /// watches the shares (F460), if they are among those who may know.
+    pub(crate) async fn tell_watchers(&self, reader: UserId) -> Result<(), VoiceClosed> {
+        let command = Command::TellWatchers { reader };
+        self.commands.send(command).await.map_err(|_| VoiceClosed)
     }
 
     /// SDP offer of the client; `local_ip` is the server address as seen by them.
@@ -215,7 +230,7 @@ impl VoiceHandle {
             .await
     }
 
-    /// Current presences and shares, for `welcome`.
+    /// Current presences and videos, for `welcome`.
     pub(crate) async fn snapshot(&self) -> Result<VoiceSnapshot, VoiceClosed> {
         let (reply, response) = oneshot::channel();
         let command = Command::Snapshot { reply };
@@ -247,9 +262,10 @@ impl VoiceHandle {
             .await
     }
 
-    /// Request on shares, rights already verified (F118, F120, F124).
-    pub(crate) async fn share(&self, order: ShareOrder) -> Result<(), ErrorCode> {
-        self.request(|reply| Command::Share { order, reply }).await
+    /// Request on the videos, rights already verified (F118, F120, F124, F470,
+    /// F477).
+    pub(crate) async fn video(&self, order: VideoOrder) -> Result<(), ErrorCode> {
+        self.request(|reply| Command::Video { order, reply }).await
     }
 
     /// Start or end of a priority, right already verified (F429, F441).

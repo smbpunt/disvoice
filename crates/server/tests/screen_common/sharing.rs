@@ -1,11 +1,11 @@
 //! What the client of the relay tests offers and sends: its part, the
 //! versions it shares, and the ways its stream can lie (F474).
 
-use disvoice_protocol::VideoVersion;
 use disvoice_protocol::h264::{baseline_sps, fake_picture_head, nal_units};
-use str0m::media::{Direction, MediaKind};
+use disvoice_protocol::{TrackRole, VideoKind, VideoVersion};
 
-use super::frames::video_header;
+use super::frames::{Header, video_header};
+use super::roles::{sending, slot};
 
 /// Unit that changes nothing. Between two groups of parameters, it also
 /// makes str0m send both of them: it would keep only the last one.
@@ -64,9 +64,11 @@ impl Track {
     }
 }
 
-/// What a sharer sends.
+/// What a sharer sends: their share, or their webcam.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sharing {
+    /// Which of the two.
+    pub kind: VideoKind,
     /// The full version; its pace is that of the source.
     pub full: Track,
     /// The light version, which takes one picture of the source out of
@@ -77,24 +79,53 @@ pub struct Sharing {
     /// A key frame asked for goes at once, in addition to the pace, instead
     /// of replacing the next ordinary frame.
     pub extra_keyframes: bool,
+    /// Full version of their webcam, sent along with their share, at its pace.
+    pub along: Option<Track>,
 }
 
 impl Sharing {
     /// The full version alone, in 1080p.
     pub const fn full(fps: u32, kbps: u32) -> Self {
         Self {
+            kind: VideoKind::Share,
             full: Track::new((1920, 1080), fps, kbps),
             light: None,
             audio: false,
             extra_keyframes: false,
+            along: None,
         }
     }
 
-    /// Does the source picture of this rank also go in the light version?
-    pub(super) fn light_at(&self, tick: u64) -> Option<Track> {
-        let light = self.light?;
-        let every = u64::from(self.full.fps.div_ceil(light.fps));
-        tick.is_multiple_of(every).then_some(light)
+    /// The full version of a webcam alone, in 1080p.
+    pub const fn webcam(fps: u32, kbps: u32) -> Self {
+        Self {
+            kind: VideoKind::Webcam,
+            ..Self::full(fps, kbps)
+        }
+    }
+
+    /// Role of the track of its full version.
+    pub(super) fn full_role(&self) -> TrackRole {
+        sending(self.kind, VideoVersion::Full)
+    }
+
+    /// Versions it sends, each on its track.
+    pub(super) fn tracks(&self) -> Vec<(TrackRole, Track)> {
+        let light = sending(self.kind, VideoVersion::Light);
+        let mut tracks = vec![(self.full_role(), self.full)];
+        tracks.extend(self.light.map(|track| (light, track)));
+        tracks.extend(self.along.map(|track| (TrackRole::WebcamFull, track)));
+        tracks
+    }
+
+    /// Those in which the source picture of this rank goes.
+    pub(super) fn tracks_at(&self, tick: u64) -> Vec<(TrackRole, Track)> {
+        let mut tracks = self.tracks();
+        tracks.retain(|(_, track)| {
+            let every = u64::from(self.full.fps.div_ceil(track.fps));
+            tick.is_multiple_of(every)
+        });
+        tracks
     }
 }
 
@@ -113,31 +144,51 @@ pub enum Part {
     Viewer,
     /// The same for the three slots of the shares.
     WideViewer,
+    /// Offers a video track for the first webcam slot.
+    WebcamViewer,
     /// Offers all that a session can carry (27 lines), and sends nothing.
     Everything,
 }
 
 impl Part {
-    /// Tracks it offers.
-    pub(super) fn media(self) -> Vec<(MediaKind, Direction)> {
-        use Direction::{RecvOnly, SendOnly};
-        use MediaKind::{Audio, Video};
+    /// First frame of each version that it can send.
+    pub(super) fn outgoing(self) -> Vec<Outgoing> {
+        let Self::Sharer { user, .. } = self else {
+            return Vec::new();
+        };
+        let versions = [VideoVersion::Full, VideoVersion::Light];
+        [VideoKind::Share, VideoKind::Webcam]
+            .into_iter()
+            .flat_map(|kind| versions.map(|version| Outgoing::new(user, kind, version)))
+            .collect()
+    }
+
+    /// Roles of the lines it offers.
+    pub(super) fn roles(self) -> Vec<TrackRole> {
+        let view = |index| TrackRole::View { slot: slot(index) };
+        let sound = |index| TrackRole::ViewAudio { slot: slot(index) };
         match self {
             Self::Sharer { sharing, .. } => {
-                let mut media = vec![(Video, SendOnly)];
-                media.extend(sharing.light.map(|_| (Video, SendOnly)));
-                media.extend(sharing.audio.then_some((Audio, SendOnly)));
-                media
+                let tracks = sharing.tracks().into_iter().map(|(role, _)| role);
+                let sound = sharing.audio.then_some(TrackRole::ShareAudio);
+                tracks.chain(sound).collect()
             }
-            Self::Viewer => vec![(Video, RecvOnly), (Audio, RecvOnly)],
-            Self::WideViewer => [(Video, RecvOnly), (Audio, RecvOnly)].repeat(3),
-            Self::Everything => [
-                vec![(Video, SendOnly); 4],
-                vec![(Audio, SendOnly)],
-                vec![(Video, RecvOnly); 19],
-                vec![(Audio, RecvOnly); 3],
-            ]
-            .concat(),
+            Self::Viewer => vec![view(0), sound(0)],
+            Self::WebcamViewer => vec![view(3)],
+            Self::WideViewer => (0..3)
+                .flat_map(|index| [view(index), sound(index)])
+                .collect(),
+            Self::Everything => {
+                let sent = [
+                    TrackRole::ShareFull,
+                    TrackRole::ShareLight,
+                    TrackRole::WebcamFull,
+                    TrackRole::WebcamLight,
+                    TrackRole::ShareAudio,
+                ];
+                let views = (0..19).map(view).chain((0..3).map(sound));
+                sent.into_iter().chain(views).collect()
+            }
         }
     }
 }
@@ -145,8 +196,8 @@ impl Part {
 /// Frames of a version sent.
 #[derive(Debug)]
 pub(super) struct Outgoing {
-    version: VideoVersion,
-    sequence: u64,
+    /// Of the next one.
+    header: Header,
     /// Media time of the next one, at 90 kHz.
     time: u64,
     /// The next one is a key frame.
@@ -162,20 +213,30 @@ pub(super) struct Frame {
 }
 
 impl Outgoing {
-    pub(super) fn new(version: VideoVersion) -> Self {
+    /// No frame sent yet by `sharer`.
+    pub(super) fn new(sharer: u64, kind: VideoKind, version: VideoVersion) -> Self {
         Self {
-            version,
-            sequence: 0,
+            header: Header {
+                sharer,
+                kind,
+                version,
+                sequence: 0,
+            },
             time: 0,
             owes_keyframe: true,
         }
     }
 
-    /// Next frame of this version, sent by `user`.
-    pub(super) fn next(&mut self, user: u64, track: Track) -> Frame {
+    /// Role of its track.
+    pub(super) fn role(&self) -> TrackRole {
+        sending(self.header.kind, self.header.version)
+    }
+
+    /// Next frame of this version.
+    pub(super) fn next(&mut self, track: Track) -> Frame {
         let keyframe = std::mem::take(&mut self.owes_keyframe);
         let mut payload = head(track, keyframe);
-        payload.extend_from_slice(&video_header(user, self.sequence, self.version));
+        payload.extend_from_slice(&video_header(self.header));
         let size = track.frame_bytes() * if keyframe { 3 } else { 1 };
         payload.resize(size.max(payload.len()), 0x5A);
         if track.shape == Shape::Doubled {
@@ -183,7 +244,7 @@ impl Outgoing {
             payload.resize(payload.len() + 50, 0x5A);
         }
         let time = self.time;
-        self.sequence += 1;
+        self.header.sequence += 1;
         self.time += u64::from(90_000 / track.fps);
         Frame {
             time,

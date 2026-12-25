@@ -202,6 +202,8 @@ async fn admit(
     // Connected under a visible status: the readings kept back while
     // invisible go out (F328, F286 extended).
     crate::direct::publish_kept_reads(context, user.user_id).await;
+    // Voice stopped: so is the server.
+    let _ = context.voice.tell_watchers(user.user_id).await;
     Ok(Authenticated {
         user,
         serial,
