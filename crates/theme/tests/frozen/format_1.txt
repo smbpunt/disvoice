@@ -1,0 +1,131 @@
+format: 1..1
+name: name of the theme
+colors: table
+colors.background: opaque color
+colors.panel: color
+colors.card: color
+colors.raised: color
+colors.field: color
+colors.hover: color
+colors.selected: color
+colors.overlay: color
+colors.border: color
+colors.border_strong: color
+colors.divider: color
+colors.text: color
+colors.body: color
+colors.secondary: color
+colors.muted: color
+colors.faint: color
+colors.placeholder: color
+colors.solid: color
+colors.on_solid: color
+colors.accent: color
+colors.on_accent: color
+colors.accent_soft: color
+colors.accent_ink: color
+colors.accent_text: color
+colors.speaking_ring: color
+colors.priority_ring: color
+colors.leave: color
+colors.on_leave: color
+colors.leave_border: color
+colors.mention: color
+colors.on_mention: color
+colors.mention_chip: color
+colors.mention_ink: color
+colors.mentioned: color
+colors.target: color
+colors.code: color
+colors.link: color
+colors.spoiler: color
+colors.spoiler_open: color
+colors.online: color
+colors.online_text: color
+colors.pending: color
+colors.pending_soft: color
+colors.pending_ink: color
+colors.alert: color
+colors.on_alert: color
+colors.alert_text: color
+colors.danger: color
+colors.on_danger: color
+colors.danger_text: color
+colors.self_muted: color
+colors.selection: color
+colors.on_video: color
+colors.knob_off: color
+colors.accent_edge: color
+avatars: table
+avatars.coral: table
+avatars.coral.fill: opaque color
+avatars.coral.ink: opaque color
+avatars.periwinkle: table
+avatars.periwinkle.fill: opaque color
+avatars.periwinkle.ink: opaque color
+avatars.green: table
+avatars.green.fill: opaque color
+avatars.green.ink: opaque color
+avatars.sand: table
+avatars.sand.fill: opaque color
+avatars.sand.ink: opaque color
+avatars.violet: table
+avatars.violet.fill: opaque color
+avatars.violet.ink: opaque color
+folders: table
+folders.coral: opaque color
+folders.periwinkle: opaque color
+folders.green: opaque color
+folders.sand: opaque color
+folders.violet: opaque color
+fonts: table
+fonts.title: geist | geist_mono | instrument_serif
+fonts.section: geist | geist_mono
+shadows: table
+shadows.panel: table
+shadows.panel.color: color
+shadows.panel.y: -40..40
+shadows.panel.blur: 0..60
+shadows.panel.spread: -40..20
+shadows.card: table
+shadows.card.color: color
+shadows.card.y: -40..40
+shadows.card.blur: 0..60
+shadows.card.spread: -40..20
+shadows.floating: table
+shadows.floating.color: color
+shadows.floating.y: -40..40
+shadows.floating.blur: 0..60
+shadows.floating.spread: -40..20
+shadows.speaking: table
+shadows.speaking.color: color
+shadows.speaking.y: -40..40
+shadows.speaking.blur: 0..60
+shadows.speaking.spread: -40..20
+backdrop: table
+backdrop.grain: none | light | dark
+backdrop.grid: table
+backdrop.grid.color: color
+backdrop.grid.step: 4..200
+backdrop.lines: table
+backdrop.lines.color: color
+backdrop.lines.step: 4..200
+backdrop.horizon: table
+backdrop.horizon.color: color
+backdrop.horizon.bottom: 0..1000
+backdrop.vignette: color
+backdrop.blobs: 0..4 tables
+backdrop.blobs.anchor: top_left | top_right | bottom_left | bottom_right | top_center | bottom_center
+backdrop.blobs.x: -2000..2000
+backdrop.blobs.y: -2000..2000
+backdrop.blobs.width: 100..2000
+backdrop.blobs.height: 100..2000
+backdrop.blobs.opacity: 0..100
+backdrop.blobs.blur: 0..60
+backdrop.blobs.drift: 0..60
+backdrop.blobs.stops: 3..3 tables
+backdrop.blobs.stops.color: color
+backdrop.blobs.stops.at: 0..100
+backdrop.image: table (optional)
+backdrop.image.file: name of a file
+backdrop.image.veil: color, 30% at least

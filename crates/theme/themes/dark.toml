@@ -1,0 +1,133 @@
+# Dark: what Disvoice has looked like since V1.4.
+format = 1
+name = "Dark"
+
+[colors]
+# Surfaces
+background = "#101115"
+panel = "#20212A 72%"
+card = "#20212A 78%"
+raised = "#20212A 94%"
+field = "#20212A 70%"
+hover = "#FFFFFF 6%"
+selected = "#FFFFFF 10%"
+overlay = "#000000 55%"
+# Strokes
+border = "#FFFFFF 7%"
+border_strong = "#FFFFFF 12%"
+divider = "#FFFFFF 6%"
+# Texts
+text = "#F2F1EE"
+body = "#DADCE4"
+secondary = "#C3C6D2"
+muted = "#A3A7B8"
+faint = "#80859A"
+placeholder = "#6F7488"
+# Solid button, unread badge
+solid = "#F2F1EE"
+on_solid = "#15161A"
+# Accent
+accent = "#E2552F"
+on_accent = "#FFFFFF"
+accent_soft = "#3A2019"
+accent_ink = "#F4A88E"
+accent_text = "#F08A68"
+accent_edge = "#E2552F 0%"
+# Rings of who speaks
+speaking_ring = "#E2552F"
+priority_ring = "#B7C3F5"
+# "Leave" button
+leave = "#F2F1EE"
+on_leave = "#15161A"
+leave_border = "#F2F1EE"
+# Mentions
+mention = "#C9431F"
+on_mention = "#FFFFFF"
+mention_chip = "#232C52"
+mention_ink = "#B7C3F5"
+mentioned = "#E2552F 14%"
+target = "#B7C3F5 14%"
+# Messages
+code = "#FFFFFF 8%"
+link = "#F08A68"
+spoiler = "#3A3D4A"
+spoiler_open = "#FFFFFF 8%"
+# States
+online = "#2E9E6B"
+online_text = "#7FD3A8"
+pending = "#D9A23A"
+pending_soft = "#3A3122"
+pending_ink = "#E6CE97"
+# Errors, then what deletes
+alert = "#C2362C"
+on_alert = "#FFFFFF"
+alert_text = "#F2877E"
+danger = "#C2362C"
+on_danger = "#FFFFFF"
+danger_text = "#F2877E"
+# The rest
+self_muted = "#F08A68"
+selection = "#E2552F 35%"
+on_video = "#C3C6D2"
+knob_off = "#FFFFFF"
+
+[avatars]
+coral = { fill = "#3D231B", ink = "#F4A88E" }
+periwinkle = { fill = "#232C52", ink = "#B7C3F5" }
+green = { fill = "#1B3A2D", ink = "#8FD9B4" }
+sand = { fill = "#3A3122", ink = "#E6CE97" }
+violet = { fill = "#34264A", ink = "#D3BDF0" }
+
+[folders]
+coral = "#F4A88E"
+periwinkle = "#B7C3F5"
+green = "#8FD9B4"
+sand = "#E6CE97"
+violet = "#D3BDF0"
+
+[fonts]
+title = "geist"
+section = "geist"
+
+[shadows]
+panel = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
+card = { color = "#000000 30%", y = 10, blur = 30, spread = -18 }
+floating = { color = "#000000 35%", y = 24, blur = 50, spread = -20 }
+speaking = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
+
+[backdrop]
+grain = "dark"
+grid = { color = "#000000 0%", step = 48 }
+lines = { color = "#000000 0%", step = 4 }
+horizon = { color = "#000000 0%", bottom = 0 }
+vignette = "#000000 0%"
+
+[[backdrop.blobs]]
+anchor = "top_right"
+x = -180
+y = -260
+width = 980
+height = 720
+opacity = 50
+blur = 30
+drift = 0
+stops = [
+  { color = "#F08060 75%", at = 0 },
+  { color = "#F6A88C 45%", at = 55 },
+  { color = "#F6A88C 0%", at = 100 },
+]
+
+[[backdrop.blobs]]
+anchor = "bottom_left"
+x = -260
+y = -200
+width = 1000
+height = 640
+opacity = 50
+blur = 30
+drift = 0
+stops = [
+  { color = "#96A5E6 60%", at = 0 },
+  { color = "#BEC8F0 35%", at = 60 },
+  { color = "#BEC8F0 0%", at = 100 },
+]

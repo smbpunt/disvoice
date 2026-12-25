@@ -2088,6 +2088,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "disvoice-theme"
+version = "0.12.0-beta.1"
+dependencies = [
+ "thiserror 2.0.21",
+ "toml_edit 0.25.21+spec-1.1.0",
+]
+
+[[package]]
 name = "dlib"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

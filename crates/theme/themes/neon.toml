@@ -1,0 +1,118 @@
+# Neon: bluish night, discreet yellow, thin strokes.
+format = 1
+name = "Neon"
+
+[colors]
+# Surfaces
+background = "#0E0F13"
+panel = "#17181E 86%"
+card = "#1B1C22"
+raised = "#1B1C22 97%"
+field = "#1B1C22"
+hover = "#FFFFFF 5%"
+selected = "#FFFFFF 9%"
+overlay = "#000000 62%"
+# Strokes
+border = "#FFFFFF 7%"
+border_strong = "#FFFFFF 13%"
+divider = "#FFFFFF 6%"
+# Texts
+text = "#ECEAE3"
+body = "#C6C7CE"
+secondary = "#B4B6C0"
+muted = "#A9ACB8"
+faint = "#989CAC"
+placeholder = "#989CAC"
+# Solid button, unread badge
+solid = "#ECEAE3"
+on_solid = "#15161A"
+# Accent
+accent = "#F2D54B"
+on_accent = "#15161A"
+accent_soft = "#F2D54B 9%"
+accent_ink = "#F2D54B"
+accent_text = "#F2D54B"
+accent_edge = "#F2D54B"
+# Rings of who speaks
+speaking_ring = "#F2D54B"
+priority_ring = "#8FB4FF"
+# "Leave" button
+leave = "#ECEAE3"
+on_leave = "#15161A"
+leave_border = "#ECEAE3"
+# Mentions
+mention = "#F2D54B"
+on_mention = "#15161A"
+mention_chip = "#262C40"
+mention_ink = "#B9C6F2"
+mentioned = "#F2D54B 8%"
+target = "#B9C6F2 12%"
+# Messages
+code = "#FFFFFF 7%"
+link = "#F2D54B"
+spoiler = "#3A3C46"
+spoiler_open = "#FFFFFF 8%"
+# States
+online = "#5CC98F"
+online_text = "#7FD9AB"
+pending = "#E0A84A"
+pending_soft = "#342A18"
+pending_ink = "#EBCB8F"
+# Errors, then what deletes
+alert = "#FF6F86"
+on_alert = "#15161A"
+alert_text = "#FF8A9C"
+danger = "#D43E56"
+on_danger = "#FFFFFF"
+danger_text = "#FF8A9C"
+# The rest
+self_muted = "#F0A67A"
+selection = "#F2D54B 28%"
+on_video = "#C6C7CE"
+knob_off = "#A9ACB8"
+
+[avatars]
+coral = { fill = "#23242C", ink = "#D9DAE0" }
+periwinkle = { fill = "#23242C", ink = "#D9DAE0" }
+green = { fill = "#23242C", ink = "#D9DAE0" }
+sand = { fill = "#23242C", ink = "#D9DAE0" }
+violet = { fill = "#23242C", ink = "#D9DAE0" }
+
+[folders]
+coral = "#F4A88E"
+periwinkle = "#B7C3F5"
+green = "#8FD9B4"
+sand = "#E6CE97"
+violet = "#D3BDF0"
+
+[fonts]
+title = "geist"
+section = "geist_mono"
+
+[shadows]
+panel = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
+card = { color = "#000000 0%", y = 0, blur = 0, spread = 0 }
+floating = { color = "#000000 50%", y = 24, blur = 50, spread = -20 }
+speaking = { color = "#F2D54B 28%", y = 0, blur = 44, spread = 8 }
+
+[backdrop]
+grain = "none"
+grid = { color = "#FFFFFF 0%", step = 48 }
+lines = { color = "#FFFFFF 2%", step = 4 }
+horizon = { color = "#FFFFFF 0%", bottom = 0 }
+vignette = "#000000 0%"
+
+[[backdrop.blobs]]
+anchor = "top_right"
+x = -120
+y = -260
+width = 820
+height = 560
+opacity = 100
+blur = 20
+drift = 40
+stops = [
+  { color = "#F2D54B 14%", at = 0 },
+  { color = "#F2D54B 7%", at = 50 },
+  { color = "#F2D54B 0%", at = 100 },
+]
