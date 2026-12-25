@@ -40,7 +40,7 @@ mod resample;
 mod settings;
 mod shares;
 #[cfg(all(test, feature = "share"))]
-mod test_alloc;
+mod test_buffers;
 #[cfg(test)]
 pub(crate) mod test_signals;
 mod unheard;

@@ -229,3 +229,6 @@ La CI Linux de l'étape 94 a échoué deux fois sur deux tests différents. Aucu
 
 - **X11** (T170) — Un canal devenu invisible ou supprimé n'envoie pas `webcam_stopped` à celui qui ne le voit plus : le client oublie la webcam avec le canal, comme un partage.
 - **X12** (T170) — La liste des spectateurs part entière à chaque changement, et rien ne part quand un partage démarre sans personne ou s'arrête.
+
+- **X13** (T173) — « Aucune allocation dans le callback audio » est prouvé par l'adresse et la capacité des tampons, qui ne changent pas, et par une relecture à la main : compter les vraies allocations demande de l'`unsafe` dans un test ou une dépendance, ce que `CLAUDE.md` ne permet pas. À trancher par Bastien s'il veut la preuve complète. Connu : sous macOS, `coreaudio-rs` agrandit son propre tampon du micro quand le système change la taille des blocs ; en cas d'erreur du périphérique, notre journal peut allouer.
+- **X14** (T173) — La réception suit la liste voulue dès le clic, sans attendre la réponse du serveur : les numéros de vue suffisent à trier. À un refus, la liste précédente reprend.

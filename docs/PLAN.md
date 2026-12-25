@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 25/12/2026
 
-**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Étapes 93 à 96 faites (T164 à T171) : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours, étape 97 : T172 et T173. Suite : étape 98 (T184, T186).
+**V1.12 en cours** (session `/goal` du 24/12/2026, T164 à T227). Faites : T164 à T171 et T173 : [v1.12/historique.md](v1.12/historique.md). Protocole 12. En cours : T172 (étape 97) et T184 (étape 98). Suite : T186, puis l'étape 99 (T174, T175).
 
 ### Avant la V1.12
 
@@ -244,9 +244,6 @@ T164 et T165 (prototypes) sont faites : [v1.12/historique.md](v1.12/historique.m
 - [ ] **T172** — Serveur : limites et configuration (sensible).
   - Migration `0024`, `webcam` dans `ChannelKind` et `set_channel_webcam`, chemin complet du fichier (lecture, écriture, comparaison, plan, application à chaud, miroir), `set_video_limits`, `video_limits_changed`, webcams éteintes quand le droit part, `crates/server/config/disvoice.toml` commenté. L'annonce d'une limite et sa prise en compte par le relais passent dans le même tour, comme l'atténuation (`Announcements::in_turn`). Au premier démarrage, tous les réglages du fichier sont repris, anciens et nouveaux : `mirror/startup.rs::empty_like` est corrigé pour de bon, et un réglage ajouté plus tard ne doit pas pouvoir y être oublié.
   - Exigences : F469, F470, F472 à F475. Tests : chaque clé dans les deux sens, valeur hors bornes refusée avec sa ligne, membre refusé, limite baissée pendant une webcam et pendant un partage, deux changements rapprochés annoncés dans l'ordre, premier démarrage avec un fichier où chaque réglage, ancien ou nouveau, a une autre valeur que son défaut.
-- [ ] **T173** — Client : réception de plusieurs vidéos (sensible).
-  - Un décodeur par vidéo ouvert hors de la boucle, images et sons au mauvais numéro de vue jetés, socket lue par lots, image gardée pendant un changement de version, 3 voies de son avec volume, rampe et parole prioritaire, voie rendue dès que le partage quitte le plan, libération à la fermeture.
-  - Exigences : F461, F463 (son), F465 (image figée), F466, F468 (réception). Tests : trois partages et quatre webcams (client de test) de bout en bout, sons mélangés puis coupés un à un, quatrième partage après l'arrêt d'un des trois, casque coupé, baisse par un prioritaire, mémoire rendue, aucune image sous le mauvais nom après un échange, aucune allocation dans le callback audio, temps d'un pas du fil audio.
 - [ ] **T184** — Serveur : spectateur trop lent (sensible, après T164, T168 et T170).
   - `enable_bwe` et `set_bitrate` par spectateur, `fit.rs`, `video_views_served` ; l'état arrive dans `client-core`, l'affichage est fait par T175.
   - Exigences : F487. Tests : ordre des baisses et des remontées en fonction pure, pas d'aller-retour autour d'un seuil ; vrai serveur : un spectateur bridé, les autres sans perte, voix intactes, qualité revenue quand le lien remonte, aucune image sous le mauvais nom après un échange chez le spectateur bridé.

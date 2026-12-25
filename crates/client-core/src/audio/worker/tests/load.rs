@@ -1,15 +1,17 @@
 //! The heaviest scene (F461): sixteen voices and three shares at once. What
-//! one step of the audio thread takes, and what the callbacks allocate.
+//! one step of the audio thread takes, and the buffers of the callbacks.
 
 use std::time::Instant;
 
 use super::*;
 use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder};
-use crate::audio::test_alloc::allocations;
+use crate::audio::test_buffers::Buffer;
 use crate::audio::test_signals::amplitude_at;
 
 const VOICES: u64 = 16;
 const SHARERS: [u64; 3] = [101, 102, 103];
+/// Those who share once the first three are cut.
+const NEXT_SHARERS: [u64; 3] = [104, 105, 106];
 
 /// Tones of the voices and of the shares.
 const VOICE_HZ: f32 = 500.0;
@@ -42,53 +44,68 @@ fn share_packets() -> Vec<Arc<[u8]>> {
         .collect()
 }
 
-/// What the scene cost.
-struct Cost {
+/// What came out of the scene.
+struct Played {
     /// Time of the steps of the audio thread, for each 20 ms played.
     steps: Vec<Duration>,
-    /// Allocations of the two callbacks.
-    allocated: usize,
     left: Vec<f32>,
 }
 
-fn play(rig: &mut Rig) -> Cost {
+impl Played {
+    /// Level of a tone after the first second, once the jitter buffers are
+    /// full.
+    fn level(&self, tone: f32) -> f32 {
+        amplitude_at(&self.left[SAMPLE_RATE as usize..], tone)
+    }
+}
+
+/// Buffers of the two callbacks.
+fn callback_buffers(rig: &Rig) -> Vec<Buffer> {
+    [rig.mic.buffers(), rig.speaker.buffers()].concat()
+}
+
+/// Plays [`FRAMES`] of the sixteen voices and of the shares of `sharers`,
+/// after `part` times as many. The buffers of the callbacks are checked after each of their calls.
+fn play(rig: &mut Rig, sharers: [u64; 3], part: usize) -> Played {
     let (voice, share) = (voice_packets(), share_packets());
+    let buffers = callback_buffers(rig);
     let mic = [0.0; 960];
     let mut out = [0.0; 960];
-    let mut cost = Cost {
+    let mut played = Played {
         steps: Vec::with_capacity(FRAMES),
-        allocated: 0,
         left: Vec::with_capacity(FRAMES * FRAME_SAMPLES),
     };
     for frame in 0..FRAMES {
         let sent = |id, packets: &[Arc<[u8]>]| IncomingFrame {
             user_id: user(id),
-            rtp_time: (frame * FRAME_SAMPLES) as u64,
+            rtp_time: ((part * FRAMES + frame) * FRAME_SAMPLES) as u64,
             payload: Arc::clone(&packets[frame]),
         };
         for id in 1..=VOICES {
             rig.incoming.try_send(sent(id, &voice)).unwrap();
         }
-        for id in SHARERS {
+        for id in sharers {
             rig.share.try_send(sent(id, &share)).unwrap();
         }
         let mut spent = Duration::ZERO;
         for _ in 0..2 {
             rig.clock.advance(TICK);
-            cost.allocated += allocations(|| rig.mic.write(&mic, identity));
+            rig.mic.write(&mic, identity);
+            assert_eq!(callback_buffers(rig), buffers, "microphone callback");
             let started = Instant::now();
             assert_eq!(rig.worker.step(), Flow::Continue);
             spent += started.elapsed();
-            cost.allocated += allocations(|| rig.speaker.fill(&mut out, identity));
-            cost.left.extend(out.iter().step_by(2));
+            rig.speaker.fill(&mut out, identity);
+            assert_eq!(callback_buffers(rig), buffers, "speaker callback");
+            played.left.extend(out.iter().step_by(2));
         }
-        cost.steps.push(spent);
+        played.steps.push(spent);
     }
-    cost
+    played
 }
 
-fn hear_all(rig: &Rig) {
-    let heard = SHARERS.map(|id| (user(id), UserVolume::NORMAL));
+fn hear(rig: &Rig, sharers: &[u64]) {
+    let heard = sharers.iter().map(|&id| (user(id), UserVolume::NORMAL));
     let heard = Command::Shares(HeardShares::new(heard));
     rig.commands.send(heard).unwrap();
 }
@@ -99,33 +116,43 @@ fn hear_all(rig: &Rig) {
 #[test]
 fn sixteen_voices_and_three_shares_fit_in_a_step_of_the_audio_thread() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
-    hear_all(&rig);
-    let mut cost = play(&mut rig);
-    // After the first second, once the jitter buffers are full.
-    let steady = &cost.left[SAMPLE_RATE as usize..];
-    let levels = [VOICE_HZ, SHARE_HZ].map(|tone| amplitude_at(steady, tone));
+    hear(&rig, &SHARERS);
+    let mut played = play(&mut rig, SHARERS, 0);
+    let levels = [VOICE_HZ, SHARE_HZ].map(|tone| played.level(tone));
     assert!((levels[0] - 0.16).abs() < 0.02, "{levels:?}");
     assert!((levels[1] - 0.15).abs() < 0.02, "{levels:?}");
-    cost.steps.sort_unstable();
-    let median = cost.steps[FRAMES / 2];
+    played.steps.sort_unstable();
+    let median = played.steps[FRAMES / 2];
     println!(
         "T173_STEP median={median:?} max={:?}",
-        cost.steps[FRAMES - 1]
+        played.steps[FRAMES - 1]
     );
     assert!(median < Duration::from_millis(10), "{median:?} for 20 ms");
 }
 
-/// The callbacks of the devices neither allocate nor free anything, with three
-/// shares that start, are cut, and give their lanes back.
+/// The buffers the callbacks of the devices touch (samples and stamps of the
+/// microphone, frames of the speaker) stay where they are, at the same
+/// capacity, while three shares start, are cut, and give their lanes back to
+/// three others: no callback grows or replaces one.
+///
+/// It does not prove that a callback allocates nothing: memory allocated and
+/// freed within the same call goes unseen, as does what the audio library or
+/// the system does around the call. That is checked by reading the code.
 #[test]
-fn the_audio_callbacks_allocate_nothing() {
+fn the_buffers_of_the_audio_callbacks_never_move_nor_grow() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 2);
-    hear_all(&rig);
-    assert_eq!(play(&mut rig).allocated, 0);
-    let none = Command::Shares(HeardShares::default());
-    rig.commands.send(none).unwrap();
-    let cut = play(&mut rig);
-    assert_eq!(cut.allocated, 0);
-    let steady = &cut.left[SAMPLE_RATE as usize..];
-    assert!(amplitude_at(steady, SHARE_HZ) < 0.01);
+    let buffers = callback_buffers(&rig);
+    let parts: [(&[u64], [u64; 3], f32); 3] = [
+        (&SHARERS, SHARERS, 0.15),
+        // Cut, while their sound still arrives.
+        (&[], SHARERS, 0.0),
+        // Heard only if the three lanes were given back.
+        (&NEXT_SHARERS, NEXT_SHARERS, 0.15),
+    ];
+    for (part, (heard, sending, expected)) in parts.into_iter().enumerate() {
+        hear(&rig, heard);
+        let level = play(&mut rig, sending, part).level(SHARE_HZ);
+        assert!((level - expected).abs() < 0.02, "part {part}: {level}");
+    }
+    assert_eq!(callback_buffers(&rig), buffers);
 }

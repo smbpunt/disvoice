@@ -96,7 +96,6 @@ fn film(outlet: &MediaOutlet, tag: u8, stopped: &AtomicBool) {
 /// F461: seven videos of seven people at once, each under its own name; those
 /// taken away free their decoder, the others go on.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs the relay of the webcams by the server (T170)"]
 async fn three_shares_and_four_webcams_arrive_together() {
     let data = tempfile::tempdir().unwrap();
     let server = server(&data).await;

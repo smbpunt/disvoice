@@ -22,6 +22,8 @@ use super::AudioError;
 use super::clock::Clock;
 use super::input_ring::CaptureLink;
 use super::settings::DeviceChoice;
+#[cfg(all(test, feature = "share"))]
+use super::test_buffers::Buffer;
 
 /// Audio duration that a ring buffer can hold, in ms.
 const RING_MS: u32 = 200;
@@ -77,6 +79,18 @@ pub(crate) struct PlaybackSource {
 }
 
 impl PlaybackSource {
+    /// Buffers the speaker callback reads from. Every field is named: a new
+    /// one does not compile until it is sorted here.
+    #[cfg(all(test, feature = "share"))]
+    pub(crate) fn buffers(&self) -> Vec<Buffer> {
+        let Self {
+            consumer,
+            channels: _,
+            period: _,
+        } = self;
+        vec![Buffer::of_ring(consumer.buffer())]
+    }
+
     /// Fills an interleaved buffer: a mono device receives the average
     /// of the two channels, a stereo or larger device receives left and
     /// right on its first two channels and the average on the others;

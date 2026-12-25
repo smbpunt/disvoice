@@ -14,6 +14,8 @@ use rtrb::{Consumer, Producer, RingBuffer};
 
 use super::clock::Clock;
 use super::device::{StreamGuard, ring_capacity};
+#[cfg(all(test, feature = "share"))]
+use super::test_buffers::Buffer;
 
 /// Calls of the microphone callback waiting to be read: more than the
 /// buffer lasts, even with very small calls.
@@ -60,6 +62,23 @@ impl CaptureSink {
     #[cfg(test)]
     pub(crate) fn write<T: Copy>(&mut self, data: &[T], to_f32: fn(T) -> f32) {
         self.write_aged(data, None, to_f32);
+    }
+
+    /// Buffers the microphone callback writes to. Every field is named: a new
+    /// one does not compile until it is sorted here.
+    #[cfg(all(test, feature = "share"))]
+    pub(crate) fn buffers(&self) -> Vec<Buffer> {
+        let Self {
+            samples,
+            stamps,
+            channels: _,
+            sample_rate: _,
+            clock: _,
+        } = self;
+        vec![
+            Buffer::of_ring(samples.buffer()),
+            Buffer::of_ring(stamps.buffer()),
+        ]
     }
 
     /// Writes interleaved samples, downmixed to mono, whose first one was
