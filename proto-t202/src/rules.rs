@@ -64,6 +64,8 @@ pub struct Engine {
     cost: f64,
     sought: Option<f64>,
     live_said: bool,
+    /// Our jump arrived, and is loading: the position stays right there.
+    landed: bool,
     rate: f64,
     cued_without_length: bool,
 }
@@ -71,7 +73,7 @@ pub struct Engine {
 impl Engine {
     pub fn new(control: bool, knobs: Knobs) -> Self {
         Self { knobs, control, start: 0., clock: Clock::Waiting { pos: 0. }, anchor: 0., pending: vec![], prev: None, moving: None, begun: false,
-            odd_pause: None, odd_jump: None, reported: None, ready: false, shown: true, alone: false, off: 0, rest_until: 0., fails: 0, cost: 0.5, sought: None, live_said: false, rate: 1., cued_without_length: false }
+            odd_pause: None, odd_jump: None, reported: None, ready: false, shown: true, alone: false, off: 0, rest_until: 0., fails: 0, cost: 0.5, sought: None, live_said: false, landed: false, rate: 1., cued_without_length: false }
     }
     pub fn target(&self, now: f64) -> f64 {
         match self.clock { Clock::Playing { pos, speed } => pos + speed * (now - self.anchor), Clock::Waiting { pos } | Clock::Loading { pos } | Clock::Paused { pos } => pos }
@@ -129,6 +131,7 @@ impl Engine {
         let lead = if playing && self.knobs.lead { self.cost * self.speed() } else { 0. };
         let to = (self.target(now) + lead).max(0.);
         self.sought = Some(now);
+        self.landed = false;
         self.rest_until = now + self.knobs.rest;
         self.off = 0;
         self.order(now, Want::Seek(to), out);
@@ -168,6 +171,11 @@ impl Engine {
         // Orders seen done.
         let target_now = self.target(now);
         let mut done_seek = false;
+        if let Some((Want::Seek(to), _)) = self.pending.iter().find(|(w, _)| matches!(w, Want::Seek(_))) {
+            if (t - to).abs() < 0.1 { self.landed = true; }
+            // Landed, then elsewhere: somebody jumped while it loaded.
+            else if self.landed && (step < -0.6 || step > r * dt + 0.9) { self.pending.clear(); self.sought = None; }
+        }
         let quiet = self.pending.is_empty();
         self.pending.retain(|(w, at)| {
             let done = match w {

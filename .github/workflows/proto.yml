@@ -72,11 +72,14 @@ jobs:
         run: |
           Copy-Item -Recurse proto-t202\windows ci-run
           Set-Location ci-run
-          $p = Start-Process programmes\proto-t202.exe -ArgumentList "--guide","--ci" -PassThru -Wait
+          # The very file the user launches; `--ci` stops before YouTube.
+          $env:T202_ARGS = "--ci"
+          $env:T202_SECONDS = "4"
+          cmd /c "1-tout-mesurer.cmd < NUL"
           Get-Content resultat.txt -Encoding utf8
-          Get-ChildItem journaux | ForEach-Object { "== $($_.Name)"; Get-Content $_ -TotalCount 25 }
-          "exit code $($p.ExitCode)"
-          exit $p.ExitCode
+          $text = Get-Content resultat.txt -Raw -Encoding utf8
+          if ($text -notmatch "enfant sans composition VISIBLE ET EN PLACE") { exit 1 }
+          if ($text -match "PLANTAGE") { exit 1 }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

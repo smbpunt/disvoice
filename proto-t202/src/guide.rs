@@ -89,6 +89,9 @@ struct Guide { cx: AsyncApp, client: Rc<Client>, clicks: async_channel::Receiver
 
 impl Guide {
     async fn wait(&self, seconds: f64) {
+        // An automatic run on this Mac closes as soon as somebody is back.
+        #[cfg(target_os = "macos")]
+        if seconds >= 1. && !std::env::args().any(|a| a == "--by-hand") && sys::idle() < 5. { say("  quelqu'un est revenu : fermé"); std::process::exit(4); }
         let t = Instant::now();
         while t.elapsed().as_secs_f64() < seconds { self.cx.background_executor().timer(Duration::from_millis(15)).await; self.client.turn(); }
     }
@@ -137,7 +140,7 @@ fn at(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> { Bounds { origin: point
 pub fn stage(args: Args) -> Result<()> {
     let name = args.get("stage").unwrap_or_default();
     let owned = args.has("owned");
-    let volume = if cfg!(windows) { 20 } else { 1 };
+    let volume = if cfg!(windows) || args.has("by-hand") { 20 } else { 1 };
     let open = move |v: &str| Open { video: v.into(), volume, owned, polled: true, ..Default::default() };
     let _ = std::fs::create_dir_all("journaux");
     let log = format!("{name}{}{}", if owned { "-suit" } else { "" }, if std::env::var("GPUI_DISABLE_DIRECT_COMPOSITION").is_ok() { "-sanscomp" } else { "" });

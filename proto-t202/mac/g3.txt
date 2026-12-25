@@ -1,0 +1,7 @@
+exit 0 0
+calm (3 s after any order or loading): n=146 median=0.319 p95=0.609 max=0.690 under1s=100.0%
+gap A/B: n=561 median=0.296 p95=6.687 max=89.273 under1s=91.3% under0.5=73.8%
+
+mac/r3-a.jsonl gestures 21 seen 19 missed [(25.3, 'player.seekTo(Math.max(0,player.getCurrentTime()+(5)),true)'), (43.1, 'player.seekTo(Math.max(0,player.getCurrentTime()+(-5)),true)')] false [] delay median/max (0.8, 1.14)
+mac/r3-b.jsonl gestures 8 seen 8 missed [] false [] delay median/max (0.72, 1.06)
+
