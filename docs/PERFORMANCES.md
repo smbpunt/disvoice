@@ -215,17 +215,19 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 
 ### Lot B — audio et vidéo
 
-- [ ] **T3 — NEON pour l'annulation d'écho sur Mac M** (S, avant A5).
+- [x] **T3 — NEON pour l'annulation d'écho sur Mac M** (S, avant A5).
   - **Où** : `Cargo.toml:111-112` ; cause dans `webrtc-audio-processing/meson.build:168-170` ; appels `crates/client-core/src/audio/echo.rs:63`, `:73`.
   - **Constat** : l'option `neon` vaut `auto`, et le script teste `enabled()`, faux pour `auto`. Aucun fichier n'est compilé avec NEON.
   - **À faire** : notre copie de la dépendance déjà épinglée, avec `-Dneon=enabled` pour `aarch64` dans son `build.rs`.
   - **Gain** (mesuré, signal synthétique) : 126 à 46 µs par bloc de 10 ms, soit 0,8 % d'un cœur pendant tout le vocal.
   - **Tests** : ceux d'`echo.rs`, surtout le retard (`DELAY`, ligne 16).
-- [ ] **A5 — Casque coupé : ne plus traiter le micro** (M, après T3).
+  - **Fait** : bloc d'écho de 10 ms de 160 à 57 µs environ, soit 1 % d'un cœur de moins pendant le vocal (mesuré, signal synthétique). Même écho retiré à 0,1 dB près. Copie épinglée : `smbpunt/webrtc-audio-processing`, commit `c2a3cdc8`.
+- [x] **A5 — Casque coupé : ne plus traiter le micro** (M, après T3).
   - **Où** : `crates/client-core/src/audio/capture.rs:275-290` ; `audio/gate.rs:202-212`.
   - **À faire** : casque coupé, hors test du micro et hors onglet Audio, sauter écho, réduction de bruit et niveau, et vider les blocs. **Rien à changer micro coupé** : F443 détecte la voix après réduction de bruit. Rien non plus en push-to-talk relâché.
   - **Gain** (somme de coûts mesurés) : 1,7 à 3,6 % d'un cœur, à rechiffrer après T3.
   - **Tests** : `worker/tests/{closed,reopening,unheard,noise}.rs` ; retour du son juste après la réouverture.
+  - **Fait** : casque coupé, par bloc de 10 ms : de 47 à 8 µs sans réduction de bruit, de 95 à 8 en Standard, de 230 à 8-19 en Avancée (mesuré, T3 compris). Soit 0,5 à 4 % d'un cœur ramenés à 0,1 ou 0,2 %.
 - [ ] **A4 — Priorité des fils audio sous Windows** (M).
   - **Où** : `Cargo.toml:33` ; `crates/client-core/src/audio/engine.rs:352-362`.
   - **À faire** : l'option `realtime` de cpal, qui ne couvre que ses propres fils, **et** la priorité du fil `disvoice-audio`, qui mixe. Sans `unsafe` hors de ce que `CLAUDE.md` permet.
@@ -333,6 +335,7 @@ Aucun ne bloque un point. Une ligne de renvoi va dans [ESSAIS.md](ESSAIS.md) à 
 - **A3** — Écouter `LowDelay` à 96 kbit/s, puis à 64 avec des pertes réseau, avant d'étendre le changement à 64.
 - **A4** (Windows) — Vocal pendant un jeu qui prend tout le processeur.
 - **T3** (Mac M) — Appel sur haut-parleurs : l'écho est aussi bien retiré qu'avant.
+- **A5** — Sur haut-parleurs, couper le casque une minute, le rétablir et parler aussitôt : ni écho, ni souffle, début de phrase entier.
 - **T4** — Écouter la réduction « Avancée » avec le modèle arrondi à 16 bits, avant de le livrer.
 - **V1, V3** — Regarder un partage Windows depuis le Mac, puis un partage Mac depuis Windows : couleurs justes.
 - **V7** — Dire si l'aperçu de son propre partage à 15 images par seconde convient.
@@ -353,6 +356,7 @@ Plus de cinq personnes derrière la même adresse qui se reconnectent ensemble p
 - **S2** — Marquer un canal comme lu avec un message d'une conversation interdite répond maintenant « introuvable » au lieu du refus.
 - **D2** — Trois photos à la fois au lieu de quatre : quatre auraient pris toutes les places de transfert de la session, et un fichier ou un GIF aurait attendu. Quatre de front feraient 0,69 s au lieu de 0,87.
 - **D4** — Le délai part du premier ping resté sans réponse et n'est pas repoussé par les suivants. Une échéance vue en retard (Mac sorti de veille) redonne 10 s. Une demande qui occupe le serveur plus de 10 s, comme un gros nettoyage, serait prise pour une coupure ; il fallait 30 s avant.
+- **A5** — Le repos commence après 500 ms de silence casque coupé : le son « casque coupé » finit normalement et une réouverture rapide ne change rien.
 - **V1** — Ne demander que `FORMAT_FULL_RANGE` est refusé : macOS mélange alors chaque ligne de couleur avec un quart de la suivante, et un bord horizontal de couleur vive s'écarte jusqu'à 42 sur 255 (mesuré, l'audit avait une mire aux couleurs douces). Le décodeur reste tel quel ; la conversion est faite en 16 bits, avec un résultat identique et un gain plus petit.
 - **A2** — Si un des deux périphériques refuse, les deux sens reviennent au réglage du système. Un son de mention joué hors vocal ne demande aucune taille, pour ne pas dérégler un vocal qui démarre.
 - **V2** — Seule une image réduite est arrondie à un multiple de 4, au plus proche ; une fenêtre qui tient dans la limite garde ses pixels. Un écran de MacBook 16 pouces part en 1672×1080 au lieu de 1670.
