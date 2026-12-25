@@ -126,6 +126,8 @@ mod voice_audio;
 mod voice_icons;
 mod webcam;
 mod webcam_ends;
+mod webcam_failures;
+mod webcams;
 mod windows;
 
 use disvoice_protocol::{

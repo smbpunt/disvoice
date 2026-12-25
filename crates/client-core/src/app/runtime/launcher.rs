@@ -178,18 +178,22 @@ impl ShareDriver {
         self.follow_cameras(needs.cameras);
     }
 
-    /// Prepares the images of my own share while it is drawn in the call
-    /// (F459): `me` then, otherwise `None`.
-    pub(super) fn follow_own_share(&mut self, me: Option<UserId>) {
+    /// Prepares the images of my own videos while they are drawn in the call
+    /// (F459, F480): `me` for each one that is, otherwise `None`.
+    pub(super) fn follow_own_videos(&mut self, share: Option<UserId>, webcam: Option<UserId>) {
         let Some(backend) = &self.backend else {
             return;
         };
         let codecs = Arc::clone(&backend.codecs);
-        let source = me.and_then(|me| {
+        let share = share.and_then(|me| {
             let frames = self.shared_frames()?;
             Some((VideoId::share(me), frames, Facing::AsSent))
         });
-        self.own.show(source, &codecs);
+        let webcam = webcam.and_then(|me| {
+            let frames = self.webcam.images().borrow().sent.clone()?;
+            Some((VideoId::webcam(me), frames, Facing::Mirrored))
+        });
+        self.own.show(share.into_iter().chain(webcam), &codecs);
     }
 
     /// Reads the cameras as soon as they are shown, again after a right

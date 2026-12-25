@@ -40,6 +40,7 @@ mod mosaic;
 mod navigation;
 pub(crate) mod notification;
 mod notifications;
+mod on_screen;
 mod own_share;
 mod panel_types;
 mod panels;
@@ -70,6 +71,7 @@ mod unheard;
 mod voice;
 mod voice_types;
 mod webcam;
+mod webcam_seats;
 
 pub use about::{AboutView, ExportStatus, ExportView, LogsView};
 pub use actions::{ActionEffect, MessageAction, MessageActionView};
@@ -166,6 +168,8 @@ pub use types::{
 pub use unheard::{UnheardSettingsView, UnheardView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
+/// Webcams at the place of the photos (F478, F481).
+pub use webcam_seats::{SeatFace, SeatNoteView, SeatView, WebcamsButtonView, WebcamsView};
 
 use super::field_text::FieldText;
 use super::focus;
@@ -175,6 +179,13 @@ use super::states::ServerStates;
 use crate::i18n::ConnectionText;
 use crate::invite::Invite;
 use crate::servers::ConnectionStatus;
+use on_screen::covers;
+
+/// What the call view shows of the videos.
+struct InCall<'a> {
+    mosaic: Option<mosaic::InCall>,
+    webcams: webcam_seats::Seated<'a>,
+}
 
 impl AppModel {
     /// Screen to display.
@@ -186,8 +197,16 @@ impl AppModel {
         let launcher = launcher::view(self, states);
         let covered = covers(modal.as_ref(), launcher.as_ref());
         let own = own_share::view(self, states);
-        let in_call = mosaic::in_call(self, (&share.viewers, own.as_ref()), covered);
-        let main = self.main_view(states, in_call.as_ref());
+        let own_webcam = own_share::webcam(self, states);
+        let in_call = InCall {
+            mosaic: mosaic::in_call(self, (&share.viewers, own.as_ref()), covered),
+            webcams: webcam_seats::Seated {
+                viewers: &share.viewers,
+                own: own_webcam.as_ref(),
+                covered,
+            },
+        };
+        let main = self.main_view(states, &in_call);
         let (focus, focus_revision) = self.focus_target(modal.as_ref(), &main);
         let title_bar = navigation::title_bar(self, &main);
         AppView {
@@ -220,7 +239,7 @@ impl AppModel {
         }
     }
 
-    fn main_view(&self, states: &dyn ServerStates, in_call: Option<&mosaic::InCall>) -> MainView {
+    fn main_view(&self, states: &dyn ServerStates, in_call: &InCall<'_>) -> MainView {
         if self.screen == Screen::Servers {
             return MainView::Servers(Box::new(library::view(self, states)));
         }
@@ -252,63 +271,6 @@ impl AppModel {
                 status: ConnectionText::Status(slot.status.clone(), self.zone).text(self.lang()),
                 can_reconnect: matches!(slot.status, ConnectionStatus::Stopped(_)),
             }),
-        }
-    }
-}
-
-/// Does the root paint something over the main window:
-/// blocking window or panel ([`ModalView`]), launcher
-/// ([`LauncherView`])? A single rule, for the root
-/// ([`AppView::covered`]) and for the share's image, which would go in front
-/// (F185).
-fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>) -> bool {
-    modal.is_some() || launcher.is_some()
-}
-
-impl AppView {
-    /// The videos watched in the call view on screen (F185, F461). Outside
-    /// the call view, none: they continue without their image.
-    pub fn mosaic(&self) -> Option<&MosaicView> {
-        let MainView::Server(server) = &self.main else {
-            return None;
-        };
-        match &server.center {
-            CenterView::Call(call) => call.mosaic.as_ref(),
-            CenterView::Chat(_) | CenterView::NoChannel => None,
-        }
-    }
-
-    /// The tiles to paint: none under what covers the main window, the
-    /// pictures would go in front of it (F467).
-    pub fn tiles_on_screen(&self) -> Vec<TileView> {
-        let tiles = self
-            .mosaic()
-            .map(|mosaic| mosaic.tiles.iter().chain(&mosaic.mine));
-        let tiles = tiles.into_iter().flatten();
-        let tiles = tiles.filter(|tile| tile.stage != TileStage::Covered);
-        tiles.cloned().collect()
-    }
-
-    /// Something is painted over the main window: blocking window,
-    /// panel, launcher or image viewer. The images are then removed
-    /// from the call view (F185, F467).
-    pub fn covered(&self) -> bool {
-        covers(self.modal.as_ref(), self.launcher.as_ref()) || self.image_viewer().is_some()
-    }
-
-    /// Do ← and → go to the image viewer (F242)? Not while a window or
-    /// the launcher is drawn over it: they take the keys first.
-    pub fn viewer_takes_keys(&self) -> bool {
-        self.image_viewer().is_some() && !covers(self.modal.as_ref(), self.launcher.as_ref())
-    }
-
-    /// The image viewer of the displayed chat, if open (F242).
-    pub fn image_viewer(&self) -> Option<&ImageViewerView> {
-        match &self.main {
-            MainView::Server(server) => server.chat()?.viewer.as_ref(),
-            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
-                None
-            }
         }
     }
 }

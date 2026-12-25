@@ -213,7 +213,7 @@ async fn my_own_share_is_only_prepared_while_it_is_shown() {
     stage.pick(2).await;
     share_shown(&mut stage.alice).await;
     stage.bob_watches_share().await;
-    let own = stage.alice.app.own_share();
+    let own = stage.alice.app.own_videos();
     let toggle = Intent::Video(VideoIntent::ToggleOwnShare);
     for _ in 0..2 {
         stage.shows_mine(2).await;

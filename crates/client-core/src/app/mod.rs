@@ -149,6 +149,8 @@ pub use library::{FolderId, Section, SortMode};
 pub use log_view::{LogLevel, LogLine};
 /// My own share in the call view, shown or hidden (F459).
 pub use model::OwnShare;
+/// Places of the webcams and photos in the call view (F478).
+pub use model::gallery::{GallerySizes, gallery_cell};
 /// Where the videos go in the call view (F459, F462).
 pub use model::mosaic::{MosaicLayout, MosaicShape, MosaicSizes, TileRect, mosaic_layout};
 /// Key of a profile picture in memory, named by the avatars (F300).
@@ -265,6 +267,8 @@ pub use view::{
     SearchBarView, SearchBody, SearchFailureView, SearchItemView, SearchMore, SearchScopeView,
     SearchView,
 };
+/// Webcams at the place of the photos (F478, F481).
+pub use view::{SeatFace, SeatNoteView, SeatView, WebcamsButtonView, WebcamsView};
 /// My status menu (F284).
 pub use view::{StatusChoiceView, StatusMenuView};
 /// Closed microphone alert (F445, F446).

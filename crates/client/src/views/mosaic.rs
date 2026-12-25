@@ -34,7 +34,7 @@ pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
         small_max: t.viewer.small_max.into(),
     };
     div().flex().px(t.space.md).pb(t.space.md).child(Mosaic {
-        row: call_row::render(&call.participants, ctx).into_any_element(),
+        row: call_row::render(call, ctx).into_any_element(),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
         mine: mine.map(IntoElement::into_any_element),
         shape: mosaic.shape,

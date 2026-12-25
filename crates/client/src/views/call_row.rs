@@ -1,7 +1,7 @@
 //! Small row of the participants above the watched videos in the call view
-//! (F185).
+//! (F185), with the webcams at the place of the photos (F481).
 
-use disvoice_client_core::app::ParticipantView;
+use disvoice_client_core::app::{CallView, ParticipantView, SeatFace, TileView};
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
     Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -9,11 +9,11 @@ use gpui::{
 };
 
 use super::widgets::{AvatarSize, Face, avatar, caption, speaking_ring};
-use super::{Ctx, participants};
+use super::{Ctx, participants, webcam};
 use crate::tooltip::Tooltip;
 
 /// The participants, small, scrolled when they do not all fit.
-pub(crate) fn render(participants: &[ParticipantView], ctx: &Ctx) -> impl IntoElement {
+pub(crate) fn render(call: &CallView, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
         .id("call-avatars-small")
@@ -24,26 +24,33 @@ pub(crate) fn render(participants: &[ParticipantView], ctx: &Ctx) -> impl IntoEl
         // priority speaker (F439).
         .pt(t.space.hair)
         .overflow_x_scroll()
-        .children(participants.iter().map(|one| small(one, ctx)))
+        .children({
+            let people = call.participants.iter();
+            people.map(|one| small(one, call.webcams.seat(one.user), ctx))
+        })
 }
 
-/// A small participant: avatar ringed with the accent when speaking (F25),
+/// A small participant: webcam or avatar, ringed with the accent when speaking (F25),
 /// name and microphone and headset pictograms (F140); a click opens their
 /// profile (F24).
-fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
+fn small(participant: &ParticipantView, seat: Option<&SeatFace>, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
+    let user = SharedString::from(participant.user.to_string());
+    let (picture, note) = match seat {
+        Some(SeatFace::Picture(tile)) => (filmed(participant, tile, ctx), None),
+        Some(SeatFace::Photo(note)) => (ringed(participant, ctx), Some(note)),
+        None => (ringed(participant, ctx), None),
+    };
+    let note = note.map(|note| webcam::small_note(user.clone(), note, ctx));
     div()
-        .id(SharedString::from(format!(
-            "call-small-{}",
-            participant.user
-        )))
+        .id(SharedString::from(format!("call-small-{user}")))
         .flex()
         .flex_none()
         .flex_col()
         .items_center()
         .gap(t.space.xs)
         .cursor_pointer()
-        .child(ringed(participant, ctx))
+        .child(picture)
         .child(
             div()
                 .flex()
@@ -60,10 +67,21 @@ fn small(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
                         .icons
                         .iter()
                         .map(|state| participants::icon(state, t)),
-                ),
+                )
+                .children(note),
         )
         .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
         .on_click(ctx.intents.on_open_card(participant.card))
+}
+
+/// Their webcam, as high as a ringed avatar.
+fn filmed(participant: &ParticipantView, tile: &TileView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let ring = t.size.border_thick;
+    let size = AvatarSize::new(t.size.avatar_lg, t.text.xl);
+    webcam::rectangle((participant, tile), (ring, size), ctx)
+        .w(t.viewer.seat_small)
+        .h(t.size.avatar_lg + (ring + t.space.hair) * 2.)
 }
 
 /// Small avatar ringed with the accent when speaking (F25).

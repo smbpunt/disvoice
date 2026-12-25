@@ -114,7 +114,7 @@ pub struct AppHandle {
     videos: WatchedVideos,
     cameras: watch::Receiver<CameraImages>,
     launcher_preview: WatchedVideos,
-    own_share: WatchedVideos,
+    own_videos: WatchedVideos,
     /// Requests to save the last visit, at closing (F167).
     visits: mpsc::UnboundedSender<oneshot::Sender<()>>,
     task: JoinHandle<()>,
@@ -168,10 +168,10 @@ impl AppHandle {
         self.launcher_preview.clone()
     }
 
-    /// My own share while the call view shows it (F459): images taken here, not
-    /// received back.
-    pub fn own_share(&self) -> WatchedVideos {
-        self.own_share.clone()
+    /// My own share and my webcam, in a mirror, while the call view shows them
+    /// (F459, F480): images taken here, not received back.
+    pub fn own_videos(&self) -> WatchedVideos {
+        self.own_videos.clone()
     }
 
     /// Saving of the last visit, to request when the client

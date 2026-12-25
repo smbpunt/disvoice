@@ -24,12 +24,12 @@ use crate::media::{
 };
 
 /// Label of the image drawn, not in a mirror.
-fn straight(frame: &VideoFrame) -> u8 {
+pub(super) fn straight(frame: &VideoFrame) -> u8 {
     read_pattern(frame).0
 }
 
 /// Label of the image drawn, seen in a mirror.
-fn in_a_mirror(frame: &VideoFrame) -> u8 {
+pub(super) fn in_a_mirror(frame: &VideoFrame) -> u8 {
     read_pattern(&mirrored(frame).expect("mirrored")).0
 }
 

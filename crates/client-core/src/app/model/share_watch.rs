@@ -12,6 +12,7 @@ use super::AppModel;
 use super::share::{OwnShare, Place};
 use super::share_viewer::{ViewerMove, ViewerPlace};
 use super::watched::{WatchState, Watched};
+use super::webcams_seen::{Failure, Sight, view_refusal};
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated};
 use crate::media::VideoId;
 use crate::media::views::ListNumber;
@@ -54,7 +55,14 @@ impl AppModel {
         match action {
             VideoIntent::Watch(video) => return self.watch(video, states),
             VideoIntent::WatchAll => return self.watch_all(states),
-            VideoIntent::StopWatching(video) => watched.retain(|other| other.video != video),
+            VideoIntent::StopWatching(video) => {
+                watched.retain(|other| other.video != video);
+                if video.kind == VideoKind::Webcam {
+                    self.hide_webcam(video.user, states);
+                }
+            }
+            VideoIntent::HideWebcams => self.show_webcams(Sight::Hidden, states),
+            VideoIntent::ShowWebcams => self.show_webcams(Sight::Shown, states),
             VideoIntent::ToggleSound(video) => watched.toggle_sound(video),
             VideoIntent::ToggleLarge(video) => watched.toggle_large(video),
             VideoIntent::Drawn(video, size) => self.video_drawn(video, size),
@@ -93,7 +101,14 @@ impl AppModel {
     /// "Watch" (F120, F185, F461): a video of the voice channel one is in is
     /// added to those already watched, in place of the avatars, and the call
     /// view of its room comes on screen (from the room's chat, for example).
+    /// A webcam hidden, mine included, is shown again; one that failed is tried
+    /// again (F478).
     fn watch(&mut self, video: VideoId, states: &dyn ServerStates) -> Vec<Command> {
+        // Even without a decoder: mine needs none, and that of another says so
+        // in its place.
+        if video.kind == VideoKind::Webcam {
+            self.show_webcam(video.user, states);
+        }
         let Some((server, channel)) = self.watch_place(states) else {
             return Vec::new();
         };
@@ -173,7 +188,8 @@ impl AppModel {
         };
         let there = |video| channel_of(state, video) == Some(channel);
         let missed = self.share.watched.iter().find_map(|watched| {
-            let missed = watched.state == WatchState::Requested && !there(watched.video);
+            let share = watched.video.kind == VideoKind::Share;
+            let missed = share && watched.state == WatchState::Requested && !there(watched.video);
             missed.then_some(watched.video)
         });
         self.share.watched.retain(|watched| there(watched.video));
@@ -209,17 +225,19 @@ impl AppModel {
             return;
         }
         let awaited = |watched: &Watched| watched.state != WatchState::Viewing;
-        let share = {
-            let mut watched = self.share.watched.iter();
-            watched.any(|held| awaited(held) && held.video.kind == VideoKind::Share)
-        };
+        let refused = self.share.watched.iter().filter(|held| awaited(held));
+        let refused: Vec<_> = refused.map(|held| held.video).collect();
+        let share = refused.iter().any(|video| video.kind == VideoKind::Share);
         self.share.watched.retain(|watched| !awaited(watched));
-        // Nobody clicked for the rest: nothing new was asked for, or a webcam.
+        let zone = self.zone;
+        // Nobody clicked for the rest: nothing new was asked for, or webcams.
+        // Next to a share, they may have nothing to do with the refusal: they
+        // are asked for again without it.
         if !share {
             tracing::warn!("list of views refused: {error}");
+            self.webcams_failed(&refused, &Failure::Webcam(view_refusal(error, zone)));
             return;
         }
-        let zone = self.zone;
         self.notice = Some(Translated::new(|lang| {
             ShareText::WatchFailed(watch_refusal(error, zone, lang)).text(lang)
         }));
@@ -290,6 +308,7 @@ impl AppModel {
             }
             VideoKind::Webcam => {
                 tracing::warn!("webcam not displayed: {}", error.text(Lang::En));
+                self.webcams_failed(&[video], &Failure::Webcam(error.clone()));
             }
         }
     }

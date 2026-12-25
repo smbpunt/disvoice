@@ -60,7 +60,11 @@ pub(crate) fn render(tile: &Tile, picture: Option<AnyElement>, room: Size<Pixels
         .overflow_hidden()
         .on_mouse_down(MouseButton::Left, keep_focus)
         .children(picture)
-        .child(over(tile, room))
+        .child(if tile.view.viewer.seated() {
+            over_seat(tile)
+        } else {
+            over(tile, room)
+        })
         // The keyboard is here: a frame over the picture.
         .when(tile.focused, |tile| {
             tile.child(
@@ -114,6 +118,14 @@ fn over(tile: &Tile, room: Size<Pixels>) -> Div {
                     .child(icons(tile).flex_wrap()),
             )
     }
+}
+
+/// A webcam at the place of a photo has its name beside it, and is small: only
+/// its buttons, in a corner (F478).
+fn over_seat(tile: &Tile) -> Div {
+    let t = &*tile.theme;
+    let place = div().absolute().top_0().right_0().p(t.space.xs);
+    place.child(at_hand(tile).child(icons(tile)))
 }
 
 /// One version of the line; `id` tells the two apart. The name has no width

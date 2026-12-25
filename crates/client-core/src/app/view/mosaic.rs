@@ -9,7 +9,7 @@ use crate::app::intent::VideoIntent;
 use crate::app::model::AppModel;
 use crate::app::model::mosaic::MosaicShape;
 use crate::app::model::share_viewer::{ViewerOrigin, ViewerPlace};
-use crate::i18n::ViewerLabel;
+use crate::i18n::{ViewerLabel, WebcamLabel};
 use crate::servers::ServerId;
 
 /// What takes the place of the avatars.
@@ -83,7 +83,7 @@ pub enum VideoButton {
     OpenWindow,
     /// Not watched any more (F461).
     Stop,
-    /// My own share is not shown any more (F459).
+    /// My own share, or a webcam, is not shown any more (F459, F478).
     Hide,
 }
 
@@ -144,12 +144,33 @@ fn own_tile(stage: TileStage, own: &ViewerView, several: Several) -> TileView {
         viewer: own.clone(),
         named: several.pictures,
         click: None,
-        buttons: vec![VideoButtonView {
-            button: VideoButton::Hide,
-            label: ViewerLabel::HideOwn.text(own.lang).to_owned(),
-            intent: Some(VideoIntent::ToggleOwnShare),
-        }],
+        buttons: vec![hide_button(
+            ViewerLabel::HideOwn.text(own.lang),
+            VideoIntent::ToggleOwnShare,
+        )],
     }
+}
+
+fn hide_button(label: &str, intent: VideoIntent) -> VideoButtonView {
+    VideoButtonView {
+        button: VideoButton::Hide,
+        label: label.to_owned(),
+        intent: Some(intent),
+    }
+}
+
+/// A webcam at the place of its owner's photo, whose name is beside it: it can
+/// be hidden there (F478). `None`: it is shown elsewhere.
+pub(super) fn seat_tile(viewer: &ViewerView, covered: bool) -> Option<TileView> {
+    let stage = stage(viewer.place, covered).filter(|_| viewer.seated())?;
+    let hide = VideoIntent::StopWatching(viewer.video);
+    Some(TileView {
+        stage,
+        viewer: viewer.clone(),
+        named: false,
+        click: None,
+        buttons: vec![hide_button(WebcamLabel::Hide.text(viewer.lang), hide)],
+    })
 }
 
 /// What the tile of a video watched there shows; `None`: it has none, its

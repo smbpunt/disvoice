@@ -85,6 +85,9 @@ const OPEN_WINDOW: &str = "icons/external-link.svg";
 const STOP_WATCHING: &str = EYE_OFF;
 /// "Masquer" of my own share (F459): put away, as a window is.
 const HIDE_OWN: &str = WINDOW_MINIMIZE;
+/// Webcams of the call, shown and hidden (F478).
+pub(crate) const VIDEO: &str = "icons/video.svg";
+pub(crate) const VIDEO_OFF: &str = "icons/video-off.svg";
 
 /// Actions of a message: hover bar and menu (F226, F227). React and Pin
 /// reuse [`SMILE`] and [`PIN`]; "Copier le texte" reuses the Lucide "copy"
@@ -98,7 +101,7 @@ const COPY: &str = WINDOW_RESTORE;
 const TRASH: &str = "icons/trash-2.svg";
 
 /// Embedded files, by path.
-const EMBEDDED: [(&str, &[u8]); 45] = [
+const EMBEDDED: [(&str, &[u8]); 47] = [
     (MEGAPHONE, include_bytes!("../assets/icons/megaphone.svg")),
     (BELL_OFF, include_bytes!("../assets/icons/bell-off.svg")),
     (MIC, include_bytes!("../assets/icons/mic.svg")),
@@ -167,6 +170,8 @@ const EMBEDDED: [(&str, &[u8]); 45] = [
     (VOLUME, include_bytes!("../assets/icons/volume-2.svg")),
     (VOLUME_OFF, include_bytes!("../assets/icons/volume-x.svg")),
     (ENLARGE, include_bytes!("../assets/icons/maximize-2.svg")),
+    (VIDEO, include_bytes!("../assets/icons/video.svg")),
+    (VIDEO_OFF, include_bytes!("../assets/icons/video-off.svg")),
     (GRID, include_bytes!("../assets/icons/layout-grid.svg")),
     (FULLSCREEN, include_bytes!("../assets/icons/maximize.svg")),
     (
@@ -307,7 +312,7 @@ mod tests {
             .chain([REPLY, PENCIL, PIN_OFF, TRASH])
             .chain([FULLSCREEN, EXIT_FULLSCREEN, OPEN_WINDOW])
             .chain([VOLUME, VOLUME_OFF, ENLARGE, GRID])
-            .chain([PLUS, REVEAL, BELL_OFF])
+            .chain([PLUS, REVEAL, BELL_OFF, VIDEO, VIDEO_OFF])
             .collect();
         for path in &icons {
             let text = loaded_svg(path);

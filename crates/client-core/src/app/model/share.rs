@@ -17,6 +17,7 @@ use super::launcher_events::LauncherEvent;
 use super::video_follow::VideoFollow;
 use super::watched::WatchList;
 use super::webcam_events::WebcamEvent;
+use super::webcams_seen::WebcamsSeen;
 use crate::audio::HeardShares;
 use crate::i18n::Translated;
 use crate::media::views::ViewList;
@@ -163,6 +164,8 @@ pub(crate) struct ShareModel {
     pub(crate) menu: bool,
     /// Videos of the others one watches (F461).
     pub(crate) watched: WatchList,
+    /// What I chose to see of the webcams of the channel (F478).
+    pub(crate) webcams: WebcamsSeen,
     /// What is asked of the server for them.
     pub(crate) views: ViewList,
     /// What the chain and the rule of the versions follow.
@@ -182,6 +185,7 @@ impl Default for ShareModel {
             own: OwnShare::default(),
             menu: false,
             watched: WatchList::default(),
+            webcams: WebcamsSeen::default(),
             views: ViewList::default(),
             follow: VideoFollow::default(),
             place: None,

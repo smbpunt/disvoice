@@ -56,6 +56,7 @@ impl AppModel {
     /// Follows the watched videos: the session receives what the rule wants at
     /// once, without waiting for the server, then the list leaves if it is due.
     pub(super) fn follow_videos(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        self.follow_webcams(states);
         let Some(place) = self.share.place else {
             return Vec::new();
         };
@@ -90,10 +91,26 @@ impl AppModel {
     /// Is my own share drawn in the call view (F459)? Its images are prepared
     /// for the screen only then.
     pub(crate) fn own_share_in_sight(&self, states: &dyn ServerStates) -> bool {
-        let scene = self.scene(states);
         let shown = self.share.outgoing.live().is_some() && self.share.own == OwnShare::Shown;
-        shown
-            && scene.main_view == MainView::Call
+        shown && self.call_in_sight(states)
+    }
+
+    /// Same for my own webcam (F480).
+    pub(crate) fn own_webcam_in_sight(&self, states: &dyn ServerStates) -> bool {
+        self.own_webcam(states).is_some() && self.call_in_sight(states)
+    }
+
+    /// My webcam, when it is on and not hidden from me.
+    pub(crate) fn own_webcam(&self, states: &dyn ServerStates) -> Option<VideoId> {
+        let (server, _) = self.share.place.filter(|_| self.webcam.is_live())?;
+        let me = states.state(server)?.user_id();
+        (!self.share.webcams.hidden(me, me)).then(|| VideoId::webcam(me))
+    }
+
+    /// Can the call view be seen, without the launcher over it?
+    fn call_in_sight(&self, states: &dyn ServerStates) -> bool {
+        let scene = self.scene(states);
+        scene.main_view == MainView::Call
             && scene.main_window == WindowSeen::Visible
             && self.launcher.is_none()
     }

@@ -4,6 +4,7 @@
 mod launcher;
 mod outbound;
 mod own_share;
+mod webcams;
 
 /// R4: the server header no longer has the "Retirer" link; the channels
 /// column only removes a server through its menu entry, and

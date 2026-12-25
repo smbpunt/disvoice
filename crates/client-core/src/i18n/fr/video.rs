@@ -16,6 +16,13 @@ pub(crate) fn label(label: WebcamLabel) -> &'static str {
         WebcamLabel::AccessDenied => "l'accès à la caméra est refusé dans les réglages du système",
         WebcamLabel::CameraBusy => "elle est déjà prise par une autre application",
         WebcamLabel::CameraMissing => "elle n'est plus branchée",
+        WebcamLabel::Hide => "Masquer la webcam",
+        WebcamLabel::Show => "Afficher la webcam",
+        WebcamLabel::HideAll => "Masquer les webcams",
+        WebcamLabel::ShowAll => "Afficher les webcams",
+        WebcamLabel::NotShown => "Webcam impossible à afficher",
+        WebcamLabel::Retry => "Réessayer",
+        WebcamLabel::ViewRefused => "le serveur a refusé de l'envoyer",
     }
 }
 
@@ -31,6 +38,7 @@ pub(crate) fn text(text: &WebcamText) -> String {
             "Image trop lourde pour le débit permis aux webcams ({cap} kbit/s) : \
              rien ne part. Choisissez une définition plus basse."
         ),
+        WebcamText::NotShown(reason) => format!("Webcam impossible à afficher : {reason}"),
         WebcamText::Interrupted(reason) => format!("Webcam éteinte : {reason}"),
     }
 }

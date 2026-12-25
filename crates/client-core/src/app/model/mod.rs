@@ -22,6 +22,7 @@ mod event_alerts;
 mod events;
 mod follow;
 pub(crate) mod friends;
+pub(crate) mod gallery;
 pub(crate) mod gifs;
 pub(crate) mod groups;
 mod home;
@@ -76,6 +77,7 @@ mod voice;
 pub(crate) mod watched;
 pub(crate) mod webcam;
 mod webcam_events;
+pub(crate) mod webcams_seen;
 
 #[cfg(test)]
 mod tests;

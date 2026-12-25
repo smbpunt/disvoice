@@ -30,6 +30,20 @@ pub enum WebcamLabel {
     CameraBusy,
     /// Reason: camera unplugged (F449).
     CameraMissing,
+    /// Hides one webcam in the call (F478).
+    Hide,
+    /// Shows it again.
+    Show,
+    /// Hides those of all the others (F478).
+    HideAll,
+    /// Shows them again.
+    ShowAll,
+    /// The webcam of someone cannot be shown: said in its place.
+    NotShown,
+    /// Asks for it again.
+    Retry,
+    /// Reason: the server refuses to send it.
+    ViewRefused,
 }
 
 impl From<CameraError> for WebcamLabel {
@@ -70,6 +84,8 @@ pub enum WebcamText {
     ChangeRefused(String),
     /// Images too heavy for the ceiling of the webcams, in kbit/s (F473).
     TooLarge(u64),
+    /// Webcam of someone that cannot be shown.
+    NotShown(String),
     /// Webcam that had to stop.
     Interrupted(String),
 }

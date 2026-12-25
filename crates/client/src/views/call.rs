@@ -2,19 +2,22 @@
 //! participant count, the button of its chat (F184), then the large avatars,
 //! ringed with the accent when they speak, with the pictogram of a muted microphone or
 //! headset and a single state under the name. A click on an avatar
-//! opens the profile (F24). The watched videos take the place of the
-//! avatars ([`super::mosaic`], F185). Everything is computed by `client-core`.
+//! opens the profile (F24). A webcam takes the place of the avatar of its
+//! owner ([`super::webcam`], F478); the watched videos, that of them all
+//! ([`super::mosaic`], F185). Everything is computed by `client-core`.
 
-use disvoice_client_core::app::{CallView, Intent, ParticipantView, StatusTone};
+use disvoice_client_core::app::{
+    CallView, Intent, ParticipantView, SeatFace, StatusTone, TileView, WebcamsView,
+};
 use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
 use gpui::{
-    Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Div, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
 use super::controls::square_button;
-use super::widgets::{AvatarSize, Face, avatar, raised, speaking_ring};
-use super::{Ctx, mosaic, participants};
+use super::widgets::{AvatarSize, Face, avatar, one_line, raised, speaking_ring};
+use super::{Ctx, mosaic, participants, webcam};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -24,6 +27,7 @@ use crate::tooltip::Tooltip;
 pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
     let body = match &call.mosaic {
         Some(videos) => mosaic::render(call, videos, ctx),
+        None if call.webcams.any_picture() => webcam::gallery(call, ctx),
         None => avatars(call, ctx),
     };
     div()
@@ -39,23 +43,27 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
 /// The participants, large.
 fn avatars(call: &CallView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    div().flex().child(
-        div()
-            .id("call-avatars")
-            .flex()
-            .flex_wrap()
-            .flex_1()
-            .overflow_y_scroll()
-            .content_center()
-            .justify_center()
-            .gap(t.space.x5l)
-            .p(t.space.x4l)
-            .children(
-                call.participants
-                    .iter()
-                    .map(|participant| person(participant, ctx)),
-            ),
-    )
+    let people = call.participants.iter();
+    let people = people.map(|one| person(one, &call.webcams, ctx));
+    let people = div()
+        .gap(t.space.x5l)
+        .p(t.space.x4l)
+        .children(people.collect::<Vec<_>>());
+    div().child(centred("call-avatars", people))
+}
+
+/// People in lines in the middle of the room, scrolled when they do not all
+/// fit. What scrolls does not centre: GPUI cannot scroll back to what a
+/// centred content leaves above the top.
+pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
+    let people = people
+        .flex()
+        .flex_wrap()
+        .content_center()
+        .justify_center()
+        .w_full()
+        .min_h_full();
+    div().id(id).size_full().overflow_y_scroll().child(people)
 }
 
 /// Channel name, participant count, the button that opens the chat of the
@@ -102,13 +110,14 @@ fn title(call: &CallView, t: &Theme) -> Div {
         )
 }
 
-/// Square buttons of the header: the channel chat, then "Plus
-/// d'options".
+/// Square buttons of the header: the webcams (F478), the channel chat, then
+/// "Plus d'options".
 fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
     div()
         .flex()
         .flex_none()
         .gap(ctx.theme.space.md)
+        .children(webcam::header_button(call, ctx))
         .child(square_button(
             "call-open-chat",
             icons::MESSAGE_SQUARE,
@@ -125,47 +134,93 @@ fn header_buttons(call: &CallView, ctx: &Ctx) -> Div {
         ))
 }
 
-/// A participant: large avatar, name, state; a click opens their profile.
-fn person(participant: &ParticipantView, ctx: &Ctx) -> impl IntoElement {
+/// A participant: webcam or large avatar, name, state, and what to do about a
+/// webcam that is not seen (F478); a click opens their profile.
+pub(crate) fn person(
+    participant: &ParticipantView,
+    webcams: &WebcamsView,
+    ctx: &Ctx,
+) -> Stateful<Div> {
+    let t = ctx.theme;
+    let user = SharedString::from(participant.user.to_string());
+    let seat = webcams.seat(participant.user);
+    let (picture, note) = match seat {
+        Some(SeatFace::Picture(tile)) => (filmed(participant, tile, ctx), None),
+        Some(SeatFace::Photo(note)) => (photo(participant, ctx), Some(note)),
+        None => (photo(participant, ctx), None),
+    };
+    let note = note.map(|note| webcam::note(user.clone(), note, ctx));
+    let filmed = matches!(seat, Some(SeatFace::Picture(_)));
+    // The gallery sizes the places: the picture takes what the texts leave.
+    let picture = if webcams.any_picture() {
+        picture.flex_1().min_h_0().w_full()
+    } else {
+        picture
+    };
+    div()
+        .id(SharedString::from(format!("call-avatar-{user}")))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(t.space.xl)
+        .cursor_pointer()
+        .child(picture)
+        .child(texts(participant, filmed, ctx).children(note))
+        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
+        .on_click(ctx.intents.on_open_card(participant.card))
+}
+
+/// Name and state. Over a webcam nothing would be seen of the pictograms of
+/// the microphone and the headset (F140): `filmed` puts them beside the name.
+fn texts(participant: &ParticipantView, filmed: bool, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let status_color = match participant.status.tone() {
         StatusTone::Accent => t.color.accent_text,
         StatusTone::Danger => t.color.danger_text,
         StatusTone::Muted => t.color.muted,
     };
+    let icons = participant.icons.iter().filter(|_| filmed);
+    let name = div()
+        .min_w_0()
+        .text_size(t.text.lg)
+        .font_weight(t.weight.semibold)
+        .text_color(t.color.text)
+        .child(SharedString::from(participant.name.clone()));
     div()
-        .id(SharedString::from(format!(
-            "call-avatar-{}",
-            participant.user
-        )))
         .flex()
+        .flex_none()
         .flex_col()
         .items_center()
-        .gap(t.space.xl)
-        .cursor_pointer()
-        .child(ringed(participant, ctx))
+        .max_w_full()
+        .gap(t.space.hair)
         .child(
             div()
                 .flex()
-                .flex_col()
                 .items_center()
-                .gap(t.space.hair)
-                .child(
-                    div()
-                        .text_size(t.text.lg)
-                        .font_weight(t.weight.semibold)
-                        .text_color(t.color.text)
-                        .child(SharedString::from(participant.name.clone())),
-                )
-                .child(
-                    div()
-                        .text_size(t.text.sm)
-                        .text_color(status_color)
-                        .child(VoiceLabel::Status(participant.status).text(ctx.lang)),
-                ),
+                .max_w_full()
+                .gap(t.space.sm)
+                .child(one_line(name))
+                .children(icons.map(|state| participants::icon(state, t))),
         )
-        .tooltip(Tooltip::text(VoiceLabel::UserCard.text(ctx.lang)))
-        .on_click(ctx.intents.on_open_card(participant.card))
+        .child(
+            div()
+                .text_size(t.text.sm)
+                .text_color(status_color)
+                .child(VoiceLabel::Status(participant.status).text(ctx.lang)),
+        )
+}
+
+/// Their webcam, at the place of the photo.
+fn filmed(participant: &ParticipantView, tile: &TileView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let size = AvatarSize::new(t.size.avatar_xl, t.text.avatar);
+    webcam::rectangle((participant, tile), (t.size.ring, size), ctx)
+        .children(webcam::wait(tile, ctx))
+}
+
+fn photo(participant: &ParticipantView, ctx: &Ctx) -> Div {
+    let centred = div().flex().items_center().justify_center();
+    centred.child(ringed(participant, ctx))
 }
 
 /// Large avatar ringed with the accent when speaking (F25), with at the bottom

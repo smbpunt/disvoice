@@ -8,8 +8,9 @@ use super::super::states::ServerStates;
 use super::share_types::{ViewerFeed, ViewerView};
 use super::voice::nickname;
 use crate::app::model::share_viewer::ViewerPlace;
-use crate::i18n::{ShareLabel, ShareText};
+use crate::i18n::{Lang, ShareLabel, ShareText};
 use crate::media::VideoId;
+use crate::servers::ServerId;
 use crate::state::ServerState;
 
 /// How many watch the share of `sharer`, and who. The server tells it to the
@@ -34,14 +35,31 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Viewer
     let (server, _) = model.share.place?;
     let state = states.state(server)?;
     let lang = model.lang();
+    let title = ShareLabel::OwnTitle(shared.source).text(lang).to_owned();
     Some(ViewerView {
+        watchers: watchers(model, state, state.user_id()),
+        ..own(server, VideoId::share(state.user_id()), title, lang)
+    })
+}
+
+/// My webcam at my place in the call (F480), the same way. `None`: it is off,
+/// or I hid it.
+pub(super) fn webcam(model: &AppModel, states: &dyn ServerStates) -> Option<ViewerView> {
+    let video = model.own_webcam(states)?;
+    let (server, _) = model.share.place?;
+    let name = nickname(states.state(server)?, video.user);
+    Some(own(server, video, name, model.lang()))
+}
+
+fn own(server: ServerId, video: VideoId, title: String, lang: Lang) -> ViewerView {
+    ViewerView {
         server,
-        video: VideoId::share(state.user_id()),
+        video,
         feed: ViewerFeed::Own,
-        title: ShareLabel::OwnTitle(shared.source).text(lang).to_owned(),
+        title,
         waiting: false,
         status: None,
-        watchers: watchers(model, state, state.user_id()),
+        watchers: None,
         sound: None,
         large: false,
         slow: false,
@@ -52,5 +70,5 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<Viewer
         reminder: None,
         window: None,
         lang,
-    })
+    }
 }

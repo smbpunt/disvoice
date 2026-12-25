@@ -35,11 +35,13 @@ pub(super) fn webcam(id: u64) -> VideoId {
     }
 }
 
-/// Bob, Carole and Dave share, in that order; Bob and Carole film themselves.
+/// Bob, Carole and Dave share, in that order; Bob and Carole film themselves,
+/// their webcams hidden until they are asked for.
 pub(super) fn everything() -> Harness {
     let mut harness = two_shares();
     harness.model.storage.clock = std::sync::Arc::new(TestClock::stopped());
     harness.message(A, started(DAVE, ShareAudio::WithAudio));
+    act(&mut harness, VideoIntent::HideWebcams);
     for id in [BOB, CAROLE] {
         let started = VideoEvent::WebcamStarted {
             user_id: user(id),

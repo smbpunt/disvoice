@@ -2,13 +2,14 @@
 //! those of the engine's share chain, and alignment with the voice
 //! (leaving voice closes the `screen` session).
 
-use disvoice_protocol::{ChannelId, ErrorCode, ShareStopReason, UserId};
+use disvoice_protocol::{ChannelId, ErrorCode, ShareStopReason, UserId, VideoKind};
 
 use super::super::command::{Command, ShareCommand, ShareRequest};
 use super::super::states::ServerStates;
 use super::super::time::TimeZoneChoice;
 use super::AppModel;
 use super::share::{MAX_RETRIES, Outgoing, ShareEvent, request};
+use super::webcams_seen::Failure;
 use crate::i18n::{ConnectionText, Lang, ShareLabel, ShareText, Translated, WebcamLabel};
 use crate::media::SendState;
 use crate::servers::{RequestError, ServerId};
@@ -160,6 +161,7 @@ impl AppModel {
             }
             ShareEvent::SessionUp => {
                 self.share.retries = 0;
+                self.share.webcams.link_is_back();
                 Vec::new()
             }
             ShareEvent::SessionLost => self.session_lost(states),
@@ -202,10 +204,13 @@ impl AppModel {
             return sending.then_some(resume).into_iter().collect();
         }
         let mut commands = Vec::new();
-        if watching {
+        let watched: Vec<_> = self.share.watched.iter().map(|held| held.video).collect();
+        if watched.iter().any(|video| video.kind == VideoKind::Share) {
             self.notice = Some(ShareLabel::WatchingLinkLost.translated());
-            self.share.watched.retain(|_| false);
         }
+        // Said in their place, where they can be tried again.
+        self.webcams_failed(&watched, &Failure::Link);
+        self.share.watched.retain(|_| false);
         if filming {
             commands.extend(self.webcam_cut(states, WebcamLabel::LinkLost.translated()));
         }
@@ -259,6 +264,7 @@ impl AppModel {
         self.launcher = None;
         self.share.retries = 0;
         self.share.watched.retain(|_| false);
+        self.share.webcams.forget_failures();
         self.share.follow.session_gone();
         commands.push(Command::Share(ShareCommand::Close));
         commands

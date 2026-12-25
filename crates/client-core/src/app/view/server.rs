@@ -9,8 +9,8 @@ use super::super::monogram::Monogram;
 use super::super::panels::server_menu;
 use super::super::states::ServerStates;
 use super::{
-    CenterView, MembersView, ServerView, StorageAlertView, call, channels, chat, direct, mosaic,
-    presence, side, storage, voice,
+    CenterView, InCall, MembersView, ServerView, StorageAlertView, call, channels, chat, direct,
+    presence, side, storage, voice, webcam_seats,
 };
 use crate::i18n::{ConnectionText, Lang, ServersLabel, WelcomeText};
 use crate::servers::ConnectionStatus;
@@ -23,7 +23,7 @@ impl AppModel {
         state: &ServerState,
         states: &dyn ServerStates,
         invite: Option<String>,
-        in_call: Option<&mosaic::InCall>,
+        in_call: &InCall<'_>,
     ) -> ServerView {
         let lang = self.lang();
         let active_voice = states
@@ -118,18 +118,16 @@ impl AppModel {
         state: &ServerState,
         states: &dyn ServerStates,
         active_voice: Option<ChannelId>,
-        in_call: Option<&mosaic::InCall>,
+        in_call: &InCall<'_>,
     ) -> CenterView {
         if let Some(channel) = active_voice.filter(|_| self.call_shown(states)) {
-            let mosaic = in_call
-                .filter(|(place, _)| *place == (slot.id, channel))
-                .map(|(_, mosaic)| mosaic.clone());
-            return CenterView::Call(Box::new(call::view(
-                self,
-                state,
-                (slot.id, channel),
-                mosaic,
-            )));
+            let place = (slot.id, channel);
+            let mosaic = in_call.mosaic.as_ref();
+            let mosaic = mosaic.filter(|(at, _)| *at == place);
+            let mosaic = mosaic.map(|(_, mosaic)| mosaic.clone());
+            let webcams = webcam_seats::view(self, (state, states), place, in_call.webcams);
+            let videos = (mosaic, webcams);
+            return CenterView::Call(Box::new(call::view(self, state, place, videos)));
         }
         chat::view(self, slot, state, states.active_voice()).map_or(CenterView::NoChannel, |chat| {
             CenterView::Chat(Box::new(chat))

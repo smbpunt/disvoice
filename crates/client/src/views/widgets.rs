@@ -3,7 +3,7 @@
 //! error text. They carry all the style, taken from the theme; the
 //! views assemble them.
 
-use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, SpeakingView, Status};
+use disvoice_client_core::app::{ChannelKindView, ConnectionBadge, Status};
 use gpui::{
     App, ClickEvent, Corner, Deferred, Div, ElementId, Hsla, InteractiveElement as _,
     MouseDownEvent, ParentElement as _, Pixels, Point, SharedString, Stateful,
@@ -13,11 +13,13 @@ use gpui::{
 use crate::theme::Theme;
 
 mod avatar;
+mod ring;
 mod tile;
 
 #[cfg(feature = "measure")]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
+pub(crate) use ring::{speaking_frame, speaking_ring};
 pub(crate) use tile::{server_tile, tile_size};
 
 /// Appearance of a button.
@@ -247,41 +249,6 @@ pub(crate) fn status_badge(status: Status, t: &Theme) -> Div {
         Status::DoNotDisturb => status_dot(t.color.danger, t),
         Status::Invisible => status_dot(t.color.background, t).border_color(t.color.muted),
     }
-}
-
-/// Accent ring of thickness `width` around the avatar of whoever speaks
-/// (F25), transparent otherwise; doubled for a priority speaker (F439). The
-/// second ring is painted outside, so nothing moves when it appears.
-pub(crate) fn speaking_ring(speaking: SpeakingView, width: Pixels, avatar: Div, t: &Theme) -> Div {
-    let (ring, doubled) = match speaking {
-        SpeakingView::Silent => (t.color.transparent, false),
-        SpeakingView::Speaking => (t.color.accent, false),
-        SpeakingView::Priority => (t.color.accent, true),
-    };
-    div()
-        .relative()
-        .flex_none()
-        .rounded_full()
-        .border(width)
-        .border_color(ring)
-        .child(avatar)
-        .children(doubled.then(|| outer_ring(width, t)))
-}
-
-/// Second ring of a priority speaker, around a ring of thickness `width`:
-/// half of it for the gap, half for the stroke. An absolute child is placed
-/// from the inside of its parent's border, hence twice the thickness.
-fn outer_ring(width: Pixels, t: &Theme) -> Div {
-    let outside = -(width * 2.);
-    div()
-        .absolute()
-        .top(outside)
-        .bottom(outside)
-        .left(outside)
-        .right(outside)
-        .rounded_full()
-        .border(width / 2.)
-        .border_color(t.color.accent)
 }
 
 /// Two-tone title (F158): the first sentence in the text

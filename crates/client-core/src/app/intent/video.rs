@@ -9,13 +9,21 @@ use crate::media::VideoId;
 /// User action on the videos one watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum VideoIntent {
-    /// "Watch": adds this video to those one watches (F461).
+    /// "Watch": adds this video to those one watches (F461). A webcam is
+    /// watched without it: shows one that was hidden, or tries again one that
+    /// could not be shown (F478).
     Watch(VideoId),
     /// "Watch all": adds every share in progress in one's voice channel
     /// (F461).
     WatchAll,
-    /// Takes this video away; the others stay.
+    /// Takes this video away; the others stay. A webcam, mine included, stays
+    /// hidden until the channel is left (F478).
     StopWatching(VideoId),
+    /// "Hide the webcams" of the others, those turned on later included
+    /// (F478).
+    HideWebcams,
+    /// "Show the webcams" of the others.
+    ShowWebcams,
     /// Turns the sound of this share on or off, for me (F463).
     ToggleSound(VideoId),
     /// Shows this video of the call view large, the others small, or goes back

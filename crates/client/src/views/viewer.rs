@@ -63,7 +63,8 @@ pub(crate) struct ShareViewer {
     dragged: Rc<Cell<Option<VideoId>>>,
     places: VideoPlaces,
     windows: OpenWindows,
-    /// Reading of the windows, as long as a video is watched.
+    /// Reading of the windows, as long as what they show matters: a video is
+    /// watched, or one of mine is in the call view (F465, F467).
     reading: Option<Task<()>>,
     /// Image of the launcher, painted at its place there (F480).
     preview: Option<(VideoId, Entity<VideoSurface>)>,
@@ -81,15 +82,22 @@ impl ShareViewer {
     ) -> Self {
         let task = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let (viewers, tiles, preview) = {
+                let (viewers, tiles, preview, follows_windows) = {
                     let view = views.borrow_and_update();
                     let preview = view.launcher.as_ref().and_then(LauncherView::video);
                     let preview = preview.map(|video| (video, view.lang));
-                    (view.share.viewers.clone(), view.tiles_on_screen(), preview)
+                    let viewers = view.share.viewers.clone();
+                    (
+                        viewers,
+                        view.tiles_on_screen(),
+                        preview,
+                        view.follows_windows(),
+                    )
                 };
                 let updated = this.update_in(cx, |this, window, cx| {
                     this.set(viewers, tiles, window, cx);
                     this.set_preview(preview, window, cx);
+                    this.follow_system(follows_windows, window, cx);
                 });
                 if updated.is_err() || views.changed().await.is_err() {
                     break;
@@ -143,7 +151,6 @@ impl ShareViewer {
         }
         self.viewers = viewers;
         self.tiles = tiles;
-        self.follow_system(window, cx);
         cx.notify();
     }
 
@@ -212,10 +219,10 @@ impl ShareViewer {
         }))
     }
 
-    /// Reads the windows as long as a video is watched, and tells the model
+    /// Reads the windows as long as what they show matters, and tells the model
     /// what changed (F465).
-    fn follow_system(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.viewers.is_empty() {
+    fn follow_system(&mut self, follows: bool, window: &Window, cx: &mut Context<Self>) {
+        if !follows {
             self.reading = None;
             for change in self.windows.forget() {
                 self.act(change);

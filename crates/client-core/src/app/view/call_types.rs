@@ -3,7 +3,7 @@
 
 use disvoice_protocol::{ChannelId, UserId};
 
-use super::{MosaicView, ParticipantView};
+use super::{MosaicView, ParticipantView, WebcamsView};
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
@@ -26,6 +26,8 @@ pub struct CallView {
     /// Videos watched in the call view (F185, F461): they take the place of
     /// the avatars, which go small above. Absent: avatars large.
     pub mosaic: Option<MosaicView>,
+    /// Webcams at the place of the photos (F478, F481).
+    pub webcams: WebcamsView,
 }
 
 /// Online members column (F183). The protocol does not give the

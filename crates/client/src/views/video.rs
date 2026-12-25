@@ -60,7 +60,7 @@ pub(crate) struct Videos {
     pub(crate) feeds: WatchedVideos,
     /// The one of the launcher, seen by the user alone (F480).
     pub(crate) preview: WatchedVideos,
-    /// My own share, taken here (F459).
+    /// My own share and my webcam, taken here (F459, F480).
     pub(crate) own: WatchedVideos,
     pub(crate) intents: Intents,
 }
@@ -79,6 +79,9 @@ pub(crate) struct VideoSurface {
     /// Received in less than what is displayed, the connection being too slow
     /// (F487).
     slow: bool,
+    /// At the place of a photo, which stays in sight under it until the first
+    /// frame (F478).
+    seated: bool,
     _feed: Task<()>,
 }
 
@@ -103,6 +106,7 @@ impl VideoSurface {
             drawn,
             lang: viewer.lang,
             slow: viewer.slow,
+            seated: viewer.seated(),
             _feed: Self::draw_each(feed, window, cx),
         }
     }
@@ -122,6 +126,7 @@ impl VideoSurface {
             drawn: None,
             lang,
             slow: false,
+            seated: false,
             _feed: Self::draw_each(feed, window, cx),
         }
     }
@@ -150,13 +155,15 @@ impl VideoSurface {
         })
     }
 
-    /// New state of the same video: displayed language, size known, mark.
+    /// New state of the same video: displayed language, size known, mark,
+    /// place.
     pub(crate) fn follow(&mut self, viewer: &ViewerView, cx: &mut Context<Self>) {
         if let Some(drawn) = &self.drawn {
             drawn.set(viewer.drawn);
         }
-        if (viewer.lang, viewer.slow) != (self.lang, self.slow) {
-            (self.lang, self.slow) = (viewer.lang, viewer.slow);
+        let shown = (viewer.lang, viewer.slow, viewer.seated());
+        if shown != (self.lang, self.slow, self.seated) {
+            (self.lang, self.slow, self.seated) = shown;
             cx.notify();
         }
     }
@@ -233,17 +240,23 @@ fn to_image(frame: &VideoFrame) -> Arc<RenderImage> {
     Arc::new(RenderImage::new([Frame::new(image)]))
 }
 
-/// "Connexion lente" (F487), wherever the video is shown.
-fn slow_mark(lang: Lang, t: &Theme) -> Div {
+/// "Connexion lente" (F487), wherever the video is shown; smaller at the place
+/// of a photo (`seated`).
+fn slow_mark(lang: Lang, seated: bool, t: &Theme) -> Div {
+    let (padding, text) = if seated {
+        (t.space.xs, t.text.xs)
+    } else {
+        (t.space.md, t.text.sm)
+    };
     div()
         .absolute()
         .left(t.space.xs)
         .bottom(t.space.xs)
-        .px(t.space.md)
+        .px(padding)
         .py(t.space.hair)
         .rounded(t.radius.sm)
         .bg(t.color.raised)
-        .text_size(t.text.sm)
+        .text_size(text)
         .text_color(t.color.pending_ink)
         .child(ViewerLabel::SlowConnection.text(lang))
 }
@@ -266,9 +279,17 @@ impl Render for VideoSurface {
                 .object_fit(ObjectFit::Contain)
                 .size_full()
                 .into_any_element(),
+            // What is under it says so (`super::webcam`).
+            None if self.seated => div().into_any_element(),
             None => caption(ViewerLabel::WaitingForImage.text(self.lang), &t)
                 .text_color(t.color.on_video)
                 .into_any_element(),
+        };
+        let see_through = self.seated && self.picture.is_none();
+        let ground = if see_through {
+            t.color.transparent
+        } else {
+            t.color.video
         };
         div()
             .relative()
@@ -276,9 +297,9 @@ impl Render for VideoSurface {
             .items_center()
             .justify_center()
             .size_full()
-            .bg(t.color.video)
+            .bg(ground)
             .child(content)
-            .children(self.slow.then(|| slow_mark(self.lang, &t)))
+            .children(self.slow.then(|| slow_mark(self.lang, self.seated, &t)))
             .children(self.width_report())
     }
 }

@@ -69,6 +69,7 @@ mod video_places;
 mod video_tile;
 pub(crate) mod viewer;
 pub(crate) mod viewer_window;
+mod webcam;
 pub(crate) mod widgets;
 pub(crate) mod window_controls;
 

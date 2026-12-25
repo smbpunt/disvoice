@@ -313,7 +313,7 @@ impl Stage {
     /// Same for the call view, where my own share is drawn (F459).
     pub(super) async fn shows_mine(&self, tag: u8) {
         let read = |frame: &VideoFrame| read_pattern(frame).0;
-        drawn(self.alice.app.own_share(), tag, read).await;
+        drawn(self.alice.app.own_videos(), tag, read).await;
     }
 
     /// The webcam of Alice reaches this state.

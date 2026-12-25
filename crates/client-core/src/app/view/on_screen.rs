@@ -1,0 +1,81 @@
+//! What the layer of the videos and the root read of a screen: the tiles to
+//! paint, and what covers them.
+
+use super::{
+    AppView, CallView, CenterView, ImageViewerView, LauncherView, MainView, ModalView, MosaicView,
+    TileStage, TileView, ViewerFeed,
+};
+
+/// Does the root paint something over the main window:
+/// blocking window or panel ([`ModalView`]), launcher
+/// ([`LauncherView`])? A single rule, for the root
+/// ([`AppView::covered`]) and for the share's image, which would go in front
+/// (F185).
+pub(super) fn covers(modal: Option<&ModalView>, launcher: Option<&LauncherView>) -> bool {
+    modal.is_some() || launcher.is_some()
+}
+
+impl AppView {
+    /// The videos watched in the call view on screen (F185, F461). Outside
+    /// the call view, none: they continue without their image.
+    pub fn mosaic(&self) -> Option<&MosaicView> {
+        self.call_view()?.mosaic.as_ref()
+    }
+
+    fn call_view(&self) -> Option<&CallView> {
+        let MainView::Server(server) = &self.main else {
+            return None;
+        };
+        match &server.center {
+            CenterView::Call(call) => Some(call),
+            CenterView::Chat(_) | CenterView::NoChannel => None,
+        }
+    }
+
+    /// Does what the system shows of the windows matter (F465, F467)? Only
+    /// with a video that is watched, or one of mine in the call view, even
+    /// covered.
+    pub fn follows_windows(&self) -> bool {
+        let own = |tile: &TileView| tile.viewer.feed == ViewerFeed::Own;
+        let mine = self.mosaic().is_some_and(|mosaic| mosaic.mine.is_some());
+        let call = self.call_view();
+        let filmed = call.is_some_and(|call| call.webcams.pictures().any(own));
+        mine || filmed || !self.share.viewers.is_empty()
+    }
+
+    /// The tiles to paint: none under what covers the main window, the
+    /// pictures would go in front of it (F467).
+    pub fn tiles_on_screen(&self) -> Vec<TileView> {
+        let tiles = self
+            .mosaic()
+            .map(|mosaic| mosaic.tiles.iter().chain(&mosaic.mine));
+        let webcams = self.call_view().map(|call| call.webcams.pictures());
+        let tiles = tiles.into_iter().flatten();
+        let tiles = tiles.chain(webcams.into_iter().flatten());
+        let tiles = tiles.filter(|tile| tile.stage != TileStage::Covered);
+        tiles.cloned().collect()
+    }
+
+    /// Something is painted over the main window: blocking window,
+    /// panel, launcher or image viewer. The images are then removed
+    /// from the call view (F185, F467).
+    pub fn covered(&self) -> bool {
+        covers(self.modal.as_ref(), self.launcher.as_ref()) || self.image_viewer().is_some()
+    }
+
+    /// Do ← and → go to the image viewer (F242)? Not while a window or
+    /// the launcher is drawn over it: they take the keys first.
+    pub fn viewer_takes_keys(&self) -> bool {
+        self.image_viewer().is_some() && !covers(self.modal.as_ref(), self.launcher.as_ref())
+    }
+
+    /// The image viewer of the displayed chat, if open (F242).
+    pub fn image_viewer(&self) -> Option<&ImageViewerView> {
+        match &self.main {
+            MainView::Server(server) => server.chat()?.viewer.as_ref(),
+            MainView::Empty | MainView::Home(_) | MainView::Servers(_) | MainView::Offline(_) => {
+                None
+            }
+        }
+    }
+}

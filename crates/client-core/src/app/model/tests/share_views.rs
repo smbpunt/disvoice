@@ -55,6 +55,8 @@ fn the_list_leaves_again_when_a_video_starts_or_stops() {
     assert_eq!(list(&harness.message(A, stopped(CAROLE))), None);
     watch(&mut harness, BOB);
     let (user_id, channel_id) = (user(DAVE), channel(SALON));
+    // His webcam would be added to the list.
+    harness.intent(Intent::Video(VideoIntent::HideWebcams));
     let webcam_started = VideoEvent::WebcamStarted {
         user_id,
         channel_id,

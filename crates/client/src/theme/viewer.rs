@@ -1,5 +1,5 @@
 //! Dimensions of the watched videos in the call view and of their controls
-//! (F263, F462). The same in light and dark.
+//! (F263, F462), and of the webcams at the place of the photos (F478). The same in light and dark.
 
 use gpui::{Pixels, px};
 
@@ -21,6 +21,15 @@ pub(crate) struct ViewerSizes {
     pub(crate) line_from: Pixels,
     /// Height from which a stacked video has room for its volume.
     pub(crate) volume_from: Pixels,
+    /// Least width of the place of a participant once webcams are seen: a
+    /// large photo fits in it.
+    pub(crate) seat_min: Pixels,
+    /// Height of the name and the state under a place, and of the line that
+    /// says why a webcam is not seen.
+    pub(crate) seat_text: Pixels,
+    pub(crate) seat_note: Pixels,
+    /// Width of a webcam in the small row, as high as the photos.
+    pub(crate) seat_small: Pixels,
 }
 
 impl ViewerSizes {
@@ -32,6 +41,10 @@ impl ViewerSizes {
             small_max: px(280.),
             line_from: px(480.),
             volume_from: px(120.),
+            seat_min: px(264.),
+            seat_text: px(60.),
+            seat_note: px(32.),
+            seat_small: px(110.),
         }
     }
 }
