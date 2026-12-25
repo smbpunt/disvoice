@@ -67,7 +67,7 @@ Non réglables, écrits dans la documentation : noir autour d'une vidéo, taille
 - **Halo de parole** sur les grands avatars de l'appel seulement ; dans la liste des canaux, il déborderait sur les voisins.
 - **Image de fond** décodée par `files/display/still.rs`, une seule texture (environ 15 Mo en 16:9, 26 Mo en carré, comptés deux fois). `crates/theme` ne la décode pas : `client-core` lui donne la couleur la plus claire et la plus sombre de l'image réduite, pour F501. Libérée une seule fois, par la vue qui la dessine, sur le modèle de `attachments/cache.rs`.
 - **Deux fonds prêts** pour les taches et motifs, celui du membre et celui du dernier serveur affiché ; **une seule image de fond en mémoire**, celle du thème appliqué, pour tenir la cible de 150 Mo du client.
-- **Import** dans `themes/<id>/`, `id` tiré du contenu, écriture dans un dossier temporaire puis renommage.
+- **Import** dans `themes/<id>/`, `id` tiré du contenu, écriture dans un dossier temporaire puis renommage. Remplacé par X18.
 
 **Serveur**
 
@@ -248,3 +248,8 @@ Pour T192 :
 - **X15** (T192) — Le fond n'est pas dessiné dans un seul calque comme le conseillait T188 : GPUI y mettrait le voile sous l'image. Seuls les traits partagent un calque.
 - **X16** (T192) — L'image de fond reste en mémoire sous sa forme préparée (1 Mio au plus) et se décode hors du fil de l'interface. Sont gardées les images de « Clair », de « Sombre » et des deux derniers autres thèmes affichés.
 - **X17** (T192) — Le fond s'arrête derrière la page des réglages, opaque, mais pas derrière une fenêtre posée par-dessus, qui le laisse voir. Un pas en retard compte pour 250 ms au plus : le fond ralentit au lieu de sauter.
+
+- **X18** (T194) — Un thème importé est un seul fichier `themes/<id>.theme` (texte, image, empreinte) au lieu d'un dossier `themes/<id>/` : un seul renommage, donc jamais de moitié de thème ni d'image orpheline. `id` vient du nom, pas du contenu : un thème remplacé reste le thème choisi.
+- **X19** (T194) — « Même nom » : la casse, les accents et les espaces répétés ne comptent pas. Contenu identique : aucune question, le fichier est réécrit, ce qui le répare au besoin.
+- **X20** (T194) — Les thèmes illisibles comptent dans les 32, et ne sont jamais effacés seuls.
+- **X21** (T194) — Quitter l'onglet n'arrête pas un import : sa question ou son résultat y attend.

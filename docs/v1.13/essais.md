@@ -34,3 +34,8 @@ Après T195, qui apporte le choix du thème :
 - **T192.4** (Windows, 125 % et 175 %) — Traits d'épaisseur égale, dérive régulière.
 - **T192.5** (après T194) — Thème importé avec image : fenêtre remplie sans déformation, sous son voile.
 - **T192.6** (macOS et Windows) — « Néon » avec plusieurs webcams affichées : noter le processeur, puis avec « Fond fixe ».
+
+- **T194.1** (macOS et Windows) — Importer un thème avec une grande photo, supprimer les fichiers d'origine, relancer : le thème et son image restent.
+- **T194.2** — Abîmer le fichier `themes/*.theme` du thème choisi, relancer : « Système » s'applique, le thème est grisé avec sa raison ; le réimporter le répare.
+- **T194.3** (Windows) — Remplacer puis retirer le thème appliqué : aucune erreur.
+- **T194.4** — Importer un thème avec un PNG transparent : bords propres.
