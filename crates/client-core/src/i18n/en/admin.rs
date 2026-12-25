@@ -1,10 +1,11 @@
-//! Administration, en anglais.
+//! Administration, in English.
 
-use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
+use disvoice_protocol::{ChannelAudience, FrameRate, HistoryMode, Role, ServerAccess, SharePolicy};
 
 use crate::app::BanChoice;
 use crate::i18n::FormattingLabel;
 use crate::i18n::admin::{AdminAction, AdminLabel, AdminText};
+use crate::i18n::launcher::definition;
 
 pub(crate) fn label(label: AdminLabel) -> &'static str {
     match label {
@@ -27,6 +28,19 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::SharePolicy(SharePolicy::Everyone) => "Screen sharing: everyone",
         AdminLabel::SharePolicy(SharePolicy::Admins) => "Screen sharing: admins only",
         AdminLabel::SharePolicy(SharePolicy::Nobody) => "Screen sharing: nobody",
+        AdminLabel::WebcamRight => "Webcams",
+        AdminLabel::WebcamPolicy(SharePolicy::Everyone) => "Everyone",
+        AdminLabel::WebcamPolicy(SharePolicy::Admins) => "Admins only",
+        AdminLabel::WebcamPolicy(SharePolicy::Nobody) => "Nobody",
+        AdminLabel::ShareLimits => "Screen shares",
+        AdminLabel::WebcamLimits => "Webcams",
+        AdminLabel::MaxDefinition => "Maximum resolution",
+        AdminLabel::MaxFrameRate => "Maximum frame rate",
+        AdminLabel::MaxBitrate => "Maximum bitrate",
+        AdminLabel::WebcamsPerChannel => "Number per channel",
+        AdminLabel::FrameRate(FrameRate::Fps30) => "30 fps",
+        AdminLabel::FrameRate(FrameRate::Fps60) => "60 fps",
+        AdminLabel::Definition(value) => definition(value),
         AdminLabel::GiveRole(Role::Member) => "Demote",
         AdminLabel::GiveRole(Role::Admin) => "Promote",
         AdminLabel::BanChoice(choice) => ban_choice(choice),
@@ -76,6 +90,8 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::ServerUnmute => "Unmute mic",
         AdminAction::MoveVoice => "Move",
         AdminAction::RemoveFromVoice => "Removal from voice",
+        AdminAction::WebcamPolicy => "Webcam permission",
+        AdminAction::VideoLimits => "Video limits",
         AdminAction::PriorityAttenuation => "Priority speaker attenuation",
     }
 }

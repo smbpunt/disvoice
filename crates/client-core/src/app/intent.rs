@@ -40,7 +40,7 @@ use crate::i18n::LanguageChoice;
 pub use crate::input::{ModifierKey, Modifiers, ShortcutAction, ShortcutLine};
 use crate::media::VideoId;
 use crate::servers::ServerId;
-pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation};
+pub use admin::{AdminIntent, AdminTab, AdminTarget, BanChoice, Moderation, VideoLimit};
 pub use desktop::DesktopIntent;
 pub use direct::{DirectIntent, ParticipantIntent};
 pub use field::Field;

@@ -1,9 +1,10 @@
-//! Actions of the admin menu (F13, F26, F40, F41, F57, F73, F119)
+//! Actions of the admin menu (F13, F26, F40, F41, F57, F73, F119, F469 to F473)
 //! and of a participant's voice moderation (F108, F110, F111).
 
 use disvoice_protocol::{
-    CategoryId, ChannelAudience, ChannelFormatting, ChannelId, HistoryMode, Role, ServerMute,
-    SharePolicy, UserId,
+    CategoryId, ChannelAudience, ChannelFormatting, ChannelId, FrameRate, HistoryMode, Role,
+    ServerMute, ShareDefinition, SharePolicy, UserId, VideoBitrate, WebcamBitrate,
+    WebcamDefinition, WebcamsPerChannel,
 };
 
 use super::Step;
@@ -14,7 +15,7 @@ use crate::app::view::ChannelKindView;
 pub enum AdminTab {
     /// Categories and channels (F13, F26).
     Channels,
-    /// Membres : expulser, bannir, promouvoir (F41).
+    /// Members: kick, ban, promote (F41).
     Members,
     /// Server name and password.
     Server,
@@ -31,20 +32,20 @@ pub enum AdminTab {
 pub enum AdminTarget {
     /// Category.
     Category(CategoryId),
-    /// Canal.
+    /// Channel.
     Channel(ChannelId),
 }
 
 /// Ban duration offered (F41).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BanChoice {
-    /// Une heure.
+    /// One hour.
     Hour,
-    /// Un jour.
+    /// One day.
     Day,
-    /// Une semaine.
+    /// One week.
     Week,
-    /// Trente jours.
+    /// Thirty days.
     Month,
     /// Duration typed in [`Field::BanDuration`].
     Custom,
@@ -62,6 +63,24 @@ impl BanChoice {
         BanChoice::Custom,
         BanChoice::Permanent,
     ];
+}
+
+/// One limit of the videos of the server, at its new value (F470, F472,
+/// F473, F475).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoLimit {
+    /// Largest definition of a share.
+    ShareDefinition(ShareDefinition),
+    /// Highest frame rate of a share.
+    ShareFrameRate(FrameRate),
+    /// Maximum bitrate of a share.
+    ShareBitrate(VideoBitrate),
+    /// Maximum number of webcams in a channel.
+    WebcamsPerChannel(WebcamsPerChannel),
+    /// Largest definition of a webcam.
+    WebcamDefinition(WebcamDefinition),
+    /// Maximum bitrate of a webcam.
+    WebcamBitrate(WebcamBitrate),
 }
 
 /// Action of the admin menu (F13, F26, F40, F41), reserved to
@@ -100,6 +119,10 @@ pub enum AdminIntent {
     SetChannelAudience(ChannelId, ChannelAudience),
     /// Right to share the screen in a voice channel (F119).
     SetChannelShare(ChannelId, SharePolicy),
+    /// Right to turn on one's webcam in a voice channel (F469).
+    SetChannelWebcam(ChannelId, SharePolicy),
+    /// Changes one limit of the videos, the others unchanged (F475).
+    SetVideoLimit(VideoLimit),
     /// Formatting of a channel's chat: enabled or disabled (F199).
     SetChannelFormatting(ChannelId, ChannelFormatting),
     /// Who may send files in a channel: everyone, admins, nobody (F236).

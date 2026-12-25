@@ -75,10 +75,10 @@ impl AppModel {
 
     /// A request of the card refused: said in the banner; a refused
     /// nickname stays in its input, to be corrected.
-    pub(crate) fn card_failed(&mut self, why: CardPurpose, error: &RequestError) {
+    pub(crate) fn card_failed(&mut self, server: ServerId, why: CardPurpose, error: &RequestError) {
         match why {
             CardPurpose::Rename => self.nickname_failed(error),
-            CardPurpose::Role => self.admin_failed(AdminAction::SetRole, error),
+            CardPurpose::Role => self.admin_failed(server, AdminAction::SetRole, error),
             CardPurpose::Removal(removal) => {
                 let (zone, error) = (self.zone, error.clone());
                 self.notice = Some(Translated::new(move |lang| {

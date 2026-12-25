@@ -11,9 +11,9 @@ use crate::app::intent::{AdminIntent, AdminTab, BanChoice};
 pub struct ParentOption {
     /// Category; `None`: outside a category.
     pub id: Option<CategoryId>,
-    /// Nom.
+    /// Name.
     pub name: String,
-    /// Choix actuel.
+    /// Current choice.
     pub selected: bool,
 }
 
@@ -22,22 +22,22 @@ pub struct ParentOption {
 pub struct AdminCategoryView {
     /// Category.
     pub id: CategoryId,
-    /// Nom.
+    /// Name.
     pub name: String,
     /// Being renamed: the field is displayed in its place.
     pub renaming: bool,
-    /// Peut monter.
+    /// Can move up.
     pub can_up: bool,
-    /// Peut descendre.
+    /// Can move down.
     pub can_down: bool,
 }
 
 /// Channel in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminChannelView {
-    /// Canal.
+    /// Channel.
     pub id: ChannelId,
-    /// Nom.
+    /// Name.
     pub name: String,
     /// Text or voice.
     pub kind: ChannelKindView,
@@ -59,9 +59,11 @@ pub struct AdminChannelView {
     pub files: ChannelSettingView,
     /// Right to share the screen of a voice channel (F119).
     pub share: Option<ChannelSettingView>,
+    /// Right to turn on one's webcam in a voice channel (F469).
+    pub webcam: Option<super::SelectView>,
     /// Files and messages kept (F258): opens their choice.
     pub retention: super::RetentionOptionView,
-    /// En cours de renommage.
+    /// Being renamed.
     pub renaming: bool,
     /// Can move up in its category.
     pub can_up: bool,
@@ -72,7 +74,7 @@ pub struct AdminChannelView {
 /// Setting of a channel, changed with a click to the other value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChannelSettingView {
-    /// Valeur actuelle en toutes lettres.
+    /// Current value in full words.
     pub label: String,
     /// The value differs from the default one (full history, reserved
     /// channel, restricted share, formatting disabled): to
@@ -86,9 +88,9 @@ pub struct ChannelSettingView {
 /// Online user in the administration menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminMemberView {
-    /// Utilisateur.
+    /// User.
     pub id: UserId,
-    /// Pseudo.
+    /// Nickname.
     pub nickname: String,
     /// Role in full words, "(you)" for oneself.
     pub role: String,
@@ -110,11 +112,11 @@ pub struct RoleChange {
 /// Ban duration offered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BanOption {
-    /// Choix.
+    /// Choice.
     pub choice: BanChoice,
     /// Label.
     pub label: String,
-    /// Choix actuel.
+    /// Current choice.
     pub selected: bool,
 }
 
@@ -154,20 +156,22 @@ pub struct AdminView {
     pub categories: Vec<AdminCategoryView>,
     /// Channels, in order.
     pub channels: Vec<AdminChannelView>,
-    /// Nouveau nom en cours de saisie.
+    /// New name being typed.
     pub rename: Option<FieldView>,
-    /// Utilisateurs en ligne.
+    /// Online users.
     pub members: Vec<AdminMemberView>,
     /// Ban being prepared.
     pub ban: Option<BanView>,
     /// Server name.
     pub server_name: FieldView,
-    /// Nouveau mot de passe.
+    /// New password.
     pub server_password: FieldView,
     /// Current access in full words.
     pub access: String,
     /// Attenuation of the priority speaker (F438).
     pub attenuation: super::AttenuationView,
+    /// Limits of the videos, on the "Server" tab (F470, F472, F473).
+    pub video_limits: Option<super::VideoLimitsView>,
     /// "GIF" tab, when it is shown (F251, F252).
     pub gifs: Option<super::gif_types::AdminGifsView>,
     /// "Storage" tab, when displayed (F255).

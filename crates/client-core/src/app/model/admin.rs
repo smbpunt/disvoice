@@ -13,9 +13,9 @@ use super::super::panels::Panel;
 use super::super::panels::admin::{AdminPanel, Pending, ban_duration, step_bitrate};
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
-use super::{AppModel, priority_settings, transfers::channel_files};
+use super::{AppModel, priority_settings, transfers::channel_files, video_admin};
 use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
-use crate::servers::RequestError;
+use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
 
 mod moves;
@@ -42,6 +42,9 @@ impl AppModel {
         let server = panel.server;
         if let AdminIntent::SetChannelFiles(channel, files) = action {
             return vec![channel_files::request(server, channel, files)];
+        }
+        if let AdminIntent::SetVideoLimit(limit) = action {
+            return self.change_limit(server, state, limit);
         }
         let form = Form {
             panel,
@@ -71,15 +74,21 @@ impl AppModel {
         }
     }
 
-    /// Server refusal (`forbidden`, `invalid_state`, `not_found`...).
-    pub(super) fn admin_failed(&mut self, action: AdminAction, error: &RequestError) {
+    /// Refusal of `server` (`forbidden`, `invalid_state`, `not_found`...):
+    /// said in its menu if it is open, otherwise in the banner.
+    pub(super) fn admin_failed(
+        &mut self,
+        server: ServerId,
+        action: AdminAction,
+        error: &RequestError,
+    ) {
         let zone = self.zone;
         let text = Translated::new(|lang| {
             let reason = ConnectionText::Request(error.clone(), zone).text(lang);
             AdminText::Failed { action, reason }.text(lang)
         });
         match self.panel.as_mut() {
-            Some(Panel::Admin(panel)) => panel.error = Some(text),
+            Some(Panel::Admin(panel)) if panel.server == server => panel.error = Some(text),
             Some(_) | None => self.notice = Some(text),
         }
     }
@@ -109,7 +118,8 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
         | AdminIntent::Kick(_)
         | AdminIntent::StartBan(_)
         | AdminIntent::SelectBan(_)
-        | AdminIntent::SetChannelFiles(..) => {
+        | AdminIntent::SetChannelFiles(..)
+        | AdminIntent::SetVideoLimit(_) => {
             prepare(form.panel, action, state, form.revisions);
             None
         }
@@ -146,6 +156,9 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
             ClientMessage::SetChannelShare { channel_id, share },
             AdminAction::SharePolicy,
         )),
+        AdminIntent::SetChannelWebcam(channel, policy) => {
+            Some(video_admin::channel_webcam(channel, policy))
+        }
         AdminIntent::SetChannelFormatting(channel_id, formatting) => Some((
             ClientMessage::SetChannelFormatting {
                 channel_id,
@@ -208,6 +221,8 @@ fn prepare(
         | AdminIntent::SetChannelHistory(..)
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)
+        | AdminIntent::SetChannelWebcam(..)
+        | AdminIntent::SetVideoLimit(_)
         | AdminIntent::SetChannelFormatting(..)
         | AdminIntent::SetChannelFiles(..)
         | AdminIntent::ConfirmBan

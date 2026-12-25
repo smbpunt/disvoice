@@ -74,6 +74,7 @@ pub(crate) mod storage;
 pub(crate) mod transfers;
 pub(crate) mod typing;
 mod unheard;
+mod video_admin;
 mod video_follow;
 mod voice;
 pub(crate) mod watched;

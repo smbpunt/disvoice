@@ -13,6 +13,7 @@ use gpui::{
 
 use super::Ctx;
 use super::controls::{chip, danger_chip};
+use super::select::select;
 use super::widgets::caption;
 
 /// Click that passes along an administration action.
@@ -255,8 +256,9 @@ fn channel_row(channel: &AdminChannelView, ctx: &Ctx, cx: &App) -> Div {
 }
 
 /// History (F57), access (F73), formatting (F199), files (F236), for a voice
-/// channel the right to share the screen (F119), changed with a click; and
-/// retention (F258, F270), which opens its choice. The settings wrap
+/// channel the right to share the screen (F119), changed with a click;
+/// retention (F258, F270), which opens its choice; and, for a voice channel,
+/// the right to turn on one's webcam (F469), in a dropdown. The settings wrap
 /// onto as many lines as needed: all stay visible (F272).
 fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     let setting = |what: &str, setting: &ChannelSettingView| {
@@ -270,6 +272,7 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
     };
     line(ctx)
         .flex_wrap()
+        .items_end()
         .pl(ctx.theme.size.admin_indent)
         .child(setting("history", &channel.history))
         .child(setting("audience", &channel.audience))
@@ -281,6 +284,7 @@ fn channel_settings(channel: &AdminChannelView, ctx: &Ctx) -> Div {
             &channel.retention,
             ctx,
         ))
+        .children(channel.webcam.as_ref().map(|view| select(view, ctx)))
 }
 
 /// Name and category, then the actions: beside them while the name keeps

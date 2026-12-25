@@ -18,7 +18,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
 use super::widgets::{ButtonKind, button, caption, error_text, section_label};
-use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage};
+use super::{admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_video};
 
 /// Card of the administration menu.
 pub(crate) fn render(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
@@ -135,7 +135,8 @@ fn confirm(text: &str, ctx: &Ctx) -> Div {
     )
 }
 
-/// Server name and password, attenuation of the priority speaker.
+/// Server name and password, attenuation of the priority speaker, limits of
+/// the videos.
 fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
     let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));
@@ -156,6 +157,24 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
             action(AdminIntent::RenameServer),
             t,
         )))
+        .child(password(admin, ctx, cx))
+        .child(attenuation(admin, ctx))
+        .children(
+            admin
+                .video_limits
+                .as_ref()
+                .map(|limits| admin_video::limits(limits, ctx)),
+        )
+}
+
+/// Current access to the server, and its password.
+fn password(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
+    let t = ctx.theme;
+    let action = |action| Some(ctx.intents.on_click(Intent::Admin(action)));
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xl)
         .child(caption(admin.access.to_uppercase(), t).font_weight(t.weight.semibold))
         .child(labeled(
             AdminLabel::NewPassword.text(ctx.lang),
@@ -180,7 +199,6 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
                     t,
                 )),
         )
-        .child(attenuation(admin, ctx))
 }
 
 /// Attenuation of the priority speaker, by step (F438).

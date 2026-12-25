@@ -120,6 +120,7 @@ mod storage_settings;
 mod storage_stale;
 mod transfers;
 mod unheard;
+mod video_admin;
 mod videos;
 mod videos_shown;
 mod viewer_keys;

@@ -55,6 +55,7 @@ mod transfer_driver;
 mod transfer_stops;
 mod transfers;
 mod unheard;
+mod video_admin;
 mod voice;
 mod webcam;
 

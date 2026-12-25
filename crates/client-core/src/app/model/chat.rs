@@ -308,8 +308,7 @@ impl AppModel {
         }
     }
 
-    /// A request failed: it is explained, and the draft of a message
-    /// not sent is given back.
+    /// A request failed: explained, and the draft of an unsent message given back.
     pub(crate) fn request_failed(
         &mut self,
         server: ServerId,
@@ -335,14 +334,15 @@ impl AppModel {
             | Purpose::Choice(_)
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
+            | Purpose::VideoLimits
             | Purpose::Reply(_) => return,
-            Purpose::Admin(action) => return self.admin_failed(action, error),
+            Purpose::Admin(action) => return self.admin_failed(server, action, error),
             Purpose::Storage(action) => return self.storage_failed(server, action, error),
             Purpose::Token => return self.token_failed(error),
             Purpose::Nickname => return self.nickname_failed(error),
             Purpose::HideConversation => return self.direct_failed(error),
             Purpose::Group => return self.group_failed(error),
-            Purpose::Card(why) => return self.card_failed(why, error),
+            Purpose::Card(why) => return self.card_failed(server, why, error),
             Purpose::React => return self.reaction_failed(error),
             Purpose::Reactors(message, emoji) => {
                 tracing::debug!("who reacted: request refused: {error}");

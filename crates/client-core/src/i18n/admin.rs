@@ -1,8 +1,10 @@
 //! Administration menu and voice moderation (F13, F26, F40, F41, F57,
-//! F73, F108 to F111, F119, F438): labels, input rules, confirmations and
+//! F73, F108 to F111, F119, F438, F469 to F473): labels, input rules, confirmations and
 //! names of the requests, to explain a refusal of the server.
 
-use disvoice_protocol::{ChannelAudience, HistoryMode, Role, ServerAccess, SharePolicy};
+use disvoice_protocol::{
+    ChannelAudience, FrameRate, HistoryMode, Role, ServerAccess, SharePolicy, VideoDefinition,
+};
 
 use super::{Lang, en, fr};
 use crate::app::BanChoice;
@@ -56,6 +58,10 @@ pub enum AdminAction {
     RemoveFromVoice,
     /// Attenuation of the priority speaker (F438).
     PriorityAttenuation,
+    /// Right to turn on one's webcam (F469).
+    WebcamPolicy,
+    /// Limits of the videos (F475).
+    VideoLimits,
 }
 
 /// Short label of the administration menu.
@@ -85,6 +91,26 @@ pub enum AdminLabel {
     ChannelAudience(ChannelAudience),
     /// Right to share the screen in a channel.
     SharePolicy(SharePolicy),
+    /// Title of the right to turn on one's webcam in a channel (F469).
+    WebcamRight,
+    /// Who may turn on their webcam in a channel.
+    WebcamPolicy(SharePolicy),
+    /// Title of the limits of the shares (F472).
+    ShareLimits,
+    /// Title of the limits of the webcams (F470, F473).
+    WebcamLimits,
+    /// Title of the largest definition.
+    MaxDefinition,
+    /// Title of the highest frame rate.
+    MaxFrameRate,
+    /// Title of the maximum bitrate.
+    MaxBitrate,
+    /// Title of the maximum number of webcams in a channel.
+    WebcamsPerChannel,
+    /// Definition of a video.
+    Definition(VideoDefinition),
+    /// Images per second.
+    FrameRate(FrameRate),
     /// Button that gives this role.
     GiveRole(Role),
     /// Ban duration offered.

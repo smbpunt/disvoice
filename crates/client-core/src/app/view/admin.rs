@@ -1,5 +1,5 @@
 //! Administration menu on screen (F13, F26, F40, F41, F57, F73, F119,
-//! F199, F236):
+//! F199, F236, F469):
 //! categories and channels with what can be done with them, online members, server
 //! name and password.
 
@@ -19,7 +19,9 @@ use super::admin_types::{
     AdminCategoryView, AdminChannelView, AdminMemberView, AdminView, BanOption, BanView,
     ChannelSettingView, ParentOption, RoleChange,
 };
-use super::{channels, field_view, preview_settings, priority_settings, storage, voice};
+use super::{
+    channels, field_view, preview_settings, priority_settings, storage, video_admin, voice,
+};
 use crate::i18n::{
     AdminLabel, AdminText, FormattingLabel, Lang, ServersLabel, TransferLabel, VoiceText,
 };
@@ -51,7 +53,7 @@ pub(super) fn view(
         channels: state
             .channels()
             .iter()
-            .map(|channel| channel_view(state, channel, renaming, lang))
+            .map(|channel| channel_view(model, state, channel, renaming))
             .collect(),
         rename: panel.rename.as_ref().map(|(_, text)| field_view(text)),
         members: members(state, lang),
@@ -60,6 +62,7 @@ pub(super) fn view(
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
         attenuation: priority_settings::attenuation(state, lang),
+        video_limits: (panel.tab == AdminTab::Server).then(|| video_admin::limits(model, state)),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),
         removal: storage::removal(panel, state, lang),
@@ -122,11 +125,12 @@ fn categories(state: &ServerState, renaming: Option<AdminTarget>) -> Vec<AdminCa
 }
 
 fn channel_view(
+    model: &super::super::model::AppModel,
     state: &ServerState,
     channel: &ChannelInfo,
     renaming: Option<AdminTarget>,
-    lang: Lang,
 ) -> AdminChannelView {
+    let lang = model.lang();
     let siblings: Vec<_> = state
         .channels()
         .iter()
@@ -137,22 +141,19 @@ fn channel_view(
         .iter()
         .position(|id| *id == channel.id)
         .unwrap_or_default();
-    let (bitrate, share) = match channel.kind {
-        ChannelKind::Voice { bitrate, share, .. } => (Some(bitrate), Some(share)),
-        ChannelKind::Text => (None, None),
+    let (bitrate, share, webcam) = match channel.kind {
+        ChannelKind::Voice {
+            bitrate,
+            share,
+            webcam,
+        } => (Some(bitrate), Some(share), Some(webcam)),
+        ChannelKind::Text => (None, None, None),
     };
-    let category = channel
-        .category_id
-        .and_then(|id| state.categories().iter().find(|category| category.id == id))
-        .map_or_else(
-            || AdminLabel::NoCategory.text(lang).to_owned(),
-            |category| category.name.to_string(),
-        );
     AdminChannelView {
         id: channel.id,
         name: channel.name.to_string(),
         kind: channels::kind(&channel.kind),
-        category,
+        category: category_name(state, channel, lang),
         bitrate: bitrate.map(|bitrate| format!("{} kbit/s", bitrate.kbps())),
         can_slower: bitrate.and_then(|b| step_bitrate(b, Step::Down)).is_some(),
         can_faster: bitrate.and_then(|b| step_bitrate(b, Step::Up)).is_some(),
@@ -161,11 +162,23 @@ fn channel_view(
         formatting: formatting_setting(channel, lang),
         files: files_setting(channel, lang),
         share: share.map(|share| share_setting(channel, share, lang)),
+        webcam: webcam.map(|right| video_admin::channel_webcam(model, channel.id, right)),
         retention: storage::retention_setting(channel, lang),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),
         can_down: moved(index, siblings.len(), Step::Up).is_some(),
     }
+}
+
+/// Name of the category of a channel, or "No category".
+fn category_name(state: &ServerState, channel: &ChannelInfo, lang: Lang) -> String {
+    channel
+        .category_id
+        .and_then(|id| state.categories().iter().find(|category| category.id == id))
+        .map_or_else(
+            || AdminLabel::NoCategory.text(lang).to_owned(),
+            |category| category.name.to_string(),
+        )
 }
 
 /// History of a channel (F57).

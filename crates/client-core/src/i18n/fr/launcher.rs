@@ -1,6 +1,6 @@
 //! Launcher, in French.
 
-use crate::i18n::launcher::{LauncherLabel, webcam_definition};
+use crate::i18n::launcher::{LauncherLabel, definition};
 use crate::media::{Definition, Smoothness};
 
 pub(crate) fn label(label: LauncherLabel) -> &'static str {
@@ -64,6 +64,6 @@ pub(crate) fn label(label: LauncherLabel) -> &'static str {
         LauncherLabel::Definition(Definition::Source) => "Source (jusqu'à 1440p)",
         LauncherLabel::Smoothness(Smoothness::Standard) => "30 images/s",
         LauncherLabel::Smoothness(Smoothness::Fluid) => "60 images/s",
-        LauncherLabel::WebcamDefinition(definition) => webcam_definition(definition),
+        LauncherLabel::WebcamDefinition(webcam) => definition(webcam.get()),
     }
 }

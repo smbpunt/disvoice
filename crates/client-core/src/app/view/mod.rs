@@ -69,6 +69,7 @@ mod storage_types;
 mod transfers;
 mod types;
 mod unheard;
+mod video_admin;
 mod voice;
 mod voice_types;
 mod webcam;
@@ -170,6 +171,8 @@ pub use types::{
     VoiceBarView, VoiceLinkView,
 };
 pub use unheard::{UnheardSettingsView, UnheardView};
+/// Limits of the videos in the admin menu (F475).
+pub use video_admin::{LimitGroupView, VideoLimitsView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
 pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
 pub use webcam_items::WebcamItemView;

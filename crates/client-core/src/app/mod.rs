@@ -257,6 +257,8 @@ pub use view::{
     LauncherBodyView, LauncherButtonView, LauncherPreviewView, LauncherSettingsView,
     LauncherSoundView, LauncherTabView, LauncherView, SourceTileView,
 };
+/// Limits of the videos in the admin menu (F475).
+pub use view::{LimitGroupView, VideoLimitsView};
 /// Videos watched in the call view (F461, F462).
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 /// Dropdown (F484).

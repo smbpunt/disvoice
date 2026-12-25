@@ -279,6 +279,7 @@ impl AppModel {
             | Purpose::Choice(_)
             | Purpose::ServerPhoto(_)
             | Purpose::PreviewSettings(_)
+            | Purpose::VideoLimits
             | Purpose::React
             | Purpose::Reactors(..)
             | Purpose::Reply(_)

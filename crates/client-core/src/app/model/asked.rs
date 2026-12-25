@@ -57,6 +57,7 @@ impl AppModel {
             (Purpose::PreviewSettings(why), result) => {
                 self.preview_settings_answered(server, why, result)
             }
+            (Purpose::VideoLimits, result) => self.video_limits_answered(server, result, states),
             (Purpose::ServerPhoto(step), result) => {
                 self.server_photo_answered(server, step, result)
             }

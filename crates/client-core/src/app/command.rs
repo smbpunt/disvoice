@@ -116,6 +116,10 @@ pub(crate) enum Purpose {
     /// (F398, F399): the `ack` of a change empties the field of the
     /// domain added, a refusal is said in the tab.
     PreviewSettings(super::model::preview_settings::PreviewSettingsRequest),
+    /// Limits of the videos changed from the admin menu (F475): the
+    /// changes made meanwhile wait for its answer, a refusal is said in the
+    /// menu.
+    VideoLimits,
 }
 
 /// Request on the GIF library.
@@ -138,6 +142,7 @@ impl Purpose {
                 | Self::Choice(_)
                 | Self::ServerPhoto(_)
                 | Self::PreviewSettings(_)
+                | Self::VideoLimits
         )
     }
 

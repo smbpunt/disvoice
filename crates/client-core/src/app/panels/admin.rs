@@ -29,7 +29,7 @@ pub(crate) struct BanDraft {
     pub(crate) error: Option<Translated>,
 }
 
-/// Action destructrice en attente de confirmation.
+/// Destructive action awaiting its confirmation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pending {
     Delete(AdminTarget),

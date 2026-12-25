@@ -8,6 +8,7 @@ use disvoice_protocol::ChannelId;
 use super::super::command::{Command, Origin};
 use super::AppModel;
 use super::navigation::Pane;
+use super::video_admin::LimitChanges;
 use crate::connection::ConnectRequest;
 use crate::server_list::SavedServer;
 use crate::servers::{ConnectionStatus, ServerId};
@@ -27,6 +28,8 @@ pub(crate) struct Slot {
     pub(super) fetched: HashSet<ChannelId>,
     /// Channels for which a history page is awaited.
     pub(crate) loading: HashSet<ChannelId>,
+    /// Limits of the videos I changed and that are not answered yet (F475).
+    pub(super) limits: LimitChanges,
 }
 
 impl Slot {
@@ -44,6 +47,7 @@ impl Slot {
             pane: Pane::Chat,
             fetched: HashSet::new(),
             loading: HashSet::new(),
+            limits: LimitChanges::default(),
         }
     }
 }

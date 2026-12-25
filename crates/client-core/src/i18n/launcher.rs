@@ -115,8 +115,8 @@ impl LauncherLabel {
 }
 
 /// The same in every language.
-pub(super) fn webcam_definition(definition: WebcamDefinition) -> &'static str {
-    match definition.get() {
+pub(super) fn definition(definition: VideoDefinition) -> &'static str {
+    match definition {
         VideoDefinition::P480 => "480p",
         VideoDefinition::P720 => "720p",
         VideoDefinition::P1080 => "1080p",
