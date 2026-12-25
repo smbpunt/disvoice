@@ -98,14 +98,15 @@ sign_app() {
     codesign --verify --strict --verbose=2 "$app"
 }
 
-# Compressed disk image: the application and a shortcut to /Applications.
+# Compressed disk image: the application and a shortcut to /Applications. ULMO
+# (LZMA) needs macOS 10.15 to open; the application itself needs 11.0.
 make_dmg() {
     local app="$1" dmg="$2" staging
     staging="$(mktemp -d)"
     ditto "$app" "$staging/Disvoice.app"
     ln -s /Applications "$staging/Applications"
     rm -f "$dmg"
-    hdiutil create -volname "Disvoice" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg" >/dev/null
+    hdiutil create -volname "Disvoice" -srcfolder "$staging" -fs HFS+ -format ULMO -ov "$dmg" >/dev/null
     rm -rf "$staging"
     hdiutil verify "$dmg" >/dev/null
 }
