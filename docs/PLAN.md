@@ -44,7 +44,7 @@ Décisions :
 
 ## Reprise — état au 26/12/2026
 
-**V1.14 en cours** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
+**V1.14 arrêtée le 26/12/2026 en attendant les deux essais de Bastien** (session `/goal` du 24/12/2026, T164 à T227). V1.12 et V1.13 finies : tags `v0.12.0-beta.1` et `v0.13.0-beta.1` posés et publiés le 25/12/2026 ; `v0.13.0-beta.2` posé le 26/12/2026 sur `b1316066`, CI verte partout, macOS compris (run 51865649078), publication : run 51868277264.
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
@@ -53,7 +53,9 @@ Décisions :
 - **En cours** : rien. Toutes les tâches faisables sans les deux essais sont faites.
 - **Attend T202.1 (Windows)** : T210, T213, T215, puis T217, qui pose le tag `v0.14.0-beta.1`.
 - **Attend T203.1 (48 h sur le NAS)** : T218, T222, T224, puis T227, qui pose le tag `v0.14.0-beta.2`.
-- **À rejouer machine au calme** : `software_delay_of_the_voice_chain_stays_under_80_ms`. Il a échoué au passage complet de T225 (médiane 86,3 ms, machine chargée), et T225 a été poussée par erreur avec cet échec ; relancé seul : 5 réussites sur 6. La CI ne joue pas ce test.
+- **Dernier état vérifié** : `main` à `0d523fc3` (T223 et T226) : 5 974 réussis, 0 échec, 4 bancs ignorés ; CI verte partout, macOS et les quatre images Docker compris (runs 51930237740 et 51930237729).
+- **Écart** : T225 (`e8c1f391`) a été poussée avec un test rouge, `software_delay_of_the_voice_chain_stays_under_80_ms` (86,3 ms, machine chargée). Rejoué au calme : 10 réussites sur 10, entre 66,7 et 68,5 ms.
+- **À signaler** : la liste d'`unsafe` permis dans `CLAUDE.md` ne cite ni la veille (T187) ni la barre de titre des fenêtres (T191).
 
 ### Avant la V1.14
 
