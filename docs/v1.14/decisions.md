@@ -316,3 +316,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X63** (T210) — WebView2 115 au moins (juillet 2023) ; plus ancien, « Regarder » est grisé avec la raison.
 - **X64** (T210) — SmartScreen et l'envoi des rapports de panne à Microsoft sont coupés dans le lecteur ; l'image dans l'image est interdite.
 - **X65** (T210) — Sous Windows, le lecteur écrit un dossier technique dans le dossier temporaire tant qu'il est ouvert ; la session (cookies, stockage) reste en mémoire, en mode privé. Le dossier part à la fermeture, ou au lancement suivant si Disvoice s'est arrêté avant.
+
+- **X66** (T213) — Quand je partage un **écran** avec le son et que je regarde la vidéo, mes spectateurs entendent du silence à la place du son, jusqu'à 2 secondes après ; mon indicateur de partage le dit. Ni Windows ni macOS ne savent retirer le seul son du lecteur, et les autres entendraient la vidéo deux fois. Le partage d'une application n'est pas touché.
+- **X67** (T213) — Si le composant web ne démarre pas, « Réessayer » est proposé une fois ; après deux échecs de suite, « Regarder » est grisé jusqu'au prochain lancement.
+- **X68** (T213) — Dans une petite fenêtre, la rangée des participants s'efface d'abord, avec leurs webcams ; puis le lecteur, avec « agrandissez la fenêtre ».
+- **X69** (T213) — Le client n'ouvre de lui-même que quatre pages dans le navigateur, écrites dans le code.
