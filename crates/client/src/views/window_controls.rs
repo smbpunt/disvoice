@@ -12,8 +12,9 @@
 //!   the double click (GPUI window control areas).
 //! - Other platforms: the native title bar stays.
 //!
-//! Each platform gives the same constant and four functions: `DRAWN` (the
-//! client draws the title bar), `titlebar` (window options),
+//! Each platform gives the same constants and four functions: `DRAWN` (the
+//! client draws the title bar), `REPLAYED` (GPUI may replay what carries the
+//! gestures and the buttons), `titlebar` (window options),
 //! `leading_space` (room left on the left), `buttons` (buttons drawn on
 //! the right) and `window_gestures` (drag and double click). The row, and
 //! the strip that stands for it over a modal, block the mouse
@@ -21,7 +22,7 @@
 //! focus and stops the event, so Windows would never get its drag). The
 //! screen-share windows keep their native title bar.
 
-pub(crate) use platform::{DRAWN, buttons, leading_space, titlebar, window_gestures};
+pub(crate) use platform::{DRAWN, REPLAYED, buttons, leading_space, titlebar, window_gestures};
 
 #[cfg(target_os = "macos")]
 mod platform {
@@ -36,6 +37,9 @@ mod platform {
 
     /// The client draws the title bar.
     pub(crate) const DRAWN: bool = true;
+
+    /// The gestures are mouse listeners, which a replayed view keeps.
+    pub(crate) const REPLAYED: bool = true;
 
     /// Transparent title bar, system buttons inside its strip.
     pub(crate) fn titlebar(t: &Theme) -> Option<TitlebarOptions> {
@@ -94,6 +98,11 @@ mod platform {
 
     /// The client draws the title bar.
     pub(crate) const DRAWN: bool = true;
+
+    /// The gestures are GPUI window control areas, which GPUI 0.2.2 forgets
+    /// when it replays the view that has them (`Window::reuse_prepaint`): the
+    /// row would no longer drag, nor its buttons act.
+    pub(crate) const REPLAYED: bool = false;
 
     /// No system title bar: the client draws its own.
     pub(crate) fn titlebar(_: &Theme) -> Option<TitlebarOptions> {
@@ -192,6 +201,9 @@ mod platform {
 
     /// The system draws the title bar.
     pub(crate) const DRAWN: bool = false;
+
+    /// Nothing of the client's there.
+    pub(crate) const REPLAYED: bool = true;
 
     /// The native title bar stays.
     pub(crate) fn titlebar(_: &Theme) -> Option<TitlebarOptions> {

@@ -24,6 +24,7 @@ mod intents;
 mod keys;
 #[cfg(feature = "measure")]
 mod measure;
+mod panels;
 mod root;
 mod screen;
 mod shell;

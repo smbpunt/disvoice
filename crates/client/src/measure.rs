@@ -214,17 +214,16 @@ fn open(cx: &mut App, handle: AppHandle, memory: Memory, scenario: Scenario) {
     });
     let parts = opened.and_then(|window| {
         window.update(cx, |measured, _, cx| {
-            let root = measured.shell.read(cx).root();
-            (window, root.entity_id(), root.read(cx).measured())
+            let root = measured.shell.read(cx).root().read(cx);
+            (window, root.measured(cx))
         })
     });
-    let Ok((window, root, parts)) = parts else {
+    let Ok((window, parts)) = parts else {
         cx.quit();
         return;
     };
     let run = scenarios::Run {
         window: window.into(),
-        root,
         probe,
         memory,
         intents,

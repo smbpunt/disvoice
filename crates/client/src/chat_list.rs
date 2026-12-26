@@ -16,7 +16,7 @@
 //! it measures, tied to the last applied scroll, after every
 //! set scroll and when the user reaches the bottom or leaves it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -91,13 +91,13 @@ enum Change {
 /// next-messages row (empty at the latest messages).
 pub(crate) struct ChatList {
     state: ListState,
-    shown: Option<Shown>,
+    shown: RefCell<Option<Shown>>,
     reported: Rc<Cell<Reported>>,
     intents: Intents,
     /// The list was just reset or scrolled without the user:
     /// its real place is reported after the next draw (a message
     /// near the bottom cannot go all the way up).
-    recheck: bool,
+    recheck: Cell<bool>,
     /// Point where the open menu of a message is drawn (F226).
     menu: MenuAnchor,
     /// Scroll offset of the thread while a message has its menu open: the
@@ -126,25 +126,25 @@ impl ChatList {
         });
         Self {
             state,
-            shown: None,
+            shown: RefCell::default(),
             reported,
             intents,
-            recheck: false,
+            recheck: Cell::default(),
             menu: MenuAnchor::default(),
             menu_at,
         }
     }
 
-    /// Called on every draw of the panels: the list with this number is laid out in
+    /// Called on every draw of the center panel: the list with this number is laid out in
     /// this frame. After a reset or a set scroll, reports
     /// the place of the thread on the next frame, without requesting one; nothing if
     /// the list changed in the meantime (it will be reported after its own
     /// draw).
-    pub(crate) fn recheck_after_frame(&mut self, window: &gpui::Window) {
+    pub(crate) fn recheck_after_frame(&self, window: &gpui::Window) {
         let mut reported = self.reported.get();
         reported.drawn = reported.generation;
         self.reported.set(reported);
-        if !std::mem::take(&mut self.recheck) {
+        if !self.recheck.take() {
             return;
         }
         let (list, known, sender) = (
@@ -175,21 +175,23 @@ impl ChatList {
     }
 
     /// Follows the screen published by the model.
-    pub(crate) fn follow(&mut self, view: &AppView) {
+    pub(crate) fn follow(&self, view: &AppView) {
         let next = shown(view);
-        match (&self.shown, &next) {
+        match (&*self.shown.borrow(), &next) {
             (Some(old), Some(new)) if (old.server, old.channel) == (new.server, new.channel) => {
                 let change = self.update(old, new);
                 if change != Change::Nothing {
                     self.touch();
                 }
-                self.recheck |= change == Change::Moved;
+                if change == Change::Moved {
+                    self.recheck.set(true);
+                }
             }
             // Another channel (or back to the chat): the list restarts from the bottom.
             (_, Some(new)) => {
                 self.state.reset(2 + new.messages.len());
                 self.touch();
-                self.recheck = true;
+                self.recheck.set(true);
             }
             (_, None) => {}
         }
@@ -201,11 +203,11 @@ impl ChatList {
             .is_some_and(|new| new.messages.iter().any(MessageView::menu_open));
         self.menu_at
             .set(menu_open.then(|| self.state.scroll_px_offset_for_scrollbar()));
-        self.shown = next;
+        self.shown.replace(next);
     }
 
     /// Scroll requested by the model, if it is new.
-    fn apply_order(&mut self, new: &Shown) {
+    fn apply_order(&self, new: &Shown) {
         let Some(order) = new.scroll else {
             return;
         };
@@ -217,7 +219,7 @@ impl ChatList {
         reported.applied = Some(order.serial);
         reported.generation += 1;
         self.reported.set(reported);
-        self.recheck = true;
+        self.recheck.set(true);
         let item = match found {
             Some(Target::Bottom) => self.state.item_count(),
             Some(Target::Item(item)) => item,

@@ -18,7 +18,7 @@ mod one_line;
 mod ring;
 mod tile;
 
-#[cfg(feature = "measure")]
+#[cfg(any(feature = "measure", all(test, target_os = "macos")))]
 pub(crate) use avatar::photo_ready;
 pub(crate) use avatar::{AvatarSize, Face, avatar, status_avatar};
 pub(crate) use one_line::one_line;

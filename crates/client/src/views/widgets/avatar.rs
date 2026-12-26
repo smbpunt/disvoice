@@ -53,9 +53,14 @@ pub(super) fn sized_key(photo: &PhotoKey, diameter: Pixels) -> SharedString {
 
 /// Is `photo`, drawn in a circle of `diameter`, ready to be painted? For
 /// the measures.
-#[cfg(feature = "measure")]
-pub(crate) fn photo_ready(cache: &mut PictureCache, photo: &PhotoKey, diameter: Pixels) -> bool {
-    cache.is_ready(&sized_key(photo, diameter))
+#[cfg(any(feature = "measure", all(test, target_os = "macos")))]
+pub(crate) fn photo_ready(
+    cache: &PictureCache,
+    photo: &PhotoKey,
+    diameter: Pixels,
+    cx: &gpui::App,
+) -> bool {
+    cache.is_ready(&sized_key(photo, diameter), cx)
 }
 
 /// Round avatar of a person: their picture, or their initials.

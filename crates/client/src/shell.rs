@@ -1,10 +1,11 @@
 //! Root of the main window: the backdrop ([`Backdrop`], F157) under everything
 //! else, then the application ([`Root`]) and, on top, the images of
 //! the watched videos and of the launcher ([`ShareViewer`], F185, F461), painted
-//! at the places the call view leaves them ([`VideoPlaces`]). These are sibling entities; the backdrop
-//! and `Root` are drawn cached (`AnyView::cached`): a share image
+//! at the places the call view leaves them ([`Places`]). These are sibling entities; the backdrop
+//! and the panels of `Root` are drawn cached (`AnyView::cached`): a share image
 //! only redraws its surface and its layer, never the backdrop, the
-//! call view, the chat or the channels.
+//! call view, the chat or the channels. `Root` itself is not: GPUI draws
+//! everything again under a cached view that changed.
 
 use std::path::PathBuf;
 
@@ -16,9 +17,9 @@ use gpui::{
 
 use crate::backdrop::Backdrop;
 use crate::intents::Intents;
+use crate::panels::Places;
 use crate::root::Root;
 use crate::theme;
-use crate::views::VideoPlaces;
 use crate::views::video::Videos;
 use crate::views::viewer::ShareViewer;
 
@@ -47,13 +48,13 @@ impl Shell {
             own: engine.own_videos(),
             intents: Intents::new(engine.sender()),
         };
-        let places = VideoPlaces::default();
+        let places = Places::default();
         let shown = places.clone();
         let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
         let system_themes = engine.system_themes().clone();
         let backdrop = cx.new(|cx| Backdrop::new(screens, &system_themes, window, cx));
         let drawn = backdrop.clone();
-        let root = cx.new(|cx| Root::new(engine, log_file, places, drawn, window, cx));
+        let root = cx.new(|cx| Root::new(engine, log_file, &places, drawn, window, cx));
         let activation = cx.observe_window_activation(window, move |_, window, _| {
             let active = window.is_window_active();
             let _ = sender.send(Intent::Desktop(DesktopIntent::Foreground(active)));
@@ -78,8 +79,6 @@ impl Render for Shell {
         let t = theme::current(cx);
         let backdrop = AnyView::from(self.backdrop.clone())
             .cached(StyleRefinement::default().absolute().inset_0().size_full());
-        let app = AnyView::from(self.root.clone())
-            .cached(StyleRefinement::default().flex_1().h_full().min_w_0());
         // The images come after the root: they read the places the
         // call view just recorded.
         div()
@@ -89,7 +88,7 @@ impl Render for Shell {
             .text_color(t.color.text)
             .text_size(t.text.md)
             .child(backdrop)
-            .child(div().absolute().inset_0().flex().child(app))
+            .child(div().absolute().inset_0().child(self.root.clone()))
             .child(self.viewer.clone())
     }
 }

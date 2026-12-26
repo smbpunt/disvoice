@@ -1,15 +1,15 @@
 //! Images of the watched videos in the call view (F185, F461), and windows of
 //! each (F154).
 //!
-//! The images are not in the root tree: a notified entity
-//! redraws every view that contains it, and the root (chat,
-//! channels, call view) would be redrawn on every frame. [`ShareViewer`]
+//! The images are not in the panels: a notified entity
+//! redraws every view that contains it, and the call view would be redrawn on
+//! every frame. [`ShareViewer`]
 //! is therefore a sibling entity of the root, laid on top of it. The call
 //! view only draws empty places, whose rectangle it records when they are put
-//! on screen ([`VideoPlaces`]); [`ShareViewer`] paints in each its image
+//! on screen ([`Places`]); [`ShareViewer`] paints in each its image
 //! ([`VideoSurface`], in its own entity) and what goes over it
 //! ([`super::video_tile`]), in the same draw turn. A new frame only redraws
-//! the surface, this layer and the shell; the root and the backdrop, cached,
+//! the surface, this layer and the shell; the panels and the backdrop, cached,
 //! are reused as they are.
 //!
 //! [`ShareViewer`] also has the windows of each video opened and closed,
@@ -35,13 +35,13 @@ use gpui::{
 };
 use tokio::sync::watch;
 
-use super::VideoPlaces;
 use super::bubble::{self, Bubble};
 use super::open_windows::{self, OpenWindows};
 use super::video::{VideoSurface, Videos, show_video};
 use super::video_places::{InPlace, in_place};
 use super::video_tile::{self, Tile};
 use crate::keys::{Cancel, FocusNext, FocusPrevious};
+use crate::panels::Places;
 use crate::theme;
 
 /// Time between two readings of the windows: with the time a change must last,
@@ -63,7 +63,7 @@ pub(crate) struct ShareViewer {
     surfaces: HashMap<VideoId, Entity<VideoSurface>>,
     /// Tile whose volume was last pressed.
     dragged: Rc<Cell<Option<VideoId>>>,
-    places: VideoPlaces,
+    places: Places,
     windows: OpenWindows,
     /// Reading of the windows, as long as what they show matters: a video is
     /// watched, or one of mine is in the call view (F465, F467).
@@ -78,7 +78,7 @@ impl ShareViewer {
     pub(crate) fn new(
         mut views: watch::Receiver<Arc<AppView>>,
         videos: Videos,
-        places: VideoPlaces,
+        places: Places,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -209,7 +209,7 @@ impl ShareViewer {
         let tile = self.controls(view, window, cx)?;
         let picture = self.surfaces.get(&video).cloned();
         let bubble = self.bubble(view, window, cx);
-        Some(in_place(video, &self.places, move |room| {
+        Some(in_place(video, &self.places.call, move |room| {
             let picture = picture.map(|picture| {
                 let picture = picture.into_any_element();
                 bubble::over(picture, bubble, room)
@@ -296,7 +296,9 @@ impl Render for ShareViewer {
             .filter_map(|tile| self.tile(tile, window, cx))
             .collect();
         let preview = self.preview.clone().map(|(video, surface)| {
-            in_place(video, &self.places, move |_| surface.into_any_element())
+            in_place(video, &self.places.launcher, move |_| {
+                surface.into_any_element()
+            })
         });
         // Layer on top of the root: only its tiles stop a click. When one has
         // the keyboard, its keys do not go through the root.
