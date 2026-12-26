@@ -18,7 +18,7 @@ use crate::auth::login::LoggedIn;
 use crate::auth::password::access;
 use crate::auth::signature::verify_challenge;
 use crate::random;
-use crate::server_info::{ServerSettings, SettingsStore};
+use crate::server_info::{MAX_SNAPSHOT_PLAYBACKS, ServerSettings, SettingsStore};
 use attempts::{begin_attempt, settle_attempt};
 use entry::enter;
 use password::check_password;
@@ -170,6 +170,13 @@ async fn admit(
     // Connected under a visible status: the readings kept back while
     // invisible go out (F328, F286 extended).
     crate::direct::publish_kept_reads(context, user.user_id).await;
+    // More may play than a `welcome` holds. Playback stopped: so is the server.
+    if let ServerMessage::Welcome(welcome) = &welcome
+        && welcome.server.playbacks.len() >= MAX_SNAPSHOT_PLAYBACKS
+    {
+        // What changes since it was read is told after it.
+        let _ = context.playback.tell_all(user.user_id, Vec::new());
+    }
     // Voice stopped: so is the server.
     let _ = context.voice.tell_watchers(user.user_id).await;
     Ok(session)

@@ -1,5 +1,6 @@
 //! Server startup and shutdown.
 
+mod doors;
 mod environment;
 mod error;
 mod options;
@@ -9,7 +10,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::{Arc, Weak};
 
-use disvoice_protocol::{AdminToken, ChannelId, PlaybackNote, UserId};
+use disvoice_protocol::AdminToken;
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -28,7 +29,7 @@ use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
 use crate::net::tls::TlsIdentity;
 use crate::net::{Context, listener};
-use crate::playback::notes::{self, NoteOrigin};
+use crate::playback::{self, PlaybackHandle};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
 use crate::storage::Database;
@@ -83,21 +84,6 @@ impl RunningServer {
     /// Admin token still valid at startup, as displayed in the logs (F42).
     pub fn admin_token(&self) -> Option<AdminToken> {
         self.admin_token
-    }
-
-    /// Leaves the note of a playback in the chat, as an entry of `requester`
-    /// launched from `text_channel` does (F539). For the integration tests,
-    /// as long as nothing can be launched: T211 removes it.
-    #[doc(hidden)]
-    pub async fn leave_playback_note(
-        &self,
-        requester: UserId,
-        text_channel: ChannelId,
-        note: PlaybackNote,
-    ) {
-        if let Some(context) = self.context.upgrade() {
-            notes::leave(&context, NoteOrigin::new(requester, text_channel), note).await;
-        }
     }
 
     /// Stops listening, disconnects the sessions (`server_shutdown`), stops
@@ -251,13 +237,20 @@ async fn spawn_voice(
     database: &Database,
     udp: UdpSocket,
     announced: Announced,
+    playback: PlaybackHandle,
 ) -> Result<(HubHandle, VoiceHandle, VoiceTask), StartError> {
     let layout = database.call(|store| store.layout()).await??;
     let muted = database.call(|store| store.muted_users()).await??;
     let settings = database.call(|store| store.server_settings()).await??;
     let hub = crate::hub::spawn(&layout);
     let muted = muted.into_iter().collect();
-    let (voice, task) = crate::voice::spawn(udp, announced, hub.clone(), muted, settings.video)?;
+    let (voice, task) = crate::voice::spawn(
+        udp,
+        announced,
+        (hub.clone(), playback),
+        muted,
+        settings.video,
+    )?;
     Ok((hub, voice, task))
 }
 
@@ -297,7 +290,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let (udp, announced) = bind_audio(&network).await?;
     let own = (announced.clone(), [network.bind_address, local_addr.ip()]);
     let loader = Loader::new(options.outbound.clone(), prepared.blobs.clone(), own);
-    let (hub, voice, voice_task) = spawn_voice(&prepared.database, udp, announced).await?;
+    let (playback, playback_inbox) = PlaybackHandle::channel();
+    let (hub, voice, voice_task) =
+        spawn_voice(&prepared.database, udp, announced, playback.clone()).await?;
     let (previews, demands) = Previews::channel();
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
@@ -306,6 +301,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
     let context = Arc::new(Context {
         hub,
         voice,
+        playback,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         announcements: crate::announcements::Announcements::default(),
@@ -323,6 +319,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
         previews,
     });
+    playback::spawn(&context, playback_inbox, options.playback_timer);
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let database = context.database.clone();

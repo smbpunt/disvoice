@@ -27,12 +27,13 @@ pub(crate) enum Scope {
         /// User who leaves.
         user: UserId,
     },
-    /// Priority speaker (F440): this user, present in this voice channel,
-    /// unless the channel was just hidden from them.
+    /// This user alone, unless the channel was just hidden from them: the
+    /// priority speakers of the channel they are in (F440), what a channel
+    /// plays (F543).
     Present {
         /// Voice channel.
         channel: ChannelId,
-        /// User seated there.
+        /// User told.
         user: UserId,
     },
     /// Who watches a share (F460): its sharer and the admins, those who see

@@ -1,9 +1,12 @@
-//! Wall clock, behind a trait so it can be driven in tests.
+//! Wall clock, and the time that paces what plays: behind traits so they can
+//! be driven in tests.
 
+use std::pin::Pin;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use disvoice_protocol::Timestamp;
+use tokio::sync::watch;
 
 /// Source of the current time.
 pub trait Clock: Send + Sync {
@@ -51,6 +54,68 @@ impl Clock for ManualClock {
     }
 }
 
+/// Time that only goes forward, for the music and the videos: the wall clock
+/// can be set back or jump while something plays.
+pub trait Timer: Send + Sync {
+    /// Time elapsed since an origin of its own.
+    fn elapsed(&self) -> Duration;
+    /// Waits until [`Timer::elapsed`] reaches `at`.
+    fn reach(&self, at: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+}
+
+/// Monotonic time of the system.
+#[derive(Debug, Clone, Copy)]
+pub struct SystemTimer {
+    origin: Instant,
+}
+
+impl Default for SystemTimer {
+    fn default() -> Self {
+        Self {
+            origin: Instant::now(),
+        }
+    }
+}
+
+impl Timer for SystemTimer {
+    fn elapsed(&self) -> Duration {
+        self.origin.elapsed()
+    }
+
+    fn reach(&self, at: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        // Within the reach of an `Instant`: a few hours from now at most.
+        Box::pin(tokio::time::sleep_until((self.origin + at).into()))
+    }
+}
+
+/// Manual time for tests: it only advances on request, and wakes up those
+/// who wait for it.
+#[derive(Debug, Default)]
+pub struct ManualTimer {
+    elapsed: watch::Sender<Duration>,
+}
+
+impl ManualTimer {
+    /// Advances the time.
+    pub fn advance(&self, by: Duration) {
+        self.elapsed.send_modify(|elapsed| *elapsed += by);
+    }
+}
+
+impl Timer for ManualTimer {
+    fn elapsed(&self) -> Duration {
+        *self.elapsed.borrow()
+    }
+
+    fn reach(&self, at: Duration) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        let mut elapsed = self.elapsed.subscribe();
+        Box::pin(async move {
+            // The sender is `self`, borrowed: it cannot be gone.
+            let _ = elapsed.wait_for(|elapsed| *elapsed >= at).await;
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +131,26 @@ mod tests {
     #[test]
     fn system_clock_is_after_2025() {
         assert!(SystemClock.now() > Timestamp(1_735_689_600_000));
+    }
+
+    #[tokio::test]
+    async fn a_manual_timer_wakes_up_once_reached() {
+        let timer = ManualTimer::default();
+        let second = Duration::from_secs(1);
+        let mut waiting = timer.reach(second * 2);
+        timer.advance(second);
+        let early = tokio::time::timeout(Duration::ZERO, &mut waiting).await;
+        assert!(early.is_err());
+        timer.advance(second);
+        waiting.await;
+        assert_eq!(timer.elapsed(), second * 2);
+    }
+
+    #[tokio::test]
+    async fn the_system_timer_only_goes_forward() {
+        let timer = SystemTimer::default();
+        let at = timer.elapsed() + Duration::from_millis(5);
+        timer.reach(at).await;
+        assert!(timer.elapsed() >= at);
     }
 }

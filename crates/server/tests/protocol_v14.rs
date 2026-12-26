@@ -1,6 +1,6 @@
 //! Protocol 14 (T204), against a real server: a version 13 client is
-//! refused, and so are frames out of bounds; as long as nothing plays yet,
-//! every request that launches or controls answers `invalid_state`.
+//! refused, and so are frames out of bounds; what is not served yet answers
+//! `invalid_state`.
 
 mod common;
 mod files_common;
@@ -10,9 +10,8 @@ mod support;
 use common::{Client, config, config_with_admin, start_server};
 use disvoice_protocol::{
     ChannelId, ChannelKind, ClientMessage, ErrorCode, FeatureState, MAX_PLAYBACK_MS, MessageId,
-    PROTOCOL_VERSION, PlaybackAction, PlaybackEntryId, PlaybackMedia, PlaybackPolicy,
-    PlaybackReport, PlaybackRequest, PlaybackSearch, PlaybackTarget, PlaybackVolume, RequestId,
-    ServerMessage, VideoId,
+    PROTOCOL_VERSION, PlaybackEntryId, PlaybackMedia, PlaybackPolicy, PlaybackReport,
+    PlaybackRequest, PlaybackSearch, PlaybackTarget, RequestId, ServerMessage, VideoId,
 };
 use files_common::Session;
 use raw_common::{Raw, Received};
@@ -80,9 +79,9 @@ async fn frames_out_of_bounds_are_malformed() {
     server.shutdown().await;
 }
 
-/// Every request of version 14 not served yet, about these channels; the
-/// settings are served since T205 (`playback_settings.rs`).
-fn requests(text: ChannelId, voice: ChannelId) -> Vec<ClientMessage> {
+/// Every request of version 14 not served yet (T211, T220); the others have
+/// their own tests (`playback_*.rs`).
+fn requests(text: ChannelId) -> Vec<ClientMessage> {
     use PlaybackRequest::*;
     let entry_id = PlaybackEntryId::new(1).unwrap();
     let start = |target| StartPlayback {
@@ -100,23 +99,14 @@ fn requests(text: ChannelId, voice: ChannelId) -> Vec<ClientMessage> {
         SearchPlayback {
             text: PlaybackSearch::new("une chanson").unwrap(),
         },
-        ControlPlayback {
-            entry_id,
-            action: PlaybackAction::Skip,
-        },
-        SetPlaybackVolume {
-            channel_id: voice,
-            volume: PlaybackVolume::default(),
-        },
-        ClearPlaybackQueue { channel_id: voice },
-        StopPlayback { channel_id: voice },
-        WatchPlayback { entry_id },
-        UnwatchPlayback { entry_id },
         ReportPlayback {
             entry_id,
             report: PlaybackReport::Blocked,
         },
-        FetchPlayback { channel_id: voice },
+        ReportPlayback {
+            entry_id,
+            report: PlaybackReport::Live,
+        },
     ]
     .into_iter()
     .map(ClientMessage::Playback)
@@ -138,8 +128,8 @@ async fn every_request_not_served_yet_answers_invalid_state() {
         assert_eq!(features.playback, FeatureState::Enabled);
         assert_eq!(features.music, FeatureState::Disabled);
         assert_eq!(session.server.playbacks, []);
-        let (text, voice) = (session.channel("général"), session.channel("salon"));
-        for request in requests(text, voice) {
+        let text = session.channel("général");
+        for request in requests(text) {
             let (answer, before) = session.ask(request.clone()).await;
             assert_eq!(answer, Err(ErrorCode::InvalidState), "{request:?}");
             let told = |message: &ServerMessage| matches!(message, ServerMessage::Playback(_));

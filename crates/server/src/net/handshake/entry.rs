@@ -66,8 +66,9 @@ async fn welcome(
     file_token: FileToken,
 ) -> Result<ServerMessage, ErrorCode> {
     let viewer = Viewer::new(user.role, user.history_floor);
-    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let direct = crate::direct::welcome_parts(context, user.user_id).await;
+    // Last: the clocks of what plays run from the moment it is read.
+    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let (server, (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
         Ok(read) => read,
         Err(error) => {

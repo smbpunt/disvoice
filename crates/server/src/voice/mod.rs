@@ -9,8 +9,9 @@
 //!   owns the session;
 //! - the voice task owns the state (presence, announced videos,
 //!   `voice` sessions). The WebSocket sessions talk to it by messages;
-//!   it answers through the session registry (`hub`) and keeps the
-//!   screen tasks informed of the seats, videos and views;
+//!   it answers through the session registry (`hub`), keeps the
+//!   screen tasks informed of the seats, videos and views, and the playback
+//!   task (`playback`) of the seats;
 //! - the screen tasks (`screen`) own the `screen` sessions and relay
 //!   the videos, in a runtime of their own: video never goes through the
 //!   voice task nor holds its threads, and thus does not delay voice.
@@ -53,6 +54,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::hub::{HubHandle, Scope};
+use crate::playback::PlaybackHandle;
 use demux::Datagram;
 pub(crate) use handle::VoiceHandle;
 use handle::{Command, Reply};
@@ -65,6 +67,7 @@ pub(crate) use orders::{Eviction, Moderation, PriorityOrder, VideoOrder, VoiceSn
 use orders::{moderate, priority, seat, video};
 pub(crate) use presence::Participant;
 use relay::{Notice, Relay};
+pub(crate) use screen::VoiceEvent;
 pub(crate) use views::VideoId;
 use views::ViewsLowered;
 use webcams::Webcams;
@@ -110,12 +113,12 @@ impl VoiceTask {
 
 /// Starts the voice tasks on the already opened UDP port. `announced`
 /// is the public address to announce to clients, kept up to date (NAT,
-/// Docker); `muted`: the mutes kept in the database (F109);
-/// `limits`: those of the videos (F125, F474).
+/// Docker); `playback` learns the seats; `muted`: the mutes kept in the
+/// database (F109); `limits`: those of the videos (F125, F474).
 pub(crate) fn spawn(
     socket: UdpSocket,
     announced: Announced,
-    hub: HubHandle,
+    (hub, playback): (HubHandle, PlaybackHandle),
     muted: HashSet<UserId>,
     limits: VideoLimits,
 ) -> std::io::Result<(VoiceHandle, VoiceTask)> {
@@ -145,7 +148,7 @@ pub(crate) fn spawn(
         receiver,
         lowered_views,
         relay,
-        hub,
+        (hub, playback),
     ));
     let (stop, stopped) = oneshot::channel();
     let targets = receive::Targets {
@@ -167,7 +170,7 @@ async fn run(
     mut commands: mpsc::Receiver<Command>,
     mut lowered_views: mpsc::UnboundedReceiver<ViewsLowered>,
     mut relay: Relay,
-    hub: HubHandle,
+    (hub, playback): (HubHandle, PlaybackHandle),
 ) {
     // A session closed by its client has no deadline left: this look is what
     // drops it, and ends the priority of its user (F441). Neither datagrams
@@ -206,7 +209,7 @@ async fn run(
                 next_look = now + IDLE_WAKEUP;
             }
         }
-        deliver(&hub, relay.take_notices()).await;
+        deliver(&hub, &playback, relay.take_notices()).await;
         // The response goes out after the messages it caused.
         if let Some((reply, result)) = answered {
             let _ = reply.send(result);
@@ -259,8 +262,9 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
     }
 }
 
-/// Passes the signaling messages on to the session registry.
-async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
+/// Passes the signaling messages on to the session registry, and the seats to
+/// the playback task, without waiting for it.
+async fn deliver(hub: &HubHandle, playback: &PlaybackHandle, notices: Vec<Notice>) {
     for notice in notices {
         let sent = match notice {
             Notice::Channel(channel, message) => {
@@ -292,6 +296,10 @@ async fn deliver(hub: &HubHandle, notices: Vec<Notice>) {
             Notice::GuestEntered(user, channel) => hub.enter_guest(user, channel).await,
             Notice::GuestLeft(user, channel) => hub.leave_guest(user, channel).await,
             Notice::InVoice(user, in_voice) => hub.set_in_voice(user, in_voice).await,
+            Notice::Seat(event) => {
+                playback.notify(event);
+                Ok(())
+            }
         };
         if sent.is_err() {
             tracing::warn!("session registry stopped: voice signaling lost");

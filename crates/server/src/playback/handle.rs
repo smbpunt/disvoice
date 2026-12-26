@@ -1,0 +1,237 @@
+//! Access to the playback task: from the voice task, which signals the seats
+//! without waiting, and from the WebSocket sessions, one command per request.
+
+use std::collections::HashSet;
+
+use disvoice_protocol::{
+    ChannelId, ChannelPlayback, ErrorCode, Nickname, PlaybackAction, PlaybackDuration,
+    PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition, PlaybackRequester,
+    PlaybackVolume, PreviewTitle, QueuePlace, Role, UserId, VideoId,
+};
+use tokio::sync::{mpsc, oneshot};
+
+use super::channels::AddRefusal;
+use crate::voice::{Participant, VoiceEvent};
+
+/// Who asks: this session, whose user has this role now.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Asker {
+    pub(super) who: Participant,
+    pub(super) role: Role,
+}
+
+/// Request on what a channel plays; the rights are checked by the task, which
+/// alone knows the entries and the seats.
+#[derive(Debug, Clone)]
+pub(super) enum Order {
+    /// Acts on an entry (F523).
+    Control {
+        entry_id: PlaybackEntryId,
+        action: PlaybackAction,
+    },
+    /// Sets the common volume (F526).
+    SetVolume {
+        channel: ChannelId,
+        volume: PlaybackVolume,
+    },
+    /// Removes the entries that wait (F524).
+    Clear { channel: ChannelId },
+    /// Stops everything (F524).
+    Stop { channel: ChannelId },
+    /// The player of the session shows this entry (F534).
+    Watch { entry_id: PlaybackEntryId },
+    /// It no longer does.
+    Unwatch { entry_id: PlaybackEntryId },
+    /// It really plays (F534).
+    Plays {
+        entry_id: PlaybackEntryId,
+        played: Played,
+    },
+    /// Asks for the state and the queue.
+    Fetch { channel: ChannelId },
+}
+
+/// What a player that plays says.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Played {
+    pub(super) length: PlaybackDuration,
+    pub(super) position: PlaybackPosition,
+}
+
+/// Entry to add, right already checked.
+#[derive(Debug, Clone)]
+pub(super) struct NewEntry {
+    pub(super) requester: PlaybackRequester,
+    /// Voice channel, where the requester must still be.
+    pub(super) channel: ChannelId,
+    /// Text channel of its note (F539), told to nobody.
+    pub(super) text_channel: ChannelId,
+    pub(super) media: PlaybackMedia,
+    pub(super) video_id: VideoId,
+    pub(super) title: PreviewTitle,
+    /// `None`: the viewers will tell.
+    pub(super) length: Option<PlaybackDuration>,
+}
+
+impl NewEntry {
+    /// The entry as it is told, under this identifier.
+    pub(super) fn shown(self, entry_id: PlaybackEntryId) -> PlaybackEntry {
+        PlaybackEntry {
+            entry_id,
+            media: self.media,
+            video_id: self.video_id,
+            title: self.title,
+            requester: self.requester,
+            duration_ms: self.length,
+        }
+    }
+}
+
+/// Entry that plays or waits, and what its right depends on (F541).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Launched {
+    pub(super) entry_id: PlaybackEntryId,
+    pub(super) channel: ChannelId,
+    pub(super) requester: UserId,
+}
+
+/// Answer to a request.
+pub(super) type Reply = oneshot::Sender<Result<(), ErrorCode>>;
+
+/// Answer to an addition: the place of the entry.
+pub(super) type AddReply = oneshot::Sender<Result<QueuePlace, AddRefusal>>;
+
+/// Command passed to the task.
+pub(super) enum Command {
+    Voice(VoiceEvent),
+    Run {
+        asker: Asker,
+        order: Order,
+        reply: Reply,
+    },
+    Add {
+        entry: NewEntry,
+        reply: AddReply,
+    },
+    Launched {
+        reply: oneshot::Sender<Vec<Launched>>,
+    },
+    Remove {
+        entries: HashSet<PlaybackEntryId>,
+        reply: Reply,
+    },
+    Playing {
+        reply: oneshot::Sender<Vec<ChannelPlayback>>,
+    },
+    TellAll {
+        user: UserId,
+        held: Vec<ChannelId>,
+    },
+    Rename {
+        user: UserId,
+        nickname: Nickname,
+    },
+}
+
+/// The playback task stopped.
+#[derive(Debug, Clone, Copy, thiserror::Error)]
+#[error("playback task stopped")]
+pub(crate) struct PlaybackClosed;
+
+/// Commands waiting for the task.
+pub(crate) struct Inbox(pub(super) mpsc::UnboundedReceiver<Command>);
+
+/// Access to the playback task, cloneable between sessions.
+///
+/// Unbounded queue: the voice task must never wait for the playback, and each
+/// WebSocket session has only one request in progress at a time (bounded by
+/// its pace): the queue grows only with the number of sessions.
+#[derive(Clone)]
+pub(crate) struct PlaybackHandle {
+    commands: mpsc::UnboundedSender<Command>,
+}
+
+impl PlaybackHandle {
+    /// Access to a task that remains to be started with this inbox
+    /// ([`super::spawn`]): the voice task needs the former, the latter needs
+    /// what comes after it.
+    pub(crate) fn channel() -> (Self, Inbox) {
+        let (commands, inbox) = mpsc::unbounded_channel();
+        (Self { commands }, Inbox(inbox))
+    }
+
+    /// Signals a change of seat, without waiting. Sent once the registry was
+    /// told of it: the messages that follow are filtered accordingly.
+    pub(crate) fn notify(&self, event: VoiceEvent) {
+        // Task stopped: the server is stopping.
+        let _ = self.commands.send(Command::Voice(event));
+    }
+
+    /// Every channel that plays, each with its clock at this instant, for
+    /// `welcome` and `view_refreshed`.
+    pub(crate) async fn playing(&self) -> Result<Vec<ChannelPlayback>, PlaybackClosed> {
+        self.ask(|reply| Command::Playing { reply }).await
+    }
+
+    /// Tells `user` what plays in every channel they see, after a state that
+    /// may be older than what they already know, or that does not hold it all.
+    /// `held`: the channels that play in this state, some of which may have
+    /// stopped since.
+    pub(crate) fn tell_all(
+        &self,
+        user: UserId,
+        held: Vec<ChannelId>,
+    ) -> Result<(), PlaybackClosed> {
+        self.send(Command::TellAll { user, held })
+    }
+
+    /// `user` has a new nickname: their entries carry it from now on.
+    pub(crate) fn rename(&self, user: UserId, nickname: Nickname) -> Result<(), PlaybackClosed> {
+        self.send(Command::Rename { user, nickname })
+    }
+
+    /// Runs a request; the answer arrives once what it changed is handed to
+    /// the registry.
+    pub(super) async fn run(&self, asker: Asker, order: Order) -> Result<(), ErrorCode> {
+        self.ask(|reply| Command::Run {
+            asker,
+            order,
+            reply,
+        })
+        .await
+        .map_err(crate::net::internal)?
+    }
+
+    /// Adds an entry; its place.
+    pub(super) async fn add(
+        &self,
+        entry: NewEntry,
+    ) -> Result<Result<QueuePlace, AddRefusal>, PlaybackClosed> {
+        self.ask(|reply| Command::Add { entry, reply }).await
+    }
+
+    /// Every entry that plays or waits.
+    pub(super) async fn launched(&self) -> Result<Vec<Launched>, PlaybackClosed> {
+        self.ask(|reply| Command::Launched { reply }).await
+    }
+
+    /// Removes these entries, wherever they are; one already over is ignored.
+    pub(super) async fn remove(&self, entries: HashSet<PlaybackEntryId>) -> Result<(), ErrorCode> {
+        self.ask(|reply| Command::Remove { entries, reply })
+            .await
+            .map_err(crate::net::internal)?
+    }
+
+    fn send(&self, command: Command) -> Result<(), PlaybackClosed> {
+        self.commands.send(command).map_err(|_| PlaybackClosed)
+    }
+
+    async fn ask<T>(
+        &self,
+        command: impl FnOnce(oneshot::Sender<T>) -> Command,
+    ) -> Result<T, PlaybackClosed> {
+        let (reply, response) = oneshot::channel();
+        self.send(command(reply))?;
+        response.await.map_err(|_| PlaybackClosed)
+    }
+}
