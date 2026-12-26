@@ -115,8 +115,9 @@ impl Length {
     }
 
     /// F520, F536: no length once ready, then a position nobody asked for, or
-    /// past the length.
-    fn looks_live(&self, now: Instant, sample: &PlayerSample) -> bool {
+    /// past the length. With the length the server knows (`told_by_all`), a
+    /// place alone says nothing: a person may jump before ours has begun.
+    fn looks_live(&self, now: Instant, sample: &PlayerSample, told_by_all: Option<f64>) -> bool {
         let Some((asked, at)) = self.asked.filter(|_| !self.trusted) else {
             return false;
         };
@@ -124,8 +125,9 @@ impl Length {
         let played = now.saturating_duration_since(at).as_secs_f64() * speed;
         let position = sample.position.as_secs_f64();
         let end = sample.duration.unwrap_or_default().as_secs_f64();
-        sample.state == PlayerState::Playing
-            && (position > asked + played + LIVE_AHEAD || position > end + 2.0)
+        let known = told_by_all.is_some_and(|told| (told - end).abs() <= LENGTH_OF_ANOTHER);
+        let ahead = !known && position > asked + played + LIVE_AHEAD;
+        sample.state == PlayerState::Playing && (ahead || position > end + 2.0)
     }
 }
 
@@ -229,7 +231,7 @@ impl Viewer {
     pub(crate) fn failed(&self, fault: PlayerFault) -> Vec<Out> {
         match fault {
             PlayerFault::Refused => vec![Out::Report(PlaybackReport::Blocked)],
-            PlayerFault::Broken => Vec::new(),
+            PlayerFault::Broken | PlayerFault::NotStarted => Vec::new(),
         }
     }
 
@@ -248,7 +250,8 @@ impl Viewer {
 
     fn report(&mut self, now: Instant, sample: &PlayerSample, out: &mut Vec<Out>) {
         self.length.follow_jumps(now, sample, self.begun);
-        if !self.length.live && self.length.looks_live(now, sample) {
+        let told_by_all = self.duration.map(|known| known.get() as f64 / 1000.0);
+        if !self.length.live && self.length.looks_live(now, sample, told_by_all) {
             self.length.live = true;
             out.push(Out::Report(PlaybackReport::Live));
         }

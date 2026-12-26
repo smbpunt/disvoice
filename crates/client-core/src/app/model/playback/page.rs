@@ -4,6 +4,7 @@ use super::super::super::command::Command;
 use super::super::super::playback;
 use super::super::super::states::ServerStates;
 use super::super::AppModel;
+use super::Component;
 use crate::player::{PlayerEvent, PlayerFault, PlayerId};
 
 impl AppModel {
@@ -22,6 +23,7 @@ impl AppModel {
         let now = self.storage.clock.now();
         match event {
             PlayerEvent::Ready { duration } => {
+                self.playback.component = Component::Usable;
                 // The server first learns that I watch, then what I see; and
                 // nothing is heard at a volume changed since the opening.
                 let mut commands = self.with_viewer(|viewer| viewer.player_ready(now, duration));
@@ -66,12 +68,26 @@ impl AppModel {
             watch.failed = Some((entry, fault));
             commands.extend(match fault {
                 PlayerFault::Refused => watch.tell(Some(entry)),
-                PlayerFault::Broken => watch.tell(None),
+                PlayerFault::Broken | PlayerFault::NotStarted => watch.tell(None),
             });
         }
         commands.extend(self.with_viewer(|viewer| viewer.failed(fault)));
         commands.extend(self.close_player());
+        if fault == PlayerFault::NotStarted {
+            commands.extend(self.component_not_started());
+        }
         commands
+    }
+
+    /// F538: "Watch" is greyed, for the next videos too; the first time, it may
+    /// only have been slow, and is offered again.
+    fn component_not_started(&mut self) -> Vec<Command> {
+        if self.playback.component == Component::Usable {
+            self.playback.component = Component::Faltering;
+            return Vec::new();
+        }
+        self.playback.component = Component::NotStarting;
+        self.stop_watching()
     }
 
     /// The server refused a request of the player (a gesture I no longer had

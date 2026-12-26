@@ -41,6 +41,8 @@ pub enum ModalView {
     ServerPhoto(Box<super::ServerPhotoView>),
     /// "Open this link in your browser?" of a preview (F387).
     OpenLink(super::LinkWarningView),
+    /// Before YouTube is contacted for the first time (F531).
+    WatchAgreement(super::WatchAgreementView),
 }
 
 /// Add form.

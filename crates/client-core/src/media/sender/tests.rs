@@ -4,6 +4,7 @@
 
 mod limits;
 mod rig;
+mod sound;
 mod switch;
 mod versions;
 mod webcam;

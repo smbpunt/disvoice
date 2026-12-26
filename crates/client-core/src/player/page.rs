@@ -71,9 +71,12 @@ pub enum PlayerFault {
     /// YouTube refuses this video here: forbidden outside its site, private,
     /// removed, blocked in the country (F536). It never says which.
     Refused,
-    /// Anything else: the page, the network, the component. Seen by this
-    /// person alone.
+    /// Anything else: the page, the network, the component once started. Seen
+    /// by this person alone.
     Broken,
+    /// The component did not start, or went away before our page said a word
+    /// (F538).
+    NotStarted,
 }
 
 /// What a player says.

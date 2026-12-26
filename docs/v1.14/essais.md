@@ -118,3 +118,16 @@ Sous Windows, dans le vrai client, une fois T213 faite.
 - **T210.8** — Clic droit, F5, Ctrl+P, F12 dans la vidéo : ni menu, ni outil, ni boîte du navigateur (le menu de YouTube peut paraître).
 - **T210.9** — Déposer un fichier sur la vidéo : rien ne s'ouvre.
 - **T210.10** — Première publicité : elle s'affiche, aucun onglet ne s'ouvre seul.
+
+## Lecteur dans l'appel (T213)
+
+- **T213.1** — Premier « Regarder » : la fenêtre et ses trois liens. « Annuler » n'ouvre rien, « Accepter et regarder » lance la vidéo.
+- **T213.2** — Réglages, Apparence, « Retirer mon accord » pendant une vidéo : elle se ferme, et l'accord est redemandé.
+- **T213.3** — Pendant la lecture, ouvrir chaque menu, carte et fenêtre depuis l'appel : la vidéo disparaît et se tait, puis reprend où en sont les autres.
+- **T213.4** — Chat, accueil, réglages, autre serveur, fenêtre réduite : pareil. Une autre application par-dessus : elle continue.
+- **T213.5** — Vidéo avec un, puis trois partages et une webcam : rien ne passe sous le lecteur.
+- **T213.6** — Réduire la fenêtre jusqu'à 860 × 600 : la rangée disparaît, puis « agrandissez la fenêtre », sans clignotement.
+- **T213.7** — Partager un écran avec le son, puis regarder : les spectateurs n'entendent pas la vidéo, et le son revient environ 2 s après « Ne plus regarder ».
+- **T213.8** — Couper le micro au niveau du système pendant une vidéo : « On ne vous entend pas » reste lisible.
+- **T213.9** — Windows sans WebView2 : « Regarder » est grisé, avec la raison et « Aide ».
+- **T213.10** — Cliquer à deux endroits de la barre d'avancement de YouTube : tout le monde suit (étape non jouée pendant T202.1).

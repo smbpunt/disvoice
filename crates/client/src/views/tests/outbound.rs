@@ -2,12 +2,13 @@
 //! rendering in tests): the client contacts only its server. No image is
 //! given by an address, which GPUI would fetch itself, and no address goes
 //! to the system browser outside the warning of F387 and F295, the links of
-//! a message's text and two fixed addresses.
+//! a message's text, two fixed addresses and the pages of the video player,
+//! written in the client as well.
 
 use std::path::{Path, PathBuf};
 
 /// Files that may hand an address to the system browser, and why.
-const OPENERS: [(&str, &str); 4] = [
+const OPENERS: [(&str, &str); 5] = [
     // The warning before a link of a preview or of a profile (F295, F387).
     ("views/link_warning.rs", "the warning"),
     // The links of a message's text, as before (F201, F387).
@@ -16,6 +17,8 @@ const OPENERS: [(&str, &str); 4] = [
     ("views/about.rs", "the repository"),
     // The system's settings page, given by `disvoice_platform`.
     ("views/settings.rs", "the system settings"),
+    // The pages of the video player, an enum of fixed addresses (F531, F538).
+    ("views/watch_notice.rs", "the pages of the player"),
 ];
 
 /// The only ways the views give an image to GPUI: a key of the picture
@@ -89,6 +92,11 @@ fn only_the_warning_and_the_text_open_a_link() {
     let warning = of("views/link_warning.rs");
     assert_eq!(warning.matches("open_url(").count(), 1);
     assert!(warning.contains("open_link(&view.open, &view.address, ctx)"));
+    // The agreement of the videos opens the fixed pages of the client.
+    let notice = of("views/watch_notice.rs");
+    assert_eq!(notice.matches("open_url(").count(), 1);
+    assert!(notice.contains("let page = view.page;"));
+    assert!(notice.contains("cx.open_url(page.address())"));
     // The card opens nothing itself: its click goes to the model.
     let card = of("views/link_preview.rs");
     assert!(!card.contains("open_url") && !card.contains("rich_text"));

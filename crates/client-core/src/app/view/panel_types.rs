@@ -156,7 +156,8 @@ impl AppView {
                 | ModalView::LeaveGroup(_)
                 | ModalView::RemoveParticipant(_)
                 | ModalView::ServerPhoto(_)
-                | ModalView::OpenLink(_),
+                | ModalView::OpenLink(_)
+                | ModalView::WatchAgreement(_),
             )
             | None => false,
         }

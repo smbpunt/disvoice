@@ -5,7 +5,8 @@
 //! opens the profile (F24). A webcam takes the place of the avatar of its
 //! owner ([`super::webcam`], F478); the watched videos, that of them all
 //! ([`super::mosaic`], F185). What the channel plays is beside them, with its
-//! banner above (F527, F528). Everything is computed by `client-core`.
+//! banner above (F527, F528), and the player of who watches takes the place of
+//! the avatars ([`super::player`], F530). Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
     CallView, Intent, ParticipantView, SeatFace, StatusTone, TileView, WebcamsView,
@@ -20,7 +21,7 @@ use super::controls::square_button;
 use super::widgets::{
     AvatarSize, Face, avatar, one_line, raised, speaking_halo, speaking_ring, title_text,
 };
-use super::{Ctx, mosaic, participants, playback, webcam};
+use super::{Ctx, mosaic, participants, playback, player, webcam};
 use crate::icons;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
@@ -28,10 +29,13 @@ use crate::tooltip::Tooltip;
 /// Call view, in place of the chat: the large avatars, or the watched
 /// videos with the small avatars above (F185).
 pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
-    let body = match &call.mosaic {
-        Some(videos) => mosaic::render(call, videos, ctx),
-        None if call.webcams.any_picture() => webcam::gallery(call, ctx),
-        None => avatars(call, ctx),
+    let watch = call.watch.as_ref();
+    let said = watch.and_then(|watch| watch.place.as_deref());
+    let body = match (said, &call.mosaic) {
+        (Some(said), _) => player::stage(call, said, ctx),
+        (None, Some(videos)) => mosaic::render(call, videos, ctx),
+        (None, None) if call.webcams.any_picture() => webcam::gallery(call, ctx),
+        (None, None) => avatars(call, ctx),
     };
     let lost = call.music_lost.as_ref();
     div()
@@ -42,6 +46,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> Div {
         .h_full()
         .child(header(call, ctx))
         .children(call.banner.as_ref().map(|view| playback::strip(view, ctx)))
+        .children(watch.map(|view| player::strip(view, ctx)))
         .children(lost.map(|view| playback::music_lost(view, ctx)))
         .child(body.flex_1().min_h_0())
 }

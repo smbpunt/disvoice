@@ -223,6 +223,7 @@ impl Client {
             idle,
             idle_period: IDLE_PERIOD,
             desktop,
+            player: Ok(()),
         };
         let app = launch_full(config, devices, input, transport)
             .await

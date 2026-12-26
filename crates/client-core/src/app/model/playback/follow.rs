@@ -18,6 +18,12 @@ impl AppModel {
     /// After each action or event: the player follows what the channel plays
     /// and what is on screen.
     pub(crate) fn follow_playback(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        let mut commands = self.follow_player(states);
+        commands.splice(0..0, self.follow_share_sound());
+        commands
+    }
+
+    fn follow_player(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         self.hear_common_volume(states);
         self.settle_held(states);
         self.settle_queue(states);
@@ -159,25 +165,28 @@ impl AppModel {
     /// wake-up.
     pub(crate) fn playback_due_in(&self) -> Option<Duration> {
         let now = self.storage.clock.now();
-        let open = self.playback.watch.as_ref()?.player.as_ref()?;
-        let due = [open.poll_in(now), open.freed_in(now)];
-        due.into_iter().flatten().min()
+        let watch = self.playback.watch.as_ref();
+        let open = watch.and_then(|watch| watch.player.as_ref());
+        let due = open.map(|open| [open.poll_in(now), open.freed_in(now)]);
+        let sound = self.share_sound_back_in(now);
+        due.into_iter().flatten().flatten().chain(sound).min()
     }
 
-    /// That time is over: the page is asked where it is, or the component is
-    /// freed.
+    /// That time is over: the page is asked where it is, the component is freed,
+    /// or my share is heard again.
     pub(crate) fn playback_tick(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let now = self.storage.clock.now();
-        let watch = self.playback.watch.as_mut();
-        let Some(open) = watch.and_then(|watch| watch.player.as_mut()) else {
-            return Vec::new();
-        };
         let mut commands = Vec::new();
-        if open.poll_in(now) == Some(Duration::ZERO) {
-            open.polled = Some(now);
-            commands.push(player(PlayerCommand::Order(open.id, PlayerOrder::Sample)));
+        let mut due = self.share_sound_back_in(now);
+        let watch = self.playback.watch.as_mut();
+        if let Some(open) = watch.and_then(|watch| watch.player.as_mut()) {
+            if open.poll_in(now) == Some(Duration::ZERO) {
+                open.polled = Some(now);
+                commands.push(player(PlayerCommand::Order(open.id, PlayerOrder::Sample)));
+            }
+            due = due.into_iter().chain(open.freed_in(now)).min();
         }
-        if open.freed_in(now) == Some(Duration::ZERO) {
+        if due == Some(Duration::ZERO) {
             commands.extend(self.follow_playback(states));
         }
         commands

@@ -58,6 +58,7 @@ pub use screen::{PausedVideos, ScreenShare};
 #[cfg(test)]
 pub(crate) use screen::{lose, offer as offer_tracks};
 pub use sender::{Cameras, OpenCamera, PreparedShare, Retuned, SameSource, SendState, ShareInputs};
+pub(crate) use sender::{SharedSound, SoundSwitch};
 pub use source_picture::{SourceImage, SourcePicture, THUMBNAIL_BOX};
 pub use traits::{
     CaptureRequest, Delivery, FrameSink, ScreenSource, ShareAudioSink, ShareAudioSource, SourceEnd,

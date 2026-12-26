@@ -5,14 +5,17 @@ mod answers;
 mod banner;
 mod commands;
 mod launched;
+mod leaving;
 mod lost;
 mod offers;
 mod opening;
 mod queue;
 mod search;
 mod server;
+mod share_sound;
 mod together;
 mod visibility;
+mod watch;
 
 use std::cell::RefCell;
 use std::rc::Rc;

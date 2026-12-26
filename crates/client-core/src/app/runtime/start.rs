@@ -217,6 +217,7 @@ pub(super) async fn initial_model(
     }
     model.set_interface(interface, &config.locale, config.appearance);
     model.set_about(config.about.clone(), config.data_dir.clone());
+    model.set_player_support(config.player.clone());
     model.files.system_downloads = system_downloads();
     Ok(model)
 }

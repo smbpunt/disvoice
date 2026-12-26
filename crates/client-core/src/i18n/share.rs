@@ -18,6 +18,9 @@ pub enum ShareLabel {
     Announcing,
     /// Source partagée sans son (F122).
     SilentSource,
+    /// The sound of my shared screen is replaced with silence while I watch a
+    /// video (F531 to F533): its viewers would hear it twice.
+    SilentWhileWatching,
     /// Image demandée, pas encore reçue.
     RequestingImage,
     /// Partage regardé sans son.

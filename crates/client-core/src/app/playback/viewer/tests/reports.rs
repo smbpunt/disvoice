@@ -131,6 +131,40 @@ fn a_jump_by_hand_is_not_a_live() {
     }
 }
 
+/// F520: a jump before it has begun here, its length late too: the server knows
+/// how long it is, so it is no live.
+#[test]
+fn a_jump_before_it_begins_is_not_a_live() {
+    let mut bench = Bench::opened(Control::Mine, PlaybackState::Loading, 0.0);
+    bench.sim.length = 0.0;
+    bench.ready();
+    bench.sim.length = LENGTH;
+    bench.sim.seek(150.0);
+    bench.run(6.0);
+    assert!(!bench.reports.contains(&PlaybackReport::Live));
+    assert!(!bench.reports.is_empty(), "it plays");
+}
+
+/// F520: past its length it is a live, even if the server repeats that length:
+/// it had it from this very player.
+#[test]
+fn a_live_past_the_length_all_know_is_still_one() {
+    let mut bench = Bench::opened(Control::Others, PlaybackState::Loading, 0.0);
+    bench.sim.length = 0.0;
+    bench.ready();
+    bench.sim.length = LENGTH;
+    bench.run(2.0);
+    assert!(!bench.reports.contains(&PlaybackReport::Live));
+    let past = PlayerSample {
+        position: Duration::from_secs_f64(LENGTH + 3.0),
+        ..bench.sim.sample()
+    };
+    assert_eq!(past.state, PlayerState::Playing);
+    let out = bench.viewer.sampled(bench.now + POLL, &past);
+    bench.apply(out);
+    assert!(bench.reports.contains(&PlaybackReport::Live));
+}
+
 /// F534: nobody watched any more, so the video waited; the player back on
 /// screen says again that it plays, for the clock of all to go on.
 #[test]

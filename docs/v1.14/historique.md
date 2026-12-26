@@ -91,6 +91,15 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Revue** : `code-review medium`, deux remarques corrigées sur trois ; règles clés relues, rien à renvoyer.
   - **Limites** : rien vu ni entendu ; pas de retour visuel entre le clic sur « Regarder ensemble » et la réponse du serveur ; l'absence du bouton en message privé n'a pas de test à elle.
 
+- [x] **T213** — Client : lecteur dans l'appel (sensible).
+  - **Fait le 26/12/2026** : « Regarder », accord et son retrait dans les réglages, place du lecteur dans l'appel (`views/player.rs`, règle pure `app/playback/stage.rs`), un seul endroit qui tient le composant web (`views/player_layer.rs`), volume, veille, casque conseillé, composant absent, son du partage coupé pendant qu'on regarde.
+  - **Exigences** : F526, F530 à F533, F535 (mosaïque), F536, F538 : `client-core/src/app/model/tests/playback/{watch,leaving,share_sound}.rs`, `app/playback/stage.rs`, `client/src/views/tests/player.rs`, `tests/f533_overlays.rs`. F531 et F533, exigées, rapprochées phrase par phrase.
+  - **Menus au-dessus du lecteur** : `f533_overlays` lit tout `crates/client/src` ; un menu ajouté plus tard et oublié fait échouer un test.
+  - **Corrigé au passage** (relevé sur T206) : un saut à la main avant le début n'est plus pris pour un direct quand le serveur connaît la durée.
+  - **Revue** : logique, interface et composant relus par l'orchestrateur, rien à renvoyer ; `code-review medium`, trois remarques sur six suivies. Vingt et un points du code cassés un à un, tous vus.
+  - **Limites** : rien vu dans le vrai client ; à 860 × 600 avec le bandeau complet, le lecteur n'a sans doute pas la place (environ 150 points sur 200, calculé) et le client dit d'agrandir la fenêtre ; une vidéo dont personne ne connaît la durée peut encore passer pour un direct si on saute avant son début.
+  - **Pour T215** : `PlayerLayer` ne connaît que la fenêtre principale, `player_hidden` aussi ; `PlaybackIntent::Room` doit dire la place dans la fenêtre à part ; « Pas assez de place » doit aussi proposer d'ouvrir la vidéo à part ; rappel de F535 quand le chat est ouvert.
+
 ### Étape 122
 
 - [x] **T216** — Confidentialité, outils, documentation (dev junior, relu par un dev senior).

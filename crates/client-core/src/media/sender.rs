@@ -35,6 +35,7 @@ mod outgoing;
 mod prepared;
 mod preview;
 mod reduce;
+mod sound_switch;
 mod video;
 mod webcam;
 
@@ -45,6 +46,7 @@ pub(crate) use outgoing::Outgoing;
 pub use prepared::{PreparedShare, SameSource, ShareInputs};
 use prepared::{PreparedSound, SameSound};
 pub(crate) use preview::Feed;
+pub(crate) use sound_switch::{SharedSound, SoundSwitch};
 pub(crate) use webcam::WebcamSender;
 
 /// State of an outgoing video.
@@ -124,7 +126,11 @@ impl ShareSender {
         let codecs = Arc::clone(&prepared.codecs);
         let terms = Terms::share(quality, &limits);
         let mut video = Outgoing::start(VideoKind::Share, codecs, terms, wanted, age)?;
-        let worker = AudioWorker::new(Arc::clone(&video.hub), ShareAudioEncoder::new()?);
+        let worker = AudioWorker::new(
+            Arc::clone(&video.hub),
+            ShareAudioEncoder::new()?,
+            prepared.switch.clone(),
+        );
         video.add_thread(spawn("disvoice-share-audio", move || worker.run())?);
         let mut sender = Self {
             video,

@@ -7,6 +7,9 @@ use disvoice_protocol::{ShareAudio, ShareSource};
 
 use super::preview::Feed;
 use super::release;
+#[cfg(test)]
+use super::sound_switch::SharedSound;
+use super::sound_switch::SoundSwitch;
 use crate::media::pacing::ShareQuality;
 use crate::media::share::announced_audio;
 use crate::media::traits::{
@@ -86,6 +89,8 @@ pub struct PreparedShare {
     /// `None` once handed over to the share.
     pub(super) capture: Option<(Box<dyn ScreenSource>, PreparedSound)>,
     audio: ShareAudio,
+    /// What the viewers will hear of it.
+    pub(super) switch: SoundSwitch,
 }
 
 impl PreparedShare {
@@ -162,7 +167,20 @@ impl PreparedShare {
             feed,
             capture: Some((screen, sound)),
             audio,
+            switch: SoundSwitch::default(),
         })
+    }
+
+    /// The share this source starts sends its sound, or silence, by this
+    /// switch.
+    pub(crate) fn heard_through(&mut self, switch: &SoundSwitch) {
+        self.switch = switch.clone();
+    }
+
+    /// What its viewers would hear now.
+    #[cfg(test)]
+    pub(crate) fn sound(&self) -> SharedSound {
+        self.switch.sound()
     }
 
     /// The source seen in this preview, to capture it again in another

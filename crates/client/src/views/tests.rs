@@ -7,6 +7,7 @@ mod launcher;
 mod outbound;
 mod own_share;
 mod playback;
+mod player;
 mod theme_page;
 mod themes;
 mod webcams;

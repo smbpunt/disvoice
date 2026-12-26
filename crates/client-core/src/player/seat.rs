@@ -94,7 +94,7 @@ impl<H: PlayerHost> PlayerSeat<H> {
             }
             Err(error) => {
                 tracing::warn!("video player: {error}");
-                (self.events)(id, PlayerEvent::Failed(PlayerFault::Broken));
+                (self.events)(id, PlayerEvent::Failed(PlayerFault::NotStarted));
             }
         }
     }
@@ -179,15 +179,14 @@ mod tests {
         assert_eq!(host.open_now(), 0);
     }
 
-    /// F538: a component that does not start is a breakdown of this person
-    /// alone.
+    /// F538: a component that does not start is told apart from a breakdown.
     #[test]
     fn a_component_that_does_not_start_is_told() {
         let host = FakeHost::refusing(PlayerError::Missing);
         assert_eq!(host.support(), Err(PlayerError::Missing));
         let (mut seat, heard) = seat(&host);
         seat.apply(PlayerCommand::Open(PlayerId(1), setup()), &());
-        let broken = PlayerEvent::Failed(PlayerFault::Broken);
-        assert_eq!(*heard.borrow(), [(PlayerId(1), broken)]);
+        let not_started = PlayerEvent::Failed(PlayerFault::NotStarted);
+        assert_eq!(*heard.borrow(), [(PlayerId(1), not_started)]);
     }
 }

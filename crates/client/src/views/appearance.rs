@@ -2,7 +2,8 @@
 //! ([`super::themes`]), "Langue" as a row of exclusive choices, then the download
 //! folder with a folder picker (F243), then the "Animer les GIF
 //! automatiquement" checkbox (F273), "Masquer les photos" (F301) and
-//! "Masquer les aperçus de liens" (F396), then the window settings (F350,
+//! "Masquer les aperçus de liens" (F396), the agreement of the YouTube videos
+//! (F531), then the window settings (F350,
 //! F355), greyed with a note where the system does not offer them. The
 //! texts and choices come from the view.
 
@@ -17,7 +18,7 @@ use gpui::{
 use super::controls::{chip, setting, toggle};
 use super::settings::section;
 use super::widgets::section_label;
-use super::{Ctx, themes};
+use super::{Ctx, themes, watch_notice};
 use crate::intents::Intents;
 
 /// Content of the tab.
@@ -52,6 +53,7 @@ pub(crate) fn render(view: &AppearanceView, ctx: &Ctx, cx: &App) -> Div {
             view.hide_previews.intent.clone(),
             ctx,
         ))
+        .child(watch_notice::settings(&view.watch, ctx))
         .child(window_settings(&view.desktop, ctx))
 }
 

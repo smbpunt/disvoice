@@ -9,14 +9,16 @@ mod control;
 mod layout;
 mod position;
 mod rules;
+mod stage;
 mod viewer;
 mod volume;
 
 pub(crate) use address::watch_address;
 pub(crate) use control::{Control, control};
-pub use layout::{Neighbours, PlayerLayout, PlayerShape, player_layout};
+pub use layout::Neighbours;
 pub(crate) use position::{drawn, moves_in, position, sent};
 pub(crate) use rules::ChannelFacts;
 pub use rules::PlaybackRefusal;
+pub use stage::{StageLayout, StageRoom, StageRow, stage_layout};
 pub(crate) use viewer::{Following, Out, Viewer};
 pub(crate) use volume::{Heard, ListenVolume, heard_level};

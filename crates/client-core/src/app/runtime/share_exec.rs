@@ -54,6 +54,10 @@ impl Engine {
                 self.share.stop_sharing().await;
                 None
             }
+            ShareCommand::Sound(sound) => {
+                self.share.sound.set(sound);
+                None
+            }
             ShareCommand::Webcam(command) => self.webcam_command(command).await,
             ShareCommand::Receive { server, views } => self.receive_views(server, &views).await,
             ShareCommand::Unwatch => match self.share.screen.as_ref().map(|open| open.server) {

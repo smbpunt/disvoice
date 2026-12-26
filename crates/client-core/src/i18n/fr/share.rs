@@ -12,6 +12,7 @@ pub(crate) fn label(label: ShareLabel) -> &'static str {
         ShareLabel::OwnTitle(ShareSource::Screen) => "Votre écran",
         ShareLabel::OwnTitle(ShareSource::Window) => "Votre fenêtre",
         ShareLabel::Announcing => "Annonce du partage…",
+        ShareLabel::SilentWhileWatching => "Sans son tant que vous regardez la vidéo",
         ShareLabel::SilentSource => "Sans son : le système ne capture pas le son de cette source",
         ShareLabel::RequestingImage => "Demande de l'image…",
         ShareLabel::Silent => "Sans son",

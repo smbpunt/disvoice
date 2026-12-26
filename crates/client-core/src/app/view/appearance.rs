@@ -1,7 +1,7 @@
 //! "Appearance" tab (F161, F186): "Theme" and "Language",
 //! each with its choices, in the displayed language, "Fixed backdrop" (F498), "Ignore server themes" (F510), then the download
 //! folder (F243), "Play GIFs automatically" (F273), "Hide profile
-//! pictures" (F301), "Hide link previews" (F396), and the window settings
+//! pictures" (F301), "Hide link previews" (F396), the agreement of the YouTube videos (F531), and the window settings
 //! (F350, F355).
 
 use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, SettingsTab};
@@ -55,6 +55,8 @@ pub struct AppearanceView {
     pub hide_photos: CheckboxView,
     /// "Hide link previews" (F396), under it.
     pub hide_previews: CheckboxView,
+    /// The agreement of the YouTube videos (F531).
+    pub watch: super::WatchSettingsView,
     /// The close button and the launch at session start (F350, F355).
     pub desktop: super::DesktopSettingsView,
 }
@@ -131,6 +133,7 @@ pub(super) fn view(model: &AppModel) -> AppearanceView {
             on: chosen.link_previews == LinkPreviews::Hidden,
             intent: Intent::LinkPreview(LinkPreviewIntent::ToggleHidden),
         },
+        watch: super::watch::settings(model),
         desktop: super::desktop::settings(model),
     }
 }

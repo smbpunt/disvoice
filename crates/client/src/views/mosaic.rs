@@ -20,32 +20,36 @@ use gpui::{
 
 use super::widgets::caption;
 use super::{Ctx, call_row};
+use crate::theme::Theme;
 
 /// The row of the participants, then the places of the videos.
 pub(crate) fn render(call: &CallView, mosaic: &MosaicView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let tiles = mosaic.tiles.iter().map(|tile| place(tile, ctx));
     let mine = mosaic.mine.as_ref().map(|tile| place(tile, ctx));
-    let sizes = MosaicSizes {
-        // Known once the row is measured.
-        row: 0.,
-        gap: t.space.md.into(),
-        small_min: t.viewer.small_min.into(),
-        small_max: t.viewer.small_max.into(),
-    };
     div().flex().px(t.space.md).pb(t.space.md).child(Mosaic {
         row: call_row::render(call, ctx).into_any_element(),
         tiles: tiles.map(IntoElement::into_any_element).collect(),
         mine: mine.map(IntoElement::into_any_element),
         shape: mosaic.shape,
-        sizes,
+        sizes: sizes(t),
     })
+}
+
+/// Lengths of the theme; that of the row is known once it is measured.
+pub(super) fn sizes(t: &Theme) -> MosaicSizes {
+    MosaicSizes {
+        row: 0.,
+        gap: t.space.md.into(),
+        small_min: t.viewer.small_min.into(),
+        small_max: t.viewer.small_max.into(),
+    }
 }
 
 /// Place of a video: recorded to paint it there, with the reminder under its
 /// buttons in fullscreen; nothing recorded under a window that covers the
 /// main one (F467).
-fn place(tile: &TileView, ctx: &Ctx) -> Div {
+pub(super) fn place(tile: &TileView, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let video = tile.viewer.video;
     let place = div()
@@ -148,7 +152,7 @@ impl Element for Mosaic {
 }
 
 /// Unit conversion: a rectangle of the mosaic, in window coordinates.
-fn in_window(room: Bounds<Pixels>, rect: TileRect) -> Bounds<Pixels> {
+pub(super) fn in_window(room: Bounds<Pixels>, rect: TileRect) -> Bounds<Pixels> {
     Bounds::new(
         room.origin + point(px(rect.left), px(rect.top)),
         size(px(rect.width), px(rect.height)),

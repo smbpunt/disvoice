@@ -4,7 +4,7 @@
 use disvoice_protocol::{ShareAudio, VideoViews, WebcamDefinition};
 
 use crate::media::views::ListNumber;
-use crate::media::{CameraKey, PickRequest, ShareQuality, VideoId};
+use crate::media::{CameraKey, PickRequest, ShareQuality, SharedSound, VideoId};
 use crate::servers::ServerId;
 
 /// Screen share request.
@@ -77,6 +77,8 @@ pub(crate) enum ShareCommand {
     /// These watched videos, and no other, are drawn nowhere: their pictures
     /// are not prepared for the screen meanwhile.
     Hide(Vec<VideoId>),
+    /// What the viewers of my share hear, of this one and of the next.
+    Sound(SharedSound),
     /// The camera, for the launcher or for the channel.
     Webcam(WebcamCommand),
     /// Close the `screen` session, every source and every camera: voice left or

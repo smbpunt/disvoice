@@ -11,7 +11,8 @@
 //! What I ask for everyone is in [`commands`] (written in the chat), [`search`]
 //! (results of a title), [`orders`] (buttons and sliders) and [`together`]
 //! (previews of the chat), what a launch became in [`launch`]; the queue, the
-//! banner and the loss of the music, in [`queue`].
+//! banner and the loss of the music, in [`queue`]. [`share_sound`] keeps the
+//! player out of my own share.
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
@@ -24,6 +25,7 @@ mod orders;
 mod page;
 mod queue;
 mod search;
+mod share_sound;
 mod together;
 
 pub(crate) use queue::sees_queue;
@@ -44,7 +46,7 @@ use super::super::playback::{self, Out, Viewer};
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerRoom;
 use super::AppModel;
-use crate::player::{PlayerCommand, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
+use crate::player::{PlayerCommand, PlayerError, PlayerFault, PlayerId, PlayerOrder, PlayerVolume};
 use crate::servers::{ServerId, VoiceStatus};
 use crate::state::playback::{HeardClock, PlayingNow};
 
@@ -57,9 +59,25 @@ const FREED_AFTER: Duration = Duration::from_secs(60);
 /// A voice channel, and its server.
 type Place = (ServerId, ChannelId);
 
+/// The web component of this system, as far as it is known (F538).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Component {
+    /// Nothing says it cannot be used.
+    #[default]
+    Usable,
+    /// It did not start once: perhaps a slow computer, tried again.
+    Faltering,
+    /// None on this computer.
+    Missing,
+    /// It did not start twice in a row, or cannot: not tried again before the
+    /// next launch.
+    NotStarting,
+}
+
 /// The player of the videos, and the choice to watch them.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PlaybackModel {
+    pub(crate) component: Component,
     /// "Watch" clicked without the agreement: the question is on screen.
     pub(crate) asked: Option<Place>,
     pub(crate) watch: Option<Watch>,
@@ -89,6 +107,8 @@ pub(crate) struct PlaybackModel {
     held: Option<orders::Held>,
     /// Last "Next" or "Remove" pressed.
     pressed: Option<(orders::Pressed, Instant)>,
+    /// The sound of my share while the player is heard.
+    silence: share_sound::ShareSilence,
 }
 
 /// "Watch", for the whole queue of this channel.
@@ -201,13 +221,29 @@ impl AppModel {
         }
     }
 
+    /// What the system offers, read at launch (F538).
+    pub(crate) fn set_player_support(&mut self, support: Result<(), PlayerError>) {
+        self.playback.component = match support {
+            Ok(()) => Component::Usable,
+            Err(PlayerError::Missing) => Component::Missing,
+            Err(PlayerError::Failed(why)) => {
+                tracing::warn!("web component not usable: {why}");
+                Component::NotStarting
+            }
+        };
+    }
+
     /// F530: nothing opens without this click; F531: nor without the
     /// agreement.
     fn watch_playback(&mut self, states: &dyn ServerStates) -> Vec<Command> {
         let Some(place) = self.voice_place(states) else {
             return Vec::new();
         };
-        if video_of(place, states).is_none() {
+        let usable = match self.playback.component {
+            Component::Usable | Component::Faltering => true,
+            Component::Missing | Component::NotStarting => false,
+        };
+        if !usable || video_of(place, states).is_none() {
             return Vec::new();
         }
         match self.interface.youtube {
@@ -337,7 +373,7 @@ impl Watch {
 }
 
 /// The video this channel plays; music needs no player.
-fn video_of((server, channel): Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
+pub(crate) fn video_of((server, channel): Place, states: &dyn ServerStates) -> Option<&PlayingNow> {
     let playing = states.state(server)?.playing(channel)?;
     (playing.entry.media == PlaybackMedia::Video).then_some(playing)
 }

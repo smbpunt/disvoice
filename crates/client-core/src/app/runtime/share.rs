@@ -25,7 +25,7 @@ use super::webcam::{CameraWake, WebcamDriver};
 use crate::app::model::{ShareEvent, WebcamEvent};
 use crate::media::{
     CameraSystem, MediaError, PausedVideos, PickError, PreparedShare, ScreenShare, SendState,
-    SourceEnd, SourceEnding, SourcePicker, VideoCodecs, VideoId, ViewDecoder,
+    SoundSwitch, SourceEnd, SourceEnding, SourcePicker, VideoCodecs, VideoId, ViewDecoder,
 };
 use crate::servers::ServerId;
 use crate::voice::IncomingFrame;
@@ -142,6 +142,8 @@ pub(super) struct ShareDriver {
     /// Outgoing videos whose session was lost, until the next one (F476).
     pub(super) paused: Option<PausedVideos>,
     pub(super) webcam: WebcamDriver,
+    /// What the viewers of my shares hear.
+    pub(super) sound: SoundSwitch,
     /// Number of the source choice in progress.
     generation: u64,
     /// Held as long as that choice is wanted: dropped, its capture never
@@ -171,6 +173,7 @@ impl ShareDriver {
             own: OwnImages::default(),
             paused: None,
             webcam: WebcamDriver::new(cameras, inbox.clone()),
+            sound: SoundSwitch::default(),
             generation: 0,
             picking: None,
             inbox,

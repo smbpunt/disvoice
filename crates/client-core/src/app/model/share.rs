@@ -67,6 +67,15 @@ impl Outgoing {
         }
     }
 
+    /// Every source that goes out or is about to.
+    pub(super) fn sources(&self) -> impl Iterator<Item = &SharedSource> {
+        let change = match self {
+            Self::Idle | Self::Announcing(_) => None,
+            Self::Live { change, .. } => change.as_ref(),
+        };
+        self.shared().into_iter().chain(change)
+    }
+
     /// Is a change under way?
     pub(crate) fn is_changing(&self) -> bool {
         matches!(

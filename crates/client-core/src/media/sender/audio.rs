@@ -2,12 +2,13 @@
 //! Opus → session. Neither echo cancellation nor noise reduction. While nobody
 //! receives the share, the sound is read and dropped. The sound may change or
 //! go away with the source (F456): the frames are numbered on the common clock,
-//! and never go back.
+//! and never go back. Silence may take its place ([`SoundSwitch`]).
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::hub::{Hub, SoundNumber};
+use super::sound_switch::{SharedSound, SoundSwitch};
 use crate::audio::codec::{STEREO_FRAME_SAMPLES, ShareAudioEncoder};
 use crate::media::traits::AudioQueue;
 use crate::voice::OutgoingFrame;
@@ -31,16 +32,18 @@ struct Source {
 pub(super) struct AudioWorker {
     hub: Arc<Hub>,
     encoder: ShareAudioEncoder,
+    switch: SoundSwitch,
     source: Option<Source>,
     /// Number of the next frame.
     sequence: u64,
 }
 
 impl AudioWorker {
-    pub(super) fn new(hub: Arc<Hub>, encoder: ShareAudioEncoder) -> Self {
+    pub(super) fn new(hub: Arc<Hub>, encoder: ShareAudioEncoder, switch: SoundSwitch) -> Self {
         Self {
             hub,
             encoder,
+            switch,
             source: None,
             sequence: 0,
         }
@@ -89,6 +92,10 @@ impl AudioWorker {
         // late packet.
         if !self.hub.hears(*number) {
             return true;
+        }
+        match self.switch.sound() {
+            SharedSound::Captured => {}
+            SharedSound::Silence => samples = [0.0; STEREO_FRAME_SAMPLES],
         }
         match self.encoder.encode(&samples) {
             Ok(packet) => {
