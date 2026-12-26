@@ -32,6 +32,8 @@ mod deepfilter;
 pub(crate) mod fakes;
 #[cfg(feature = "deepfilter")]
 mod hosted;
+#[cfg(feature = "deepfilter")]
+mod model;
 mod rnnoise;
 
 use super::BLOCK_SAMPLES;

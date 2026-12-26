@@ -12,10 +12,13 @@ name = "disvoice"
 path = "src/main.rs"
 
 [features]
-default = ["deepfilter"]
+default = ["embedded-model"]
 # "Advanced" noise reduction (DeepFilterNet, F126). A client built
 # without it (`--no-default-features`) does not offer it (F128).
+# `embedded-model`: with its model in the binary, always but for
+# `Disvoice.app`, which ships it once for its two architectures.
 deepfilter = ["disvoice-client-core/deepfilter"]
+embedded-model = ["deepfilter", "disvoice-client-core/embedded-model"]
 # Picture memory measure of T83 (`--measure-pictures`): off by default,
 # never in the shipped binary.
 measure = ["disvoice-client-core/measure"]

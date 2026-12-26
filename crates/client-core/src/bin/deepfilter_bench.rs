@@ -15,7 +15,7 @@
 //! library's test dependencies.
 //!
 //! ```text
-//! cargo run --profile dist -p disvoice-client-core --features deepfilter --bin deepfilter_bench
+//! cargo run --profile dist -p disvoice-client-core --features embedded-model --bin deepfilter_bench
 //! ```
 
 use std::error::Error;

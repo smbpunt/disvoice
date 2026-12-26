@@ -213,7 +213,7 @@ Rien n'est demandé au premier usage : Windows autorise ou refuse selon Paramèt
 
 ### Réduction de bruit « Avancée »
 
-Trois niveaux dans Réglages › Audio : « Désactivée », « Standard » (RNNoise, par défaut) et « Avancée » (DeepFilterNet 3), qui filtre mieux mais ajoute 30 ms de latence. Le modèle est embarqué : il alourdit le client d'environ 25 Mo. Pour construire un client sans elle :
+Trois niveaux dans Réglages › Audio : « Désactivée », « Standard » (RNNoise, par défaut) et « Avancée » (DeepFilterNet 3), qui filtre mieux mais ajoute 30 ms de latence. Le modèle est livré avec le client (dans le binaire, ou dans `Disvoice.app`) : elle l'alourdit d'environ 25 Mo. Pour construire un client sans elle :
 
 ```bash
 cargo build --release -p disvoice-client --no-default-features
