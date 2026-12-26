@@ -37,6 +37,19 @@ pub(super) struct Browser {
     pub(super) web: ICoreWebView2,
 }
 
+/// How far the player is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Life {
+    /// Our page has not spoken yet.
+    Starting,
+    /// It did.
+    Answered,
+    /// Broke down: kept in the window, says nothing more.
+    Lost,
+    /// No longer wanted: says nothing more either.
+    Dropped,
+}
+
 /// A player and its window. Shared by the [`SystemPlayer`] and by the window,
 /// which lets go of it once the player is closed; the calls of the web view
 /// only hold it weakly.
@@ -59,12 +72,7 @@ pub(super) struct Stage {
     shown: Cell<bool>,
     /// The player has the keyboard.
     typed_in: Cell<bool>,
-    /// Our page spoke.
-    answered: Cell<bool>,
-    /// Nobody listens any more: the player was dropped, or it broke down.
-    silent: Cell<bool>,
-    /// The player was dropped.
-    dropped: Cell<bool>,
+    life: Cell<Life>,
     browser: RefCell<Option<Browser>>,
     folder: RefCell<Option<Rc<DataFolder>>>,
 }
@@ -90,9 +98,7 @@ impl Stage {
             frame: Cell::new(None),
             shown: Cell::new(false),
             typed_in: Cell::new(false),
-            answered: Cell::new(false),
-            silent: Cell::new(false),
-            dropped: Cell::new(false),
+            life: Cell::new(Life::Starting),
             browser: RefCell::new(None),
             folder: RefCell::new(Some(folder)),
         });
@@ -126,19 +132,21 @@ impl Stage {
 
     /// Is the player still wanted?
     pub(super) fn is_live(&self) -> bool {
-        !self.silent.get()
+        matches!(self.life.get(), Life::Starting | Life::Answered)
     }
 
     /// Our page is there: it now watches the rest itself.
     pub(super) fn page_answered(&self) {
-        if !self.answered.replace(true) {
+        if self.life.get() == Life::Starting {
+            self.life.set(Life::Answered);
             self.stop_waiting();
         }
     }
 
     /// The player cannot go on; said once.
     pub(super) fn lost(&self, why: &str) {
-        if !self.silent.replace(true) {
+        if self.is_live() {
+            self.life.set(Life::Lost);
             self.link.lost(why);
         }
     }
@@ -176,8 +184,7 @@ impl Stage {
 
     /// Ends the player, soon; it says nothing more from now on.
     pub(super) fn drop_player(&self) {
-        self.silent.set(true);
-        self.dropped.set(true);
+        self.life.set(Life::Dropped);
         // Whatever is on its way does both.
         if !self.post() {
             self.close();
@@ -208,7 +215,7 @@ impl Stage {
         match message {
             _ if message == self.message && ours => {
                 self.posted.set(false);
-                if self.dropped.get() {
+                if self.life.get() == Life::Dropped {
                     self.close();
                 } else {
                     self.lay();
@@ -217,7 +224,7 @@ impl Stage {
             }
             WM_TIMER if ours => {
                 self.stop_waiting();
-                if !self.answered.get() {
+                if self.life.get() == Life::Starting {
                     self.lost("the component did not start in time");
                 }
                 return true;
@@ -263,22 +270,23 @@ impl Stage {
         // SAFETY: a read that accepts any window; 0 if it is gone.
         let dpi = unsafe { GetDpiForWindow(self.client) };
         let place = self.frame.get().and_then(|frame| pixels(frame, dpi));
-        // SAFETY: plain calls, on the thread of the web view, with a rectangle
-        // of ours.
-        let laid = unsafe {
-            place
-                .map_or(Ok(()), |place| {
-                    controller.SetBounds(RECT {
-                        left: place.left,
-                        top: place.top,
-                        right: place.right,
-                        bottom: place.bottom,
-                    })
-                })
-                .and_then(|()| controller.SetIsVisible(shown && place.is_some()))
-        };
-        if let Err(error) = laid {
-            tracing::debug!("player not laid: {error}");
+        if let Some(place) = place {
+            let place = RECT {
+                left: place.left,
+                top: place.top,
+                right: place.right,
+                bottom: place.bottom,
+            };
+            // SAFETY: plain call on the thread of the web view, with a
+            // rectangle of ours.
+            if let Err(error) = unsafe { controller.SetBounds(place) } {
+                tracing::debug!("player not laid: {error}");
+            }
+        }
+        // Whatever became of its place: a player to hide is hidden (F533).
+        // SAFETY: plain call on the thread of the web view.
+        if let Err(error) = unsafe { controller.SetIsVisible(shown && place.is_some()) } {
+            tracing::warn!("player neither shown nor hidden: {error}");
         }
     }
 
@@ -290,7 +298,7 @@ impl Stage {
     /// Frees the web view and lets go of the window; the folder goes with the
     /// last call under way. Nothing the second time.
     fn close(&self) {
-        self.silent.set(true);
+        self.life.set(Life::Dropped);
         self.stop_waiting();
         if self.typed_in.replace(false) {
             self.take_keyboard();

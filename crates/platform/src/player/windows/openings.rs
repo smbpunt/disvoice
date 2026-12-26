@@ -58,10 +58,15 @@ pub(super) fn judge_the_page(stage: &Weak<Stage>, web: &ICoreWebView2) -> Result
 
 /// What wants to open in the frames.
 pub(super) fn judge_the_frames(stage: &Weak<Stage>, web: &ICoreWebView2) -> Result<()> {
-    // Every frame, however deep, and before the handler of its own.
+    // Every frame, however deep. A link that the handler below has stopped
+    // stays so, whichever of the two is called first.
     let weak = Weak::clone(stage);
     let any = NavigationStartingEventHandler::create(Box::new(move |_, asked| {
         let Some(asked) = asked else { return Ok(()) };
+        // SAFETY: plain reading of a live question.
+        if flag(|stopped| unsafe { asked.Cancel(stopped) })? {
+            return Ok(());
+        }
         judged(&weak, &asked, |stage, opening| {
             stage.link().frame(Instant::now(), &opening.address, false)
         })

@@ -36,7 +36,8 @@ fn an_abandoned_folder_goes_at_the_next_launch_alone() {
     fs::create_dir_all(left.join("EBWebView")).unwrap();
     fs::write(left.join("EBWebView").join("Local State"), "{}").unwrap();
     fs::write(bench.root().join("1-0.lock"), "").unwrap();
-    // Of a removal cut short.
+    // A lock or a folder alone: a removal cut short, a cleaner of the disk.
+    fs::create_dir_all(bench.root().join("3-0").join("EBWebView")).unwrap();
     fs::write(bench.root().join("2-0.lock"), "").unwrap();
 
     remove_abandoned(bench.root());
@@ -47,6 +48,17 @@ fn an_abandoned_folder_goes_at_the_next_launch_alone() {
 
     drop(living);
     assert!(pump_until(|| bench.folders().is_empty(), WAIT));
+}
+
+/// A folder that lost its lock does not take the place of a new one.
+#[test]
+fn a_name_already_taken_is_passed_over() {
+    let bench = Bench::new();
+    let taken = bench.root().join(format!("{}-0", std::process::id()));
+    fs::create_dir_all(&taken).unwrap();
+    let folder = DataFolder::create(bench.root()).unwrap();
+    assert_ne!(folder.path(), taken);
+    drop(folder);
 }
 
 #[test]

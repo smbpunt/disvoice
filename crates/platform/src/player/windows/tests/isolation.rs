@@ -3,13 +3,12 @@
 use std::path::Path;
 use std::time::Duration;
 
-use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_13;
-use windows::core::{BOOL, HSTRING, Interface as _, w};
+use windows::core::{BOOL, Interface as _};
 
 use super::super::SystemPlayer;
 use super::super::start::Component;
-use super::bench::{Bench, ask, pump_until};
+use super::bench::{Bench, ask, click, pump_until};
 
 const HERE: &str = "\"https://io.github.smbpunt.disvoice/\"";
 
@@ -17,18 +16,6 @@ fn opened(bench: &mut Bench) -> SystemPlayer {
     let player = bench.open(&Component::without_network()).unwrap();
     bench.wait_for_the_page();
     player
-}
-
-/// Runs this script as if the person had just clicked.
-fn click(player: &SystemPlayer, script: &str) {
-    let web = player.stage.browser().unwrap().web;
-    let asked = format!(r#"{{"expression":"{script}","userGesture":true}}"#);
-    let ignored = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-    // SAFETY: on the thread of the web view.
-    unsafe {
-        web.CallDevToolsProtocolMethod(w!("Runtime.evaluate"), &HSTRING::from(asked), &ignored)
-    }
-    .unwrap();
 }
 
 fn settle() {
@@ -40,7 +27,7 @@ fn nothing_takes_the_place_of_the_page() {
     let mut bench = Bench::new();
     let player = opened(&mut bench);
     assert_eq!(ask(&player, "location.href"), HERE);
-    ask(&player, "window.kept = 1");
+    ask(&player, "window.kept = 1; 0");
     for address in [
         "https://evil.example/",
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
@@ -85,6 +72,34 @@ fn a_window_is_never_opened_and_a_click_goes_to_the_browser() {
     assert_eq!(ask(&player, "location.href"), HERE);
 }
 
+/// A frame created by a click, as that of an advertisement after "play", does
+/// not open the browser; a link clicked in it later does, and stays out of it.
+/// Nothing is contacted: the browser is cut from the network.
+#[test]
+fn a_link_clicked_in_the_player_leaves_it_in_place() {
+    let mut bench = Bench::new();
+    let player = opened(&mut bench);
+    click(
+        &player,
+        "window.f = document.createElement('iframe'); \
+         f.src = 'https://www.youtube.com/embed/dQw4w9WgXcQ'; \
+         f.loads = 0; f.onload = () => { f.loads += 1; }; \
+         document.body.appendChild(f); 0",
+    );
+    let loads = || ask(&player, "f.loads");
+    assert!(pump_until(|| loads() == "1", Duration::from_secs(20)));
+    assert_eq!(bench.browsed(), [] as [String; 0]);
+
+    let watch = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    click(&player, &format!("f.src = '{watch}'; 0"));
+    assert!(pump_until(
+        || bench.browsed() == [watch],
+        Duration::from_secs(20)
+    ));
+    settle();
+    assert_eq!(loads(), "1");
+}
+
 #[test]
 fn neither_camera_nor_microphone_nor_screen() {
     let mut bench = Bench::new();
@@ -98,10 +113,9 @@ fn neither_camera_nor_microphone_nor_screen() {
         "navigator.mediaDevices.getUserMedia({ audio: true, video: true })\
          .then(() => { window.answer = 'given'; }, (e) => { window.answer = e.name; }); 0",
     );
-    assert!(pump_until(
-        || ask(&player, "window.answer || ''") == "\"NotAllowedError\"",
-        Duration::from_secs(20)
-    ));
+    let answer = || ask(&player, "window.answer || ''");
+    assert!(pump_until(|| answer() != "\"\"", Duration::from_secs(20)));
+    assert_eq!(answer(), "\"NotAllowedError\"");
 }
 
 #[test]

@@ -25,6 +25,21 @@ pub(super) fn is_recent_enough(version: &str) -> bool {
         .is_some_and(|major: u32| major >= OLDEST)
 }
 
+/// Is this the address of the player, as our page makes it, and not one of the
+/// frames inside it?
+pub(super) fn is_the_player(address: &str) -> bool {
+    address.starts_with("https://www.youtube.com/embed/")
+}
+
+/// What asks WebView2 to run this script of `script`, by its tools protocol.
+///
+/// Its plain call would run it as if the person had just clicked: asked four
+/// times a second where the video is, the page could open windows for ever.
+pub(super) fn evaluation(script: &str, clicked: bool) -> String {
+    let script = script.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("{{\"expression\":\"{script}\",\"userGesture\":{clicked},\"returnByValue\":true}}")
+}
+
 /// Rectangle in pixels of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Pixels {
@@ -107,15 +122,15 @@ mod tests {
     fn neighbours_touch_at_every_scale() {
         for dpi in 96..=288 {
             let left = PlayerFrame {
-                width: 33.3,
+                width: 33.25,
                 ..FRAME
             };
             let right = PlayerFrame {
-                x: FRAME.x + 33.3,
+                x: FRAME.x + 33.25,
                 ..FRAME
             };
             let (left, right) = (pixels(left, dpi).unwrap(), pixels(right, dpi).unwrap());
-            assert!((left.right - right.left).abs() <= 1, "{dpi}");
+            assert_eq!(left.right, right.left, "{dpi}");
         }
     }
 
@@ -157,6 +172,24 @@ mod tests {
             assert!(!is_recent_enough(bad), "{bad}");
         }
         assert!(is_recent_enough(&oldest_version()));
+    }
+
+    #[test]
+    fn a_script_is_asked_without_a_click() {
+        assert_eq!(
+            evaluation("dv.open(\"-_9bZkp7q19\",50)", false),
+            "{\"expression\":\"dv.open(\\\"-_9bZkp7q19\\\",50)\",\
+             \"userGesture\":false,\"returnByValue\":true}"
+        );
+    }
+
+    #[test]
+    fn an_advertisement_is_not_the_player() {
+        assert!(is_the_player(
+            "https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0"
+        ));
+        assert!(!is_the_player("https://googleads.g.doubleclick.net/embed/"));
+        assert!(!is_the_player("about:blank"));
     }
 
     /// F537: the frame of an advertisement opened just after a click on

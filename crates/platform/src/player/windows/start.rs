@@ -166,6 +166,23 @@ fn receive_web_view(
     controller: Option<ICoreWebView2Controller>,
 ) -> Result<()> {
     let controller = controller.ok_or_else(Error::empty)?;
+    let opened = open_page(stage, folder, environment, &controller);
+    // Closed meanwhile, or not all is refused: nothing stays open.
+    if !matches!(opened, Ok(true)) {
+        // SAFETY: plain call on the thread of the web view.
+        let _ = unsafe { controller.Close() };
+    }
+    opened.map(|_| ())
+}
+
+/// Opens our page in this web view; `false` if the player was closed
+/// meanwhile.
+fn open_page(
+    stage: &Weak<Stage>,
+    folder: &DataFolder,
+    environment: &ICoreWebView2Environment,
+    controller: &ICoreWebView2Controller,
+) -> Result<bool> {
     // SAFETY: plain calls on the thread of the web view; the number is written
     // in a local value.
     let web = unsafe {
@@ -175,24 +192,17 @@ fn receive_web_view(
         folder.written_by(process);
         web
     };
-    let live = stage.upgrade().filter(|stage| stage.is_live());
-    let browser = Browser { controller, web };
-    let guarded = match &live {
-        Some(_) => guard::set(stage, environment, &browser),
-        None => Ok(()),
+    let Some(live) = stage.upgrade().filter(|stage| stage.is_live()) else {
+        return Ok(false);
     };
-    match live {
-        Some(live) if guarded.is_ok() => {
-            live.seat(browser.clone());
-            guard::open_page(&browser.web)
-        }
-        // Closed meanwhile, or not all is refused: nothing is opened.
-        _ => {
-            // SAFETY: plain call on the thread of the web view.
-            let _ = unsafe { browser.controller.Close() };
-            guarded
-        }
-    }
+    let browser = Browser {
+        controller: controller.clone(),
+        web,
+    };
+    guard::set(stage, environment, &browser)?;
+    live.seat(browser.clone());
+    guard::open_page(&browser.web)?;
+    Ok(true)
 }
 
 fn report(stage: &Weak<Stage>, what: &str, result: Result<()>) {

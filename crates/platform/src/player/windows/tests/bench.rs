@@ -13,7 +13,7 @@ use disvoice_protocol::VideoId;
 use raw_window_handle::{
     HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
 };
-use webview2_com::ExecuteScriptCompletedHandler;
+use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -23,6 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, w};
 
 use super::super::super::link::PageLink;
+use super::super::super::windows_rules::evaluation;
 use super::super::start::Component;
 use super::super::{SystemPlayer, open};
 
@@ -158,16 +159,32 @@ impl Drop for Bench {
 
 /// What this script gives in the page of the player, as JSON.
 pub(super) fn ask(player: &SystemPlayer, script: &str) -> String {
+    evaluate(player, script, false)
+}
+
+/// The same, as if the person had just clicked.
+pub(super) fn click(player: &SystemPlayer, script: &str) -> String {
+    evaluate(player, script, true)
+}
+
+fn evaluate(player: &SystemPlayer, script: &str, clicked: bool) -> String {
     let web = player.stage.browser().unwrap().web;
     let answer: Rc<RefCell<Option<String>>> = Rc::default();
     let sink = Rc::clone(&answer);
-    let done = ExecuteScriptCompletedHandler::create(Box::new(move |result, value| {
-        result?;
-        *sink.borrow_mut() = Some(value);
-        Ok(())
-    }));
+    let done =
+        CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, value| {
+            *sink.borrow_mut() = Some(result.map_or_else(|error| error.to_string(), |()| value));
+            Ok(())
+        }));
+    let asked = HSTRING::from(evaluation(script, clicked));
     // SAFETY: on the thread of the web view.
-    unsafe { web.ExecuteScript(&HSTRING::from(script), &done) }.unwrap();
+    unsafe { web.CallDevToolsProtocolMethod(w!("Runtime.evaluate"), &asked, &done) }.unwrap();
     assert!(pump_until(|| answer.borrow().is_some(), WAIT), "{script}");
-    answer.take().unwrap()
+    let answer = answer.take().unwrap();
+    // {"result":{"type":"string","value":"…"}}
+    let value = answer.split_once("\"value\":").map(|(_, value)| value);
+    let value = value.and_then(|value| value.strip_suffix("}}"));
+    value
+        .unwrap_or_else(|| panic!("{script}: {answer}"))
+        .to_owned()
 }

@@ -69,7 +69,12 @@ impl DataFolder {
                 Err(error) => return Err(error),
             };
             let folder = root.join(name);
-            fs::create_dir(&folder)?;
+            match fs::create_dir(&folder) {
+                Ok(()) => {}
+                // Its lock was taken away: left to the next launch.
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
             let held = Held {
                 folder,
                 lock_path,
@@ -156,15 +161,14 @@ pub(super) fn remove_abandoned(root: &Path) {
         return;
     };
     for entry in entries.flatten() {
-        let lock_path = entry.path();
-        if lock_path.extension().is_none_or(|kind| kind != "lock") {
-            continue;
-        }
-        // Refused while its player lives, here or in another client.
-        let Ok(lock) = exclusive().open(&lock_path) else {
+        // From the folder as from its lock: either may be alone. Refused while
+        // its player lives, here or in another client.
+        let folder = entry.path().with_extension("");
+        let lock_path = folder.with_extension("lock");
+        let Ok(lock) = exclusive().create(true).open(&lock_path) else {
             continue;
         };
-        if gone(&lock_path.with_extension("")) {
+        if gone(&folder) {
             drop(lock);
             let _ = fs::remove_file(&lock_path);
         }

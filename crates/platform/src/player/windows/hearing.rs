@@ -11,6 +11,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED,
     COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2,
     ICoreWebView2AcceleratorKeyPressedEventArgs, ICoreWebView2Controller,
+    ICoreWebView2ProcessFailedEventArgs, ICoreWebView2ProcessFailedEventArgs2,
     ICoreWebView2WebMessageReceivedEventArgs,
 };
 use webview2_com::{
@@ -20,9 +21,10 @@ use webview2_com::{
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_KEYDOWN, WM_KEYUP};
-use windows::core::Result;
+use windows::core::{Interface as _, Result};
 
 use super::super::address::PAGE_ADDRESS;
+use super::super::windows_rules::is_the_player;
 use super::guard::{flag, live, run};
 use super::stage::Stage;
 use super::start::text;
@@ -55,7 +57,17 @@ pub(super) fn hear_the_page(stage: &Weak<Stage>, web: &ICoreWebView2) -> Result<
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: plain reading of a live notice, in a local value.
         unsafe { failed.ProcessFailedKind(&mut kind)? };
-        if let Some(stage) = live(&weak).filter(|_| ends_the_player(kind)) {
+        let ends = match kind {
+            COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+            | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => true,
+            // Advertisements have processes of their own.
+            COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => {
+                held_the_player(&failed).unwrap_or(true)
+            }
+            // The others are started again by WebView2 itself.
+            _ => false,
+        };
+        if let Some(stage) = live(&weak).filter(|_| ends) {
             stage.lost("its process ended");
         }
         Ok(())
@@ -88,14 +100,21 @@ fn heard(stage: &Stage, web: &ICoreWebView2, said: &ICoreWebView2WebMessageRecei
     }
 }
 
-/// The others are started again by WebView2 itself.
-fn ends_the_player(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> bool {
-    [
-        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED,
-    ]
-    .contains(&kind)
+/// Was the player of YouTube in the frames of this process?
+fn held_the_player(failed: &ICoreWebView2ProcessFailedEventArgs) -> Result<bool> {
+    let failed: ICoreWebView2ProcessFailedEventArgs2 = failed.cast()?;
+    // SAFETY: plain readings of a live notice.
+    unsafe {
+        let frames = failed.FrameInfosForFailedProcess()?.GetIterator()?;
+        while flag(|there| frames.HasCurrent(there))? {
+            let frame = frames.GetCurrent()?;
+            if is_the_player(&text(|address| frame.Source(address))?) {
+                return Ok(true);
+            }
+            flag(|next| frames.MoveNext(next))?;
+        }
+    }
+    Ok(false)
 }
 
 /// Who has the keyboard; Escape typed in the player reaches the client too.
