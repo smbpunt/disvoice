@@ -120,7 +120,7 @@ pub async fn heard(
     nickname: &str,
 ) -> Vec<ServerMessage> {
     let _newcomer = welcomed(server, nickname).await;
-    // Not served yet: the answer comes after what was told before it.
+    // Refused or not, the answer comes after what was told before it.
     let request = ClientMessage::Playback(PlaybackRequest::FetchPlayback {
         channel_id: ChannelId::new(1).unwrap(),
     });

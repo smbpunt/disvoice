@@ -38,7 +38,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{
-    ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, ShareAudio, UserId,
+    ChannelId, ErrorCode, IceCandidateLine, OfferedTracks, SessionDescription, ShareAudio, UserId,
     VideoLimits, VideoView,
 };
 use str0m::config::CryptoProvider;
@@ -70,8 +70,8 @@ const ROUTER_FRAMES: usize = 512;
 /// Change signaled by the voice task, which decides it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VoiceEvent {
-    /// This WebSocket session occupies a seat in voice.
-    Seated(Participant),
+    /// This WebSocket session occupies a seat in this voice channel.
+    Seated(Participant, ChannelId),
     /// This user left voice (departure, move, removal,
     /// disconnection): their `screen` session closes.
     Left(UserId),

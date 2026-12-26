@@ -37,3 +37,12 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Reste au client** (T214) : une note reçue en direct compte encore comme non lue et sonne.
   - **Relevé sur T206, à voir en T208 et T213** : un volume envoyé avant que le lecteur soit prêt serait perdu ; un saut à la main pourrait faire passer une vidéo pour un direct si sa durée valait 0 au départ.
   - **Revue** : diff du serveur lu par l'orchestrateur ; `code-review medium`, aucun défaut.
+
+### Étape 119
+
+- [x] **T209** — Serveur : file et horloge (dev senior, sensible).
+  - **Fait le 26/12/2026** : une seule tâche tient la file, l'horloge et les spectateurs de chaque canal vocal ; règles pures à temps injecté (`model`, `entry`, `clock`, `reports`, `channels`), sans verrou. Contrôle, départs et retours, grâce de 30 secondes, volume commun, retrait de ce qui n'est plus permis, note laissée quand l'élément joue vraiment.
+  - **Exigences** : F519 (bornes), F521 à F526, F534, F541 à F543 côté serveur : `playback/model/tests.rs`, `playback/channels/tests.rs`, `tests/playback_life.rs`, `playback_control.rs`, `playback_rights.rs`, `playback_seen.rs`, `playback_snapshot.rs`. F536 reste à T211.
+  - **Entrée pour T211** : `playback::launch(context, Launch { … })`, qui vérifie le droit, la présence et les bornes. À retirer par T211 : `RunningServer::launch_playback` et `leave_playback_note` (`server/doors.rs`).
+  - **Limites connues** : au-delà d'environ 256 lectures visibles d'une même personne, la rafale qui suit `welcome` peut la déconnecter ; un nouveau pseudo n'apparaît sur un élément qu'au changement de lecture suivant ; pas de test de charge dédié au client lent.
+  - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.

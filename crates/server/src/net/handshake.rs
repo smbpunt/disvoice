@@ -21,7 +21,7 @@ use crate::hub::{OUTBOX_CAPACITY, OnlineSession, Outbox, ProfileRevision, Ticket
 use crate::profile::AvatarReader;
 use crate::random;
 use crate::rights::Viewer;
-use crate::server_info::{ServerSettings, SettingsStore};
+use crate::server_info::{MAX_SNAPSHOT_PLAYBACKS, ServerSettings, SettingsStore};
 use attempts::{begin_attempt, settle_attempt};
 
 /// Delay given to the client to answer the challenge.
@@ -164,6 +164,13 @@ async fn admit(
     // Connected under a visible status: the readings kept back while
     // invisible go out (F328, F286 extended).
     crate::direct::publish_kept_reads(context, user.user_id).await;
+    // More may play than a `welcome` holds. Playback stopped: so is the server.
+    if let ServerMessage::Welcome(welcome) = &welcome
+        && welcome.server.playbacks.len() >= MAX_SNAPSHOT_PLAYBACKS
+    {
+        // What changes since it was read is told after it.
+        let _ = context.playback.tell_all(user.user_id, Vec::new());
+    }
     // Voice stopped: so is the server.
     let _ = context.voice.tell_watchers(user.user_id).await;
     Ok(session)
@@ -218,8 +225,9 @@ async fn welcome(
     file_token: FileToken,
 ) -> Result<ServerMessage, ErrorCode> {
     let viewer = Viewer::new(user.role, user.history_floor);
-    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let direct = crate::direct::welcome_parts(context, user.user_id).await;
+    // Last: the clocks of what plays run from the moment it is read.
+    let server = crate::view::snapshot_for(context, user.user_id, viewer, ticket.users).await;
     let (server, (direct_policy, blocked)) = match server.and_then(|s| Ok((s, direct?))) {
         Ok(read) => read,
         Err(error) => {

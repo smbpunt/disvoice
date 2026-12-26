@@ -5,7 +5,7 @@ use disvoice_protocol::{
 
 use super::*;
 
-fn user(id: u64) -> OnlineUser {
+pub(super) fn user(id: u64) -> OnlineUser {
     OnlineUser {
         user_id: UserId::new(id).unwrap(),
         nickname: Nickname::new(format!("user{id}")).unwrap(),
@@ -15,7 +15,7 @@ fn user(id: u64) -> OnlineUser {
     }
 }
 
-fn session(id: u64, role: Role, floor: u64) -> OnlineSession {
+pub(super) fn session(id: u64, role: Role, floor: u64) -> OnlineSession {
     OnlineSession::new(OnlineUser { role, ..user(id) }, HistoryFloor::new(floor))
 }
 
@@ -50,15 +50,15 @@ fn layout() -> Layout {
     }
 }
 
-fn roster() -> Roster {
+pub(super) fn roster() -> Roster {
     Roster::new(&layout())
 }
 
-fn limit(value: u32) -> MaxUsers {
+pub(super) fn limit(value: u32) -> MaxUsers {
     MaxUsers::new(value).unwrap()
 }
 
-fn drain(receiver: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessage> {
+pub(super) fn drain(receiver: &mut mpsc::Receiver<ServerMessage>) -> Vec<ServerMessage> {
     std::iter::from_fn(|| receiver.try_recv().ok()).collect()
 }
 

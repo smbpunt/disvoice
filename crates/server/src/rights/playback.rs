@@ -1,7 +1,8 @@
 //! Rights on the music and videos of a voice channel: who launches (F541),
 //! who controls an entry (F522), who changes and follows their settings
-//! (F542, F546). The only place that decides; T209 and T211 ask the first
-//! two at each request and after each change of role, right or switch.
+//! (F542, F546). The only place that decides: `playback` asks the first at
+//! each launch and after each change of role, right or switch, the others at
+//! each request.
 
 use disvoice_protocol::{ChannelKind, ErrorCode, FeatureState, PlaybackPolicy, Role, UserId};
 
@@ -30,7 +31,6 @@ impl From<LaunchRefusal> for ErrorCode {
 /// May a user of this role launch in a channel of this kind, while music and
 /// videos are in `state` on the server? "Nobody" holds for the admins too; a
 /// text channel plays nothing.
-#[cfg_attr(not(test), expect(dead_code, reason = "asked by T209 and T211"))]
 pub(crate) fn may_launch(
     role: Role,
     state: FeatureState,
@@ -62,7 +62,6 @@ pub(crate) fn may_launch(
 /// themselves, or what someone who left the channel asked for. The requester
 /// who comes back takes it over again. `seated` tells who is in the voice
 /// channel of the entry now.
-#[cfg_attr(not(test), expect(dead_code, reason = "asked by T209"))]
 pub(crate) fn may_control(
     role: Role,
     caller: UserId,
@@ -72,6 +71,42 @@ pub(crate) fn may_control(
     match role {
         Role::Admin => true,
         Role::Member => seated(caller) && (caller == requester || !seated(requester)),
+    }
+}
+
+/// Stops everything in a channel, from outside it too (F524).
+pub(crate) fn may_stop(role: Role) -> bool {
+    match role {
+        Role::Admin => true,
+        Role::Member => false,
+    }
+}
+
+/// Entries that wait and that someone may remove at once (F524).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Clearing {
+    /// All of them.
+    All,
+    /// Those they asked for.
+    Own,
+}
+
+/// What may a caller of this role, `seated` or not in the voice channel, clear
+/// of its queue (F524)? `None`: nothing.
+pub(crate) fn may_clear(role: Role, seated: bool) -> Option<Clearing> {
+    match role {
+        Role::Admin => Some(Clearing::All),
+        Role::Member => seated.then_some(Clearing::Own),
+    }
+}
+
+/// Does someone of this role, `seated` or not in the voice channel, see its
+/// queue and its common volume (F543)? What plays is seen by whoever sees the
+/// channel (`can_see_voice`).
+pub(crate) fn sees_queue(role: Role, seated: bool) -> bool {
+    match role {
+        Role::Admin => true,
+        Role::Member => seated,
     }
 }
 
@@ -179,6 +214,22 @@ mod tests {
         ] {
             assert_eq!(control(Role::Member, caller, seated), member, "{seated:?}");
             assert!(control(Role::Admin, caller, seated), "{seated:?}");
+        }
+    }
+
+    /// F524, F543: from inside the channel, a member sees the queue and clears
+    /// what they asked for; an admin does it all, from outside too.
+    #[test]
+    fn the_queue_is_for_those_inside_and_the_admins() {
+        for (role, seated, sees, clears, stops) in [
+            (Role::Member, false, false, None, false),
+            (Role::Member, true, true, Some(Clearing::Own), false),
+            (Role::Admin, false, true, Some(Clearing::All), true),
+            (Role::Admin, true, true, Some(Clearing::All), true),
+        ] {
+            assert_eq!(sees_queue(role, seated), sees, "{role:?} {seated}");
+            assert_eq!(may_clear(role, seated), clears, "{role:?} {seated}");
+            assert_eq!(may_stop(role), stops, "{role:?}");
         }
     }
 
