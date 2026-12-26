@@ -240,3 +240,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 
 - **X18** (T208) — Dans le lecteur, les cadres peuvent ouvrir `youtube.com`, et aussi `doubleclick.net` et `googlesyndication.com` : YouTube y met ses publicités, auxquelles on ne touche pas. Écart assumé avec « n'ouvre que YouTube » (F537), à confirmer à la première publicité (T202.6, T208.7).
 - **X19** (T208) — Un lien cliqué dans le lecteur part toujours dans le navigateur, même vers YouTube : sinon il remplacerait le lecteur.
+
+- **X20** (T211) — Une raison d'échec de plus au protocole, `no_longer_allowed` : permis à l'accusé, perdu quand YouTube a répondu (canal quitté, droit retiré, canal supprimé).
+- **X21** (T211) — Quelqu'un chez qui la vidéo a joué compte encore pour F536 tant qu'il est dans le canal, même lecteur caché : sinon, ouvrir ses réglages laisserait la décision à la seule personne bloquée.
+- **X22** (T211) — Dans un canal, les éléments entrent dans l'ordre des demandes, même si YouTube répond dans un autre. Le résultat ne va qu'à la session qui a demandé.
+- **X23** (T211) — Les lancements ratés comptent dans les 10 par minute, pas les demandes de musique.

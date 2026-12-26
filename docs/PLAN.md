@@ -48,8 +48,8 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119).
-- **En cours** : T211, lancement par un lien (`v1.14/t211`), et un lot hors plan, tests fiables sous charge (`v1.14/tests`). Puis T212.
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien (étape 120).
+- **En cours** : T212, commandes et bandeau (`v1.14/t212`), et un lot hors plan, tests fiables sous charge (`v1.14/tests`). Puis T214 et T216.
 
 ### Avant la V1.14
 
@@ -268,9 +268,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
   - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.
-- [ ] **T211** — Serveur : lancer par un lien (sensible, après T207 et T209).
-  - oEmbed sans les réglages des aperçus, 10 lancements par minute et par membre, « Regarder ensemble » par l'identifiant du message, durée et blocage rapportés, message au début de l'élément. Titre, `!play` et playlist répondent `music_not_installed`.
-  - Exigences : F515, F516, F518, F520, F536, F539, F546. Tests avec un faux YouTube : chaque refus ; hors vocal ; conversation privée ; fausse durée ; faux blocage ; un bloqué sur trois ; direct rapporté ; onzième lancement de la minute ; canal texte devenu interdit ; aperçus coupés.
 - [ ] **T212** — Client : commandes et bandeau (normale, après T204 et T206).
   - `composer/command.rs`, liste d'aide, brouillon gardé, tuile, ligne des canaux, bandeau, file, un dessin par seconde.
   - Exigences : F514, F516, F523 et F524 (client), F527 à F529. Tests : chaque commande, mal écrite, casse, `!!!`, réponse, fichier ; listes `@` et `:` coupées pendant une commande ; double clic sur « Suivant » ; aucun réveil en pause.
