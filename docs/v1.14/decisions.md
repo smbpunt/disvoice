@@ -287,3 +287,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X54** (T223) — Une version refusée après essai n'est pas retéléchargée pendant un jour, sauf si celle en place ne marche plus.
 - **X55** (T223) — Recherche au démarrage, puis chaque jour ; en cas de problème, après une heure, puis de moins en moins souvent. « YouTube refuse » ne déclenche rien : une autre version n'y changerait rien.
 - **X56** (T223) — `DISVOICE_MUSIC_YT_DLP` donne une version choisie par l'admin : elle n'est jamais mise à jour, et GitHub n'est jamais contacté.
+
+- **X57** (T226) — Le conteneur de musique a 768 Mo de mémoire au plus, au lieu de 512 : 458 Mo mesurés avec huit `yt-dlp`, et la mise à jour en ajoute un neuvième.
+- **X58** (T226) — L'image de musique n'est pas publiée avec la `0.14.0-beta.1`, dont le serveur ne joue pas encore de musique.
+- **X59** (T226) — Aucun moteur JavaScript dans l'image tant que les mesures du NAS (T203.1) manquent.
+- **X60** (T226) — Chaque image publiée est contrôlée avant de recevoir son étiquette de version, avec un faux `yt-dlp` et sans réseau.

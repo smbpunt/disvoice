@@ -60,7 +60,7 @@ Dans le vrai client, une fois T213 faite.
 
 ## Programme de musique (T219)
 
-- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage. Bon sous macOS le 26/12/2026 (T223) ; reste Linux.
+- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage. Bon sous macOS (T223) ; sous Linux arm64, `yt-dlp` marche (T226), reste à voir la ligne en redémarrant avec une version déjà installée.
 - **T219.2** — Après T220 : une recherche, une vidéo, une playlist et une vidéo privée. Résultats ou raison juste, et ni titre cherché ni lien dans le journal.
 - **T219.3** — La même chose avec Deno, puis QuickJS : pas d'arrêt pour mémoire.
 
@@ -94,5 +94,12 @@ Dans le vrai client, une fois T213 faite.
 
 ## Mises à jour de `yt-dlp` (T223)
 
-- **T223.1** — Sous Linux, dossier neuf, sans `DISVOICE_MUSIC_YT_DLP` : l'admin voit que `yt-dlp` n'est pas là, puis sa version.
+- **T223.1** — Sous Linux, dossier neuf, sans `DISVOICE_MUSIC_YT_DLP` : l'admin voit que `yt-dlp` n'est pas là, puis sa version. Bon sous Linux arm64 le 26/12/2026 (T226), lu avec un client de test ; reste l'affichage dans le client.
 - **T223.2** — Laisser tourner plus d'un jour avec une musique en cours : nouvelle version en place, aucune coupure, deux versions au plus dans `/data/yt-dlp`.
+
+## Image et installation de la musique (T226)
+
+- **T226.1** — Après la `0.14.0-beta.2`, suivre [MUSIQUE.md](../MUSIQUE.md) à la lettre à côté d'un serveur : « Connecté » et la version de `yt-dlp` dans Administration › Serveur.
+- **T226.2** — La même chose depuis une autre machine, sans port ouvert.
+- **T226.3** — Sur une machine x86_64, premier démarrage avec le vrai `yt-dlp` : le journal dit `in service`.
+- **T226.4** — Avant le tag de la `0.14.0-beta.2`, lancer `release.yml` à la main : quatre archives d'images, rien de publié.
