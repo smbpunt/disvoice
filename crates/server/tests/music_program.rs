@@ -16,7 +16,8 @@ use std::time::Duration;
 
 use common::Client;
 use disvoice_music::link::{Delays, Link};
-use disvoice_music::{CompanionKey, Description, Extractor, Listing};
+use disvoice_music::sounds::{SoundLimits, Sounds};
+use disvoice_music::{CompanionKey, Description, Extractor, Listing, SoundPart};
 use disvoice_protocol::companion::{CompanionFailure, CompanionHealth, FoundVideos, ListedVideos};
 use disvoice_protocol::{
     CompanionState, FeatureState, PlaybackCount, PlaybackFailure, PlaybackMedia, PlaybackSearch,
@@ -29,7 +30,7 @@ use music_common::{
 };
 use play_common::{CHANNELS, join};
 use playback_common::{ON, status_of};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 /// Video that does not exist.
 const UNKNOWN: &str = "unknownunkn";
@@ -60,6 +61,11 @@ impl Extractor for FakeExtractor {
     ) -> Result<Listing, CompanionFailure> {
         let videos: ListedVideos = listed(&vec![Some(60); limit.get() as usize]);
         Ok(Listing { videos, total: 80 })
+    }
+
+    /// The server does not ask for any sound yet (T222).
+    async fn sound(&self, _: &VideoId, _: mpsc::Sender<SoundPart>) -> Result<(), CompanionFailure> {
+        Err(CompanionFailure::Internal)
     }
 
     fn health(&self) -> watch::Receiver<CompanionHealth> {
@@ -102,8 +108,13 @@ async fn the_real_program_serves_the_real_server() {
         },
     };
     let extractor = Arc::new(FakeExtractor(watch::Sender::new(ready())));
-    let served = Arc::clone(&extractor);
-    let program = tokio::spawn(async move { link.run(&served).await });
+    let sounds = Sounds::new(
+        extractor,
+        &folder.path().join("sounds"),
+        SoundLimits::default(),
+    );
+    let sounds = Arc::new(sounds.unwrap());
+    let program = tokio::spawn(async move { link.run(&sounds).await });
     let version = music_common::version(env!("CARGO_PKG_VERSION"));
     let yt_dlp = music_common::version("2026.12.22");
     until(&mut root, &CompanionState::Ready { version, yt_dlp }).await;
