@@ -333,26 +333,26 @@ Rien de la V1.10 n'a été entendu ni vu à l'écran. Ordre de la séance, prép
 
 ## 11 septies. Partage, mosaïque et webcam V1.12
 
-Rien de la V1.12 n'a été essayé sur un vrai écran partagé, une vraie caméra ou un vrai Windows. Chaque essai, son texte entier et la préparation : [V1.12](v1.12/essais.md). Cette section reprend T29.1, T29.6, T30.1 à T30.6 et T87.6 à T87.8. S'il faut choisir : T169.1, T174.1, T174.12, T176.4, T175.4, T177.3, T184.1.
+Gestes de base essayés sous Windows, à deux, le 26/12/2026 : bons, avec trois points à corriger ([résultats](v1.12/essais.md#séance-du-26122026-windows-à-deux)). Rien n'a été essayé sous macOS ni à trois. Chaque essai, son texte entier et la préparation : [V1.12](v1.12/essais.md). Cette section reprend T29.1, T29.6, T30.1 à T30.6 et T87.6 à T87.8. S'il faut choisir : T169.1, T174.1, T174.12, T176.4, T175.4, T177.3, T184.1.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |
 | **macOS, seul** | Un second client sur le même Mac sert à regarder. | |
 | T174.2, T169.1, T29.1, T176.1, T176.2, T176.8, T182.3 | Lanceur : le sélecteur du système s'ouvre depuis Disvoice, l'aperçu suit, annuler ne change rien, jamais de demande « Enregistrement de l'écran ». | |
 | T174.4, T174.5, T174.3, T176.3, T174.1, T186.1, T186.2, T174.6 à T174.8, T174.10 | Caméra : question posée au premier clic seulement, voyant allumé au choix et éteint à chaque fin, refus, caméra prise ou débranchée, gestes sans effet. | |
-| T169.2, T29.6, T169.3, T176.7, T178.4, T171.1, T171.5, T173.1, T173.2 | Partage : fenêtre redimensionnée, réduite, fermée ; écran et webcam ensemble ; rien d'envoyé sans spectateur ; image fluide. | |
+| T169.2, T29.6, T169.3, T176.7, T178.4, T171.1, T171.5, T173.1, T173.2 | Partage : fenêtre redimensionnée, réduite, fermée ; écran et webcam ensemble ; rien d'envoyé sans spectateur ; image fluide. | T176.7 fait le 26/12 sous Windows |
 | T175.1, T87.8, T175.5 à T175.7, T175.9, T177.1, T177.3, T183.3, T177.4 à T177.7, T177.9 à T177.11 | Appel, fenêtres à part et plein écran : ce qui est caché se coupe et revient, le reste continue. | |
 | T187.1 à T187.5 | L'écran reste allumé pendant un partage regardé, et se met en veille sinon. | |
 | T167.1 à T167.4, T180.1 à T180.3, T181.1 à T181.3, T172.2, T172.3 | Menus déroulants et réglages d'admin, fichier de configuration compris. | |
 | **Windows, seul** | Refaire aussi les essais du Mac marqués « macOS et Windows ». | |
-| T30.1, T176.5, T169.4 à T169.7 | Lanceur : liste des fenêtres et vignettes justes, rafraîchies, sans bordure jaune. | |
-| T30.2 à T30.6 | Partage d'un écran puis d'une fenêtre : image, son, encodeur, charge du processeur. | |
+| T30.1, T176.5, T169.4 à T169.7 | Lanceur : liste des fenêtres et vignettes justes, rafraîchies, sans bordure jaune. | en partie le 26/12 : liste, vignettes et aperçu bons |
+| T30.2 à T30.6 | Partage d'un écran puis d'une fenêtre : image, son, encodeur, charge du processeur. | en partie le 26/12 : image et son bons ; **T30.3 : fermer la fenêtre n'arrête pas le partage** |
 | T174.12 à T174.14, T176.6, T174.15 à T174.17, T174.19, T174.20 | Caméra : voyant, accès coupé, caméra prise ou débranchée, couleurs et fluidité. | |
-| T87.6, T87.7, T177.8 | Plein écran, second écran, bureaux virtuels. | |
+| T87.6, T87.7, T177.8 | Plein écran, second écran, bureaux virtuels. | T87.6 fait le 26/12 |
 | **À deux** | Un Mac et un PC. | |
-| T166.1, T168.1, T183.2, T168.3, T173.4, T175.2, T175.8, T178.1 à T178.3, T178.6, T171.4, T171.6 | Partager, regarder, changer de source ou de qualité sans rien couper chez l'autre ; image d'une fenêtre immobile en moins d'une seconde. | |
-| T179.1 à T179.5, T176.4, T174.9, T174.11, T179.7 à T179.16, T178.7, T186.3 | Webcam dans l'appel : miroir pour moi seul, masquer, en grand, bulle sur le partage, son à l'allumage. | |
-| T179.17, T172.1, T180.4 | Webcam éteinte par un admin ou par le droit du canal. | |
+| T166.1, T168.1, T183.2, T168.3, T173.4, T175.2, T175.8, T178.1 à T178.3, T178.6, T171.4, T171.6 | Partager, regarder, changer de source ou de qualité sans rien couper chez l'autre ; image d'une fenêtre immobile en moins d'une seconde. | en partie le 26/12 : changement de source bon chez l'autre |
+| T179.1 à T179.5, T176.4, T174.9, T174.11, T179.7 à T179.16, T178.7, T186.3 | Webcam dans l'appel : miroir pour moi seul, masquer, en grand, bulle sur le partage, son à l'allumage. | en partie le 26/12 : T179.1, T179.2, T179.9, T179.12, T179.14 bons |
+| T179.17, T172.1, T180.4 | Webcam éteinte par un admin ou par le droit du canal. | T179.17 fait le 26/12 |
 | T171.2, T164.3, T184.3 | Ligne montante lente : la voix reste nette. | |
 | T183.4 | Client `0.10` et serveur `0.12` : refus clair. | |
 | **À trois ou plus** | Dont un poste en Wi-Fi faible. | |
@@ -364,7 +364,7 @@ Rien de la V1.12 n'a été essayé sur un vrai écran partagé, une vraie camér
 
 ## 11 octies. Thèmes V1.13
 
-Rien de la V1.13 n'a été vu à l'écran, ni sous Windows. Chaque essai, son texte entier et la préparation : [V1.13](v1.13/essais.md). S'il faut choisir : T188.1, T190.1, T191.1, T192.1, T201.4, T200.3.
+Thèmes vus par Bastien sous Windows le 26/12/2026 : pas assez gaming, fond animé invisible, à reprendre ([retour](v1.13/essais.md#retour-du-26122026-windows)). Aucun essai ci-dessous n'est fait en entier. Chaque essai, son texte entier et la préparation : [V1.13](v1.13/essais.md). S'il faut choisir : T188.1, T190.1, T191.1, T192.1, T201.4, T200.3.
 
 | Réf. | Essai | Fait |
 | --- | --- | --- |

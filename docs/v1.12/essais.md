@@ -1,6 +1,37 @@
 # Disvoice V1.12 — Essais à la main
 
-Partie V1.12 de [ESSAIS.md](../ESSAIS.md), mise en ordre de séance par la recette T183 ([recette.md](recette.md)). Aucun essai n'est fait. Les numéros sont ceux de la tâche qui a demandé l'essai ; ceux de la V1.2 et de la V1.6 qui dépendent du nouveau lanceur ou du plein écran sont repris ici.
+Partie V1.12 de [ESSAIS.md](../ESSAIS.md), mise en ordre de séance par la recette T183 ([recette.md](recette.md)). Première séance sous Windows le 26/12/2026, sur les gestes de base ([résultats](#séance-du-26122026-windows-à-deux)). Les numéros sont ceux de la tâche qui a demandé l'essai ; ceux de la V1.2 et de la V1.6 qui dépendent du nouveau lanceur ou du plein écran sont repris ici.
+
+## Séance du 26/12/2026 (Windows, à deux)
+
+Client `0.13.0-beta.2`, en suivant une liste de questions simples et non les essais un par un : un essai cité ici n'est fait que pour ce qui est écrit.
+
+### À corriger (relevé le 26/12/2026, pas encore pris en charge)
+
+- [ ] **Le partage continue quand la fenêtre partagée est fermée** (T30.3) — Windows : vu avec VLC, absent ensuite du Gestionnaire des tâches, et avec le Bloc-notes. Attendu par Bastien : une application ou un jeu qui se ferme arrête le partage pour tout le monde, partageur compris, avec un son qui le dit. Relevé dans le code : l'arrêt dépend du seul signal `Closed` de Windows (`crates/platform/src/share/windows/capture/session.rs`), qui n'a pas d'effet ici ; cause non prouvée. Piste : vérifier aussi, chaque seconde environ, que la fenêtre existe et n'est pas cachée ; une fenêtre réduite ne doit rien arrêter. **Le son est un ajout** : aujourd'hui, seul un arrêt par un admin en joue un (F136).
+- [ ] **« Changer de source ou de qualité » ne montre pas la liste des applications** — il faut passer sur « Écrans », puis revenir sur « Applications ». Relevé dans le code : le lanceur s'ouvre à l'étape des réglages, comme le veut F458, où seul « Retour » mène à la liste, et un clic sur l'onglet déjà ouvert ne fait rien (`show_tab`, `crates/client-core/src/app/model/launcher_actions.rs`). F458 est à revoir : la liste doit se voir sans ce détour.
+- [ ] **Message d'erreur au changement de canal pendant un partage** — chez le partageur : « Arrêt du partage impossible : Introuvable (supprimé entre-temps ?) ». Le partage s'arrête bien. Relevé dans le code, non reproduit : le client demande l'arrêt d'un partage que le serveur a déjà arrêté. Piste : ignorer cette réponse, comme `webcam_stop_failed` le fait pour la webcam (`share_failed`, `crates/client-core/src/app/model/share_events.rs`).
+
+### Bon
+
+- **Lanceur** : bouton et fenêtre faciles à comprendre, écrans et applications en vignettes, grand aperçu.
+- **Partage** : image nette et fluide, son bon ; avec une application partagée, seul son son passe (T30.6, partie fenêtre) ; changer de source sans que l'autre ait à recliquer ; arrêt partout avec le bouton.
+- **Mon partage** : visible dans l'appel, masquable ; je vois qui regarde.
+- **Regarder** : image et son bons ; plein écran, fenêtre à part, plein écran de la fenêtre à part, et retour (T175.1, T87.6). Mon partage et celui de l'autre s'affichent ensemble.
+- **Webcam** : éteinte tant qu'on n'a pas cliqué dessus, miroir pour moi seul (T179.2), visible sans clic chez l'autre (T179.1), son à l'allumage ; bulle sur le partage, déplacée, masquée, remise (T179.12, T179.14) ; éteinte au changement de canal, chez le spectateur aussi ; en grand puis retour en un clic (T179.9) ; éteinte par un admin, la personne est prévenue et peut la rallumer (T179.17).
+- **Écran et webcam ensemble** : arrêter l'un laisse l'autre (T176.7).
+- **Partage d'un jeu** : aucune perte ressentie dans le jeu (T30.5, sans mesure).
+
+### À améliorer plus tard
+
+- **Fluidité d'un jeu chez le spectateur** : petits sauts d'image quand ça bouge. Acceptable aujourd'hui pour Bastien, pas à corriger maintenant ; ajouté à la [feuille de route](../FEUILLE-DE-ROUTE.md). Essayé en 30 et 60 images par seconde, en 720p et en définition plus haute : aucun changement, donc sans doute pas une question de réglage. Cause inconnue, rien de mesuré.
+
+Aucun plantage pendant la séance, vocal et chat comme avant. Consommation non regardée.
+
+### Pas encore essayé
+
+- **Écho** pendant un partage avec le son.
+- **« Tout regarder »** (T175.11) : demande deux autres partageurs, donc un troisième client.
 
 ## Préparation
 

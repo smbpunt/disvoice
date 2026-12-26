@@ -106,6 +106,8 @@ Décisions :
 
 **La V1.7** : tag `v0.7.0-beta.1` posé sur son commit de recette ; recette [v1.7/recette.md](v1.7/recette.md). **Tags plus anciens** : `v0.6.0-beta.3` sur `2e4f814` (release complète). `0.6.0-beta.4` n'a jamais eu de tag. **T93** (mémoire des GIF animés, R8 de la V1.6) reste à lancer à part, machine libre. T100 reste ouverte jusqu'à l'essai T114.1.
 
+**À corriger, relevé par Bastien sous Windows le 26/12/2026** (V1.12, `0.13.0-beta.2`, pas encore pris en charge, à reprendre à la fin de sa séance) : partage qui continue quand la fenêtre partagée est fermée, liste des applications absente de « Changer de source ou de qualité », message d'erreur au changement de canal pendant un partage. Détail : [v1.12/essais.md](v1.12/essais.md). **À recadrer avec lui** (V1.13) : des thèmes plus gaming, plus proches des maquettes, un fond animé qui se voit (aucun mouvement vu sous Windows), et le halo de parole dans tous les thèmes. Détail : [v1.13/essais.md](v1.13/essais.md).
+
 **Reste à Bastien** :
 
 - la séance d'essais de la V1.10 (section 11 sexies de [ESSAIS.md](ESSAIS.md) ; trois postes dont deux admins, un partage avec son, un micro Bluetooth) et ses choix à valider ;
