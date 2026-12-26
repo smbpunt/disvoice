@@ -1,22 +1,37 @@
 #!/usr/bin/env bash
-# Assemble Disvoice.app et son .dmg à partir du binaire `disvoice`.
+# Assembles Disvoice.app and its .dmg from the `disvoice` binary.
 #
-#   scripts/bundle-macos.sh                     # compile en release pour ce Mac, puis assemble
-#   scripts/bundle-macos.sh --binary <chemin>   # assemble un binaire déjà compilé (ex. universel)
-#   scripts/bundle-macos.sh --out <dossier>     # dossier de sortie (défaut : dist/)
+#   scripts/bundle-macos.sh                   # builds (dist profile) for this Mac, then assembles
+#   scripts/bundle-macos.sh --binary <path>   # assembles a binary already built (e.g. universal)
+#   scripts/bundle-macos.sh --model <path>    # noise reduction model (default: that of the sources)
+#   scripts/bundle-macos.sh --out <folder>    # output folder (default: dist/)
 #
-# Variables d'environnement :
-#   MACOS_SIGN_IDENTITY        identité de signature (défaut « - » : signature ad hoc)
-#   MACOSX_DEPLOYMENT_TARGET   version minimale de macOS (défaut 11.0), reportée dans Info.plist
+# Environment variables:
+#   MACOS_SIGN_IDENTITY        signing identity (default "-": ad hoc signature)
+#   MACOSX_DEPLOYMENT_TARGET   oldest macOS supported (default 11.0), copied to Info.plist
 #
-# Étapes séparées (compilation, assemblage, signature, image disque) : la
-# signature Developer ID et la notarisation se brancheront sur `sign_app` et
-# après `make_dmg` sans toucher au reste.
+# The model of the "Advanced" noise reduction ships once, in the resources,
+# not in the binary, where each architecture would carry it: a binary for
+# `--binary` is built with `--no-default-features --features deepfilter`.
+#
+# The shipped binary has no symbols. The one it was assembled from keeps them
+# and reads the crash reports of that version (same UUID), where each line
+# gives an offset in `disvoice` (`atos` does not read Rust names). <arch> is
+# arm64 or x86_64, from the "Code Type" of the report:
+#   lldb --arch <arch> -b -o 'image lookup --address 0x100000000+<offset>' <binary>
+#
+# Separate steps (build, assembly, signature, disk image): the Developer ID
+# signature and the notarization will plug into `sign_app` and after
+# `make_dmg` without touching the rest.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/dist"
 BINARY=""
+MODEL=""
+MODEL_NAME="DeepFilterNet3_onnx.tar.gz"
+# Of the model in the `deep_filter` revision pinned by Cargo.toml.
+MODEL_SHA256="c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616"
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 MIN_MACOS="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
@@ -29,8 +44,9 @@ die() {
 while [ $# -gt 0 ]; do
     case "$1" in
         --binary) BINARY="${2:?--binary attend un chemin}"; shift 2 ;;
+        --model) MODEL="${2:?--model attend un chemin}"; shift 2 ;;
         --out) OUT="${2:?--out attend un dossier}"; shift 2 ;;
-        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
         *) die "option inconnue : $1" ;;
     esac
 done
@@ -44,17 +60,57 @@ client_version() {
 }
 
 build_binary() {
-    cargo build --release --locked -p disvoice-client --manifest-path "$ROOT/Cargo.toml"
-    BINARY="$ROOT/target/release/disvoice"
+    cargo build --profile dist --locked -p disvoice-client \
+        --no-default-features --features deepfilter --manifest-path "$ROOT/Cargo.toml"
+    BINARY="$ROOT/target/dist/disvoice"
 }
 
-# Fills Disvoice.app: binary, Info.plist, icon, license.
+# Does file $1 contain the bytes of file $2?
+contains() {
+    perl -e '
+        local $/;
+        my ($file, $part) = map { open(my $f, "<:raw", $_) or die "$_: $!\n"; <$f> } @ARGV;
+        exit(index($file, $part) >= 0 ? 0 : 1);
+    ' "$1" "$2"
+}
+
+# The model must be there, and the binary must need it: in each of its
+# architectures, it names the file and does not embed it. Before anything is
+# assembled: no application is left without its model.
+check_model() {
+    local work arch slice
+    [ -s "$MODEL" ] || die "noise reduction model not found: $MODEL"
+    [ "$(shasum -a 256 "$MODEL" | cut -d ' ' -f 1)" = "$MODEL_SHA256" ] \
+        || die "not the expected noise reduction model: $MODEL"
+    work="$(mktemp -d)"
+    # Now, not at the end: `die` leaves before. `$work` is local.
+    # shellcheck disable=SC2064
+    trap "rm -rf '$work'" EXIT
+    printf '%s' "$MODEL_NAME" > "$work/name"
+    for arch in $ARCHS; do
+        slice="$BINARY"
+        if [ "$ARCHS" != "$arch" ]; then
+            slice="$work/$arch"
+            lipo "$BINARY" -thin "$arch" -output "$slice"
+        fi
+        if contains "$slice" "$MODEL"; then
+            die "the $arch binary embeds the noise reduction model: build it with --no-default-features --features deepfilter"
+        fi
+        contains "$slice" "$work/name" \
+            || die "the $arch binary does not read the noise reduction model"
+    done
+}
+
+# Fills Disvoice.app: binary without its symbols, Info.plist, icon, license,
+# noise reduction model.
+# Stripping comes before `sign_app`: it breaks a signature.
 assemble_app() {
     local app="$1" short="${VERSION%%-*}"
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$BINARY" "$app/Contents/MacOS/disvoice"
     chmod 755 "$app/Contents/MacOS/disvoice"
+    strip "$app/Contents/MacOS/disvoice"
     sed -e "s/@VERSION@/$VERSION/g" \
         -e "s/@SHORT_VERSION@/$short/g" \
         -e "s/@MIN_MACOS@/$MIN_MACOS/g" \
@@ -78,6 +134,9 @@ assemble_app() {
     cp "$ROOT/crates/client/assets/app-icon/$icon.icns" "$app/Contents/Resources/$icon.icns" \
         || die "icône $icon.icns introuvable (scripts/make-icons.sh)"
     cp "$ROOT/LICENSE" "$app/Contents/Resources/LICENSE"
+    # Where `denoise/model.rs` reads it.
+    cp "$MODEL" "$app/Contents/Resources/$MODEL_NAME"
+    chmod 644 "$app/Contents/Resources/$MODEL_NAME"
 }
 
 # Ad hoc signature by default. For a Developer ID identity, it will also need
@@ -90,14 +149,15 @@ sign_app() {
     codesign --verify --strict --verbose=2 "$app"
 }
 
-# Compressed disk image: the application and a shortcut to /Applications.
+# Compressed disk image: the application and a shortcut to /Applications. ULMO
+# (LZMA) needs macOS 10.15 to open; the application itself needs 11.0.
 make_dmg() {
     local app="$1" dmg="$2" staging
     staging="$(mktemp -d)"
     ditto "$app" "$staging/Disvoice.app"
     ln -s /Applications "$staging/Applications"
     rm -f "$dmg"
-    hdiutil create -volname "Disvoice" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$dmg" >/dev/null
+    hdiutil create -volname "Disvoice" -srcfolder "$staging" -fs HFS+ -format ULMO -ov "$dmg" >/dev/null
     rm -rf "$staging"
     hdiutil verify "$dmg" >/dev/null
 }
@@ -109,12 +169,15 @@ if [ -z "$BINARY" ]; then
     build_binary
 fi
 [ -x "$BINARY" ] || die "binaire introuvable ou non exécutable : $BINARY"
+[ -n "$MODEL" ] || MODEL="$("$ROOT/scripts/deepfilter-model.sh")"
 
 ARCHS="$(lipo -archs "$BINARY")"
 case "$ARCHS" in
     *arm64*x86_64*|*x86_64*arm64*) ARCH_LABEL="universal" ;;
     *) ARCH_LABEL="$ARCHS" ;;
 esac
+
+check_model
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"

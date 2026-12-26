@@ -25,15 +25,9 @@ use crate::files::transfer::{FileTransport, Progress};
 use crate::servers::{FileAccess, PendingUpload, RequestError, ServerId};
 
 pub(super) use super::transfer_orders::Order;
-use super::transfer_orders::{gif_key, is_photo_of, photo_key};
+use super::transfer_orders::{gif_key, photo_key};
 use super::transfer_tasks::{Reporter, UploadJob, download, upload};
-
-/// Transfers at once per server, as the server allows.
-const TRANSFERS_PER_SERVER: usize = 4;
-
-/// Profile pictures fetched at once per server, among its transfers: the
-/// others stay free for the files and the GIFs (F300).
-const PHOTOS_PER_SERVER: usize = 2;
+use super::transfer_turns::next_turn;
 
 /// A transfer running.
 struct Running {
@@ -83,19 +77,11 @@ impl Transfers {
     }
 
     /// First waiting transfer whose server has a free place, taken out of
-    /// the line: to start now. A profile picture also needs one of the
-    /// places kept for them.
+    /// the line: to start now (see [`next_turn`]).
     pub(super) fn next_startable(&mut self) -> Option<Order> {
-        let index = self.waiting.iter().position(|order| {
-            let server = order.server();
-            let busy = self
-                .running
-                .values()
-                .filter(|running| running.server == server);
-            let photos = self.running.keys().filter(|key| is_photo_of(key, server));
-            let photo = matches!(order, Order::Photo(..));
-            busy.count() < TRANSFERS_PER_SERVER && (!photo || photos.count() < PHOTOS_PER_SERVER)
-        })?;
+        let running = self.running.iter();
+        let running = running.map(|(key, running)| (running.server, key));
+        let index = next_turn(self.waiting.iter(), running)?;
         self.waiting.remove(index)
     }
 

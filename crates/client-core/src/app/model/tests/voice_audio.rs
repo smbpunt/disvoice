@@ -8,7 +8,9 @@ use super::{BOB, Harness, ME, SALON, channel, open_card, slide, user};
 use crate::app::command::Command;
 use crate::app::intent::{Intent, SettingsTab, Slider};
 use crate::app::view::{ModalView, SettingsView};
-use crate::audio::{Company, CueKind, MicTestAction, MicTestPhase, MuteState, Toggle, UserVolume};
+use crate::audio::{
+    Company, CueKind, LevelDisplay, MicTestAction, MicTestPhase, MuteState, Toggle, UserVolume,
+};
 
 /// F21: the muted headset also mutes the microphone, and reopening it gives back the state
 /// of the previous microphone.
@@ -88,6 +90,22 @@ fn the_closed_microphone_is_watched_in_voice_only() {
     assert_eq!(plan.unheard.alert, Toggle::On);
     assert_eq!(plan.unheard.push_to_talk, Toggle::On);
     assert_eq!(plan.channel, Some((A, channel(SALON))));
+}
+
+/// F20: in voice, the level is only measured for the audio tab.
+#[test]
+fn the_level_is_shown_on_the_audio_tab_only() {
+    let mut harness = two_servers();
+    harness.intent(Intent::JoinVoice(channel(SALON)));
+    let shown = |harness: &Harness| {
+        let plan = harness.model.audio_plan(&harness.states);
+        plan.expect("plan").level
+    };
+    assert_eq!(shown(&harness), LevelDisplay::Hidden);
+    harness.intent(Intent::OpenSettings);
+    assert_eq!(shown(&harness), LevelDisplay::Shown);
+    harness.intent(Intent::Cancel);
+    assert_eq!(shown(&harness), LevelDisplay::Hidden);
 }
 
 /// F24: volume set on a participant's card, specific to their server.

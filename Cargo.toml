@@ -36,9 +36,9 @@ cpal = "0.18.2"
 # "Advanced" noise reduction (DeepFilterNet 3, F126, T22): libDF from the
 # upstream repository, pinned to a commit (the crates.io version dates from
 # 2022). Without the default features (vorbis/flac decoders are not needed);
-# `tract` is the pure-Rust inference engine (no hdf5, no C code);
-# `default-model` embeds the DeepFilterNet 3 model (7.6 MB) in the binary.
-deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract", "default-model"] }
+# `tract` is the pure-Rust inference engine (no hdf5, no C code).
+# `scripts/deepfilter-model.sh` finds its DeepFilterNet 3 model (7.6 MB).
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract"] }
 dirs = "7.0.0"
 ed25519-dalek = "3.0.0"
 # Emoji table of protocol 5 (F205), pinned exactly: client and server
@@ -103,15 +103,51 @@ unicode-segmentation = "1.13.3"
 webpki-roots = "1.0.12"
 webrtc-audio-processing = { version = "2.1.0", features = ["bundled"] }
 
-# Temporary fix: webrtc-audio-processing-sys 2.1.0 ("bundled") does not
-# compile with MSVC, so no Windows client. We take the build.rs of the
-# upstream PR https://github.com/tonarino/webrtc-audio-processing/pull/102
-# (`msvc-support` branch of the 5060-Solutions fork), pinned to a precise commit.
-# Same version 2.1.0: only the build script changes (MSVC options, C++20,
-# no symbol prefix under MSVC, -ffp-contract=off elsewhere).
-# To be removed as soon as a version published on crates.io contains this fix.
+# Temporary fixes of webrtc-audio-processing-sys 2.1.0 ("bundled"), all in its
+# build script; the version stays the same:
+# - it does not compile with MSVC, so no Windows client: we take the build.rs
+#   of the upstream PR https://github.com/tonarino/webrtc-audio-processing/pull/102
+#   (`msvc-support` branch of the 5060-Solutions fork, commit 79d84c80: MSVC
+#   options, C++20, no symbol prefix under MSVC, -ffp-contract=off elsewhere);
+# - it leaves out the NEON code on aarch64, so the echo cancellation costs
+#   three times as much on an Apple silicon Mac: one commit of ours on top adds
+#   `-Dneon=enabled` there (`disvoice-neon` branch of our copy).
+# Pinned to a precise commit. To be removed as soon as a version published on
+# crates.io contains both: without the second one nothing breaks, the cost only
+# comes back.
 [patch.crates-io]
-webrtc-audio-processing-sys = { git = "https://github.com/5060-Solutions/webrtc-audio-processing", rev = "79d84c8028de1143a8b2e30506e0b6875bf2a8a9" }
+webrtc-audio-processing-sys = { git = "https://github.com/smbpunt/webrtc-audio-processing", rev = "c2a3cdc8a0726b70b3aabb723d0417156a24395c" }
+
+# The client as published (`release.yml`, `scripts/bundle-macos.sh`): smaller,
+# but long to link. Its symbols stay in the build, to read the crash reports:
+# the bundle script strips the copy it ships, and Windows keeps them apart, in
+# the `.pdb`. If a runner lacks memory or time for this link, the way out is
+# `lto = "thin"`, for a slightly larger binary.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "none"
+
+# The engine of the "Advanced" noise reduction, built for size: some 6 % more
+# instructions per audio block, for the same output. Its heavy computations are
+# in `tract-linalg`, left at full speed.
+[profile.dist.package.tract-core]
+opt-level = "s"
+[profile.dist.package.tract-data]
+opt-level = "s"
+[profile.dist.package.tract-onnx]
+opt-level = "s"
+[profile.dist.package.tract-hir]
+opt-level = "s"
+[profile.dist.package.tract-nnef]
+opt-level = "s"
+[profile.dist.package.tract-pulse]
+opt-level = "s"
+[profile.dist.package.tract-onnx-opl]
+opt-level = "s"
+[profile.dist.package.tract-pulse-opl]
+opt-level = "s"
 
 # OpenH264 (screen-sharing test codec, never distributed) built optimized
 # even in test: unoptimized, it cannot encode 1080p in real time.
@@ -160,6 +196,13 @@ opt-level = 3
 [profile.dev.package.universal-hash]
 opt-level = 3
 [profile.dev.package.zeroize]
+opt-level = 3
+
+# Password hashing: unoptimized, one check takes half a second, and a hundred
+# clients waiting for their turn come close to their connection delay.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
 opt-level = 3
 
 # DeepFilterNet (`deepfilter` feature) built like release even in test:

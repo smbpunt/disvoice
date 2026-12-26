@@ -125,6 +125,7 @@ pub(crate) fn list(search: &SearchView, ctx: &Ctx) -> impl IntoElement {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .track_scroll(&ctx.scrolls.of("search-results"))
         .children(body)
         .children(more(&search.more, ctx));
     div()

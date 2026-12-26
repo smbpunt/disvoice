@@ -34,6 +34,7 @@ trait Store:
     ChannelLookup
     + ConversationActivity
     + MessageReader
+    + MessageLocator
     + MessageWriter
     + ReadStateStore
     + MentionDirectory
@@ -61,6 +62,7 @@ impl<S> Store for S where
     S: ChannelLookup
         + ConversationActivity
         + MessageReader
+        + MessageLocator
         + MessageWriter
         + ReadStateStore
         + MentionDirectory

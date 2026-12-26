@@ -36,6 +36,7 @@ mod sdp;
 mod shares;
 #[cfg(test)]
 mod tests;
+mod track_clock;
 mod tracks;
 mod versions;
 pub(crate) mod video_requests;
@@ -234,6 +235,10 @@ fn execute(relay: &mut Relay, command: Command) -> Option<(Reply, Result<(), Err
             candidate,
             reply,
         } => Some((reply, relay.candidate(who, &candidate))),
+        Command::TracksRead { who, mids } => {
+            relay.tracks_read(who, &mids);
+            None
+        }
         Command::Speaking { who, state, reply } => Some((reply, relay.speaking(who, state))),
         Command::Snapshot { reply } => {
             let _ = reply.send(relay.snapshot());

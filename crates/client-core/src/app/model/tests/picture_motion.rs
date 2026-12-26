@@ -15,12 +15,16 @@ use crate::app::model::transfers::pictures::FetchPart;
 use crate::app::view::{PictureMotion, WholeView};
 
 /// F241: only the GIF under the pointer is fetched whole and animated;
-/// leaving it cancels or drops it.
+/// leaving it cancels its fetch or stops it.
 #[test]
 fn one_gif_is_animated_under_the_pointer() {
     let mut harness = thread();
     let still = harness.intent(picture(PictureIntent::Hover(file_id(1))));
     assert!(fetches(&still).is_empty());
+    // Left before it arrived: its fetch is cancelled.
+    harness.intent(picture(PictureIntent::Hover(file_id(2))));
+    let left = harness.intent(picture(PictureIntent::Unhover(file_id(2))));
+    assert_eq!(cancels(&left), [(2, FetchPart::Whole)]);
     let hovered = harness.intent(picture(PictureIntent::Hover(file_id(2))));
     assert_eq!(fetches(&hovered), [(2, FetchPart::Whole)]);
     arrived(&mut harness, 2, FetchPart::Whole, b"GIF89a");
@@ -34,10 +38,6 @@ fn one_gif_is_animated_under_the_pointer() {
     let left = harness.intent(picture(PictureIntent::Unhover(file_id(2))));
     assert!(cancels(&left).is_empty(), "already received");
     assert_eq!(pictures(&harness)[1].animation, None);
-    // Left before it arrived: its fetch is cancelled.
-    harness.intent(picture(PictureIntent::Hover(file_id(2))));
-    let left = harness.intent(picture(PictureIntent::Unhover(file_id(2))));
-    assert_eq!(cancels(&left), [(2, FetchPart::Whole)]);
 }
 
 /// A GIF too large to play in the thread (its decoder would hold more
@@ -57,7 +57,7 @@ fn a_large_gif_stays_still_in_the_thread() {
 }
 
 /// The animated GIF scrolled out of the thread, the pointer still over the
-/// list: it stops and its bytes leave, with no `Unhover`.
+/// list: it stops, with no `Unhover`.
 #[test]
 fn a_gif_scrolled_away_stops() {
     let mut harness = thread();
@@ -65,6 +65,9 @@ fn a_gif_scrolled_away_stops() {
         file_id(1).into(),
         file_id(2).into(),
     ])));
+    let away = harness.intent(picture(PictureIntent::Near(Vec::new())));
+    assert_eq!(cancels(&away), [(2, FetchPart::Whole)], "not there yet");
+    harness.intent(picture(PictureIntent::Near(vec![file_id(2).into()])));
     harness.intent(picture(PictureIntent::Hover(file_id(2))));
     arrived(&mut harness, 2, FetchPart::Whole, b"GIF89a");
     harness.intent(picture(PictureIntent::Near(vec![file_id(2).into()])));
@@ -72,9 +75,6 @@ fn a_gif_scrolled_away_stops() {
     let away = harness.intent(picture(PictureIntent::Near(vec![file_id(1).into()])));
     assert!(cancels(&away).is_empty(), "already received");
     assert_eq!(pictures(&harness)[1].animation, None);
-    harness.intent(picture(PictureIntent::Hover(file_id(2))));
-    let away = harness.intent(picture(PictureIntent::Near(Vec::new())));
-    assert_eq!(cancels(&away), [(2, FetchPart::Whole)]);
 }
 
 /// A click on a GIF before its hover delay ran: the viewer fetches it; the

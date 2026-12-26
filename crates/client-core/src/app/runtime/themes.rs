@@ -10,6 +10,7 @@ use super::Engine;
 use super::execute::blocking;
 use crate::address::ServerAddress;
 use crate::app::command::Command;
+use crate::app::model::bodies::drawn::Messages;
 use crate::app::themes::disk;
 use crate::app::themes::import::PreparedTheme;
 use crate::app::themes::library::ImportedId;
@@ -81,6 +82,9 @@ impl Engine {
             if commands.is_empty() {
                 break;
             }
+            // As any wake-up that has something done: the displayed messages
+            // are drawn again.
+            self.model.woken(Messages::Redrawn, &commands);
             self.execute(commands).await;
         }
     }

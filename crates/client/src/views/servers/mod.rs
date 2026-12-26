@@ -51,6 +51,7 @@ pub(crate) fn render(library: &LibraryView, ctx: &Ctx, cx: &App) -> Div {
             .size_full()
             .p(t.space.x5l)
             .overflow_y_scroll()
+            .track_scroll(&ctx.scrolls.of("servers-page"))
             .child(column),
     )
 }

@@ -5,9 +5,7 @@
 
 use std::sync::Arc;
 
-use disvoice_client_core::app::{
-    ChannelKindView, ChatKindView, ChatView, HistoryView, Intent, ServerView,
-};
+use disvoice_client_core::app::{ChannelKindView, ChatKindView, ChatView, HistoryView, Intent};
 use disvoice_client_core::i18n::{ChatText, VoiceLabel};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -22,18 +20,20 @@ use super::{Ctx, composer, composer_files, groups, message, pins};
 use crate::icons;
 use crate::theme::{self, Theme};
 
+/// In place of the chat, in a server without a channel.
+pub(crate) fn no_channel(ctx: &Ctx) -> Div {
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(ctx.theme.color.muted)
+        .child(ChatText::NoChannel.text(ctx.lang))
+}
+
 /// Chat column.
-pub(crate) fn render(server: &ServerView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+pub(crate) fn render(chat: &ChatView, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let Some(chat) = server.chat() else {
-        return div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_color(t.color.muted)
-            .child(ChatText::NoChannel.text(ctx.lang));
-    };
     div()
         .flex()
         .flex_col()

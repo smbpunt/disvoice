@@ -2,12 +2,14 @@
 //! defined here, on the consumer side; what leaves is decided by
 //! `plan::plan` alone.
 //!
-//! The messages are read once, in the transaction that removes them; only
-//! the backup before emptying a channel reads them once more, before. A
-//! retention works by pages of messages, one transaction each, so that a
-//! long channel does not hold the database. Only what will be broadcast is
-//! kept: one message per channel, a reset beyond, and the channels where
-//! messages left, whose readers get their unread counts again (`apply`).
+//! The messages are read once, right before the transaction that removes
+//! them: nothing writes in between, the store is borrowed for both. Nothing
+//! to remove, no transaction. Only the backup before emptying a channel
+//! reads them once more, before. A retention works by pages of messages,
+//! each on its own, so that a long channel does not hold the database. Only
+//! what will be broadcast is kept: one message per channel, a reset beyond,
+//! and the channels where messages left, whose readers get their unread
+//! counts again (`apply`).
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,7 +19,7 @@ use disvoice_protocol::{
     ChannelId, ChatMessage, CleanupCount, CleanupTarget, MessageId, Timestamp,
 };
 
-use super::plan::{self, Candidate, Page, Reach, Selection, backs_up, reach};
+use super::plan::{self, Cursor, Page, Reach, Reading, Selection, backs_up, reach};
 use crate::chat::{AttachmentWriter, ChannelLookup, ChatPlace, MessageReader, MessageWriter};
 use crate::files::FileReader;
 use crate::provisioning::{Atomic, BackupError, Snapshot, back_up};
@@ -25,9 +27,9 @@ use crate::storage::StoreError;
 
 /// Reading of the messages a cleanup may remove.
 pub(crate) trait CleanupReader {
-    /// Messages within `reach` and `page`, in the order of their ids, with
-    /// their files, pin and text.
-    fn candidates(&self, reach: Reach, page: Page) -> Result<Vec<Candidate>, StoreError>;
+    /// Messages within `reach` and `page`, from the oldest to the newest (by
+    /// date, then by id), with their files, pin and text.
+    fn candidates(&self, reach: Reach, page: Page) -> Result<Reading, StoreError>;
 }
 
 /// Storage a cleanup runs on.
@@ -101,9 +103,9 @@ fn candidates<S: CleanupReader>(
     target: CleanupTarget,
     now: Timestamp,
     page: Page,
-) -> Result<Vec<Candidate>, StoreError> {
+) -> Result<Reading, StoreError> {
     match reach(target, now) {
-        Reach::Nothing => Ok(Vec::new()),
+        Reach::Nothing => Ok(Reading::of(Vec::new(), page)),
         reach => store.candidates(reach, page),
     }
 }
@@ -114,8 +116,8 @@ pub(crate) fn preview<S: CleanupReader>(
     target: CleanupTarget,
     now: Timestamp,
 ) -> Result<Selection, StoreError> {
-    let candidates = candidates(store, target, now, Page::ALL)?;
-    Ok(plan::plan(target, now, &candidates))
+    let reading = candidates(store, target, now, Page::ALL)?;
+    Ok(plan::plan(target, now, &reading.messages))
 }
 
 /// What the readers of a channel learn of a cleanup.
@@ -153,14 +155,14 @@ pub(crate) struct Removed {
 }
 
 /// A cleanup to run: what, when, and by pages of how many messages
-/// (`None`: all in one transaction).
+/// (`None`: all in one).
 #[derive(Debug, Clone)]
 pub(crate) struct Job {
     /// Target.
     pub(crate) target: CleanupTarget,
     /// Instant the ages are measured from.
     pub(crate) now: Timestamp,
-    /// Messages read per transaction.
+    /// Messages per page.
     pub(crate) batch: Option<usize>,
 }
 
@@ -208,35 +210,34 @@ fn remove<S: CleanupStore>(
     Ok(())
 }
 
-/// What one transaction did.
+/// What the removal of one page did.
 #[derive(Debug, Default)]
 pub(crate) struct Batch {
     count: CleanupCount,
     notices: BTreeMap<ChannelId, Notice>,
     emptied: BTreeSet<ChannelId>,
-    /// Messages read, and the last of them.
-    read: usize,
-    last: Option<MessageId>,
+    /// What the next page starts after, if one follows.
+    next: Option<Cursor>,
 }
 
-/// One transaction: reads `page`, removes what `plan` selects among it.
+/// Reads `page` and removes, in one transaction, what `plan` selects among
+/// it. If nothing leaves, no transaction is opened.
 pub(crate) fn step<S: CleanupStore>(
     store: &mut S,
     job: &Job,
     page: Page,
 ) -> Result<Batch, StoreError> {
-    store.atomically(|store| {
-        let candidates = candidates(store, job.target, job.now, page)?;
-        let selection = plan::plan(job.target, job.now, &candidates);
-        let mut done = Batch {
-            count: selection.count,
-            read: candidates.len(),
-            last: candidates.last().map(|c| c.id),
-            ..Batch::default()
-        };
-        remove(store, &selection, &mut done)?;
-        Ok(done)
-    })
+    let Reading { messages, next } = candidates(store, job.target, job.now, page)?;
+    let selection = plan::plan(job.target, job.now, &messages);
+    let mut done = Batch {
+        count: selection.count,
+        next,
+        ..Batch::default()
+    };
+    if !selection.is_empty() {
+        store.atomically(|store| remove(store, &selection, &mut done))?;
+    }
+    Ok(done)
 }
 
 /// Checks the target and backs up the database first if the target asks
@@ -253,8 +254,8 @@ pub(crate) fn begin<S: CleanupStore>(
     Ok(())
 }
 
-/// Where a cleanup stands between two transactions: what left so far, the
-/// next page.
+/// Where a cleanup stands between two pages: what left so far, the next
+/// page.
 #[derive(Debug)]
 pub(crate) struct Progress {
     removed: Removed,
@@ -278,14 +279,14 @@ impl Progress {
         self.page
     }
 
-    /// Has a page been committed already?
+    /// Has a page been handled already, whether something left or not?
     pub(crate) fn started(&self) -> bool {
         self.page.after.is_some()
     }
 
-    /// Takes in what a transaction did; `true` if another page follows. A
-    /// failure after a committed page stops there and keeps what left; a
-    /// failure of the first page is returned.
+    /// Takes in what the removal of a page did; `true` if another page
+    /// follows. A failure after a first page stops there and keeps what
+    /// left; a failure of the first page is returned.
     pub(crate) fn absorb(&mut self, done: Result<Batch, StoreError>) -> Result<bool, StoreError> {
         let done = match done {
             Ok(done) => done,
@@ -304,10 +305,8 @@ impl Progress {
             )?;
         }
         self.removed.emptied.extend(done.emptied);
-        // A full page: there may be more.
-        let more = self.page.size == Some(done.read) && done.last.is_some();
-        self.page.after = done.last;
-        Ok(more)
+        self.page.after = done.next;
+        Ok(done.next.is_some())
     }
 
     /// What left.

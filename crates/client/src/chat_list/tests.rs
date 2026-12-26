@@ -186,6 +186,24 @@ fn range(start: usize, old_end: usize, new_end: usize) -> Changed {
     }
 }
 
+/// What changes between two threads drawn apart.
+fn compared(old: &[MessageView], new: &[MessageView]) -> Changed {
+    changed(&old.into(), &new.into())
+}
+
+/// The same messages given again by the model: nothing is remeasured, as
+/// for equal ones drawn again.
+#[test]
+fn the_same_messages_given_again_replace_nothing() {
+    for messages in [vec![], vec![message(1, "a"), message(2, "b")]] {
+        let drawn: Arc<[MessageView]> = messages.into();
+        let again: Arc<[MessageView]> = drawn.to_vec().into();
+        let same = changed(&drawn, &Arc::clone(&drawn));
+        assert!(same.is_empty());
+        assert_eq!(same, changed(&drawn, &again));
+    }
+}
+
 /// Received message, older page, edited message, deleted message:
 /// only what changes is remeasured.
 #[test]
@@ -193,16 +211,16 @@ fn only_changed_messages_are_replaced() {
     let base = [message(1, "a"), message(2, "b"), message(3, "c")];
     let mut appended = base.to_vec();
     appended.push(message(4, "d"));
-    assert_eq!(changed(&base, &appended), range(3, 3, 4));
+    assert_eq!(compared(&base, &appended), range(3, 3, 4));
     let mut older = vec![message(9, "z")];
     older.extend(base.iter().cloned());
-    assert_eq!(changed(&base, &older), range(0, 0, 1));
+    assert_eq!(compared(&base, &older), range(0, 0, 1));
     let edited = [message(1, "a"), message(2, "B"), message(3, "c")];
-    assert_eq!(changed(&base, &edited), range(1, 2, 2));
+    assert_eq!(compared(&base, &edited), range(1, 2, 2));
     let deleted = [message(1, "a"), message(3, "c")];
-    assert_eq!(changed(&base, &deleted), range(1, 2, 1));
-    assert!(changed(&base, &base).is_empty());
-    assert!(changed(&[], &[]).is_empty());
+    assert_eq!(compared(&base, &deleted), range(1, 2, 1));
+    assert!(compared(&base, &base).is_empty());
+    assert!(compared(&[], &[]).is_empty());
 }
 
 /// F214: a requested scroll is applied once, to its message.
@@ -240,7 +258,7 @@ fn an_arriving_preview_keeps_the_reading_place() {
         open: Intent::Cancel,
         remove: None,
     }));
-    let replaced = changed(&base, &with_preview);
+    let replaced = compared(&base, &with_preview);
     assert_eq!(replaced, range(4, 5, 5));
     // 10 messages, top and bottom rows: 12 items; message 5 = item 5.
     for reading in [top(2, 10.), top(5, 30.), top(8, 0.)] {

@@ -23,7 +23,7 @@ pub struct VideoId {
 
 impl VideoId {
     /// Share of `user`.
-    pub(crate) fn share(user: UserId) -> Self {
+    pub fn share(user: UserId) -> Self {
         let kind = VideoKind::Share;
         Self { user, kind }
     }

@@ -59,23 +59,31 @@ impl MenuAnchor {
     /// Right click on a message: its menu opens at the pointer.
     pub(crate) fn on_right_click(
         &self,
-        id: MessageId,
+        message: &MessageView,
         intents: &Intents,
     ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
-        self.on_right_click_sending(Intent::MessageMenu(MessageMenuIntent::Open(id)), intents)
+        let open = Intent::MessageMenu(MessageMenuIntent::Open(message.id));
+        self.on_right_click_sending(open, message.menu_open(), intents)
     }
 
     /// Right click that opens a menu of the model at the pointer: the
     /// point is kept, `open` goes to the model, the click goes no further.
+    /// `shown` when that menu is there already.
     pub(crate) fn on_right_click_sending(
         &self,
         open: Intent,
+        shown: bool,
         intents: &Intents,
     ) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
         let (anchor, intents) = (self.clone(), intents.clone());
-        move |event, _, cx| {
+        move |event, window, cx| {
             cx.stop_propagation();
             anchor.set(event.position, Opener::Pointer);
+            // The point is not in the screen: the panel would not know that the
+            // menu moved.
+            if shown {
+                window.refresh();
+            }
             intents.send(open.clone());
         }
     }

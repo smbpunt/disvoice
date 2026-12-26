@@ -1,7 +1,7 @@
 //! File transfers with the server (F229, F237, F243): HTTP/1.1 on the
 //! WebSocket's port, over a TLS connection pinned to the session's
 //! certificate, the session token in `Authorization` only. One connection
-//! per transfer. The bytes to send are read from the disk by pieces of
+//! per upload, a few kept open for the reads. The bytes to send are read from the disk by pieces of
 //! 256 KiB (an image prepared in memory is sent from memory); received
 //! bytes are written as they come into the download folder, under a safe
 //! and free name.
@@ -10,10 +10,12 @@
 //! the server, the test transport plays its answers.
 
 mod body;
+mod connect;
 #[cfg(test)]
 pub(crate) mod fake;
 mod http;
 mod replace;
+mod reserve;
 mod save;
 
 use std::path::PathBuf;

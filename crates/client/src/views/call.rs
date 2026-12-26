@@ -12,7 +12,7 @@ use disvoice_client_core::app::{
 };
 use disvoice_client_core::i18n::{CommonLabel, VoiceLabel};
 use gpui::{
-    Div, InteractiveElement as _, ParentElement as _, SharedString, Stateful,
+    Div, InteractiveElement as _, ParentElement as _, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 
@@ -57,13 +57,14 @@ fn avatars(call: &CallView, ctx: &Ctx) -> Div {
         .gap(t.space.x5l)
         .p(t.space.x4l)
         .children(people.collect::<Vec<_>>());
-    div().child(centred("call-avatars", people))
+    let scroll = ctx.scrolls.of("call-avatars");
+    div().child(centred("call-avatars", people, &scroll))
 }
 
 /// People in lines in the middle of the room, scrolled when they do not all
 /// fit. What scrolls does not centre: GPUI cannot scroll back to what a
 /// centred content leaves above the top.
-pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
+pub(crate) fn centred(id: &'static str, people: Div, handle: &ScrollHandle) -> Stateful<Div> {
     let people = people
         .flex()
         .flex_wrap()
@@ -71,7 +72,12 @@ pub(crate) fn centred(id: &'static str, people: Div) -> Stateful<Div> {
         .justify_center()
         .w_full()
         .min_h_full();
-    div().id(id).size_full().overflow_y_scroll().child(people)
+    div()
+        .id(id)
+        .size_full()
+        .overflow_y_scroll()
+        .track_scroll(handle)
+        .child(people)
 }
 
 /// Channel name, participant count, the button that opens the chat of the

@@ -168,8 +168,8 @@ impl Relay {
     }
 
     /// Registers `user` at this seat: they leave the previous one (`left`, or
-    /// `moved` for a move), the other members receive a track
-    /// for their voice and their arrival is announced with its reason. They
+    /// `moved` for a move), the other members give a track
+    /// to their voice and their arrival is announced with its reason. They
     /// then learn who speaks there with priority (F440).
     fn seat_in(&mut self, user: UserId, seat: Seat, reason: VoiceJoinReason) {
         if let Some(previous) = self.presence.join(user, seat) {
@@ -232,7 +232,7 @@ impl Relay {
         self.stop_videos_of(user, ShareStopReason::LeftVoice);
         for member in self.presence.members(channel) {
             if let Some(peer) = self.peers.get_mut(&member) {
-                peer.tracks_mut().stop(user);
+                peer.tracks_mut().release(user);
             }
             self.renegotiate(member);
         }

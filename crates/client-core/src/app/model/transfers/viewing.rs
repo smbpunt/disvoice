@@ -5,7 +5,8 @@
 
 use disvoice_protocol::{FileId, MessageId};
 
-use super::pictures::{drop_whole, find_image, images, start_whole};
+use super::pictures::{drop_whole, start_whole};
+use super::thread_images::{ThreadImages, images};
 use super::viewer::{Viewer, Whole};
 use crate::app::command::Command;
 use crate::app::intent::ViewerStep;
@@ -66,10 +67,10 @@ impl AppModel {
         let found = viewer
             .current()
             .file()
-            .and_then(|file| find_image(state, place, file));
+            .and_then(|file| ThreadImages::of(state, place.1).find(file));
         match found {
-            Some((_, attachment)) => {
-                viewer.whole = start_whole(place, &attachment, PictureUse::Viewer, &mut commands)
+            Some(attachment) => {
+                viewer.whole = start_whole(place, attachment, PictureUse::Viewer, &mut commands)
             }
             None => viewer.whole = Whole::Failed,
         }

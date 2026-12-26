@@ -1,31 +1,32 @@
 //! Right column of a synced server (F183): the online members,
-//! the pins list of the displayed chat (F218), the results
-//! of a search (F222) or the queue of a voice channel (F528), depending on what the model says.
+//! the pins list of the displayed chat (F218), the results of a search
+//! (F222) or the queue of a voice channel (F528), depending on what the
+//! model says.
 
-use disvoice_client_core::app::{ServerView, SideView};
 use disvoice_client_core::i18n::PinsLabel;
-use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _};
+use gpui::{AnyElement, Div, IntoElement as _, ParentElement as _, Styled as _};
 
 use super::widgets::{panel, section_label};
 use super::{Ctx, members, pins, queue, search_results};
+use crate::panels::parts::Side;
 
 /// Right column: title in capitals, then its content.
-pub(crate) fn render(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+pub(crate) fn render(side: &Side, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let (title, body): (AnyElement, AnyElement) = match &server.side {
-        SideView::Members => (
-            section_label(&server.members.title, t).into_any_element(),
-            members::list(&server.members, ctx).into_any_element(),
+    let (title, body): (AnyElement, AnyElement) = match side {
+        Side::Members(shown) => (
+            section_label(&shown.title, t).into_any_element(),
+            members::list(shown, ctx).into_any_element(),
         ),
-        SideView::Pins(shown) => (
+        Side::Pins(shown) => (
             section_label(PinsLabel::Title.text(ctx.lang), t).into_any_element(),
             pins::list(shown, ctx).into_any_element(),
         ),
-        SideView::Search(shown) => (
+        Side::Search(shown) => (
             search_results::title(shown, ctx).into_any_element(),
             search_results::list(shown, ctx).into_any_element(),
         ),
-        SideView::Queue(shown) => (
+        Side::Queue(shown) => (
             queue::title(shown, ctx).into_any_element(),
             queue::list(shown, ctx).into_any_element(),
         ),

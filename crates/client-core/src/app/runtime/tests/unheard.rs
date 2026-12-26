@@ -13,8 +13,8 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::sine;
 use crate::audio::{
-    AdminMute, AudioSettings, CaptureSink, Company, Devices, Duck, HeardShares, MicKeys, MuteState,
-    NoiseReduction, PriorityRight, UnheardSettings,
+    AdminMute, AudioSettings, CaptureSink, Company, Devices, Duck, HeardShares, Level,
+    LevelDisplay, MicKeys, MuteState, NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{ServerId, VoiceIo, VoiceSender};
 
@@ -51,6 +51,7 @@ fn muted_in_company() -> AudioPlan {
             company: Company::Accompanied,
             ..UnheardSettings::default()
         },
+        level: LevelDisplay::Hidden,
         priority_right: PriorityRight::Denied,
         duck: Duck::Off,
         shares: HeardShares::default(),
@@ -123,6 +124,52 @@ async fn a_reconnection_leaves_the_admin_mute_in_place() {
         plan.admin_mute = told;
         follow(&mut driver, &mut bridge, &plan).await;
         assert!(!alerted(&mut driver, &mut mic, 2_500).await, "{told:?}");
+    }
+    driver.stop(&mut bridge).await;
+}
+
+/// F20, F21: headset muted, the chain stops measuring the microphone, and
+/// measures it again as soon as the audio tab shows its level.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_audio_plan_says_when_the_level_is_shown() {
+    let mut plan = muted_in_company();
+    plan.settings.mute = MuteState::Deafened;
+    let (fake, streams) = FakeDevices::new(&["test"], 48_000, 1);
+    let devices = Arc::new(Devices {
+        inputs: Box::new(fake.clone()),
+        outputs: Box::new(fake),
+    });
+    let mut driver = AudioDriver::new(devices, MicKeys::new());
+    let (sender, _) = broadcast::channel(256);
+    let (_, incoming) = mpsc::channel(8);
+    let mut bridge = VoiceBridge::new(VoiceIo {
+        outgoing: VoiceSender::new(sender),
+        incoming,
+    });
+    follow(&mut driver, &mut bridge, &plan).await;
+    let Ok(FakeStream::Input { mut sink, .. }) = streams.recv_timeout(super::WAIT) else {
+        panic!("microphone expected");
+    };
+    let Ok(FakeStream::Output { mut source, .. }) = streams.recv_timeout(super::WAIT) else {
+        panic!("speaker expected");
+    };
+    let voice = sine(440.0, 0.3, 480);
+    for (display, measured) in [
+        (LevelDisplay::Hidden, false),
+        (LevelDisplay::Shown, true),
+        (LevelDisplay::Hidden, false),
+    ] {
+        plan.level = display;
+        follow(&mut driver, &mut bridge, &plan).await;
+        let reached = async {
+            while (driver.level() > Some(Level::SILENCE)) != measured {
+                sink.write(&voice, |sample| sample);
+                source.fill(&mut [0.0; 480], |sample| sample);
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let reached = tokio::time::timeout(super::WAIT, reached).await;
+        assert!(reached.is_ok(), "{display:?}");
     }
     driver.stop(&mut bridge).await;
 }

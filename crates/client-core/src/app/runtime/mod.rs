@@ -37,6 +37,7 @@ mod themes;
 mod transfer_orders;
 mod transfer_start;
 mod transfer_tasks;
+mod transfer_turns;
 mod transfers;
 mod visit;
 mod webcam;
@@ -363,11 +364,9 @@ impl Engine {
         self.execute(commands).await;
     }
 
-    /// Publishes the screen; the text of the new or edited messages of the
-    /// displayed channel is parsed just before, once (F190, F200).
+    /// Publishes the screen, if it changed.
     fn publish_view(&mut self) {
-        self.model.sync_bodies(&self.manager);
-        let view = self.model.view(&self.manager);
+        let view = self.model.next_view(&self.manager);
         self.publish.send_if_modified(|current| {
             let changed = **current != view;
             if changed {

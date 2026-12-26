@@ -8,6 +8,16 @@
 #   workflow artifacts, nothing is published. Only this run also builds the
 #   `deepfilter_bench` bench for Windows.
 #
+# The clients are built with the `dist` profile (Cargo.toml) and shipped
+# without symbols. What reads their crash reports stays in the artifacts of
+# the run, never in the release (keep it before it expires, 90 days):
+# - `symbols-macos`: the same universal binary with its symbols, for
+#   `lldb --arch <arch> -b -o 'image lookup --address 0x100000000+<offset>' disvoice`
+#   (<arch>: arm64 or x86_64, from the "Code Type" of the report; `atos` does
+#   not read Rust names);
+# - `symbols-windows`: `disvoice.pdb`, next to `disvoice.exe`, for
+#   `llvm-symbolizer --obj=disvoice.exe --relative-address <offset>`.
+#
 # The tag must be exactly `v` + the workspace version (Cargo.toml).
 # A version with a suffix (`-beta.1`, `-rc.1`) is a pre-release: image
 # without `latest`, GitHub release marked "pre-release".
@@ -267,17 +277,24 @@ jobs:
           meson --version
           ninja --version
 
+      # Without the model of the "Advanced" noise reduction (`embedded-model`
+      # feature): the .app ships it once, in its resources. It comes from the
+      # sources of the dependency, only there on this runner.
       - name: Build
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          cargo build --release --locked -p disvoice-client
-          lipo target/release/disvoice -verify_arch "$ARCH"
+          cargo build --profile dist --locked -p disvoice-client \
+            --no-default-features --features deepfilter
+          lipo target/dist/disvoice -verify_arch "$ARCH"
+          cp "$(scripts/deepfilter-model.sh)" target/dist/DeepFilterNet3_onnx.tar.gz
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: disvoice-macos-${{ matrix.arch }}
-          path: target/release/disvoice
+          path: |
+            target/dist/disvoice
+            target/dist/DeepFilterNet3_onnx.tar.gz
           if-no-files-found: error
           # `macos-bundle` can wait for a runner, or be run again, days later.
           retention-days: 7
@@ -289,6 +306,9 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # `strip` from the Xcode that linked the binaries (`macos-build`).
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -319,12 +339,25 @@ jobs:
       # `xcrun stapler staple`) will come after, on the .dmg.
       - name: Disvoice.app et .dmg
         id: bundle
-        run: scripts/bundle-macos.sh --binary "$RUNNER_TEMP/bin/disvoice" --out dist
+        run: >-
+          scripts/bundle-macos.sh --binary "$RUNNER_TEMP/bin/disvoice"
+          --model "$RUNNER_TEMP/bin/disvoice-macos-arm64/DeepFilterNet3_onnx.tar.gz"
+          --out dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-macos
           path: ${{ steps.bundle.outputs.dmg }}
+          if-no-files-found: error
+
+      # The binary given to the bundle script, which strips its own copy.
+      # Without it the .dmg is still good: its failure does not fail the job.
+      - name: Symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-macos
+          path: ${{ runner.temp }}/bin/disvoice
           if-no-files-found: error
 
   # --- Windows client --------------------------------------------------------
@@ -349,6 +382,9 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       # bindgen (webrtc-audio-processing-sys): LLVM's libclang, installed on the runner.
       LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      # Function names and lines in the `.pdb`: without them, it only names
+      # what LTO leaves visible outside the exe. The exe keeps its size.
+      CARGO_PROFILE_DIST_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -381,7 +417,7 @@ jobs:
       - name: Build
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo build --release --locked -p disvoice-client
+          cargo build --profile dist --locked -p disvoice-client
 
       # "It builds" is not enough: without a manifest (Common Controls v6),
       # the loader refuses the exe (TaskDialogIndirect not found). The exe is
@@ -390,7 +426,7 @@ jobs:
       # blocking dialog).
       - name: Launch check
         run: |
-          $exe = (Resolve-Path target\release\disvoice.exe).Path
+          $exe = (Resolve-Path target\dist\disvoice.exe).Path
           $failures = @()
 
           $manifest = Join-Path $env:RUNNER_TEMP "disvoice.manifest"
@@ -431,7 +467,7 @@ jobs:
         run: |
           $data = Join-Path $env:RUNNER_TEMP "disvoice-data"
           New-Item -ItemType Directory -Force -Path $data | Out-Null
-          $p = Start-Process -FilePath target\release\disvoice.exe -ArgumentList "--data-dir", "`"$data`"" -PassThru
+          $p = Start-Process -FilePath target\dist\disvoice.exe -ArgumentList "--data-dir", "`"$data`"" -PassThru
           $null = $p.Handle
           $alive = -not $p.WaitForExit(15000)
           if ($alive) {
@@ -451,7 +487,7 @@ jobs:
         run: |
           $staging = Join-Path $env:RUNNER_TEMP "disvoice"
           New-Item -ItemType Directory -Force -Path $staging, dist | Out-Null
-          Copy-Item target\release\disvoice.exe, LICENSE -Destination $staging
+          Copy-Item target\dist\disvoice.exe, LICENSE -Destination $staging
           $zip = "dist\Disvoice-$env:VERSION-windows-x86_64.zip"
           Compress-Archive -Path "$staging\*" -DestinationPath $zip -Force
           "zip=$zip" >> $env:GITHUB_OUTPUT
@@ -462,19 +498,30 @@ jobs:
           path: ${{ steps.zip.outputs.zip }}
           if-no-files-found: error
 
+      # Without it the .zip is still good: its failure does not fail the job.
+      - name: Symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-windows
+          path: target/dist/disvoice.pdb
+          if-no-files-found: error
+
       # Bench of the "Advanced" reduction (DeepFilterNet), to be run by hand
       # by Bastien (docs/v1.2/essais.md, « T22 et T33 »): built after the
       # client archive, with the dependencies already built for it, then
       # `--help` with a maximum delay (no measurement on the runner).
-      # Manual run only; its failure does not fail the job.
+      # Manual run only; neither its failure nor its second long link fails
+      # the job.
       - name: deepfilter_bench bench
         id: bench
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
+        timeout-minutes: 20
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
-          cargo build --release --locked -p disvoice-client-core --features deepfilter --bin deepfilter_bench
-          $exe = (Resolve-Path target\release\deepfilter_bench.exe).Path
+          cargo build --profile dist --locked -p disvoice-client-core --features embedded-model --bin deepfilter_bench
+          $exe = (Resolve-Path target\dist\deepfilter_bench.exe).Path
           $out = Join-Path $env:RUNNER_TEMP "deepfilter_bench-help.txt"
           $p = Start-Process -FilePath $exe -ArgumentList "--help" -PassThru -NoNewWindow -RedirectStandardOutput $out
           $null = $p.Handle  # without it, ExitCode stays empty after exit
@@ -490,7 +537,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deepfilter_bench-windows
-          path: target/release/deepfilter_bench.exe
+          path: target/dist/deepfilter_bench.exe
           if-no-files-found: error
           retention-days: 30
 

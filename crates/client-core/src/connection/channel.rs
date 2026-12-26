@@ -1,10 +1,9 @@
 //! Open WebSocket of a connection: numbered client messages, server messages
 //! read one by one.
 
-use std::time::Instant;
-
 use disvoice_protocol::{ClientFrame, ClientMessage, RequestId, ServerMessage};
 use futures_util::{SinkExt, StreamExt};
+use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::Message;
 
 use super::{ConnectionError, Ws};
@@ -65,7 +64,7 @@ impl Channel {
                     .map_err(|error| ConnectionError::Protocol(error.to_string())),
                 Message::Close(_) => Err(ConnectionError::Closed),
                 Message::Binary(_) => {
-                    Err(ConnectionError::Protocol("trame binaire inattendue".into()))
+                    Err(ConnectionError::Protocol("unexpected binary frame".into()))
                 }
                 Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => continue,
             };

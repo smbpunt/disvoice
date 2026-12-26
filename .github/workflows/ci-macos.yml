@@ -63,6 +63,13 @@ jobs:
       - name: Clippy client without DeepFilterNet
         run: cargo clippy -p disvoice-client --no-default-features --all-targets --locked -- -D warnings
 
+      # The binary of `Disvoice.app`, which reads the model of the "Advanced"
+      # reduction from its resources (`scripts/bundle-macos.sh`).
+      - name: Clippy client of Disvoice.app
+        run: |
+          cargo clippy -p disvoice-client --no-default-features --features deepfilter --locked -- -D warnings
+          scripts/deepfilter-model.sh
+
       # No test opens a window.
       - name: Client tests
         run: cargo test -p disvoice-client --locked

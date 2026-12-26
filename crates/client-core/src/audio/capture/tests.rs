@@ -154,6 +154,21 @@ fn bitrate_and_processing_stages_can_change_while_running() {
     assert_eq!(frames(&feed(&mut capture, 0.3, 10)).len(), 5);
 }
 
+/// F26: the bitrate of the channel crosses the one where the encoder changes,
+/// in the middle of a frame then between two: none is missing.
+#[test]
+fn no_frame_is_lost_when_the_bitrate_changes_the_encoder() {
+    let mut capture = pipeline(&plain_settings());
+    let mut sent = frames(&feed(&mut capture, 0.3, 11));
+    for (kbps, blocks) in [(96, 11), (64, 10), (128, 9), (32, 9)] {
+        capture
+            .set_bitrate(Bitrate::from_kbps(kbps).unwrap())
+            .unwrap();
+        sent.extend(frames(&feed(&mut capture, 0.3, blocks)));
+    }
+    assert_eq!(sent, (0..25).collect::<Vec<_>>());
+}
+
 fn push_to_talk() -> AudioSettings {
     AudioSettings {
         activation: Activation::PushToTalk,

@@ -24,8 +24,10 @@ mod intents;
 mod keys;
 #[cfg(feature = "measure")]
 mod measure;
+mod panels;
 mod playback_icons;
 mod root;
+mod screen;
 mod shell;
 mod site_icons;
 mod text_input;

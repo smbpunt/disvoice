@@ -20,7 +20,7 @@ pub enum GifIntent {
     /// (F250).
     Send(GifId),
     /// GIFs the shown list drew in its last draw (the visible rows): only
-    /// their thumbnails are kept, and the GIF playing stops once it is
+    /// their thumbnails are fetched, and the GIF playing stops once it is
     /// scrolled away. Not a gesture of the user.
     Near(Vec<GifId>),
     /// The pointer stayed on a GIF of the picker: it plays.

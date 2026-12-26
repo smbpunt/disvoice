@@ -33,18 +33,20 @@ pub(crate) use probe::SentProbe;
 /// Monitoring of a silent connection (network cut without closing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Keepalive {
-    /// Intervalle entre deux pings WebSocket.
+    /// Interval between two WebSocket pings.
     pub interval: Duration,
-    /// Server silence beyond which the connection is judged lost.
+    /// Silence of the server, after a ping, beyond which the connection is
+    /// judged lost.
     pub timeout: Duration,
 }
 
 impl Default for Keepalive {
-    /// One ping every 10 s, cut after 30 s of silence.
+    /// One ping every 10 s, cut 10 s after the first one that nothing
+    /// follows: a cut is seen 10 to 20 s after the last frame.
     fn default() -> Self {
         Self {
             interval: Duration::from_secs(10),
-            timeout: Duration::from_secs(30),
+            timeout: Duration::from_secs(10),
         }
     }
 }

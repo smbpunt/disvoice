@@ -277,7 +277,7 @@ fn shown_picture(
     let sides = ctx
         .pictures
         .read(cx)
-        .decoded_size(&key)
+        .decoded_size(&key, cx)
         .unwrap_or(viewer.size);
     let room = window.viewport_size();
     // Each side keeps what the arrows' row of `render` puts there: its

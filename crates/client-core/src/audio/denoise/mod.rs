@@ -32,6 +32,8 @@ mod deepfilter;
 pub(crate) mod fakes;
 #[cfg(feature = "deepfilter")]
 mod hosted;
+#[cfg(feature = "deepfilter")]
+mod model;
 mod rnnoise;
 
 use super::BLOCK_SAMPLES;
@@ -208,6 +210,22 @@ impl NoiseStage {
         #[cfg(feature = "deepfilter")]
         self.warm_up(target, &input);
         self.release_unused();
+    }
+
+    /// Is the chosen level applied for good? Not while "Advanced" is being
+    /// prepared or returned, nor before the crossfade to a new level.
+    pub(crate) fn settled(&self) -> bool {
+        #[cfg(feature = "deepfilter")]
+        {
+            let slot = &self.advanced.slot;
+            if self.level == NoiseReduction::Advanced && slot.is_unavailable() {
+                return self.active == NoiseReduction::Standard;
+            }
+            if self.level != NoiseReduction::Advanced && !slot.is_empty() {
+                return false;
+            }
+        }
+        self.active == self.level
     }
 
     /// Delay of the level applied to the last block, in samples at 48 kHz.

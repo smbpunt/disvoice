@@ -8,8 +8,9 @@ use super::*;
 use crate::audio::SAMPLE_RATE;
 use crate::audio::clock::SystemClock;
 use crate::audio::device::{Devices, PlaybackSource};
-use crate::audio::fake_device::{FakeDevices, FakeStream};
+use crate::audio::fake_device::{FakeDevices, FakeStream, ShortCalls};
 use crate::audio::input_ring::CaptureSink;
+use crate::audio::settings::DeviceChoice;
 use crate::audio::test_signals::{rising_zero_crossings, rms, sine_at};
 
 const WAIT: Duration = Duration::from_secs(5);
@@ -224,4 +225,59 @@ async fn an_unknown_device_prevents_the_start() {
     )
     .await;
     assert!(matches!(result, Err(AudioError::UnknownDevice(_))));
+}
+
+/// F22: moving to a speaker that does not take short calls reopens the
+/// microphone too, and the voice goes on through the new streams.
+#[tokio::test]
+async fn both_devices_follow_a_speaker_without_short_calls() {
+    let (fake, streams) = FakeDevices::new(&["a", "b"], SAMPLE_RATE, 1);
+    let devices = Arc::new(Devices {
+        inputs: Box::new(fake.clone()),
+        outputs: Box::new(fake.with_short_calls("b", ShortCalls::OutOfRange)),
+    });
+    let (mut engine, mut link) = AudioEngine::start_with(
+        plain_settings(),
+        AdminMute::Free,
+        Bitrate::DEFAULT,
+        devices,
+        Arc::new(SystemClock::new()),
+        MicKeys::new(),
+    )
+    .await
+    .unwrap();
+    let opened = || match streams.recv_timeout(WAIT).unwrap() {
+        FakeStream::Input {
+            device,
+            sink,
+            calls,
+        } => (device, calls, Some(sink)),
+        FakeStream::Output { device, calls, .. } => (device, calls, None),
+    };
+    for _ in 0..2 {
+        assert_eq!(opened().1, CallLength::Short);
+    }
+    let second = DeviceChoice::Device("fake:b".into());
+    engine.set_output_device(second.clone()).await.unwrap();
+    assert_eq!(engine.settings().output, second);
+    let (speaker, microphone) = (opened(), opened());
+    assert_eq!((speaker.0.as_str(), speaker.1), ("b", CallLength::System));
+    assert_eq!(
+        (microphone.0.as_str(), microphone.1),
+        ("a", CallLength::System)
+    );
+    let mut microphone = microphone.2.expect("microphone reopened");
+    // Once the thread has taken the new microphone.
+    let voice = sine_at(440.0, 0.3, 48_000, SAMPLE_RATE);
+    let sent = async {
+        for chunk in voice.chunks(480).cycle() {
+            microphone.write(chunk, identity);
+            if link.outgoing.try_recv().is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, sent).await.expect("voice sent");
+    engine.stop().await;
 }

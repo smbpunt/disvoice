@@ -21,9 +21,7 @@ impl AppModel {
     /// its formatting setting changed (F199, live toggle). The
     /// excerpts of the open pinned list follow (F218).
     pub(crate) fn sync_bodies(&mut self, states: &dyn ServerStates) {
-        self.sync_pin_excerpts(states);
-        self.sync_search_excerpts(states);
-        self.sync_direct_excerpts(states);
+        self.sync_excerpts(states);
         let Some((server, channel)) = self.current() else {
             return;
         };

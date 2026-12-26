@@ -5,17 +5,18 @@
 //! mock-up's notifications do not exist. What the row carries is decided
 //! by the model; the window buttons and gestures are in `window_controls`.
 
-use disvoice_client_core::app::{AppView, Intent, Monogram, NavTab, TitleBarView};
+use disvoice_client_core::app::{Intent, Monogram, NavTab, TitleBarView};
 use disvoice_client_core::i18n::{CommonLabel, ServersLabel};
 use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    StatefulInteractiveElement as _, Styled as _, Window, div, svg,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, svg,
 };
 
 use super::controls::{settings_gear, tab, tab_bar};
 use super::widgets::{AvatarSize, Face, status_avatar};
 use super::{Ctx, search_results, window_controls};
 use crate::icons;
+use crate::panels::parts::TopBar;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
@@ -23,10 +24,10 @@ use crate::tooltip::Tooltip;
 /// model puts there, the window buttons on the right (Windows). Whatever
 /// can be clicked blocks the mouse (`occlude`): the rest of the row moves
 /// the window.
-pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> impl IntoElement {
+pub(crate) fn render(bar: &TopBar, ctx: &Ctx, window: &Window, cx: &App) -> Stateful<Div> {
     let t = ctx.theme;
-    let (content, centered) = match &view.title_bar {
-        TitleBarView::Navigation(open) => (navigation(*open, view, ctx), None),
+    let (content, centered) = match bar.title {
+        TitleBarView::Navigation(open) => (navigation(*open, bar, ctx), None),
         TitleBarView::Search(_) => (div(), Some(search(ctx, cx))),
         TitleBarView::Blank => (div(), None),
     };
@@ -46,7 +47,8 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx, window: &Window, cx: &App) -> im
     window_controls::window_gestures(row)
 }
 
-/// Height of the top row: a square button and its margins.
+/// Height of the top row: a square button and its margins; nothing in it is
+/// higher.
 pub(crate) fn height(t: &Theme) -> Pixels {
     t.size.square_button + t.space.md * 2.
 }
@@ -87,7 +89,7 @@ fn search(ctx: &Ctx, cx: &App) -> Div {
 
 /// Outside a server: logo, the `open` tab highlighted, settings and my
 /// avatar.
-fn navigation(open: NavTab, view: &AppView, ctx: &Ctx) -> Div {
+fn navigation(open: NavTab, bar: &TopBar, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let lang = ctx.lang;
     div()
@@ -122,22 +124,18 @@ fn navigation(open: NavTab, view: &AppView, ctx: &Ctx) -> Div {
                 .gap(t.space.md)
                 .occlude()
                 .child(settings_gear("top-settings", ctx))
-                .children(
-                    view.me
-                        .as_ref()
-                        .map(|monogram| my_avatar(monogram, view, ctx)),
-                ),
+                .children(bar.me.map(|monogram| my_avatar(monogram, bar, ctx))),
         )
 }
 
 /// My avatar, after the gear (R2): my picture or my initials (F300) and
 /// the badge of my status of the moment (F285); without action for now,
 /// which is what its tooltip says.
-fn my_avatar(monogram: &Monogram, view: &AppView, ctx: &Ctx) -> impl IntoElement {
+fn my_avatar(monogram: &Monogram, bar: &TopBar, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
-    let face = Face::new(monogram, view.me_photo.as_ref());
+    let face = Face::new(monogram, bar.my_photo);
     let size = AvatarSize::new(t.size.square_button, t.text.lg);
-    status_avatar(face, view.my_status, size, ctx.pictures, t)
+    status_avatar(face, bar.my_status, size, ctx.pictures, t)
         .id("top-me")
         .tooltip(Tooltip::text(CommonLabel::ProfileSoon.text(ctx.lang)))
 }

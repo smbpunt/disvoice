@@ -13,6 +13,8 @@
 //! assembles them on a processing thread, linked to the real-time callbacks
 //! of the devices by lock-free ring buffers.
 
+mod call_length;
+mod call_window;
 mod capture;
 mod clock;
 pub(crate) mod codec;
@@ -39,10 +41,12 @@ mod reopen;
 mod resample;
 mod settings;
 mod shares;
+mod streams;
 #[cfg(all(test, feature = "share"))]
 mod test_buffers;
 #[cfg(test)]
 pub(crate) mod test_signals;
+mod thread_priority;
 mod unheard;
 mod vad;
 mod worker;
@@ -75,6 +79,8 @@ pub(crate) use gate::{AdminMute, PriorityRight, PriorityVoice};
 #[cfg(test)]
 pub(crate) use input_ring::CaptureSink;
 pub use level::Level;
+#[cfg(feature = "share")]
+pub(crate) use level::LevelDisplay;
 #[cfg(feature = "share")]
 pub(crate) use mic_test::MicTestAction;
 #[cfg(feature = "share")]

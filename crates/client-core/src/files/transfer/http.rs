@@ -1,43 +1,37 @@
 //! The real transport: `hyper` 1.x client (HTTP/1.1) over `tokio-rustls`,
 //! pinned to the certificate of the session, as retained by the T76
 //! prototype. The connection task is interrupted when its transfer is
-//! dropped: cancelling is immediate and never depends on TCP. Every step
+//! dropped: cancelling is immediate and never depends on TCP. The reads
+//! share a few connections (see [`Reserve`]); an upload has its own. Every step
 //! has a delay: the connection, the answer of a `GET`, the progress of a
 //! `PUT` and of a download, so that a silent server never holds a place.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use disvoice_protocol::{AvatarId, MAX_AVATAR_BYTES, MAX_THUMBNAIL_BYTES};
 use futures_util::future::{BoxFuture, FutureExt};
 use futures_util::stream::{self, StreamExt};
-use http_body_util::BodyExt;
-use hyper::body::{Body, Bytes, Incoming as HyperIncoming};
-use hyper::client::conn::http1::{self, SendRequest};
+use http_body_util::{BodyExt, Empty};
+use hyper::body::{Bytes, Incoming as HyperIncoming};
 use hyper::header::{AUTHORIZATION, CONTENT_LENGTH, HOST};
 use hyper::{Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
-use rustls::pki_types::ServerName;
-use tokio::task::JoinHandle;
-use tokio_rustls::TlsConnector;
 
 use super::body::{ChangedFile, UploadBody, upload_body};
+use super::connect::open;
+use super::reserve::{ReadLine, Reserve};
 use super::{
     Content, FileTransport, Incoming, Progress, Remote, TransferError, UploadPart, photo_path,
 };
 use crate::servers::FileAccess;
-use crate::tls::client_config;
-
-/// Delay to open the connection (TCP and TLS).
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Silence of the server beyond which a transfer is judged stalled (the
 /// server itself cuts after 30 s without progress).
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Transfers over HTTP/1.1 to the server of the session.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct HttpTransport {
+    reserve: Reserve,
     /// Silence after which a step is judged stalled.
     stall: Duration,
     /// Pause before each piece sent, to catch an upload in the middle.
@@ -48,6 +42,7 @@ pub(crate) struct HttpTransport {
 impl Default for HttpTransport {
     fn default() -> Self {
         Self {
+            reserve: Reserve::default(),
             stall: STALL_TIMEOUT,
             #[cfg(test)]
             pace: Duration::ZERO,
@@ -60,7 +55,11 @@ impl HttpTransport {
     /// Transport whose steps stall after `stall`, pausing `pace` before
     /// each piece it sends.
     pub(crate) fn for_tests(stall: Duration, pace: Duration) -> Self {
-        Self { stall, pace }
+        Self {
+            reserve: Reserve::default(),
+            stall,
+            pace,
+        }
     }
 }
 
@@ -72,19 +71,21 @@ impl FileTransport for HttpTransport {
         content: Content,
         progress: Progress,
     ) -> BoxFuture<'static, Result<(), TransferError>> {
-        let this = *self;
+        let stall = self.stall;
+        #[cfg(test)]
+        let pace = self.pace;
         async move {
             let length = content.len();
             let body = upload_body(content, progress.clone());
             #[cfg(test)]
-            let body = super::body::paced(body, this.pace);
+            let body = super::body::paced(body, pace);
             let request = request(&access, hyper::Method::PUT, part.path())
                 .header(CONTENT_LENGTH, length)
                 .body(body)
                 .map_err(TransferError::network)?;
-            let (mut sender, _connection) = open::<UploadBody>(&access).await?;
-            let sent = sender.send_request(request);
-            let response = while_moving(this.stall, &progress, sent)
+            let mut line = open::<UploadBody>(&access).await?;
+            let sent = line.sender.send_request(request);
+            let response = while_moving(stall, &progress, sent)
                 .await?
                 .map_err(upload_error)?;
             expect(&response, StatusCode::NO_CONTENT)
@@ -99,7 +100,7 @@ impl FileTransport for HttpTransport {
         size: u64,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
         let exact = remote.exact_size();
-        get(access, remote.path(), self.stall, move |received| {
+        self.get(access, remote.path(), move |received| {
             if received == size || (!exact && received <= size) {
                 Ok(received)
             } else {
@@ -114,7 +115,7 @@ impl FileTransport for HttpTransport {
         access: FileAccess,
         remote: Remote,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
-        get(access, remote.thumbnail_path(), self.stall, |received| {
+        self.get(access, remote.thumbnail_path(), |received| {
             if received <= MAX_THUMBNAIL_BYTES {
                 Ok(received)
             } else {
@@ -129,7 +130,7 @@ impl FileTransport for HttpTransport {
         access: FileAccess,
         avatar: AvatarId,
     ) -> BoxFuture<'static, Result<Incoming, TransferError>> {
-        get(access, photo_path(&avatar), self.stall, |received| {
+        self.get(access, photo_path(&avatar), |received| {
             if received <= MAX_AVATAR_BYTES {
                 Ok(received)
             } else {
@@ -140,30 +141,70 @@ impl FileTransport for HttpTransport {
     }
 }
 
-/// `GET path`: its `Content-Length`, which `accept` turns into the length
-/// to read or refuses (with the length expected), then its pieces.
-async fn get(
-    access: FileAccess,
-    path: String,
+impl HttpTransport {
+    /// `GET path`: its `Content-Length`, which `accept` turns into the length
+    /// to read or refuses (with the length expected), then its pieces.
+    fn get(
+        &self,
+        access: FileAccess,
+        path: String,
+        accept: impl FnOnce(u64) -> Result<u64, u64> + Send + 'static,
+    ) -> impl Future<Output = Result<Incoming, TransferError>> + Send + 'static {
+        let (reserve, stall) = (self.reserve.clone(), self.stall);
+        async move {
+            let (response, line) = answer(&reserve, &access, &path, stall).await?;
+            expect(&response, StatusCode::OK)?;
+            let received = announced_length(&response)?;
+            let length = accept(received)
+                .map_err(|expected| TransferError::Length { received, expected })?;
+            Ok(Incoming {
+                length,
+                pieces: pieces(response.into_body(), (reserve, access, line), stall),
+            })
+        }
+    }
+}
+
+/// The answer to `GET path`, on a connection kept if there is one: found
+/// closed, the read is asked once more, on a new one. So is a read that
+/// left too soon after another was cancelled, whose place the server had
+/// not freed yet (`503`): opening a connection takes longer.
+async fn answer(
+    reserve: &Reserve,
+    access: &FileAccess,
+    path: &str,
     stall: Duration,
-    accept: impl FnOnce(u64) -> Result<u64, u64>,
-) -> Result<Incoming, TransferError> {
-    let request = request(&access, hyper::Method::GET, path)
-        .body(http_body_util::Empty::<Bytes>::new())
+) -> Result<(Response<HyperIncoming>, ReadLine), TransferError> {
+    if let Some(mut line) = reserve.take(access) {
+        match ask(&mut line, access, path, stall).await? {
+            Ok(response) if response.status() == StatusCode::SERVICE_UNAVAILABLE => {}
+            Ok(response) => return Ok((response, line)),
+            Err(error) => tracing::debug!("file connection no longer open: {error}"),
+        }
+    }
+    let mut line = open(access).await?;
+    let response = ask(&mut line, access, path, stall).await?;
+    Ok((response.map_err(TransferError::network)?, line))
+}
+
+/// Sends `GET path` on `line`. The inner error is that of a connection
+/// that gave no answer; a silent server is an outer one, never asked again.
+async fn ask(
+    line: &mut ReadLine,
+    access: &FileAccess,
+    path: &str,
+    stall: Duration,
+) -> Result<hyper::Result<Response<HyperIncoming>>, TransferError> {
+    let request = request(access, hyper::Method::GET, path.to_owned())
+        .body(Empty::new())
         .map_err(TransferError::network)?;
-    let (mut sender, connection) = open(&access).await?;
-    let response = tokio::time::timeout(stall, sender.send_request(request))
+    let asking = async {
+        line.sender.ready().await?;
+        line.sender.send_request(request).await
+    };
+    tokio::time::timeout(stall, asking)
         .await
-        .map_err(|_| stalled())?
-        .map_err(TransferError::network)?;
-    expect(&response, StatusCode::OK)?;
-    let received = announced_length(&response)?;
-    let length =
-        accept(received).map_err(|expected| TransferError::Length { received, expected })?;
-    Ok(Incoming {
-        length,
-        pieces: pieces(response.into_body(), connection, stall),
-    })
+        .map_err(|_| stalled())
 }
 
 /// Head of a request to the server of `access`: the token in
@@ -239,51 +280,11 @@ fn announced_length<B>(response: &Response<B>) -> Result<u64, TransferError> {
         .ok_or_else(|| TransferError::Network("download without a length".to_owned()))
 }
 
-/// Interrupts the connection task when dropped.
-struct Connection(JoinHandle<()>);
-
-impl Drop for Connection {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
-/// New connection, pinned to the certificate of the session.
-async fn open<B>(access: &FileAccess) -> Result<(SendRequest<B>, Connection), TransferError>
-where
-    B: Body + Send + 'static,
-    B::Data: Send,
-    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
-{
-    let (config, _) = client_config(Some(access.fingerprint)).map_err(TransferError::network)?;
-    let host = access.address.host().to_owned();
-    let name = ServerName::try_from(host.clone()).map_err(TransferError::network)?;
-    let connecting = async {
-        let tcp = crate::tcp::connect(&host, access.address.port()).await?;
-        TlsConnector::from(Arc::new(config))
-            .connect(name, tcp)
-            .await
-    };
-    let tls = tokio::time::timeout(CONNECT_TIMEOUT, connecting)
-        .await
-        .map_err(|_| TransferError::Network("connection timed out".to_owned()))?
-        .map_err(TransferError::network)?;
-    let (sender, connection) = http1::handshake(TokioIo::new(tls))
-        .await
-        .map_err(TransferError::network)?;
-    let task = tokio::spawn(async move {
-        if let Err(error) = connection.await {
-            tracing::debug!("file connection closed: {error}");
-        }
-    });
-    Ok((sender, Connection(task)))
-}
-
-/// Data pieces of a download body; the connection lives as long as they
-/// are read.
+/// Data pieces of a download body. Its connection lives as long as they are
+/// read, and goes back to the reserve once they all are.
 fn pieces(
     body: HyperIncoming,
-    connection: Connection,
+    connection: (Reserve, FileAccess, ReadLine),
     stall: Duration,
 ) -> futures_util::stream::BoxStream<'static, Result<Bytes, TransferError>> {
     stream::try_unfold(
@@ -294,7 +295,11 @@ fn pieces(
                     .await
                     .map_err(|_| stalled())?;
                 match frame {
-                    None => return Ok(None),
+                    None => {
+                        let (reserve, access, line) = connection;
+                        reserve.keep(&access, line);
+                        return Ok(None);
+                    }
                     Some(frame) => {
                         let frame = frame.map_err(TransferError::network)?;
                         if let Ok(data) = frame.into_data() {

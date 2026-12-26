@@ -152,7 +152,7 @@ pub enum ServerMessage {
         /// New state.
         state: SelfVoice,
     },
-    /// SDP offer from the server (renegotiation after tracks are added or removed).
+    /// SDP offer from the server (renegotiation, to add tracks).
     SdpOffer {
         /// Targeted session.
         session: MediaSession,

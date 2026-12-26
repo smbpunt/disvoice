@@ -216,6 +216,12 @@ impl MicGate {
         self.cut() || self.testing == Testing::On || self.announced == AnnouncedCut::Pending
     }
 
+    /// Does the microphone serve nothing at all, not even to warn me of a lost
+    /// voice? Headset muted, outside the microphone test.
+    pub(crate) fn useless(&self) -> bool {
+        self.mute == MuteState::Deafened && self.testing == Testing::Off
+    }
+
     /// Microphone or headset muted, or cut by an admin.
     fn cut(&self) -> bool {
         !self.mute.transmits() || self.admin == AdminMute::Muted

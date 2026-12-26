@@ -19,8 +19,8 @@ use crate::app::runtime::bridge::VoiceBridge;
 use crate::audio::fake_device::{FakeDevices, FakeStream};
 use crate::audio::test_signals::rms;
 use crate::audio::{
-    AdminMute, AudioSettings, CueKind, Devices, Duck, HeardShares, MicKeys, MuteState,
-    NoiseReduction, PriorityRight, UnheardSettings,
+    AdminMute, AudioSettings, CueKind, Devices, Duck, HeardShares, LevelDisplay, MicKeys,
+    MuteState, NoiseReduction, PriorityRight, UnheardSettings,
 };
 use crate::servers::{VoiceIo, VoiceSender};
 
@@ -78,6 +78,7 @@ async fn pending_arrival_with(settings: AudioSettings) -> Vec<f32> {
         bitrate: Bitrate::DEFAULT,
         admin_mute: Some(AdminMute::Free),
         unheard: UnheardSettings::default(),
+        level: LevelDisplay::Hidden,
         channel: None,
     };
     assert!(driver.reconcile(Some(plan), &mut bridge).await.is_none());

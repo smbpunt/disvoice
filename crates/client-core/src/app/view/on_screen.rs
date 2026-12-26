@@ -94,6 +94,12 @@ impl AppView {
         covers(self.modal.as_ref(), self.launcher.as_ref()) || self.image_viewer().is_some()
     }
 
+    /// Is the settings page open? Opaque, it takes the whole window: alone
+    /// among what covers the panels, it lets nothing of them through.
+    pub fn settings_page(&self) -> bool {
+        matches!(self.modal, Some(ModalView::Settings(_)))
+    }
+
     /// Do ← and → go to the image viewer (F242)? Not while a window or
     /// the launcher is drawn over it: they take the keys first.
     pub fn viewer_takes_keys(&self) -> bool {

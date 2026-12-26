@@ -10,8 +10,8 @@ use disvoice_text::Query;
 use super::MemoryStore;
 use crate::chat::{
     ChannelLookup, ChatPlace, ConversationActivity, MentionDirectory, MentionProfile, MessageDraft,
-    MessageReader, MessageWriter, Notice, ReadStateStore, Resolution, SearchReader, SpanPlace,
-    is_unread, notice, searchable_text,
+    MessageLocator, MessageReader, MessageWriter, Notice, ReadStateStore, Resolution, SearchReader,
+    SpanPlace, is_unread, notice, searchable_text,
 };
 use crate::playback::notes::{NoteDraft, NoteWriter};
 use crate::rights::direct::Seat;
@@ -162,6 +162,14 @@ impl ConversationActivity for MemoryStore {
         _post: (Timestamp, UserId),
     ) -> Result<Vec<UserId>, StoreError> {
         Ok(Vec::new())
+    }
+}
+
+impl MessageLocator for MemoryStore {
+    fn message_channel(&self, id: MessageId) -> Result<Option<ChannelId>, StoreError> {
+        let mut messages = self.messages.iter();
+        let found = messages.find(|message| message.id == id);
+        Ok(found.map(|message| message.channel_id))
     }
 }
 

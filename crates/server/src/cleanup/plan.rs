@@ -40,14 +40,34 @@ pub(crate) struct Candidate {
     pub(crate) files: Vec<(FileId, u64)>,
 }
 
+impl Candidate {
+    /// Where a reading that ended with this message goes on.
+    pub(crate) fn cursor(&self) -> Cursor {
+        Cursor {
+            created_at: self.created_at,
+            id: self.id,
+        }
+    }
+}
+
 /// Messages to read before planning: a superset of what may leave, derived
 /// from the target by [`reach`]. [`plan`] decides alone among them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reach {
     /// Nothing can leave.
     Nothing,
-    /// The messages of a channel, sent before this instant if given.
-    Channel(ChannelId, Option<Timestamp>),
+    /// The messages of a channel.
+    Channel(ChannelId),
+    /// The messages of a channel a retention may touch.
+    Retention {
+        /// Channel.
+        channel: ChannelId,
+        /// Only the messages sent before this instant.
+        before: Timestamp,
+        /// Those not sent before this instant only lose their files: only
+        /// the messages carrying some are read. `None`: all of them.
+        messages_before: Option<Timestamp>,
+    },
     /// The messages carrying files, sent before this instant, on the whole
     /// server.
     FilesBefore(Timestamp),
@@ -57,12 +77,21 @@ pub(crate) enum Reach {
     Conversations(Timestamp),
 }
 
-/// Window over the messages of a reach, in the order of their ids: a
-/// retention reads and removes a long channel in several transactions.
+/// Place of a message in the order of a reading: by date, then by id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Cursor {
+    /// Date the message was sent.
+    pub(crate) created_at: Timestamp,
+    /// Message.
+    pub(crate) id: MessageId,
+}
+
+/// Window over the messages of a reach, from the oldest to the newest: a
+/// retention reads and empties a long channel in several times.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Page {
     /// Only the messages after this one.
-    pub(crate) after: Option<MessageId>,
+    pub(crate) after: Option<Cursor>,
     /// At most this many messages; `None`: all of them.
     pub(crate) size: Option<usize>,
 }
@@ -75,6 +104,27 @@ impl Page {
     };
 }
 
+/// What a page holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reading {
+    /// Its messages.
+    pub(crate) messages: Vec<Candidate>,
+    /// What the next page starts after; `None`: nothing is left to read.
+    pub(crate) next: Option<Cursor>,
+}
+
+impl Reading {
+    /// Reading of `page` that gave `messages`: once full, others may follow.
+    pub(crate) fn of(messages: Vec<Candidate>, page: Page) -> Self {
+        let full = page.size == Some(messages.len());
+        let last = messages.last().filter(|_| full);
+        Self {
+            next: last.map(Candidate::cursor),
+            messages,
+        }
+    }
+}
+
 /// What leaves.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Selection {
@@ -84,6 +134,13 @@ pub(crate) struct Selection {
     pub(crate) stripped: Vec<(ChannelId, MessageId, Vec<FileId>)>,
     /// Messages, files and bytes removed.
     pub(crate) count: CleanupCount,
+}
+
+impl Selection {
+    /// Does nothing leave?
+    pub(crate) fn is_empty(&self) -> bool {
+        self.deleted.is_empty() && self.stripped.is_empty()
+    }
 }
 
 /// Adds `count` to `total`.
@@ -122,7 +179,7 @@ fn retention_cutoff(now: Timestamp, retention: Retention) -> Option<Timestamp> {
 pub(crate) fn reach(target: CleanupTarget, now: Timestamp) -> Reach {
     match target {
         CleanupTarget::ChannelMessages { channel_id }
-        | CleanupTarget::ChannelFiles { channel_id } => Reach::Channel(channel_id, None),
+        | CleanupTarget::ChannelFiles { channel_id } => Reach::Channel(channel_id),
         CleanupTarget::FilesOlderThan { days } => {
             Reach::FilesBefore(cutoff(now, cleanup_days(days)))
         }
@@ -138,7 +195,11 @@ pub(crate) fn reach(target: CleanupTarget, now: Timestamp) -> Reach {
             let files = retention_cutoff(now, keep_files);
             let messages = retention_cutoff(now, keep_messages);
             match files.max(messages) {
-                Some(before) => Reach::Channel(channel_id, Some(before)),
+                Some(before) => Reach::Retention {
+                    channel: channel_id,
+                    before,
+                    messages_before: messages,
+                },
                 None => Reach::Nothing,
             }
         }
@@ -159,15 +220,20 @@ pub(crate) fn backs_up(target: CleanupTarget) -> bool {
     }
 }
 
-/// Messages read per transaction by a retention or a purge of the direct
-/// messages: a long pass does not hold the database (measure (c) of T117).
+/// Messages read, and removed in one transaction, per page of a retention or
+/// of a purge of the direct messages: a long pass does not hold the database
+/// (measure (c) of T117).
 pub(crate) const RETENTION_BATCH: usize = 100;
 
-/// Pause between two transactions of a pass by pages, for the requests of
-/// the sessions to go in between (measure (c) of T117).
+/// Messages a page of a retention looks at, at most, to find those carrying
+/// files: a long channel without any does not hold the database either.
+pub(crate) const RETENTION_SCAN: u32 = 5_000;
+
+/// Pause between two pages of a pass, for the requests of the sessions to go
+/// in between (measure (c) of T117).
 pub(crate) const BATCH_PAUSE: Duration = Duration::from_millis(5);
 
-/// Messages read per transaction for `target`; `None`: all in one. The
+/// Messages per page for `target`; `None`: all in one. The
 /// retention and the purge of the direct messages work by pages; emptying
 /// a channel stays one transaction, after its backup.
 pub(crate) fn batch_size(target: CleanupTarget) -> Option<usize> {

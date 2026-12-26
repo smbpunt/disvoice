@@ -8,12 +8,13 @@ use std::time::{Duration, Instant};
 use disvoice_client_core::app::{
     AppView, FilesIntent, Intent, MEASURED_SERVER, MainView, PictureId, PictureIntent,
 };
-use gpui::{AnyWindowHandle, AsyncApp, Entity, EntityId, ListOffset, ListState, Pixels, px};
+use gpui::{AnyWindowHandle, AsyncApp, ListOffset, Pixels, px};
 use tokio::sync::{mpsc, watch};
 use tracing::info;
 
 use super::{Memory, Probe, Scenario};
-use crate::views::attachments::{NearPictures, Part, PictureCache, key};
+use crate::panels::Measured;
+use crate::views::attachments::{Part, key};
 
 /// Pixels scrolled per step.
 const STEP: f32 = 60.0;
@@ -35,13 +36,11 @@ enum Moment {
 
 pub(super) struct Run {
     pub(super) window: AnyWindowHandle,
-    /// The application view, notified as a scroll of the thread does.
-    pub(super) root: EntityId,
     pub(super) probe: Rc<Probe>,
     pub(super) memory: Memory,
     pub(super) intents: mpsc::UnboundedSender<Intent>,
     pub(super) views: watch::Receiver<Arc<AppView>>,
-    pub(super) parts: (ListState, Entity<PictureCache>, NearPictures),
+    pub(super) parts: Measured,
 }
 
 fn percentile(values: &[f64], rank: f64) -> f64 {
@@ -88,9 +87,9 @@ impl Run {
         }
     }
 
-    /// Redraws the application view.
+    /// Redraws the panel of the thread.
     fn redraw(&self, cx: &mut AsyncApp) {
-        let _ = cx.update(|cx| cx.notify(self.root));
+        let _ = cx.update(|cx| cx.notify(self.parts.panel));
     }
 
     fn send(&self, intent: Intent) {
@@ -118,13 +117,9 @@ impl Run {
     }
 
     fn ready(&self, cx: &mut AsyncApp, part: Part, file: &PictureId) -> bool {
-        let cache = self.parts.1.clone();
-        cx.update(|cx| {
-            cache.update(cx, |cache, _| {
-                cache.is_ready(&key(part, MEASURED_SERVER, file))
-            })
-        })
-        .unwrap_or(false)
+        let key = key(part, MEASURED_SERVER, file);
+        cx.update(|cx| self.parts.pictures.read(cx).is_ready(&key, cx))
+            .unwrap_or(false)
     }
 
     /// Waits until `part` of `file` is ready in the cache, at most
@@ -194,8 +189,8 @@ impl Run {
             Scenario::Photos => self.missing_photos(cx),
             Scenario::Witness | Scenario::Initials | Scenario::Viewer | Scenario::Gif => {}
         }
-        let held = self.parts.1.clone();
-        let cached = cx.update(|cx| held.read(cx).len()).unwrap_or(0);
+        let held = self.parts.pictures.clone();
+        let cached = cx.update(|cx| held.read(cx).len(cx)).unwrap_or(0);
         info!(cached_at_stop = cached);
         self.send(Intent::OpenHome);
         self.frames(cx, 3).await;
@@ -203,7 +198,7 @@ impl Run {
         let after_1s = self.mem(Moment::ThreadLeft1s);
         Self::sleep(cx, 2000).await;
         let after_3s = self.mem(Moment::ThreadLeft3s);
-        let cached = cx.update(|cx| held.read(cx).len()).unwrap_or(0);
+        let cached = cx.update(|cx| held.read(cx).len(cx)).unwrap_or(0);
         info!(
             back_1s_mb = format_args!("{:+.1}", after_1s - start),
             back_3s_mb = format_args!("{:+.1}", after_3s - start),
@@ -218,7 +213,7 @@ impl Run {
     /// has not measured yet. The gaps between draws, the steps, and how
     /// many pictures were drawn.
     async fn scroll(&mut self, cx: &mut AsyncApp) -> (Vec<f64>, u32, usize) {
-        let list = self.parts.0.clone();
+        let list = self.parts.thread.clone();
         let (mut item, mut offset) = (0, 0.0_f32);
         list.scroll_to(ListOffset {
             item_ix: 0,
@@ -245,7 +240,7 @@ impl Run {
             });
             self.redraw(cx);
             self.frames(cx, 1).await;
-            seen.extend(self.parts.2.drawn());
+            seen.extend(self.parts.near.drawn());
             steps += 1;
             // At the end, GPUI holds the top where it is.
             let at = Some(list.scroll_px_offset_for_scrollbar().y);
@@ -265,7 +260,7 @@ impl Run {
 
     /// Every picture the last draw placed must be ready in the cache.
     fn missing(&mut self, cx: &mut AsyncApp) {
-        let drawn = self.parts.2.drawn();
+        let drawn = self.parts.near.drawn();
         let missing = drawn
             .iter()
             .filter(|file| !self.ready(cx, Part::Thumbnail, file))

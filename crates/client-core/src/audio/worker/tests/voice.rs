@@ -155,10 +155,13 @@ fn devices_are_switched_while_running() {
     let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
     let second = DeviceChoice::Device("fake:b".into());
     let clock = Arc::new(rig.clock.clone());
-    let link = rig.devices.open_input(&second, clock).unwrap();
+    let link = rig
+        .devices
+        .open_input(&second, clock, CallLength::System)
+        .unwrap();
     rig.commands.send(Command::Input(link)).unwrap();
-    let Ok(FakeStream::Input { device, sink }) = rig.streams.try_recv() else {
-        panic!("micro attendu");
+    let Ok(FakeStream::Input { device, sink, .. }) = rig.streams.try_recv() else {
+        panic!("microphone expected");
     };
     assert_eq!(device, "b");
     // The old microphone is no longer listened to, the new one is.
@@ -168,10 +171,13 @@ fn devices_are_switched_while_running() {
     rig.speak(440.0, 0.3, 100);
     assert_eq!(rig.sent().len(), 5);
 
-    let link = rig.devices.open_output(&second).unwrap();
+    let link = rig
+        .devices
+        .open_output(&second, CallLength::System)
+        .unwrap();
     rig.commands.send(Command::Output(link)).unwrap();
     let Ok(FakeStream::Output { source, .. }) = rig.streams.try_recv() else {
-        panic!("haut-parleur attendu");
+        panic!("speaker expected");
     };
     rig.speaker = source;
     rig.tick(&[]);
@@ -218,6 +224,33 @@ fn a_speaker_call_longer_than_its_buffer_does_not_stop_the_voice() {
         let (frames, played) = thread.join().expect("test thread");
         assert!((24..=25).contains(&frames), "{rate} Hz: {frames} frames");
         assert!(played > 0.02, "{rate} Hz: cue not played, {played}");
+    }
+}
+
+/// The lead taken for one long call, at the opening or after a hitch, does not
+/// delay the voice for good, and the speaker never misses a sample while it is
+/// given back.
+#[test]
+fn the_lead_taken_for_a_long_call_is_given_back_without_a_gap() {
+    // Regular calls of 480 frames, 10 ms of margin, frames of 960.
+    let usual = 480 + 480 + FRAME_SAMPLES;
+    for (ticks_before, long_call) in [(0, 1_056), (100, 1_056), (100, 4_800)] {
+        let mut rig = rig(plain_settings(), SAMPLE_RATE, 1);
+        for _ in 0..ticks_before {
+            rig.tick(&[]);
+        }
+        rig.speaker.fill(&mut vec![0.0; long_call], identity);
+        let mut most = 0;
+        for tick in 0..400 {
+            assert_eq!(rig.worker.step(), Flow::Continue);
+            let queued = rig.worker.output.link.queued();
+            assert!(queued >= 480, "gap at tick {tick} after {long_call}");
+            rig.tick(&[]);
+            if tick >= 300 {
+                most = most.max(queued);
+            }
+        }
+        assert!(most < usual, "{most} frames kept after {long_call}");
     }
 }
 

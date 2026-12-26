@@ -1,22 +1,19 @@
 //! State of the voice relay: presence, WebRTC sessions and frame routing.
 //! All methods are synchronous; the messages to send on the
 //! WebSocket are accumulated in `notices`, which the task loop
-//! then passes to the session registry. Seats and moderation in
-//! `seats`, announced videos in `videos`, priority speakers in `priority`.
+//! then passes to the session registry. WebRTC negotiation in
+//! `negotiation`, seats and moderation in `seats`, announced videos in `videos`, priority speakers in `priority`.
 
+mod negotiation;
 mod priority;
 mod seats;
 mod videos;
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use disvoice_protocol::{
-    ChannelId, ErrorCode, IceCandidateLine, MediaSession, ServerMessage, SessionDescription,
-    SpeakingState, TrackSource, UserId,
-};
+use disvoice_protocol::{ChannelId, ErrorCode, MediaSession, ServerMessage, SpeakingState, UserId};
 use str0m::config::CryptoProvider;
 use str0m::media::MediaData;
 use tokio::sync::mpsc;
@@ -144,55 +141,6 @@ impl Relay {
         std::mem::take(&mut self.notices)
     }
 
-    /// SDP offer of the client: opens its session, or renegotiates it.
-    /// Only the session that joined the channel can negotiate: another
-    /// session must first send `join_voice`.
-    pub(crate) fn offer(
-        &mut self,
-        Participant { user, serial }: Participant,
-        local_ip: IpAddr,
-        sdp: &SessionDescription,
-        now: Instant,
-    ) -> Result<(), ErrorCode> {
-        self.seat(user, serial)?;
-        let answer = match self.peers.get_mut(&user) {
-            Some(peer) => {
-                let answer = peer.accept_offer(sdp.as_str())?;
-                if let Some(ufrag) = peer.link().renewed_ufrag() {
-                    self.route(RouteChange::Register(ufrag, voice_key(user)));
-                }
-                answer
-            }
-            None => self.open_peer(user, local_ip, sdp, now)?,
-        };
-        let answer = ServerMessage::SdpAnswer {
-            session: MediaSession::Voice,
-            sdp: answer,
-        };
-        self.notices.push(Notice::To(user, answer));
-        self.renegotiate(user);
-        Ok(())
-    }
-
-    fn open_peer(
-        &mut self,
-        user: UserId,
-        local_ip: IpAddr,
-        sdp: &SessionDescription,
-        now: Instant,
-    ) -> Result<SessionDescription, ErrorCode> {
-        let candidate = self.endpoint.candidate_for(local_ip);
-        let (mut peer, answer) = Peer::open(&self.crypto, candidate, sdp.as_str(), now)?;
-        peer.set_muted(self.mutes.contains(user));
-        for source in self.presence.listeners_of(user) {
-            peer.tracks_mut().open(source);
-        }
-        let ufrag = peer.link().ufrag().to_owned();
-        self.route(RouteChange::Register(ufrag, voice_key(user)));
-        self.peers.insert(user, peer);
-        Ok(answer)
-    }
-
     /// Passes a routing change to the receive loop.
     pub(super) fn route(&self, change: RouteChange) {
         // Loop stopped: the server is stopping, nothing left to route.
@@ -202,28 +150,6 @@ impl Relay {
     /// Keeps the screen task up to date on the seats and videos.
     pub(super) fn tell_screen(&self, event: VoiceEvent) {
         self.screen.notify(event);
-    }
-
-    /// Response of the client to a server offer.
-    /// Even refused, the response restarts the negotiation of the pending
-    /// tracks, so that none stays blocked.
-    pub(crate) fn answer(
-        &mut self,
-        Participant { user, serial }: Participant,
-        sdp: &SessionDescription,
-    ) -> Result<(), ErrorCode> {
-        let result = self.peer_of(user, serial)?.accept_answer(sdp.as_str());
-        self.renegotiate(user);
-        result
-    }
-
-    /// ICE candidate of the client.
-    pub(crate) fn candidate(
-        &mut self,
-        Participant { user, serial }: Participant,
-        line: &IceCandidateLine,
-    ) -> Result<(), ErrorCode> {
-        self.peer_of(user, serial)?.add_remote_candidate(line)
     }
 
     /// Start or end of speech (F25), broadcast to those who see the channel.
@@ -246,39 +172,12 @@ impl Relay {
         Ok(())
     }
 
-    /// Session of a voice member; `invalid_state` outside voice or
-    /// before the initial offer.
-    fn peer_of(&mut self, user: UserId, serial: u64) -> Result<&mut Peer, ErrorCode> {
-        self.seat(user, serial)?;
-        self.peers.get_mut(&user).ok_or(ErrorCode::InvalidState)
-    }
-
     /// Channel of session `serial` of `user`; `invalid_state` outside
     /// voice or from another session.
     fn seat(&self, user: UserId, serial: u64) -> Result<ChannelId, ErrorCode> {
         self.presence
             .channel_of_session(user, serial)
             .ok_or(ErrorCode::InvalidState)
-    }
-
-    /// Sends the client an offer for the tracks to add or remove,
-    /// preceded by a `voice_track` per added track.
-    fn renegotiate(&mut self, user: UserId) {
-        let Some(renegotiation) = self.peers.get_mut(&user).and_then(Peer::renegotiate) else {
-            return;
-        };
-        for (source, mid) in renegotiation.added {
-            let track = ServerMessage::VoiceTrack {
-                source: TrackSource::Member { user_id: source },
-                mid,
-            };
-            self.notices.push(Notice::To(user, track));
-        }
-        let offer = ServerMessage::SdpOffer {
-            session: MediaSession::Voice,
-            sdp: renegotiation.sdp,
-        };
-        self.notices.push(Notice::To(user, offer));
     }
 
     /// Datagram routed to the voice session of a user: handed to

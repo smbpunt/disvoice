@@ -13,16 +13,15 @@ impl Run {
     /// Pictures of the members column not ready at rest.
     pub(super) fn missing_photos(&mut self, cx: &mut AsyncApp) {
         let view = self.views.borrow().clone();
-        let cache = self.parts.1.clone();
+        let cache = self.parts.pictures.clone();
         let missing = cx
             .update(|cx| {
                 let diameter = theme::current(cx).size.avatar_md;
-                cache.update(cx, |cache, _| {
-                    view.photos
-                        .iter()
-                        .filter(|(photo, _)| !photo_ready(cache, photo, diameter))
-                        .count()
-                })
+                let cache = cache.read(cx);
+                let photos = view.photos.iter();
+                photos
+                    .filter(|(photo, _)| !photo_ready(cache, photo, diameter, cx))
+                    .count()
             })
             .unwrap_or(usize::MAX);
         info!(

@@ -16,7 +16,9 @@ use common::{Client, config_with_admin};
 use direct_common::{
     direct_with, group_with, hide, list, listed, mark_read, receipts, received, rename, updates,
 };
-use disvoice_protocol::{ChannelId, Conversation, MessageId, Status, UserId};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, Conversation, ErrorCode, MessageId, Status, UserId,
+};
 use files_common::Session;
 use profile_common::{WITH_VOICE, join_voice, set_status};
 use storage_common::start_server;
@@ -69,6 +71,44 @@ async fn a_reading_is_published_live_and_kept() {
         receipts(&received(&mut alice).await),
         [(pair, carol.user_id, hello)]
     );
+    server.shutdown().await;
+}
+
+/// A message marks as read its own conversation only: one of another
+/// conversation, shared or not, one of a channel or a deleted one is
+/// `not_found`, and nothing is published nor kept.
+#[tokio::test]
+async fn a_message_from_elsewhere_marks_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, _clock) =
+        start_server(config_with_admin(&Client::new(), WITH_VOICE), data.path()).await;
+    let address = server.local_addr();
+    let mut alice = Session::open(address, &Client::new(), "alice").await;
+    let bob = Session::open(address, &Client::new(), "bob").await;
+    let mut carol = Session::open(address, &Client::new(), "carol").await;
+    let group = group_with(&mut alice, &[bob.user_id, carol.user_id]).await;
+    let shared = direct_with(&mut alice, carol.user_id).await;
+    let hidden = direct_with(&mut alice, bob.user_id).await;
+    let general = carol.channel("général");
+    let mut elsewhere = Vec::new();
+    for place in [shared, hidden, general] {
+        let sent = alice.send(place, Some("ailleurs"), &[]).await.unwrap();
+        elsewhere.push(sent.id);
+    }
+    let deleted = alice.send(group, Some("trop tard"), &[]).await.unwrap().id;
+    let request = ClientMessage::DeleteMessage {
+        message_id: deleted,
+    };
+    assert_eq!(alice.ask(request).await.0, Ok(()));
+    elsewhere.push(deleted);
+    received(&mut alice).await;
+    for message in elsewhere {
+        let refused = mark_read(&mut carol, group, message).await;
+        assert_eq!(refused, Err(ErrorCode::NotFound));
+    }
+    assert!(receipts(&received(&mut alice).await).is_empty());
+    let kept = listed(&mut carol, group).await.unwrap();
+    assert_eq!(seen_of(&kept, carol.user_id), None);
     server.shutdown().await;
 }
 

@@ -24,9 +24,10 @@ impl Root {
             .on_action(cx.listener(|root, _: &Cancel, window, cx| {
                 if root.beside_the_field(window, cx) {
                     root.pending_focus = Some((root.view.focus, FocusArrival::Placed));
-                    cx.notify();
+                    // The field that gets the focus is drawn differently.
+                    root.redraw(cx);
                 } else {
-                    root.intents.send(Intent::Cancel);
+                    root.shared.intents.send(Intent::Cancel);
                 }
             }))
             // From the window itself, Tab goes to the videos of the call view,
@@ -40,16 +41,18 @@ impl Root {
             .when(view.captures_input(), |root| {
                 root.on_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
                     cx.stop_propagation();
-                    root.intents.send(views::settings::key_press(event));
+                    root.shared.intents.send(views::settings::key_press(event));
                 }))
                 .on_modifiers_changed(cx.listener(
                     |root, event: &ModifiersChangedEvent, _, _| {
-                        root.intents.send(views::settings::held_modifiers(event));
+                        root.shared
+                            .intents
+                            .send(views::settings::held_modifiers(event));
                     },
                 ))
             })
             .when(view.viewer_takes_keys(), |root| {
-                root.on_key_down(views::image_viewer::on_key(self.intents.clone()))
+                root.on_key_down(views::image_viewer::on_key(self.shared.intents.clone()))
             })
     }
 
@@ -62,6 +65,7 @@ impl Root {
             && tab_leaves(&self.view)
             && !self.focus.is_focused(window)
             && !self
+                .shared
                 .inputs
                 .iter()
                 .any(|input| input.read(cx).focus_handle(cx).is_focused(window))
@@ -91,7 +95,7 @@ impl Root {
             InputEvent::Caret(caret) => Intent::Caret(field, *caret),
             InputEvent::Format(button, selection) => Intent::Format(*button, selection.clone()),
         };
-        self.intents.send(intent);
+        self.shared.intents.send(intent);
     }
 }
 

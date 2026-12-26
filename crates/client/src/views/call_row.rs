@@ -24,6 +24,7 @@ pub(crate) fn render(call: &CallView, ctx: &Ctx) -> impl IntoElement {
         // priority speaker (F439).
         .pt(t.space.hair)
         .overflow_x_scroll()
+        .track_scroll(&ctx.scrolls.of("call-avatars-small"))
         .children({
             let people = call.participants.iter();
             people.map(|one| small(one, call.webcams.seat(one.user), ctx))

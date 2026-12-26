@@ -6,6 +6,8 @@ use super::super::AppModel;
 use super::{TestStates, saved, slide, themes, welcome};
 use crate::app::command::{Command, Origin};
 use crate::app::intent::{Intent, SelectIntent, Slider};
+use crate::app::model::bodies::drawn::Messages;
+use crate::app::model::bodies::wakes::{after_event, after_intent};
 use crate::app::time::TimeZoneChoice;
 use crate::app::view::{AppView, MainView, SelectView, ServerView};
 use crate::server_list::ServerList;
@@ -47,10 +49,35 @@ impl Harness {
     }
 
     pub(super) fn intent(&mut self, intent: Intent) -> Vec<Command> {
-        let mut commands = self.model.handle_intent(intent, &self.states);
-        commands.extend(self.settle_themes());
-        self.apply_local(&commands);
+        self.wake(after_intent(&intent), |harness| {
+            let mut commands = harness.model.handle_intent(intent, &harness.states);
+            commands.extend(harness.settle_themes());
+            harness.apply_local(&commands);
+            commands
+        })
+    }
+
+    /// One wake-up of the engine, then what precedes each published screen.
+    /// One said to keep the displayed messages is checked: a screen is
+    /// published before and after, and the second compares them with those
+    /// drawn again (`view::chat`).
+    fn wake(
+        &mut self,
+        messages: Messages,
+        act: impl FnOnce(&mut Self) -> Vec<Command>,
+    ) -> Vec<Command> {
+        let checked = messages == Messages::Kept;
+        if checked {
+            self.model.next_view(&self.states);
+        }
+        let commands = act(self);
+        self.model.woken(messages, &commands);
         self.model.settle_unheard(&self.states);
+        if checked {
+            self.model.next_view(&self.states);
+            // The test may then change the states by itself.
+            self.model.woken(Messages::Redrawn, &[]);
+        }
         self.model.sync_bodies(&self.states);
         commands
     }
@@ -65,6 +92,12 @@ impl Harness {
 
     /// Server event, applied first to its state.
     pub(super) fn event(&mut self, server: ServerId, kind: ServerEventKind) -> Vec<Command> {
+        self.wake(after_event(&kind), |harness| {
+            harness.apply_event(server, kind)
+        })
+    }
+
+    fn apply_event(&mut self, server: ServerId, kind: ServerEventKind) -> Vec<Command> {
         if let ServerEventKind::Message(message) = &kind
             && let Some(state) = self.states.servers.get_mut(&server)
         {
@@ -83,9 +116,6 @@ impl Harness {
             .handle_event(&ServerEvent { server, kind }, &self.states);
         commands.extend(self.settle_themes());
         self.apply_local(&commands);
-        // Like the engine before each published screen.
-        self.model.settle_unheard(&self.states);
-        self.model.sync_bodies(&self.states);
         commands
     }
 

@@ -12,6 +12,7 @@ default = ["audio", "share"]
 # Audio chain (capture, processing, Opus, playback). The MCP and the bot do without it: without it,
 # no cpal, no Opus, no webrtc-audio-processing (hence no meson or ninja).
 audio = [
+    "dep:audio_thread_priority",
     "dep:cpal",
     "dep:nnnoiseless",
     "dep:opus",
@@ -43,7 +44,11 @@ test-support = []
 # (default feature of `disvoice-client`); never by the MCP, the
 # bot, `disvoice-client-cli`, `disvoice-platform` or the server (checked by
 # the CI). Without it, the "Advanced" level does not exist (F128).
+# Alone, it reads the model from the resources of `Disvoice.app`: only
+# `scripts/bundle-macos.sh` and `release.yml` build that. Anything else
+# (tests, bench, other systems) enables `embedded-model`.
 deepfilter = ["audio", "dep:deep_filter", "dep:tract-onnx", "dep:tract-pulse"]
+embedded-model = ["deepfilter", "deep_filter/default-model"]
 
 [dependencies]
 chrono = { workspace = true, optional = true }
@@ -98,6 +103,13 @@ webrtc-audio-processing = { workspace = true, optional = true }
 # other format.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
+# Priority of the audio threads: Windows only. On Linux it would need D-Bus, and
+# macOS has no use for it.
+[target.'cfg(windows)'.dependencies]
+# The one cpal pulls in through `realtime`, for our own processing thread.
+audio_thread_priority = { version = "0.35.1", default-features = false, optional = true }
+cpal = { workspace = true, optional = true, features = ["realtime"] }
+
 [dev-dependencies]
 disvoice-server = { path = "../server" }
 # The fake world of the server's link preview tests, shared by the end to
@@ -124,4 +136,4 @@ tokio = { workspace = true, features = ["test-util"] }
 [[bin]]
 name = "deepfilter_bench"
 path = "src/bin/deepfilter_bench.rs"
-required-features = ["deepfilter"]
+required-features = ["embedded-model"]

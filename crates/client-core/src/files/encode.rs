@@ -3,8 +3,10 @@
 //! than the original or than the server's limit. Encoding writes no
 //! metadata.
 
+use std::io::Write;
+
 use image::codecs::jpeg::JpegEncoder;
-use image::codecs::png::PngEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::codecs::webp::WebPEncoder;
 use image::{DynamicImage, ImageError, Rgb, RgbImage, RgbaImage};
 
@@ -68,7 +70,7 @@ pub(crate) fn encode(
 fn encode_as(image: &DynamicImage, still: Still) -> Result<Vec<u8>, ImageError> {
     let mut out = Vec::new();
     match still {
-        Still::Png => image.write_with_encoder(PngEncoder::new(&mut out))?,
+        Still::Png => image.write_with_encoder(png(&mut out))?,
         Still::Jpeg => return jpeg(&image.to_rgb8(), JPEG_QUALITY),
         // The only WebP encoder of the `image` crate is lossless.
         Still::Webp if image.color().has_alpha() => image
@@ -79,6 +81,12 @@ fn encode_as(image: &DynamicImage, still: Still) -> Result<Vec<u8>, ImageError> 
             .write_with_encoder(WebPEncoder::new_lossless(&mut out))?,
     }
     Ok(out)
+}
+
+/// Encoder of the PNGs sent. Not `PngEncoder::new`, whose fast compression
+/// often makes a screenshot heavier than its original.
+pub(crate) fn png<W: Write>(out: W) -> PngEncoder<W> {
+    PngEncoder::new_with_quality(out, CompressionType::Default, FilterType::Adaptive)
 }
 
 /// JPEG of this quality.

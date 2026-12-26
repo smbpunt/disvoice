@@ -38,6 +38,17 @@ fn a_gif_near_the_visible_zone_plays_by_itself() {
         "{shown:?}"
     );
     assert!(!fetches(&shown).contains(&(1, FetchPart::Whole)), "a photo");
+    // Scrolled away before it arrived: its fetch is cancelled.
+    let away = harness.intent(near(&[1]));
+    assert_eq!(
+        cancels(&away),
+        [(2, FetchPart::Whole)],
+        "its thumbnail stays"
+    );
+    assert_eq!(
+        fetches(&harness.intent(near(&[1, 2]))),
+        [(2, FetchPart::Whole)]
+    );
     arrived(&mut harness, 2, FetchPart::Whole, b"GIF89a");
     assert_eq!(
         pictures(&harness)[1].animation,
@@ -48,10 +59,6 @@ fn a_gif_near_the_visible_zone_plays_by_itself() {
     let away = harness.intent(near(&[1]));
     assert!(cancels(&away).is_empty(), "already received");
     assert_eq!(pictures(&harness)[1].animation, None);
-    // Scrolled away before it arrived: its fetch is cancelled.
-    harness.intent(near(&[2]));
-    let away = harness.intent(near(&[]));
-    assert_eq!(cancels(&away), [(2, FetchPart::Whole)]);
 }
 
 /// F273: with the setting off, a GIF near the visible zone stays still;

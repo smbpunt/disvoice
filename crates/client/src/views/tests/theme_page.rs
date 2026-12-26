@@ -1,6 +1,5 @@
-//! The themes in the "Appearance" tab, checked on the text of the views (the
-//! client has no rendering in tests); what they show is tested in
-//! `client-core`.
+//! The themes in the "Appearance" tab, checked on the text of the views
+//! (nothing is drawn here); what they show is tested in `client-core`.
 
 use super::section;
 

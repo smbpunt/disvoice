@@ -1,132 +1,23 @@
-//! Storage: bytes counted by the quotas, messages a cleanup may remove,
-//! view of the storage (F255 to F259).
+//! Storage: bytes counted by the quotas, view of the storage (F255 to
+//! F259), messages a cleanup may remove (`candidates`).
 
 use disvoice_protocol::{
     ChannelStorage, DirectStorage, FileName, FileSize, LARGEST_FILES, MAX_STORAGE_CHANNELS,
     Nickname, StoredFile, Timestamp, UserId,
 };
-use rusqlite::{OptionalExtension, Row, named_params};
+use rusqlite::OptionalExtension;
 
 use super::{SqliteStore, decode, id_from_sql, id_to_sql};
-use crate::cleanup::{Candidate, CleanupReader, Page, Reach, StorageReader, StorageUsage};
+use crate::cleanup::{StorageReader, StorageUsage};
 use crate::files::UsageReader;
 use crate::server_photo::ServerPhotoReader;
 use crate::server_theme::background_bytes;
 use crate::storage::StoreError;
 
-/// Reach of the old messages of the conversations.
-const CONVERSATIONS_BEFORE: &str =
-    "m.channel_id IN (SELECT id FROM channels WHERE place <> 'layout')
-     AND m.created_at < :before";
+mod candidates;
 
 fn bytes(value: i64) -> Result<u64, StoreError> {
     decode(u64::try_from(value))
-}
-
-/// Messages `m` chosen by a reach (`{reach}`, a condition), within a page,
-/// with their pin and text, one row per file (or one row without file).
-fn candidates_sql(reach: &str) -> String {
-    format!(
-        "WITH chosen AS (
-            SELECT m.id FROM messages m WHERE {reach} AND m.id > :after
-            ORDER BY m.id LIMIT :size)
-         SELECT m.id, m.channel_id, m.created_at, p.message_id IS NOT NULL,
-                m.body <> '', a.id, a.size
-         FROM chosen c
-         JOIN messages m ON m.id = c.id
-         LEFT JOIN pins p ON p.message_id = m.id
-         LEFT JOIN attachments a ON a.message_id = m.id
-         ORDER BY m.id, a.rank"
-    )
-}
-
-/// One row of `CANDIDATES`.
-type CandidateRow = (i64, i64, i64, bool, bool, Option<i64>, Option<i64>);
-
-fn candidate_row(row: &Row<'_>) -> rusqlite::Result<CandidateRow> {
-    Ok((
-        row.get(0)?,
-        row.get(1)?,
-        row.get(2)?,
-        row.get(3)?,
-        row.get(4)?,
-        row.get(5)?,
-        row.get(6)?,
-    ))
-}
-
-/// Groups the rows, ordered by message, into candidates.
-fn group(rows: Vec<CandidateRow>) -> Result<Vec<Candidate>, StoreError> {
-    let mut candidates: Vec<Candidate> = Vec::new();
-    for (id, channel, created_at, pinned, has_text, file, size) in rows {
-        let id = id_from_sql(id)?;
-        if candidates.last().is_none_or(|last| last.id != id) {
-            candidates.push(Candidate {
-                id,
-                channel: id_from_sql(channel)?,
-                created_at: Timestamp(created_at),
-                pinned,
-                has_text,
-                files: Vec::new(),
-            });
-        }
-        if let (Some(file), Some(size), Some(last)) = (file, size, candidates.last_mut()) {
-            last.files.push((id_from_sql(file)?, bytes(size)?));
-        }
-    }
-    Ok(candidates)
-}
-
-impl SqliteStore {
-    fn candidate_rows(
-        &self,
-        reach: &str,
-        params: &[(&str, &dyn rusqlite::ToSql)],
-    ) -> Result<Vec<CandidateRow>, StoreError> {
-        let mut statement = self.connection.prepare(&candidates_sql(reach))?;
-        let rows = statement.query_map(params, candidate_row)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-    }
-}
-
-impl CleanupReader for SqliteStore {
-    fn candidates(&self, reach: Reach, page: Page) -> Result<Vec<Candidate>, StoreError> {
-        let after = page.after.map_or(Ok(0), id_to_sql)?;
-        // A negative limit is no limit in SQLite.
-        let size = page
-            .size
-            .map_or(-1, |size| i64::try_from(size).unwrap_or(-1));
-        let rows = match reach {
-            Reach::Nothing => return Ok(Vec::new()),
-            Reach::Channel(channel, before) => self.candidate_rows(
-                "m.channel_id = :channel AND (:before IS NULL OR m.created_at < :before)",
-                named_params! {
-                    ":channel": id_to_sql(channel)?,
-                    ":before": before.map(|at| at.0),
-                    ":after": after,
-                    ":size": size,
-                },
-            )?,
-            Reach::FilesBefore(before) => self.candidate_rows(
-                "m.created_at < :before
-                 AND EXISTS (SELECT 1 FROM attachments f WHERE f.message_id = m.id)
-                 AND EXISTS (SELECT 1 FROM channels c
-                             WHERE c.id = m.channel_id AND c.place = 'layout')",
-                named_params! { ":before": before.0, ":after": after, ":size": size },
-            )?,
-            Reach::File(file) => self.candidate_rows(
-                "m.id = (SELECT message_id FROM attachments WHERE id = :file)",
-                named_params! { ":file": id_to_sql(file)?, ":after": after, ":size": size },
-            )?,
-            // The reach chosen by T117 (c): the old messages of every
-            // conversation, page after page, through `messages_by_channel_date`.
-            Reach::Conversations(before) => self.candidate_rows(
-                CONVERSATIONS_BEFORE,
-                named_params! { ":before": before.0, ":after": after, ":size": size },
-            )?,
-        };
-        group(rows)
-    }
 }
 
 impl UsageReader for SqliteStore {
@@ -313,6 +204,3 @@ impl StorageReader for SqliteStore {
         })
     }
 }
-
-#[cfg(test)]
-mod tests;

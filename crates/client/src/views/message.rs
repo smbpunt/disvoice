@@ -63,7 +63,7 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
         .rounded(t.radius.md)
         .on_mouse_down(
             MouseButton::Right,
-            ctx.menu.on_right_click(message.id, ctx.intents),
+            ctx.menu.on_right_click(message, ctx.intents),
         )
         .children(
             message

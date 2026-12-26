@@ -300,3 +300,17 @@ fn the_priority_key_that_opens_makes_a_new_cut() {
     assert_eq!(gate.take_new_cut(), Some(NewCut));
     assert_eq!(gate.take_opening(), Some(Opening));
 }
+
+/// Only the muted headset makes the microphone useless: any other closing may
+/// have to warn me, and the test uses it.
+#[test]
+fn only_a_muted_headset_makes_the_microphone_useless() {
+    let mut gate = MicGate::new(Activation::PushToTalk, MuteState::Open, AdminMute::Muted);
+    assert!(!gate.useless());
+    gate.set_mute(MuteState::MicMuted);
+    assert!(!gate.useless());
+    gate.set_mute(MuteState::Deafened);
+    assert!(gate.useless());
+    gate.set_testing(Testing::On);
+    assert!(!gate.useless());
+}

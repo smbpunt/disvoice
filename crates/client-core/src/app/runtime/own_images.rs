@@ -3,15 +3,31 @@
 //! in the call (F459, F480). Prepared only while they are shown.
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use disvoice_protocol::VideoKind;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
+use tokio::time::{Instant, sleep_until};
 
 use super::share_videos::{WatchedVideo, WatchedVideos};
 use crate::media::{
     DisplayBuffers, LatestFrame, LatestPicture, MediaError, Picture, VideoCodecs, VideoFrame,
     VideoId, mirrored,
 };
+
+/// Images of my own share prepared per second, at most: it is there to check
+/// what goes out, and each one costs as much as an image of someone else's.
+const SHARE_RATE: u32 = 15;
+
+/// Shortest time between two images of one of my videos. My camera keeps its
+/// pace: seeing oneself late or in jerks is disturbing.
+fn pause(kind: VideoKind) -> Option<Duration> {
+    match kind {
+        VideoKind::Share => Some(Duration::from_secs(1) / SHARE_RATE),
+        VideoKind::Webcam => None,
+    }
+}
 
 /// How they are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +114,8 @@ impl OwnImages {
 fn start((video, frames, facing): OwnSource, codecs: &Arc<dyn VideoCodecs>) -> Shown {
     let (sender, pictures) = watch::channel(None);
     let buffers = DisplayBuffers::new(Arc::clone(codecs));
-    let pump = tokio::spawn(pump(frames.clone(), (buffers, facing), sender));
+    let showing = (buffers, facing, pause(video.kind));
+    let pump = tokio::spawn(pump(frames.clone(), showing, sender));
     Shown {
         video,
         frames,
@@ -108,16 +125,18 @@ fn start((video, frames, facing): OwnSource, codecs: &Arc<dyn VideoCodecs>) -> S
 }
 
 /// Prepares each image for the screen: the last one, those in between are
-/// skipped. The image captured itself is not touched.
+/// skipped, `pause` at least after the previous one. The image captured itself
+/// is not touched.
 async fn pump(
     mut frames: LatestFrame,
-    (mut buffers, facing): (DisplayBuffers, Facing),
+    (mut buffers, facing, pause): (DisplayBuffers, Facing, Option<Duration>),
     pictures: watch::Sender<Option<Picture>>,
 ) {
     loop {
         // `None` again once the source is shared: the last image stays.
         let frame = frames.borrow_and_update().clone();
         if let Some(frame) = frame {
+            let taken = Instant::now();
             let prepared = tokio::task::spawn_blocking(move || {
                 let picture = prepare(&mut buffers, &frame, facing);
                 (buffers, picture)
@@ -131,6 +150,9 @@ async fn pump(
                     pictures.send_replace(Some(picture));
                 }
                 Err(error) => tracing::warn!("own image not shown: {error}"),
+            }
+            if let Some(pause) = pause {
+                sleep_until(taken + pause).await;
             }
         }
         if frames.changed().await.is_err() {

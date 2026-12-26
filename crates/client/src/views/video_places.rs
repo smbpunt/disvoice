@@ -1,5 +1,5 @@
 //! Where each video is on screen in the main window (F185, F461). The views
-//! of the root only leave an empty place per video ([`VideoPlaces::marker`]),
+//! of a panel only leave an empty place per video ([`VideoPlaces::marker`]),
 //! which records its rectangle, and the part of it in sight, when it is
 //! placed; the layer above ([`super::viewer`]) then paints each video there
 //! ([`InPlace`]), in the same draw turn. Whatever shows a video in the main
@@ -24,13 +24,14 @@ struct Place {
     visible: ContentMask<Pixels>,
 }
 
-/// The table, shared by the root, which fills it, and the layer, which reads
+/// The table, shared by the panel that fills it and the layer, which reads
 /// it.
 #[derive(Clone, Default)]
 pub(crate) struct VideoPlaces(Rc<RefCell<HashMap<VideoId, Place>>>);
 
 impl VideoPlaces {
-    /// Forgets the places: the root is redrawn, perhaps without them.
+    /// Forgets the places: the panel is redrawn, perhaps without them, or is no
+    /// longer drawn. A replayed panel keeps its own.
     pub(crate) fn clear(&self) {
         self.0.borrow_mut().clear();
     }
@@ -51,6 +52,12 @@ impl VideoPlaces {
         .inset_0()
     }
 
+    /// Rectangle recorded for `video`.
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn at(&self, video: VideoId) -> Option<Bounds<Pixels>> {
+        self.0.borrow().get(&video).map(|place| place.bounds)
+    }
+
     /// Place of a video that is at least partly in sight.
     fn get(&self, video: VideoId) -> Option<Place> {
         let place = self.0.borrow().get(&video).cloned()?;
@@ -63,7 +70,8 @@ impl VideoPlaces {
 type Draw = Box<dyn FnOnce(Size<Pixels>) -> AnyElement>;
 
 /// What `draw` gives, painted at the place of a video recorded in the same
-/// draw turn (the root is placed before the layer). Without a recorded place
+/// draw turn (the panels are placed before the layer), or in the last one of a
+/// panel replayed since. Without a recorded place
 /// (call view not yet up to date), nothing is painted.
 pub(crate) struct InPlace {
     video: VideoId,

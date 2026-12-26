@@ -26,6 +26,7 @@ pub(crate) fn list(members: &MembersView, ctx: &Ctx) -> impl IntoElement {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .track_scroll(&ctx.scrolls.of("members"))
         .children(members.members.iter().map(|member| row(member, ctx)))
 }
 
@@ -77,9 +78,11 @@ fn row(member: &MemberView, ctx: &Ctx) -> impl IntoElement {
         .when_some(member.menu.as_ref(), |row, menu| {
             row.on_mouse_down(
                 MouseButton::Right,
-                ctx.chat_list
-                    .menu_anchor()
-                    .on_right_click_sending(menu.open.clone(), ctx.intents),
+                ctx.chat_list.menu_anchor().on_right_click_sending(
+                    menu.open.clone(),
+                    menu.remove.is_some(),
+                    ctx.intents,
+                ),
             )
         })
 }

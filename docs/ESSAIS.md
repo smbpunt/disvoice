@@ -407,6 +407,10 @@ Rien de la V1.13 n'a été vu à l'écran, ni sous Windows. Chaque essai, son te
 | T112.1 | Machine libre : `--measure-pictures witness` (fil avec avatars en initiales) : `p95_ms` < 16,7 ; de 16,7 à 20,0 à valider. | |
 | T22.1 | Windows, `deepfilter_bench.exe` : médiane < 2 ms, p99 < 4 ms, `hosted.abandoned` à `null`, latence ≤ 40 ms ; sinon « Avancée » retirée sous Windows. | |
 
+## 12 bis. Performances et taille
+
+Une douzaine d'essais courts (son, partage, veille et réseau, fenêtre, installation) : [PERFORMANCES.md, section 7](PERFORMANCES.md#7-essais-à-la-main).
+
 ## Choix à valider
 
 Ce ne sont pas des essais : répondre « gardé » ou « à changer » sur chaque page.

@@ -55,6 +55,12 @@ pub(crate) trait MessageReader {
     ) -> Result<Vec<ChatMessage>, StoreError>;
 }
 
+/// Where a message is, without reading its content.
+pub(crate) trait MessageLocator {
+    /// Channel of the message; `None` if it does not exist.
+    fn message_channel(&self, id: MessageId) -> Result<Option<ChannelId>, StoreError>;
+}
+
 /// Message to store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MessageDraft {
@@ -343,13 +349,15 @@ pub(crate) fn mark_read<S>(
     message: MessageId,
 ) -> Result<Place, ChatError>
 where
-    S: ChannelLookup + MessageReader + ReadStateStore,
+    S: ChannelLookup + MessageLocator + ReadStateStore,
 {
     let policy = require_policy(store, requester, channel, Use::Read)?;
     let viewer = requester.viewer;
     authorize(viewer.role, rights::chat_action(viewer, channel, policy))?;
-    let (found, _) = require_readable(store, requester, message, Use::Read)?;
-    if found.channel_id != channel {
+    // Its channel is judged above: only the message is left to judge, as
+    // `require_readable` does, without reading its content.
+    let elsewhere = store.message_channel(message)? != Some(channel);
+    if elsewhere || !rights::can_read_message(viewer, policy, message) {
         return Err(ChatError::NotFound);
     }
     let user = requester.user_id;

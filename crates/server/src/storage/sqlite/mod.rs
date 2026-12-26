@@ -12,6 +12,8 @@ mod moderation;
 mod pins;
 mod places;
 mod playback_settings;
+#[cfg(test)]
+mod prepared_tests;
 mod preview_settings;
 pub(super) mod profile;
 mod profile_parts;
@@ -29,10 +31,15 @@ mod video_limits;
 use std::path::Path;
 
 use rusqlite::Connection;
+use rusqlite::config::DbConfig;
 
 use super::StoreError;
 use super::migrations::migrate;
 pub(super) use chat::insert_spans;
+
+/// Statements kept prepared: more than the code has, so that none pushes
+/// another out.
+const CACHED_STATEMENTS: usize = 128;
 
 /// SQLite database opened and migrated. To be used only from the
 /// database thread (see `Database`).
@@ -62,6 +69,12 @@ impl SqliteStore {
         // I/O error that ends the transaction, as soon as one of them
         // outgrows its in-memory buffer (B1 of 18/12/2026).
         connection.pragma_update(None, "temp_store", "MEMORY")?;
+        // A plan never depends on the values given to its statement. Without
+        // it, SQLite prepares again a cached statement at each use: rusqlite
+        // clears its values, which counts as a change of what the plan was
+        // chosen for.
+        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
+        connection.set_prepared_statement_cache_capacity(CACHED_STATEMENTS);
         migrate(&mut connection)?;
         Ok(Self { connection })
     }
