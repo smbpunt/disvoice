@@ -55,6 +55,29 @@ fn the_viewer_bar_stays_below_the_title_strip() {
     assert!(render.contains(".bottom(px(insets.stage_inset))"));
 }
 
+/// F228: GPUI forgets the window control areas of a view it replays. Where
+/// the gestures and the buttons of the window are made of them, the top row is
+/// never replayed, nor the strip that stands for it over the other panels.
+#[test]
+fn window_control_areas_are_never_in_a_replayed_view() {
+    let controls = include_str!("window_controls.rs");
+    let platforms: Vec<_> = controls.split("mod platform {").skip(1).collect();
+    assert_eq!(platforms.len(), 3);
+    for platform in platforms {
+        let areas = platform.contains(".window_control_area(");
+        assert_eq!(areas, platform.contains("REPLAYED: bool = false;"));
+    }
+    let screen = include_str!("../screen.rs");
+    assert!(section(screen, "fn top_bar(", "\n    }").contains("if REPLAYED {"));
+    let window = section(screen, "fn render(", "\n}");
+    assert!(window.contains("views::top_bar::frame(window, t)"));
+    let cover = section(screen, "fn cover(", "\n}");
+    assert!(
+        !cover.contains("frame("),
+        "the panel of the cover is replayed"
+    );
+}
+
 /// B3 (F268): the viewer's picture is given its rectangle in points by
 /// `picture_frame`, from the window's size, both on its box and on the
 /// image itself. Left to `size_full` in a block, the image took its height

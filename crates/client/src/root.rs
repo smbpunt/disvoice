@@ -1,7 +1,9 @@
-//! Root view: receives the screens published by the engine, draws them, and
-//! holds the input fields and the message thread list.
+//! Root view: receives the screens published by the engine, passes them to the
+//! panels ([`Panels`]), which draw them, and holds the input fields and the
+//! message thread list.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use disvoice_client_core::app::{
@@ -19,14 +21,13 @@ use crate::backdrop::Backdrop;
 use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::keys::{Cancel, FocusNext, FocusPrevious};
+use crate::panels::{PanelKind, Panels, Places, Shared};
 use crate::screen;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
-use crate::views::attachments::{self, NearPictures, Panels, PictureCache};
+use crate::views;
 use crate::views::launcher::Thumbnails;
-use crate::views::scrolls::Scrolls;
 use crate::views::select::OpenList;
-use crate::views::{self, Ctx, VideoPlaces};
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests;
@@ -34,57 +35,36 @@ mod tests;
 /// Application window.
 pub(crate) struct Root {
     view: Arc<AppView>,
-    intents: Intents,
-    inputs: Vec<Entity<TextInput>>,
+    /// What the panels draw with, and what the root drives in it.
+    shared: Rc<Shared>,
+    panels: Panels,
     focus: FocusHandle,
-    /// Message thread of the displayed chat.
-    chat_list: ChatList,
     /// Focus to give at the next draw: a field, or the window
     /// itself when the screen has no field to activate (keystrokes must not
     /// go to a hidden field). The model decides it, Tab
     /// included (F71), and how it arrives there (F276).
     pending_focus: Option<(Option<Field>, FocusArrival)>,
-    /// Open list of the dropdowns, which takes the keyboard (F484).
-    open_list: OpenList,
-    /// Client log file.
-    log_file: PathBuf,
-    /// Places of the videos (F185, F461), read by the layer above.
-    video_places: VideoPlaces,
-    /// Picture cache of the window: thumbnails, the GIF under the pointer,
-    /// the image of the viewer (F240 to F242).
-    pictures: Entity<PictureCache>,
-    /// Pictures the thread drew (F240).
-    near: NearPictures,
-    /// Where the panels are scrolled to.
-    scrolls: Scrolls,
-    /// Thumbnails of the launcher (F452).
-    thumbnails: Thumbnails,
-    /// Backdrop of the window, for the preview of the theme (F494).
-    backdrop: Entity<Backdrop>,
     _engine: AppHandle,
     _views: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Root {
+    /// What the picture measures drive and read (T83).
     #[cfg(feature = "measure")]
-    /// What the picture measures drive and read (T83): the thread's
-    /// scroll, the picture cache, the pictures drawn.
-    pub(crate) fn measured(&self) -> (gpui::ListState, Entity<PictureCache>, NearPictures) {
-        let list = self.chat_list.state().clone();
-        (list, self.pictures.clone(), self.near.clone())
+    pub(crate) fn measured(&self, cx: &gpui::App) -> crate::panels::Measured {
+        self.panels.measured(cx)
     }
 
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
-        video_places: VideoPlaces,
+        places: &Places,
         backdrop: Entity<Backdrop>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let intents = Intents::new(engine.sender());
-        let chat_list = ChatList::new(intents.clone());
         let inputs: Vec<Entity<TextInput>> = Field::ALL
             .into_iter()
             .map(|field| cx.new(|cx| TextInput::new(field, cx)))
@@ -103,22 +83,21 @@ impl Root {
         });
         let focus = cx.focus_handle();
         window.focus(&focus);
-        let pictures = PictureCache::new(cx.entity_id(), cx);
-        let mut root = Self {
-            view: Arc::clone(&first),
+        let shared = Rc::new(Shared {
+            chat_list: ChatList::new(intents.clone()),
             intents,
             inputs,
-            focus,
-            chat_list,
-            pending_focus: Some((first.focus, first.focus_arrival)),
-            open_list: OpenList::new(cx.focus_handle()),
             log_file,
-            video_places,
-            pictures,
-            near: NearPictures::default(),
-            scrolls: Scrolls::default(),
+            open_list: OpenList::new(cx.focus_handle()),
             thumbnails: Thumbnails::default(),
             backdrop,
+        });
+        let mut root = Self {
+            view: Arc::clone(&first),
+            panels: Panels::new(&first, &shared, places, cx),
+            shared,
+            focus,
+            pending_focus: Some((first.focus, first.focus_arrival)),
             _engine: engine,
             _views: stream,
             _subscriptions: subscriptions,
@@ -146,20 +125,20 @@ impl Root {
             let handle = input.read(cx).focus_handle(cx);
             subscriptions.push(cx.on_blur(&handle, window, move |root, window, _| {
                 if window.is_window_active() {
-                    root.intents.send(Intent::FieldLeft(field));
+                    root.shared.intents.send(Intent::FieldLeft(field));
                 }
             }));
         }
         // Full screen, maximised or restored window: the top row changes
-        // (room for the system buttons, « restore » icon, F228). The root
-        // is drawn cached, it redraws here.
-        subscriptions.push(cx.observe_window_bounds(window, |_, _, cx| cx.notify()));
+        // (room for the system buttons, « restore » icon, F228).
+        subscriptions.push(cx.observe_window_bounds(window, |root, _, cx| root.redraw(cx)));
         // The open list of a dropdown is no longer drawn (its row is gone,
         // its values changed): nothing has the keyboard any more. The same for
         // the button of a video that goes away: the window takes it back.
         subscriptions.push(cx.on_focus_lost(window, |root, window, _| {
             if root.view.open_select.is_some() {
-                root.intents.send(Intent::Select(SelectIntent::Close));
+                let close = Intent::Select(SelectIntent::Close);
+                root.shared.intents.send(close);
             } else {
                 window.focus(&root.focus);
             }
@@ -171,8 +150,16 @@ impl Root {
     /// may have just given back an image drawn there (F494).
     fn backdrop_drawn(&mut self, _: Entity<Backdrop>, cx: &mut Context<Self>) {
         if self.view.previews_theme() {
-            cx.notify();
+            let cover = self.panels.get(PanelKind::Cover).entity_id();
+            gpui::App::notify(cx, cover);
         }
+    }
+
+    /// Everything is drawn again: something that is in no panel's part of the
+    /// screen changed.
+    fn redraw(&self, cx: &mut Context<Self>) {
+        self.panels.redraw(cx);
+        cx.notify();
     }
 
     /// Passes to the engine what the user types.
@@ -193,18 +180,36 @@ impl Root {
             InputEvent::Caret(caret) => Intent::Caret(field, *caret),
             InputEvent::Format(button, selection) => Intent::Format(*button, selection.clone()),
         };
-        self.intents.send(intent);
+        self.shared.intents.send(intent);
     }
 
     /// New screen published by the engine.
     fn show(&mut self, view: Arc<AppView>, cx: &mut Context<Self>) {
         if (view.focus, view.focus_revision) != (self.view.focus, self.view.focus_revision) {
             self.pending_focus = Some((view.focus, view.focus_arrival));
-            self.open_list.forget_focus();
+            self.shared.open_list.forget_focus();
         } else if view.open_select != self.view.open_select {
             self.pending_focus = Some((view.focus, FocusArrival::Placed));
         }
-        for input in &self.inputs {
+        self.sync_inputs(&view, cx);
+        self.shared.chat_list.follow(&view);
+        self.panels.follow(&view, cx);
+        // Theme decided by the model (F161, F162), applied to all
+        // windows.
+        theme::apply(&view.theme, cx);
+        let restyled = view.theme != self.view.theme || view.lang != self.view.lang;
+        self.view = view;
+        // The focus is given at the next draw: the field that gets it and the
+        // one that loses it are drawn differently.
+        if restyled || self.pending_focus.is_some() {
+            self.panels.redraw(cx);
+        }
+        cx.notify();
+    }
+
+    /// The fields take the text and the placeholders of `view`.
+    fn sync_inputs(&self, view: &AppView, cx: &mut Context<Self>) {
+        for input in &self.shared.inputs {
             input.update(cx, |input, cx| {
                 if let Some(field) = view.field(input.field()) {
                     input.sync(field, cx);
@@ -235,45 +240,40 @@ impl Root {
                 }
             });
         }
-        self.chat_list.follow(&view);
-        let sources = attachments::sources(&view);
-        self.pictures
-            .update(cx, |pictures, _| pictures.set_sources(sources));
-        // Theme decided by the model (F161, F162), applied to all
-        // windows.
-        theme::apply(&view.theme, cx);
-        self.view = view;
-        cx.notify();
-    }
-
-    /// The panels are about to be drawn, or not: under the settings page,
-    /// what their last draw measured, showed and told the model stays true,
-    /// for the draw that brings them back. What the thread did not show yet
-    /// is only fetched from that draw on.
-    fn begin_draw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.view.settings_page() {
-            PictureCache::sweep(&self.pictures, Panels::Covered, window, cx);
-            return;
-        }
-        self.chat_list.recheck_after_frame(window);
-        // The pictures the previous draw did not ask for leave (T75).
-        PictureCache::sweep(&self.pictures, Panels::Drawn, window, cx);
-        self.near.after_draw(window, &self.intents);
-        self.scrolls.begin_draw();
     }
 
     fn input(&self, field: Field, cx: &gpui::App) -> Option<&Entity<TextInput>> {
-        self.inputs
-            .iter()
-            .find(|input| input.read(cx).field() == field)
+        let mut inputs = self.shared.inputs.iter();
+        inputs.find(|input| input.read(cx).field() == field)
     }
 }
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.give_focus(window, cx);
+        let view = Arc::clone(&self.view);
+        let window_height = &self.shared.open_list.window_height;
+        window_height.set(window.viewport_size().height);
+        self.panels.begin_draw(&view, window, cx);
+        let theme = theme::current(cx);
+        self.keys(&view, cx)
+            .relative()
+            .flex()
+            .size_full()
+            .font_family(theme.font.ui)
+            .text_color(theme.color.text)
+            .text_size(theme.text.md)
+            .children(screen::render(&view, &self.panels, window, &theme))
+    }
+}
+
+impl Root {
+    /// Gives the focus the last screen asked for.
+    fn give_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open_list = &self.shared.open_list;
         match self.pending_focus.take() {
-            Some(_) if self.view.open_select.is_some() => self.open_list.take_focus(window, cx),
-            Some(_) if self.open_list.give_focus_back(window) => {}
+            Some(_) if self.view.open_select.is_some() => open_list.take_focus(window, cx),
+            Some(_) if open_list.give_focus_back(window) => {}
             Some((Some(field), arrival)) => {
                 if let Some(input) = self.input(field, cx).cloned() {
                     window.focus(&input.focus_handle(cx));
@@ -283,42 +283,8 @@ impl Render for Root {
             Some((None, _)) => window.focus(&self.focus),
             None => {}
         }
-        self.begin_draw(window, cx);
-        let view = Arc::clone(&self.view);
-        self.thumbnails.follow(view.launcher.as_ref(), window);
-        let theme = theme::current(cx);
-        // The call view will record the place of the videos it draws.
-        self.video_places.clear();
-        self.open_list
-            .window_height
-            .set(window.viewport_size().height);
-        let ctx = Ctx {
-            theme: &theme,
-            lang: view.lang,
-            intents: &self.intents,
-            inputs: &self.inputs,
-            chat_list: &self.chat_list,
-            log_file: &self.log_file,
-            video_places: &self.video_places,
-            open_list: &self.open_list,
-            pictures: &self.pictures,
-            near: &self.near,
-            scrolls: &self.scrolls,
-            thumbnails: &self.thumbnails,
-            backdrop: &self.backdrop,
-        };
-        self.keys(&view, cx)
-            .relative()
-            .flex()
-            .size_full()
-            .font_family(theme.font.ui)
-            .text_color(theme.color.text)
-            .text_size(theme.text.md)
-            .children(screen::render(&view, &ctx, window, cx))
     }
-}
 
-impl Root {
     /// The root element and the keys it takes: Esc, the push-to-talk key
     /// capture (F100), ← and → in the image viewer (F242).
     fn keys(&self, view: &AppView, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
@@ -326,7 +292,9 @@ impl Root {
             .id("root")
             .key_context("Root")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|root, _: &Cancel, _, _| root.intents.send(Intent::Cancel)))
+            .on_action(
+                cx.listener(|root, _: &Cancel, _, _| root.shared.intents.send(Intent::Cancel)),
+            )
             // From the window itself, Tab goes to the videos of the call view.
             .when(view.mosaic().is_some() && !view.covered(), |root| {
                 root.on_action(|_: &FocusNext, window, _| window.focus_next())
@@ -337,16 +305,18 @@ impl Root {
             .when(view.captures_input(), |root| {
                 root.on_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
                     cx.stop_propagation();
-                    root.intents.send(views::settings::key_press(event));
+                    root.shared.intents.send(views::settings::key_press(event));
                 }))
                 .on_modifiers_changed(cx.listener(
                     |root, event: &ModifiersChangedEvent, _, _| {
-                        root.intents.send(views::settings::held_modifiers(event));
+                        root.shared
+                            .intents
+                            .send(views::settings::held_modifiers(event));
                     },
                 ))
             })
             .when(view.viewer_takes_keys(), |root| {
-                root.on_key_down(views::image_viewer::on_key(self.intents.clone()))
+                root.on_key_down(views::image_viewer::on_key(self.shared.intents.clone()))
             })
     }
 }

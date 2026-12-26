@@ -70,7 +70,7 @@ mod tests {
     /// frames waiting for release stay bounded whatever happens.
     #[test]
     fn frames_without_a_draw_are_not_kept() {
-        let mut retention: Retention<&str, u32> = Retention::default();
+        let mut retention: Retention<&str, u32, ()> = Retention::default();
         let mut playback = Playback::default();
         assert_eq!(playback.offer(0), Offered::Taken(None));
         assert_eq!(playback.draw(), Some(&0));

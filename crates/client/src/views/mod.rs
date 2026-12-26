@@ -19,7 +19,7 @@ mod call;
 pub(crate) mod call_bar;
 mod call_row;
 pub(crate) mod channel_videos;
-mod channels;
+pub(crate) mod channels;
 pub(crate) mod chat;
 pub(crate) mod composer;
 mod composer_files;
@@ -104,7 +104,7 @@ pub(crate) struct Ctx<'a> {
     pub(crate) lang: Lang,
     pub(crate) intents: &'a Intents,
     pub(crate) inputs: &'a [Entity<TextInput>],
-    /// Virtualized list of the message thread, held by the root.
+    /// Virtualized list of the message thread, held for the panels.
     pub(crate) chat_list: &'a ChatList,
     /// Log file, opened by "Ouvrir le fichier" of the logs
     /// view (F64, F149); the engine rereads the same one.
@@ -112,15 +112,15 @@ pub(crate) struct Ctx<'a> {
     /// Places of the videos, recorded by the views that show them (F185,
     /// F461); [`viewer::ShareViewer`] paints them there.
     pub(crate) video_places: &'a VideoPlaces,
-    /// The open list of the dropdowns (F484), owned by the root.
+    /// The open list of the dropdowns (F484).
     pub(crate) open_list: &'a select::OpenList,
-    /// Picture cache of the window, owned by the root (F240 to F242).
+    /// Picture cache of the panel (F240 to F242).
     pub(crate) pictures: &'a Entity<attachments::PictureCache>,
-    /// Pictures the thread drew in this draw (F240).
+    /// Pictures the panel drew in this draw (F240).
     pub(crate) near: &'a attachments::NearPictures,
-    /// Where the panels are scrolled to, owned by the root.
+    /// Where what scrolls in the panel is.
     pub(crate) scrolls: &'a scrolls::Scrolls,
-    /// Thumbnails of the launcher, owned by the root (F452).
+    /// Thumbnails of the launcher (F452).
     pub(crate) thumbnails: &'a launcher::Thumbnails,
     /// Backdrop of the window, drawn again in the preview of the theme (F494).
     pub(crate) backdrop: &'a Entity<Backdrop>,

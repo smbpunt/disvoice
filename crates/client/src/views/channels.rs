@@ -9,7 +9,7 @@
 //! a place set to « Rien » (F342, F343), and at the bottom the user panel.
 
 use disvoice_client_core::app::{
-    AppView, ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem, ServerView,
+    ChannelGroup, ChannelItem, ChannelKindView, Intent, ServerMenuItem,
 };
 use disvoice_client_core::i18n::{ChatText, ServersLabel};
 use gpui::prelude::FluentBuilder as _;
@@ -23,11 +23,12 @@ use super::widgets::{
     tile_size, unread_pill,
 };
 use super::{Ctx, channel_videos, notifications, participants, top_bar, user_panel};
+use crate::panels::parts::Channels;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
 /// Channels column of a synced server.
-pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl IntoElement {
+pub(crate) fn render(server: &Channels, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     panel(t)
         .relative()
@@ -50,28 +51,25 @@ pub(crate) fn render(server: &ServerView, view: &AppView, ctx: &Ctx) -> impl Int
                 .children(
                     server
                         .direct
-                        .as_ref()
                         .map(|direct| super::direct::section(direct, ctx)),
                 ),
         )
-        .child(user_panel::render(server, view, ctx))
+        .child(user_panel::render(&server.me, ctx))
         .children(
             server
                 .menu
-                .as_deref()
                 .map(|items| floating_menu(server_menu(items, server, ctx))),
         )
         .children(
             server
                 .level_menu
-                .as_ref()
                 .map(|menu| floating_menu(notifications::level_menu(menu, ctx))),
         )
 }
 
 /// The server: its initials, its name which opens or closes its menu,
 /// "{n} en ligne" (F180). "Retirer ce serveur" is in the menu (R4).
-fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+fn header(server: &Channels, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     div()
         .flex()
@@ -83,7 +81,7 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         .border_b(t.size.border)
         .border_color(t.color.divider)
         .child(server_tile(
-            Face::new(&server.monogram, server.photo.as_ref()),
+            Face::new(server.monogram, server.photo),
             tile_size(t),
             ctx.pictures,
             t,
@@ -95,12 +93,12 @@ fn header(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
                 .flex_1()
                 .min_w_0()
                 .child(menu_toggle(server, ctx))
-                .child(caption(server.online.clone(), t).truncate()),
+                .child(caption(server.online.to_owned(), t).truncate()),
         )
 }
 
 /// Name of the server, which opens or closes its menu (F65).
-fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
+fn menu_toggle(server: &Channels, ctx: &Ctx) -> impl IntoElement {
     let t = ctx.theme;
     let arrow = if server.menu.is_some() {
         "\u{25b4}"
@@ -122,7 +120,7 @@ fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
         .child(
             div()
                 .truncate()
-                .child(SharedString::from(server.name.clone())),
+                .child(SharedString::from(server.name.to_owned())),
         )
         .child(div().text_size(t.text.caption).child(arrow))
         .tooltip(Tooltip::text(ServersLabel::ServerMenu.text(ctx.lang)))
@@ -133,7 +131,7 @@ fn menu_toggle(server: &ServerView, ctx: &Ctx) -> impl IntoElement {
 /// its entries depend on the role (F65), "Retirer ce serveur" for everyone
 /// (R4). "Copier le lien d'invitation" writes the server link to the
 /// clipboard before passing the action along.
-fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div {
+fn server_menu(items: &[ServerMenuItem], server: &Channels, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let hover = t.color.hover;
     raised(t)
@@ -148,7 +146,7 @@ fn server_menu(items: &[ServerMenuItem], server: &ServerView, ctx: &Ctx) -> Div 
         .children(items.iter().map(|&item| {
             let intents = ctx.intents.clone();
             let copied = match item {
-                ServerMenuItem::CopyInvite => server.invite.clone(),
+                ServerMenuItem::CopyInvite => server.invite.map(str::to_owned),
                 ServerMenuItem::Administration
                 | ServerMenuItem::ServerPhoto
                 | ServerMenuItem::AdminToken

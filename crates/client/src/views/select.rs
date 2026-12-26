@@ -35,8 +35,8 @@ use crate::theme::Theme;
 /// Rows shown at most; the half row says that the list goes on.
 const MAX_ROWS: f32 = 10.5;
 
-/// The open list of the window, held by the root: its keyboard focus and its
-/// scroll.
+/// The open list of the window, shared by the panels and driven by the root:
+/// its keyboard focus and its scroll.
 pub(crate) struct OpenList {
     focus: FocusHandle,
     /// What had the focus before the list: a field reached by a click, which

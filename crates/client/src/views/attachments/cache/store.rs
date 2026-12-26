@@ -1,0 +1,371 @@
+//! The pictures of the window, shared by the caches of its panels
+//! ([`PictureCache`](super::PictureCache)): each is decoded once, whoever
+//! asks for it, and is held by the panels whose last draw asked for it.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use disvoice_client_core::app::{
+    DisplayError, GifFrames, Offered, PictureUse, Playback, Retention, decode_photo, decode_still,
+    frame_delay,
+};
+use gpui::{
+    App, AppContext as _, AsyncWindowContext, Entity, EntityId, ImageCacheError, RenderImage,
+    SharedString, Task, WeakEntity, Window,
+};
+
+/// Bytes the views offer, by key, as the last screen holds them.
+#[derive(Clone)]
+pub(crate) struct Source {
+    pub(crate) bytes: Arc<[u8]>,
+    pub(crate) kind: SourceKind,
+}
+
+/// How the bytes of a key are shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SourceKind {
+    /// One still frame, bounded by its use.
+    Still(PictureUse),
+    /// A GIF, one frame at a time, bounded by its use.
+    Animated(PictureUse),
+    /// A profile picture (F300): asked for under its key followed by
+    /// `@` and the side to decode it to, one image per size.
+    Photo,
+}
+
+/// A picture of the cache.
+enum Slot {
+    /// Being decoded; dropping the task stops it.
+    Loading(Task<()>),
+    Ready(Arc<RenderImage>),
+    Failed,
+    /// A GIF playing: its frames paced by the draws, and the task that
+    /// brings the next.
+    Playing {
+        playback: Playback<Arc<RenderImage>>,
+        _player: Task<()>,
+    },
+}
+
+/// A GIF whose frame was not drawn yet (window hidden or covered) looks
+/// again after this long, without decoding anything meanwhile.
+const UNDRAWN_WAIT: Duration = Duration::from_millis(100);
+
+/// The pictures, and the panels that hold each.
+pub(super) struct PictureStore {
+    this: WeakEntity<Self>,
+    sources: HashMap<SharedString, Source>,
+    /// Panels drawn apart, by the entity GPUI draws: told when a picture
+    /// of theirs changes.
+    retention: Retention<SharedString, Slot, EntityId>,
+}
+
+impl PictureStore {
+    pub(super) fn new(cx: &mut App) -> Entity<Self> {
+        let store = cx.new(|cx| Self {
+            this: cx.weak_entity(),
+            sources: HashMap::new(),
+            retention: Retention::default(),
+        });
+        cx.observe_release(&store, |store, cx| {
+            for slot in store.retention.drain() {
+                release(slot, None, cx);
+            }
+        })
+        .detach();
+        store
+    }
+
+    /// The bytes of the last screen; a picture no longer offered leaves
+    /// once no draw asks for it.
+    pub(super) fn set_sources(&mut self, sources: HashMap<SharedString, Source>) {
+        self.sources = sources;
+    }
+
+    /// A draw of `panel` starts: what its previous one did not ask for, and
+    /// no other panel shows, leaves the atlas now, each image once.
+    pub(super) fn sweep(this: &Entity<Self>, panel: EntityId, window: &mut Window, cx: &mut App) {
+        let released = this.update(cx, |store, _| store.retention.begin_frame(panel));
+        for slot in released {
+            release(slot, Some(window), cx);
+        }
+    }
+
+    /// `panel` is off the screen: what it alone showed leaves the atlas now.
+    pub(super) fn leave(this: &Entity<Self>, panel: EntityId, window: &mut Window, cx: &mut App) {
+        let released = this.update(cx, |store, _| store.retention.leave(panel));
+        for slot in released {
+            release(slot, Some(window), cx);
+        }
+    }
+
+    /// Does something wait for one more draw of `panel` to leave?
+    pub(super) fn has_stale(&self, panel: EntityId) -> bool {
+        self.retention.has_stale(panel)
+    }
+
+    /// Has the panels that show `key` drawn again.
+    fn changed(&self, key: &SharedString, cx: &mut App) {
+        for panel in self.retention.holders(key) {
+            cx.notify(panel);
+        }
+    }
+
+    #[cfg(any(feature = "measure", all(test, target_os = "macos")))]
+    /// Pictures held, for the measures.
+    pub(super) fn len(&self) -> usize {
+        self.retention.len()
+    }
+
+    #[cfg(any(feature = "measure", all(test, target_os = "macos")))]
+    /// Is the picture of `key` ready to be painted? For the measures.
+    pub(super) fn is_ready(&self, key: &SharedString) -> bool {
+        match self.retention.get(key) {
+            Some(Slot::Ready(_)) => true,
+            Some(Slot::Playing { playback, .. }) => playback.current().is_some(),
+            Some(Slot::Loading(_) | Slot::Failed) | None => false,
+        }
+    }
+
+    /// Sides of the picture of `key` as decoded (the file's own, not the
+    /// announced ones), once it is.
+    pub(super) fn decoded_size(&self, key: &SharedString) -> Option<(u64, u64)> {
+        let image = match self.retention.get(key)? {
+            Slot::Ready(image) => image,
+            Slot::Playing { playback, .. } => playback.current()?,
+            Slot::Loading(_) | Slot::Failed => return None,
+        };
+        let size = image.size(0);
+        let side = |pixels: gpui::DevicePixels| u64::try_from(pixels.0).unwrap_or(0);
+        Some((side(size.width), side(size.height)))
+    }
+
+    fn decode(
+        &self,
+        key: &SharedString,
+        source: &Source,
+        decoder: impl FnOnce(&[u8]) -> Result<image::Frame, DisplayError> + Send + 'static,
+        (window, cx): (&mut Window, &App),
+    ) -> Slot {
+        let bytes = Arc::clone(&source.bytes);
+        let decode = cx
+            .background_executor()
+            .spawn(async move { decoder(&bytes) });
+        let (this, key) = (self.this.clone(), key.clone());
+        Slot::Loading(window.spawn(cx, async move |cx| {
+            let decoded = decode.await;
+            let _ = cx.update(|_, cx| {
+                let _ = this.update(cx, |store, cx| {
+                    store.decoded(&key, decoded);
+                    store.changed(&key, cx);
+                });
+            });
+        }))
+    }
+
+    /// A decode ended: its picture takes the place of its task.
+    fn decoded(&mut self, key: &SharedString, decoded: Result<image::Frame, DisplayError>) {
+        let Some(slot) = self.retention.get_mut(key) else {
+            return;
+        };
+        let ready = match decoded {
+            Ok(frame) => Slot::Ready(Arc::new(RenderImage::new([frame]))),
+            Err(error) => {
+                tracing::info!("picture not shown: {error}");
+                Slot::Failed
+            }
+        };
+        if let Slot::Loading(task) = std::mem::replace(slot, ready) {
+            // The task that brings it: let it end by itself.
+            task.detach();
+        }
+    }
+
+    fn play(
+        &self,
+        key: &SharedString,
+        source: &Source,
+        usage: PictureUse,
+        window: &mut Window,
+        cx: &App,
+    ) -> Slot {
+        let frames = GifFrames::stream(Arc::clone(&source.bytes), usage);
+        let (this, key) = (self.this.clone(), key.clone());
+        let player = window.spawn(cx, async move |cx| {
+            let mut frames = frames;
+            loop {
+                let background = cx.background_executor().clone();
+                // Nothing decoded while the frame shown waits for a draw.
+                loop {
+                    match wants_next(cx, &this, &key) {
+                        Some(true) => break,
+                        Some(false) => background.timer(UNDRAWN_WAIT).await,
+                        None => return,
+                    }
+                }
+                let (next, back) = background
+                    .spawn(async move { (frames.next_frame(), frames) })
+                    .await;
+                frames = back;
+                let Some(Ok(frame)) = next else {
+                    // A damaged frame stops the GIF on the last good one;
+                    // without a single frame, it shows its fallback.
+                    let _ = cx.update(|_, cx| {
+                        let _ = this.update(cx, |store, cx| {
+                            store.unplayable(&key);
+                            store.changed(&key, cx);
+                        });
+                    });
+                    break;
+                };
+                let delay = frame_delay(&frame);
+                let image = Arc::new(RenderImage::new([frame]));
+                if !shown(cx, &this, &key, image) {
+                    break;
+                }
+                background.timer(delay).await;
+            }
+        });
+        Slot::Playing {
+            playback: Playback::default(),
+            _player: player,
+        }
+    }
+
+    /// A GIF ended or failed: one that never showed a frame fails.
+    fn unplayable(&mut self, key: &SharedString) {
+        let Some(slot) = self.retention.get_mut(key) else {
+            return;
+        };
+        if let Slot::Playing { playback, .. } = slot
+            && playback.current().is_none()
+        {
+            *slot = Slot::Failed;
+        }
+    }
+
+    /// Does the GIF of `key` take a next frame? `None` once it left.
+    fn wants_next(&mut self, key: &SharedString) -> Option<bool> {
+        match self.retention.get_mut(key)? {
+            Slot::Playing { playback, .. } => Some(playback.wants_next()),
+            Slot::Loading(_) | Slot::Ready(_) | Slot::Failed => None,
+        }
+    }
+
+    /// The next frame of a GIF: the one it replaces leaves at the next
+    /// sweep. `false` once the GIF left the cache.
+    fn next_frame(&mut self, key: &SharedString, image: Arc<RenderImage>) -> bool {
+        let Some(Slot::Playing { playback, .. }) = self.retention.get_mut(key) else {
+            return false;
+        };
+        match playback.offer(image) {
+            Offered::Taken(Some(former)) => self.retention.retire(Slot::Ready(former)),
+            Offered::Taken(None) => {}
+            // Not drawn meanwhile: never kept beside it.
+            Offered::Refused(image) => drop(image),
+        }
+        true
+    }
+}
+
+/// Does the GIF of `key` take a next frame? `None` once it left.
+fn wants_next(
+    cx: &mut AsyncWindowContext,
+    store: &WeakEntity<PictureStore>,
+    key: &SharedString,
+) -> Option<bool> {
+    cx.update(|_, cx| {
+        store
+            .update(cx, |store, _| store.wants_next(key))
+            .ok()
+            .flatten()
+    })
+    .ok()
+    .flatten()
+}
+
+/// Hands a frame of a GIF to the store, and has it drawn.
+fn shown(
+    cx: &mut AsyncWindowContext,
+    store: &WeakEntity<PictureStore>,
+    key: &SharedString,
+    image: Arc<RenderImage>,
+) -> bool {
+    cx.update(|_, cx| {
+        let kept = store.update(cx, |store, cx| {
+            let kept = store.next_frame(key, image);
+            if kept {
+                store.changed(key, cx);
+            }
+            kept
+        });
+        kept.unwrap_or(false)
+    })
+    .unwrap_or(false)
+}
+
+/// A picture leaves: its image leaves the atlas, its task stops.
+fn release(slot: Slot, window: Option<&mut Window>, cx: &mut App) {
+    let image = match slot {
+        Slot::Ready(image) => Some(image),
+        Slot::Playing { playback, .. } => playback.into_frame(),
+        Slot::Loading(_) | Slot::Failed => None,
+    };
+    if let Some(image) = image {
+        cx.drop_image(image, window);
+    }
+}
+
+impl PictureStore {
+    /// The picture of `key`, asked for by a draw of `panel`: decoded from the
+    /// first time on.
+    pub(super) fn load(
+        &mut self,
+        key: &SharedString,
+        panel: EntityId,
+        window: &mut Window,
+        cx: &App,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+        if let Some(slot) = self.retention.touch(key, panel) {
+            return match slot {
+                Slot::Loading(_) => None,
+                Slot::Ready(image) => Some(Ok(Arc::clone(image))),
+                // The frame drawn now: the player may bring the next.
+                Slot::Playing { playback, .. } => {
+                    playback.draw().map(|image| Ok(Arc::clone(image)))
+                }
+                Slot::Failed => Some(Err(ImageCacheError::Asset(SharedString::default()))),
+            };
+        }
+        let slot = match self.sources.get(key) {
+            Some(source) => match source.kind {
+                SourceKind::Still(usage) => {
+                    let still = move |bytes: &[u8]| decode_still(bytes, usage);
+                    self.decode(key, source, still, (window, cx))
+                }
+                SourceKind::Animated(usage) => self.play(key, source, usage, window, cx),
+                // Asked for without a size: nothing to draw.
+                SourceKind::Photo => return None,
+            },
+            None => {
+                let (source, side) = photo(&self.sources, key)?;
+                let photo = move |bytes: &[u8]| decode_photo(bytes, side);
+                self.decode(key, source, photo, (window, cx))
+            }
+        };
+        self.retention.insert(key.clone(), slot, panel);
+        None
+    }
+}
+
+/// The profile picture a key `{picture}@{side}` asks for, and the side.
+fn photo<'a>(
+    sources: &'a HashMap<SharedString, Source>,
+    key: &SharedString,
+) -> Option<(&'a Source, u32)> {
+    let (picture, side) = key.rsplit_once('@')?;
+    let side = side.parse().ok()?;
+    let source = sources.get(picture)?;
+    (source.kind == SourceKind::Photo).then_some((source, side))
+}

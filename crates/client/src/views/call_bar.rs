@@ -7,8 +7,8 @@
 //! Everything is computed by `client-core`.
 
 use disvoice_client_core::app::{
-    AppView, CallBarView, Intent, LauncherIntent, SendingView, ShareButtonView, ShareMenuRow,
-    ShareView, VoiceBarView, VoiceLinkView,
+    CallBarView, Intent, LauncherIntent, SendingView, ShareButtonView, ShareMenuRow, ShareView,
+    VoiceBarView, VoiceLinkView,
 };
 use disvoice_client_core::i18n::VoiceLabel;
 use gpui::{
@@ -20,17 +20,16 @@ use super::Ctx;
 use super::controls::{chip, mute_buttons};
 use super::slider::slider;
 use super::widgets::{ButtonKind, button, caption, captioned, floating_menu, one_line, raised};
+use crate::panels::parts::CallBar;
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 
-/// Call bar, centered at the bottom of the screen; nothing outside voice. Never wider
+/// Call bar, centered at the bottom of the screen. Never wider
 /// than the column: the link status is cut and the slider
 /// shrinks down to its minimum width; beyond that, the buttons, which
 /// keep their size, wrap onto a second row. The minimum size
 /// of the window (theme) guarantees that this row fits.
-pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
-    let call = view.call.as_ref()?;
-    let voice = view.voice.as_ref()?;
+pub(crate) fn render(shown: &CallBar, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     let bar = raised(t)
         .flex()
@@ -42,16 +41,14 @@ pub(crate) fn render(view: &AppView, ctx: &Ctx) -> Option<Div> {
         .px(t.space.x2l)
         .py(t.space.md)
         .rounded(t.radius.card)
-        .child(status(voice, call, ctx))
-        .child(actions(view, ctx));
-    Some(
-        div()
-            .flex()
-            .flex_none()
-            .w_full()
-            .justify_center()
-            .child(bar),
-    )
+        .child(status(shown.voice, shown.call, ctx))
+        .child(actions(shown, ctx));
+    div()
+        .flex()
+        .flex_none()
+        .w_full()
+        .justify_center()
+        .child(bar)
 }
 
 /// Link status and voices volume: the part that yields. The
@@ -79,7 +76,7 @@ fn status(voice: &VoiceBarView, call: &CallBarView, ctx: &Ctx) -> Div {
 /// Microphone and headset, screen share and "Quitter": the buttons keep
 /// their size. Only the label of the emitted share is cut, so that the
 /// row never exceeds the bar.
-fn actions(view: &AppView, ctx: &Ctx) -> Div {
+fn actions(shown: &CallBar, ctx: &Ctx) -> Div {
     let t = ctx.theme;
     div()
         .flex()
@@ -87,8 +84,8 @@ fn actions(view: &AppView, ctx: &Ctx) -> Div {
         .max_w_full()
         .items_center()
         .gap(t.space.x2l)
-        .child(mute_buttons("call", &view.controls, ctx).flex_none())
-        .children(share(&view.share, ctx))
+        .child(mute_buttons("call", shown.controls, ctx).flex_none())
+        .children(share(shown.share, ctx))
         .child(
             button(
                 "call-leave",

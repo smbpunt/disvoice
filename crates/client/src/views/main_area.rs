@@ -1,96 +1,67 @@
-//! Main part: home (F150), or invitation to add a server
+//! Main part. Its center: home (F150), or invitation to add a server
 //! when there is none, "Vos serveurs" tab (F164), offline
-//! server, or a synced server: channels with "← Accueil" (F165,
-//! F180), chat or call view in the center (F181, F184) and right
-//! column, online members or pins (F183, F218); information
-//! banners, and reminder of the share watched in its separate window
-//! (F154); neutral line when my nickname changed while I was offline
-//! (F283).
+//! server, or chat or call view of a synced server (F181, F184), under
+//! the reminder of the share watched in its separate window (F154). Over it
+//! and the columns beside it: information banners, neutral line when my
+//! nickname changed while I was offline (F283).
 
-use disvoice_client_core::app::{
-    AppView, CenterView, Intent, MainView, NicknameNoteView, OfflineView, ServerView, VideoIntent,
-    ViewerView,
-};
+use disvoice_client_core::app::{Intent, NicknameNoteView, OfflineView, VideoIntent};
 use disvoice_client_core::i18n::{CommonLabel, HomeLabel, ServersLabel, ViewerLabel, WelcomeLabel};
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 
 use super::controls::chip;
 use super::widgets::{ButtonKind, LinkGround, button, link, link_on, panel, two_tone};
-use super::{Ctx, call, call_bar, channels, chat, home, servers, side_panel, top_bar};
+use super::{Ctx, admin_storage, call, chat, home, servers, top_bar};
+use crate::panels::parts::{Center, Notices, Reminder, Shown};
 use crate::theme::Theme;
 
-/// Everything under the top bar, or the whole screen of a server.
-pub(crate) fn render(view: &AppView, ctx: &Ctx, cx: &App) -> impl IntoElement {
+/// Center of the window, under the share reminders: the chat in its panel, or
+/// the call view on the backdrop.
+pub(crate) fn center(center: &Center, ctx: &Ctx, cx: &App) -> Div {
     let t = ctx.theme;
-    let body = match &view.main {
-        MainView::Empty => with_reminder(
-            centered(
-                WelcomeLabel::Welcome.text(ctx.lang),
-                HomeLabel::NoServerHint.text(ctx.lang),
-                t,
-            )
-            .child(local_actions(ctx)),
-            view,
-            ctx,
-        ),
-        MainView::Home(page) => with_reminder(home::render(page, ctx), view, ctx),
-        MainView::Servers(library) => with_reminder(servers::render(library, ctx, cx), view, ctx),
-        MainView::Offline(offline) => with_reminder(offline_view(offline, ctx), view, ctx),
-        MainView::Server(server) => server_view(server, view, ctx, cx),
+    let framed = || panel(t).flex().overflow_hidden();
+    let body = match center.shown {
+        Shown::Empty => centered(
+            WelcomeLabel::Welcome.text(ctx.lang),
+            HomeLabel::NoServerHint.text(ctx.lang),
+            t,
+        )
+        .child(local_actions(ctx)),
+        Shown::Home(page) => home::render(page, ctx),
+        Shown::Servers(library) => servers::render(library, ctx, cx),
+        Shown::Offline(offline) => offline_view(offline, ctx),
+        Shown::Call(call) => call::render(call, ctx),
+        Shown::Chat(chat) => framed().child(chat::render(chat, ctx, cx)),
+        Shown::NoChannel => framed().child(chat::no_channel(ctx)),
     };
+    let reminders = center.reminders.iter().enumerate();
     div()
         .flex()
         .flex_col()
+        .size_full()
         .gap(t.space.md)
-        .flex_1()
-        .h_full()
-        .min_w_0()
-        .children(view.notice.as_ref().map(|notice| notice_bar(notice, ctx)))
-        .children(
-            view.nickname_notes
-                .iter()
-                .enumerate()
-                .map(|(rank, note)| note_bar(rank, note, ctx)),
-        )
-        .children(banner(view, t))
-        .children(storage_alert(view, ctx))
+        .children(reminders.map(|(rank, reminder)| share_reminder(rank, reminder, ctx)))
         .child(body.flex_1().min_h_0())
 }
 
-/// Synced server: channels column, in the center the chat in its
-/// panel or the call view on the backdrop, under the share reminder and
-/// above the call bar, whose bottom is that of the columns (R1),
-/// then the right column (F183).
-fn server_view(server: &ServerView, view: &AppView, ctx: &Ctx, cx: &App) -> Div {
+/// Lines over the center and the columns.
+pub(crate) fn notices(notices: &Notices, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let center = match &server.center {
-        CenterView::Call(shown) => call::render(shown, ctx),
-        CenterView::Chat(_) | CenterView::NoChannel => panel(t)
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .overflow_hidden()
-            .child(chat::render(server, ctx, cx)),
-    };
+    let nicknames = notices.nicknames.iter().enumerate();
     div()
         .flex()
+        .flex_col()
+        .w_full()
         .gap(t.space.md)
-        .flex_1()
-        .min_h_0()
-        .child(channels::render(server, view, ctx))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(t.space.md)
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .children(share_reminders(view, ctx))
-                .child(center.flex_1().min_h_0())
-                .children(call_bar::render(view, ctx)),
+        .children(notices.notice.map(|notice| notice_bar(notice, ctx)))
+        .children(nicknames.map(|(rank, note)| note_bar(rank, note, ctx)))
+        .children(notices.reconnecting.map(|text| banner(text, t)))
+        // Storage almost full, for an admin of the displayed server (F260).
+        .children(
+            notices
+                .storage
+                .map(|alert| admin_storage::alert_banner(alert, ctx)),
         )
-        .child(side_panel::render(server, ctx))
 }
 
 fn notice_bar(notice: &str, ctx: &Ctx) -> impl IntoElement {
@@ -140,79 +111,43 @@ fn note_bar(rank: usize, note: &NicknameNoteView, ctx: &Ctx) -> impl IntoElement
         ))
 }
 
-/// Screen without chat (home, no server, offline server): the
-/// share reminder goes above.
-fn with_reminder(body: Div, view: &AppView, ctx: &Ctx) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(ctx.theme.space.md)
-        .children(share_reminders(view, ctx))
-        .child(body.flex_1().min_h_0())
-}
-
-/// Videos watched in their separate window: a reminder of each above the chat,
-/// with "Ramener", as long as the view gives it (F154).
-fn share_reminders(view: &AppView, ctx: &Ctx) -> Vec<Div> {
-    let viewers = view.share.viewers.iter().enumerate();
-    viewers
-        .filter_map(|(rank, viewer)| share_reminder(rank, viewer, ctx))
-        .collect()
-}
-
-fn share_reminder(rank: usize, viewer: &ViewerView, ctx: &Ctx) -> Option<Div> {
+/// A video watched in its separate window, with "Ramener", as long as the view
+/// gives it (F154).
+fn share_reminder(rank: usize, reminder: &Reminder, ctx: &Ctx) -> Div {
     let t = ctx.theme;
-    let reminder = viewer.reminder.as_ref()?;
-    let bring_back = Intent::Video(VideoIntent::BringBack(viewer.video));
-    Some(
-        panel(t)
-            .flex()
-            .flex_none()
-            .justify_between()
-            .items_center()
-            .gap(t.space.md)
-            .px(t.space.x2l)
-            .py(t.space.md)
-            .rounded(t.radius.xl)
-            .text_size(t.text.md)
-            .child(SharedString::from(reminder.clone()))
-            .child(chip(
-                ("share-reminder-bring-back", rank),
-                ViewerLabel::BringBack.text(ctx.lang),
-                false,
-                Some(ctx.intents.on_click(bring_back)),
-                t,
-            )),
-    )
+    let bring_back = Intent::Video(VideoIntent::BringBack(reminder.video));
+    panel(t)
+        .flex()
+        .flex_none()
+        .justify_between()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.x2l)
+        .py(t.space.md)
+        .rounded(t.radius.xl)
+        .text_size(t.text.md)
+        .child(SharedString::from(reminder.text.to_owned()))
+        .child(chip(
+            ("share-reminder-bring-back", rank),
+            ViewerLabel::BringBack.text(ctx.lang),
+            false,
+            Some(ctx.intents.on_click(bring_back)),
+            t,
+        ))
 }
 
 /// Reconnection in progress on the displayed server.
-fn banner(view: &AppView, t: &Theme) -> Option<Div> {
-    let MainView::Server(server) = &view.main else {
-        return None;
-    };
-    let text = server.banner.as_ref()?;
-    Some(
-        div()
-            .flex_none()
-            .px(t.space.x2l)
-            .py(t.space.sm)
-            .rounded(t.radius.xl)
-            .bg(t.color.pending_soft)
-            .text_size(t.text.md)
-            .font_weight(t.weight.medium)
-            .text_color(t.color.pending_ink)
-            .child(SharedString::from(text.clone())),
-    )
-}
-
-/// Storage almost full, for an admin of the displayed server (F260).
-fn storage_alert(view: &AppView, ctx: &Ctx) -> Option<Div> {
-    let MainView::Server(server) = &view.main else {
-        return None;
-    };
-    let alert = server.storage_alert.as_ref()?;
-    Some(super::admin_storage::alert_banner(alert, ctx))
+fn banner(text: &str, t: &Theme) -> Div {
+    div()
+        .flex_none()
+        .px(t.space.x2l)
+        .py(t.space.sm)
+        .rounded(t.radius.xl)
+        .bg(t.color.pending_soft)
+        .text_size(t.text.md)
+        .font_weight(t.weight.medium)
+        .text_color(t.color.pending_ink)
+        .child(SharedString::from(text.to_owned()))
 }
 
 fn offline_view(offline: &OfflineView, ctx: &Ctx) -> Div {

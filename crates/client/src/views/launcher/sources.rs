@@ -1,6 +1,7 @@
 //! Sources of the launcher: thumbnails of the screens and windows (F450 to
 //! F452), names of the cameras (F453).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -20,11 +21,14 @@ use crate::views::widgets::{captioned, one_line};
 /// Pictures of the sources shown, in the atlas of the window: each leaves it
 /// when another replaces it, or with its source.
 #[derive(Default)]
-pub(crate) struct Thumbnails(HashMap<String, (Arc<SourcePicture>, Arc<RenderImage>)>);
+pub(crate) struct Thumbnails(RefCell<HashMap<String, Drawn>>);
+
+/// A thumbnail, and the image it was made into.
+type Drawn = (Arc<SourcePicture>, Arc<RenderImage>);
 
 impl Thumbnails {
     /// Keeps the pictures of the launcher as it is now, and no other.
-    pub(crate) fn follow(&mut self, launcher: Option<&LauncherView>, window: &mut Window) {
+    pub(crate) fn follow(&self, launcher: Option<&LauncherView>, window: &mut Window) {
         let tiles = launcher.map_or(&[][..], LauncherView::tiles);
         let held = |id: &String, picture: &Arc<SourcePicture>| {
             let mut tiles = tiles.iter().filter(|tile| tile.id == *id);
@@ -34,24 +38,26 @@ impl Thumbnails {
             })
         };
         let gone = |id: &String, shown: &mut (Arc<SourcePicture>, _)| !held(id, &shown.0);
-        for (_, (_, image)) in self.0.extract_if(gone) {
+        let mut kept = self.0.borrow_mut();
+        for (_, (_, image)) in kept.extract_if(gone) {
             if let Err(error) = window.drop_image(image) {
                 tracing::debug!("thumbnail already removed: {error}");
             }
         }
         for tile in tiles {
             if let Some(picture) = &tile.picture
-                && !self.0.contains_key(&tile.id)
+                && !kept.contains_key(&tile.id)
                 && let Some(image) = to_image(picture)
             {
                 let shown = (Arc::clone(picture), image);
-                self.0.insert(tile.id.clone(), shown);
+                kept.insert(tile.id.clone(), shown);
             }
         }
     }
 
     fn get(&self, tile: &SourceTileView) -> Option<Arc<RenderImage>> {
-        self.0.get(&tile.id).map(|(_, image)| Arc::clone(image))
+        let kept = self.0.borrow();
+        kept.get(&tile.id).map(|(_, image)| Arc::clone(image))
     }
 }
 
