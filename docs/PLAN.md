@@ -48,8 +48,8 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur (étape 118) ; T209, file et horloge du serveur (étape 119).
-- **En cours** : T208, lecteur macOS (`v1.14/t208`), et un lot hors plan, tests fiables sous charge (`v1.14/tests`). Puis T211, lancement par un lien, et T212.
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119).
+- **En cours** : T211, lancement par un lien (`v1.14/t211`), et un lot hors plan, tests fiables sous charge (`v1.14/tests`). Puis T212.
 
 ### Avant la V1.14
 
@@ -265,9 +265,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 
 - [ ] **T202** — Prototype : lecteur YouTube. Tableau ci-dessus. Codé et mesuré sous macOS le 25/12/2026 ; reste l'essai T202.1 de Bastien sous Windows.
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
-- [ ] **T208** — Système : lecteur macOS et page (normale, après T202 et T206).
-  - Page locale, politique de contenu, messages validés, `WKWebView`, session non gardée, navigation bornée, clavier rendu, libération.
-  - Exigences : F530, F537, F538 (macOS). Tests : messages hostiles de la page, adresses permises et refusées. Essais à la main : ceux du prototype.
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
   - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.

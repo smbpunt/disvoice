@@ -7,6 +7,7 @@ use super::super::{slide, welcome};
 use super::*;
 use crate::app::command::Purpose;
 use crate::app::intent::Slider;
+use crate::player::PlayerVolume;
 use crate::servers::{ConnectionStatus, RequestError, RetryCause, VoiceStatus};
 use crate::state::ServerState;
 
@@ -91,6 +92,32 @@ fn every_volume_reaches_the_player() {
     rig.volume(80);
     rig.intent(Intent::DismissNotice);
     assert!(ordered(&mut rig).is_empty());
+}
+
+/// F526: the page loses what it is told before it is ready; a headset cut in
+/// the meantime stays cut, from the first sound.
+#[test]
+fn a_volume_changed_while_it_opens_is_given_before_it_plays() {
+    let mut rig = Rig::new(Role::Member);
+    rig.harness.model.interface.youtube = YoutubeAgreement::Given;
+    rig.play(7);
+    rig.act(PlaybackIntent::Watch);
+    rig.intent(Intent::ToggleDeafen);
+    let ordered = |rig: &mut Rig| {
+        let mut calls = std::mem::take(&mut rig.calls);
+        calls.retain(|call| matches!(call, FakeCall::Ordered(_)));
+        calls
+    };
+    assert_eq!(ordered(&mut rig), [], "the page would lose it");
+    rig.ready();
+    let silent = PlayerOrder::SetVolume(PlayerVolume::from_level(0.0));
+    let calls = ordered(&mut rig);
+    assert_eq!(calls.first(), Some(&FakeCall::Ordered(silent)));
+    assert!(calls.contains(&FakeCall::Ordered(PlayerOrder::Play)));
+    let volumes = calls
+        .iter()
+        .filter(|call| **call == FakeCall::Ordered(silent));
+    assert_eq!(volumes.count(), 1);
 }
 
 /// F535: the clock heard again after a voice cut is a fresh one, asked for
