@@ -196,7 +196,7 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
   - **À faire** : sur macOS, une copie dans `Contents/Resources`, lue par `DfParams::new(chemin)`, avec repli sur le modèle embarqué hors du `.app`. Le son ne change pas.
   - **Gain** : environ 8 Mo sur l'universel (calculé).
   - **À ne pas livrer sans écoute** : les poids arrondis à 16 bits (7,98 à 5,09 Mo, mesuré) changent légèrement le son. À ranger dans les essais.
-  - **Fait** : modèle livré une fois dans `Disvoice.app`, son identique au bit près (test). `.dmg` universel de 38,2 à 30,2 Mo avec une tranche arm64 mise deux fois (simulé).
+  - **Fait** : modèle livré une fois dans `Disvoice.app`, son identique au bit près (test). `.dmg` universel produit par `release.yml` de 40,7 à 32,4 Mo (mesuré), contre 64,1 pour le 0.13.0-beta.1 publié.
 - [ ] **R4 — Rythme d'envoi vidéo de str0m** (S en code, M avec la validation).
   - **Où** : str0m 0.26.0 `src/pacer/leaky.rs:125-143`, appelé par `crates/server/src/voice/link.rs:185`.
   - **Constat** : str0m refait un tour complet de session après chaque paquet vidéo.
