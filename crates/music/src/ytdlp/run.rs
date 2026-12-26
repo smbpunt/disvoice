@@ -13,7 +13,7 @@ use super::process::{Launch, Process};
 const OUTPUT_BYTES: u64 = 8 << 20;
 
 /// Largest error output, in bytes.
-const ERROR_BYTES: u64 = 256 << 10;
+pub(super) const ERROR_BYTES: u64 = 256 << 10;
 
 /// What `yt-dlp` said.
 #[derive(Debug)]
@@ -35,6 +35,9 @@ pub(super) enum RunError {
     /// It was too long, and was killed.
     #[error("stopped, too long")]
     TooLong,
+    /// Nobody wants its answer any more: it was killed.
+    #[error("stopped, not wanted any more")]
+    Unwanted,
     /// It said too much, and was killed.
     #[error("stopped, output too large")]
     TooLarge,
@@ -59,7 +62,7 @@ pub(super) async fn run(
                     heard = tokio::time::timeout(duration, listen(&mut process)) => {
                         heard.unwrap_or(Err(RunError::TooLong))
                     }
-                    () = answer.closed() => Err(RunError::TooLong),
+                    () = answer.closed() => Err(RunError::Unwanted),
                 };
                 let success = process.finish().await;
                 heard.map(|(stdout, stderr)| Output {
@@ -97,7 +100,7 @@ async fn listen(process: &mut Process) -> Result<(Vec<u8>, Vec<u8>), RunError> {
 }
 
 /// Everything `from` gives, or an error beyond `limit` bytes.
-async fn bounded(from: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, RunError> {
+pub(super) async fn bounded(from: impl AsyncRead + Unpin, limit: u64) -> Result<Vec<u8>, RunError> {
     let mut read = Vec::new();
     let size = from.take(limit + 1).read_to_end(&mut read).await?;
     if size as u64 > limit {

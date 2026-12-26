@@ -11,7 +11,9 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use super::backoff::Delays;
 use super::connection::{Connection, LinkError};
+use super::streams::{Outgoing, Streams};
 use crate::extractor::Extractor;
+use crate::sounds::Sounds;
 
 /// Longest time for an answer, wait for a place included.
 const ANSWER_LIMIT: Duration = Duration::from_secs(60);
@@ -20,30 +22,36 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(60);
 const MOST_REQUESTS: usize = 64;
 
 /// Serves an accepted connection until it ends. The requests in progress are
-/// then abandoned, which stops their `yt-dlp`.
+/// then abandoned, which stops their `yt-dlp`; the pieces of music are kept
+/// for a while, the server can come back for them (F549).
 pub(super) async fn serve<E: Extractor>(
     connection: &mut Connection,
-    extractor: &Arc<E>,
+    sounds: &Arc<Sounds<E>>,
     delays: &Delays,
 ) -> Result<Infallible, LinkError> {
-    let mut health = extractor.health();
+    let mut health = sounds.health();
+    let mut streams = Streams::new(Arc::clone(sounds));
     let mut answers = JoinSet::new();
     let mut ping = interval(delays.ping);
     ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    let state = health.borrow_and_update().clone();
-    connection.send(&FromCompanion::Status(state)).await?;
+    let state = FromCompanion::Status(health.current());
+    connection.send(&state).await?;
     loop {
         tokio::select! {
             message = connection.receive() => {
-                take(message?, extractor, &mut answers)?;
+                take(message?, sounds.extractor(), &mut answers, &mut streams)?;
             }
+            outgoing = streams.next() => match outgoing {
+                Outgoing::Text(message) => connection.send(&message).await?,
+                Outgoing::Block(block) => connection.send_block(block).await?,
+            },
             Some(answer) = answers.join_next() => match answer {
                 Ok(answer) => connection.send(&answer).await?,
                 Err(error) => tracing::error!("request abandoned: {error}"),
             },
-            Ok(()) = health.changed() => {
-                let state = health.borrow_and_update().clone();
-                connection.send(&FromCompanion::Status(state)).await?;
+            () = health.changed() => {
+                let state = FromCompanion::Status(health.current());
+                connection.send(&state).await?;
             }
             _ = ping.tick() => {
                 if connection.silence() >= delays.silence {
@@ -60,6 +68,7 @@ fn take<E: Extractor>(
     message: ToCompanion,
     extractor: &Arc<E>,
     answers: &mut JoinSet<FromCompanion>,
+    streams: &mut Streams<E>,
 ) -> Result<(), LinkError> {
     let full = answers.len() >= MOST_REQUESTS;
     let extractor = Arc::clone(extractor);
@@ -91,15 +100,13 @@ fn take<E: Extractor>(
         } => {
             answers.spawn(answer(id, list(extractor, id, playlist_id, limit)));
         }
-        // The sound comes with T221.
-        ToCompanion::Open { stream, .. } => {
-            let reason = CompanionFailure::Internal;
-            answers.spawn(std::future::ready(FromCompanion::StreamFailed {
-                stream,
-                reason,
-            }));
-        }
-        ToCompanion::Read { .. } | ToCompanion::Close { .. } => {}
+        ToCompanion::Open { stream, video_id } => streams.open(stream, &video_id)?,
+        ToCompanion::Read {
+            stream,
+            from,
+            count,
+        } => streams.read(stream, from, count),
+        ToCompanion::Close { stream } => streams.close(stream),
         ToCompanion::Refused { reason } => return Err(LinkError::Refused(reason)),
         ToCompanion::Replaced => return Err(LinkError::Replaced),
         ToCompanion::Hello { .. } | ToCompanion::Accepted => return Err(LinkError::Unexpected),

@@ -3,73 +3,20 @@
 
 mod common;
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use common::extractor::{FakeExtractor, SLOW, UNKNOWN, minute, ready, text};
+use common::extractor::{SLOW, UNKNOWN, minute, ready, text};
+use common::program::{program, quick};
 use common::server::{FakeServer, Session, version};
 use common::until;
-use disvoice_music::CompanionKey;
-use disvoice_music::link::{Delays, Link};
+use disvoice_music::link::Delays;
 use disvoice_protocol::companion::{
-    CompanionFailure, CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, StreamId,
-    ToCompanion,
+    CompanionFailure, CompanionFault, CompanionHealth, CompanionRefusal, FromCompanion, ToCompanion,
 };
 use disvoice_protocol::{
-    Challenge, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId, PublicKey, RequestId,
-    VideoId,
+    Challenge, PROTOCOL_VERSION, PlaybackCount, PlaybackSearch, PlaylistId, RequestId, VideoId,
 };
-use tempfile::TempDir;
-use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
-
-/// The program without `yt-dlp`, connected to a fake server; stopped with
-/// the test.
-struct Program {
-    extractor: Arc<FakeExtractor>,
-    public_key: PublicKey,
-    task: JoinHandle<()>,
-    _folder: TempDir,
-}
-
-impl Drop for Program {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
-}
-
-/// Short waits; the long ones never end during a test.
-fn quick() -> Delays {
-    Delays {
-        lost: Duration::from_millis(20),
-        lost_most: Duration::from_millis(50),
-        refused: Duration::from_millis(1_500),
-        refused_most: Duration::from_millis(1_500),
-        ..Delays::default()
-    }
-}
-
-fn program(server: &FakeServer, delays: Delays) -> Program {
-    let folder = tempfile::tempdir().unwrap();
-    let key = CompanionKey::load_or_create(folder.path()).unwrap();
-    let public_key = key.public_key();
-    let extractor = Arc::new(FakeExtractor::new());
-    let link = Link {
-        address: server.address().parse().unwrap(),
-        key,
-        delays,
-    };
-    let served = Arc::clone(&extractor);
-    let task = tokio::spawn(async move {
-        link.run(&served).await;
-    });
-    Program {
-        extractor,
-        public_key,
-        task,
-        _folder: folder,
-    }
-}
 
 fn describe(number: u32, video: &str) -> ToCompanion {
     ToCompanion::Describe {
@@ -189,22 +136,6 @@ async fn requests_beyond_the_bound_fail_at_once() {
     };
     assert_eq!(session.receive().await, failed);
     assert_eq!(program.extractor.waiting(), 64);
-}
-
-/// The sound comes with T221: until then, the server is told at once.
-#[tokio::test]
-async fn a_piece_of_music_is_refused_for_now() {
-    let server = FakeServer::start().await;
-    let _program = program(&server, quick());
-    let (mut session, _) = server.accepted().await;
-    let stream = StreamId(3);
-    let video_id = VideoId::new("aaaaaaaaaaa").unwrap();
-    session.send(&ToCompanion::Open { stream, video_id }).await;
-    let failed = FromCompanion::StreamFailed {
-        stream,
-        reason: CompanionFailure::Internal,
-    };
-    assert_eq!(session.receive().await, failed);
 }
 
 /// Server cut: the requests in progress are abandoned, and the program comes

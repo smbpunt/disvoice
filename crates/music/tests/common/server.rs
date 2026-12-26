@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use disvoice_protocol::companion::{
-    CompanionAuth, CompanionHealth, CompanionVersion, FromCompanion, ToCompanion,
+    CompanionAuth, CompanionHealth, CompanionVersion, FromCompanion, MusicBlock, ToCompanion,
     companion_auth_payload,
 };
 use disvoice_protocol::{COMPANION_PATH, Challenge, PROTOCOL_VERSION};
@@ -25,6 +25,13 @@ pub struct FakeServer {
     listener: TcpListener,
     acceptor: TlsAcceptor,
     certificate: [u8; 32],
+}
+
+/// Message of the program.
+#[derive(Debug, PartialEq)]
+pub enum Said {
+    Text(FromCompanion),
+    Block(MusicBlock),
 }
 
 /// One connection of the program.
@@ -101,13 +108,25 @@ impl Session {
         self.ws.send(message).await.unwrap();
     }
 
-    /// Next message; `None`: the program closed the connection.
+    /// Next message, which must be a text; `None`: the program closed the
+    /// connection.
     pub async fn next(&mut self) -> Option<FromCompanion> {
+        match self.said().await? {
+            Said::Text(message) => Some(message),
+            Said::Block(block) => panic!("unexpected: {block:?}"),
+        }
+    }
+
+    /// Next message, of either kind.
+    pub async fn said(&mut self) -> Option<Said> {
         soon("a message", async {
             loop {
                 match self.ws.next().await {
                     Some(Ok(Message::Text(text))) => {
-                        return Some(serde_json::from_str(&text).unwrap());
+                        return Some(Said::Text(serde_json::from_str(&text).unwrap()));
+                    }
+                    Some(Ok(Message::Binary(bytes))) => {
+                        return Some(Said::Block(MusicBlock::decode(&bytes).unwrap()));
                     }
                     Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
                     Some(Ok(other)) => panic!("unexpected: {other:?}"),

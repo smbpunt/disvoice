@@ -3,6 +3,9 @@
 
 use disvoice_protocol::companion::CompanionFailure;
 
+use super::arguments::Job;
+use super::run::RunError;
+
 /// Longest part of an unknown error kept in the log, in characters.
 const LOGGED: usize = 200;
 
@@ -36,6 +39,25 @@ pub(super) enum Reason {
 }
 
 impl Reason {
+    /// Why a run was stopped, also said in the log.
+    pub(super) fn of_run(error: &RunError, job: Job<'_>) -> Self {
+        match error {
+            // Nobody waits for this reason.
+            RunError::Unwanted => return Reason::Internal,
+            RunError::TooLong
+            | RunError::NotStarted(_)
+            | RunError::TooLarge
+            | RunError::Unreadable(_) => tracing::warn!("{}: {error}", job.name()),
+        }
+        match error {
+            RunError::TooLong => Reason::Unreachable,
+            RunError::NotStarted(_)
+            | RunError::TooLarge
+            | RunError::Unreadable(_)
+            | RunError::Unwanted => Reason::Internal,
+        }
+    }
+
     /// Failure told to the server.
     pub(super) fn failure(self) -> CompanionFailure {
         match self {

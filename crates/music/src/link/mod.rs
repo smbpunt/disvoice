@@ -12,10 +12,12 @@ use tokio::time::{Instant, sleep, timeout};
 use crate::extractor::Extractor;
 use crate::key::CompanionKey;
 use crate::settings::ServerAddress;
+use crate::sounds::Sounds;
 
 mod backoff;
 mod connection;
 mod serve;
+mod streams;
 mod tls;
 
 pub use backoff::Delays;
@@ -41,11 +43,21 @@ impl Link {
     /// Serves the server for ever. Replaced by another program with the same
     /// key, it stays idle: if it stopped, Docker would start it again, and
     /// the two would chase each other without end.
-    pub async fn run<E: Extractor>(&self, extractor: &Arc<E>) -> Infallible {
+    ///
+    /// Meanwhile, the sounds nobody uses any more are removed, connected or
+    /// not (F551).
+    pub async fn run<E: Extractor>(&self, sounds: &Arc<Sounds<E>>) -> Infallible {
+        tokio::select! {
+            never = self.stay(sounds) => never,
+            never = sounds.tidy() => never,
+        }
+    }
+
+    async fn stay<E: Extractor>(&self, sounds: &Arc<Sounds<E>>) -> Infallible {
         let mut backoff = Backoff::default();
         let mut down = false;
         loop {
-            let (error, lasted) = self.once(extractor).await;
+            let (error, lasted) = self.once(sounds).await;
             if let Some(lasted) = lasted {
                 backoff.connected(lasted, &self.delays);
                 down = false;
@@ -81,7 +93,7 @@ impl Link {
     }
 
     /// One connection, to its end; how long it lasted if it was accepted.
-    async fn once<E: Extractor>(&self, extractor: &Arc<E>) -> (LinkError, Option<Duration>) {
+    async fn once<E: Extractor>(&self, sounds: &Arc<Sounds<E>>) -> (LinkError, Option<Duration>) {
         let connecting = async {
             let mut connection = Connection::open(&self.address).await?;
             connection.authenticate(&self.key).await?;
@@ -94,7 +106,7 @@ impl Link {
         };
         tracing::info!("accepted by the server");
         let accepted = Instant::now();
-        let Err(error) = serve::serve(&mut connection, extractor, &self.delays).await;
+        let Err(error) = serve::serve(&mut connection, sounds, &self.delays).await;
         (error, Some(accepted.elapsed()))
     }
 }

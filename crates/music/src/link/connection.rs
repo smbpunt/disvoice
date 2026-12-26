@@ -162,6 +162,11 @@ impl Connection {
         self.write(Message::text(text)).await
     }
 
+    /// Sends a block of music, already written.
+    pub(super) async fn send_block(&mut self, block: Vec<u8>) -> Result<(), LinkError> {
+        self.write(Message::binary(block)).await
+    }
+
     /// Asks the server for a sign of life.
     pub(super) async fn ping(&mut self) -> Result<(), LinkError> {
         self.write(Message::Ping(Vec::new().into())).await

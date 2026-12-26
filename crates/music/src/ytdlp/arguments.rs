@@ -5,6 +5,7 @@ use std::ffi::OsString;
 
 use disvoice_protocol::{PlaybackSearch, PlaylistId, VideoId};
 
+use super::process::INFO_FILE;
 use crate::settings::Engine;
 
 /// Results asked for in a search: more than the 5 wanted, live streams being
@@ -34,8 +35,10 @@ const FIXED: &[&str] = &[
     "--fixup=never",
     "--downloader=native",
     "--use-extractors=youtube,youtube:search,youtube:playlist,youtube:tab",
-    "--dump-single-json",
 ];
+
+/// Sound wanted: Opus in WebM, relayed as it is.
+const FORMAT: &str = "--format=bestaudio[ext=webm][acodec=opus]";
 
 /// What to ask `yt-dlp`.
 #[derive(Debug, Clone, Copy)]
@@ -46,6 +49,9 @@ pub(super) enum Job<'a> {
     Search(&'a PlaybackSearch),
     /// First entries of a playlist.
     List(&'a PlaylistId),
+    /// Sound of a video, on the standard output, from the information left in
+    /// [`INFO_FILE`] by the program.
+    Sound,
 }
 
 impl Job<'_> {
@@ -55,6 +61,7 @@ impl Job<'_> {
             Job::Describe(_) => "describe",
             Job::Search(_) => "search",
             Job::List(_) => "list",
+            Job::Sound => "sound",
         }
     }
 
@@ -75,10 +82,18 @@ impl Job<'_> {
             }
         }
         let target = match self {
+            Job::Sound => {
+                arguments.extend([
+                    FORMAT.into(),
+                    "--output=-".into(),
+                    format!("--load-info-json={INFO_FILE}").into(),
+                ]);
+                return arguments;
+            }
             Job::Describe(video) => {
                 arguments.extend([
                     "--no-playlist".into(),
-                    "--format=bestaudio[ext=webm][acodec=opus]".into(),
+                    FORMAT.into(),
                     // Without it, a live stream is only "no formats found".
                     "--ignore-no-formats-error".into(),
                 ]);
@@ -97,7 +112,7 @@ impl Job<'_> {
                 format!("https://www.youtube.com/playlist?list={playlist}")
             }
         };
-        arguments.extend(["--".into(), target.into()]);
+        arguments.extend(["--dump-single-json".into(), "--".into(), target.into()]);
         arguments
     }
 }
@@ -153,12 +168,27 @@ mod tests {
         assert_eq!(target, "https://www.youtube.com/playlist?list=--exec");
     }
 
+    /// The sound goes to the standard output, from the file of the program:
+    /// no address is given.
+    #[test]
+    fn a_sound_has_no_target() {
+        let arguments = texts(Job::Sound.arguments(None));
+        assert!(arguments.iter().all(|a| a.starts_with("--") && a != "--"));
+        for needed in ["--output=-", "--load-info-json=info.json"] {
+            assert!(arguments.iter().any(|a| a == needed), "{needed}");
+        }
+        for refused in ["https:", "--dump", "--ignore-no-formats-error"] {
+            assert!(!arguments.iter().any(|a| a.contains(refused)), "{refused}");
+        }
+    }
+
     #[test]
     fn no_run_reads_a_configuration_or_starts_a_program() {
         let video = VideoId::new("aaaaaaaaaaa").unwrap();
         let engine: Engine = "deno:/usr/bin/deno".parse().unwrap();
-        for engine in [None, Some(&engine)] {
-            let (options, _) = split(Job::Describe(&video).arguments(engine));
+        let describe = |engine| split(Job::Describe(&video).arguments(engine)).0;
+        let sound = texts(Job::Sound.arguments(None));
+        for options in [describe(None), describe(Some(&engine)), sound] {
             for needed in [
                 "--ignore-config",
                 "--no-plugin-dirs",

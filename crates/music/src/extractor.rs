@@ -7,7 +7,7 @@ use disvoice_protocol::companion::{
     CompanionFailure, CompanionHealth, FoundVideos, ListedVideos, SourceText,
 };
 use disvoice_protocol::{PlaybackCount, PlaybackDuration, PlaybackSearch, PlaylistId, VideoId};
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 /// Title and duration of a video.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +25,16 @@ pub struct Listing {
     pub videos: ListedVideos,
     /// Length of the whole playlist.
     pub total: u32,
+}
+
+/// Part of the WebM file of a sound.
+#[derive(Debug)]
+pub enum SoundPart {
+    /// The file starts here, or starts again from its first byte, after a
+    /// link that YouTube refused in the middle.
+    Start(PlaybackDuration),
+    /// Its next bytes.
+    Bytes(Vec<u8>),
 }
 
 /// Source of the answers of the program. Dropping the future of a request
@@ -48,6 +58,15 @@ pub trait Extractor: Send + Sync + 'static {
         playlist: &PlaylistId,
         limit: PlaybackCount,
     ) -> impl Future<Output = Result<Listing, CompanionFailure>> + Send;
+
+    /// Downloads the sound of a video, given part by part as it comes. `Ok`
+    /// only if it is there to its last byte. Nobody receives any more: the
+    /// download stops.
+    fn sound(
+        &self,
+        video: &VideoId,
+        parts: mpsc::Sender<SoundPart>,
+    ) -> impl Future<Output = Result<(), CompanionFailure>> + Send;
 
     /// State announced to the server, and its changes (F546).
     fn health(&self) -> watch::Receiver<CompanionHealth>;
