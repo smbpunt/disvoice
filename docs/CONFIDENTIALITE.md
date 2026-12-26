@@ -18,7 +18,7 @@ Disvoice affiche le lecteur officiel de YouTube, qui utilise les services API de
 - la vidéo regardée et ce que vous faites dans le lecteur ;
 - que le lecteur est affiché par Disvoice, et les informations techniques habituelles d'un navigateur.
 
-YouTube peut déposer des cookies et afficher ses publicités, qui passent aussi par les services de Google. Les cookies restent en mémoire et sont effacés à la fermeture du lecteur : rien n'est gardé sur le disque. Disvoice ne bloque ni ne modifie les publicités.
+YouTube peut déposer des cookies et afficher ses publicités, qui passent aussi par les services de Google. Les cookies restent en mémoire et sont effacés à la fermeture du lecteur. Sous Windows, le lecteur crée aussi un dossier technique temporaire, supprimé à sa fermeture, ou au lancement suivant si Disvoice s'est arrêté avant. Disvoice ne bloque ni ne modifie les publicités.
 
 Aucun compte YouTube n'est utilisé. Un lien cliqué dans le lecteur s'ouvre dans votre navigateur, avec ses propres cookies.
 

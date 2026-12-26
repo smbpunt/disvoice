@@ -103,3 +103,18 @@ Dans le vrai client, une fois T213 faite.
 - **T226.2** — La même chose depuis une autre machine, sans port ouvert.
 - **T226.3** — Sur une machine x86_64, premier démarrage avec le vrai `yt-dlp` : le journal dit `in service`.
 - **T226.4** — Avant le tag de la `0.14.0-beta.2`, lancer `release.yml` à la main : quatre archives d'images, rien de publié.
+
+## Lecteur Windows (T210)
+
+Sous Windows, dans le vrai client, une fois T213 faite.
+
+- **T210.1** — « Regarder » 10 fois : image et son sans autre clic, « Chargement… » visible à la première ouverture.
+- **T210.2** — Cliquer dans la vidéo, puis Échap : le client réagit une seule fois.
+- **T210.3** — Cliquer dans la vidéo, puis dans la saisie du chat, et écrire : le texte va dans le chat.
+- **T210.4** — Touche pour parler, clavier dans la vidéo : elle marche.
+- **T210.5** — Cliquer sur le titre ou le logo YouTube : un seul onglet s'ouvre, le lecteur reste en place.
+- **T210.6** — Déplacer et redimensionner la fenêtre, passer d'un écran à 100 % à un autre à 125 ou 150 % : la vidéo reste à sa place.
+- **T210.7** — Fermer le lecteur, attendre 15 s : `%TEMP%\disvoice-player` est vide. Tuer le client lecteur ouvert, relancer : vide aussi.
+- **T210.8** — Clic droit, F5, Ctrl+P, F12 dans la vidéo : ni menu, ni outil, ni boîte du navigateur (le menu de YouTube peut paraître).
+- **T210.9** — Déposer un fichier sur la vidéo : rien ne s'ouvre.
+- **T210.10** — Première publicité : elle s'affiche, aucun onglet ne s'ouvre seul.

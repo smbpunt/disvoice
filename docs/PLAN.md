@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : bon sous macOS et sous Windows (T202.1 fait par Bastien le 26/12/2026), mesures dans [v1.14/decisions.md](v1.14/decisions.md).
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h tournent sur le NAS** (T203.1) depuis le 26/12/2026 à 11:47 UTC, fin prévue le 28/12/2026 ; lancé avec `network_mode: host`, le réseau des conteneurs n'y ayant pas Internet. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125) ; T223, mises à jour de `yt-dlp` (étape 126) ; T225, `!play`, résultats et états du client (étape 127) ; T226, image, publication et documentation (étape 128).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T210, lecteur Windows (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125) ; T223, mises à jour de `yt-dlp` (étape 126) ; T225, `!play`, résultats et états du client (étape 127) ; T226, image, publication et documentation (étape 128).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T210, lecteur Windows (`v1.14/t210`, PR brouillon pour la CI). Ensuite T213, T215, puis T217, qui pose le tag `v0.14.0-beta.1`.
+- **En cours** : T213, lecteur dans l'appel (`v1.14/t213`, PR brouillon pour la CI). Ensuite T215, puis T217, qui pose le tag `v0.14.0-beta.1`.
 - **Attend T203.1 (48 h sur le NAS)** : T218, T222, T224, puis T227, qui pose le tag `v0.14.0-beta.2`.
 - **Dernier état vérifié** : `main` à `0d523fc3` (T223 et T226) : 5 974 réussis, 0 échec, 4 bancs ignorés ; CI verte partout, macOS et les quatre images Docker compris (runs 51930237740 et 51930237729).
 - **Écart** : T225 (`e8c1f391`) a été poussée avec un test rouge, `software_delay_of_the_voice_chain_stays_under_80_ms` (86,3 ms, machine chargée). Rejoué au calme : 10 réussites sur 10, entre 66,7 et 68,5 ms.
@@ -269,9 +269,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 **Première livraison : les vidéos**
 
 - [ ] **T203** — Prototype : `yt-dlp`. Tableau ci-dessus. Codé et mesuré sur ce Mac le 26/12/2026 ; restent les 48 h de Bastien sur son NAS (T203.1).
-- [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
-  - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
-  - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.
 - [ ] **T213** — Client : lecteur dans l'appel (sensible, après T208, T210, T211 et T212).
   - Accord, « Regarder », place dans la mosaïque, trois dispositions, pause et reprise, volume et baisse, veille, casque conseillé, composant absent.
   - Exigences : F526, F530 à F534, F535 (mosaïque), F536, F538. Tests avec le faux lecteur : rien de créé avant l'accord ; chaque cas de F533 ; vidéos enchaînées ; libération après une minute.

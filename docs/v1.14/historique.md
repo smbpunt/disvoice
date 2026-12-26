@@ -59,6 +59,13 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites connues** : au-delà d'environ 256 lectures visibles d'une même personne, la rafale qui suit `welcome` peut la déconnecter ; un nouveau pseudo n'apparaît sur un élément qu'au changement de lecture suivant ; pas de test de charge dédié au client lent.
   - **Revue** : diff lu par l'orchestrateur ; `code-review medium`, 4 défauts corrigés.
 
+- [x] **T210** — Système : lecteur Windows (normale).
+  - **Fait le 26/12/2026** : WebView2 dans la fenêtre de gpui (`platform/src/player/windows/`), règles pures dans `windows_rules.rs`, `player::prepare()` à la première ligne de `main` (réglage du rendu, restes d'un lecteur précédent). Même API que sous macOS, page et règles d'adresses inchangées. Dépendance `webview2-com` 0.39.1, prévue ; aucune DLL à livrer, contrôlé en CI.
+  - **Exigences** : F530, F537, F538 pour Windows (`player/windows/tests/{window,isolation,folder}.rs`, `windows_rules.rs`), avec le vrai WebView2 de la CI, réseau coupé.
+  - **Revue** : `unsafe` et isolement relus en entier, rien à renvoyer ; `code-review medium`, neuf remarques, huit corrigées, la dernière est X62.
+  - **Sans test** : Échap transmis au client, panne d'un processus, changement d'échelle en route, ouverture du navigateur, dépôt d'un fichier. Rien vu dans le vrai client ni avec YouTube.
+  - **Pour T213** : `SystemPlayerHost` dans un `PlayerSeat`, sans `#[cfg]` ; `support()` pour griser « Regarder » ; une panne après `open` arrive par `PlayerEvent::Failed(Broken)` ; « Chargement… » de `open` à `Ready` ; un ordre donné avant `Ready` peut être perdu ; le lecteur s'ouvre caché.
+
 ### Étape 120
 
 - [x] **T211** — Serveur : lancement par un lien (dev senior, sensible).

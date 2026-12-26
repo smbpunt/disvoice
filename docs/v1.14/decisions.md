@@ -310,3 +310,9 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X58** (T226) — L'image de musique n'est pas publiée avec la `0.14.0-beta.1`, dont le serveur ne joue pas encore de musique.
 - **X59** (T226) — Aucun moteur JavaScript dans l'image tant que les mesures du NAS (T203.1) manquent.
 - **X60** (T226) — Chaque image publiée est contrôlée avant de recevoir son étiquette de version, avec un faux `yt-dlp` et sans réseau.
+
+- **X61** (T210) — Les ordres à la page passent par `Runtime.evaluate` : la voie habituelle de WebView2 compte comme un clic de la personne, et une page hostile aurait pu ouvrir des onglets seule.
+- **X62** (T210, écart avec F537) — Sous Windows, si un cadre de la page propose de choisir un fichier, la boîte de Windows peut s'ouvrir : WebView2 n'a pas de refus pour cela. Il faut un clic, et seul le fichier choisi est donné.
+- **X63** (T210) — WebView2 115 au moins (juillet 2023) ; plus ancien, « Regarder » est grisé avec la raison.
+- **X64** (T210) — SmartScreen et l'envoi des rapports de panne à Microsoft sont coupés dans le lecteur ; l'image dans l'image est interdite.
+- **X65** (T210) — Sous Windows, le lecteur écrit un dossier technique dans le dossier temporaire tant qu'il est ouvert ; la session (cookies, stockage) reste en mémoire, en mode privé. Le dossier part à la fermeture, ou au lancement suivant si Disvoice s'est arrêté avant.
