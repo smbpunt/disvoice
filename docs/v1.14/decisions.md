@@ -225,3 +225,7 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 
 - **X7** (T205) — Lancer quand la fonction est coupée répond `invalid_state` ; sans le droit, `forbidden`, admins compris si le canal est à « personne ».
 - **X8** (T205) — Une clé de programme de musique mal formée ou faible est refusée dès le fichier, avec son numéro de ligne.
+
+- **X9** (T206) — Vidéo refusée par YouTube : le lecteur se ferme, mais je compte encore parmi ceux qui regardent, pour que « tous ceux qui la regardent » le constatent (F536). Panne locale : je ne compte plus, et un nouveau clic sur « Regarder » réessaie.
+- **X10** (T206) — « Ça joue » est renvoyé quand l'horloge du serveur repasse en attente ou en chargement.
+- **X11** (T206) — Une pause faite pour soi reste après la libération du lecteur ; chaque vidéo a son propre composant.

@@ -21,3 +21,9 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **À brancher** : arrêt de ce qui n'est plus permis dans `view::clear_unseen`, `view::change_role` et `playback::admin::publish` (T209) ; état et clé du programme dans `playback/admin.rs` (T220).
   - **Limite antérieure relevée** : `link_preview_settings` part hors du tour d'annonce ; deux changements rapprochés peuvent laisser les admins sur l'ancien état.
   - **Revue** : droits, migration, stockage et annonces lus par l'orchestrateur ; `code-review medium`, aucun défaut bloquant.
+- [x] **T206** — Client : état et règles (dev senior, normale).
+  - **Fait le 26/12/2026**, dans `client-core` seulement : `state/playback.rs`, `app/playback/` (position, contrôle, volume, disposition, rattrapage, gestes, publicités), `player/` (traits, messages de la page bornés, un seul lecteur à la fois, faux lecteur), `app/video_plan/player.rs` et `app/overlay.rs` (F533), accord et volume personnel gardés.
+  - **Exigences** : F522, F526, F534 (règles) ; F530, F531, F532, F536 côté modèle ; F489, F543 côté client. **F533** : `the_player_never_plays_unseen`, `it_plays_only_with_everything_right`, `each_overlay_that_reaches_the_player_hides_it`, `each_window_over_the_call_hides_it`, `off_the_screen_it_is_paused_and_told`, `on_another_server_it_is_paused`, `the_next_video_never_opens_unseen` ; un menu oublié ne compile pas, ou fait échouer `client-core/tests/f533_overlays.rs`.
+  - **Limites** : tout passe par un faux lecteur ; une publicité est reconnue à sa durée (supposé, jamais mesuré), une publicité de même durée passerait inaperçue. F533 ne couvre que la fenêtre principale jusqu'à T215.
+  - **À suivre** : `f533_overlays` ne voit ni un élément en `.absolute()` sans `.occlude()`, ni les infobulles (T212, T213). Volume de la musique : T224.
+  - **Revue** : règle de F533 et son test lus par l'orchestrateur ; `code-review medium`, huit remarques, sept corrigées.
