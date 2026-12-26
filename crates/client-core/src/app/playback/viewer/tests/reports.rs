@@ -81,6 +81,19 @@ fn a_live_betrays_itself_by_its_place() {
     assert_eq!(bench.reports, [PlaybackReport::Live]);
 }
 
+/// Its length may come first, while it still loads.
+#[test]
+fn a_live_whose_length_comes_first_is_still_one() {
+    let mut bench = Bench::opened(Control::Others, PlaybackState::Loading, 0.0);
+    bench.sim.length = 0.0;
+    bench.ready();
+    bench.sim.length = 7200.0;
+    bench.run(0.25);
+    bench.sim.position = 7100.0;
+    bench.run(4.0);
+    assert_eq!(bench.reports, [PlaybackReport::Live]);
+}
+
 /// A video whose length only came late is no live, even for a latecomer.
 #[test]
 fn a_late_length_is_not_a_live() {
@@ -93,6 +106,29 @@ fn a_late_length_is_not_a_live() {
     let playing = |report: &PlaybackReport| matches!(report, PlaybackReport::Playing { .. });
     assert!(bench.reports.iter().all(playing), "{:?}", bench.reports);
     assert_eq!(bench.reports.len(), 1);
+}
+
+/// F520: nor is one in which a person jumps far ahead, playing or paused,
+/// even if the page was not heard meanwhile.
+#[test]
+fn a_jump_by_hand_is_not_a_live() {
+    for silence in [0.0, 5.0] {
+        let mut bench = Bench::opened(Control::Mine, PlaybackState::Loading, 0.0);
+        bench.sim.length = 0.0;
+        bench.ready();
+        bench.sim.length = LENGTH;
+        bench.run(5.0);
+        assert_eq!(bench.reports.len(), 1, "it plays");
+        bench.sim.seek(150.0);
+        bench.now += Duration::from_secs_f64(silence);
+        bench.run(5.0);
+        bench.sim.pause();
+        bench.run(2.0);
+        bench.sim.seek(200.0);
+        bench.sim.play();
+        bench.run(5.0);
+        assert!(!bench.reports.contains(&PlaybackReport::Live), "{silence}");
+    }
 }
 
 /// F534: nobody watched any more, so the video waited; the player back on

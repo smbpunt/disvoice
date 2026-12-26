@@ -1,7 +1,8 @@
 //! Code specific to each system (F129): push-to-talk key and
 //! global shortcuts ([`input`]), `disvoice://` URL scheme and single instance ([`url`]),
 //! and, with the `share` feature, screen sharing (`share`: picker,
-//! capture, sound, video encoder and decoder) and the cameras (`camera`),
+//! capture, sound, video encoder and decoder), the cameras (`camera`) and
+//! the player of the YouTube videos (`player`),
 //! and the system idle reading
 //! of the automatic "Away" ([`idle`]). The icon near the clock ([`tray`]),
 //! the application badge ([`badge`]), the launch at session start
@@ -34,6 +35,8 @@ pub mod idle;
 pub mod input;
 pub mod motion;
 pub mod notify;
+#[cfg(feature = "share")]
+pub mod player;
 pub mod quiet;
 #[cfg(any(target_os = "macos", windows))]
 mod settings_page;
