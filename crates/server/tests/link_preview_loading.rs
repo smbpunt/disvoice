@@ -17,8 +17,8 @@ use common::fake_site::Route;
 use direct_common::direct_with;
 use disvoice_protocol::PreviewContent;
 use preview_common::{
-    Previews, SITE_ADDRESS, eventually, no_preview, page, page_with_image, picture, png,
-    preview_of, temporary_files,
+    Previews, SITE_ADDRESS, eventually, no_preview, page, page_with_image, picture,
+    picture_preview_of, png, preview_of, temporary_files,
 };
 
 const QUIET: Duration = Duration::from_millis(800);
@@ -216,7 +216,9 @@ async fn beyond_a_size_limit_nothing_is_shown() {
 async fn a_direct_picture_gives_a_thumbnail_and_a_picture() {
     let previews = Previews::start("").await;
     previews.site("pics.example");
-    let jpeg = picture(2000, 1000, image::ImageFormat::Jpeg);
+    // Wider than a displayed picture, and no higher than needed: decoding is
+    // slow without optimization.
+    let jpeg = picture(1700, 200, image::ImageFormat::Jpeg);
     previews
         .world
         .site
@@ -227,7 +229,7 @@ async fn a_direct_picture_gives_a_thumbnail_and_a_picture() {
         .send(general, Some("http://pics.example/photo"), &[])
         .await
         .unwrap();
-    let preview = preview_of(&mut alice, sent.id).await;
+    let preview = picture_preview_of(&previews, &mut alice, sent.id).await;
     let PreviewContent::Image { thumbnail, picture } = preview.content() else {
         panic!("an image: {preview:?}");
     };

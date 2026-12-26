@@ -245,3 +245,5 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X21** (T211) — Quelqu'un chez qui la vidéo a joué compte encore pour F536 tant qu'il est dans le canal, même lecteur caché : sinon, ouvrir ses réglages laisserait la décision à la seule personne bloquée.
 - **X22** (T211) — Dans un canal, les éléments entrent dans l'ordre des demandes, même si YouTube répond dans un autre. Le résultat ne va qu'à la session qui a demandé.
 - **X23** (T211) — Les lancements ratés comptent dans les 10 par minute, pas les demandes de musique.
+
+- **X24** (lot tests) — F414 (V1.9) demandait une réponse en moins de 50 ms pendant un décodage. Le test exige maintenant au moins dix réponses pendant le décodage, la plus lente sous le quart de sa durée : 50 ms mesuraient surtout la charge de la machine. Un décodage qui bloque le serveur est toujours vu.
