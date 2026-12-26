@@ -232,3 +232,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 
 - **X12** (T207) — Les droits sont lus quand la note part, pas au lancement : un demandeur déconnecté ou expulsé laisse sa note, un banni non.
 - **X13** (T207) — Les notes ne comptent pas dans le nombre de messages du profil. Répondre à une note compte comme une réponse au demandeur.
+
+- **X14** (T209) — La durée d'une vidéo est la médiane de ce que disent les lecteurs ; à deux, la plus longue, pour qu'une publicité ne coupe pas la vidéo. Une personne seule à regarder est crue.
+- **X15** (T209) — Le premier lecteur fixe le départ à 10 secondes près ; plus loin, sa position est ignorée, sinon n'importe qui déplacerait la vidéo sans la contrôler.
+- **X16** (T209) — Un demandeur parti, banni ou qui ne voit plus le canal garde ses éléments, que ceux du canal contrôlent. Seuls le droit du canal, le rôle et l'interrupteur retirent.
+- **X17** (T209) — `welcome` porte 16 lectures au plus, pour tenir dans une trame ; quand il y en a 16 ou plus, elles suivent toutes, une par une, juste après.
