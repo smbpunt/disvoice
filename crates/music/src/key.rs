@@ -105,7 +105,7 @@ fn keep_private(path: &Path) {
 }
 
 /// Writes the key whole or not at all: a power cut never leaves half of it.
-fn write_private(folder: &Path, path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write_private(folder: &Path, path: &Path, text: &str) -> io::Result<()> {
     let temporary = path.with_extension("new");
     // One left by a power cut would keep its own mode.
     match fs::remove_file(&temporary) {

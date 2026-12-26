@@ -33,9 +33,10 @@ fn start(server: &FakeServer, data: &Path, yt_dlp: Option<&FakeYtDlp>) -> Child 
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    if let Some(fake) = yt_dlp {
-        command.env("DISVOICE_MUSIC_YT_DLP", fake.executable());
-    }
+    // Always given: without it, the program would download the real one. No
+    // test contacts Internet.
+    let executable = yt_dlp.map_or_else(|| data.join("none"), FakeYtDlp::executable);
+    command.env("DISVOICE_MUSIC_YT_DLP", executable);
     command.spawn().unwrap()
 }
 

@@ -35,16 +35,26 @@ impl HealthWatch {
     }
 }
 
-/// Without room, nothing new is heard; but a fault of the extractor, which
-/// also stops the searches, matters more.
+/// Without room, nothing new is heard, nor installed: it is said before a
+/// failed update. But a fault that also stops the searches matters more.
 fn combine(extractor: CompanionHealth, full: bool) -> CompanionHealth {
-    match extractor {
-        CompanionHealth::Ready { yt_dlp } if full => CompanionHealth::Degraded {
-            yt_dlp: Some(yt_dlp),
+    let full = |yt_dlp| {
+        full.then_some(CompanionHealth::Degraded {
+            yt_dlp,
             reason: CompanionFault::DiskFull,
+        })
+    };
+    let said_first = match &extractor {
+        CompanionHealth::Ready { yt_dlp } => full(Some(yt_dlp.clone())),
+        CompanionHealth::Degraded { yt_dlp, reason } => match reason {
+            CompanionFault::UpdateFailed => full(yt_dlp.clone()),
+            CompanionFault::ExtractorMissing
+            | CompanionFault::ExtractorBroken
+            | CompanionFault::YoutubeRefuses
+            | CompanionFault::DiskFull => None,
         },
-        CompanionHealth::Ready { .. } | CompanionHealth::Degraded { .. } => extractor,
-    }
+    };
+    said_first.unwrap_or(extractor)
 }
 
 #[cfg(test)]
@@ -65,6 +75,9 @@ mod tests {
         };
         assert_eq!(combine(ready.clone(), false), ready);
         assert_eq!(combine(ready, true), degraded(CompanionFault::DiskFull));
+        let failed = degraded(CompanionFault::UpdateFailed);
+        assert_eq!(combine(failed.clone(), false), failed);
+        assert_eq!(combine(failed, true), degraded(CompanionFault::DiskFull));
         let refused = degraded(CompanionFault::YoutubeRefuses);
         assert_eq!(combine(refused.clone(), true), refused);
     }

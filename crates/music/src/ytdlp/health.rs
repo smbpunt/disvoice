@@ -25,6 +25,7 @@ pub(super) struct Tracker {
     refused: bool,
     answers_broken: u32,
     sounds_broken: u32,
+    update_failed: bool,
 }
 
 impl Tracker {
@@ -35,6 +36,18 @@ impl Tracker {
             version: Some(version),
             ..Self::default()
         };
+    }
+
+    /// This version now runs, but it was not seen to work: what was wrong with
+    /// the previous one is still true.
+    pub(super) fn installed_unproved(&mut self, version: CompanionVersion) {
+        self.version = Some(version);
+    }
+
+    /// The last look for a new version succeeded, or not. Finding none is a
+    /// success.
+    pub(super) fn update_ended(&mut self, success: bool) {
+        self.update_failed = !success;
     }
 
     /// Takes the end of a request into account. YouTube answering that a
@@ -81,6 +94,9 @@ impl Tracker {
             Some(CompanionFault::YoutubeRefuses)
         } else if self.answers_broken.max(self.sounds_broken) >= BROKEN_AFTER {
             Some(CompanionFault::ExtractorBroken)
+        } else if self.update_failed {
+            // The least of the three: everything still works.
+            Some(CompanionFault::UpdateFailed)
         } else {
             None
         };
@@ -148,6 +164,44 @@ mod tests {
         assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorBroken));
         tracker.ended(Asked::Sound, None);
         assert_eq!(fault(&tracker), None);
+    }
+
+    /// F546, F550: a failed update is said, after anything worse, until one
+    /// succeeds.
+    #[test]
+    fn a_failed_update_is_said_until_the_next_one() {
+        let mut tracker = Tracker::default();
+        tracker.update_ended(false);
+        assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorMissing));
+        tracker.installed(CompanionVersion::new("1").unwrap());
+        assert_eq!(fault(&tracker), None);
+        tracker.update_ended(false);
+        assert_eq!(fault(&tracker), Some(CompanionFault::UpdateFailed));
+        for _ in 0..3 {
+            tracker.ended(Asked::Answer, Some(Reason::Unknown));
+        }
+        assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorBroken));
+        tracker.ended(Asked::Answer, None);
+        assert_eq!(fault(&tracker), Some(CompanionFault::UpdateFailed));
+        tracker.update_ended(true);
+        assert_eq!(fault(&tracker), None);
+    }
+
+    /// F550: a version that works no better hides nothing from the admin.
+    #[test]
+    fn an_unproved_version_keeps_what_was_wrong() {
+        let mut tracker = Tracker::default();
+        tracker.installed(CompanionVersion::new("1").unwrap());
+        for _ in 0..3 {
+            tracker.ended(Asked::Sound, Some(Reason::LinkRefused));
+        }
+        let version = CompanionVersion::new("2").unwrap();
+        tracker.installed_unproved(version.clone());
+        let broken = CompanionHealth::Degraded {
+            yt_dlp: Some(version),
+            reason: CompanionFault::ExtractorBroken,
+        };
+        assert_eq!(tracker.health(), broken);
     }
 
     #[test]

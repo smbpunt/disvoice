@@ -134,9 +134,45 @@ impl YtDlp {
         }
     }
 
+    /// Another extractor with the same settings but its own bounds, without
+    /// `yt-dlp` yet: a version is tried on it without a word to the server,
+    /// nor a place taken from the requests. There is still one JavaScript
+    /// engine at a time for both.
+    pub fn beside(&self, bounds: impl FnOnce(RunLimits) -> RunLimits) -> Self {
+        let mut settings = self.settings.clone();
+        settings.limits = bounds(settings.limits);
+        Self {
+            engine_place: Arc::clone(&self.engine_place),
+            ..Self::new(settings)
+        }
+    }
+
     /// Uses the `yt-dlp` at this absolute path from the next request on,
-    /// once it has given its version. The runs in progress keep theirs.
+    /// once it has given its version. The runs in progress keep theirs. What
+    /// was wrong with the previous one is forgotten.
     pub async fn install(&self, executable: &Path) -> Result<CompanionVersion, InstallError> {
+        self.replace(executable, Tracker::installed).await
+    }
+
+    /// The same for a version that was not seen to work: what is wrong stays
+    /// said, until a request succeeds.
+    pub async fn install_unproved(
+        &self,
+        executable: &Path,
+    ) -> Result<CompanionVersion, InstallError> {
+        self.replace(executable, Tracker::installed_unproved).await
+    }
+
+    /// Says to the server whether the last look for a new version succeeded.
+    pub fn update_ended(&self, success: bool) {
+        self.change(|state| state.tracker.update_ended(success));
+    }
+
+    async fn replace(
+        &self,
+        executable: &Path,
+        installed: impl FnOnce(&mut Tracker, CompanionVersion),
+    ) -> Result<CompanionVersion, InstallError> {
         let arguments = ["--ignore-config", "--no-plugin-dirs", "--version"];
         let launch = self.launch(executable, arguments.map(OsString::from).into(), None);
         let broken = |error: &dyn Display| InstallError::Broken(error.to_string());
@@ -151,10 +187,9 @@ impl YtDlp {
         }
         let said = String::from_utf8_lossy(&output.stdout);
         let version = CompanionVersion::new(said.trim()).map_err(|_| InstallError::NoVersion)?;
-        let installed = version.clone();
         self.change(|state| {
             state.executable = Some(executable.to_owned());
-            state.tracker.installed(installed);
+            installed(&mut state.tracker, version.clone());
             state.memory = Memory::default();
         });
         Ok(version)
