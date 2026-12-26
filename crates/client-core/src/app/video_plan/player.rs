@@ -7,9 +7,9 @@ use crate::app::overlay::Overlay;
 use crate::desktop::WindowSeen;
 
 /// Is there room for the player, as the interface last laid the call view
-/// ([`player_layout`])?
+/// ([`stage_layout`])?
 ///
-/// [`player_layout`]: crate::app::player_layout
+/// [`stage_layout`]: crate::app::stage_layout
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PlayerRoom {
     /// Not laid yet.

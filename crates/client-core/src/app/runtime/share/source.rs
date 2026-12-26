@@ -85,7 +85,11 @@ impl ShareDriver {
     pub(in crate::app::runtime) fn announce(&mut self, audio: ShareAudio) {
         self.source_ended = None;
         self.announced = self.prepared.take();
-        if let (ShareAudio::Silent, Some(announced)) = (audio, &mut self.announced) {
+        let Some(announced) = &mut self.announced else {
+            return;
+        };
+        announced.heard_through(&self.sound);
+        if audio == ShareAudio::Silent {
             announced.mute();
         }
     }

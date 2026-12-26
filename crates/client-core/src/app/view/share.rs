@@ -142,6 +142,7 @@ fn sending(model: &AppModel, states: &dyn ServerStates) -> Option<SendingView> {
         .and_then(|(server, _)| states.state(server))
         .map(|state| state.share_max_bitrate().kbps());
     let silent = match shared.sound {
+        SentSound::Sent if model.share_silenced() => Some(ShareLabel::SilentWhileWatching),
         SentSound::Sent => None,
         SentSound::LeftOut => Some(ShareLabel::Silent),
         SentSound::NotCaptured => Some(ShareLabel::SilentSource),

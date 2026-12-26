@@ -23,7 +23,7 @@ use crate::theme;
 use crate::views::attachments::{self, NearPictures, PictureCache};
 use crate::views::launcher::Thumbnails;
 use crate::views::select::OpenList;
-use crate::views::{self, Ctx, VideoPlaces};
+use crate::views::{self, Ctx, PlayerPlace, VideoPlaces};
 
 /// Application window.
 pub(crate) struct Root {
@@ -44,6 +44,8 @@ pub(crate) struct Root {
     log_file: PathBuf,
     /// Places of the videos (F185, F461), read by the layer above.
     video_places: VideoPlaces,
+    /// Place of the YouTube player (F532), read by its layer.
+    player_place: PlayerPlace,
     /// Picture cache of the window: thumbnails, the GIF under the pointer,
     /// the image of the viewer (F240 to F242).
     pictures: Entity<PictureCache>,
@@ -70,7 +72,7 @@ impl Root {
     pub(crate) fn new(
         engine: AppHandle,
         log_file: PathBuf,
-        video_places: VideoPlaces,
+        (video_places, player_place): (VideoPlaces, PlayerPlace),
         backdrop: Entity<Backdrop>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -106,6 +108,7 @@ impl Root {
             open_list: OpenList::new(cx.focus_handle()),
             log_file,
             video_places,
+            player_place,
             pictures,
             near: NearPictures::default(),
             thumbnails: Thumbnails::default(),
@@ -244,8 +247,9 @@ impl Render for Root {
         let view = Arc::clone(&self.view);
         self.thumbnails.follow(view.launcher.as_ref(), window);
         let theme = theme::current(cx);
-        // The call view will record the place of the videos it draws.
+        // The call view will record the places of the videos and of the player.
         self.video_places.clear();
+        self.player_place.clear();
         self.open_list
             .window_height
             .set(window.viewport_size().height);
@@ -257,6 +261,7 @@ impl Render for Root {
             chat_list: &self.chat_list,
             log_file: &self.log_file,
             video_places: &self.video_places,
+            player_place: &self.player_place,
             open_list: &self.open_list,
             pictures: &self.pictures,
             near: &self.near,

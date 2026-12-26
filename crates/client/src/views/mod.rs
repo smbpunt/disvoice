@@ -52,6 +52,8 @@ mod open_windows;
 pub(crate) mod participants;
 pub(crate) mod pins;
 mod playback;
+mod player;
+pub(crate) mod player_layer;
 pub(crate) mod profile;
 mod queue;
 pub(crate) mod reactions;
@@ -81,6 +83,7 @@ mod video_places;
 mod video_tile;
 pub(crate) mod viewer;
 pub(crate) mod viewer_window;
+mod watch_notice;
 mod webcam;
 pub(crate) mod widgets;
 pub(crate) mod window_controls;
@@ -96,6 +99,7 @@ use crate::chat_list::ChatList;
 use crate::intents::Intents;
 use crate::text_input::TextInput;
 use crate::theme::Theme;
+pub(crate) use player::PlayerPlace;
 pub(crate) use video_places::VideoPlaces;
 
 /// What the views need in addition to the screen to draw.
@@ -115,6 +119,9 @@ pub(crate) struct Ctx<'a> {
     /// Places of the videos, recorded by the views that show them (F185,
     /// F461); [`viewer::ShareViewer`] paints them there.
     pub(crate) video_places: &'a VideoPlaces,
+    /// Place of the YouTube player, recorded by the call view (F532);
+    /// [`player_layer::PlayerLayer`] lays it there.
+    pub(crate) player_place: &'a PlayerPlace,
     /// The open list of the dropdowns (F484), owned by the root.
     pub(crate) open_list: &'a select::OpenList,
     /// Picture cache of the window, owned by the root (F240 to F242).

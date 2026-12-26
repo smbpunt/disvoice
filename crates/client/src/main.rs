@@ -44,6 +44,8 @@ use disvoice_client_core::app::{
     AboutInfo, AppConfig, AppHandle, Appearance, BuildInfo, DesktopBackend, IDLE_PERIOD, Intent,
     ShareBackend, SystemInfo, TimeZoneChoice, launch_with_input,
 };
+use disvoice_client_core::player::PlayerHost as _;
+use disvoice_platform::player::SystemPlayerHost;
 use disvoice_platform::share::SystemShare;
 use disvoice_platform::url::{self, Instance, Received, UrlError};
 use gpui::{
@@ -222,6 +224,8 @@ fn start_engine(
         idle: disvoice_platform::idle::idle_source(),
         idle_period: IDLE_PERIOD,
         desktop: Some(desktop),
+        // Loads nothing and contacts nobody (F530, F538).
+        player: SystemPlayerHost.support(),
     };
     let input = disvoice_platform::input::listener();
     let handle = runtime

@@ -71,7 +71,17 @@ const SMALL_MOST: f32 = 1.0 / 3.0;
 pub fn mosaic_layout(room: (f32, f32), shape: MosaicShape, sizes: MosaicSizes) -> MosaicLayout {
     let room = TileRect::new(0.0, 0.0, room.0, room.1);
     let row = room.top_part(sizes.row);
-    let stage = room.below(row.height + sizes.gap);
+    let (shares, mine) = mosaic_tiles(room.below(row.height + sizes.gap), shape, sizes);
+    MosaicLayout { row, shares, mine }
+}
+
+/// Same without the row, in this part of the room: the shares, then mine. For
+/// the call view of someone who watches a video (F535).
+pub fn mosaic_tiles(
+    stage: TileRect,
+    shape: MosaicShape,
+    sizes: MosaicSizes,
+) -> (Vec<TileRect>, Option<TileRect>) {
     let arranged = Arranged::of(shape);
     let (main, small) = split(stage, arranged, sizes);
     let mut main = grid(main, arranged.main, sizes.gap).0.into_iter();
@@ -85,11 +95,7 @@ pub fn mosaic_layout(room: (f32, f32), shape: MosaicShape, sizes: MosaicSizes) -
     });
     let shares = shares.collect();
     let mine = shape.mine.then(|| small.next().or_else(|| main.next()));
-    MosaicLayout {
-        row,
-        shares,
-        mine: mine.flatten(),
-    }
+    (shares, mine.flatten())
 }
 
 /// How many tiles share the main part, and how many are small.

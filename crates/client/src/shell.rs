@@ -1,7 +1,8 @@
 //! Root of the main window: the backdrop ([`Backdrop`], F157) under everything
 //! else, then the application ([`Root`]) and, on top, the images of
 //! the watched videos and of the launcher ([`ShareViewer`], F185, F461), painted
-//! at the places the call view leaves them ([`VideoPlaces`]). These are sibling entities; the backdrop
+//! at the places the call view leaves them ([`VideoPlaces`]), and the layer that holds the
+//! YouTube player ([`PlayerLayer`]), which draws nothing. These are sibling entities; the backdrop
 //! and `Root` are drawn cached (`AnyView::cached`): a share image
 //! only redraws its surface and its layer, never the backdrop, the
 //! call view, the chat or the channels.
@@ -18,22 +19,24 @@ use crate::backdrop::Backdrop;
 use crate::intents::Intents;
 use crate::root::Root;
 use crate::theme;
-use crate::views::VideoPlaces;
+use crate::views::player_layer::PlayerLayer;
 use crate::views::video::Videos;
 use crate::views::viewer::ShareViewer;
+use crate::views::{PlayerPlace, VideoPlaces};
 
 /// Content of the main window.
 pub(crate) struct Shell {
     backdrop: Entity<Backdrop>,
     root: Entity<Root>,
     viewer: Entity<ShareViewer>,
+    player: Entity<PlayerLayer>,
     /// The window in the foreground or not, for the engine (F324).
     _activation: Subscription,
 }
 
 impl Shell {
     pub(crate) fn new(
-        engine: AppHandle,
+        mut engine: AppHandle,
         log_file: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -47,8 +50,11 @@ impl Shell {
             own: engine.own_videos(),
             intents: Intents::new(engine.sender()),
         };
-        let places = VideoPlaces::default();
-        let shown = places.clone();
+        let places = (VideoPlaces::default(), PlayerPlace::default());
+        let (shown, laid) = places.clone();
+        let commands = engine.take_player_commands();
+        let intents = Intents::new(engine.sender());
+        let player = cx.new(|cx| PlayerLayer::new(commands, laid, intents, window, cx));
         let viewer = cx.new(|cx| ShareViewer::new(views, videos, shown, window, cx));
         let system_themes = engine.system_themes().clone();
         let backdrop = cx.new(|cx| Backdrop::new(screens, &system_themes, window, cx));
@@ -62,6 +68,7 @@ impl Shell {
             backdrop,
             root,
             viewer,
+            player,
             _activation: activation,
         }
     }
@@ -80,8 +87,8 @@ impl Render for Shell {
             .cached(StyleRefinement::default().absolute().inset_0().size_full());
         let app = AnyView::from(self.root.clone())
             .cached(StyleRefinement::default().flex_1().h_full().min_w_0());
-        // The images come after the root: they read the places the
-        // call view just recorded.
+        // The images and the player come after the root: they read the places
+        // the call view just recorded.
         div()
             .relative()
             .size_full()
@@ -91,5 +98,6 @@ impl Render for Shell {
             .child(backdrop)
             .child(div().absolute().inset_0().flex().child(app))
             .child(self.viewer.clone())
+            .child(self.player.clone())
     }
 }

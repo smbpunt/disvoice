@@ -67,10 +67,18 @@ impl PageLink {
         None
     }
 
-    /// The page is gone: its process ended, or it did not load.
+    /// The page is gone: its process ended, or it did not load. Before it said
+    /// a word, the component did not start (F538).
     pub(super) fn lost(&self, why: &str) {
         tracing::warn!("page of the player: {why}");
-        (self.events)(PlayerEvent::Failed(PlayerFault::Broken));
+        // Taken by the first word of the page.
+        let opening = self.opening.take();
+        let fault = match opening {
+            Some(_) => PlayerFault::NotStarted,
+            None => PlayerFault::Broken,
+        };
+        self.opening.set(opening);
+        (self.events)(PlayerEvent::Failed(fault));
     }
 
     /// An address asked for in place of the page.
@@ -187,9 +195,19 @@ mod tests {
     #[test]
     fn a_page_that_ends_is_a_breakdown_here_alone() {
         let (link, heard) = link();
+        link.heard(Instant::now(), r#"{"k":"loaded"}"#);
         link.lost("process ended");
         let broken = PlayerEvent::Failed(PlayerFault::Broken);
         assert_eq!(*heard.borrow(), [broken]);
+    }
+
+    /// F538: nothing heard from our own page, which comes from the program.
+    #[test]
+    fn a_component_that_ends_before_a_word_did_not_start() {
+        let (link, heard) = link();
+        link.lost("no web view");
+        let not_started = PlayerEvent::Failed(PlayerFault::NotStarted);
+        assert_eq!(*heard.borrow(), [not_started]);
     }
 
     #[test]

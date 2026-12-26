@@ -10,8 +10,8 @@ use super::model::AppModel;
 /// Something drawn over a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Overlay {
-    /// A blocking window, the form that adds a server, a panel, the card of a
-    /// member.
+    /// A blocking window, the form that adds a server, the agreement of the
+    /// YouTube videos, a panel, the card of a member.
     Window,
     /// The launcher of the shares.
     Launcher,
@@ -61,7 +61,10 @@ impl Overlay {
     fn over_the_call(self, model: &AppModel) -> bool {
         match self {
             Self::Window => {
-                model.modals.front().is_some() || model.form.is_some() || model.panel.is_some()
+                model.modals.front().is_some()
+                    || model.form.is_some()
+                    || model.playback.asked.is_some()
+                    || model.panel.is_some()
             }
             Self::Launcher => model.launcher.is_some(),
             Self::ShareMenu => model.share.menu,

@@ -48,7 +48,7 @@ pub(super) fn status(model: &AppModel, states: &dyn ServerStates) -> Option<Play
         }
         return Some(match watch.failed {
             Some((_, PlayerFault::Refused)) => PlayerStatus::Refused,
-            Some((_, PlayerFault::Broken)) => PlayerStatus::Broken,
+            Some((_, PlayerFault::Broken | PlayerFault::NotStarted)) => PlayerStatus::Broken,
             None => hidden(model, states).unwrap_or(PlayerStatus::Loading),
         });
     };

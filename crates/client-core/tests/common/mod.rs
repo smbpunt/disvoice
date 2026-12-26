@@ -85,6 +85,7 @@ pub async fn app(dir: &Path) -> AppHandle {
         idle: Box::new(NoIdle),
         idle_period: disvoice_client_core::app::IDLE_PERIOD,
         desktop: None,
+        player: Ok(()),
     })
     .await
     .expect("app launch");

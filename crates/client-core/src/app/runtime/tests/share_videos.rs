@@ -4,16 +4,19 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
-use disvoice_protocol::{UserId, VideoView};
+use disvoice_protocol::{ShareAudio, UserId, VideoView};
 use tokio::sync::{mpsc, watch};
 
 use crate::app::model::ShareEvent;
 use crate::app::runtime::share::{Screen, ShareDriver};
 use crate::app::runtime::{VideoFeed, WatchedVideo};
-use crate::media::fake::{pattern, read_pattern};
+use crate::media::fake::{StereoBeep, TestPattern, pattern, read_pattern};
 use crate::media::fake_backend::FakeShareSystem;
 use crate::media::views::ViewList;
-use crate::media::{FrameSize, MediaError, Picture, ScreenShare, VideoId, ViewDecoder};
+use crate::media::{
+    FrameSize, MediaError, Picture, PreparedShare, ScreenShare, ShareInputs, ShareQuality,
+    SharedSound, VideoId, ViewDecoder,
+};
 use crate::servers::ServerId;
 
 /// Chain that receives the share of user 2, its decoder not open yet.
@@ -105,4 +108,29 @@ async fn a_feed_follows_one_video_when_it_goes_and_comes_back() {
     assert_eq!(tag(feed.next().await), Some(6));
     drop(publisher);
     assert!(feed.next().await.is_none(), "engine stopped");
+}
+
+/// What the engine says of the sound of my shares holds for the one announced,
+/// whether it was said before or is said after: it comes from the same switch.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_share_announced_is_heard_through_the_switch_of_the_engine() {
+    let (mut driver, _feeds) = ShareDriver::new(None);
+    for before in [SharedSound::Silence, SharedSound::Captured] {
+        driver.sound.set(before);
+        let size = FrameSize::new(64, 64).unwrap();
+        let inputs = ShareInputs {
+            screen: Box::new(TestPattern::new(size, 1)),
+            audio: Some(Box::new(StereoBeep::default())),
+            codecs: Arc::new(FakeShareSystem::new(1)),
+            quality: ShareQuality::default(),
+        };
+        driver.prepared = Some(PreparedShare::start(inputs).await.unwrap());
+        driver.announce(ShareAudio::WithAudio);
+        let announced = driver.announced.take().unwrap();
+        assert_eq!(announced.sound(), before);
+        for after in [SharedSound::Silence, SharedSound::Captured] {
+            driver.sound.set(after);
+            assert_eq!(announced.sound(), after);
+        }
+    }
 }

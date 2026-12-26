@@ -216,6 +216,8 @@ pub(super) struct Rig<S = ShareSender> {
     /// Pictures and sound frames handed to the session so far.
     pub(super) sent: Vec<Shot>,
     pub(super) sounds: Vec<u64>,
+    /// The same sound frames, encoded.
+    pub(super) heard: Vec<Vec<u8>>,
 }
 
 /// Opens `hand` in preview.
@@ -253,6 +255,7 @@ impl<S> Rig<S> {
             session,
             sent: Vec::new(),
             sounds: Vec::new(),
+            heard: Vec::new(),
         }
     }
 
@@ -267,7 +270,10 @@ impl<S> Rig<S> {
                     keyframe: frame.is_keyframe(),
                     at: frame.timestamp(),
                 }),
-                Handed::Sound(frame) => self.sounds.push(frame.sequence),
+                Handed::Sound(frame) => {
+                    self.sounds.push(frame.sequence);
+                    self.heard.push(frame.payload);
+                }
             }
         }
     }

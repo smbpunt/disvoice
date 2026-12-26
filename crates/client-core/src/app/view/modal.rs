@@ -1,6 +1,6 @@
 //! Blocking window displayed: fingerprint alert, password or
 //! confirmation of a removal first, in order of arrival, then the
-//! add form.
+//! add form, then the agreement of the YouTube videos (F531).
 
 use disvoice_protocol::{ChannelId, UserId};
 
@@ -49,7 +49,9 @@ pub(super) fn view(model: &AppModel, states: &dyn ServerStates) -> Option<ModalV
             }
         });
     }
-    let form = model.form.as_ref()?;
+    let Some(form) = model.form.as_ref() else {
+        return super::watch::agreement(model).map(ModalView::WatchAgreement);
+    };
     Some(ModalView::AddServer(Box::new(AddServerView {
         host: field_view(&form.host),
         port: field_view(&form.port),

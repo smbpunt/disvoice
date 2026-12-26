@@ -39,6 +39,7 @@ pub(super) async fn launch(dir: &Path, locale: &str) -> AppHandle {
         idle: Box::new(crate::presence::FakeIdle::unsupported()),
         idle_period: super::super::IDLE_PERIOD,
         desktop: None,
+        player: Ok(()),
     };
     launch_with(config, devices, None)
         .await

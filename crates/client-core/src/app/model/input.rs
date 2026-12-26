@@ -1,20 +1,20 @@
 //! Input: which actions go through depending on what is open, text of
 //! the fields, Enter, Tab and Shift+Tab, Esc and click outside a popup.
 
+mod accepts;
+
 use super::super::command::Command;
 use super::super::dismiss::{self, OutsideClick};
 use super::super::focus::{self, Direction, FocusArrival, FocusMove, Form};
 use super::super::form::FormStage;
-use super::super::intent::{
-    DirectIntent, Field, Intent, LinkPreviewIntent, NotifyIntent, ParticipantIntent, SelectIntent,
-    ServerThemeIntent, ThemeIntent, WebcamIntent,
-};
+use super::super::intent::{Field, Intent, PlaybackIntent, SelectIntent, WebcamIntent};
 use super::super::modal::Modal;
 use super::super::panels::Panel;
 use super::super::panels::settings::SettingsPage;
 use super::super::states::ServerStates;
 use super::groups::GroupPanel;
-use super::{AppModel, Screen, share_viewer};
+use super::{AppModel, Screen};
+use accepts::{always_accepted, modal_accepts, same_rights_as};
 
 impl AppModel {
     /// Is the action possible with what is open on screen?
@@ -50,6 +50,12 @@ impl AppModel {
                     Intent::ConfirmAddServer | Intent::Cancel | Intent::DismissOutside
                 ),
             },
+            (None, None) if self.playback.asked.is_some() => matches!(
+                intent,
+                Intent::Playback(PlaybackIntent::Agree | PlaybackIntent::Decline)
+                    | Intent::Cancel
+                    | Intent::DismissOutside
+            ),
             (None, None) => self
                 .panel
                 .as_ref()
@@ -208,6 +214,9 @@ impl AppModel {
     /// Click outside the displayed popup (F68, F69): closes like Esc an
     /// untouched popup; a member's card closes whatever its step (F306).
     pub(super) fn dismiss_outside(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+        if self.modals.front().is_none() && self.form.is_none() && self.decline_agreement() {
+            return Vec::new();
+        }
         let popup = dismiss::shown(self.modals.front(), self.form.as_ref(), self.panel.as_ref());
         let card_in_front = self.modals.front().is_none() && self.form.is_none();
         match popup.map(dismiss::outside_click) {
@@ -252,6 +261,9 @@ impl AppModel {
                 FormStage::Editing | FormStage::Submitted => Vec::new(),
             };
         }
+        if self.decline_agreement() {
+            return Vec::new();
+        }
         if self.panel.is_some() {
             self.cancel_panel();
             return Vec::new();
@@ -272,6 +284,12 @@ impl AppModel {
         }
         self.cancel_in_chat();
         Vec::new()
+    }
+
+    /// Closes the agreement of the YouTube videos (F531), if it is asked for:
+    /// nothing is loaded.
+    fn decline_agreement(&mut self) -> bool {
+        self.playback.asked.take().is_some()
     }
 
     /// Esc in a panel: first what it has in progress, then the panel.
@@ -295,24 +313,6 @@ impl AppModel {
     }
 }
 
-/// Action that goes through wherever another goes through: Tab, the arrows and the
-/// cursor where Enter goes through in this field; a proposed nickname and a
-/// formatting button, where the composer goes through (F113, F195).
-fn same_rights_as(intent: &Intent) -> Option<Intent> {
-    if let Intent::FocusNext(field)
-    | Intent::FocusPrevious(field)
-    | Intent::ArrowUp(field)
-    | Intent::ArrowDown(field)
-    | Intent::Caret(field, _) = intent
-    {
-        return Some(Intent::Submit(*field));
-    }
-    if let Intent::PickSuggestion(_) | Intent::Format(..) = intent {
-        return Some(Intent::Submit(Field::Composer));
-    }
-    None
-}
-
 /// Tab from `from` that led to `to`: it arrives from another field, or
 /// stays in the only field of the form, which then changes nothing (F276).
 fn tab_arrival(from: Field, to: Field) -> FocusArrival {
@@ -320,79 +320,5 @@ fn tab_arrival(from: Field, to: Field) -> FocusArrival {
         FocusArrival::Placed
     } else {
         FocusArrival::Tab
-    }
-}
-
-/// Actions that go through whatever is open on screen.
-fn always_accepted(intent: &Intent) -> bool {
-    // A clicked link arrives at any time: the model decides (F105).
-    // The windows of the watched share are not under the popups of the
-    // main window (F154).
-    // What the system says (appearance) always goes through. The release
-    // of a slider too: it only records a value already
-    // applied, a popup opened in the meantime must not lose it.
-    // The thread's position (F214) is a fact, reported at any time.
-    // The other actions of a dropdown only reach the open one.
-    // Quitting (F356) and the icon's menu (F352) always go through: the
-    // window may be hidden behind its popups.
-    // Turning one's webcam off too.
-    // The system's file picker answers whatever has opened since; what the
-    // import has to say waits in its tab (F500).
-    matches!(
-        intent,
-        Intent::OpenInvite(_)
-            | Intent::SystemAppearance(_)
-            | Intent::ReleaseSlider(_)
-            | Intent::Select(_)
-            | Intent::Quit
-            | Intent::Theme(ThemeIntent::Import(_))
-            | Intent::ServerTheme(ServerThemeIntent::Choose(..))
-            | Intent::Webcam(WebcamIntent::Stop)
-            | Intent::Desktop(super::super::intent::DesktopIntent::Tray(_))
-            | Intent::Notify(NotifyIntent::Authorization(_) | NotifyIntent::Clicked(_))
-    ) || intent.reports_drawing()
-        || share_viewer::from_viewer_windows(intent)
-}
-
-/// Only the actions of the open popup go through.
-fn modal_accepts(modal: &Modal, intent: &Intent) -> bool {
-    match modal {
-        Modal::Fingerprint(_) => matches!(
-            intent,
-            Intent::TrustCertificate | Intent::RejectCertificate | Intent::DismissOutside
-        ),
-        Modal::InviteMismatch(_) => matches!(intent, Intent::Cancel | Intent::DismissOutside),
-        Modal::Password(_) => matches!(
-            intent,
-            Intent::Edit(Field::PromptPassword, _)
-                | Intent::Submit(Field::PromptPassword)
-                | Intent::ConfirmPassword
-                | Intent::Cancel
-                | Intent::DismissOutside
-        ),
-        Modal::ConfirmRemoval(_) => matches!(
-            intent,
-            Intent::ConfirmRemoveServer | Intent::Cancel | Intent::DismissOutside
-        ),
-        Modal::ConfirmLeave(..) => matches!(
-            intent,
-            Intent::Direct(DirectIntent::ConfirmLeave) | Intent::Cancel | Intent::DismissOutside
-        ),
-        Modal::ConfirmRemove(..) => matches!(
-            intent,
-            Intent::Direct(DirectIntent::Participant(ParticipantIntent::ConfirmRemove))
-                | Intent::Cancel
-                | Intent::DismissOutside
-        ),
-        Modal::ServerPhoto(_) => matches!(
-            intent,
-            Intent::ServerPhoto(_) | Intent::Cancel | Intent::DismissOutside
-        ),
-        Modal::OpenLink(_) => matches!(
-            intent,
-            Intent::LinkPreview(LinkPreviewIntent::Opened)
-                | Intent::Cancel
-                | Intent::DismissOutside
-        ),
     }
 }

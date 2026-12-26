@@ -13,6 +13,7 @@ use super::share_watch::{self, drawn, two_shares, watch};
 use super::{BOB, open_card};
 use crate::app::intent::{AdminIntent, DirectIntent, Intent, LauncherIntent, LauncherTab};
 use crate::app::model::LauncherEvent;
+use crate::app::overlay::Overlay;
 use crate::app::view::{ModalView, TileStage};
 use crate::fingerprint::Fingerprint;
 use crate::servers::{ConnectionStatus, ServerEventKind, ServerId, StopReason};
@@ -107,10 +108,13 @@ fn rank(modal: &ModalView) -> usize {
         ModalView::ServerPhoto(_) => 12,
         ModalView::RemoveParticipant(_) => 13,
         ModalView::OpenLink(_) => 14,
+        // Needs a video: see `playback::watch` for this one.
+        ModalView::WatchAgreement(_) => 15,
     }
 }
 
-/// F185: each blocking window or panel covers the image.
+/// F185, F533: each blocking window or panel covers the image, and is known to
+/// the rule that takes the player of the videos off.
 #[test]
 fn every_popup_covers_the_picture() {
     // The name of a group and its leaving need a displayed group: their
@@ -119,6 +123,8 @@ fn every_popup_covers_the_picture() {
         let harness = open(kind);
         let modal = harness.view().modal.expect("open window");
         assert_eq!(rank(&modal), kind, "{modal:?}");
+        let over = Overlay::first_over_the_call(&harness.model);
+        assert_eq!(over, Some(Overlay::Window), "{modal:?}");
         assert_eq!(stage(&harness), (Some(TileStage::Covered), true));
     }
 }

@@ -28,7 +28,7 @@ pub enum Neighbours {
 
 /// How the player is laid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PlayerShape {
+pub(crate) enum PlayerShape {
     /// Shaped like a screen.
     Screen,
     /// At its least height, taller than its picture: the room is short.
@@ -37,20 +37,24 @@ pub enum PlayerShape {
 
 /// Where the player goes, and what is left.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PlayerLayout {
+pub(crate) struct PlayerLayout {
     /// The player.
-    pub player: TileRect,
+    pub(crate) player: TileRect,
     /// Its shape.
-    pub shape: PlayerShape,
+    pub(crate) shape: PlayerShape,
     /// Room of the neighbours, never under the player; `None` if there are
     /// none, or no room for them.
-    pub others: Option<TileRect>,
+    pub(crate) others: Option<TileRect>,
 }
 
 /// Places the player in a room of `room` (width, height) points, already
 /// without the row of the participants and the banner. `None` if it cannot be
 /// 200 × 200: it then does not play (F532).
-pub fn player_layout(room: (f32, f32), neighbours: Neighbours, gap: f32) -> Option<PlayerLayout> {
+pub(crate) fn player_layout(
+    room: (f32, f32),
+    neighbours: Neighbours,
+    gap: f32,
+) -> Option<PlayerLayout> {
     let room = rect(0.0, 0.0, room.0, room.1);
     let whole = || seated(room).map(|(player, shape)| laid(player, shape, None));
     match neighbours {

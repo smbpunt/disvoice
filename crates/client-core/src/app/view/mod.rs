@@ -83,6 +83,7 @@ mod unheard;
 mod video_admin;
 mod voice;
 mod voice_types;
+mod watch;
 mod webcam;
 mod webcam_items;
 mod webcam_seats;
@@ -202,6 +203,8 @@ pub use unheard::{UnheardSettingsView, UnheardView};
 /// Limits of the videos in the admin menu (F475).
 pub use video_admin::{LimitGroupView, VideoLimitsView};
 pub use voice_types::{CallStatus, IconTone, ParticipantIcon, SpeakingView, StatusTone, VoiceIcon};
+/// Watching the video of the channel (F530 to F538).
+pub use watch::{PageLinkView, WatchActionView, WatchAgreementView, WatchSettingsView, WatchView};
 pub use webcam::{CameraPreviewView, WebcamSendingView, WebcamView};
 pub use webcam_items::WebcamItemView;
 /// Webcams at the place of the photos (F478, F481).

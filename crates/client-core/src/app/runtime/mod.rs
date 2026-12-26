@@ -60,7 +60,7 @@ use crate::audio::{Devices, InputListener, PriorityVoice, system_devices};
 use crate::files::transfer::HttpTransport;
 use crate::identity::Identity;
 use crate::logs::LogTail;
-use crate::player::PlayerCommand;
+use crate::player::{PlayerCommand, PlayerError};
 use crate::presence::IdleSource;
 use crate::servers::{ManagerOptions, RequestError, ServerId, ServerManager};
 use audio::{AudioDriver, AudioEvent, AudioReport};
@@ -113,6 +113,11 @@ pub struct AppConfig {
     /// Icon near the clock, badge and launch at session start (F350 to
     /// F356); `None`: none of them, and the close button quits.
     pub desktop: Option<DesktopBackend>,
+    /// Can the player of the videos be opened here (F538)? The answer of
+    /// [`PlayerHost::support`].
+    ///
+    /// [`PlayerHost::support`]: crate::player::PlayerHost::support
+    pub player: Result<(), PlayerError>,
 }
 
 /// Interface access to the engine.

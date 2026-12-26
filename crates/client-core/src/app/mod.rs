@@ -32,6 +32,7 @@ mod log_view;
 mod modal;
 mod model;
 mod monogram;
+mod outside;
 mod overlay;
 mod panels;
 mod playback;
@@ -168,14 +169,18 @@ pub use model::bubble::{BubblePlace, BubbleRoom, BubbleSizes};
 /// Places of the webcams and photos in the call view (F478).
 pub use model::gallery::{GallerySizes, gallery_cell};
 /// Where the videos go in the call view (F459, F462).
-pub use model::mosaic::{MosaicLayout, MosaicShape, MosaicSizes, TileRect, mosaic_layout};
+pub use model::mosaic::{
+    MosaicLayout, MosaicShape, MosaicSizes, TileRect, mosaic_layout, mosaic_tiles,
+};
 /// Key of a profile picture in memory, named by the avatars (F300).
 pub use model::photos::PhotoKey;
 pub use model::share_viewer::{ViewerOrigin, ViewerPlace};
 pub(crate) use model::{Addressing, MessagePlace, message_cue};
 pub use monogram::{Monogram, Tint};
+/// Pages of the help and of the agreement of the videos (F531, F538).
+pub use outside::OutsidePage;
 /// Place of the player of the videos (F532).
-pub use playback::{Neighbours, PlaybackRefusal, PlayerLayout, PlayerShape, player_layout};
+pub use playback::{Neighbours, PlaybackRefusal, StageLayout, StageRoom, StageRow, stage_layout};
 /// Measuring entry point of the pictures (T83).
 #[cfg(feature = "measure")]
 pub use runtime::measure::{MEASURED_SERVER, MeasureCase, launch_measure};
@@ -303,6 +308,8 @@ pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 pub use view::{NoteView, WatchTogetherView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
+/// Watching the video of a voice channel (F530 to F538).
+pub use view::{PageLinkView, WatchActionView, WatchAgreementView, WatchSettingsView, WatchView};
 /// What a voice channel plays, its banner and its queue (F527, F528).
 pub use view::{
     PlaybackBannerView, PlaybackControlsView, PlayingKind, PlayingView, QueueButtonView,

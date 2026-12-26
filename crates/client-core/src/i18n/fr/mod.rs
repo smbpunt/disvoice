@@ -64,5 +64,6 @@ pub(super) mod themes;
 pub(super) mod video;
 #[cfg(feature = "share")]
 pub(super) mod voice;
+pub(super) mod watch;
 #[cfg(feature = "share")]
 pub(super) mod welcome;
