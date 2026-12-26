@@ -81,7 +81,8 @@ fn french(label: LinkPreviewLabel) -> &'static str {
         L::Contacts => {
             "Quand les aperçus sont activés, le serveur contacte les sites cités dans les \
              messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais \
-             celle des membres."
+             celle des membres. Le serveur contacte aussi YouTube quand une vidéo est lancée, \
+             même si les aperçus sont désactivés ou YouTube bloqué pour eux."
         }
         L::Reading => "Lecture des réglages…",
         L::Allowed => "Domaines autorisés",
@@ -117,7 +118,8 @@ fn english(label: LinkPreviewLabel) -> &'static str {
         L::Contacts => {
             "When previews are enabled, the server contacts the sites quoted in the \
              messages, direct messages included. These sites see the address of the server, \
-             never that of the members."
+             never that of the members. The server also contacts YouTube when a video is \
+             launched, even if previews are disabled or YouTube is blocked for them."
         }
         L::Reading => "Reading the settings…",
         L::Allowed => "Allowed domains",
@@ -198,12 +200,18 @@ mod tests {
             LinkPreviewLabel::Contacts.text(Lang::Fr),
             "Quand les aperçus sont activés, le serveur contacte les sites cités dans les \
              messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais \
-             celle des membres."
+             celle des membres. Le serveur contacte aussi YouTube quand une vidéo est lancée, \
+             même si les aperçus sont désactivés ou YouTube bloqué pour eux."
         );
         assert!(
             LinkPreviewLabel::Contacts
                 .text(Lang::En)
                 .contains("never that of the members")
+        );
+        assert!(
+            LinkPreviewLabel::Contacts
+                .text(Lang::En)
+                .contains("also contacts YouTube when a video is launched")
         );
         assert_eq!(LinkPreviewLabel::Tab.text(Lang::Fr), "Aperçus de liens");
         assert_eq!(

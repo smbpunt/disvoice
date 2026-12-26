@@ -1281,7 +1281,7 @@ Textes en JSON, typés par `type`, sans `request_id` commun ; trames de 64 Kio a
 | S → P | `list` | `request_id`, `playlist_id`, `limit: PlaybackCount` | les premières vidéos d'une playlist, ce que la file accepte encore ; réponse `listed` ou `failed` |
 | P → S | `described` | `request_id`, `title: SourceText`, `duration_ms` | |
 | P → S | `found` | `request_id`, `results: [{"video_id", "title": <SourceText>, "channel": <SourceText>, "duration_ms"}…]` | 5 au plus, sans les directs ni les vidéos de plus de 12 h |
-| P → S | `listed` | `request_id`, `videos: [{"video_id", "title": <SourceText>, "duration_ms": … \| null}…]`, `total` | 50 au plus, dans l'ordre, éléments privés ou supprimés compris : leur `duration_ms` est `null`. Une vidéo de plus de 12 h n'y est pas. `total` : la longueur de la playlist, tout compris |
+| P → S | `listed` | `request_id`, `videos: [{"video_id", "title": <SourceText>, "duration_ms": … \| null}…]`, `total` | 50 au plus, dans l'ordre, éléments privés ou supprimés compris : leur `duration_ms` est `null`. Une vidéo de plus de 12 h ou un direct n'y est pas. `total` : la longueur de la playlist, tout compris |
 | P → S | `failed` | `request_id`, `reason: CompanionFailure` | `describe`, `search` ou `list` a échoué |
 | S → P | `open` | `stream: StreamId`, `video_id` | prépare un morceau ; réponse `opened` ou `stream_failed` |
 | P → S | `opened` | `stream`, `duration_ms` | ses trames peuvent être demandées |
@@ -1503,6 +1503,7 @@ Historique des versions :
 - **V1.14, T207** : le serveur sait écrire une note de lecture (`playback_notes`) et la sert partout où un message est lu, sans non-lu. Rien ne la déclenche encore : `start_playback` répond toujours `invalid_state`. Pas de migration.
 - **V1.14, T209** : le serveur tient la file et l'horloge de chaque canal vocal, sert `control_playback`, `set_playback_volume`, `clear_playback_queue`, `stop_playback`, `watch_playback`, `unwatch_playback`, `report_playback` (`playing`) et `fetch_playback`, remplit `playbacks`, retire ce qui n'est plus permis et laisse la note d'un élément quand il joue vraiment. Rien ne se lance encore : `start_playback` répond `invalid_state` jusqu'à T211. Rien n'est écrit en base : un redémarrage vide les files. Pas de migration.
 - **V1.14, T211** : le serveur sert `start_playback` pour une vidéo et pour celle d'un aperçu (« Regarder ensemble »), avec `playback_queued` et `playback_failed`, et `report_playback` `blocked` et `live`. Une musique, une playlist et `search_playback` répondent `music_not_installed`, ou `music_unavailable` si une clé est déclarée, jusqu'à T220. Raison de plus dans `PlaybackFailure` : `no_longer_allowed`. Pas de migration.
+- **V1.14, T219** : le programme de musique existe (`crates/music`, binaire `disvoice-music`). Il prouve sa clé, envoie `status`, répond à `describe`, `search` et `list`, et attend après `refused` ou `replaced`. `open` répond `stream_failed` (`internal`) jusqu'à T221. Le serveur n'a pas encore `/music` (T220). Aucun message ne change.
 
 Limites connues de la V1 :
 

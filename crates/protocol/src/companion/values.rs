@@ -135,7 +135,8 @@ impl ListRule for ListedVideosRule {
 }
 
 /// First entries of a playlist, in its order, private and deleted ones
-/// included. Those longer than `MAX_PLAYBACK_MS` are left out.
+/// included. Live streams and those longer than `MAX_PLAYBACK_MS` are left
+/// out.
 pub type ListedVideos = BoundedList<ListedVideosRule>;
 
 /// Why the program could not answer a request. In JSON: the name in

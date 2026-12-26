@@ -9,6 +9,7 @@ members = [
     "crates/platform",
     "crates/mcp",
     "crates/bot",
+    "crates/music",
     "crates/text",
     "crates/theme",
 ]

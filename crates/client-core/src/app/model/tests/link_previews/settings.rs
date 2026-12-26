@@ -18,7 +18,9 @@ use crate::servers::RequestError;
 
 const F400: &str = "Quand les aperçus sont activés, le serveur contacte les sites cités dans \
                     les messages, messages privés compris. Ces sites voient l'adresse du \
-                    serveur, jamais celle des membres.";
+                    serveur, jamais celle des membres. Le serveur contacte aussi \
+                    YouTube quand une vidéo est lancée, même si les aperçus sont désactivés ou YouTube \
+                    bloqué pour eux.";
 
 fn domains(names: &[&str]) -> PreviewDomains {
     let items = names.iter().map(|name| PreviewDomain::new(*name).unwrap());

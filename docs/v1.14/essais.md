@@ -53,3 +53,13 @@ Dans le vrai client, une fois T213 faite.
 - **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File d'attente » : bandeau en haut de la file, « Retirer » actif.
 - **T212.7** — Tout faire au clavier depuis la saisie (Tab, Entrée, flèches, Échap) : cadre de focus visible, retour à la saisie.
 - **T212.8** — Partage d'écran regardé et lecture en cours : le bandeau ne passe jamais sur la vidéo.
+
+## Confidentialité (T216)
+
+- **T216.1** — Une fois T213 faite, comparer `CONFIDENTIALITE.md` à l'écran (fenêtre d'accord, retrait dans les réglages, lien vers la page) : chaque phrase est vraie.
+
+## Programme de musique (T219)
+
+- **T219.1** — Sous Linux, avec le vrai `yt-dlp` autonome, lancer le programme : la ligne `yt-dlp <version>` paraît au démarrage.
+- **T219.2** — Après T220 : une recherche, une vidéo, une playlist et une vidéo privée. Résultats ou raison juste, et ni titre cherché ni lien dans le journal.
+- **T219.3** — La même chose avec Deno, puis QuickJS : pas d'arrêt pour mémoire.
