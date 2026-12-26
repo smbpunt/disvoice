@@ -252,3 +252,5 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X26** (T212) — Les vitesses sont quatre petits boutons, pas une liste : une liste ouverte couvrirait le lecteur et le mettrait en pause (F533).
 - **X27** (T212) — « Tout arrêter » et « vider la file » n'existent qu'en commande, sans bouton.
 - **X28** (T212) — Un membre ouvre la file de son canal depuis le menu du canal ; un admin, celle de tous.
+
+- **X29** (T216) — La ligne de commande n'affiche aucune vidéo et ne dit jamais qu'elle regarde : la vidéo lancée attend un spectateur. `seek` y prend des secondes seulement.

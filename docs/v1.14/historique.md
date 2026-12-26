@@ -71,6 +71,14 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites connues** : gpui 0.2.2 n'expose rien aux lecteurs d'écran ; en fenêtre minimale, le bandeau prend environ 120 px de haut.
   - **Revue** : règles lues par l'orchestrateur ; `code-review medium`, 8 défauts corrigés.
 
+### Étape 122
+
+- [x] **T216** — Confidentialité, outils, documentation (dev junior, relu par un dev senior).
+  - **Fait le 26/12/2026** : `docs/CONFIDENTIALITE.md`, textes de F400 (catalogues, `disvoice.toml`, `read_config`), `docs/SPEC.md`, `docs/MCP.md`, README, et `disvoice-cli playback` (`play`, `queue`, `pause`, `resume`, `seek`, `skip`, `remove`, `speed`, `volume`, `stop`, `clear`).
+  - **Exigences** : F381, F400, F531 (textes) ; `client-cli/tests/playback.rs` avec un vrai serveur et un faux YouTube.
+  - **À relire en T217** : l'accord, « Regarder » et le retrait dans les réglages, décrits avant d'exister (T213) ; les cookies en mémoire sous Windows (T210). **À la seconde livraison** : F400 dit « une vidéo », pas encore la musique.
+  - **Revue** : `code-review medium` par un dev senior ; deux textes inexacts et un canal ambigu corrigés, tests renforcés.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).
