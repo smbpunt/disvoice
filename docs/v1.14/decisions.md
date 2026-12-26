@@ -247,3 +247,8 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X23** (T211) — Les lancements ratés comptent dans les 10 par minute, pas les demandes de musique.
 
 - **X24** (lot tests) — F414 (V1.9) demandait une réponse en moins de 50 ms pendant un décodage. Le test exige maintenant au moins dix réponses pendant le décodage, la plus lente sous le quart de sa durée : 50 ms mesuraient surtout la charge de la machine. Un décodage qui bloque le serveur est toujours vu.
+
+- **X25** (T212) — Une commande commence au tout premier caractère ; avec une espace devant, c'est un message. Le texte part à l'envoi et ne revient que si la demande n'est pas partie.
+- **X26** (T212) — Les vitesses sont quatre petits boutons, pas une liste : une liste ouverte couvrirait le lecteur et le mettrait en pause (F533).
+- **X27** (T212) — « Tout arrêter » et « vider la file » n'existent qu'en commande, sans bouton.
+- **X28** (T212) — Un membre ouvre la file de son canal depuis le menu du canal ; un admin, celle de tous.

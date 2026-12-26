@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien (étape 120).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T212, commandes et bandeau (`v1.14/t212`) ; T216, confidentialité, outils et documentation (`v1.14/t216`). Puis T214.
+- **En cours** : T214, messages, aperçu et réglages (`v1.14/t214`) ; T216, confidentialité, outils et documentation (`v1.14/t216`). Ensuite, tout attend l'essai T202.1 : T210, T213, T215 et T217.
 
 ### Avant la V1.14
 
@@ -269,9 +269,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T210** — Système : lecteur Windows (normale, après T202, T206 et T208).
   - WebView2 dans la fenêtre selon le mode retenu (variable posée par une fonction de `platform`, au début de `main`), présence du composant, dossier de données vidé, contrôle des DLL de la CI.
   - Exigences : F530, F537, F538 (Windows). Essais à la main : ceux du prototype.
-- [ ] **T212** — Client : commandes et bandeau (normale, après T204 et T206).
-  - `composer/command.rs`, liste d'aide, brouillon gardé, tuile, ligne des canaux, bandeau, file, un dessin par seconde.
-  - Exigences : F514, F516, F523 et F524 (client), F527 à F529. Tests : chaque commande, mal écrite, casse, `!!!`, réponse, fichier ; listes `@` et `:` coupées pendant une commande ; double clic sur « Suivant » ; aucun réveil en pause.
 - [ ] **T213** — Client : lecteur dans l'appel (sensible, après T208, T210, T211 et T212).
   - Accord, « Regarder », place dans la mosaïque, trois dispositions, pause et reprise, volume et baisse, veille, casque conseillé, composant absent.
   - Exigences : F526, F530 à F534, F535 (mosaïque), F536, F538. Tests avec le faux lecteur : rien de créé avant l'accord ; chaque cas de F533 ; vidéos enchaînées ; libération après une minute.

@@ -42,3 +42,14 @@ Dans le vrai client, une fois T213 faite.
 - **T211.1** — En vocal, lancer une vidéo publique : son vrai titre, place 0, puis la note quand elle joue.
 - **T211.2** — Une vidéo privée, puis une interdite hors de YouTube : « introuvable », puis « illisible hors de YouTube ».
 - **T211.3** — À deux, une vidéo bloquée chez un seul, ni demandeur ni admin : elle continue pour l'autre, même s'il ouvre ses réglages un moment.
+
+## Commandes et bandeau (T212)
+
+- **T212.1** — Taper `!`, flèches, Entrée : liste lisible, commande complétée, rien de publié.
+- **T212.2** — `!watch <lien>` en vocal : tuile dans l'appel, ligne dans les canaux, bandeau, nombre de participants inchangé.
+- **T212.3** — Bandeau en fenêtre minimale puis large, thèmes clair et sombre : rien ne déborde, titre long coupé.
+- **T212.4** — À deux, tirer la barre puis relâcher : l'autre ne bouge qu'au relâchement.
+- **T212.5** — Double clic sur « Suivant » : un seul élément passé.
+- **T212.6** — Admin, clic droit sur un vocal où il n'est pas, « File d'attente » : bandeau en haut de la file, « Retirer » actif.
+- **T212.7** — Tout faire au clavier depuis la saisie (Tab, Entrée, flèches, Échap) : cadre de focus visible, retour à la saisie.
+- **T212.8** — Partage d'écran regardé et lecture en cours : le bandeau ne passe jamais sur la vidéo.
