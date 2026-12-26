@@ -116,11 +116,11 @@ jobs:
 
       # Screen sharing and cameras (`share` feature, non-default): on Linux,
       # only the "unavailable" implementation is compiled and tested (with the
-      # pure rules of `share/windows` and `camera`, tested everywhere).
-      - name: Sharing and cameras unavailable
+      # pure rules of `share/windows`, `camera` and `player`, tested everywhere).
+      - name: Sharing, cameras and player unavailable
         run: |
           cargo clippy -p disvoice-platform --features share --all-targets --locked -- -D warnings
-          cargo nextest run -p disvoice-platform --features share --locked -- share:: camera::
+          cargo nextest run -p disvoice-platform --features share --locked -- share:: camera:: player::
 
   # `disvoice-mcp` and `disvoice-bot` build without the audio chain (`audio`
   # feature of `client-core` disabled), and `disvoice-music` without
@@ -299,8 +299,9 @@ jobs:
           cargo test -p disvoice-platform --features share --locked -- --nocapture
 
       # Media Foundation is loaded at run time (absent from N editions):
-      # no binary must import it, otherwise it does not start without it.
-      - name: No static import of Media Foundation
+      # no binary must import it, otherwise it does not start without it. The
+      # loader of WebView2 is linked in: imported, it would be a DLL to ship.
+      - name: No import of Media Foundation nor of a WebView2 DLL
         run: |
           $env:Path = "$env:Path;C:\Program Files\Git\usr\bin"
           $exes = cargo test -p disvoice-platform --features share --locked --no-run --message-format=json |
@@ -313,6 +314,9 @@ jobs:
             $deps
             if ($deps -match '^\s*(mfplat|mfreadwrite|mf)\.dll\s*$') {
               Write-Error "$exe importe Media Foundation"; exit 1
+            }
+            if ($deps -match '^\s*WebView2Loader\.dll\s*$') {
+              Write-Error "$exe importe WebView2Loader.dll"; exit 1
             }
           }
 
