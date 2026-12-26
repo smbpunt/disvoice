@@ -321,3 +321,7 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X67** (T213) — Si le composant web ne démarre pas, « Réessayer » est proposé une fois ; après deux échecs de suite, « Regarder » est grisé jusqu'au prochain lancement.
 - **X68** (T213) — Dans une petite fenêtre, la rangée des participants s'efface d'abord, avec leurs webcams ; puis le lecteur, avec « agrandissez la fenêtre ».
 - **X69** (T213) — Le client n'ouvre de lui-même que quatre pages dans le navigateur, écrites dans le code.
+
+- **X70** (T228) — Une fenêtre partagée que son application cache sans la fermer (elle part près de l'horloge) arrête le partage après une seconde. Réduite, déplacée, figée ou sur un autre bureau virtuel, elle reste partagée.
+- **X71** (T228) — Une application qui remplace sa fenêtre par une autre, comme certains jeux en passant en plein écran, arrête le partage : on ne montre jamais une fenêtre que la personne n'a pas choisie.
+- **X72** (T228) — Le son de « Partage arrêté par un admin » sert aussi pour une fenêtre fermée, et s'appelle « Partage interrompu ». Écran débranché ou arrêt depuis le menu de macOS : un message, sans son.
