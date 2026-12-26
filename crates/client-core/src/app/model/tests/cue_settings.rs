@@ -78,7 +78,7 @@ fn the_cue_rule_follows_every_switch() {
     }
 }
 
-/// F357, F358: the tab lists the five categories and their 23 sounds, all
+/// F357, F358: the tab lists the five categories and their 24 sounds, all
 /// on by default; a category switched off dims its sounds without
 /// touching their switches, and each finds its setting again when it is
 /// switched back on. Each change is saved, and the model's rule follows.
@@ -89,7 +89,7 @@ fn a_category_switched_back_on_restores_its_cues() {
     let view = audio(&harness);
     assert_eq!(view.sounds.len(), 5);
     let rows: Vec<_> = view.sounds.iter().flat_map(|c| c.cues.iter()).collect();
-    assert_eq!(rows.len(), 23);
+    assert_eq!(rows.len(), 24);
     assert!(view.sounds.iter().all(|c| c.on));
     assert!(rows.iter().all(|row| row.on && !row.dimmed));
     assert_eq!(view.sounds[0].title, "Arrivées et départs en vocal");

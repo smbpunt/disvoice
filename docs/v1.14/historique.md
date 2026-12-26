@@ -71,6 +71,14 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites connues** : gpui 0.2.2 n'expose rien aux lecteurs d'écran ; en fenêtre minimale, le bandeau prend environ 120 px de haut.
   - **Revue** : règles lues par l'orchestrateur ; `code-review medium`, 8 défauts corrigés.
 
+### Étape 121
+
+- [x] **T214** — Client : messages, aperçu, réglages (normale).
+  - **Fait le 26/12/2026** : note « Vidéo demandée par bob : titre » avec la raison d'un refus, « Regarder ensemble » sur la carte d'une vidéo, droit par canal vocal et coupure du serveur dans les réglages, son « Vidéo lancée ». Feature `measure` du client réparée.
+  - **Exigences** : F518, F539 à F542, F554 et les sons de F136 (`client-core/src/app/model/tests/{notes,playback_admin}.rs`, `tests/playback/{together,launched}.rs`, `client/src/views/tests/playback.rs`).
+  - **Revue** : `code-review medium`, deux remarques corrigées sur trois ; règles clés relues, rien à renvoyer.
+  - **Limites** : rien vu ni entendu ; pas de retour visuel entre le clic sur « Regarder ensemble » et la réponse du serveur ; l'absence du bouton en message privé n'a pas de test à elle.
+
 ### Étape 122
 
 - [x] **T216** — Confidentialité, outils, documentation (dev junior, relu par un dev senior).

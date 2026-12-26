@@ -12,12 +12,11 @@ use super::super::intent::{CardTarget, DirectIntent, Intent, LevelTarget, Notify
 use super::super::model::photos::PhotoKey;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
-use super::excerpt::{ExcerptLook, ExcerptPart, first_file, or_file, parts, shown_of};
+use super::excerpt::{ExcerptLook, ExcerptPart, message_parts};
 use super::{ActionView, MemberView, MembersView, badge, call, groups};
 use crate::i18n::{DirectLabel, DirectText, GroupLabel, GroupText};
 use crate::notify;
 use crate::state::conversations::ListedConversation;
-use crate::state::shown::written;
 use crate::state::{Entry, ServerState};
 
 /// "Direct messages" section of the displayed server (F323).
@@ -212,17 +211,8 @@ fn excerpt(
     let Some(last) = conversation.last_message() else {
         return Vec::new();
     };
-    let text = or_file(
-        model
-            .direct
-            .excerpts
-            .get(last.id)
-            .map(|excerpt| parts(excerpt, &shown_of(state, last)))
-            .unwrap_or_default(),
-        written(&last.content).0,
-        first_file(last),
-    );
     let lang = model.lang();
+    let text = message_parts(model.direct.excerpts.get(last.id), state, last, lang);
     let prefix = if last.author_id == state.user_id() {
         DirectLabel::YouPrefix.text(lang).to_owned()
     } else {

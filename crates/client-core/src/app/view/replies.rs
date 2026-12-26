@@ -2,14 +2,13 @@
 //! a reply, "Reply to {nickname}" band above the input, checkbox
 //! of the "Appearance" tab. Everything is prepared here; the interface draws.
 
-use disvoice_protocol::{ChatMessage, QuotedText, Reply};
+use disvoice_protocol::{ChatMessage, MessageId, QuotedContent, QuotedText, Reply};
 
 use super::super::intent::Intent;
 use super::super::model::AppModel;
-use super::excerpt::{ExcerptPart, or_file, parts};
+use super::excerpt::{ExcerptPart, note_parts, or_file, parts};
 use crate::i18n::{CommonLabel, ReplyText};
 use crate::state::ServerState;
-use crate::state::shown::written_quote;
 
 /// Quoted message line, above a reply (F212, F213).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,25 +51,33 @@ pub(super) fn quote(
             author_nickname,
             content,
             ..
-        } => {
-            let (body, spans) = written_quote(content);
-            QuoteView::Available {
-                author: author_nickname.to_string(),
-                excerpt: or_file(
-                    model
-                        .bodies
-                        .quotes
-                        .get(*message_id)
-                        .map(|excerpt| parts(excerpt, &state.shown(body, spans)))
-                        .unwrap_or_default(),
-                    body,
-                    content.as_text().and_then(QuotedText::attachment),
-                ),
-                jump: Intent::JumpToMessage(message.channel_id, *message_id),
-            }
-        }
+        } => QuoteView::Available {
+            author: author_nickname.to_string(),
+            excerpt: match content {
+                QuotedContent::Text(text) => quoted_text(model, state, *message_id, text),
+                QuotedContent::Playback(note) => note_parts(note, model.lang()),
+            },
+            jump: Intent::JumpToMessage(message.channel_id, *message_id),
+        },
         Reply::Unavailable => QuoteView::Unavailable,
     })
+}
+
+/// Excerpt of a quoted text, or the name of its file.
+fn quoted_text(
+    model: &AppModel,
+    state: &ServerState,
+    id: MessageId,
+    text: &QuotedText,
+) -> Vec<ExcerptPart> {
+    let shown = state.shown(text.body_text(), text.mention_spans());
+    let excerpt = model.bodies.quotes.get(id);
+    let excerpt = excerpt.map(|excerpt| parts(excerpt, &shown));
+    or_file(
+        excerpt.unwrap_or_default(),
+        text.body_text(),
+        text.attachment(),
+    )
 }
 
 /// Band of the composer, if the draft replies to a message.

@@ -101,9 +101,9 @@ fn only_the_message_of_the_thread_builds_a_preview() {
             let name = name.to_string_lossy().replace('\\', "/");
             let text = std::fs::read_to_string(&path).expect("text");
             let builds = text.contains("link_preview::preview(");
-            assert_eq!(builds, name == "chat.rs", "{name}");
+            assert_eq!(builds, name == "message.rs", "{name}");
             let names = text.contains("LinkPreviewView");
-            let allowed = ["link_preview.rs", "mod.rs", "types.rs"].contains(&name.as_str());
+            let allowed = ["link_preview.rs", "mod.rs", "message.rs"].contains(&name.as_str());
             assert!(!names || allowed, "{name}");
         }
     }

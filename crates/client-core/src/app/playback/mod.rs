@@ -4,6 +4,7 @@
 //! to stay with the others ([`viewer`]). What plays or not is not decided here
 //! but in [`super::video_plan`], for the player as for the other videos.
 
+mod address;
 mod control;
 mod layout;
 mod position;
@@ -11,6 +12,7 @@ mod rules;
 mod viewer;
 mod volume;
 
+pub(crate) use address::watch_address;
 pub(crate) use control::{Control, control};
 pub use layout::{Neighbours, PlayerLayout, PlayerShape, player_layout};
 pub(crate) use position::{drawn, moves_in, position, sent};

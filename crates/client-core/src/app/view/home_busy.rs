@@ -13,7 +13,7 @@ use super::super::model::bodies::marked::marked;
 use super::super::model::replies::last_unread_notice;
 use super::super::model::{AppModel, Slot};
 use super::super::monogram::Monogram;
-use super::excerpt::{first_file, or_file, parts, shown_of};
+use super::excerpt::message_parts;
 use super::home::{Online, voice_rooms};
 use super::{
     BusyHomeView, CardVoiceView, FigureView, HomeCardView, HomeFigure, MentionEntryView,
@@ -152,16 +152,11 @@ fn mention_entry(
     let message = notice.map(|message| {
         let (body, spans) = written(&message.content);
         let source = marked(body, spans);
-        let displayed = shown_of(state, message);
         MentionMessageView {
             author: message.author_nickname.to_string(),
             author_card: CardTarget::new(slot.id, message.author_id),
             time: model.zone.format_in(message.created_at, lang),
-            text: or_file(
-                parts(&excerpt(&source, formatting), &displayed),
-                body,
-                first_file(message),
-            ),
+            text: message_parts(Some(&excerpt(&source, formatting)), state, message, lang),
         }
     });
     let monogram = Monogram::of(message.as_ref().map_or(&server, |message| &message.author));

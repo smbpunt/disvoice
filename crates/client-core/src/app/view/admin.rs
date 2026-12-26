@@ -13,7 +13,8 @@ use super::admin_types::{
     AdminCategoryView, AdminMemberView, AdminView, BanOption, BanView, ParentOption, RoleChange,
 };
 use super::{
-    admin_theme, field_view, preview_settings, priority_settings, storage, video_admin, voice,
+    admin_theme, field_view, playback_admin, preview_settings, priority_settings, storage,
+    video_admin, voice,
 };
 use crate::i18n::{AdminLabel, AdminText, Lang, ServersLabel, VoiceText};
 use crate::state::ServerState;
@@ -53,6 +54,7 @@ pub(super) fn view(
         server_password: field_view(&panel.server_password),
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
         attenuation: priority_settings::attenuation(model, state),
+        playback: playback_admin::switch(model, state),
         video_limits: (panel.tab == AdminTab::Server).then(|| video_admin::limits(model, state)),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),

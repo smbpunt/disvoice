@@ -1,11 +1,12 @@
 //! One-line excerpt of a message (F193), ready to draw: nothing in it
 //! is clickable, a spoiler stays hidden. Drawn from `crates/text`.
 
-use disvoice_protocol::{ChatMessage, FileName};
+use disvoice_protocol::{ChatMessage, FileName, MessageContent, PlaybackNote};
 use disvoice_text::{Excerpt, Query, SegmentKind};
 
 use super::super::model::bodies::marked::restore;
 use super::rich::mask;
+use crate::i18n::{Lang, PlaybackText};
 use crate::state::ServerState;
 use crate::state::shown::{Shown, written};
 
@@ -60,6 +61,38 @@ pub(super) fn shown_of<'a>(state: &'a ServerState, message: &'a ChatMessage) -> 
     state.shown(body, spans)
 }
 
+/// Excerpt of a message from its parsed `excerpt`: its text, or else the name
+/// of its first file; the title of the note of a playback, as it is (F540).
+pub(super) fn message_parts(
+    excerpt: Option<&Excerpt>,
+    state: &ServerState,
+    message: &ChatMessage,
+    lang: Lang,
+) -> Vec<ExcerptPart> {
+    match &message.content {
+        MessageContent::Text(content) => {
+            let shown = shown_of(state, message);
+            let parts = excerpt.map(|excerpt| parts(excerpt, &shown));
+            let parts = parts.unwrap_or_default();
+            or_file(parts, content.body_text(), first_file(message))
+        }
+        MessageContent::Playback(note) => note_parts(note, lang),
+    }
+}
+
+/// Excerpt of the note of a playback: music or video, and its title drawn
+/// character for character.
+pub(super) fn note_parts(note: &PlaybackNote, lang: Lang) -> Vec<ExcerptPart> {
+    let title = part(note.title.as_str().to_owned(), ExcerptLook::Text);
+    vec![note_prefix(note, lang), title]
+}
+
+/// « Vidéo : », before a title.
+fn note_prefix(note: &PlaybackNote, lang: Lang) -> ExcerptPart {
+    let prefix = PlaybackText::NotePrefix(note.media).text(lang);
+    part(prefix, ExcerptLook::Text)
+}
+
 fn part(text: String, look: ExcerptLook) -> ExcerptPart {
     ExcerptPart { text, look }
 }
@@ -79,12 +112,19 @@ pub(super) fn or_file(
 
 /// Excerpt of a search result (F245): the first file whose name holds a
 /// searched word is named (`with_found`). Without such a file, the
-/// excerpt is that of the other excerpts (`or_file`).
+/// excerpt is that of the other excerpts (`or_file`). The parts of the note
+/// of a playback are those of its title (F540).
 pub(super) fn result_parts(
     parts: Vec<ExcerptPart>,
     message: &ChatMessage,
     words: &Query,
+    lang: Lang,
 ) -> Vec<ExcerptPart> {
+    if let MessageContent::Playback(note) = &message.content {
+        return std::iter::once(note_prefix(note, lang))
+            .chain(parts)
+            .collect();
+    }
     match found_file(message, words) {
         Some(name) => with_found(parts, name),
         None => or_file(parts, written(&message.content).0, first_file(message)),

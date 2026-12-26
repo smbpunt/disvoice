@@ -10,7 +10,7 @@ use disvoice_protocol::{ChannelFormatting, ChatMessage, ConversationKind};
 use super::super::model::bodies::excerpts::excerpt;
 use super::super::model::bodies::marked::marked;
 use super::super::model::{AppModel, Slot};
-use super::excerpt::{first_file, or_file, parts, shown_of};
+use super::excerpt::message_parts;
 use super::server_items;
 use crate::desktop::SystemNotification;
 use crate::i18n::{DirectText, Lang, NotifyLabel, NotifyText, WelcomeText};
@@ -39,7 +39,7 @@ pub(crate) fn of(
         title: message.author_nickname.to_string(),
         subtitle: place_line(lang, slot, state, message),
         body: match model.notifications.prefs.preview {
-            Preview::Shown => preview(state, message),
+            Preview::Shown => preview(state, message, lang),
             Preview::Hidden => NotifyLabel::NewMessage.text(lang).to_owned(),
         },
         group: format!("{}/{}", target.address, place.get()),
@@ -64,17 +64,13 @@ fn place_line(lang: Lang, slot: &Slot, state: &ServerState, message: &ChatMessag
 }
 
 /// The excerpt of the message, as one line of plain text.
-fn preview(state: &ServerState, message: &ChatMessage) -> String {
+fn preview(state: &ServerState, message: &ChatMessage, lang: Lang) -> String {
     let (body, spans) = written(&message.content);
     let formatting = state
         .place(message.channel_id)
         .map_or(ChannelFormatting::Enabled, PlaceInfo::formatting);
     let source = marked(body, spans);
-    let pieces = or_file(
-        parts(&excerpt(&source, formatting), &shown_of(state, message)),
-        body,
-        first_file(message),
-    );
+    let pieces = message_parts(Some(&excerpt(&source, formatting)), state, message, lang);
     let text: String = pieces.into_iter().map(|piece| piece.text).collect();
     cut(&text)
 }

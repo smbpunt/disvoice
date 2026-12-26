@@ -1,6 +1,9 @@
 //! Administration, in French.
 
-use disvoice_protocol::{ChannelAudience, FrameRate, HistoryMode, Role, ServerAccess, SharePolicy};
+use disvoice_protocol::{
+    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, Role, ServerAccess,
+    SharePolicy,
+};
 
 use crate::app::BanChoice;
 use crate::i18n::FormattingLabel;
@@ -34,6 +37,12 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::SharePolicy(SharePolicy::Everyone) => "Tout le monde",
         AdminLabel::SharePolicy(SharePolicy::Admins) => "Admins seulement",
         AdminLabel::SharePolicy(SharePolicy::Nobody) => "Personne",
+        AdminLabel::PlaybackTitle => "Musique et vidéos",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Everyone) => "Tout le monde",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Admins) => "Admins seulement",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Nobody) => "Personne",
+        AdminLabel::PlaybackSwitch(FeatureState::Enabled) => "Activées",
+        AdminLabel::PlaybackSwitch(FeatureState::Disabled) => "Coupées",
         AdminLabel::ShareLimits => "Partages d'écran",
         AdminLabel::WebcamLimits => "Webcams",
         AdminLabel::MaxDefinition => "Définition maximale",
@@ -92,6 +101,8 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::MoveVoice => "Déplacement",
         AdminAction::RemoveFromVoice => "Sortie du vocal",
         AdminAction::WebcamPolicy => "Droit d'allumer sa webcam",
+        AdminAction::PlaybackPolicy => "Droit de lancer musique et vidéos",
+        AdminAction::PlaybackSwitch => "Musique et vidéos du serveur",
         AdminAction::VideoLimits => "Limites des vidéos",
         AdminAction::PriorityAttenuation => "Atténuation de la parole prioritaire",
     }

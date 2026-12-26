@@ -1,7 +1,7 @@
 //! Music and videos of the voice channels (F514 to F529): commands of the
 //! chat, banner, queue, and what a launch becomes.
 
-use disvoice_protocol::PlaybackFailure;
+use disvoice_protocol::{PlaybackFailure, PlaybackMedia};
 
 use super::{Lang, en, fr};
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
@@ -39,6 +39,8 @@ pub enum PlaybackLabel {
     QueueEmpty,
     /// Button of an item that waits.
     Remove,
+    /// Button of the preview of a video (F518).
+    WatchTogether,
 }
 
 impl PlaybackLabel {
@@ -70,11 +72,29 @@ pub(crate) fn command_word(word: CommandWord) -> &'static str {
     }
 }
 
+/// Why the item of a note was not played (F539).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotPlayed {
+    /// YouTube does not allow it here.
+    Blocked,
+    /// It is a live stream.
+    Live,
+    /// The music could not be fetched.
+    Failed,
+}
+
 /// Sentence of the music and videos, with its parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlaybackText {
     /// Who asked for the item.
     RequestedBy(String),
+    /// Start of the note of a playback, before its title: music or video, and
+    /// who asked for it (F539).
+    NoteLead(PlaybackMedia, String),
+    /// Why the item of a note was not played (F539).
+    NotPlayed(NotPlayed),
+    /// Before the title of a note, in an excerpt.
+    NotePrefix(PlaybackMedia),
     /// What a command does, in the list offered after `!` (F529).
     Help(CommandWord),
     /// A command badly written (F514).

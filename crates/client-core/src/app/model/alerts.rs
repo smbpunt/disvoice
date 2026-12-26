@@ -8,12 +8,14 @@
 
 mod link_preview;
 mod message;
+mod playback;
 mod profile;
 mod video;
 
 use std::collections::HashMap;
 
 pub(crate) use message::{Addressing, MessagePlace, message_cue};
+pub(crate) use playback::{HeardPlayback, Told};
 
 use disvoice_protocol::{
     ChannelId, ChannelInfo, Role, ServerMessage, ServerMute, Status, UserId, VoiceJoinReason,
@@ -67,6 +69,8 @@ pub(crate) struct AlertMemory {
     /// My known role on each server, before the current message: the
     /// server also announces an unchanged role.
     pub(crate) roles: HashMap<ServerId, Role>,
+    /// What my voice channel plays, as told since I came (F554).
+    pub(crate) playback: HeardPlayback,
 }
 
 impl AlertMemory {
@@ -82,6 +86,7 @@ impl AlertMemory {
     pub(crate) fn forget(&mut self, server: ServerId) {
         self.drop_move(server);
         self.roles.remove(&server);
+        self.playback.forget(server);
         if self.room.as_ref().is_some_and(|(at, ..)| *at == server) {
             self.room = None;
         }
@@ -104,6 +109,8 @@ pub(crate) struct Known<'a> {
     pub(crate) redeeming: bool,
     /// My role before this message, if known.
     pub(crate) previous_role: Option<Role>,
+    /// What my voice channel played before this message (F554).
+    pub(crate) played: Told,
 }
 
 impl Known<'_> {
@@ -172,6 +179,7 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         } => video::share_stopped(*user_id, *channel_id, *reason, known),
         ServerMessage::RoleChanged { user_id, role } => role_changed(*user_id, *role, known),
         ServerMessage::Video(event) => video::alert(event, known),
+        ServerMessage::Playback(event) => playback::alert(event, known),
         ServerMessage::Profile(event) => profile::alert(event, known),
         ServerMessage::LinkPreview(event) => link_preview::alert(event),
         ServerMessage::Hello { .. }
@@ -218,8 +226,6 @@ pub(crate) fn alert(message: &ServerMessage, known: &Known) -> Alert {
         | ServerMessage::Direct(_)
         // Protocol 11: no sound announces a priority speaker (F439).
         | ServerMessage::Priority(_)
-        // Protocol 14 (music and videos): not followed yet (T214).
-        | ServerMessage::Playback(_)
         // Protocol 13: the new colors are enough.
         | ServerMessage::Theme(_) => Alert::default(),
     }

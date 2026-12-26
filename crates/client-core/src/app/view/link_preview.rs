@@ -19,12 +19,13 @@ use std::sync::Arc;
 use disvoice_protocol::{ChatMessage, LinkPreview, PreviewContent, PreviewPicture};
 
 use super::super::intent::{FilesIntent, Intent, LinkPreviewIntent, PictureIntent};
+use super::super::model::playback::{Together, shows_a_video};
 use super::super::model::{AppModel, Place};
 use super::attachments::{Motion, PictureView, thumbnail_view};
 use crate::files::display::{card_thumbnail_box, thumbnail_box};
 use crate::files::picture_id::PictureId;
 use crate::files::thumbnails::Loaded;
-use crate::i18n::{Lang, LinkPreviewLabel};
+use crate::i18n::{Lang, LinkPreviewLabel, PlaybackLabel, PlaybackText};
 use crate::servers::ServerId;
 use crate::state::ServerState;
 
@@ -53,10 +54,21 @@ pub struct PreviewCardView {
     /// Its thumbnail, beside the text; none when the page has none or when
     /// it could not be fetched or decoded.
     pub thumbnail: Option<CardThumbnailView>,
+    /// "Watch together", on a video only (F518).
+    pub watch: Option<WatchTogetherView>,
     /// Click on the card or its title: the warning (F387).
     pub open: Intent,
     /// Its cross, for its author and for an admin.
     pub remove: Option<PreviewRemoveView>,
+}
+
+/// "Watch together" button of the card of a video (F518).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchTogetherView {
+    /// Text of the button.
+    pub label: String,
+    /// What a click does, or why the button is greyed.
+    pub action: Result<Intent, String>,
 }
 
 /// Cross that removes a preview (F394, F395), drawn when the preview is
@@ -100,12 +112,32 @@ pub(super) fn preview(
     model: &AppModel,
     state: &ServerState,
     message: &ChatMessage,
-    place: Place,
+    (place, together): (Place, Together),
 ) -> Option<LinkPreviewView> {
     let preview = model.shown_preview(state, message, place)?;
     let remove =
         AppModel::may_remove_preview(state, message).then(|| remove_cross(message, model.lang()));
-    Some(view(model, preview, message, (place.0, remove)))
+    let mut shown = view(model, preview, message, (place.0, remove));
+    if let LinkPreviewView::Card(card) = &mut shown
+        && shows_a_video(preview)
+    {
+        card.watch = watch(message, together, model.lang());
+    }
+    Some(shown)
+}
+
+/// The button of a video, in this chat (F518).
+fn watch(message: &ChatMessage, together: Together, lang: Lang) -> Option<WatchTogetherView> {
+    let intent = LinkPreviewIntent::WatchTogether(message.id);
+    let action = match together {
+        Together::Absent => return None,
+        Together::Possible => Ok(Intent::LinkPreview(intent)),
+        Together::Refused(why) => Err(PlaybackText::Refused(why).text(lang)),
+    };
+    Some(WatchTogetherView {
+        label: PlaybackLabel::WatchTogether.text(lang).to_owned(),
+        action,
+    })
 }
 
 fn remove_cross(message: &ChatMessage, lang: Lang) -> PreviewRemoveView {
@@ -142,6 +174,7 @@ fn view(
             author: None,
             host,
             thumbnail: card_thumbnail(thumbnail),
+            watch: None,
             open,
             remove,
         }),
@@ -156,6 +189,7 @@ fn view(
             author: author.as_ref().map(|name| name.as_str().to_owned()),
             host,
             thumbnail: card_thumbnail(thumbnail),
+            watch: None,
             open,
             remove,
         }),

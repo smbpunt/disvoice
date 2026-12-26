@@ -167,6 +167,7 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         )))
         .child(password(admin, ctx, cx))
         .child(select(&admin.attenuation, ctx))
+        .child(select(&admin.playback, ctx))
         .children(
             admin
                 .video_limits

@@ -295,6 +295,9 @@ pub use view::{
 pub use view::{LimitGroupView, VideoLimitsView};
 /// Videos watched in the call view (F461, F462).
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
+/// Note of a playback in the chat (F539), and "Watch together" on a preview
+/// (F518).
+pub use view::{NoteView, WatchTogetherView};
 /// Dropdown (F484).
 pub use view::{OpenSelectView, SelectOptionView, SelectView};
 /// What a voice channel plays, its banner and its queue (F527, F528).

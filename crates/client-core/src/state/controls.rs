@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use disvoice_protocol::{
     AvatarId, ChannelId, ChatMessage, ConversationKind, ConversationState, DirectPolicy,
-    DirectRequest, FeatureState, ServerFeatures, UserId,
+    DirectRequest, FeatureState, MessageContent, ServerFeatures, UserId,
 };
 
 use super::ServerState;
@@ -153,9 +153,15 @@ impl ServerState {
 
     /// Does a message received live count for me: unread, sound,
     /// notice? Not that of a member I blocked in a conversation (F337);
-    /// in a channel nothing changes (F338).
+    /// in a channel nothing changes (F338). Nor, anywhere, the note of a
+    /// playback (F540).
     pub(crate) fn counts(&self, message: &ChatMessage) -> bool {
-        self.channel(message.channel_id).is_some() || !self.blocks(message.author_id)
+        match message.content {
+            MessageContent::Text(_) => {
+                self.channel(message.channel_id).is_some() || !self.blocks(message.author_id)
+            }
+            MessageContent::Playback(_) => false,
+        }
     }
 
     /// The server enables or disables its features (F340): the

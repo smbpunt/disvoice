@@ -214,6 +214,7 @@ fn item(
                 .unwrap_or_default(),
             message,
             &running.words,
+            model.lang(),
         ),
         jump: Intent::JumpToMessage(message.channel_id, message.id),
     }
