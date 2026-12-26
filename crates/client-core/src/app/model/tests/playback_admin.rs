@@ -221,7 +221,10 @@ fn an_admin_reads_the_state_of_the_music_program() {
     );
     let (lines, fault) = program(&harness).unwrap();
     assert_eq!(lines[2], "yt-dlp : absent");
-    assert_eq!(fault.as_deref(), Some("yt-dlp n'a pas pu être téléchargé"));
+    assert_eq!(
+        fault.as_deref(),
+        Some("yt-dlp n'est pas là : en cours de téléchargement, ou pas encore réussi")
+    );
 }
 
 /// F546: asked when the tab opens, and again after a cut; by an admin only.
