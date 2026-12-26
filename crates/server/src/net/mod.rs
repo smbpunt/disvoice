@@ -42,8 +42,8 @@ pub(crate) struct Context {
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
     pub(crate) mute_revisions: MuteRevisions,
-    /// Turn of the announcements of the attenuation (F438) and of the limits
-    /// of the videos (F474).
+    /// Turn of the announcements of the settings that several changes may
+    /// tell at the same time (listed in `announcements`).
     pub(crate) announcements: Announcements,
     /// Clock.
     pub(crate) clock: Arc<dyn Clock>,

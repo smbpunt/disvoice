@@ -229,6 +229,7 @@ impl BootstrapStore for MemoryStore {
             direct_keep: disvoice_protocol::Retention::Forever,
             server_photo: disvoice_protocol::FeatureState::Enabled,
             link_previews: disvoice_protocol::FeatureState::Enabled,
+            playback: crate::playback::settings::PlaybackSettings::default(),
         });
         self.admin_token = Some(settings.admin_token);
         self.push_channels(None, &layout.channels)?;

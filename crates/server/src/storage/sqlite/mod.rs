@@ -11,6 +11,7 @@ mod link_previews;
 mod moderation;
 mod pins;
 mod places;
+mod playback_settings;
 mod preview_settings;
 pub(super) mod profile;
 mod profile_parts;

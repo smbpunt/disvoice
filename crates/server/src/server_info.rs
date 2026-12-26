@@ -9,6 +9,7 @@ use disvoice_protocol::{
 
 use crate::auth::password::{self, PasswordDigest};
 use crate::config::MaxUsers;
+use crate::playback::settings::PlaybackSettings;
 use crate::rights::{self, Viewer};
 use crate::storage::StoreError;
 
@@ -47,6 +48,8 @@ pub(crate) struct ServerSettings {
     /// `[link_previews]` (F399)? Their lists are read apart
     /// (`link_preview::settings`).
     pub(crate) link_previews: FeatureState,
+    /// Music and videos, section `[playback]` (F542, F545).
+    pub(crate) playback: PlaybackSettings,
 }
 
 impl ServerSettings {
@@ -58,8 +61,8 @@ impl ServerSettings {
             groups: self.direct.groups,
             server_photo: self.server_photo,
             link_previews: self.link_previews,
-            // Nothing plays yet: the switch is T205's, the program T220's.
-            playback: FeatureState::Disabled,
+            playback: self.playback.state,
+            // No music program can connect yet (T220).
             music: FeatureState::Disabled,
         }
     }
@@ -225,6 +228,7 @@ mod tests {
                 direct_keep: Retention::Forever,
                 server_photo: FeatureState::Enabled,
                 link_previews: FeatureState::Enabled,
+                playback: PlaybackSettings::default(),
             },
             layout: Layout {
                 categories: Vec::new(),
@@ -326,5 +330,18 @@ mod tests {
         assert_eq!(seen.shares.len(), 2);
         assert_eq!(seen.webcams.len(), 2);
         assert_eq!(seen.unread.len(), 1);
+    }
+
+    /// F542: the switch of the server is what the clients read; without a
+    /// music program, there is no music, whatever the switch (F546).
+    #[test]
+    fn the_features_follow_the_switch_of_the_playback() {
+        for state in [FeatureState::Enabled, FeatureState::Disabled] {
+            let mut view = view();
+            view.settings.playback.state = state;
+            let seen = snapshot(viewer(Role::Member), view);
+            assert_eq!(seen.features.playback, state);
+            assert_eq!(seen.features.music, FeatureState::Disabled);
+        }
     }
 }

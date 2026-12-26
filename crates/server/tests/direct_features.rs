@@ -38,7 +38,7 @@ fn switched(toml: &str, key: &str, on: bool) -> String {
 /// `server_features_changed` with these switches.
 fn features_changed(direct_messages: FeatureState, groups: FeatureState) -> ServerMessage {
     let features = ServerFeatures {
-        playback: FeatureState::Disabled,
+        playback: FeatureState::Enabled,
         music: FeatureState::Disabled,
         direct_messages,
         groups,

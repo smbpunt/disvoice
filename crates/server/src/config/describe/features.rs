@@ -1,8 +1,9 @@
 //! Plain-language text of the parts of the server that are switched on or
 //! off: GIF library (F252), parts of the profile (F312), direct messages
 //! and groups and their retention, picture of the server (F366, F367),
-//! link previews and their domains (F398, F399); and of the attenuation of
-//! the priority speaker (F438).
+//! link previews and their domains (F398, F399), music and videos and the key
+//! of the music program (F542, F545); and of the attenuation of the priority
+//! speaker (F438).
 
 use disvoice_protocol::{
     CleanupCount, FeatureState, GifLibraryState, PreviewDomains, PriorityAttenuation,
@@ -10,6 +11,7 @@ use disvoice_protocol::{
 };
 
 use crate::link_preview::domains::DomainLists;
+use crate::playback::settings::CompanionKey;
 use crate::server_info::DirectFeatures;
 
 /// « passe l'atténuation de la parole prioritaire de 70 à 40 % » (F438).
@@ -63,6 +65,33 @@ fn moved_domains(verb: &str, these: &PreviewDomains, others: &PreviewDomains) ->
         .map(|domain| domain.as_str())
         .collect();
     (!missing.is_empty()).then(|| format!("{verb} {}", missing.join(", ")))
+}
+
+/// « désactive la musique et les vidéos sur tout le serveur (aucun réglage
+/// n'est effacé) » (F542).
+pub(super) fn playback_text(state: FeatureState) -> &'static str {
+    match state {
+        FeatureState::Enabled => "active la musique et les vidéos",
+        FeatureState::Disabled => {
+            "désactive la musique et les vidéos sur tout le serveur (aucun réglage n'est effacé)"
+        }
+    }
+}
+
+/// « déclare le programme de musique d75a…511a » (F545); the caller gives two
+/// different values.
+pub(super) fn companion_key_text(from: Option<CompanionKey>, to: Option<CompanionKey>) -> String {
+    let short = |key: CompanionKey| super::short_key(&key.get());
+    match (from, to) {
+        (Some(from), Some(to)) => format!(
+            "change la clé du programme de musique : {} → {}",
+            short(from),
+            short(to)
+        ),
+        (None, Some(to)) => format!("déclare le programme de musique {}", short(to)),
+        (Some(from), None) => format!("retire le programme de musique {}", short(from)),
+        (None, None) => "ne change pas le programme de musique".to_owned(),
+    }
 }
 
 /// « profil : désactive les photos, active les liens », the parts that

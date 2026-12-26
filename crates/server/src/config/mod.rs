@@ -196,6 +196,8 @@ mod tests {
             let written = DEFAULT_CONFIG.lines().any(|line| line.starts_with(&start));
             assert!(written, "{key} is missing");
         }
+        assert_eq!(settings.playback, Default::default());
+        assert!(DEFAULT_CONFIG.contains("\n[playback]\n"));
         assert!(document.admins().is_empty());
         assert_eq!(document.network().websocket_port, 7443);
         assert_eq!(document.network().audio_port, 7444);

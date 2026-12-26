@@ -9,7 +9,9 @@ mod support;
 
 use common::Client;
 use disvoice_client_core::Connection;
-use disvoice_protocol::{PriorityAttenuation, ServerSnapshot};
+use disvoice_protocol::{
+    ChannelKind, FeatureState, PlaybackPolicy, PriorityAttenuation, ServerSnapshot,
+};
 use disvoice_server::RunningServer;
 use mirror_common::{Paths, SETTLE, start_mirrored, try_start};
 
@@ -36,7 +38,13 @@ fn assert_applied(state: &ServerSnapshot) {
     assert_eq!(limits.webcam_bitrate.get(), 900);
     let attenuation = PriorityAttenuation::from_percent(20).unwrap();
     assert_eq!(state.priority_attenuation_percent, attenuation);
-    assert_eq!(state.channels.len(), 2);
+    assert_eq!(state.features.playback, FeatureState::Disabled);
+    let rights = state.channels.iter().map(|channel| match channel.kind {
+        ChannelKind::Voice { playback, .. } => Some(playback),
+        ChannelKind::Text => None,
+    });
+    let expected = [PlaybackPolicy::Admins, PlaybackPolicy::Nobody].map(Some);
+    assert_eq!(rights.collect::<Vec<_>>(), expected);
 }
 
 async fn connected(admin: &Client, server: &RunningServer) -> Connection {

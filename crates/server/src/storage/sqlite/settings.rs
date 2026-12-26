@@ -147,6 +147,8 @@ impl SettingsStore for SqliteStore {
             direct_keep: super::layout::retention_from_sql(&keep)?,
             server_photo: super::profile_parts::feature_from_sql(&server_photo)?,
             link_previews: super::profile_parts::feature_from_sql(&link_previews)?,
+            playback: super::playback_settings::read(&self.connection)?
+                .ok_or(StoreError::NotInitialized)?,
         })
     }
 }
@@ -213,6 +215,7 @@ mod tests {
         assert_eq!(stored.max_users, MaxUsers::DEFAULT);
         assert_eq!(stored.default_bitrate, Bitrate::DEFAULT);
         assert_eq!(stored.priority_attenuation.percent(), 70);
+        assert_eq!(stored.playback, Default::default());
         assert_eq!(
             store.pending_admin_token().unwrap(),
             Some(AdminToken::from_bytes([7; 16]))

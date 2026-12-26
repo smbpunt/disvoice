@@ -159,15 +159,24 @@ const READ_CONFIG: &str = "Lit la configuration complète du serveur Disvoice : 
     (\"480p\", \"720p\" ou \"1080p\", par défaut \"1080p\") et \
     webcam_max_bitrate_kbps (de 500 à 6000, par défaut 3000). Retirer un \
     droit arrête aussitôt les partages ou les webcams qui ne sont plus \
-    permis ; baisser webcams_per_channel n'éteint aucune webcam.";
+    permis ; baisser webcams_per_channel n'éteint aucune webcam. \
+    Musique et vidéos YouTube, appliqué à chaud : par canal vocal, playback \
+    (qui peut en lancer : \"everyone\" par défaut, \"admins\" ou \"nobody\", \
+    qui vaut aussi pour les admins) ; dans [playback], enabled (true ou \
+    false, pour tout le serveur ; désactivées, le droit de chaque canal est \
+    gardé) et companion_key (facultatif : clé publique Ed25519 du programme \
+    de musique, 64 caractères hexadécimaux, affichée par ce programme ; \
+    absente, aucun programme n'est accepté et seules les vidéos par lien \
+    marchent). Ne jamais inventer cette clé : la demander à l'utilisateur. \
+    Aucun outil ne lance, n'arrête ni ne liste une musique ou une vidéo.";
 
 const PLAN_CONFIG: &str = "Dit en clair ce qu'appliquer ce TOML changerait (créations, renommages, \
     réglages, suppressions avec le nombre de messages perdus, rétention \
     raccourcie avec ce qu'elle retirerait tout de suite, celle des canaux \
     comme keep de [direct_messages]), sans rien modifier. Activer ou \
-    désactiver [direct_messages] (enabled, groups), server_photo ou \
-    [link_previews] (enabled), ou en changer les listes de domaines, est une \
-    modification, jamais une suppression. \
+    désactiver [direct_messages] (enabled, groups), server_photo, \
+    [link_previews] (enabled) ou [playback] (enabled), changer les listes de \
+    domaines ou companion_key, est une modification, jamais une suppression. \
     Le TOML est la configuration complète voulue : un canal ou une catégorie \
     absent est supprimé. Refusé si la configuration a changé depuis la \
     révision lue.";
