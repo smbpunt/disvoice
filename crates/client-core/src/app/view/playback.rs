@@ -1,10 +1,18 @@
-//! What becomes of the player of the videos (F530 to F536), for the call view.
+//! What becomes of the player of the videos (F530 to F536) and of the music
+//! (F549), for the call view.
 
+use std::time::Duration;
+
+use disvoice_protocol::ChannelId;
+
+use super::super::intent::{Intent, PlaybackIntent};
 use super::super::model::AppModel;
 use super::super::playback::Following;
 use super::super::states::ServerStates;
 use super::super::video_plan::PlayerHidden;
+use crate::i18n::PlaybackText;
 use crate::player::PlayerFault;
+use crate::servers::ServerId;
 
 /// The player here, once "Watch" was clicked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,4 +64,37 @@ pub(super) fn status(model: &AppModel, states: &dyn ServerStates) -> Option<Play
 
 fn hidden(model: &AppModel, states: &dyn ServerStates) -> Option<PlayerStatus> {
     model.player_hidden(states).map(PlayerStatus::Hidden)
+}
+
+/// "The music stopped…", in the call of the channel that lost it
+/// (F549).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MusicLostView {
+    /// What happened, and how many items are gone.
+    pub text: String,
+    /// Closes it.
+    pub close: Intent,
+}
+
+/// The notice of this channel, if its music was lost.
+pub(super) fn music_lost(
+    model: &AppModel,
+    channel: (ServerId, ChannelId),
+) -> Option<MusicLostView> {
+    let (_, removed) = model.playback.lost.filter(|(at, _)| *at == channel)?;
+    Some(MusicLostView {
+        text: PlaybackText::MusicLost(removed.get()).text(model.lang()),
+        close: Intent::Playback(PlaybackIntent::DismissMusicLost),
+    })
+}
+
+/// `3:32`, or `1:02:03`.
+pub(super) fn clock(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
 }

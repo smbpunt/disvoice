@@ -1,6 +1,6 @@
-# Confidentialité : les vidéos YouTube dans Disvoice
+# Confidentialité : la musique et les vidéos YouTube dans Disvoice
 
-Cette page dit ce que YouTube apprend quand on regarde une vidéo à plusieurs dans un canal vocal, et ce que Disvoice garde. Elle vaut à partir de la 0.14.
+Cette page dit ce que YouTube apprend quand on écoute une musique ou regarde une vidéo à plusieurs dans un canal vocal, et ce que Disvoice garde. Elle vaut à partir de la 0.14.
 
 Disvoice n'a pas de service central : chaque serveur est hébergé par la personne qui l'a installé.
 
@@ -24,19 +24,31 @@ Aucun compte YouTube n'est utilisé. Un lien cliqué dans le lecteur s'ouvre dan
 
 Le lecteur est soumis aux [conditions d'utilisation de YouTube](https://www.youtube.com/t/terms) et aux [règles de confidentialité de Google](https://policies.google.com/privacy).
 
+## Quand vous écoutez une musique
+
+Votre poste ne contacte pas YouTube : ni pour chercher un titre, ni pour écouter. Tout passe par le serveur, et aucun accord n'est demandé.
+
 ## Ce que le serveur demande à YouTube
 
-Quand une vidéo est lancée, le serveur demande son titre à YouTube. Il n'envoie que l'identifiant de la vidéo : ni pseudo, ni message, ni cookie. YouTube voit l'adresse du serveur et la version de Disvoice.
+Quand une vidéo est lancée, le serveur demande son titre à YouTube. Il n'envoie que l'identifiant de la vidéo. YouTube voit l'adresse du serveur et la version de Disvoice.
 
-Cette demande part même si les aperçus de liens sont désactivés, ou si YouTube est dans leurs domaines bloqués. Elle ne part pas si un admin a coupé la fonction.
+La musique, la recherche par titre et les playlists passent par le programme de musique, si la personne qui héberge le serveur l'a installé. Il contacte YouTube depuis la machine où il tourne, et YouTube voit l'adresse de cette machine. Il n'envoie que :
+
+- le titre écrit après `!play` ou `!watch`, pour une recherche ;
+- l'identifiant de la vidéo ou de la playlist lancée.
+
+Dans les deux cas, ni pseudo, ni message, ni cookie ne part.
+
+Ces demandes partent même si les aperçus de liens sont désactivés, ou si YouTube est dans leurs domaines bloqués. Elles ne partent pas si un admin a coupé la fonction.
 
 À part cela, quand les aperçus de liens sont activés, le serveur contacte les sites cités dans les messages, YouTube compris, et garde l'aperçu (titre, texte, miniature).
 
 ## Ce qui est gardé
 
-- **Dans le chat** : une note avec le titre, le lien de la vidéo et la personne qui l'a demandée, quand la vidéo est jouée ou refusée. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
+- **Dans le chat** : une note avec le titre, le lien et la personne qui l'a demandée, quand la musique ou la vidéo est jouée ou refusée. Elle est gardée comme un message : elle suit la durée de garde du canal et peut être supprimée.
 - **La file en cours** : en mémoire sur le serveur, perdue à son redémarrage.
-- **Rien d'autre pour une vidéo lancée.** La vidéo ne passe pas par le serveur et n'est pas enregistrée.
+- **Le son d'une musique** : dans un fichier temporaire du programme de musique, effacé 10 minutes après la fin du morceau et à chaque démarrage du programme.
+- **Rien d'autre.** Une vidéo ne passe pas par le serveur et n'est pas enregistrée. Une recherche n'est ni publiée ni gardée : seule la personne qui cherche voit ses résultats.
 
 La note fait partie de la base du serveur, donc de ses sauvegardes.
 

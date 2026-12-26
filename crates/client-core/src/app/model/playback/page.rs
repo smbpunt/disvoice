@@ -1,0 +1,87 @@
+//! What the page of the player says (F530 to F536), and what follows.
+
+use super::super::super::command::Command;
+use super::super::super::playback;
+use super::super::super::states::ServerStates;
+use super::super::AppModel;
+use crate::player::{PlayerEvent, PlayerFault, PlayerId};
+
+impl AppModel {
+    /// The page says something; one of a player already closed is ignored.
+    pub(super) fn player_said(
+        &mut self,
+        id: PlayerId,
+        event: PlayerEvent,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
+        let watch = self.playback.watch.as_mut();
+        let open = watch.and_then(|watch| watch.player.as_mut());
+        let Some(open) = open.filter(|open| open.id == id) else {
+            return Vec::new();
+        };
+        let now = self.storage.clock.now();
+        match event {
+            PlayerEvent::Ready { duration } => {
+                // The server first learns that I watch, then what I see; and
+                // nothing is heard at a volume changed since the opening.
+                let mut commands = self.with_viewer(|viewer| viewer.player_ready(now, duration));
+                commands.splice(0..0, self.tell_watched(states));
+                let volume = self.player_volume(states);
+                let watch = self.playback.watch.as_mut();
+                let open = watch.and_then(|watch| watch.player.as_mut());
+                commands.splice(0..0, open.and_then(|open| open.set_volume(volume)));
+                commands
+            }
+            PlayerEvent::Sample(sample) => {
+                let commands = self.with_viewer(|viewer| viewer.sampled(now, &sample));
+                self.forget_click_needed();
+                commands
+            }
+            PlayerEvent::NeedsClick => {
+                open.needs_click = true;
+                Vec::new()
+            }
+            PlayerEvent::Failed(fault) => self.player_failed(fault),
+        }
+    }
+
+    fn forget_click_needed(&mut self) {
+        let watch = self.playback.watch.as_mut();
+        if let Some(open) = watch.and_then(|watch| watch.player.as_mut())
+            && open.viewer.following() != playback::Following::Starting
+        {
+            open.needs_click = false;
+        }
+    }
+
+    /// F536: the component is freed, the choice stays for the next item.
+    /// Refused by YouTube, I go on counting among those who watch: the server
+    /// skips once all of them are refused. Broken here, I do not watch.
+    fn player_failed(&mut self, fault: PlayerFault) -> Vec<Command> {
+        let mut commands = Vec::new();
+        if let Some(watch) = &mut self.playback.watch
+            && let Some(open) = &watch.player
+        {
+            let entry = open.entry;
+            watch.failed = Some((entry, fault));
+            commands.extend(match fault {
+                PlayerFault::Refused => watch.tell(Some(entry)),
+                PlayerFault::Broken => watch.tell(None),
+            });
+        }
+        commands.extend(self.with_viewer(|viewer| viewer.failed(fault)));
+        commands.extend(self.close_player());
+        commands
+    }
+
+    /// The server refused a request of the player (a gesture I no longer had
+    /// the right to): back to what all see.
+    pub(in super::super) fn playback_refused(&mut self) -> Vec<Command> {
+        let now = self.storage.clock.now();
+        let watch = self.playback.watch.as_ref();
+        let Some(heard) = watch.and_then(|watch| Some(watch.player.as_ref()?.heard)) else {
+            return Vec::new();
+        };
+        self.with_viewer(|viewer| viewer.put_back(now, heard))
+    }
+}

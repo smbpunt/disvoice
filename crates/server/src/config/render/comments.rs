@@ -134,8 +134,9 @@ pub(crate) const DIRECT_KEEP: &str = "Durée de garde des messages privés, la m
 pub(crate) const LINK_PREVIEWS: &str = "Aperçus des liens écrits dans le chat (titre, texte et image du site cité).\n\
      Quand les aperçus sont activés, le serveur contacte les sites cités dans les\n\
      messages, messages privés compris. Ces sites voient l'adresse du serveur,\n\
-     jamais celle des membres. Le serveur contacte aussi YouTube quand une vidéo\n\
-     est lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.\n\
+     jamais celle des membres. Le serveur, ou le programme de musique qui lui est\n\
+     relié, contacte aussi YouTube quand une musique ou une vidéo est cherchée ou\n\
+     lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.\n\
      « false » : les aperçus disparaissent des clients et plus aucun n'est chargé ;\n\
      rien n'est effacé, tout revient avec « true ».\n\
      Appliqué à chaud ; une liste changée vaut pour les aperçus chargés ensuite.";

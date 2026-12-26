@@ -102,6 +102,7 @@ impl AppModel {
             commands.extend(self.refresh_current(states));
         }
         commands.extend(self.queue_after_cut(server, states));
+        commands.extend(self.music_program_after_cut(server, states));
         commands
     }
 
@@ -215,8 +216,11 @@ impl AppModel {
             ServerMessage::LinkPreview(_) | ServerMessage::Priority(_) => Vec::new(),
             // Followed by the server state, then by `settle_themes`.
             ServerMessage::Theme(_) => Vec::new(),
-            // Followed by the server state, then by `follow_playback`.
-            ServerMessage::Playback(_) => Vec::new(),
+            // Followed by the server state too, then by `follow_playback`.
+            ServerMessage::Playback(event) => {
+                self.playback_told(server, event, states);
+                Vec::new()
+            }
         }
     }
 

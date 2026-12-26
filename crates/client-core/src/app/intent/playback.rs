@@ -31,6 +31,13 @@ pub enum PlaybackIntent {
     Room(PlayerRoom),
     /// What this player says: a report of the interface.
     Player(PlayerId, PlayerEvent),
+    /// Launches the result at this rank of this search (F517): one of a list
+    /// that is gone does nothing.
+    PickResult(u64, usize),
+    /// Closes the results of a title, or gives up its search.
+    CloseSearch,
+    /// Closes the notice of the music lost (F549).
+    DismissMusicLost,
 }
 
 /// Button of the banner or of the queue of a voice channel (F523, F528): what
@@ -68,7 +75,10 @@ impl PlaybackIntent {
             | Self::Decline
             | Self::WithdrawAgreement
             | Self::Rejoin
-            | Self::Resynchronize => false,
+            | Self::Resynchronize
+            | Self::PickResult(..)
+            | Self::CloseSearch
+            | Self::DismissMusicLost => false,
         }
     }
 }

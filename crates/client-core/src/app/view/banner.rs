@@ -11,6 +11,7 @@ use super::super::model::playback::sees_queue;
 use super::super::playback::{ChannelFacts, drawn};
 use super::super::sliders;
 use super::super::states::ServerStates;
+use super::playback::clock;
 use super::{SliderView, panels};
 use crate::i18n::{Lang, PlaybackLabel, PlaybackText};
 use crate::servers::ServerId;
@@ -188,7 +189,12 @@ pub(super) fn banner(
     Some(PlaybackBannerView {
         playing: item(entry, lang),
         requester: requester.text(lang),
-        state: state_label(playing.clock.clock.state).map(|label| label.text(lang).to_owned()),
+        state: state_label(
+            playing.clock.clock.state,
+            entry.media,
+            state.voice_participants(channel).is_empty(),
+        )
+        .map(|label| label.text(lang).to_owned()),
         progress: progress.map(|slider| SharedSliderView {
             slider: SliderView {
                 value: time.clone(),
@@ -249,20 +255,14 @@ fn time(model: &AppModel, playing: &PlayingNow, progress: Option<&SliderView>) -
     }
 }
 
-/// `3:32`, or `1:02:03`.
-fn clock(time: Duration) -> String {
-    let seconds = time.as_secs();
-    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-    if hours > 0 {
-        format!("{hours}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes}:{seconds:02}")
-    }
-}
-
-fn state_label(state: PlaybackState) -> Option<PlaybackLabel> {
+/// Music that waits lost its program (F549), unless nobody is left to hear it
+/// (F525).
+fn state_label(state: PlaybackState, media: PlaybackMedia, empty: bool) -> Option<PlaybackLabel> {
     match state {
-        PlaybackState::Waiting => Some(PlaybackLabel::Waiting),
+        PlaybackState::Waiting => Some(match media {
+            PlaybackMedia::Music if !empty => PlaybackLabel::Resuming,
+            PlaybackMedia::Music | PlaybackMedia::Video => PlaybackLabel::Waiting,
+        }),
         PlaybackState::Loading => Some(PlaybackLabel::Loading),
         PlaybackState::Paused => Some(PlaybackLabel::Paused),
         PlaybackState::Playing => None,

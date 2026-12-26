@@ -115,6 +115,9 @@ impl AppModel {
         if field != Field::Composer {
             return Vec::new();
         }
+        if self.search_arrow(arrow, states) {
+            return Vec::new();
+        }
         let offered = self.commands_here(states);
         if self.composer.command_arrow(arrow, &offered) || self.commands_only() {
             return Vec::new();

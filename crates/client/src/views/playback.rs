@@ -4,9 +4,10 @@
 //! The banner has a strip of its own and never goes over a video.
 
 use disvoice_client_core::app::{
-    ChannelItem, Intent, PlaybackBannerView, PlaybackControlsView, PlayingView, QueueButtonView,
-    SharedSliderView, SliderView, SpeedView,
+    ChannelItem, Intent, MusicLostView, PlaybackBannerView, PlaybackControlsView, PlayingView,
+    QueueButtonView, SharedSliderView, SliderView, SpeedView,
 };
+use disvoice_client_core::i18n::CommonLabel;
 use gpui::{
     Div, InteractiveElement as _, MouseButton, ParentElement as _, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Svg, div, svg,
@@ -15,7 +16,7 @@ use gpui::{
 use super::Ctx;
 use super::controls::{by_tab, chip};
 use super::slider;
-use super::widgets::{caption, card_surface, clickable, keep_focus, one_line};
+use super::widgets::{caption, card_surface, clickable, keep_focus, link, one_line};
 use crate::theme::Theme;
 use crate::tooltip::Tooltip;
 use crate::{icons, playback_icons};
@@ -359,4 +360,33 @@ pub(crate) fn strip(view: &PlaybackBannerView, ctx: &Ctx) -> Div {
         // A press in it leaves the keyboard where it is.
         .on_mouse_down(MouseButton::Left, keep_focus)
         .child(banner(view, "call", ctx))
+}
+
+/// The music of the channel was lost (F549): a strip under the banner, until
+/// it is closed.
+pub(crate) fn music_lost(view: &MusicLostView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let label = CommonLabel::Close.text(ctx.lang);
+    let on_click = ctx.intents.on_click(view.close.clone());
+    let notice = card_surface(t)
+        .rounded(t.radius.lg)
+        .flex()
+        .items_center()
+        .gap(t.space.md)
+        .px(t.space.lg)
+        .py(t.space.sm)
+        .child(
+            caption(view.text.clone(), t)
+                .flex_1()
+                .min_w_0()
+                .whitespace_normal()
+                .text_color(t.color.text),
+        )
+        .child(link("music-lost-close", label, on_click, t).flex_none());
+    div()
+        .flex_none()
+        .px(t.space.md)
+        .pb(t.space.md)
+        .on_mouse_down(MouseButton::Left, keep_focus)
+        .child(notice)
 }

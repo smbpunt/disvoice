@@ -322,6 +322,8 @@ pub struct ComposerView {
     /// Nicknames proposed after `@` (F113); empty if the list is closed.
     /// Open, the interface passes on the up and down arrows.
     pub suggestions: Vec<SuggestionView>,
+    /// Title searched for, its results, or launch on its way (F517, F519).
+    pub lookup: Option<super::LookupView>,
     /// Toolbar above the input (F195), while writing
     /// as while editing a message; empty in a channel
     /// without formatting (F200) or offline.
@@ -331,6 +333,15 @@ pub struct ComposerView {
     /// "Attach", files of the draft, sends in progress, files of the
     /// message being edited (F235 to F238).
     pub files: super::ComposerFilesView,
+}
+
+impl ComposerView {
+    /// Do the up and down arrows go to a list over the field, rather than to
+    /// its cursor?
+    pub fn arrows_choose(&self) -> bool {
+        let results = self.lookup.as_ref().is_some_and(|list| list.takes_keys);
+        !self.suggestions.is_empty() || results
+    }
 }
 
 /// Neutral line: my nickname changed while I was offline (F283).

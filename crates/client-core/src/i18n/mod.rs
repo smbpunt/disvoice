@@ -141,6 +141,10 @@ pub(crate) use playback::command_word;
 #[cfg(feature = "share")]
 pub use playback::{NotPlayed, PlaybackLabel, PlaybackText};
 #[cfg(feature = "share")]
+mod music_program;
+#[cfg(feature = "share")]
+pub use music_program::MusicProgramText;
+#[cfg(feature = "share")]
 mod pins;
 #[cfg(feature = "share")]
 pub use pins::{PinsLabel, PinsText};

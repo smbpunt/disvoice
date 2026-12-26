@@ -37,6 +37,7 @@ pub(crate) mod launcher;
 mod link_preview;
 mod link_warning;
 pub(crate) mod logs;
+mod lookup;
 pub(crate) mod main_area;
 pub(crate) mod member_card;
 pub(crate) mod members;

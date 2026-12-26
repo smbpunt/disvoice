@@ -293,6 +293,9 @@ pub use view::{
 };
 /// Limits of the videos in the admin menu (F475).
 pub use view::{LimitGroupView, VideoLimitsView};
+/// Results of a title (F517), loss of the music (F549), music program for the
+/// admins (F546).
+pub use view::{LookupView, MusicLostView, MusicProgramView, ResultView};
 /// Videos watched in the call view (F461, F462).
 pub use view::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 /// Note of a playback in the chat (F539), and "Watch together" on a preview

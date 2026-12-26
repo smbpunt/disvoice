@@ -55,6 +55,8 @@ pub(super) fn view(
         access: AdminLabel::Access(state.access()).text(lang).to_owned(),
         attenuation: priority_settings::attenuation(model, state),
         playback: playback_admin::switch(model, state),
+        music_program: (panel.tab == AdminTab::Server)
+            .then(|| playback_admin::music_program(state, lang)),
         video_limits: (panel.tab == AdminTab::Server).then(|| video_admin::limits(model, state)),
         gifs: super::gifs::admin_gifs(model, panel, state, lang),
         storage: (panel.tab == AdminTab::Storage).then(|| storage::tab(panel, state, zone, lang)),

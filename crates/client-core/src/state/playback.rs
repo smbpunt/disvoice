@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, CurrentPlayback, PlaybackClock, PlaybackEntry, PlaybackEvent,
-    PlaybackVolume, Role, UserId,
+    ChannelId, ChannelPlayback, CompanionState, CurrentPlayback, PlaybackClock, PlaybackEntry,
+    PlaybackEvent, PlaybackVolume, Role, UserId,
 };
 
 use super::ServerState;
@@ -53,6 +53,8 @@ pub(crate) struct ChannelQueue {
 pub(super) struct Playbacks {
     playing: HashMap<ChannelId, PlayingNow>,
     queues: HashMap<ChannelId, ChannelQueue>,
+    /// The music program, once told to me as an admin (F546).
+    companion: Option<CompanionState>,
 }
 
 impl Playbacks {
@@ -64,13 +66,15 @@ impl Playbacks {
         Self {
             playing: playing.collect(),
             queues: HashMap::new(),
+            companion: None,
         }
     }
 
-    /// Takes the queues of `before`: a refreshed view does not send them
-    /// again.
-    pub(super) fn keep_queues(&mut self, before: Self) {
+    /// Takes the queues and the music program of `before`: a refreshed view
+    /// does not send them again.
+    pub(super) fn keep_told(&mut self, before: Self) {
         self.queues = before.queues;
+        self.companion = before.companion;
     }
 }
 
@@ -86,7 +90,12 @@ impl ServerState {
         self.playbacks.queues.get(&channel)
     }
 
-    /// `playback_changed` and `playback_queue_changed`; the answers to a
+    /// State of the music program, for an admin who asked for it (F546).
+    pub(crate) fn music_program(&self) -> Option<&CompanionState> {
+        self.playbacks.companion.as_ref()
+    }
+
+    /// What plays, the queues and the music program; the answers to a
     /// request and the notices are for the screen alone.
     pub(super) fn playback_event(&mut self, event: &PlaybackEvent, now: Instant) {
         match event {
@@ -115,11 +124,13 @@ impl ServerState {
                 };
                 self.playbacks.queues.insert(*channel_id, queue);
             }
+            PlaybackEvent::PlaybackStatus { companion, .. } => {
+                self.playbacks.companion = Some(companion.clone());
+            }
             PlaybackEvent::PlaybackStopped { .. }
             | PlaybackEvent::PlaybackQueued { .. }
             | PlaybackEvent::PlaybackFailed { .. }
-            | PlaybackEvent::PlaybackSearchResults { .. }
-            | PlaybackEvent::PlaybackStatus { .. } => {}
+            | PlaybackEvent::PlaybackSearchResults { .. } => {}
         }
     }
 
@@ -130,10 +141,11 @@ impl ServerState {
         self.playbacks.queues.retain(|id, _| known(id));
     }
 
-    /// `user` changed channel or role: if it is me, the queues no longer sent
-    /// to me would grow old (F543).
+    /// `user` changed channel or role: if it is me, the queues and the music
+    /// program no longer told to me would grow old (F543, F546).
     pub(super) fn follow_queues_told(&mut self, user: UserId) {
         if user == self.me && self.role != Role::Admin {
+            self.playbacks.companion = None;
             let mine = self.active_voice_channel();
             let queues = &mut self.playbacks.queues;
             queues.retain(|channel, _| Some(*channel) == mine);

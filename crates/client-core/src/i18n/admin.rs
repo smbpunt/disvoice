@@ -67,6 +67,8 @@ pub enum AdminAction {
     PlaybackPolicy,
     /// Music and videos on or off for the server (F542).
     PlaybackSwitch,
+    /// State of the music program, asked for (F546).
+    PlaybackStatus,
 }
 
 /// Short label of the administration menu.

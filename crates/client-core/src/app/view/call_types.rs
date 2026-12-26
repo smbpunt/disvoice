@@ -3,7 +3,9 @@
 
 use disvoice_protocol::{ChannelId, UserId};
 
-use super::{MosaicView, ParticipantView, PlaybackBannerView, PlayingView, WebcamsView};
+use super::{
+    MosaicView, MusicLostView, ParticipantView, PlaybackBannerView, PlayingView, WebcamsView,
+};
 use crate::app::intent::{CardTarget, Intent};
 use crate::app::model::photos::PhotoKey;
 use crate::app::monogram::Monogram;
@@ -33,6 +35,8 @@ pub struct CallView {
     pub playing: Option<PlayingView>,
     /// Banner of what plays (F528), of its own, never over a video.
     pub banner: Option<PlaybackBannerView>,
+    /// The music of the room was lost (F549), in a strip of its own too.
+    pub music_lost: Option<MusicLostView>,
 }
 
 /// Online members column (F183). The protocol does not give the

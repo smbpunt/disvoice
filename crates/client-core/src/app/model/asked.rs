@@ -36,6 +36,10 @@ impl AppModel {
                 self.launch_answered(server, ticket, &result, states);
                 Vec::new()
             }
+            Asked::Search(ticket) => {
+                self.search_answered(server, ticket, &result, states);
+                Vec::new()
+            }
         };
         commands.extend(self.settle_photos(states));
         commands

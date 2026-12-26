@@ -184,8 +184,8 @@ fn tools_describe_the_link_previews_without_their_content() {
     }
     let f400 = "Quand les aperçus sont activés, le serveur contacte les sites cités dans les \
         messages, messages privés compris. Ces sites voient l'adresse du serveur, jamais \
-        celle des membres. Le serveur contacte aussi YouTube quand une vidéo est lancée, même \
-        si les aperçus sont désactivés ou YouTube bloqué pour eux.";
+        celle des membres. Le serveur, ou le programme de musique qui lui est relié, contacte \
+        aussi YouTube quand une musique ou une vidéo est cherchée ou lancée, même si les aperçus sont désactivés ou YouTube bloqué pour eux.";
     assert!(read.contains(f400), "{read}");
     assert!(read.contains("Aucun outil ne donne le titre, la description, l'image ni le lien"));
     let plan = ToolName::PlanConfig.spec().description;

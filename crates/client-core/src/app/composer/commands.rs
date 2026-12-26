@@ -22,6 +22,12 @@ impl Composer {
             .flatten()
     }
 
+    /// Nothing is written, nor being edited or answered: Enter would do
+    /// nothing here.
+    pub(crate) fn is_idle(&self) -> bool {
+        self.may_command() && self.draft.text().is_empty()
+    }
+
     fn may_command(&self) -> bool {
         self.editing.is_none() && self.reply.is_none()
     }

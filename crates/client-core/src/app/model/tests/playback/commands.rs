@@ -252,6 +252,8 @@ fn what_needs_the_music_program_is_said_unavailable() {
             PlaybackRequest::StartPlayback { .. }
         ));
     }
+    let title_too = "Ajoutez un titre ou un lien YouTube après !watch";
+    refused(&mut rig, "!watch", title_too);
 }
 
 /// F514: malformed, a command keeps its text and says what to correct, until

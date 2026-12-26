@@ -48,9 +48,9 @@ Décisions :
 
 - **T202** (prototype du lecteur) : macOS mesuré et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Windows attend Bastien** : essai T202.1 de [v1.14/essais.md](v1.14/essais.md), programme prêt. T210 et T213 ne commencent pas avant.
 - **T203** (prototype `yt-dlp`) : mesuré sur ce Mac et bon, mesures dans [v1.14/decisions.md](v1.14/decisions.md). **Les 48 h sur le NAS attendent Bastien** : essai T203.1 de [v1.14/essais.md](v1.14/essais.md), kit prêt. Il ne bloque que la seconde livraison (avant T218).
-- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125).
+- **Faites** : T204, protocole 14 (étape 116) ; T205, droits et configuration du serveur, et T206, état et règles du client (étape 117) ; T207, messages de lecture au serveur, et T208, lecteur macOS et page (étape 118) ; T209, file et horloge du serveur (étape 119) ; T211, lancement par un lien, et T212, commandes et bandeau (étape 120) ; T214, messages, aperçu et réglages (étape 121) ; T216, confidentialité, outils et documentation (étape 122) ; T219, programme de musique, connexion et recherche (étape 124) ; T220, session du programme et recherche au serveur (étape 125) ; T221, son et cache du programme (étape 125) ; T225, `!play`, résultats et états du client (étape 127).
 - **Hors plan** : tests fiables sous charge, faits le 26/12/2026.
-- **En cours** : T225, `!play`, résultats et états du client (`v1.14/t225`) ; T223, mises à jour de `yt-dlp` (`v1.14/t223`). La fin de la première livraison (T210, T213, T215, T217) attend l'essai T202.1 ; T218, T222, T224, T226 et T227 attendent T203.1.
+- **En cours** : T223, mises à jour de `yt-dlp` (`v1.14/t223`), dernière tâche faisable sans les deux essais. La fin de la première livraison (T210, T213, T215, T217) attend T202.1 ; T218, T222, T224, T226 et T227 attendent T203.1.
 
 ### Avant la V1.14
 
@@ -290,9 +290,6 @@ Les règles des étapes à deux agents s'appliquent (un worktree par agent, bran
 - [ ] **T224** — Client : écouter la musique (sensible, après T222).
   - Voie stéréo à part, volumes, baisse, casque coupé, changement de canal.
   - Exigences : F526, F544. Tests : aucune allocation dans le callback, baisse par la parole prioritaire, casque coupé, trois partages et une musique.
-- [ ] **T225** — Client : `!play`, résultats, états (normale, après T212 et T220).
-  - Cinq résultats, états de chargement et d'attente, playlist, état détaillé pour l'admin.
-  - Exigences : F514, F517, F519, F546, F549 (écrans). Tests : réponse dépassée jetée, canal changé, Échap, échec qui rend le texte.
 - [ ] **T226** — Image, publication, documentation (normale, après T221 à T223).
   - `Dockerfile.music`, profil `music` de `docker-compose.yml`, CI et `release.yml`, `docs/MUSIQUE.md` avec l'avertissement et l'installation sur une autre machine, débit.
   - Exigences : F552, F553. Tests : image construite en CI pour amd64 et arm64, serveur sans `yt-dlp`.

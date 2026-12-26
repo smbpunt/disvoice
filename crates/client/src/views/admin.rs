@@ -3,7 +3,9 @@
 //! The lists of the "Canaux" and "Membres" tabs are in
 //! [`super::admin_lists`] and [`super::admin_members`].
 
-use disvoice_client_core::app::{AdminIntent, AdminTab, AdminView, Field, Intent, StorageIntent};
+use disvoice_client_core::app::{
+    AdminIntent, AdminTab, AdminView, Field, Intent, MusicProgramView, StorageIntent,
+};
 use disvoice_client_core::i18n::{
     AdminLabel, AdminText, CommonLabel, GifLabel, LinkPreviewLabel, ServerThemeLabel, StorageLabel,
 };
@@ -16,7 +18,7 @@ use super::Ctx;
 use super::controls::{chip, danger_chip, tab, tab_bar};
 use super::modals::{buttons, card, confirmation, labeled};
 use super::select::select;
-use super::widgets::{ButtonKind, button, capitals, error_text};
+use super::widgets::{ButtonKind, button, capitals, caption, error_text, section_label};
 use super::{
     admin_gifs, admin_lists, admin_members, admin_previews, admin_storage, admin_theme, admin_video,
 };
@@ -170,10 +172,29 @@ fn server_tab(admin: &AdminView, ctx: &Ctx, cx: &App) -> Div {
         .child(select(&admin.playback, ctx))
         .children(
             admin
+                .music_program
+                .as_ref()
+                .map(|view| music_program(view, ctx)),
+        )
+        .children(
+            admin
                 .video_limits
                 .as_ref()
                 .map(|limits| admin_video::limits(limits, ctx)),
         )
+}
+
+/// State of the music program (F546).
+fn music_program(view: &MusicProgramView, ctx: &Ctx) -> Div {
+    let t = ctx.theme;
+    let lines = view.lines.iter();
+    div()
+        .flex()
+        .flex_col()
+        .gap(t.space.xs)
+        .child(section_label(&view.title, t))
+        .children(lines.map(|line| caption(line.clone(), t).whitespace_normal()))
+        .children(error_text(view.fault.as_ref(), t).map(|text| text.whitespace_normal()))
 }
 
 /// Current access to the server, and its password.

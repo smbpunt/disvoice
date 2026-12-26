@@ -105,6 +105,7 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::WebcamPolicy => "Webcam permission",
         AdminAction::PlaybackPolicy => "Music and video permission",
         AdminAction::PlaybackSwitch => "Server music and videos",
+        AdminAction::PlaybackStatus => "State of the music program",
         AdminAction::VideoLimits => "Video limits",
         AdminAction::PriorityAttenuation => "Priority speaker attenuation",
     }
