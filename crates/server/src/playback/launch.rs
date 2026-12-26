@@ -1,15 +1,16 @@
-//! Addition of an entry already resolved to the queue of a voice channel: the
+//! Addition of entries already found to the queue of a voice channel: the
 //! rights to launch (F541) and to write (F516), then the queue and its bounds
-//! (F519). What finds the title of a link and limits the launches comes before
-//! (`launches`).
+//! (F519). What finds the titles and limits the launches comes before
+//! (`launches`, `find`).
 
 use disvoice_protocol::{
-    ChannelId, ErrorCode, FeatureState, PlaybackDuration, PlaybackFailure, PlaybackMedia,
-    PlaybackRequester, PreviewTitle, QueuePlace, Role, Timestamp, UserId, VideoId,
+    ChannelId, ErrorCode, FeatureState, PlaybackFailure, PlaybackMedia, PlaybackRequester, Role,
+    Timestamp, UserId,
 };
 
 use super::channels::AddRefusal;
-use super::handle::NewEntry;
+use super::find::Item;
+use super::handle::{Added, NewEntry};
 use super::notes::may_write;
 use crate::auth::login::{BanLookup, RoleLookup, UserRecord};
 use crate::chat::ChannelLookup;
@@ -20,24 +21,25 @@ use crate::server_info::{Layout, LayoutStore, SettingsStore};
 use crate::storage::StoreError;
 use crate::voice::requests::voice_channel;
 
-/// Entry ready to be launched.
+/// Where someone asked for a launch.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Place {
+    /// Voice channel where they were: launched only if they still are there.
+    pub(super) voice_channel: ChannelId,
+    /// Text channel of the note (F539).
+    pub(super) text_channel: ChannelId,
+}
+
+/// Entries ready to be launched together.
 #[derive(Debug, Clone)]
 pub(super) struct Launch {
-    /// Who asked for it.
+    /// Who asked for them.
     pub(super) requester: UserId,
-    /// Voice channel where they were when they asked: launched only if they
-    /// still are there.
-    pub(super) voice_channel: ChannelId,
-    /// Text channel where they asked, for the note (F539).
-    pub(super) text_channel: ChannelId,
+    pub(super) place: Place,
     /// Music or video.
     pub(super) media: PlaybackMedia,
-    /// What to play.
-    pub(super) video_id: VideoId,
-    /// Its title, already cleaned.
-    pub(super) title: PreviewTitle,
-    /// Its duration, if it is known: the viewers tell it otherwise.
-    pub(super) duration: Option<PlaybackDuration>,
+    /// At least one, in order.
+    pub(super) items: Vec<Item>,
 }
 
 /// Why nothing was launched.
@@ -81,7 +83,7 @@ impl From<LaunchError> for ErrorCode {
     }
 }
 
-/// Once YouTube has answered: what was allowed no longer is.
+/// Once what it is has been found out: what was allowed no longer is.
 impl From<LaunchError> for PlaybackFailure {
     fn from(error: LaunchError) -> Self {
         match error {
@@ -108,13 +110,14 @@ pub(super) async fn check(
     known.allows(voice_channel)
 }
 
-/// Launches an entry; its place in the queue, 0 if nothing was playing.
+/// Launches entries: those that the queue still takes, at least one. The place
+/// of the first is 0 if nothing was playing.
 ///
 /// What it depends on is read in the turn of the announcements, held until the
-/// entry is in the queue: a change of right or of nickname finds it there, or
-/// is already read.
-pub(super) async fn launch(context: &Context, launch: Launch) -> Result<QueuePlace, LaunchError> {
-    let read = read(context, launch.requester, launch.text_channel);
+/// entries are in the queue: a change of right or of nickname finds them there,
+/// or is already read.
+pub(super) async fn launch(context: &Context, launch: Launch) -> Result<Added, LaunchError> {
+    let read = read(context, launch.requester, launch.place.text_channel);
     let add = async |known| Ok(add(context, launch, known).await);
     let added = context.announcements.in_turn(read, add).await;
     added.map_err(|_| LaunchError::Internal)?
@@ -129,24 +132,25 @@ async fn read(context: &Context, user: UserId, text: ChannelId) -> Result<Known,
     known.map_err(internal)?.map_err(internal)
 }
 
-async fn add(context: &Context, launch: Launch, known: Known) -> Result<QueuePlace, LaunchError> {
-    let channel = launch.voice_channel;
+async fn add(context: &Context, launch: Launch, known: Known) -> Result<Added, LaunchError> {
+    let channel = launch.place.voice_channel;
     known.allows(channel)?;
-    let entry = NewEntry {
-        requester: known.requester,
+    let entry = |item: Item| NewEntry {
+        requester: known.requester.clone(),
         channel,
-        text_channel: launch.text_channel,
+        text_channel: launch.place.text_channel,
         media: launch.media,
-        video_id: launch.video_id,
-        title: launch.title,
-        length: launch.duration,
+        video_id: item.video_id,
+        title: item.title,
+        length: item.duration,
     };
-    let added = context.playback.add(entry).await;
-    let place = added.map_err(|error| {
+    let entries = launch.items.into_iter().map(entry).collect();
+    let added = context.playback.add(entries).await;
+    let added = added.map_err(|error| {
         internal(error);
         LaunchError::Internal
     })?;
-    Ok(place?)
+    Ok(added?)
 }
 
 /// `user` has a new nickname, already written: their entries carry it.

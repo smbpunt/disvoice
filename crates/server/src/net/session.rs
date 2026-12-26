@@ -14,7 +14,7 @@ use tokio::net::TcpStream;
 use super::Context;
 use super::dispatch::{Caller, dispatch};
 use super::handshake::{self, Authenticated};
-use super::http::{self, Admission, Routed};
+use super::http::{self, Admission, Endpoint, Routed};
 use super::track_receipts::TrackReceipts;
 use super::transport::{Incoming, SendError, Ws, ping, receive, send};
 use crate::throttle::{Throttle, ThrottlePolicy};
@@ -30,17 +30,18 @@ async fn open(
     tcp: TcpStream,
     ip: IpAddr,
     admission: Admission,
-) -> Option<Ws> {
+) -> Option<(Ws, Endpoint)> {
     let accepting = tokio::time::timeout(OPEN_TIMEOUT, context.tls.accept(tcp));
     let tls = accepting.await.ok()?.ok()?;
     match http::route(tls, Arc::clone(context), ip, admission).await {
-        Routed::WebSocket(ws) => Some(*ws),
+        Routed::WebSocket(ws, endpoint) => Some((*ws, endpoint)),
         Routed::Http => None,
     }
 }
 
 /// Handles a connection accepted by the listening loop. A blocked address
-/// gets `refusal` on its WebSocket, `429` on a file request.
+/// gets `refusal` on its WebSocket, `429` on a file request; the music
+/// program, which has a limit of its own, is not concerned.
 pub(crate) async fn handle(
     context: Arc<Context>,
     tcp: TcpStream,
@@ -57,8 +58,10 @@ pub(crate) async fn handle(
         Some(_) => Admission::Blocked,
         None => Admission::Open,
     };
-    let Some(mut ws) = open(&context, tcp, ip, admission).await else {
-        return;
+    let mut ws = match open(&context, tcp, ip, admission).await {
+        Some((ws, Endpoint::Member)) => ws,
+        Some((mut ws, Endpoint::Music)) => return crate::music::run(&context, &mut ws, ip).await,
+        None => return,
     };
     match refusal {
         Some(error) => {

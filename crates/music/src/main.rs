@@ -5,9 +5,7 @@
 //! each start.
 
 use std::ffi::OsStr;
-use std::fs;
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -16,6 +14,7 @@ use std::time::Duration;
 use anyhow::Context;
 use clap::Parser;
 use disvoice_music::link::{Delays, Link};
+use disvoice_music::sounds::{SoundLimits, Sounds, empty_folder};
 use disvoice_music::ytdlp::{RunLimits, YtDlp, YtDlpSettings, limits};
 use disvoice_music::{CompanionKey, Engine, ServerAddress};
 use tokio::signal::unix::{SignalKind, signal};
@@ -32,7 +31,8 @@ struct Args {
     /// Address of the Disvoice server: host, host:port or [ipv6]:port.
     #[arg(long, env = "DISVOICE_MUSIC_SERVER")]
     server: ServerAddress,
-    /// Folder of the program: its key and its temporary files.
+    /// Folder of the program: its key and its temporary files, 2 GB of sounds
+    /// at most.
     #[arg(long, env = "DISVOICE_MUSIC_DATA_DIR")]
     data_dir: PathBuf,
     /// Executable of yt-dlp: the standalone one of its project, not the
@@ -88,7 +88,10 @@ fn filter() -> EnvFilter {
 fn start(args: Args) -> anyhow::Result<()> {
     let data = std::path::absolute(&args.data_dir).context("data folder")?;
     let work = data.join("work");
-    prepare(&data, &work).with_context(|| format!("data folder {}", data.display()))?;
+    // Private, like the data folder it makes at the first start, and emptied:
+    // a program killed in the middle leaves files there.
+    let folder = || format!("data folder {}", data.display());
+    empty_folder(&work).with_context(folder)?;
     let key = CompanionKey::load_or_create(&data)?;
     tracing::info!(
         "key of this program, for the server file, section [playback]: companion_key = \"{}\"",
@@ -106,12 +109,19 @@ fn start(args: Args) -> anyhow::Result<()> {
         key,
         delays: Delays::default(),
     };
-    tokio::runtime::Runtime::new()?.block_on(serve(link, settings, yt_dlp))
+    let extractor = Arc::new(YtDlp::new(settings));
+    let sounds = Sounds::new(extractor, &data.join("sounds"), SoundLimits::default());
+    let sounds = Arc::new(sounds.with_context(folder)?);
+    tokio::runtime::Runtime::new()?.block_on(serve(link, &sounds, yt_dlp))
 }
 
-async fn serve(link: Link, settings: YtDlpSettings, yt_dlp: Option<PathBuf>) -> anyhow::Result<()> {
+async fn serve(
+    link: Link,
+    sounds: &Arc<Sounds<YtDlp>>,
+    yt_dlp: Option<PathBuf>,
+) -> anyhow::Result<()> {
     let mut terminate = signal(SignalKind::terminate())?;
-    let extractor = Arc::new(YtDlp::new(settings));
+    let extractor = sounds.extractor();
     let work = async {
         let mut wanted = yt_dlp.as_deref();
         if wanted.is_none() {
@@ -119,19 +129,19 @@ async fn serve(link: Link, settings: YtDlpSettings, yt_dlp: Option<PathBuf>) -> 
         }
         // Once before the server is told anything, then beside it.
         if let Some(path) = wanted
-            && install(&extractor, path).await
+            && install(extractor, path).await
         {
             wanted = None;
         }
         let again = async {
             while let Some(path) = wanted {
                 tokio::time::sleep(INSTALL_AGAIN).await;
-                if install(&extractor, path).await {
+                if install(extractor, path).await {
                     wanted = None;
                 }
             }
         };
-        let (never, ()) = tokio::join!(link.run(&extractor), again);
+        let (never, ()) = tokio::join!(link.run(sounds), again);
         never
     };
     tokio::select! {
@@ -154,16 +164,4 @@ async fn install(extractor: &YtDlp, path: &Path) -> bool {
         }
     }
     true
-}
-
-/// Makes the private folders, and empties the one of the runs: a program
-/// killed in the middle leaves files there.
-fn prepare(data: &Path, work: &Path) -> io::Result<()> {
-    let mut private = fs::DirBuilder::new();
-    private.recursive(true).mode(0o700).create(data)?;
-    match fs::remove_dir_all(work) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-        Ok(()) | Err(_) => {}
-    }
-    private.create(work)
 }

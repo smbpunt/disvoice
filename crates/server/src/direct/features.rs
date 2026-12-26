@@ -21,7 +21,7 @@ pub(crate) trait DirectFeaturesWriter {
 
 /// `server_features_changed` to every session after a switch changed (direct
 /// messages, groups, picture of the server, link previews, music and
-/// videos). The message carries them all: they are read again in the turn of
+/// videos), or once the music program comes or goes. The message carries them all: they are read again in the turn of
 /// the announcements, for two switches changed at the same time not to leave
 /// the clients on the older reading.
 pub(crate) async fn publish_features(context: &Context) -> Result<(), ErrorCode> {
@@ -41,5 +41,5 @@ async fn current(context: &Context) -> Result<ServerFeatures, ErrorCode> {
         .await
         .map_err(internal)?
         .map_err(internal)?;
-    Ok(settings.features())
+    Ok(settings.features(context.music.presence()))
 }

@@ -71,3 +71,8 @@ disvoice-client-core.workspace = true
 # GIFs built from RGBA frames in the tests (`color_quant`) (F274, T98).
 gif = "0.14.2"
 tempfile.workspace = true
+
+# The real music program against the real server (F545); it runs on Unix only,
+# and knows only the protocol, never this crate.
+[target.'cfg(unix)'.dev-dependencies]
+disvoice-music.workspace = true

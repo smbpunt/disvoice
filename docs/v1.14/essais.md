@@ -73,3 +73,13 @@ Dans le vrai client, une fois T213 faite.
 - **T214.5** — À deux en vocal, l'autre lance trois vidéos de suite : un seul son, à la première, et aucun chez qui lance.
 - **T214.6** — En admin, régler « Musique et vidéos » d'un canal sur « Personne », puis couper la fonction dans l'onglet « Serveur » : la lecture s'arrête chaque fois ; après la coupure, le bouton et les commandes disparaissent.
 - **T214.7** — Écouter « Vidéo lancée » dans les réglages des sons : il se distingue de ceux du partage et de la webcam.
+
+## Programme de musique et serveur (T220)
+
+- **T220.1** — Vrai programme avec `yt-dlp` et vrai serveur : une recherche, un lien de musique, une playlist avec des vidéos privées.
+- **T220.2** — Retirer puis remettre `companion_key` dans le fichier pendant que le programme tourne : il est déconnecté, puis revient.
+
+## Son et cache du programme (T221)
+
+- **T221.1** — Avec le vrai `yt-dlp`, jouer un morceau court, puis un de plus de 10 minutes, et sauter en avant et en arrière : son complet, sauts justes, aucun « format non pris en charge ».
+- **T221.2** — Sur le NAS, enchaîner des morceaux dans plusieurs canaux, puis redémarrer : `/data/sounds` reste sous 2 Go, la mémoire est stable, le dossier est vidé au redémarrage.

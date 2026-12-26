@@ -24,6 +24,7 @@ license = "AGPL-3.0-or-later"
 [workspace.dependencies]
 disvoice-protocol = { path = "crates/protocol" }
 disvoice-client-core = { path = "crates/client-core" }
+disvoice-music = { path = "crates/music" }
 disvoice-platform = { path = "crates/platform" }
 disvoice-text = { path = "crates/text" }
 disvoice-theme = { path = "crates/theme" }

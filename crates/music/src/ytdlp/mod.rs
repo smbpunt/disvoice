@@ -12,34 +12,46 @@ use disvoice_protocol::companion::{
     CompanionFailure, CompanionHealth, CompanionVersion, FoundVideos,
 };
 use disvoice_protocol::{PlaybackCount, PlaybackSearch, PlaylistId, VideoId};
-use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, watch};
-use tokio::time::timeout;
+use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, mpsc, watch};
+use tokio::time::{Instant, timeout};
 
-use crate::extractor::{Description, Extractor, Listing};
+use crate::extractor::{Description, Extractor, Listing, SoundPart};
 use crate::settings::Engine;
 
 mod answer;
 mod arguments;
 mod health;
+mod known;
 pub mod limits;
 mod process;
 mod reason;
 mod run;
+mod sound;
+mod stream;
 
 use arguments::Job;
-use health::Tracker;
+use health::{Asked, Tracker};
+use known::{Known, Memory};
 use process::Launch;
 use reason::Reason;
-use run::{Output, RunError};
+use run::Output;
 
 /// Runs of `yt-dlp` at the same time, sounds not included.
 const PLACES: usize = 3;
 
-/// Bounds of one run.
+/// Bounds of the runs.
 #[derive(Debug, Clone, Copy)]
 pub struct RunLimits {
-    /// Longest duration.
+    /// Longest duration, sounds not included; longest silence of a sound.
     pub duration: Duration,
+    /// Longest duration of the download of a sound: six hours of music in an
+    /// hour, on a line of 1 Mbit/s.
+    pub sound: Duration,
+    /// Sounds downloaded at the same time. They have places of their own: a
+    /// search never waits for them.
+    pub sound_places: usize,
+    /// Links asked for a sound, as long as YouTube refuses them.
+    pub tries: usize,
     /// Private memory of each process, in bytes (Linux only).
     pub memory: u64,
     /// The same when a JavaScript engine runs, which needs much more.
@@ -50,6 +62,9 @@ impl Default for RunLimits {
     fn default() -> Self {
         Self {
             duration: Duration::from_secs(30),
+            sound: Duration::from_secs(3600),
+            sound_places: 5,
+            tries: 3,
             memory: 256 << 20,
             engine_memory: 1 << 30,
         }
@@ -90,12 +105,14 @@ async fn place(places: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, AcquireE
 struct State {
     executable: Option<PathBuf>,
     tracker: Tracker,
+    memory: Memory,
 }
 
 /// The real extractor.
 pub struct YtDlp {
     settings: YtDlpSettings,
     places: Arc<Semaphore>,
+    sound_places: Arc<Semaphore>,
     /// One JavaScript engine at a time: it takes most of the memory.
     engine_place: Arc<Semaphore>,
     state: Mutex<State>,
@@ -108,8 +125,9 @@ impl YtDlp {
         let state = State::default();
         let (health, _) = watch::channel(state.tracker.health());
         Self {
-            settings,
             places: Arc::new(Semaphore::new(PLACES)),
+            sound_places: Arc::new(Semaphore::new(settings.limits.sound_places)),
+            settings,
             engine_place: Arc::new(Semaphore::new(1)),
             state: Mutex::new(state),
             health,
@@ -137,6 +155,7 @@ impl YtDlp {
         self.change(|state| {
             state.executable = Some(executable.to_owned());
             state.tracker.installed(installed);
+            state.memory = Memory::default();
         });
         Ok(version)
     }
@@ -154,6 +173,7 @@ impl YtDlp {
             arguments,
             memory: engine.map_or(limits.memory, |_| limits.engine_memory),
             work: self.settings.work.clone(),
+            info: None,
         }
     }
 
@@ -178,7 +198,7 @@ impl YtDlp {
             }
         }
         let reason = result.as_ref().err().copied();
-        self.change(|state| state.tracker.ended(reason));
+        self.change(|state| state.tracker.ended(Asked::Answer, reason));
         result.map_err(Reason::failure)
     }
 
@@ -202,15 +222,7 @@ impl YtDlp {
         let name = job.name();
         let output = run::run(launch, self.settings.limits.duration, permits)
             .await
-            .map_err(|error| {
-                tracing::warn!("{name}: {error}");
-                match error {
-                    RunError::TooLong => Reason::Unreachable,
-                    RunError::NotStarted(_) | RunError::TooLarge | RunError::Unreadable(_) => {
-                        Reason::Internal
-                    }
-                }
-            })?;
+            .map_err(|error| Reason::of_run(&error, job))?;
         read(&output).inspect_err(|reason| match (reason, job) {
             // The words of a search come back in its errors.
             (Reason::Unknown, Job::Describe(_) | Job::List(_)) => {
@@ -239,10 +251,12 @@ impl YtDlp {
 
 impl Extractor for YtDlp {
     async fn describe(&self, video: &VideoId) -> Result<Description, CompanionFailure> {
-        self.ask(Job::Describe(video), |output| {
-            answer::describe(output, video)
-        })
-        .await
+        let known = self
+            .ask(Job::Describe(video), |output| Known::read(output, video))
+            .await?;
+        let description = known.description.clone();
+        self.state().memory.keep(video, known, Instant::now());
+        Ok(description)
     }
 
     async fn search(&self, text: &PlaybackSearch) -> Result<FoundVideos, CompanionFailure> {
@@ -256,6 +270,14 @@ impl Extractor for YtDlp {
     ) -> Result<Listing, CompanionFailure> {
         self.ask(Job::List(playlist), |output| answer::list(output, limit))
             .await
+    }
+
+    async fn sound(
+        &self,
+        video: &VideoId,
+        parts: mpsc::Sender<SoundPart>,
+    ) -> Result<(), CompanionFailure> {
+        self.download(video, &parts).await.map_err(Reason::failure)
     }
 
     fn health(&self) -> watch::Receiver<CompanionHealth> {

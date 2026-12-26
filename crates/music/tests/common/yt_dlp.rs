@@ -84,6 +84,21 @@ impl FakeYtDlp {
         fs::read_to_string(self.folder.path().join(name)).unwrap_or_default()
     }
 
+    /// Puts a file next to the behaviour.
+    pub fn put(&self, name: &str, bytes: &[u8]) {
+        fs::write(self.folder.path().join(name), bytes).unwrap();
+    }
+
+    /// Runs so far that asked for a description, then for a sound.
+    pub fn descriptions_and_sounds(&self) -> (usize, usize) {
+        let runs = self.runs();
+        let with = |option: &str| {
+            let has = |run: &&Vec<String>| run.iter().any(|a| a.starts_with(option));
+            runs.iter().filter(has).count()
+        };
+        (with("--dump-single-json"), with("--load-info-json="))
+    }
+
     /// Makes an empty file the behaviour waits for.
     pub fn note(&self, name: &str) {
         fs::write(self.folder.path().join(name), "").unwrap();
@@ -113,6 +128,17 @@ pub fn describes(id: &str, title: &str) -> String {
     let json = serde_json::json!({"id": id, "title": title, "duration": 212,
         "live_status": "not_live", "format_id": "251"});
     says(&json)
+}
+
+/// Behaviour that does `sound` for a sound, and `other` for the rest. In
+/// `sound`, `$try` is 1 the first time, then 2...
+pub fn plays(sound: &str, other: &str) -> String {
+    format!(
+        "case \"$*\" in *--load-info-json=*)\n\
+         echo >>\"$here/tries\"\ntry=0\n\
+         while read -r _; do try=$((try + 1)); done <\"$here/tries\"\n\
+         {sound}\nexit 0;;\nesac\n{other}"
+    )
 }
 
 /// Behaviour that answers `json`.

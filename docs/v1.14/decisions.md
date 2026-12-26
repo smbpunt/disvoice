@@ -264,3 +264,16 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X35** (T214) — Le titre d'une note ouvre l'avertissement habituel des liens cachés (F387), avec l'adresse YouTube ; l'infobulle la montre aussi.
 - **X36** (T214) — Hors ligne, « Regarder ensemble » est grisé avec « Pas connecté au serveur ». Un second clic plus d'une demi-seconde après relance la même vidéo, comme `!watch` tapé deux fois.
 - **X37** (T214) — « Vidéo lancée » est rangé avec les sons du partage et de la webcam ; la catégorie devient « Partage, webcam et vidéo ».
+
+- **X38** (T220) — Tant que le son n'est pas envoyé (T222), une musique entre dans la file, reste en chargement et est abandonnée au bout de 30 s avec une note.
+- **X39** (T220) — Dans une playlist, une vidéo sans durée est laissée de côté, mais comptée dans le total. Le serveur demande toujours 50 vidéos, pour que celles laissées de côté ne laissent pas de places vides.
+- **X40** (T220) — Le programme a droit à 10 essais par minute et par adresse, comptés à part des membres : mal réglé, il ne bloque pas l'admin qui partage son adresse.
+- **X41** (T220) — Pour une vidéo par lien, le programme ne peut refuser que ce qu'il sait : introuvable, direct, réservée aux adultes, trop longue. Après 15 s sans réponse, elle part sans lui.
+- **X42** (T220) — Dans un canal, un lancement prêt attend les précédents 15 s au plus : une playlist bloquée peut être doublée. Précise X22.
+- **X43** (T220) — Une demande faite sans programme connecté ne compte pas dans les 10 par minute. Fonction coupée, le programme reste connecté sans rien recevoir.
+
+- **X44** (T221) — Le WebM est lu par notre démultiplexeur, pas par `symphonia-format-mkv` prévu plus haut : celui-ci veut un fichier où revenir en arrière et un fil à lui, alors que le son arrive au fil de l'eau. Aucune dépendance de plus ; il a servi à vérifier le nôtre.
+- **X45** (T221) — Le cache garde les trames vérifiées, pas le WebM. Il est vidé à chaque démarrage : un fichier coupé net ne passe jamais pour complet.
+- **X46** (T221) — Bornes : 2 Go en tout, 512 Mo et 6 h par morceau, 10 minutes sans lecteur, 5 téléchargements à la fois. Elles ne sont pas encore réglables par l'admin.
+- **X47** (T221) — Un téléchargement s'arrête dès que plus personne n'en veut, mais continue une minute si la connexion au serveur est perdue (F549).
+- **X48** (T221) — Un lien refusé par YouTube est redemandé, trois essais au plus, puis le moteur JavaScript s'il est réglé. Précise X33.

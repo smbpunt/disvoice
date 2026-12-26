@@ -16,7 +16,6 @@ use tokio::task::JoinHandle;
 
 use crate::announce::{self, Announced, OwnAddresses, SystemResolver};
 use crate::auth::admin_token::AdminTokenStore;
-use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::bootstrap::{BootstrapStore, seed};
 use crate::cleanup::RetentionTask;
 use crate::config::{Config, NetworkConfig, diff};
@@ -26,8 +25,10 @@ use crate::hub::{HubHandle, LayoutRevisions};
 use crate::link_preview::{Loader, Previews};
 use crate::mirror::{self, BootContext, Booted, MirrorPaths, MirrorTask};
 use crate::moderation::MuteStore;
+use crate::music::Music;
+use crate::net::Context;
+use crate::net::listener::{self, Limiters};
 use crate::net::tls::TlsIdentity;
-use crate::net::{Context, listener};
 use crate::playback::{self, Launches, PlaybackHandle, Youtube};
 use crate::provisioning::{BACKUP_DIR, Stamp, apply_changes, read_state};
 use crate::server_info::{LayoutStore, SettingsStore};
@@ -263,7 +264,7 @@ fn spawn_listener(
     let task = tokio::spawn(listener::run(
         tcp,
         context,
-        AttemptLimiter::new(LimiterPolicy::DEFAULT),
+        Limiters::default(),
         attempt_queue,
         retention,
         shutdown_signal,
@@ -294,6 +295,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         spawn_voice(&prepared.database, udp, announced, playback.clone()).await?;
     let (previews, demands) = Previews::channel();
     let (launches, videos) = Launches::channel();
+    let music = Music::new(prepared.tls.digest(), options.playback_timer.clone());
     let (attempts, attempt_queue) = mpsc::channel(ATTEMPT_QUEUE);
     let (trigger, retention) = RetentionTask::new(options.retention_interval);
     let (link, mirror) = link_mirror(mirror);
@@ -303,6 +305,7 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         voice,
         playback,
         launches,
+        music,
         layout_revisions: revisions,
         mute_revisions: crate::voice::MuteRevisions::default(),
         announcements: crate::announcements::Announcements::default(),
@@ -320,8 +323,9 @@ pub async fn start(options: ServerOptions) -> Result<RunningServer, StartError> 
         total_quota: quota.total,
         previews,
     });
-    playback::spawn(&context, playback_inbox, options.playback_timer);
-    playback::spawn_launches(&context, videos, youtube);
+    let timer = options.playback_timer;
+    playback::spawn(&context, playback_inbox, Arc::clone(&timer));
+    playback::spawn_launches(&context, videos, (youtube, timer));
     let previews = crate::link_preview::spawn(Arc::clone(&context), demands, loader);
     let mirror = spawn_mirror(&context, mirror, options.poll_interval);
     let database = context.database.clone();

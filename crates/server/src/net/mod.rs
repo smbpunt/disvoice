@@ -24,6 +24,7 @@ use crate::config::NetworkConfig;
 use crate::files::Files;
 use crate::hub::{HubHandle, LayoutRevisions};
 use crate::mirror::MirrorLink;
+use crate::music::Music;
 use crate::playback::{Launches, PlaybackHandle};
 use crate::storage::Database;
 use crate::voice::{MuteRevisions, VoiceHandle};
@@ -43,8 +44,10 @@ pub(crate) struct Context {
     pub(crate) voice: VoiceHandle,
     /// Playback task (music and videos of the voice channels).
     pub(crate) playback: PlaybackHandle,
-    /// Where the videos to launch wait for YouTube.
+    /// Where the launches and the searches wait for YouTube.
     pub(crate) launches: Launches,
+    /// The music program, connected or not.
+    pub(crate) music: Music,
     /// Layout numbers, in write order.
     pub(crate) layout_revisions: LayoutRevisions,
     /// Mic mute numbers, in write order.
@@ -89,6 +92,14 @@ pub(crate) enum AttemptEvent {
     Forgive {
         /// Address of the client.
         ip: IpAddr,
+    },
+    /// An address tries to enter as the music program: counted apart from the
+    /// others, success or not (F545).
+    Music {
+        /// Address of the program.
+        ip: IpAddr,
+        /// May it try?
+        reply: oneshot::Sender<bool>,
     },
     /// Failure even before `auth` (unreadable frame, timeout…).
     Fail {

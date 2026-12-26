@@ -10,9 +10,13 @@ use std::time::Duration;
 use rustix::process::{
     Pid, Signal, WaitId, WaitIdOptions, WaitOptions, kill_process_group, waitid, waitpgid,
 };
+use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 
 use super::limits::LAUNCHER_ARGUMENT;
+
+/// Name, in the folder of a run, of the information given to `yt-dlp`.
+pub(super) const INFO_FILE: &str = "info.json";
 
 /// How often the end of a process is looked for.
 const LOOK: Duration = Duration::from_millis(20);
@@ -34,6 +38,8 @@ pub(super) struct Launch {
     pub(super) memory: u64,
     /// Folder in which each run has its own.
     pub(super) work: PathBuf,
+    /// Content of [`INFO_FILE`], if the run needs one.
+    pub(super) info: Option<Vec<u8>>,
 }
 
 /// Running group of processes. Dropped, it is killed; [`Process::finish`]
@@ -44,10 +50,25 @@ pub(super) struct Process {
 }
 
 impl Process {
-    /// Starts `launch` with an empty environment, in an empty folder.
+    /// Starts `launch` with an empty environment, in a folder that holds its
+    /// information at most.
     pub(super) async fn start(launch: &Launch) -> io::Result<Self> {
         let folder = make_folder(&launch.work).await?;
-        let started = Command::new(&launch.launcher)
+        let started = match write_info(launch, &folder).await {
+            Ok(()) => Self::spawn(launch, &folder),
+            Err(error) => Err(error),
+        };
+        match started {
+            Ok(child) => Ok(Self { child, folder }),
+            Err(error) => {
+                remove_folder(&folder).await;
+                Err(error)
+            }
+        }
+    }
+
+    fn spawn(launch: &Launch, folder: &Path) -> io::Result<Child> {
+        Command::new(&launch.launcher)
             .arg(LAUNCHER_ARGUMENT)
             .arg(launch.memory.to_string())
             .arg(&launch.executable)
@@ -56,24 +77,17 @@ impl Process {
             // anything that changes Python. Files looked for in the home
             // folder are looked for in the empty one.
             .env_clear()
-            .env("HOME", &folder)
-            .env("TMPDIR", &folder)
+            .env("HOME", folder)
+            .env("TMPDIR", folder)
             .env("PATH", "/nonexistent")
             .env("LANG", "C.UTF-8")
             .env("PYTHONUTF8", "1")
-            .current_dir(&folder)
+            .current_dir(folder)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0)
-            .spawn();
-        match started {
-            Ok(child) => Ok(Self { child, folder }),
-            Err(error) => {
-                remove_folder(&folder).await;
-                Err(error)
-            }
-        }
+            .spawn()
     }
 
     /// Standard output and error, the first time.
@@ -154,6 +168,21 @@ async fn make_folder(work: &Path) -> io::Result<PathBuf> {
         .create(&folder)
         .await?;
     Ok(folder)
+}
+
+/// Writes the information of the run: signed links, for `yt-dlp` alone.
+async fn write_info(launch: &Launch, folder: &Path) -> io::Result<()> {
+    let Some(info) = &launch.info else {
+        return Ok(());
+    };
+    let mut file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(folder.join(INFO_FILE))
+        .await?;
+    file.write_all(info).await?;
+    file.flush().await
 }
 
 async fn remove_folder(folder: &Path) {

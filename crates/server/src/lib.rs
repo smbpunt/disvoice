@@ -24,6 +24,7 @@ mod link_preview;
 mod member_rate;
 mod mirror;
 mod moderation;
+mod music;
 mod net;
 pub mod outbound;
 mod playback;

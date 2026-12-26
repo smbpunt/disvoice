@@ -54,6 +54,7 @@ pub(crate) async fn snapshot_for(
     let playbacks = context.playback.playing().await.map_err(internal)?;
     let view = ServerView {
         settings,
+        program: context.music.presence(),
         layout,
         photo,
         theme,

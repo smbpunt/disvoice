@@ -7,7 +7,10 @@
 use std::time::Duration;
 
 pub mod extractor;
+pub mod pieces;
+pub mod program;
 pub mod server;
+pub mod webm;
 pub mod yt_dlp;
 
 /// Longest wait for something that must happen, on a loaded machine.

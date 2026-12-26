@@ -17,6 +17,8 @@ pub(super) struct EntryClock {
     position: Duration,
     /// When that was.
     since: Duration,
+    /// When it came into its state.
+    entered: Duration,
     speed: PlaybackSpeed,
 }
 
@@ -27,6 +29,7 @@ impl EntryClock {
             state,
             position: Duration::ZERO,
             since: now,
+            entered: now,
             speed: PlaybackSpeed::Normal,
         }
     }
@@ -34,6 +37,11 @@ impl EntryClock {
     /// What the entry is doing.
     pub(super) fn state(&self) -> PlaybackState {
         self.state
+    }
+
+    /// When it came into its state, wherever it went since.
+    pub(super) fn entered(&self) -> Duration {
+        self.entered
     }
 
     /// Where the entry is; only `playing` makes it advance.
@@ -56,6 +64,7 @@ impl EntryClock {
         if changed {
             self.go_to(self.position(now), now);
             self.state = state;
+            self.entered = now;
         }
         changed
     }

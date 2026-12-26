@@ -8,12 +8,23 @@ use super::reason::Reason;
 /// Requests in a row without an answer before `yt-dlp` counts as broken.
 const BROKEN_AFTER: u32 = 3;
 
+/// What `yt-dlp` was asked. They break apart: YouTube can refuse every sound
+/// and still describe the videos, which happens before each sound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Asked {
+    /// Description, search or playlist.
+    Answer,
+    /// Sound of a video.
+    Sound,
+}
+
 /// What the last requests say of `yt-dlp`.
 #[derive(Debug, Default)]
 pub(super) struct Tracker {
     version: Option<CompanionVersion>,
     refused: bool,
-    broken_in_a_row: u32,
+    answers_broken: u32,
+    sounds_broken: u32,
 }
 
 impl Tracker {
@@ -28,7 +39,7 @@ impl Tracker {
 
     /// Takes the end of a request into account. YouTube answering that a
     /// video is private or for adults means that everything works.
-    pub(super) fn ended(&mut self, failure: Option<Reason>) {
+    pub(super) fn ended(&mut self, asked: Asked, failure: Option<Reason>) {
         match failure {
             None
             | Some(
@@ -39,7 +50,11 @@ impl Tracker {
                 | Reason::TooLong,
             ) => {
                 self.refused = false;
-                self.broken_in_a_row = 0;
+                self.answers_broken = 0;
+                // A private video says nothing of the sounds.
+                if asked == Asked::Sound && failure.is_none() {
+                    self.sounds_broken = 0;
+                }
             }
             Some(Reason::AddressRefused) => self.refused = true,
             Some(
@@ -50,7 +65,13 @@ impl Tracker {
                 | Reason::Unreachable
                 | Reason::Unknown
                 | Reason::Internal,
-            ) => self.broken_in_a_row = self.broken_in_a_row.saturating_add(1),
+            ) => {
+                let broken = match asked {
+                    Asked::Answer => &mut self.answers_broken,
+                    Asked::Sound => &mut self.sounds_broken,
+                };
+                *broken = broken.saturating_add(1);
+            }
         }
     }
 
@@ -58,7 +79,7 @@ impl Tracker {
     pub(super) fn health(&self) -> CompanionHealth {
         let fault = if self.refused {
             Some(CompanionFault::YoutubeRefuses)
-        } else if self.broken_in_a_row >= BROKEN_AFTER {
+        } else if self.answers_broken.max(self.sounds_broken) >= BROKEN_AFTER {
             Some(CompanionFault::ExtractorBroken)
         } else {
             None
@@ -94,17 +115,38 @@ mod tests {
         assert_eq!(fault(&tracker), None);
 
         for _ in 0..2 {
-            tracker.ended(Some(Reason::NoSound));
+            tracker.ended(Asked::Answer, Some(Reason::NoSound));
         }
         assert_eq!(fault(&tracker), None);
-        tracker.ended(Some(Reason::Unreachable));
+        tracker.ended(Asked::Answer, Some(Reason::Unreachable));
         assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorBroken));
-        tracker.ended(Some(Reason::NotFound));
+        tracker.ended(Asked::Answer, Some(Reason::NotFound));
         assert_eq!(fault(&tracker), None);
 
-        tracker.ended(Some(Reason::AddressRefused));
+        tracker.ended(Asked::Answer, Some(Reason::AddressRefused));
         assert_eq!(fault(&tracker), Some(CompanionFault::YoutubeRefuses));
-        tracker.ended(None);
+        tracker.ended(Asked::Answer, None);
+        assert_eq!(fault(&tracker), None);
+    }
+
+    /// F546: a description that works before each sound does not hide that no
+    /// sound does.
+    #[test]
+    fn sounds_break_apart_from_the_answers() {
+        let mut tracker = Tracker::default();
+        tracker.installed(CompanionVersion::new("1").unwrap());
+        for _ in 0..3 {
+            assert_eq!(fault(&tracker), None);
+            tracker.ended(Asked::Answer, None);
+            tracker.ended(Asked::Sound, Some(Reason::LinkRefused));
+        }
+        for fine in [None, Some(Reason::NotFound)] {
+            tracker.ended(Asked::Answer, fine);
+            assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorBroken));
+        }
+        tracker.ended(Asked::Sound, Some(Reason::NotFound));
+        assert_eq!(fault(&tracker), Some(CompanionFault::ExtractorBroken));
+        tracker.ended(Asked::Sound, None);
         assert_eq!(fault(&tracker), None);
     }
 
@@ -113,7 +155,7 @@ mod tests {
         let mut tracker = Tracker::default();
         tracker.installed(CompanionVersion::new("1").unwrap());
         for _ in 0..3 {
-            tracker.ended(Some(Reason::Internal));
+            tracker.ended(Asked::Answer, Some(Reason::Internal));
         }
         let version = CompanionVersion::new("2").unwrap();
         tracker.installed(version.clone());
