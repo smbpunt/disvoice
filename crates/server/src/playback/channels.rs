@@ -12,12 +12,14 @@ mod told;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
-use disvoice_protocol::{ChannelId, ErrorCode, Nickname, PlaybackEntryId, QueuePlace, UserId};
+use disvoice_protocol::{
+    ChannelId, ErrorCode, Nickname, PlaybackCount, PlaybackEntryId, QueuePlace, UserId,
+};
 
 pub(super) use told::Untold;
 
 use super::entry::Entry;
-use super::handle::{Asker, Launched, NewEntry};
+use super::handle::{Added, Asker, Launched, NewEntry};
 use super::model::{ChannelQueue, Outcome, QueueFull};
 use super::notes::NoteOrigin;
 use crate::rights::playback::may_control;
@@ -78,6 +80,26 @@ impl Playbacks {
         let seats = self.seats.iter();
         let there = seats.filter(|(_, seat)| seat.channel == channel);
         there.map(|(user, _)| *user).collect()
+    }
+
+    /// Adds these entries, at least one, until the first that the queue does
+    /// not take (F519); refused if it is the very first.
+    pub(super) fn add_all(
+        &mut self,
+        entries: Vec<NewEntry>,
+        now: Duration,
+    ) -> Result<Added, AddRefusal> {
+        let mut places = Vec::with_capacity(entries.len());
+        for entry in entries {
+            match self.add(entry, now) {
+                Ok(place) => places.push(place),
+                Err(refusal) if places.is_empty() => return Err(refusal),
+                Err(_) => break,
+            }
+        }
+        let position = *places.first().ok_or(QueueFull)?;
+        let count = PlaybackCount::new(places.len() as u64).map_err(|_| QueueFull)?;
+        Ok(Added { position, count })
     }
 
     /// Adds an entry already resolved, whose right was checked, at the end of

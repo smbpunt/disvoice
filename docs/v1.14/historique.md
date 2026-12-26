@@ -100,6 +100,17 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Pour T223** : `YtDlp::install(chemin)` après la vidéo témoin ; `ExtractorBroken` signale les trois échecs ; `UpdateFailed` et `DiskFull` restent à émettre.
   - **Pour T226** : `pids_limit` obligatoire ; variables `DISVOICE_MUSIC_*` jamais vides ; `disvoice-music` à ajouter aux contrôles de dépendances de la CI.
 
+### Étape 125
+
+- [x] **T220** — Serveur : session du programme, recherche (sensible).
+  - **Fait le 26/12/2026** : `server/src/music/` (`/music`, preuve de la clé avec le certificat du serveur, un seul programme, état, demandes en cours) ; `playback/find.rs` et `launches.rs` (musique, playlists, recherche, durée connue, refus au lancement).
+  - **Protocole** : aucun message changé. `disvoice-music` devient une dépendance de développement du serveur, sous Unix, pour faire parler le vrai programme au vrai serveur.
+  - **Exigences** : F515 à F517, F519, F520, F545 à F547 (`server/tests/music_{entry,presence,search,log,playlist,launch,program}.rs`).
+  - **Revue** : `code-review medium`, six remarques corrigées ; diff relu ligne à ligne, rien à renvoyer. Quinze pannes introduites une à une, toutes vues par un test.
+  - **Limites** : aucun essai avec le vrai `yt-dlp` ; une playlist faite seulement de directs ou de vidéos de plus de 12 h répond « introuvable ».
+  - **Pour T222** : `music/session.rs` ignore les trames, `opened`, `end` et `stream_failed` ; le rythme des messages reçus (`ThrottlePolicy::SIGNALING`) est trop lent pour le son ; `Current::ready()` fait passer à `playing`, `MUSIC_LOADING` abandonne ; la place du programme est un `watch` à observer pour F549, et `playback_stopped` reste à envoyer.
+  - **Pour T225** : `features.music` dit si un programme est connecté, même en mauvais état ; le détail est dans `playback_status`, pour les admins ; `added` peut être inférieur à `requested` ; une recherche sans résultat rend une liste vide.
+
 ### Hors plan
 
 - [x] **Tests fiables sous charge** (dev senior).

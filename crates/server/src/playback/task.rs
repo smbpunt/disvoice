@@ -6,10 +6,10 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use disvoice_protocol::{ErrorCode, PlaybackNote, QueuePlace, ServerMessage};
+use disvoice_protocol::{ErrorCode, PlaybackNote, ServerMessage};
 
 use super::channels::{AddRefusal, Playbacks, Untold};
-use super::handle::{AddReply, Command, Inbox, Reply};
+use super::handle::{AddReply, Added, Command, Inbox, Reply};
 use super::notes::{self, NoteOrigin};
 use crate::clock::Timer;
 use crate::hub::{HubClosed, HubHandle, Scope};
@@ -68,7 +68,7 @@ async fn reach(timer: &dyn Timer, deadline: Option<Duration>) {
 /// Answer to give once what the command changed is told.
 enum Answer {
     Done(Reply, Result<(), ErrorCode>),
-    Added(AddReply, Result<QueuePlace, AddRefusal>),
+    Added(AddReply, Result<Added, AddRefusal>),
 }
 
 impl Answer {
@@ -97,8 +97,8 @@ impl Task {
                 playbacks.remove(&entries, now);
                 return Some(Answer::Done(reply, Ok(())));
             }
-            Command::Add { entry, reply } => {
-                return Some(Answer::Added(reply, playbacks.add(entry, now)));
+            Command::Add { entries, reply } => {
+                return Some(Answer::Added(reply, playbacks.add_all(entries, now)));
             }
             // Whoever asked may have given up.
             Command::Launched { reply } => {

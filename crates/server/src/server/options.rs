@@ -40,8 +40,8 @@ pub struct ServerOptions {
     pub data_dir: PathBuf,
     /// Clock (system in production, manual in tests).
     pub clock: Arc<dyn Clock>,
-    /// Time that paces the music and the videos (system in production, manual
-    /// in tests).
+    /// Time that paces the music and the videos, and counts the delays of the
+    /// music program (system in production, manual in tests).
     pub playback_timer: Arc<dyn Timer>,
     /// Password of a new database (`DISVOICE_INITIAL_PASSWORD`, F78);
     /// ignored if the database already exists.

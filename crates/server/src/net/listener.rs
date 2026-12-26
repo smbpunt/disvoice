@@ -10,7 +10,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::session;
 use super::{AttemptEvent, Context};
-use crate::auth::limiter::AttemptLimiter;
+use crate::auth::limiter::{AttemptLimiter, LimiterPolicy};
 use crate::cleanup::RetentionTask;
 
 /// Pause after an accept error (e.g. too many open files).
@@ -19,12 +19,31 @@ const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 /// sweeps them too.
 const EXPIRY_PERIOD: Duration = Duration::from_secs(60);
 
+/// Per-IP limits of the attempts to enter.
+pub(crate) struct Limiters {
+    /// Failures of the members.
+    members: AttemptLimiter,
+    /// Every attempt of the music program: one set up wrong does not block
+    /// the members of its address, and one that comes and goes without end
+    /// does not make the server tell everyone each time.
+    music: AttemptLimiter,
+}
+
+impl Default for Limiters {
+    fn default() -> Self {
+        Self {
+            members: AttemptLimiter::new(LimiterPolicy::DEFAULT),
+            music: AttemptLimiter::new(LimiterPolicy::MUSIC),
+        }
+    }
+}
+
 /// Accepts connections until the shutdown signal; runs the sweeps and the
 /// retention task meanwhile (F258), stopped before the registry.
 pub(crate) async fn run(
     listener: TcpListener,
     context: Arc<Context>,
-    mut limiter: AttemptLimiter,
+    mut limiters: Limiters,
     mut attempts: mpsc::Receiver<AttemptEvent>,
     retention: RetentionTask,
     mut shutdown: oneshot::Receiver<()>,
@@ -38,13 +57,13 @@ pub(crate) async fn run(
             // client that retries right away sees its failure already counted.
             biased;
             _ = &mut shutdown => break,
-            Some(event) = attempts.recv() => record_attempt(&mut limiter, event, &context),
+            Some(event) = attempts.recv() => record_attempt(&mut limiters, event, &context),
             _ = expiry.tick() => spawn_expiry(&context),
             accepted = listener.accept() => match accepted {
                 Ok((tcp, address)) => {
                     without_delay(&tcp);
                     let ip = address.ip();
-                    let refusal = match limiter.check(ip, context.clock.now()) {
+                    let refusal = match limiters.members.check(ip, context.clock.now()) {
                         Ok(()) => None,
                         Err(blocked) => {
                             tracing::warn!("connection refused for {ip}: too many attempts");
@@ -62,6 +81,7 @@ pub(crate) async fn run(
             },
         }
     }
+    context.music.stop();
     // The pass under way ends before the registry stops.
     retention.stop().await;
     if context.hub.shutdown().await.is_err() {
@@ -88,7 +108,8 @@ fn spawn_expiry(context: &Arc<Context>) {
     });
 }
 
-fn record_attempt(limiter: &mut AttemptLimiter, event: AttemptEvent, context: &Context) {
+fn record_attempt(limiters: &mut Limiters, event: AttemptEvent, context: &Context) {
+    let limiter = &mut limiters.members;
     match event {
         AttemptEvent::Begin { ip, reply } => {
             let verdict = limiter
@@ -96,6 +117,11 @@ fn record_attempt(limiter: &mut AttemptLimiter, event: AttemptEvent, context: &C
                 .map_err(|blocked| blocked.retry_after_secs);
             // The session may have closed in the meantime.
             let _ = reply.send(verdict);
+        }
+        AttemptEvent::Music { ip, reply } => {
+            let admitted = limiters.music.begin(ip, context.clock.now()).is_ok();
+            // The connection may have closed in the meantime.
+            let _ = reply.send(admitted);
         }
         AttemptEvent::Forgive { ip } => limiter.forgive(ip),
         AttemptEvent::Fail { ip } => limiter.record_failure(ip, context.clock.now()),

@@ -103,3 +103,19 @@ fn music_is_never_refused() {
     let refused = refuses(&mut queue, 1, Decides);
     assert_eq!(refused, Err(ErrorCode::InvalidState));
 }
+
+/// F549: a piece whose sound does not come is given up after a while, however
+/// often someone moves in it; it says so once.
+#[test]
+fn music_that_does_not_load_is_given_up() {
+    let mut queue = ChannelQueue::starting(entry(PlaybackMedia::Music, 1, 1), s(0));
+    queue.add(video(2, 1)).unwrap();
+    let position_ms = at(3);
+    let moved = queue.control(PlaybackAction::Seek { position_ms }, s(20));
+    assert_eq!(moved, Ok(Outcome::Current));
+    assert_eq!(queue.deadline(), Some(s(30)));
+    assert_eq!(queue.expire(s(30)), Outcome::Next);
+    assert_eq!(outcome(&mut queue), Some(PlaybackOutcome::Failed));
+    assert_eq!(outcome(&mut queue), None);
+    assert_eq!((current(&queue), queue.deadline()), (2, None));
+}

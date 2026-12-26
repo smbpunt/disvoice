@@ -1,19 +1,22 @@
 //! Music and videos of the voice channels (F514 to F549): one queue per
 //! channel, its clock held by the server, who controls it, the rights and the
 //! settings (F541, F542, F546), and the notes left in the chat (F539, F540).
-//! A video is launched by its link (F515); the music comes later.
+//! A video is launched by its link (F515); music, searches and playlists go
+//! through the music program (`crate::music`, F545). Its sound comes later
+//! (T222): until then, a piece of music never plays, and is given up.
 //!
 //! - `model`, `entry`, `clock` and `reports`: rules of the queue of a channel, pure.
 //! - `channels`: the queues of all of them and the seats, pure.
 //! - `task`: owns them, tells what changes; `handle`: the way to it.
 //! - `requests`, `launch`, `allowed`: what reaches it.
-//! - `start`, `launches`, `youtube`: from the request to the title of a video.
+//! - `start`, `launches`, `find`, `youtube`: from the request to the titles.
 
 mod admin;
 mod allowed;
 mod channels;
 mod clock;
 mod entry;
+mod find;
 mod handle;
 mod launch;
 mod launches;
@@ -28,7 +31,7 @@ mod youtube;
 
 use disvoice_protocol::{ErrorCode, PlaybackRequest, RequestId};
 
-pub(crate) use admin::{Switch, publish};
+pub(crate) use admin::{ProgramChange, Switch, declared_key, publish, publish_program};
 pub(crate) use allowed::stop_unallowed;
 pub(crate) use handle::PlaybackHandle;
 pub(crate) use launch::renamed;
@@ -93,9 +96,8 @@ pub(crate) async fn handle(
             )
             .await
         }
-        // What is searched does not matter yet (T220).
-        PlaybackRequest::SearchPlayback { text: _ } => {
-            start::search(context, caller, request_id).await
+        PlaybackRequest::SearchPlayback { text } => {
+            start::search(context, caller, request_id, text).await
         }
     }
 }

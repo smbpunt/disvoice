@@ -9,6 +9,7 @@ use disvoice_protocol::{
 
 use crate::auth::password::{self, PasswordDigest};
 use crate::config::MaxUsers;
+use crate::music::Presence;
 use crate::playback::settings::PlaybackSettings;
 use crate::rights::{self, Viewer};
 use crate::storage::StoreError;
@@ -54,16 +55,19 @@ pub(crate) struct ServerSettings {
 
 impl ServerSettings {
     /// Parts of the server switched on or off, as the protocol carries them
-    /// in `welcome` and `server_features_changed` (F340, F366).
-    pub(crate) fn features(&self) -> ServerFeatures {
+    /// in `welcome` and `server_features_changed` (F340, F366). Music needs
+    /// its program too (F546).
+    pub(crate) fn features(&self, program: Presence) -> ServerFeatures {
         ServerFeatures {
             direct_messages: self.direct.messages,
             groups: self.direct.groups,
             server_photo: self.server_photo,
             link_previews: self.link_previews,
             playback: self.playback.state,
-            // No music program can connect yet (T220).
-            music: FeatureState::Disabled,
+            music: match program {
+                Presence::Connected => self.playback.state,
+                Presence::Absent => FeatureState::Disabled,
+            },
         }
     }
 }
@@ -109,6 +113,8 @@ pub(crate) const MAX_SNAPSHOT_PLAYBACKS: usize = 16;
 pub(crate) struct ServerView {
     /// Settings.
     pub(crate) settings: ServerSettings,
+    /// Is the music program connected (F546)?
+    pub(crate) program: Presence,
     /// Complete layout.
     pub(crate) layout: Layout,
     /// Picture of the server as stored, shown only while enabled (F363,
@@ -190,7 +196,7 @@ pub(crate) fn snapshot(viewer: Viewer, view: ServerView) -> ServerSnapshot {
         profile_features: view.settings.profile_features,
         photo: rights::shown_server_photo(view.settings.server_photo, view.photo),
         theme: view.theme,
-        features: view.settings.features(),
+        features: view.settings.features(view.program),
         direct_peers: view.direct_peers,
     }
 }
@@ -239,6 +245,7 @@ mod tests {
                 link_previews: FeatureState::Enabled,
                 playback: PlaybackSettings::default(),
             },
+            program: Presence::Absent,
             layout: Layout {
                 categories: Vec::new(),
                 channels: vec![
@@ -342,16 +349,23 @@ mod tests {
         assert_eq!(seen.unread.len(), 1);
     }
 
-    /// F542: the switch of the server is what the clients read; without a
-    /// music program, there is no music, whatever the switch (F546).
+    /// F542: the switch of the server is what the clients read; music needs
+    /// its program too, whatever the switch (F546).
     #[test]
     fn the_features_follow_the_switch_of_the_playback() {
-        for state in [FeatureState::Enabled, FeatureState::Disabled] {
+        use FeatureState::{Disabled, Enabled};
+        for (state, program, music) in [
+            (Enabled, Presence::Absent, Disabled),
+            (Disabled, Presence::Absent, Disabled),
+            (Enabled, Presence::Connected, Enabled),
+            (Disabled, Presence::Connected, Disabled),
+        ] {
             let mut view = view();
             view.settings.playback.state = state;
+            view.program = program;
             let seen = snapshot(viewer(Role::Member), view);
             assert_eq!(seen.features.playback, state);
-            assert_eq!(seen.features.music, FeatureState::Disabled);
+            assert_eq!(seen.features.music, music, "{state:?} {program:?}");
         }
     }
 }
