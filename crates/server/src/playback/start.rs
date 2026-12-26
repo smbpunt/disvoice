@@ -1,22 +1,25 @@
 //! Requests that launch something (F515 to F520): what the caller may not do
 //! is refused with an error code; the rest is acknowledged, then answered by
-//! `playback_queued` or `playback_failed`.
+//! `playback_queued`, `playback_search_results` or `playback_failed`.
 
 use disvoice_protocol::{
     ChannelId, ErrorCode, FeatureState, PlaybackEvent, PlaybackFailure, PlaybackMedia,
-    PlaybackTarget, RequestId, ServerMessage,
+    PlaybackSearch, PlaybackTarget, RequestId, ServerMessage, VideoId,
 };
 
 use super::admin::current;
-use super::launch::check;
-use super::launches::Demand;
+use super::find::Wanted;
+use super::launch::{Place, check};
+use super::launches::{Demand, What};
 use crate::chat::launch::{require_writable, shown_video};
+use crate::music::Presence;
 use crate::net::dispatch::Caller;
 use crate::net::{Context, internal};
 
 /// `start_playback`: from a text channel where the caller writes, for the
 /// voice channel where this session is, if they may launch there. YouTube is
-/// asked once the request is acknowledged.
+/// asked once the request is acknowledged, directly or through the music
+/// program.
 pub(super) async fn start(
     context: &Context,
     caller: Caller,
@@ -28,28 +31,30 @@ pub(super) async fn start(
     let seat = context.voice.seat_of(caller.participant()).await?;
     let voice_channel = seat.ok_or(ErrorCode::InvalidState)?;
     check(context, caller.user_id, (voice_channel, text_channel)).await?;
-    let video_id = match target {
-        PlaybackTarget::Video { video_id } => Some(video_id),
+    let one = |video_id: VideoId| match media {
+        PlaybackMedia::Video => Wanted::Video(video_id),
+        PlaybackMedia::Music => Wanted::Music(video_id),
+    };
+    let wanted = match target {
+        PlaybackTarget::Video { video_id } => one(video_id),
         PlaybackTarget::Message { message_id } => {
-            Some(shown_video(context, caller, text_channel, message_id).await?)
+            one(shown_video(context, caller, text_channel, message_id).await?)
         }
-        // Only the music program reads a playlist (F546).
-        PlaybackTarget::Playlist { .. } => None,
+        PlaybackTarget::Playlist { playlist_id } => Wanted::Playlist(media, playlist_id),
     };
-    let video_id = match (media, video_id) {
-        (PlaybackMedia::Video, Some(video_id)) => video_id,
-        (PlaybackMedia::Video, None) | (PlaybackMedia::Music, _) => {
-            return without_music(context, caller, request_id).await;
-        }
-    };
-    let demand = Demand {
-        session: caller.session(),
-        request_id,
+    let place = Place {
         voice_channel,
         text_channel,
-        video_id,
     };
-    context.launches.send(demand).await
+    match (&wanted, context.music.presence()) {
+        // Only a video does without the music program (F546).
+        (Wanted::Video(_), _) | (_, Presence::Connected) => {}
+        (Wanted::Music(_) | Wanted::Playlist(..), Presence::Absent) => {
+            return without_music(context, caller, request_id).await;
+        }
+    }
+    let what = What::Launch(place, wanted);
+    send(context, caller, request_id, what).await
 }
 
 /// `search_playback`: only the music program searches (F517, F546).
@@ -57,15 +62,34 @@ pub(super) async fn search(
     context: &Context,
     caller: Caller,
     request_id: RequestId,
+    text: PlaybackSearch,
 ) -> Result<(), ErrorCode> {
     match current(context).await?.state {
-        FeatureState::Enabled => without_music(context, caller, request_id).await,
-        FeatureState::Disabled => Err(ErrorCode::InvalidState),
+        FeatureState::Enabled => {}
+        FeatureState::Disabled => return Err(ErrorCode::InvalidState),
+    }
+    match context.music.presence() {
+        Presence::Connected => send(context, caller, request_id, What::Search(text)).await,
+        Presence::Absent => without_music(context, caller, request_id).await,
     }
 }
 
-/// Answers a request that needs the music program. None can connect yet
-/// (T220): the one declared is absent.
+async fn send(
+    context: &Context,
+    caller: Caller,
+    request_id: RequestId,
+    what: What,
+) -> Result<(), ErrorCode> {
+    let demand = Demand {
+        session: caller.session(),
+        request_id,
+        what,
+    };
+    context.launches.send(demand).await
+}
+
+/// Answers a request that needs the music program, which is not there. It does
+/// not count for the rate of the member.
 async fn without_music(
     context: &Context,
     caller: Caller,

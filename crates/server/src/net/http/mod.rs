@@ -12,6 +12,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use disvoice_protocol::COMPANION_PATH;
 use hyper::body::Incoming;
 use hyper::header::{self, HeaderValue};
 use hyper::server::conn::http1;
@@ -50,9 +51,18 @@ pub(crate) enum Admission {
 /// What a connection became.
 pub(crate) enum Routed {
     /// Upgraded to WebSocket: the session takes over.
-    WebSocket(Box<Ws>),
+    WebSocket(Box<Ws>, Endpoint),
     /// File requests served; the connection is closed.
     Http,
+}
+
+/// Who a WebSocket is for, from its path alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Endpoint {
+    /// A member: any path but the next one.
+    Member,
+    /// The music program, on [`COMPANION_PATH`] (F545).
+    Music,
 }
 
 /// Connection of one client, and what the requests need.
@@ -61,7 +71,7 @@ struct Connection {
     ip: IpAddr,
     admission: Admission,
     /// Upgrade accepted by the `101`, taken once the connection ends.
-    upgrade: Mutex<Option<OnUpgrade>>,
+    upgrade: Mutex<Option<(OnUpgrade, Endpoint)>>,
     /// Closes the connection at once: a download stuck or orphaned.
     cut: Arc<Notify>,
 }
@@ -120,7 +130,7 @@ async fn upgraded(connection: &Connection) -> Routed {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .take();
-    let Some(pending) = pending else {
+    let Some((pending, endpoint)) = pending else {
         return Routed::Http;
     };
     let Ok(Ok(upgraded)) = tokio::time::timeout(HEAD_TIMEOUT, pending).await else {
@@ -128,7 +138,7 @@ async fn upgraded(connection: &Connection) -> Routed {
     };
     let io = TokioIo::new(upgraded);
     let ws = WebSocketStream::from_raw_socket(io, Role::Server, Some(websocket_config())).await;
-    Routed::WebSocket(Box::new(ws))
+    Routed::WebSocket(Box::new(ws), endpoint)
 }
 
 /// Does header `name` list `token` (case ignored)?
@@ -149,11 +159,15 @@ fn upgrade(connection: &Connection, mut request: Request<Incoming>) -> Response<
     let (Some(key), true) = (key, valid) else {
         return refused(Refusal::BadRequest);
     };
+    let endpoint = match request.uri().path() {
+        COMPANION_PATH => Endpoint::Music,
+        _ => Endpoint::Member,
+    };
     let pending = hyper::upgrade::on(&mut request);
     *connection
         .upgrade
         .lock()
-        .unwrap_or_else(PoisonError::into_inner) = Some(pending);
+        .unwrap_or_else(PoisonError::into_inner) = Some((pending, endpoint));
     let mut response = empty(StatusCode::SWITCHING_PROTOCOLS);
     let headers = response.headers_mut();
     headers.remove(header::CONTENT_LENGTH);

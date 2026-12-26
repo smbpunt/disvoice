@@ -30,7 +30,7 @@ pub(crate) mod store;
 pub(crate) mod stored;
 #[cfg(test)]
 mod test_random;
-mod text;
+pub(crate) mod text;
 pub(crate) mod youtube;
 
 pub(crate) use admin::publish as publish_settings;

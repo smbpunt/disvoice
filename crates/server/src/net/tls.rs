@@ -60,7 +60,12 @@ impl TlsIdentity {
     /// SHA-256 fingerprint of the certificate, in hexadecimal: the one clients
     /// pin.
     pub(crate) fn fingerprint(&self) -> String {
-        hex::encode(Sha256::digest(self.certificate.as_ref()))
+        hex::encode(self.digest())
+    }
+
+    /// The same fingerprint, in bytes: the one the music program signs.
+    pub(crate) fn digest(&self) -> [u8; 32] {
+        Sha256::digest(self.certificate.as_ref()).into()
     }
 
     /// TLS acceptor for the WebSocket.

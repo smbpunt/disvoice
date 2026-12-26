@@ -27,6 +27,13 @@ impl LimiterPolicy {
         max_failures: 5,
         window_millis: 60_000,
     };
+
+    /// Attempts of the music program, successes included: 10 per minute. It
+    /// makes 7 at most when it looks for a lost server.
+    pub(crate) const MUSIC: LimiterPolicy = LimiterPolicy {
+        max_failures: 10,
+        window_millis: 60_000,
+    };
 }
 
 /// Blocked address: delay before being able to retry.

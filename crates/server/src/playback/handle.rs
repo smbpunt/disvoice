@@ -4,9 +4,9 @@
 use std::collections::HashSet;
 
 use disvoice_protocol::{
-    ChannelId, ChannelPlayback, ErrorCode, Nickname, PlaybackAction, PlaybackDuration,
-    PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition, PlaybackRequester,
-    PlaybackVolume, PreviewTitle, QueuePlace, Role, UserId, VideoId,
+    ChannelId, ChannelPlayback, ErrorCode, Nickname, PlaybackAction, PlaybackCount,
+    PlaybackDuration, PlaybackEntry, PlaybackEntryId, PlaybackMedia, PlaybackPosition,
+    PlaybackRequester, PlaybackVolume, PreviewTitle, QueuePlace, Role, UserId, VideoId,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -104,8 +104,16 @@ pub(super) struct Launched {
 /// Answer to a request.
 pub(super) type Reply = oneshot::Sender<Result<(), ErrorCode>>;
 
-/// Answer to an addition: the place of the entry.
-pub(super) type AddReply = oneshot::Sender<Result<QueuePlace, AddRefusal>>;
+/// What the queue took of the entries to add.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Added {
+    /// Place of the first one.
+    pub(super) position: QueuePlace,
+    pub(super) count: PlaybackCount,
+}
+
+/// Answer to an addition.
+pub(super) type AddReply = oneshot::Sender<Result<Added, AddRefusal>>;
 
 /// Command passed to the task.
 pub(super) enum Command {
@@ -116,7 +124,7 @@ pub(super) enum Command {
         reply: Reply,
     },
     Add {
-        entry: NewEntry,
+        entries: Vec<NewEntry>,
         reply: AddReply,
     },
     Launched {
@@ -208,12 +216,12 @@ impl PlaybackHandle {
         .map_err(crate::net::internal)?
     }
 
-    /// Adds an entry; its place.
+    /// Adds the first of these entries, as many as the queue takes.
     pub(super) async fn add(
         &self,
-        entry: NewEntry,
-    ) -> Result<Result<QueuePlace, AddRefusal>, PlaybackClosed> {
-        self.ask(|reply| Command::Add { entry, reply }).await
+        entries: Vec<NewEntry>,
+    ) -> Result<Result<Added, AddRefusal>, PlaybackClosed> {
+        self.ask(|reply| Command::Add { entries, reply }).await
     }
 
     /// Every entry that plays or waits.

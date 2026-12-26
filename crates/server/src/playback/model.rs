@@ -25,6 +25,10 @@ const MAX_ENTRIES_PER_MEMBER: usize = 25;
 /// How long an empty channel keeps what it plays (F525).
 const GRACE: Duration = Duration::from_secs(30);
 
+/// How long a piece of music may load before it is given up: a queue is never
+/// stuck on one whose sound does not come.
+const MUSIC_LOADING: Duration = Duration::from_secs(30);
+
 /// The queue, or the share of the person in it, is full (F519).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("playback queue full")]
@@ -56,7 +60,7 @@ pub(super) struct ChannelQueue {
     volume: PlaybackVolume,
     /// Since when nobody is in the channel (F525).
     empty_since: Option<Duration>,
-    /// Note of an entry just given up (F536), until it is taken.
+    /// Note of an entry just given up (F536, F549), until it is taken.
     given_up: Option<(NoteOrigin, PlaybackNote)>,
 }
 
@@ -291,15 +295,25 @@ impl ChannelQueue {
         self.current.clock.enter(state, now)
     }
 
-    /// When something happens by itself: the end of the current entry, or
-    /// that of the grace of an empty channel, where nothing plays.
+    /// When something happens by itself: the end of the current entry, that of
+    /// the patience for a piece of music that loads, or that of the grace of
+    /// an empty channel, where nothing plays.
     pub(super) fn deadline(&self) -> Option<Duration> {
         match self.empty_since {
             Some(since) => Some(since + GRACE),
+            None if self.sound_awaited() => Some(self.current.clock.entered() + MUSIC_LOADING),
             None => {
                 let end = Duration::from_millis(self.current.length()?.get());
                 self.current.clock.reaches(end)
             }
+        }
+    }
+
+    /// Is the current entry a piece of music that loads?
+    fn sound_awaited(&self) -> bool {
+        match self.current().media {
+            PlaybackMedia::Music => self.current.clock.state() == PlaybackState::Loading,
+            PlaybackMedia::Video => false,
         }
     }
 
@@ -308,12 +322,17 @@ impl ChannelQueue {
     pub(super) fn expire(&mut self, at: Duration) -> Outcome {
         match self.empty_since {
             Some(_) => Outcome::Over,
-            None => self.next(at),
+            None => {
+                if self.sound_awaited() {
+                    self.given_up = self.current.take_note(PlaybackOutcome::Failed);
+                }
+                self.next(at)
+            }
         }
     }
 
     /// The note that an entry leaves, once: as soon as it plays (F539), or
-    /// when it is given up (F536). The one that follows an entry given up has
+    /// when it is given up (F536, F549). The one that follows an entry given up has
     /// no viewer yet: it does not play in the same change.
     pub(super) fn take_note(&mut self) -> Option<(NoteOrigin, PlaybackNote)> {
         self.given_up.take().or_else(|| {

@@ -62,7 +62,7 @@ pub enum ToCompanion {
         request_id: RequestId,
         /// Playlist.
         playlist_id: PlaylistId,
-        /// Maximum number of entries: what the queue still takes.
+        /// Maximum number of entries.
         limit: PlaybackCount,
     },
 
