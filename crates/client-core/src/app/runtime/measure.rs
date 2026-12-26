@@ -133,6 +133,10 @@ struct Bench {
     photos: HashMap<String, Arc<[u8]>>,
     /// Profile pictures the model asked for.
     photo_requests: usize,
+    /// What the home asked for at the connection (the pictures of the
+    /// friends online), to serve once the pictures are made: left without
+    /// an answer, it would hold every place of the fetches.
+    unserved: Vec<Command>,
 }
 
 impl Bench {
@@ -157,7 +161,7 @@ impl Bench {
         let connected = ServerEventKind::Status(ConnectionStatus::Connected);
         model.handle_event(&event(connected), &table);
         table.0 = Some(ServerState::from_welcome(&welcome(case)?));
-        model.handle_event(&event(ServerEventKind::Synchronized), &table);
+        let unserved = model.handle_event(&event(ServerEventKind::Synchronized), &table);
         let files = (1..=THREAD_LEN)
             .filter_map(|id| FileId::new(id).ok())
             .collect();
@@ -169,6 +173,7 @@ impl Bench {
             assets: None,
             photos: HashMap::new(),
             photo_requests: 0,
+            unserved,
         })
     }
 
@@ -194,6 +199,7 @@ impl Bench {
             Ok(Err(error)) => tracing::error!("measuring profile pictures not made: {error}"),
             Err(error) => tracing::error!("measuring profile pictures not made: {error}"),
         }
+        self.serve_connection();
         while let Some(intent) = received.recv().await {
             let messages = after_intent(&intent);
             let commands = self.model.handle_intent(intent, &self.table);
@@ -203,6 +209,12 @@ impl Bench {
                 break;
             }
         }
+    }
+
+    /// Answers what the home asked for at the connection, the pictures made.
+    fn serve_connection(&mut self) {
+        let commands = std::mem::take(&mut self.unserved);
+        self.serve(commands);
     }
 
     /// Answers what the model asks for: the history at once, the

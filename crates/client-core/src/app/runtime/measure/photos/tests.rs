@@ -33,6 +33,7 @@ const DRAWN: f32 = 36.;
 fn the_photo_thread_measured_without_a_window() {
     let mut bench = Bench::new(MeasureCase::Photos).expect("bench");
     bench.photos = make(MeasureCase::Photos).expect("pictures");
+    bench.serve_connection();
     let encoded: usize = bench.photos.values().map(|bytes| bytes.len()).sum();
     let commands = bench
         .model
@@ -110,6 +111,7 @@ fn long_thread() -> Bench {
         let bytes = bench.photos[like.as_str()].clone();
         bench.photos.insert(avatar.as_str().to_owned(), bytes);
     }
+    bench.serve_connection();
     let commands = bench
         .model
         .handle_intent(Intent::SelectServer(MEASURED_SERVER), &bench.table);
