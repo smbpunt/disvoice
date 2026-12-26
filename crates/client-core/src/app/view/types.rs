@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use disvoice_protocol::{ChannelId, MessageId, UserId};
+use disvoice_protocol::{ChannelId, UserId};
 use disvoice_theme::Theme;
 
 use super::super::composer::FormatButton;
@@ -11,9 +11,9 @@ use super::super::field_text::Rewrite;
 use super::super::focus::FocusArrival;
 use super::super::intent::{CardTarget, Field, Intent};
 use super::super::thread::ScrollOrder;
+use super::message::MessageView;
 use super::modal_types::ModalView;
-use super::reactions::{ActionView, EmojiPickerView, ReactionsView};
-use super::rich::RichText;
+use super::reactions::{ActionView, EmojiPickerView};
 use super::server_types::{ChatCall, ChatKindView, ServerItem, ServerView};
 use super::voice_types::{CallStatus, ParticipantIcon, SpeakingView, VoiceIcon};
 use crate::app::model::photos::PhotoKey;
@@ -254,66 +254,6 @@ pub enum HistoryView {
     More,
     /// Start of the channel reached.
     Complete,
-}
-
-/// Message (F31, F33).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MessageView {
-    /// Message.
-    pub id: MessageId,
-    /// Nickname of the author.
-    pub author: String,
-    /// Initials of the author, beside the message (F300).
-    pub author_monogram: Monogram,
-    /// Picture of the author, once in memory (F300).
-    pub author_photo: Option<PhotoKey>,
-    /// Card of the author, opened by their avatar or nickname (F308).
-    pub author_card: CardTarget,
-    /// Date and time sent.
-    pub time: String,
-    /// Displayed text: as written, each mention span with the current
-    /// nickname (F281); what "Copy text" copies.
-    pub body: String,
-    /// The same text ready to draw (F190 to F202): formatted, or raw
-    /// if the channel has no formatting (F200), with its links, its
-    /// hidden or revealed spoilers and its mentions outside code (F112,
-    /// F198).
-    pub text: RichText,
-    /// The message mentions me, or replies to one of my messages if the box
-    /// of F216 is ticked: it is highlighted (F115, F215).
-    pub mentions_me: bool,
-    /// Line of the quoted message, if the message is a reply (F212, F213).
-    pub quote: Option<super::QuoteView>,
-    /// Shows "edited".
-    pub edited: bool,
-    /// Message of the user.
-    pub own: bool,
-    /// Actions of the hover bar, before "…": the permitted actions that
-    /// have a place in the bar, in menu order (F226). "Reply" stays
-    /// during the editing of a message, where it does nothing: hiding it
-    /// would change every message of the thread at once.
-    pub bar: Vec<super::MessageActionView>,
-    /// Every permitted action, in menu order, while the menu of this
-    /// message is open (F226, F227); `None` otherwise.
-    pub menu: Option<Vec<super::MessageActionView>>,
-    /// Being edited in the composer.
-    pub editing: bool,
-    /// Message targeted by the last jump, highlighted (F214).
-    pub focused: bool,
-    /// Pills (F206 to F210).
-    pub reactions: ReactionsView,
-    /// Pin mark and lines (F217, F219).
-    pub pin: super::MessagePinView,
-    /// Its images and other files (F240 to F243).
-    pub attachments: super::AttachmentsView,
-    /// Preview of its first link, if it shows (F384 to F386, F393).
-    pub link_preview: Option<super::LinkPreviewView>,
-    /// « Vu » or « Vu par … » under the last of my messages another read
-    /// (F328).
-    pub seen: Option<String>,
-    /// Discreet lines of a group under this message, never kept in the
-    /// history (F320).
-    pub notices: Vec<String>,
 }
 
 /// Nickname (F113), emoji (F204) or command (F529) proposed above the

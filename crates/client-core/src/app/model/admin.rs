@@ -13,7 +13,7 @@ use super::super::panels::Panel;
 use super::super::panels::admin::{AdminPanel, Pending, ban_duration};
 use super::super::states::ServerStates;
 use super::super::view::ChannelKindView;
-use super::{AppModel, priority_settings, transfers::channel_files, video_admin};
+use super::{AppModel, playback_admin, priority_settings, transfers::channel_files, video_admin};
 use crate::i18n::{AdminAction, AdminLabel, AdminText, ConnectionText, Translated};
 use crate::servers::{RequestError, ServerId};
 use crate::state::ServerState;
@@ -160,6 +160,10 @@ fn apply(form: Form<'_>, action: AdminIntent, state: &ServerState) -> Option<Req
         AdminIntent::SetChannelWebcam(channel, policy) => {
             Some(video_admin::channel_webcam(channel, policy))
         }
+        AdminIntent::SetChannelPlayback(channel, policy) => {
+            Some(playback_admin::channel_right(channel, policy))
+        }
+        AdminIntent::SetPlaybackEnabled(state) => Some(playback_admin::switch(state)),
         AdminIntent::SetChannelFormatting(channel_id, formatting) => Some((
             ClientMessage::SetChannelFormatting {
                 channel_id,
@@ -223,6 +227,8 @@ fn prepare(
         | AdminIntent::SetChannelAudience(..)
         | AdminIntent::SetChannelShare(..)
         | AdminIntent::SetChannelWebcam(..)
+        | AdminIntent::SetChannelPlayback(..)
+        | AdminIntent::SetPlaybackEnabled(_)
         | AdminIntent::SetVideoLimit(_)
         | AdminIntent::SetChannelFormatting(..)
         | AdminIntent::SetChannelFiles(..)

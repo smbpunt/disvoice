@@ -1,0 +1,15 @@
+#!/bin/sh
+# Fake `yt-dlp` of the tests: never contacts anything. Each test reaches it
+# through a link in a folder of its own, where it notes the arguments of each
+# run and finds what to do (`behaviour`). It has no PATH: only absolute paths.
+here=${0%/*}
+case "$*" in
+*--version*)
+    echo 2026.12.22.232701
+    exit 0
+    ;;
+esac
+for argument in "$@"; do
+    printf '%s\n' "$argument"
+done >"$here/arguments.$$"
+. "$here/behaviour"

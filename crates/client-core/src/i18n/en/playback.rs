@@ -1,9 +1,9 @@
 //! Music and videos of the voice channels, in English.
 
-use disvoice_protocol::PlaybackFailure;
+use disvoice_protocol::{PlaybackFailure, PlaybackMedia};
 
 use crate::app::{CommandFault, CommandWord, PlaybackRefusal};
-use crate::i18n::playback::{PlaybackLabel, PlaybackText};
+use crate::i18n::playback::{NotPlayed, PlaybackLabel, PlaybackText};
 
 const UNAVAILABLE: &str = "Not available on this server";
 
@@ -24,12 +24,22 @@ pub(crate) fn label(label: PlaybackLabel) -> &'static str {
         PlaybackLabel::Queue => "Queue",
         PlaybackLabel::QueueEmpty => "Nothing is waiting in the queue.",
         PlaybackLabel::Remove => "Remove",
+        PlaybackLabel::WatchTogether => "Watch together",
     }
 }
 
 pub(crate) fn text(text: &PlaybackText) -> String {
     match text {
         PlaybackText::RequestedBy(name) => format!("Requested by {name}"),
+        PlaybackText::NoteLead(PlaybackMedia::Music, name) => {
+            format!("Music requested by {name}:")
+        }
+        PlaybackText::NoteLead(PlaybackMedia::Video, name) => {
+            format!("Video requested by {name}:")
+        }
+        PlaybackText::NotPlayed(why) => not_played(*why).to_owned(),
+        PlaybackText::NotePrefix(PlaybackMedia::Music) => "Music: ".to_owned(),
+        PlaybackText::NotePrefix(PlaybackMedia::Video) => "Video: ".to_owned(),
         PlaybackText::Help(word) => help(*word).to_owned(),
         PlaybackText::Fault(fault) => self::fault(*fault),
         PlaybackText::Refused(refusal) => refused(*refusal),
@@ -41,6 +51,14 @@ pub(crate) fn text(text: &PlaybackText) -> String {
         PlaybackText::Failed(failure) => failed(*failure).to_owned(),
         PlaybackText::LaunchRefused(reason) => format!("Cannot launch: {reason}"),
         PlaybackText::ActionRefused(reason) => format!("Playback unchanged: {reason}"),
+    }
+}
+
+fn not_played(why: NotPlayed) -> &'static str {
+    match why {
+        NotPlayed::Blocked => "Not played: YouTube does not allow it to play here",
+        NotPlayed::Live => "Not played: a live stream cannot be launched",
+        NotPlayed::Failed => "Not played: the music could not be fetched",
     }
 }
 
@@ -86,6 +104,7 @@ fn refused(refusal: PlaybackRefusal) -> String {
         PlaybackRefusal::InConversation => {
             "Playback commands are written in a channel, not in a direct message"
         }
+        PlaybackRefusal::Offline => "Not connected to the server",
         PlaybackRefusal::NotInVoice => "Join a voice channel of this server first",
         PlaybackRefusal::NotAllowed => {
             "The right of this voice channel does not let you launch music or a video"

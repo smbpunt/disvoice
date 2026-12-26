@@ -150,11 +150,11 @@ pub(crate) fn marked<'a>(shown: Shown<'a>, mark: impl Fn(&str) -> String) -> Cow
 }
 
 /// No span: the note of a playback mentions nobody.
-static NO_SPANS: LazyLock<MentionSpans> = LazyLock::new(MentionSpans::default);
+pub(crate) static NO_SPANS: LazyLock<MentionSpans> = LazyLock::new(MentionSpans::default);
 
-/// Text of a message and its mention spans, before [`shown`]. The title
-/// stands for the note of a playback, until its sentence is written in the
-/// language of each one (F539, T214).
+/// Text of a message and its mention spans, before [`shown`]. The note of a
+/// playback has none: its sentence is written on screen, in the language of
+/// each one, and its title is never read as a text of the chat (F539).
 #[cfg_attr(
     not(feature = "share"),
     allow(dead_code, reason = "read by `app` (`share`)")
@@ -162,7 +162,7 @@ static NO_SPANS: LazyLock<MentionSpans> = LazyLock::new(MentionSpans::default);
 pub(crate) fn written(content: &MessageContent) -> (&str, &MentionSpans) {
     match content {
         MessageContent::Text(content) => (content.body_text(), content.mention_spans()),
-        MessageContent::Playback(note) => (note.title.as_str(), &NO_SPANS),
+        MessageContent::Playback(_) => ("", &NO_SPANS),
     }
 }
 
@@ -174,7 +174,7 @@ pub(crate) fn written(content: &MessageContent) -> (&str, &MentionSpans) {
 pub(crate) fn written_quote(content: &QuotedContent) -> (&str, &MentionSpans) {
     match content {
         QuotedContent::Text(content) => (content.body_text(), content.mention_spans()),
-        QuotedContent::Playback(note) => (note.title.as_str(), &NO_SPANS),
+        QuotedContent::Playback(_) => ("", &NO_SPANS),
     }
 }
 

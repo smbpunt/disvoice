@@ -52,6 +52,7 @@ pub(crate) mod photo_wants;
 pub(crate) mod photos;
 pub(crate) mod pins;
 pub(crate) mod playback;
+mod playback_admin;
 mod presence;
 pub(crate) mod preview_settings;
 mod priority;

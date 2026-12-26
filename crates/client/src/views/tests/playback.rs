@@ -75,3 +75,27 @@ fn a_command_is_offered_with_its_explanation() {
     let list = section(include_str!("../composer.rs"), "fn suggestions(", "\n}");
     assert!(list.contains("item.help"));
 }
+
+/// F518: greyed, the button says why in its tooltip; a click on it, greyed or
+/// not, never reaches the card, which would open the warning.
+#[test]
+fn watch_together_never_opens_the_card() {
+    let source = include_str!("../link_preview.rs");
+    let button = section(source, "fn watch(", "\n}");
+    assert!(button.contains("on_click_here(intent.clone())"));
+    let greyed = button.find("Err(why)").expect("greyed");
+    let greyed = &button[greyed..];
+    assert!(greyed.contains("Tooltip::text(why.clone())"));
+    assert!(greyed.contains("cx.stop_propagation()"));
+}
+
+/// F539: a note is drawn in the place of the text, its title alone clickable;
+/// nothing goes through the formatting.
+#[test]
+fn a_note_is_drawn_as_it_is() {
+    let content = section(include_str!("../message.rs"), "fn content(", "\n}");
+    assert!(content.contains("Some(note) => note::render("));
+    let note = include_str!("../note.rs");
+    assert!(!note.contains("rich_text::"));
+    assert_eq!(note.matches(".on_click(ctx").count(), 1);
+}

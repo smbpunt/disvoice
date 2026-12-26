@@ -38,11 +38,13 @@ mod link_warning;
 mod marks;
 pub(crate) mod member_card;
 mod mentions;
+mod message;
 mod modal;
 mod modal_types;
 mod moderation;
 mod mosaic;
 mod navigation;
+mod note;
 pub(crate) mod notification;
 mod notifications;
 mod on_screen;
@@ -51,6 +53,7 @@ mod panel_types;
 mod panels;
 mod pins;
 mod playback;
+mod playback_admin;
 mod presence;
 mod preview_settings;
 mod priority_settings;
@@ -130,8 +133,10 @@ pub use launcher_types::{
 pub use library::{FolderView, LibraryCard, LibraryView, RenamingView};
 pub use link_preview::{
     CardThumbnailView, LinkPreviewView, PreviewCardView, PreviewImageView, PreviewRemoveView,
+    WatchTogetherView,
 };
 pub use link_warning::LinkWarningView;
+pub use message::MessageView;
 pub use modal_types::{
     AddServerView, FingerprintView, InviteView, ModalView, PasswordView, RemoveServerView,
 };
@@ -139,6 +144,7 @@ pub use moderation::{ModerationAction, ModerationView};
 /// Videos watched in the call view (F461, F462).
 pub use mosaic::{MosaicView, TileStage, TileView, VideoButton, VideoButtonView};
 pub use navigation::{CallBarView, NavTab, TitleBarView};
+pub use note::NoteView;
 pub use notifications::{LevelMenuView, LevelOption, NotificationsView};
 pub use panel_types::{
     AudioView, DeviceOption, DevicesView, IdentityView, LevelView, MicTestView, PushToTalkView,
@@ -185,7 +191,7 @@ pub use transfers::{
     OutgoingFileView, OutgoingView,
 };
 pub use types::{
-    AppView, ChatView, ComposerView, ControlsView, FieldView, HistoryView, MainView, MessageView,
+    AppView, ChatView, ComposerView, ControlsView, FieldView, HistoryView, MainView,
     NicknameNoteView, OfflineView, ParticipantView, SuggestionView, ToolbarButtonView,
     VoiceBarView, VoiceLinkView,
 };

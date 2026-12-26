@@ -12,7 +12,7 @@ use super::super::intent::{AdminIntent, AdminTarget, Intent, SelectId, Step};
 use super::super::model::AppModel;
 use super::super::panels::admin::moved;
 use super::admin_types::AdminChannelView;
-use super::{SelectView, channels, storage, video_admin};
+use super::{SelectView, channels, playback_admin, storage, video_admin};
 use crate::i18n::{AdminLabel, FormattingLabel, TransferLabel};
 use crate::state::ServerState;
 
@@ -48,14 +48,14 @@ pub(super) fn channel_view(
         .iter()
         .position(|id| *id == channel.id)
         .unwrap_or_default();
-    let (bitrate, share, webcam) = match channel.kind {
+    let (bitrate, share, webcam, playback) = match channel.kind {
         ChannelKind::Voice {
             bitrate,
             share,
             webcam,
-            playback: _,
-        } => (Some(bitrate), Some(share), Some(webcam)),
-        ChannelKind::Text => (None, None, None),
+            playback,
+        } => (Some(bitrate), Some(share), Some(webcam), Some(playback)),
+        ChannelKind::Text => (None, None, None, None),
     };
     AdminChannelView {
         id: channel.id,
@@ -69,6 +69,7 @@ pub(super) fn channel_view(
         files: files(model, channel),
         share: share.map(|share| share_right(model, channel.id, share)),
         webcam: webcam.map(|right| video_admin::channel_webcam(model, channel.id, right)),
+        playback: playback.map(|right| playback_admin::channel_right(model, channel.id, right)),
         retention: storage::retention_setting(channel, model.lang()),
         renaming: renaming == Some(AdminTarget::Channel(channel.id)),
         can_up: moved(index, siblings.len(), Step::Down).is_some(),

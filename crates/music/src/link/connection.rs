@@ -1,0 +1,195 @@
+//! One connection to the server: TCP, TLS, WebSocket on `/music`, then the
+//! messages of the protocol in both directions.
+
+use std::io;
+use std::sync::Arc;
+use std::time::Duration;
+
+use disvoice_protocol::companion::{CompanionRefusal, FromCompanion, ToCompanion};
+use disvoice_protocol::{COMPANION_PATH, MAX_FRAME_BYTES, PROTOCOL_VERSION};
+use futures_util::{SinkExt, StreamExt};
+use tokio::net::TcpStream;
+use tokio::time::{Instant, timeout};
+use tokio_rustls::TlsConnector;
+use tokio_rustls::client::TlsStream;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
+use tokio_tungstenite::tungstenite::{self, Message};
+
+use super::tls::client_config;
+use super::version;
+use crate::key::CompanionKey;
+use crate::settings::{ServerAddress, SettingError};
+
+/// Longest wait for one address of the server, before the next one.
+const ADDRESS_LIMIT: Duration = Duration::from_secs(5);
+
+/// Longest wait for a message to leave.
+const SEND_LIMIT: Duration = Duration::from_secs(10);
+
+/// Why there is no connection, or no more. Never names an address.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum LinkError {
+    /// Network.
+    #[error("network: {0}")]
+    Io(#[from] io::Error),
+    /// TLS.
+    #[error("TLS: {0}")]
+    Tls(#[from] rustls::Error),
+    /// WebSocket.
+    #[error("WebSocket: {0}")]
+    WebSocket(#[from] tungstenite::Error),
+    /// Name of the server unusable.
+    #[error("address of the server: {0}")]
+    Address(#[from] SettingError),
+    /// The server closed the connection.
+    #[error("closed by the server")]
+    Closed,
+    /// The server does not answer any more.
+    #[error("no answer")]
+    Silent,
+    /// Not a message of the protocol, or not at this moment.
+    #[error("unexpected message")]
+    Unexpected,
+    /// The server refuses this program.
+    #[error("refused: {}", explain(*.0))]
+    Refused(CompanionRefusal),
+    /// Another program with the same key took its place.
+    #[error("replaced by another program with the same key")]
+    Replaced,
+}
+
+/// What the admin has to do.
+fn explain(reason: CompanionRefusal) -> &'static str {
+    match reason {
+        CompanionRefusal::UnsupportedVersion => {
+            "not the version of the server, update them together"
+        }
+        CompanionRefusal::UnknownKey => {
+            "key not declared, put it in companion_key, section [playback] of the server file"
+        }
+        CompanionRefusal::InvalidSignature => {
+            "wrong signature, something stands between this program and the server"
+        }
+        CompanionRefusal::TooManyAttempts => "too many attempts, the server wants a pause",
+    }
+}
+
+/// Open connection.
+pub(super) struct Connection {
+    ws: WebSocketStream<TlsStream<TcpStream>>,
+    certificate: [u8; 32],
+    last_received: Instant,
+}
+
+impl Connection {
+    /// Connects, without proving anything yet.
+    pub(super) async fn open(address: &ServerAddress) -> Result<Self, LinkError> {
+        let tcp = connect_tcp(address).await?;
+        tcp.set_nodelay(true)?;
+        let (config, seen) = client_config()?;
+        let tls = TlsConnector::from(Arc::new(config))
+            .connect(address.tls_name()?, tcp)
+            .await?;
+        let certificate = *seen.get().ok_or(LinkError::Unexpected)?;
+        let limits = WebSocketConfig::default()
+            .max_message_size(Some(MAX_FRAME_BYTES))
+            .max_frame_size(Some(MAX_FRAME_BYTES));
+        let url = format!("wss://{address}{COMPANION_PATH}");
+        let (ws, _) = tokio_tungstenite::client_async_with_config(url, tls, Some(limits)).await?;
+        Ok(Self {
+            ws,
+            certificate,
+            last_received: Instant::now(),
+        })
+    }
+
+    /// Answers the challenge of the server, and waits for its agreement.
+    pub(super) async fn authenticate(&mut self, key: &CompanionKey) -> Result<(), LinkError> {
+        let challenge = match self.receive().await? {
+            // Nothing is signed for a server of another version.
+            ToCompanion::Hello {
+                protocol_version, ..
+            } if protocol_version != PROTOCOL_VERSION => {
+                return Err(LinkError::Refused(CompanionRefusal::UnsupportedVersion));
+            }
+            ToCompanion::Hello { challenge, .. } => challenge,
+            ToCompanion::Refused { reason } => return Err(LinkError::Refused(reason)),
+            ToCompanion::Accepted
+            | ToCompanion::Replaced
+            | ToCompanion::Describe { .. }
+            | ToCompanion::Search { .. }
+            | ToCompanion::List { .. }
+            | ToCompanion::Open { .. }
+            | ToCompanion::Read { .. }
+            | ToCompanion::Close { .. } => return Err(LinkError::Unexpected),
+        };
+        let auth = key.prove(&challenge, &self.certificate, version()?);
+        self.send(&FromCompanion::Auth(auth)).await?;
+        match self.receive().await? {
+            ToCompanion::Accepted => Ok(()),
+            ToCompanion::Refused { reason } => Err(LinkError::Refused(reason)),
+            ToCompanion::Replaced => Err(LinkError::Replaced),
+            ToCompanion::Hello { .. }
+            | ToCompanion::Describe { .. }
+            | ToCompanion::Search { .. }
+            | ToCompanion::List { .. }
+            | ToCompanion::Open { .. }
+            | ToCompanion::Read { .. }
+            | ToCompanion::Close { .. } => Err(LinkError::Unexpected),
+        }
+    }
+
+    /// Next message of the server. Can be abandoned without losing any.
+    pub(super) async fn receive(&mut self) -> Result<ToCompanion, LinkError> {
+        loop {
+            let message = self.ws.next().await.ok_or(LinkError::Closed)??;
+            self.last_received = Instant::now();
+            match message {
+                Message::Text(text) => {
+                    return serde_json::from_str(&text).map_err(|_| LinkError::Unexpected);
+                }
+                Message::Binary(_) => return Err(LinkError::Unexpected),
+                Message::Close(_) => return Err(LinkError::Closed),
+                Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
+            }
+        }
+    }
+
+    /// Sends a message.
+    pub(super) async fn send(&mut self, message: &FromCompanion) -> Result<(), LinkError> {
+        let text = serde_json::to_string(message).map_err(io::Error::other)?;
+        self.write(Message::text(text)).await
+    }
+
+    /// Asks the server for a sign of life.
+    pub(super) async fn ping(&mut self) -> Result<(), LinkError> {
+        self.write(Message::Ping(Vec::new().into())).await
+    }
+
+    /// Time since the server last said anything.
+    pub(super) fn silence(&self) -> Duration {
+        self.last_received.elapsed()
+    }
+
+    async fn write(&mut self, message: Message) -> Result<(), LinkError> {
+        timeout(SEND_LIMIT, self.ws.send(message))
+            .await
+            .map_err(|_| LinkError::Silent)??;
+        Ok(())
+    }
+}
+
+/// Tries each address of the server in turn: one that never answers does
+/// not hide the others.
+async fn connect_tcp(address: &ServerAddress) -> io::Result<TcpStream> {
+    let mut last = io::Error::other("the name of the server has no address");
+    for target in tokio::net::lookup_host((address.host(), address.port())).await? {
+        match timeout(ADDRESS_LIMIT, TcpStream::connect(target)).await {
+            Ok(Ok(stream)) => return Ok(stream),
+            Ok(Err(error)) => last = error,
+            Err(_) => last = io::ErrorKind::TimedOut.into(),
+        }
+    }
+    Err(last)
+}

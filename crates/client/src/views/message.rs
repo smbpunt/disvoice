@@ -4,7 +4,7 @@
 //! links, spoilers and highlighted mentions (F190 to F202, F112), lit when
 //! it mentions me (F115) or is targeted by a jump (F214), "modifié" and pin
 //! marks (F219), quoted message line (F212, F213), its images and files
-//! (F240 to F243), the preview of its first link (F384 to F386), and its
+//! (F240 to F243), the note of a playback (F539), the preview of its first link (F384 to F386), and its
 //! actions: hover bar, menu on a right click or
 //! on "…" (F226).
 //! Drawn by the virtualised thread list, outside the context of the other
@@ -21,6 +21,7 @@ use gpui::{
 use super::attachments::{self, NearPictures, PictureCache};
 use super::link_preview;
 use super::message_actions::{self, MenuAnchor};
+use super::note;
 use super::pins;
 use super::reactions;
 use super::replies;
@@ -88,19 +89,13 @@ pub(crate) fn render(message: &MessageView, ctx: &Painter<'_>) -> impl IntoEleme
 
 /// Heading, text, images and files, reactions, beside the avatar.
 fn body(message: &MessageView, ctx: &Painter<'_>) -> Div {
-    let t = ctx.theme;
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_w_0()
         .child(heading(message, ctx))
-        .child(
-            div()
-                .text_color(t.color.body)
-                .whitespace_normal()
-                .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
-        )
+        .child(content(message, ctx))
         // Images and files under the text, also in a channel without
         // formatting (F240, F246).
         .children(attachments::render(&message.attachments, ctx))
@@ -112,6 +107,18 @@ fn body(message: &MessageView, ctx: &Painter<'_>) -> Div {
                 .and_then(|preview| link_preview::render(message.id, preview, ctx)),
         )
         .children(reactions::chips(message.id, &message.reactions, ctx))
+}
+
+/// Its formatted text, or the note of a playback (F539).
+fn content(message: &MessageView, ctx: &Painter<'_>) -> Div {
+    let t = ctx.theme;
+    match &message.note {
+        Some(note) => note::render(message.id, note, ctx),
+        None => div()
+            .text_color(t.color.body)
+            .whitespace_normal()
+            .child(rich_text::render(message.id, &message.text, t, ctx.intents)),
+    }
 }
 
 /// Avatar of the author: their picture, or their initials (F300); a left

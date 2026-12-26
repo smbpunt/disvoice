@@ -54,6 +54,8 @@ pub enum CueKind {
     ShareStoppedByAdmin,
     /// Webcam turned on in my channel (F483).
     WebcamStarted,
+    /// Video launched in my channel, where nothing played (F554).
+    VideoLaunched,
     /// Made admin (F135).
     Promoted,
     /// Admin role removed (F135).
@@ -80,7 +82,7 @@ pub enum CueKind {
 
 impl CueKind {
     /// All the sounds, in the order of their declaration.
-    pub(crate) const ALL: [CueKind; 23] = [
+    pub(crate) const ALL: [CueKind; 24] = [
         Self::Joined,
         Self::Left,
         Self::Mention,
@@ -94,6 +96,7 @@ impl CueKind {
         Self::ShareStarted,
         Self::ShareStoppedByAdmin,
         Self::WebcamStarted,
+        Self::VideoLaunched,
         Self::Promoted,
         Self::Demoted,
         Self::MicMuted,
@@ -140,6 +143,7 @@ impl CueKind {
             Self::ShareStarted => &[E5, B5, E6],
             Self::ShareStoppedByAdmin => &[E6, B5, E5],
             Self::WebcamStarted => &[G5, G5, D6],
+            Self::VideoLaunched => &[G5, B5, E6],
             Self::Promoted => &[D5, A5, D6],
             Self::Demoted => &[D6, D6, A5],
             Self::MicMuted => &[G5, D5],
@@ -171,6 +175,7 @@ impl CueKind {
             | Self::ShareStarted
             | Self::ShareStoppedByAdmin
             | Self::WebcamStarted
+            | Self::VideoLaunched
             | Self::Promoted
             | Self::Demoted
             | Self::MicMuted

@@ -5,15 +5,16 @@
 //! the setting do not change (a rename changes neither), so that the
 //! screen parses nothing.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use disvoice_protocol::{ChannelFormatting, ChatMessage, MessageId};
+use disvoice_protocol::{ChannelFormatting, ChatMessage, MessageContent, MessageId};
 use disvoice_text::{Excerpt, Query, search_excerpt};
 
 use super::super::bodies::analyse;
 use super::super::bodies::marked::marked;
 use crate::state::ServerState;
-use crate::state::shown::written;
+use crate::state::shown::{NO_SPANS, written};
 
 /// Excerpt of each result, with the text and the setting it comes from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -43,8 +44,7 @@ impl SearchExcerpts {
             let Some(formatting) = formatting(state, message) else {
                 continue;
             };
-            let (body, spans) = written(&message.content);
-            let body = marked(body, spans);
+            let (body, formatting) = source(&message.content, formatting);
             let entry = match self.kept.remove(&message.id) {
                 Some(entry) if *entry.body == *body && entry.formatting == formatting => entry,
                 Some(_) | None => Kept {
@@ -61,6 +61,24 @@ impl SearchExcerpts {
     /// Excerpt of a result, if it was drawn.
     pub(crate) fn get(&self, id: MessageId) -> Option<&Excerpt> {
         self.kept.get(&id).map(|entry| &entry.excerpt)
+    }
+}
+
+/// What is searched in a message, and how it is parsed: the title of the note
+/// of a playback has no formatting, whatever its channel (F539).
+fn source(
+    content: &MessageContent,
+    formatting: ChannelFormatting,
+) -> (Cow<'_, str>, ChannelFormatting) {
+    match content {
+        MessageContent::Text(_) => {
+            let (body, spans) = written(content);
+            (marked(body, spans), formatting)
+        }
+        MessageContent::Playback(note) => {
+            let title = marked(note.title.as_str(), &NO_SPANS);
+            (title, ChannelFormatting::Disabled)
+        }
     }
 }
 

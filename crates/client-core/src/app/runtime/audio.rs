@@ -114,6 +114,7 @@ impl AudioDriver {
                 | CueKind::ShareStarted
                 | CueKind::ShareStoppedByAdmin
                 | CueKind::WebcamStarted
+                | CueKind::VideoLaunched
                 | CueKind::Promoted
                 | CueKind::Demoted
                 | CueKind::MicMuted

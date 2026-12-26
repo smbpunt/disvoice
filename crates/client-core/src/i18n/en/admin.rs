@@ -1,6 +1,9 @@
 //! Administration, in English.
 
-use disvoice_protocol::{ChannelAudience, FrameRate, HistoryMode, Role, ServerAccess, SharePolicy};
+use disvoice_protocol::{
+    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, Role, ServerAccess,
+    SharePolicy,
+};
 
 use crate::app::BanChoice;
 use crate::i18n::FormattingLabel;
@@ -36,6 +39,12 @@ pub(crate) fn label(label: AdminLabel) -> &'static str {
         AdminLabel::SharePolicy(SharePolicy::Everyone) => "Everyone",
         AdminLabel::SharePolicy(SharePolicy::Admins) => "Admins only",
         AdminLabel::SharePolicy(SharePolicy::Nobody) => "Nobody",
+        AdminLabel::PlaybackTitle => "Music and videos",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Everyone) => "Everyone",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Admins) => "Admins only",
+        AdminLabel::PlaybackPolicy(PlaybackPolicy::Nobody) => "Nobody",
+        AdminLabel::PlaybackSwitch(FeatureState::Enabled) => "On",
+        AdminLabel::PlaybackSwitch(FeatureState::Disabled) => "Off",
         AdminLabel::ShareLimits => "Screen shares",
         AdminLabel::WebcamLimits => "Webcams",
         AdminLabel::MaxDefinition => "Maximum resolution",
@@ -94,6 +103,8 @@ fn action_label(action: AdminAction) -> &'static str {
         AdminAction::MoveVoice => "Move",
         AdminAction::RemoveFromVoice => "Removal from voice",
         AdminAction::WebcamPolicy => "Webcam permission",
+        AdminAction::PlaybackPolicy => "Music and video permission",
+        AdminAction::PlaybackSwitch => "Server music and videos",
         AdminAction::VideoLimits => "Video limits",
         AdminAction::PriorityAttenuation => "Priority speaker attenuation",
     }

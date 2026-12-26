@@ -45,6 +45,7 @@ pub(crate) mod message_actions;
 pub(crate) mod modals;
 pub(crate) mod moderation;
 mod mosaic;
+mod note;
 mod notifications;
 mod open_windows;
 pub(crate) mod participants;

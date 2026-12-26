@@ -112,8 +112,8 @@ pub fn launch_measure(case: MeasureCase) -> Option<AppHandle> {
         cameras,
         launcher_preview,
         own_videos,
-        visits,
         player: None,
+        visits,
         task,
         #[cfg(test)]
         share_probe: mpsc::unbounded_channel().0,

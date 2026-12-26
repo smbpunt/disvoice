@@ -17,6 +17,8 @@ use crate::state::playback::PlayingNow;
 pub enum PlaybackRefusal {
     /// Written in a direct message or a group.
     InConversation,
+    /// The connection to the server is lost.
+    Offline,
     /// I am in no voice channel of this server.
     NotInVoice,
     /// Switched off for the whole server (F542).

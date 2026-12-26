@@ -26,6 +26,16 @@ pub enum PlayingKind {
     Video,
 }
 
+impl PlayingKind {
+    /// That of this media.
+    pub(super) fn of(media: PlaybackMedia) -> Self {
+        match media {
+            PlaybackMedia::Music => Self::Music,
+            PlaybackMedia::Video => Self::Video,
+        }
+    }
+}
+
 /// What a voice channel plays, among its participants (F527): not a person,
 /// neither counted nor clickable.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,12 +159,12 @@ pub(super) fn playing(state: &ServerState, channel: ChannelId, lang: Lang) -> Op
 }
 
 fn item(entry: &PlaybackEntry, lang: Lang) -> PlayingView {
-    let (kind, label) = match entry.media {
-        PlaybackMedia::Music => (PlayingKind::Music, PlaybackLabel::Music),
-        PlaybackMedia::Video => (PlayingKind::Video, PlaybackLabel::Video),
+    let label = match entry.media {
+        PlaybackMedia::Music => PlaybackLabel::Music,
+        PlaybackMedia::Video => PlaybackLabel::Video,
     };
     PlayingView {
-        kind,
+        kind: PlayingKind::of(entry.media),
         label: label.text(lang).to_owned(),
         title: entry.title.to_string(),
     }

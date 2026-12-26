@@ -16,7 +16,8 @@
 //! nothing there (F394, F395). The server checks it again.
 
 use disvoice_protocol::{
-    ChatMessage, ClientMessage, FeatureState, LinkPreview, LinkPreviewRequest, MessageId, Role,
+    ChatMessage, ClientMessage, FeatureState, LinkPreview, LinkPreviewRequest, MessageContent,
+    MessageId, PreviewAddress, Role,
 };
 use disvoice_text::first_link;
 
@@ -24,6 +25,7 @@ use super::super::command::{Command, Purpose};
 use super::super::intent::LinkPreviewIntent;
 use super::super::interface_prefs::LinkPreviews;
 use super::super::modal::{Modal, PendingLink};
+use super::super::playback::watch_address;
 use super::super::states::ServerStates;
 use super::AppModel;
 use super::bodies::{Kept, Place, spoilers};
@@ -73,6 +75,7 @@ impl AppModel {
         match action {
             LinkPreviewIntent::Ask(message) => self.ask_preview_link(message, states),
             LinkPreviewIntent::Remove(message) => self.remove_preview(message, states),
+            LinkPreviewIntent::WatchTogether(message) => self.watch_together(message, states),
             LinkPreviewIntent::Opened => {
                 if let Some(Modal::OpenLink(_)) = self.modals.front() {
                     self.modals.pop();
@@ -92,10 +95,13 @@ impl AppModel {
     /// Click on a card: the warning opens with the address of the preview
     /// shown under this message of the displayed chat, never with one
     /// given by the interface (F387). A message that is gone, or whose
-    /// preview no longer shows, asks nothing.
+    /// preview no longer shows, asks nothing. The note of a playback has no
+    /// preview: its address is that of what was launched (F539).
     fn ask_preview_link(&mut self, message: MessageId, states: &dyn ServerStates) -> Vec<Command> {
-        if let Some((server, preview, _)) = self.clicked_preview(message, states) {
-            let address = preview.address().clone();
+        let clicked = self.clicked_preview(message, states);
+        let address = clicked.map(|(server, preview, _)| (server, preview.address().clone()));
+        let address = address.or_else(|| self.clicked_note(message, states));
+        if let Some((server, address)) = address {
             self.modals
                 .push(Modal::OpenLink(PendingLink { server, address }));
         }
@@ -119,9 +125,26 @@ impl AppModel {
         }
     }
 
+    /// The address of the note of a playback of the displayed chat.
+    fn clicked_note(
+        &self,
+        message: MessageId,
+        states: &dyn ServerStates,
+    ) -> Option<(ServerId, PreviewAddress)> {
+        let (server, channel) = self.chat_shown(states)?;
+        let loaded = states.state(server)?.loaded_message(channel, message)?;
+        match &loaded.content {
+            MessageContent::Playback(note) => {
+                let address = PreviewAddress::new(watch_address(&note.video_id)).ok()?;
+                Some((server, address))
+            }
+            MessageContent::Text(_) => None,
+        }
+    }
+
     /// The preview shown under this message of the displayed chat, with its
     /// server and whether I may remove it.
-    fn clicked_preview(
+    pub(super) fn clicked_preview(
         &mut self,
         message: MessageId,
         states: &dyn ServerStates,

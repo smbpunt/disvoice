@@ -254,3 +254,13 @@ Branche `proto/v1.14-ytdlp`, dossier `proto-t203/`, jamais fusionnée. Conteneur
 - **X28** (T212) — Un membre ouvre la file de son canal depuis le menu du canal ; un admin, celle de tous.
 
 - **X29** (T216) — La ligne de commande n'affiche aucune vidéo et ne dit jamais qu'elle regarde : la vidéo lancée attend un spectateur. `seek` y prend des secondes seulement.
+
+- **X30** (T219) — Le programme se relance lui-même pour abaisser ses limites avant de devenir `yt-dlp` : pas d'`unsafe`, et `yt-dlp` ne tourne jamais sans limites. Par processus, 256 Mo, ou 1 Go avec un moteur JavaScript ; 30 s par lancement, 3 à la fois, 64 demandes au plus.
+- **X31** (T219) — Le nombre d'enfants de `yt-dlp` est borné par `pids_limit` de l'image, pas par le programme : la limite du système compterait aussi les autres conteneurs du même compte.
+- **X32** (T219) — Le certificat du serveur n'est pas épinglé : la preuve de la clé le couvre, un faux serveur n'obtient que les réponses à ses propres demandes.
+- **X33** (T219) — Le moteur JavaScript ne sert qu'en second essai, pour les informations d'une vidéo.
+- **X34** (T219) — Pour l'admin : « bloqué par YouTube » dès un refus de l'adresse, « cassé » après trois échecs de suite ; effacé dès qu'une demande aboutit.
+
+- **X35** (T214) — Le titre d'une note ouvre l'avertissement habituel des liens cachés (F387), avec l'adresse YouTube ; l'infobulle la montre aussi.
+- **X36** (T214) — Hors ligne, « Regarder ensemble » est grisé avec « Pas connecté au serveur ». Un second clic plus d'une demi-seconde après relance la même vidéo, comme `!watch` tapé deux fois.
+- **X37** (T214) — « Vidéo lancée » est rangé avec les sons du partage et de la webcam ; la catégorie devient « Partage, webcam et vidéo ».

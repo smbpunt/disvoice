@@ -7,7 +7,7 @@
 //! - [`follow`]: what becomes of it after each action or event.
 //!
 //! What I ask for everyone is in [`commands`] (written in the chat) and
-//! [`orders`] (buttons and sliders); the queue and the banner, in [`queue`].
+//! [`orders`] (buttons and sliders) and [`together`] (previews of the chat); the queue and the banner, in [`queue`].
 //!
 //! [`video_plan`]: crate::app::video_plan
 //! [`PlayerCommand`]: crate::player::PlayerCommand
@@ -17,8 +17,10 @@ mod facts;
 mod follow;
 mod orders;
 mod queue;
+mod together;
 
 pub(crate) use queue::sees_queue;
+pub(crate) use together::{Together, shows_a_video};
 
 use std::time::{Duration, Instant};
 

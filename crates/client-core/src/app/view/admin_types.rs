@@ -57,6 +57,8 @@ pub struct AdminChannelView {
     pub share: Option<super::SelectView>,
     /// Right to turn on one's webcam in a voice channel (F469).
     pub webcam: Option<super::SelectView>,
+    /// Right to launch music and videos in a voice channel (F541).
+    pub playback: Option<super::SelectView>,
     /// Files and messages kept (F258): opens their choice.
     pub retention: super::RetentionOptionView,
     /// Being renamed.
@@ -152,6 +154,8 @@ pub struct AdminView {
     pub access: String,
     /// Attenuation of the priority speaker (F438).
     pub attenuation: super::SelectView,
+    /// Music and videos on or off for the whole server (F542).
+    pub playback: super::SelectView,
     /// Limits of the videos, on the "Server" tab (F470, F472, F473).
     pub video_limits: Option<super::VideoLimitsView>,
     /// "GIF" tab, when it is shown (F251, F252).

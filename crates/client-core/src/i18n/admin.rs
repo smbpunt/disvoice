@@ -3,7 +3,8 @@
 //! names of the requests, to explain a refusal of the server.
 
 use disvoice_protocol::{
-    ChannelAudience, FrameRate, HistoryMode, Role, ServerAccess, SharePolicy, VideoDefinition,
+    ChannelAudience, FeatureState, FrameRate, HistoryMode, PlaybackPolicy, Role, ServerAccess,
+    SharePolicy, VideoDefinition,
 };
 
 use super::{Lang, en, fr};
@@ -62,6 +63,10 @@ pub enum AdminAction {
     WebcamPolicy,
     /// Limits of the videos (F475).
     VideoLimits,
+    /// Right to launch music and videos (F541).
+    PlaybackPolicy,
+    /// Music and videos on or off for the server (F542).
+    PlaybackSwitch,
 }
 
 /// Short label of the administration menu.
@@ -107,6 +112,13 @@ pub enum AdminLabel {
     SharePolicy(SharePolicy),
     /// Title of the right to turn on one's webcam in a channel (F469).
     WebcamRight,
+    /// Title of the right to launch music and videos in a channel (F541), and
+    /// of their switch for the server (F542).
+    PlaybackTitle,
+    /// Who may launch music and videos in a channel.
+    PlaybackPolicy(PlaybackPolicy),
+    /// Music and videos on or off for the server.
+    PlaybackSwitch(FeatureState),
     /// Title of the limits of the shares (F472).
     ShareLimits,
     /// Title of the limits of the webcams (F470, F473).

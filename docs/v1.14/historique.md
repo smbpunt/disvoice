@@ -71,6 +71,14 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Limites connues** : gpui 0.2.2 n'expose rien aux lecteurs d'écran ; en fenêtre minimale, le bandeau prend environ 120 px de haut.
   - **Revue** : règles lues par l'orchestrateur ; `code-review medium`, 8 défauts corrigés.
 
+### Étape 121
+
+- [x] **T214** — Client : messages, aperçu, réglages (normale).
+  - **Fait le 26/12/2026** : note « Vidéo demandée par bob : titre » avec la raison d'un refus, « Regarder ensemble » sur la carte d'une vidéo, droit par canal vocal et coupure du serveur dans les réglages, son « Vidéo lancée ». Feature `measure` du client réparée.
+  - **Exigences** : F518, F539 à F542, F554 et les sons de F136 (`client-core/src/app/model/tests/{notes,playback_admin}.rs`, `tests/playback/{together,launched}.rs`, `client/src/views/tests/playback.rs`).
+  - **Revue** : `code-review medium`, deux remarques corrigées sur trois ; règles clés relues, rien à renvoyer.
+  - **Limites** : rien vu ni entendu ; pas de retour visuel entre le clic sur « Regarder ensemble » et la réponse du serveur ; l'absence du bouton en message privé n'a pas de test à elle.
+
 ### Étape 122
 
 - [x] **T216** — Confidentialité, outils, documentation (dev junior, relu par un dev senior).
@@ -78,6 +86,19 @@ Partie V1.14 de [HISTORIQUE.md](../HISTORIQUE.md).
   - **Exigences** : F381, F400, F531 (textes) ; `client-cli/tests/playback.rs` avec un vrai serveur et un faux YouTube.
   - **À relire en T217** : l'accord, « Regarder » et le retrait dans les réglages, décrits avant d'exister (T213) ; les cookies en mémoire sous Windows (T210). **À la seconde livraison** : F400 dit « une vidéo », pas encore la musique.
   - **Revue** : `code-review medium` par un dev senior ; deux textes inexacts et un canal ambigu corrigés, tests renforcés.
+
+### Étape 124
+
+- [x] **T219** — Programme de musique : connexion, recherche (sensible).
+  - **Fait le 26/12/2026** : crate `crates/music`, programme `disvoice-music`, sans `unsafe`. Clé créée au premier lancement, connexion à `/music`, reconnexion, inactivité après un remplacement ; trait `Extractor` ; informations, recherche, playlists et état pour l'admin par `yt-dlp`, lancé seul, borné et arrêté avec ses enfants. Le son est à T221 : `open` répond `internal`.
+  - **Protocole** : aucun message changé ; `listed` laisse aussi de côté les directs. Aucune dépendance nouvelle.
+  - **Exigences** : F545, F547 et la part du programme de F517, F519, F520, F546 (`music/tests/{link,ytdlp,program}.rs`).
+  - **Revue** : `code-review medium`, sept remarques corrigées sur neuf ; diff relu ligne à ligne, rien à renvoyer. Seize points du code cassés un à un : seul l'arrêt de secours de `Drop for Process` n'est vu par aucun test.
+  - **Limites** : mémoire bornée sous Linux seulement ; le crate ne compile pas sous Windows ; un processus sorti de son groupe n'est borné que par le conteneur. Aucun essai avec le vrai `yt-dlp`.
+  - **Pour T220** : le programme ferme sans `auth` devant une autre version, ce n'est pas une attaque ; laisser un peu plus de 60 s à une réponse ; répondre aux `ping` (30 s de silence valent une coupure) ; pour une vidéo, `not_playable`, `youtube_unavailable` et `internal` n'empêchent pas un lancement par lien.
+  - **Pour T221** : `Process` sert aussi au son ; `Reason::LinkRefused` est le 403 à réessayer ; places à part pour les téléchargements.
+  - **Pour T223** : `YtDlp::install(chemin)` après la vidéo témoin ; `ExtractorBroken` signale les trois échecs ; `UpdateFailed` et `DiskFull` restent à émettre.
+  - **Pour T226** : `pids_limit` obligatoire ; variables `DISVOICE_MUSIC_*` jamais vides ; `disvoice-music` à ajouter aux contrôles de dépendances de la CI.
 
 ### Hors plan
 
