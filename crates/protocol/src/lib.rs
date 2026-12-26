@@ -113,7 +113,7 @@ pub use types::profile::{
     ProfileFeatures, ProfileLink, ProfileLinks, ProfileModeration, Status, Tagline, TaglineRule,
 };
 pub use types::share::{
-    ShareAudio, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
+    ShareAudio, ShareEnd, ShareInfo, SharePolicy, ShareSource, ShareStopReason, VideoBitrate,
 };
 pub use types::spans::{
     MentionSpan, MentionSpans, SpanLength, SpanLengthRule, SpanStart, SpanStartRule,

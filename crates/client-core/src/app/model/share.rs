@@ -7,7 +7,9 @@
 //! `share_watch` and `video_follow`; where each is
 //! watched (call view, window, fullscreen), in `share_viewer`.
 
-use disvoice_protocol::{ChannelId, ClientMessage, ShareAudio, ShareSource, UserId, ViewAudio};
+use disvoice_protocol::{
+    ChannelId, ClientMessage, ShareAudio, ShareEnd, ShareSource, UserId, ViewAudio,
+};
 
 use super::super::command::{Command, Purpose, ShareCommand, ShareRequest};
 use super::super::intent::ShareIntent;
@@ -22,7 +24,9 @@ use super::webcams_seen::WebcamsSeen;
 use crate::audio::HeardShares;
 use crate::i18n::Translated;
 use crate::media::views::ViewList;
-use crate::media::{SendState, ShareQuality, ShareSupport, SourceKey, SourceTitle, VideoId};
+use crate::media::{
+    SendState, ShareQuality, ShareSupport, SourceEnd, SourceKey, SourceTitle, VideoId,
+};
 use crate::servers::{ServerId, VoiceStatus};
 
 /// Where the `screen` session lives: server and active voice channel.
@@ -133,8 +137,8 @@ pub(crate) enum ShareEvent {
     Changed,
     /// It could not be: the previous source goes on.
     ChangeRefused(Translated),
-    /// The shared source stopped by itself (window closed).
-    SourceEnded,
+    /// The shared source stopped by itself.
+    SourceEnded(SourceEnd),
     /// New send state of the outgoing share (F125).
     SendState(SendState),
     /// The `screen` session is established.
@@ -251,14 +255,18 @@ impl AppModel {
         states: &dyn ServerStates,
     ) -> Vec<Command> {
         match action {
-            ShareIntent::Stop => self.stop_own_share(states),
+            ShareIntent::Stop => self.stop_own_share(ShareEnd::Requested, states),
             ShareIntent::StopOther(user) => self.stop_other(user, states),
         }
     }
 
     /// "Stop" (F124): the capture stops right away, the server
-    /// is notified.
-    pub(super) fn stop_own_share(&mut self, states: &dyn ServerStates) -> Vec<Command> {
+    /// is told, with the reason the others will learn.
+    pub(super) fn stop_own_share(
+        &mut self,
+        reason: ShareEnd,
+        states: &dyn ServerStates,
+    ) -> Vec<Command> {
         if self.share.outgoing == Outgoing::Idle {
             return Vec::new();
         }
@@ -269,6 +277,7 @@ impl AppModel {
         if let Some((server, state)) = server.and_then(|id| Some((id, states.state(id)?))) {
             let stop = ClientMessage::StopShare {
                 user_id: state.user_id(),
+                reason,
             };
             commands.push(request(server, stop, ShareRequest::Stop));
         }
@@ -285,13 +294,16 @@ impl AppModel {
             return Vec::new();
         };
         if user == state.user_id() {
-            return self.stop_own_share(states);
+            return self.stop_own_share(ShareEnd::Requested, states);
         }
         let known = state.shares().iter().any(|share| share.user_id == user);
         if state.role() != disvoice_protocol::Role::Admin || !known {
             return Vec::new();
         }
-        let message = ClientMessage::StopShare { user_id: user };
+        let message = ClientMessage::StopShare {
+            user_id: user,
+            reason: ShareEnd::Requested,
+        };
         vec![request(server, message, ShareRequest::StopOther)]
     }
 }

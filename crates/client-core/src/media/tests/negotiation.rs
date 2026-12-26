@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage};
+use disvoice_protocol::{ClientMessage, ErrorCode, ServerMessage, ShareEnd};
 
 use super::super::fake::{NoShareAudio, StereoBeep};
 use super::{Peer, TestCodecs, WAIT, first_frame_of, frames_until, server, small};
@@ -30,6 +30,7 @@ async fn a_refused_offer_does_not_block_the_next_watch() {
     alice
         .request(ClientMessage::StopShare {
             user_id: alice.id(),
+            reason: ShareEnd::Requested,
         })
         .await;
     alice.share.stop_sharing().await;

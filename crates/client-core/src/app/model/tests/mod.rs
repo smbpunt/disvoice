@@ -115,6 +115,7 @@ mod share;
 mod share_back;
 mod share_call;
 mod share_change;
+mod share_change_list;
 mod share_cover;
 mod share_link;
 mod share_views;

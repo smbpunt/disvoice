@@ -14,7 +14,7 @@ La version sort en deux livraisons : les vidéos par lien (F514 à F543 et F554,
 
 ### Exigences modifiées
 
-- **F136 (étendue)** — Un son de plus, « Vidéo lancée » (F554).
+- **F136 (étendue)** — Un son de plus, « Vidéo lancée » (F554). « Partage arrêté par un admin » devient « Partage interrompu » : le même son dit aussi, au partageur et aux personnes du canal, que la fenêtre partagée s'est fermée (F555).
 - **F118 (étendue)** — La vidéo YouTube ne compte pas dans les 3 partages du canal (F535).
 - **F381, F400 (étendues)** — Le serveur contacte aussi YouTube, et lui seul, quand une lecture est lancée, même si les aperçus de liens sont désactivés. Les textes de F400 le disent.
 - **F385 (étendue)** — La carte d'un aperçu YouTube a un bouton « Regarder ensemble » (F518). La vidéo ne se lit toujours pas dans le chat.

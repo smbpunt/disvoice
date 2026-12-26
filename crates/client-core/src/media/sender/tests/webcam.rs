@@ -144,7 +144,7 @@ async fn the_old_camera_goes_on_when_the_new_one_went_away() {
     let seen = rig.sent_on(FULL).len();
     rig.wait_sent(1, seen + 3, &BOTH);
     assert!(rig.sent.iter().all(|shot| shot.tag == 1));
-    assert!(!*rig.sender.video.ended().borrow());
+    assert!(rig.sender.video.ended().borrow().is_none());
     off(&fake, 2);
     assert!(fake.is_on(1));
 }

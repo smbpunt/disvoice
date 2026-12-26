@@ -18,7 +18,9 @@ use crate::app::model::ShareEvent;
 use crate::app::model::WebcamEvent;
 use crate::app::model::launcher::CameraTrouble;
 use crate::i18n::{ShareLabel, WebcamLabel};
-use crate::media::{CameraSystem, Cameras, LatestFrame, MediaError, OpenCamera, Retuned};
+use crate::media::{
+    CameraSystem, Cameras, LatestFrame, MediaError, OpenCamera, Retuned, SourceEnding,
+};
 use crate::servers::ServerId;
 
 /// Maximum wait, when the application closes, for the lights to go out: a
@@ -62,7 +64,7 @@ impl Drop for Pending {
 /// Camera of the launcher and what is followed of it.
 struct Previewed {
     camera: OpenCamera,
-    ended: Option<watch::Receiver<bool>>,
+    ended: Option<SourceEnding>,
 }
 
 /// Cameras held by the engine, except the one that films for the channel: it

@@ -8,14 +8,13 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use disvoice_protocol::{VideoKind, VideoVersion, WantedVersions};
-use tokio::sync::watch;
 
 use super::hub::Hub;
 use super::video::VideoWorker;
 use super::{SendState, spawn};
 use crate::media::pacing::Terms;
 use crate::media::pacing::split::VideoDemand;
-use crate::media::{LatestFrame, MediaError, VideoCodecs};
+use crate::media::{LatestFrame, MediaError, SourceEnding, VideoCodecs};
 use crate::voice::screen_transport::{Bell, MediaOutlet};
 
 /// An encoded version, as seen from the outside.
@@ -154,8 +153,8 @@ impl Outgoing {
         self.hub.shown()
     }
 
-    /// End of the source: becomes `true` when it stops by itself.
-    pub(crate) fn ended(&self) -> watch::Receiver<bool> {
+    /// Says when and why the source stops by itself.
+    pub(crate) fn ended(&self) -> SourceEnding {
         self.hub.ended()
     }
 

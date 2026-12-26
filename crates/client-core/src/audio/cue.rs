@@ -50,8 +50,9 @@ pub enum CueKind {
     Banned,
     /// Screen share started in my channel (F136).
     ShareStarted,
-    /// Screen share stopped by an admin (F135, F136).
-    ShareStoppedByAdmin,
+    /// Screen share stopped by an admin (F135, F136), or because its window
+    /// closed (F555): never by its sharer.
+    ShareInterrupted,
     /// Webcam turned on in my channel (F483).
     WebcamStarted,
     /// Video launched in my channel, where nothing played (F554).
@@ -94,7 +95,7 @@ impl CueKind {
         Self::Kicked,
         Self::Banned,
         Self::ShareStarted,
-        Self::ShareStoppedByAdmin,
+        Self::ShareInterrupted,
         Self::WebcamStarted,
         Self::VideoLaunched,
         Self::Promoted,
@@ -141,7 +142,7 @@ impl CueKind {
             Self::Kicked => &[D6, A5, D5],
             Self::Banned => &[A4, A4, A4],
             Self::ShareStarted => &[E5, B5, E6],
-            Self::ShareStoppedByAdmin => &[E6, B5, E5],
+            Self::ShareInterrupted => &[E6, B5, E5],
             Self::WebcamStarted => &[G5, G5, D6],
             Self::VideoLaunched => &[G5, B5, E6],
             Self::Promoted => &[D5, A5, D6],
@@ -173,7 +174,7 @@ impl CueKind {
             | Self::Kicked
             | Self::Banned
             | Self::ShareStarted
-            | Self::ShareStoppedByAdmin
+            | Self::ShareInterrupted
             | Self::WebcamStarted
             | Self::VideoLaunched
             | Self::Promoted

@@ -136,7 +136,9 @@ impl AppModel {
                 ShareStopReason::NotAllowed => {
                     self.notice = Some(WebcamLabel::NoLongerAllowed.translated());
                 }
-                ShareStopReason::Stopped | ShareStopReason::LeftVoice => {}
+                ShareStopReason::Stopped
+                | ShareStopReason::SourceClosed
+                | ShareStopReason::LeftVoice => {}
             }
         }
         commands

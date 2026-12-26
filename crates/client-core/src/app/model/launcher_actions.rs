@@ -116,9 +116,13 @@ impl AppModel {
         Vec::new()
     }
 
+    /// The tab already open goes back to its list: nothing hides behind it.
     fn show_tab(&mut self, tab: LauncherTab, states: &dyn ServerStates) -> Vec<Command> {
-        let elsewhere = self.launcher.as_ref().is_some_and(|open| open.tab != tab);
-        if !elsewhere || self.tab_block(tab, states).is_some() {
+        let open = self.launcher.as_ref().map(|open| open.tab);
+        if open == Some(tab) {
+            return self.previous_step();
+        }
+        if open.is_none() || self.tab_block(tab, states).is_some() {
             return Vec::new();
         }
         // One rule for every kind of source: what is no longer looked at is

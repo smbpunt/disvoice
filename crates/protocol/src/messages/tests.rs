@@ -165,7 +165,10 @@ fn all_client_messages() -> Vec<ClientMessage> {
             source: ShareSource::Window,
             audio: ShareAudio::Silent,
         },
-        StopShare { user_id: user(4) },
+        StopShare {
+            user_id: user(4),
+            reason: ShareEnd::Requested,
+        },
         SendMessage {
             channel_id: channel(2),
             content: OutgoingContent::text(body()),

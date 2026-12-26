@@ -20,7 +20,7 @@ use crate::types::ids::{CategoryId, ChannelId, MessageId, UserId};
 use crate::types::model::{
     ChannelAudience, ChannelFormatting, ChannelType, HistoryMode, Role, SpeakingState,
 };
-use crate::types::share::{ShareAudio, SharePolicy, ShareSource};
+use crate::types::share::{ShareAudio, ShareEnd, SharePolicy, ShareSource};
 use crate::types::text::{
     CategoryName, ChannelName, IceCandidateLine, MessageBody, SearchQuery, ServerName,
     ServerPassword, SessionDescription,
@@ -212,6 +212,8 @@ pub enum ClientMessage {
     StopShare {
         /// Sharer.
         user_id: UserId,
+        /// Why; only their own client is believed (F555).
+        reason: ShareEnd,
     },
 
     // --- Chat ---

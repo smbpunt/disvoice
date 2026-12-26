@@ -61,7 +61,7 @@ impl CueKind {
             | Self::Demoted
             | Self::ProfileModerated => CueCategory::AdminActions,
             Self::ShareStarted
-            | Self::ShareStoppedByAdmin
+            | Self::ShareInterrupted
             | Self::WebcamStarted
             | Self::VideoLaunched => CueCategory::ScreenShare,
         }
@@ -99,12 +99,7 @@ mod tests {
                     Demoted,
                     ProfileModerated
                 ],
-                vec![
-                    ShareStarted,
-                    ShareStoppedByAdmin,
-                    WebcamStarted,
-                    VideoLaunched
-                ],
+                vec![ShareStarted, ShareInterrupted, WebcamStarted, VideoLaunched],
             ]
         );
         assert_eq!(listed.concat().len(), CueKind::ALL.len());

@@ -34,8 +34,11 @@ pub enum ShareLabel {
     JoinVoiceToWatch,
     /// Droit de partager retiré pendant le partage (F119).
     NoLongerAllowed,
-    /// Source fermée pendant le partage.
-    SourceClosed,
+    /// The shared window closed (F555).
+    WindowClosed,
+    /// The capture stopped for another reason: screen unplugged, stopped by the
+    /// system or from its menu, graphics card lost.
+    CaptureEnded,
     /// Liaison vidéo perdue pendant le partage émis.
     SendingLinkLost,
     /// Liaison vidéo perdue pendant le partage regardé.

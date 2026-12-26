@@ -9,18 +9,17 @@ use disvoice_protocol::{
 
 use super::launcher::{settings, shown, window};
 use super::share::{A, answered, go_live, in_voice, launcher, share_commands, share_request};
-use super::webcam::filming;
 use super::{Harness, ME, SALON, channel, user};
 use crate::app::command::{Command, Purpose, ShareCommand, ShareRequest};
 use crate::app::intent::{LauncherIntent, LauncherTab};
 use crate::app::model::{LauncherEvent, Previewed, ShareEvent};
 use crate::app::view::{LauncherBodyView, LauncherPreviewView};
 use crate::i18n::Translated;
-use crate::media::{Definition, PickError, PickRequest, ShareQuality, SourceKey, VideoId};
+use crate::media::{Definition, PickError, PickRequest, ShareQuality, SourceEnd, SourceKey};
 use crate::servers::RequestError;
 
 /// Sharing the window "Notes", listed by the client, with its sound.
-fn sharing_notes() -> Harness {
+pub(super) fn sharing_notes() -> Harness {
     let mut harness = in_voice(Role::Member);
     launcher(&mut harness, LauncherIntent::Open(LauncherTab::Windows));
     let listed = vec![window(7, "Notes"), window(8, "Plan")];
@@ -50,22 +49,25 @@ fn update(source: ShareSource, audio: ShareAudio) -> ClientMessage {
     ClientMessage::Video(VideoRequest::UpdateShare { source, audio })
 }
 
+/// "Change the source or the quality", up to the settings: nothing is opened,
+/// captured nor sent on the way.
 fn change(harness: &mut Harness) {
     assert!(launcher(harness, LauncherIntent::Change).is_empty());
+    assert!(launcher(harness, LauncherIntent::Next).is_empty());
 }
 
-fn tab_shown(harness: &Harness) -> LauncherTab {
+pub(super) fn tab_shown(harness: &Harness) -> LauncherTab {
     let tabs = shown(harness).tabs.into_iter();
     let mut tabs = tabs.filter(|tab| tab.shown);
     tabs.next().expect("a tab").tab
 }
 
-fn previewed(harness: &Harness) -> Option<Previewed> {
+pub(super) fn previewed(harness: &Harness) -> Option<Previewed> {
     harness.model.launcher_needs(&harness.states).preview
 }
 
 /// Definition shown, and whether the sound is on.
-fn chosen_settings(harness: &Harness) -> (String, bool) {
+pub(super) fn chosen_settings(harness: &Harness) -> (String, bool) {
     let settings = settings(harness);
     let sound = settings.sound.expect("sound of a share").on;
     (settings.selects[0].value.clone(), sound)
@@ -79,40 +81,12 @@ fn with(definition: Definition) -> ShareQuality {
 }
 
 /// "720p" chosen while the window is shared, and seen in the preview.
-fn smaller(harness: &mut Harness) {
+pub(super) fn smaller(harness: &mut Harness) {
     change(harness);
     let commands = launcher(harness, LauncherIntent::SetDefinition(Definition::Hd));
     let again = ShareCommand::Recapture(with(Definition::Hd));
     assert_eq!(share_commands(&commands), [again]);
     assert!(answered(harness, window_open(ShareAudio::WithAudio)).is_empty());
-}
-
-/// F456, F458: the row opens the settings of what is shared, already in the
-/// preview: nothing is opened, captured nor sent. As it is, "Share" changes
-/// nothing; closed, the share goes on.
-#[test]
-fn change_opens_the_settings_of_what_is_shared() {
-    let mut harness = sharing_notes();
-    change(&mut harness);
-    assert_eq!(tab_shown(&harness), LauncherTab::Windows);
-    assert_eq!(settings(&harness).name, "Notes");
-    assert_eq!(chosen_settings(&harness), ("1080p".into(), true));
-    let mine = VideoId::share(user(ME));
-    assert_eq!(shown(&harness).preview, LauncherPreviewView::Video(mine));
-    assert_eq!(previewed(&harness), Some(Previewed::Share));
-    assert!(launcher(&mut harness, LauncherIntent::Share).is_empty());
-    assert!(harness.view().launcher.is_none());
-
-    change(&mut harness);
-    assert!(launcher(&mut harness, LauncherIntent::Close).is_empty());
-    change(&mut harness);
-    // Another tab: the capture of the share is not the launcher's to stop.
-    let screens = LauncherIntent::ShowTab(LauncherTab::Screens);
-    assert!(launcher(&mut harness, screens).is_empty());
-    assert_eq!(previewed(&harness), None, "nothing chosen there");
-    launcher(&mut harness, LauncherIntent::ShowTab(LauncherTab::Windows));
-    assert_eq!(previewed(&harness), Some(Previewed::Share));
-    assert!(harness.view().share.sending.expect("shared").live);
 }
 
 /// F456: another quality never opens the source nor the picker of the system
@@ -212,26 +186,6 @@ fn the_sound_is_changed_while_sharing() {
         let sending = harness.view().share.sending.expect("live");
         assert_eq!(sending.silent.is_some(), silent);
     }
-}
-
-/// F458: a screen and the webcam together: the screen first, and the tab says
-/// which one is changed; the webcam alone, its own settings.
-#[test]
-fn the_tab_says_which_of_the_two_is_changed() {
-    let mut harness = in_voice(Role::Member);
-    filming(&mut harness);
-    change(&mut harness);
-    assert_eq!(tab_shown(&harness), LauncherTab::Cameras);
-    assert_eq!(previewed(&harness), Some(Previewed::Webcam));
-    assert!(settings(&harness).sound.is_none(), "those of a camera");
-    launcher(&mut harness, LauncherIntent::Close);
-
-    go_live(&mut harness, ShareAudio::WithAudio);
-    change(&mut harness);
-    assert_eq!(tab_shown(&harness), LauncherTab::Screens);
-    assert_eq!(previewed(&harness), Some(Previewed::Share));
-    launcher(&mut harness, LauncherIntent::ShowTab(LauncherTab::Cameras));
-    assert_eq!(previewed(&harness), Some(Previewed::Webcam));
 }
 
 /// F456: the new source does not open: said in the launcher, where the shared
@@ -375,12 +329,12 @@ fn an_old_source_that_closes_does_not_stop_the_change() {
     let mut harness = sharing_notes();
     smaller(&mut harness);
     launcher(&mut harness, LauncherIntent::Share);
-    assert!(engine(&mut harness, ShareEvent::SourceEnded).is_empty());
+    assert!(engine(&mut harness, ShareEvent::SourceEnded(SourceEnd::Closed)).is_empty());
     let commands = answer(&mut harness, ShareRequest::Update, Ok(()));
     assert_eq!(share_commands(&commands), [ShareCommand::Replace]);
     engine(&mut harness, ShareEvent::Changed);
     assert!(harness.view().share.sending.expect("goes on").live);
-    let commands = engine(&mut harness, ShareEvent::SourceEnded);
+    let commands = engine(&mut harness, ShareEvent::SourceEnded(SourceEnd::Closed));
     assert_eq!(share_commands(&commands), [ShareCommand::StopSending]);
 }
 

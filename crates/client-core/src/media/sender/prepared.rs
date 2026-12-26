@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{ShareAudio, ShareSource};
-use tokio::sync::watch;
 
 use super::preview::Feed;
 use super::release;
 use crate::media::pacing::ShareQuality;
 use crate::media::share::announced_audio;
 use crate::media::traits::{
-    AudioQueue, CaptureRequest, ScreenSource, ShareAudioSource, audio_queue, frame_feed,
+    AudioQueue, CaptureRequest, ScreenSource, ShareAudioSource, SourceEnding, audio_queue,
+    frame_feed,
 };
 use crate::media::{LatestFrame, MediaError, VideoCodecs};
 
@@ -222,9 +222,9 @@ impl PreparedShare {
         self.feed.preview()
     }
 
-    /// Becomes `true` if the source stops by itself in the meantime (window
+    /// Says if the source stops by itself in the meantime, and why (window
     /// closed, screen unplugged).
-    pub fn ended(&self) -> watch::Receiver<bool> {
+    pub fn ended(&self) -> SourceEnding {
         self.feed.ended()
     }
 }

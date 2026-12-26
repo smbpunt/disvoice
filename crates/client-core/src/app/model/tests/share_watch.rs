@@ -3,8 +3,8 @@
 //! fullscreen, saved share volume.
 
 use disvoice_protocol::{
-    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareStopReason, VideoKind,
-    VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
+    ClientMessage, ErrorCode, Role, ServerMessage, ShareAudio, ShareEnd, ShareStopReason,
+    VideoKind, VideoRequest, VideoSlot, VideoView, VideoViews, ViewAudio, ViewMark, ViewVersion,
 };
 
 use super::call::call;
@@ -261,7 +261,7 @@ fn an_admin_stop_is_seen_by_the_viewer() {
     assert_eq!(view.notice, None);
     assert!(commands.iter().any(|command| matches!(
         command,
-        Command::Cue(crate::audio::CueKind::ShareStoppedByAdmin)
+        Command::Cue(crate::audio::CueKind::ShareInterrupted)
     )));
 }
 
@@ -271,22 +271,51 @@ fn an_admin_can_stop_another_share() {
     let mut harness = in_voice(Role::Admin);
     harness.message(A, started(BOB, ShareAudio::WithAudio));
     let commands = harness.intent(Intent::Share(ShareIntent::StopOther(user(BOB))));
-    let stop = ClientMessage::StopShare { user_id: user(BOB) };
+    let stop = ClientMessage::StopShare {
+        user_id: user(BOB),
+        reason: ShareEnd::Requested,
+    };
     assert_eq!(
         share_request(&commands),
         Some((stop, ShareRequest::StopOther))
     );
-    let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
-    let purpose = Purpose::Share(ShareRequest::StopOther);
-    harness
-        .model
-        .request_answered(A, purpose, refused, &harness.states);
-    assert!(
-        harness
-            .view()
-            .notice
-            .is_some_and(|notice| notice.starts_with("Arrêt du partage impossible"))
-    );
+    let refused = RequestError::Rejected(ErrorCode::Forbidden);
+    let said = stop_refused(&mut harness, ShareRequest::StopOther, refused);
+    assert!(said.is_some_and(|notice| notice.starts_with("Arrêt du partage impossible")));
+}
+
+/// The notice once the server answered `error` to a stop.
+fn stop_refused(harness: &mut Harness, why: ShareRequest, error: RequestError) -> Option<String> {
+    let purpose = Purpose::Share(why);
+    let model = &mut harness.model;
+    model.request_answered(A, purpose, Err(error), &harness.states);
+    harness.view().notice
+}
+
+/// F124: a share that is already over, stopped by the server with the voice of
+/// its sharer or by an admin at the same moment, is what was asked for: nothing
+/// is said, nor for my own when it is my session that is over. Any other failure
+/// is, since the share may still be announced.
+#[test]
+fn only_a_real_failure_to_stop_is_said() {
+    for why in [ShareRequest::Stop, ShareRequest::StopOther] {
+        let mut harness = in_voice(Role::Admin);
+        let over = RequestError::Rejected(ErrorCode::NotFound);
+        assert_eq!(stop_refused(&mut harness, why, over), None);
+        for error in [
+            RequestError::Rejected(ErrorCode::Internal),
+            RequestError::Rejected(ErrorCode::Forbidden),
+        ] {
+            let said = stop_refused(&mut harness, why, error).expect("said");
+            assert!(said.starts_with("Arrêt du partage impossible"), "{said}");
+        }
+    }
+    for error in [RequestError::NotConnected, RequestError::Interrupted] {
+        let mut harness = in_voice(Role::Admin);
+        let mine = stop_refused(&mut harness, ShareRequest::Stop, error.clone());
+        assert_eq!(mine, None);
+        assert!(stop_refused(&mut harness, ShareRequest::StopOther, error).is_some());
+    }
 }
 
 /// F123: the share's volume is set from the watched share and
@@ -316,7 +345,7 @@ fn a_refusal_after_quick_clicks_takes_only_the_last_one_away() {
     harness.intent(Intent::Video(VideoIntent::Watch(share(DAVE))));
     let commands = watch_answer(&mut harness, &[CAROLE, BOB], Ok(()));
     assert!(share_commands(&commands).is_empty(), "{commands:?}");
-    let refused = Err(RequestError::Rejected(ErrorCode::NotFound));
+    let refused = Err(RequestError::Rejected(ErrorCode::Forbidden));
     watch_answer(&mut harness, &[CAROLE, BOB, DAVE], refused);
     let viewers = harness.view().share.viewers.into_iter();
     let shown: Vec<_> = viewers

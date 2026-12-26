@@ -203,6 +203,7 @@ features = [
     "Graphics_Capture",
     "Graphics_DirectX",
     "Graphics_DirectX_Direct3D11",
+    "System",
     "UI_Notifications",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Foundation",

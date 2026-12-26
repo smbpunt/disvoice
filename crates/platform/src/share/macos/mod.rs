@@ -13,6 +13,7 @@ pub(crate) mod cf;
 mod decoder;
 mod encoded;
 mod encoder;
+mod ending;
 mod exclusive;
 mod h264;
 pub(crate) mod nv12;

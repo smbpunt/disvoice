@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use disvoice_protocol::{ClientMessage, ServerMessage, ShareAudio, UserId};
+use disvoice_protocol::{ClientMessage, ServerMessage, ShareAudio, ShareEnd, UserId};
 use tokio::sync::mpsc;
 
 use super::super::fake::{BEEP_HZ, NoShareAudio, StereoBeep};
@@ -147,6 +147,7 @@ async fn a_viewer_switches_from_one_share_to_another() {
     carol
         .request(ClientMessage::StopShare {
             user_id: carol.id(),
+            reason: ShareEnd::Requested,
         })
         .await;
     carol.share.stop_sharing().await;

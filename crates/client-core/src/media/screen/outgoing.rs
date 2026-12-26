@@ -5,13 +5,13 @@
 use std::sync::Arc;
 
 use disvoice_protocol::{ClientMessage, VideoKind, VideoLimits, WantedVersions};
-use tokio::sync::watch;
 
 use super::sent::PausedVideos;
 use super::{ScreenShare, offer};
 use crate::media::sender::{Outgoing, ShareSender, WebcamSender};
 use crate::media::{
-    Demand, LatestFrame, MediaError, OpenCamera, PreparedShare, SameSource, SendState, VideoCodecs,
+    Demand, LatestFrame, MediaError, OpenCamera, PreparedShare, SameSource, SendState,
+    SourceEnding, VideoCodecs,
 };
 use crate::state::WantedOfMine;
 use crate::voice::screen_transport::{ScreenSession, SenderSignals, TrackGroup};
@@ -183,15 +183,15 @@ impl ScreenShare {
         self.sent.webcam.as_ref().map(|webcam| webcam.video.shown())
     }
 
-    /// End of the outgoing share's source, if there is one: becomes `true`
-    /// when the shared window closes or the screen disappears. The
+    /// End of the outgoing share's source, if there is one: says when the
+    /// shared window closes or the screen disappears. The
     /// share is then to be stopped and announced (`stop_share`).
-    pub fn source_ended(&self) -> Option<watch::Receiver<bool>> {
+    pub fn source_ended(&self) -> Option<SourceEnding> {
         self.sent.share.as_ref().map(|share| share.video.ended())
     }
 
     /// Same for the camera of the webcam, unplugged or taken away.
-    pub fn camera_ended(&self) -> Option<watch::Receiver<bool>> {
+    pub fn camera_ended(&self) -> Option<SourceEnding> {
         self.sent.webcam.as_ref().map(|webcam| webcam.video.ended())
     }
 

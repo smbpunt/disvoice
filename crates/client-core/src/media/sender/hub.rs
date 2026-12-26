@@ -16,8 +16,9 @@ use disvoice_protocol::VideoVersion;
 use tokio::sync::watch;
 
 use super::clock::StreamClock;
+use super::preview::set_once;
 use crate::media::pacing::Terms;
-use crate::media::traits::{AudioQueue, Delivery};
+use crate::media::traits::{AudioQueue, Delivery, SourceEnd, SourceEnding};
 use crate::media::{EncodedFrame, LatestFrame, VideoFrame};
 use crate::voice::OutgoingFrame;
 use crate::voice::screen_transport::{Bell, MediaOutlet};
@@ -100,7 +101,7 @@ pub(crate) struct Hub {
     /// Last image shared, as captured: what the user sees of their own share
     /// (F459).
     shown: watch::Sender<Option<Arc<VideoFrame>>>,
-    ended: watch::Sender<bool>,
+    ended: watch::Sender<Option<SourceEnd>>,
 }
 
 impl Hub {
@@ -124,7 +125,7 @@ impl Hub {
             started: Instant::now(),
             age,
             shown: watch::channel(None).0,
-            ended: watch::channel(false).0,
+            ended: watch::channel(None).0,
         }
     }
 
@@ -147,7 +148,7 @@ impl Hub {
                     state.new_sound = Some(queue);
                 }
             }
-            self.ended.send_replace(false);
+            self.ended.send_replace(None);
             state.source
         });
         if let Some(frame) = first {
@@ -173,12 +174,12 @@ impl Hub {
     }
 
     /// The source `source` stopped by itself.
-    pub(super) fn end(&self, source: SourceNumber) {
+    pub(super) fn end(&self, source: SourceNumber, why: SourceEnd) {
         // Said under the lock: a source that takes over meanwhile must not
         // pass for ended.
         let state = self.state();
         if state.source == source {
-            self.ended.send_replace(true);
+            set_once(&self.ended, why);
         }
     }
 
@@ -295,8 +296,8 @@ impl Hub {
         self.shown.subscribe()
     }
 
-    /// Becomes `true` when the shared source stops by itself.
-    pub(super) fn ended(&self) -> watch::Receiver<bool> {
+    /// Says when and why the shared source stops by itself.
+    pub(super) fn ended(&self) -> SourceEnding {
         self.ended.subscribe()
     }
 

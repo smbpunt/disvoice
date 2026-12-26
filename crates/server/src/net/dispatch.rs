@@ -7,7 +7,6 @@ use std::net::IpAddr;
 
 use disvoice_protocol::{
     AdminToken, ClientMessage, ConfigRequest, ErrorCode, PriorityRequest, RequestId, Role, UserId,
-    VideoKind,
 };
 
 use super::{Context, internal};
@@ -15,10 +14,10 @@ use crate::auth::admin_token::{RedeemError, redeem};
 use crate::chat::{pins, reactions, search};
 use crate::layout;
 use crate::rights::{HistoryFloor, SessionKey, Viewer};
-use crate::voice::Participant;
 use crate::voice::priority_requests as priority;
 use crate::voice::requests as voice;
 use crate::voice::video_requests as video;
+use crate::voice::{Participant, VideoId};
 use crate::{administration, attenuation, chat, files, moderation, provisioning, server_theme};
 
 /// What the session knows about its user.
@@ -118,8 +117,8 @@ pub(crate) async fn dispatch(
         ClientMessage::StartShare { source, audio } => {
             video::start_share(context, caller, source, audio).await
         }
-        ClientMessage::StopShare { user_id } => {
-            video::stop(context, caller, user_id, VideoKind::Share).await
+        ClientMessage::StopShare { user_id, reason } => {
+            video::stop(context, caller, VideoId::share(user_id), reason).await
         }
         ClientMessage::SendMessage {
             channel_id,
