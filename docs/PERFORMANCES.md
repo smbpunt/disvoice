@@ -28,7 +28,7 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 | 1 (section 1) | R1, D1, D3, S1 et S2, T1 et T5, T2 | V1, V2 et V4, V3, A1, A2 | M1, M3, I3, D4, D2 |
 | 2 (section 2) | S4, T4, R4 | T3, puis A5, A4, A3, V7 | M2, I1, M6 |
 
-**État** : 29 points livrés sur 30. R4 n'est pas livré, comme sa fiche le demande quand l'estimation de débit change.
+**État** : 29 points livrés sur 30. R4 n'est pas livré : l'estimation de débit change. Second et dernier essai de la variante en cours le 26/12/2026.
 
 **Niveaux** (ceux de la « Boucle de travail » de [PLAN.md](PLAN.md)) : R1, D1, D3, S1, S2, S4, R4, A1 à A5 et T3 sont **sensibles** (serveur, base ou audio temps réel). Les autres sont **normaux**.
 
