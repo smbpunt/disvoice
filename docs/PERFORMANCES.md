@@ -98,7 +98,7 @@ Travail sur la branche `smbpunt/perf`, livré par une PR vers `main`. Ce fichier
 - [x] **T2 — `.dmg` au format ULMO** (S).
   - **Où** : `scripts/bundle-macos.sh:100`, remplacer `-format UDZO` par `-format ULMO`.
   - **Gain** (mesuré deux fois) : 31 à 23 Mo seul, 19,3 Mo avec T1 et T5. Demande macOS 10.15, le client exige déjà 11.0.
-  - **Fait** : `.dmg` arm64 de 24,7 à 19,2 Mo après T1 et T5 ; l'universel publié en 0.13.0-beta.1 passerait de 64,1 à 44,2 Mo avec ce seul format (mesuré).
+  - **Fait** : `.dmg` arm64 de 24,7 à 19,2 Mo après T1 et T5 ; l'universel publié en 0.13.0-beta.1 passerait de 64,1 à 44,2 Mo avec ce seul format (mesuré). L'universel produit par `release.yml` avec T1, T5 et T2 fait 40,7 Mo (mesuré).
 
 ### Lot B — audio et vidéo
 
